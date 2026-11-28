@@ -9,7 +9,7 @@
 | Round | Date | Run by | +D | +R | O closed | +O | Petitions | Progress |
 |---|---|---|---|---|---|---|---|---|
 | 0 (pre-debate gate) | 2026-11-28 | /sdd-design | 3 (operator) | 4 | 0 | 0 | 0 | yes |
-| 1 | 2026-11-28 | /sdd-design | 9 | 4 | 0 | 18 | 0 | yes |
+| 1 | 2026-11-28 | /sdd-design | 9 (+4 at the gate, operator) | 4 (+4 at the gate) | 0 (+2 at the gate) | 18 | 0 | yes |
 
 ## Settled Decisions
 
@@ -28,6 +28,10 @@
 | D-10 | 1 | Mechanism for D-1: `analysis.projection.read_source` is read once at the top of `EvaluateReadiness` and `GetWatchlistReadiness`, after the owner check; any value other than `projection` runs the existing body unchanged. The projection branch reads result rows only: no coverage probe, no kick, no cache write. `ListOpportunities` does not read the key. | analysis `app/handlers/servicer.py:4103`, `:4271`, `:4320-4395`; `app/engine/fundsignal_loop.py:389` | settled |
 | D-11 | 1 | Bars window: 400 calendar days ending at the session's day end, the readiness window, so stored readiness can equal legacy readiness for identical inputs; bars after the evaluated bar are dropped. The live loop's 365-day window is a named cause of transition differences. | analysis `app/handlers/servicer.py:4138`; `app/engine/live_loop.py:67` | settled |
 | D-12 | 1 | The fundamentals-blend strategy is evaluated like any active strategy; pairs outside its legacy universe are reported as new-path-only, not as mismatches. A stored row from an older bar is served as resolved with its age. | recon.md Notes N1 | settled |
+| D-13 | 1 (gate) | Recovery after an outage: an evaluation run has up to 3 passes at least 30 minutes apart; a later pass fans out only what still lacks results; after the last pass a strategy that could not be evaluated gets an explicit `deferred` failure row. Operator decision 2026-11-28; amends FR-2. | context.md 2026-11-28; 368 design.md § 7 | settled |
+| D-14 | 1 (gate) | Result key: user, strategy, symbol, bar date and the definition fingerprint, as FR-3 says. A read serves the row matching the current definition, else the latest. The outbox key stays without the fingerprint, so a bar yields at most one entry or exit transition per user, strategy and symbol. Operator decision 2026-11-28. | context.md 2026-11-28; `docs/roadmap/program-job-graph-analysis-pipeline.md:83-85` | settled |
+| D-15 | 1 (gate) | Fundamentals and sector inputs are point-in-time only: filings as known on the bar's date and the sector as of that date. No fundamentals snapshot call and no current-sector call are made by evaluation. The parity report names snapshot versus point-in-time as a known cause of differences. Operator decision 2026-11-28. | analysis `app/services/evaluator.py:772-774`; `services/xstockstrat-marketdata/internal/service/classification_service.go:129` | settled |
+| D-16 | 1 (gate) | Job grain: one evaluation job per symbol and bar. It reads the symbol's bars once and evaluates each snapshotted user's active strategies under that user's identity, with per-strategy isolation; built-in indicator results may be reused across users inside the job, formula results never. Lane is `held` if any user holds the symbol. Result rows stay per user, strategy and symbol. Operator decision 2026-11-28; amends FR-1. | context.md 2026-11-28; `docs/roadmap/program-job-graph-analysis-pipeline.md` D-5 | settled |
 
 ## Rejected Alternatives (locked)
 
@@ -42,6 +46,10 @@
 | R-6 | 1 | The 368 data job enqueues or parks on evaluation jobs. | A data job has no children (368 D-30) and a handler cannot enqueue (`tests/test_job_handler_contract.py:58-70`). | locked |
 | R-7 | 1 | Store readiness only for watchlist-bound or requested pairs. | Contradicts D-1's pure read for `EvaluateReadiness` on any symbol and saves little. | locked |
 | R-8 | 1 | Compute at read time when the projection has no row. | Breaks the pure-read requirement (FR-8). | locked |
+| R-9 | 1 (gate) | No retry passes: accept a lost session in shadow and design recovery at cutover. | Cutover would then change the trigger and the job keys. Operator chose D-13. | locked |
+| R-10 | 1 (gate) | One result row per user, strategy, symbol and bar, with the fingerprint as an attribute. | An edit stays pending until the next bar and feature 5 would overwrite immutable rows. Operator chose D-14. | locked |
+| R-11 | 1 (gate) | Evaluate with the current fundamentals snapshot and current sector, like the live loop. | Spends vendor quota or marks the whole universe warm, and a late job sees later data. Operator chose D-15. | locked |
+| R-12 | 1 (gate) | One evaluation job per user and symbol. | About ten times the bar reads and jobs at the ceiling and no reuse of built-ins across users. Operator chose D-16. | locked |
 
 ## Objections
 
@@ -50,12 +58,12 @@
 |---|---|---|---|---|
 | O-1 | 1 | Silent degradation becomes permanent. The live loop's loaders swallow outages (benchmark bars, point-in-time fundamentals, the snapshot, `declared_formula_fundamentals`: `live_loop.py:671-673`, `:694-697`, `:717-720`; `evaluator.py:709-715`); reused in a write-once job they commit a wrong decision and possibly a wrong outbox row. The job needs strict loaders that defer on an outage and keep hold semantics only for absence, as new functions so the live loop does not change. | yes | open |
 | O-2 | 1 | Nothing re-runs a session after an outage: deferral ends as succeeded with rows absent after about 90 s of attempts, and a bars error ends dead; the job key is then spent. After cutover that is a silently unevaluated session. FR-2 also says a failed strategy's result records the failure. Needs retry passes or an explicit ruling. | yes | open |
-| O-3 | 1 | The current fundamentals snapshot is read per strategy per pair for the whole universe: on the `vendor` source a miss spends vendor quota, on `edgar` it marks the symbol warm (`marketdata_service.go:1843-1851`, `:2144-2146`, `:681`). Point-in-time inputs exist (`evaluator.py:772-774`; `classification_service.go:129`). | yes | open |
+| O-3 | 1 | The current fundamentals snapshot is read per strategy per pair for the whole universe: on the `vendor` source a miss spends vendor quota, on `edgar` it marks the symbol warm (`marketdata_service.go:1843-1851`, `:2144-2146`, `:681`). Point-in-time inputs exist (`evaluator.py:772-774`; `classification_service.go:129`). | yes | closed @ round 1 gate (D-15) |
 | O-4 | 1 | Unreadable formula: with a sink both NOT_FOUND and PERMISSION_DENIED skip the component, while the live loop skips on NOT_FOUND and errors the pair on PERMISSION_DENIED (`evaluator.py:282-290`). A whole-strategy failure row for NOT_FOUND drops decisions the live loop still makes. | no | open |
 | O-5 | 1 | Parity date test: daily bars are stamped at or near New York midnight and `SessionDate` adds 6 hours (`marketsession.go:20-25`); a plain New York date cast misdates some. A cooldown stamp from a later session must count as not comparable. | no | open |
 | O-6 | 1 | The parity signal cascades: one intraday live entry leaves the live loop in position for weeks, and every restart re-seeds live state by replay (`live_loop.py:809-821`, `:860-866`). Raw mismatch counts are not cutover evidence; the report must separate state-aligned pairs from already-diverged ones and say what it can prove. | no | open |
 | O-7 | 1 | Readiness parity: legacy windows end at request time, so a legacy row computed after the next New York midnight uses different bars; long-memory indicators then differ far beyond 1e-9 (`servicer.py:4138`). | no | open |
-| O-8 | 1 | Result key: taking the fingerprint out of the key changes FR-3, leaves an edited strategy pending until the next bar, and makes program feature 5 overwrite immutable rows. | no | open |
+| O-8 | 1 | Result key: taking the fingerprint out of the key changes FR-3, leaves an edited strategy pending until the next bar, and makes program feature 5 overwrite immutable rows. | no | closed @ round 1 gate (D-14) |
 | O-9 | 1 | Indicators load: sandbox spawns dominate job time and are missing from the drain estimate; a 30 s client deadline on `ExecuteFormula` is consumed by queueing and produces sandbox timeouts of our own making (`services/xstockstrat-indicators/app/handlers/servicer.py:320-328`, `:351-360`). | no | open |
 | O-10 | 1 | Slots: evaluation jobs hold worker slots while waiting on an indicators limiter and tie with held data jobs; a long drain can cut the next session's data-stage passes. | no | open |
 | O-11 | 1 | Spec and scenario gaps: `@AC-16`, `@AC-17` contradict D-1; FR-2 failure row vs deferred-absent; FR-1 run id; `@AC-26` ratio formula; `@AC-20` end time; `@AC-23` unit. | no | open |

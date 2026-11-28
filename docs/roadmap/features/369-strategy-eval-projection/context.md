@@ -111,3 +111,14 @@
   the whole universe). No Floor breach, no register violation, no C-16 regression under `legacy`.
 - Needs the operator: recovery after an outage (O-2), the result key (O-8, FR-3), point-in-time vs
   current fundamentals and sector (O-3, FR-5), the job grain (FR-1).
+
+## Session 2026-11-28T16:00Z — sdd-design gate after round 1
+
+- **OPERATOR DECISION (outage): "Retry passes, like 368"** — D-13. Rejected: accept a lost session (R-9).
+- **OPERATOR DECISION (result key): "Keep the fingerprint in the key"** — D-14. Rejected: one row
+  per pair per bar (R-10).
+- **OPERATOR DECISION (fundamentals inputs): "Point-in-time only"** — D-15. Rejected: the current
+  snapshot (R-11).
+- **OPERATOR DECISION (job grain): "Per symbol"** — D-16. Amends FR-1. Rejected: per user and
+  symbol (R-12).
+- Open for round 2: O-1, O-2 (mechanism for D-13), O-4 to O-7, O-9 to O-18.
