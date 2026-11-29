@@ -845,7 +845,7 @@ None), Proto Contract Changes (decided), Config Key Changes (the delay key), Dat
 
 - `C-03` / PLAT-4 — honored by: every outbound call carries the owner's identity or the system-read identity plus a fresh trace id (§16, D-18); the header-guard test gains the snapshot path.
 - `C-04` — honored by: no new closed-set string in proto; the new fields are a bool, a repeated `Bar` and timestamps; the session date is a string by the `common.proto` precedent (D-4).
-- `C-05` — honored by: two new keys in namespace `analysis`, stored namespace-relative, seeded by config `062`; the changed default on `marketdata` / `fundamentals.snapshot_source` updates `default_value` only (D-6, D-27).
+- `C-05` — honored by: two new keys in namespace `analysis`, stored namespace-relative, seeded by config `062`; the changed default on `marketdata` / `fundamentals.snapshot_source` updates `default_value` and the description, guarded on the exact old text (D-6, D-27; operator decision 2026-11-29, §13).
 - `C-07` — honored by: analysis `032` and config `062`, each the next number, up and down pairs; numbers re-derived at execute time.
 - `C-08` / `P-06` — honored by: the test strategy of §22 pairs every service change with tests, red before green.
 - `C-09` — honored by: additive proto only (`GetLastClosedSession`, `return_bars`, `bars`); `buf lint`, `buf breaking`, `./scripts/buf-gen.sh`.
@@ -875,7 +875,7 @@ None), Proto Contract Changes (decided), Config Key Changes (the delay key), Dat
 - PRESERVE `@AC-14 @AC-16 @AC-17 @feature-367` kill-switch scenarios — not regressed by: `worker_enabled=false` skips the ensures; `data_stage_enabled` only gates creation (D-17).
 - PRESERVE `@FR-2 @regression @feature-367` boot tasks through `spawn`, `@FR-8 @regression @feature-367` `host.provider` — not regressed by: no new boot task; new instruments use the existing wrappers.
 - EXTEND `@FR-9 @regression @feature-367` pipeline keys seeded (`services/xstockstrat-config/acceptance/pipeline-job-graph.feature`) — new case added: `pipeline.data_stage_enabled`, `pipeline.data_stage_delay_minutes`.
-- EXTEND `@AC-14 @feature-295`; PRESERVE `@AC-24 @AC-29 @feature-295` (`services/xstockstrat-config/acceptance/fix-config-keys-drift.feature`) — not regressed by: `062` changes `default_value` only and leaves every stored value.
+- EXTEND `@AC-14 @feature-295`; PRESERVE `@AC-24 @AC-29 @feature-295` (`services/xstockstrat-config/acceptance/fix-config-keys-drift.feature`) — not regressed by: `062` changes `default_value` and the description only and leaves every stored value.
 - CHANGE `@AC-1 @AC-2 @AC-3 @AC-5 @AC-6 @AC-9 @feature-255`, `@AC-2 @AC-4 @feature-340`, `@AC-1 @AC-2 @AC-5 @AC-7 @feature-254` (marketdata suites) — altered: an explicit Given `snapshot_source is "vendor"`, outcomes unchanged; signed off by user @ 2026-11-28T06:40Z (context.md, D-15).
 - PRESERVE `@AC-4 @AC-10 @feature-255`, `@AC-4 @AC-10 @feature-231`, `@AC-7 @feature-215`, `@AC-6 @AC-7 @feature-211` — not regressed by: they set the source explicitly; the stage calls no snapshot RPC (D-23).
 - PRESERVE `@AC-1 @AC-2 @AC-3 @AC-4 @feature-364`, `@AC-7 @AC-15 @feature-343`, `@AC-2 @AC-3 @feature-261` (ingest suites) — not regressed by: ingest is not in the bar path (D-30); no grant or envelope changes (R-6, R-7).

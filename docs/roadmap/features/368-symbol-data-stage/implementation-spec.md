@@ -27,13 +27,13 @@ design, the files, the symbols and the scenarios are those of revision 1 (30 ste
 |---|---|
 | Ten `service` steps preceded their `test` step with no `**Lands with**` (P-06, C-08) | Every `service`/`test` pair is an atomic unit, and in every pair cut by this revision the `test` step is numbered first (S-13) |
 | Old Steps 22 and 23 too large; old Step 18 mixed four responsibilities (C-18) | Old 18+19 became three pairs (Steps 18-23); old 22+23 became four pairs (Steps 26-33) along two seams that need no database (S-14, S-15) |
-| Old Step 7 `**Files**` omitted the sibling marketdata test files (F-08) | Checked: none of the four can reach `snapshotSource()`; Step 7 states the evidence and a stop rule |
+| Old Step 8 `**Files**` omitted the sibling marketdata test files (F-08) | Checked: none of the four can reach `snapshotSource()`; Step 7 states the evidence and a stop rule |
 | Old Step 2 `**Files**` listed directories | Step 2 lists the twelve generated files |
 | `GOWORK=off` sat on a variable assignment | `GOWORK=off` is on every `go` command (Steps 3, 5, 7) |
 | `DataStageEnsure` defaults unstated; four positional arguments | Step 37 states `now=_utc_now` and `monotonic=time.monotonic`; Step 39 relies on them (S-16) |
 | The header-guard test drove only the universe handler | Step 38 also holds the data job and the finality job to a marketdata rule (S-17) |
 | `docs/patterns/inter-service-mtls.md` not updated | Step 40 adds the grant line |
-| Steps 10 and 11 need a database and `pnpm install` | Stated under Step Dependencies (environment) |
+| Old Steps 10 and 12 need a database and `pnpm install` | Stated under Step Dependencies (environment) |
 
 Old step number → new step number(s):
 
@@ -354,7 +354,7 @@ Not decided by this spec. Each has a default that follows design.md as written.
   (fixtures), 19 and 26 (the stub fixture).
 - **Steps 36+37 land together.** Trigger: Step 36 [test] imports `app.engine.data_stage_ensure`
   and passes `ensures=` to `JobGraphWorker`; Step 37 [service] creates both. Requires Steps 1-2
-  (generated `GetLastClosedSession`), 11, 13, 18 (fixtures) and 19.
+  (generated `GetLastClosedSession`), 12, 13, 18 (fixtures) and 19.
 - **Steps 38+39 land together.** Trigger: Step 38 [test] calls `build_registry` with the three
   stub keywords, which Step 39 [service] adds. Requires Steps 23, 33, 35 and 37.
 - Step 40 [docs] requires Steps 4, 6, 33, 35, 37 and 39.
@@ -509,7 +509,7 @@ cd services/xstockstrat-analysis && PYTHONPATH=../../packages/proto/gen/python u
 
 **Codebase Evidence**:
 - Existing calendar tests: `TestIsTradingDay_ClosuresAndJuneteenth` and `TestPrevTradingDay_SkipsCarterClosure` (`packages/proto/marketsession/marketsession_test.go:8`, `:38`).
-- CI does not run `go test` in `packages/proto` (`packages/proto/CLAUDE.md`); `Close` is exercised in CI through the DST and January/July rows of `last_closed_session_test.go` (21:00Z, 20:00Z); item 3 is the local unit check of the exported helper.
+- CI does not run `go test` in `packages/proto` (`packages/proto/CLAUDE.md`); `Close` is exercised in CI through the `@AC-37` row (21:00Z), the 2026-11-02 row (21:00Z) and the 2026-03-09 DST row (20:00Z) of `last_closed_session_test.go`; item 3 is the local unit check of the exported helper.
 - Adapter test shape: `TestSyncWatchlistDelistings_AdapterMapsPermissionDenied` (`internal/handler/marketdata_handler_test.go:164`).
 - Thanksgiving 2026 is Thursday 2026-11-26; holidays are computed by rule (`marketsession.go:95`). 2026-11-27 is a Friday and a half day, which the package does not model (`marketsession.go:1-2`).
 - New logic is in excluded packages (`service/`, `handler/`) — no coverage threshold applies to it; the table test is the verification. A `test` step is still required.
@@ -744,7 +744,8 @@ GOWORK=off golangci-lint run --modules-download-mode=mod
 **Covers**: `AC-13`, `AC-14`, `AC-21` (the serving half)
 
 **Instructions**:
-1. Write the three new tests first and see `@AC-13` fail against the pre-Step-8 tree:
+1. Write the new tests first (the three scenario tests and the direct `snapshotSource()` table) and
+   see `@AC-13` fail against the pre-Step-8 tree:
    - `@AC-13`: a config with no `fundamentals.snapshot_source` and a stored EDGAR period for
      `AAPL` (through `edgarSnapshotSvc`) serves a snapshot whose source is `edgar` (RED);
    - `@AC-14`: `snapshot_source` `edgar`, no producible EDGAR snapshot for `TSM`, a vendor
@@ -772,7 +773,7 @@ cd services/xstockstrat-marketdata
 GOWORK=off go test ./internal/service/ -count=1
 COVERPKGS=$(GOWORK=off go list ./... | grep -Ev '/(cmd|handler|repository|telemetry|service)(/|$)' | tr '\n' ',' | sed 's/,$//') && GOWORK=off go test ./... -race -count=1 -coverprofile=coverage.out -covermode=atomic -coverpkg="${COVERPKGS}" && GOWORK=off go tool cover -func=coverage.out | grep "^total:"   # confirm ≥ 40%
 GOWORK=off golangci-lint run --modules-download-mode=mod
-grep -n "snapshotSourceVendor" internal/service/marketdata_service.go   # the constant and the vendor case only; no default
+grep -n 'GetString("fundamentals.snapshot_source"' internal/service/marketdata_service.go   # the default argument is snapshotSourceEdgar
 ```
 
 ---
@@ -858,7 +859,8 @@ grep -n "snapshotSourceVendor" internal/service/marketdata_service.go   # the co
 
 **Verification**:
 ```bash
-grep -n "fundamentals.snapshot_source" services/xstockstrat-marketdata/CLAUDE.md docs/patterns/config-governance.md | grep -c "edgar"   # ≥ 2
+grep -c '^| `fundamentals.snapshot_source` | string | `edgar` |' services/xstockstrat-marketdata/CLAUDE.md   # 1
+grep -c 'snapshot_source` (string, `edgar`)' docs/patterns/config-governance.md   # 1
 awk -F'\t' 'NR==139 {print NF, $2, $5, ($6 ~ /fail-safe to edgar/)}' scripts/config-heal/catalog.tsv   # 10 marketdata.fundamentals.snapshot_source edgar 1
 grep -c 'snapshot_source" is "vendor"' services/xstockstrat-marketdata/acceptance/fix-marketdata-fundamentals-cache.feature services/xstockstrat-marketdata/acceptance/fix-fundamentals-roe-unit.feature services/xstockstrat-marketdata/acceptance/fix-marketdata-secret-exposure.feature   # 8, 2, 4
 node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring.mjs --doc-check && python3 scripts/check-context-map.py
@@ -1681,7 +1683,7 @@ grep -n "RETENTION_BATCH\|RETENTION_SELF_STOP_S" app/jobs/data_stage.py
 
 **TDD**: `red-green required`
 
-**Covers**: `AC-4, AC-5, AC-30` (a data job exists), `AC-34`
+**Covers**: `AC-4, AC-5, AC-30` (a data job exists), `AC-34`, `AC-67` (a data job exists)
 
 **Instructions**:
 `tests/test_data_stage_shard.py` (`real_pg`). Cases call the shard handler directly with a
@@ -2263,6 +2265,7 @@ grep -n "from tests.conftest" tests/test_data_stage_symbol.py   # C-13: doubles 
 **Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
 
 **Codebase Evidence**:
+- `Succeeded`, `PermanentJobError` (`app/engine/job_graph.py:81-96`; Step 19 evidence).
 - `fetch_bars`, `BarFetch` (Step 27); `check_fundamentals` (Step 29); `parse_stage_epoch`, `stage_run_id` (Step 19); `is_long_hole` (Step 25); telemetry helpers (Step 17); tables (Step 13).
 - `SYSTEM_READ_META` (Step 15, `app/identity.py`); one fresh `x-trace-id` per attempt (D-18), as `("x-trace-id", uuid.uuid4().hex)` at `app/handlers/servicer.py:3847`.
 - `job.db(budget)` and its 2 × budget worst case (`app/engine/job_graph.py:303-365`; design § 19); worst-case attempt 500 s against `ATTEMPT_DEADLINE_S = 900.0` (`job_graph.py:32`; design § 6).
@@ -2397,6 +2400,7 @@ grep -n "from tests.conftest" tests/test_data_stage_symbol.py   # C-13: doubles 
 **Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
 
 **Codebase Evidence**:
+- `Succeeded`, `PermanentJobError` (`app/engine/job_graph.py:81-96`; Step 19 evidence).
 - The handler and its first block (Step 31); `fetch_bars`, `BarFetch`, `SymbolFetchFailed` (Step 27); `read_fundamentals` (Step 29); `FETCH_ATTEMPTS_PER_PASS`, `PASSES` (Steps 25, 19); `record_data_stage_fetch_deferred` (Step 17).
 - gRPC error code access: `_rpc_code(e)` at `app/handlers/servicer.py:7097-7098` (`e.code() if isinstance(e, grpc.RpcError) and hasattr(e, "code") else None`).
 - `attempts` is 1 on the first attempt (`app/repositories/pipeline_jobs.py:35`); an exception that is not a `PermanentJobError` is retried by the job graph and ends `dead` after `max_attempts` (durable `@AC-5 @AC-7 @feature-367`).
@@ -2523,6 +2527,7 @@ grep -n "from tests.conftest" tests/test_data_stage_finality.py   # C-13: double
 **Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
 
 **Codebase Evidence**:
+- `Succeeded`, `PermanentJobError` (`app/engine/job_graph.py:81-96`; Step 19 evidence).
 - Captured columns: `analysis.symbol_bar (open, high, low, close, volume)`, all set or all NULL (Step 13; design § 11).
 - The sample query and the result table are design.md § 9.4; the classifier is § 9.5 (D-60); the job is § 9.6 (D-59, D-63).
 - Both values reach analysis through the same path with no rounding in marketdata (`services/xstockstrat-marketdata/internal/alpaca/client.go:450-459`).
@@ -2680,6 +2685,7 @@ grep -n "class FakeDataStageRuns\|async def list_by_run" tests/conftest.py   # C
 **Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
 
 **Codebase Evidence**:
+- `Lane.WATCHLIST = 10`, `Lane.HELD = 20` (`app/engine/job_graph.py:56-58`).
 - `app/engine/data_stage_ensure.py`: **Not found** — created by this step.
 - `JobGraphWorker.__init__(self, repo, service_pool, settings, registry, *, monotonic, utc_today, rand)` at `app/engine/job_graph.py:370-397`.
 - `maintenance_tick` at `:715-728`: `if enabled(): await self._guarded("ensure", self._ensure_prune)` at `:724-725`; `_guarded(step, fn)` at `:730-735` logs and swallows an `Exception`; `_ensure_prune` at `:753-764` (the per-day marker shape to follow).

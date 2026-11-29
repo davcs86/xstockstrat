@@ -378,7 +378,7 @@ The newest bar wins. Within it, the current definition wins. An edited strategy 
 
 **When a row can still arrive.** All four conditions must hold. The check costs one query, run only when some pair has no row.
 1. The strategy row is `active`.
-2. S* = the newest session with a `data_stage_users` row for the caller with `snapshotted`, and S* ≥ `(now() AT TIME ZONE 'America/New_York')::date − 7`.
+2. S* = the newest session with a `data_stage_users` row for the caller with `snapshotted`, and S* ≥ the New York date of the request time − 7 (computed by the servicer from the request time and passed to the query, so the read is testable and does not depend on the database clock).
 3. The symbol is in the caller's or the system's `data_stage_universe` rows for S*.
 4. The evaluation run for S* is absent or not done, and `evaluation_symbols(S*, symbol)` is absent or not complete.
 
@@ -401,12 +401,11 @@ A pair that can never get a row (a symbol with no bar record, or a data stage th
 - **Bounds:** `job.db(30)` page reads of ≤ 5,000 rows, one watchlist drain per owner through 368's `universe_reads.py`, and a stop at 300 s (`truncated=true`).
 
 **Transitions.**
-- **Candidates:** canonical success rows for S, with `inputs_differ` false, whose strategy is `active AND live_enabled` (`strategies.py:19`).
+- **Candidates:** canonical success rows for S, with `inputs_differ` false, whose strategy is `active AND live_enabled` (`strategies.py:19`). A success row whose strategy is not `live_enabled` is counted as `new_only`: the live loop never evaluates it (FR-9).
 - **Live coverage,** from the snapshot plus the rules:
   - allowlist strategy → sym ∈ allowlist − denied, or held ∩ denied;
   - otherwise held, or `signal_eligible` and sym ∈ snapshot, or sym ∈ watchlist now.
-  - Undecidable cases are `not_comparable{membership}`: non-allowlist, not signal-eligible, not held, in the snapshot and not in the current watchlist; or in the current watchlist but absent from the snapshot.
-  - The blend strategy → `new_only` (D-12). A failed drain → `not_comparable{drain}`.
+  - Undecidable cases are `not_comparable{membership}`: non-allowlist, not signal-eligible, not held, in the snapshot and not in the current watchlist; or in the current watchlist but absent from the snapshot.  - The blend strategy → `new_only` (D-12). A candidate pair that none of the coverage rules above covers → `new_only`. A failed drain → `not_comparable{drain}`.
 - **Live stamps.** A stamp's session is `((stamp + interval '6 hours') AT TIME ZONE 'America/New_York')::date` (`packages/proto/marketsession/marketsession.go:20-25`). A stamp dated after S, or an entry and an exit both dated S → `not_comparable{stamp}`.
 - **States.**
   - `live_after = last_entry_at IS NOT NULL AND (last_exit_at IS NULL OR last_entry_at > last_exit_at)`.

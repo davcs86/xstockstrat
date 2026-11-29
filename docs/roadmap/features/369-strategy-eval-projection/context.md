@@ -328,3 +328,20 @@ _(Time from the system clock; the earlier entries of this date carry later label
   - Steps 25+26 also require Step 19; Step 37 names the four extra pinned helper imports — [x]
 - Environmental, not fixable in the spec: `buf` absent in the spec session; the Steps 5+6+7 unit
   needs `pnpm install` and a stored-set route; the hosts' sandbox figures do not exist yet.
+
+## Session 2026-11-29T17:00Z — impl-spec review loop, round 3 (advisory) and fixes
+
+- Round 3 read Steps 8–15 and 25–36 line by line: 0 failures, no Floor breach, 14 text-level
+  findings, all applied — [x]: a contradiction left in Step 24 by the round-2 edit; two stale
+  368 step numbers in Step 7; an index-count check in Step 8; the job-repo double must not record
+  `dead_tuple_ratio` (it would break an existing worker test); the strategies test needs a
+  `created_at` column; `seed_session` seeds the evaluation run row; Steps 22 and 26 do not import
+  `UNIVERSE_SQL`; the `created_at = done_at` boundary; the retention loop shape; four ensure test
+  gaps and the lanes in Step 32; the readiness detail bound with numbers; the read path's clock
+  seam, New York date boundary, `benchmark` exclusion test and jsonb decoding.
+- Two design clarifications made with these fixes (design.md §6, §7), recorded for the operator:
+  - the PENDING rule's 7 days are measured from the New York date of the request time, computed by
+    the servicer and passed to the query (was: the database clock), so the read path is testable;
+  - a success row of a strategy that is not `live_enabled`, and a candidate pair no live coverage
+    rule covers, count as `new_only` in the parity report (FR-9: pairs only the new path covers
+    are reported separately). The design text named only the blend strategy.

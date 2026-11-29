@@ -450,3 +450,19 @@
   against `origin/main-dev`.
 - Noted, not changed: product-spec.md does not mention the description rewrite (design.md §13
   does); FR-7 is unaffected because no stored value changes.
+
+## Session 2026-11-29T17:00Z — impl-spec review loop, round 2 (advisory) and fixes
+
+- Round 2: 0 failures, no Floor breach; the renumber, the Step 10 rewrite, the benchmark cases and
+  the `buf` form were confirmed. Text findings, all applied — [x]: a stale step number in the
+  Steps 36+37 dependency line; Step 22's Covers line gains `AC-67`; the Step 3 CI note names the
+  real table rows; Step 7's last grep and "three new tests" wording; Step 9's grep could not go
+  red and now checks the exact `edgar` cells; evidence bullets for `Lane`, `Succeeded` and
+  `PermanentJobError` in Steps 31, 33, 35, 37; design.md §§ on config `062` say "`default_value`
+  and the description".
+- The revision table keeps `7, 8, 9 → 8, 7, 9` and `10, 11, 12 → 10, 12, 11`: revision 1 had the
+  service step first in both units. Two revision-finding rows the renumber script had altered
+  were restored to revision-1 numbers and marked "Old".
+- Inherent, not open warnings: more than five files in Steps 2, 9, 10 and 40 (S-12, S-19); `buf`,
+  `pnpm install` and a database or CI artifact at execute; the feature branch is created at
+  execute; `buf breaking --against "../../.git#…"` needs a normal checkout, not a linked worktree.
