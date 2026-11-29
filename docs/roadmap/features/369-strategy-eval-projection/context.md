@@ -122,3 +122,14 @@
 - **OPERATOR DECISION (job grain): "Per symbol"** — D-16. Amends FR-1. Rejected: per user and
   symbol (R-12).
 - Open for round 2: O-1, O-2 (mechanism for D-13), O-4 to O-7, O-9 to O-18.
+
+## Session 2026-11-29T00:30Z — sdd-design round 2
+
+- Round 2 run on the consolidated design (lenses: run state machine, concurrent writers and
+  snapshots, test reachability, numeric sweep). Adversary verdict: approvable with text fixes once
+  the operator rules on three points. Register: +9 decisions (D-17 to D-25), 13 objections closed,
+  3 raised (O-19 to O-21), 2 petitions pending the operator (P-1 on D-8, P-2 on D-10). No Floor
+  breach; no C-16 regression under `legacy`.
+- Open: O-2/O-19 (explicit `deferred` row when the last-pass job never ran), O-9/O-20 (capacity and
+  sandbox share), O-11 (scenario text), O-21 (edited strategy under the projection source).
+- Also for the operator: a `stored_only` flag on marketdata `GetSectorAsOf` (proposer's fork).
