@@ -173,3 +173,4 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Deviations: none
 - `node scripts/check-config-wiring.mjs --final` → exit 0 (only pre-existing `REPORTED:` readers-disagree lines for `marketdata/fundamentals.provider` and `platform/trading_state`, unrelated to this feature).
 - Status: in-progress → code-completed.
+- Feature-end checkpoint (owner: proceed). C-16 promotion: `@AC-1` (Outline) and `@AC-2` appended to `docs/sdd/business-rules/platform.feature` right after `@AC-71 @feature-345`, tagged `@feature-372`; `scripts/tests/test_check_otel_produced_signals.py` (the one reader of that file) `82 passed`. Merge-order: no entry. Defect reports (2.6): none from other features; this feature's own report stays `triaged` → resolved by `/sdd-archiver` at `launched`.
