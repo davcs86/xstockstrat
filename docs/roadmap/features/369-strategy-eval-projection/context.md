@@ -313,3 +313,18 @@ _(Time from the system clock; the earlier entries of this date carry later label
   recorded sandbox figures. design.md §14: "seven kinds".
 - Remaining item that is environmental, not a spec defect: the Steps 5+6+7 unit needs a database
   or CI artifact for the stored set and `pnpm install` — [ ] unaddressed (environment at execute).
+
+## Session 2026-11-29T16:00Z — impl-spec review loop, round 2 (advisory) and fixes
+
+- Round 2 on the edited spec: the renumber, the universe predicate, the line references and the
+  three-module split were confirmed. One failure and nine warnings, all spec text edits, all
+  applied:
+  - Step 39's Verification included a grep for sandbox figures that cannot exist at that commit
+    (F-05); the check is now a launch gate outside the step's gate — [x]
+  - four stale references after the renumber and the module split (Steps 17+18 dependency line,
+    S-16, "Steps 6 and 8 re-derive", the D-34 open-risk line) — [x]
+  - Step 1 `buf breaking` uses `#branch=origin/main-dev`, the form CI uses for a pull request — [x]
+  - Step 22 names its own constants comment; Step 24 writes the two SQL intervals as literals — [x]
+  - Steps 25+26 also require Step 19; Step 37 names the four extra pinned helper imports — [x]
+- Environmental, not fixable in the spec: `buf` absent in the spec session; the Steps 5+6+7 unit
+  needs `pnpm install` and a stored-set route; the hosts' sandbox figures do not exist yet.

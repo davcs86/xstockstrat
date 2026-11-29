@@ -271,7 +271,7 @@ S-6 and S-8 differ from a sentence of design.md; each states why.
   - A `get_str` read must be classified in `tests/test_config_read_classification.py` or
     `test_rule2_key_sets_match_classification` (`:211`) fails.
   - `buf` is not installed in this sandbox (Steps 1-2: `docs/runbooks/codegen-toolchain-host-setup.md`);
-    `services/xstockstrat-config/node_modules` is absent (Step 5).
+    `services/xstockstrat-config/node_modules` is absent (Step 6; Step 5's gate runs it).
 
 ## Open points for the operator
 
@@ -282,19 +282,18 @@ Not decided by this spec. Each has a default that follows design.md as written.
   launch gate, not a code step: before the integration PR merges, the operator records in
   `context.md`, per host, the p50 and p95 of `indicators.sandbox.duration` and
   `indicators.sandbox.queue_wait` (`services/xstockstrat-indicators/app/telemetry.py:402-407`) over
-  a sample of at least 50 formula runs. Step 39 documents the procedure and its Verification checks
-  that both hosts' figures are recorded.
+  a sample of at least 50 formula runs. Step 39 documents the procedure and names the check (a grep count of 2 in `context.md`) that is
+  run before the integration PR merges; it is not part of Step 39's gate.
 - **O-2. `feature/strategy-eval-projection` does not exist on `origin`.** `/sdd-execute` creates
   it from `main-dev` after feature 368 has merged, before Step 1. The proto verification compares
-  against `origin/main-dev` (the dev trunk the Proto Reviewer line names), which always exists.
+  against `origin/main-dev` (the form CI uses for a pull request), which always exists.
 - **O-3. S-4, S-5, S-6 and S-8. Resolved 2026-11-29:** the advisory impl-spec review assessed each
   as sound. Each replaces a sentence of the approved design with a form the code allows; none
   changes behaviour the design specifies.
 
 ## Step Dependencies
 
-- **Feature 368 is a hard prerequisite** (`docs/roadmap/features/merge-order.md:131`). Steps 5-8
-  re-derive the two migration numbers after it merges. Steps 11, 15-38 use its symbols: the worker's
+- **Feature 368 is a hard prerequisite** (`docs/roadmap/features/merge-order.md:131`). Steps 6 and 8 re-derive the two migration numbers after it merges. Steps 11, 15-38 use its symbols: the worker's
   `ensures=` keyword and `DataStageEnsure` (368 Steps 37, 39), `SYSTEM_READ_META` and
   `app/engine/universe_reads.py` (368 Step 15), the label keys `KEY_STATE`, `KEY_REASON`,
   `KEY_RESULT` (368 Step 17), `GLOBAL_SUBJECT`, `data_stage_pg`, `StageJob` (368 Steps 18-19),
@@ -328,8 +327,7 @@ Not decided by this spec. Each has a default that follows design.md as written.
   provides. Requires Steps 11-12.
 - **Steps 15+16 land together.** Trigger: Step 15 [test] imports `app.jobs.evaluation`, which Step
   16 [service] creates. Requires Steps 7, 8 and 14.
-- **Steps 17+18 land together.** Trigger: Step 17 [test] imports `app.jobs.evaluation_symbol`,
-  which Step 18 [service] creates. Requires Steps 1-2 (generated `stored_only`) and 14.
+- **Steps 17+18 land together.** Trigger: Step 17 [test] imports `app.jobs.evaluation_inputs`, which Step 18 [service] creates. Requires Steps 1-2 (generated `stored_only`) and 14.
 - **Steps 19+20 land together.** Trigger: Step 19 [test] calls `evaluate_strategy` and
   `fold_state`, which Step 20 [service] creates. Requires Steps 10 and 18.
 - **Steps 21+22 land together.** Trigger: Step 21 [test] calls `make_symbol_handler`, which Step 22
@@ -341,7 +339,8 @@ Not decided by this spec. Each has a default that follows design.md as written.
   between them and the feature is not enabled with only Step 22 applied.
 - **Steps 25+26, 27+28, 29+30 land together** (each pair). Trigger: the test step calls
   `make_close_handler`, `make_dispatch_handler` or `make_retention_handler`, which the service step
-  creates. Each requires Steps 8, 14, 15 (fixtures) and 16.
+  creates. Each requires Steps 8, 14, 15 (fixtures) and 16; Steps 25+26 also require Step 19
+  (`eval_strategy_row`).
 - **Steps 31+32 land together.** Trigger: Step 31 [test] imports
   `app.engine.evaluation_ensure`, which Step 32 [service] creates. Requires Steps 7, 8, 12, 14, 15
   (fixtures) and 16.
@@ -370,8 +369,7 @@ Not decided by this spec. Each has a default that follows design.md as written.
     never closed: Steps 31 and 33 (the WARN lines), Step 39.
   - The documented differences under `projection`: Step 6 (the key's description), Step 39.
   - Rule-implied positions and replay semantics (D-7): Step 39 (the seam for program feature 4).
-  - Benchmark coverage for a benchmark added after the snapshot (D-34): Step 17 (`deferred` after
-    pass 3), Step 39.
+  - Benchmark coverage for a benchmark added after the snapshot (D-34): Step 18 (the benchmark staleness check), Step 23 (`deferred` rows after pass 3), Step 39.
   - A session whose data stage is late or never done: Step 31 (the WARN lines), Step 39.
   - Growth of kept rows: Step 29, Step 39.
 - **Durable-suite promotion (C-16)** runs in the `/sdd-execute` integration PR, not in a step. It
@@ -426,7 +424,7 @@ Not decided by this spec. Each has a default that follows design.md as written.
 
 **Verification**:
 ```bash
-cd packages/proto && buf lint && buf breaking --against "../../.git#ref=origin/main-dev,subdir=packages/proto"
+cd packages/proto && buf lint && buf breaking --against "../../.git#branch=origin/main-dev,subdir=packages/proto"
 ```
 Then Step 2's gate (the unit commits once).
 
@@ -1705,7 +1703,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --final
 **Instructions**:
 1. `make_symbol_handler(settings, *, marketdata, indicators, cfg, monotonic=time.monotonic)`
    returning `async def handler(job)`. A module-level `BenchmarkBars` instance is shared by the
-   handlers of a process. Constants added under the comment of Step 18: `SYMBOL_DB_BUDGET_S = 10`.
+   handlers of a process. Constants of this module under one comment citing design § 10: `SYMBOL_DB_BUDGET_S = 10`.
 2. **Step 0.** `S, p = parse_eval_epoch(job.epoch)`. One `trace = uuid.uuid4().hex` per attempt;
    `md_meta = [*SYSTEM_READ_META, ("x-trace-id", trace)]`.
 3. **Step 1, one `job.db(SYMBOL_DB_BUDGET_S)`,** the reads of design § 3 step 1 (a) to (f): the run
@@ -1842,8 +1840,10 @@ ruff check . && ruff format --check .
 **Covers**: —
 
 **Instructions**:
-1. Constants, under the same comment: `PASS_BUDGET_MINUTES = 60`, `EVAL_ATTEMPTS_PER_PASS = 2`,
+1. Constants, under the same comment: `EVAL_ATTEMPTS_PER_PASS = 2`,
    `WORK_BUDGET_S = 600`, and the SQL interval `3 hours` of the data-stage yield.
+   The two SQL intervals are written as the literals `interval '60 minutes'` and `interval '3
+   hours'` (no constant, so the grep in this step's Verification matches).
 2. **Start.** Switch off → `record_evaluation_symbol("disabled")`, `Succeeded()`, before any read.
 3. **In the step-1 block,** also read `now() − pass_created_at > interval '60 minutes' AS
    over_budget` (database time) and whether some data-stage run has `done_at IS NULL AND
@@ -2675,8 +2675,9 @@ grep -c "_read_source()" app/handlers/servicer.py   # 2 call sites (plus the def
    `_evidence_fingerprint`, `_fetch_historical_fundamentals_paged`, `_row_to_strategy_definition`,
    `default_cooldown_days`, `blend_strategy_id`; from `app.engine.live_loop` `_apply_transition`,
    `_replay_state`, `strategy_symbols`; from `app.services.evaluator` `_is_transient_formula_error`,
-   `FormulaExecutionError`, `UNREADABLE_FORMULA_CODES`, `trace_rule` (design § 3 "Private helpers
-   imported").
+   `FormulaExecutionError`, `UNREADABLE_FORMULA_CODES`, `trace_rule` (design § 3 "Private helpers imported", plus `_row_to_strategy_definition`,
+   `default_cooldown_days`, `blend_strategy_id` and `strategy_symbols`, which Steps 20, 22 and 34
+   import).
 3. `tests/test_owner_header_guard.py`: two cases that run the symbol job and the parity job with
    recording stubs. Every indicators call and every portfolio call carries exactly one `x-user-id`
    equal to a real owner and no `x-internal-caller`; every marketdata call of the symbol job
@@ -2824,9 +2825,11 @@ python3 scripts/check-otel-produced-signals.py
 grep -n "evaluation.md" services/xstockstrat-analysis/CLAUDE.md services/xstockstrat-analysis/docs/pipeline-jobs.md
 grep -n "stored_only" services/xstockstrat-marketdata/CLAUDE.md
 grep -n "per symbol" docs/roadmap/program-job-graph-analysis-pipeline.md
-# launch gate (O-1): both hosts' sandbox figures are recorded before the integration PR
-grep -c "sandbox measurement — DigitalOcean\|sandbox measurement — homelab" docs/roadmap/features/369-strategy-eval-projection/context.md   # 2
 ```
+
+**Launch gate (O-1), run before the integration PR merges; not part of this step's gate:**
+`grep -c "sandbox measurement — DigitalOcean\|sandbox measurement — homelab" docs/roadmap/features/369-strategy-eval-projection/context.md`
+must print 2.
 
 ---
 

@@ -425,3 +425,28 @@
   design.md §13 edited in place. `value_data` is still never changed (FR-7, `@AC-21` unchanged).
 - Still open: O-2 (`feature/symbol-data-stage` is created by `/sdd-execute`) and the environment
   needs of the Steps 10+11+12 unit.
+
+## Session 2026-11-29T16:00Z — sdd-review impl-spec (advisory), loop round 1 on revision 2 + amendments, and fixes
+
+- Operator instruction: "run the review loop until all warnings are addressed in both features."
+- Result: 0 failures, no Floor risk; warnings, all fixable by spec text edits, all applied to
+  implementation-spec.md in place:
+  - test-first numbering: Steps 7 and 8 swapped (Step 7 is now the test, Step 8 the service) and
+    Steps 11 and 12 swapped (Step 11 the test, Step 12 the accessors); every reference, the
+    coverage table and the revision table updated — [x]
+  - Step 10: five spots stale after the description rewrite, plus two stored-set greps that prove
+    the description guard matched — [x]
+  - Step 9: the `catalog.tsv` description cell also changes — [x]
+  - Step 18: the strategies fixture is dropped and recreated; `@AC-67`, `@AC-68` and `@AC-41`
+    carry concrete values and observable assertions — [x]
+  - Step 19: evidence for the benchmark read; the WARN names the strategy id — [x]
+  - Step 3: note that CI does not run Go tests in `packages/proto` — [x]
+  - Steps 6 and 35: the broker-symmetry check does not apply (data-source reads) — [x]
+  - Steps 2, 9, 10, 40 list more than five files: rationale recorded as S-19 (Step 2 is generator
+    output) — [x] recorded; the count itself is inherent
+  - Steps 1 and 2: `buf breaking` compares against `origin/main-dev` — [x]
+- Environmental at execute: `buf` and `golangci-lint` were not run at spec time; the Steps
+  10+11+12 unit needs `pnpm install` and a stored-set route; migration number `062` is re-checked
+  against `origin/main-dev`.
+- Noted, not changed: product-spec.md does not mention the description rewrite (design.md §13
+  does); FR-7 is unaffected because no stored value changes.
