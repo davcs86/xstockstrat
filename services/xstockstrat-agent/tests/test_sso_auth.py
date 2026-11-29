@@ -206,8 +206,9 @@ async def test_unexpected_exception_is_internal_and_names_the_class(
     with caplog.at_level(logging.ERROR, logger="app.sso_auth"):
         assert (await _auth(oidc_mode, oidc_mode.token())).outcome is Outcome.INTERNAL
     assert rejected == ["internal_error"]
-    errors = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
-    assert len(errors) == 1 and "RuntimeError" in errors[0]
+    records = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(records) == 1 and "RuntimeError" in records[0].getMessage()
+    assert records[0].exc_info is not None and records[0].exc_info[0] is RuntimeError
 
 
 def test_resolve_refusals_mirror_the_vector_file():
@@ -327,6 +328,11 @@ async def test_logs_never_carry_the_token_or_a_claim(oidc_mode, resolve, caplog)
         sso_auth._reset_for_tests()
         await _auth(oidc_mode, token)
         await _auth(oidc_mode, token + "x")
+        from gen.identity.v1 import identity_pb2  # type: ignore
+
+        sso_auth._reset_for_tests()
+        resolve.side_effect = lambda *a, **k: identity_pb2.Role.Name(-1)
+        await _auth(oidc_mode, token)
     assert token not in caplog.text
     assert SENTINEL_EMAIL not in caplog.text
     assert "sso-subject-1" not in caplog.text

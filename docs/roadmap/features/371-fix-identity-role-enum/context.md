@@ -113,3 +113,15 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Deviations: none (own-line fixes: E501 on the new comment and loader; trailing blank line formatted).
 - Review warning cleared: Step 4 fixture names (`mock_grpc`/`mock_stub`) now recorded here → [x].
 
+### Step 6 — test: SSO unexpected-error log carries the traceback, no token/claim [done] (unit 6+7)
+- `tests/test_sso_auth.py`: the class-name test also asserts `exc_info is not None` and `exc_info[0] is RuntimeError` (message unchanged); the no-leak test adds a real `identity_pb2.Role.Name(-1)` raise from inside `_resolve`.
+- TDD red: `test_unexpected_exception_is_internal_and_names_the_class` FAILED — `None = <LogRecord: app.sso_auth … sso_auth.py, 152 …>.exc_info`.
+- Files modified: `services/xstockstrat-agent/tests/test_sso_auth.py`
+- Deviations: none
+
+### Step 7 — service: sso_auth unexpected-error path uses log.exception [done] (unit 6+7)
+- `app/sso_auth.py:152` `log.error` → `log.exception`, message/args/verdict byte-identical.
+- TDD green: `test_sso_auth.py` 44 passed; full `pytest --cov=app --cov-fail-under=40` exit=0, 1041 passed, 89.70 %; ruff check/format clean. Captured log of the no-leak test shows 2 tracebacks (`RuntimeError: boom`, `ValueError: Enum Role has no name defined for value -1`) and the token/email/subject assertions still pass — the guard now covers traceback text (AC-6, FR-4).
+- Files modified: `services/xstockstrat-agent/app/sso_auth.py`
+- Deviations: none
+

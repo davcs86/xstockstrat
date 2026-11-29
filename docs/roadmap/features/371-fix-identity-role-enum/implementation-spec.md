@@ -499,7 +499,7 @@ grep -n "identity_role_unknown" app/client.py              # the _log_once call
 
 ### Step 6 — test: SSO unexpected-error log carries the traceback and no token or claim
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/tests/test_sso_auth.py` — modify
@@ -551,7 +551,7 @@ ruff check . && ruff format --check .
 
 ### Step 7 — service: `sso_auth` unexpected-error path logs with `log.exception`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/app/sso_auth.py` — modify
