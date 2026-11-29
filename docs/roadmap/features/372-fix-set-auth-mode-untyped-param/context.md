@@ -166,3 +166,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - `scripts/tests/test_manage_users_real_pg.py` replays all config up-files into a per-test UTF8 DB and runs the real `SET_AUTH_MODE_SQL` via psycopg with a sentinel-bounded LISTEN drain. RED: `CI=true` → `3 xfailed` (strict, `raises=IndeterminateDatatype`). Without Postgres (`XSTOCKSTRAT_PG_BIN=/nonexistent`, `CI` unset) → `3 skipped` (`local_pg: PostgreSQL did not start …`). Scripts `549 passed, 3 xfailed`; ruff/format/lock clean; ci.yml additive (`6 0`) and parses; acceptance counts all as specified.
 - Files modified: `scripts/tests/test_manage_users_real_pg.py`, `scripts/pyproject.toml`, `.github/workflows/ci.yml`, `docs/patterns/ci-overview.md`, `docs/roadmap/features/372-fix-set-auth-mode-untyped-param/acceptance.feature`
 - Deviations: none
+
+### Step 3 — service: type the `environment` parameter in `SET_AUTH_MODE_SQL` (GREEN) [done]
+- `scripts/manage-users.py:529` → `'environment', %s::text, 'user_id', NULL`; xfail markers removed. GREEN: `3 passed` (`[staging-production]`, `[production-staging]`, `…without_seeded_row…`); anchored grep = line 529 only, untyped form 0, `%s::text` count 2 → 3, `xfail` 0; scripts `552 passed`; ruff/format clean. Extra RED proof (cast reverted temporarily with markers gone): `3 failed` with `psycopg.errors.IndeterminateDatatype: could not determine data type of parameter $4`; cast restored.
+- Files modified: `scripts/manage-users.py`, `scripts/tests/test_manage_users_real_pg.py`
+- Deviations: none
+- `node scripts/check-config-wiring.mjs --final` → exit 0 (only pre-existing `REPORTED:` readers-disagree lines for `marketdata/fundamentals.provider` and `platform/trading_state`, unrelated to this feature).
+- Status: in-progress → code-completed.

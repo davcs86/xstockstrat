@@ -1,6 +1,6 @@
 # Implementation Spec: fix-set-auth-mode-untyped-param
 
-**Status**: `in-progress`
+**Status**: `complete`
 **Created**: 2026-11-29
 **Feature**: `docs/roadmap/features/372-fix-set-auth-mode-untyped-param/feature.md`
 **Total Steps**: 3
@@ -437,7 +437,7 @@ exception: a pass, a fixture ERROR or any other exception fails the run (D-7).
 
 ### Step 3 — service: type the `environment` parameter in `SET_AUTH_MODE_SQL` (GREEN)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `scripts/` (`manage-users.py`, operator CLI)
 **Files**:
 - `scripts/manage-users.py` — modify

@@ -526,7 +526,7 @@ SET_AUTH_MODE_SQL = (
     "updated_at = NOW() WHERE namespace = 'identity' AND key = 'auth.mode' "
     "AND environment = %s AND user_id IS NULL RETURNING namespace, key, environment), "
     "nt AS (SELECT pg_notify('config_changed', json_build_object('namespace', 'identity', "
-    "'key', 'auth.mode', 'environment', %s, 'user_id', NULL)::text) AS sent) "
+    "'key', 'auth.mode', 'environment', %s::text, 'user_id', NULL)::text) AS sent) "
     "SELECT (SELECT count(*) FROM u), (SELECT count(*) FROM nt)"
 )
 

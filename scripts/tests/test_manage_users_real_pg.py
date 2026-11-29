@@ -74,14 +74,6 @@ def _set_auth_mode(dsn, value, environment):
     return result, payloads
 
 
-_XFAIL = pytest.mark.xfail(
-    strict=True,
-    raises=psycopg.errors.IndeterminateDatatype,
-    reason="feature 372: untyped environment param in SET_AUTH_MODE_SQL",
-)
-
-
-@_XFAIL
 @pytest.mark.parametrize(
     ("env", "other"), [("staging", "production"), ("production", "staging")]
 )
@@ -104,7 +96,6 @@ def test_set_auth_mode_changes_only_target_environment_and_notifies(
     ]
 
 
-@_XFAIL
 def test_set_auth_mode_without_seeded_row_updates_nothing_and_notifies(config_db):
     with psycopg.connect(config_db) as conn:
         conn.execute(
