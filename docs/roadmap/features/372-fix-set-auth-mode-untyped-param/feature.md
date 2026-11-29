@@ -18,6 +18,7 @@
 | 2026-11-29 | `spec-ready` → `design-approved` | /sdd-design | Design debated (3 rounds, full) and approved; recon.md + debate.md + design.md written |
 | 2026-11-29 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 3 steps |
 | 2026-11-29 | `implementation-ready` → `implementation-ready` | /sdd-spec | Re-spec (owner, impl-spec gate): Step 2 Verification states no coverage threshold for `scripts/`; still 3 steps |
+| 2026-11-29 | `implementation-ready` → `implementation-ready` | /sdd-spec | Re-spec (owner, impl-spec re-review gate): Step 3 grep defect, Step 2 skip reason, Step 1 cases 5/6 off pytest summary text, exact @AC-1 Outline Gherkin; still 3 steps |
 
 ---
 

@@ -116,6 +116,16 @@ updated and 1 notification sent" is the statement's `(1, 1)` / `(0, 1)` tuple, n
   (`scripts/tests/test_<name>.py`), `## Harness` is at `:27`, and the last harness line is `:36`.
 - Scripts ruff uses defaults (`scripts/pyproject.toml:25-27`: no `line-length`, no `select`). Analysis
   ruff is `line-length = 100`, `select = ["E","F","I","UP"]` (`pyproject.toml:37-41`).
+- Cases 5/6 shape, measured this session in a scratch copy of `:416-503` (outside the repo), with
+  scripts' pytest 9.2.0 (`scripts/.venv`) and the allowlisted env plus `--junitxml`:
+  - `CI=true` gave `rc=1` and `tests=1 errors=1 failures=0 skipped=0`, with
+    `<error message="failed on setup with &quot;Failed: local_pg: PostgreSQL did not start (…">`.
+  - Without `CI` it gave `rc=0` and `tests=1 errors=0 failures=0 skipped=1`, with
+    `<skipped message="local_pg: PostgreSQL did not start (…">`.
+  - `pytest.ExitCode` members: `OK=0`, `TESTS_FAILED=1`, `INTERRUPTED=2`, `INTERNAL_ERROR=3`,
+    `USAGE_ERROR=4`, `NO_TESTS_COLLECTED=5`.
+  - An override that points at a missing directory is returned as-is by `pg_bin_dir` (`:427-428`), so the
+    fixture fails at `initdb` and takes the `:491-494` path, not the `:450-451` "no binaries" path.
 
 **TDD**: `red-green required` — RED is a collection error (`FileNotFoundError` for the absent
 `scripts/local_pg.py`), recorded **before** `scripts/local_pg.py` and the conftest registration line
@@ -126,8 +136,8 @@ exist (D-18; O-12). GREEN is `6 passed`.
 **Instructions**:
 1. **RED first.** Create `scripts/tests/test_local_pg.py`. It has a one-line module docstring,
    `lp = load_script("local_pg.py")` (`from conftest import load_script`), and only the imports it uses
-   (D-23). Never bind the module as `local_pg`, because that would shadow the fixture. Write exactly
-   six tests (D-16, D-19, D-20):
+   (D-23). Cases 5/6 add `import xml.etree.ElementTree as ET` and use `pytest.ExitCode`. Never bind
+   the module as `local_pg`, because that would shadow the fixture. Write exactly six tests (D-16, D-19, D-20):
    1. `XSTOCKSTRAT_PG_BIN` wins over a `pg_ctl` on PATH. Make `tmp_path/"path"/"pg_ctl"` executable,
       `monkeypatch.setenv("PATH", <that dir>)` and `setenv("XSTOCKSTRAT_PG_BIN", "/override/bin")`.
       Expect `lp.pg_bin_dir() == "/override/bin"`.
@@ -144,12 +154,29 @@ exist (D-18; O-12). GREEN is `6 passed`.
    5. Fail under CI. Write a tmp project: `pytest.ini` (`[pytest]`, D-19 A1), a `conftest.py` that loads
       `<SCRIPTS_DIR>/local_pg.py` with `importlib.util.spec_from_file_location` and assigns
       `local_pg = _mod.local_pg`, and `test_x.py` with `def test_needs_pg(local_pg): pass`. Run
-      `subprocess.run([sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-rs", str(proj)], cwd=proj, capture_output=True, text=True, env=env, timeout=120)`.
-      `env` is built from an allowlist only: `PATH` and `HOME` from `os.environ`,
-      `XSTOCKSTRAT_PG_BIN=str(tmp_path / "missing")`, `PYTEST_DISABLE_PLUGIN_AUTOLOAD="1"`, plus
-      `CI="true"`. Assert `returncode == 1`, `"1 error" in stdout` and `"Failed: local_pg: " in stdout`.
-   6. Skip locally. Use the same project and env without `CI`. Assert `returncode == 0`,
-      `"1 skipped" in stdout` and `"local_pg: " in stdout` (the `-rs` skip reason).
+      `subprocess.run([sys.executable, "-m", "pytest", "-p", "no:cacheprovider", f"--junitxml={report}", str(proj)], cwd=proj, capture_output=True, text=True, env=env, timeout=120)`,
+      with `report = tmp_path / "ci.xml"`. `env` is built from an allowlist only: `PATH` and `HOME`
+      from `os.environ`, `XSTOCKSTRAT_PG_BIN=str(tmp_path / "missing")`,
+      `PYTEST_DISABLE_PLUGIN_AUTOLOAD="1"`, plus `CI="true"`. Parse the report with
+      `xml.etree.ElementTree` and take `suite = ET.parse(report).getroot().find("testsuite")`. Assert:
+      - `returncode == pytest.ExitCode.TESTS_FAILED`;
+      - `suite.get("tests") == "1"`, `suite.get("errors") == "1"` and `suite.get("skipped") == "0"`;
+      - the single `testcase` has an `error` child whose `message` contains `"local_pg: "`.
+   6. Skip locally. Use the same project and env without `CI`, with `report = tmp_path / "local.xml"`.
+      Assert:
+      - `returncode == pytest.ExitCode.OK`;
+      - `suite.get("tests") == "1"`, `suite.get("skipped") == "1"` and `suite.get("errors") == "0"`;
+      - the single `testcase` has a `skipped` child whose `message` starts with `"local_pg: "`.
+
+   Cases 5 and 6 assert no pytest terminal-summary text (`1 error`, `1 skipped`, `Failed: `), because
+   that wording belongs to the pinned pytest release. They assert the public `pytest.ExitCode` enum, the
+   JUnit XML counts and the fixture's own `local_pg: ` prefix instead. The exact exit codes keep O-10's
+   guard: a usage error (4), an interrupted collection (2) or no collected test (5) fails the
+   assertion. This narrows D-16's assertion surface at the owner's impl-spec gate (re-review
+   item (b)), and the fail-vs-skip contract D-16 pins is unchanged (R-7 still holds). The prefix is
+   checked rather than the full reason, since the reason depends on the host. Measured this session
+   (root with a `postgres` user, pytest 9.2.0) it was `local_pg: PostgreSQL did not start (…)`, and as
+   root without a `postgres` user it would be `local_pg: running as root without a postgres user`.
 
    Run it and record the RED (Verification 1).
 2. Create `scripts/local_pg.py`. Move `services/xstockstrat-analysis/tests/conftest.py:416-503` into it
@@ -337,16 +364,28 @@ exception: a pass, a fixture ERROR or any other exception fails the run (D-7).
      This is a copy of `:512-514` without the `if` (D-8).
 4. `docs/patterns/ci-overview.md:22` (D-24): in the `scripts-python` row, insert
    "installs postgresql for the `real_pg` tests, " before "and `pytest scripts/tests`".
-5. `acceptance.feature` (D-12). Turn `@AC-1` (tags unchanged: `@AC-1 @FR-1 @FR-2 @regression`) into a
-   `Scenario Outline:` with `"<env>"` / `"<other>"` in the When, the second Then line and the payload
-   line, and add:
+5. `acceptance.feature` (D-12). Replace the whole `@AC-1` block (current lines 4–10) with exactly the
+   text below. It uses the file's existing indentation: 2 spaces for tags and `Scenario`, 4 for steps
+   and `Examples:`, and 6 for table rows. Keep the blank line after it, which separates it from `@AC-2`.
+   The tags and the title don't change. Only the keyword becomes `Scenario Outline:`, `staging` /
+   `production` become `<env>` / `<other>`, and the `Examples` table is new. The second `And` line keeps
+   its current unquoted possessive form.
    ```gherkin
+     @AC-1 @FR-1 @FR-2 @regression
+     Scenario Outline: set-auth-mode changes only the target environment and notifies readers
+       Given a real PostgreSQL with the config migrations applied and identity/auth.mode "local" for production and staging
+       When the operator runs set-auth-mode "both" for environment "<env>"
+       Then it reports 1 row updated and 1 notification sent
+       And <env>'s identity/auth.mode is "both" and <other>'s is still "local"
+       And a config_changed notification is received whose payload has namespace "identity", key "auth.mode" and environment "<env>"
+
        Examples:
          | env        | other      |
          | staging    | production |
          | production | staging    |
    ```
-   `@AC-2` is unchanged.
+   (This fence is indented 3 spaces because it sits inside a list item. Remove those 3 spaces when
+   you write the file, so `@AC-1` has 2 leading spaces.) `@AC-2` and the `Feature:` header are unchanged.
 
 **Verification**:
 1. RED with Postgres and CI:
@@ -355,7 +394,13 @@ exception: a pass, a fixture ERROR or any other exception fails the run (D-7).
    or a pass fails the run.
 2. Skips cleanly without Postgres:
    `cd scripts && env -u CI XSTOCKSTRAT_PG_BIN=/nonexistent uv run --extra dev pytest tests/test_manage_users_real_pg.py -rs -p no:cacheprovider`.
-   Expect `3 skipped` with reason `local_pg: …`. Open risk: on a developer host whose initdb locale
+   Expect `3 skipped`, each with the reason `local_pg: PostgreSQL did not start (…)`. Under
+   `XSTOCKSTRAT_PG_BIN`, `pg_bin_dir` returns the override as-is (`local_pg.py`, moved from analysis
+   `conftest.py:427-428`), so the fixture fails at `initdb` (`:491-494`). That differs from the
+   `no PostgreSQL binaries found` reason, which needs no override and no install, so this command
+   cannot produce it. As root without a `postgres` user, the reason is `local_pg: running as root
+   without a postgres user` instead. Either way, the check is `3 skipped` with a `local_pg: ` reason
+   and no error. Open risk: on a developer host whose initdb locale
    is neither C nor UTF-8, `ENCODING 'UTF8'` is rejected and shows as a fixture ERROR, never a
    silent pass. That is acceptable, and no code change is made for it.
 3. Full scripts suite and lint, with no coverage threshold for `scripts/` (ci-overview `scripts-python`
@@ -368,7 +413,8 @@ exception: a pass, a fixture ERROR or any other exception fails the run (D-7).
    `grep -n "install postgresql (scripts real_pg tests)\|services/xstockstrat-config/migrations/\*.up.sql" .github/workflows/ci.yml`
    should return two lines.
 5. Acceptance: `grep -n "Scenario Outline\|Examples:\|production | staging" docs/roadmap/features/372-fix-set-auth-mode-untyped-param/acceptance.feature`
-   should show the Outline, the Examples and both rows, and `grep -c "@AC-1 " …` → 1.
+   should show the Outline, the Examples and both rows. Also on that file: `grep -c "@AC-1 " …` → 1,
+   `grep -c "<env>" …` → 3, `grep -c "<other>" …` → 1, and `grep -c "^  @AC-2 @FR-3 @regression$" …` → 1.
 6. C-13: the expected payload dicts and the DELETE predicate have one consumer, this file, so they
    stay inline (compliant). `grep -rn "auth.mode" scripts/tests/*.py` shows no second declaration
    site for a shared fixture.
@@ -415,8 +461,13 @@ the GREEN is `3 passed` after the cast and the marker removal.
 **Verification**:
 1. GREEN: `cd scripts && CI=true uv run --extra dev pytest tests/test_manage_users_real_pg.py -v -p no:cacheprovider` → `3 passed`
    (`[staging-production]`, `[production-staging]`, and `…without_seeded_row…`).
-2. `grep -n "%s::text" scripts/manage-users.py` should return exactly one line (`'environment', %s::text`),
-   and `grep -c "xfail" scripts/tests/test_manage_users_real_pg.py` → `0`.
+2. Exactly the one placeholder changed:
+   - `grep -n "'environment', %s::text, 'user_id', NULL" scripts/manage-users.py` returns exactly one
+     line, `529`.
+   - `grep -c "'environment', %s, 'user_id', NULL" scripts/manage-users.py` → `0`.
+   - `grep -c "%s::text" scripts/manage-users.py` → `3`. Before the fix it is `2` (`:241`
+     `%s::text[]`, `:395` `%s::text[]`, measured this session), so `3` means only one cast was added.
+   - `grep -c "xfail" scripts/tests/test_manage_users_real_pg.py` → `0`.
 3. Full scripts suite and lint, with no coverage threshold for `scripts/` (ci-overview `scripts-python`
    row: —):
    `cd scripts && CI=true uv run --extra dev pytest -q -p no:cacheprovider && uv run --extra dev ruff check . && uv run --extra dev ruff format --check .`.

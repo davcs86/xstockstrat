@@ -119,3 +119,20 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Result: 1 failure, 4 warnings. Confirmed by orchestrator grep: Step 3 Verification 2 `grep -n "%s::text"` matches `manage-users.py:241` and `:395` (`%s::text[]`) as well — returns 3, not 1.
 - Warnings: (a) Step 2 Verification 2 skip reason with `XSTOCKSTRAT_PG_BIN=/nonexistent` is "PostgreSQL did not start", not "no binaries"; (b) Step 1 tests 5/6 assert pytest 9.2.0 output strings; (c) Step 2 describes the @AC-1 Outline in prose, not exact Gherkin; (d) baselines measured but not re-verifiable by the reviewer (sdd-execute re-measures).
 - Owner (gate): re-spec to fix the defect plus (a), (b), (c); (d) covered by sdd-execute's own baseline runs; then re-review once.
+
+## Session 2026-11-29 — sdd-spec (re-spec 2)
+
+- Tree: feature/fix-set-auth-mode-untyped-param@9ba6cba ≡ origin/feature/fix-set-auth-mode-untyped-param (contains origin/main-dev@a030795).
+- Re-spec per the owner's gate on the impl-spec re-review. Still 3 steps; status stays implementation-ready.
+  - Defect fixed. Step 3 Verification 2 now greps `'environment', %s::text, 'user_id', NULL` (exactly one line, `:529`). It also checks that the old untyped form is gone (`0`) and that the total `%s::text` count goes from `2` (`:241`, `:395`, both `%s::text[]`; measured) to `3`.
+  - (a) Step 2 Verification 2 now expects `local_pg: PostgreSQL did not start (…)`: an override is returned as-is by `pg_bin_dir`, so the fixture fails at `initdb`. The root-without-`postgres`-user variant is noted, and the check is `3 skipped` with a `local_pg: ` reason.
+  - (b) Step 1 cases 5/6 no longer read pytest terminal-summary text. They assert `pytest.ExitCode.TESTS_FAILED` / `OK`, the JUnit XML (`--junitxml`) counts `tests/errors/skipped`, and an `error` / `skipped` element whose message carries the fixture's own `local_pg: ` prefix. The exact exit codes keep O-10's guard. This narrows D-16's assertion surface and keeps its fail-vs-skip contract (R-7 holds). It is an owner-directed change at the gate, and debate.md is not edited.
+  - (c) Step 2 Instruction 5 now gives the exact `@AC-1` Scenario Outline Gherkin, including indentation, and Verification 5 adds `<env>`/`<other>`/`@AC-2` counts.
+- Key codebase findings:
+  - Measured in a scratch copy of analysis `conftest.py:416-503` (pytest 9.2.0, root with a `postgres` user, allowlisted env, `--junitxml`). With `CI=true`: `rc=1`, `tests=1 errors=1 skipped=0`, `<error message="failed on setup with &quot;Failed: local_pg: PostgreSQL did not start …">`. Without `CI`: `rc=0`, `tests=1 skipped=1`, `<skipped message="local_pg: PostgreSQL did not start …">`.
+  - No code anchor moved: `git diff --stat 9aabebb 9ba6cba` touches only this feature's SDD docs.
+- Spec-time choices (assumptions, recorded for /sdd-review):
+  - The `@AC-1` second `And` line keeps its current unquoted possessive form (`<env>'s … <other>'s`). The earlier spec text said `"<env>"`/`"<other>"` there, so this is the more minimal of the two readings.
+  - Cases 5/6 assert the `local_pg: ` prefix, not the full reason, because the reason depends on the host (root with or without a `postgres` user).
+  - `-rs` is dropped from the case 5/6 subprocess command, since nothing reads stdout any more.
+- Owner (2026-11-29): accepted the re-spec's change to D-16 case 4's assertion mechanism (ExitCode + junitxml counts + `local_pg: ` prefix) — recorded as D-25 in debate.md, D-16 marked superseded for that mechanism only.
