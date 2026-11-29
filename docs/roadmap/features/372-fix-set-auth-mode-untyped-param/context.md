@@ -48,3 +48,8 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Owner chose full design (over quick/skip).
 - Recon written (recon.md): untyped 4th param confirmed sole site; `local_pg` block `conftest.py:416-503` cleanly movable; config up-files 000–061 have no env/role/extension deps (grep only); risks: analysis paths-filter lacks `scripts/local_pg.py`, `scripts-python` lacks Postgres, stale `tests/conftest.py local_pg` pointers, ruff profile difference.
 - Business rules: 23 PRESERVE (feature-345 auth.mode, config_changed readers), 1 EXTEND (real-PG/production case beside platform @AC-71), 0 CHANGE.
+
+## Session 2026-11-29 — sdd-design (full) round 1
+
+- Orchestrator measurements (scratch cluster, not repo): config up-files 000–061 apply cleanly on bare PG16 initdb; buggy SQL → IndeterminateDatatype $4; cast → (1, 1) + payload {namespace, key, environment, user_id}; missing row → (0, 1); local_pg cluster is SQL_ASCII so psycopg returns bytes (UTF8 per-test DB fixes it).
+- debate.md written: D-1..D-8 settled, R-1..R-5 locked, O-1/O-2 closed, O-3..O-8 open (O-3, O-4 need owner).
