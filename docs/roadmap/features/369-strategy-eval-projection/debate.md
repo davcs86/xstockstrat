@@ -1,6 +1,6 @@
 # Debate Register: strategy-eval-projection
 
-**State**: in-debate
+**State**: approved
 **Mode**: full (round cap lifted by operator override, context.md 2026-11-28)
 **Rounds run**: 4
 

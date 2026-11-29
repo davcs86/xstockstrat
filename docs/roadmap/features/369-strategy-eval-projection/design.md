@@ -1,10 +1,10 @@
 # Design: strategy-eval-projection
 
 **Created**: 2026-11-29
-**Rounds**: 4 (full; round cap lifted by the operator; termination: pending operator approval)
-**Approved by**: _pending — the operator's approval gate has not been passed_
+**Rounds**: 4 (full; round cap lifted by the operator; termination: approved)
+**Approved by**: user @ 2026-11-29T11:30Z
 **Grounded in**: recon.md
-**Debate register**: debate.md
+**Debate register**: debate.md (42 decisions, 20 rejected alternatives, 22 objections all closed, 2 petitions: 1 declined, 1 granted)
 
 ---
 

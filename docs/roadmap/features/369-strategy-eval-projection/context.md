@@ -201,3 +201,21 @@
   time; retention leaves the rows the prior-state read, the read path and parity need.
 - Parity keeps one round (D-41); retry rounds for parity are rejected (R-20) as an orchestrator
   design choice under C-18, put to the operator with the approval question.
+
+## Session 2026-11-29T11:30Z — sdd-design approval gate
+
+- **OPERATOR DECISION: "Approve design"** — design.md approved after 4 rounds; status
+  `spec-ready` → `design-approved`. Parity stays single-shot with a WARN (D-41), confirmed with
+  the approval.
+- Register at approval: 42 decisions (D-10 superseded by D-30), 20 locked rejected alternatives,
+  22 objections all closed, P-1 declined, P-2 granted.
+
+### Open Threads
+- The sandbox start-up time is unmeasured; the implementation spec must carry the measurement
+  gate before evaluation is enabled on either host (design.md §15).
+- Feature 368's code does not exist yet; re-ground every 368 symbol at `/sdd-spec` and again at
+  `/sdd-execute` (the `ensures` hook, `SYSTEM_READ_META`, `universe_reads.py`, the snapshot and
+  bar-record tables, the `benchmark` list).
+- Migration numbers (analysis `033`, config `063`) are re-derived at execute time.
+- Ask `/sdd-spec` for test-first atomic units up front (368's first spec failed the advisory
+  review on service steps preceding their tests).
