@@ -132,3 +132,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Files modified: `services/xstockstrat-agent/tests/test_client.py`
 - Deviations: none
 
+### Step 9 — test: /config-ui role decode/encode pinned to identity's wire encoding [done]
+- New `services/xstockstrat-ui/src/lib/roleLabels.test.ts` (C-12 header): protobuf-es `fromBinary(GetUserResponseSchema / ListUsersResponseSchema, get_user_response)` → `[Role.TRADER, Role.VIEWER]`, `rolesLabel` → `'Trader, Viewer'`; `toBinary(SetUserRolesRequestSchema, …)` == `0a02753112020203`.
+- TDD: `N/A-escape (contract pin; RED is Step 1's serializer assertion against the same golden)`. `vitest run src/lib/roleLabels.test.ts` → 3 tests passed (executed). Supplementary (orchestrator probe, round 3): protobuf-es decodes the `bec844e` identity bytes as roles `[-1, -1]`.
+- Green: `pnpm run typecheck` OK; `pnpm run lint` exit 0 (file: no warnings); `pnpm run test:coverage` exit 0 — 107 files / 1147 passed, All files lines 85.75 %, `roleLabels.ts` 100 % lines; `check-duplication.py services/xstockstrat-ui/src` exit 0.
+- Files modified: `services/xstockstrat-ui/src/lib/roleLabels.test.ts`
+- Deviations: none
+

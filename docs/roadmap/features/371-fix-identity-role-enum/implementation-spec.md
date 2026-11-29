@@ -641,7 +641,7 @@ ruff check . && ruff format --check .
 
 ### Step 9 — test: `/config-ui` role decode/encode pinned to identity's wire encoding
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/roleLabels.test.ts` — create
