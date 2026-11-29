@@ -252,7 +252,7 @@ exist (D-18; O-12). GREEN is `6 passed`.
 
 ### Step 2 — test: real-PostgreSQL regression test for `SET_AUTH_MODE_SQL` (RED as strict xfail)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `scripts/` (`manage-users.py` tests); statement under test writes `config.config_values` and notifies `config_changed` (`xstockstrat-config` readers)
 **Files**:
 - `scripts/tests/test_manage_users_real_pg.py` — create

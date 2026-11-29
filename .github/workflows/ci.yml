@@ -68,6 +68,7 @@ jobs:
             scripts:
               - 'scripts/**'
               - 'services/*/migrations/*_seed_*'
+              - 'services/xstockstrat-config/migrations/*.up.sql'
               - '.claude/hooks/**'
               - '.github/workflows/deploy.yml'
               - '.github/workflows/docker-build.yml'
@@ -940,6 +941,11 @@ jobs:
 
       - name: ruff format check
         run: uv run --no-sync ruff format --check .
+
+      # The scripts real_pg tests start a throwaway PostgreSQL from local binaries
+      # (scripts/local_pg.py) and fail rather than skip under CI, so the binaries must be present.
+      - name: install postgresql (scripts real_pg tests)
+        run: ls /usr/lib/postgresql/*/bin/initdb || (sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql)
 
       - name: pytest
         run: uv run --no-sync pytest
