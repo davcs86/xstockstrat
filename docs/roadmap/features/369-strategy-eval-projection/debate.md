@@ -11,7 +11,7 @@
 | 0 (pre-debate gate) | 2026-11-28 | /sdd-design | 3 (operator) | 4 | 0 | 0 | 0 | yes |
 | 1 | 2026-11-28 | /sdd-design | 9 (+4 at the gate, operator) | 4 (+4 at the gate) | 0 (+2 at the gate) | 18 | 0 | yes |
 | 2 | 2026-11-29 | /sdd-design | 9 (+6 at the gate, operator) | 0 (+5 at the gate) | 13 (+5 at the gate) | 3 | 2 (P-1 declined, P-2 reopened) | yes |
-| 3 | 2026-11-29 | /sdd-design | 5 | 0 | 1 (O-11) | 1 (O-22) | 0 | yes |
+| 3 | 2026-11-29 | /sdd-design | 5 (+3 at the gate, operator) | 0 (+2 at the gate) | 1 (O-11) (+1 at the gate) | 1 (O-22) | 0 | yes |
 
 ## Settled Decisions
 
@@ -54,6 +54,9 @@
 | D-34 | 3 | Benchmark bars need the same freshness check as the primary: a non-empty response whose last bar is not the session's bar is an outage for the strategies that use it (they defer; `deferred` with reason `rpc` after the last pass). The per-process cache holds only responses that pass the check. | D-18; `app/services/evaluator.py:783-785`; round-3 audit defect 5 | settled |
 | D-35 | 3 | Readiness parity gains a third comparability condition: the legacy row must have been computed early enough that its 400-day window still holds the result row's first bar (`first_bar_time` is stored). The reach is disclosed: normally only legacy rows computed between the bar record and New York midnight after the session are comparable, and the report states the not-comparable count. The detail bound of 100 applies to transition and readiness mismatches separately. | `app/handlers/servicer.py:6907-6915`, `:339`; O-7, D-22 | settled |
 | D-36 | 3 | Mechanism details ruled legitimate within existing decisions: `close_round` and `closed_at` on the run row with up to 3 close rounds, and the closing job limited to strategies created no later than the run's done time (D-26); the owner check's `GetWatchlist` precedes the read-source branch and the branch makes no call (D-30); retention also keeps the latest successful bar, needed for chaining (FR-12); the benchmark cache is bounded at 64 entries, least recently used (D-27); `list_by_run` also returns `finished_at` (additive); a data-stage run done 7 to 14 days ago with no evaluation run is logged as skipped (D-17). | round-3 audit rulings (a)–(e) and defects 4, 6; `services/xstockstrat-analysis/migrations/001_strategies.up.sql:6` | settled |
+| D-37 | 3 (gate) | Benchmark coverage: feature 368's system-scope universe is amended to include every active strategy's benchmark symbol, so the data stage records its bar each session. D-34's freshness check stays as the safety net. Operator decision 2026-11-29 ("Amend 368's universe"). | O-22; 368 design §3 | settled |
+| D-38 | 3 (gate) | The reach of readiness parity is accepted: legacy rows computed after New York midnight following the session are not comparable, and the report states the count. No recompute by the parity job. Operator decision 2026-11-29 ("Accept, report the count"). | D-35 | settled |
+| D-39 | 3 (gate) | The constants of design.md §10 are fixed invariants, not config keys. Operator sign-off 2026-11-29 ("Sign as fixed invariants"). | F-07 | settled |
 
 ## Rejected Alternatives (locked)
 
@@ -77,6 +80,8 @@
 | R-15 | 2 (gate) | Under the projection source, show an edited strategy as unknown until the next bar. | Hides readiness for up to three days after any edit. Operator chose D-28. | locked |
 | R-16 | 2 (gate) | An outbox primary key without the kind. | Operator declined P-1; the one-transition rule is enforced by the writer (D-31). | locked |
 | R-17 | 2 (gate) | Evaluation's sector lookups create classification demand. | Would drive vendor classification fetches for the whole universe. Operator chose D-29. | locked |
+| R-18 | 3 (gate) | Accept that a strategy whose benchmark is outside the 368 universe defers every session. | Those strategies would never be evaluated on the new path. Operator chose D-37. | locked |
+| R-19 | 3 (gate) | The parity job recomputes legacy readiness for a sample of pairs. | Adds indicator calls after each run and another design round; the byte-equality test already pins the function. Operator chose D-38. | locked |
 
 ## Objections
 
@@ -104,7 +109,7 @@
 | O-19 | 2 | D-13's explicit `deferred` row is written only by a last-pass symbol job that runs; a job that never ran (switch off, dead run or shard job, worker off) leaves none. Needs a closing step or the operator's waiver. Carries the open part of O-2. | yes | closed @ round 2 gate (D-26) |
 | O-20 | 2 | Capacity: the sizing ignores that system-scope symbols are evaluated for every owner and that a fundamentals formula spawns once per filing epoch; at the sizing ceiling about 56,000 sandbox spawns need about 117 minutes at 0.5 s each and about 233 minutes at 1 s, against 180 minutes of pass budget, and the spawn time is unmeasured. Evaluation can also hold every sandbox spawn for the whole drain. Carries the open part of O-9. | yes | closed @ round 2 gate (D-27) |
 | O-21 | 2 | Under the projection source an edited strategy is served the old definition's row as resolved until the next bar, because nothing re-evaluates on an edit before program feature 5. Needs an explicit ruling. | no | closed @ round 2 gate (D-28) |
-| O-22 | 3 | A strategy's benchmark symbol can sit outside feature 368's universe (held, watchlist and signal symbols only) and outside marketdata's warm set. A `stored_only` read then returns stale bars; the date join leaves the component empty at the evaluated bar, the rule holds, and a wrong decision is committed permanently (the O-1 class). The benchmark cache would pin the stale response for all passes. The freshness check (D-34) makes it safe; whether such strategies defer every session or 368's universe gains benchmark symbols needs the operator. | yes | open (D-34 removes the wrong decision; coverage pending the operator at the approval gate) |
+| O-22 | 3 | A strategy's benchmark symbol can sit outside feature 368's universe (held, watchlist and signal symbols only) and outside marketdata's warm set. A `stored_only` read then returns stale bars; the date join leaves the component empty at the evaluated bar, the rule holds, and a wrong decision is committed permanently (the O-1 class). The benchmark cache would pin the stale response for all passes. The freshness check (D-34) makes it safe; whether such strategies defer every session or 368's universe gains benchmark symbols needs the operator. | yes | closed @ round 3 gate (D-34, D-37) |
 
 ## Reopen Petitions
 

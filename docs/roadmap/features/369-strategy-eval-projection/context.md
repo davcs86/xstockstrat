@@ -169,3 +169,17 @@
 - For the operator at the approval gate: the fixed invariants of design.md §10 (one sign-off);
   benchmark symbols outside the 368 universe (O-22); acknowledgement that readiness parity
   evidence accrues slowly (D-35).
+
+## Session 2026-11-29T10:00Z — sdd-design gate after round 3
+
+- **OPERATOR DECISION (benchmark symbols, O-22): "Amend 368's universe"** — D-37. Feature 368's
+  system-scope universe gains every active strategy's benchmark symbol. This reopens 368's
+  approved design on the operator's instruction; recorded in 368's context.md and debate.md.
+  Rejected: accept the deferral (R-18).
+- **OPERATOR DECISION (readiness parity reach): "Accept, report the count"** — D-38. Rejected: a
+  sample recompute by the parity job (R-19).
+- **OPERATOR SIGN-OFF (F-07): "Sign as fixed invariants"** — D-39, the constants of design.md §10.
+- **OPERATOR (approval): "Run another audit round"** — the design is NOT approved yet. Round 4
+  audits the edited design.md, the amended product spec and scenario file, and the 368 amendment.
+- The product spec (FR-1 to FR-13) and acceptance.feature (@AC-1 to @AC-71) were amended from
+  design.md §17 before this gate; they are proposed text until the design is approved.
