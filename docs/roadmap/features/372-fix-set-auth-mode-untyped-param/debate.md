@@ -2,13 +2,14 @@
 
 **State**: in-debate
 **Mode**: full
-**Rounds run**: 1 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
+**Rounds run**: 2 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
 
 ## Rounds
 
 | Round | Date | Run by | +D | +R | O closed | +O | Petitions | Progress |
 |---|---|---|---|---|---|---|---|---|
 | 1 | 2026-11-29 | /sdd-design | 10 | 5 | 4 | 8 | 0 | yes |
+| 2 | 2026-11-29 | /sdd-design | 8 | 2 | 4 | 4 | 0 | yes |
 
 ## Settled Decisions
 
@@ -25,6 +26,14 @@
 | D-8 | 1 | CI/docs: insert `install postgresql (scripts real_pg tests)` (copy of `ci.yml:512-514`, no `if`) before the `scripts-python` pytest step without editing existing step lines; add `'scripts/local_pg.py'` to the `xstockstrat-analysis` paths-filter; register `real_pg` marker in `scripts/pyproject.toml`; repoint analysis `pyproject.toml:34`, `ci.yml:510-511`, analysis `CLAUDE.md:339-340` to `scripts/local_pg.py`. | `ci.yml:58,510-514,912-945`; insights.md:4064; fails.md:3302 | settled |
 | D-9 | 1 | Owner (gate, round 1): add a carve-out line to `docs/patterns/script-tooling.md` naming `local_pg.py` a shared pytest fixture module (not a tool), fix the `scripts/pyproject.toml:9` comment, AND add a dedicated `scripts/tests/test_local_pg.py` so rule 2 holds literally. | owner answer, context.md 2026-11-29 | settled |
 | D-10 | 1 | Owner (gate, round 1): add `'services/xstockstrat-config/migrations/*.up.sql'` to the `scripts` paths-filter. | owner answer; insights.md:4066 | settled |
+| D-11 | 2 | O-5: after the statement commits, the same connection commits `NOTIFY config_changed, '<sentinel>'`; the listener iterates `notifies(timeout=5.0)` until the sentinel and asserts the sentinel arrived, exactly one notification preceded it, and its `json.loads` equals the full `{namespace, key, environment, user_id}` dict. | orchestrator measurement (r2 item 4: one payload before sentinel, 0.0 s wait); all config `pg_notify` sit in one-shot `DO` blocks (041/044/045) or plain SELECTs (046/047/055/057), no trigger | settled |
+| D-12 | 2 | O-6: AC-1 is parametrized over `(env, other)` = `(staging, production)`, `(production, staging)`; before the run it asserts both global rows read `local` (Given), after it `{env: both, other: local}` and `(1, 1)`; AC-2 stays staging-only. `acceptance.feature` `@AC-1` becomes a `Scenario Outline` with those Examples (ID unchanged, C-15). | FR-1 `product-spec.md`; recon EXTEND; orchestrator measurement (r2 item 4: production case) | settled |
+| D-13 | 2 | O-7: no template DB — one function-scoped fixture replays all config up-files into a fresh `TEMPLATE template0 ENCODING 'UTF8'` database per test (D-4 verbatim). Measured 0.7 s per replay; revisit past ~10 tests. | orchestrator measurement (r2 items 2-3) | settled |
+| D-14 | 2 | No per-test or per-module `DROP DATABASE`: the `local_pg` cluster is discarded at session end, and a teardown DROP on a lingering connection would mask the real failure. | analysis `conftest.py:497-503` | settled |
+| D-15 | 2 | O-8: design.md records the deviation from insights.md:4081 — owner decision 3b; the statement touches `config.config_values` as shaped by 001, 002, 010, 014, 017 and 045 and seeded by 060, so no single anchored `CREATE TABLE` extract reproduces it; the replay measured clean on bare PG16 initdb and costs ~0.7 s per test. | migrations 001/002/010/014/017/045/060 | settled |
+| D-16 | 2 | `test_local_pg.py` (D-9), no real Postgres, module via `load_script("local_pg.py")`: (1) `XSTOCKSTRAT_PG_BIN` beats a `pg_ctl` on PATH; (2) `pg_ctl` on PATH; (3) PATH = empty dir, `mod.glob.glob` patched to dirs `9`, `16`, `17` with `initdb` in 9 and 16 only → expects `…/16/bin` (a string max would pick 9), plus all-empty → `None`; (4) subprocess pytest over a tmp conftest/test using the fixture, env built from an allowlist (`PATH`, `HOME`, `XSTOCKSTRAT_PG_BIN=<missing dir>`, `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, `CI=true` only in the fail case), `-p no:cacheprovider -rs`: CI → `returncode == 1`, `1 error`, `Failed: local_pg: `; else → `returncode == 0`, `1 skipped`, `local_pg: ` in the skip reason. | analysis `conftest.py:424-436,444-447,455-460,491-494`; fails.md:3302; insights.md:4076 | settled |
+| D-17 | 2 | D-9 text: carve-out under `## Harness` after `docs/patterns/script-tooling.md:36` (rules keep their numbers) stating `local_pg.py` is a shared pytest fixture module, not a tool, loaded by both conftests by path, rule 1 does not apply and rule 2 holds via `test_local_pg.py`; `scripts/pyproject.toml:9` comment → "…for the test_manage_users*.py tests"; marker `real_pg: needs the throwaway PostgreSQL from the local_pg fixture (scripts/local_pg.py)`; D-10 line inserted after `ci.yml:70`. | `docs/patterns/script-tooling.md:12-16,36`; `scripts/pyproject.toml:9,22-23`; `ci.yml:68-70` | settled |
+| D-18 | 2 | Step plan: (1) fixture move — write `test_local_pg.py` first and record its RED (collection error for the missing module, before the conftest line exists), then `local_pg.py` + both conftest registrations + pointers/docs/filter; analysis `-m real_pg` pass/skip counts recorded before and after must match; (2) `test_manage_users_real_pg.py` landing as strict xfail (`3 xfailed`) + CI install step + D-10 filter; (3) cast + remove markers (`3 passed`), full scripts suite + ruff green. | D-7; P-06 | settled |
 
 ## Rejected Alternatives (locked)
 
@@ -36,6 +45,8 @@
 | R-3 | 1 | Drive the Typer command through `CliRunner` with `DATABASE_URL` | Cannot assert the `(1, 1)` / `(0, 1)` tuple the acceptance outcome binds to; `_connect`/Typer wiring stays covered by the mocked tests | locked |
 | R-4 | 1 | Append the install step plus a second `pytest -m real_pg` step after the existing pytest | Needs `-m "not real_pg"` on the existing step, editing a line feature 324 anchors | locked |
 | R-5 | 1 | Plain contextmanager in `scripts/local_pg.py` wrapped by a fixture in each conftest | Duplicates the session-fixture shell and skip/fail contract in two places (C-18 DRY) | locked |
+| R-6 | 2 | Module-scoped migrated template DB cloned per test | Saves ~1.4 s at 3 tests (measured) for a second fixture lifecycle, a no-client-connections rule and a D-4 variant (C-18 YAGNI) | locked |
+| R-7 | 2 | Drop the subprocess case and keep only the three `pg_bin_dir` cases | Leaves the fail-under-CI contract unpinned, so a future skip-in-CI edit turns every `real_pg` test into a silent SKIP (fails.md:3302) | locked |
 
 ## Objections
 
@@ -46,10 +57,14 @@
 | O-2 | 1 | `from local_pg import …` after `sys.path.insert` turns `ruff check` red (F-05 precondition, fails.md:3433) | yes | closed @ round 1 (D-3, R-2) |
 | O-3 | 1 | `scripts/local_pg.py` conflicts with `docs/patterns/script-tooling.md:12-16` rules 1 (stdlib-only standalone tool) and 2 (own `tests/test_<name>.py`); needs a carve-out line in that doc and the `scripts/pyproject.toml:9` comment updated (P-03) | no | closed @ round 1 (owner gate: D-9) |
 | O-4 | 1 | `scripts` paths-filter (`ci.yml:68-87`) does not cover `services/xstockstrat-config/migrations/*.up.sql`, which the test reads; insights.md:4066 says the same PR extends it | no | closed @ round 1 (owner gate: D-10) |
-| O-5 | 1 | "Exactly one notification" is not proven by `notifies(stop_after=1)`; drain without `stop_after` and assert `len == 1`, or drop the claim | no | open |
-| O-6 | 1 | The EXTEND rule names `staging|production` but AC-1 tests only staging; parametrize over both environments (C-16) | no | open |
-| O-7 | 1 | Function-scoped DB re-applies ~62 migrations per test; migrate once into a template DB and `CREATE DATABASE … TEMPLATE` per test (C-18 performance) | no | open |
-| O-8 | 1 | Owner decision 3b (replay all config migrations) deviates from insights.md:4081 (derive schema from the owning migration); record it in design.md so it is not re-raised | no | open |
+| O-5 | 1 | "Exactly one notification" is not proven by `notifies(stop_after=1)`; drain without `stop_after` and assert `len == 1`, or drop the claim | no | closed @ round 2 (D-11) |
+| O-6 | 1 | The EXTEND rule names `staging|production` but AC-1 tests only staging; parametrize over both environments (C-16) | no | closed @ round 2 (D-12) |
+| O-7 | 1 | Function-scoped DB re-applies ~62 migrations per test; migrate once into a template DB and `CREATE DATABASE … TEMPLATE` per test (C-18 performance) | no | closed @ round 2 (D-13, R-6) |
+| O-8 | 1 | Owner decision 3b (replay all config migrations) deviates from insights.md:4081 (derive schema from the owning migration); record it in design.md so it is not re-raised | no | closed @ round 2 (D-15) |
+| O-9 | 2 | D-9 case 3 with 14/16/17 passes under a lexical max, so it does not prove `_pg_version_key` (P-06/C-08) | yes | closed @ round 2 (D-16: 9/16/17) |
+| O-10 | 2 | D-9 case 4 asserted only non-zero exit + substring; usage/import errors would pass (insights.md:4076) | no | closed @ round 2 (D-16: exact codes, allowlisted env, autoload off) |
+| O-11 | 2 | Teardown `DROP DATABASE` can mask the real failure on a lingering connection | no | closed @ round 2 (D-14) |
+| O-12 | 2 | Step 1 RED must be recorded before the conftest registration line exists, else every scripts test errors; `acceptance.feature` @AC-1 must match the parametrized test; AC-1 Given must be asserted | no | closed @ round 2 (D-18, D-12) |
 
 ## Reopen Petitions
 

@@ -54,3 +54,8 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Orchestrator measurements (scratch cluster, not repo): config up-files 000–061 apply cleanly on bare PG16 initdb; buggy SQL → IndeterminateDatatype $4; cast → (1, 1) + payload {namespace, key, environment, user_id}; missing row → (0, 1); local_pg cluster is SQL_ASCII so psycopg returns bytes (UTF8 per-test DB fixes it).
 - debate.md written: D-1..D-8 settled, R-1..R-5 locked, O-1/O-2 closed, O-3..O-8 open (O-3, O-4 need owner).
 - Round 1 gate (owner): run round 2; O-3 → carve-out in script-tooling.md + pyproject comment + a dedicated `scripts/tests/test_local_pg.py` (D-9); O-4 → add config `*.up.sql` to the `scripts` paths-filter (D-10).
+
+## Session 2026-11-29 — sdd-design (full) round 2
+
+- Orchestrator measurements: full config replay 0.69 s; template clones 0.02–0.03 s; sentinel drain returns exactly one payload with 0 s wait; production case updates only production.
+- Settled D-11..D-18 (sentinel notify proof, AC-1 over both environments + Scenario Outline, no template DB, no teardown DROP, insights.md:4081 deviation wording, `test_local_pg.py` with 9/16/17 and a strict subprocess fail-vs-skip case, doc/marker/filter text, step plan). Locked R-6 (template DB), R-7 (drop subprocess case). Closed O-5..O-12; no open objections, no Floor breach.
