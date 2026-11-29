@@ -345,3 +345,15 @@ _(Time from the system clock; the earlier entries of this date carry later label
   - a success row of a strategy that is not `live_enabled`, and a candidate pair no live coverage
     rule covers, count as `new_only` in the parity report (FR-9: pairs only the new path covers
     are reported separately). The design text named only the blend strategy.
+
+## Session 2026-11-29T18:00Z — impl-spec review loop, round 4 (advisory) and fixes
+
+- Round 4: 0 failures, no Floor breach; the round-3 edits were confirmed consistent. Three
+  findings, all applied — [x]:
+  - `seed_session` could not express the run-row states later tests need; it now takes the
+    data-stage pass age and the evaluation run's pass, age, done and closed state, and the cases
+    of Steps 15, 21, 23, 25, 31, 35 and 37 name the state they seed;
+  - the read path's can-arrive check must not reuse the universe statement: design §6 condition 3
+    needs no bar record, so a symbol with no bar stays PENDING until the run is done (test added);
+  - the projection branch in `EvaluateReadiness` takes its own request time, and in
+    `GetWatchlistReadiness` sits after the existing `now` assignment.

@@ -1165,9 +1165,13 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest tests/test_telemet
      consecutive weekdays ending on `session`, each stamped 05:00 UTC of its date (near New York
      midnight), with the given closes (S-6);
    - `seed_session(pool, session, *, users, universe, bars, done=True, snapshotted=None,
-     eval_pass=1, eval_pass_age_s=0)`: inserts, unless `eval_pass` is None, the
-     `analysis.evaluation_runs` row `(session, eval_pass, now() - eval_pass_age_s)` (the handlers
-     read that row; without it every job is superseded), and inserts
+     stage_pass_age_s=0, eval_pass=1, eval_pass_age_s=0, eval_done_age_s=None,
+     eval_closed=False)`: `done` and `stage_pass_age_s` describe the 368 data-stage run (`done_at`
+     set or NULL; `pass_created_at = now() - stage_pass_age_s`). Unless `eval_pass` is None it
+     inserts the `analysis.evaluation_runs` row `(session, eval_pass, now() - eval_pass_age_s)`;
+     when `eval_done_age_s` is not None the row also gets `done_at = now() - eval_done_age_s` and
+     `unevaluated = 0` (the table's CHECK ties the two), and with `eval_closed` also `closed_at =
+     done_at`. The handlers read that row; without it every job is superseded. It also inserts
      the 368 run row (with `day_start` and `day_end` of the session and `done_at`), the
      `data_stage_users` rows (always one for `system`), the `data_stage_universe` rows
      `(user, symbol, held)` and the `symbol_bar` rows;
@@ -1194,7 +1198,7 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest tests/test_telemet
      child, for `MSFT`; with every symbol complete it returns `Succeeded`;
    - 1,200 universe symbols → the run job parks on exactly 3 shards, subjects `"0"`, `"1"`, `"2"`,
      and the three shard slices are disjoint and cover the universe;
-   - the run row is at pass 2, or done → the pass-1 run job and shard job return `Succeeded` with
+   - the run row is at pass 2 (`eval_pass=2`), or done (`eval_done_age_s=60`) → the pass-1 run job and shard job return `Succeeded` with
      no child (superseded);
    - `pipeline.evaluation_enabled` false → both return `Succeeded` with no database read;
    - an empty universe → the run job returns `Succeeded`;
@@ -1249,7 +1253,7 @@ grep -n "from tests.conftest" tests/test_evaluation_run_shard.py
    u.snapshotted) AND EXISTS (a snapshotted real user for $1)`, over `data_stage_universe x` joined
    to `symbol_bar` and inner-joined to `data_stage_users u`; the `benchmark` list (368 D-68) is
    excluded both by the inner join and by the explicit predicate. It is the one
-   definition of U(S); Steps 32 and 36 import its predicate; Steps 22 and 26 use the statements of design § 3 step 1c
+   definition of U(S); Step 32 imports its predicate (Step 36 does not: design § 6 condition 3 needs no bar record); Steps 22 and 26 use the statements of design § 3 step 1c
    and § 2 (`pairs`), which are the same set expanded per user.
 4. `make_run_handler(settings)`, as design § 2 "Run job": parse the epoch; `job.wait_round > 0` →
    `Succeeded()` (S-13); switch off → `Succeeded()`; one `job.db(LIGHT_DB_BUDGET_S)` that reads the
@@ -1624,7 +1628,8 @@ grep -n "strategy_cooldowns" app/jobs/evaluation_strategy.py   # no output (FR-4
 
 **Instructions**:
 `tests/test_evaluation_symbol_job.py` (`real_pg`), calling the handler directly with a `StageJob`
-of kind `evaluation.symbol`, epoch `2026-11-27#1`:
+of kind `evaluation.symbol`, epoch `2026-11-27#1`. Unless a case says otherwise the run row is the
+`seed_session` default (`eval_pass=1`, age 0, not done):
 - `@AC-4`: `u1` has active `S1` (live-enabled), active `S2` (not live-enabled) and inactive `S3`
   → after the job, result rows exist for `S1` and `S2` on `AAPL` and 2026-11-27 and none for `S3`;
   the job returns `Succeeded` and the marker for `AAPL` is complete (RED);
@@ -1653,7 +1658,8 @@ of kind `evaluation.symbol`, epoch `2026-11-27#1`:
 - `@AC-30`: `u1`'s write block fails before it commits (a `StageJob` whose connection raises on
   the statement that names `strategy_eval_outbox`) → neither a result row nor an outbox row exists
   for `u1`;
-- `@AC-60`: a pass-1 row exists for `S1`; `S1` is edited (a new fingerprint) before pass 2 → the
+- `@AC-60`: a pass-1 row exists for `S1`; `S1` is edited (a new fingerprint) before pass 2 (the run row
+  moved to `eval_pass=2`, the job's epoch `2026-11-27#2`) → the
   pass-2 job leaves exactly 1 row for `(S1, AAPL, 2026-11-27)`;
 - `@AC-61`: an outbox row `(u1, S1, AAPL, 2026-11-27, exit)` exists; a writer that commits an
   `entry` result for the same key inserts no `entry` outbox row;
@@ -1787,21 +1793,21 @@ cd ../.. && node scripts/check-config-wiring.mjs --final && grep -n "evaluation_
 
 **Instructions**:
 `tests/test_evaluation_symbol_exits.py` (`real_pg`):
-- `@AC-38`: the evaluation run for 2026-11-27 is done; a requeued symbol job runs → 0 result rows,
+- `@AC-38`: the evaluation run for 2026-11-27 is done (`eval_done_age_s=60`); a requeued symbol job runs → 0 result rows,
   0 outbox rows, no RPC, `Succeeded`, INFO `evaluation job superseded` (RED);
-- the run row is at pass 2 → a pass-1 job writes nothing and issues no RPC;
+- the run row is at pass 2 (`eval_pass=2`) → a pass-1 job writes nothing and issues no RPC;
 - the run is marked done between the job's read and its write block (the test sets `done_at`
   after the evaluation phase, through a hook on the stub) → the `FOR SHARE` guard leaves the block
   with nothing written;
 - `@AC-43`: `pipeline.evaluation_enabled` false at the start → `Succeeded`, no RPC, no row, no
   marker row or a marker that is not complete, `symbols{outcome="disabled"}` +1; the switch turned
   off between the evaluation and the write block → no row for the remaining users;
-- `@AC-37`: pass 3 was created 61 minutes ago and `S1`, `S2` of `u1` have no row → the job makes 0
+- `@AC-37`: pass 3 was created 61 minutes ago (`eval_pass=3, eval_pass_age_s=3660`) and `S1`, `S2` of `u1` have no row → the job makes 0
   marketdata and 0 indicators calls, writes rows for `S1` and `S2` with failure `deferred` and
   `defer_reason` `budget`, and the marker is complete; `symbols{outcome="over_budget"}` +1;
-- pass 1 created 61 minutes ago → no call, no row, the marker is not complete;
-- the yield: a data-stage run with `done_at` NULL and `pass_created_at` 1 hour ago → the same as
-  over budget (`symbols{outcome="yielded"}`); a data-stage run started 4 hours ago does not yield;
+- pass 1 created 61 minutes ago (`eval_pass=1, eval_pass_age_s=3660`) → no call, no row, the marker is not complete;
+- the yield: a second session 2026-11-30 seeded `done=False, stage_pass_age_s=3600` → the same as
+  over budget (`symbols{outcome="yielded"}`); `stage_pass_age_s=14400` does not yield;
 - `@AC-33`: `GetBars` returns `UNAVAILABLE` on pass 1 → the first attempt (`attempts=1`) raises a
   transient error; the second attempt (`attempts=2`) returns `Succeeded`; no result row and no
   complete marker exist for `AAPL`;
@@ -1914,13 +1920,15 @@ grep -n "interval '60 minutes'\|interval '3 hours'" app/jobs/evaluation_symbol.p
 
 **Instructions**:
 `tests/test_evaluation_close.py` (`real_pg`), calling the handler with a `StageJob` of kind
-`evaluation.close`, epoch `2026-11-27#1`, run id `evaluation_close:2026-11-27#1`:
+`evaluation.close`, epoch `2026-11-27#1`, run id `evaluation_close:2026-11-27#1`. The base seeding
+is `eval_done_age_s=60` (run done, `closed_at` NULL); the `created_at` boundary cases read the run's
+stored `done_at` back:
 - `@AC-39`: the run is done; `u1`, active `S1` and `AAPL` have no row → after the job 1 row exists
   for `(u1, S1, AAPL, 2026-11-27)` with failure `deferred`, `defer_reason` `unrun`, `fingerprint`
   and `def_fingerprint` equal to `_definition_fingerprint` of the current `S1` definition and
   `run_id` `evaluation_close:2026-11-27#1`; `closed_at` is set; `strategies{outcome="unrun"}` +1
   (RED);
-- `@AC-40`: `closed_at` is set → a second run writes 0 rows and returns `Succeeded`;
+- `@AC-40`: `closed_at` is set (`eval_closed=True`) → a second run writes 0 rows and returns `Succeeded`;
 - `@AC-2`: `ZZZZ` is in the snapshot with no bar record → no row for `ZZZZ`;
 - `@AC-63`: `u3` has `snapshotted` false → no row for `u3`; an inactive strategy gets none; a
   strategy with `created_at` after `done_at` gets none; a strategy with `created_at` equal to `done_at`
@@ -1929,7 +1937,7 @@ grep -n "interval '60 minutes'\|interval '3 hours'" app/jobs/evaluation_symbol.p
 - a pair that already has a row under another fingerprint gets no second row;
 - no outbox row is written;
 - 12,000 candidates → three blocks of at most 5,000 and `closed_at` set in the last one;
-- the run is not done → nothing is written and `closed_at` stays NULL;
+- the run is not done (`eval_done_age_s=None`) → nothing is written and `closed_at` stays NULL;
 - `pipeline.evaluation_enabled` false → `Succeeded`, nothing written, `closed_at` NULL;
 - the self-stop: with `CLOSE_SELF_STOP_S` patched to 0 after the first block, the handler raises a
   transient error; the next attempt continues from the data and closes the run;
@@ -2255,7 +2263,9 @@ grep -n "DELETE FROM analysis\.\(evaluation_runs\|evaluation_parity\)" app/jobs/
    - a finished parity job with no parity row → one WARN `evaluation parity not written`, and no
      second parity job; a second tick logs nothing more.
 3. `real_pg` cases on `evaluation_pg` with the real `EvaluationRuns` and
-   `PipelineJobsRepository`:
+   `PipelineJobsRepository`. Seeding: the absent-run case uses `seed_session(…, eval_pass=None)`;
+   not done is the default; done and not closed is `eval_done_age_s=60`; closed is
+   `eval_done_age_s=60, eval_closed=True`:
    - the window statement returns the sessions of the last 7 days whose evaluation run is absent,
      not done, done and not closed, or closed with no parity row, oldest first;
    - the pending statement counts the symbols of U(S) with no complete marker;
@@ -2540,7 +2550,8 @@ the wall clock or the database `now()`.
 `tests/test_projection_read_path.py`. The repository cases and the RPC cases that read stored rows
 carry `real_pg`; the servicer is built with `RecordingStub` marketdata, indicators and portfolio
 doubles, a real `StrategiesRepository` and `StrategyEvalResultsRepository` over `evaluation_pg`, and
-a `snapshot_watcher` config.
+a `snapshot_watcher` config. In these cases "the run is not done" is the `seed_session` default and
+"the run is done" is `eval_done_age_s=60`.
 - `@AC-15`: `read_source` `legacy`, the projection holds rows for `u1` → `ListOpportunities`,
   `EvaluateReadiness` and `GetWatchlistReadiness` issue the calls they issue today and the result
   repository is never called (a spy on its two methods) (RED for the branch cases below);
@@ -2565,7 +2576,8 @@ a `snapshot_watcher` config.
   the 7-day boundary uses the New York date of the request time: S* = 2026-11-20 with the request
   at 2026-11-28T03:00:00Z (New York date 2026-11-27) → `PENDING`; the same S* at
   2026-11-28T06:00:00Z (New York date 2026-11-28) → `UNKNOWN`; a symbol listed only under
-  `benchmark` for S* → `UNKNOWN`;
+  `benchmark` for S* → `UNKNOWN`; a symbol listed for S* with no `symbol_bar` row and the run not
+  done → `PENDING`, and the same once the run is done → `UNKNOWN`;
 - `@AC-54`: the newest row has failure `deferred` → `UNKNOWN` with the row's `computed_at`; the
   same for `data_unavailable` and `evaluation_failed`; `formula_unreadable` → `RESOLVED` with the
   marker;
@@ -2614,7 +2626,7 @@ grep -n "from tests.conftest" tests/test_projection_read_path.py   # C-13: fixtu
 - `EvaluateReadiness` at `:4103`: the owner check at `:4122-4129`, the definition and the rule at `:4130-4133`, the legacy body from `:4135`, `computed_at = min(served)` at `:4263-4267`.
 - `GetWatchlistReadiness` at `:4271`: the `GetWatchlist` read at `:4291-4298`, the pairs, token and page size at `:4302-4314`, the legacy body from `:4318` (the coverage probe), the missing-strategy row at `:4346-4357`, the entry-rule cache read at `:4360`, the kick at `:4394-4395`, the response assembly at `:4397-4409`.
 - `_read_source` (Step 7); `_symbol_readiness_from_json(readiness_json, symbol)` at `:6940-6946`; `_definition_fingerprint` at `:7715`; `ListOpportunities` at `:4804` (not edited).
-- `UNIVERSE_SQL`'s predicate (Step 16) for the can-arrive check; the tables of Steps 8 and 368 Step 13.
+- `can_arrive` does not reuse `UNIVERSE_SQL`: condition 3 of design § 6 reads the `data_stage_universe` rows of the caller and of `system` only, so a symbol with no bar record stays PENDING until the run is done; the tables of Steps 8 and 368 Step 13.
 - No outbound call is added: the projection branch makes none, and the `GetWatchlist` read that precedes it is the existing one with its existing metadata (D-36).
 - Design § 6 (the read statement, the two tables of cases and the four can-arrive conditions, verbatim); D-1, D-23, D-28, D-30.
 
@@ -2645,7 +2657,9 @@ grep -n "from tests.conftest" tests/test_projection_read_path.py   # C-13: fixtu
    requested rule's trace, served at `row.computed_at`; `formula_unreadable` → the stored marker,
    served at `row.computed_at`; any other failure or no row → the empty readiness, served at the
    request time; `computed_at = min(served)`. The existing body below is unchanged.
-4. `GetWatchlistReadiness`: after `next_token` is computed (`:4314`) and before the coverage probe,
+   The branch takes its own `now = datetime.now(UTC)` as its first statement, because the legacy
+   `now` (`:4150`) is assigned after the insertion point.
+4. `GetWatchlistReadiness`: after `now = datetime.now(UTC)` (`:4316`) and before the coverage probe, using that `now`,
    the same test; the projection response classifies each page pair by the table of design § 6
    (entry rule), calls `can_arrive` once and only when some pair has no row, and assembles the
    rows as `:4397-4409` does. The existing body below is unchanged.
@@ -2698,7 +2712,8 @@ grep -c "_read_source()" app/handlers/servicer.py   # 2 call sites (the definiti
    - `build_registry` with the stubs registers the seven kinds with `evaluation.run` → shard →
      symbol as child kinds; without `indicators` or `cfg` it registers none of them and the 368
      kinds are unaffected (RED: the keywords do not exist);
-   - `@AC-1`: a seeded done data-stage session with `AAPL` and `MSFT` → after the ensure tick and
+   - `@AC-1`: a seeded done data-stage session with `AAPL` and `MSFT` (`eval_pass=None`, so the
+     ensure creates the run row) → after the ensure tick and
      the drained run, exactly 1 `evaluation.symbol` job row exists per symbol with epoch
      `2026-11-27#1` and run id `evaluation:2026-11-27#1`, and every job is `succeeded`;
    - the whole path: the run is marked done, the closing job sets `closed_at`, the dispatcher
@@ -2706,7 +2721,8 @@ grep -c "_read_source()" app/handlers/servicer.py   # 2 call sites (the definiti
    - `@AC-22`: with 12 transitions in the run, the notify and ledger stubs passed to the servicer
      and the live loop record 0 calls caused by the new path; no handler factory receives a notify
      or ledger stub (`inspect.signature` of the seven factories);
-   - `@AC-21`: `pipeline.evaluation_enabled` false → after the data stage is done and several
+   - `@AC-21`: `pipeline.evaluation_enabled` false, seeded with `eval_pass=None` → after the data
+     stage is done and several
      ticks, no `evaluation.*` job row, no run row, no result row, no outbox row and no parity row
      exists for 2026-11-27;
    - agreement with the live loop on final bars: `real_live_loop` and the symbol job, given the
