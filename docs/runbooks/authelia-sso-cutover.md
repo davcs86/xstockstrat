@@ -55,6 +55,9 @@ Set `auth.mode` with `set-auth-mode` (§ 5), which needs no login.
 4. **The app VM reaches the issuer.** The UI and the agent fetch discovery and JWKS server-side:
    `curl -fsS https://auth.example.com/.well-known/openid-configuration` from the app host returns JSON whose
    `issuer` equals the configured value byte for byte.
+5. **The access-token TTL allows Link SSO.** `identity` / `jwt.access_ttl_seconds` (stored key
+   `jwt.access_ttl_seconds`, per environment; code default 900) is at least 660 for the environment. Below that, link
+   start fails closed with 503 and WARN `sso_link_refused` reason `access_ttl_too_short` (feature 370).
 
 Local docker-compose SSO is unsupported: a loopback issuer is unreachable from inside the containers.
 
@@ -63,6 +66,8 @@ Local docker-compose SSO is unsupported: a loopback issuer is unreachable from i
 The Authelia prerequisites; all four must hold before the first `set-auth-mode both`:
 
 1. A homelab-edge path-scoped rate-limit zone over `POST /accounts/api/sso/confirm` (the Link SSO password step).
+   To prove it from outside, send sequential POSTs from one stable client IP: in `local`, an unauthenticated confirm
+   POST answers `307` (the UI middleware's redirect to the login page), so expect `307` until the zone answers `429`.
 2. S17: Authelia re-authenticates on `prompt=login` + `max_age=1` and returns a fresh `auth_time` in the ID token.
    Proven on the edge droplet 2026-11-27 (Authelia v4.39.28). Link SSO sends `max_age=1`; with `max_age=0` Authelia
    v4.39.28 never issues a code.
@@ -76,7 +81,17 @@ The Authelia prerequisites; all four must hold before the first `set-auth-mode b
 ## 5. Lifecycle: `local` → `both` → link → `oidc`
 
 Each switch runs from a host that reaches the deployment's database (tailnet), with `DATABASE_URL` set (no `.env`
-fallback):
+fallback). `set-auth-mode` needs `scripts/manage-users.py` at or after #1646; earlier copies fail against
+PostgreSQL with `IndeterminateDatatype` on `$4` and change nothing.
+
+Where the database admits the app's role only from the app VM (the homelab), tunnel through the VM and run as that
+role; read the password into the environment, never onto a command line:
+
+```bash
+ssh -N -L 15432:<db-host>:5432 <admin>@<app-vm> &   # or in a second terminal
+export DATABASE_URL="postgresql://<app-role>:<password>@localhost:15432/<database>?sslmode=require"
+uv run scripts/manage-users.py list-users            # proves the path before any switch
+```
 
 ```bash
 uv run scripts/manage-users.py set-auth-mode both --environment staging --reason "SSO linking window"
@@ -90,7 +105,8 @@ changed row's environment is the deployment's `APPLICATION_ENV`** (`production` 
 1. `set-auth-mode both`. The login page shows "Sign in with SSO" beside the password form.
 2. **Each person links.** Signed in with their password, they open Settings → Single sign-on (`/accounts/sso`), choose
    **Link SSO**, sign in at the issuer (Authelia asks for the login again), and confirm with their xstockstrat
-   password. The dialog names the issuer account being linked. A failed link is retried with Link SSO.
+   password. The dialog names the issuer account being linked. A failed link is retried with Link SSO. In `both`
+   the page offers **Link SSO** even when the account is linked; a second link is refused (`already_linked_self`).
 3. **Every admin is linked** before `oidc` (check `/accounts/sso` for each, or that each can sign in with SSO).
    An unlinked admin in `oidc` can only get back in through § 6.
 4. `set-auth-mode oidc`. Password login stops; MCP connectors move to the pre-registered clients
