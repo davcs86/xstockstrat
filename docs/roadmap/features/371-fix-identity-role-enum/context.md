@@ -72,7 +72,7 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Result: 0 failures, 6 warnings (advisory — did not block). No Floor (F-*) risk.
 - Unresolved ⚠ carried into execution:
   - Step 1: 8 files (>5) — cohesive §C unit with Step 2; split only if review asks (C-18) — [ ] unaddressed
-  - Step 4: name the test-local `mock_grpc` / `mock_stub` fixtures in the commit/PR evidence — [ ] unaddressed
+  - Step 4: name the test-local `mock_grpc` / `mock_stub` fixtures in the commit/PR evidence — [x] addressed (Step 4 entry)
   - Step 5: cross-module use of private `sso_mode._log_once` (C-18) — recorded trade-off D-11/R-2; keep — [ ] unaddressed
   - Steps 4 (AC-1), 8, 9: green-from-start pins (`N/A-escape`) — verification output must show the pinned cases executed (P-06) — [ ] unaddressed
 - Overlap findings (WARN, file-level, no FAIL): `services/xstockstrat-agent/app/client.py` + `tests/test_client.py` with 322-fix-retired-surface-proto-cleanup; `.github/workflows/ci.yml` with 324-fix-ci-enforcement-gaps and 357-fix-portfolio-internal-position (different hunks); `services/xstockstrat-agent/CLAUDE.md` with 331-fix-agent-mcp-transport-fallthrough. No migration / proto field / config key collision; no merge-order.md row required (rebase-only).
@@ -99,4 +99,17 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Verification: no `numeric` premise left (exit 1 = no match); `~L` count in rows 18/20-22 = 0; `stringEnums` on IDENTITY-9 (line 22); inventory row present.
 - Files modified: `services/xstockstrat-identity/docs/context-constitution.md`, `docs/patterns/test-data-inventory.md`
 - Deviations: wording "number-keyed" to satisfy the step's own grep (Deviation Log).
+
+### Step 4 — test: agent resolve_external_identity golden decode + unknown role numbers [done] (unit 4+5)
+- `tests/test_client.py`: module `ROLE_WIRE` loader; `_resolve_with` helper (uses the file's existing `_identity_stub_cm` → `mock_grpc` patch of `app.client.mtls` and a local `mock_stub`, plus `_channel_cm`); AC-1 golden decode; AC-5 parametrized `[-1]`→`[]`, `[1, 99]`→`["admin"]`, two calls, exactly one `app.sso_mode` WARNING per distinct value, no subject/issuer in logs.
+- TDD red: both AC-5 rows FAILED with `ValueError: Enum Role has no name defined for value -1` (and 99) — the staging error. AC-1 decode PASSED from the start and executed: `N/A-escape (contract pin; RED is Step 1's serializer assertion against the same golden)`.
+- Files modified: `services/xstockstrat-agent/tests/test_client.py`
+- Deviations: none
+
+### Step 5 — service: resolve_external_identity drops unknown role numbers, WARN once per value [done] (unit 4+5)
+- `app/client.py`: `from app import mtls, sso_mode`; the `Role.Name` comprehension → loop over `_ROLE_ENUM_TO_STRING.get(r)`, unknown → `sso_mode._log_once("warning", f"Dropped unknown role number {r} from ResolveExternalIdentity", ("identity_role_unknown", r), {"role": r})`; 2-line divergence comment above `_project_user` (D-13).
+- TDD green: the 3 resolve cases PASSED; `pytest --cov=app --cov-fail-under=40` exit=0, 1041 passed, coverage 89.70 %; `ruff check` all passed; `ruff format --check` 90 files formatted; no `Role.Name` left in `app/client.py`.
+- Files modified: `services/xstockstrat-agent/app/client.py`
+- Deviations: none (own-line fixes: E501 on the new comment and loader; trailing blank line formatted).
+- Review warning cleared: Step 4 fixture names (`mock_grpc`/`mock_stub`) now recorded here → [x].
 

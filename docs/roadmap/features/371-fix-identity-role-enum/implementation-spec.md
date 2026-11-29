@@ -384,7 +384,7 @@ grep -n "identity (feature 371)" docs/patterns/test-data-inventory.md
 
 ### Step 4 — test: agent `resolve_external_identity` decodes the golden and fails closed on unknown role numbers
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/tests/test_client.py` — modify
@@ -449,7 +449,7 @@ grep -n "conftest\|ROLE_WIRE" tests/test_client.py
 
 ### Step 5 — service: agent `resolve_external_identity` drops unknown role numbers with a once-per-value WARN
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/app/client.py` — modify

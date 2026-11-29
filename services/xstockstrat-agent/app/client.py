@@ -17,7 +17,7 @@ from google.protobuf.json_format import MessageToDict, ParseDict
 from google.protobuf.timestamp_pb2 import Timestamp
 from mcp.server.mcpserver.exceptions import ToolError
 
-from app import mtls
+from app import mtls, sso_mode
 from app.scopes import _ADMIN
 
 log = logging.getLogger(__name__)
@@ -1637,11 +1637,19 @@ async def resolve_external_identity(
             metadata=[("x-trace-id", trace_id)],
             timeout=timeout_s,
         )
-    return {
-        "user_id": resp.user_id,
-        "roles": [identity_pb2.Role.Name(r).removeprefix("ROLE_").lower() for r in resp.roles],
-        "is_active": resp.is_active,
-    }
+    roles = []
+    for r in resp.roles:
+        name = _ROLE_ENUM_TO_STRING.get(r)
+        if name is None:
+            sso_mode._log_once(
+                "warning",
+                f"Dropped unknown role number {r} from ResolveExternalIdentity",
+                ("identity_role_unknown", r),
+                {"role": r},
+            )
+        else:
+            roles.append(name)
+    return {"user_id": resp.user_id, "roles": roles, "is_active": resp.is_active}
 
 
 async def exchange_auth_code(
@@ -1761,6 +1769,8 @@ ROLE_STRING_TO_ENUM = {"admin": 1, "trader": 2, "viewer": 3}
 _ROLE_ENUM_TO_STRING = {v: k for k, v in ROLE_STRING_TO_ENUM.items()}
 
 
+# Admin views drop unknown role numbers silently; resolve_external_identity also WARNs
+# once per value because it gates SSO access (feature 371, deliberate divergence).
 def _project_user(u: Any) -> dict:
     """Project a proto User (password-free) to a camelCase dict; roles back to strings."""
     return {

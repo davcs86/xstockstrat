@@ -1,7 +1,10 @@
 """Tests for app/client.py — gRPC client helpers."""
 
 import asyncio
+import json
+import logging
 import time
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import grpc
@@ -9,6 +12,11 @@ import pytest
 
 from app import client
 from tests.conftest import HANG_GUARD_S
+
+_ROLE_WIRE_PATH = (
+    Path(__file__).resolve().parents[3] / "scripts" / "testdata" / "identity-role-wire-vectors.json"
+)
+ROLE_WIRE = json.loads(_ROLE_WIRE_PATH.read_text(encoding="utf-8"))
 
 
 def test_metadata_never_includes_secret():
@@ -1889,3 +1897,48 @@ class TestManageStrategySectorOverrides:
     async def test_absent_overrides_send_none(self):
         sent = await self._sent({"strategy_id": "x"})
         assert len(sent.sector_param_overrides) == 0
+
+
+# ── ResolveExternalIdentity role decoding (feature 371) ─────────────────────
+
+
+async def _resolve_with(reply):
+    mock_stub = MagicMock()
+    mock_stub.ResolveExternalIdentity = AsyncMock(return_value=reply)
+    grpc_patch, stub_patch = _identity_stub_cm(mock_stub)
+    with grpc_patch as mock_grpc, stub_patch:
+        mock_grpc.secure_channel.return_value = _channel_cm()
+        return await client.resolve_external_identity(
+            "https://auth.example.test", "sso-subject-1", trace_id="t", timeout_s=1.0
+        )
+
+
+@pytest.mark.asyncio
+async def test_resolve_external_identity_decodes_the_wire_golden():
+    """@AC-1: identity's encoded {admin,trader} decodes to the role strings."""
+    from gen.identity.v1 import identity_pb2  # type: ignore
+
+    raw = bytes.fromhex(ROLE_WIRE["resolve_external_identity_response"]["hex"])
+    got = await _resolve_with(identity_pb2.ResolveExternalIdentityResponse.FromString(raw))
+    assert got == {"user_id": "u1", "roles": ["admin", "trader"], "is_active": True}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("wire", "roles"), [([-1], []), ([1, 99], ["admin"])])
+async def test_resolve_external_identity_drops_unknown_role_numbers(caplog, wire, roles):
+    """@AC-5: an unknown role number is dropped (fail closed) and warned once per value."""
+    from gen.identity.v1 import identity_pb2  # type: ignore
+
+    reply = identity_pb2.ResolveExternalIdentityResponse(user_id="u1", roles=wire, is_active=True)
+    with caplog.at_level(logging.WARNING, logger="app.sso_mode"):
+        first = await _resolve_with(reply)
+        second = await _resolve_with(reply)
+
+    assert first["roles"] == roles and second["roles"] == roles
+    unknown = [r for r in wire if r not in (1, 2, 3)]
+    warns = [r for r in caplog.records if r.name == "app.sso_mode" and r.levelno == logging.WARNING]
+    assert [r.getMessage() for r in warns] == [
+        f"Dropped unknown role number {r} from ResolveExternalIdentity" for r in unknown
+    ]
+    assert [r.role for r in warns] == unknown
+    assert "sso-subject-1" not in caplog.text and "https://auth.example.test" not in caplog.text
