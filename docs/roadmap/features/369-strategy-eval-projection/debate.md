@@ -2,7 +2,7 @@
 
 **State**: in-debate
 **Mode**: full (round cap lifted by operator override, context.md 2026-11-28)
-**Rounds run**: 2
+**Rounds run**: 3
 
 ## Rounds
 
@@ -11,6 +11,7 @@
 | 0 (pre-debate gate) | 2026-11-28 | /sdd-design | 3 (operator) | 4 | 0 | 0 | 0 | yes |
 | 1 | 2026-11-28 | /sdd-design | 9 (+4 at the gate, operator) | 4 (+4 at the gate) | 0 (+2 at the gate) | 18 | 0 | yes |
 | 2 | 2026-11-29 | /sdd-design | 9 (+6 at the gate, operator) | 0 (+5 at the gate) | 13 (+5 at the gate) | 3 | 2 (P-1 declined, P-2 reopened) | yes |
+| 3 | 2026-11-29 | /sdd-design | 5 | 0 | 1 (O-11) | 1 (O-22) | 0 | yes |
 
 ## Settled Decisions
 
@@ -48,6 +49,11 @@
 | D-29 | 2 (gate) | `GetSectorAsOfRequest.stored_only = 3` (additive): evaluation's as-of sector lookups create no classification demand. Operator decision 2026-11-29. | `packages/proto/marketdata/v1/marketdata.proto:380-383`; `services/xstockstrat-marketdata/internal/service/classification_service.go:129`, `:137` | settled |
 | D-30 | 2 (gate) | Projection read path, replacing D-10: as D-10, except that the projection branch may also read the evaluation run row, the snapshot and the per-symbol completion marker to tell PENDING from UNKNOWN. It still makes no service call, writes nothing, kicks nothing and computes nothing. Operator reopened D-10 (P-2). | analysis `app/handlers/servicer.py:4103`, `:4271`, `:4320-4395` | settled |
 | D-31 | 2 (gate) | The outbox key stays (user, strategy, symbol, bar date, kind), as D-8 and FR-6 say (operator declined P-1). D-14's rule of at most one transition per user, strategy, symbol and bar is therefore enforced by the writer: under the symbol's marker row lock it inserts an outbox row only when none exists for that user, strategy, symbol and bar date, of either kind. | context.md 2026-11-29 | settled |
+| D-32 | 3 | Ensure liveness: every run-row change that requires a job enqueues it in the same transaction (`repo.enqueue(…, conn=tx)`); a missing pass or close job row is re-enqueued; only the oldest not-done session is worked on for passes, while closing and the parity enqueue run for every done session in the window; the window also keeps sessions that are closed with no parity row. A run that exhausts 3 close rounds is never closed, gets no parity report and is reported by a WARN. | `app/repositories/pipeline_jobs.py:275` (`conn=`); round-3 audit defects 1–3 | settled |
+| D-33 | 3 | One definition of the evaluation universe U(S) (bar record, listed by `system` or a snapshotted real user, at least one snapshotted real user), used by the run job, the shard job, the pending query, the closing job and the PENDING read; the shard job is specified (slice of 500 by symbol, minus complete markers). The epoch rule covers the kinds whose epoch is a bare date. | design.md §3.0; 368 design §3 and §9 (`data_stage_users` always has a `system` row) | settled |
+| D-34 | 3 | Benchmark bars need the same freshness check as the primary: a non-empty response whose last bar is not the session's bar is an outage for the strategies that use it (they defer; `deferred` with reason `rpc` after the last pass). The per-process cache holds only responses that pass the check. | D-18; `app/services/evaluator.py:783-785`; round-3 audit defect 5 | settled |
+| D-35 | 3 | Readiness parity gains a third comparability condition: the legacy row must have been computed early enough that its 400-day window still holds the result row's first bar (`first_bar_time` is stored). The reach is disclosed: normally only legacy rows computed between the bar record and New York midnight after the session are comparable, and the report states the not-comparable count. The detail bound of 100 applies to transition and readiness mismatches separately. | `app/handlers/servicer.py:6907-6915`, `:339`; O-7, D-22 | settled |
+| D-36 | 3 | Mechanism details ruled legitimate within existing decisions: `close_round` and `closed_at` on the run row with up to 3 close rounds, and the closing job limited to strategies created no later than the run's done time (D-26); the owner check's `GetWatchlist` precedes the read-source branch and the branch makes no call (D-30); retention also keeps the latest successful bar, needed for chaining (FR-12); the benchmark cache is bounded at 64 entries, least recently used (D-27); `list_by_run` also returns `finished_at` (additive); a data-stage run done 7 to 14 days ago with no evaluation run is logged as skipped (D-17). | round-3 audit rulings (a)–(e) and defects 4, 6; `services/xstockstrat-analysis/migrations/001_strategies.up.sql:6` | settled |
 
 ## Rejected Alternatives (locked)
 
@@ -87,7 +93,7 @@
 | O-8 | 1 | Result key: taking the fingerprint out of the key changes FR-3, leaves an edited strategy pending until the next bar, and makes program feature 5 overwrite immutable rows. | no | closed @ round 1 gate (D-14) |
 | O-9 | 1 | Indicators load: sandbox spawns dominate job time and are missing from the drain estimate; a 30 s client deadline on `ExecuteFormula` is consumed by queueing and produces sandbox timeouts of our own making (`services/xstockstrat-indicators/app/handlers/servicer.py:320-328`, `:351-360`). | no | closed @ round 2 gate (D-20, D-27); corrected sizing to be published |
 | O-10 | 1 | Slots: evaluation jobs hold worker slots while waiting on an indicators limiter and tie with held data jobs; a long drain can cut the next session's data-stage passes. | no | closed @ round 2 (D-25) |
-| O-11 | 1 | Spec and scenario gaps: `@AC-16`, `@AC-17` contradict D-1; FR-2 failure row vs deferred-absent; FR-1 run id; `@AC-26` ratio formula; `@AC-20` end time; `@AC-23` unit. | no | open |
+| O-11 | 1 | Spec and scenario gaps: `@AC-16`, `@AC-17` contradict D-1; FR-2 failure row vs deferred-absent; FR-1 run id; `@AC-26` ratio formula; `@AC-20` end time; `@AC-23` unit. | no | closed @ round 3 (design.md §17 amendment list, corrected by the round-3 audit) |
 | O-12 | 1 | Projection read: no row maps to PENDING even when no row can ever arrive (inactive strategy, delisted symbol, binding added after the snapshot), and the UI polls every 30 s; `EvaluateReadiness` `computed_at` differs from legacy for failed symbols (`servicer.py:4251`, `:4265-4267`). | no | closed @ round 2 (D-23) |
 | O-13 | 1 | `for_owner` rebuilds the evaluator with four arguments, so new keywords are dropped unless it is updated (`evaluator.py:264-269`). | no | closed @ round 2 (D-20) |
 | O-14 | 1 | The unreadable sink must be threaded through `_assemble_sector_resolved`, which passes positional arguments (`evaluator.py:493-505`). | no | closed @ round 2 (D-20) |
@@ -98,6 +104,7 @@
 | O-19 | 2 | D-13's explicit `deferred` row is written only by a last-pass symbol job that runs; a job that never ran (switch off, dead run or shard job, worker off) leaves none. Needs a closing step or the operator's waiver. Carries the open part of O-2. | yes | closed @ round 2 gate (D-26) |
 | O-20 | 2 | Capacity: the sizing ignores that system-scope symbols are evaluated for every owner and that a fundamentals formula spawns once per filing epoch; at the sizing ceiling about 56,000 sandbox spawns need about 117 minutes at 0.5 s each and about 233 minutes at 1 s, against 180 minutes of pass budget, and the spawn time is unmeasured. Evaluation can also hold every sandbox spawn for the whole drain. Carries the open part of O-9. | yes | closed @ round 2 gate (D-27) |
 | O-21 | 2 | Under the projection source an edited strategy is served the old definition's row as resolved until the next bar, because nothing re-evaluates on an edit before program feature 5. Needs an explicit ruling. | no | closed @ round 2 gate (D-28) |
+| O-22 | 3 | A strategy's benchmark symbol can sit outside feature 368's universe (held, watchlist and signal symbols only) and outside marketdata's warm set. A `stored_only` read then returns stale bars; the date join leaves the component empty at the evaluated bar, the rule holds, and a wrong decision is committed permanently (the O-1 class). The benchmark cache would pin the stale response for all passes. The freshness check (D-34) makes it safe; whether such strategies defer every session or 368's universe gains benchmark symbols needs the operator. | yes | open (D-34 removes the wrong decision; coverage pending the operator at the approval gate) |
 
 ## Reopen Petitions
 

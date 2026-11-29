@@ -147,3 +147,25 @@
 - **OPERATOR REOPEN P-2 (D-10): "allow those reads"** — D-30.
 - Open for round 3: O-11 (scenario and spec text). Next: the final consolidated design, a
   document audit, design.md, the exact spec amendments, then the approval gate.
+
+## Session 2026-11-29T09:00Z — sdd-design round 3 (document audit)
+
+- Round 3 audited the draft design.md on disk (lenses: register diff, closing and run completion,
+  one-transition rule under concurrency, spec and test pass, tail sections). Adversary verdict:
+  no Floor breach, no register violation, no C-16 regression under `legacy`; ready after text
+  edits, no further design round needed. 18 defects, all applied to design.md:
+  parity was never enqueued once a run was closed (blocking); a crash between a run-row change and
+  its enqueue could stall closing; an unclosable run blocked newer sessions; `list_by_run` does not
+  return `finished_at` (false assumption, now an additive change); no freshness check on benchmark
+  bars; a skipped session older than 7 days was not logged; the reach of the third readiness-parity
+  condition was undisclosed; the evaluation universe had no single definition; ten minor text items.
+- Register: +5 decisions (D-32 to D-36), O-11 closed, O-22 raised (benchmark symbols outside the
+  368 universe), no petition. Scenario IDs now run to @AC-71 (@AC-65 to @AC-69 from the audit,
+  @AC-70 and @AC-71 added by the orchestrator for the parity enqueue and the unclosable run).
+- The five refinements the proposer made in the final text were ruled legitimate (D-35, D-36).
+- Recorded for C-16 (PRESERVE, not a CHANGE): under D-27, interactive formula calls may wait about
+  2 sandbox start-up times during the evaluation drain. The operator's ruling "Measure first, no
+  cap now" was taken with the queueing estimate of design.md §15 in view.
+- For the operator at the approval gate: the fixed invariants of design.md §10 (one sign-off);
+  benchmark symbols outside the 368 universe (O-22); acknowledgement that readiness parity
+  evidence accrues slowly (D-35).

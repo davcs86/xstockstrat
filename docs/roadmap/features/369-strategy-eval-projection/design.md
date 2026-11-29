@@ -44,7 +44,7 @@ to `projection`; flipping it belongs to the named follow-up `pipeline-cutover`.
 | `evaluation.close` | `global` | `S#r` (r = close round) | `evaluation_close:S#r` | WATCHLIST | none | succeeded |
 | `evaluation.dispatch` / `.retention` / `.parity` | `global` | `S` | `evaluation_<kind>:S` | WATCHLIST | none | succeeded |
 
-**Epoch parsing.** One `epoch.split("#")` must give exactly a date and an integer in {1, 2, 3}. Anything else raises `PermanentJobError`.
+**Epoch parsing.** For `run`, `shard`, `symbol` and `close`, one `epoch.split("#")` must give exactly a date and an integer in {1, 2, 3}. For dispatch, retention and parity the epoch must parse as a date. Anything else raises `PermanentJobError`.
 
 ### 2. Ensure, run row, passes, budget, completion and closing
 
@@ -55,28 +55,30 @@ to `projection`; flipping it belongs to the named follow-up `pipeline-cutover`.
 **Each tick, at most once per 60 s:**
 
 0. **Switch.** If `evaluation_enabled()` is off, return. Nothing is created, advanced, marked done or closed.
-1. **Window query**, one `bounded_txn(5)`. It returns data-stage runs with `done_at ≥ now() − 7 d`, left-joined to `evaluation_runs`, oldest first, keeping those whose evaluation run is absent, not done, or done but not closed.
+1. **Window query**, one `bounded_txn(5)`. It returns data-stage runs with `done_at ≥ now() − 7 d`, left-joined to `evaluation_runs`, oldest first, keeping those whose evaluation run is absent, not done, done but not closed, or closed with no `evaluation_parity` row.
 2. **Visibility** (same transaction). Each WARN is written once per process per session:
    - a data-stage run of the last 7 days with `done_at IS NULL AND pass_created_at < now() − 4 h` → WARN `evaluation skipped: data stage run not done`;
    - an evaluation run whose data stage finished more than 7 days ago and that is not done → WARN `evaluation run abandoned`;
+   - a data-stage run with `done_at` between `now() − 14 d` and `now() − 7 d` and no evaluation run → WARN `evaluation skipped: data stage run outside the window`;
    - a run with `close_round = 3`, its round-3 job finished and `closed_at` still NULL → WARN `evaluation run not closed`.
 3. **Data-stage gate.** If any data-stage run has `done_at IS NULL AND pass_created_at > now() − 3 h`, create and advance no pass. Passes already enqueued keep running (D-25).
-4. **One open run at a time.** Only the oldest eligible session is worked on.
-   - If it has no row: `INSERT INTO evaluation_runs (session_date, pass, pass_created_at) VALUES ($S,1,now()) ON CONFLICT DO NOTHING`.
-   - Then `repo.enqueue("evaluation.run","global",f"{S}#{p}", run_id=f"evaluation:{S}#{p}", lane=Lane.HELD)` (`app/repositories/pipeline_jobs.py:275`), and mark it in the cache.
+4. **One open run at a time.** Steps 4–7 work only on the oldest session whose evaluation run is absent or not done. Step 8 (closing) and the parity enqueue run for every done session in the window, independently, so a run that cannot be closed never blocks a newer session.
+   - In one transaction: if it has no row, `INSERT INTO evaluation_runs (session_date, pass, pass_created_at) VALUES ($S,1,now()) ON CONFLICT DO NOTHING`; then `repo.enqueue("evaluation.run","global",f"{S}#{p}", run_id=f"evaluation:{S}#{p}", lane=Lane.HELD, conn=tx)` (`app/repositories/pipeline_jobs.py:275`, which accepts `conn=`). Mark it in the cache after the commit.
+   - **Transaction rule for the ensure.** Every state change of the run row that requires a job (steps 4, 6, 7 and 8) enqueues that job in the same transaction with `conn=tx`. A crash can therefore never leave a row state whose job does not exist; step 5 and step 8 also re-enqueue when the job row is missing.
 5. **Pass check**, using `list_by_run(f"evaluation:{S}#{p}")` (`:400`):
-   - zero rows → clear the "enqueued" mark;
+   - zero rows → clear the "enqueued" mark (the next tick re-enqueues the pass through step 4);
    - any row not finished → return;
-   - otherwise run the **pending query**: count the symbols of U(S) (§3 shard SQL) that have no `evaluation_symbols` row with `complete`.
+   - otherwise run the **pending query**: count the symbols of U(S) (§3.0) that have no `evaluation_symbols` row with `complete`.
 6. **Done.** If pending = 0 or p = 3, compare-and-set: `UPDATE evaluation_runs SET done_at=now(), unevaluated=$pending, last_job_finished_at=$max_symbol_job_finished WHERE session_date=$S AND pass=$p AND done_at IS NULL`.
-   - Matched: INFO `evaluation run done`, record the drain (§11), and enqueue `evaluation.close` (`S#1`), dispatch and retention (each `ON CONFLICT` no-op). If `unevaluated > 0`, also WARN `evaluation run done with unevaluated symbols`.
+   - Matched: in the same transaction (`repo.enqueue(…, conn=tx)`), enqueue `evaluation.close` (`S#1`), dispatch and retention (each `ON CONFLICT` no-op). After the commit: INFO `evaluation run done` and record the drain (§11). If `unevaluated > 0`, also WARN `evaluation run done with unevaluated symbols`.
    - Matched no row: re-read the row.
-7. **Advance.** If something is pending and p < 3: `UPDATE … SET pass=p+1, pass_created_at=now() WHERE session_date=$S AND pass=$p AND done_at IS NULL AND now() >= pass_created_at + interval '30 minutes'`. Matched → INFO `evaluation pass started`.
-8. **Closing rounds.** Once done and with `closed_at IS NULL`:
-   - When the round-r close job is finished (`list_by_run(f"evaluation_close:{S}#{r}")`) and r < 3: `UPDATE … SET close_round=r+1 WHERE session_date=$S AND close_round=$r AND closed_at IS NULL`, then enqueue round r+1.
+7. **Advance.** If something is pending and p < 3: `UPDATE … SET pass=p+1, pass_created_at=now() WHERE session_date=$S AND pass=$p AND done_at IS NULL AND now() >= pass_created_at + interval '30 minutes'`. The run job for pass p+1 is enqueued in the same transaction (`conn=tx`). Matched → INFO `evaluation pass started`.
+8. **Closing rounds and parity**, for every done session in the window (not only the oldest):
+   - With `closed_at IS NULL` and `close_round = r`: if `list_by_run(f"evaluation_close:{S}#{r}")` returns zero rows, enqueue round r (no-op on conflict). This repairs a job row that was pruned or never written.
+   - When the round-r close job is finished, `closed_at` is still NULL and r < 3: in one transaction, `UPDATE … SET close_round=r+1 WHERE session_date=$S AND close_round=$r AND closed_at IS NULL` and enqueue round r+1 with `conn=tx`.
    - This covers a close job that ran while the switch was off, or died.
-   - When `closed_at` is set: enqueue `evaluation.parity` for S (no-op on conflict).
-   - Parity therefore always sees the closed state. Dispatch and retention do not depend on closing: the closing job writes no outbox row and touches only bar date S.
+   - When `closed_at` is set and no `evaluation_parity` row exists for S: enqueue `evaluation.parity` for S (no-op on conflict; the handler's own idempotence covers a re-enqueue after job-row pruning).
+   - Parity therefore always sees the closed state. A run that exhausts 3 close rounds is never closed and gets no parity report; it is reported by the `evaluation run not closed` WARN and leaves the window after 7 days. Dispatch and retention do not depend on closing: the closing job writes no outbox row and touches only bar date S.
 
 **Pending, at the symbol grain.**
 - U(S) is fixed: the snapshot is immutable, and no bar record appears after the data stage's `done_at` (368 §17).
@@ -96,7 +98,7 @@ to `projection`; flipping it belongs to the named follow-up `pipeline-cutover`.
 **Run job.**
 1. Switch off → `Succeeded`.
 2. `job.db(5)`: if the run row has `pass ≠ p` or `done_at` set → `Succeeded` (superseded).
-3. N = |U(S)|. N = 0 → `Succeeded`. Otherwise park on shards `0..⌈N/500⌉−1`, which stays within the 10,000-child limit (`job_graph.py:23`) for N ≤ 5M.
+3. N = |U(S)| (§3.0). N = 0 → `Succeeded`. Otherwise park on shards `0..⌈N/500⌉−1`, which stays within the 10,000-child limit (`job_graph.py:23`) for N ≤ 5M.
 
 **Closing job `evaluation.close` (D-26).** Database only.
 
@@ -131,8 +133,34 @@ SELECT p.user_id, s.strategy_id, p.symbol, s.definition_json
 - Symbol jobs are kept out by the `FOR SHARE` guard (§3 step 4.1).
 - A second closing run is kept out by the `closed_at` check under `FOR UPDATE`.
 - **Bound:** ≤ 100k candidates at the ceiling → ≤ 20 blocks (estimate ≤ 1 s each).
+- **Residual.** `created_at ≤ done_at` leaves out strategies created after the run was done. There is no activation timestamp, so a strategy created earlier and reactivated after done still gets a `deferred{unrun}` row. That row is harmless: it is a failure row, never a prior state.
 
 ### 3. Symbol job (`app/jobs/evaluation_symbol.py`)
+
+#### 3.0 The evaluation universe U(S) and the shard job
+
+**U(S)** is the one definition used by the run job (N), the shard job, the pending query (§2 step 5), the closing job and the PENDING read (§6). It is the set of symbols with a bar record for S that `system` or at least one snapshotted real user lists, provided at least one snapshotted real user exists:
+
+```sql
+SELECT x.symbol, bool_or(x.held AND x.user_id <> 'system') AS held
+  FROM analysis.data_stage_universe x
+  JOIN analysis.symbol_bar b ON b.session_date = x.session_date AND b.symbol = x.symbol
+  JOIN analysis.data_stage_users u ON u.session_date = x.session_date AND u.user_id = x.user_id
+ WHERE x.session_date = $1
+   AND (x.user_id = 'system' OR u.snapshotted)
+   AND EXISTS (SELECT 1 FROM analysis.data_stage_users r
+                WHERE r.session_date = $1 AND r.snapshotted AND r.user_id <> 'system')
+ GROUP BY x.symbol
+```
+
+368 always writes a `data_stage_users` row for `system` (368 §3), so the inner join keeps the system rows. The closing job's `pairs` CTE (§2) is the same set, expanded per snapshotted real user.
+
+**Shard job** (`evaluation.shard`, subject `k`), one `job.db(5)`:
+1. Switch off → `Succeeded`. Run row `pass ≠ p` or done → `Succeeded` (superseded).
+2. Read U(S) `ORDER BY symbol OFFSET k·500 LIMIT 500`, minus the symbols whose `evaluation_symbols` row is `complete`.
+3. Empty → `Succeeded`. Otherwise park on `Child("evaluation.symbol", sym, f"{S}#{p}", Lane.HELD if held else Lane.WATCHLIST)` for each symbol.
+
+U(S) is immutable once the data stage is done (§2 "Pending"), so the `OFFSET` slices are stable across shards and passes.
 
 **Identity.** Marketdata calls carry `SYSTEM_READ_META` plus the trace (368 §16). Indicators calls carry `owner_metadata(user)` (`app/identity.py:11`) through `for_owner` (`app/services/evaluator.py:261`). Users are snapshotted real owners, so `for_owner` cannot raise. One trace per attempt.
 
@@ -142,7 +170,7 @@ SELECT p.user_id, s.strategy_id, p.symbol, s.definition_json
 
 1. **Read**, one `job.db(10)`:
    - (a) `evaluation_runs ⋈ data_stage_runs` for S: `pass`, `done_at`, `day_start`, `day_end`, and `now() − pass_created_at > 60 min AS over_budget`. If `pass ≠ p` or done → INFO `evaluation job superseded`, `Succeeded`.
-   - (b) If some data-stage run has `done_at IS NULL AND pass_created_at > now() − 3 h` → defer the symbol (D-25).
+   - (b) If some data-stage run has `done_at IS NULL AND pass_created_at > now() − 3 h` → defer the symbol (D-25). On passes 1–2 nothing is written. On pass 3 the job writes `deferred{budget}` rows for its pending strategies and the complete marker, like an over-budget job.
    - (c) Marker complete → `Succeeded`.
    - (d) Users of the symbol, sorted: snapshotted real users who list it, or every snapshotted real user if `system` lists it (D-4).
    - (e) Their active strategies, through a new module-level `list_active_for_owners(conn, user_ids)` in `app/repositories/strategies.py`. It runs `SELECT * FROM analysis.strategies WHERE user_id = ANY($1::text[]) AND active ORDER BY user_id, created_at, strategy_id` and reuses `_to_dict` (`:22`). No repository instance holding a pool lives in `app/jobs/`.
@@ -184,6 +212,7 @@ SELECT p.user_id, s.strategy_id, p.symbol, s.definition_json
    - **Benchmark bars.**
      - Same `stored_only` read and the same window ending at `day_end`, with no warm-up prefix (D-24).
      - Served from a per-process cache keyed `(source_symbol, S)`: at most 64 entries, LRU eviction, successful responses only. Entries are about 40 KB each (estimate), so ≤ 2.6 MB.
+     - **Freshness.** A non-empty benchmark response must have a last bar with `day_start ≤ last.time ≤ day_end`, like the primary. Otherwise it is treated as an outage for the strategies that use it: they defer, and on pass 3 they get `deferred{rpc}` rows. A stale benchmark never reaches the evaluator, so it can never commit a decision made on old bars (D-18). The cache stores only responses that pass this check.
      - An empty response omits the key, so the component holds (`evaluator.py:783-785`). An error → an outage memo inside the job; the strategies that use it defer.
    - **Guard and deny.**
      - `assess(definition, fmap, dates, symbol=, pit=, snap=None, failures={}, gate_enabled=)` (`app/services/fundamentals_guard.py:73`). UNAVAILABLE → `deny_entry`, `entry_denied='fundamentals_unavailable'`.
@@ -293,7 +322,7 @@ ON CONFLICT DO NOTHING
 ```
 
 **Why two writers cannot both insert.**
-- Every writer of result or outbox rows for (S, symbol) first takes the `evaluation_symbols` row lock (step 4.2) and holds it to commit.
+- Every symbol-job writer of result or outbox rows for (S, symbol) first takes the `evaluation_symbols` row lock (step 4.2) and holds it to commit. `evaluation.close` writes no outbox row and runs only after done; it is serialized against symbol writers by the run-row `FOR SHARE` / `FOR UPDATE` pair.
 - Under READ COMMITTED, each statement takes its snapshot when it starts. A second writer's `NOT EXISTS` therefore starts after the first writer has committed, and sees its row.
 - The primary key (user, strategy, symbol, bar_date, kind) (R-16) is the backstop for the same kind.
 - **Condition:** outbox rows for a bar are pruned only after the 7-day drain (§8), and no writer writes a bar after its run is done (§2). Feature 5 must take the same lock (§16).
@@ -311,7 +340,7 @@ ON CONFLICT DO NOTHING
 
 **Accessor.** `_read_source()` returns `"projection"` only on an exact match of `get_str("projection.read_source","legacy")` (pattern of `app/engine/fundsignal_loop.py:389`).
 - **`EvaluateReadiness`:** read once after the owner check (`servicer.py:4122-4129`).
-- **`GetWatchlistReadiness`:** read once after the `GetWatchlist` read (`:4291-4298`). That read is the RPC's owner check and pair enumeration, and it runs in both sources.
+- **`GetWatchlistReadiness`:** read once after the `GetWatchlist` read (`:4291-4298`). That read is the RPC's owner check and pair enumeration, and it runs in both sources. It precedes the branch; the branch itself makes no call.
 - Any other value runs the existing body unchanged. `ListOpportunities` never reads the key.
 
 **What the projection branch does.** It reads result rows, the evaluation run row, the snapshot and the completion marker. It makes no further call, writes nothing, kicks nothing and computes nothing.
@@ -379,7 +408,7 @@ A pair that can never get a row (a symbol with no bar record, or a data stage th
 - **States.**
   - `live_after = last_entry_at IS NOT NULL AND (last_exit_at IS NULL OR last_entry_at > last_exit_at)`.
   - `live_before` = the opposite of `live_after` if a stamp is dated S, else `live_after`.
-  - `new_before` is the state before D's step, `new_after` the row's state.
+  - `new_after` is the row's `in_position`. `new_before` is not stored: it is `new_after` flipped when `decision ∈ {entry, exit}`, else `new_after` (`_apply_transition` changes state only on a transition).
 - **Buckets:**
   - aligned (`live_before = new_before`) → `match` or `mismatch`, where an aligned mismatch is a first divergence;
   - diverged → `carried` or `reconverged`.
@@ -387,9 +416,11 @@ A pair that can never get a row (a symbol with no bar record, or a data stage th
 - **Restart context.** The report logs this instance's boot time and `restarted_since_prev_report`. That flag is meaningful only with one instance.
 
 **Readiness.** Result row trace versus the `analysis.readiness_cache` row with the same user, strategy, rule and `def_fingerprint`, compared only when all of these hold:
-- `computed_at ≥ symbol_bar.created_at` for (symbol, S);
-- `bar_epoch` equals the row's `bar_epoch`;
-- `computed_at − interval '400 days' ≤ first_bar_time`, so the legacy window still holds the row's first bar.
+- the legacy row's `computed_at ≥ symbol_bar.created_at` for (symbol, S);
+- the legacy row's `bar_epoch` equals the result row's `bar_epoch`;
+- the legacy row's `computed_at − interval '400 days' ≤` the result row's `first_bar_time`, so the legacy window still holds the result row's first bar.
+
+**Reach of the third condition.** The legacy window is `[now − 400 d, now]` (`servicer.py:6907-6915`, `_READINESS_LOOKBACK_DAYS` at `:339`). The projection's first bar is normally the bar of S − 399 d, stamped near 00:00 New York. A legacy row covers that bar only if it was computed before New York midnight following S. The comparable set is therefore normally limited to legacy rows computed between the bar record and that midnight and not recomputed since. The report states the `not_comparable{window}` count, so the thin coverage is visible.
 
 Exclusions:
 - `inputs_differ` and `formula_unreadable` → `not_comparable{inputs}`;
@@ -399,12 +430,12 @@ Equality: `passing`, `total`, `formula_unreadable`, and each leaf's `state`/`fn`
 
 **What the report proves.**
 - **It can prove:** on final daily bars, for pairs in the same state, how often the new path decides the live loop's transition, and readiness equality on input-equivalent rows.
-- **It cannot prove:** intraday transitions on a forming bar, throttled alerts, pairs the live loop never reached, live state after a restart, or anything about opportunities.
+- **It cannot prove:** intraday transitions on a forming bar, throttled alerts, pairs the live loop never reached, live state after a restart, readiness on rows whose legacy value was computed after New York midnight following S, or anything about opportunities.
 - **Named causes of differences:** the 365- vs 400-day window (D-11), the benchmark warm-up prefix (D-24), point-in-time vs snapshot inputs (D-15), intraday transitions, restarts, and the deny-flag fold.
 
 **Output:**
 - one INFO `evaluation parity report` with every count;
-- ≤ 100 WARN `evaluation parity mismatch` lines (user, strategy, symbol, bar date, both values);
+- ≤ 100 WARN `evaluation parity mismatch` lines for transitions and ≤ 100 for readiness (the bound applies to each separately), each with user, strategy, symbol, bar date and both values;
 - one `evaluation_parity` row, inserted `ON CONFLICT DO NOTHING RETURNING`. Logs and counters are emitted only when a row came back.
 
 ### 8. Retention
@@ -492,18 +523,19 @@ CREATE TABLE IF NOT EXISTS analysis.evaluation_parity (
 **Operator-signed invariants:**
 - passes 3 and spacing 30 min (D-13);
 - pass budget 60 min (D-17);
-- ensure window 7 d (D-17);
+- ensure window 7 d, and a 14 d horizon for the skipped-session WARN (D-17);
 - window 400 d (D-11), benchmark window = the primary window (D-24);
 - no concurrency cap (D-27);
 - parity detail bound 100 and tolerance 1e-9 (D-22);
-- retention 7 d / 30 d (FR-12).
+- retention 7 d / 30 d (FR-12);
+- close rounds 3 (D-26).
 
 **Implementation constants, signed as one item:**
 - `EVAL_ATTEMPTS_PER_PASS` 2, `WORK_BUDGET` 600 s, shard 500;
 - timeouts: `GetBars` / `ComputeIndicator` / `GetFormula` 30 s, `GetSectorAsOf` 10 s, `ExecuteFormula` none;
 - DB budgets: 5 s (ensure, run, shard), 10 s (symbol blocks, dispatch), 30 s (close, retention, parity);
 - ensure: period 60 s, data-stage-running freshness 3 h, skip-log age 4 h;
-- close: block 5,000, self-stop 300 s, rounds 3;
+- close: block 5,000, self-stop 300 s;
 - parity: budget 300 s, page 5,000;
 - retention: batch 5,000, 120 s;
 - dispatch: batch 1,000, 120 s;
@@ -529,7 +561,7 @@ All instruments carry `host.provider`; none carries an identifier label. No new 
 - **Dead-tuple ratio** = `n_dead_tup / n_live_tup` for `analysis.pipeline_jobs`, read in `stats_step` (`job_graph.py:766`).
 - **Logs:**
   - INFO: `evaluation pass started`, `evaluation run done`, `evaluation job superseded`, `evaluation parity report`;
-  - WARN: `evaluation skipped: data stage run not done`, `evaluation run abandoned`, `evaluation run done with unevaluated symbols`, `evaluation run not closed`, `evaluation parity mismatch`, the sector-unconfigured notice;
+  - WARN: `evaluation skipped: data stage run not done`, `evaluation skipped: data stage run outside the window`, `evaluation run abandoned`, `evaluation run done with unevaluated symbols`, `evaluation run not closed`, `evaluation parity mismatch`, the sector-unconfigured notice;
   - ERROR: a defect inside a strategy body.
 
 ### 12. Proto and marketdata changes (additive)
@@ -561,7 +593,8 @@ Each change preserves existing callers' behaviour.
 | `resolve_cooldown_days` moved to `cooldown.py`, adopted by the live loop | `test_live_loop.py` |
 | Module-level `list_active_for_owners(conn, user_ids)` | additive |
 | `_read_source` plus an early branch in two RPCs | under `legacy` the bodies are unchanged (@AC-15) |
-| The two marketdata flags | Go tests |
+| The two marketdata flags | Go tests, plus the existing `GetBars` source guard (`services/xstockstrat-marketdata/internal/service/marketdata_service_test.go:1259`), kept passing by wrapping the call in `if !req.GetStoredOnly()` |
+| `_LIST_BY_RUN_SQL` (`app/repositories/pipeline_jobs.py:165-167`) also selects `finished_at` (an additive key; existing callers ignore it) | `test_job_graph_*` plus one new assertion |
 
 - No evaluator keyword is added (D-20).
 - No live-loop loader is changed (D-18).
@@ -619,14 +652,14 @@ It must tolerate late outbox rows for an older bar (§4).
 **Feature 5 may insert rows for an already-evaluated bar under a new fingerprint, with these constraints:**
 - it takes the `evaluation_symbols` row lock;
 - it respects the run-done guard, or its own guard;
-- it inserts no outbox row, because the `NOT EXISTS` check sees the canonical bar's row;
+- it inserts no outbox row for an already-evaluated bar: the canonical row owns that bar's transition, and its outbox row may already be pruned;
 - it never changes prior state, which comes from the canonical row (§4).
 
 ### 17. Spec and scenario amendments (IDs append-only)
 
 **FR text:**
-- **FR-1.** After 368 marks session S done, one evaluation run with ≤ 3 passes runs. Each pass has one job per symbol with a bar record and at least one snapshotted user, keyed (symbol, `S#p`) with run id `evaluation:S#p`. Its lane is held if any snapshotted user holds the symbol. System-scope symbols are evaluated for every snapshotted owner. Symbols with no bar record, sessions with no done run, and users not snapshotted get no evaluation.
-- **FR-2.** All active strategies of each snapshotted user, each in total isolation. The failure kinds are `formula_unreadable`, `evaluation_failed`, `data_unavailable` and `deferred` (`rpc`/`budget` after the last pass, `unrun` from the closing job). An outage defers, and a non-transient code fails.
+- **FR-1.** After 368 marks session S done, one evaluation run with ≤ 3 passes runs. Pass 1 has one job per symbol of the evaluation universe (a bar record and at least one snapshotted user); passes 2–3 only for symbols without a complete marker. Jobs are keyed (symbol, `S#p`) with run id `evaluation:S#p`. Its lane is held if any snapshotted user holds the symbol. System-scope symbols are evaluated for every snapshotted owner. Symbols with no bar record, sessions with no done run, and users not snapshotted get no evaluation.
+- **FR-2.** Every strategy of each snapshotted user that is active when its symbol job runs, each in total isolation. A strategy created after the run is done gets no row for that session; one active at closing, created no later than the run's done time and with no row, gets `deferred{unrun}`. The failure kinds are `formula_unreadable`, `evaluation_failed`, `data_unavailable` and `deferred` (`rpc`/`budget` after the last pass, `unrun` from the closing job). An outage defers, and a non-transient code fails.
 - **FR-3.** Key (user, strategy, symbol, bar date, fingerprint); `def_fingerprint` is stored; both readiness traces are stored. The canonical row is the first committed per (user, strategy, symbol, bar). A re-run writes nothing.
 - **FR-4.** State is folded from the canonical prior row, or replayed. The live loop's table is never touched.
 - **FR-5.** Bars ≤ D, benchmark bars ≤ D, point-in-time filings and the as-of sector. No snapshot call. Reads are made with `stored_only`, which neither warms the symbol nor creates classification demand.
@@ -646,7 +679,7 @@ It must tolerate late outbox rows for an older bar (§4).
 - **@AC-1 @FR-1:** Given bar records for "AAPL" and "MSFT" on 2026-11-27 and a snapshot listing "AAPL" for "u1" and "u2" and "MSFT" for "u1", When pass 1 of the run for 2026-11-27 fans out, Then exactly one `evaluation.symbol` job with epoch "2026-11-27#1" and run id "evaluation:2026-11-27#1" exists for "AAPL" and one for "MSFT".
 - **@AC-2 @FR-1 @FR-13:** Given "ZZZZ" has verdict "no_vendor_data" and no bar record for 2026-11-27, When the run for 2026-11-27 is closed, Then no job, result row or deferred row exists for "ZZZZ".
 - **@AC-3 @FR-1:** Given "u1" holds "AAPL" and "u2" only watches "AAPL", and "MSFT" is only watched, When pass 1 fans out, Then the "AAPL" job is in lane "held" and the "MSFT" job in lane "watchlist".
-- **@AC-4 @FR-2:** When the job for "AAPL" and 2026-11-27 succeeds, Then rows exist for "u1"/"S1" and "u1"/"S2" and none for inactive "S3".
+- **@AC-4 @FR-2:** (original Given kept) When the job for "AAPL" and 2026-11-27 succeeds, Then rows exist for "u1"/"S1" and "u1"/"S2" and none for inactive "S3".
 - **@AC-5 @FR-2:** Given `ExecuteFormula` for "S2"'s formula returns PERMISSION_DENIED, When the "AAPL" job runs, Then "S1"'s row holds its decision and "S2"'s row has failure "formula_unreadable" and no decision.
 - **@AC-6 @FR-3:** Given the job "AAPL" "2026-11-27#1" committed 2 rows for "u1", When it runs again, Then exactly 2 rows exist with unchanged decision, state and fingerprint.
 - **@AC-8 @FR-4:** Given the 2026-11-25 row is in-position with entry 2026-11-20 and analysis restarts, When the "AAPL" job for 2026-11-27 runs, Then its row starts in-position with entry 2026-11-20, `state_source` "chained", and the job made 1 `GetBars` call for "AAPL".
@@ -658,9 +691,9 @@ It must tolerate late outbox rows for an older bar (§4).
 - **@AC-20 @FR-10:** Given the first bar record at 21:10:00 UTC and the last `evaluation.symbol` job finishing at 21:22:30 UTC, When the run is marked done, Then a drain of 750 s is recorded once.
 - **@AC-21 @FR-11:** Given `evaluation_enabled` false, When the data-stage run for 2026-11-27 is done, Then no evaluation run, job, result, outbox or parity row is created.
 - **@AC-23 @FR-12:** Given a 7-day window and "S1"/"AAPL" rows for 30 sessions ending 2026-11-27 (25 before 2026-11-20, 2 of them transitions), When retention for 2026-11-27 runs, Then the 5 rows from 2026-11-20 on and the 2 transitions remain and 23 rows are deleted.
-- **@AC-25 @FR-8:** Given the 2026-11-27 snapshot lists "AAPL" and "MSFT" for "u1", the run for 2026-11-27 is open, "AAPL" has a row and "MSFT" has no row and no complete marker, Then "AAPL" is RESOLVED, "MSFT" is PENDING, and nothing is enqueued, kicked or fetched.
+- **@AC-25 @FR-8:** Given the 2026-11-27 snapshot lists "AAPL" and "MSFT" for "u1", the run for 2026-11-27 is open, "AAPL" has a row and "MSFT" has no row and no complete marker, When "u1" calls `GetWatchlistReadiness` for a watchlist containing "AAPL" and "MSFT", Then "AAPL" is RESOLVED, "MSFT" is PENDING, nothing is enqueued or kicked, and no marketdata or indicators call is made.
 - **@AC-26 @FR-10:** "…a dead-tuple ratio (`n_dead_tup / n_live_tup`) of 0.2".
-- **@AC-27 @FR-2 @FR-5:** Given "u1" has 3 and "u2" 2 active strategies on "AAPL", Then the job called `GetBars` for "AAPL" once, with `stored_only` true.
+- **@AC-27 @FR-2 @FR-5:** Given "u1" has 3 and "u2" 2 active strategies on "AAPL", When the job for "AAPL" and 2026-11-27 succeeds, Then the job called `GetBars` for "AAPL" once, with `stored_only` true.
 - **@AC-29 @FR-9:** Given 10 comparable readiness pairs agreeing on 9, Then the report states 10 compared and 1 mismatching, with no opportunity section.
 - **@AC-30 @FR-6:** When "u1"'s write block fails before commit, Then neither a result row nor an outbox row exists for "u1"/"S1"/"AAPL"/2026-11-27.
 
@@ -672,8 +705,8 @@ It must tolerate late outbox rows for an older bar (§4).
 |---|---|---|
 | @AC-31 | @FR-13 | Given "AAPL" complete and "MSFT" incomplete after pass 1, When pass 2 fans out, Then only "MSFT" gets a job with epoch "2026-11-27#2" |
 | @AC-32 | @FR-2 @FR-13 | Given indicators UNAVAILABLE for "S1" through pass 3, Then "S1"/"AAPL" has failure "deferred", `defer_reason` "rpc" |
-| @AC-33 | @FR-13 | Given `GetBars` UNAVAILABLE on pass 1, Then no result row exists and the "AAPL" marker is incomplete |
-| @AC-34 | @FR-5 | Given the "SPY" benchmark read fails, Then only the strategies using "SPY" defer; given it returns empty, the component holds |
+| @AC-33 | @FR-13 | Given `GetBars` UNAVAILABLE on pass 1, Then no result row and no complete marker exist for "AAPL" |
+| @AC-34 | @FR-5 | Given the "SPY" benchmark read fails, or its last bar is older than the session, Then only the strategies using "SPY" defer; given it returns empty, the component holds |
 | @AC-35 | @FR-5 | Given point-in-time filings fail with UNAVAILABLE, the fundamentals strategies defer; with NOT_FOUND they hold |
 | @AC-36 | @FR-2 | Given "F1" NOT_FOUND for "u1", Then "S1"'s decision stands and its entry trace carries the unreadable marker |
 | @AC-37 | @FR-13 | Given pass 3 began 61 min ago, When the "AAPL" job starts, Then it makes no RPC and writes `deferred{budget}` rows and a complete marker |
@@ -681,7 +714,7 @@ It must tolerate late outbox rows for an older bar (§4).
 | @AC-39 | @FR-13 @FR-2 | Given "u1"/"S1"/"AAPL" has no row when the run is done, When `evaluation.close` runs, Then one `deferred{unrun}` row exists with the current definition fingerprint |
 | @AC-40 | @FR-13 | Given `closed_at` is set, When `evaluation.close` runs again, Then it writes nothing |
 | @AC-41 | @FR-9 @FR-13 | Given the run is done and not closed, Then no parity job exists; after `closed_at` is set, one exists |
-| @AC-42 | @FR-13 | Given a data-stage run done 8 days ago without evaluation, Then no evaluation run is created and WARN `evaluation run abandoned` or `skipped` names 2026-11-19 |
+| @AC-42 | @FR-13 | Given now is 2026-11-27T12:00:00Z and the data-stage run for 2026-11-19 was done at 2026-11-19T22:00:00Z with no evaluation run, When the ensure ticks, Then no evaluation run is created for 2026-11-19 and WARN `evaluation skipped: data stage run outside the window` names 2026-11-19 |
 | @AC-43 | @FR-11 @FR-13 | Given the switch is off during pass 1 and on at pass 2, Then pass 2 evaluates the skipped symbols |
 | @AC-44 | @FR-5 @FR-11 | Given `GetBars` with `stored_only` for "ZZTOP" with no stored bars, Then the warm set is unchanged and no Alpaca call is made; unset, behaviour is unchanged |
 | @AC-45 | @FR-5 | Given `GetSectorAsOf` with `stored_only` for "AAPL", Then no classification demand is recorded |
@@ -704,6 +737,13 @@ It must tolerate late outbox rows for an older bar (§4).
 | @AC-62 | @FR-1 | Given "QQQ" is listed only by `system` and "u1" and "u2" are snapshotted, Then the "QQQ" job writes rows for both users' active strategies |
 | @AC-63 | @FR-1 | Given "u3" has `snapshotted` false, Then no row exists for "u3" |
 | @AC-64 | @FR-10 | Given 3 `ExecuteFormula` calls of 0.4, 0.5 and 0.6 s, Then `formula_call.duration` records 3 points |
+| @AC-65 | @FR-12 | Given "S1"/"AAPL" rows with a success on 2026-11-02 and `deferred` rows on every session from 2026-11-03 to 2026-11-27, When retention for 2026-11-27 runs, Then the 2026-11-02 row remains |
+| @AC-66 | @FR-9 | Given a legacy readiness row computed at 2026-11-28T06:00:00Z with an equal `bar_epoch`, Then it is `not_comparable{window}` |
+| @AC-67 | @FR-13 | Given the round-1 close job finished while the switch was off and `closed_at` is NULL, When the switch is on and the ensure ticks, Then `close_round` is 2 and one job with run id "evaluation_close:2026-11-27#2" exists |
+| @AC-68 | @FR-9 | Given "S4" has `inputs_differ` true, Then its pair is `not_comparable{inputs}` |
+| @AC-69 | @FR-8 | Given the caller's newest snapshotted session is 8 days old and no row exists, Then the pair is UNKNOWN |
+| @AC-70 | @FR-13 | Given the run for 2026-11-27 is closed and has no `evaluation_parity` row, When the ensure ticks, Then one `evaluation.parity` job for 2026-11-27 exists |
+| @AC-71 | @FR-13 | Given the run for 2026-11-25 is done, its 3 close rounds are finished and `closed_at` is NULL, and the data-stage run for 2026-11-27 is done, When the ensure ticks, Then an evaluation run for 2026-11-27 is created |
 
 **C-16.** Under `legacy`, no promoted scenario changes. The recon CHANGE list belongs to feature 4.
 
@@ -719,11 +759,11 @@ It must tolerate late outbox rows for an older bar (§4).
 
 - **Symbol handler with fakes:** @AC-4, 5, 7, 10, 13, 27, 28, 32–37, 46–50, 60, 62–64.
 - **`real_pg`:**
-  - @AC-6, 11, 12, 21, 23, 30, 31, 38–43, 53, 58, 59, 61;
+  - @AC-6, 11, 12, 21, 23, 30, 31, 38–43, 53, 58, 59, 61, 65–71;
   - the prior-state, read and closing SQL;
   - two concurrent writers under the marker lock (only one outbox row);
   - two concurrent closing attempts.
-- **Ensure** with `virtual_time`.
+- **Ensure** with `virtual_time`, including a crash between a row change and its enqueue (the job exists because both are one transaction) and a missing close-job row (re-enqueued).
 - **Contract test** over `app/jobs/`, plus the helper-import test.
 - **Descriptor and behavioural parity** (§6).
 - **`real_live_loop`** (`tests/conftest.py:96`) agreement on identical final bars.
@@ -733,7 +773,6 @@ It must tolerate late outbox rows for an older bar (§4).
 ### 20. Assumptions and open risks
 
 - 368 lands as designed: `ensures`, `SYSTEM_READ_META` in `app/identity.py`, `universe_reads.py`, the `data_stage_*` and `symbol_bar` tables with `created_at`.
-- `list_by_run` returns `finished_at`. Fallback: the max `computed_at` of the run's rows.
 - `ResizableLimiter` is roughly FIFO. t_spawn and t_b are unmeasured (§15 gate).
 - Daily bars are stamped near New York midnight. The readiness-parity window check relies on this for a legacy row computed before `day_end`.
 - A memoized indicators response is not mutated by `align_indicator_points`; a test pins this.
@@ -766,6 +805,9 @@ It must tolerate late outbox rows for an older bar (§4).
 - [ ] The parity report cannot separate an intraday live-loop trigger from a genuine disagreement, and live state is re-seeded at every analysis restart; it shows agreement on the final bar for state-aligned pairs only (D-22) — the cutover decision in program feature 4 must weigh it that way.
 - [ ] Under the projection source the readiness RPCs differ from legacy by design for fundamentals and sector-override strategies (point-in-time inputs), for formulas the owner may not read, for intraday reads, and for a strategy edited after its bar (D-15, D-19, D-28) — listed in the key's description; the signed scenario changes belong to program feature 4.
 - [ ] Rule-implied positions and replay semantics are preserved from the live loop (D-7): an exit can be recorded for a pair the user never held — a cutover concern, flagged in the seam (§16).
+- [ ] A benchmark symbol outside the 368 universe and outside marketdata's warm set is never refreshed by evaluation (`stored_only`), so the strategies that use it defer every session and end as `deferred{rpc}` rows — pending the operator's ruling at the approval gate.
+- [ ] Readiness parity is normally comparable only for legacy rows computed between the bar record and New York midnight following S; readiness evidence therefore accrues slowly, and the report states the `not_comparable{window}` count (D-22).
+- [ ] A run that exhausts 3 close rounds is never closed and gets no parity report; it is visible only through the `evaluation run not closed` WARN.
 - [ ] A session whose data-stage run never completes, or completes more than 7 days late, is never evaluated; position state continues from the next evaluated bar (D-17).
 - [ ] Depends on feature 368 landing as designed (the `ensures` hook, the snapshot, bar record and run-row tables, the shared universe reads) — re-ground at `/sdd-spec` once 368's code exists.
 - [ ] Result rows keep every transition row and the latest row of departed pairs; growth per year is stated in §15 — revisit retention if the shared database tightens.
@@ -809,7 +851,7 @@ It must tolerate late outbox rows for an older bar (§4).
 - PRESERVE `@AC-4 @AC-7 @feature-242` — not regressed by: the new path sends nothing.
 - PRESERVE `@AC-2 @feature-293`, `@AC-9 @feature-244`, `@AC-15 @AC-16 @AC-51 @feature-294` — not regressed by: the live loop's code, counters and cadence are untouched; parity only reads its cooldown rows (D-3).
 - EXTEND `@AC-1..@AC-7 @feature-356` — new case added: the held flag comes from feature 368's snapshot, which uses the same drain.
-- PRESERVE `@AC-4 @feature-185`, `@AC-6 @feature-176`, `@AC-23 @feature-295` — not regressed by code; evaluation shares the indicators sandbox with interactive reads and is uncapped by operator decision (D-27), tracked as an open risk.
+- PRESERVE `@AC-4 @feature-185`, `@AC-6 @feature-176`, `@AC-23 @feature-295` — not regressed by: evaluation's reads use none of the interactive or materializer semaphores, no executor thread (D-5), and `owner_metadata` per call. Indicators sandbox queueing (about 2 sandbox start-up times per interactive formula call during the drain, §15) is a performance effect no scenario covers, accepted by the operator (D-27) and listed in Open Risks.
 - PRESERVE `@AC-7 @AC-41 @AC-42 @feature-294` (`docs/sdd/business-rules/platform.feature`) — not regressed by: no new loop name; no user, symbol or strategy label.
 - PRESERVE `@AC-1 @AC-4 @feature-244`, `@AC-27 @feature-295`, `@AC-4 @feature-279`, `@AC-1 @AC-4 @feature-227` — not regressed by: config getters, routing and read deadlines are unchanged.
 - Read-path scenarios of features 131, 177, 180, 181, 185, 187, 190, 191, 199, 200, 289, 365 and 366 are untouched while the source is `legacy`; the ones the projection source would change are listed in recon.md and belong to program feature 4 as signed CHANGE rows.
