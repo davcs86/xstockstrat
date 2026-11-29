@@ -1,6 +1,6 @@
 # Implementation Spec: fix-identity-role-enum
 
-**Status**: `in-progress`
+**Status**: `complete`
 **Created**: 2026-11-29
 **Feature**: `docs/roadmap/features/371-fix-identity-role-enum/feature.md`
 **Total Steps**: 10
@@ -692,7 +692,7 @@ grep -n "C-12" src/lib/roleLabels.test.ts
 
 ### Step 10 — docs: agent CLAUDE.md § SSO WARN and § Observability load-bearing logs
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent` (docs)
 **Files**:
 - `services/xstockstrat-agent/CLAUDE.md` — modify

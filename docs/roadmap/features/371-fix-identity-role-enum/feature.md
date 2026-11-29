@@ -17,6 +17,7 @@
 | 2026-11-29 | `draft` → `design-approved` | /sdd-design | Design debated (4 rounds, full) and approved; recon.md + debate.md + design.md written |
 | 2026-11-29 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 10 steps |
 | 2026-11-29 | `implementation-ready` → `in-progress` | /sdd-execute (sequential) | Steps 1+2 done on `feature/fix-identity-role-enum` |
+| 2026-11-29 | `in-progress` → `code-completed` | /sdd-execute (sequential) | Steps 1–10 done on `feature/fix-identity-role-enum`; integration PR to `main-dev` |
 
 ---
 

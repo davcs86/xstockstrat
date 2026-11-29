@@ -118,7 +118,9 @@ This is the MCP auth path in `auth.mode` `local` and `both`.
 the MCP auth path. In `oidc` the agent is a resource server for `agent/oidc.issuer` only (`app/sso_auth.py`,
 `app/jwks.py`): it verifies the issuer's access token, resolves `(iss, sub)` to the xstockstrat user with identity
 `ResolveExternalIdentity` (cached 60 s), stamps that `user_id` and `roles_to_access_scope(roles) & scopes_to_mask(granted)`,
-and 404s the built-in OAuth routes. The web UI's SSO uses the `ui/oidc.*` keys; users connect their issuer account
+and 404s the built-in OAuth routes. An unknown role number in the Resolve response is dropped (scope only narrows) and logged as one
+WARNING per distinct value per process, `Dropped unknown role number <n> from ResolveExternalIdentity`, on logger
+`app.sso_mode`. The web UI's SSO uses the `ui/oidc.*` keys; users connect their issuer account
 through Link SSO in the UI while the mode is `both`. Statuses and PRM by mode → `oauth.md` in this service's `docs/` folder; connector setup →
 `docs/runbooks/mcp-tools.md`.
 
@@ -152,7 +154,7 @@ the `*_mcp_deadline_budget` clamp leaves them as stored; a future per-user watch
 - No `loop tick ok`: the agent has no tick loops.
 - Instruments are declared in `app/telemetry.py`; their label values are closed sets.
 - The catalog RPC records `rpc.server.duration` (derived from its gRPC server span), beside `mcp.tool.duration` for tool calls.
-- Load-bearing logs: INFO `first successful tool call` once per user per process; ERROR `Unexpected error validating JWT claims: <ExceptionClass>: ...` names the exception class and never the token; the OAuth grant-failure WARN carries the gRPC code name.
+- Load-bearing logs: INFO `first successful tool call` once per user per process; ERROR `Unexpected error validating JWT claims: <ExceptionClass>: ...` names the exception class and never the token; the OAuth grant-failure WARN carries the gRPC code name; ERROR `Unexpected error authenticating an SSO token: <ExceptionClass>` (logger `app.sso_auth`) carries the traceback and never the token or a claim value; WARN `Dropped unknown role number <n> from ResolveExternalIdentity` (logger `app.sso_mode`), once per distinct value per process.
 
 ## Environment Variables
 

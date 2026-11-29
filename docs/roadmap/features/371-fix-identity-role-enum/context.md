@@ -71,10 +71,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Tree: feature/fix-identity-role-enum @ e43c01e (== origin; origin/main-dev a030795 merged).
 - Result: 0 failures, 6 warnings (advisory — did not block). No Floor (F-*) risk.
 - Unresolved ⚠ carried into execution:
-  - Step 1: 8 files (>5) — cohesive §C unit with Step 2; split only if review asks (C-18) — [ ] unaddressed
+  - Step 1: 8 files (>5) — cohesive §C unit with Step 2; split only if review asks (C-18) — [x] accepted (not split)
   - Step 4: name the test-local `mock_grpc` / `mock_stub` fixtures in the commit/PR evidence — [x] addressed (Step 4 entry)
-  - Step 5: cross-module use of private `sso_mode._log_once` (C-18) — recorded trade-off D-11/R-2; keep — [ ] unaddressed
-  - Steps 4 (AC-1), 8, 9: green-from-start pins (`N/A-escape`) — verification output must show the pinned cases executed (P-06) — [ ] unaddressed
+  - Step 5: cross-module use of private `sso_mode._log_once` (C-18) — recorded trade-off D-11/R-2; keep — [x] accepted (D-11)
+  - Steps 4 (AC-1), 8, 9: green-from-start pins (`N/A-escape`) — verification output must show the pinned cases executed (P-06) — [x] addressed (executed; Steps 4/8/9 entries)
 - Overlap findings (WARN, file-level, no FAIL): `services/xstockstrat-agent/app/client.py` + `tests/test_client.py` with 322-fix-retired-surface-proto-cleanup; `.github/workflows/ci.yml` with 324-fix-ci-enforcement-gaps and 357-fix-portfolio-internal-position (different hunks); `services/xstockstrat-agent/CLAUDE.md` with 331-fix-agent-mcp-transport-fallthrough. No migration / proto field / config key collision; no merge-order.md row required (rebase-only).
 
 ## Session 2026-11-29 — sdd-execute (sequential)
@@ -138,4 +138,14 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Green: `pnpm run typecheck` OK; `pnpm run lint` exit 0 (file: no warnings); `pnpm run test:coverage` exit 0 — 107 files / 1147 passed, All files lines 85.75 %, `roleLabels.ts` 100 % lines; `check-duplication.py services/xstockstrat-ui/src` exit 0.
 - Files modified: `services/xstockstrat-ui/src/lib/roleLabels.test.ts`
 - Deviations: none
+
+### Step 10 — docs: agent CLAUDE.md § SSO WARN and § Observability load-bearing logs [done]
+- § SSO: unknown Resolve role number dropped + once-per-value WARN on `app.sso_mode`; § Observability: the SSO ERROR (traceback, never token/claims) and the WARN. TDD: N/A (docs).
+- Verification: "Dropped unknown role number" ×2 in CLAUDE.md, matching `app/client.py:1646`; "Unexpected error authenticating an SSO token" on the load-bearing-logs line.
+- Files modified: `services/xstockstrat-agent/CLAUDE.md`
+- Deviations: none
+
+- Final config-key wiring gate: `node scripts/check-config-wiring.mjs --final` exit=0 (only pre-existing `REPORTED:` findings in analysis/trading; none for identity/agent/ui — this feature declares no key).
+- Status: in-progress → code-completed (10/10 steps).
+- Review warnings: Step 1 file count (cohesive §C unit, not split — accepted); Step 5 private `_log_once` (D-11 trade-off — accepted); green-from-start pins Steps 4/8/9 executed with recorded output → [x].
 
