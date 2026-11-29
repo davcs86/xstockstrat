@@ -593,7 +593,7 @@ Each change preserves existing callers' behaviour.
 
 | Change | Pinning |
 |---|---|
-| A second `ensures` entry; `JobGraphSettings.evaluation_enabled()`; `build_registry(…, indicators=None)` registers the six kinds only when given, and `EvaluationEnsure` is added to `ensures` only when the kinds are registered; `PipelineJobsRepository.count_by_run` (additive); dead-tuple gauge | `test_job_graph_*`, `test_job_handler_contract.py`; claim SQL unchanged |
+| A second `ensures` entry; `JobGraphSettings.evaluation_enabled()`; `build_registry(…, indicators=None)` registers the seven kinds only when given, and `EvaluationEnsure` is added to `ensures` only when the kinds are registered; `PipelineJobsRepository.count_by_run` (additive); dead-tuple gauge | `test_job_graph_*`, `test_job_handler_contract.py`; claim SQL unchanged |
 | `trace_rule` extracted from `evaluate_conditions_traced` | `test_evaluator_traced.py`, `test_unreadable_formula.py`, `test_readiness*.py` |
 | `resolve_cooldown_days` moved to `cooldown.py`, adopted by the live loop | `test_live_loop.py` |
 | Module-level `list_active_for_owners(conn, user_ids)` | additive |

@@ -282,15 +282,15 @@ _(Time from the system clock; the earlier entries of this date carry later label
 - Tree: `ccr-d10c1761-fxpr1d` (the feature directory exists only on this branch; not switched to
   `main-dev`, the same recorded deviation as earlier phases).
 - Unresolved ⚠ carried into execution:
-  - Step 1: `buf breaking` targets `feature/strategy-eval-projection`, which `/sdd-execute` creates (C-09) — [ ] unaddressed
-  - Step 4: the live-fetch block is at `marketdata_service.go:357`, not `:354` — [ ] unaddressed
-  - Step 7: the test step is numbered after its code steps 5 and 6; the RED case is run before Step 6 (C-08/P-06, a stated exception) — [ ] unaddressed
-  - Step 16: `UNIVERSE_SQL` is given by reference to design §3.0; the `x.user_id <> 'benchmark'` predicate must be in the statement (Step 15's test asserts it) — [ ] unaddressed
-  - Steps 18/20/22/24: `evaluation_symbol.py` grows over four steps; consider splitting loaders from the handler (C-18) — [ ] unaddressed
-  - Step 22: the complete-marker logic is reworked by Step 24; run units 21+22 and 23+24 adjacently — [ ] unaddressed
+  - Step 1: `buf breaking` targets `feature/strategy-eval-projection`, which `/sdd-execute` creates (C-09) — [x] the verification now compares against `origin/main-dev`
+  - Step 4: the live-fetch block is at `marketdata_service.go:357`, not `:354` — [x] corrected
+  - Step 7: the test step is numbered after its code steps 5 and 6; the RED case is run before Step 6 (C-08/P-06, a stated exception) — [x] the unit is renumbered test-first: Step 5 test, Step 6 config, Step 7 reader
+  - Step 16: `UNIVERSE_SQL` is given by reference to design §3.0; the `x.user_id <> 'benchmark'` predicate must be in the statement (Step 15's test asserts it) — [x] the predicate is spelled out in Step 16
+  - Steps 18/20/22/24: `evaluation_symbol.py` grows over four steps; consider splitting loaders from the handler (C-18) — [x] three modules: `evaluation_inputs.py`, `evaluation_strategy.py`, `evaluation_symbol.py`
+  - Step 22: the complete-marker logic is reworked by Step 24; run units 21+22 and 23+24 adjacently — [x] stated in Step Dependencies
   - Step 39 / O-1: the sandbox measurement gate (FR-10, design §15) is procedural only while `pipeline.evaluation_enabled` is seeded `true`; — [x] operator decision 2026-11-29: "Leave it on by default"; the measurement stays a launch checklist item
   - Step 5: a stored-set regeneration or database dependency can block the 5+6+7 unit (environment) — [ ] unaddressed
-  - design.md §14 says "six kinds"; §1 and the spec have seven — correct at the next design amendment — [ ] unaddressed
+  - design.md §14 says "six kinds"; §1 and the spec have seven — correct at the next design amendment — [x] design.md §14 corrected
 - Overlap findings: no migration, proto field or config key collision. 368 is sequenced
   (merge-order.md). Shared files with in-flight features 322, 330, 337 and 325 (`servicer.py`,
   `live_loop.py`, `app/telemetry.py`, `marketdata.proto`, the config-wiring JSON files): rebase
@@ -301,3 +301,15 @@ _(Time from the system clock; the earlier entries of this date carry later label
 - **OPERATOR DECISION (impl-spec O-1): "Leave it on by default"** — `analysis.pipeline.evaluation_enabled`
   stays seeded `true`. The sandbox start-up measurement (FR-10, design.md §15) remains a launch
   checklist item recorded in this file before the integration PR merges; nothing enforces it.
+
+## Session 2026-11-29T15:00Z — impl-spec review loop, fixes after round 1
+
+- Operator instruction: "run the review loop until all warnings are addressed in both features."
+- implementation-spec.md edited in place: the config unit renumbered test-first (old Step 7 test →
+  Step 5, old Step 5 config → Step 6, old Step 6 reader → Step 7; every reference and the coverage
+  table updated); Step 1 `buf breaking` against `origin/main-dev`; Step 4 line reference; Step 16
+  spells out the universe predicate with the `benchmark` exclusion; the symbol job split into three
+  modules (S-1); units 21+22 and 23+24 back to back; O-1 and O-3 resolved; Step 39 checks the
+  recorded sandbox figures. design.md §14: "seven kinds".
+- Remaining item that is environmental, not a spec defect: the Steps 5+6+7 unit needs a database
+  or CI artifact for the stored set and `pnpm install` — [ ] unaddressed (environment at execute).
