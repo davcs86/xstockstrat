@@ -5,6 +5,9 @@ import * as jwt from 'jsonwebtoken';
 import * as crypto from 'crypto';
 import { CollectingReader, counterValue, install } from './fixtures/collectingReader';
 import { fakeConfig } from './fixtures/fakeConfig';
+import { adminCall, makeAdminImpl, routePool, runRpc } from './fixtures/adminRpc';
+import { USER_ROW } from './fixtures/users';
+import { Role } from '@xstockstrat/proto/identity/v1/identity';
 
 let IdentityServiceImpl: any;
 let userIdFrom: any;
@@ -1121,35 +1124,6 @@ describe('authz: userIdFrom / first', () => {
 // User management (admin-gated, feature 043)
 // ---------------------------------------------------------------------------
 
-// A pool that routes by SQL regex and records every call (sql + params), so tests can assert
-// which queries fired, in order, and with what params — without a real DB.
-function routePool(routes: Array<{ re: RegExp; resp: any }>) {
-  const calls: Array<{ sql: string; params?: any[] }> = [];
-  const pool = {
-    calls,
-    async query(sql: string, params?: any[]) {
-      calls.push({ sql, params });
-      for (const r of routes) if (r.re.test(sql)) return r.resp;
-      return { rows: [], rowCount: 0 };
-    },
-  };
-  return pool;
-}
-
-function makeAdminImpl(pool: any) {
-  const config = fakeConfig();
-  return new IdentityServiceImpl(pool, config);
-}
-
-function adminCall(req: any, userId = 'admin-1') {
-  return {
-    request: req,
-    metadata: {
-      get: (k: string) => (k === 'x-user-id' ? [userId] : k === 'x-access-scope' ? ['4'] : []),
-    },
-  };
-}
-
 function nonAdminCall(req: any) {
   return {
     request: req,
@@ -1157,20 +1131,6 @@ function nonAdminCall(req: any) {
       get: (k: string) => (k === 'x-user-id' ? ['u9'] : k === 'x-access-scope' ? ['2'] : []),
     },
   };
-}
-
-const USER_ROW = {
-  user_id: 'u-1',
-  email: 'alice@example.com',
-  roles: ['trader'],
-  is_active: true,
-  created_at: new Date('2026-01-01T00:00:00Z'),
-};
-
-function runRpc(impl: any, method: string, call: any): Promise<{ err: any; resp: any }> {
-  return new Promise((resolve) => {
-    impl[method](call, (err: any, resp: any) => resolve({ err, resp }));
-  });
 }
 
 describe('user management admin gate (AC-7)', () => {
@@ -1208,8 +1168,8 @@ describe('listUsers (AC-1/AC-10)', () => {
     assert.equal(err, null);
     assert.equal(resp.users.length, 1);
     const u = resp.users[0];
-    assert.equal(u.email, 'alice@example.com');
-    assert.deepEqual(u.roles, [2]); // trader
+    assert.equal(u.email, 'u@example.com');
+    assert.deepEqual(u.roles, [Role.ROLE_TRADER]);
     assert.equal(u.isActive, true);
     assert.ok(!('passwordHash' in u) && !('password' in u), 'no password/hash on the view');
   });
@@ -1224,13 +1184,13 @@ describe('createUser (AC-2/AC-10)', () => {
     const { err, resp } = await runRpc(
       impl,
       'createUser',
-      adminCall({ email: 'alice@example.com', password: 'plaintext-pw', roles: [2] }),
+      adminCall({ email: 'alice@example.com', password: 'plaintext-pw', roles: [Role.ROLE_TRADER] }),
     );
     assert.equal(err, null);
     const insert = pool.calls.find((c) => /INSERT INTO identity\.users/.test(c.sql))!;
     assert.notEqual(insert.params![1], 'plaintext-pw', 'must not store the plaintext');
     assert.ok(String(insert.params![1]).startsWith('$2'), 'stored value is a bcrypt hash');
-    assert.deepEqual(insert.params![2], ['trader']); // role enum 2 → 'trader'
+    assert.deepEqual(insert.params![2], ['trader']); // Role.ROLE_TRADER → 'trader'
     assert.equal(resp.user.isActive, true);
     assert.ok(!('password' in resp.user));
   });
@@ -1289,13 +1249,13 @@ describe('setUserRoles (AC-4)', () => {
     const { err, resp } = await runRpc(
       impl,
       'setUserRoles',
-      adminCall({ userId: 'u-1', roles: [2, 1] }),
+      adminCall({ userId: 'u-1', roles: [Role.ROLE_TRADER, Role.ROLE_ADMIN] }),
     );
     assert.equal(err, null);
     const upd = pool.calls.find((c) => /SET roles/.test(c.sql))!;
     assert.deepEqual(upd.params![1], ['trader', 'admin']);
     assert.equal(upd.params![2], true); // new roles include admin
-    assert.deepEqual(resp.user.roles.sort(), [1, 2]);
+    assert.deepEqual(resp.user.roles.sort(), [Role.ROLE_ADMIN, Role.ROLE_TRADER]);
   });
 });
 
@@ -1362,7 +1322,7 @@ describe('last-admin guard (AC-11)', () => {
     const { err } = await runRpc(
       impl,
       'setUserRoles',
-      adminCall({ userId: 'admin-only', roles: [2] }),
+      adminCall({ userId: 'admin-only', roles: [Role.ROLE_TRADER] }),
     );
     assert.equal(err.code, 9);
     assert.equal(err.message, 'cannot remove last admin');
@@ -1403,12 +1363,12 @@ describe('ledger audit emits (AC-8/AC-10)', () => {
     await runRpc(
       impl,
       'createUser',
-      adminCall({ email: 'alice@example.com', password: 'secret-pw', roles: [2] }, 'admin-42'),
+      adminCall({ email: 'alice@example.com', password: 'secret-pw', roles: [Role.ROLE_TRADER] }, 'admin-42'),
     );
     assert.equal(audit.calls.length, 1);
     assert.equal(audit.calls[0].eventType, 'identity.user.created');
     assert.equal(audit.calls[0].payload.acting_admin_user_id, 'admin-42');
-    assert.equal(audit.calls[0].payload.target_user_id, 'u-1');
+    assert.equal(audit.calls[0].payload.target_user_id, 'u1');
     assertNoSecret(audit.calls[0].payload);
   });
 
@@ -1436,7 +1396,7 @@ describe('ledger audit emits (AC-8/AC-10)', () => {
       ]),
       rolesAudit,
     );
-    await runRpc(rolesImpl, 'setUserRoles', adminCall({ userId: 'u-1', roles: [2] }));
+    await runRpc(rolesImpl, 'setUserRoles', adminCall({ userId: 'u-1', roles: [Role.ROLE_TRADER] }));
     assert.equal(rolesAudit.calls[0].eventType, 'identity.user.roles_updated');
 
     const activeAudit = makeFakeAudit();

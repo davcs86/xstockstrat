@@ -1,6 +1,6 @@
 # Implementation Spec: fix-identity-role-enum
 
-**Status**: `pending`
+**Status**: `in-progress`
 **Created**: 2026-11-29
 **Feature**: `docs/roadmap/features/371-fix-identity-role-enum/feature.md`
 **Total Steps**: 10
@@ -109,7 +109,7 @@ FR → scenario: FR-1 → AC-1/2/7/8, FR-2 → AC-3/4/7/8, FR-3 → AC-5, FR-4 �
 
 ### Step 1 — test: identity role-wire goldens, shared fixtures, `roleWire.test.ts`, numeric test sites → `Role.*`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `scripts/testdata/identity-role-wire-vectors.json` — create
@@ -272,7 +272,7 @@ grep -c "identity-role-wire-vectors.json" ../../.github/workflows/ci.yml        
 
 ### Step 2 — service: re-key identity role maps on the generated ts-proto `Role` members
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/src/grpc/identityServiceImpl.ts` — modify

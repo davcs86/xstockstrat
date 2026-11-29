@@ -76,3 +76,21 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
   - Step 5: cross-module use of private `sso_mode._log_once` (C-18) — recorded trade-off D-11/R-2; keep — [ ] unaddressed
   - Steps 4 (AC-1), 8, 9: green-from-start pins (`N/A-escape`) — verification output must show the pinned cases executed (P-06) — [ ] unaddressed
 - Overlap findings (WARN, file-level, no FAIL): `services/xstockstrat-agent/app/client.py` + `tests/test_client.py` with 322-fix-retired-surface-proto-cleanup; `.github/workflows/ci.yml` with 324-fix-ci-enforcement-gaps and 357-fix-portfolio-internal-position (different hunks); `services/xstockstrat-agent/CLAUDE.md` with 331-fix-agent-mcp-transport-fallthrough. No migration / proto field / config key collision; no merge-order.md row required (rebase-only).
+
+## Session 2026-11-29 — sdd-execute (sequential)
+
+- Mode: sequential, owner-chosen "essential checkpoints only" (blockers + feature end); no re-spec (tree unchanged since spec `e43c01e`; main-dev `a030795`).
+- Tooling setup (steps 1-10): node v22.23.5 (pin 24; CI runs 24) · pnpm ✓ 9.15.9 · uv ✓ · ruff ✓ 0.16.9 · pytest ✓ · UI deps ⬇ (`pnpm install --frozen-lockfile --filter xstockstrat-ui...`).
+
+### Step 1 — test: identity role-wire goldens, fixtures, roleWire.test.ts [done] (unit 1+2)
+- Vector file (encoder command re-run verbatim: all 4 hex match), `fixtures/users.ts` + `adminRpc.ts` + `INVENTORY.md`, `roleWire.test.ts` (6 cases), numeric sites → `Role.*`, CI filters (3).
+- TDD red (pre-Step 2): roleWire 6/6 fail — AC-1 `…1214ffffffffffffffffff01ffffffffffffffffff011801` ≠ golden; AC-2 `…1a14ffff…` ≠ golden; FR-1 decodes `[UNRECOGNIZED, UNRECOGNIZED]`; AC-3/FR-2 store `[]`; AC-4 stores `['trader']`. Full suite 216/225 (the 3 converted assertions also red).
+- Files modified: `scripts/testdata/identity-role-wire-vectors.json`, `services/xstockstrat-identity/src/__tests__/{roleWire.test.ts,identityServiceImpl.test.ts,externalIdentity.test.ts,fixtures/users.ts,fixtures/adminRpc.ts,fixtures/INVENTORY.md}`, `.github/workflows/ci.yml`
+- Deviations: none (in-scope own-line cleanups: removed the orphaned `SEED_ADMIN_PASSWORD_HASH` import in `externalIdentity.test.ts`; a typed `implWith` helper instead of six `pool as any` keeps lint at the 319-warning baseline; prettier on the two new files only — `identityServiceImpl.ts` was already prettier-nonconformant at base and is left as is).
+
+### Step 2 — service: Map-keyed role helpers on ts-proto Role [done] (unit 1+2)
+- `ROLE_ENUM_TO_STRING`/`ROLE_STRING_TO_ENUM` → `Map<Role,string>`/`Map<string,Role>`; unknown → `Role.ROLE_UNSPECIFIED`; no handler/SQL edit.
+- TDD green: `pnpm run test:coverage` 225/225 pass, exit=0, All files lines 85.77 % (gate 40); `roleWire.test.js` 6/6 executed; lint 0 errors (319 warnings = baseline); no `Record<number, string>` left; 2 `new Map<…>` lines.
+- Files modified: `services/xstockstrat-identity/src/grpc/identityServiceImpl.ts`
+- Deviations: none
+

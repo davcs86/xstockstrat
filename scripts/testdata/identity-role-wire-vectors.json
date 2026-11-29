@@ -1,0 +1,33 @@
+{
+  "_comment": "Identity Role wire goldens (feature 371). Produced by an independent encoder (Python identity_pb2), never identity's ts-proto serializer. No record holds an empty repeated field (ts-proto writes `1a 00`, Python omits it) and Timestamps are whole seconds. A byte diff after a ts-proto/protobuf upgrade must be re-derived with `encoder` before any code change.",
+  "encoder": "cd services/xstockstrat-agent && uv run python -I -c \"import sys, types; g='../../packages/proto/gen/python'; sys.path.insert(0, g); m=types.ModuleType('gen'); m.__path__=[g]; sys.modules['gen']=m; from gen.identity.v1 import identity_pb2 as p; from google.protobuf.timestamp_pb2 import Timestamp; print(p.ResolveExternalIdentityResponse(user_id='u1', roles=[1, 2], is_active=True).SerializeToString().hex()); print(p.GetUserResponse(user=p.User(user_id='u1', email='u@example.com', roles=[2, 3], is_active=True, created_at=Timestamp(seconds=1767225600))).SerializeToString().hex()); print(p.SetUserRolesRequest(user_id='u1', roles=[2, 3]).SerializeToString().hex()); print(p.CreateUserRequest(email='new@example.com', password='pw-123456', roles=[3]).SerializeToString().hex())\"",
+  "resolve_external_identity_response": {
+    "message": "xstockstrat.identity.v1.ResolveExternalIdentityResponse",
+    "hex": "0a027531120201021801",
+    "user_id": "u1",
+    "roles": [1, 2],
+    "is_active": true
+  },
+  "get_user_response": {
+    "message": "xstockstrat.identity.v1.GetUserResponse",
+    "hex": "0a210a027531120d75406578616d706c652e636f6d1a02020320012a060880f2d6ca06",
+    "user_id": "u1",
+    "email": "u@example.com",
+    "roles": [2, 3],
+    "is_active": true,
+    "created_at": "2026-01-01T00:00:00Z"
+  },
+  "set_user_roles_request": {
+    "message": "xstockstrat.identity.v1.SetUserRolesRequest",
+    "hex": "0a02753112020203",
+    "user_id": "u1",
+    "roles": [2, 3]
+  },
+  "create_user_request": {
+    "message": "xstockstrat.identity.v1.CreateUserRequest",
+    "hex": "0a0f6e6577406578616d706c652e636f6d120970772d3132333435361a0103",
+    "email": "new@example.com",
+    "password": "pw-123456",
+    "roles": [3]
+  }
+}
