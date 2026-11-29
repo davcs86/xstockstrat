@@ -274,7 +274,7 @@ S-12 are revision 1's (step numbers updated; S-7 and S-8 amended); S-13 to S-18 
   `_utc_today` (`app/engine/job_graph.py:242-243`). `app/main.py` passes the four positional
   arguments only.
 - **S-17. A marketdata rule in the header-guard test.** `_assert_owner_headers`
-  (`tests/test_owner_header_guard.py:90-100`) allows a `system` call exactly one grant from
+  (`tests/test_owner_header_guard.py:89-99`) allows a `system` call exactly one grant from
   `_SYSTEM_GRANTS`; it is applied to ingest and indicators stubs and stays as it is. A stage
   `BackfillBars` call carries two `x-internal-caller` values by design (§ 14, § 16:
   `analysis-system-read` from `SYSTEM_READ_META`, plus `analysis-data-stage`), so Step 38 adds a
@@ -2781,11 +2781,11 @@ grep -n "metadata=" app/engine/data_stage_ensure.py
 **Codebase Evidence**:
 - A real worker on PostgreSQL driven tick by tick: `_worker`, `_drain`, `maintenance_tick`, `claim_tick` (`tests/test_retention_prune_job.py:38-59`).
 - Boot-wiring assertions by source inspection: `tests/test_pipeline_boot.py:45-47` (`inspect.getsource(app_main.serve)`), the disjointness list at `:50-58`.
-- Header guard: `_assert_owner_headers(*stubs)` at `tests/test_owner_header_guard.py:90-100` (one non-empty `x-user-id`; `system` only with one grant in `_SYSTEM_GRANTS`, `:36`); the path tests from `:150`.
-- A servicer for RPC-level assertions: `make_servicer()` (`tests/test_analysis_servicer.py:46`, imported at `tests/test_owner_header_guard.py:30`).
+- Header guard: `_assert_owner_headers(*stubs)` at `tests/test_owner_header_guard.py:89-99` (one non-empty `x-user-id`; `system` only with one grant in `_SYSTEM_GRANTS`, `:35`); the path tests from `:150`.
+- A servicer for RPC-level assertions: `make_servicer()` (`tests/test_analysis_servicer.py:46`, imported at `tests/test_owner_header_guard.py:29`).
 - `data_stage_pg`, `StageJob`, `FakeDataStageRuns` (Steps 18, 36); `stage_marketdata_stub` (Step 26); `RecordingStub`.
 - `tests/test_owner_header_guard.py` has no database test today (`grep -n "real_pg\|local_pg\|pipeline_pg" tests/test_owner_header_guard.py` → no output); a handler path test needs `job.db()`, so the new path tests carry `@pytest.mark.real_pg` one by one.
-- A stage `BackfillBars` call carries two `x-internal-caller` values (design § 14, § 16); `_assert_owner_headers` allows `system` exactly one (`:90-100`), and is applied to ingest and indicators stubs only (S-17).
+- A stage `BackfillBars` call carries two `x-internal-caller` values (design § 14, § 16); `_assert_owner_headers` allows `system` exactly one (`:89-99`), and is applied to ingest and indicators stubs only (S-17).
 - `build_registry` with stub keywords: **Not found** — added by Step 39.
 - The pass spacing and the pass budget are decided by the database clock, so a test moves a run between passes by shifting `pass_created_at` back, never by waiting.
 - C-13: the 2,000-symbol universe is generated in the test; doubles are imported.

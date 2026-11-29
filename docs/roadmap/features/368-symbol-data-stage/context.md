@@ -466,3 +466,12 @@
 - Inherent, not open warnings: more than five files in Steps 2, 9, 10 and 40 (S-12, S-19); `buf`,
   `pnpm install` and a database or CI artifact at execute; the feature branch is created at
   execute; `buf breaking --against "../../.git#…"` needs a normal checkout, not a linked worktree.
+
+## Session 2026-11-29T18:30Z — impl-spec review loop, round 3 (advisory) and fixes
+
+- Round 3 confirmed the round-2 edits and read Steps 20–40 line by line against the tree,
+  design.md and acceptance.feature: 0 failures, no Floor breach, one finding — four line
+  citations in `tests/test_owner_header_guard.py` were off by one (Step 38 evidence and S-17).
+  Corrected and checked against the file (`:29`, `:35`, `:89-99`) — [x].
+- Between rounds 2 and 3 every step has been read line by line. No fixable finding is open.
+  Inherent items stay as listed in the round-2 entry.
