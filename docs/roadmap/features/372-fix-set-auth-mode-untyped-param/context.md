@@ -42,3 +42,9 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Overlap findings: WARN only — 324 (test_manage_users.py line anchors, scripts-python job steps), 330 (`snapshot_watcher` in analysis conftest), 345 (authored SET_AUTH_MODE_SQL, on main-dev). No merge-order row written.
 - Recommended design depth: quick (review rubric never yields skip; one script, no proto/DB/config, but it touches the analysis conftest and CI job). Triage's Track C recommendation was skip.
 - Tree: feature/fix-set-auth-mode-untyped-param@733d766 contains origin/main-dev@a030795
+
+## Session 2026-11-29 — sdd-design (full) Phase 0
+
+- Owner chose full design (over quick/skip).
+- Recon written (recon.md): untyped 4th param confirmed sole site; `local_pg` block `conftest.py:416-503` cleanly movable; config up-files 000–061 have no env/role/extension deps (grep only); risks: analysis paths-filter lacks `scripts/local_pg.py`, `scripts-python` lacks Postgres, stale `tests/conftest.py local_pg` pointers, ruff profile difference.
+- Business rules: 23 PRESERVE (feature-345 auth.mode, config_changed readers), 1 EXTEND (real-PG/production case beside platform @AC-71), 0 CHANGE.
