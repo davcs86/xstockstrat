@@ -288,10 +288,16 @@ _(Time from the system clock; the earlier entries of this date carry later label
   - Step 16: `UNIVERSE_SQL` is given by reference to design §3.0; the `x.user_id <> 'benchmark'` predicate must be in the statement (Step 15's test asserts it) — [ ] unaddressed
   - Steps 18/20/22/24: `evaluation_symbol.py` grows over four steps; consider splitting loaders from the handler (C-18) — [ ] unaddressed
   - Step 22: the complete-marker logic is reworked by Step 24; run units 21+22 and 23+24 adjacently — [ ] unaddressed
-  - Step 39 / O-1: the sandbox measurement gate (FR-10, design §15) is procedural only while `pipeline.evaluation_enabled` is seeded `true`; operator decision pending: keep as a launch checklist item, or seed `false` — [ ] unaddressed
+  - Step 39 / O-1: the sandbox measurement gate (FR-10, design §15) is procedural only while `pipeline.evaluation_enabled` is seeded `true`; — [x] operator decision 2026-11-29: "Leave it on by default"; the measurement stays a launch checklist item
   - Step 5: a stored-set regeneration or database dependency can block the 5+6+7 unit (environment) — [ ] unaddressed
   - design.md §14 says "six kinds"; §1 and the spec have seven — correct at the next design amendment — [ ] unaddressed
 - Overlap findings: no migration, proto field or config key collision. 368 is sequenced
   (merge-order.md). Shared files with in-flight features 322, 330, 337 and 325 (`servicer.py`,
   `live_loop.py`, `app/telemetry.py`, `marketdata.proto`, the config-wiring JSON files): rebase
   only, no ordering row needed.
+
+## Session 2026-11-29T14:00Z — operator ruling on the sandbox gate
+
+- **OPERATOR DECISION (impl-spec O-1): "Leave it on by default"** — `analysis.pipeline.evaluation_enabled`
+  stays seeded `true`. The sandbox start-up measurement (FR-10, design.md §15) remains a launch
+  checklist item recorded in this file before the integration PR merges; nothing enforces it.

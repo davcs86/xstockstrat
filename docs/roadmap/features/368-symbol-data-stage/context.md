@@ -416,3 +416,12 @@
 - Rejected: storing benchmarks under `system` or behind a column (R-29).
 - The amendment's code citations come from a read-only proposer pass; no adversary round and no
   impl-spec review was run on the amended steps. Re-check at `/sdd-execute`.
+
+## Session 2026-11-29T14:00Z — operator rulings on open points
+
+- **OPERATOR DECISION (O-1, stored key description): "Rewrite it in config migration"** — config
+  `062` statement 2 also rewrites the description of `marketdata.fundamentals.snapshot_source`,
+  guarded on the exact old text; the down restores it. implementation-spec.md Step 10 and
+  design.md §13 edited in place. `value_data` is still never changed (FR-7, `@AC-21` unchanged).
+- Still open: O-2 (`feature/symbol-data-stage` is created by `/sdd-execute`) and the environment
+  needs of the Steps 10+11+12 unit.

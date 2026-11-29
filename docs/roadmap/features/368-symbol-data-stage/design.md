@@ -482,10 +482,10 @@ The finality check adds **no key**.
 - Finality job: per-call timeout 30 s; job budget 300 s.
 - Moved unchanged: drain caps 50 × 1,000.
 
-### 13. FR-7 default flip (D-6, D-15), unchanged
+### 13. FR-7 default flip (D-6, D-15)
 
 - `snapshotSource()` default and unknown-value fallback become edgar (`marketdata_service.go:2036-2053`); about 40 tests pinned with `cfg.strings`.
-- Config 062: `UPDATE … SET default_value='edgar' WHERE default_value='vendor'` with the 041 audit row; `value_data` untouched; guarded down; seed test.
+- Config 062: `UPDATE … SET default_value='edgar' WHERE default_value='vendor'` with the 041 audit row; `value_data` untouched; guarded down; seed test. The same statement rewrites the key's stored description, guarded on the exact old text, so it no longer says "fail-safe to vendor" (operator decision 2026-11-29).
 - Regenerate `scripts/config-wiring-stored.json`; update `scripts/config-heal/catalog.tsv`; the three docs.
 - The twelve promoted scenarios get Given `snapshot_source is "vendor"`.
 

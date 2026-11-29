@@ -286,11 +286,9 @@ S-12 are revision 1's (step numbers updated; S-7 and S-8 amended); S-13 to S-18 
 
 Not decided by this spec. Each has a default that follows design.md as written.
 
-- **O-1. The stored description of `fundamentals.snapshot_source`.** The seeded text says "Seeded
-  vendor (no serving change at deploy) … Unrecognized value → WARN + fail-safe to vendor"
-  (`scripts/config-wiring-stored.json:3634`). After Step 7 the fail-safe is `edgar`. design § 13
-  changes `default_value` only. Default: Step 10 leaves the description as it is. Alternative:
-  rewrite it in `062`, guarded on the old text, as migration `055` did for another key.
+- **O-1. The stored description of `fundamentals.snapshot_source`. Resolved 2026-11-29:** the
+  operator chose "Rewrite it in config migration". Step 10's statement 2 rewrites the description,
+  guarded on the exact old text; the down restores it.
 - **O-2. `feature/symbol-data-stage` does not exist on `origin`.** The proto verification compares
   against that branch. `/sdd-execute` creates it from `main-dev` before Step 1.
 
@@ -919,12 +917,17 @@ node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring
      key, environment, user_id`;
    - an `INSERT INTO config.config_audit (namespace, key, old_value, new_value, changed_by, reason,
      environment, user_id, caller_identity)` selecting from the CTE with `'vendor'`, `'edgar'`,
-     the actor above, a reason starting `metadata: default_value`, and `NULL` caller identity.
-   - The `SET` clause names `default_value` only. It sets no `value_data`, `updated_by`,
-     `update_reason`, `caller_identity` or `description` (FR-7, O-1). No `pg_notify`: no served
-     value changes.
+     the actor above, a reason starting `metadata: default_value`, and `NULL` caller identity.   - The `SET` clause names `default_value` and `description` only. `description` is rewritten
+     with a `CASE` guarded on the exact old text (the `055` shape,
+     `migrations/055_analysis_live_enrich_ttl_reseed.up.sql`), so an operator-edited description
+     survives (operator decision 2026-11-29, O-1):
+     - old text (`scripts/config-wiring-stored.json:3634`): `Live-read serving source for the latest-fundamentals snapshot RPCs (feature 211): "edgar" derives the snapshot from the latest as-reported SEC filing + a live price; "vendor" is the FMP/Finnhub path. Seeded vendor (no serving change at deploy); the live-flip to edgar is the rollout. Unrecognized value → WARN + fail-safe to vendor.`
+     - new text: `Live-read serving source for the latest-fundamentals snapshot RPCs (feature 211): "edgar" derives the snapshot from the latest as-reported SEC filing + a live price; "vendor" is the FMP/Finnhub path. The code default and the seeded default are edgar (feature 368). A migration never changes a stored value, so an environment whose stored value is vendor keeps serving vendor until an operator sets edgar. Unrecognized value → WARN + fail-safe to edgar.`
+   - It sets no `value_data`, `updated_by`, `update_reason` or `caller_identity` (FR-7). No
+     `pg_notify`: no served value changes.
 4. **Down.** Two statements: an `UPDATE … SET default_value = 'vendor'` on the same namespace and
-   key guarded by `default_value = 'edgar'`; and one `DELETE` of the two seeded keys in the 061
+   key guarded by `default_value = 'edgar'`, which also restores the old description with a `CASE`
+   guarded on the exact new text; and one `DELETE` of the two seeded keys in the 061
    down shape (`namespace = 'analysis'`, `environment IN ('staging', 'production')`, `user_id IS
    NULL`, the actor, and `((key = 'pipeline.data_stage_enabled' AND value_data = 'true') OR (key =
    'pipeline.data_stage_delay_minutes' AND value_data = '30'))`). The audit rows are not deleted.
@@ -936,13 +939,13 @@ node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring
    - statement 1 starts with the `HEAD` column list, ends with the `CONFLICT` clause, and its
      tuples are exactly the two keys times `staging` and `production` with the types and values
      above and a non-empty description; no stored key repeats its namespace;
-   - the seeded int lies inside `[5, 360]`;
-   - `@AC-21`: statement 2's `SET` clause is exactly `default_value = 'edgar'`; the statement
-     contains none of `value_data =`, `updated_by`, `update_reason`, `pg_notify`; its `WHERE` holds
+   - the seeded int lies inside `[5, 360]`;   - `@AC-21`: statement 2's `SET` clause assigns exactly `default_value = 'edgar'` and
+     `description` (a `CASE` whose `WHEN` is the exact old text and whose `ELSE` is the column
+     itself; the new text contains `fail-safe to edgar` and not `fail-safe to vendor`); the
+     statement contains none of `value_data =`, `updated_by`, `update_reason`, `pg_notify`; its `WHERE` holds
      the namespace, the key and `default_value = 'vendor'`; it inserts one audit row per updated
-     row with the column list above;
-   - the down's `UPDATE` sets `default_value = 'vendor'` only and is guarded by
-     `default_value = 'edgar'`; the down's `DELETE` is restricted by the actor, `user_id IS NULL`,
+     row with the column list above;   - the down's `UPDATE` sets `default_value = 'vendor'` and restores the old description
+     (guarded on the exact new text), and is guarded by `default_value = 'edgar'`; the down's `DELETE` is restricted by the actor, `user_id IS NULL`,
      the namespace and each key's value pair, with the OR parenthesised.
 7. **Bounds test.** Add `{ ns: 'analysis', key: 'pipeline.data_stage_delay_minutes', field:
    'intVal', min: 5, max: 360 }` after `setConfigScalarBounds.test.ts:325`.
@@ -954,7 +957,7 @@ node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring
    `context.md`); a throwaway local PostgreSQL 16. The first and third start a database for
    artifact generation, so name the route at the Phase-2 confirmation. If no route works the unit
    is blocked (P-03). Expected diff: `inputs_sha256`, four new rows whose `file` is
-   `062_analysis_data_stage_keys.up.sql`, and `"default_value": "edgar"` on the two
+   `062_analysis_data_stage_keys.up.sql`, and `"default_value": "edgar"` plus the new description on the two
    `fundamentals.snapshot_source` rows (their `file` stays `030_…`).
 9. **Docs rows (C-10).**
    - `services/xstockstrat-analysis/CLAUDE.md` § Config Keys Consumed: two rows after `:308`, each
