@@ -2,7 +2,7 @@
 
 **State**: in-debate
 **Mode**: full
-**Rounds run**: 2 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
+**Rounds run**: 3 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
 
 ## Rounds
 
@@ -10,6 +10,7 @@
 |---|---|---|---|---|---|---|---|---|
 | 1 | 2026-11-29 | /sdd-design | 10 | 5 | 4 | 8 | 0 | yes |
 | 2 | 2026-11-29 | /sdd-design | 8 | 2 | 4 | 4 | 0 | yes |
+| 3 | 2026-11-29 | /sdd-design | 6 | 0 | 5 | 5 | 0 | yes |
 
 ## Settled Decisions
 
@@ -34,6 +35,12 @@
 | D-16 | 2 | `test_local_pg.py` (D-9), no real Postgres, module via `load_script("local_pg.py")`: (1) `XSTOCKSTRAT_PG_BIN` beats a `pg_ctl` on PATH; (2) `pg_ctl` on PATH; (3) PATH = empty dir, `mod.glob.glob` patched to dirs `9`, `16`, `17` with `initdb` in 9 and 16 only → expects `…/16/bin` (a string max would pick 9), plus all-empty → `None`; (4) subprocess pytest over a tmp conftest/test using the fixture, env built from an allowlist (`PATH`, `HOME`, `XSTOCKSTRAT_PG_BIN=<missing dir>`, `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, `CI=true` only in the fail case), `-p no:cacheprovider -rs`: CI → `returncode == 1`, `1 error`, `Failed: local_pg: `; else → `returncode == 0`, `1 skipped`, `local_pg: ` in the skip reason. | analysis `conftest.py:424-436,444-447,455-460,491-494`; fails.md:3302; insights.md:4076 | settled |
 | D-17 | 2 | D-9 text: carve-out under `## Harness` after `docs/patterns/script-tooling.md:36` (rules keep their numbers) stating `local_pg.py` is a shared pytest fixture module, not a tool, loaded by both conftests by path, rule 1 does not apply and rule 2 holds via `test_local_pg.py`; `scripts/pyproject.toml:9` comment → "…for the test_manage_users*.py tests"; marker `real_pg: needs the throwaway PostgreSQL from the local_pg fixture (scripts/local_pg.py)`; D-10 line inserted after `ci.yml:70`. | `docs/patterns/script-tooling.md:12-16,36`; `scripts/pyproject.toml:9,22-23`; `ci.yml:68-70` | settled |
 | D-18 | 2 | Step plan: (1) fixture move — write `test_local_pg.py` first and record its RED (collection error for the missing module, before the conftest line exists), then `local_pg.py` + both conftest registrations + pointers/docs/filter; analysis `-m real_pg` pass/skip counts recorded before and after must match; (2) `test_manage_users_real_pg.py` landing as strict xfail (`3 xfailed`) + CI install step + D-10 filter; (3) cast + remove markers (`3 passed`), full scripts suite + ruff green. | D-7; P-06 | settled |
+| D-19 | 3 | The round-3 consolidated plan (three steps with exact files, code shape, text and expected outputs) is the implementation baseline for `/sdd-spec`; gap-fills A1 (tmp `pytest.ini` in case 4) and A2 (patch the `lp.glob` binding, not stdlib) adopted. | round-3 proposal; adversary verdict SOUND | settled |
+| D-20 | 3 | Case 3's fake glob returns `str` paths (`[str(tmp_path / v / "bin") for v in ("9", "16", "17")]`), matching real `glob.glob`. | analysis `conftest.py:433-435` | settled |
+| D-21 | 3 | `test_manage_users_real_pg.py` imports: `json`, `os`, `subprocess`, `uuid`, `psycopg`, `from psycopg import sql`, `from psycopg.conninfo import make_conninfo`, `pytest`, `from conftest import SCRIPTS_DIR, load_script` (`import psycopg` precedes the xfail decorators). | `scripts/tests/conftest.py` | settled |
+| D-22 | 3 | Every psycopg connection in the test (listener, writer, `_modes`) is opened as `with psycopg.connect(...) as conn:` so the xfail path leaves no unclosed connection. | psycopg 3.3.8 | settled |
+| D-23 | 3 | `test_local_pg.py` imports only what it uses (`os.environ` and `sys.executable` are the case-4 env/interpreter sources); ruff F401 clean. | scripts ruff defaults | settled |
+| D-24 | 3 | `docs/patterns/ci-overview.md` `scripts-python` row gains "installs postgresql for the `real_pg` tests" in step 2 (root CLAUDE.md Teardown: update a doc that describes changed behaviour). | `docs/patterns/ci-overview.md:22` | settled |
 
 ## Rejected Alternatives (locked)
 
@@ -65,6 +72,11 @@
 | O-10 | 2 | D-9 case 4 asserted only non-zero exit + substring; usage/import errors would pass (insights.md:4076) | no | closed @ round 2 (D-16: exact codes, allowlisted env, autoload off) |
 | O-11 | 2 | Teardown `DROP DATABASE` can mask the real failure on a lingering connection | no | closed @ round 2 (D-14) |
 | O-12 | 2 | Step 1 RED must be recorded before the conftest registration line exists, else every scripts test errors; `acceptance.feature` @AC-1 must match the parametrized test; AC-1 Given must be asserted | no | closed @ round 2 (D-18, D-12) |
+| O-13 | 3 | Case 3 with `Path` dirs fails for the wrong reason (`PosixPath` ≠ `str`) | no | closed @ round 3 (D-20) |
+| O-14 | 3 | `test_manage_users_real_pg.py` import list unstated | no | closed @ round 3 (D-21) |
+| O-15 | 3 | Connection lifetime unspecified; ResourceWarning on the xfail path | no | closed @ round 3 (D-22) |
+| O-16 | 3 | Possible unused imports in `test_local_pg.py` (F401) | no | closed @ round 3 (D-23) |
+| O-17 | 3 | `docs/patterns/ci-overview.md:22` would not mention the new Postgres install | no | closed @ round 3 (D-24) |
 
 ## Reopen Petitions
 
