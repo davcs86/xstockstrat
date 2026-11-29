@@ -136,3 +136,8 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
   - Cases 5/6 assert the `local_pg: ` prefix, not the full reason, because the reason depends on the host (root with or without a `postgres` user).
   - `-rs` is dropped from the case 5/6 subprocess command, since nothing reads stdout any more.
 - Owner (2026-11-29): accepted the re-spec's change to D-16 case 4's assertion mechanism (ExitCode + junitxml counts + `local_pg: ` prefix) — recorded as D-25 in debate.md, D-16 marked superseded for that mechanism only.
+
+## Session 2026-11-29 — sdd-review impl-spec final re-review (advisory)
+
+- Result: 0 failures, 2 warnings (+ Step 1 size waived). Orchestrator-confirmed: (1) Step 1 Verification 6 grep cannot match the analysis `CLAUDE.md:340` pointer (written with backticks), so that file's check is vacuous; (2) Step 2 Verification 5 grep matches only the `| production | staging |` Examples row. Reviewer's "57 up-files" note is wrong: `ls services/xstockstrat-config/migrations/*.up.sql | wc -l` → 58, as the spec says. NOTE: cite D-25 by ID in the spec.
+- Orchestrator: narrow re-spec for (1), (2) and the D-25 citation; verify the corrected greps directly instead of another review round.
