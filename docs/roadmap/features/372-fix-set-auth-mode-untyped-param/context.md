@@ -59,3 +59,4 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 
 - Orchestrator measurements: full config replay 0.69 s; template clones 0.02–0.03 s; sentinel drain returns exactly one payload with 0 s wait; production case updates only production.
 - Settled D-11..D-18 (sentinel notify proof, AC-1 over both environments + Scenario Outline, no template DB, no teardown DROP, insights.md:4081 deviation wording, `test_local_pg.py` with 9/16/17 and a strict subprocess fail-vs-skip case, doc/marker/filter text, step plan). Locked R-6 (template DB), R-7 (drop subprocess case). Closed O-5..O-12; no open objections, no Floor breach.
+- Round 2 gate (owner): run round 3 (design approval offered; owner chose another round).
