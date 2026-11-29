@@ -282,15 +282,15 @@ _(Time from the system clock; the earlier entries of this date carry later label
 - Tree: `ccr-d10c1761-fxpr1d` (the feature directory exists only on this branch; not switched to
   `main-dev`, the same recorded deviation as earlier phases).
 - Unresolved ⚠ carried into execution:
-  - Step 1: `buf breaking` targets `feature/strategy-eval-projection`, which `/sdd-execute` creates (C-09) — [ ] unaddressed
-  - Step 4: the live-fetch block is at `marketdata_service.go:357`, not `:354` — [ ] unaddressed
-  - Step 7: the test step is numbered after its code steps 5 and 6; the RED case is run before Step 6 (C-08/P-06, a stated exception) — [ ] unaddressed
-  - Step 16: `UNIVERSE_SQL` is given by reference to design §3.0; the `x.user_id <> 'benchmark'` predicate must be in the statement (Step 15's test asserts it) — [ ] unaddressed
-  - Steps 18/20/22/24: `evaluation_symbol.py` grows over four steps; consider splitting loaders from the handler (C-18) — [ ] unaddressed
-  - Step 22: the complete-marker logic is reworked by Step 24; run units 21+22 and 23+24 adjacently — [ ] unaddressed
+  - Step 1: `buf breaking` targets `feature/strategy-eval-projection`, which `/sdd-execute` creates (C-09) — [x] the verification now compares against `origin/main-dev`
+  - Step 4: the live-fetch block is at `marketdata_service.go:357`, not `:354` — [x] corrected
+  - Step 7: the test step is numbered after its code steps 5 and 6; the RED case is run before Step 6 (C-08/P-06, a stated exception) — [x] the unit is renumbered test-first: Step 5 test, Step 6 config, Step 7 reader
+  - Step 16: `UNIVERSE_SQL` is given by reference to design §3.0; the `x.user_id <> 'benchmark'` predicate must be in the statement (Step 15's test asserts it) — [x] the predicate is spelled out in Step 16
+  - Steps 18/20/22/24: `evaluation_symbol.py` grows over four steps; consider splitting loaders from the handler (C-18) — [x] three modules: `evaluation_inputs.py`, `evaluation_strategy.py`, `evaluation_symbol.py`
+  - Step 22: the complete-marker logic is reworked by Step 24; run units 21+22 and 23+24 adjacently — [x] stated in Step Dependencies
   - Step 39 / O-1: the sandbox measurement gate (FR-10, design §15) is procedural only while `pipeline.evaluation_enabled` is seeded `true`; — [x] operator decision 2026-11-29: "Leave it on by default"; the measurement stays a launch checklist item
   - Step 5: a stored-set regeneration or database dependency can block the 5+6+7 unit (environment) — [ ] unaddressed
-  - design.md §14 says "six kinds"; §1 and the spec have seven — correct at the next design amendment — [ ] unaddressed
+  - design.md §14 says "six kinds"; §1 and the spec have seven — correct at the next design amendment — [x] design.md §14 corrected
 - Overlap findings: no migration, proto field or config key collision. 368 is sequenced
   (merge-order.md). Shared files with in-flight features 322, 330, 337 and 325 (`servicer.py`,
   `live_loop.py`, `app/telemetry.py`, `marketdata.proto`, the config-wiring JSON files): rebase
@@ -301,3 +301,83 @@ _(Time from the system clock; the earlier entries of this date carry later label
 - **OPERATOR DECISION (impl-spec O-1): "Leave it on by default"** — `analysis.pipeline.evaluation_enabled`
   stays seeded `true`. The sandbox start-up measurement (FR-10, design.md §15) remains a launch
   checklist item recorded in this file before the integration PR merges; nothing enforces it.
+
+## Session 2026-11-29T15:00Z — impl-spec review loop, fixes after round 1
+
+- Operator instruction: "run the review loop until all warnings are addressed in both features."
+- implementation-spec.md edited in place: the config unit renumbered test-first (old Step 7 test →
+  Step 5, old Step 5 config → Step 6, old Step 6 reader → Step 7; every reference and the coverage
+  table updated); Step 1 `buf breaking` against `origin/main-dev`; Step 4 line reference; Step 16
+  spells out the universe predicate with the `benchmark` exclusion; the symbol job split into three
+  modules (S-1); units 21+22 and 23+24 back to back; O-1 and O-3 resolved; Step 39 checks the
+  recorded sandbox figures. design.md §14: "seven kinds".
+- Remaining item that is environmental, not a spec defect: the Steps 5+6+7 unit needs a database
+  or CI artifact for the stored set and `pnpm install` — [ ] unaddressed (environment at execute).
+
+## Session 2026-11-29T16:00Z — impl-spec review loop, round 2 (advisory) and fixes
+
+- Round 2 on the edited spec: the renumber, the universe predicate, the line references and the
+  three-module split were confirmed. One failure and nine warnings, all spec text edits, all
+  applied:
+  - Step 39's Verification included a grep for sandbox figures that cannot exist at that commit
+    (F-05); the check is now a launch gate outside the step's gate — [x]
+  - four stale references after the renumber and the module split (Steps 17+18 dependency line,
+    S-16, "Steps 6 and 8 re-derive", the D-34 open-risk line) — [x]
+  - Step 1 `buf breaking` uses `#branch=origin/main-dev`, the form CI uses for a pull request — [x]
+  - Step 22 names its own constants comment; Step 24 writes the two SQL intervals as literals — [x]
+  - Steps 25+26 also require Step 19; Step 37 names the four extra pinned helper imports — [x]
+- Environmental, not fixable in the spec: `buf` absent in the spec session; the Steps 5+6+7 unit
+  needs `pnpm install` and a stored-set route; the hosts' sandbox figures do not exist yet.
+
+## Session 2026-11-29T17:00Z — impl-spec review loop, round 3 (advisory) and fixes
+
+- Round 3 read Steps 8–15 and 25–36 line by line: 0 failures, no Floor breach, 14 text-level
+  findings, all applied — [x]: a contradiction left in Step 24 by the round-2 edit; two stale
+  368 step numbers in Step 7; an index-count check in Step 8; the job-repo double must not record
+  `dead_tuple_ratio` (it would break an existing worker test); the strategies test needs a
+  `created_at` column; `seed_session` seeds the evaluation run row; Steps 22 and 26 do not import
+  `UNIVERSE_SQL`; the `created_at = done_at` boundary; the retention loop shape; four ensure test
+  gaps and the lanes in Step 32; the readiness detail bound with numbers; the read path's clock
+  seam, New York date boundary, `benchmark` exclusion test and jsonb decoding.
+- Two design clarifications made with these fixes (design.md §6, §7), recorded for the operator:
+  - the PENDING rule's 7 days are measured from the New York date of the request time, computed by
+    the servicer and passed to the query (was: the database clock), so the read path is testable;
+  - a success row of a strategy that is not `live_enabled`, and a candidate pair no live coverage
+    rule covers, count as `new_only` in the parity report (FR-9: pairs only the new path covers
+    are reported separately). The design text named only the blend strategy.
+
+## Session 2026-11-29T18:00Z — impl-spec review loop, round 4 (advisory) and fixes
+
+- Round 4: 0 failures, no Floor breach; the round-3 edits were confirmed consistent. Three
+  findings, all applied — [x]:
+  - `seed_session` could not express the run-row states later tests need; it now takes the
+    data-stage pass age and the evaluation run's pass, age, done and closed state, and the cases
+    of Steps 15, 21, 23, 25, 31, 35 and 37 name the state they seed;
+  - the read path's can-arrive check must not reuse the universe statement: design §6 condition 3
+    needs no bar record, so a symbol with no bar stays PENDING until the run is done (test added);
+  - the projection branch in `EvaluateReadiness` takes its own request time, and in
+    `GetWatchlistReadiness` sits after the existing `now` assignment.
+
+## Session 2026-11-29T19:00Z — impl-spec review loop, round 5 (advisory) and fixes
+
+- Round 5: 0 failures, no Floor breach; the round-4 read-path fixes were confirmed. Five findings,
+  all in test seeding, all applied — [x]: `seed_session` now defines its arguments, the data-stage
+  run's `done_at` and the bar record's `created_at`; `seed_strategy`'s default `created_at` is a
+  day old (the closing rule needs `created_at ≤ done_at`); new shared fixtures `seed_result` and
+  `seed_marker` in `tests/conftest.py` (C-13), cited by Steps 21, 25, 29, 33, 35; Step 23 states
+  how a pass is seeded, the yield case and the done-update; Step 22 says where
+  `symbols{complete}` is recorded.
+
+## Session 2026-11-29T19:30Z — impl-spec review loop, round 6 (advisory) — loop closed
+
+- Round 6 checked the fixtures against the table definitions of both features and swept the whole
+  file: 0 failures, no Floor breach, one finding — `seed_session` left NOT NULL columns of the 368
+  run row and the bar record unspecified. Applied — [x]. With that edit the reviewer's verdict is
+  "ZERO fixable findings".
+- Loop result over six rounds: every finding a spec edit can fix is applied. Still open, all
+  environmental and carried into execution:
+  - the Steps 5+6+7 unit needs `pnpm install` and a stored-set route (a database or a CI
+    artifact); `buf` must be available for Steps 1-2 — [ ] unaddressed (environment at execute)
+  - feature 368's code is not on `main-dev`; its symbols are re-grounded at execute — [ ] unaddressed
+  - the sandbox start-up figures for both hosts are recorded before the integration PR merges
+    (launch gate, O-1) — [ ] unaddressed

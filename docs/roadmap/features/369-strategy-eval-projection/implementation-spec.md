@@ -48,10 +48,10 @@ after 368 is on `main-dev`, and re-runs the Codebase Evidence of each step again
 **Atomic units and red before green (P-06, C-08).** Every `service` step commits together with its
 `test` step (`**Lands with**`). Inside a unit the order is: write the `test` step's cases, run them
 against the tree before the unit and capture the failure of the case marked RED; apply the `service`
-step; run the union of both steps' `**Verification**`. In Steps 3-4 and 9-38 the `test` step has
-the lower number, so an executor that follows step numbers meets the test first (S-3). Steps 5+6+7
-keep the order config, reader, test, as in feature 368's Steps 10-12; their RED is the case marked
-RED in Step 7, written and run before Step 6 is applied.
+step; run the union of both steps' `**Verification**`. In every unit the `test` step has
+the lower number, so an executor that follows step numbers meets the test first (S-3). In the
+Steps 5+6+7 unit the order is test, config, reader; its RED is the case marked RED in Step 5,
+captured before Steps 6 and 7 are applied.
 
 **Consumer surfaces (C-14).** None. The product spec marks the feature a shadow feature: no
 `xstockstrat-ui` segment and no `xstockstrat-agent` tool consumes it, no alert is sent and no
@@ -156,7 +156,12 @@ S-6 and S-8 differ from a sentence of design.md; each states why.
 
 - **S-1. Modules.** `app/jobs/evaluation.py` holds the kind names, the key helpers, the fixed
   constants, the evaluation-universe SQL and the run, shard, close, dispatch and retention handlers.
-  `app/jobs/evaluation_symbol.py` (named by design § 3) holds the symbol job.
+  The symbol job is three modules, so that no file accumulates four steps of code (C-18):
+  `app/jobs/evaluation_inputs.py` (the job-local indicators wrapper, the symbol-level loaders and
+  the benchmark cache, Step 18), `app/jobs/evaluation_strategy.py` (the evaluation of one strategy,
+  the formula reads, the fingerprints and the state fold, Step 20) and
+  `app/jobs/evaluation_symbol.py` (named by design § 3: the handler, its reads, write blocks, early
+  exits and deferral policy, Steps 22 and 24), which imports the other two.
   `app/jobs/evaluation_parity.py` holds the parity job. `app/engine/evaluation_ensure.py` (named by
   design § 2) holds the ensure and imports the kinds and helpers from `app/jobs/evaluation.py`, the
   direction feature 368 introduced (368 S-1). `app/repositories/strategy_eval_results.py` holds the
@@ -214,7 +219,7 @@ S-6 and S-8 differ from a sentence of design.md; each states why.
   (`marketdata_service.go:154-158`) is for `BatchGetBars`; not chosen because it reshapes a hot
   path for one flag (C-18).
 - **S-9. `_read_source` is a method of `AnalysisServicer`,** reading through `self._cfg`, whose
-  receiver is registered (`scripts/config-wiring.json:94`). It lands in the config unit (Step 6)
+  receiver is registered (`scripts/config-wiring.json:94`). It lands in the config unit (Step 7)
   with its own test and has no caller until Step 36. `projection.read_source` joins `HONOUR_KEYS`
   (`tests/test_config_read_classification.py:70`), like `fundsignal.universe_source` (`:92`).
 - **S-10. Which tests need PostgreSQL.** A handler's only database access is `job.db()`, so the
@@ -244,8 +249,8 @@ S-6 and S-8 differ from a sentence of design.md; each states why.
   `migrations/002_strategy_live_enabled.up.sql:1`) and, for the parity and `@AC-9` tests, creates
   `analysis.strategy_cooldowns` (migrations `009`, `012`, `014`, in order) and
   `analysis.readiness_cache` (migration `022`, self-contained).
-- **S-15. Seven kinds.** design § 1 lists seven kinds; design § 14 says "the six kinds". Step 38
-  registers the seven of § 1.
+- **S-15. Seven kinds.** design § 1 lists seven kinds and design § 14 now says seven as well
+  (corrected 2026-11-29). Step 38 registers all seven.
 - **S-16. Found by search, not in design.md or recon.md.**
   - The traced tail that `trace_rule` takes over is `app/services/evaluator.py:484-491`, not
     `:441-491`; the cooldown resolution is `app/engine/live_loop.py:797-805`.
@@ -266,31 +271,29 @@ S-6 and S-8 differ from a sentence of design.md; each states why.
   - A `get_str` read must be classified in `tests/test_config_read_classification.py` or
     `test_rule2_key_sets_match_classification` (`:211`) fails.
   - `buf` is not installed in this sandbox (Steps 1-2: `docs/runbooks/codegen-toolchain-host-setup.md`);
-    `services/xstockstrat-config/node_modules` is absent (Step 7).
+    `services/xstockstrat-config/node_modules` is absent (Step 6; Step 5's gate runs it).
 
 ## Open points for the operator
 
 Not decided by this spec. Each has a default that follows design.md as written.
 
-- **O-1. How the sandbox measurement gate is enforced.** FR-10 and design § 15 require the sandbox
-  start-up time to be measured on DigitalOcean and on the homelab "before the feature is enabled
-  there", and `pipeline.evaluation_enabled` is seeded `true`, so a deploy enables it. Default: a
-  launch gate, not a code step. Before the integration PR merges, the operator records in
+- **O-1. How the sandbox measurement gate is enforced. Resolved 2026-11-29:** the operator chose
+  "Leave it on by default". `pipeline.evaluation_enabled` stays seeded `true` and the gate is a
+  launch gate, not a code step: before the integration PR merges, the operator records in
   `context.md`, per host, the p50 and p95 of `indicators.sandbox.duration` and
   `indicators.sandbox.queue_wait` (`services/xstockstrat-indicators/app/telemetry.py:402-407`) over
-  a sample of at least 50 formula runs. Step 39 documents the procedure. Alternative: seed the key
-  `false` and enable it per host after the measurement; that changes the operator's "On by
-  default" decision (context.md, 2026-11-28) and is not taken here.
-- **O-2. `feature/strategy-eval-projection` does not exist on `origin`.** The proto verification
-  compares against that branch. `/sdd-execute` creates it from `main-dev` after feature 368 has
-  merged, before Step 1.
-- **O-3. Confirm S-4, S-5, S-6 and S-8.** Each replaces a sentence of the approved design with a
-  form the code allows. None changes behaviour the design specifies.
+  a sample of at least 50 formula runs. Step 39 documents the procedure and names the check (a grep count of 2 in `context.md`) that is
+  run before the integration PR merges; it is not part of Step 39's gate.
+- **O-2. `feature/strategy-eval-projection` does not exist on `origin`.** `/sdd-execute` creates
+  it from `main-dev` after feature 368 has merged, before Step 1. The proto verification compares
+  against `origin/main-dev` (the form CI uses for a pull request), which always exists.
+- **O-3. S-4, S-5, S-6 and S-8. Resolved 2026-11-29:** the advisory impl-spec review assessed each
+  as sound. Each replaces a sentence of the approved design with a form the code allows; none
+  changes behaviour the design specifies.
 
 ## Step Dependencies
 
-- **Feature 368 is a hard prerequisite** (`docs/roadmap/features/merge-order.md:131`). Steps 5-8
-  re-derive the two migration numbers after it merges. Steps 11, 15-38 use its symbols: the worker's
+- **Feature 368 is a hard prerequisite** (`docs/roadmap/features/merge-order.md:131`). Steps 6 and 8 re-derive the two migration numbers after it merges. Steps 11, 15-38 use its symbols: the worker's
   `ensures=` keyword and `DataStageEnsure` (368 Steps 37, 39), `SYSTEM_READ_META` and
   `app/engine/universe_reads.py` (368 Step 15), the label keys `KEY_STATE`, `KEY_REASON`,
   `KEY_RESULT` (368 Step 17), `GLOBAL_SUBJECT`, `data_stage_pg`, `StageJob` (368 Steps 18-19),
@@ -305,14 +308,14 @@ Not decided by this spec. Each has a default that follows design.md as written.
 - **Steps 3+4 land together.** Trigger: Step 3 [test] calls `GetStoredOnly()` and asserts guards
   that Step 4 [service] writes. Requires Steps 1-2.
 - **Steps 5+6+7 land together.** Triggers: a seeded config key needs its reader and the wiring
-  check in the same commit; and Step 6's `get_str` read turns
-  `tests/test_config_read_classification.py:211` red until Step 7 classifies it. One backend
-  surface, two services, as in feature 368's Steps 10-12.
+  check in the same commit; and Step 7's `get_str` read turns
+  `tests/test_config_read_classification.py:211` red until Step 5 classifies it. One backend
+  surface, two services, as in feature 368's config unit.
 - **Environment for the Steps 5+6+7 unit.** It needs `pnpm install --frozen-lockfile` at the repo
-  root and one of the stored-set routes of Step 5 item 6 (a database or a CI artifact). With
+  root and one of the stored-set routes of Step 6 item 6 (a database or a CI artifact). With
   neither, the unit is blocked (P-03); nothing is hand-edited instead.
 - **Migration numbers.** Config `063` and analysis `033` hold while feature 368's `062` and `032`
-  are the highest on `origin/main-dev`. Re-check at execute (Step 5 item 1, Step 8 item 1) and
+  are the highest on `origin/main-dev`. Re-check at execute (Step 6 item 1, Step 8 item 1) and
   before the integration PR; a config renumber forces a stored-set regeneration.
 - Step 8 requires nothing from Steps 1-7. Steps 11, 15, 21-37 require Step 8.
 - **Steps 9+10 land together.** Trigger: Step 9 [test] imports `trace_rule` and
@@ -323,26 +326,29 @@ Not decided by this spec. Each has a default that follows design.md as written.
   [service] creates; Step 14 makes `stats_step` call `dead_tuple_ratio`, which the fake of Step 11
   provides. Requires Steps 11-12.
 - **Steps 15+16 land together.** Trigger: Step 15 [test] imports `app.jobs.evaluation`, which Step
-  16 [service] creates. Requires Steps 6, 8 and 14.
-- **Steps 17+18 land together.** Trigger: Step 17 [test] imports `app.jobs.evaluation_symbol`,
-  which Step 18 [service] creates. Requires Steps 1-2 (generated `stored_only`) and 14.
+  16 [service] creates. Requires Steps 7, 8 and 14.
+- **Steps 17+18 land together.** Trigger: Step 17 [test] imports `app.jobs.evaluation_inputs`, which Step 18 [service] creates. Requires Steps 1-2 (generated `stored_only`) and 14.
 - **Steps 19+20 land together.** Trigger: Step 19 [test] calls `evaluate_strategy` and
   `fold_state`, which Step 20 [service] creates. Requires Steps 10 and 18.
 - **Steps 21+22 land together.** Trigger: Step 21 [test] calls `make_symbol_handler`, which Step 22
   [service] creates. Requires Steps 8, 12, 15 (fixtures), 16 and 20.
 - **Steps 23+24 land together.** Trigger: Step 23 [test] asserts the early exits, the budget rule
-  and the deferral policy that Step 24 [service] adds to the handler. Requires Step 22.
+  and the deferral policy that Step 24 [service] adds to the handler. Requires Step 22. The two
+  units are executed back to back: Step 22 sets the marker complete unconditionally because
+  nothing defers yet, and Step 24 replaces that with the deferral rule, so no other unit runs
+  between them and the feature is not enabled with only Step 22 applied.
 - **Steps 25+26, 27+28, 29+30 land together** (each pair). Trigger: the test step calls
   `make_close_handler`, `make_dispatch_handler` or `make_retention_handler`, which the service step
-  creates. Each requires Steps 8, 14, 15 (fixtures) and 16.
+  creates. Each requires Steps 8, 14, 15 (fixtures) and 16; Steps 25+26 also require Step 19
+  (`eval_strategy_row`).
 - **Steps 31+32 land together.** Trigger: Step 31 [test] imports
-  `app.engine.evaluation_ensure`, which Step 32 [service] creates. Requires Steps 6, 8, 12, 14, 15
+  `app.engine.evaluation_ensure`, which Step 32 [service] creates. Requires Steps 7, 8, 12, 14, 15
   (fixtures) and 16.
 - **Steps 33+34 land together.** Trigger: Step 33 [test] imports `app.jobs.evaluation_parity`,
   which Step 34 [service] creates. Requires Steps 8, 14, 15 (fixtures), 16 and 22 (the row shape).
 - **Steps 35+36 land together.** Trigger: Step 35 [test] imports
   `app.repositories.strategy_eval_results` and asserts the branch that Step 36 [service] adds.
-  Requires Steps 6, 8, 15 (fixtures) and 20 (the stored trace shape).
+  Requires Steps 7, 8, 15 (fixtures) and 20 (the stored trace shape).
 - **Steps 37+38 land together.** Trigger: Step 37 [test] calls `build_registry` with `indicators=`
   and `cfg=`, which Step 38 [service] adds. Requires Steps 24, 26, 28, 30, 32 and 34.
 - Step 39 [docs] requires Steps 4, 24, 26, 32, 34, 36 and 38.
@@ -361,10 +367,9 @@ Not decided by this spec. Each has a default that follows design.md as written.
     histogram), Step 23 (`deferred{budget}` rows), Step 39 (the procedure and what to watch).
   - What the parity report cannot prove; a parity report that was not written; a run that was
     never closed: Steps 31 and 33 (the WARN lines), Step 39.
-  - The documented differences under `projection`: Step 5 (the key's description), Step 39.
+  - The documented differences under `projection`: Step 6 (the key's description), Step 39.
   - Rule-implied positions and replay semantics (D-7): Step 39 (the seam for program feature 4).
-  - Benchmark coverage for a benchmark added after the snapshot (D-34): Step 17 (`deferred` after
-    pass 3), Step 39.
+  - Benchmark coverage for a benchmark added after the snapshot (D-34): Step 18 (the benchmark staleness check), Step 23 (`deferred` rows after pass 3), Step 39.
   - A session whose data stage is late or never done: Step 31 (the WARN lines), Step 39.
   - Growth of kept rows: Step 29, Step 39.
 - **Durable-suite promotion (C-16)** runs in the `/sdd-execute` integration PR, not in a step. It
@@ -419,7 +424,7 @@ Not decided by this spec. Each has a default that follows design.md as written.
 
 **Verification**:
 ```bash
-cd packages/proto && buf lint && buf breaking --against "../../.git#branch=feature/strategy-eval-projection,subdir=packages/proto"
+cd packages/proto && buf lint && buf breaking --against "../../.git#branch=origin/main-dev,subdir=packages/proto"
 ```
 Then Step 2's gate (the unit commits once).
 
@@ -531,7 +536,7 @@ threshold applies to it; the tests above are the verification.
 **Reviewers**: `xstockstrat-marketdata` service owner — OHLCV ingestion integrity, TimescaleDB hypertable partitioning, Alpaca feed idempotency
 
 **Codebase Evidence**:
-- `func (s *MarketDataService) GetBars` at `internal/service/marketdata_service.go:284`; the warm call `snap := s.markWarmIfServable(req.Symbol)` at `:301`; the live-fetch block `if pageToken == "" {` … `if refetch && liveFetchAllowed(snap, req.Symbol) {` at `:354-369`.
+- `func (s *MarketDataService) GetBars` at `internal/service/marketdata_service.go:284`; the warm call `snap := s.markWarmIfServable(req.Symbol)` at `:301`; the live-fetch block `if pageToken == "" {` … `if refetch && liveFetchAllowed(snap, req.Symbol) {` at `:357-369`.
 - `markWarmIfServable(symbols ...string) *assetSet` at `internal/service/asset_servability.go:93`; `liveFetchAllowed(snap *assetSet, sym string)` at `:70`.
 - `func (s *MarketDataService) GetSectorAsOf` at `internal/service/classification_service.go:129-146`; the store check at `:134-136`; `s.markClassDemand(symbol)` at `:137`.
 - The handler and the gRPC adapter pass the request message through unchanged (`internal/handler/marketdata_handler.go:84-88`, `:196-197`, `:331`), so no handler edit is needed.
@@ -546,7 +551,7 @@ threshold applies to it; the tests above are the verification.
 **Instructions**:
 1. `GetBars`: replace `:301` by `var snap *assetSet` followed by `if !req.GetStoredOnly() { snap =
    s.markWarmIfServable(req.Symbol) }`, keeping the comment above it. Change the condition at
-   `:354` to `if pageToken == "" && !req.GetStoredOnly() {`. Nothing else in the function changes;
+   `:357` to `if pageToken == "" && !req.GetStoredOnly() {`. Nothing else in the function changes;
    with the flag unset the executed statements are the ones of today.
 2. `GetSectorAsOf`: guard `:137` with `if !req.GetStoredOnly() { … }`. The store check above it and
    the read below it are unchanged.
@@ -562,7 +567,68 @@ GOWORK=off golangci-lint run --modules-download-mode=mod
 
 ---
 
-### Step 5 — config: config `063` (two `analysis` keys), the stored set and the docs rows
+### Step 5 — test: the two accessors, the read classification and the unit gate
+
+**Status**: `pending`
+**Service**: `xstockstrat-analysis`
+**Files**:
+- `services/xstockstrat-analysis/tests/test_job_graph_settings.py` — modify
+- `services/xstockstrat-analysis/tests/test_config_read_classification.py` — modify
+- `services/xstockstrat-analysis/tests/test_projection_read_source.py` — create
+
+**Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
+
+**Codebase Evidence**:
+- `tests/test_job_graph_settings.py`: `_settings(**values)` at `:28-29`; `_seeded_rows()` at `:105-110` globs `*_analysis_pipeline_keys.up.sql`, so the new file (`_analysis_evaluation_keys`) does not change its count.
+- `HONOUR_KEYS` at `tests/test_config_read_classification.py:70`, with `fundsignal.universe_source` at `:92`; `test_rule2_key_sets_match_classification` at `:211`. `get_bool` is not a classified read.
+- `def snapshot_watcher(namespace="analysis", **values)` at `tests/conftest.py:63`.
+- A servicer built for a unit test: `_svc()` at `tests/test_owner_header_guard.py:260`.
+
+**Lands with**: `Step 6, Step 7`
+
+**TDD**: `red-green required`
+
+**Covers**: — (no scenario of its own: the kill-switch and read-source scenarios are asserted in Steps 15, 23, 31, 35 and 37; this step pins the reads)
+
+**Instructions**:
+1. `tests/test_job_graph_settings.py`, using `snapshot_watcher`:
+   - an unset `pipeline.evaluation_enabled` reads `True`; stored `False` reads `False` (RED: the
+     accessor does not exist);
+   - a value changed in the snapshot between two calls is seen by the second call;
+   - seed-to-reader: parse the four tuples of
+     `services/xstockstrat-config/migrations/<NNN>_analysis_evaluation_keys.up.sql`, one snapshot
+     per environment, and assert `JobGraphSettings.evaluation_enabled()` returns the seeded bool.
+2. `tests/test_projection_read_source.py`, on a servicer whose `_cfg` is a `snapshot_watcher`:
+   - unset → `"legacy"`; stored `"projection"` → `"projection"`;
+   - stored `""`, `"Projection"`, `"projection "` and `"both"` → `"legacy"`;
+   - seed-to-reader: the seeded `projection.read_source` value of each environment reads
+     `"legacy"`.
+3. `test_config_read_classification.py`: add `"projection.read_source"` to `HONOUR_KEYS` after
+   `:92`. Add nothing to `FR3_KEYS` or `ZERO_IS_LEGIT`.
+   The watcher values are scenario one-offs with one consumer each and stay inline (C-13).
+
+**Verification** (the single gate for the Steps 5+6+7 unit):
+```bash
+# analysis (Steps 5+7)
+cd services/xstockstrat-analysis
+uv run --extra dev pytest tests/test_job_graph_settings.py tests/test_config_read_classification.py tests/test_projection_read_source.py -q
+uv run --extra dev pytest --cov=app --cov-fail-under=40
+ruff check . && ruff format --check .
+grep -n "snapshot_watcher" tests/test_job_graph_settings.py tests/test_projection_read_source.py   # C-13: harness imported, not copied
+# config (Step 6); when node_modules is absent, first: (cd ../.. && pnpm install --frozen-lockfile)
+cd ../xstockstrat-config && pnpm run lint && pnpm run test:coverage && pnpm exec c8 check-coverage --lines 40
+ls migrations/063_*.up.sql migrations/063_*.down.sql
+# read both: the .down deletes exactly the two untouched seed rows per environment
+# whole-tree wiring, stored set and docs (Steps 6+7)
+cd ../.. && node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring.mjs --doc-check
+python3 scripts/check-watcher-copies.py && python3 scripts/check-context-map.py
+python3 scripts/check-migration-order.py origin/main-dev
+grep -c '"file": "063_analysis_evaluation_keys.up.sql"' scripts/config-wiring-stored.json   # 4
+```
+
+---
+
+### Step 6 — config: config `063` (two `analysis` keys), the stored set and the docs rows
 
 **Status**: `pending`
 **Service**: `xstockstrat-config`
@@ -586,9 +652,9 @@ GOWORK=off golangci-lint run --modules-download-mode=mod
 - Docs: `services/xstockstrat-analysis/CLAUDE.md:303-308` (the six `pipeline.*` rows); `docs/patterns/config-governance.md:151` ("Newest first"), feature 367's entry at `:155`.
 - The differences the description must list: design § 6 "Differences from legacy under `projection`".
 
-**Lands with**: `Step 6, Step 7`
+**Lands with**: `Step 5, Step 7`
 
-**TDD**: `N/A (config; the SQL's static test is written alongside and the unit's RED is in Step 7)`
+**TDD**: `N/A (config; the SQL's static test is written alongside and the unit's RED is in Step 5)`
 
 **Covers**: —
 
@@ -640,11 +706,11 @@ GOWORK=off golangci-lint run --modules-download-mode=mod
      bounds entry), "Approval: owner + config team", then the table `Namespace | Key | Type |
      Default | Reader | Bounds | Notes` with two rows. Edit no earlier entry.
 
-**Verification**: Step 7's combined gate for the Steps 5+6+7 unit.
+**Verification**: Step 5's combined gate for the Steps 5+6+7 unit.
 
 ---
 
-### Step 6 — service: `JobGraphSettings.evaluation_enabled` and `AnalysisServicer._read_source`
+### Step 7 — service: `JobGraphSettings.evaluation_enabled` and `AnalysisServicer._read_source`
 
 **Status**: `pending`
 **Service**: `xstockstrat-analysis`
@@ -655,13 +721,13 @@ GOWORK=off golangci-lint run --modules-download-mode=mod
 **Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
 
 **Codebase Evidence**:
-- `class JobGraphSettings` at `app/engine/job_graph.py:191-232`; `worker_enabled` at `:207-208` (`self._cfg.get_bool("pipeline.worker_enabled", default=True)`). Feature 368 Step 11 adds two accessors after `retention_days`.
+- `class JobGraphSettings` at `app/engine/job_graph.py:191-232`; `worker_enabled` at `:207-208` (`self._cfg.get_bool("pipeline.worker_enabled", default=True)`). Feature 368 Step 12 adds two accessors after `retention_days`.
 - `def get_str(self, key, default="")` at `app/config/watch_core.py:217`; the closed-set string read to follow: `source = self._cfg.get_str("fundsignal.universe_source", "watchlists")` at `app/engine/fundsignal_loop.py:389`, where any unrecognised value falls through to the default branch.
 - `self._cfg` reads in the servicer, e.g. `self._cfg.get_bool("backtest.fundamentals.enabled", False)` at `app/handlers/servicer.py:1924`; `_caller_user_id` (a small servicer helper) at `:704`.
 - Wiring attribution exists for both files: `scripts/config-wiring.json:88` (`…/job_graph.py:self._cfg`), `:94` (`…/servicer.py:self._cfg`). No registry entry is added.
-- The gate compares a literal default with the seeded `default_value`, so each read passes its default as a literal (368 Step 11 evidence, `scripts/check-config-wiring.mjs`).
+- The gate compares a literal default with the seeded `default_value`, so each read passes its default as a literal (368 Step 12 evidence, `scripts/check-config-wiring.mjs`).
 
-**Lands with**: `Step 5, Step 7`
+**Lands with**: `Step 6, Step 5`
 
 **TDD**: `red-green required`
 
@@ -676,75 +742,14 @@ GOWORK=off golangci-lint run --modules-download-mode=mod
    exactly `"projection"`, and `"legacy"` for every other value, including the empty string. No
    WARN, as at `fundsignal_loop.py:389`. It has no caller until Step 36 (S-9).
 3. Config-key contract (C-05). Namespace `analysis`; live mechanism: the service's `WatchConfig`
-   watcher, read at each use (PLAT-6); seed migration: config `063` (Step 5).
+   watcher, read at each use (PLAT-6); seed migration: config `063` (Step 6).
 
    | Key | `value_type` | Code default | Reader |
    |---|---|---|---|
    | `pipeline.evaluation_enabled` | bool | `true` | `app/engine/job_graph.py:JobGraphSettings.evaluation_enabled` |
    | `projection.read_source` | string | `legacy` | `app/handlers/servicer.py:AnalysisServicer._read_source` |
 
-**Verification**: Step 7's combined gate for the Steps 5+6+7 unit.
-
----
-
-### Step 7 — test: the two accessors, the read classification and the unit gate
-
-**Status**: `pending`
-**Service**: `xstockstrat-analysis`
-**Files**:
-- `services/xstockstrat-analysis/tests/test_job_graph_settings.py` — modify
-- `services/xstockstrat-analysis/tests/test_config_read_classification.py` — modify
-- `services/xstockstrat-analysis/tests/test_projection_read_source.py` — create
-
-**Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
-
-**Codebase Evidence**:
-- `tests/test_job_graph_settings.py`: `_settings(**values)` at `:28-29`; `_seeded_rows()` at `:105-110` globs `*_analysis_pipeline_keys.up.sql`, so the new file (`_analysis_evaluation_keys`) does not change its count.
-- `HONOUR_KEYS` at `tests/test_config_read_classification.py:70`, with `fundsignal.universe_source` at `:92`; `test_rule2_key_sets_match_classification` at `:211`. `get_bool` is not a classified read.
-- `def snapshot_watcher(namespace="analysis", **values)` at `tests/conftest.py:63`.
-- A servicer built for a unit test: `_svc()` at `tests/test_owner_header_guard.py:260`.
-
-**Lands with**: `Step 5, Step 6`
-
-**TDD**: `red-green required`
-
-**Covers**: — (no scenario of its own: the kill-switch and read-source scenarios are asserted in Steps 15, 23, 31, 35 and 37; this step pins the reads)
-
-**Instructions**:
-1. `tests/test_job_graph_settings.py`, using `snapshot_watcher`:
-   - an unset `pipeline.evaluation_enabled` reads `True`; stored `False` reads `False` (RED: the
-     accessor does not exist);
-   - a value changed in the snapshot between two calls is seen by the second call;
-   - seed-to-reader: parse the four tuples of
-     `services/xstockstrat-config/migrations/<NNN>_analysis_evaluation_keys.up.sql`, one snapshot
-     per environment, and assert `JobGraphSettings.evaluation_enabled()` returns the seeded bool.
-2. `tests/test_projection_read_source.py`, on a servicer whose `_cfg` is a `snapshot_watcher`:
-   - unset → `"legacy"`; stored `"projection"` → `"projection"`;
-   - stored `""`, `"Projection"`, `"projection "` and `"both"` → `"legacy"`;
-   - seed-to-reader: the seeded `projection.read_source` value of each environment reads
-     `"legacy"`.
-3. `test_config_read_classification.py`: add `"projection.read_source"` to `HONOUR_KEYS` after
-   `:92`. Add nothing to `FR3_KEYS` or `ZERO_IS_LEGIT`.
-   The watcher values are scenario one-offs with one consumer each and stay inline (C-13).
-
-**Verification** (the single gate for the Steps 5+6+7 unit):
-```bash
-# analysis (Steps 6+7)
-cd services/xstockstrat-analysis
-uv run --extra dev pytest tests/test_job_graph_settings.py tests/test_config_read_classification.py tests/test_projection_read_source.py -q
-uv run --extra dev pytest --cov=app --cov-fail-under=40
-ruff check . && ruff format --check .
-grep -n "snapshot_watcher" tests/test_job_graph_settings.py tests/test_projection_read_source.py   # C-13: harness imported, not copied
-# config (Step 5); when node_modules is absent, first: (cd ../.. && pnpm install --frozen-lockfile)
-cd ../xstockstrat-config && pnpm run lint && pnpm run test:coverage && pnpm exec c8 check-coverage --lines 40
-ls migrations/063_*.up.sql migrations/063_*.down.sql
-# read both: the .down deletes exactly the two untouched seed rows per environment
-# whole-tree wiring, stored set and docs (Steps 5+6)
-cd ../.. && node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring.mjs --doc-check
-python3 scripts/check-watcher-copies.py && python3 scripts/check-context-map.py
-python3 scripts/check-migration-order.py origin/main-dev
-grep -c '"file": "063_analysis_evaluation_keys.up.sql"' scripts/config-wiring-stored.json   # 4
-```
+**Verification**: Step 5's combined gate for the Steps 5+6+7 unit.
 
 ---
 
@@ -792,6 +797,7 @@ ls services/xstockstrat-analysis/migrations/033_*.up.sql services/xstockstrat-an
 grep -c "pipeline_job" services/xstockstrat-analysis/migrations/033_strategy_eval_projection.up.sql   # 0
 grep -c "CREATE TABLE IF NOT EXISTS analysis\." services/xstockstrat-analysis/migrations/033_strategy_eval_projection.up.sql   # 5
 grep -ci "REFERENCES" services/xstockstrat-analysis/migrations/033_strategy_eval_projection.up.sql   # 0
+grep -c "CREATE INDEX IF NOT EXISTS" services/xstockstrat-analysis/migrations/033_strategy_eval_projection.up.sql   # 3
 grep -n '("analysis", 33)' scripts/migration-rerun.py
 python3 scripts/check-migration-order.py origin/main-dev
 cd scripts && uv run --extra dev --frozen pytest tests/test_migration_rerun.py -q
@@ -929,7 +935,9 @@ cd ../.. && node scripts/check-config-wiring.mjs --final   # the live loop's rea
 **Instructions**:
 1. `tests/conftest.py`, `FakeJobRepo`:
    - `count_by_run(run_id, *, conn=None)` → `(total, unfinished)` over `self.jobs`;
-   - `dead_tuple_ratio(*, conn=None)` → the settable attribute `dead_ratio` (default `None`);
+   - `dead_tuple_ratio(*, conn=None)` → the settable attribute `dead_ratio` (default `None`), and it
+     does not append to `calls` (so `tests/test_job_graph_worker.py:560` keeps its list);
+     `count_by_run` goes through `_laned` and appends `"count_by_run"` like the other methods;
    - `list_by_run` rows (368 Step 36) also carry `finished_at`.
 2. `tests/test_pipeline_jobs_real_pg.py`:
    - `count_by_run`: three jobs of one run id, one `succeeded`, one `ready`, one `running` →
@@ -937,7 +945,10 @@ cd ../.. && node scripts/check-config-wiring.mjs --final   # the live loop's rea
    - `list_by_run` returns `finished_at` for a finished row and `None` for an unfinished one, and
      still returns the keys it returns today;
    - `dead_tuple_ratio` returns `None` or a float `>= 0` on a fresh table and never raises.
-3. `tests/test_strategies_active_for_owners.py` (`real_pg`, on `data_stage_pg`):
+3. `tests/test_strategies_active_for_owners.py` (`real_pg`, on `data_stage_pg` plus a local fixture
+   running `ALTER TABLE analysis.strategies ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL
+   DEFAULT now()`, because 368's minimal table has no `created_at`; rows are inserted with explicit
+   `created_at` values):
    - `list_active_for_owners(["u1", "u2"], conn=conn)` returns the active rows of both owners in
      `(user_id, created_at, strategy_id)` order with `definition_json` decoded to a dict, and no
      inactive row and no row of `u3` (RED);
@@ -1134,7 +1145,7 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest tests/test_telemet
 - Bar builders are duplicated per test file (`tests/test_fundamental_operand.py:30`, `tests/test_source_symbol_parity.py:21`, `tests/test_analysis_servicer.py:1498` and others); none is in `tests/conftest.py` (S-6).
 - `Child(kind, subject, epoch, lane)`, `Succeeded`, `WaitOn(children)`, `PermanentJobError` at `app/engine/job_graph.py:74-97`; `MAX_CHILDREN_PER_PARK = 10_000` at `:23`; `Lane` at `:56-58`.
 - `app/jobs/evaluation.py`: **Not found** — created by Step 16.
-- C-13: `evaluation_pg`, `daily_bars`, `seed_session` and `seed_strategy` have consumers in Steps 15, 21, 23, 25, 27, 29, 31, 33, 35 and 37, so they go to `tests/conftest.py` now.
+- C-13: `evaluation_pg`, `daily_bars`, `seed_session`, `seed_strategy`, `seed_result` and `seed_marker` have consumers in Steps 15, 21, 23, 25, 27, 29, 31, 33, 35 and 37, so they go to `tests/conftest.py` now.
 
 **Lands with**: `Step 16`
 
@@ -1153,12 +1164,43 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest tests/test_telemet
    - `daily_bars(session, n, *, close=100.0, closes=None)`: `n` `marketdata_pb2.Bar` messages on
      consecutive weekdays ending on `session`, each stamped 05:00 UTC of its date (near New York
      midnight), with the given closes (S-6);
-   - `seed_session(pool, session, *, users, universe, bars, done=True, snapshotted=None)`: inserts
-     the 368 run row (with `day_start` and `day_end` of the session and `done_at`), the
-     `data_stage_users` rows (always one for `system`), the `data_stage_universe` rows
-     `(user, symbol, held)` and the `symbol_bar` rows;
+   - `seed_session(pool, session, *, users, universe, bars, done=True, snapshotted=None,
+     stage_pass_age_s=0, eval_pass=1, eval_pass_age_s=0, eval_done_age_s=None,
+     eval_closed=False)`: `users`: the user ids that get a `data_stage_users` row besides
+     `system`, which always gets one with `snapshotted` true; `benchmark` is passed like any user in
+     `universe` and never gets a user row. `snapshotted`: the user ids whose row is snapshotted,
+     `None` meaning every user in `users`; any other user gets `snapshotted` false and
+     `failed_source = 'held'` (the table CHECK); every user row's `symbol_count` is the number of
+     its universe rows. `universe`: `(user, symbol, held)` tuples. `bars`: the symbols that get a
+     `symbol_bar` row for `session` (`open = high = low = close = 100.0`, `volume = 1000`, `run_id =
+     'data_stage:<session>#1'`, `created_at` = `session` 22:00:00 UTC; the table CHECK keeps the
+     five values all set or all NULL). `done`
+     and `stage_pass_age_s` describe the 368 data-stage run: `pass_created_at = now() -
+     stage_pass_age_s` and, when `done` is true, `done_at` is the same instant (so
+     `stage_pass_age_s=8*86400` is "done 8 days ago"), else NULL; its other NOT NULL columns are `day_start = session 05:00:00 UTC`, `day_end = session
+     + 1 day 04:59:59 UTC` (the New York day in EST; it contains the 05:00Z bars of `daily_bars`),
+     `closed_at = session 21:00:00 UTC` (the CHECK needs `day_start < closed_at < day_end`),
+     `delay_minutes = 30` (CHECK 5..360) and `pass = 1` (CHECK 1..4). `eval_closed=True` requires
+     `eval_done_age_s` (the CHECK `closed_at IS NULL OR done_at IS NOT NULL`). Unless `eval_pass` is None it
+     inserts the `analysis.evaluation_runs` row `(session, eval_pass, now() - eval_pass_age_s)`;
+     when `eval_done_age_s` is not None the row also gets `done_at = now() - eval_done_age_s` and
+     `unevaluated = 0` (the table's CHECK ties the two), and with `eval_closed` also `closed_at =
+     done_at`. The handlers read that row; without it every job is superseded. It also inserts
+     the 368 run row, the `data_stage_users` rows, the `data_stage_universe` rows and the
+     `symbol_bar` rows described above;
    - `seed_strategy(pool, user_id, strategy_id, definition_json, *, active=True,
-     live_enabled=False, created_at=None)`.
+     live_enabled=False, created_at=None)`. `created_at=None` stores `now() - interval '1 day'`,
+     earlier than any `done_at` a test seeds;
+   - `seed_result(pool, user_id, strategy_id, symbol, bar_date, **fields)`: one
+     `strategy_eval_results` row. The default is a success row: `fingerprint = def_fingerprint =
+     'fp1'`, `decision 'neither'`, `in_position` false, `state_source 'replayed'`, `bar_time` =
+     `bar_date` 05:00 UTC, `bar_epoch` its epoch seconds, `first_bar_time` = `bar_date` − 399 days
+     05:00 UTC, `entry_readiness = exit_readiness = {}`, `inputs_differ` false, `computed_at =
+     now()`, `run_id 'evaluation:<bar_date>#1'`. `failure=` clears `decision` and the state columns
+     as the CHECKs of design § 9 require (`defer_reason=` for `deferred`; a `formula_unreadable` row
+     keeps the two traces). Any column is overridable;
+   - `seed_marker(pool, session, symbol, *, pass_=1, complete=True, deferred=0)`: one
+     `evaluation_symbols` row.
 2. `tests/test_evaluation_run_shard.py` (`real_pg`), calling the handlers directly with `StageJob`:
    - key helpers: `eval_epoch`, `parse_eval_epoch`, `eval_run_id`, `close_run_id`, `aux_run_id`
      round-trip; `parse_eval_epoch` raises `PermanentJobError` for `2026-11-27`, `2026-11-27#0`,
@@ -1175,11 +1217,13 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest tests/test_telemet
    - `@AC-2`: `ZZZZ` is in the snapshot and has no bar record → no child for `ZZZZ`;
    - `@AC-3`: `u1` holds `AAPL`, `u2` only watches it, `MSFT` is only watched → the `AAPL` child has
      lane HELD and the `MSFT` child lane WATCHLIST; a symbol held only under `system` is WATCHLIST;
-   - `@AC-31`: `AAPL` has a complete marker and `MSFT` does not → the pass-2 shard job returns one
+   - `@AC-31` (the run row seeded with `eval_pass=2`; `seed_marker` for `AAPL`, none for `MSFT`;
+     the shard job's epoch is `2026-11-27#2`): `AAPL` has a complete marker and `MSFT` does
+     not → the pass-2 shard job returns one
      child, for `MSFT`; with every symbol complete it returns `Succeeded`;
    - 1,200 universe symbols → the run job parks on exactly 3 shards, subjects `"0"`, `"1"`, `"2"`,
      and the three shard slices are disjoint and cover the universe;
-   - the run row is at pass 2, or done → the pass-1 run job and shard job return `Succeeded` with
+   - the run row is at pass 2 (`eval_pass=2`), or done (`eval_done_age_s=60`) → the pass-1 run job and shard job return `Succeeded` with
      no child (superseded);
    - `pipeline.evaluation_enabled` false → both return `Succeeded` with no database read;
    - an empty universe → the run job returns `Succeeded`;
@@ -1192,7 +1236,7 @@ cd services/xstockstrat-analysis
 uv run --extra dev pytest tests/test_evaluation_run_shard.py tests/test_job_handler_contract.py tests/test_pipeline_boot.py -q
 uv run --extra dev pytest --cov=app --cov-fail-under=40
 ruff check . && ruff format --check .
-grep -n "def evaluation_pg\|def daily_bars\|def seed_session\|def seed_strategy" tests/conftest.py   # C-13: one home
+grep -n "def evaluation_pg\|def daily_bars\|def seed_session\|def seed_strategy\|def seed_result\|def seed_marker" tests/conftest.py   # C-13: one home
 grep -n "from tests.conftest" tests/test_evaluation_run_shard.py
 ```
 
@@ -1213,7 +1257,7 @@ grep -n "from tests.conftest" tests/test_evaluation_run_shard.py
 - `job.db(budget)` requires `0 < budget <= 30` (`app/engine/job_graph.py:304-307`); `ClaimedJob` fields `kind, subject, epoch, run_id, lane, attempts, wait_round` (`:290-299`).
 - `validate_wait_on` (`:162-183`) and `MAX_CHILDREN_PER_PARK` (`:23`) bound a park; a child's kind must be registered as a child kind of its parent (`HandlerRegistry.register(…, child_kinds=…)`, `:128-130`; Step 38).
 - `GLOBAL_SUBJECT = "global"` in `app/jobs/data_stage.py` (368 Step 19): **Not found** on this tree.
-- `settings.evaluation_enabled()` (Step 6).
+- `settings.evaluation_enabled()` (Step 7).
 - The handler contract scans every file under `app/jobs/` (`tests/test_job_handler_contract.py:8`, `:166`); `tests/test_pipeline_boot.py:50-58` forbids the texts `job_schedule` and `DurableSchedule` there.
 - Design § 1 (kinds, epochs, run ids), § 2 "Run job", § 3.0 (U(S) and the shard job); D-4, D-16, D-33. No outbound call is made by these two handlers.
 
@@ -1229,8 +1273,13 @@ grep -n "from tests.conftest" tests/test_evaluation_run_shard.py
    `PermanentJobError`), `parse_session_epoch`, `eval_run_id`, `close_run_id`, `aux_run_id`.
 2. Constants under one comment citing design § 10: `PASSES = 3`, `SHARD_SIZE = 500`,
    `LIGHT_DB_BUDGET_S = 5`. Later steps add theirs under the same comment.
-3. `UNIVERSE_SQL`: the statement of design § 3.0, returning `(symbol, held)`. It is the one
-   definition of U(S); Steps 22, 26, 32 and 36 import it or its predicate instead of restating it.
+3. `UNIVERSE_SQL`: the statement of design § 3.0, returning `(symbol, held)`, copied in full. Its
+   predicate is `x.session_date = $1 AND x.user_id <> 'benchmark' AND (x.user_id = 'system' OR
+   u.snapshotted) AND EXISTS (a snapshotted real user for $1)`, over `data_stage_universe x` joined
+   to `symbol_bar` and inner-joined to `data_stage_users u`; the `benchmark` list (368 D-68) is
+   excluded both by the inner join and by the explicit predicate. It is the one
+   definition of U(S); Step 32 imports its predicate (Step 36 does not: design § 6 condition 3 needs no bar record); Steps 22 and 26 use the statements of design § 3 step 1c
+   and § 2 (`pairs`), which are the same set expanded per user.
 4. `make_run_handler(settings)`, as design § 2 "Run job": parse the epoch; `job.wait_round > 0` →
    `Succeeded()` (S-13); switch off → `Succeeded()`; one `job.db(LIGHT_DB_BUDGET_S)` that reads the
    run row (`pass ≠ p` or `done_at` set → `Succeeded()`) and N = the size of U(S); N = 0 →
@@ -1268,7 +1317,7 @@ grep -n "Verdict\|run_in_executor\|to_thread" app/jobs/evaluation.py   # no outp
 - The evaluator's three indicators calls, all with `metadata=self._meta` and no `timeout`: `ExecuteFormula` at `app/services/evaluator.py:275`, `ComputeIndicator` at `:526-533`, `GetFormula` at `:675`, `:702`.
 - `align_indicator_points(resp.result, n)` at `:534`, defined at `:816` (the memo-mutation pin of design § 20).
 - `metric_reader` (`tests/test_telemetry.py:155`), `metric_sum` (`tests/test_live_loop_telemetry.py:35`); the helpers of Step 14.
-- `app/jobs/evaluation_symbol.py`: **Not found** — created by Step 18.
+- `app/jobs/evaluation_inputs.py`: **Not found** — created by Step 18.
 - C-13: `eval_marketdata_stub` and `eval_indicators_stub` have consumers in Steps 17, 19, 21, 23 and 37, so they go to `tests/conftest.py` now. The per-test bars, filings and responses are scenario one-offs built with `daily_bars` and `fund_period` (`tests/conftest.py:53`).
 
 **Lands with**: `Step 18`
@@ -1337,12 +1386,12 @@ grep -n "def eval_marketdata_stub\|def eval_indicators_stub" tests/conftest.py  
 **Status**: `pending`
 **Service**: `xstockstrat-analysis`
 **Files**:
-- `services/xstockstrat-analysis/app/jobs/evaluation_symbol.py` — create
+- `services/xstockstrat-analysis/app/jobs/evaluation_inputs.py` — create
 
 **Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
 
 **Codebase Evidence**:
-- `app/jobs/evaluation_symbol.py`: **Not found** — created by this step.
+- `app/jobs/evaluation_inputs.py`: **Not found** — created by this step.
 - `StrategyEvaluator.__init__(indicators_stub, propagation_meta=(), component_sem=None, raise_unreadable=False)` at `app/services/evaluator.py:240-259`: the evaluator calls whatever stub object it is given, so a wrapper with the three method names needs no evaluator change (D-20).
 - `_fetch_historical_fundamentals_paged(stub, symbol, metadata)` at `app/handlers/servicer.py:7027-7060`: it raises on any RPC error and raises `_FundamentalsPageError` (`:404`) on a stalled cursor or more than `_MAX_FUND_PAGES` pages; each page call carries `timeout=_FUND_PAGE_TIMEOUT_SECONDS` (`:325`).
 - The current-sector read that this job does not use: `sector_params.fetch_current_sector` (`app/services/sector_params.py:179-189`); the default bucket is `sector_params.UNSPECIFIED` (`:23`).
@@ -1402,9 +1451,9 @@ grep -n "def eval_marketdata_stub\|def eval_indicators_stub" tests/conftest.py  
 cd services/xstockstrat-analysis
 uv run --extra dev pytest tests/test_job_handler_contract.py tests/test_pipeline_boot.py -q
 ruff check . && ruff format --check .
-grep -n "metadata=" app/jobs/evaluation_symbol.py   # every stub call forwards metadata (C-03)
-grep -n "stored_only=True" app/jobs/evaluation_symbol.py   # the bars read and the sector read
-grep -n "GetCurrentSector\|GetFundamentals(\|BatchGet\|GetLatest" app/jobs/evaluation_symbol.py   # no output: no current-snapshot call (FR-5)
+grep -n "metadata=" app/jobs/evaluation_inputs.py   # every stub call forwards metadata (C-03)
+grep -n "stored_only=True" app/jobs/evaluation_inputs.py   # the bars read and the sector read
+grep -n "GetCurrentSector\|GetFundamentals(\|BatchGet\|GetLatest" app/jobs/evaluation_inputs.py   # no output: no current-snapshot call (FR-5)
 ```
 
 ---
@@ -1506,7 +1555,7 @@ grep -n "def eval_strategy_row" tests/conftest.py   # C-13: one home
 **Status**: `pending`
 **Service**: `xstockstrat-analysis`
 **Files**:
-- `services/xstockstrat-analysis/app/jobs/evaluation_symbol.py` — modify
+- `services/xstockstrat-analysis/app/jobs/evaluation_strategy.py` — create
 
 **Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
 
@@ -1575,8 +1624,8 @@ grep -n "def eval_strategy_row" tests/conftest.py   # C-13: one home
 cd services/xstockstrat-analysis
 uv run --extra dev pytest tests/test_job_handler_contract.py tests/test_live_loop.py tests/test_readiness.py -q
 ruff check . && ruff format --check .
-grep -n "datetime.now\|time.time()" app/jobs/evaluation_symbol.py   # no output: no wall clock in the evaluation (FR-5)
-grep -n "strategy_cooldowns" app/jobs/evaluation_symbol.py   # no output (FR-4)
+grep -n "datetime.now\|time.time()" app/jobs/evaluation_strategy.py   # no output: no wall clock in the evaluation (FR-5)
+grep -n "strategy_cooldowns" app/jobs/evaluation_strategy.py   # no output (FR-4)
 ```
 
 ---
@@ -1594,7 +1643,7 @@ grep -n "strategy_cooldowns" app/jobs/evaluation_symbol.py   # no output (FR-4)
 - Fixtures: `evaluation_pg`, `seed_session`, `seed_strategy`, `daily_bars` (Step 15); `eval_marketdata_stub`, `eval_indicators_stub` (Step 17); `eval_strategy_row` (Step 19); `StageJob` (368 Step 18); `snapshot_watcher` (`tests/conftest.py:63`); `metric_reader`, `metric_sum`.
 - The `real_pg` marker: `pyproject.toml:34`.
 - `make_symbol_handler`: **Not found** — created by Step 22.
-- C-13: no new shared literal; every row comes from the fixtures above.
+- C-13: no new shared literal; strategies, sessions, markers and result rows come from `seed_strategy`, `seed_session`, `seed_marker` and `seed_result` (Step 15); the one outbox row of `@AC-61` is a single local `INSERT`.
 
 **Lands with**: `Step 22`
 
@@ -1604,7 +1653,8 @@ grep -n "strategy_cooldowns" app/jobs/evaluation_symbol.py   # no output (FR-4)
 
 **Instructions**:
 `tests/test_evaluation_symbol_job.py` (`real_pg`), calling the handler directly with a `StageJob`
-of kind `evaluation.symbol`, epoch `2026-11-27#1`:
+of kind `evaluation.symbol`, epoch `2026-11-27#1`. Unless a case says otherwise the run row is the
+`seed_session` default (`eval_pass=1`, age 0, not done):
 - `@AC-4`: `u1` has active `S1` (live-enabled), active `S2` (not live-enabled) and inactive `S3`
   → after the job, result rows exist for `S1` and `S2` on `AAPL` and 2026-11-27 and none for `S3`;
   the job returns `Succeeded` and the marker for `AAPL` is complete (RED);
@@ -1633,7 +1683,8 @@ of kind `evaluation.symbol`, epoch `2026-11-27#1`:
 - `@AC-30`: `u1`'s write block fails before it commits (a `StageJob` whose connection raises on
   the statement that names `strategy_eval_outbox`) → neither a result row nor an outbox row exists
   for `u1`;
-- `@AC-60`: a pass-1 row exists for `S1`; `S1` is edited (a new fingerprint) before pass 2 → the
+- `@AC-60`: a pass-1 row exists for `S1`; `S1` is edited (a new fingerprint) before pass 2 (the run row
+  moved to `eval_pass=2`, the job's epoch `2026-11-27#2`) → the
   pass-2 job leaves exactly 1 row for `(S1, AAPL, 2026-11-27)`;
 - `@AC-61`: an outbox row `(u1, S1, AAPL, 2026-11-27, exit)` exists; a writer that commits an
   `entry` result for the same key inserts no `entry` outbox row;
@@ -1671,7 +1722,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --final
 **Status**: `pending`
 **Service**: `xstockstrat-analysis`
 **Files**:
-- `services/xstockstrat-analysis/app/jobs/evaluation_symbol.py` — modify
+- `services/xstockstrat-analysis/app/jobs/evaluation_symbol.py` — create
 - `scripts/config-wiring.json` — modify (one `receivers` entry)
 
 **Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
@@ -1680,7 +1731,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --final
 - `job.db(budget)` and its cap (`app/engine/job_graph.py:304-307`); `ATTEMPT_DEADLINE_S = 900.0` (`:32`). The worker reports a result in its own transaction, after the handler returned (`_writer`, `:582-627`), so a handler block never holds the report (no H1/H2 exposure, D-8).
 - The handler contract (`tests/test_job_handler_contract.py:48-111`): no `asyncpg` import, no `.acquire(`, no `db_pool`/`control_pool` name, no import of `app.repositories.pipeline_jobs` except `prune_batch`, no catch of `BaseException`/`CancelledError`/`AttemptStopped`, no bare `except`, no `asyncio.shield`, no `timeout`/`wait_for` around a `.db(` block, and every await inside a block on `conn` or passing `conn=`.
 - `BoundedTxn` exposes `fetch`, `fetchrow`, `fetchval`, `execute` (`app/repositories/read_budget.py:195-207`).
-- `list_active_for_owners(user_ids, *, conn)` (Step 12); `UNIVERSE_SQL`, `parse_eval_epoch`, the kinds (Step 16); the loaders, `SymbolInputs`, `JobIndicators` (Step 18); `evaluate_strategy`, `FormulaReads` (Step 20); the telemetry helpers (Step 14); `settings.evaluation_enabled()` (Step 6).
+- `list_active_for_owners(user_ids, *, conn)` (Step 12); `parse_eval_epoch`, the kinds (Step 16); the loaders, `SymbolInputs`, `JobIndicators` (Step 18); `evaluate_strategy`, `FormulaReads` (Step 20); the telemetry helpers (Step 14); `settings.evaluation_enabled()` (Step 7).
 - Config reads: `cfg.get_bool("backtest.fundamentals.enabled", False)` as `app/handlers/servicer.py:1924`; `cfg.get_int_present("strategy.default_exit_cooldown_days", 0)` as `app/engine/live_loop.py:804`; `default_cooldown_days(cfg)` at `app/handlers/servicer.py:387-389`. The `receivers` block of `scripts/config-wiring.json` (`:71-110`) has no entry for a file under `app/jobs/`; the spec-time probe of S-7 shows the gate fails without one.
 - Tables: design § 9 (Step 8). The 368 tables: 368 design.md § 11.
 - Design § 3 steps 0-4, § 4 (key, canonical row, prior state), § 5 (outbox); D-8, D-14, D-16, D-31. Header propagation: per-call `metadata=`, as Steps 18 and 20.
@@ -1694,7 +1745,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --final
 **Instructions**:
 1. `make_symbol_handler(settings, *, marketdata, indicators, cfg, monotonic=time.monotonic)`
    returning `async def handler(job)`. A module-level `BenchmarkBars` instance is shared by the
-   handlers of a process. Constants added under the comment of Step 18: `SYMBOL_DB_BUDGET_S = 10`.
+   handlers of a process. Constants of this module under one comment citing design § 10: `SYMBOL_DB_BUDGET_S = 10`.
 2. **Step 0.** `S, p = parse_eval_epoch(job.epoch)`. One `trace = uuid.uuid4().hex` per attempt;
    `md_meta = [*SYSTEM_READ_META, ("x-trace-id", trace)]`.
 3. **Step 1, one `job.db(SYMBOL_DB_BUDGET_S)`,** the reads of design § 3 step 1 (a) to (f): the run
@@ -1725,7 +1776,10 @@ cd ../.. && node scripts/check-config-wiring.mjs --final
    6. in the job's last block, `UPDATE analysis.evaluation_symbols SET complete = $c, deferred =
       $n` (Step 24 defines `c` and `n` when something deferred; in this step nothing defers and
       `c` is true).
-   Every statement is an `await conn.…` call. Telemetry is recorded after the block commits.
+   Every statement is an `await conn.…` call. Telemetry is recorded after the block commits:
+   `record_evaluation_outbox("pending", n)` for each insert that returned outbox rows, and
+   `record_evaluation_symbol("complete")` once the last block commits (Step 24 adds the other
+   outcomes).
 7. Return `Succeeded()`. No `Verdict`, no executor thread (D-5).
 8. `scripts/config-wiring.json`: add
    `"services/xstockstrat-analysis/app/jobs/evaluation_symbol.py:cfg": "analysis"` to `receivers`,
@@ -1766,22 +1820,28 @@ cd ../.. && node scripts/check-config-wiring.mjs --final && grep -n "evaluation_
 **Covers**: `AC-32`, `AC-33`, `AC-37`, `AC-38`, `AC-43` (the job half)
 
 **Instructions**:
-`tests/test_evaluation_symbol_exits.py` (`real_pg`):
-- `@AC-38`: the evaluation run for 2026-11-27 is done; a requeued symbol job runs → 0 result rows,
+`tests/test_evaluation_symbol_exits.py` (`real_pg`). A case that names pass N seeds `eval_pass=N`
+and calls the handler with epoch `2026-11-27#N`; a case that names none is pass 1 (`eval_pass=1`,
+age 0):
+- `@AC-38`: the evaluation run for 2026-11-27 is done (`eval_done_age_s=60`); a requeued symbol job runs → 0 result rows,
   0 outbox rows, no RPC, `Succeeded`, INFO `evaluation job superseded` (RED);
-- the run row is at pass 2 → a pass-1 job writes nothing and issues no RPC;
-- the run is marked done between the job's read and its write block (the test sets `done_at`
-  after the evaluation phase, through a hook on the stub) → the `FOR SHARE` guard leaves the block
+- the run row is at pass 2 (`eval_pass=2`) → a pass-1 job writes nothing and issues no RPC;
+- the run is marked done between the job's read and its write block (the test runs `UPDATE
+  analysis.evaluation_runs SET done_at = now(), unevaluated = 0` after the evaluation phase, through
+  a hook on the stub) → the `FOR SHARE` guard leaves the block
   with nothing written;
 - `@AC-43`: `pipeline.evaluation_enabled` false at the start → `Succeeded`, no RPC, no row, no
   marker row or a marker that is not complete, `symbols{outcome="disabled"}` +1; the switch turned
   off between the evaluation and the write block → no row for the remaining users;
-- `@AC-37`: pass 3 was created 61 minutes ago and `S1`, `S2` of `u1` have no row → the job makes 0
+- `@AC-37`: pass 3 was created 61 minutes ago (`eval_pass=3, eval_pass_age_s=3660`) and `S1`, `S2` of `u1` have no row → the job makes 0
   marketdata and 0 indicators calls, writes rows for `S1` and `S2` with failure `deferred` and
   `defer_reason` `budget`, and the marker is complete; `symbols{outcome="over_budget"}` +1;
-- pass 1 created 61 minutes ago → no call, no row, the marker is not complete;
-- the yield: a data-stage run with `done_at` NULL and `pass_created_at` 1 hour ago → the same as
-  over budget (`symbols{outcome="yielded"}`); a data-stage run started 4 hours ago does not yield;
+- pass 1 created 61 minutes ago (`eval_pass=1, eval_pass_age_s=3660`) → no call, no row, the marker is not complete;
+- the yield (pass 1, the default): the case's own session keeps the `seed_session` defaults (data
+  stage done); a second `seed_session(pool, date(2026, 11, 30), users=[], universe=[], bars=[],
+  done=False, stage_pass_age_s=3600, eval_pass=None)` → no marketdata and no indicators call, no
+  result row, no complete marker, `symbols{outcome="yielded"}` +1; with `stage_pass_age_s=14400`
+  the job evaluates as usual (no yield);
 - `@AC-33`: `GetBars` returns `UNAVAILABLE` on pass 1 → the first attempt (`attempts=1`) raises a
   transient error; the second attempt (`attempts=2`) returns `Succeeded`; no result row and no
   complete marker exist for `AAPL`;
@@ -1831,8 +1891,10 @@ ruff check . && ruff format --check .
 **Covers**: —
 
 **Instructions**:
-1. Constants, under the same comment: `PASS_BUDGET_MINUTES = 60`, `EVAL_ATTEMPTS_PER_PASS = 2`,
-   `WORK_BUDGET_S = 600`, and the SQL interval `3 hours` of the data-stage yield.
+1. Constants, under the same comment: `EVAL_ATTEMPTS_PER_PASS = 2`,
+   `WORK_BUDGET_S = 600`.
+   The two SQL intervals are written as the literals `interval '60 minutes'` and `interval '3
+   hours'` (no constant, so the grep in this step's Verification matches).
 2. **Start.** Switch off → `record_evaluation_symbol("disabled")`, `Succeeded()`, before any read.
 3. **In the step-1 block,** also read `now() − pass_created_at > interval '60 minutes' AS
    over_budget` (database time) and whether some data-stage run has `done_at IS NULL AND
@@ -1882,7 +1944,7 @@ grep -n "interval '60 minutes'\|interval '3 hours'" app/jobs/evaluation_symbol.p
 - `_definition_fingerprint(definition_json)` at `app/handlers/servicer.py:7715`.
 - The candidate statement and the block rules: design § 2 "Closing job" and "The post-done writer rule".
 - `make_close_handler`: **Not found** — created by Step 26.
-- C-13: no new shared literal.
+- C-13: no new shared literal; an existing result row (the "another fingerprint" case) comes from `seed_result` (Step 15).
 
 **Lands with**: `Step 26`
 
@@ -1892,21 +1954,25 @@ grep -n "interval '60 minutes'\|interval '3 hours'" app/jobs/evaluation_symbol.p
 
 **Instructions**:
 `tests/test_evaluation_close.py` (`real_pg`), calling the handler with a `StageJob` of kind
-`evaluation.close`, epoch `2026-11-27#1`, run id `evaluation_close:2026-11-27#1`:
+`evaluation.close`, epoch `2026-11-27#1`, run id `evaluation_close:2026-11-27#1`. The base seeding
+is `eval_done_age_s=60` (run done, `closed_at` NULL) and strategies seeded with the default
+`created_at` (before `done_at`); the `created_at` boundary cases pass an explicit `created_at`
+computed from the run's stored `done_at`, read back:
 - `@AC-39`: the run is done; `u1`, active `S1` and `AAPL` have no row → after the job 1 row exists
   for `(u1, S1, AAPL, 2026-11-27)` with failure `deferred`, `defer_reason` `unrun`, `fingerprint`
   and `def_fingerprint` equal to `_definition_fingerprint` of the current `S1` definition and
   `run_id` `evaluation_close:2026-11-27#1`; `closed_at` is set; `strategies{outcome="unrun"}` +1
   (RED);
-- `@AC-40`: `closed_at` is set → a second run writes 0 rows and returns `Succeeded`;
+- `@AC-40`: `closed_at` is set (`eval_closed=True`) → a second run writes 0 rows and returns `Succeeded`;
 - `@AC-2`: `ZZZZ` is in the snapshot with no bar record → no row for `ZZZZ`;
 - `@AC-63`: `u3` has `snapshotted` false → no row for `u3`; an inactive strategy gets none; a
-  strategy with `created_at` after `done_at` gets none; a symbol listed only under `benchmark`
+  strategy with `created_at` after `done_at` gets none; a strategy with `created_at` equal to `done_at`
+  gets a row; a symbol listed only under `benchmark`
   gets none; a system-scope symbol gets a row for every snapshotted real user;
 - a pair that already has a row under another fingerprint gets no second row;
 - no outbox row is written;
 - 12,000 candidates → three blocks of at most 5,000 and `closed_at` set in the last one;
-- the run is not done → nothing is written and `closed_at` stays NULL;
+- the run is not done (`eval_done_age_s=None`) → nothing is written and `closed_at` stays NULL;
 - `pipeline.evaluation_enabled` false → `Succeeded`, nothing written, `closed_at` NULL;
 - the self-stop: with `CLOSE_SELF_STOP_S` patched to 0 after the first block, the handler raises a
   transient error; the next attempt continues from the data and closes the run;
@@ -1935,7 +2001,7 @@ grep -n "from tests.conftest" tests/test_evaluation_close.py   # C-13: fixtures 
 **Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
 
 **Codebase Evidence**:
-- `app/jobs/evaluation.py` (Step 16): the kinds, `parse_eval_epoch`, the constants block, `UNIVERSE_SQL`.
+- `app/jobs/evaluation.py` (Step 16): the kinds, `parse_eval_epoch`, the constants block.
 - A self-stopping handler with repeated blocks: `app/jobs/retention_prune.py:17-34` (`monotonic() - started >= PRUNE_SELF_STOP_S`).
 - `_definition_fingerprint` at `app/handlers/servicer.py:7715`; importing module-level servicer helpers from a job module is allowed by the contract (it forbids the names listed in Step 22's evidence only).
 - A multi-row insert is one statement over `unnest` arrays (`_PARK_INSERT_SQL`, `app/repositories/pipeline_jobs.py:101-108`).
@@ -2075,7 +2141,7 @@ grep -in "EmitAlert\|AppendEvent\|notify_pb2\|ledger_pb2" app/jobs/evaluation.py
 - Fixtures: `evaluation_pg` (Step 15), `StageJob` (368 Step 18).
 - The retention rules: design § 8; FR-12. The canonical row of a bar: the earliest `computed_at`, then the smallest fingerprint (design § 4).
 - `make_retention_handler`: **Not found** — created by Step 30.
-- C-13: result rows are inserted by a local helper with one consumer.
+- C-13: result rows come from `seed_result` and markers from `seed_marker` (Step 15).
 
 **Lands with**: `Step 30`
 
@@ -2136,8 +2202,9 @@ ruff check . && ruff format --check .
 1. Constants: `RESULT_KEEP_DAYS = 7`, `OUTBOX_KEEP_DAYS = 7`, `MARKER_KEEP_DAYS = 30`,
    `RETENTION_BATCH = 5000`, `RETENTION_SELF_STOP_S = 120`.
 2. `make_retention_handler(settings, *, monotonic=time.monotonic)`: `parse_session_epoch` → S;
-   switch off → `Succeeded()`; `job.db(HEAVY_DB_BUDGET_S)` blocks, each one statement, until a
-   block affects fewer than `RETENTION_BATCH` rows or the self-stop is reached:
+   switch off → `Succeeded()`; the three deletes below run in order, each looped separately, one statement per
+   `job.db(HEAVY_DB_BUDGET_S)` block, until a block affects fewer than `RETENTION_BATCH` rows; the
+   self-stop, checked before each block, ends the whole handler with `Succeeded()`:
    - result rows, keyset on `bar_date`: delete the rows of every `(user_id, strategy_id, symbol,
      bar_date)` with `bar_date < S − 7 days` unless that bar is the pair's latest bar, the pair's
      latest bar whose canonical row has no failure, or a bar whose canonical row has decision
@@ -2186,6 +2253,9 @@ grep -n "DELETE FROM analysis\.\(evaluation_runs\|evaluation_parity\)" app/jobs/
 2. Unit cases on `virtual_time` with `FakeJobRepo` and `FakeEvaluationRuns`:
    - a done data-stage run with no evaluation run → one run row at pass 1 and one
      `evaluation.run` job, subject `global`, epoch `S#1`, run id `evaluation:S#1`, lane 20 (RED);
+     the close, dispatch, retention and parity jobs have lane 10, subject `global`, epochs `S#1`,
+     `S`, `S`, `S` and run ids `evaluation_close:S#1`, `evaluation_dispatch:S`,
+     `evaluation_retention:S`, `evaluation_parity:S`; a pass-2 run job has lane 20;
      a second ensure instance on the same repository creates none;
    - the tick does its work at most once per 60 s;
    - `@AC-21`: `pipeline.evaluation_enabled` false → no run row and no job, on any tick;
@@ -2197,7 +2267,11 @@ grep -n "DELETE FROM analysis\.\(evaluation_runs\|evaluation_parity\)" app/jobs/
      WARN `evaluation run abandoned`;
    - `@AC-59`: a data-stage run for 2026-11-30 started 1 hour ago and not done, the evaluation run
      for 2026-11-27 on pass 1 with symbols pending → no evaluation run is created and the run stays
-     on pass 1; closing and the parity enqueue of other sessions still run;
+     on pass 1; closing and the parity enqueue of other sessions still run; with the gate on and pass
+     1 finished with nothing pending, the run is still marked done and its close, dispatch and
+     retention jobs are created;
+   - a tick with an unfinished pass job calls `count_by_run` and never `list_by_run`; `list_by_run`
+     is called only at done time;
    - only the oldest session whose run is absent or not done is worked on; a newer done session
      waits;
    - the pass check: an unfinished job of the pass stops it; zero job rows clears the mark and the
@@ -2222,12 +2296,18 @@ grep -n "DELETE FROM analysis\.\(evaluation_runs\|evaluation_parity\)" app/jobs/
      set; the data-stage run for 2026-11-27 is done with no evaluation run → an evaluation run
      exists for 2026-11-27, and one WARN `evaluation run not closed` names 2026-11-25;
    - a finished parity job with no parity row → one WARN `evaluation parity not written`, and no
-     second parity job.
+     second parity job; a second tick logs nothing more.
 3. `real_pg` cases on `evaluation_pg` with the real `EvaluationRuns` and
-   `PipelineJobsRepository`:
+   `PipelineJobsRepository`. Seeding: the absent-run case uses `seed_session(…, eval_pass=None)`;
+   not done is the default; done and not closed is `eval_done_age_s=60`; closed is
+   `eval_done_age_s=60, eval_closed=True`:
    - the window statement returns the sessions of the last 7 days whose evaluation run is absent,
      not done, done and not closed, or closed with no parity row, oldest first;
    - the pending statement counts the symbols of U(S) with no complete marker;
+   - `window()` also returns the step-2 facts: a data-stage run of the last 7 days not done for
+     more than 4 hours; an evaluation run not done whose data stage finished more than 7 days ago;
+     a data-stage run done 8 days ago with no evaluation run (reported); one done 15 days ago (not
+     reported); a run with `close_round` 3, its round-3 job finished and `closed_at` NULL;
    - the transaction rule: `open_run`, `advance`, `mark_done` and `next_close_round` commit the row
      change and the job row together; with an `enqueue` that raises, the row change is rolled back
      (a crash can leave no row state whose job is missing);
@@ -2261,7 +2341,7 @@ grep -n "virtual_time\|from tests.conftest" tests/test_evaluation_ensure.py   # 
 - `repo.enqueue(kind, subject, epoch, *, run_id, lane, conn=None)` → `(job_id, created)`, `ON CONFLICT (kind, subject, epoch) DO NOTHING` (`app/repositories/pipeline_jobs.py:275-295`); with `conn=` the statement runs on the caller's transaction (`_txn`, `:240-243`), which is how design § 2's transaction rule is met without a second pool.
 - `count_by_run`, `list_by_run` with `finished_at` (Step 12); `FINISHED_STATES` (`app/repositories/pipeline_jobs.py:17`).
 - `bounded_txn(pool, budget_s, …)` at `app/repositories/read_budget.py:212-258`. The ensure uses the service pool through it and opens no pool (F-06).
-- Kinds and key helpers (Step 16); `GLOBAL_SUBJECT` (368 Step 19); `settings.evaluation_enabled()` (Step 6); `record_evaluation_run_drain` (Step 14).
+- Kinds and key helpers (Step 16); `GLOBAL_SUBJECT` (368 Step 19); `settings.evaluation_enabled()` (Step 7); `record_evaluation_run_drain` (Step 14).
 - The 368 run row: `analysis.data_stage_runs(session_date, pass_created_at, done_at, …)`; `symbol_bar.created_at` (368 design.md § 11).
 - Design § 2 steps 0-8; D-4, D-13, D-17, D-25, D-26, D-32, D-41, D-42. The ensure makes no RPC (design § 13).
 
@@ -2291,6 +2371,9 @@ grep -n "virtual_time\|from tests.conftest" tests/test_evaluation_ensure.py   # 
    - `next_close_round(S, r)` → bool: step 8's compare-and-set and the close job of round r+1;
    - `enqueue_parity(S)`;
    - `first_bar_at(S)` → `min(symbol_bar.created_at)` for the drain.
+   Lanes (design § 1): run jobs `Lane.HELD`; close, dispatch, retention and parity
+   `Lane.WATCHLIST`; subject `GLOBAL_SUBJECT`; run ids from `eval_run_id`, `close_run_id` and
+   `aux_run_id`.
 3. `class EvaluationEnsure(repo, runs, settings, *, monotonic=time.monotonic)` with one public
    coroutine `tick()` implementing design § 2 steps 0 to 8 in order:
    - step 0: switch off → return; at most one pass through the steps per `ENSURE_PERIOD_S`;
@@ -2300,10 +2383,12 @@ grep -n "virtual_time\|from tests.conftest" tests/test_evaluation_ensure.py   # 
      `repo.count_by_run`, pending, done (with `last_finished` = the max `finished_at` of the
      `evaluation.symbol` rows over `repo.list_by_run(eval_run_id(S, q))` for q = 1..p, or `None`),
      advance; after a matched done: INFO `evaluation run done`, the drain point when both times
-     exist, and the unevaluated WARN;
+     exist, and the unevaluated WARN; a compare-and-set that matches no row re-reads the run row and
+     continues from it;
    - step 8 for every done session in the window: the closing rounds (a missing close-job row
      counts as finished), the parity enqueue when `closed_at` is set and no parity row exists, and
-     the `evaluation parity not written` WARN.
+     the `evaluation parity not written` WARN (once per process per session; parity is never
+     re-enqueued after it ran).
 4. Every cache (the enqueued marks, the logged-once sets, the last tick time) is process state the
    database can rebuild; no cache decides a gate the database decides.
 5. `tick()` creates no task and no pool, and raises nothing the worker must handle beyond what
@@ -2334,7 +2419,7 @@ grep -c "conn=tx" app/engine/evaluation_ensure.py   # every row change enqueues 
 - The live loop's durable per-pair record: `analysis.strategy_cooldowns (user_id, strategy_id, symbol, last_exit_at, last_entry_at)` (`migrations/009`, `012`, `014`); the legacy readiness row: `analysis.readiness_cache (user_id, strategy_id, rule, symbol, def_fingerprint, bar_epoch, readiness_json, computed_at, valid_until)` (`migrations/022_readiness_cache.up.sql`).
 - The platform's session-date rule: `SessionDate` adds 6 hours and takes the New York date (`packages/proto/marketsession/marketsession.go:20-25`).
 - `app/jobs/evaluation_parity.py`: **Not found** — created by Step 34.
-- C-13: cooldown and readiness-cache rows are inserted by local helpers with one consumer.
+- C-13: result rows come from `seed_result` (Step 15); cooldown and readiness-cache rows are inserted by local helpers with one consumer.
 
 **Lands with**: `Step 34`
 
@@ -2344,13 +2429,17 @@ grep -c "conn=tx" app/engine/evaluation_ensure.py   # every row change enqueues 
 
 **Instructions**:
 `tests/test_evaluation_parity.py` (`real_pg`), calling the handler with a `StageJob` of kind
-`evaluation.parity`, epoch `2026-11-27`, and a `RecordingStub` portfolio:
+`evaluation.parity`, epoch `2026-11-27`, and a `RecordingStub` portfolio. A comparable legacy
+`readiness_cache` row is inserted with `computed_at` 2026-11-27T23:00:00Z (after the seeded bar
+record at 22:00Z, before the New York midnight 2026-11-28T05:00Z) and the result row's `bar_epoch`;
+the result rows come from `seed_result` (default `first_bar_time` = `bar_date` − 399 days 05:00Z):
 - `@AC-18`: 40 aligned comparable pairs that agree on 39 transitions, and 25 further pairs only the
   new path covers → one INFO `evaluation parity report` stating aligned 40, match 39, mismatch 1
   and new_only 25; one WARN `evaluation parity mismatch` with user, strategy, symbol, bar date and
   both values; one `evaluation_parity` row whose `report` holds the same counts (RED);
 - `@AC-19`: 500 aligned transition mismatches → exactly 100 mismatch WARN lines for transitions and
-  the report states 500; the readiness bound is counted separately;
+  the report states 500; 500 readiness mismatches on the same bar add exactly 100 `evaluation parity mismatch` lines for
+  readiness on top of the 100 for transitions, and the report states 500 for each;
 - `@AC-29`: 10 comparable readiness pairs that agree on 9 → the report states 10 compared and 1
   mismatching, and has no opportunity section (no key naming opportunities);
 - `@AC-55`: the live loop was in position before 2026-11-27 and the projection was not → the pair
@@ -2371,8 +2460,8 @@ grep -c "conn=tx" app/engine/evaluation_ensure.py   # every row change enqueues 
   the snapshot but not held, not signal-eligible and not in the current watchlist is
   `not_comparable{membership}`; the blend strategy's pairs are `new_only`; a failed watchlist drain
   gives `not_comparable{drain}` for that owner's pairs;
-- candidates are canonical success rows of strategies that are `active AND live_enabled`; a
-  strategy that is not live-enabled contributes `new_only` only;
+- candidates are canonical success rows of strategies that are `active AND live_enabled`; a strategy that is not `live_enabled` contributes `new_only` only; a live-enabled candidate pair
+  the live coverage rule does not cover is also `new_only` (`@AC-18`);
 - readiness equality: `passing`, `total`, `formula_unreadable` and each leaf's `state`, `fn` and
   `threshold` equal, `lhs_value` and `conviction` within a relative 1e-9; a difference of 1e-12 is
   a match and 1e-6 a mismatch;
@@ -2428,7 +2517,8 @@ grep -n "from tests.conftest" tests/test_evaluation_parity.py   # C-13: fixtures
    - `classify_transition(row, cooldown, coverage) -> (bucket, reason)`: the states and buckets of
      design § 7 "Transitions" (`live_after`, `live_before`, `new_after`, `new_before`; aligned →
      `match` or `mismatch`; diverged → `carried` or `reconverged`; `not_comparable` with reason
-     `stamp`, `inputs`, `membership` or `drain`; `new_only`);
+     `stamp`, `inputs`, `membership` or `drain`; `new_only` = the blend strategy, a strategy that
+     is not `live_enabled`, and a live-enabled candidate the live coverage rule does not cover);
    - `readiness_equal(new, legacy) -> bool`: the equality of design § 7;
    - `live_coverage(definition, symbol, *, held, in_snapshot, in_watchlist, blend_id) ->
      "covered" | "not_covered" | "undecidable"`.
@@ -2483,7 +2573,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --final
 - Fixtures: `evaluation_pg`, `seed_session`, `seed_strategy` (Step 15); `eval_strategy_row` (Step 19); `snapshot_watcher`.
 - The legacy kick that the projection branch must not call: `_kick_readiness_refresh` (`app/handlers/servicer.py:4411`).
 - `app/repositories/strategy_eval_results.py` and the branch: **Not found** — created by Step 36.
-- C-13: result rows are inserted by a local helper; the strategy rows come from `eval_strategy_row`.
+- C-13: result rows come from `seed_result` and markers from `seed_marker` (Step 15); the strategy rows from `eval_strategy_row`.
 
 **Lands with**: `Step 36`
 
@@ -2492,10 +2582,14 @@ cd ../.. && node scripts/check-config-wiring.mjs --final
 **Covers**: `AC-15`, `AC-16`, `AC-17`, `AC-24`, `AC-25`, `AC-51`, `AC-52`, `AC-53`, `AC-54`, `AC-69`
 
 **Instructions**:
+Request time is pinned by replacing `app.handlers.servicer.datetime` with a subclass whose `now()`
+returns the case's instant (`datetime` is imported by name at `servicer.py:25`); no case depends on
+the wall clock or the database `now()`.
 `tests/test_projection_read_path.py`. The repository cases and the RPC cases that read stored rows
 carry `real_pg`; the servicer is built with `RecordingStub` marketdata, indicators and portfolio
 doubles, a real `StrategiesRepository` and `StrategyEvalResultsRepository` over `evaluation_pg`, and
-a `snapshot_watcher` config.
+a `snapshot_watcher` config. In these cases "the run is not done" is the `seed_session` default and
+"the run is done" is `eval_done_age_s=60`.
 - `@AC-15`: `read_source` `legacy`, the projection holds rows for `u1` → `ListOpportunities`,
   `EvaluateReadiness` and `GetWatchlistReadiness` issue the calls they issue today and the result
   repository is never called (a spy on its two methods) (RED for the branch cases below);
@@ -2517,6 +2611,11 @@ a `snapshot_watcher` config.
   `UNKNOWN`;
 - `@AC-69`: the caller's newest snapshotted session is 8 days old → `UNKNOWN`; an inactive strategy
   → `UNKNOWN`; a symbol in neither the caller's nor the system's universe rows → `UNKNOWN`;
+  the 7-day boundary uses the New York date of the request time: S* = 2026-11-20 with the request
+  at 2026-11-28T03:00:00Z (New York date 2026-11-27) → `PENDING`; the same S* at
+  2026-11-28T06:00:00Z (New York date 2026-11-28) → `UNKNOWN`; a symbol listed only under
+  `benchmark` for S* → `UNKNOWN`; a symbol listed for S* with no `symbol_bar` row and the run not
+  done → `PENDING`, and the same once the run is done → `UNKNOWN`;
 - `@AC-54`: the newest row has failure `deferred` → `UNKNOWN` with the row's `computed_at`; the
   same for `data_unavailable` and `evaluation_failed`; `formula_unreadable` → `RESOLVED` with the
   marker;
@@ -2564,8 +2663,8 @@ grep -n "from tests.conftest" tests/test_projection_read_path.py   # C-13: fixtu
 - Repositories are constructed in the servicer's `__init__` as `… = ReadinessCacheRepository(db_pool) if db_pool else None` (`app/handlers/servicer.py:628`).
 - `EvaluateReadiness` at `:4103`: the owner check at `:4122-4129`, the definition and the rule at `:4130-4133`, the legacy body from `:4135`, `computed_at = min(served)` at `:4263-4267`.
 - `GetWatchlistReadiness` at `:4271`: the `GetWatchlist` read at `:4291-4298`, the pairs, token and page size at `:4302-4314`, the legacy body from `:4318` (the coverage probe), the missing-strategy row at `:4346-4357`, the entry-rule cache read at `:4360`, the kick at `:4394-4395`, the response assembly at `:4397-4409`.
-- `_read_source` (Step 6); `_symbol_readiness_from_json(readiness_json, symbol)` at `:6940-6946`; `_definition_fingerprint` at `:7715`; `ListOpportunities` at `:4804` (not edited).
-- `UNIVERSE_SQL`'s predicate (Step 16) for the can-arrive check; the tables of Steps 8 and 368 Step 13.
+- `_read_source` (Step 7); `_symbol_readiness_from_json(readiness_json, symbol)` at `:6940-6946`; `_definition_fingerprint` at `:7715`; `ListOpportunities` at `:4804` (not edited).
+- `can_arrive` does not reuse `UNIVERSE_SQL`: condition 3 of design § 6 reads the `data_stage_universe` rows of the caller and of `system` only, so a symbol with no bar record stays PENDING until the run is done; the tables of Steps 8 and 368 Step 13.
 - No outbound call is added: the projection branch makes none, and the `GetWatchlist` read that precedes it is the existing one with its existing metadata (D-36).
 - Design § 6 (the read statement, the two tables of cases and the four can-arrive conditions, verbatim); D-1, D-23, D-28, D-30.
 
@@ -2578,9 +2677,13 @@ grep -n "from tests.conftest" tests/test_projection_read_path.py   # C-13: fixtu
 **Instructions**:
 1. `strategy_eval_results.py`: `class StrategyEvalResultsRepository(db_pool)` with
    - `latest(user_id, strategy_id, symbols, def_fp) -> dict[str, dict]`: the `DISTINCT ON (symbol)`
-     statement of design § 6, by symbol; an empty symbol list returns `{}` without a query;
-   - `can_arrive(user_id, symbols) -> set[str]`: one statement implementing conditions 2 to 4 of
-     design § 6 (the caller's newest snapshotted session S* within 7 New York days; the symbol in
+     statement of design § 6, by symbol; an empty symbol list returns `{}` without a query; it
+     decodes `entry_readiness` and `exit_readiness` from `str` to `dict` as
+     `readiness_cache._to_dict` does (`app/repositories/readiness_cache.py:10-18`);
+   - `can_arrive(user_id, symbols, *, now) -> set[str]` (`now` is the request's
+     `datetime.now(UTC)`; its New York date is computed in Python and passed as a parameter, so the
+     read does not depend on the database clock): one statement implementing conditions 2 to 4 of
+     design § 6 (the caller's newest snapshotted session S* no older than that New York date − 7; the symbol in
      the caller's or the system's universe rows for S*; the evaluation run for S* absent or not
      done and the marker absent or not complete). Condition 1 (the strategy row is `active`) is
      checked by the caller, which already holds the row.
@@ -2592,7 +2695,9 @@ grep -n "from tests.conftest" tests/test_projection_read_path.py   # C-13: fixtu
    requested rule's trace, served at `row.computed_at`; `formula_unreadable` → the stored marker,
    served at `row.computed_at`; any other failure or no row → the empty readiness, served at the
    request time; `computed_at = min(served)`. The existing body below is unchanged.
-4. `GetWatchlistReadiness`: after `next_token` is computed (`:4314`) and before the coverage probe,
+   The branch takes its own `now = datetime.now(UTC)` as its first statement, because the legacy
+   `now` (`:4150`) is assigned after the insertion point.
+4. `GetWatchlistReadiness`: after `now = datetime.now(UTC)` (`:4316`) and before the coverage probe, using that `now`,
    the same test; the projection response classifies each page pair by the table of design § 6
    (entry rule), calls `can_arrive` once and only when some pair has no row, and assembles the
    rows as `:4397-4409` does. The existing body below is unchanged.
@@ -2606,7 +2711,7 @@ grep -n "from tests.conftest" tests/test_projection_read_path.py   # C-13: fixtu
 cd services/xstockstrat-analysis
 uv run --extra dev pytest tests/test_watchlist_readiness.py tests/test_readiness.py tests/test_per_symbol_isolation.py tests/test_owner_header_guard.py -q
 ruff check . && ruff format --check .
-grep -c "_read_source()" app/handlers/servicer.py   # 2 call sites (plus the definition line)
+grep -c "_read_source()" app/handlers/servicer.py   # 2 call sites (the definition `def _read_source(self)` does not match)
 ```
 
 ---
@@ -2645,7 +2750,8 @@ grep -c "_read_source()" app/handlers/servicer.py   # 2 call sites (plus the def
    - `build_registry` with the stubs registers the seven kinds with `evaluation.run` → shard →
      symbol as child kinds; without `indicators` or `cfg` it registers none of them and the 368
      kinds are unaffected (RED: the keywords do not exist);
-   - `@AC-1`: a seeded done data-stage session with `AAPL` and `MSFT` → after the ensure tick and
+   - `@AC-1`: a seeded done data-stage session with `AAPL` and `MSFT` (`eval_pass=None`, so the
+     ensure creates the run row) → after the ensure tick and
      the drained run, exactly 1 `evaluation.symbol` job row exists per symbol with epoch
      `2026-11-27#1` and run id `evaluation:2026-11-27#1`, and every job is `succeeded`;
    - the whole path: the run is marked done, the closing job sets `closed_at`, the dispatcher
@@ -2653,7 +2759,8 @@ grep -c "_read_source()" app/handlers/servicer.py   # 2 call sites (plus the def
    - `@AC-22`: with 12 transitions in the run, the notify and ledger stubs passed to the servicer
      and the live loop record 0 calls caused by the new path; no handler factory receives a notify
      or ledger stub (`inspect.signature` of the seven factories);
-   - `@AC-21`: `pipeline.evaluation_enabled` false → after the data stage is done and several
+   - `@AC-21`: `pipeline.evaluation_enabled` false, seeded with `eval_pass=None` → after the data
+     stage is done and several
      ticks, no `evaluation.*` job row, no run row, no result row, no outbox row and no parity row
      exists for 2026-11-27;
    - agreement with the live loop on final bars: `real_live_loop` and the symbol job, given the
@@ -2664,8 +2771,9 @@ grep -c "_read_source()" app/handlers/servicer.py   # 2 call sites (plus the def
    `_evidence_fingerprint`, `_fetch_historical_fundamentals_paged`, `_row_to_strategy_definition`,
    `default_cooldown_days`, `blend_strategy_id`; from `app.engine.live_loop` `_apply_transition`,
    `_replay_state`, `strategy_symbols`; from `app.services.evaluator` `_is_transient_formula_error`,
-   `FormulaExecutionError`, `UNREADABLE_FORMULA_CODES`, `trace_rule` (design § 3 "Private helpers
-   imported").
+   `FormulaExecutionError`, `UNREADABLE_FORMULA_CODES`, `trace_rule` (design § 3 "Private helpers imported", plus `_row_to_strategy_definition`,
+   `default_cooldown_days`, `blend_strategy_id` and `strategy_symbols`, which Steps 20, 22 and 34
+   import).
 3. `tests/test_owner_header_guard.py`: two cases that run the symbol job and the parity job with
    recording stubs. Every indicators call and every portfolio call carries exactly one `x-user-id`
    equal to a real owner and no `x-internal-caller`; every marketdata call of the symbol job
@@ -2762,7 +2870,7 @@ grep -n "evaluation" ../../docker-compose.yml ../../.do/app.dev.yaml ../../.do/a
 - `services/xstockstrat-marketdata/CLAUDE.md:120` (the `GetLatestQuote`/`GetBars` cache and live-fallback paragraph), `:70-71` (classification reads and the refresh universe).
 - `docs/roadmap/program-job-graph-analysis-pipeline.md:55-57`: "**The evaluation job is per (user, symbol, bar).** … about 1,000 jobs per user per bar"; the design's grain is one job per symbol and bar (D-16). `:83`: "Opportunity and readiness reads become pure reads of the projection"; the design moves the two readiness RPCs only, behind a switch that stays on `legacy` (D-1). P-03 requires both be corrected.
 - `scripts/check-context-map.py` validates doc cross-references in `CLAUDE.md` files and passes on the current tree; `node scripts/check-config-wiring.mjs --doc-check` scans every `services/*/CLAUDE.md` and passes on the current tree.
-- The config rows and the config-governance entry landed in Step 5.
+- The config rows and the config-governance entry landed in Step 6.
 - No alert or dashboard is provisioned, so `packages/otel/produced-signals.tsv` gains no row.
 
 **TDD**: `N/A (docs)`
@@ -2783,7 +2891,8 @@ grep -n "evaluation" ../../docker-compose.yml ../../.do/app.dev.yaml ../../.do/a
    - every INFO and WARN line of design § 11 with its meaning and the operator's action;
    - retention and growth; the fixed invariants of design § 10 as a table;
    - **the sandbox measurement gate** (O-1): the procedure, the two metrics, the sample size and
-     where the result is recorded; what to watch during the first shadow sessions
+     where the result is recorded (one `context.md` line per host, starting `sandbox measurement —
+     DigitalOcean` and `sandbox measurement — homelab`); what to watch during the first shadow sessions
      (`analysis.evaluation.formula_call.duration`, `indicators.sandbox.queue_wait`, `deferred`
      rows with reason `budget`, the drain histogram);
    - the rollback order (design § 9);
@@ -2813,6 +2922,10 @@ grep -n "evaluation.md" services/xstockstrat-analysis/CLAUDE.md services/xstocks
 grep -n "stored_only" services/xstockstrat-marketdata/CLAUDE.md
 grep -n "per symbol" docs/roadmap/program-job-graph-analysis-pipeline.md
 ```
+
+**Launch gate (O-1), run before the integration PR merges; not part of this step's gate:**
+`grep -c "sandbox measurement — DigitalOcean\|sandbox measurement — homelab" docs/roadmap/features/369-strategy-eval-projection/context.md`
+must print 2.
 
 ---
 

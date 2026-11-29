@@ -425,3 +425,53 @@
   design.md §13 edited in place. `value_data` is still never changed (FR-7, `@AC-21` unchanged).
 - Still open: O-2 (`feature/symbol-data-stage` is created by `/sdd-execute`) and the environment
   needs of the Steps 10+11+12 unit.
+
+## Session 2026-11-29T16:00Z — sdd-review impl-spec (advisory), loop round 1 on revision 2 + amendments, and fixes
+
+- Operator instruction: "run the review loop until all warnings are addressed in both features."
+- Result: 0 failures, no Floor risk; warnings, all fixable by spec text edits, all applied to
+  implementation-spec.md in place:
+  - test-first numbering: Steps 7 and 8 swapped (Step 7 is now the test, Step 8 the service) and
+    Steps 11 and 12 swapped (Step 11 the test, Step 12 the accessors); every reference, the
+    coverage table and the revision table updated — [x]
+  - Step 10: five spots stale after the description rewrite, plus two stored-set greps that prove
+    the description guard matched — [x]
+  - Step 9: the `catalog.tsv` description cell also changes — [x]
+  - Step 18: the strategies fixture is dropped and recreated; `@AC-67`, `@AC-68` and `@AC-41`
+    carry concrete values and observable assertions — [x]
+  - Step 19: evidence for the benchmark read; the WARN names the strategy id — [x]
+  - Step 3: note that CI does not run Go tests in `packages/proto` — [x]
+  - Steps 6 and 35: the broker-symmetry check does not apply (data-source reads) — [x]
+  - Steps 2, 9, 10, 40 list more than five files: rationale recorded as S-19 (Step 2 is generator
+    output) — [x] recorded; the count itself is inherent
+  - Steps 1 and 2: `buf breaking` compares against `origin/main-dev` — [x]
+- Environmental at execute: `buf` and `golangci-lint` were not run at spec time; the Steps
+  10+11+12 unit needs `pnpm install` and a stored-set route; migration number `062` is re-checked
+  against `origin/main-dev`.
+- Noted, not changed: product-spec.md does not mention the description rewrite (design.md §13
+  does); FR-7 is unaffected because no stored value changes.
+
+## Session 2026-11-29T17:00Z — impl-spec review loop, round 2 (advisory) and fixes
+
+- Round 2: 0 failures, no Floor breach; the renumber, the Step 10 rewrite, the benchmark cases and
+  the `buf` form were confirmed. Text findings, all applied — [x]: a stale step number in the
+  Steps 36+37 dependency line; Step 22's Covers line gains `AC-67`; the Step 3 CI note names the
+  real table rows; Step 7's last grep and "three new tests" wording; Step 9's grep could not go
+  red and now checks the exact `edgar` cells; evidence bullets for `Lane`, `Succeeded` and
+  `PermanentJobError` in Steps 31, 33, 35, 37; design.md §§ on config `062` say "`default_value`
+  and the description".
+- The revision table keeps `7, 8, 9 → 8, 7, 9` and `10, 11, 12 → 10, 12, 11`: revision 1 had the
+  service step first in both units. Two revision-finding rows the renumber script had altered
+  were restored to revision-1 numbers and marked "Old".
+- Inherent, not open warnings: more than five files in Steps 2, 9, 10 and 40 (S-12, S-19); `buf`,
+  `pnpm install` and a database or CI artifact at execute; the feature branch is created at
+  execute; `buf breaking --against "../../.git#…"` needs a normal checkout, not a linked worktree.
+
+## Session 2026-11-29T18:30Z — impl-spec review loop, round 3 (advisory) and fixes
+
+- Round 3 confirmed the round-2 edits and read Steps 20–40 line by line against the tree,
+  design.md and acceptance.feature: 0 failures, no Floor breach, one finding — four line
+  citations in `tests/test_owner_header_guard.py` were off by one (Step 38 evidence and S-17).
+  Corrected and checked against the file (`:29`, `:35`, `:89-99`) — [x].
+- Between rounds 2 and 3 every step has been read line by line. No fixable finding is open.
+  Inherent items stay as listed in the round-2 entry.
