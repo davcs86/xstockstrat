@@ -2,7 +2,7 @@
 
 **State**: in-debate
 **Mode**: full (round cap lifted by operator override, context.md 2026-11-28)
-**Rounds run**: 3
+**Rounds run**: 4
 
 ## Rounds
 
@@ -12,6 +12,7 @@
 | 1 | 2026-11-28 | /sdd-design | 9 (+4 at the gate, operator) | 4 (+4 at the gate) | 0 (+2 at the gate) | 18 | 0 | yes |
 | 2 | 2026-11-29 | /sdd-design | 9 (+6 at the gate, operator) | 0 (+5 at the gate) | 13 (+5 at the gate) | 3 | 2 (P-1 declined, P-2 reopened) | yes |
 | 3 | 2026-11-29 | /sdd-design | 5 (+3 at the gate, operator) | 0 (+2 at the gate) | 1 (O-11) (+1 at the gate) | 1 (O-22) | 0 | yes |
+| 4 | 2026-11-29 | /sdd-design (operator-requested audit) | 2 (+1 at the gate, operator) | 1 | 0 | 0 | 0 | yes |
 
 ## Settled Decisions
 
@@ -57,6 +58,9 @@
 | D-37 | 3 (gate) | Benchmark coverage: feature 368's system-scope universe is amended to include every active strategy's benchmark symbol, so the data stage records its bar each session. D-34's freshness check stays as the safety net. Operator decision 2026-11-29 ("Amend 368's universe"). | O-22; 368 design §3 | settled |
 | D-38 | 3 (gate) | The reach of readiness parity is accepted: legacy rows computed after New York midnight following the session are not comparable, and the report states the count. No recompute by the parity job. Operator decision 2026-11-29 ("Accept, report the count"). | D-35 | settled |
 | D-39 | 3 (gate) | The constants of design.md §10 are fixed invariants, not config keys. Operator sign-off 2026-11-29 ("Sign as fixed invariants"). | F-07 | settled |
+| D-40 | 4 (gate) | Refines D-37: feature 368 stores benchmark symbols under the reserved list name `benchmark` (368 D-68), not under the system scope. Evaluation's universe excludes that name explicitly, so a benchmark symbol is evaluated only for users who themselves hold, watch or signal it. Operator decision 2026-11-29 ("Separate 'benchmark' list"). | round-4 audit defect 2; 368 debate.md D-68 | settled |
+| D-41 | 4 | Parity has one round. A parity job that ran while the switch was off, or died, is not re-run; the ensure logs `evaluation parity not written` for that session. | round-4 audit defect 1; `app/engine/job_graph.py:227-229` | settled |
+| D-42 | 4 | Round-4 mechanics: the per-tick pass check uses a count query (`count_by_run`), and `list_by_run` is read only at done time; a pruned close-job row counts as a finished round; the drain uses symbol jobs of passes 1..p and is not recorded when there are none; the data-stage gate blocks only a new run and a pass advance; the data-stage yield in a symbol job follows the budget rule; the ensure is registered only with the kinds; rollback order is stated; the PENDING rule's 7 days are New York dates; the parity job's drains carry the owner identity. | round-4 audit defects 5–14 | settled |
 
 ## Rejected Alternatives (locked)
 
@@ -82,6 +86,7 @@
 | R-17 | 2 (gate) | Evaluation's sector lookups create classification demand. | Would drive vendor classification fetches for the whole universe. Operator chose D-29. | locked |
 | R-18 | 3 (gate) | Accept that a strategy whose benchmark is outside the 368 universe defers every session. | Those strategies would never be evaluated on the new path. Operator chose D-37. | locked |
 | R-19 | 3 (gate) | The parity job recomputes legacy readiness for a sample of pairs. | Adds indicator calls after each run and another design round; the byte-equality test already pins the function. Operator chose D-38. | locked |
+| R-20 | 4 | Give the parity job retry rounds like the closing job. | One lost report per incident in a shadow run does not justify another state machine (C-18); the WARN makes it visible. | locked |
 
 ## Objections
 

@@ -505,3 +505,20 @@ Feature: symbol-data-stage
     When both finish
     Then exactly 1 coverage record exists for "AAPL" and 2026-11-27
     And the confirmed holes and the filings check of "AAPL" are those written by the job whose coverage record was stored
+
+  @AC-67 @FR-1
+  Scenario: An active strategy's benchmark is fetched though nobody lists it
+    Given "u1" owns an active strategy with a component whose benchmark is "SPY"
+    And no user has "SPY" in positions, watchlists or own signals and no system-scope signal exists for "SPY"
+    When the universe job for session 2026-11-27 completes
+    Then "SPY" is stored once as a benchmark symbol of the session, not held
+    And "SPY" is not a universe symbol of any user and no user row exists for the benchmark list
+    And a data job exists for "SPY"
+
+  @AC-68 @FR-1
+  Scenario: Only active strategies' benchmarks are listed, normalized
+    Given "u1" owns an active strategy with benchmark "qqq " and an inactive strategy with benchmark "IWM"
+    And "u2" owns an active strategy whose stored definition cannot be read
+    When the universe job for session 2026-11-27 completes
+    Then the benchmark symbols of the session are exactly "QQQ"
+    And the job succeeds and one warning names the unreadable strategy

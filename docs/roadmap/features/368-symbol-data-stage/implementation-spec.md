@@ -8,6 +8,15 @@
 
 ---
 
+## Amendment 2026-11-29 (operator decision, 368 D-68)
+
+Feature 369's design gate added one requirement to this feature: the snapshot also lists every
+active strategy's benchmark symbol under the reserved list name `benchmark` (design.md § 4, D-68).
+No step was added, removed or renumbered. Steps 18 and 19 (the universe job and its test), Step 22
+(the shard test), Step 40 (docs) and the Scenario Coverage table (`@AC-67`, `@AC-68`) were edited
+in place. The file paths and symbols cited by the amendment were grounded by the amendment's
+proposer on 2026-11-29; re-run the Codebase Evidence of Steps 18 and 19 at `/sdd-execute` as usual.
+
 ## Revision 2 (2026-11-28, `/sdd-spec` re-run)
 
 This revision answers the advisory impl-spec review, round 1 (context.md, 2026-11-28T13:40Z). The
@@ -165,6 +174,8 @@ path under `xstockstrat-analysis`, `xstockstrat-marketdata`, `xstockstrat-config
 | `@AC-64` | 36 |
 | `@AC-65` | 36 |
 | `@AC-66` | 30 |
+| `@AC-67` | 18 (the rows), 22 (a data job exists) |
+| `@AC-68` | 18 |
 
 ## Spec-time decisions
 
@@ -1357,13 +1368,14 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest tests/test_telemet
 
 **TDD**: `red-green required`
 
-**Covers**: `AC-1, AC-3, AC-29, AC-30` (the snapshot rows and the park on a shard), `AC-31` (the job half), `AC-40, AC-41, AC-44, AC-62`
+**Covers**: `AC-1, AC-3, AC-29, AC-30` (the snapshot rows and the park on a shard), `AC-31` (the job half), `AC-40, AC-41, AC-44, AC-62`, `AC-67` (the rows), `AC-68`
 
 **Instructions**:
 1. `tests/conftest.py`:
    - `data_stage_pg`: a fixture built on `pipeline_pg` that also drops and re-creates the eight
      stage tables by running `*_symbol_data_stage.up.sql` alone, plus a minimal
-     `analysis.strategies (user_id text)` table when absent, and yields the pool;
+     `analysis.strategies (user_id text, strategy_id text, display_name text, active boolean,
+     definition_json jsonb)` table when absent, and yields the pool;
    - `StageJob`: a small class with the handler-facing fields of `ClaimedJob` (`job_id`, `kind`,
      `subject`, `epoch`, `run_id`, `lane`, `attempts`, `wait_round`) and an async context manager
      `db(budget)` that opens `bounded_txn(pool, budget)`.
@@ -1376,6 +1388,15 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest tests/test_telemet
    - `@AC-30`: a system-scope signal on `NVDA` → `NVDA` is stored under `system`, not held, and is
      in the universe of `u1` and of `u2` (own rows union the `system` rows); the job returns a
      `WaitOn` whose children are `data_stage.shard` jobs;
+   - `@AC-67`: `u1` owns an active strategy whose component has `source_symbol` `SPY`, and nobody
+     lists `SPY` → one universe row `(S, 'benchmark', 'SPY', false)`, no `data_stage_users` row for
+     `benchmark`, and `SPY` counts in N (RED);
+   - `@AC-68`: an active strategy with `source_symbol` `"qqq "`, an inactive one with `IWM`, and an
+     active row of `u2` whose `definition_json` does not parse → the `benchmark` rows are exactly
+     `QQQ`, the job parks or succeeds, and one WARN `data stage: unreadable strategy definition`;
+     an active strategy owned by `system` contributes nothing;
+   - `@AC-41` also asserts that a pass-2 job with the marker present issues no strategies read
+     beyond the marker check and leaves the `benchmark` rows unchanged;
    - `@AC-31`: no strategy owner → the job returns `Succeeded`, no shard child, and the marker row
      for `system` exists;
    - `@AC-44`: the watchlist read fails for `u1` with `attempts=1` → the handler raises, and no
@@ -1450,6 +1471,8 @@ grep -n "from tests.conftest" tests/test_data_stage_universe.py
    - kinds `UNIVERSE_KIND = "data_stage.universe"`, `SHARD_KIND = "data_stage.shard"`,
      `SYMBOL_KIND = "data_stage.symbol"`, `FINALITY_KIND = "data_stage.finality"`;
      `GLOBAL_SUBJECT = "global"`;
+     `BENCHMARK_LIST = "benchmark"` (a snapshot list name, never an identity; never passed to
+     `owner_metadata`);
    - fixed invariants as named constants under one comment line citing design.md § 12 (not config
      keys, F-07): `PASSES = 4`, `SHARD_SIZE = 500`, `SNAPSHOT_BLOCK_ROWS = 5000`,
      `READ_BUDGET_S = 300`, `READ_PAGE_TIMEOUT_S = 10`. Later steps add theirs under the same
@@ -1465,8 +1488,14 @@ grep -n "from tests.conftest" tests/test_data_stage_universe.py
    3. Kill switch: `settings.data_stage_enabled()` false → INFO `data stage disabled; session S
       pass p skipped` and `Succeeded()`, with nothing deleted or written (D-17).
    4. Marker check, one `job.db(5)`: a `data_stage_users` row for S exists → go to item 7.
-   5. Reads. Owners: `SELECT DISTINCT user_id FROM analysis.strategies` in `job.db(5)`, filtered
-      by `is_real_owner`, sorted. One trace id per attempt (`uuid4().hex`). Under one
+   5. Reads. Owners and benchmarks, one `job.db(5)`: `SELECT DISTINCT user_id FROM
+      analysis.strategies`, filtered by `is_real_owner`, sorted; then `SELECT * FROM
+      analysis.strategies WHERE active AND user_id <> 'system'`. After the block, each row goes
+      through `_to_dict` (`app/repositories/strategies.py:22-31`) and
+      `_row_to_strategy_definition` (`app/handlers/servicer.py:7864-7891`); the benchmark set is
+      `{_normalize_symbol(c.source_symbol) for c in d.components} - {""}` (D-68). A row raising
+      `json_format.ParseError` is skipped with one WARN `data stage: unreadable strategy
+      definition`. A database error in this block propagates (transient), as for the owners read. One trace id per attempt (`uuid4().hex`). Under one
       `asyncio.timeout(READ_BUDGET_S)` that contains no `.db(` block: the system-scope signals
       (`drain_signals(ingest, [*SYSTEM_READ_META, trace], SIGNAL_SCOPE_SYSTEM,
       timeout=READ_PAGE_TIMEOUT_S)`), then per owner with `[*owner_metadata(u), trace]`: held
@@ -1484,7 +1513,8 @@ grep -n "from tests.conftest" tests/test_data_stage_universe.py
       session_date = S`; the last block writes every `data_stage_users` row, always including one
       for `SYSTEM_IDENTITY`. That block is the marker. A user's rows are `(S, user, symbol,
       held)` for the union of held, watchlist and own-signal symbols; the system-scope symbols are
-      stored once under `SYSTEM_IDENTITY` with `held=false`. After the marker block commits,
+      stored once under `SYSTEM_IDENTITY` with `held=false`. The benchmark set is stored once under
+      `BENCHMARK_LIST` with `held=false`; no `data_stage_users` row is written for `BENCHMARK_LIST`. After the marker block commits,
       record `record_data_stage_snapshot_user("ok" | "failed")` once per user row.
    7. Park: `N = count(DISTINCT symbol)` of the snapshot for S, one `job.db(5)`. `N == 0` →
       `Succeeded()`. Otherwise `WaitOn` on `Child(SHARD_KIND, str(k), job.epoch)` for k in
@@ -1637,6 +1667,8 @@ handlers and a recording `data_stage.symbol` handler, with the snapshot and its 
   for `MSFT` with epoch `2026-11-27#1`, and a second run of the same shard creates no second one;
 - `@AC-30`, through the worker: `NVDA` is stored only under `system` → a `data_stage.symbol` job
   exists for `NVDA`;
+- `@AC-67`, through the worker: `SPY` is stored only under `benchmark` → a `data_stage.symbol` job
+  exists for `SPY` in the watchlist lane;
 - the slice: shard `"1"` of 1,200 symbols holds symbols 501 to 1,000 in symbol order;
 - a shard skips a symbol that already has a coverage row for S, and a filtered-empty shard returns
   `Succeeded`;
@@ -2890,7 +2922,8 @@ grep -n "DataStageEnsure\|ensures=" app/main.py
    - hole visibility (§ 10): the find query (covered with `bars_in_window < 400`) and the clear
      statement (`DELETE FROM analysis.symbol_bar_hole WHERE symbol = $X`); `symbol_bar` rows are
      never deleted by hand;
-   - the eight tables and their retention (§ 4, § 11);
+   - the eight tables and their retention (§ 4, § 11), including the `benchmark` list rows and why
+     they have no user row (D-68);
    - the telemetry table and the log lines (§ 15);
    - the seam for feature 369 (§ 17), both lists;
    - the pre-launch staging verification (§ 9.7) and the deploy order (marketdata first);

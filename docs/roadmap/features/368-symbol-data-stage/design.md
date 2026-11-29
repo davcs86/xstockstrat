@@ -2,9 +2,9 @@
 
 **Created**: 2026-11-28
 **Rounds**: 5 (full; round cap lifted by the operator; termination: approved)
-**Approved by**: user @ 2026-11-28T12:40Z
+**Approved by**: user @ 2026-11-28T12:40Z; amended on the operator's instruction @ 2026-11-29 (D-68, benchmark symbols)
 **Grounded in**: recon.md
-**Debate register**: debate.md (67 decisions, 28 rejected alternatives, 42 objections all closed, 4 petitions all granted)
+**Debate register**: debate.md (68 decisions, 29 rejected alternatives, 42 objections all closed, 4 petitions all granted)
 
 ---
 
@@ -104,7 +104,7 @@ message GetLastClosedSessionResponse {
 
 ### 4. Universe job
 
-- **Owners.** `SELECT DISTINCT user_id FROM analysis.strategies` in `job.db(5)`, filtered by `is_real_owner` (D-13).
+- **Owners and benchmarks.** One `job.db(5)`: `SELECT DISTINCT user_id FROM analysis.strategies`, filtered by `is_real_owner` (D-13); then `SELECT * FROM analysis.strategies WHERE active AND user_id <> 'system'`, each row parsed with `_to_dict` (`app/repositories/strategies.py:22-31`) and `_row_to_strategy_definition` (`app/handlers/servicer.py:7864-7891`), collecting the normalized non-empty `source_symbol` of every component (D-68; the comprehension of `app/engine/live_loop.py:646`). A row whose definition does not parse is skipped with one WARN `data stage: unreadable strategy definition` (the strategy id in the message, not a label). A database error here is transient, like the owners read; it adds no `failed_source`.
 - **Reads (identity per §16).** The system-scope signals first, then per owner, sorted: held positions, the watchlist drain and own signals.
   - The drains move to `app/engine/universe_reads.py` and raise `UniverseReadError(partial, reason∈{rpc,page_cap})` (D-21).
   - `_drain_positions_paged` gains `timeout=None`; the stage passes 10 s per page, and the legacy callers pass nothing (D-49).
@@ -112,8 +112,7 @@ message GetLastClosedSessionResponse {
 - **Attempt policy (D-19, D-49).**
   - If `job.attempts < max_attempts`, the first failed read or the budget expiring raises a transient error before any write.
   - On the last attempt, a user with any failed source contributes no rows and gets `snapshotted=false` with `failed_source` set to the first failure.
-  - A user not fully read when the budget expired gets `failed_source='budget'`.
-  - The system set is stored under `system` (D-33).
+  - A user not fully read when the budget expired gets `failed_source='budget'`.  - The system set is stored under `system` (D-33). The benchmark set is stored once under the reserved list name `benchmark`, with `held=false`, and has no `data_stage_users` row (D-68). `benchmark` is not an identity and is never passed to `owner_metadata`; user ids are UUIDs, so it cannot collide with a real user.
 - **Write (D-33).**
   1. Block 1 runs `DELETE … WHERE session_date=S` (it clears a crashed attempt's partial rows), then the first chunk.
   2. Further `job.db(30)` blocks insert at most 5,000 rows each.
@@ -450,7 +449,7 @@ CREATE TABLE IF NOT EXISTS analysis.data_stage_finality (
 - data jobs N + Σ_{p≥2} pending_p, ≤ 4N;
 - 1 finality job;
 - ≤ 50 finality rows;
-- ≈ 11k universe rows and ≤ 10k coverage and bar rows, at the estimated D-13 sizes.
+- ≈ 11k universe rows and ≤ 10k coverage and bar rows, at the estimated D-13 sizes, plus B `benchmark` rows and ≤ B more coverage and bar rows (B = distinct active-strategy benchmark symbols, §19).
 
 ### 12. Config and fixed invariants
 
@@ -556,10 +555,12 @@ The authoritative counts are SQL on the tables.
 **369 may rely on:**
 - At most one bar record per `(symbol, S)`, inserted once together with `covered` and satisfying §9.1.
 - An immutable snapshot whose `data_stage_users` rows name the users not snapshotted.
+- Rows under the reserved list name `benchmark`: every active strategy's benchmark symbol at snapshot time. They are fetched like any other snapshot symbol, but `benchmark` never has a `data_stage_users` row and is not a user, so a query that joins `data_stage_users` excludes it; 369's universe also excludes the name explicitly (D-68).
 - **Run done** = `SELECT done_at IS NOT NULL FROM analysis.data_stage_runs WHERE session_date=$S`, set once no further pass will run. After it, no data-stage job creates a coverage or bar record for S, because a requeued job is superseded under the row lock (§6 step 9, D-62).
 - `bar_verdict`, which tells `fetch_failed` from `no_vendor_data`.
 
 **369 must not assume:**
+- that a benchmark added to a strategy after the session's snapshot has a bar record for that session;
 - that done implies a snapshot exists (the universe job died in every pass);
 - that every snapshot symbol gets a record;
 - that a `fetch_failed` symbol ever gets a bar record for that session. The next run's history call repairs the stored bars, but the old session keeps no bar record.
@@ -586,7 +587,7 @@ The repository SQL and the contract test are unchanged. Outside the runtime: the
 
 **Universe round-0 bound (O-41).** Worst case:
 - retention ≤ 120 s plus one overrunning block (60 s) = 180 s;
-- marker check 10 s; owners 10 s; reads 300 s; N 10 s;
+- marker check 10 s; owners and benchmarks 10 s (one block); reads 300 s; N 10 s;
 - snapshot blocks 60 s each.
 
 That is 900 − 510 = 390 s for snapshot blocks, which allows ≤ 6 blocks: 5 data blocks + the marker.
@@ -606,6 +607,8 @@ That is 900 − 510 = 390 s for snapshot blocks, which allows ≤ 6 blocks: 5 da
 
 **Finality:** 50 requests a day in the WATCHLIST lane; worst case 20 + 300 + 20 = 340 s, under the 900 s deadline.
 
+**Benchmarks (D-68):** B extra symbols, at most a few tens (estimate; not counted). Each costs, per session, ≈ 1.1 bar requests, 1–2 coverage reads, one data job per pass and one universe, coverage and bar row. A new benchmark costs one 730-day history fetch on its first session. ETFs file nothing, so the filings check runs every 28 days. The strategies read is one statement inside the existing 5 s block.
+
 ### 20. Spec and scenario amendments (IDs append-only)
 
 The exact amended text is `product-spec.md` and `acceptance.feature` in this directory, applied with
@@ -615,7 +618,7 @@ the operator's approval of this design. This section is the index.
 
 | FR | Change | Decisions |
 |---|---|---|
-| FR-1 | Users are strategy owners; the universe adds system-scope signals; the snapshot is immutable; a user whose read fails on the last attempt is left out | D-13, D-14, D-19, D-33 |
+| FR-1 | Users are strategy owners; the universe adds system-scope signals and every active strategy's benchmark symbol; the snapshot is immutable; a user whose read fails on the last attempt is left out | D-13, D-14, D-19, D-33, D-68 |
 | FR-2 | One data job per symbol, session and pass | D-29, D-46 |
 | FR-3 | `covered` allows vendor-confirmed holes; fixed 730-day window | D-10, D-26, D-32 |
 | FR-4 | The data job calls marketdata `BackfillBars` itself: session bar first, then unconfirmed history | D-11, D-30, D-56 |
@@ -705,6 +708,8 @@ None), Proto Contract Changes (decided), Config Key Changes (the delay key), Dat
 | `@AC-64` | FR-14 | new | A run with nothing pending is marked done at once |
 | `@AC-65` | FR-14 | new | A pass whose jobs are missing is created again |
 | `@AC-66` | FR-8 | new | Two jobs racing for one symbol leave one consistent record |
+| `@AC-67` | FR-1 | new (amendment, D-68) | An active strategy's benchmark is fetched though nobody lists it |
+| `@AC-68` | FR-1 | new (amendment, D-68) | Only active strategies' benchmarks are listed, normalized |
 
 ### 21. Affected services, proto and migration touchpoints
 
@@ -746,7 +751,7 @@ None), Proto Contract Changes (decided), Config Key Changes (the delay key), Dat
 - a marketdata-stub allowlist test (@AC-56).
 
 **`real_pg`:**
-- 100k-row snapshot; marker reuse; retention self-stop;
+- 100k-row snapshot; marker reuse; retention self-stop; the benchmark rows (stored under `benchmark`, no user row, a shard child exists, an inactive or unreadable definition contributes none);
 - the D-37 replace; the D-52 conflict;
 - a 500-child park;
 - end-to-end with 2,000 symbols over a 4-pass outage;
@@ -778,6 +783,7 @@ None), Proto Contract Changes (decided), Config Key Changes (the delay key), Dat
 7. Control throughput is ≈ 50 transactions/s and t ≈ 0.5 s per symbol (estimates behind §7 and §19).
 8. 16 h after the close is late enough for the vendor's corrections. The check measures exactly this.
 9. Marketdata is deployed before analysis, so `return_bars` is honoured. Before that, captures are NULL and those rows are excluded from the sample.
+10. Benchmark symbols are a small set (a few tens); they are read from analysis's own `analysis.strategies` when the snapshot is taken (D-68).
 
 **Open risks:**
 - Drift on non-sampled symbols is detected only statistically (§9.4).

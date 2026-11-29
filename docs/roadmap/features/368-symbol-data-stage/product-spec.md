@@ -25,7 +25,9 @@ that evaluation (program feature 3) runs only on complete data and no backfill i
 FR-1. **Daily universe snapshot.** Once per closed trading session, a universe run records, for
 every user who owns at least one strategy, the set of symbols made of that user's positions,
 watchlist symbols, own signalled symbols and system-scope signalled symbols (operator decisions
-D-6, D-13, D-14). The snapshot is durable, lists which users have which symbol and whether the
+D-6, D-13, D-14). It also records, once and attributed to no user, the benchmark symbol of every
+active strategy, so the stage keeps that symbol's bars current even when no user lists it (D-68,
+feature 369 D-37). The snapshot is durable, lists which users have which symbol and whether the
 symbol is held, and is never rewritten once complete. Every instance with the stage enabled
 ensures the session's run through the idempotent enqueue of feature 367, so it runs once however
 many instances are up. A user's source read that still fails on the run's last attempt leaves that

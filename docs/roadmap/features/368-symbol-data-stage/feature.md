@@ -2,7 +2,7 @@
 
 **Development Branch**: `feature/symbol-data-stage`
 **Created**: 2026-11-28
-**Last Updated**: 2026-11-28
+**Last Updated**: 2026-11-29
 
 ---
 
@@ -15,6 +15,7 @@
 | 2026-11-28 | `spec-ready` → `design-approved` | /sdd-design | Design debated (5 rounds, full; round cap lifted by the operator) and approved; recon.md + debate.md + design.md written. Product spec and scenarios amended during the debate with operator sign-off (FR-13, FR-14 and `@AC-24` to `@AC-66` added) |
 | 2026-11-28 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 30 steps |
 | 2026-11-28 | `implementation-ready` → `implementation-ready` | /sdd-spec | Implementation spec regenerated (revision 2) with 40 steps, answering the advisory impl-spec review round 1; status unchanged |
+| 2026-11-29 | `implementation-ready` → `implementation-ready` | operator (369 design gate) | Design and spec amended in place: the snapshot also lists active strategies' benchmark symbols (D-68; `@AC-67`, `@AC-68`); no step renumbered; status unchanged |
 
 ---
 
@@ -23,7 +24,7 @@
 - [Product Spec](product-spec.md) — requirements and governance
 - [Acceptance Scenarios](acceptance.feature) — Gherkin `@AC-*` scenarios (single source of acceptance truth, C-15)
 - [Recon](recon.md) — grounded codebase dossier
-- [Debate Register](debate.md) — 67 decisions, 28 rejected alternatives, 42 objections
+- [Debate Register](debate.md) — 68 decisions, 29 rejected alternatives, 42 objections
 - [Design](design.md) — approved architecture
 - [Implementation Spec](implementation-spec.md) — 40 numbered steps with codebase evidence (revision 2)
 - [Context Log](context.md) — session history, decisions, deviations

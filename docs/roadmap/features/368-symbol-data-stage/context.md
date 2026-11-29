@@ -401,3 +401,18 @@
   Steps 10+11+12 unit (a database or CI artifact for the stored set, `pnpm install`).
 - Feature 369 `strategy-eval-projection` cites this spec's seam, not its step numbers; if any
   369 artifact names a 368 step number, use the old → new map.
+
+## Session 2026-11-29T11:00Z — amendment from feature 369's design gate (benchmark symbols)
+
+- **OPERATOR DECISION: "Amend 368's universe"** (369 D-37), then **"Separate 'benchmark' list"**
+  and **"All active, skip unreadable"** — recorded here as D-68. The operator first asked: "if I
+  select "Separate 'benchmark' list", what happens if a user adds SPY to a watchlist? would it
+  still be visible to that user?" Answer given and accepted: yes, the user's own snapshot row makes
+  369 evaluate it for that user only.
+- The approved design is amended on the operator's instruction, not through a new debate round:
+  design.md §4, §11, §17, §19, §20, §22, §23; product-spec.md FR-1; acceptance.feature `@AC-67`,
+  `@AC-68`; implementation-spec.md Steps 18, 19, 22, 40 and the coverage table, edited in place
+  with no renumbering. Status stays `implementation-ready`.
+- Rejected: storing benchmarks under `system` or behind a column (R-29).
+- The amendment's code citations come from a read-only proposer pass; no adversary round and no
+  impl-spec review was run on the amended steps. Re-check at `/sdd-execute`.

@@ -264,6 +264,7 @@ Feature: strategy-eval-projection
   @AC-35 @FR-5
   Scenario Outline: A point-in-time filings outage defers, absence holds
     Given "S1" has a fundamentals condition and "S2" has none
+    And analysis.backtest.fundamentals.enabled is true
     And the point-in-time filings read for "AAPL" returns <code>
     When the evaluation job for "AAPL" and 2026-11-27 runs on pass 1
     Then "S2" has a result row with a decision

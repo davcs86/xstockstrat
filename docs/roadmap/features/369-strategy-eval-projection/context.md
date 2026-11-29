@@ -183,3 +183,21 @@
   audits the edited design.md, the amended product spec and scenario file, and the 368 amendment.
 - The product spec (FR-1 to FR-13) and acceptance.feature (@AC-1 to @AC-71) were amended from
   design.md §17 before this gate; they are proposed text until the design is approved.
+
+## Session 2026-11-29T11:00Z — sdd-design round 4 (operator-requested audit) and gate
+
+- Round 4 audited design.md, product-spec.md and acceptance.feature on disk with new lenses
+  (regression of the round-3 edits, the universe SQL against 368's tables, cross-document
+  consistency, a failure-mode sweep). Verdict: no Floor breach, no register violation, no C-16
+  regression under `legacy`; ready after text edits. 4 major and 10 minor defects, all applied:
+  a lost parity report was silent (now a WARN, D-41); 23 scenarios had no test home in §19;
+  `@AC-35` needed `backtest.fundamentals.enabled` on; §17 restated the spec files and was stale
+  (now a pointer); ten mechanics items (D-42).
+- **OPERATOR DECISION (benchmark storage): "Separate 'benchmark' list"** — D-40, refining D-37;
+  368 amended (368 D-68). **OPERATOR DECISION: "All active, skip unreadable"** (368 D-68).
+- Checks that came back clean: a pruned pass does not loop; enqueue on the service-pool
+  transaction is valid and adds no pool; a run with no snapshotted user completes; lease loss in
+  a write block is safe; per-process caches are safe with two instances; every gate uses database
+  time; retention leaves the rows the prior-state read, the read path and parity need.
+- Parity keeps one round (D-41); retry rounds for parity are rejected (R-20) as an orchestrator
+  design choice under C-18, put to the operator with the approval question.

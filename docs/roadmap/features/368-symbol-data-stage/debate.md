@@ -13,6 +13,7 @@
 | 3 | 2026-11-28 | /sdd-design | 8 (+4 at the gate, operator) | 0 (+4 at the gate) | 7 (+5 at the gate) | 8 | 0 | yes |
 | 4 | 2026-11-28 | /sdd-design | 10 (+4 at the gate, operator) | 0 (+3 at the gate) | 6 (+1 at the gate) | 4 | 2 (both reopened by the user) | yes |
 | 5 | 2026-11-28 | /sdd-design | 4 (+3 at the gate, operator) | 1 (+2 at the gate) | 4 | 0 | 0 | yes |
+| amendment | 2026-11-29 | operator, at feature 369's design gate | 1 (operator) | 1 | 0 | 0 | 0 | yes |
 
 ## Settled Decisions
 
@@ -86,6 +87,7 @@
 | D-65 | 5 (gate) | Requeue rule accepted by the operator 2026-11-28: once a run is done, a hand-requeued job cannot write that session's records (D-62); the next session's run repairs the bars only. Documented beside the job-graph recovery SQL. | context.md 2026-11-28 | settled |
 | D-66 | 5 (approval gate) | The implementation constants listed in design.md § 12 are fixed invariants, signed by the operator as one item 2026-11-28. | context.md 2026-11-28 | settled |
 | D-67 | 5 (approval gate) | A session whose start time passes while analysis is down gets no run later (confirms D-22). Operator decision 2026-11-28. | context.md 2026-11-28 | settled |
+| D-68 | amendment 2026-11-29 (operator) | The universe also records every active strategy's benchmark symbol (real owner, `active`, normalized `source_symbol`), once, under the reserved list name `benchmark` with `held=false` and no `data_stage_users` row. The stage fetches it like any snapshot symbol; feature 369's universe excludes the name. Strategies of every real owner contribute, snapshotted or not. A definition that cannot be parsed is skipped with a warning. Operator decisions at feature 369's design gate, 2026-11-29: "Amend 368's universe", "Separate 'benchmark' list", "All active, skip unreadable". Extends D-14 and D-33; reopens nothing locked. | `services/xstockstrat-analysis/app/handlers/servicer.py:7864`, `:6965`; `app/engine/live_loop.py:646`; 369 design.md §3.0; 369 D-37 | settled |
 
 ## Rejected Alternatives (locked)
 
@@ -120,6 +122,7 @@
 | R-26 | 5 (gate) | An untargeted notify alert on drift. | Listed in every signed-in user's alert list (`services/xstockstrat-notify/src/grpc/notifyServiceImpl.ts:254`), which would make the feature user-visible. Operator chose D-63. | locked |
 | R-27 | 5 (gate) | A notify alert targeted at each admin through identity. | Adds an analysis-to-identity connection, a grant and an env var. Operator chose D-63. | locked |
 | R-28 | 5 (approval gate) | Running each missed session on recovery. | 369 would evaluate days-old bars late; the next session's evaluation sees the complete series. Operator chose D-67. | locked |
+| R-29 | amendment 2026-11-29 (operator) | Store benchmark symbols under the `system` scope, or behind a new boolean column. | Under `system`, feature 369 would evaluate every owner's strategies on each benchmark symbol and show it to every user; a column changes the table and 369's queries for the same behaviour. Operator chose D-68. | locked |
 
 ## Objections
 
