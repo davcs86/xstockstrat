@@ -21,71 +21,101 @@ that I can switch alerts and reads to the new path (program feature 4) with evid
 
 ## Functional Requirements
 
-FR-1. **Evaluation job per user, symbol and closed bar.** For each bar record written by feature
-368 (`symbol-data-stage`) and each user whose universe snapshot contains that symbol, one
-evaluation job exists, keyed by user, symbol and bar date, carrying the universe-run id. The job
-runs in the `held` lane when that user holds the symbol and in the `watchlist` lane otherwise.
-Evaluation fires only on a closed daily bar (operator decision D-2); a symbol with no bar record
-for a session is not evaluated for it.
+_Amended at `/sdd-design` (2026-11-29). design.md gives the mechanism for each requirement._
 
-FR-2. **All active strategies, isolated.** A job evaluates the symbol against every active strategy
-of that user (operator decisions D-7 and 2026-11-28), not only live-enabled or watchlist-bound
-ones. It fetches the symbol's bars once. One strategy's failure does not lose or alter another
-strategy's result in the same job; the failed strategy's result records the failure.
+FR-1. **One evaluation job per symbol and closed bar.** After feature 368 (`symbol-data-stage`)
+marks session S done, one evaluation run for S runs, with up to 3 passes. Pass 1 has one job per
+symbol of the evaluation universe: a symbol with a bar record for S that at least one snapshotted
+user (or the system scope) lists. Passes 2 and 3 have a job only for symbols without a complete
+marker. Jobs are keyed by symbol and `S#p`, with run id `evaluation:S#p`. A job runs in the `held`
+lane when any snapshotted user holds the symbol, and in the `watchlist` lane otherwise. A
+system-scope symbol is evaluated for every snapshotted owner. A symbol with no bar record, a
+session whose data-stage run is not done, and a user who was not snapshotted get no evaluation.
 
-FR-3. **Result rows keyed by definition fingerprint.** Each evaluated strategy produces one result
-row keyed by user, strategy, symbol, bar date and the feature 327 evidence fingerprint (strategy
-definition plus referenced formula content). The row holds the decision for that bar (entry, exit
-or neither), the position state after the bar and the readiness trace. Re-running the same job
-writes no second row and changes no stored row.
+FR-2. **All active strategies, isolated.** A job evaluates the symbol against every strategy of
+each snapshotted user that is active when the job runs, not only live-enabled or watchlist-bound
+ones, each under its owner's identity. One strategy's failure never loses or alters another
+strategy's or another user's result. A failed strategy's row records the failure kind:
+`formula_unreadable`, `evaluation_failed`, `data_unavailable` or `deferred`. An outage defers the
+strategy to the next pass; a non-transient error fails it. `deferred` rows carry a reason: `rpc` or
+`budget` after the last pass, `unrun` from the closing job (FR-13). A strategy created after the
+run is done gets no row for that session.
+
+FR-3. **Result rows keyed by fingerprint.** A result row is keyed by user, strategy, symbol, bar
+date and the feature 327 evidence fingerprint (strategy definition plus referenced formula
+content). The definition fingerprint is stored as a column. The row holds the decision for that bar
+(entry, exit or neither), the position state after the bar and both readiness traces (entry rule
+and exit rule). In this feature at most one row is written per user, strategy, symbol and bar; the
+first committed row is the canonical one. Re-running a job writes no second row and changes no
+stored row.
 
 FR-4. **Durable position state.** Whether a strategy is in position on a symbol, and its entry and
-exit cooldown anchors, are read from and written to the projection, not held in memory. After a
-restart the next evaluation continues from the stored state without replaying history. The shadow
-path does not read or write any state the live loop uses (`analysis.strategy_cooldowns`).
+exit cooldown anchors, are folded from the canonical row of the latest earlier successful bar, or
+replayed over the fetched bars when there is none to continue from. After a restart the next
+evaluation continues from the stored state. The shadow path never reads or writes the live loop's
+state (`analysis.strategy_cooldowns`).
 
-FR-5. **No look-ahead.** A job for bar date D uses only bars dated D or earlier, whenever it runs,
-including when it runs late or is retried after later bars exist.
+FR-5. **No look-ahead, stored data only.** A job for bar date D uses only bars and benchmark bars
+dated D or earlier, filings filed before D and the sector as of D, whenever it runs. It makes no
+current-snapshot call. Its marketdata reads carry `stored_only`: they serve stored data, do not
+mark the symbol warm, make no vendor request and record no classification demand. A benchmark whose
+stored bars do not reach D is treated as an outage for the strategies that use it.
 
 FR-6. **Transitions go to an outbox, exactly once.** When a result is an entry or exit transition,
-an outbox row is committed in the same transaction as the result row, under an idempotency key of
-user, strategy, symbol, bar date and transition kind. A retried or re-run job creates no second
-outbox row.
+an outbox row is committed in the same transaction as the result row, under the key user, strategy,
+symbol, bar date and transition kind. The writer allows at most one transition per user, strategy,
+symbol and bar. A retried or re-run job creates no second outbox row.
 
 FR-7. **Dry-run dispatcher.** A dispatcher drains the outbox and marks each row `suppressed`
 without calling notify or the ledger (operator decision, 2026-11-28). It has no delivery switch in
 this feature: no alert and no ledger event can be produced by the new path. Program feature 4 adds
 the switch together with the delivering code.
 
-FR-8. **Projection read path behind a switch.** Opportunity and readiness reads can be served from
-the projection as pure reads that start no computation. `analysis.projection.read_source` selects
-the source and defaults to `legacy` (operator decision, 2026-11-28). With `legacy`, every
-`ListOpportunities`, `EvaluateReadiness` and `GetWatchlistReadiness` response is produced by the
-existing code path, unchanged. With `projection`, the same RPCs answer from result rows and a read
-never enqueues, kicks or computes anything.
+FR-8. **Projection read path behind a switch.** `analysis.projection.read_source` selects the
+source of `EvaluateReadiness` and `GetWatchlistReadiness` and defaults to `legacy`. With `legacy`
+both responses are produced by the existing code path, unchanged. With `projection` they answer
+from stored rows as pure reads: no job is enqueued, nothing is kicked, nothing is computed and no
+marketdata or indicators call is made. A pair with no row is PENDING only while a row can still
+arrive (active strategy, a snapshot no older than 7 days that lists the symbol, a run not done and
+a symbol not complete); otherwise it is UNKNOWN. `ListOpportunities` never reads the key and stays
+on the legacy path until program feature 4. The differences from legacy under `projection` are
+documented in the key's description: point-in-time fundamentals and sector inputs, a formula the
+owner may not read, intraday reads, and a strategy edited after its bar (served its last evaluated
+row).
 
-FR-9. **Parity report in the logs.** After a universe run's evaluation jobs finish, a parity step
-compares the new path with the live path for that bar and writes the report to the service logs
-and telemetry (operator decision, 2026-11-28). It covers transitions (entry and exit per user,
-strategy and symbol), the opportunity set and readiness state. It compares only the pairs both
-paths cover and reports separately the count of pairs only the new path covers and only the live
-path covers. Each mismatch is logged with user, strategy, symbol, bar date and both values, up to
-a per-run detail bound, with the total count always reported. The bound's value is a design
-output.
+FR-9. **Parity report in the logs.** After a session's evaluation run is closed, a parity job
+compares the new path with the live path for that bar and writes one report to the service logs,
+telemetry and one small table row per session (operator decision, 2026-11-28). Transitions are
+compared only for pairs both paths cover and whose position state agreed before the bar; pairs that
+already differed are counted as carried or reconverged, and pairs only one path covers or that
+cannot be compared are counted separately with a reason. Readiness is compared only against legacy
+rows computed on the same bars. Each mismatch is logged with user, strategy, symbol, bar date and
+both values, up to 100 lines per kind, with the total always reported. The report has no
+opportunity section. It states what it can and cannot prove (design.md §7).
 
 FR-10. **Shadow measurements.** The feature exports the measurements feature 367 deferred to this
-shadow run: time from the first bar record of a run to its last evaluation job finishing, ready
-depth and oldest-ready age per lane during the close-of-day burst, attempts per second, and the
-dead-tuple ratio of the job table.
+shadow run: time from the first bar record of a session to its last evaluation job finishing, ready
+depth and oldest-ready age per lane during the close-of-day burst, attempts per second, the
+dead-tuple ratio of the job table, and the duration of each formula call. The sandbox start-up time
+is measured on both hosting environments before the feature is enabled there.
 
 FR-11. **Kill switch, no behavior change.** With `analysis.pipeline.evaluation_enabled` false, no
-evaluation job, result row, outbox row or parity report is created. This feature removes no
-existing loop, sends no alert, appends no ledger event and, with the read switch on `legacy`,
-changes no RPC response.
+evaluation run, job, result row, outbox row, closing row or parity report is created. This feature
+removes no existing loop, sends no alert, appends no ledger event and, with the read switch on
+`legacy`, changes no RPC response.
 
-FR-12. **Retention.** For each user, strategy and symbol the projection keeps the latest result row
-and every transition row; non-transition rows and drained outbox rows older than a retention
-window are pruned by a job on the graph. The window's length is a design output. Formula results are not stored for reuse across users (operator decision D-5).
+FR-12. **Retention.** Result rows older than 7 days are pruned by a job on the graph, except, for
+each user, strategy and symbol: the latest bar, the latest successful bar and every transition.
+Suppressed outbox rows are pruned 7 days after they were drained, and completion markers after 30
+days. Formula results are not stored for reuse across users (operator decision D-5).
+
+FR-13. **Retry passes and run completion.** A run has up to 3 passes at least 30 minutes apart; a
+pass covers only the symbols not yet complete. A symbol job that starts more than 60 minutes after
+its pass began makes no call. A run is marked done exactly once, when nothing is pending or pass 3
+has finished. A closing job then writes a `deferred` row with reason `unrun` for every active
+strategy and symbol of the session that still has no row, in up to 3 rounds. The parity job runs
+only after closing. Evaluation creates and advances no pass while a data-stage run is in progress.
+A session whose data-stage run finished more than 7 days ago is logged and not evaluated.
 
 ## Out of Scope
 
@@ -110,9 +140,10 @@ Exact service names from CLAUDE.md Service Registry:
 - `xstockstrat-analysis` — owns the evaluation job kinds, the result projection, the outbox, the
   dispatcher, the projection read path and the parity step.
 - `xstockstrat-config` — seeds the new `analysis` config keys.
+- `xstockstrat-marketdata` — honors the new `stored_only` flag on `GetBars` and `GetSectorAsOf`
+  (FR-5).
 
-`xstockstrat-indicators` and `xstockstrat-marketdata` are called through their existing RPCs with
-no contract change.
+`xstockstrat-indicators` is called through its existing RPCs with no change.
 
 ## Consumer Surface(s)
 
@@ -122,15 +153,20 @@ _Constitution **C-14**._
 - [ ] **Agent**
 - [x] **None** — shadow feature. The parity report is read by the operator in the service logs and
   telemetry (FR-9; operator decision 2026-11-28, confirmed: logs first, a user-scoped agent MCP
-  tool only if the design shows logs cannot carry the report, in which case the operator is asked). The user-facing consumers, `ListOpportunities`
-  and the readiness RPCs, keep their legacy source here (FR-8) and switch to the projection in the
-  named follow-up `pipeline-cutover` (program feature 4).
+  tool only if the design shows logs cannot carry the report, in which case the operator is asked;
+  the design shows logs, telemetry and one table row per session carry it). The readiness RPCs keep
+  their legacy source by default (FR-8); flipping the switch, and moving `ListOpportunities`, belong
+  to the named follow-up `pipeline-cutover` (program feature 4).
 
 ## Proto Contract Changes
 
-- [x] No proto changes required — the projection read path answers the existing RPCs and messages.
-  If `/sdd-design` concludes the parity report needs the fallback agent tool, the RPC it adds is
-  recorded here before `/sdd-spec`.
+- [x] Additive changes only, in `packages/proto/marketdata/v1/marketdata.proto` (no breaking
+  change; `buf breaking` passes):
+  - `GetBarsRequest.stored_only = 6` (bool);
+  - `GetSectorAsOfRequest.stored_only = 3` (bool).
+
+  With the flag unset both RPCs behave as today. The projection read path answers the existing
+  analysis RPCs and messages.
 
 ## Config Key Changes
 
@@ -142,28 +178,29 @@ each use through the service's `WatchConfig` watcher (PLAT-6).
   `services/xstockstrat-analysis/app/engine/job_graph.py:JobGraphSettings`, read as
   `get_bool("pipeline.evaluation_enabled", default=True)` like the existing `worker_enabled`, so a
   missing row reads `true` (feature-100 trap).
-- Readers of `projection.read_source`: the servicer methods `ListOpportunities`,
-  `EvaluateReadiness` and `GetWatchlistReadiness` in
-  `services/xstockstrat-analysis/app/handlers/servicer.py`, through one shared accessor in that
-  file (name fixed at `/sdd-spec`); a missing
-  or unrecognised value reads `legacy`.
+- Readers of `projection.read_source`: the servicer methods `EvaluateReadiness` and
+  `GetWatchlistReadiness` in `services/xstockstrat-analysis/app/handlers/servicer.py`, through one
+  shared accessor `_read_source()` in that file; a missing or unrecognised value reads `legacy`.
+  `ListOpportunities` does not read it.
 
 Seed migration:
 `services/xstockstrat-config/migrations/063_analysis_evaluation_keys` (an up and down pair; `061` is the latest on
 `main-dev` today and `062` is planned by feature 368; re-check at `/sdd-spec` and `/sdd-execute`).
 
 - `analysis.pipeline.evaluation_enabled` — bool, code default `true`. Kill switch for evaluation jobs, the outbox and the parity step (FR-11).
-- `analysis.projection.read_source` — string, `legacy` | `projection`, code default `legacy`. Source for opportunity and readiness reads (FR-8).
+- `analysis.projection.read_source` — string, `legacy` | `projection`, code default `legacy`. Source for the two readiness RPCs (FR-8); its description lists the documented differences.
 
-The parity detail bound (FR-9) and the retention window (FR-12) are design outputs: each is
-either a constant or a key added to this section before `/sdd-spec`.
+The parity detail bound (100), the retention windows (7 and 30 days), the pass count, spacing and
+budget, and the other constants of design.md §10 are fixed invariants signed by the operator, not
+keys.
 
 ## Database Changes
 
-New tables in the `analysis` schema for evaluation result rows (including position state) and for
-the outbox, with the indexes the opportunity and readiness reads need. One up and down migration pair, `033`
-in `services/xstockstrat-analysis/migrations/` (`031` is the latest today and `032` is planned by
-feature 368; re-check at `/sdd-spec`). Table and column names are design outputs.
+Five new tables in the `analysis` schema: `evaluation_runs`, `evaluation_symbols`,
+`strategy_eval_results` (including position state), `strategy_eval_outbox` and `evaluation_parity`
+(DDL in design.md §9). One up and down migration pair, `033` in
+`services/xstockstrat-analysis/migrations/` (`031` is the latest today and `032` is planned by
+feature 368; re-check at `/sdd-spec`).
 
 ## Feature Workflow Notes
 
