@@ -55,7 +55,7 @@ jobs:
             xstockstrat-portfolio:  ['services/xstockstrat-portfolio/**', 'scripts/config-wiring-stored.json']
             xstockstrat-indicators: ['services/xstockstrat-indicators/**']
             xstockstrat-ingest:     ['services/xstockstrat-ingest/**']
-            xstockstrat-analysis:   ['services/xstockstrat-analysis/**', 'services/xstockstrat-indicators/migrations/*_seed_formula_templates.up.sql']
+            xstockstrat-analysis:   ['services/xstockstrat-analysis/**', 'services/xstockstrat-indicators/migrations/*_seed_formula_templates.up.sql', 'scripts/local_pg.py']
             xstockstrat-agent:      ['services/xstockstrat-agent/**', 'services/xstockstrat-analysis/app/handlers/servicer.py', 'services/xstockstrat-trading/internal/service/trading.go', 'services/xstockstrat-ingest/app/handlers/servicer.py', 'services/xstockstrat-ingest/tests/fixtures/self_serve_denial.json', 'docs/runbooks/mcp-tools.md', 'services/xstockstrat-ingest/app/peer_identity.py', 'services/xstockstrat-indicators/app/peer_identity.py', 'scripts/testdata/oidc-issuer-vectors.json']
             xstockstrat-config:     ['services/xstockstrat-config/**', 'scripts/config-heal/mcp-credential-orphan-sweep*.sql']
             xstockstrat-ledger:     ['services/xstockstrat-ledger/**']
@@ -507,7 +507,7 @@ jobs:
         if: matrix.service == 'xstockstrat-indicators'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libseccomp2
 
-      # The analysis real_pg tests start a throwaway PostgreSQL from local binaries (tests/conftest.py
+      # The analysis real_pg tests start a throwaway PostgreSQL from local binaries (scripts/local_pg.py
       # local_pg) and fail rather than skip under CI, so the binaries must be present.
       - name: install postgresql (analysis real_pg tests)
         if: matrix.service == 'xstockstrat-analysis'

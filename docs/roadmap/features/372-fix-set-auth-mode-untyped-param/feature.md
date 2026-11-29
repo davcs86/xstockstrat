@@ -20,6 +20,7 @@
 | 2026-11-29 | `implementation-ready` → `implementation-ready` | /sdd-spec | Re-spec (owner, impl-spec gate): Step 2 Verification states no coverage threshold for `scripts/`; still 3 steps |
 | 2026-11-29 | `implementation-ready` → `implementation-ready` | /sdd-spec | Re-spec (owner, impl-spec re-review gate): Step 3 grep defect, Step 2 skip reason, Step 1 cases 5/6 off pytest summary text, exact @AC-1 Outline Gherkin; still 3 steps |
 | 2026-11-29 | `implementation-ready` → `implementation-ready` | /sdd-spec | Re-spec 3 (narrow, final re-review): Step 1 stale-pointer grep now catches the backticked `CLAUDE.md:340` pointer, Step 2 acceptance check counts each Examples row, D-25 cited by ID; still 3 steps |
+| 2026-11-29 | `implementation-ready` → `in-progress` | /sdd-execute | Step 1 done (sequential mode) |
 
 ---
 

@@ -150,3 +150,14 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
   - (2) Step 2 Verification 5: replaced the single alternation grep with anchored counts. Measured on a scratch copy holding the exact Instruction 5 Gherkin: `^  Scenario Outline: ` 1, `^    Examples:$` 1, `^      | ` 3, each table line (header, staging row, production row) 1, `@AC-1 ` 1, `<env>` 3, `<other>` 1, `^  @AC-2 @FR-3 @regression$` 1. On the current file the first three counts are 0. The old grep matched only the `| production | staging |` row.
   - (3) D-25 is cited by ID: in Step 1 Instruction 1's decision list and in the cases 5/6 rationale. The rationale says D-25 supersedes D-16's assertion mechanism for D-16 case 4 only (this spec's cases 5 and 6).
 - No code anchor moved: since the last spec, only this feature's SDD docs changed.
+
+## Session 2026-11-29 — sdd-execute (sequential)
+
+- Mode entry: owner agreed to SEQUENTIAL; up-front plan confirmed (steps 1–3, backend surface, feature-end checkpoint).
+- Owner decision: the "never start a database to verify a step" rail is interpreted to allow the real_pg tests' own ephemeral `local_pg` cluster (initdb/pg_ctl on a /tmp Unix socket, torn down at session end; no container, no migrate apply) — see Deviation Log.
+- Re-spec gate: evidence re-checked on `4eea7ee` (contains origin/main-dev@a030795); no re-spec.
+
+### Step 1 — test: move `local_pg` into the shared module `scripts/local_pg.py` [done]
+- `local_pg` + helpers moved into `scripts/local_pg.py` (`_pg_bin_dir` → `pg_bin_dir`), registered by both conftests by path; six orphaned analysis imports dropped; pointers, script-tooling carve-out and analysis paths-filter updated. RED: `test_local_pg.py` collection `FileNotFoundError` (exit 2). GREEN: `6 passed`; scripts `549 passed`; analysis `-m real_pg` `91 passed, 2071 deselected` before and after; analysis full `2162 passed`, 92.28%; ruff clean both; stale-pointer greps empty; ci.yml parses.
+- Files modified: `scripts/tests/test_local_pg.py`, `scripts/local_pg.py`, `scripts/tests/conftest.py`, `services/xstockstrat-analysis/tests/conftest.py`, `services/xstockstrat-analysis/pyproject.toml`, `services/xstockstrat-analysis/CLAUDE.md`, `docs/patterns/script-tooling.md`, `.github/workflows/ci.yml`
+- Deviations: Deviation 1 (ephemeral local_pg, owner-approved), Deviation 2 (`check=False` for scripts ruff PLW1510)

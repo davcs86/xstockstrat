@@ -1,6 +1,6 @@
 # Implementation Spec: fix-set-auth-mode-untyped-param
 
-**Status**: `pending`
+**Status**: `in-progress`
 **Created**: 2026-11-29
 **Feature**: `docs/roadmap/features/372-fix-set-auth-mode-untyped-param/feature.md`
 **Total Steps**: 3
@@ -74,7 +74,7 @@ updated and 1 notification sent" is the statement's `(1, 1)` / `(0, 1)` tuple, n
 
 ### Step 1 — test: move `local_pg` into the shared module `scripts/local_pg.py`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `scripts/` (test harness) and `xstockstrat-analysis` (test conftest only, no behaviour change)
 **Files**:
 - `scripts/tests/test_local_pg.py` — create
@@ -493,3 +493,13 @@ the GREEN is `3 passed` after the cast and the marker removal.
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### Deviation 1 — ephemeral local_pg cluster used for verification (all steps)
+- **Spec said**: Verification runs the `real_pg` tests (analysis parity, Steps 2–3 RED/GREEN).
+- **Rail**: sdd-execute HARD CONSTRAINT "never start a database or other long-running service container to verify a step".
+- **Disposition**: owner-approved interpretation (2026-11-29, sequential-mode entry): the tests' own `local_pg` fixture (initdb/pg_ctl on a /tmp Unix socket, torn down at session end; no container, no `migrate` apply, no shared DB) is allowed; the rail's target (a postgres container / live migration apply) is not used.
+
+### Deviation 2 — Step 1: explicit `check=False` on two `subprocess.run` calls
+- **Spec said**: move `conftest.py:416-503` unchanged except the docstring, imports, rename and `ruff format`.
+- **Actual**: the scripts ruff profile enables PLW1510 (analysis's does not), so the moved teardown `pg_ctl … stop` call in `scripts/local_pg.py` and the subprocess run in `tests/test_local_pg.py` gained `check=False`.
+- **Disposition**: in scope (lint fix on the step's own new lines); behaviour identical (`check=False` is the default).
