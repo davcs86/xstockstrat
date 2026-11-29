@@ -1172,11 +1172,16 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest tests/test_telemet
      `None` meaning every user in `users`; any other user gets `snapshotted` false and
      `failed_source = 'held'` (the table CHECK); every user row's `symbol_count` is the number of
      its universe rows. `universe`: `(user, symbol, held)` tuples. `bars`: the symbols that get a
-     `symbol_bar` row for `session` (`close` 100.0, `created_at` = `session` 22:00:00 UTC). `done`
+     `symbol_bar` row for `session` (`open = high = low = close = 100.0`, `volume = 1000`, `run_id =
+     'data_stage:<session>#1'`, `created_at` = `session` 22:00:00 UTC; the table CHECK keeps the
+     five values all set or all NULL). `done`
      and `stage_pass_age_s` describe the 368 data-stage run: `pass_created_at = now() -
      stage_pass_age_s` and, when `done` is true, `done_at` is the same instant (so
-     `stage_pass_age_s=8*86400` is "done 8 days ago"), else NULL; its `closed_at` lies between its
-     `day_start` and `day_end`. Unless `eval_pass` is None it
+     `stage_pass_age_s=8*86400` is "done 8 days ago"), else NULL; its other NOT NULL columns are `day_start = session 05:00:00 UTC`, `day_end = session
+     + 1 day 04:59:59 UTC` (the New York day in EST; it contains the 05:00Z bars of `daily_bars`),
+     `closed_at = session 21:00:00 UTC` (the CHECK needs `day_start < closed_at < day_end`),
+     `delay_minutes = 30` (CHECK 5..360) and `pass = 1` (CHECK 1..4). `eval_closed=True` requires
+     `eval_done_age_s` (the CHECK `closed_at IS NULL OR done_at IS NOT NULL`). Unless `eval_pass` is None it
      inserts the `analysis.evaluation_runs` row `(session, eval_pass, now() - eval_pass_age_s)`;
      when `eval_done_age_s` is not None the row also gets `done_at = now() - eval_done_age_s` and
      `unevaluated = 0` (the table's CHECK ties the two), and with `eval_closed` also `closed_at =

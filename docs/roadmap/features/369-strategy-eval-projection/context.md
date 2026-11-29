@@ -367,3 +367,17 @@ _(Time from the system clock; the earlier entries of this date carry later label
   `seed_marker` in `tests/conftest.py` (C-13), cited by Steps 21, 25, 29, 33, 35; Step 23 states
   how a pass is seeded, the yield case and the done-update; Step 22 says where
   `symbols{complete}` is recorded.
+
+## Session 2026-11-29T19:30Z — impl-spec review loop, round 6 (advisory) — loop closed
+
+- Round 6 checked the fixtures against the table definitions of both features and swept the whole
+  file: 0 failures, no Floor breach, one finding — `seed_session` left NOT NULL columns of the 368
+  run row and the bar record unspecified. Applied — [x]. With that edit the reviewer's verdict is
+  "ZERO fixable findings".
+- Loop result over six rounds: every finding a spec edit can fix is applied. Still open, all
+  environmental and carried into execution:
+  - the Steps 5+6+7 unit needs `pnpm install` and a stored-set route (a database or a CI
+    artifact); `buf` must be available for Steps 1-2 — [ ] unaddressed (environment at execute)
+  - feature 368's code is not on `main-dev`; its symbols are re-grounded at execute — [ ] unaddressed
+  - the sandbox start-up figures for both hosts are recorded before the integration PR merges
+    (launch gate, O-1) — [ ] unaddressed
