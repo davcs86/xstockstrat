@@ -357,3 +357,13 @@ _(Time from the system clock; the earlier entries of this date carry later label
     needs no bar record, so a symbol with no bar stays PENDING until the run is done (test added);
   - the projection branch in `EvaluateReadiness` takes its own request time, and in
     `GetWatchlistReadiness` sits after the existing `now` assignment.
+
+## Session 2026-11-29T19:00Z — impl-spec review loop, round 5 (advisory) and fixes
+
+- Round 5: 0 failures, no Floor breach; the round-4 read-path fixes were confirmed. Five findings,
+  all in test seeding, all applied — [x]: `seed_session` now defines its arguments, the data-stage
+  run's `done_at` and the bar record's `created_at`; `seed_strategy`'s default `created_at` is a
+  day old (the closing rule needs `created_at ≤ done_at`); new shared fixtures `seed_result` and
+  `seed_marker` in `tests/conftest.py` (C-13), cited by Steps 21, 25, 29, 33, 35; Step 23 states
+  how a pass is seeded, the yield case and the done-update; Step 22 says where
+  `symbols{complete}` is recorded.
