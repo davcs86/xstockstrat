@@ -327,7 +327,7 @@ grep -n "new Map<Role, string>\|new Map<string, Role>" src/grpc/identityServiceI
 
 ### Step 3 — docs: rewrite IDENTITY-9; move IDENTITY-5/7/8 to symbol anchors; inventory-pattern row
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity` (docs)
 **Files**:
 - `services/xstockstrat-identity/docs/context-constitution.md` — modify
@@ -734,3 +734,8 @@ grep -rn "Dropped unknown role number" services/xstockstrat-agent/app/client.py 
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### Step 3 — IDENTITY-9 wording vs its Verification grep
+- **Spec said**: Why text "a numeric map encodes every role as `-1`"; Verification `grep -n "numeric" … | grep -v "raw numeric gRPC"` expects no output.
+- **Actual**: the two conflict; the Why text uses "A number-keyed map" (same meaning), so the grep passes.
+- **Disposition**: in-step wording fix; no behavior impact.

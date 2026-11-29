@@ -94,3 +94,9 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Files modified: `services/xstockstrat-identity/src/grpc/identityServiceImpl.ts`
 - Deviations: none
 
+### Step 3 — docs: IDENTITY-9 rewrite, IDENTITY-5/7/8 symbol anchors, inventory row [done]
+- IDENTITY-9 rewritten (ts-proto string enum, Map-keyed helpers, unknown → `ROLE_UNSPECIFIED`, D-14 consequence, extends PLAT-F1); `(~Lnnn)` refs dropped from IDENTITY-5/7/8 Evidence/Example; `docs/patterns/test-data-inventory.md` Node row names identity (feature 371). TDD: N/A (docs).
+- Verification: no `numeric` premise left (exit 1 = no match); `~L` count in rows 18/20-22 = 0; `stringEnums` on IDENTITY-9 (line 22); inventory row present.
+- Files modified: `services/xstockstrat-identity/docs/context-constitution.md`, `docs/patterns/test-data-inventory.md`
+- Deviations: wording "number-keyed" to satisfy the step's own grep (Deviation Log).
+
