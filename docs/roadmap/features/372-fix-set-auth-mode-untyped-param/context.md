@@ -53,3 +53,4 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 
 - Orchestrator measurements (scratch cluster, not repo): config up-files 000–061 apply cleanly on bare PG16 initdb; buggy SQL → IndeterminateDatatype $4; cast → (1, 1) + payload {namespace, key, environment, user_id}; missing row → (0, 1); local_pg cluster is SQL_ASCII so psycopg returns bytes (UTF8 per-test DB fixes it).
 - debate.md written: D-1..D-8 settled, R-1..R-5 locked, O-1/O-2 closed, O-3..O-8 open (O-3, O-4 need owner).
+- Round 1 gate (owner): run round 2; O-3 → carve-out in script-tooling.md + pyproject comment + a dedicated `scripts/tests/test_local_pg.py` (D-9); O-4 → add config `*.up.sql` to the `scripts` paths-filter (D-10).

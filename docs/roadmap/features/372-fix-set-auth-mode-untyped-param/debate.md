@@ -8,7 +8,7 @@
 
 | Round | Date | Run by | +D | +R | O closed | +O | Petitions | Progress |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 2026-11-29 | /sdd-design | 8 | 5 | 2 | 8 | 0 | yes |
+| 1 | 2026-11-29 | /sdd-design | 10 | 5 | 4 | 8 | 0 | yes |
 
 ## Settled Decisions
 
@@ -23,6 +23,8 @@
 | D-6 | 1 | The test executes `mu.SET_AUTH_MODE_SQL` (via `load_script("manage-users.py")`) through psycopg default server-side binding and commits, mirroring `set_auth_mode`; a second autocommit connection `LISTEN config_changed` before execution and reads `notifies(timeout=…)`; AC-2 deletes the staging row first. | `scripts/manage-users.py:516-520,590-593`; psycopg 3.3.8 locked (`scripts/uv.lock:159-160`) | settled |
 | D-7 | 1 | RED proof: step 2 lands the test as `xfail(strict=True, raises=psycopg.errors.IndeterminateDatatype)`; step 3 lands the cast and removes the marker; a fixture ERROR / other exception / pass fails the run. | P-06, C-15 | settled |
 | D-8 | 1 | CI/docs: insert `install postgresql (scripts real_pg tests)` (copy of `ci.yml:512-514`, no `if`) before the `scripts-python` pytest step without editing existing step lines; add `'scripts/local_pg.py'` to the `xstockstrat-analysis` paths-filter; register `real_pg` marker in `scripts/pyproject.toml`; repoint analysis `pyproject.toml:34`, `ci.yml:510-511`, analysis `CLAUDE.md:339-340` to `scripts/local_pg.py`. | `ci.yml:58,510-514,912-945`; insights.md:4064; fails.md:3302 | settled |
+| D-9 | 1 | Owner (gate, round 1): add a carve-out line to `docs/patterns/script-tooling.md` naming `local_pg.py` a shared pytest fixture module (not a tool), fix the `scripts/pyproject.toml:9` comment, AND add a dedicated `scripts/tests/test_local_pg.py` so rule 2 holds literally. | owner answer, context.md 2026-11-29 | settled |
+| D-10 | 1 | Owner (gate, round 1): add `'services/xstockstrat-config/migrations/*.up.sql'` to the `scripts` paths-filter. | owner answer; insights.md:4066 | settled |
 
 ## Rejected Alternatives (locked)
 
@@ -42,8 +44,8 @@
 |---|---|---|---|---|
 | O-1 | 1 | SQL_ASCII cluster: str asserts fail on bytes, so AC-1 fails for the wrong reason and step 2's xfail check can't be met (P-06/C-15) | yes | closed @ round 1 (D-4) |
 | O-2 | 1 | `from local_pg import …` after `sys.path.insert` turns `ruff check` red (F-05 precondition, fails.md:3433) | yes | closed @ round 1 (D-3, R-2) |
-| O-3 | 1 | `scripts/local_pg.py` conflicts with `docs/patterns/script-tooling.md:12-16` rules 1 (stdlib-only standalone tool) and 2 (own `tests/test_<name>.py`); needs a carve-out line in that doc and the `scripts/pyproject.toml:9` comment updated (P-03) | no | open — owner |
-| O-4 | 1 | `scripts` paths-filter (`ci.yml:68-87`) does not cover `services/xstockstrat-config/migrations/*.up.sql`, which the test reads; insights.md:4066 says the same PR extends it | no | open — owner |
+| O-3 | 1 | `scripts/local_pg.py` conflicts with `docs/patterns/script-tooling.md:12-16` rules 1 (stdlib-only standalone tool) and 2 (own `tests/test_<name>.py`); needs a carve-out line in that doc and the `scripts/pyproject.toml:9` comment updated (P-03) | no | closed @ round 1 (owner gate: D-9) |
+| O-4 | 1 | `scripts` paths-filter (`ci.yml:68-87`) does not cover `services/xstockstrat-config/migrations/*.up.sql`, which the test reads; insights.md:4066 says the same PR extends it | no | closed @ round 1 (owner gate: D-10) |
 | O-5 | 1 | "Exactly one notification" is not proven by `notifies(stop_after=1)`; drain without `stop_after` and assert `len == 1`, or drop the claim | no | open |
 | O-6 | 1 | The EXTEND rule names `staging|production` but AC-1 tests only staging; parametrize over both environments (C-16) | no | open |
 | O-7 | 1 | Function-scoped DB re-applies ~62 migrations per test; migrate once into a template DB and `CREATE DATABASE … TEMPLATE` per test (C-18 performance) | no | open |
