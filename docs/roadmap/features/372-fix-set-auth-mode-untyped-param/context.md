@@ -74,3 +74,22 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Open Threads: non-C/non-UTF-8 developer locale would surface as a fixture ERROR (note at step 2); revisit per-test replay if scripts real_pg tests exceed ~10.
 - Ledger: insights.md entry (UTF8 test DB on the SQL_ASCII cluster, sentinel NOTIFY, strict xfail + fixture skip).
 - Status: spec-ready → design-approved.
+
+## Session 2026-11-29 — sdd-spec
+
+- Tree: feature/fix-set-auth-mode-untyped-param@9aabebb ≡ origin/feature/fix-set-auth-mode-untyped-param (contains origin/main-dev).
+- Generated implementation-spec.md with 3 steps (design.md § Steps, D-18/D-19). Status → implementation-ready.
+  1. test: move `local_pg` → `scripts/local_pg.py` (+ `test_local_pg.py`, both conftest registrations, pointers, script-tooling carve-out, analysis paths-filter).
+  2. test: `test_manage_users_real_pg.py` as strict xfail (`3 xfailed`) + `real_pg` marker and pyproject comment, CI Postgres install in `scripts-python`, config up-files in the `scripts` filter, ci-overview row, `@AC-1` Outline.
+  3. service: `'environment', %s::text` + drop the xfail markers (`3 passed`).
+- Key codebase findings:
+  - Recon line anchors still hold at 9aabebb (no code change since recon@4da034a; only SDD docs + insights.md).
+  - Analysis conftest outside `:416-503` uses none of `glob`/`os`/`pwd`/`shutil`/`subprocess`/`tempfile` (grep); `pathlib` stays (`:28`, `:506`); no outside caller of `_pg_bin_dir`/`_pg_version_key`/`_PG_HOMEBREW_GLOBS`.
+  - Baselines measured (root, PG16): scripts `543 passed`, ruff clean; analysis `-m real_pg` `91 passed, 2071 deselected` (with and without `CI=true`); analysis full `2162 passed`, coverage 92.28%, ruff clean.
+- Spec-time choices (assumptions, recorded for /sdd-review):
+  - The `scripts/pyproject.toml` `real_pg` marker and `:9` comment land in Step 2 (their first consumer), not Step 1; design.md assigned them to no step.
+  - The analysis registration is a plain assignment (`local_pg = _local_pg_mod.local_pg`), so no `# noqa: F401` is needed (recon's noqa note applied to an import form, R-2).
+  - Case 3 replaces the module's `glob` binding with `SimpleNamespace(glob=fake)` (D-19 A2, "not stdlib").
+  - `pg_bin_dir` reaches the regression test as `load_script("local_pg.py").pg_bin_dir` (D-21's import list has no direct local_pg import).
+  - Reviewers: the registry has no `scripts/` owner row. Steps use the `xstockstrat-analysis` owner (Step 1 harness), the `xstockstrat-config` owner (Steps 2-3, `config_changed` payload) and Platform Lead (CI), following the config-owner precedent of earlier scripts specs.
+- Not in scope, noted only: `docs/repo-surveyor/debt-radar-findings.md:417` still cites analysis `tests/conftest.py` `local_pg` as a historical finding. It is left unchanged (touch only what the task requires).

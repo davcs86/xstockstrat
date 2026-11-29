@@ -16,6 +16,7 @@
 | 2026-11-29 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report |
 | 2026-11-29 | `draft` → `spec-ready` | /sdd-review | Product spec approved (0 warnings, after 4 rounds) |
 | 2026-11-29 | `spec-ready` → `design-approved` | /sdd-design | Design debated (3 rounds, full) and approved; recon.md + debate.md + design.md written |
+| 2026-11-29 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 3 steps |
 
 ---
 
@@ -26,7 +27,7 @@
 - [Debate Register](debate.md) — settled decisions, rejected alternatives, objections
 - [Design](design.md) — approved approach
 - [Acceptance Scenarios](acceptance.feature) — regression scenario(s) (`@AC-*`, C-15)
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec fix-set-auth-mode-untyped-param`_
+- [Implementation Spec](implementation-spec.md)
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---
@@ -37,6 +38,18 @@
 the untyped `environment` argument of `json_build_object` in its `pg_notify` payload; the
 break-glass `set-auth-mode local` fails the same way.
 
+## Reviewers
+
+_(Snapshot finalized by /sdd-spec on 2026-11-29 from docs/runbooks/reviewer-registry.md and the
+per-step `**Reviewers**` lines. The registry has no `scripts/` owner row; reviewers follow the services
+whose harness or data the steps touch. Re-run /sdd-spec if the registry changes.)_
+
+| Role | Review Focus |
+|---|---|
+| `xstockstrat-analysis` owner | Backtest reproducibility, strategy scoring determinism, no look-ahead bias (here: the shared `local_pg` real_pg harness its suite runs on) |
+| `xstockstrat-config` owner | Config key naming (`<service>.<category>.<key>`), environment (`production`/`staging`) / global-per-user scoping, secret encryption + redaction, WatchConfig stream stability (here: `config_changed` payload shape) |
+| Platform Lead | Port uniqueness, service registry consistency, inter-service dependency graph correctness (here: CI gate parity — paths-filters, Postgres in `scripts-python`) |
+
 ## Next Action
 
-`/sdd-spec fix-set-auth-mode-untyped-param` — generate implementation spec from the approved design
+`/sdd-review fix-set-auth-mode-untyped-param impl-spec` — validate implementation spec, then `/sdd-execute fix-set-auth-mode-untyped-param`
