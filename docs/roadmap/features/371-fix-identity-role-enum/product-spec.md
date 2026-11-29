@@ -40,6 +40,18 @@ numbers. Unit tests call the impl directly and never cross the codec.
 
 xstockstrat-identity, xstockstrat-agent
 
+## Functional Requirements
+
+- **FR-1** — Identity encodes every stored role (`admin`/`trader`/`viewer`) as its `Role` enum number on the wire (`ResolveExternalIdentity`, `GetUser`/`ListUsers`/`CreateUser`/`SetUserRoles`/`SetUserActive` user views); an unknown stored string encodes as `ROLE_UNSPECIFIED` (0), never `-1`.
+- **FR-2** — Identity persists exactly the roles requested by `CreateUser` and `SetUserRoles` (`ROLE_UNSPECIFIED`/unrecognized are never written; the last-admin guard still refuses demoting the last active admin).
+- **FR-3** — The agent never raises on an unknown role number from `ResolveExternalIdentity`: it drops it (fail closed, scope only narrows) and logs one WARNING per distinct value per process.
+- **FR-4** — The agent's unexpected SSO-authentication error log carries the traceback (class, message, frames) and adds no token or claim value; no code path inside the authentication `try` raises with one. The verdict stays internal error.
+
+## Consumer Surface(s)
+
+- **Agent MCP tools** (`xstockstrat-agent`): every tool call under `auth.mode` `oidc`/`both` with an SSO bearer (via `ResolveExternalIdentity`), plus `manage_user` (create, set_roles), `list_users`, `get_user`. Reached by FR-1..FR-4; agent steps carry FR-3/FR-4; the admin tools get a test-kind contract-pin step (AC-8, owner C-14 decision in context.md).
+- **`/config-ui` users page** (`xstockstrat-ui`, `services/xstockstrat-ui/src/app/config-ui/users/page.tsx`): shows and edits roles through the same RPCs. No UI code change: the config-ui BFF decodes with protobuf-es numeric `Role`, so the server-side fix (FR-1/FR-2) restores it. Reached by a test-kind contract-pin step (AC-7, owner C-14 decision in context.md); verified on staging by the owner.
+
 ## Fix Scope
 
 - [x] No proto changes anticipated (`stringEnums` stays; identity adapts to it)

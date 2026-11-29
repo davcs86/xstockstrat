@@ -14,6 +14,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-11-29 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `2026-11-29-identity-role-enum-stringenums-mismatch-defect.md` |
+| 2026-11-29 | `draft` → `design-approved` | /sdd-design | Design debated (4 rounds, full) and approved; recon.md + debate.md + design.md written |
 
 ---
 
@@ -21,6 +22,9 @@
 
 - [Product Spec](product-spec.md) — bug description and fix scope
 - [Acceptance Scenarios](acceptance.feature) — regression scenario(s) (`@AC-*`, C-15)
+- [Recon](recon.md) — codebase dossier
+- [Debate Register](debate.md) — D-1..D-26, R-1..R-9
+- [Design](design.md) — approved architecture
 - [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec fix-identity-role-enum`_
 - [Context Log](context.md) — session history, decisions, deviations
 
@@ -35,4 +39,4 @@ homelab SSO P2 staging cutover.
 
 ## Next Action
 
-`/sdd-design fix-identity-role-enum` — recommended design depth **full** from triage; see context.md
+`/sdd-spec fix-identity-role-enum` — generate implementation spec from the approved design

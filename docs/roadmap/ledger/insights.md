@@ -4888,3 +4888,9 @@ reusing.
 - **Pattern**: A function-scoped async fixture that replaces the running loop's `time` with a virtual clock and exposes `await advance(seconds)`, which fires each due `loop._scheduled` timer in order, makes `call_later` timers, `asyncio.timeout`, `wait_for` and `asyncio.sleep` deterministic without a custom event loop; pair it with an in-memory repository on the same clock and inject that clock as the code's `monotonic`.
 - **Evidence**: `services/xstockstrat-analysis/tests/conftest.py` (`VirtualTime`, `virtual_time`, `FakeJobRepo`); `tests/test_job_graph_worker.py` runs 70+ virtual seconds of lease takeover, a 300 s give-up and the lane invariants in under 0.2 s.
 - **Rule it implies**: For timer-driven asyncio code, inject `monotonic` and test on a virtual clock instead of sleeping; mutation-check such tests (break the guard, see red) because a fast green run proves nothing by itself.
+
+### 2026-11-29 — fix-identity-role-enum — design
+- **Pattern**: A cross-language proto golden (Python `identity_pb2` → ts-proto / protobuf-es) is byte-identical only when every repeated field is non-empty and Timestamps are whole seconds: ts-proto always writes an empty packed field (`1a 00`) while Python omits it, and both omit zero `seconds`/`nanos`.
+- **Evidence**: `docs/roadmap/features/371-fix-identity-role-enum/debate.md` D-22; `packages/proto/gen/ts/identity/v1/identity.ts:2789-2793,5200-5204`.
+- **Rule it implies**: Build shared wire goldens from an independent encoder with no empty repeated fields, and record the encoder command next to the hex.
+
