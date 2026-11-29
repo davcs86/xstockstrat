@@ -149,3 +149,9 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Status: in-progress → code-completed (10/10 steps).
 - Review warnings: Step 1 file count (cohesive §C unit, not split — accepted); Step 5 private `_log_once` (D-11 trade-off — accepted); green-from-start pins Steps 4/8/9 executed with recorded output → [x].
 
+
+## Session 2026-11-29 — sdd-execute integration (sequential)
+
+- Merge-order gate: no entry for 371 → proceed.
+- C-16 promotion (owner confirmed): `services/xstockstrat-identity/acceptance/fix-identity-role-enum.feature` (AC-1..AC-4), `services/xstockstrat-agent/acceptance/fix-identity-role-enum.feature` (AC-5, AC-6, AC-8), `services/xstockstrat-ui/acceptance/fix-identity-role-enum.feature` (AC-7), each tagged `@feature-371`; `@feature-043` suites untouched (no duplicate behaviour).
+- Defect report sidecar stays `triaged` (`ref: feature:371-fix-identity-role-enum`); `/sdd-archiver` derives resolution at launch.
