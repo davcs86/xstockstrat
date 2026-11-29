@@ -592,7 +592,7 @@ grep -n "log.exception(\"Unexpected error authenticating an SSO token" app/sso_a
 
 ### Step 8 — test: agent admin tools pinned to identity's wire encoding (`get_user` / `list_users` / `set_user_roles`)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/tests/test_client.py` — modify

@@ -1942,3 +1942,34 @@ async def test_resolve_external_identity_drops_unknown_role_numbers(caplog, wire
     ]
     assert [r.role for r in warns] == unknown
     assert "sso-subject-1" not in caplog.text and "https://auth.example.test" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_admin_tools_read_identity_wire_roles():
+    """@AC-8: get_user and list_users project identity's encoded {trader,viewer}."""
+    from gen.identity.v1 import identity_pb2  # type: ignore
+
+    raw = bytes.fromhex(ROLE_WIRE["get_user_response"]["hex"])
+    mock_stub = MagicMock()
+    mock_stub.GetUser = AsyncMock(return_value=identity_pb2.GetUserResponse.FromString(raw))
+    mock_stub.ListUsers = AsyncMock(return_value=identity_pb2.ListUsersResponse.FromString(raw))
+    grpc_patch, stub_patch = _identity_stub_cm(mock_stub)
+    with grpc_patch as mock_grpc, stub_patch:
+        mock_grpc.secure_channel.return_value = _channel_cm()
+        assert (await client.get_user("u1"))["roles"] == ["trader", "viewer"]
+        assert (await client.list_users())[0]["roles"] == ["trader", "viewer"]
+
+
+@pytest.mark.asyncio
+async def test_manage_user_set_roles_encodes_identity_wire_bytes():
+    """@AC-8: set_user_roles sends the bytes identity stores as {trader,viewer}."""
+    from gen.identity.v1 import identity_pb2  # type: ignore
+
+    golden = ROLE_WIRE["set_user_roles_request"]
+    mock_stub = MagicMock()
+    mock_stub.SetUserRoles = AsyncMock(return_value=identity_pb2.SetUserRolesResponse())
+    grpc_patch, stub_patch = _identity_stub_cm(mock_stub)
+    with grpc_patch as mock_grpc, stub_patch:
+        mock_grpc.secure_channel.return_value = _channel_cm()
+        await client.set_user_roles(golden["user_id"], ["trader", "viewer"])
+    assert mock_stub.SetUserRoles.call_args.args[0].SerializeToString().hex() == golden["hex"]

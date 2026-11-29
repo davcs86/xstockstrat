@@ -125,3 +125,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Files modified: `services/xstockstrat-agent/app/sso_auth.py`
 - Deviations: none
 
+### Step 8 — test: agent admin tools pinned to identity's wire encoding [done]
+- `tests/test_client.py`: `test_admin_tools_read_identity_wire_roles` (`get_user`/`list_users` over the `get_user_response` golden → `["trader","viewer"]`) and `test_manage_user_set_roles_encodes_identity_wire_bytes` (request bytes == `0a02753112020203`).
+- TDD: `N/A-escape (contract pin; RED is Step 1's serializer assertion against the same golden)`. Both cases PASSED and executed. Supplementary mutation (not committed): the `bec844e` identity GetUser bytes (`…1a14ffff…`) project roles `[]` through `_project_user` — the silent empty-roles bug the admin tools had.
+- Green: `pytest --cov=app --cov-fail-under=40` exit=0, 1043 passed, 90.04 %; ruff check/format clean (own-line E501 docstring shortened).
+- Files modified: `services/xstockstrat-agent/tests/test_client.py`
+- Deviations: none
+
