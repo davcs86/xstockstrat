@@ -358,7 +358,8 @@ exception: a pass, a fixture ERROR or any other exception fails the run (D-7).
    Expect `3 skipped` with reason `local_pg: …`. Open risk: on a developer host whose initdb locale
    is neither C nor UTF-8, `ENCODING 'UTF8'` is rejected and shows as a fixture ERROR, never a
    silent pass. That is acceptable, and no code change is made for it.
-3. Full scripts suite and lint:
+3. Full scripts suite and lint, with no coverage threshold for `scripts/` (ci-overview `scripts-python`
+   row: —; this step leaves that column unchanged):
    `cd scripts && CI=true uv run --extra dev pytest -q -p no:cacheprovider && uv run --extra dev ruff check . && uv run --extra dev ruff format --check .`.
    Expect `549 passed, 3 xfailed`, ruff clean and the format check clean. `uv lock --check` exits 0.
 4. CI file is additive only: before committing, `git diff --numstat HEAD -- .github/workflows/ci.yml`

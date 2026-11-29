@@ -104,3 +104,12 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Overlap findings: WARN only (rebase-only) — `ci.yml` shared with 324 (node-test job), 357 (`:1065`), 330 (read-only); `docs/patterns/ci-overview.md` row `:22` adjacent to 324's row `:25` (likely textual conflict); analysis `CLAUDE.md` shared with 330 (`:281`) and 322 (lines unverified). No migration/proto/config collision; no merge-order row needed.
 
 - Owner (impl-spec gate, 2026-11-29): re-spec to add the explicit "no coverage threshold for `scripts/`" statement to Step 2 Verification and re-review; waive the Step 1 file count; execute in **sequential** mode with essential checkpoints only (one commit per step on `feature/fix-set-auth-mode-untyped-param`, single integration PR to `main-dev`).
+
+## Session 2026-11-29 — sdd-spec (re-spec)
+
+- Tree: feature/fix-set-auth-mode-untyped-param@acb9c41 ≡ origin/feature/fix-set-auth-mode-untyped-param (contains origin/main-dev@a030795).
+- Re-spec per the owner's impl-spec gate decision: Step 2 Verification 3 now says "no coverage threshold for `scripts/` (ci-overview `scripts-python` row: —; this step leaves that column unchanged)", matching Step 3's wording. Nothing else changed: still 3 steps. Status stays implementation-ready.
+- Key codebase findings:
+  - `docs/patterns/ci-overview.md:22`: the `scripts-python` row's coverage column is `—` (evidence for the statement).
+  - `git diff --stat 9aabebb acb9c41` touches only this feature's SDD docs, so every code anchor in the spec still holds.
+- Noted only, not changed: Step 1 Verification 3 also runs the full scripts suite without the explicit no-threshold statement. The review did not flag it and the owner scoped the re-spec to Step 2.
