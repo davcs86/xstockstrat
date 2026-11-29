@@ -16,3 +16,29 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Development branch: feature/fix-set-auth-mode-untyped-param
 - Owner decisions (chat, 2026-11-29): Track C; real-DB fixture = `local_pg` ported into a shared importable module used by both the analysis and scripts suites (2b); schema = real config migration up-files fed to `psql` (3b); slug overridden to `fix-set-auth-mode-untyped-param`
 - Found during the homelab SSO P2 staging cutover
+
+## Session 2026-11-29 — sdd-review product-spec (round 1: FAIL)
+
+- Owner decisions (chat): run the product-spec review loop until every warning is addressed; shared fixture lives in a plain module `scripts/local_pg.py`, imported by `scripts/tests/conftest.py` and by `services/xstockstrat-analysis/tests/conftest.py` by file path (no packaging, no lock changes).
+- A1b: none of the 23 demoted features is a re-attempt (closest, 280-third-party-sso-oidc, is the SSO capability, not this binding defect).
+- Blockers fixed: added FR-1..FR-3 (C-15), `@FR-N` tags on @AC-1/@AC-2 (C-15), `## Consumer Surface(s)` = None (C-14).
+- Warnings fixed: operator persona named; concrete Out of Scope; test mechanics moved out of the product spec (kept here: real-PG `local_pg` fixture, schema from real config migration up-files via `psql`).
+- Overlap (WARN only, no FAIL): 324-fix-ci-enforcement-gaps anchors `scripts/tests/test_manage_users.py` line numbers and the `scripts-python` job steps — put the new test in a new file and only append a step to the job; 330-fix-live-enrich-ttl-seed imports `snapshot_watcher` from analysis `tests/conftest.py` — leave it intact; 345-authelia-sso authored `SET_AUTH_MODE_SQL` and is already on main-dev.
+
+## Session 2026-11-29 — sdd-review product-spec (round 2: PASS WITH WARNINGS)
+
+- W1 fixed: Affected Services names `xstockstrat-analysis` (test conftest only).
+- W2 fixed: @AC-1's notify step asserts namespace "identity", key "auth.mode" and environment "staging" (full FR-2).
+
+## Session 2026-11-29 — sdd-review product-spec (round 3: PASS WITH WARNINGS)
+
+- W1 fixed: Affected Services reduced to "no service behaviour change; scripts + test/CI scaffolding".
+- W2 fixed: scenarios phrased at the operator level; the `(1, 1)` / `(0, 1)` statement tuple stays the test-level assertion for `/sdd-spec`.
+
+## Session 2026-11-29 — sdd-review product-spec (round 4: PASS)
+
+- Product spec approved. Status: draft → spec-ready.
+- Warnings: none (round 4 raised NOTEs only: the "reports N rows updated / 1 notification sent" outcome binds to the statement's `(1, 1)` / `(0, 1)` tuple, not CLI stdout — `/sdd-spec` must test the tuple).
+- Overlap findings: WARN only — 324 (test_manage_users.py line anchors, scripts-python job steps), 330 (`snapshot_watcher` in analysis conftest), 345 (authored SET_AUTH_MODE_SQL, on main-dev). No merge-order row written.
+- Recommended design depth: quick (review rubric never yields skip; one script, no proto/DB/config, but it touches the analysis conftest and CI job). Triage's Track C recommendation was skip.
+- Tree: feature/fix-set-auth-mode-untyped-param@733d766 contains origin/main-dev@a030795

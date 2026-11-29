@@ -9,10 +9,11 @@
 
 ## Problem Statement
 
-Observed: `uv run scripts/manage-users.py set-auth-mode <local|both|oidc> --environment <production|staging> --reason "…"`
-raises `psycopg.errors.IndeterminateDatatype: could not determine data type of parameter $4` against a
-real PostgreSQL and writes nothing. The documented break-glass/rollback (`set-auth-mode local`,
-`docs/runbooks/authelia-sso-cutover.md` § 6) runs the same statement and fails too.
+The platform operator running `uv run scripts/manage-users.py set-auth-mode <local|both|oidc> --environment <production|staging> --reason "…"`
+against a real PostgreSQL gets `psycopg.errors.IndeterminateDatatype: could not determine data type of parameter $4`,
+and nothing is written. The documented break-glass and rollback (`set-auth-mode local`,
+`docs/runbooks/authelia-sso-cutover.md` § 6) runs the same statement and fails the same way, so the
+operator has no supported way to change or restore a deployment's `identity/auth.mode`.
 
 Expected: the target environment's `identity/auth.mode` row is updated, the other environment's row
 is unchanged, and a `config_changed` notify carrying the environment is issued. Found during the
@@ -30,9 +31,25 @@ psycopg 3 binds parameters server-side without a type; `json_build_object` is `V
 `$4` (the `environment` value in the notify payload, `SET_AUTH_MODE_SQL`) has no inferable type.
 `$1`–`$3` are typed by the `UPDATE`. Verified fix on the homelab staging database: `%s::text`.
 
+## Functional Requirements
+
+- **FR-1**: `set-auth-mode <value> --environment <env>` executed against a real PostgreSQL updates the
+  global (`user_id IS NULL`) `identity/auth.mode` row of `<env>` to `<value>` and leaves the other
+  environment's row unchanged.
+- **FR-2**: the same statement issues one `config_changed` notification whose JSON payload carries
+  `namespace` `identity`, `key` `auth.mode` and `environment` `<env>`.
+- **FR-3**: when `<env>` has no seeded `identity/auth.mode` row, the statement updates nothing,
+  returns `(0, 1)`, and still issues the notification.
+
 ## Affected Services
 
-scripts (`scripts/manage-users.py`, `scripts/tests/`), CI `scripts-python` job.
+No `xstockstrat-*` service behaviour changes; touches `scripts/manage-users.py` and test/CI
+scaffolding (incl. `xstockstrat-analysis` test conftest, no behaviour change; see `context.md`).
+
+## Consumer Surface(s)
+
+None — internal/platform-only: the operator CLI script `scripts/manage-users.py`; no UI segment or
+Agent tool is involved (C-14).
 
 ## Fix Scope
 
@@ -44,11 +61,11 @@ scripts (`scripts/manage-users.py`, `scripts/tests/`), CI `scripts-python` job.
 ## Acceptance Criteria
 
 See `acceptance.feature` — the regression scenario(s) that must fail on the buggy behavior and pass
-after the fix (Constitution **C-15**). The regression test runs `SET_AUTH_MODE_SQL` against a real
-PostgreSQL (a `local_pg` fixture, owner decision 2b) whose schema comes from the real config migration
-up-files applied with `psql` (owner decision 3b). Plus: existing tests pass.
+after the fix (Constitution **C-15**). Plus: existing tests pass.
 
 ## Out of Scope
 
-- Refactoring unrelated to the bug
-- Performance improvements unrelated to the fix
+- The command's exit-1 handling when no row was updated for a non-`local` value.
+- Any change to the notify payload's shape or to the `config_changed` channel.
+- Other SQL statements in `scripts/manage-users.py`.
+- `docs/runbooks/authelia-sso-cutover.md` (interface unchanged).

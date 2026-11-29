@@ -14,6 +14,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-11-29 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report |
+| 2026-11-29 | `draft` → `spec-ready` | /sdd-review | Product spec approved (0 warnings, after 4 rounds) |
 
 ---
 
@@ -34,4 +35,4 @@ break-glass `set-auth-mode local` fails the same way.
 
 ## Next Action
 
-`/sdd-spec fix-set-auth-mode-untyped-param` — recommended design depth `skip` from triage; see context.md
+`/sdd-design fix-set-auth-mode-untyped-param quick` — quick design per the review rubric (features never `skip`); Track C triage recommended `skip` → `/sdd-spec fix-set-auth-mode-untyped-param` (owner's choice)
