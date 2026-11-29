@@ -155,3 +155,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Merge-order gate: no entry for 371 → proceed.
 - C-16 promotion (owner confirmed): `services/xstockstrat-identity/acceptance/fix-identity-role-enum.feature` (AC-1..AC-4), `services/xstockstrat-agent/acceptance/fix-identity-role-enum.feature` (AC-5, AC-6, AC-8), `services/xstockstrat-ui/acceptance/fix-identity-role-enum.feature` (AC-7), each tagged `@feature-371`; `@feature-043` suites untouched (no duplicate behaviour).
 - Defect report sidecar stays `triaged` (`ref: feature:371-fix-identity-role-enum`); `/sdd-archiver` derives resolution at launch.
+- Integration PR: https://github.com/davcs86/xstockstrat/pull/1644 (`feature/fix-identity-role-enum` → `main-dev`); CI watch subscribed.
+
+## Session 2026-11-29 — sdd-execute
+**Steps this session**: 1–10 (units 1+2, 4+5, 6+7)
+**Progress**: 10 done / 10 total
+**Stopped at**: all complete — integration PR open
+**Next**: CI watch on PR 1644; owner-run staging acceptance after deploy
