@@ -137,7 +137,7 @@ exist (D-18; O-12). GREEN is `6 passed`.
 1. **RED first.** Create `scripts/tests/test_local_pg.py`. It has a one-line module docstring,
    `lp = load_script("local_pg.py")` (`from conftest import load_script`), and only the imports it uses
    (D-23). Cases 5/6 add `import xml.etree.ElementTree as ET` and use `pytest.ExitCode`. Never bind
-   the module as `local_pg`, because that would shadow the fixture. Write exactly six tests (D-16, D-19, D-20):
+   the module as `local_pg`, because that would shadow the fixture. Write exactly six tests (D-16, D-19, D-20, D-25):
    1. `XSTOCKSTRAT_PG_BIN` wins over a `pg_ctl` on PATH. Make `tmp_path/"path"/"pg_ctl"` executable,
       `monkeypatch.setenv("PATH", <that dir>)` and `setenv("XSTOCKSTRAT_PG_BIN", "/override/bin")`.
       Expect `lp.pg_bin_dir() == "/override/bin"`.
@@ -172,8 +172,9 @@ exist (D-18; O-12). GREEN is `6 passed`.
    that wording belongs to the pinned pytest release. They assert the public `pytest.ExitCode` enum, the
    JUnit XML counts and the fixture's own `local_pg: ` prefix instead. The exact exit codes keep O-10's
    guard: a usage error (4), an interrupted collection (2) or no collected test (5) fails the
-   assertion. This narrows D-16's assertion surface at the owner's impl-spec gate (re-review
-   item (b)), and the fail-vs-skip contract D-16 pins is unchanged (R-7 still holds). The prefix is
+   assertion. This is D-25, the owner-approved change at the impl-spec gate (re-review item (b)). It
+   supersedes D-16's assertion mechanism for D-16 case 4 only (this spec's cases 5 and 6), and the fail-vs-skip contract D-16 pins
+   is unchanged (R-7 still holds). The prefix is
    checked rather than the full reason, since the reason depends on the host. Measured this session
    (root with a `postgres` user, pytest 9.2.0) it was `local_pg: PostgreSQL did not start (…)`, and as
    root without a `postgres` user it would be `local_pg: running as root without a postgres user`.
@@ -235,9 +236,12 @@ exist (D-18; O-12). GREEN is `6 passed`.
 5. Analysis full suite, coverage and lint:
    `cd services/xstockstrat-analysis && CI=true uv run --no-sync pytest --cov=app --cov-fail-under=40 -q -p no:cacheprovider && uv run --no-sync ruff check . && uv run --no-sync ruff format --check .`.
    Expect `2162 passed`, coverage ≥ 40% and ruff clean.
-6. No stale pointer is left:
-   `grep -rn "tests/conftest.py local_pg\|(tests/conftest.py$" services/xstockstrat-analysis/pyproject.toml .github/workflows/ci.yml services/xstockstrat-analysis/CLAUDE.md`
-   should return nothing. `grep -n "_pg_bin_dir\|^import \(glob\|os\|pwd\|shutil\|subprocess\|tempfile\)$" services/xstockstrat-analysis/tests/conftest.py`
+6. No stale pointer is left. Run this fixed-string grep with single quotes, because the `CLAUDE.md:340`
+   pointer contains backticks:
+   `` grep -nF -e 'tests/conftest.py local_pg' -e '(tests/conftest.py' -e '(`tests/conftest.py`)' services/xstockstrat-analysis/pyproject.toml .github/workflows/ci.yml services/xstockstrat-analysis/CLAUDE.md ``.
+   It should return nothing (exit 1). Before Instruction 5 it returns exactly three lines:
+   `pyproject.toml:34`, `ci.yml:510` and `CLAUDE.md:340` (measured this session). So each of the three
+   pointers is checked. `grep -n "_pg_bin_dir\|^import \(glob\|os\|pwd\|shutil\|subprocess\|tempfile\)$" services/xstockstrat-analysis/tests/conftest.py`
    should also return nothing.
 7. Workflow still parses: `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"`
    exits 0, and `grep -n "'scripts/local_pg.py'" .github/workflows/ci.yml` matches line 58.
@@ -412,9 +416,19 @@ exception: a pass, a fixture ERROR or any other exception fails the run (D-7).
    `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"` exits 0.
    `grep -n "install postgresql (scripts real_pg tests)\|services/xstockstrat-config/migrations/\*.up.sql" .github/workflows/ci.yml`
    should return two lines.
-5. Acceptance: `grep -n "Scenario Outline\|Examples:\|production | staging" docs/roadmap/features/372-fix-set-auth-mode-untyped-param/acceptance.feature`
-   should show the Outline, the Examples and both rows. Also on that file: `grep -c "@AC-1 " …` → 1,
-   `grep -c "<env>" …` → 3, `grep -c "<other>" …` → 1, and `grep -c "^  @AC-2 @FR-3 @regression$" …` → 1.
+5. Acceptance. Run each count on
+   `docs/roadmap/features/372-fix-set-auth-mode-untyped-param/acceptance.feature`; `|` is literal in a
+   basic grep pattern:
+   - `grep -c '^  Scenario Outline: ' …` → 1 and `grep -c '^    Examples:$' …` → 1.
+   - `grep -c '^      | ' …` → 3 (the header and two rows).
+   - `grep -c '^      | env        | other      |$' …` → 1,
+     `grep -c '^      | staging    | production |$' …` → 1 and
+     `grep -c '^      | production | staging    |$' …` → 1.
+   - `grep -c '@AC-1 ' …` → 1, `grep -c '<env>' …` → 3, `grep -c '<other>' …` → 1 and
+     `grep -c '^  @AC-2 @FR-3 @regression$' …` → 1.
+
+   These counts were measured this session on a scratch copy holding the Instruction 5 text. On the
+   current file the first three counts are `0`.
 6. C-13: the expected payload dicts and the DELETE predicate have one consumer, this file, so they
    stay inline (compliant). `grep -rn "auth.mode" scripts/tests/*.py` shows no second declaration
    site for a shared fixture.

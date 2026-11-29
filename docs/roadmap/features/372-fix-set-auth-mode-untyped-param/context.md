@@ -141,3 +141,12 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 
 - Result: 0 failures, 2 warnings (+ Step 1 size waived). Orchestrator-confirmed: (1) Step 1 Verification 6 grep cannot match the analysis `CLAUDE.md:340` pointer (written with backticks), so that file's check is vacuous; (2) Step 2 Verification 5 grep matches only the `| production | staging |` Examples row. Reviewer's "57 up-files" note is wrong: `ls services/xstockstrat-config/migrations/*.up.sql | wc -l` → 58, as the spec says. NOTE: cite D-25 by ID in the spec.
 - Orchestrator: narrow re-spec for (1), (2) and the D-25 citation; verify the corrected greps directly instead of another review round.
+
+## Session 2026-11-29 — sdd-spec (re-spec 3, narrow)
+
+- Tree: feature/fix-set-auth-mode-untyped-param@f1cb8de ≡ origin/feature/fix-set-auth-mode-untyped-param (contains origin/main-dev@a030795).
+- Narrow re-spec per the orchestrator, from the final impl-spec re-review. Still 3 steps; status stays implementation-ready. The greps were checked directly, so no further review round is needed.
+  - (1) Step 1 Verification 6: the stale-pointer check is now `grep -nF` with three single-quoted fixed strings: `tests/conftest.py local_pg`, `(tests/conftest.py` and `` (`tests/conftest.py`) ``. Measured on the current tree it returns exactly 3 lines (`pyproject.toml:34`, `ci.yml:510`, `CLAUDE.md:340`); the old pattern returned 2 and missed `CLAUDE.md:340`. On scratch copies with Instruction 5 applied it returns nothing (exit 1).
+  - (2) Step 2 Verification 5: replaced the single alternation grep with anchored counts. Measured on a scratch copy holding the exact Instruction 5 Gherkin: `^  Scenario Outline: ` 1, `^    Examples:$` 1, `^      | ` 3, each table line (header, staging row, production row) 1, `@AC-1 ` 1, `<env>` 3, `<other>` 1, `^  @AC-2 @FR-3 @regression$` 1. On the current file the first three counts are 0. The old grep matched only the `| production | staging |` row.
+  - (3) D-25 is cited by ID: in Step 1 Instruction 1's decision list and in the cases 5/6 rationale. The rationale says D-25 supersedes D-16's assertion mechanism for D-16 case 4 only (this spec's cases 5 and 6).
+- No code anchor moved: since the last spec, only this feature's SDD docs changed.
