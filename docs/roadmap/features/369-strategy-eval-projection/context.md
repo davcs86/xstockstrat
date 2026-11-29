@@ -273,3 +273,25 @@ _(Time from the system clock; the earlier entries of this date carry later label
 - `/sdd-execute` only after feature 368 is on `main-dev`; re-ground every "368 Step N" citation
   and both migration numbers then.
 - The sandbox start-up measurement on DigitalOcean and the homelab (O-1) before the integration PR.
+
+## Session 2026-11-29T13:00Z — sdd-review impl-spec (advisory)
+
+- Result: 0 failures, 8 warnings (advisory — did not block). No Floor breach. All 71 scenarios map
+  to test steps; every design mechanism has a step. The spec's deviations S-4, S-5, S-6, S-8 and
+  S-15 (seven kinds, not six) were assessed as sound.
+- Tree: `ccr-d10c1761-fxpr1d` (the feature directory exists only on this branch; not switched to
+  `main-dev`, the same recorded deviation as earlier phases).
+- Unresolved ⚠ carried into execution:
+  - Step 1: `buf breaking` targets `feature/strategy-eval-projection`, which `/sdd-execute` creates (C-09) — [ ] unaddressed
+  - Step 4: the live-fetch block is at `marketdata_service.go:357`, not `:354` — [ ] unaddressed
+  - Step 7: the test step is numbered after its code steps 5 and 6; the RED case is run before Step 6 (C-08/P-06, a stated exception) — [ ] unaddressed
+  - Step 16: `UNIVERSE_SQL` is given by reference to design §3.0; the `x.user_id <> 'benchmark'` predicate must be in the statement (Step 15's test asserts it) — [ ] unaddressed
+  - Steps 18/20/22/24: `evaluation_symbol.py` grows over four steps; consider splitting loaders from the handler (C-18) — [ ] unaddressed
+  - Step 22: the complete-marker logic is reworked by Step 24; run units 21+22 and 23+24 adjacently — [ ] unaddressed
+  - Step 39 / O-1: the sandbox measurement gate (FR-10, design §15) is procedural only while `pipeline.evaluation_enabled` is seeded `true`; operator decision pending: keep as a launch checklist item, or seed `false` — [ ] unaddressed
+  - Step 5: a stored-set regeneration or database dependency can block the 5+6+7 unit (environment) — [ ] unaddressed
+  - design.md §14 says "six kinds"; §1 and the spec have seven — correct at the next design amendment — [ ] unaddressed
+- Overlap findings: no migration, proto field or config key collision. 368 is sequenced
+  (merge-order.md). Shared files with in-flight features 322, 330, 337 and 325 (`servicer.py`,
+  `live_loop.py`, `app/telemetry.py`, `marketdata.proto`, the config-wiring JSON files): rebase
+  only, no ordering row needed.
