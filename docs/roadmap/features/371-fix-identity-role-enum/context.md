@@ -65,3 +65,14 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 ### Open Threads
 - Green-from-start pins (AC-1 Python decode, AC-7, AC-8) must show executed cases → Steps 4/8/9 Verification, PR body.
 - Owner-run staging acceptance + C-16 promotion → integration PR.
+
+## Session 2026-11-29 — sdd-review impl-spec (advisory)
+
+- Tree: feature/fix-identity-role-enum @ e43c01e (== origin; origin/main-dev a030795 merged).
+- Result: 0 failures, 6 warnings (advisory — did not block). No Floor (F-*) risk.
+- Unresolved ⚠ carried into execution:
+  - Step 1: 8 files (>5) — cohesive §C unit with Step 2; split only if review asks (C-18) — [ ] unaddressed
+  - Step 4: name the test-local `mock_grpc` / `mock_stub` fixtures in the commit/PR evidence — [ ] unaddressed
+  - Step 5: cross-module use of private `sso_mode._log_once` (C-18) — recorded trade-off D-11/R-2; keep — [ ] unaddressed
+  - Steps 4 (AC-1), 8, 9: green-from-start pins (`N/A-escape`) — verification output must show the pinned cases executed (P-06) — [ ] unaddressed
+- Overlap findings (WARN, file-level, no FAIL): `services/xstockstrat-agent/app/client.py` + `tests/test_client.py` with 322-fix-retired-surface-proto-cleanup; `.github/workflows/ci.yml` with 324-fix-ci-enforcement-gaps and 357-fix-portfolio-internal-position (different hunks); `services/xstockstrat-agent/CLAUDE.md` with 331-fix-agent-mcp-transport-fallthrough. No migration / proto field / config key collision; no merge-order.md row required (rebase-only).
