@@ -133,3 +133,17 @@
 - Open: O-2/O-19 (explicit `deferred` row when the last-pass job never ran), O-9/O-20 (capacity and
   sandbox share), O-11 (scenario text), O-21 (edited strategy under the projection source).
 - Also for the operator: a `stored_only` flag on marketdata `GetSectorAsOf` (proposer's fork).
+
+## Session 2026-11-29T01:00Z — sdd-design gate after round 2
+
+- **OPERATOR DECISION (deferred rows): "Closing job writes them"** — D-26. Rejected: a waiver (R-13).
+- **OPERATOR DECISION (sandbox share): "Measure first, no cap now"** — D-27. Rejected: a per-kind
+  cap at half the sandbox (R-14).
+- **OPERATOR DECISION (edited strategy): "Serve the old definition's row, documented"** — D-28.
+  Rejected: show it as unknown (R-15).
+- **OPERATOR DECISION (sector flag): "Add the flag"** — D-29. Rejected: no flag (R-17).
+- **OPERATOR DECLINED P-1 (D-8): "keep the kind in the key"** — the outbox key stays as FR-6 says;
+  the one-transition rule is enforced by the writer (D-31, R-16).
+- **OPERATOR REOPEN P-2 (D-10): "allow those reads"** — D-30.
+- Open for round 3: O-11 (scenario and spec text). Next: the final consolidated design, a
+  document audit, design.md, the exact spec amendments, then the approval gate.
