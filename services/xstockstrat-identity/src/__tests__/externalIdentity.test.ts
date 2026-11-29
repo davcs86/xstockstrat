@@ -6,10 +6,7 @@ import * as path from 'node:path';
 import * as jwt from 'jsonwebtoken';
 import * as grpc from '@grpc/grpc-js';
 import bcryptModule = require('bcrypt');
-import {
-  IdentityServiceImpl,
-  SEED_ADMIN_PASSWORD_HASH,
-} from '../grpc/identityServiceImpl';
+import { IdentityServiceImpl } from '../grpc/identityServiceImpl';
 import {
   EXTERNAL_IDENTITIES_ISSUER_USER_KEY,
   EXTERNAL_IDENTITIES_PKEY,
@@ -18,12 +15,12 @@ import {
 import { counterValue, install } from './fixtures/collectingReader';
 import { fakeConfig } from './fixtures/fakeConfig';
 import { callWith } from './fixtures/sanCall';
+import { USER_ROW } from './fixtures/users';
+import { Role } from '@xstockstrat/proto/identity/v1/identity';
 
 const reader = install();
 const ISSUER = 'https://auth.example.test';
 const SUBJECT = 'sub-123';
-const ROLE_ADMIN = 1;
-const ROLE_TRADER = 2;
 const VECTORS = path.resolve(__dirname, '../../../../scripts/testdata/oidc-issuer-vectors.json');
 const MIGRATION_007 = path.resolve(__dirname, '../../migrations/007_external_identities.up.sql');
 
@@ -79,13 +76,6 @@ const UI = callWith('DNS:xstockstrat-ui');
 const AGENT = callWith('DNS:xstockstrat-agent');
 const linkFailures = (reason: string) =>
   counterValue(reader, 'identity.link.failures', 'reason', reason);
-const USER_ROW = {
-  user_id: 'u1',
-  email: 'u@example.com',
-  password_hash: SEED_ADMIN_PASSWORD_HASH,
-  roles: ['trader'],
-  is_active: true,
-};
 const LINK_REQ = { userId: 'u1', issuer: ISSUER, subject: SUBJECT, password: 'admin' };
 
 let prevAppEnv: string | undefined;
@@ -140,7 +130,7 @@ describe('ResolveExternalIdentity', () => {
     const pool = scriptedPool([{ rows: [{ user_id: 'u1', roles: ['admin', 'trader'], is_active: true }] }]);
     const { err, res } = await run(impl(pool, 'both'), 'resolveExternalIdentity', AGENT, req);
     assert.equal(err, null);
-    assert.deepEqual(res, { userId: 'u1', roles: [ROLE_ADMIN, ROLE_TRADER], isActive: true });
+    assert.deepEqual(res, { userId: 'u1', roles: [Role.ROLE_ADMIN, Role.ROLE_TRADER], isActive: true });
   });
 
   it('@AC-2 the only statement is the JOIN select and the request carries no email', async () => {

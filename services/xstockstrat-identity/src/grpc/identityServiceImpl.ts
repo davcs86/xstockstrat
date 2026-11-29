@@ -16,6 +16,7 @@ import {
   peerDenied,
 } from './externalIdentity';
 import { readAuthMode } from '../authMode';
+import { Role } from '@xstockstrat/proto/identity/v1/identity';
 import {
   recordExchangeFailure,
   recordLinkFailure,
@@ -38,18 +39,21 @@ function validateFailureReason(err: any): ValidateFailureReason {
   return 'other';
 }
 
-// Role enum (numeric, packages/proto identity Role) ↔ identity.users.roles TEXT[].
-// ROLE_UNSPECIFIED (0) is never written.
-const ROLE_ENUM_TO_STRING: Record<number, string> = { 1: 'admin', 2: 'trader', 3: 'viewer' };
-const ROLE_STRING_TO_ENUM: Record<string, number> = { admin: 1, trader: 2, viewer: 3 };
+// ts-proto stringEnums: Role is the string member and roleToNumber encodes a non-member as -1.
+// An unknown stored string maps to ROLE_UNSPECIFIED; UNSPECIFIED/UNRECOGNIZED are never written.
+const ROLE_ENUM_TO_STRING = new Map<Role, string>([
+  [Role.ROLE_ADMIN, 'admin'],
+  [Role.ROLE_TRADER, 'trader'],
+  [Role.ROLE_VIEWER, 'viewer'],
+]);
+const ROLE_STRING_TO_ENUM = new Map<string, Role>([...ROLE_ENUM_TO_STRING].map(([r, s]) => [s, r]));
 
-function rolesToStrings(roles: number[] | undefined): string[] {
-  return (roles ?? []).map((r) => ROLE_ENUM_TO_STRING[r]).filter((s): s is string => Boolean(s));
+function rolesToStrings(roles: Role[] | undefined): string[] {
+  return (roles ?? []).map((r) => ROLE_ENUM_TO_STRING.get(r)).filter((s): s is string => s !== undefined);
 }
 
-function stringsToRoles(roles: string[] | undefined): number[] {
-  // Unknown stored strings map to ROLE_UNSPECIFIED (0) — kept so the view never silently drops a role.
-  return (roles ?? []).map((s) => ROLE_STRING_TO_ENUM[s] ?? 0);
+function stringsToRoles(roles: string[] | undefined): Role[] {
+  return (roles ?? []).map((s) => ROLE_STRING_TO_ENUM.get(s) ?? Role.ROLE_UNSPECIFIED);
 }
 
 // The bcrypt hash of the string "admin" seeded as the default admin by migration
