@@ -13,6 +13,7 @@
 | 2026-11-28 | `idea` → `draft` | /sdd-story | Product spec generated. Feature 3 of 9 in `docs/roadmap/program-job-graph-analysis-pipeline.md` |
 | 2026-11-28 | `draft` → `spec-ready` | /sdd-review | Product spec approved (round 1 failed on criteria 6 and 8/9; round 2 passed with advisory warnings, fixed in the spec). Overlap clean |
 | 2026-11-29 | `spec-ready` → `design-approved` | /sdd-design | Design debated (4 rounds, full; round cap lifted by the operator) and approved; recon.md + debate.md + design.md written. Product spec and scenarios amended during the debate with operator sign-off (FR-13 and `@AC-31` to `@AC-71` added; marketdata added to the affected services; two additive proto fields). Feature 368 amended for benchmark symbols (368 D-68) |
+| 2026-11-29 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 39 steps (test-first atomic units). Feature 368's code is not on the tree yet: its symbols are cited from its implementation spec and re-grounded at `/sdd-execute` |
 
 ---
 
@@ -23,7 +24,7 @@
 - [Recon](recon.md) — grounded codebase dossier
 - [Debate Register](debate.md) — 42 decisions, 20 rejected alternatives, 22 objections
 - [Design](design.md) — approved architecture
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec strategy-eval-projection`_
+- [Implementation Spec](implementation-spec.md) — 39 numbered steps with file and symbol evidence
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---
@@ -44,11 +45,12 @@ re-run /sdd-spec if the registry changes.)_
 
 | Role | Review Focus |
 |---|---|
+| Proto Reviewer | Field number uniqueness per message, no breaking changes without deprecation comment, `buf lint` passes, `buf breaking` passes against dev trunk, BSR publication readiness |
+| `xstockstrat-marketdata` service owner | OHLCV ingestion integrity, TimescaleDB hypertable partitioning, Alpaca feed idempotency |
 | `xstockstrat-analysis` service owner | Backtest reproducibility, strategy scoring determinism, no look-ahead bias |
 | `xstockstrat-config` service owner | Config key naming (`<service>.<category>.<key>`), environment (`production`/`staging`) / global-per-user scoping, secret encryption + redaction, WatchConfig stream stability |
-| `xstockstrat-marketdata` service owner | Additive `stored_only` flags on `GetBars` and `GetSectorAsOf`; unset behaviour unchanged |
 | DBA | Migration NNN numbering (no gaps, no conflicts), up+down pair present, hypertable partitioning strategy, index correctness, run-order compliance with `scripts/db-migrate.sh` |
 
 ## Next Action
 
-`/sdd-spec strategy-eval-projection` — generate the implementation spec (after feature 368 in merge order)
+`/sdd-review strategy-eval-projection impl-spec` — validate implementation spec, then `/sdd-execute strategy-eval-projection` (after feature 368 is on `main-dev`)

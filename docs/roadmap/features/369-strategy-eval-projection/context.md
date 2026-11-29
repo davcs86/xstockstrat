@@ -219,3 +219,57 @@
 - Migration numbers (analysis `033`, config `063`) are re-derived at execute time.
 - Ask `/sdd-spec` for test-first atomic units up front (368's first spec failed the advisory
   review on service steps preceding their tests).
+
+## Session 2026-11-29T05:45Z — sdd-spec
+
+_(Time from the system clock; the earlier entries of this date carry later labels.)_
+
+- Generated implementation-spec.md with 39 steps. Status → implementation-ready.
+- Tree: ccr-d10c1761-fxpr1d@97ebd9b4 = origin/main-dev@bc497728 + docs-only commits;
+  `origin/main-dev` (`a030795d`) is 5 commits ahead, none under analysis, marketdata, config,
+  indicators or `packages/proto`. Same recorded deviation from `docs/sdd/tree-freshness.md` (the
+  feature directory exists only on the harness branch; not switched, not merged). Discovery was
+  run inline; no `codebase-discovery` digest was spawned.
+- Shape: every `service` step is an atomic unit with its `test` step, test numbered first (the
+  request in § Open Threads above). Units: proto 1-2; marketdata 3-4; config and readers 5-7;
+  migration 8; shared seams 9-14; run and shard jobs 15-16; symbol job 17-24; closing, dispatcher,
+  retention 25-30; ensure 31-32; parity 33-34; read path 35-36; wiring 37-38; docs 39.
+- Key codebase findings:
+  - Feature 368's code is still absent. Its symbols (`ensures=`, `DataStageEnsure`,
+    `SYSTEM_READ_META`, `universe_reads.py`, `GLOBAL_SUBJECT`, `data_stage_pg`, `StageJob`,
+    `FakeJobRepo.list_by_run`, `KEY_STATE`/`KEY_RESULT`, the `032` tables) are cited from its
+    implementation spec and marked Not found; each step that uses one is blocked if it landed
+    under another name.
+  - Last migrations on the tree: analysis `031`, config `061`; `033` and `063` hold only after
+    368's `032` and `062`. `scripts/migration-rerun.py:1114` hard-codes the analysis tip.
+  - `default_cooldown_days` lives in `app/handlers/servicer.py:387` and the servicer imports
+    `app.services.cooldown`, so design § 4's `resolve_cooldown_days(definition, cfg)` cannot be a
+    verbatim move. The spec makes it pure, with the two defaults as arguments (S-4).
+  - The handler contract requires `conn=` as a keyword for an await inside `job.db()`, so
+    `list_active_for_owners(user_ids, *, conn)` (S-5).
+  - The Python fixture home is `tests/conftest.py`; design § 19's `tests/fixtures/bars.py` is not
+    created (S-6).
+  - A config read in a new file under `app/jobs/` fails `check-config-wiring.mjs --final`
+    (`unattributed`) until `scripts/config-wiring.json` gains a `receivers` entry. Probed and
+    reverted at spec time; Step 22 adds the entry (S-7). No key is added by it.
+  - `MarketDataService.repo` is a concrete type, so `GetBars` cannot be driven past the timeframe
+    check without a database: `@AC-44` is a source guard in the file's existing style, `@AC-45` is
+    behavioural (S-8).
+  - `projection.read_source` is a `get_str` read and must join `HONOUR_KEYS` in
+    `tests/test_config_read_classification.py`.
+  - Three of the four `@AC-26` measurements already exist (feature 367); only the dead-tuple gauge
+    is new.
+  - design § 14 says "six kinds"; § 1 lists seven. The spec registers seven (S-15).
+- Open points put to the operator in the spec (not decided): O-1 how the sandbox measurement gate
+  is enforced with the key seeded `true` (default: a launch gate before the integration PR, figures
+  recorded here); O-2 the feature branch does not exist yet; O-3 confirm S-4, S-5, S-6 and S-8,
+  each of which replaces a sentence of the approved design with a form the code allows.
+- Not run at spec time: `buf` (absent), `pnpm` in `xstockstrat-config` (`node_modules` absent),
+  `golangci-lint`, the full analysis suite with coverage.
+- Nothing was committed or pushed by this session.
+
+### Open Threads
+- `/sdd-review strategy-eval-projection impl-spec` next.
+- `/sdd-execute` only after feature 368 is on `main-dev`; re-ground every "368 Step N" citation
+  and both migration numbers then.
+- The sandbox start-up measurement on DigitalOcean and the homelab (O-1) before the integration PR.
