@@ -6,7 +6,7 @@ requires-python = ">=3.12"
 dependencies = []
 
 [project.optional-dependencies]
-# typer/bcrypt/psycopg/questionary mirror requirements-manage-users.txt, for test_manage_users.py only.
+# typer/bcrypt/psycopg/questionary mirror requirements-manage-users.txt, for the test_manage_users*.py tests.
 dev = [
     "pytest>=8",
     "ruff>=0.9",
@@ -21,6 +21,7 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["real_pg: needs the throwaway PostgreSQL from the local_pg fixture (scripts/local_pg.py)"]
 
 [tool.ruff]
 # Line numbers in these fixtures are asserted by config-wiring.test.mjs.

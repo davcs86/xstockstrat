@@ -2906,6 +2906,26 @@ Feature: Platform-wide guarantees
       | both  | identity/auth.mode is "both" and the running UI, identity and agent use it within 60 seconds, without a restart |
       | oidcc | the command exits non-zero, names the allowed values and changes nothing                           |
 
+  @AC-1 @FR-1 @FR-2 @regression @feature-372
+  Scenario Outline: set-auth-mode changes only the target environment and notifies readers
+    Given a real PostgreSQL with the config migrations applied and identity/auth.mode "local" for production and staging
+    When the operator runs set-auth-mode "both" for environment "<env>"
+    Then it reports 1 row updated and 1 notification sent
+    And <env>'s identity/auth.mode is "both" and <other>'s is still "local"
+    And a config_changed notification is received whose payload has namespace "identity", key "auth.mode" and environment "<env>"
+
+    Examples:
+      | env        | other      |
+      | staging    | production |
+      | production | staging    |
+
+  @AC-2 @FR-3 @regression @feature-372
+  Scenario: set-auth-mode with no seeded row updates nothing and still notifies
+    Given a real PostgreSQL with the config migrations applied and no identity/auth.mode row for staging
+    When the operator runs set-auth-mode "local" for environment "staging"
+    Then it reports 0 rows updated and 1 notification sent
+    And a config_changed notification is received whose payload has environment "staging"
+
   @AC-72 @FR-9 @feature-345
   Scenario: An invalid stored mode reads as local and is logged
     Given the staging identity/auth.mode row holds "sso"

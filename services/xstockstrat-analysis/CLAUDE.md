@@ -337,10 +337,10 @@ uv run pytest -m real_pg   # only the real-PostgreSQL tests
 ```
 
 `real_pg`-marked tests run against a throwaway PostgreSQL that the session-scoped `local_pg` fixture
-(`tests/conftest.py`) starts and removes. Binaries are found via `XSTOCKSTRAT_PG_BIN` (test-only: the
-PostgreSQL `bin` dir — not an inter-service connection var), else `pg_ctl` on `PATH`, else the newest
-`/usr/lib/postgresql/*/bin` or Homebrew install (`brew install postgresql@16`). Without binaries they
-skip locally and fail under `CI=true`.
+(`scripts/local_pg.py`, registered by `tests/conftest.py`) starts and removes. Binaries are found via
+`XSTOCKSTRAT_PG_BIN` (test-only: the PostgreSQL `bin` dir — not an inter-service connection var), else
+`pg_ctl` on `PATH`, else the newest `/usr/lib/postgresql/*/bin` or Homebrew install
+(`brew install postgresql@16`). Without binaries they skip locally and fail under `CI=true`.
 
 ## Observability (feature 294-signal-map-instrumentation)
 

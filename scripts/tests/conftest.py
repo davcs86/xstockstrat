@@ -16,3 +16,6 @@ def load_script(filename: str) -> ModuleType:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+local_pg = load_script("local_pg.py").local_pg

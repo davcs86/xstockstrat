@@ -4903,3 +4903,8 @@ reusing.
 - **Pattern**: A cross-language proto golden (Python `identity_pb2` → ts-proto / protobuf-es) is byte-identical only when every repeated field is non-empty and Timestamps are whole seconds: ts-proto always writes an empty packed field (`1a 00`) while Python omits it, and both omit zero `seconds`/`nanos`.
 - **Evidence**: `docs/roadmap/features/371-fix-identity-role-enum/debate.md` D-22; `packages/proto/gen/ts/identity/v1/identity.ts:2789-2793,5200-5204`.
 - **Rule it implies**: Build shared wire goldens from an independent encoder with no empty repeated fields, and record the encoder command next to the hex.
+
+### 2026-11-29 — fix-set-auth-mode-untyped-param — reuse
+- **Pattern**: A psycopg real-PG test on the shared `local_pg` cluster needs its own `CREATE DATABASE … TEMPLATE template0 ENCODING 'UTF8'`: the cluster's initdb runs under the C locale, so it is `SQL_ASCII` and psycopg returns text columns as `bytes` (asyncpg negotiates UTF-8, which is why the analysis suite never saw it). A sentinel `NOTIFY` committed after the statement bounds a listener drain to "exactly N notifications" with no timeout wait, and a fixture `pytest.skip` under `xfail(strict=True, raises=…)` still reports SKIPPED in pytest 9.2 (a fixture `pytest.fail` stays ERROR), so a strict-xfail RED step is safe on hosts without Postgres.
+- **Evidence**: `docs/roadmap/features/372-fix-set-auth-mode-untyped-param/design.md` § Chosen Approach; `debate.md` D-4, D-11, D-7 (orchestrator measurements recorded in `context.md` 2026-11-29).
+- **Rule it implies**: Give every psycopg real-PG test database an explicit UTF8 encoding instead of changing the shared cluster, prove notification counts with a sentinel, and land RED as strict xfail on the exact driver exception.
