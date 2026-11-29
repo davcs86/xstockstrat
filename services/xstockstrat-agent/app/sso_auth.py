@@ -149,7 +149,7 @@ async def authenticate(token: str, issuer: str, trace_id: str) -> Verdict:
         reason = "jwks_unavailable" if phase == "jwks" else "identity_unavailable"
         return _reject(reason, Outcome.UNAVAILABLE)
     except Exception as e:
-        log.error("Unexpected error authenticating an SSO token: %s", type(e).__name__)
+        log.exception("Unexpected error authenticating an SSO token: %s", type(e).__name__)
         return _reject("internal_error", Outcome.INTERNAL)
     if isinstance(resolved, Verdict):
         return resolved
