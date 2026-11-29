@@ -113,3 +113,9 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
   - `docs/patterns/ci-overview.md:22`: the `scripts-python` row's coverage column is `—` (evidence for the statement).
   - `git diff --stat 9aabebb acb9c41` touches only this feature's SDD docs, so every code anchor in the spec still holds.
 - Noted only, not changed: Step 1 Verification 3 also runs the full scripts suite without the explicit no-threshold statement. The review did not flag it and the owner scoped the re-spec to Step 2.
+
+## Session 2026-11-29 — sdd-review impl-spec re-review (advisory)
+
+- Result: 1 failure, 4 warnings. Confirmed by orchestrator grep: Step 3 Verification 2 `grep -n "%s::text"` matches `manage-users.py:241` and `:395` (`%s::text[]`) as well — returns 3, not 1.
+- Warnings: (a) Step 2 Verification 2 skip reason with `XSTOCKSTRAT_PG_BIN=/nonexistent` is "PostgreSQL did not start", not "no binaries"; (b) Step 1 tests 5/6 assert pytest 9.2.0 output strings; (c) Step 2 describes the @AC-1 Outline in prose, not exact Gherkin; (d) baselines measured but not re-verifiable by the reviewer (sdd-execute re-measures).
+- Owner (gate): re-spec to fix the defect plus (a), (b), (c); (d) covered by sdd-execute's own baseline runs; then re-review once.
