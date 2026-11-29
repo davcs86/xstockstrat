@@ -15,6 +15,7 @@
 |---|---|---|---|
 | 2026-11-29 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `2026-11-29-identity-role-enum-stringenums-mismatch-defect.md` |
 | 2026-11-29 | `draft` → `design-approved` | /sdd-design | Design debated (4 rounds, full) and approved; recon.md + debate.md + design.md written |
+| 2026-11-29 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 10 steps |
 
 ---
 
@@ -25,8 +26,20 @@
 - [Recon](recon.md) — codebase dossier
 - [Debate Register](debate.md) — D-1..D-26, R-1..R-9
 - [Design](design.md) — approved architecture
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec fix-identity-role-enum`_
+- [Implementation Spec](implementation-spec.md)
 - [Context Log](context.md) — session history, decisions, deviations
+
+---
+
+## Reviewers
+
+Snapshot from `docs/runbooks/reviewer-registry.md` (written by /sdd-spec 2026-11-29; stable unless /sdd-spec re-runs).
+
+| Reviewer | Focus | Steps |
+|---|---|---|
+| xstockstrat-identity owner | JWT expiry and rotation, API key scoping, secret store integration (never plaintext secrets in config) | 1, 2 |
+| xstockstrat-agent owner | MCP tool contract stability (name, parameters, return shape) and `docs/runbooks/mcp-tools.md` parity; OAuth 2.1 edge-auth correctness and statelessness (no in-memory store — `instance_count > 1` must stay safe); admin `x-access-scope` forwarded only by the management tools; no secret values in tool output or the internal tool catalog | 4, 5, 6, 7, 8 |
+| xstockstrat-ui owner | Connect-RPC call safety, config mutation safety, no secret values rendered in UI | 9 |
 
 ---
 
@@ -39,4 +52,4 @@ homelab SSO P2 staging cutover.
 
 ## Next Action
 
-`/sdd-spec fix-identity-role-enum` — generate implementation spec from the approved design
+`/sdd-review fix-identity-role-enum impl-spec` — validate implementation spec, then `/sdd-execute fix-identity-role-enum`

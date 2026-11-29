@@ -48,3 +48,20 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - D-14 accepted consequence documented → identity docs step (IDENTITY-9).
 - Owner-run staging acceptance (connector `xstockstrat-staging-mcp-claude` + `list_strategies`; `/config-ui` roles) → integration PR.
 
+
+## Session 2026-11-29T05:40Z — sdd-spec
+
+- Tree: feature/fix-identity-role-enum@873ddc1 ≡ origin/feature/fix-identity-role-enum (origin/main-dev a030795 already an ancestor). The fetch refspec only tracks main-dev, so the branch was fetched into an explicit remote-tracking ref.
+- Generated implementation-spec.md with 10 steps. Status → implementation-ready.
+- Units (`**Lands with**`, D-20 test → service order kept): 1+2 identity (roleWire goldens + fixtures + numeric-site conversion / Map-keyed helpers), 4+5 agent resolve, 6+7 agent sso_auth. Standalone: 3 identity docs, 8 agent admin-tool pin (AC-8), 9 UI pin (AC-7), 10 agent CLAUDE.md.
+- Coverage: AC-1 → Steps 1+4; AC-2/3/4 → 1; AC-5 → 4; AC-6 → 6; AC-7 → 9; AC-8 → 8. The surfaces (C-14) get test-kind pins per the owner decision (round 3).
+- Key codebase findings:
+  - The four goldens were re-encoded with Python `identity_pb2` this session and match D-22/D-26 byte for byte. In the same run, `roles=[-1]` serializes as `…0affffffffffffffffff01…` and `Role.Name(-1)` raises `ValueError` (the staging error).
+  - The superset `USER_ROW` (`u1`/`u@example.com`, matching the get_user golden) re-points two identityServiceImpl.test.ts asserts, `:1210` (email) and `:1412` (target_user_id). Spec Step 1 lists both.
+  - `routePool`/`adminCall`/`runRpc`/`makeAdminImpl` move to a new `src/__tests__/fixtures/adminRpc.ts` (call-builders, no INVENTORY row). `USER_ROW` moves to `fixtures/users.ts` with a new identity `INVENTORY.md`, and `docs/patterns/test-data-inventory.md:83` gets an identity mention in Step 3.
+  - CI filters: append the vector file at `ci.yml:59,62,64`. The `scripts` filter (`:68-69`) already covers it.
+  - Overlap: 370 already merged (`2d80213`). 324 (`implementation-ready`) also edits `ci.yml`, a soft rebase only.
+
+### Open Threads
+- Green-from-start pins (AC-1 Python decode, AC-7, AC-8) must show executed cases → Steps 4/8/9 Verification, PR body.
+- Owner-run staging acceptance + C-16 promotion → integration PR.
