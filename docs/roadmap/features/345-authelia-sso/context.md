@@ -1195,3 +1195,26 @@
 - Owner request 2026-11-28, relayed by the coordinating session: **"fix all nits"** — the five independent-review items left open on 2026-11-27 (4 middleware header strip, 5 identity SSO RPC mode check, 6 link txn session binding, 7 SSO cookie hygiene, 8 agent JWKS `use`).
 - Routed as a review-found SEV-3 bug (Track C): defect report `docs/reports/2026-11-28-sso-review-hardening-nits-defect.md` → feature `370-fix-sso-review-hardening`; branch `claude/345-sso-security-nits`, one PR to `main-dev`.
 - Item 6 (coordinator decision 2026-11-28 under the owner's standing authority): bind the link to SHA-256 of the session's `refresh_token` (identity's `token_hash`); pre-rotate at link start when fewer than 600 + 60 s remain; fail closed when the access-token TTL is under 660 s. Rejected: plain hash (10–20 % false refusals), a stable session id (identity migration, disproportionate for a nit). **TTL coupling**: link needs `identity/jwt.access_ttl_seconds` ≥ 660. Details and the middleware cookie-forwarding call → 370 `context.md`.
+
+## Session 2026-11-29 — homelab staging cutover (homelab-edge SSO P2)
+- Homelab staging went `local` → `both` → `oidc` on 2026-11-29 against the homelab-edge portal (Authelia 4.39.28);
+  plan homelab-edge `docs/superpowers/plans/2026-11-28-authelia-sso-p2.md`, record in homelab-edge spec § 11 "P2
+  record" (homelab-edge #150). No `sub`, email, address or token is recorded here.
+- Gates (design § 6): 1 the confirm zone, deployed and proven from one stable IP (homelab-edge #146); 2 S17, re-proven
+  by the first real link (forced re-authentication); 3 the staging web client's scopes and claims policy, read from
+  the deployed config; 4 the seed admin's default password refused (reset 2026-11-28). Feature 370's TTL guard:
+  staging `jwt.access_ttl_seconds` is 3600 (≥ 660).
+- Checks passed: SSO start `303` to the issuer; link, sign-out, SSO sign-in; a second link refused
+  `already_linked_self`; password login in `both` with the issuer stopped (about 3 min); in `oidc` the PRM names the
+  issuer, the built-in AS metadata answers `404`, the login page offers SSO only; the Claude.ai connector
+  (`xstockstrat-staging-mcp-claude`) lists tools and still works after 2 h 17 min idle (refresh); an unlinked issuer
+  account refused on web and MCP (`not linked`, 403); `set-auth-mode local` without a login (AS metadata `200`), then
+  back to `oidc`. Staging stays in `oidc`.
+- Bugs found and fixed: (1) `set-auth-mode` failed against PostgreSQL with `IndeterminateDatatype` on `$4` (untyped
+  `%s` in `json_build_object`), fixed by #1646 with a real-PostgreSQL test; break-glass `local` had the same fault.
+  (2) Every SSO MCP call answered 503: the agent's `ResolveExternalIdentity` decode raised `ValueError: Enum Role has
+  no name defined for value -1`; fixed by #1644 (feature 371).
+- Runbook `docs/runbooks/authelia-sso-cutover.md` corrected: the TTL pre-check, the `307` seen before the zone's
+  `429`, the #1646 requirement and the tunnel-through-the-app-VM DB path, Link SSO's visibility in `both`.
+- Status unchanged: `code-completed` until promotion. Production is deferred (owner, 2026-11-29: no prod bring-up
+  planned).
