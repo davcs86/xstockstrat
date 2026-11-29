@@ -15,12 +15,16 @@
 |---|---|---|---|
 | 2026-11-29 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report |
 | 2026-11-29 | `draft` → `spec-ready` | /sdd-review | Product spec approved (0 warnings, after 4 rounds) |
+| 2026-11-29 | `spec-ready` → `design-approved` | /sdd-design | Design debated (3 rounds, full) and approved; recon.md + debate.md + design.md written |
 
 ---
 
 ## Artifacts
 
 - [Product Spec](product-spec.md) — bug description and fix scope
+- [Recon](recon.md) — grounded codebase dossier
+- [Debate Register](debate.md) — settled decisions, rejected alternatives, objections
+- [Design](design.md) — approved approach
 - [Acceptance Scenarios](acceptance.feature) — regression scenario(s) (`@AC-*`, C-15)
 - [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec fix-set-auth-mode-untyped-param`_
 - [Context Log](context.md) — session history, decisions, deviations
@@ -35,4 +39,4 @@ break-glass `set-auth-mode local` fails the same way.
 
 ## Next Action
 
-`/sdd-design fix-set-auth-mode-untyped-param quick` — quick design per the review rubric (features never `skip`); Track C triage recommended `skip` → `/sdd-spec fix-set-auth-mode-untyped-param` (owner's choice)
+`/sdd-spec fix-set-auth-mode-untyped-param` — generate implementation spec from the approved design

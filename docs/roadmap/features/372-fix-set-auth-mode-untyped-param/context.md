@@ -65,3 +65,12 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 
 - Proposer consolidated D-1..D-18 into a three-step implementable plan; orchestrator measured pytest 9.2.0: fixture skip under strict xfail → SKIPPED, fixture `pytest.fail` → ERROR.
 - Adversary verdict SOUND (no Floor, no register violation). Settled D-19..D-24 (plan baseline, str glob dirs, import list, `with` connections, F401-clean test, ci-overview.md row). Closed O-13..O-17. No open objections.
+
+## Session 2026-11-29 — sdd-design
+
+- Phase 0 Recon: wrote recon.md (scripts + analysis test harness; key reuse: `local_pg` fixture moved as-is, `load_script`, CI `install postgresql` step).
+- Phase 1 Grilling: 3 rounds (full). Chosen approach: `%s::text` on the 4th placeholder; `local_pg` → `scripts/local_pg.py` + `test_local_pg.py`; per-test UTF8 DB with full config replay, real psycopg execution, sentinel-bounded notify drain, AC-1 over both environments; strict-xfail RED then the cast. Rejected: R-1..R-7 (cluster-level UTF8, sys.path import, CliRunner, second pytest step, contextmanager wrapper, template DB, dropping the subprocess case).
+- Constitution rules touched: C-08, C-13, C-14, C-15, C-16, C-18, P-06, F-01, F-04, F-05, F-08. Floor breaches: none.
+- Open Threads: non-C/non-UTF-8 developer locale would surface as a fixture ERROR (note at step 2); revisit per-test replay if scripts real_pg tests exceed ~10.
+- Ledger: insights.md entry (UTF8 test DB on the SQL_ASCII cluster, sentinel NOTIFY, strict xfail + fixture skip).
+- Status: spec-ready → design-approved.
