@@ -93,3 +93,12 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
   - `pg_bin_dir` reaches the regression test as `load_script("local_pg.py").pg_bin_dir` (D-21's import list has no direct local_pg import).
   - Reviewers: the registry has no `scripts/` owner row. Steps use the `xstockstrat-analysis` owner (Step 1 harness), the `xstockstrat-config` owner (Steps 2-3, `config_changed` payload) and Platform Lead (CI), following the config-owner precedent of earlier scripts specs.
 - Not in scope, noted only: `docs/repo-surveyor/debt-radar-findings.md:417` still cites analysis `tests/conftest.py` `local_pg` as a historical finding. It is left unchanged (touch only what the task requires).
+
+## Session 2026-11-29 — sdd-review impl-spec (advisory)
+
+- Result: 0 failures, 2 warnings (advisory — did not block). Tree: feature/fix-set-auth-mode-untyped-param@9ff6545 ≡ origin; contains origin/main-dev@a030795.
+- Unresolved ✗ / ⚠ carried into execution:
+  - Step 1: touches 8 files (>5 guideline, C-18 advisory) — deliberate bundling of the fixture move with its pointers (splitting leaves stale pointers between commits) — [ ] unaddressed
+  - Step 2: Verification does not state "no coverage threshold for `scripts/`" (Step 3 does; criterion wants it explicit) — [ ] unaddressed
+- Note: review cites `local_pg` at analysis `conftest.py:440` (decorator at `:439`); spec range `:416-503` stands.
+- Overlap findings: WARN only (rebase-only) — `ci.yml` shared with 324 (node-test job), 357 (`:1065`), 330 (read-only); `docs/patterns/ci-overview.md` row `:22` adjacent to 324's row `:25` (likely textual conflict); analysis `CLAUDE.md` shared with 330 (`:281`) and 322 (lines unverified). No migration/proto/config collision; no merge-order row needed.
