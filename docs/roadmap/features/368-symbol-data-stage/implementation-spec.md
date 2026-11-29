@@ -27,13 +27,13 @@ design, the files, the symbols and the scenarios are those of revision 1 (30 ste
 |---|---|
 | Ten `service` steps preceded their `test` step with no `**Lands with**` (P-06, C-08) | Every `service`/`test` pair is an atomic unit, and in every pair cut by this revision the `test` step is numbered first (S-13) |
 | Old Steps 22 and 23 too large; old Step 18 mixed four responsibilities (C-18) | Old 18+19 became three pairs (Steps 18-23); old 22+23 became four pairs (Steps 26-33) along two seams that need no database (S-14, S-15) |
-| Old Step 8 `**Files**` omitted the sibling marketdata test files (F-08) | Checked: none of the four can reach `snapshotSource()`; Step 8 states the evidence and a stop rule |
+| Old Step 8 `**Files**` omitted the sibling marketdata test files (F-08) | Checked: none of the four can reach `snapshotSource()`; Step 7 states the evidence and a stop rule |
 | Old Step 2 `**Files**` listed directories | Step 2 lists the twelve generated files |
-| `GOWORK=off` sat on a variable assignment | `GOWORK=off` is on every `go` command (Steps 3, 5, 8) |
+| `GOWORK=off` sat on a variable assignment | `GOWORK=off` is on every `go` command (Steps 3, 5, 7) |
 | `DataStageEnsure` defaults unstated; four positional arguments | Step 37 states `now=_utc_now` and `monotonic=time.monotonic`; Step 39 relies on them (S-16) |
 | The header-guard test drove only the universe handler | Step 38 also holds the data job and the finality job to a marketdata rule (S-17) |
 | `docs/patterns/inter-service-mtls.md` not updated | Step 40 adds the grant line |
-| Steps 10 and 12 need a database and `pnpm install` | Stated under Step Dependencies (environment) |
+| Old Steps 10 and 12 need a database and `pnpm install` | Stated under Step Dependencies (environment) |
 
 Old step number → new step number(s):
 
@@ -44,8 +44,8 @@ Old step number → new step number(s):
 | 4 (test) | 3 | 16 (service) | 17 | 25 (test) | 34 |
 | 5 (service) | 6 | 17 (test) | 16 | 26 (service) | 37 |
 | 6 (test) | 5 | 18 (service) | 19, 21, 23 | 27 (test) | 36 |
-| 7, 8, 9 | 7, 8, 9 | 19 (test) | 18, 20, 22 | 28 (service) | 39 |
-| 10, 11, 12 | 10, 11, 12 | 20 (service) | 25 | 29 (test) | 38 |
+| 7, 8, 9 | 8, 7, 9 | 19 (test) | 18, 20, 22 | 28 (service) | 39 |
+| 10, 11, 12 | 10, 12, 11 | 20 (service) | 25 | 29 (test) | 38 |
 | 13 | 13 | 21 (test) | 24 | 30 (docs) | 40 |
 | | | 22 (service) | 27, 29, 31, 33 | | |
 
@@ -82,10 +82,11 @@ step are relative to that step's **Service** directory unless they start with `p
 **Atomic units and red before green (P-06, C-08).** Every `service` step commits together with its
 `test` step (`**Lands with**`). Inside a unit the order is: write the `test` step's cases, run them
 against the tree before the unit and capture the failure of the case marked RED; apply the `service`
-step; run the union of both steps' `**Verification**`. In Steps 3-6 and 14-39 the `test` step has
-the lower number, so an executor that follows step numbers meets the test first. Steps 7+8 and
-10+11+12 keep revision 1's order; they were atomic units already and their RED is captured the same
-way (Step 8 item 1, Step 10's `**TDD**` line).
+step; run the union of both steps' `**Verification**`. In every unit the `test` step has
+the lower number than its `service` step, so an executor that follows step numbers meets the test
+first (Steps 7+8 and 11+12 were renumbered for this on 2026-11-29; Step 10, the config step of the
+10+11+12 unit, carries its own seed and bounds tests). The RED of those two units is captured the
+same way (Step 7 item 1, Step 10's `**TDD**` line).
 
 **Consumer surfaces (C-14).** None. The product spec marks the feature internal: no
 `xstockstrat-ui` segment and no `xstockstrat-agent` tool consumes it, and no notify alert is emitted
@@ -121,15 +122,15 @@ path under `xstockstrat-analysis`, `xstockstrat-marketdata`, `xstockstrat-config
 | `@AC-10` | 32 (pass 4 writes `fetch_failed`, reason `rpc`), 38 (all four passes, every job `succeeded`) |
 | `@AC-11` | 24 (schedule dates), 28 (which symbol is called), 30 (the stored row) |
 | `@AC-12` | 24 (state and next check), 28, 30 |
-| `@AC-13` | 8 |
-| `@AC-14` | 8 |
+| `@AC-13` | 7 |
+| `@AC-14` | 7 |
 | `@AC-15` | 32 |
 | `@AC-16` | 3 (Saturday answers 2026-11-27), 36 (no run row) |
 | `@AC-17` | 3 (2026-11-26 is not a session), 26, 30 |
 | `@AC-18` | 36 (no further pass, no next run), 38 (created jobs finish) |
 | `@AC-19` | 38 |
 | `@AC-20` | 30 |
-| `@AC-21` | 8 (a stored `vendor` is served from the vendor), 10 (the seed changes `default_value` only) |
+| `@AC-21` | 7 (a stored `vendor` is served from the vendor), 10 (the seed changes `default_value` and the description, never a stored value) |
 | `@AC-22` | 24, 28, 30 |
 | `@AC-23` | 26, 30 |
 | `@AC-24` | 24, 26, 30 |
@@ -221,7 +222,7 @@ S-12 are revision 1's (step numbers updated; S-7 and S-8 amended); S-13 to S-18 
 - **S-10. Found by search, not in design.md or recon.md.**
   - `scripts/migration-rerun.py:1114` hard-codes the analysis tip `31` (Step 13).
   - `tests/test_config_read_classification.py:62-66` (`FR3_KEYS`) and
-    `tests/test_config_zero_clamps.py:70-74` (`AC6_ROWS`) must each gain the new int key (Step 12).
+    `tests/test_config_zero_clamps.py:70-74` (`AC6_ROWS`) must each gain the new int key (Step 11).
   - `FakeJobRepo` (`tests/conftest.py:644`) has no `list_by_run` (Step 36).
   - `BoundedTxn` exposes `fetch`, `fetchrow`, `fetchval` and `execute` only
     (`app/repositories/read_budget.py:195-207`), so a multi-row insert is one `execute` over
@@ -240,7 +241,7 @@ S-12 are revision 1's (step numbers updated; S-7 and S-8 amended); S-13 to S-18 
   - Flipping the two stored `default_value` cells of `fundamentals.snapshot_source` in
     `scripts/config-wiring-stored.json` leaves `node scripts/check-config-wiring.mjs --final` at
     exit 0. The Go reader's default is a constant, not a literal, so the checker compares nothing.
-    The code default (Step 7) and the seeded default (Step 10) can therefore land in separate
+    The code default (Step 8) and the seeded default (Step 10) can therefore land in separate
     commits.
   - Flipping the code default in `snapshotSource()` alone makes the
     `internal/service` test package panic at `TestFundamentals_ProviderFollowsLiveConfig_AC7`
@@ -254,7 +255,7 @@ S-12 are revision 1's (step numbers updated; S-7 and S-8 amended); S-13 to S-18 
   must be one step"; 2026-11-10 fix-marketdata-dead-symbol-ingest: an order stated only in prose
   does not take effect). Each pair is also declared an atomic unit, because a test step that names
   a symbol the next step creates cannot pass its own `**Verification**` alone
-  (`step-constraints.md` §C). Steps 7+8 and 10+11+12 are left in revision 1's order.
+  (`step-constraints.md` §C).
 - **S-14. Two seams in the data job that need no database.** `fetch_bars` (design § 6 steps 2 to 7)
   and `read_fundamentals` / `check_fundamentals` (design § 8) are module-level coroutines of
   `app/jobs/data_stage.py` that take the marketdata stub and return a value; the handler reads,
@@ -273,7 +274,7 @@ S-12 are revision 1's (step numbers updated; S-7 and S-8 amended); S-13 to S-18 
   `_utc_today` (`app/engine/job_graph.py:242-243`). `app/main.py` passes the four positional
   arguments only.
 - **S-17. A marketdata rule in the header-guard test.** `_assert_owner_headers`
-  (`tests/test_owner_header_guard.py:90-100`) allows a `system` call exactly one grant from
+  (`tests/test_owner_header_guard.py:89-99`) allows a `system` call exactly one grant from
   `_SYSTEM_GRANTS`; it is applied to ingest and indicators stubs and stays as it is. A stage
   `BackfillBars` call carries two `x-internal-caller` values by design (§ 14, § 16:
   `analysis-system-read` from `SYSTEM_READ_META`, plus `analysis-data-stage`), so Step 38 adds a
@@ -281,6 +282,10 @@ S-12 are revision 1's (step numbers updated; S-7 and S-8 amended); S-13 to S-18 
 - **S-18. `stage_marketdata_stub` goes to `tests/conftest.py` in Step 26.** A `RecordingStub`
   whose four stage RPCs answer from per-test tables has consumers in Steps 26, 28, 30 and 32
   (C-13: the second consumer forces the fixture home).
+- **S-19. Steps 9 and 40 list seven and six files.** Each is one documentation commit that CI's doc
+  checks (`check-context-map`, `--doc-check`) read as a unit; splitting either would leave a stale
+  default or a dangling `CLAUDE.md` cross-reference between commits. Step 2's twelve files are
+  generator output and Step 10's eight are justified in S-12.
 
 ## Open points for the operator
 
@@ -289,8 +294,9 @@ Not decided by this spec. Each has a default that follows design.md as written.
 - **O-1. The stored description of `fundamentals.snapshot_source`. Resolved 2026-11-29:** the
   operator chose "Rewrite it in config migration". Step 10's statement 2 rewrites the description,
   guarded on the exact old text; the down restores it.
-- **O-2. `feature/symbol-data-stage` does not exist on `origin`.** The proto verification compares
-  against that branch. `/sdd-execute` creates it from `main-dev` before Step 1.
+- **O-2. `feature/symbol-data-stage` does not exist on `origin`.** `/sdd-execute` creates it from
+  `main-dev` before Step 1. The proto verification compares against `origin/main-dev` (the form CI
+  uses for a pull request), which always exists.
 
 ## Step Dependencies
 
@@ -304,13 +310,13 @@ Not decided by this spec. Each has a default that follows design.md as written.
   without them. Requires Steps 1-2.
 - **Steps 5+6 land together.** Trigger: Step 5 [test] names `ReturnBars`, `Bars` handling and the
   quiet grant that Step 6 [service] creates. Requires Steps 1-2.
-- **Steps 7+8 land together.** Trigger: Step 7 changes a default that existing tests in the same Go
-  package rely on; the package's tests fail until Step 8 pins them (S-11).
-- Step 9 [docs] requires Step 7.
+- **Steps 7+8 land together.** Trigger: Step 8 changes a default that existing tests in the same Go
+  package rely on; the package's tests fail until Step 7 pins them (S-11).
+- Step 9 [docs] requires Step 8.
 - **Steps 10+11+12 land together.** Triggers: a seeded config key needs its reader and the wiring
-  check in the same commit; and Step 11's `int_positive` read turns
+  check in the same commit; and Step 12's `int_positive` read turns
   `tests/test_config_read_classification.py:211` (`test_rule2_key_sets_match_classification`) red
-  until Step 12 classifies it. One backend surface, two services, as in feature 367's Steps 1-3.
+  until Step 11 classifies it. One backend surface, two services, as in feature 367's Steps 1-3.
 - **Environment for the Steps 10+11+12 unit.** It needs `pnpm install --frozen-lockfile` at the
   repo root (`services/xstockstrat-config/node_modules` is absent in this sandbox) and one of the
   stored-set routes of Step 10 item 8 (a database or a CI artifact). With neither, the unit is
@@ -326,7 +332,7 @@ Not decided by this spec. Each has a default that follows design.md as written.
 - **Steps 16+17 land together.** Trigger: Step 16 [test] calls the eight telemetry helpers that
   Step 17 [service] creates. Requires nothing earlier.
 - **Steps 18+19 land together.** Trigger: Step 18 [test] imports `app.jobs.data_stage`, which
-  Step 19 [service] creates. Requires Steps 11, 13, 15 and 17.
+  Step 19 [service] creates. Requires Steps 12, 13, 15 and 17.
 - **Steps 20+21 land together.** Trigger: Step 20 [test] patches `RETENTION_SELF_STOP_S` and
   passes `monotonic=`, which Step 21 [service] creates. Requires Step 19.
 - **Steps 22+23 land together.** Trigger: Step 22 [test] calls `make_shard_handler`, which Step 23
@@ -348,7 +354,7 @@ Not decided by this spec. Each has a default that follows design.md as written.
   (fixtures), 19 and 26 (the stub fixture).
 - **Steps 36+37 land together.** Trigger: Step 36 [test] imports `app.engine.data_stage_ensure`
   and passes `ensures=` to `JobGraphWorker`; Step 37 [service] creates both. Requires Steps 1-2
-  (generated `GetLastClosedSession`), 11, 13, 18 (fixtures) and 19.
+  (generated `GetLastClosedSession`), 12, 13, 18 (fixtures) and 19.
 - **Steps 38+39 land together.** Trigger: Step 38 [test] calls `build_registry` with the three
   stub keywords, which Step 39 [service] adds. Requires Steps 23, 33, 35 and 37.
 - Step 40 [docs] requires Steps 4, 6, 33, 35, 37 and 39.
@@ -435,7 +441,7 @@ Not decided by this spec. Each has a default that follows design.md as written.
 
 **Verification**:
 ```bash
-cd packages/proto && buf lint && buf breaking --against "../../.git#branch=feature/symbol-data-stage,subdir=packages/proto"
+cd packages/proto && buf lint && buf breaking --against "../../.git#branch=origin/main-dev,subdir=packages/proto"
 ```
 Then Step 2's gate (the unit commits once).
 
@@ -503,6 +509,7 @@ cd services/xstockstrat-analysis && PYTHONPATH=../../packages/proto/gen/python u
 
 **Codebase Evidence**:
 - Existing calendar tests: `TestIsTradingDay_ClosuresAndJuneteenth` and `TestPrevTradingDay_SkipsCarterClosure` (`packages/proto/marketsession/marketsession_test.go:8`, `:38`).
+- CI does not run `go test` in `packages/proto` (`packages/proto/CLAUDE.md`); `Close` is exercised in CI through the `@AC-37` row (21:00Z), the 2026-11-02 row (21:00Z) and the 2026-03-09 DST row (20:00Z) of `last_closed_session_test.go`; item 3 is the local unit check of the exported helper.
 - Adapter test shape: `TestSyncWatchlistDelistings_AdapterMapsPermissionDenied` (`internal/handler/marketdata_handler_test.go:164`).
 - Thanksgiving 2026 is Thursday 2026-11-26; holidays are computed by rule (`marketsession.go:95`). 2026-11-27 is a Friday and a half day, which the package does not model (`marketsession.go:1-2`).
 - New logic is in excluded packages (`service/`, `handler/`) — no coverage threshold applies to it; the table test is the verification. A `test` step is still required.
@@ -673,6 +680,7 @@ grep -rn "type recordingLedger" --include="*_test.go" .   # C-13: one declaratio
 - The service receives the inbound gRPC context: adapter `BackfillBars` (`internal/handler/marketdata_handler.go:355-361`) → handler (`:120-130`) → `h.svc.BackfillBars(ctx, req.Msg)`.
 - Handler validation precedent that yields `INVALID_ARGUMENT` on the wire: `symbols required` (`:121-123`); the service-error wrap at `:124-127` yields `INTERNAL` (S-6).
 - `Bar.symbol` is filled by the Alpaca source: `barFromAlpaca(symbol, b, t, timeframe)` (`internal/alpaca/client.go:459`).
+- Data-source read, not broker logic: no `BrokerType`, order or fill handling is touched (IBKR/Alpaca broker symmetry, order types and `TRADING_MODE` do not apply).
 - No outbound call is added, so header propagation does not apply.
 
 **Lands with**: `Step 5`
@@ -708,40 +716,7 @@ GOWORK=off golangci-lint run --modules-download-mode=mod
 
 ---
 
-### Step 7 — service: EDGAR becomes the code default of the snapshot source
-
-**Status**: `pending`
-**Service**: `xstockstrat-marketdata`
-**Files**:
-- `services/xstockstrat-marketdata/internal/service/marketdata_service.go` — modify
-
-**Reviewers**: `xstockstrat-marketdata` service owner — OHLCV ingestion integrity, TimescaleDB hypertable partitioning, Alpaca feed idempotency
-
-**Codebase Evidence**:
-- Constants `snapshotSourceEdgar`, `snapshotSourceVendor` at `internal/service/marketdata_service.go:2036-2039`; their comment at `:2034-2035` says "\"vendor\" is the safe default".
-- `func (s *MarketDataService) snapshotSource() string` at `:2044-2054`: `v := s.fundCfg.GetString("fundamentals.snapshot_source", snapshotSourceVendor)` (`:2045`); the unknown-value branch logs `falling back to vendor` and returns `snapshotSourceVendor` (`:2052-2053`). Its doc comment at `:2041-2043` states the fallback.
-- It is the only reader of the key (`grep -rn "snapshot_source" services/xstockstrat-marketdata --include=*.go | grep -v _test.go`: the read at `:2045`, the rest are comments).
-- Config-key contract (C-05): namespace `marketdata`, stored key `fundamentals.snapshot_source`, `value_type` string, code default `vendor` → `edgar`, reader `internal/service/marketdata_service.go:snapshotSource`, seed migration config `030` (changed default in `062`, Step 10), live read at each request.
-- The non-filer fallback to the vendor is unchanged code: `edgarResolve` at `:2096`, the fallback branch at `:2112-2125`.
-
-**Lands with**: `Step 8`
-
-**TDD**: `red-green required`
-
-**Covers**: —
-
-**Instructions**:
-1. `snapshotSource()`: the default argument at `:2045` becomes `snapshotSourceEdgar`, and the
-   unknown-value branch returns `snapshotSourceEdgar` with the WARN text `falling back to edgar`.
-2. Rewrite the two comments (`:2034-2035`, `:2041-2043`) to state the new default and fallback, at
-   most two lines each (root `CLAUDE.md` § How to Act #5).
-3. Change no other line. No stored value is touched by code.
-
-**Verification**: Step 8's gate for the Steps 7+8 unit.
-
----
-
-### Step 8 — test: pin the vendor-default tests and cover the new default
+### Step 7 — test: pin the vendor-default tests and cover the new default
 
 **Status**: `pending`
 **Service**: `xstockstrat-marketdata`
@@ -757,19 +732,20 @@ GOWORK=off golangci-lint run --modules-download-mode=mod
 - Tests that already pin `edgar` assign a fresh `strings` map (`:2820`, `:2854`, `:2880`, `:2901`, `:2919`, `:3296`, `:3318`, `:3519`, `:3850`, `:4563`), so a default pin inside `enabledCfg` does not change them.
 - Tests that do not use `enabledCfg`: a `config.MustSnapshotWatcher` snapshot at `:366-372` (`TestFundamentals_ProviderFollowsLiveConfig_AC7`), and literal `&fakeCfg{…}` values at `:577`, `:656`, `:920`, `:2528`, `:2560`, `:2698`.
 - EDGAR-path builders: `edgarSnapshotSvc(…)` at `:2783`, `absenceSvc(cfg, vendor)` at `:3842`, `edgarCfg(edgarOn, finnhubOn)` at `:3848`.
-- Spec-time probe (S-11): with Step 7 applied alone, the package panics at `TestFundamentals_ProviderFollowsLiveConfig_AC7`.
+- Spec-time probe (S-11): with Step 8 applied alone, the package panics at `TestFundamentals_ProviderFollowsLiveConfig_AC7`.
 - New logic is in an excluded package (`service/`) — no coverage threshold applies to it.
 - C-13: the pin stays in the two existing builders; no new fixture home.
 - Why the one file is enough (F-08): `snapshotSource()` is called only by `GetFundamentals` (`internal/service/marketdata_service.go:1840`) and `GetFundamentalsMulti` (`:1859`). The four other test files of the package that build a `fakeCfg` (`backfill_outcome_test.go:114`, `bar_hold_test.go:117`, `bars_miss_test.go:122`, `etf_flags_test.go:61`) call neither (`grep -c 'GetFundamentals(\|GetFundamentalsMulti(' <file>` → 0 for each). Outside `internal/service/` no test builds a `fakeCfg` or names `snapshot_source`; the `GetFundamentals` calls in `cmd/server/main_test.go` (`:114`, `:207`, `:315`) are on the vendor source (`*fmp.Client`, `newFundamentalsSource`), not on `MarketDataService`.
 
-**Lands with**: `Step 7`
+**Lands with**: `Step 8`
 
 **TDD**: `red-green required`
 
 **Covers**: `AC-13`, `AC-14`, `AC-21` (the serving half)
 
 **Instructions**:
-1. Write the three new tests first and see `@AC-13` fail against the pre-Step-7 tree:
+1. Write the new tests first (the three scenario tests and the direct `snapshotSource()` table) and
+   see `@AC-13` fail against the pre-Step-8 tree:
    - `@AC-13`: a config with no `fundamentals.snapshot_source` and a stored EDGAR period for
      `AAPL` (through `edgarSnapshotSvc`) serves a snapshot whose source is `edgar` (RED);
    - `@AC-14`: `snapshot_source` `edgar`, no producible EDGAR snapshot for `TSM`, a vendor
@@ -777,7 +753,7 @@ GOWORK=off golangci-lint run --modules-download-mode=mod
    - `@AC-21`: a stored `vendor` value serves `AAPL` from the configured vendor;
    - `snapshotSource()` directly: unset → `edgar`; `"edgar"` → `edgar`; `"vendor"` → `vendor`;
      an unrecognized value → `edgar`.
-2. Apply Step 7, then pin every test that relied on the old default, in this order:
+2. Apply Step 8, then pin every test that relied on the old default, in this order:
    - add `strings: map[string]string{"fundamentals.snapshot_source": snapshotSourceVendor}` to
      both branches of `enabledCfg` (`:340-357`), and reduce `vendorAxisCfg` (`:843-847`) to a call
      of `enabledCfg(finnhub.SourceName)`;
@@ -797,8 +773,41 @@ cd services/xstockstrat-marketdata
 GOWORK=off go test ./internal/service/ -count=1
 COVERPKGS=$(GOWORK=off go list ./... | grep -Ev '/(cmd|handler|repository|telemetry|service)(/|$)' | tr '\n' ',' | sed 's/,$//') && GOWORK=off go test ./... -race -count=1 -coverprofile=coverage.out -covermode=atomic -coverpkg="${COVERPKGS}" && GOWORK=off go tool cover -func=coverage.out | grep "^total:"   # confirm ≥ 40%
 GOWORK=off golangci-lint run --modules-download-mode=mod
-grep -n "snapshotSourceVendor" internal/service/marketdata_service.go   # the constant and the vendor case only; no default
+grep -n 'GetString("fundamentals.snapshot_source"' internal/service/marketdata_service.go   # the default argument is snapshotSourceEdgar
 ```
+
+---
+
+### Step 8 — service: EDGAR becomes the code default of the snapshot source
+
+**Status**: `pending`
+**Service**: `xstockstrat-marketdata`
+**Files**:
+- `services/xstockstrat-marketdata/internal/service/marketdata_service.go` — modify
+
+**Reviewers**: `xstockstrat-marketdata` service owner — OHLCV ingestion integrity, TimescaleDB hypertable partitioning, Alpaca feed idempotency
+
+**Codebase Evidence**:
+- Constants `snapshotSourceEdgar`, `snapshotSourceVendor` at `internal/service/marketdata_service.go:2036-2039`; their comment at `:2034-2035` says "\"vendor\" is the safe default".
+- `func (s *MarketDataService) snapshotSource() string` at `:2044-2054`: `v := s.fundCfg.GetString("fundamentals.snapshot_source", snapshotSourceVendor)` (`:2045`); the unknown-value branch logs `falling back to vendor` and returns `snapshotSourceVendor` (`:2052-2053`). Its doc comment at `:2041-2043` states the fallback.
+- It is the only reader of the key (`grep -rn "snapshot_source" services/xstockstrat-marketdata --include=*.go | grep -v _test.go`: the read at `:2045`, the rest are comments).
+- Config-key contract (C-05): namespace `marketdata`, stored key `fundamentals.snapshot_source`, `value_type` string, code default `vendor` → `edgar`, reader `internal/service/marketdata_service.go:snapshotSource`, seed migration config `030` (changed default in `062`, Step 10), live read at each request.
+- The non-filer fallback to the vendor is unchanged code: `edgarResolve` at `:2096`, the fallback branch at `:2112-2125`.
+
+**Lands with**: `Step 7`
+
+**TDD**: `red-green required`
+
+**Covers**: —
+
+**Instructions**:
+1. `snapshotSource()`: the default argument at `:2045` becomes `snapshotSourceEdgar`, and the
+   unknown-value branch returns `snapshotSourceEdgar` with the WARN text `falling back to edgar`.
+2. Rewrite the two comments (`:2034-2035`, `:2041-2043`) to state the new default and fallback, at
+   most two lines each (root `CLAUDE.md` § How to Act #5).
+3. Change no other line. No stored value is touched by code.
+
+**Verification**: Step 7's gate for the Steps 7+8 unit.
 
 ---
 
@@ -810,7 +819,7 @@ grep -n "snapshotSourceVendor" internal/service/marketdata_service.go   # the co
 - `services/xstockstrat-marketdata/CLAUDE.md` — modify (the `fundamentals.snapshot_source` row only)
 - `services/xstockstrat-marketdata/docs/fundamentals.md` — modify
 - `docs/patterns/config-governance.md` — modify (the global-key bullet only)
-- `scripts/config-heal/catalog.tsv` — modify (one cell)
+- `scripts/config-heal/catalog.tsv` — modify (two cells)
 - `services/xstockstrat-marketdata/acceptance/fix-marketdata-fundamentals-cache.feature` — modify
 - `services/xstockstrat-marketdata/acceptance/fix-fundamentals-roe-unit.feature` — modify
 - `services/xstockstrat-marketdata/acceptance/fix-marketdata-secret-exposure.feature` — modify
@@ -838,19 +847,21 @@ grep -n "snapshotSourceVendor" internal/service/marketdata_service.go   # the co
 3. `config-governance.md:619`: `(string, `edgar`)`, with one clause: default changed from `vendor`
    by feature 368; stored values unchanged. Edit no per-feature entry (they are append-only; the
    368 entry is Step 10's).
-4. `catalog.tsv:139`: the `code_default` cell becomes `edgar`. Keep the tab structure (ten
+4. `catalog.tsv:139`: the `code_default` cell becomes `edgar` and the `description` cell (column 6)
+   becomes the new text of Step 10 instruction 3. Keep the tab structure (ten
    columns, `scripts/check-config-wiring.mjs:528`).
 5. In each of the twelve scenarios add one step
    `Given "marketdata.fundamentals.snapshot_source" is "vendor"` (as an `And` after the existing
    first Given where one exists). Change no `When`, no `Then`, no tag and no other scenario.
-   Check each against the Deviation Log list from Step 8: a scenario whose test did not need a pin
+   Check each against the Deviation Log list from Step 7: a scenario whose test did not need a pin
    is still edited (the signed list is the authority), and a pinned test whose scenario is not in
    the twelve is reported to the operator, not edited.
 
 **Verification**:
 ```bash
-grep -n "fundamentals.snapshot_source" services/xstockstrat-marketdata/CLAUDE.md docs/patterns/config-governance.md | grep -c "edgar"   # ≥ 2
-awk -F'\t' 'NR==139 {print NF, $2, $5}' scripts/config-heal/catalog.tsv   # 10 marketdata.fundamentals.snapshot_source edgar
+grep -c '^| `fundamentals.snapshot_source` | string | `edgar` |' services/xstockstrat-marketdata/CLAUDE.md   # 1
+grep -c 'snapshot_source` (string, `edgar`)' docs/patterns/config-governance.md   # 1
+awk -F'\t' 'NR==139 {print NF, $2, $5, ($6 ~ /fail-safe to edgar/)}' scripts/config-heal/catalog.tsv   # 10 marketdata.fundamentals.snapshot_source edgar 1
 grep -c 'snapshot_source" is "vendor"' services/xstockstrat-marketdata/acceptance/fix-marketdata-fundamentals-cache.feature services/xstockstrat-marketdata/acceptance/fix-fundamentals-roe-unit.feature services/xstockstrat-marketdata/acceptance/fix-marketdata-secret-exposure.feature   # 8, 2, 4
 node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring.mjs --doc-check && python3 scripts/check-context-map.py
 ```
@@ -878,6 +889,7 @@ node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring
 - Seed shape: `migrations/061_analysis_pipeline_keys.up.sql:4-43` (one `INSERT INTO config.config_values (namespace, key, value_type, value_data, description, default_value, consuming_service, updated_by, environment, user_id) VALUES … ON CONFLICT (namespace, key, environment, COALESCE(user_id, '')) DO NOTHING;`); its down at `061_….down.sql:4-14` (actor, `user_id IS NULL`, environment, a parenthesised OR-list of key and value pairs).
 - The original seed of the changed key: `migrations/030_marketdata_edgar_snapshot_keys.up.sql:25-30` (`default_value` `vendor`); renamed to the relative key at `migrations/044_config_keys_relative.up.sql:216`. F-01: neither is edited.
 - `default_value`-only change with an audit row: `migrations/041_heal_config_keys_to_reader_catalog.up.sql:497-510` (`UPDATE … SET default_value = …` and `INSERT INTO config.config_audit (namespace, key, old_value, new_value, changed_by, reason, environment, user_id, caller_identity)` with a reason starting `metadata:`).
+- Description rewrite: the `CASE`-guarded description of `migrations/055_analysis_live_enrich_ttl_reseed.up.sql:7-9`; the old text is `migrations/030_marketdata_edgar_snapshot_keys.up.sql:26,29` and `scripts/config-wiring-stored.json:3634,3646`.
 - Actor columns change only with the value: `migrations/055_analysis_live_enrich_ttl_reseed.up.sql:2` ("actor columns change only with the value").
 - The audit trigger writes a row only when `value_data` changes (`migrations/001_config_tables.up.sql:40`), so a `default_value` update needs its own audit insert.
 - A migration with two statements: `migrations/052_alpaca_adaptive_rate_limit_keys.up.sql` (an `INSERT`, then an `UPDATE` at `:21`).
@@ -893,7 +905,7 @@ node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring
 
 **TDD**: `red-green required (the bounds row: add the `setConfigScalarBounds.test.ts` row first and see it fail before editing `SCALAR_BOUNDS_REGISTRY`; the SQL is N/A and its static test is written alongside)`
 
-**Covers**: `AC-21` (the seed half: the migration changes `default_value` and no stored value)
+**Covers**: `AC-21` (the seed half: the migration changes `default_value` and the description, never a stored value)
 
 **Instructions**:
 1. **Number.** `ls services/xstockstrat-config/migrations | tail -2`. Use `062` while the highest
@@ -910,14 +922,15 @@ node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring
    | `pipeline.data_stage_enabled` | `bool` | `true` | Kill switch of the daily data stage (feature 368): when false no run, pass or job is created; jobs already created run to completion. Read fresh at each use |
    | `pipeline.data_stage_delay_minutes` | `int` | `30` | Minutes after the 16:00 New York close before a session's run starts; read once per run and frozen on the run row; bounds `[5,360]`; 0 or less reads as 30 |
 
-3. **Up, statement 2.** One statement that changes the seeded default of the snapshot source and
-   audits it, in the 041 shape:
+3. **Up, statement 2.** One statement that changes the seeded default of the snapshot source, rewrites
+   its description and audits it, in the 041 shape:
    - a CTE `UPDATE config.config_values SET default_value = 'edgar' WHERE namespace = 'marketdata'
      AND key = 'fundamentals.snapshot_source' AND default_value = 'vendor' RETURNING namespace,
      key, environment, user_id`;
    - an `INSERT INTO config.config_audit (namespace, key, old_value, new_value, changed_by, reason,
      environment, user_id, caller_identity)` selecting from the CTE with `'vendor'`, `'edgar'`,
-     the actor above, a reason starting `metadata: default_value`, and `NULL` caller identity.   - The `SET` clause names `default_value` and `description` only. `description` is rewritten
+     the actor above, a reason `metadata: default_value and description`, and `NULL` caller identity.
+   - The `SET` clause names `default_value` and `description` only. `description` is rewritten
      with a `CASE` guarded on the exact old text (the `055` shape,
      `migrations/055_analysis_live_enrich_ttl_reseed.up.sql`), so an operator-edited description
      survives (operator decision 2026-11-29, O-1):
@@ -939,12 +952,14 @@ node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring
    - statement 1 starts with the `HEAD` column list, ends with the `CONFLICT` clause, and its
      tuples are exactly the two keys times `staging` and `production` with the types and values
      above and a non-empty description; no stored key repeats its namespace;
-   - the seeded int lies inside `[5, 360]`;   - `@AC-21`: statement 2's `SET` clause assigns exactly `default_value = 'edgar'` and
+   - the seeded int lies inside `[5, 360]`;
+   - `@AC-21`: statement 2's `SET` clause assigns exactly `default_value = 'edgar'` and
      `description` (a `CASE` whose `WHEN` is the exact old text and whose `ELSE` is the column
      itself; the new text contains `fail-safe to edgar` and not `fail-safe to vendor`); the
      statement contains none of `value_data =`, `updated_by`, `update_reason`, `pg_notify`; its `WHERE` holds
      the namespace, the key and `default_value = 'vendor'`; it inserts one audit row per updated
-     row with the column list above;   - the down's `UPDATE` sets `default_value = 'vendor'` and restores the old description
+     row with the column list above;
+   - the down's `UPDATE` sets `default_value = 'vendor'` and restores the old description
      (guarded on the exact new text), and is guarded by `default_value = 'edgar'`; the down's `DELETE` is restricted by the actor, `user_id IS NULL`,
      the namespace and each key's value pair, with the OR parenthesised.
 7. **Bounds test.** Add `{ ns: 'analysis', key: 'pipeline.data_stage_delay_minutes', field:
@@ -969,56 +984,16 @@ node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring
      (`xstockstrat-config` / `xstockstrat-analysis` / `xstockstrat-marketdata`)` entry directly
      above `:155` (newest first), in feature 367's shape: one paragraph (the two keys, the actor
      sentinel, the down's rule, the bounds entry), one paragraph on the changed default
-     (`default_value` only, an audit row, stored values untouched, the down restores `vendor`),
+     (`default_value` and the description, an audit row, stored values untouched, the down restores
+     `vendor` and the old description),
      "Approval: owner + config team", then the table `Namespace | Key | Type | Default | Reader |
      Bounds | Notes` with three rows. Edit no earlier entry.
 
-**Verification**: Step 12's combined gate for the Steps 10+11+12 unit.
+**Verification**: Step 11's combined gate for the Steps 10+11+12 unit.
 
 ---
 
-### Step 11 — service: the two `JobGraphSettings` accessors
-
-**Status**: `pending`
-**Service**: `xstockstrat-analysis`
-**Files**:
-- `services/xstockstrat-analysis/app/engine/job_graph.py` — modify
-
-**Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
-
-**Codebase Evidence**:
-- `class JobGraphSettings` at `app/engine/job_graph.py:191-232`; `worker_enabled` at `:207-208` (`self._cfg.get_bool("pipeline.worker_enabled", default=True)`); `_clamped(key, value, lo, hi)` at `:198-205`; `retention_days` at `:227-229` (`int_positive(self._cfg, "pipeline.retention_days", 7)` then `_clamped`).
-- `def int_positive(cfg, key, default)` at `app/config/watcher.py:72-74`; `def get_bool(self, key, default=False)` at `app/config/watch_core.py:223`.
-- Wiring attribution already exists for this file: `scripts/config-wiring.json:87-88` (`…/job_graph.py:int_positive`, `…/job_graph.py:self._cfg` → `analysis`). No registry entry is added.
-- The gate compares a literal default with the seeded `default_value` (`scripts/check-config-wiring.mjs:538-544`), so each read passes its default as a literal.
-- `app/config/watch_core.py` and `app/config/live_limits.py` are byte-identical across services (`scripts/check-watcher-copies.py`). Do not edit either.
-
-**Lands with**: `Step 10, Step 12`
-
-**TDD**: `red-green required`
-
-**Covers**: —
-
-**Instructions**:
-1. Add to `JobGraphSettings`, after `retention_days`:
-   - `data_stage_enabled() -> bool`: `self._cfg.get_bool("pipeline.data_stage_enabled", default=True)`
-     (a missing row reads `true`; the feature-100 trap);
-   - `data_stage_delay_minutes() -> int`: `int_positive(self._cfg,
-     "pipeline.data_stage_delay_minutes", 30)`, then `self._clamped(…, 5, 360)`.
-2. The class docstring says "the six `analysis.pipeline.*` keys"; drop the count.
-3. Config-key contract (C-05). Namespace `analysis`; live mechanism: the service's `WatchConfig`
-   watcher, read at each use (PLAT-6); seed migration: config `062` (Step 10).
-
-   | Key | `value_type` | Code default | Reader |
-   |---|---|---|---|
-   | `pipeline.data_stage_enabled` | bool | `true` | `app/engine/job_graph.py:JobGraphSettings.data_stage_enabled` |
-   | `pipeline.data_stage_delay_minutes` | int | `30` | `app/engine/job_graph.py:JobGraphSettings.data_stage_delay_minutes` |
-
-**Verification**: Step 12's combined gate for the Steps 10+11+12 unit.
-
----
-
-### Step 12 — test: the settings accessors, the read classification and the unit gate
+### Step 11 — test: the settings accessors, the read classification and the unit gate
 
 **Status**: `pending`
 **Service**: `xstockstrat-analysis`
@@ -1036,7 +1011,7 @@ node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring
 - `get_bool` is not a classified read, so `pipeline.data_stage_enabled` joins neither set (feature 367 spec, Step 3).
 - `def snapshot_watcher(namespace="analysis", **values)` at `tests/conftest.py:63`.
 
-**Lands with**: `Step 10, Step 11`
+**Lands with**: `Step 10, Step 12`
 
 **TDD**: `red-green required`
 
@@ -1072,13 +1047,56 @@ grep -n "snapshot_watcher\|from tests.conftest\|conftest" tests/test_job_graph_s
 cd ../xstockstrat-config && pnpm run lint && pnpm run test:coverage && pnpm exec c8 check-coverage --lines 40
 ls migrations/062_*.up.sql migrations/062_*.down.sql
 # read both: the .down restores default_value 'vendor' and deletes exactly the untouched seed rows
-# whole-tree wiring, stored set and docs (Steps 10+11)
+# whole-tree wiring, stored set and docs (Steps 10+12)
 cd ../.. && node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring.mjs --doc-check
 python3 scripts/check-watcher-copies.py && python3 scripts/check-context-map.py
 python3 scripts/check-migration-order.py origin/main-dev
 grep -c '"file": "062_analysis_data_stage_keys.up.sql"' scripts/config-wiring-stored.json   # 4
+grep -c 'Seeded vendor (no serving change at deploy)' scripts/config-wiring-stored.json   # 0: the description guard matched
+grep -c 'The code default and the seeded default are edgar' scripts/config-wiring-stored.json   # 2
 grep -n "analysis.pipeline.data_stage_delay_minutes" services/xstockstrat-config/src/grpc/configServiceImpl.ts   # 1 entry
 ```
+
+---
+
+### Step 12 — service: the two `JobGraphSettings` accessors
+
+**Status**: `pending`
+**Service**: `xstockstrat-analysis`
+**Files**:
+- `services/xstockstrat-analysis/app/engine/job_graph.py` — modify
+
+**Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
+
+**Codebase Evidence**:
+- `class JobGraphSettings` at `app/engine/job_graph.py:191-232`; `worker_enabled` at `:207-208` (`self._cfg.get_bool("pipeline.worker_enabled", default=True)`); `_clamped(key, value, lo, hi)` at `:198-205`; `retention_days` at `:227-229` (`int_positive(self._cfg, "pipeline.retention_days", 7)` then `_clamped`).
+- `def int_positive(cfg, key, default)` at `app/config/watcher.py:72-74`; `def get_bool(self, key, default=False)` at `app/config/watch_core.py:223`.
+- Wiring attribution already exists for this file: `scripts/config-wiring.json:87-88` (`…/job_graph.py:int_positive`, `…/job_graph.py:self._cfg` → `analysis`). No registry entry is added.
+- The gate compares a literal default with the seeded `default_value` (`scripts/check-config-wiring.mjs:538-544`), so each read passes its default as a literal.
+- `app/config/watch_core.py` and `app/config/live_limits.py` are byte-identical across services (`scripts/check-watcher-copies.py`). Do not edit either.
+
+**Lands with**: `Step 10, Step 11`
+
+**TDD**: `red-green required`
+
+**Covers**: —
+
+**Instructions**:
+1. Add to `JobGraphSettings`, after `retention_days`:
+   - `data_stage_enabled() -> bool`: `self._cfg.get_bool("pipeline.data_stage_enabled", default=True)`
+     (a missing row reads `true`; the feature-100 trap);
+   - `data_stage_delay_minutes() -> int`: `int_positive(self._cfg,
+     "pipeline.data_stage_delay_minutes", 30)`, then `self._clamped(…, 5, 360)`.
+2. The class docstring says "the six `analysis.pipeline.*` keys"; drop the count.
+3. Config-key contract (C-05). Namespace `analysis`; live mechanism: the service's `WatchConfig`
+   watcher, read at each use (PLAT-6); seed migration: config `062` (Step 10).
+
+   | Key | `value_type` | Code default | Reader |
+   |---|---|---|---|
+   | `pipeline.data_stage_enabled` | bool | `true` | `app/engine/job_graph.py:JobGraphSettings.data_stage_enabled` |
+   | `pipeline.data_stage_delay_minutes` | int | `30` | `app/engine/job_graph.py:JobGraphSettings.data_stage_delay_minutes` |
+
+**Verification**: Step 11's combined gate for the Steps 10+11+12 unit.
 
 ---
 
@@ -1376,9 +1394,10 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest tests/test_telemet
 **Instructions**:
 1. `tests/conftest.py`:
    - `data_stage_pg`: a fixture built on `pipeline_pg` that also drops and re-creates the eight
-     stage tables by running `*_symbol_data_stage.up.sql` alone, plus a minimal
-     `analysis.strategies (user_id text, strategy_id text, display_name text, active boolean,
-     definition_json jsonb)` table when absent, and yields the pool;
+     stage tables by running `*_symbol_data_stage.up.sql` alone, plus `DROP TABLE IF EXISTS analysis.strategies` and a minimal
+     `CREATE TABLE analysis.strategies (user_id text, strategy_id text, display_name text, active
+     boolean, definition_json jsonb)` (dropped first, so rows never leak between cases), and yields
+     the pool;
    - `StageJob`: a small class with the handler-facing fields of `ClaimedJob` (`job_id`, `kind`,
      `subject`, `epoch`, `run_id`, `lane`, `attempts`, `wait_round`) and an async context manager
      `db(budget)` that opens `bounded_txn(pool, budget)`.
@@ -1393,13 +1412,19 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest tests/test_telemet
      `WaitOn` whose children are `data_stage.shard` jobs;
    - `@AC-67`: `u1` owns an active strategy whose component has `source_symbol` `SPY`, and nobody
      lists `SPY` → one universe row `(S, 'benchmark', 'SPY', false)`, no `data_stage_users` row for
-     `benchmark`, and `SPY` counts in N (RED);
+     `benchmark`, `SPY` counts in N, and `SPY` is not in the universe of `u1` (its own rows union the
+     `system` rows); the strategy row's `definition_json` is
+     `{"components":[{"ref_name":"b","source_symbol":"SPY"}]}` (RED);
    - `@AC-68`: an active strategy with `source_symbol` `"qqq "`, an inactive one with `IWM`, and an
      active row of `u2` whose `definition_json` does not parse → the `benchmark` rows are exactly
-     `QQQ`, the job parks or succeeds, and one WARN `data stage: unreadable strategy definition`;
+     `QQQ`, the job returns a `WaitOn` with one shard child (`QQQ` is a snapshot symbol), and one
+     WARN `data stage: unreadable strategy definition` whose message contains `u2`'s strategy id;
+     the unreadable row's `definition_json` is `{"components":"x"}` (a scalar for a repeated field,
+     so `json_format.ParseError`; jsonb cannot hold invalid JSON);
      an active strategy owned by `system` contributes nothing;
-   - `@AC-41` also asserts that a pass-2 job with the marker present issues no strategies read
-     beyond the marker check and leaves the `benchmark` rows unchanged;
+   - `@AC-41` also asserts that after pass 1 an active strategy with `source_symbol` `XLK` is added,
+     and the pass-2 job with the marker present leaves the `benchmark` rows unchanged (no `XLK`
+     row);
    - `@AC-31`: no strategy owner → the job returns `Succeeded`, no shard child, and the marker row
      for `system` exists;
    - `@AC-44`: the watchlist read fails for `u1` with `attempts=1` → the handler raises, and no
@@ -1456,11 +1481,12 @@ grep -n "from tests.conftest" tests/test_data_stage_universe.py
 - `attempts` is 1 on the first attempt: the claim sets `attempts = j.attempts + 1` (`app/repositories/pipeline_jobs.py:35`); a park refunds the attempt (`:127`).
 - Outcomes and children: `Child(kind, subject, epoch, lane=None)` (`job_graph.py:74-78`), `Succeeded`, `WaitOn(children)` (`:81-88`), `PermanentJobError` (`:96`). A `WaitOn` with no child is a permanent error (`:172-173`); at most 10,000 children per park (`:23`, `:174-175`). A child with lane `None` inherits the parent's (`pipeline_jobs.py:101-108`).
 - Owner list source: the live loop reads `analysis.strategies` and takes each row's `user_id` (`app/engine/live_loop.py:374-402`); `is_real_owner` at `app/identity.py:6-8`.
+- Benchmark read: `_to_dict` (`app/repositories/strategies.py:22-31`, decodes `definition_json`), `_row_to_strategy_definition` (`app/handlers/servicer.py:7864-7891`; requires `strategy_id`, `display_name`, `active`, the rest via `.get`), `StrategyDefinition.components = 3` and `StrategyComponent.source_symbol = 6` (`packages/proto/analysis/v1/analysis.proto:346`, `:336`); `json_format` is imported as in `app/engine/live_loop.py:33`; the live loop's own source-symbol comprehension is `live_loop.py:646`.
 - Reads: `drain_watchlist`, `drain_signals`, `UniverseReadError` (Step 15); `_drain_positions_paged(stub, user_id, metadata, timeout=None)` and `_normalize_symbol` (`app/handlers/servicer.py:7061`, `:6965`), imported from the servicer as `live_loop.py:41-45` does; `_PositionsPageError` (`servicer.py:408`).
 - Scopes: `ingest_pb2.SIGNAL_SCOPE_SYSTEM`, `ingest_pb2.SIGNAL_SCOPE_OWN` (`live_loop.py:533`, `:537`).
 - Header propagation (C-03): Python per-call `metadata=` (`docs/patterns/header-propagation.md` § Python services (grpc.aio)). A background call with no end user carries the owner or the system identity and a fresh trace id, with no access scope: `_saga_sweep_meta` at `app/handlers/servicer.py:3842-3848`; `owner_metadata(user_id) + [("x-trace-id", pass_trace_id)]` at `app/engine/entry_backfill.py:78`.
 - Contract (`tests/test_job_handler_contract.py`): no `db_pool` name, no `asyncio.timeout` around a `.db(` block, awaits inside a `.db(` block only on `conn` (S-10).
-- `settings.data_stage_enabled()` (Step 11), `settings.max_attempts()` (`job_graph.py:223`).
+- `settings.data_stage_enabled()` (Step 12), `settings.max_attempts()` (`job_graph.py:223`).
 - Telemetry helper `record_data_stage_snapshot_user` (Step 17).
 
 **Lands with**: `Step 18`
@@ -1498,7 +1524,9 @@ grep -n "from tests.conftest" tests/test_data_stage_universe.py
       `_row_to_strategy_definition` (`app/handlers/servicer.py:7864-7891`); the benchmark set is
       `{_normalize_symbol(c.source_symbol) for c in d.components} - {""}` (D-68). A row raising
       `json_format.ParseError` is skipped with one WARN `data stage: unreadable strategy
-      definition`. A database error in this block propagates (transient), as for the owners read. One trace id per attempt (`uuid4().hex`). Under one
+      definition` that names the strategy id in the message (design § 4; `@AC-68`). A database error
+      in this block propagates (transient), as for the owners read.
+      One trace id per attempt (`uuid4().hex`). Under one
       `asyncio.timeout(READ_BUDGET_S)` that contains no `.db(` block: the system-scope signals
       (`drain_signals(ingest, [*SYSTEM_READ_META, trace], SIGNAL_SCOPE_SYSTEM,
       timeout=READ_PAGE_TIMEOUT_S)`), then per owner with `[*owner_metadata(u), trace]`: held
@@ -1655,7 +1683,7 @@ grep -n "RETENTION_BATCH\|RETENTION_SELF_STOP_S" app/jobs/data_stage.py
 
 **TDD**: `red-green required`
 
-**Covers**: `AC-4, AC-5, AC-30` (a data job exists), `AC-34`
+**Covers**: `AC-4, AC-5, AC-30` (a data job exists), `AC-34`, `AC-67` (a data job exists)
 
 **Instructions**:
 `tests/test_data_stage_shard.py` (`real_pg`). Cases call the shard handler directly with a
@@ -2237,6 +2265,7 @@ grep -n "from tests.conftest" tests/test_data_stage_symbol.py   # C-13: doubles 
 **Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
 
 **Codebase Evidence**:
+- `Succeeded`, `PermanentJobError` (`app/engine/job_graph.py:81-96`; Step 19 evidence).
 - `fetch_bars`, `BarFetch` (Step 27); `check_fundamentals` (Step 29); `parse_stage_epoch`, `stage_run_id` (Step 19); `is_long_hole` (Step 25); telemetry helpers (Step 17); tables (Step 13).
 - `SYSTEM_READ_META` (Step 15, `app/identity.py`); one fresh `x-trace-id` per attempt (D-18), as `("x-trace-id", uuid.uuid4().hex)` at `app/handlers/servicer.py:3847`.
 - `job.db(budget)` and its 2 × budget worst case (`app/engine/job_graph.py:303-365`; design § 19); worst-case attempt 500 s against `ATTEMPT_DEADLINE_S = 900.0` (`job_graph.py:32`; design § 6).
@@ -2371,6 +2400,7 @@ grep -n "from tests.conftest" tests/test_data_stage_symbol.py   # C-13: doubles 
 **Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
 
 **Codebase Evidence**:
+- `Succeeded`, `PermanentJobError` (`app/engine/job_graph.py:81-96`; Step 19 evidence).
 - The handler and its first block (Step 31); `fetch_bars`, `BarFetch`, `SymbolFetchFailed` (Step 27); `read_fundamentals` (Step 29); `FETCH_ATTEMPTS_PER_PASS`, `PASSES` (Steps 25, 19); `record_data_stage_fetch_deferred` (Step 17).
 - gRPC error code access: `_rpc_code(e)` at `app/handlers/servicer.py:7097-7098` (`e.code() if isinstance(e, grpc.RpcError) and hasattr(e, "code") else None`).
 - `attempts` is 1 on the first attempt (`app/repositories/pipeline_jobs.py:35`); an exception that is not a `PermanentJobError` is retried by the job graph and ends `dead` after `max_attempts` (durable `@AC-5 @AC-7 @feature-367`).
@@ -2497,9 +2527,11 @@ grep -n "from tests.conftest" tests/test_data_stage_finality.py   # C-13: double
 **Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
 
 **Codebase Evidence**:
+- `Succeeded`, `PermanentJobError` (`app/engine/job_graph.py:81-96`; Step 19 evidence).
 - Captured columns: `analysis.symbol_bar (open, high, low, close, volume)`, all set or all NULL (Step 13; design § 11).
 - The sample query and the result table are design.md § 9.4; the classifier is § 9.5 (D-60); the job is § 9.6 (D-59, D-63).
 - Both values reach analysis through the same path with no rounding in marketdata (`services/xstockstrat-marketdata/internal/alpaca/client.go:450-459`).
+- Data-source read, not broker logic: no `BrokerType`, order or fill handling is touched (IBKR/Alpaca broker symmetry, order types and `TRADING_MODE` do not apply).
 - The re-fetch is the request of the data job's final call (Step 27 item 4, design step 2) with a 30 s timeout and the quiet caller; `DATA_STAGE_CALLER`, `symbol_outcome` and `captured_bar` are reused (Steps 27, 25).
 - Worst case 20 + 300 + 20 = 340 s against `ATTEMPT_DEADLINE_S = 900.0` (`app/engine/job_graph.py:32`).
 - No notify stub reaches the job registry (D-63; `app/jobs/__init__.py:7`).
@@ -2653,12 +2685,13 @@ grep -n "class FakeDataStageRuns\|async def list_by_run" tests/conftest.py   # C
 **Reviewers**: `xstockstrat-analysis` service owner — Backtest reproducibility, strategy scoring determinism, no look-ahead bias
 
 **Codebase Evidence**:
+- `Lane.WATCHLIST = 10`, `Lane.HELD = 20` (`app/engine/job_graph.py:56-58`).
 - `app/engine/data_stage_ensure.py`: **Not found** — created by this step.
 - `JobGraphWorker.__init__(self, repo, service_pool, settings, registry, *, monotonic, utc_today, rand)` at `app/engine/job_graph.py:370-397`.
 - `maintenance_tick` at `:715-728`: `if enabled(): await self._guarded("ensure", self._ensure_prune)` at `:724-725`; `_guarded(step, fn)` at `:730-735` logs and swallows an `Exception`; `_ensure_prune` at `:753-764` (the per-day marker shape to follow).
 - `repo.enqueue(kind, subject, epoch, *, run_id, lane, conn=None)` → `(job_id, created)`, `ON CONFLICT (kind, subject, epoch) DO NOTHING` (`app/repositories/pipeline_jobs.py:275-295`); `repo.list_by_run(run_id)` returns rows with `state` (`:165-168`, `:400-402`); `FINISHED_STATES` at `:17`.
 - `bounded_txn(pool, budget_s, …)` at `app/repositories/read_budget.py:212-258`; it is already imported by `job_graph.py:17`. The ensure uses the service pool through it and opens no pool of its own (F-06).
-- Settings: `data_stage_enabled()`, `data_stage_delay_minutes()` (Step 11).
+- Settings: `data_stage_enabled()`, `data_stage_delay_minutes()` (Step 12).
 - `GetLastClosedSession` (Steps 1-4); kinds and key helpers (Step 19, S-1).
 - Header propagation (C-03): the one new outbound call carries `SYSTEM_READ_META` and a fresh `x-trace-id` per ask (D-18), as a per-call `metadata=` argument.
 - The state machine is design.md § 2 (steps 1-8) and § 9.3; its rules are D-22, D-45, D-51, D-53.
@@ -2748,11 +2781,11 @@ grep -n "metadata=" app/engine/data_stage_ensure.py
 **Codebase Evidence**:
 - A real worker on PostgreSQL driven tick by tick: `_worker`, `_drain`, `maintenance_tick`, `claim_tick` (`tests/test_retention_prune_job.py:38-59`).
 - Boot-wiring assertions by source inspection: `tests/test_pipeline_boot.py:45-47` (`inspect.getsource(app_main.serve)`), the disjointness list at `:50-58`.
-- Header guard: `_assert_owner_headers(*stubs)` at `tests/test_owner_header_guard.py:90-100` (one non-empty `x-user-id`; `system` only with one grant in `_SYSTEM_GRANTS`, `:36`); the path tests from `:150`.
-- A servicer for RPC-level assertions: `make_servicer()` (`tests/test_analysis_servicer.py:46`, imported at `tests/test_owner_header_guard.py:30`).
+- Header guard: `_assert_owner_headers(*stubs)` at `tests/test_owner_header_guard.py:89-99` (one non-empty `x-user-id`; `system` only with one grant in `_SYSTEM_GRANTS`, `:35`); the path tests from `:150`.
+- A servicer for RPC-level assertions: `make_servicer()` (`tests/test_analysis_servicer.py:46`, imported at `tests/test_owner_header_guard.py:29`).
 - `data_stage_pg`, `StageJob`, `FakeDataStageRuns` (Steps 18, 36); `stage_marketdata_stub` (Step 26); `RecordingStub`.
 - `tests/test_owner_header_guard.py` has no database test today (`grep -n "real_pg\|local_pg\|pipeline_pg" tests/test_owner_header_guard.py` → no output); a handler path test needs `job.db()`, so the new path tests carry `@pytest.mark.real_pg` one by one.
-- A stage `BackfillBars` call carries two `x-internal-caller` values (design § 14, § 16); `_assert_owner_headers` allows `system` exactly one (`:90-100`), and is applied to ingest and indicators stubs only (S-17).
+- A stage `BackfillBars` call carries two `x-internal-caller` values (design § 14, § 16); `_assert_owner_headers` allows `system` exactly one (`:89-99`), and is applied to ingest and indicators stubs only (S-17).
 - `build_registry` with stub keywords: **Not found** — added by Step 39.
 - The pass spacing and the pass budget are decided by the database clock, so a test moves a run between passes by shifting `pass_created_at` back, never by waiting.
 - C-13: the 2,000-symbol universe is generated in the test; doubles are imported.
