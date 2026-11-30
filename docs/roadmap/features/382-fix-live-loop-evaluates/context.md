@@ -51,3 +51,18 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - C-15 amendment: FR-4 (bounded per-pair compute) + @AC-5; @AC-1 asserts one entry alert and one `analysis.strategy.triggered` ledger event; @AC-3 becomes an outline (JSON string, JSON null) and asserts the `unreadable` outcome; @AC-4 covers `signal_eligible` widening.
 - Open for the operator: O-11 — accept intraday-bar exits (durable `last_exit_at`, 31-day re-entry block) with a release note (default), or restrict the live loop to closed bars in 382.
 - design.md is a DRAFT; status stays `spec-ready`.
+
+## Session 2026-11-30 — sdd-design round 3 (operator decisions) — stopped at the approval gate
+
+- Container restarted before this round; worktree re-checked (clean, head 2e7a2598 = origin), deps present.
+- OPERATOR DECISIONS 2026-11-30 (AskUserQuestion, relayed by the orchestrator) after a SECOND independent design-adversary pass (NEEDS WORK / approve-with-changes, no Floor breach; load arithmetic re-derived and holds; O-8, O-9, O-10, O-13, O-14 resolved; O-6/O-7/O-11/O-12 partial):
+  1. Open bar: **CLOSED BARS ONLY** inside 382 (drop the forming session's bar before `evaluate`, using the same closed-session source as 368/369).
+  2. "Fixes + another adversary pass": items (1)–(9) folded in as round-3 objections O-15..O-23 with answers D-15..D-22; REOPEN R-5 narrowly accepted (P-3).
+- C-16 grep for intraday pins (2026-11-30): `grep -rniE "intraday|partial bar|unclosed|forming"` over `services/xstockstrat-analysis/acceptance/*.feature` and `docs/sdd/business-rules/platform.feature` → one hit, `platform.feature:1279` ("An unclosed quote fails the render…", unrelated). Live-loop suites mentioning bars: `fundamentals-formula-inputs.feature:29` "When the live loop evaluates the latest bar" — PRESERVED (latest closed bar). No durable `@AC` pins feature 048's intraday firing, so no CHANGE row is needed; @AC-6 added.
+- Measured sandbox settings (read-only `get_config(namespace="indicators")`, 2026-11-30):
+  - homelab: `sandbox.timeout_ms` 10000, `sandbox.startup_grace_ms` 5000, `sandbox.max_concurrent` 24.
+  - digitalocean: `sandbox.timeout_ms` 15000 (matches 295 @AC-18, `fix-config-keys-drift.feature:17`), `sandbox.startup_grace_ms` 5000, `sandbox.max_concurrent` 4.
+  - Derived: worst single formula = timeout + grace + 500 ms margin = 15.5 s homelab / 20.5 s digitalocean → `_LIVE_CALL_TIMEOUT_S = 30` (9.5 s queue headroom on digitalocean, 14.5 s on homelab); outer `_PAIR_COMPUTE_DEADLINE_S = 120`.
+- D-11's evidence cell corrected in place (operator-directed): `wait_for` sends no gRPC deadline, so indicators never clamps and a cancelled call's slot is held until its thread ends.
+- C-15 amendment: FR-5 + @AC-6 (closed bars only).
+- design.md remains a DRAFT; status stays `spec-ready`. Next: a third independent adversary pass (orchestrator).

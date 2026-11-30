@@ -55,3 +55,13 @@ Feature: fix-live-loop-evaluates (bug fix)
     Then the pair ("u1", "S1", "AAPL") is abandoned after the per-pair deadline with a WARN
     And the live-loop pair counter records one "timeout" outcome
     And the pair ("u1", "S1", "MSFT") is evaluated in the same cycle
+
+  @AC-6 @FR-5 @regression
+  Scenario: The live loop decides on the last closed session's bar, never on the forming bar
+    Given a live strategy "S1" of owner "u1" whose stored definition has component "a" (SMA period 1) and entry rule "a > 100"
+    And the owner's watchlist contains "AAPL"
+    And the last closed NYSE session is 2026-11-27, and "AAPL" has daily bars closing 94 on 2026-11-26, 95 on 2026-11-27 and a forming 2026-11-30 bar at 104
+    When the live loop runs one cycle on 2026-11-30 during the session
+    Then the decision uses the 2026-11-27 bar
+    And the pair ("u1", "S1", "AAPL") is not in position after the cycle
+    And no entry alert is sent for ("u1", "S1", "AAPL")

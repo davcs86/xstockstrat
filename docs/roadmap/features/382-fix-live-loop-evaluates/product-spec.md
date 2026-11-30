@@ -52,6 +52,9 @@ Feature 369's evaluation job reads strategies through the repository and is not 
 - **FR-4.** One live (strategy, symbol) pair whose computation does not finish within a bounded time is
   abandoned for that cycle with a WARN, and the cycle goes on to the next pair; the loop never stalls on
   a single hung dependency call.
+- **FR-5.** The live loop decides on closed session bars only: a daily bar of a session that has not yet
+  closed (per marketdata's last-closed-session answer, the cutoff 369 uses) is never evaluated, so no
+  alert or durable cooldown comes from a forming bar.
 
 ## Affected Services
 
