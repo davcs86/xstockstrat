@@ -168,3 +168,158 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
   "floor_breaches": []
 }
 ```
+
+## Session 2026-11-30 — sdd-batch design gate (round 3)
+
+`/sdd-design fix-marketdata-doc-drift` (full) is at its approval gate after round 3 (gate policy: auto). Per the grilling protocol, `design.md` is not written and `status.md` is unchanged. The register is in `debate.md` (State in-debate, Rounds run 3).
+
+### Open Threads
+
+- **Approach (synthesis after round 3).** A docs-only, single-step fix: the round-3 proposal plus the adversary's non-blocking fixes. D-1, D-2, D-3, D-5, D-6, D-7 and D-8 stand. D-4 is superseded by D-9 (operator ruling of 2026-11-30 on REOPEN D-4 / P-1). R-1..R-5 are respected, and `services/xstockstrat-marketdata/migrations/` stays byte-identical.
+  - (1) Append a superseded note to the end of the Timeframe vocabulary paragraph at `services/xstockstrat-marketdata/CLAUDE.md:17`. It refers back to the stored set, says migration 001's `'1m','5m','1h','1d'` comment is historical and kept because of F-01, says `1m`/`5m` are not part of the stored set and no current write path produces them, and says migration 003 leaves legacy `1m`/empty rows in place. No "removed"/"not stored" in any letter case (R-4); cites by symbol (`internal/timeframe#ToCanonical`), not line.
+  - (2) In `services/xstockstrat-marketdata/docs/context-constitution-findings.md`, delete row `:12` and append one § Resolved bullet (`RESOLVED 2026-11-30`, `(feature 376)`, `leave-and-record (F-01)`, a pointer to the CLAUDE.md note, "supersedes the 2026-08-27 re-check note"). Its title does not reuse `Migration 001 column comment`. New (D-12): the bullet also says report `2026-10-19-marketdata-claude-md-drift-defect` closes by derivation when feature 376 launches. The `Last refreshed` line, the `:49` note and the report row stay unedited.
+  - (3) Close-out is verification only (D-9): it re-runs the three report-item checks as the C-15 regression check. (i) Timeframe vocabulary has `superseded` + `001_marketdata_hypertables`. (ii) The `MarketDataHandler` doc-comment block has `native gRPC` and 0 lines matching both `implements` and `Connect` (D-11). (iii) Only the `fmp.enabled` row names `fundamentalsEnabled` and `internal/service/marketdata_service.go`, with no line cite. No sidecar write and no report-row deletion; if (ii) or (iii) fails, execute stops and records an Open Thread (feature-174 trap).
+  - (4) Wording guard: the spec opens platform.feature @AC-3, proto-deprecated-field-removal-program.feature @AC-8 and fix-config-keys-drift.feature @AC-7 directly; `grep -ciE 'removed|not stored'` over the whole Timeframe vocabulary line must return 0 (baseline 0 today).
+  - (5) In `/sdd-spec`, rewrite @AC-1: narrow When/Then to CLAUDE.md § Timeframe vocabulary (D-6) and replace the "marked resolved" Then with "row absent from § Documentation that lies; a § Resolved bullet carries `leave-and-record (F-01)` and `(feature 376)`" (D-10).
+  - (6) The pass condition's "unchanged" checks are by text, not line number (D-10): the `Last refreshed 2026-11-15` line is present, the report-row text is byte-identical to `origin/main-dev`, and `git diff --exit-code` passes on the report `.status` sidecar and on `migrations/`.
+  - Carried threads: (a) the context-forge-generated CAGG/compression pointer at CLAUDE.md:4 is left for `/context-constitution` (D-8); (b) the report row and sidecar resolve by derivation at launch and are pruned afterwards (D-9); (c) the D-5 date literal is pending the operator's ruling on P-2.
+- **Strongest open objection (non-blocking): O-5, with petition P-2 to REOPEN D-5 (date literal only).** D-5 anchors the § Resolved check on the literal `RESOLVED 2026-11-30`, but the findings file dates bullets on the day the resolving edit lands (findings `:51-57`). If execute runs after 2026-11-30, the bullet carries a false date or the check fails. Proposed variant: date the bullet on the execute day and anchor on `RESOLVED 20` + `leave-and-record` + `(feature 376)` inside § Resolved. Interim: D-5 is honoured as written, and thread (c) records the gap.
+- **Closed this round:** O-4 (operator ruling on REOPEN D-4 / P-1; D-4 superseded by D-9) and O-1 (its flip-and-delete halves overruled; its re-verify half is item 3).
+- **Floor status:** no F-* breach. F-01 is honoured; `migrations/` is untouched and guarded by `git diff --exit-code`.
+- **Uncovered @AC changes:** `376-fix-marketdata-doc-drift/acceptance.feature@AC-1` is an EXTEND of the feature's own scenario (D-6, D-10), not covered by an operator decision. This feature's @AC-2 and @AC-3, platform.feature@AC-3, proto-deprecated-field-removal-program.feature@AC-8 and fix-config-keys-drift.feature@AC-7 are PRESERVE. No CHANGE to a durable rule.
+- **Gate:** rounds ≥ 2, no Floor breach, no blocking objection, no uncovered CHANGE: the auto-approve conditions are met. The next `/sdd-batch` run resumes from the state below.
+
+```sdd-batch-design-state
+{
+  "round": 3,
+  "synth": {
+    "approach": "This is a docs-only change done in one step. It is the round-3 proposal plus the adversary's non-blocking fixes. D-1, D-2, D-3, D-5, D-6, D-7 and D-8 stand. D-4 is superseded by D-9, which is the operator ruling of 2026-11-30. R-1 to R-5 are respected. Nothing under `services/xstockstrat-marketdata/migrations/` changes.\n\n1. **Note (D-1, D-2).** Append a sentence pair to the end of the Timeframe vocabulary paragraph at `services/xstockstrat-marketdata/CLAUDE.md:17`. Append only; that line holds the whole paragraph.\n   - It says the migration `001_marketdata_hypertables` inline comment `'1m','5m','1h','1d'` is historical and superseded, and that the comment is kept because of F-01.\n   - It refers back to the stored set already stated in the paragraph and does not restate it.\n   - It says `1m`/`5m` are not part of that set, no current write path produces them, and migration `003_canonicalize_ohlcv_timeframe` leaves legacy `1m`/empty rows in place.\n   - It never uses \"removed\" or \"not stored\" in any letter case (R-4).\n   - It cites by symbol (`internal/timeframe#ToCanonical`), never by line number.\n\n2. **Findings file (D-3, D-7)**, `services/xstockstrat-marketdata/docs/context-constitution-findings.md`.\n   - Delete row `:12`.\n   - Append one § Resolved bullet after the last existing bullet (currently `:57`, the feature-323 bullet), in the `:52` form `**RESOLVED <date> — <title>**:`.\n   - The title must not contain `Migration 001 column comment`.\n   - The body contains `(feature 376)`, `leave-and-record (F-01)`, a pointer to the CLAUDE.md § Timeframe vocabulary note, and \"supersedes the 2026-08-27 re-check note\".\n   - **New (D-12):** the body also contains one clause saying report `2026-10-19-marketdata-claude-md-drift-defect` closes by derivation when feature 376 launches (`.claude/skills/sdd-qa/reference/defect-filing.md:45-47`). This makes the window before launch, when the report row is still listed, explain itself without touching that row.\n   - The bullet date follows D-5 (`RESOLVED 2026-11-30`); see the D-5 petition below.\n   - Leave the `Last refreshed` line (R-5), the `:49` note and the report row (currently `:68`) unedited.\n\n3. **Close-out (D-9, which replaces D-4) is verification only.** The impl-spec's final item re-runs the three report-item checks as the C-15 regression check:\n   - (i) CLAUDE.md § Timeframe vocabulary contains both `superseded` and `001_marketdata_hypertables`.\n   - (ii) **(D-11)** Scoped to the `MarketDataHandler` doc-comment block (currently `internal/handler/marketdata_handler.go:19-20`): it contains `native gRPC`, and has 0 lines matching both `implements` and `Connect`. This covers all of @AC-2's Then, not just `implements both`.\n   - (iii) Only the `` | `fmp.enabled` `` row (currently `CLAUDE.md:66`, not `finnhub.enabled` at `:76`) names `fundamentalsEnabled` and `internal/service/marketdata_service.go`, with no `:NNN` or `L<n>` cite.\n\n   It does not write `docs/reports/2026-10-19-marketdata-claude-md-drift-defect.status`, which is already `triaged` / `ref feature:376` and is derived-resolved at launch. It does not delete the report row; `/sdd-archiver` or the next `/context-constitution` refresh prunes it after launch. If check (ii) or (iii) fails, execute stops and records the narrowed-report action as an Open Thread (feature-174 trap); it writes no sidecar.\n\n4. **Wording guard (O-2, closed).** The spec opens `platform.feature` @AC-3 (`:338-339`), `proto-deprecated-field-removal-program.feature` @AC-8 (`:10-11`) and `fix-config-keys-drift.feature` @AC-7 (`:8-9`) directly and records the path:line it reads. Then:\n   - **(D-11)** `sed -n` the Timeframe vocabulary line and run `grep -ciE 'removed|not stored'` on it, expecting 0. The check covers the whole line; the baseline is 0 today, verified this round.\n   - The stored set appears as `15m`/`1h`/`1d` by reference.\n   - The `fmp.enabled` row is absent from `git diff`.\n\n5. **@AC-1 rewrite (D-6, extended by D-10).** In `/sdd-spec`, edit `docs/roadmap/features/376-fix-marketdata-doc-drift/acceptance.feature` @AC-1 on the feature branch:\n   - Narrow When/Then to CLAUDE.md § Timeframe vocabulary (D-6).\n   - Replace the second Then, \"migration 001 row … is marked resolved with disposition leave-and-record (F-01)\". The new text says the row is absent from § Documentation that lies, and that a § Resolved bullet carries `leave-and-record (F-01)` and `(feature 376)`.\n\n   This is EXTEND of the feature's own new scenario. It changes no durable rule.\n\n6. **Open Threads.**\n   - (a) The stale CAGG/compression pointer at `CLAUDE.md:4` sits between context-forge markers (D-8), so it is left for `/context-constitution`.\n   - (b) The report row and the sidecar resolve by derivation at launch and are pruned afterwards (D-9).\n   - (c) The D-5 date literal is pending the operator's ruling on petition REOPEN D-5. If execute runs after 2026-11-30 and D-5 is not reopened, the bullet carries the D-5 date and the gap is recorded.\n\n**Pass condition.** All of these must hold. The starred checks fail at HEAD (C-15).\n- `git diff --exit-code origin/main-dev -- services/xstockstrat-marketdata/migrations/` exits 0.\n- \\* Check 3(i) passes.\n- \\* `Migration 001 column comment` has 0 hits between `## Documentation that lies` and `## Latent bugs`.\n- \\* § Resolved has exactly one bullet with both `RESOLVED 2026-11-30` and `leave-and-record` (D-5), and that bullet contains `(feature 376)`.\n- Checks 3(ii) and 3(iii) pass, and the item 4 greps pass.\n- **(D-10) \"Unchanged\" checks are by text, not line number:**\n  - `Last refreshed 2026-11-15 (`main-dev` @ `d5de836`).` is present.\n  - The `2026-10-19-marketdata-claude-md-drift-defect` table row is byte-identical to `origin/main-dev`, compared with grep on the row text.\n  - `git diff --exit-code origin/main-dev -- docs/reports/2026-10-19-marketdata-claude-md-drift-defect.status` exits 0.",
+    "open_objections": [
+      {
+        "text": "REOPEN D-5 petition (date literal only), pending the operator. Under D-5 the § Resolved check is anchored on the literal `RESOLVED 2026-11-30`. The findings file dates a bullet on the day the resolving edit lands (`context-constitution-findings.md:51-57`). If execute runs after 2026-11-30, the bullet either carries a false date or the check fails. Proposed variant: date the bullet on the execute day and anchor the check on `RESOLVED 20` + `leave-and-record` + `(feature 376)` inside § Resolved. Interim: D-5 is honored as written, and Open Thread (c) records the gap.",
+        "blocking": false
+      }
+    ],
+    "floor_breaches": [],
+    "business_rule_changes": [
+      {
+        "ac_id": "376-fix-marketdata-doc-drift/acceptance.feature@AC-1",
+        "kind": "EXTEND",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "376-fix-marketdata-doc-drift/acceptance.feature@AC-2",
+        "kind": "PRESERVE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "376-fix-marketdata-doc-drift/acceptance.feature@AC-3",
+        "kind": "PRESERVE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "platform.feature@AC-3",
+        "kind": "PRESERVE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "proto-deprecated-field-removal-program.feature@AC-8",
+        "kind": "PRESERVE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "fix-config-keys-drift.feature@AC-7",
+        "kind": "PRESERVE",
+        "covered_by_operator_decision": false
+      }
+    ],
+    "rejected_alternatives": [
+      "Manually overwrite the report sidecar with `resolved` during execute (D-4 as written). The operator ruling of 2026-11-30 rejected it: `resolved` means 'fix merged', the report is derived-resolved at launch, and ALL-DONE 2.6 excludes it.",
+      "Delete the findings report row (currently `:68`) during execute. The operator ruling rejected it, and it breaks the file's rule that a row stays until its report is resolved (`:63`).",
+      "Narrow the report row in place, e.g. '(fixed by feature 376; pending launch)'. Lost because it is a second edit to a row the archiver prunes anyway, and the operator ruling leaves the row alone. The clause in the § Resolved bullet (D-12) gives the same clarity.",
+      "Leave row `:12` in place with a '→ resolved, see § Resolved' marker, to match @AC-1's original 'marked resolved' wording. Lost because it contradicts D-3 and the file's delete-on-resolve convention (`:49-57`). @AC-1's Then is rewritten instead (D-10).",
+      "Check 3(ii) as a negative grep on only `implements both`. Lost because it lets through a regression such as 'implements the Connect-RPC service', which @AC-2's Then forbids.",
+      "Compare the unchanged lines `:6`/`:68` by line number. Lost because deleting `:12` shifts every later line and causes false failures.",
+      "Run the wording grep case-sensitively. Lost because it lets `Removed` or `Not stored` slip past R-4."
+    ],
+    "open_risks": [
+      "If the feature stalls before `launched`, row `:12` is gone while the report row and the sidecar stay open. The D-12 clause in the § Resolved bullet explains the gap, but nothing in this lifecycle closes it.",
+      "The D-5 date literal is fragile if execute runs after 2026-11-30. It waits on the operator's ruling on the D-5 petition and is recorded as Open Thread (c).",
+      "If the close-out finds a regression in the handler comment or the `fmp.enabled` row, the report must be narrowed instead of left to resolve at launch (feature-174 trap). Execute stops and records an Open Thread.",
+      "The narrowed @AC-1 leaves the applied migration 001 still showing 1m/5m to anyone who reads it directly. This residual drift is accepted under F-01 and mitigated only by the CLAUDE.md note.",
+      "Line hints (`:12`, `:57`, `:66`, `:68`, handler `:19-20`) may drift before execute. Every check is anchored on text and section."
+    ],
+    "constitution_rules_touched": [
+      "F-01",
+      "C-11",
+      "C-15",
+      "C-16",
+      "C-18",
+      "P-01",
+      "P-02",
+      "P-03",
+      "P-04",
+      "MARKETDATA-1",
+      "MARKETDATA-2"
+    ],
+    "rationale": "**Operator ruling.** The operator ruling of 2026-11-30 sanctions P-1 and reopens D-4. D-4 is recorded as superseded by D-9 (close-out is verification only: no sidecar write, no deletion of the report row). That closes O-4, the blocking objection. It also closes O-1, whose flip-and-delete halves were overruled and whose re-verify half is covered by item 3.\n\n**Adversary claims checked in the worktree:**\n- The feature-branch `acceptance.feature` @AC-1 second Then does say the migration 001 row 'is marked resolved with disposition leave-and-record (F-01)'. D-3 deletes that row, so the Then is rewritten (D-10). This stays an EXTEND of the feature's own scenario under D-6.\n- The handler doc comment at `marketdata_handler.go:19-20` reads 'served only over native gRPC'. Check (ii) is broadened to `implements`+`Connect` so it matches @AC-2.\n- `CLAUDE.md:17` has 0 case-insensitive hits for `removed|not stored`, so the whole-line `-i` grep is a valid baseline.\n- `Last refreshed 2026-11-15 (`main-dev` @ `d5de836`).` is at `:6` and the report row is at `:68`. Both are now checked by text.\n\n**The date-literal objection.** It is valid, but D-5 settled the literal `RESOLVED 2026-11-30`. Changing it on my own would contradict a settled decision, so the approach honors D-5 and the date-agnostic variant goes to the operator as a REOPEN D-5 petition. This addresses the warning without breaching the register. It is non-blocking: if execute runs on 2026-11-30 the two are identical, and Open Thread (c) records the gap otherwise.\n\n**Approval state.** No Floor breach remains, since migrations/ is untouched and guarded. No blocking objection remains. There is no CHANGE to any durable @AC; @AC-1 is an EXTEND of the feature's own scenario. Rounds ≥ 2. The auto-approve conditions are met.",
+    "register_delta": {
+      "new_decisions": [
+        {
+          "text": "D: (supersedes D-4 per the operator ruling of 2026-11-30) Close-out is verification only. It re-runs the three report-item checks as the C-15 regression check. It does not write docs/reports/2026-10-19-marketdata-claude-md-drift-defect.status, which is already triaged / ref feature:376 and derived-resolved at launch. It does not delete the findings report row, which /sdd-archiver or the next /context-constitution refresh prunes after launch. If a check fails, execute stops and records the narrowed-report action as an Open Thread.",
+          "evidence": "OPERATOR DECISIONS 2026-11-30 (REOPEN D-4 / P-1); .claude/skills/sdd-qa/reference/defect-filing.md:41,45-47; .claude/skills/sdd-execute/SKILL.md:203-210; context-constitution-findings.md:63,68"
+        },
+        {
+          "text": "D: In /sdd-spec, @AC-1's second Then ('migration 001 row ... is marked resolved') is rewritten to say the row is absent from § Documentation that lies and a § Resolved bullet carries `leave-and-record (F-01)` and `(feature 376)`. The pass condition's 'unchanged' checks are by text, not line number: the `Last refreshed 2026-11-15` line is present, the report-row text is byte-identical, and `git diff --exit-code` passes on the .status sidecar. This is an EXTEND of the feature's own scenario (D-6).",
+          "evidence": "origin/feature/fix-marketdata-doc-drift:docs/roadmap/features/376-fix-marketdata-doc-drift/acceptance.feature @AC-1; context-constitution-findings.md:6,12,68"
+        },
+        {
+          "text": "D: Close-out check (ii) is scoped to the MarketDataHandler doc-comment block. It requires `native gRPC` there and 0 lines matching both `implements` and `Connect`. The R-4 wording grep runs case-insensitively (`grep -ciE 'removed|not stored'`) over the whole Timeframe vocabulary line, which has a baseline of 0.",
+          "evidence": "internal/handler/marketdata_handler.go:19-20; acceptance.feature @AC-2; services/xstockstrat-marketdata/CLAUDE.md:17"
+        },
+        {
+          "text": "D: The new § Resolved bullet includes one clause saying report 2026-10-19-marketdata-claude-md-drift-defect closes by derivation when feature 376 launches. This explains the window before launch, when the report row is still listed, without editing that row.",
+          "evidence": "context-constitution-findings.md:63,68; .claude/skills/sdd-qa/reference/defect-filing.md:45-47"
+        }
+      ],
+      "new_rejected": [
+        {
+          "text": "R: Narrow the findings report row in place ('fixed by feature 376; pending launch').",
+          "why": "It is a second edit to a row that /sdd-archiver prunes, and the operator ruling leaves the row untouched. The D-12 clause in the § Resolved bullet gives the same clarity."
+        },
+        {
+          "text": "R: Keep row :12 in place with a 'resolved, see § Resolved' marker, to match @AC-1's original 'marked resolved' wording.",
+          "why": "It contradicts D-3 and the file's delete-on-resolve convention (findings:49-57). @AC-1's Then is rewritten instead."
+        }
+      ],
+      "new_objections": [
+        {
+          "text": "REOPEN D-5 petition (date literal only), pending the operator. The `RESOLVED 2026-11-30` literal is false or fails if execute runs on a later day. The proposed variant dates the bullet on the execute day and anchors the check on `RESOLVED 20` + `leave-and-record` + `(feature 376)`. Interim: D-5 is honored, with Open Thread (c).",
+          "blocking": false
+        }
+      ],
+      "closed_objections": [
+        {
+          "id": "O-4",
+          "how": "Operator ruling of 2026-11-30 on REOPEN D-4 (P-1). D-4 is superseded by a verification-only close-out with no sidecar write and no deletion of the report row (new decision)."
+        },
+        {
+          "id": "O-1",
+          "how": "Superseded by the operator ruling. Its sidecar-flip and row-removal halves were overruled, and its re-verify half is encoded as approach item 3 (checks i-iii) with Open Thread (b) for the derived resolution."
+        }
+      ],
+      "reopen_petitions": [
+        {
+          "target": "D-5",
+          "evidence": "This covers only the hard-coded `RESOLVED 2026-11-30` date literal. The findings file dates § Resolved bullets on the day the resolving edit lands (services/xstockstrat-marketdata/docs/context-constitution-findings.md:51-57: 2026-10-14, 2026-11-10, 2026-11-16, 2026-11-27). Round 1 fixed the literal without considering that execute can run on a later day, when the check would either fail or force a false date.",
+          "is_new": true
+        }
+      ],
+      "reopened": [
+        "D-4"
+      ]
+    }
+  },
+  "floor_breaches": []
+}
+```
