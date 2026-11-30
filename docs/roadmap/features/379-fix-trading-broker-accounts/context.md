@@ -149,3 +149,12 @@ Post-deploy check (if the DO staging capture still shows `6c9252af-…`): after 
 - Step 3's test file was written only to run RED/GREEN and is not committed here (F-08); Step 3 authors and commits it. Config-key wiring gate: N/A (no `## Config Key Changes`, no key touched).
 - Files modified: `services/xstockstrat-trading/internal/service/trading.go`
 - Deviations: Verification re-spec (operator B); Step 3 guard (a) must use an IBKR sole entry — see Deviation Log.
+
+### Step 3 — test: Fill-poller fallback tests (AC-2, AC-3, AC-5, lookup error, OFFLINE, distinct ids, zero-lookup guard) [done]
+- Blocker decision (operator, binding): **A**. Step 3's Verification was re-specced in `dc2d11e85`, with its `cd` lines wrapped in subshells. The note named line 1; lines 2-3 were also wrapped so lint and the line-4 grep actually run (see Deviation Log). Then Step 3 was re-run from scratch.
+- Tooling: go1.27.0 ✓ · golangci-lint v2.14.0 ✓ (`/root/go/bin`, prepended to PATH). Config-key wiring gate: N/A (no key touched).
+- Created `trading_fill_poll_fallback_test.go`: `fallbackLookupRepo`, `fallbackSvc`, and the 6 tests (13 cases). Guard (a) runs on an IBKR sole entry.
+- TDD: RED with the pre-Step-2 `trading.go` (`0944a3728^`) restored in the worktree only (`.sdd-logs/v-1.log`, exit=0 is the trailing `wc`). AC-2 alpaca/ibkr/offline_row: `GetOrder called for brk-901 through acct-owned-1's client`. AC-3: `lookups = [], want [alpaca-default]`. Lookup error: `GetOrder calls = [brk-901], want none on a lookup error`. Distinct ids: `lookups = [], want exactly one`. Guards AC-5 and NoLookupOnCommonPath: PASS.
+- GREEN on the committed tree (`.sdd-logs/v-2.log`, exit=0): all 6 tests and their subtests PASS (`ok …/internal/service 1.048s`); CI-parity `total: 85.6%` (≥40); `0 issues.`; `type fallbackLookupRepo` count `1`.
+- Files modified: `services/xstockstrat-trading/internal/service/trading_fill_poll_fallback_test.go`
+- Deviations: Verification re-spec (operator A, extended to lines 2-3); guard (a) on IBKR plus single-consumer helpers. See Deviation Log.

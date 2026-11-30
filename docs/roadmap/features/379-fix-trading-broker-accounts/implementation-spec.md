@@ -316,7 +316,7 @@ function, confirm by reading the diff.
 
 ### Step 3 — test: Fill-poller fallback tests (AC-2, AC-3, AC-5, lookup error, OFFLINE, distinct ids, zero-lookup guard)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/service/trading_fill_poll_fallback_test.go` — create (confirmed absent: `ls` → No such file)
@@ -751,3 +751,13 @@ _Populated by /sdd-execute as implementation proceeds._
 - **Spec said**: Step 3 Instruction 7(a) sets `cfgW` to `nil` on a 1-entry pool whose orders are all pooled.
 - **Actual**: with an ALPACA sole entry the pooled `GetOrder` goes through `alpacaCallContext` → `brokerTimeout()` and panics on the nil `cfgW` (observed in the Step 2 RED run, `trading.go:2953`), independent of the new lookup. The RED/GREEN copy of the Step 3 test used an IBKR sole entry for (a), for which `alpacaCallContext` reads no config. Step 2's own code is unaffected.
 - **Disposition**: carried to Step 3 — build subtest (a) on `ibkrType` (the instruction leaves the broker type open).
+
+### Step 3 — Verification fence re-specced (2026-11-30)
+- **Spec said**: lines 1-3 of the Verification block each ran `cd services/xstockstrat-trading && …` in the top-level shell. Line 1 moved the shell, so every later relative `cd` and the line-4 repo-root `grep` failed.
+- **Actual**: operator decision A on the Step 3 blocker. A separate `respec(fix-trading-broker-accounts)` commit (`dc2d11e85`) wrapped the `cd` lines in subshells. The operator note named only line 1. Lines 2 and 3 were wrapped too, because with line 1 alone, line 2 still moves the shell, line 3's `cd` fails (lint silently skipped) and line 4 prints 0. That would miss the re-spec's stated goal ("lines 2-4 run from the repo root"). No other step text changed.
+- **Disposition**: operator-approved re-spec (sequential-mode §5.3/§5.7). The extension to lines 2-3 is reported for operator confirmation.
+
+### Step 3 — guard (a) on an IBKR sole entry; single-consumer test helpers (2026-11-30)
+- **Spec said**: Instruction 7(a) leaves the sole entry's broker type open. The instructions name one fake (`fallbackLookupRepo`) and one constructor helper (`fallbackSvc`).
+- **Actual**: (a) uses `ibkrType`, per the Step 2 deviation above. The new file also adds small helpers used only there: a `getOrders` method on `fakeBroker` (a race-safe read of `getOrderCalls`), `unexpectedGetOrderBroker`, `ownerlessOrder`, `orderSnapshot` and `noBrokerWarns`. No existing test file is edited.
+- **Disposition**: in-scope helpers in the step's own file (C-13 single consumer).
