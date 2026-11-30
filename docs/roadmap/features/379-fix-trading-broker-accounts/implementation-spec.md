@@ -493,9 +493,9 @@ function, confirm by reading the diff.
 
 **Verification**:
 ```bash
-cd services/xstockstrat-trading && GOWORK=off go test ./internal/service/ -race -count=1 -run 'TestPollFills_(KnownUnpooledAccountSkipped_AC2|LegacyAccountAdoptsSoleEntry_AC3|LookupErrorFailsClosed|DistinctUnpooledIdsLookedUpOnce|PooledFillHandlingUnchanged_AC5|NoLookupOnCommonPath)' -v
-cd services/xstockstrat-trading && GOWORK=off COVERPKGS=$(go list ./... | grep -Ev '/(cmd|handler|repository|telemetry|service)(/|$)' | tr '\n' ',' | sed 's/,$//') && GOWORK=off go test ./... -race -count=1 -coverprofile=coverage.out -covermode=atomic -coverpkg="${COVERPKGS}" && go tool cover -func=coverage.out | grep "^total:"
-cd services/xstockstrat-trading && GOWORK=off golangci-lint run --modules-download-mode=mod
+( cd services/xstockstrat-trading && GOWORK=off go test ./internal/service/ -race -count=1 -run 'TestPollFills_(KnownUnpooledAccountSkipped_AC2|LegacyAccountAdoptsSoleEntry_AC3|LookupErrorFailsClosed|DistinctUnpooledIdsLookedUpOnce|PooledFillHandlingUnchanged_AC5|NoLookupOnCommonPath)' -v )
+( cd services/xstockstrat-trading && GOWORK=off COVERPKGS=$(go list ./... | grep -Ev '/(cmd|handler|repository|telemetry|service)(/|$)' | tr '\n' ',' | sed 's/,$//') && GOWORK=off go test ./... -race -count=1 -coverprofile=coverage.out -covermode=atomic -coverpkg="${COVERPKGS}" && go tool cover -func=coverage.out | grep "^total:" )
+( cd services/xstockstrat-trading && GOWORK=off golangci-lint run --modules-download-mode=mod )
 grep -rn "type fallbackLookupRepo" --include="*_test.go" services/xstockstrat-trading | wc -l   # expect 1 (C-13: single declaration site)
 ```
 - The first command must show every listed test `PASS`, and the guard comments must be present.
