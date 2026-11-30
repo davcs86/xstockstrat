@@ -17,8 +17,14 @@ instructions, and the `list_correlation_guide` prompt, which this file only mirr
 
 | Mode | When to use | Config |
 |---|---|---|
-| `stdio` | Claude Desktop (local) — process started directly by the client | `MCP_TRANSPORT=stdio` (default) |
-| `http` | Remote access — Claude.ai, production deployments | `MCP_TRANSPORT=http`, `MCP_HTTP_PORT=9000` |
+| `stdio` | Claude Desktop (local) — process started directly by the client | `MCP_TRANSPORT=stdio` — must be set explicitly (the shipped `claude_mcp_config.json` sets it) |
+| `http` | Remote access — Claude.ai, production deployments | `MCP_TRANSPORT=http` (default when `MCP_TRANSPORT` is unset), `MCP_HTTP_PORT=9000` |
+
+Any other `MCP_TRANSPORT` value, including an empty one, stops the agent at startup with an error
+naming `MCP_TRANSPORT` and the value. Under supervisord the process then restarts in a loop and
+nothing listens on :9000, so check the agent logs (there is no DO `health_check` yet). A bare
+`python -m app.main` with no env now takes the http path and needs the `MTLS_*` material, so local
+stdio use must set `MCP_TRANSPORT=stdio`.
 
 > **⚠ Operator action after the feature-079 deploy.** The legacy HTTP+SSE transport is **gone**. If a
 > saved connector's URL ends in `/sse`, it now returns **404** — edit that connector's URL down to the

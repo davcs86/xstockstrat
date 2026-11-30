@@ -132,6 +132,23 @@ export const LYFT_SOURCE_LABEL_OPPORTUNITIES = [
   },
 ];
 
+/** Ranked queue of `count` rows (feature 325, @AC-2): filler symbols `Q0000`, `Q0001`, … with
+ *  `placed[i]` at row i. NOT in OPPORTUNITIES; no `validUntil` (`page.route` bodies only). */
+export function membershipQueueRows(count: number, placed: Record<number, string> = {}) {
+  return Array.from({ length: count }, (_v, i) => {
+    const symbol = placed[i] ?? `Q${String(i).padStart(4, '0')}`;
+    return {
+      symbol,
+      action: OpportunityActionTag.ENTER,
+      conviction: (count - i) / count,
+      strategyId: '',
+      source: 'watchlist',
+      opportunityKey: `u1|${symbol}|`,
+      provenance: ['watchlist'],
+    };
+  });
+}
+
 export const OPPORTUNITIES = [
   {
     symbol: 'AAPL',
