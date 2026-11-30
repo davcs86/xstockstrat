@@ -324,7 +324,7 @@ Unit Verification = Steps 1 + 2 + 3 commands together.
 
 ### Step 4 — service: marketdata `BatchGetBars` resolves `timeframe_enum` first
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/marketdata_service.go` — modify
@@ -1563,3 +1563,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: run with the service's `uv sync --extra dev` `.venv/bin` prepended to `PATH` (bare `pytest` otherwise resolves to a system interpreter without the service deps). The first full-suite run failed one pre-existing, unrelated test (`test_sandbox_watchdog.py::test_ac8_fork_bomb_is_not_a_success_the_service_recovers_and_nothing_is_unobservable`, `sandbox memory watchdog cannot observe child`); in isolation it failed 4 of 5 runs in the worktree and passed 3 of 3 on a pristine `HEAD` copy (the test imports no `gen` stub), and the full-suite re-run passed 648/648.
 **Reason**: environment (`PATH`) and a timing-flaky fork-bomb test on this VM kernel; no step change touches the sandbox.
 **Disposition**: CI-equivalent fallback; flaky test reported as an open item, not fixed here.
+
+### Deviation: Step 4 — service: marketdata `BatchGetBars` resolves `timeframe_enum` first
+**Spec said**: `**TDD**: red-green required`; Verification runs `go build`/`go vet`/`go test -run 'TestBatchGetBars'` then a `grep` for three `req.GetTimeframeEnum()` hits.
+**Actual**: the RED/GREEN test is Step 5's (`TestBatchGetBars_PrefersTimeframeEnum`, cases enum-only and enum + `"1h"`). It was authored in the working tree ahead of Step 5, failed on the pre-change tree (`timeframe "" not supported` / `timeframe "1h" not supported`), passed after the change, and was reverted before the commit, so Step 5 writes it for real. The Verification's exit status is the trailing `grep`'s, so a test failure still exits 0; the RED/GREEN verdict was read from the `go test` lines of the log, not from `exit=`. The fence's closing `)` was put on its own line because the last fence line ends in a `#` comment.
+**Reason**: Step 4's Files hold no test file (F-08), and after this commit the enum cases can no longer go red for Step 5.
+**Disposition**: Step 5 owns the committed test; its RED is this step's recorded RED (context.md).

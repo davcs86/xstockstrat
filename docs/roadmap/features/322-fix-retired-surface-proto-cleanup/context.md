@@ -578,3 +578,16 @@ Field-7 collision re-check: `ComputeIndicatorRequest` (fields 1–6) and `BatchG
 ### Open Threads
 - [ ] `test_sandbox_watchdog.py::test_ac8_fork_bomb_…` is timing-flaky on this VM (`sandbox memory watchdog cannot observe child`); unrelated to 322. Target: `/sdd-qa defect` hand-off.
 - [ ] `packages/proto/gen/ts/node_modules` is not among the sdd-batch-execute worktree links, so `buf-gen.sh` needed one extra link to the main checkout (removed after the commit). Target: the batch-execute git protocol.
+
+## Session 2026-11-30 — sdd-execute sequential, Step 4
+
+Tooling setup (step 4): go1.27 ✓ (`GOWORK=off`; no lint in this step, so no golangci-lint install)
+
+### Step 4 — service: marketdata `BatchGetBars` resolves `timeframe_enum` first [done]
+- `BatchGetBars` now hoists `legacyTf := req.Timeframe` under one scoped `//nolint:staticcheck // SA1019` and resolves `timeframe.Resolve(req.GetTimeframeEnum(), legacyTf)` (the `GetBars` shape); the `"1d"`-only rejection is unchanged. Three `req.GetTimeframeEnum()` hits (`:289`, `:828`, `:1568`).
+- TDD (AC-3, test authored ahead from Step 5 and reverted before this commit): red: `TestBatchGetBars_PrefersTimeframeEnum/enum_only` → `invalid_argument: timeframe "" not supported`, `/enum_wins_over_1h` → `timeframe "1h" not supported` → green: `ok github.com/xstockstrat/marketdata/internal/service`; verbose re-run shows both subtests and `TestBatchGetBars_RejectsNonDailyTimeframe` PASS (18 test/subtest runs). Step 5 commits that test.
+- Files modified: `services/xstockstrat-marketdata/internal/service/marketdata_service.go`
+- Deviations: RED/GREEN via Step 5's test authored ahead and reverted; the Verification's `exit=` is the trailing grep's, so the verdict was read from the `go test` lines — see Deviation Log.
+
+### Open Threads
+- [ ] Step 5: commit `TestBatchGetBars_PrefersTimeframeEnum` (cases: enum only; enum + `"1h"`); it no longer goes red after Step 4, so cite the Step 4 RED above. golangci-lint SA1019 for marketdata stays red until Step 5 (test-file literals). Target: Step 5.
