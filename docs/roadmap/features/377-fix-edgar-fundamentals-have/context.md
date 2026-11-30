@@ -298,3 +298,22 @@ Design threads (session above) and the step that closes each:
 
 Still open:
 - [ ] Impl-spec review loop: address every warning, and record here, with the reason, anything that cannot be addressed.
+
+## Session 2026-11-30 — sdd-review impl-spec (advisory)
+
+- Result: 0 failures, 5 warnings, 0 Floor breaches (PASS WITH WARNINGS). Overlap: WARN (a file collision with 320; no migration, proto field, config key or env var collision). Advisory: lifecycle unchanged (`implementation-ready`).
+- Addressed in implementation-spec.md (re-verified against the code on 2026-11-30):
+  - [x] Step 3 instruction 5 said "five comments" but listed four bullets and ended with a fragment. It now says "four more"; the fifth (`tagRank`, `:244`) is reworded in instruction 3. The fragment is a full sentence: the `:720-722` and `:744` comments say "earliest filing"/"Earliest-filed" (confirmed in `edgar_client.go`).
+  - [x] Golden hash count. `grep -c 52430c20… derivation_version_test.go` returns 2 today. `:18-19` are map entries 2 and 3, not a comment. Step 2's evidence now says so and forbids a comment that quotes the hash. Step 3's expected count of 2 stands.
+  - [x] Pre-fix RED/pass split not run (tdd-gate). Step 2 now says the split comes from reading the code. The executor must run the RED command before Step 3, compare the failing set, and log any difference in the Deviation Log and here. The run itself stays open (below).
+  - [x] C-14: Step Dependencies now says the UI ROE tile and Agent tools are deferred to Step 6's post-deploy checks (product spec: "no code change").
+  - [x] Lands-with: Step 2's **Lands with** field and Step Dependencies now say one commit for Steps 2+3, made after Step 3's verification. The Step 2 tree is never committed alone (F-05).
+  - [x] Overlap with 320 `fix-vendor-key-in-url` (in-progress) on `services/xstockstrat-marketdata/docs/fundamentals.md`. 320 appends after `:72`; 377 Step 5 edits `:78`, `:86` and later paragraphs. Step Dependencies and Step 5 now record it: no merge-order constraint, and whichever merges second rebases and re-greps anchors by text. This corrects the product-spec review's overlap PASS line above, which said 320 does not touch `fundamentals.md`.
+- Still open (carried into execution; announce at each /sdd-execute checkpoint, C-02/P-03):
+  - [ ] Step 2: run the pre-fix RED command and confirm the failing set is tests 1, 3, 5, 7, 8, 9, 10, 11 (the 2026-03-31 side) and 13. This cannot be done in a docs-only review, because it needs the Step 2 test file on the tree. Target: /sdd-execute Step 2, before Step 3.
+  - [ ] 320/377 `fundamentals.md` rebase: whichever merges second re-greps Step 5's (or 320 Step 6's) anchors by text. Target: the second integration PR.
+
+## Open Threads
+
+- [ ] Pre-fix RED split for Step 2 tests 1-14 is reasoned, not run. Confirm it at /sdd-execute Step 2.
+- [ ] 320 and 377 both edit `services/xstockstrat-marketdata/docs/fundamentals.md` (different regions). The feature that merges second rebases it.
