@@ -67,6 +67,13 @@ FUNDAMENTALS_READ_TIMEOUT_S = 10
 FUNDAMENTALS_BACKFILL_TIMEOUT_S = 120
 FUNDAMENTALS_STEP_BUDGET_S = 160
 FUNDAMENTALS_PAGE = 50
+FINALITY_SAMPLE = 50
+FINALITY_CALL_TIMEOUT_S = 30
+FINALITY_BUDGET_S = 300
+PRICE_REL_TOL = 1e-6
+VOLUME_REL_TOL = 0.01
+ADJUSTED_ABS_TOL = 0.011
+ADJUSTED_REL_TOL = 1e-4
 
 _SESSION_TABLES = (
     "symbol_coverage",
@@ -472,7 +479,9 @@ def _timestamp(dt: datetime):
     return ts
 
 
-async def _backfill_bars(marketdata, meta, symbol, start, end, *, return_bars, call):
+async def _backfill_bars(
+    marketdata, meta, symbol, start, end, *, return_bars, call, timeout=BACKFILL_TIMEOUT_S
+):
     response = await marketdata.BackfillBars(
         marketdata_pb2.BackfillBarsRequest(
             symbols=[symbol],
@@ -481,7 +490,7 @@ async def _backfill_bars(marketdata, meta, symbol, start, end, *, return_bars, c
             return_bars=return_bars,
         ),
         metadata=list(meta) + [("x-internal-caller", DATA_STAGE_CALLER)],
-        timeout=BACKFILL_TIMEOUT_S,
+        timeout=timeout,
     )
     outcome = symbol_outcome(response, symbol)
     if outcome == "failed":
@@ -866,3 +875,134 @@ def _record_symbol(symbol, out, check):
         telemetry.record_data_stage_hole("long" if long else "short")
         if long:
             log.warning("data stage: long hole confirmed: %s %s..%s", symbol, first, last)
+
+
+# The vendor-finality check (design.md § 9): a sample of the session's bars re-fetched later.
+
+
+def _within(n, c, rel):
+    return abs(n - c) <= rel * abs(c)
+
+
+def classify_finality(captured, refetched) -> str:
+    """``captured``/``refetched`` are ``(open, high, low, close, volume)``; ``refetched`` is None
+    when the re-fetch gave no single bar of the session."""
+    if refetched is None:
+        return "unavailable"
+    c_prices, c_vol = captured[:4], captured[4]
+    n_prices, n_vol = refetched[:4], refetched[4]
+    if any(c == 0 for c in c_prices):
+        return "match" if tuple(refetched) == tuple(captured) else "drift"
+    volume_same = _within(n_vol, c_vol, VOLUME_REL_TOL)
+    if volume_same and all(_within(n, c, PRICE_REL_TOL) for n, c in zip(n_prices, c_prices)):
+        return "match"
+    ratio = n_prices[3] / c_prices[3]
+    if (
+        abs(ratio - 1) > PRICE_REL_TOL
+        and all(
+            abs(n - ratio * c) <= ADJUSTED_ABS_TOL + ADJUSTED_REL_TOL * abs(n)
+            for n, c in zip(n_prices[:3], c_prices[:3])
+        )
+        and (volume_same or _within(n_vol * ratio, c_vol, VOLUME_REL_TOL))
+    ):
+        return "adjusted"
+    return "drift"
+
+
+async def _refetch(marketdata, meta, symbol, day_start, day_end):
+    try:
+        outcome, response = await _backfill_bars(
+            marketdata,
+            meta,
+            symbol,
+            day_start,
+            day_end,
+            return_bars=True,
+            call="finality",
+            timeout=FINALITY_CALL_TIMEOUT_S,
+        )
+    except (grpc.RpcError, SymbolFetchFailed):
+        return None
+    if outcome != "written":
+        return None
+    bar = captured_bar(response.bars, day_start, day_end)
+    return None if bar is None else (bar.open, bar.high, bar.low, bar.close, bar.volume)
+
+
+def make_finality_handler(*, marketdata):
+    async def handler(job):
+        try:
+            session = date.fromisoformat(job.epoch)
+        except ValueError as e:
+            raise PermanentJobError(f"data stage finality: malformed epoch {job.epoch!r}") from e
+        async with job.db(10) as conn:
+            done = await conn.fetchval(
+                "SELECT EXISTS (SELECT 1 FROM analysis.data_stage_finality "
+                "WHERE session_date = $1)",
+                session,
+            )
+            if done:
+                return Succeeded()
+            run = await conn.fetchrow(
+                "SELECT day_start, day_end FROM analysis.data_stage_runs WHERE session_date = $1",
+                session,
+            )
+            if run is None:
+                raise PermanentJobError(f"data stage finality: no run row for session {session}")
+            sample = await conn.fetch(
+                "SELECT symbol, open, high, low, close, volume FROM analysis.symbol_bar "
+                "WHERE session_date = $1 AND close IS NOT NULL "
+                "ORDER BY md5(symbol || $1::text) LIMIT $2",
+                session,
+                FINALITY_SAMPLE,
+            )
+        if not sample:
+            log.info("data stage finality: no covered bar for session %s", session)
+            return Succeeded()
+        meta = [*SYSTEM_READ_META, ("x-trace-id", uuid.uuid4().hex)]
+        refetched: dict[str, tuple] = {}
+        try:
+            async with asyncio.timeout(FINALITY_BUDGET_S):
+                for row in sample:
+                    value = await _refetch(
+                        marketdata, meta, row["symbol"], run["day_start"], run["day_end"]
+                    )
+                    if value is not None:
+                        refetched[row["symbol"]] = value
+        except TimeoutError:
+            log.info("data stage finality: budget expired for session %s", session)
+        checks = []
+        for row in sample:
+            captured = (row["open"], row["high"], row["low"], row["close"], row["volume"])
+            value = refetched.get(row["symbol"])
+            checks.append((row["symbol"], captured, value, classify_finality(captured, value)))
+        async with job.db(10) as conn:
+            inserted = await conn.fetch(
+                "INSERT INTO analysis.data_stage_finality (session_date, symbol, result, open, "
+                "high, low, close, volume) SELECT $1, * FROM unnest($2::text[], $3::text[], "
+                "$4::float8[], $5::float8[], $6::float8[], $7::float8[], $8::bigint[]) "
+                "ON CONFLICT DO NOTHING RETURNING symbol, result",
+                session,
+                [c[0] for c in checks],
+                [c[3] for c in checks],
+                *([None if c[2] is None else c[2][i] for c in checks] for i in range(5)),
+            )
+        by_symbol = {c[0]: c for c in checks}
+        for row in inserted:
+            telemetry.record_data_stage_finality(row["result"])
+            if row["result"] == "drift":
+                symbol, captured, value, _ = by_symbol[row["symbol"]]
+                log.warning(
+                    "data stage finality drift: %s %s captured=%s refetched=%s",
+                    symbol,
+                    session,
+                    captured,
+                    value,
+                )
+        if inserted and all(r["result"] == "unavailable" for r in inserted):
+            log.warning(
+                "data stage finality unavailable: session %s, %d symbols", session, len(inserted)
+            )
+        return Succeeded()
+
+    return handler

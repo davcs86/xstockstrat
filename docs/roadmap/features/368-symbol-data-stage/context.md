@@ -683,6 +683,18 @@
 - Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
 - Deviations: none
 
+### Step 34 — test: the finality classifier and job [done] (unit 34+35)
+- New `tests/test_data_stage_finality.py`: a 14-row classifier table (`@AC-51` match; `@AC-52` close +0.40 and volume +5% → drift; `@AC-53` the 2:1 split and the 3.00 × 0.995 cent-rounded dividend → adjusted; close-only + volume +2% and a 0.5 rescale with volume +3% → drift; inside the 1e-6 / 1% tolerances → match; the zero-value rule; no re-fetched bar → unavailable) and `real_pg` job tests: `@AC-57` (1,200 covered bars → 50 rows; a replay makes no call, writes and counts nothing; after deleting the rows the same 50 symbols are re-selected; 12 covered → all 12; a NULL-valued bar never sampled; two sessions sample differently), an empty sample, `@AC-54` (all `UNAVAILABLE` → 50 `unavailable` rows with NULL values, `Succeeded`, drift +0, one WARN), FAILED/EMPTY outcomes → unavailable, `@AC-52` (2 drift rows, drift +2, two WARNs, coverage and bar rows byte-identical before/after), the 0.2 s budget with a stalling stub (unreached → unavailable, job succeeds), missing run row / malformed epoch → `PermanentJobError`, `@AC-56` (only `BackfillBars`, `return_bars`, the run row's day bounds, the quiet caller, `x-user-id: system`, a trace id, 30 s timeout).
+- TDD red: collection `ImportError: cannot import name 'classify_finality' from 'app.jobs.data_stage'` → green: `24 passed` (finality) / `43 passed` with the handler contract.
+- Files modified: `services/xstockstrat-analysis/tests/test_data_stage_finality.py`
+- Deviations: none
+
+### Step 35 — service: the finality classifier and the finality job [done] (unit 34+35)
+- Constants `FINALITY_SAMPLE`, `FINALITY_CALL_TIMEOUT_S`, `FINALITY_BUDGET_S`, `PRICE_REL_TOL`, `VOLUME_REL_TOL`, `ADJUSTED_ABS_TOL`, `ADJUSTED_REL_TOL` under the § 12 block. `classify_finality(captured, refetched)` over `(o, h, l, c, v)` tuples in the § 9.5 order. `make_finality_handler(*, marketdata)`: epoch `date.fromisoformat` (malformed → `PermanentJobError`); block 1 `job.db(10)`: existing rows → `Succeeded`, run row (none → `PermanentJobError`), the § 9.4 sample query; empty → INFO + `Succeeded`; sequential re-fetch under `asyncio.timeout(FINALITY_BUDGET_S)` outside any block, reusing `_backfill_bars` (new keyword `timeout=`, default unchanged `BACKFILL_TIMEOUT_S`) with `return_bars=True`, 30 s, `captured_bar`; any `grpc.RpcError`/`SymbolFetchFailed`, a non-written outcome or the budget → unavailable; block 2 `job.db(10)`: one `INSERT … SELECT unnest(…) ON CONFLICT DO NOTHING RETURNING symbol, result`; after commit, per inserted row `record_data_stage_finality`, a drift WARN per drifted symbol with both value sets, and one WARN when every inserted row is unavailable.
+- Unit gate: finality + contract + symbol `83 passed`; full suite `2369 passed`, coverage 92.75%; ruff check + format clean; the C-13 import grep hits; the `notify|EmitAlert` grep is empty.
+- Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
+- Deviations: none
+
 ## Open Items
 
 - **OI-1 (Step 9, operator decision needed).** Durable `fix-config-keys-drift.feature` `@AC-7 @feature-295` ("Then the next GetFundamentals call is served by the FMP client") has no snapshot-source Given; under the new `edgar` default its test needed a `vendor` pin (Step 7). Per Step 9 instruction 5 it was reported, not edited. Options: add the same `And … is "vendor"` Given (a C-16 CHANGE needing sign-off), or leave it. Earliest place to address: before the 368 integration PR.

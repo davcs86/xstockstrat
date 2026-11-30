@@ -2455,7 +2455,7 @@ grep -n "GetBars\|BatchGetBars\|GetLatestQuote\|GetLatestPrice\|GetFundamentals(
 
 ### Step 34 — test: the finality classifier and job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_finality.py` — create
@@ -2519,7 +2519,7 @@ grep -n "from tests.conftest" tests/test_data_stage_finality.py   # C-13: double
 
 ### Step 35 — service: the finality classifier and the finality job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify
