@@ -298,7 +298,11 @@ func (s *MarketDataService) GetBars(ctx context.Context, req *marketdatav1.GetBa
 	}
 
 	// A charted symbol becomes "warm" so the always-on bar ingester keeps it fresh.
-	snap := s.markWarmIfServable(req.Symbol)
+	// A stored-only read never warms, fetches or records demand.
+	var snap *assetSet
+	if !req.GetStoredOnly() {
+		snap = s.markWarmIfServable(req.Symbol)
+	}
 
 	pageSize := 500
 	pageToken := ""
@@ -354,7 +358,7 @@ func (s *MarketDataService) GetBars(ctx context.Context, req *marketdatav1.GetBa
 
 	// Live-fetch fallback (first page only), via fetchAndCacheBars: (1) DB miss — no stored bars;
 	// (2) staleness — implicit-window read whose newest bar is older than one interval (rate-limited).
-	if pageToken == "" {
+	if pageToken == "" && !req.GetStoredOnly() {
 		refetch := len(bars) == 0
 		if !refetch && startImplicit && len(bars) > 0 {
 			if interval := timeframe.Interval(canonicalTf); interval > 0 {

@@ -29,7 +29,6 @@ import {
   toApiStrategyId,
 } from '@/hooks/useWatchlists';
 import { useStrategyDefinitions } from '@/hooks/useStrategyDefinitions';
-import { useOpportunities } from '@/hooks/useOpportunities';
 import { WatchlistReadiness, type Binding } from '@/components/insights/WatchlistReadiness';
 import { RefusedSymbolsNotice } from '@/components/insights/RefusedSymbolsNotice';
 import type { RefusedSymbol } from '@xstockstrat/proto/portfolio/v1/portfolio_pb';
@@ -50,7 +49,7 @@ type WatchlistLike = {
 
 /**
  * Detail pane for the selected watchlist: symbol CRUD, per-symbol binding editor, and readiness
- * overlay. The opportunity queue hook is called above any early return to keep hook order stable.
+ * overlay.
  */
 export function WatchlistDetail({
   watchlist,
@@ -69,7 +68,6 @@ export function WatchlistDetail({
   // Only live-enabled strategies are offered for a NEW binding; an already-bound strategy that is no
   // longer live stays visible so its binding doesn't appear to vanish.
   const liveStrategies = allStrategies.filter((s) => s.liveEnabled);
-  const { data: oppData } = useOpportunities();
   const [symbolInput, setSymbolInput] = useState('');
   const [refused, setRefused] = useState<RefusedSymbol[]>([]);
   const [addStrategyId, setAddStrategyId] = useState(UNBOUND);
@@ -87,10 +85,6 @@ export function WatchlistDetail({
     updateWatchlist.isPending ||
     updateBinding.isPending ||
     updateBindings.isPending;
-
-  const inQueue = new Set(
-    (oppData?.pages.flatMap((p) => p.opportunities) ?? []).map((o) => o.symbol.toUpperCase()),
-  );
 
   // Authoritative bindings, else the flat mirror mapped to unbound. De-duped by symbol so a transient
   // double-entry can't emit duplicate React keys.
@@ -364,7 +358,6 @@ export function WatchlistDetail({
       <WatchlistReadiness
         watchlistId={watchlist.watchlistId}
         bindings={bindings}
-        inQueue={inQueue}
         strategies={allStrategies}
         onRemoveSymbol={(symbol) =>
           removeSymbols.mutate({ watchlistId: watchlist.watchlistId, symbols: [symbol] })

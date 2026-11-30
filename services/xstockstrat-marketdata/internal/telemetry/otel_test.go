@@ -19,6 +19,7 @@ import (
 
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/metric/noop"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
@@ -705,5 +706,57 @@ func TestInitInstallsTraceContextPropagator(t *testing.T) {
 	fields := otel.GetTextMapPropagator().Fields()
 	if !slices.Contains(fields, "traceparent") {
 		t.Fatalf("propagator fields %v lack traceparent", fields)
+	}
+}
+
+// TestVendorDurationExportsSecondBuckets is feature 380 @AC-6 through the real OTLP export path.
+func TestVendorDurationExportsSecondBuckets(t *testing.T) {
+	rc := newOTLPReceiver(t, http.StatusOK)
+	_, forceFlush := startTelemetry(t, rc.url(), rawHeaders)
+	RecordVendorRequest(context.Background(), "fmp", "profile", VendorOK, time.Now().Add(-300*time.Millisecond))
+	flush(t, forceFlush)
+
+	var found bool
+	for _, req := range rc.find("/otlp/v1/metrics") {
+		var msg colmetrics.ExportMetricsServiceRequest
+		if err := proto.Unmarshal(req.body, &msg); err != nil {
+			t.Fatalf("decode metrics body: %v", err)
+		}
+		for _, rm := range msg.GetResourceMetrics() {
+			for _, sm := range rm.GetScopeMetrics() {
+				for _, m := range sm.GetMetrics() {
+					if m.GetName() != "marketdata.vendor.request.duration" {
+						continue
+					}
+					for _, p := range m.GetHistogram().GetDataPoints() {
+						found = true
+						if !slices.Equal(p.GetExplicitBounds(), DurationBucketsS) {
+							t.Fatalf("bounds = %v, want %v", p.GetExplicitBounds(), DurationBucketsS)
+						}
+						idx := slices.IndexFunc(p.GetBucketCounts(), func(c uint64) bool { return c > 0 })
+						if idx < 0 || idx >= len(DurationBucketsS) || DurationBucketsS[idx] > 1 {
+							t.Fatalf("a 0.3 s request landed in bucket %d (counts %v)", idx, p.GetBucketCounts())
+						}
+					}
+				}
+			}
+		}
+	}
+	if !found {
+		t.Fatal("marketdata.vendor.request.duration was not exported")
+	}
+}
+
+// TestSecondsHistogramsHaveExplicitBuckets fails when a seconds-unit histogram uses the SDK default
+// (millisecond-scale) buckets (feature 380).
+func TestSecondsHistogramsHaveExplicitBuckets(t *testing.T) {
+	if len(histograms) == 0 {
+		t.Fatal("no histogram registered")
+	}
+	for _, h := range histograms {
+		cfg := metric.NewFloat64HistogramConfig(h.opts...)
+		if cfg.Unit() == "s" && len(cfg.ExplicitBucketBoundaries()) == 0 {
+			t.Errorf("seconds-unit histogram %s has no explicit buckets", h.name)
+		}
 	}
 }

@@ -88,6 +88,12 @@ export const RPC_DURATION_BUCKETS_MS = [
   0, 5, 10, 25, 50, 75, 100, 250, 500, 750, 1000, 2500, 5000, 7500, 10000,
 ];
 
+// Every unit 's' histogram passes this: the SDK default buckets are ms-scale (feature 380).
+export const DURATION_BUCKETS_S = [
+  0.0005, 0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10, 15, 30, 60,
+  120, 300, 600, 1200, 1800,
+];
+
 /** An explicit reader ignores OTEL_METRIC_EXPORT_INTERVAL in sdk-metrics 1.25, so honour it here. */
 function metricIntervalOptions(): { exportIntervalMillis?: number; exportTimeoutMillis?: number } {
   const interval = Number(process.env.OTEL_METRIC_EXPORT_INTERVAL);
@@ -298,12 +304,21 @@ export class BoundCounter extends Bound<Counter> {
   }
 }
 
+type HistogramOptions = InstrumentOptions & { buckets?: number[] };
+const histogramRegistry: { name: string; options: HistogramOptions }[] = [];
+
+/** Every BoundHistogram created in this process, for the buckets guard test. */
+export function boundHistograms(): readonly { name: string; options: HistogramOptions }[] {
+  return [...histogramRegistry];
+}
+
 export class BoundHistogram extends Bound<Histogram> {
   constructor(
     name: string,
-    private readonly options: InstrumentOptions & { buckets?: number[] } = {},
+    private readonly options: HistogramOptions = {},
   ) {
     super(name);
+    histogramRegistry.push({ name, options });
   }
 
   protected create(meter: Meter): Histogram {
@@ -420,6 +435,7 @@ const auditFailures = new BoundCounter('identity.audit.failures', {
 });
 const auditAppendDuration = new BoundHistogram('identity.audit.append.duration', {
   unit: 's',
+  buckets: DURATION_BUCKETS_S,
   description: 'Ledger audit AppendEvent duration',
 });
 

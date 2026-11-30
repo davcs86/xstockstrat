@@ -21,6 +21,7 @@ from app.services.evaluator import (
     _eval_leaf_traced,
     _leaf_state,
     _readiness_from_evals,
+    trace_rule,
 )
 
 PASS = analysis_pb2.CONDITION_STATE_PASS
@@ -330,3 +331,83 @@ async def test_component_sem_none_is_strictly_serial():
     await evaluator.evaluate_conditions_traced(definition, _bars(), "AAPL")
 
     assert state["peak"] == 1
+
+
+# ---------------------------------------------------------------------------
+# feature 369 — trace_rule: the leaf trace of one parsed rule over given series
+# ---------------------------------------------------------------------------
+
+_TR_CLOSES = [120.0, 130.0, 150.0, 90.0]
+
+
+def _trace_rule_definition():
+    return analysis_pb2.StrategyDefinition(
+        strategy_id="s",
+        display_name="S",
+        components=[_builtin(ref_name="sma")],
+        entry_rule=json.dumps(
+            {
+                "op": "AND",
+                "conditions": [
+                    {"fn": ">", "lhs": "sma", "rhs": 100},
+                    {"fn": "<", "lhs": "sma", "rhs": 200},
+                ],
+            }
+        ),
+        exit_rule=json.dumps({"op": "AND", "conditions": [{"fn": "<", "lhs": "sma", "rhs": 100}]}),
+    )
+
+
+def _trace_rule_evaluator():
+    stub = AsyncMock()
+    stub.ComputeIndicator = AsyncMock(
+        return_value=SimpleNamespace(result=[SimpleNamespace(value=c) for c in _TR_CLOSES])
+    )
+    return StrategyEvaluator(stub, propagation_meta=())
+
+
+def _tr_bars():
+    return [SimpleNamespace(close=c, timestamp=None) for c in _TR_CLOSES]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("rule", ["entry", "exit"])
+async def test_trace_rule_matches_evaluate_conditions_traced(rule):
+    definition = _trace_rule_definition()
+    _, series = await _trace_rule_evaluator().evaluate_with_series(definition, _tr_bars())
+    traced = await _trace_rule_evaluator().evaluate_conditions_traced(
+        definition, _tr_bars(), "AAPL", rule=rule
+    )
+    src = definition.exit_rule if rule == "exit" else definition.entry_rule
+    got = trace_rule(json.loads(src), series, "AAPL", len(_TR_CLOSES) - 1, set())
+    assert got == traced
+
+
+def test_trace_rule_without_a_rule_is_the_empty_readiness():
+    assert trace_rule(None, {"sma": _TR_CLOSES}, "AAPL", 3, set()) == {
+        "symbol": "AAPL",
+        "conviction": 0.0,
+        "passing_conditions": 0,
+        "total_conditions": 0,
+        "conditions": [],
+    }
+
+
+def test_trace_rule_marks_a_rule_that_references_an_unreadable_formula():
+    rule = {"op": "AND", "conditions": [{"fn": ">", "lhs": "f", "rhs": 1}]}
+    got = trace_rule(rule, {"f": [None] * 4}, "AAPL", 3, {"f"})
+    assert got["formula_unreadable"] is True
+    assert got["total_conditions"] == 0 and got["conditions"] == []
+    other = trace_rule(rule, {"f": [2.0] * 4, "g": [None] * 4}, "AAPL", 3, {"g"})
+    assert "formula_unreadable" not in other and other["total_conditions"] == 1
+
+
+def test_trace_rule_traces_the_bar_at_last():
+    rule = json.loads(_trace_rule_definition().entry_rule)
+    series = {"sma": _TR_CLOSES}
+    at_last = trace_rule(rule, series, "AAPL", 3, set())
+    before = trace_rule(rule, series, "AAPL", 2, set())
+    assert at_last["passing_conditions"] == 1  # 90: > 100 fails, < 200 passes
+    assert before["passing_conditions"] == 2  # 150: both pass
+    assert before["conditions"][0]["lhs_value"] == 150.0
+    assert at_last["conditions"][0]["lhs_value"] == 90.0

@@ -91,6 +91,7 @@ HONOUR_KEYS = frozenset(
         "fundsignal.sell_quantile",
         "fundsignal.min_conviction_to_emit",
         "fundsignal.universe_source",
+        "projection.read_source",
         "fundsignal.explicit_symbols",
         "fundsignal.scoring_formula_id",
         "fundsignal.retry_seconds",

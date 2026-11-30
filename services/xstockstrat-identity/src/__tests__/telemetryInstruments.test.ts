@@ -97,3 +97,14 @@ test('an active span survives queueMicrotask', async () => {
     await provider.shutdown();
   }
 });
+
+// Feature 380: a seconds-unit histogram must not use the SDK default (millisecond-scale) buckets.
+test('every seconds-unit histogram has explicit buckets', async () => {
+  const { boundHistograms } = await import('../telemetry');
+  const all = boundHistograms();
+  assert.ok(all.length > 0);
+  const missing = all
+    .filter((h) => h.options.unit === 's' && !(h.options.buckets ?? []).length)
+    .map((h) => h.name);
+  assert.deepEqual(missing, []);
+});

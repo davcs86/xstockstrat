@@ -146,6 +146,8 @@ message GetBarsRequest {
   xstockstrat.common.v1.TimeRange range = 3;
   xstockstrat.common.v1.PageRequest page = 4;
   xstockstrat.common.v1.Timeframe timeframe_enum = 5;
+  // When set, the read serves stored bars only: it does not mark the symbol warm and makes no vendor request.
+  bool stored_only = 6;
 }
 
 message GetBarsResponse {
@@ -401,6 +403,8 @@ message GetCurrentSectorResponse {
 message GetSectorAsOfRequest {
   string symbol = 1;
   google.protobuf.Timestamp as_of = 2;
+  // When set, the lookup records no classification demand.
+  bool stored_only = 3;
 }
 
 message GetSectorAsOfResponse {

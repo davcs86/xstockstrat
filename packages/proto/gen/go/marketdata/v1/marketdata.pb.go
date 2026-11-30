@@ -572,6 +572,8 @@ type GetBarsRequest struct {
 	Range         *v1.TimeRange   `protobuf:"bytes,3,opt,name=range,proto3" json:"range,omitempty"`
 	Page          *v1.PageRequest `protobuf:"bytes,4,opt,name=page,proto3" json:"page,omitempty"`
 	TimeframeEnum v1.Timeframe    `protobuf:"varint,5,opt,name=timeframe_enum,json=timeframeEnum,proto3,enum=xstockstrat.common.v1.Timeframe" json:"timeframe_enum,omitempty"`
+	// When set, the read serves stored bars only: it does not mark the symbol warm and makes no vendor request.
+	StoredOnly    bool `protobuf:"varint,6,opt,name=stored_only,json=storedOnly,proto3" json:"stored_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -640,6 +642,13 @@ func (x *GetBarsRequest) GetTimeframeEnum() v1.Timeframe {
 		return x.TimeframeEnum
 	}
 	return v1.Timeframe(0)
+}
+
+func (x *GetBarsRequest) GetStoredOnly() bool {
+	if x != nil {
+		return x.StoredOnly
+	}
+	return false
 }
 
 type GetBarsResponse struct {
@@ -2787,9 +2796,11 @@ func (x *GetCurrentSectorResponse) GetSectors() []*SymbolSector {
 }
 
 type GetSectorAsOfRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Symbol        string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
-	AsOf          *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=as_of,json=asOf,proto3" json:"as_of,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Symbol string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	AsOf   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=as_of,json=asOf,proto3" json:"as_of,omitempty"`
+	// When set, the lookup records no classification demand.
+	StoredOnly    bool `protobuf:"varint,3,opt,name=stored_only,json=storedOnly,proto3" json:"stored_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2836,6 +2847,13 @@ func (x *GetSectorAsOfRequest) GetAsOf() *timestamppb.Timestamp {
 		return x.AsOf
 	}
 	return nil
+}
+
+func (x *GetSectorAsOfRequest) GetStoredOnly() bool {
+	if x != nil {
+		return x.StoredOnly
+	}
+	return false
 }
 
 type GetSectorAsOfResponse struct {
@@ -3644,13 +3662,15 @@ const file_marketdata_v1_marketdata_proto_rawDesc = "" +
 	"\x12include_afterhours\x18\x04 \x01(\bR\x11includeAfterhours\x12G\n" +
 	"\x0etimeframe_enum\x18\x05 \x01(\x0e2 .xstockstrat.common.v1.TimeframeR\rtimeframeEnum\"/\n" +
 	"\x13StreamQuotesRequest\x12\x18\n" +
-	"\asymbols\x18\x01 \x03(\tR\asymbols\"\x83\x02\n" +
+	"\asymbols\x18\x01 \x03(\tR\asymbols\"\xa4\x02\n" +
 	"\x0eGetBarsRequest\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12 \n" +
 	"\ttimeframe\x18\x02 \x01(\tB\x02\x18\x01R\ttimeframe\x126\n" +
 	"\x05range\x18\x03 \x01(\v2 .xstockstrat.common.v1.TimeRangeR\x05range\x126\n" +
 	"\x04page\x18\x04 \x01(\v2\".xstockstrat.common.v1.PageRequestR\x04page\x12G\n" +
-	"\x0etimeframe_enum\x18\x05 \x01(\x0e2 .xstockstrat.common.v1.TimeframeR\rtimeframeEnum\"~\n" +
+	"\x0etimeframe_enum\x18\x05 \x01(\x0e2 .xstockstrat.common.v1.TimeframeR\rtimeframeEnum\x12\x1f\n" +
+	"\vstored_only\x18\x06 \x01(\bR\n" +
+	"storedOnly\"~\n" +
 	"\x0fGetBarsResponse\x122\n" +
 	"\x04bars\x18\x01 \x03(\v2\x1e.xstockstrat.marketdata.v1.BarR\x04bars\x127\n" +
 	"\x04page\x18\x02 \x01(\v2#.xstockstrat.common.v1.PageResponseR\x04page\"/\n" +
@@ -3819,10 +3839,12 @@ const file_marketdata_v1_marketdata_proto_rawDesc = "" +
 	"\x17GetCurrentSectorRequest\x12\x18\n" +
 	"\asymbols\x18\x01 \x03(\tR\asymbols\"]\n" +
 	"\x18GetCurrentSectorResponse\x12A\n" +
-	"\asectors\x18\x01 \x03(\v2'.xstockstrat.marketdata.v1.SymbolSectorR\asectors\"_\n" +
+	"\asectors\x18\x01 \x03(\v2'.xstockstrat.marketdata.v1.SymbolSectorR\asectors\"\x80\x01\n" +
 	"\x14GetSectorAsOfRequest\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12/\n" +
-	"\x05as_of\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04asOf\"N\n" +
+	"\x05as_of\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04asOf\x12\x1f\n" +
+	"\vstored_only\x18\x03 \x01(\bR\n" +
+	"storedOnly\"N\n" +
 	"\x15GetSectorAsOfResponse\x125\n" +
 	"\x06sector\x18\x01 \x01(\x0e2\x1d.xstockstrat.common.v1.SectorR\x06sector\"\xeb\x01\n" +
 	"\x10SectorHistoryRow\x12\x16\n" +

@@ -90,6 +90,8 @@ export interface GetBarsRequest {
     range?: TimeRange | undefined;
     page?: PageRequest | undefined;
     timeframeEnum: Timeframe;
+    /** When set, the read serves stored bars only: it does not mark the symbol warm and makes no vendor request. */
+    storedOnly: boolean;
 }
 export interface GetBarsResponse {
     bars: Bar[];
@@ -361,6 +363,8 @@ export interface GetCurrentSectorResponse {
 export interface GetSectorAsOfRequest {
     symbol: string;
     asOf?: Date | undefined;
+    /** When set, the lookup records no classification demand. */
+    storedOnly: boolean;
 }
 export interface GetSectorAsOfResponse {
     sector: Sector;

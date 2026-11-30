@@ -200,6 +200,8 @@ export interface GetBarsRequest {
   range?: TimeRange | undefined;
   page?: PageRequest | undefined;
   timeframeEnum: Timeframe;
+  /** When set, the read serves stored bars only: it does not mark the symbol warm and makes no vendor request. */
+  storedOnly: boolean;
 }
 
 export interface GetBarsResponse {
@@ -522,7 +524,11 @@ export interface GetCurrentSectorResponse {
 
 export interface GetSectorAsOfRequest {
   symbol: string;
-  asOf?: Date | undefined;
+  asOf?:
+    | Date
+    | undefined;
+  /** When set, the lookup records no classification demand. */
+  storedOnly: boolean;
 }
 
 export interface GetSectorAsOfResponse {
@@ -1469,6 +1475,7 @@ function createBaseGetBarsRequest(): GetBarsRequest {
     range: undefined,
     page: undefined,
     timeframeEnum: Timeframe.TIMEFRAME_UNSPECIFIED,
+    storedOnly: false,
   };
 }
 
@@ -1488,6 +1495,9 @@ export const GetBarsRequest: MessageFns<GetBarsRequest> = {
     }
     if (message.timeframeEnum !== Timeframe.TIMEFRAME_UNSPECIFIED) {
       writer.uint32(40).int32(timeframeToNumber(message.timeframeEnum));
+    }
+    if (message.storedOnly !== false) {
+      writer.uint32(48).bool(message.storedOnly);
     }
     return writer;
   },
@@ -1539,6 +1549,14 @@ export const GetBarsRequest: MessageFns<GetBarsRequest> = {
           message.timeframeEnum = timeframeFromJSON(reader.int32());
           continue;
         }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.storedOnly = reader.bool();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -1559,6 +1577,11 @@ export const GetBarsRequest: MessageFns<GetBarsRequest> = {
         : isSet(object.timeframe_enum)
         ? timeframeFromJSON(object.timeframe_enum)
         : Timeframe.TIMEFRAME_UNSPECIFIED,
+      storedOnly: isSet(object.storedOnly)
+        ? globalThis.Boolean(object.storedOnly)
+        : isSet(object.stored_only)
+        ? globalThis.Boolean(object.stored_only)
+        : false,
     };
   },
 
@@ -1579,6 +1602,9 @@ export const GetBarsRequest: MessageFns<GetBarsRequest> = {
     if (message.timeframeEnum !== Timeframe.TIMEFRAME_UNSPECIFIED) {
       obj.timeframeEnum = timeframeToJSON(message.timeframeEnum);
     }
+    if (message.storedOnly !== false) {
+      obj.storedOnly = message.storedOnly;
+    }
     return obj;
   },
 
@@ -1596,6 +1622,7 @@ export const GetBarsRequest: MessageFns<GetBarsRequest> = {
       ? PageRequest.fromPartial(object.page)
       : undefined;
     message.timeframeEnum = object.timeframeEnum ?? Timeframe.TIMEFRAME_UNSPECIFIED;
+    message.storedOnly = object.storedOnly ?? false;
     return message;
   },
 };
@@ -5420,7 +5447,7 @@ export const GetCurrentSectorResponse: MessageFns<GetCurrentSectorResponse> = {
 };
 
 function createBaseGetSectorAsOfRequest(): GetSectorAsOfRequest {
-  return { symbol: "", asOf: undefined };
+  return { symbol: "", asOf: undefined, storedOnly: false };
 }
 
 export const GetSectorAsOfRequest: MessageFns<GetSectorAsOfRequest> = {
@@ -5430,6 +5457,9 @@ export const GetSectorAsOfRequest: MessageFns<GetSectorAsOfRequest> = {
     }
     if (message.asOf !== undefined) {
       Timestamp.encode(toTimestamp(message.asOf), writer.uint32(18).fork()).join();
+    }
+    if (message.storedOnly !== false) {
+      writer.uint32(24).bool(message.storedOnly);
     }
     return writer;
   },
@@ -5457,6 +5487,14 @@ export const GetSectorAsOfRequest: MessageFns<GetSectorAsOfRequest> = {
           message.asOf = fromTimestamp(Timestamp.decode(reader, reader.uint32()));
           continue;
         }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.storedOnly = reader.bool();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -5474,6 +5512,11 @@ export const GetSectorAsOfRequest: MessageFns<GetSectorAsOfRequest> = {
         : isSet(object.as_of)
         ? fromJsonTimestamp(object.as_of)
         : undefined,
+      storedOnly: isSet(object.storedOnly)
+        ? globalThis.Boolean(object.storedOnly)
+        : isSet(object.stored_only)
+        ? globalThis.Boolean(object.stored_only)
+        : false,
     };
   },
 
@@ -5485,6 +5528,9 @@ export const GetSectorAsOfRequest: MessageFns<GetSectorAsOfRequest> = {
     if (message.asOf !== undefined) {
       obj.asOf = message.asOf.toISOString();
     }
+    if (message.storedOnly !== false) {
+      obj.storedOnly = message.storedOnly;
+    }
     return obj;
   },
 
@@ -5495,6 +5541,7 @@ export const GetSectorAsOfRequest: MessageFns<GetSectorAsOfRequest> = {
     const message = createBaseGetSectorAsOfRequest();
     message.symbol = object.symbol ?? "";
     message.asOf = object.asOf ?? undefined;
+    message.storedOnly = object.storedOnly ?? false;
     return message;
   },
 };

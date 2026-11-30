@@ -1269,6 +1269,49 @@ func TestGetBarsMarksSymbolWarm(t *testing.T) {
 	}
 }
 
+// TestGetBarsStoredOnlySkipsWarmAndLiveFetch is structural for the same reason as
+// TestGetBarsMarksSymbolWarm (feature 369 @AC-44): a stored-only read neither warms nor fetches.
+func TestGetBarsStoredOnlySkipsWarmAndLiveFetch(t *testing.T) {
+	src, err := os.ReadFile("marketdata_service.go")
+	if err != nil {
+		t.Fatalf("read source: %v", err)
+	}
+	body := funcBody(t, string(src), "func (s *MarketDataService) GetBars(")
+	if !strings.Contains(body, "req.GetStoredOnly()") {
+		t.Fatal("GetBars must read req.GetStoredOnly() (feature 369 @AC-44)")
+	}
+	const warmGuard = "if !req.GetStoredOnly() {"
+	i := strings.Index(body, warmGuard)
+	if i < 0 {
+		t.Fatalf("GetBars must open the warm call with %q (feature 369 @AC-44)", warmGuard)
+	}
+	block := body[i+len(warmGuard):]
+	depth := 1
+	for j, r := range block {
+		switch r {
+		case '{':
+			depth++
+		case '}':
+			depth--
+		}
+		if depth == 0 {
+			block = block[:j]
+			break
+		}
+	}
+	if !strings.Contains(block, "s.markWarmIfServable(req.Symbol)") {
+		t.Errorf("the warm call must sit inside the %q block (feature 369 @AC-44); block = %q", warmGuard, block)
+	}
+	if !strings.Contains(body, "if pageToken == \"\" && !req.GetStoredOnly() {") {
+		t.Error("the live-fetch block must be opened by `if pageToken == \"\" && !req.GetStoredOnly() {` (feature 369 @AC-44)")
+	}
+	for _, pin := range []string{"s.markWarmIfServable(req.Symbol)", "refetch && liveFetchAllowed(snap, req.Symbol)"} {
+		if !strings.Contains(body, pin) {
+			t.Errorf("GetBars lost %q, which the unset path of @AC-44 still needs", pin)
+		}
+	}
+}
+
 // TestGetBarsWarnsWhenMissAndLiveFetchEmpty is structural for the same reason as
 // TestGetBarsMarksSymbolWarm (GetBars needs a live DB pool): the DB-miss + empty-live-fetch branch
 // must stay a WARN on a live ctx, or a symbol the feed never serves is silent in the logs.
