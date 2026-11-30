@@ -57,6 +57,15 @@ Feature: fix-analysis-held-position-drains (analysis)
     And the strategies owned by "o-2" are evaluated with held set {"MSFT"}
     And no metric attribute contains "o-1"
 
+  # Extends @AC-1..@AC-7 @feature-356: the evaluation held lane uses the same held drain.
+  @regression @feature-369
+  Scenario: Strategy evaluation takes the held flag from the data-stage snapshot, which uses the same held drain
+    Given the data stage snapshots each owner's held symbols through _drain_positions_paged
+    And the held drain fails for owner "u3", so "u3" is not snapshotted for the session
+    When the evaluation run for that session fans out and closes
+    Then a symbol is in the held lane only when a snapshotted user holds it
+    And no result row exists for user "u3", which is never evaluated as holding nothing
+
   @AC-8 @FR-5 @FR-6 @feature-356
   Scenario: A multi-page drain returns every held position exactly once
     Given the portfolio ListPositions fake honors page_token across three pages holding "AAPL" (100), "MSFT" (200) and "NVDA" (300)

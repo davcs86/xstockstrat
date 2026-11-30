@@ -242,8 +242,9 @@ async def serve():
 
         # ── Pipeline job graph (feature 367) ──
         from app.engine.data_stage_ensure import DataStageEnsure, DataStageRuns
+        from app.engine.evaluation_ensure import EvaluationEnsure, EvaluationRuns
         from app.engine.job_graph import JobGraphSettings, JobGraphWorker
-        from app.jobs import build_registry
+        from app.jobs import build_registry, evaluation
         from app.repositories.pipeline_jobs import PipelineJobsRepository
 
         pipeline_settings = JobGraphSettings(cfg_watcher)
@@ -251,17 +252,22 @@ async def serve():
         data_stage_ensure = DataStageEnsure(
             pipeline_repo, DataStageRuns(db_pool), servicer._marketdata, pipeline_settings
         )
-        pipeline_worker = JobGraphWorker(
-            pipeline_repo,
-            db_pool,
+        registry = build_registry(
             pipeline_settings,
-            build_registry(
-                pipeline_settings,
-                marketdata=servicer._marketdata,
-                portfolio=servicer._portfolio,
-                ingest=servicer._ingest,
-            ),
-            ensures=(data_stage_ensure.tick,),
+            marketdata=servicer._marketdata,
+            portfolio=servicer._portfolio,
+            ingest=servicer._ingest,
+            indicators=servicer._indicators,
+            cfg=cfg_watcher,
+        )
+        evaluation_ensure = EvaluationEnsure(
+            pipeline_repo, EvaluationRuns(db_pool, pipeline_repo), pipeline_settings
+        )
+        ensures = (data_stage_ensure.tick,)
+        if evaluation.RUN_KIND in registry.kinds():
+            ensures = (data_stage_ensure.tick, evaluation_ensure.tick)
+        pipeline_worker = JobGraphWorker(
+            pipeline_repo, db_pool, pipeline_settings, registry, ensures=ensures
         )
         pipeline_worker.start_listening()
         spawn(pipeline_worker.run_claim_forever(), "pipeline-claim", forever=True)

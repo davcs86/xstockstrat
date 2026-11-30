@@ -1,6 +1,6 @@
 # Implementation Spec: strategy-eval-projection
 
-**Status**: `pending`
+**Status**: `complete`
 **Created**: 2026-11-29
 **Feature**: `docs/roadmap/features/369-strategy-eval-projection/feature.md`
 **Total Steps**: 39
@@ -394,7 +394,7 @@ Not decided by this spec. Each has a default that follows design.md as written.
 
 ### Step 1 — proto: `GetBarsRequest.stored_only` and `GetSectorAsOfRequest.stored_only`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `packages/proto`
 **Files**:
 - `packages/proto/marketdata/v1/marketdata.proto` — modify
@@ -432,7 +432,7 @@ Then Step 2's gate (the unit commits once).
 
 ### Step 2 — proto-gen: regenerate the marketdata stubs
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `packages/proto`
 **Files**:
 - `packages/proto/gen/go/marketdata/v1/marketdata.pb.go` — modify (generated)
@@ -475,7 +475,7 @@ cd services/xstockstrat-analysis && PYTHONPATH=../../packages/proto/gen/python u
 
 ### Step 3 — test: stored-only reads in marketdata
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/marketdata_service_test.go` — modify
@@ -527,7 +527,7 @@ threshold applies to it; the tests above are the verification.
 
 ### Step 4 — service: `GetBars` and `GetSectorAsOf` honour `stored_only`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/marketdata_service.go` — modify
@@ -569,7 +569,7 @@ GOWORK=off golangci-lint run --modules-download-mode=mod
 
 ### Step 5 — test: the two accessors, the read classification and the unit gate
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_job_graph_settings.py` — modify
@@ -630,7 +630,7 @@ grep -c '"file": "063_analysis_evaluation_keys.up.sql"' scripts/config-wiring-st
 
 ### Step 6 — config: config `063` (two `analysis` keys), the stored set and the docs rows
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/migrations/063_analysis_evaluation_keys.up.sql` — create
@@ -712,7 +712,7 @@ grep -c '"file": "063_analysis_evaluation_keys.up.sql"' scripts/config-wiring-st
 
 ### Step 7 — service: `JobGraphSettings.evaluation_enabled` and `AnalysisServicer._read_source`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/engine/job_graph.py` — modify
@@ -755,7 +755,7 @@ grep -c '"file": "063_analysis_evaluation_keys.up.sql"' scripts/config-wiring-st
 
 ### Step 8 — migration: analysis `033_strategy_eval_projection` (five tables)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/migrations/033_strategy_eval_projection.up.sql` — create
@@ -807,7 +807,7 @@ cd scripts && uv run --extra dev --frozen pytest tests/test_migration_rerun.py -
 
 ### Step 9 — test: `trace_rule` and `resolve_cooldown_days`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluator_traced.py` — modify
@@ -856,7 +856,7 @@ ruff check . && ruff format --check .
 
 ### Step 10 — service: extract `trace_rule`; add `resolve_cooldown_days` and adopt it in the live loop
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/services/evaluator.py` — modify
@@ -909,7 +909,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --final   # the live loop's rea
 
 ### Step 11 — test: the repository additions and their in-memory doubles
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify
@@ -967,7 +967,7 @@ grep -n "def count_by_run\|def dead_tuple_ratio" tests/conftest.py   # C-13: one
 
 ### Step 12 — service: `count_by_run`, `finished_at`, `dead_tuple_ratio`, `list_active_for_owners`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/repositories/pipeline_jobs.py` — modify
@@ -1015,7 +1015,7 @@ git diff -U0 app/repositories/pipeline_jobs.py | grep -c "CLAIM_SQL"   # 0: the 
 
 ### Step 13 — test: evaluation telemetry and the dead-tuple gauge
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_telemetry.py` — create
@@ -1072,7 +1072,7 @@ grep -n "metric_reader\|otel_reset\|from tests" tests/test_evaluation_telemetry.
 
 ### Step 14 — service: the evaluation instruments and the dead-tuple gauge
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/telemetry.py` — modify
@@ -1128,7 +1128,7 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest tests/test_telemet
 
 ### Step 15 — test: the evaluation fixtures, the key helpers, the run job and the shard job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify
@@ -1244,7 +1244,7 @@ grep -n "from tests.conftest" tests/test_evaluation_run_shard.py
 
 ### Step 16 — service: the evaluation module, its key helpers, the run job and the shard job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation.py` — create
@@ -1304,7 +1304,7 @@ grep -n "Verdict\|run_in_executor\|to_thread" app/jobs/evaluation.py   # no outp
 
 ### Step 17 — test: the job-local indicators wrapper and the symbol-level loaders
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify
@@ -1383,7 +1383,7 @@ grep -n "def eval_marketdata_stub\|def eval_indicators_stub" tests/conftest.py  
 
 ### Step 18 — service: `JobIndicators`, the loaders and the benchmark cache
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation_inputs.py` — create
@@ -1460,7 +1460,7 @@ grep -n "GetCurrentSector\|GetFundamentals(\|BatchGet\|GetLatest" app/jobs/evalu
 
 ### Step 19 — test: the evaluation of one strategy and the state fold
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify
@@ -1552,7 +1552,7 @@ grep -n "def eval_strategy_row" tests/conftest.py   # C-13: one home
 
 ### Step 20 — service: `evaluate_strategy`, the formula reads, the fingerprints and `fold_state`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation_strategy.py` — create
@@ -1632,7 +1632,7 @@ grep -n "strategy_cooldowns" app/jobs/evaluation_strategy.py   # no output (FR-4
 
 ### Step 21 — test: the symbol job's reads, write blocks and outbox
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_symbol_job.py` — create
@@ -1719,7 +1719,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --final
 
 ### Step 22 — service: the symbol job handler
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation_symbol.py` — create
@@ -1799,7 +1799,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --final && grep -n "evaluation_
 
 ### Step 23 — test: superseded jobs, the switch, the pass budget and the deferral policy
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_symbol_exits.py` — create
@@ -1870,7 +1870,7 @@ ruff check . && ruff format --check .
 
 ### Step 24 — service: the symbol job's early exits, pass budget and deferral policy
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation_symbol.py` — modify
@@ -1932,7 +1932,7 @@ grep -n "interval '60 minutes'\|interval '3 hours'" app/jobs/evaluation_symbol.p
 
 ### Step 25 — test: the closing job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_close.py` — create
@@ -1993,7 +1993,7 @@ grep -n "from tests.conftest" tests/test_evaluation_close.py   # C-13: fixtures 
 
 ### Step 26 — service: the closing job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation.py` — modify
@@ -2042,7 +2042,7 @@ grep -n "FOR UPDATE" app/jobs/evaluation.py
 
 ### Step 27 — test: the dry-run dispatcher
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_dispatch.py` — create
@@ -2087,7 +2087,7 @@ ruff check . && ruff format --check .
 
 ### Step 28 — service: the dry-run dispatcher
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation.py` — modify
@@ -2130,7 +2130,7 @@ grep -in "EmitAlert\|AppendEvent\|notify_pb2\|ledger_pb2" app/jobs/evaluation.py
 
 ### Step 29 — test: retention
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_retention.py` — create
@@ -2178,7 +2178,7 @@ ruff check . && ruff format --check .
 
 ### Step 30 — service: retention
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation.py` — modify
@@ -2225,7 +2225,7 @@ grep -n "DELETE FROM analysis\.\(evaluation_runs\|evaluation_parity\)" app/jobs/
 
 ### Step 31 — test: the evaluation ensure
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_ensure.py` — create
@@ -2327,7 +2327,7 @@ grep -n "virtual_time\|from tests.conftest" tests/test_evaluation_ensure.py   # 
 
 ### Step 32 — service: `EvaluationRuns` and `EvaluationEnsure`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/engine/evaluation_ensure.py` — create
@@ -2407,7 +2407,7 @@ grep -c "conn=tx" app/engine/evaluation_ensure.py   # every row change enqueues 
 
 ### Step 33 — test: the parity job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_parity.py` — create
@@ -2485,7 +2485,7 @@ grep -n "from tests.conftest" tests/test_evaluation_parity.py   # C-13: fixtures
 
 ### Step 34 — service: the parity job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation_parity.py` — create
@@ -2559,7 +2559,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --final
 
 ### Step 35 — test: the projection read path
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_projection_read_path.py` — create
@@ -2650,7 +2650,7 @@ grep -n "from tests.conftest" tests/test_projection_read_path.py   # C-13: fixtu
 
 ### Step 36 — service: `StrategyEvalResultsRepository` and the projection branch
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/repositories/strategy_eval_results.py` — create
@@ -2718,7 +2718,7 @@ grep -c "_read_source()" app/handlers/servicer.py   # 2 call sites (the definiti
 
 ### Step 37 — test: boot wiring, the end-to-end run and the unchanged live path
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_end_to_end.py` — create
@@ -2796,7 +2796,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --final && python3 scripts/chec
 
 ### Step 38 — service: registry and startup wiring
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/__init__.py` — modify
@@ -2853,7 +2853,7 @@ grep -n "evaluation" ../../docker-compose.yml ../../.do/app.dev.yaml ../../.do/a
 
 ### Step 39 — docs: the evaluation page, the service docs and the program plan
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/`, `services/xstockstrat-analysis/` and `services/xstockstrat-marketdata/` (documentation only)
 **Files**:
 - `services/xstockstrat-analysis/docs/evaluation.md` — create
@@ -2932,3 +2932,28 @@ must print 2.
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### DEV-1 — Steps 5+6+7: CLAUDE.md row points at `evaluation.md` by name, not by path
+- **Spec said**: Step 6 item (docs rows) — the `projection.read_source` row ends "detail → `docs/evaluation.md`".
+- **Actual**: the row reads "Detail → this service's `docs/` folder (**`evaluation.md`**, written in Step 39)".
+- **Reason**: `scripts/check-context-map.py` fails on a path reference to a file that does not exist yet; `docs/evaluation.md` is created by Step 39.
+- **Disposition**: wording-only; Step 39 creates the file, after which the reference resolves either way.
+
+### DEV-2 — Steps 5+6+7: unit paused on a pre-existing feature-368 flake
+- **Spec said**: the unit's gate includes the full analysis suite.
+- **Actual**: `tests/test_data_stage_ensure.py::test_a_pending_pass_advances_only_after_the_spacing` (feature 368) failed about 3 runs in 4 on the base tree (fractional `VirtualTime` start). The unit was stashed, not committed red.
+- **Reason**: operator chose a separate bug fix: feature 373 `fix-analysis-virtual-time` (#1650, squash-merged as `a2d478d4`), merged into this branch at `04a4cac6`.
+- **Disposition**: resolved; the full suite now passes twice in a row (2431 passed each, 92.85%).
+
+
+### DEV-3 — Step 21: the Step 15 `seed_result` fixture made `computed_at` overridable
+- **Spec said**: Step 15 — "`seed_result` … Any column is overridable"; Step 21's **Files** lists only the new test file.
+- **Actual**: `tests/conftest.py` `seed_result` hardcoded `computed_at = now()`; Step 21's "two rows for one bar, the earlier `computed_at` is the prior state" case needs it set. `computed_at` now defaults to `now()` and is overridable.
+- **Reason**: a defect in this feature's own Step 15 fixture, found by the first consumer that needs the column.
+- **Disposition**: fixed in the Steps 21+22 commit (one function in `tests/conftest.py`); no other fixture changed.
+
+### DEV-4 — Step 32: a compare-and-set that matches no row is re-read on the next tick
+- **Spec said**: Step 32 item 3 — "a compare-and-set that matches no row re-reads the run row and continues from it".
+- **Actual**: an unmatched `mark_done`/`advance` returns from the tick; the next tick's `window()` read (at most `ENSURE_PERIOD_S` later) is the re-read, and the tick continues from that row.
+- **Reason**: the listed `EvaluationRuns` API has no single-row read; adding one only to continue within the same tick adds a statement for a case that loses at most one period (the other instance has already done the work the row reflects).
+- **Disposition**: behaviour-equivalent within one tick period; the CAS tests and the second-instance cases (`@AC-20`, open run) cover it.

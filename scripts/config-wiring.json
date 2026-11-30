@@ -93,6 +93,7 @@
       "services/xstockstrat-analysis/app/handlers/servicer.py:int_positive": "analysis",
       "services/xstockstrat-analysis/app/handlers/servicer.py:self._cfg": "analysis",
       "services/xstockstrat-analysis/app/handlers/servicer.py:str_nonempty": "analysis",
+      "services/xstockstrat-analysis/app/jobs/evaluation_symbol.py:cfg": "analysis",
       "services/xstockstrat-analysis/app/services/screener.py:int_positive": "analysis",
       "services/xstockstrat-analysis/app/services/screener.py:self._cfg": "analysis",
       "services/xstockstrat-identity/src/authMode.ts:config": "identity",

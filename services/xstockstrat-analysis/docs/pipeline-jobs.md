@@ -97,6 +97,9 @@ only, and the done session keeps no bar record for a symbol that failed. Detail 
   is disabled or the stats step is failing, not an empty queue.
 - `analysis.pipeline.db.duration{phase=wait}`: time spent waiting for a control or service
   connection (PgBouncer queueing shows here).
+- `analysis.pipeline.dead_tuple_ratio`: `n_dead_tup / n_live_tup` of `analysis.pipeline_jobs`; the
+  evaluation kinds (`evaluation.run`, `.shard`, `.symbol`, `.close`, `.dispatch`, `.retention`,
+  `.parity`, feature 369) churn the table daily. Detail → **`evaluation.md`** in this folder.
 
 No alert ships with this feature.
 
