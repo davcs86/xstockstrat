@@ -97,8 +97,10 @@ See `acceptance.feature`:
 - @AC-2 covers FR-4.
 - @AC-3 covers FR-5.
 
-Each scenario must fail against the buggy docs and pass after the fix (Constitution **C-15**). In
-addition, CI `check-migration-order.py` passes against `main-dev` with no migration diff.
+@AC-1 must fail against the current docs and pass after the fix (Constitution **C-15**). @AC-2 and
+@AC-3 are regression guards for items that `main-dev` already fixed, so they pass at HEAD and must keep
+passing; they cannot fail against the buggy docs. In addition, CI `check-migration-order.py` passes
+against `main-dev` with no migration diff.
 
 ## Open Questions
 
