@@ -9,7 +9,7 @@
     "start": "node dist/index.js",
     "dev": "ts-node src/index.ts",
     "test": "tsc && node --test dist/__tests__/*.test.js",
-    "test:coverage": "tsc && c8 --reporter=text --reporter=lcov --lines 40 node --test dist/__tests__/*.test.js",
+    "test:coverage": "tsc && c8 --reporter=text --reporter=lcov --check-coverage --lines 40 node --test dist/__tests__/*.test.js",
     "lint": "eslint src --ext .ts",
     "lint:fix": "eslint src --ext .ts --fix",
     "format": "prettier --write src",

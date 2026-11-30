@@ -586,7 +586,7 @@ python3 scripts/check-otel-produced-signals.py
 **Reviewers**: none
 
 **Codebase Evidence**:
-- Confirmed via: `acceptance.feature` `@AC-1` (`:7-11`), `@AC-6`, `@AC-7`, `@AC-10`, `@AC-11` carry the exact queries; the usage series `grafanacloud_instance_active_series` exists on datasource `grafanacloud-usage` (T0 = 2671, `context.md` round-2 gate); `@AC-10` UI check uses `http_server_duration_milliseconds_count` because the UI has no gRPC server (`src/lib/bffMetrics.ts:38`).
+- Confirmed via: `acceptance.feature` `@AC-1` (tag `:4`, scenario `:5-8`), `@AC-6` (`:64`), `@AC-7` (`:70`), `@AC-10` (`:88`), `@AC-11` (`:94`) carry the exact queries; the usage series `grafanacloud_instance_active_series` exists on datasource `grafanacloud-usage` (T0 = 2671, `context.md` round-2 gate); `@AC-10` UI check uses `http_server_duration_milliseconds_count` because the UI has no gRPC server (`src/lib/bffMetrics.ts:62`, `meter.createHistogram('http.server.duration', ...)`).
 - Precondition: homelab staging must be exporting, i.e. `count(group by (job)(target_info{deployment_environment="staging", host_provider="homelab"})) >= 11` (`@AC-1` Given; not true at design time, `context.md` baseline). `fails.md:640-643`: a human confirms outstanding manual ACs before the promotion PR.
 
 **TDD**: `N/A (post-deploy observation)`

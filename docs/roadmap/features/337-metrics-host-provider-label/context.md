@@ -230,3 +230,19 @@
 **Progress**: 13 done / 15 total
 **Stopped at**: Step 13 committed (next: integration PR; Steps 14-15 post-deploy, operator-confirmed)
 **Next**: integration PR into main-dev, CI watch
+
+## Session 2026-11-30 — sdd-execute sequential (sdd-batch-execute)
+
+**Up-front confirmation** (operator-approved record, verbatim):
+
+```json
+{"mainDev":"c1d66ca3bcfa641dd974adb257dd0406af21306b","dev":"6beafae0997444dc482db54ed872fd9d189fe358","specHash":"fd80bd06fc70ef3f4c357b8f3e1157e071540932","directive":"Steps 1-13 are done. Steps 14-15 are post-deploy (require merge + deploy, which is not authorized): open the integration PR and halt at the Step 14 operator checkpoint.","pending":[14,15],"mismatches":[{"n":14,"detail":"Codebase Evidence cites `services/xstockstrat-ui/src/lib/bffMetrics.ts:38` for `http_server_duration_milliseconds_count` (the UI's http.server.duration histogram). On the merged tree that line is now inside `type AuthEventReasons` (it moved when feature 345 authelia-sso landed via main-dev, commit 6739f0304). The `meter.createHistogram('http.server.duration', ...)` it refers to is now at `:62`. The claim still holds; only the line number is stale."},{"n":14,"detail":"Codebase Evidence cites `acceptance.feature` `@AC-1` at `:7-11`. In fact the `@AC-1 @FR-1` tag is at `:4` and the scenario runs `:5-8`. Lines 9-11 are a blank line, the `@AC-2` tag and the `@AC-2` Scenario Outline. The other scenarios it cites are present: `@AC-6` :64, `@AC-7` :70, `@AC-10` :88, `@AC-11` :94. Only the line range is wrong."}]}
+```
+
+- Merged `origin/main-dev` c1d66ca3b into the dev branch (0d814d2c8); resolver had nothing to resolve; ledger-guard clean.
+- Re-spec commits: f6a739ab6 `respec(metrics-host-provider-label): align steps 14,14 with current codebase` (Step 14 Codebase Evidence line refs only).
+- status.md already `in-progress`; no status change.
+
+```sdd-batch-setup
+{"mainDev":"c1d66ca3bcfa641dd974adb257dd0406af21306b","date":"2026-11-30"}
+```
