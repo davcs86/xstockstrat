@@ -1537,8 +1537,9 @@ type RegisterBrokerAccountRequest struct {
 	// credentials_json: broker-type-specific JSON blob.
 	// Alpaca: {"api_key":"...","api_secret":"..."}
 	// IBKR:   {"consumer_key":"...","access_token":"...","access_token_secret":"...","ibkr_account_id":"...",
-	//          "signature_key":"<PEM RSA private key>","encryption_key":"<PEM RSA private key>",
-	//          "dh_prime":"<PEM DH parameters>"}
+	//
+	//	"signature_key":"<PEM RSA private key>","encryption_key":"<PEM RSA private key>",
+	//	"dh_prime":"<PEM DH parameters>"}
 	CredentialsJson string `protobuf:"bytes,4,opt,name=credentials_json,json=credentialsJson,proto3" json:"credentials_json,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -2156,9 +2157,10 @@ func (x *PositionBaseline) GetAvgCostPerShare() float64 {
 // client_snapshot_id is the replace/idempotency key: re-submitting the same ID
 // replaces the prior snapshot's rows atomically.
 type SnapshotOfflinePositionsRequest struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	AccountId        string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	UserId           string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`                                 // caller identity (ownership + reconciliation payload)
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Deprecated: Marked as deprecated in trading/v1/trading.proto.
+	UserId           string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`                                 // DEPRECATED: caller identity resolved from the x-user-id header; body value ignored.
 	AsOf             *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=as_of,json=asOf,proto3" json:"as_of,omitempty"`                                       // T0
 	ClientSnapshotId string                 `protobuf:"bytes,4,opt,name=client_snapshot_id,json=clientSnapshotId,proto3" json:"client_snapshot_id,omitempty"` // idempotency / replace key (UUID)
 	Positions        []*PositionBaseline    `protobuf:"bytes,5,rep,name=positions,proto3" json:"positions,omitempty"`
@@ -2203,6 +2205,7 @@ func (x *SnapshotOfflinePositionsRequest) GetAccountId() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in trading/v1/trading.proto.
 func (x *SnapshotOfflinePositionsRequest) GetUserId() string {
 	if x != nil {
 		return x.UserId
@@ -2519,11 +2522,11 @@ const file_trading_v1_trading_proto_rawDesc = "" +
 	"\x10PositionBaseline\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x10\n" +
 	"\x03qty\x18\x02 \x01(\x01R\x03qty\x12+\n" +
-	"\x12avg_cost_per_share\x18\x03 \x01(\x01R\x0favgCostPerShare\"\x80\x02\n" +
+	"\x12avg_cost_per_share\x18\x03 \x01(\x01R\x0favgCostPerShare\"\x84\x02\n" +
 	"\x1fSnapshotOfflinePositionsRequest\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\x12\x17\n" +
-	"\auser_id\x18\x02 \x01(\tR\x06userId\x12/\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x1b\n" +
+	"\auser_id\x18\x02 \x01(\tB\x02\x18\x01R\x06userId\x12/\n" +
 	"\x05as_of\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04asOf\x12,\n" +
 	"\x12client_snapshot_id\x18\x04 \x01(\tR\x10clientSnapshotId\x12F\n" +
 	"\tpositions\x18\x05 \x03(\v2(.xstockstrat.trading.v1.PositionBaselineR\tpositions\"J\n" +

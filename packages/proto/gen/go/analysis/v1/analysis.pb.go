@@ -3035,13 +3035,13 @@ type ManageStrategyRequest struct {
 	// Feature 070 — partial update. Applies to STRATEGY_OPERATION_UPDATE only; ignored for
 	// REGISTER/DEACTIVATE.
 	//
-	//   present  → MERGE: only the listed top-level StrategyDefinition paths are taken from
-	//              `definition`; every other stored field is preserved. A masked path whose value
-	//              is absent from the request CLEARS that field (AIP-161 semantics) — that is the
-	//              only way to express "erase this", since proto3 gives `components`/`entry_rule`/
-	//              `exit_rule` no field presence.
-	//   absent   → FULL REPLACE: byte-for-byte the pre-070 behavior, so existing clients (the
-	//              StrategyWizard, which always sends a complete definition) are unaffected.
+	//	present  → MERGE: only the listed top-level StrategyDefinition paths are taken from
+	//	           `definition`; every other stored field is preserved. A masked path whose value
+	//	           is absent from the request CLEARS that field (AIP-161 semantics) — that is the
+	//	           only way to express "erase this", since proto3 gives `components`/`entry_rule`/
+	//	           `exit_rule` no field presence.
+	//	absent   → FULL REPLACE: byte-for-byte the pre-070 behavior, so existing clients (the
+	//	           StrategyWizard, which always sends a complete definition) are unaffected.
 	//
 	// Allowed paths: display_name, components, entry_rule, exit_rule, signal_params, cooldown_days,
 	// exit_cooldown_days, denied_symbols, signal_eligible.
@@ -3963,18 +3963,21 @@ type Opportunity struct {
 	OpportunityKey    string                 `protobuf:"bytes,10,opt,name=opportunity_key,json=opportunityKey,proto3" json:"opportunity_key,omitempty"` // server-authoritative opaque key = user|symbol_norm|strategy_id (feature 097). Client echoes it verbatim to SetOpportunityAction, never derives it.
 	Provenance        []string               `protobuf:"bytes,11,rep,name=provenance,proto3" json:"provenance,omitempty"`                               // contributing origins for a de-duplicated row (signal source(s) / "position" / "watchlist")
 	Muted             bool                   `protobuf:"varint,12,opt,name=muted,proto3" json:"muted,omitempty"`                                        // feature 132 — the (symbol, strategy) pair is on the strategy's deny list; surfaced as an explicit muted row (never conviction=0)
-	// Live-market enrichment (feature 095). 13/14/17 are READ-TIME live-market fields (set in
+	// Live-market enrichment (feature 095). 13/14 are READ-TIME live-market fields (set in
 	// ListOpportunities after ranking — never in the ranking hot path, FR-8/AC-14); 15/16/18 are
 	// COMPUTE-TIME strategy-derived fields (persisted in the row JSONB, carried by _row_to_opportunity).
 	// 15/16 stay unset until the named `strategy-target-stop-authoring` follow-up populates
 	// StrategyDefinition.signal_params.{target,stop}. All explicit-presence — an unset optional models
 	// "unavailable", never a fabricated 0 (P-03, AC-8/AC-11).
-	LivePrice   *float64          `protobuf:"fixed64,13,opt,name=live_price,json=livePrice,proto3,oneof" json:"live_price,omitempty"`
-	ChangePct   *float64          `protobuf:"fixed64,14,opt,name=change_pct,json=changePct,proto3,oneof" json:"change_pct,omitempty"`
-	TargetPrice *float64          `protobuf:"fixed64,15,opt,name=target_price,json=targetPrice,proto3,oneof" json:"target_price,omitempty"`
-	StopPrice   *float64          `protobuf:"fixed64,16,opt,name=stop_price,json=stopPrice,proto3,oneof" json:"stop_price,omitempty"`
-	Sparkline   []*SparklinePoint `protobuf:"bytes,17,rep,name=sparkline,proto3" json:"sparkline,omitempty"`
-	Conditions  []*ConditionEval  `protobuf:"bytes,18,rep,name=conditions,proto3" json:"conditions,omitempty"`
+	LivePrice   *float64 `protobuf:"fixed64,13,opt,name=live_price,json=livePrice,proto3,oneof" json:"live_price,omitempty"`
+	ChangePct   *float64 `protobuf:"fixed64,14,opt,name=change_pct,json=changePct,proto3,oneof" json:"change_pct,omitempty"`
+	TargetPrice *float64 `protobuf:"fixed64,15,opt,name=target_price,json=targetPrice,proto3,oneof" json:"target_price,omitempty"`
+	StopPrice   *float64 `protobuf:"fixed64,16,opt,name=stop_price,json=stopPrice,proto3,oneof" json:"stop_price,omitempty"`
+	// DEPRECATED: never populated — the sparkline is fetched client-side.
+	//
+	// Deprecated: Marked as deprecated in analysis/v1/analysis.proto.
+	Sparkline  []*SparklinePoint `protobuf:"bytes,17,rep,name=sparkline,proto3" json:"sparkline,omitempty"`
+	Conditions []*ConditionEval  `protobuf:"bytes,18,rep,name=conditions,proto3" json:"conditions,omitempty"`
 	// feature 110 — the raw max per-signal ExternalSignal.conviction (0.0–1.0) among the symbol's
 	// active signals; the real probability that feeds trading PlaceOrder's confidence sizing.
 	// Explicit-presence optional: UNSET means "no active signal for this symbol" (never a fabricated
@@ -4151,6 +4154,7 @@ func (x *Opportunity) GetStopPrice() float64 {
 	return 0
 }
 
+// Deprecated: Marked as deprecated in analysis/v1/analysis.proto.
 func (x *Opportunity) GetSparkline() []*SparklinePoint {
 	if x != nil {
 		return x.Sparkline
@@ -6601,7 +6605,7 @@ const file_analysis_v1_analysis_proto_rawDesc = "" +
 	"\x0edeferred_count\x18\x05 \x01(\x05R\rdeferredCount\x12\x16\n" +
 	"\x06status\x18\x06 \x01(\tR\x06status\x12;\n" +
 	"\vfinished_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"finishedAt\"\xe1\t\n" +
+	"finishedAt\"\xe5\t\n" +
 	"\vOpportunity\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12E\n" +
 	"\x06action\x18\x02 \x01(\x0e2-.xstockstrat.analysis.v1.OpportunityActionTagR\x06action\x12\x1e\n" +
@@ -6628,8 +6632,8 @@ const file_analysis_v1_analysis_proto_rawDesc = "" +
 	"change_pct\x18\x0e \x01(\x01H\x01R\tchangePct\x88\x01\x01\x12&\n" +
 	"\ftarget_price\x18\x0f \x01(\x01H\x02R\vtargetPrice\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"stop_price\x18\x10 \x01(\x01H\x03R\tstopPrice\x88\x01\x01\x12E\n" +
-	"\tsparkline\x18\x11 \x03(\v2'.xstockstrat.analysis.v1.SparklinePointR\tsparkline\x12F\n" +
+	"stop_price\x18\x10 \x01(\x01H\x03R\tstopPrice\x88\x01\x01\x12I\n" +
+	"\tsparkline\x18\x11 \x03(\v2'.xstockstrat.analysis.v1.SparklinePointB\x02\x18\x01R\tsparkline\x12F\n" +
 	"\n" +
 	"conditions\x18\x12 \x03(\v2&.xstockstrat.analysis.v1.ConditionEvalR\n" +
 	"conditions\x120\n" +

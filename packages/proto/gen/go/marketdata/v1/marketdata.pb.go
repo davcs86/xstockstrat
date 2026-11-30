@@ -2366,13 +2366,17 @@ func (x *GetLatestQuotesResponse) GetQuotes() []*Quote {
 }
 
 type BatchGetBarsRequest struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Symbols          []string               `protobuf:"bytes,1,rep,name=symbols,proto3" json:"symbols,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Symbols []string               `protobuf:"bytes,1,rep,name=symbols,proto3" json:"symbols,omitempty"`
+	// DEPRECATED: use timeframe_enum. Removed in a future release once all callers migrate.
+	//
+	// Deprecated: Marked as deprecated in marketdata/v1/marketdata.proto.
 	Timeframe        string                 `protobuf:"bytes,2,opt,name=timeframe,proto3" json:"timeframe,omitempty"`
 	Start            *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=start,proto3" json:"start,omitempty"`
 	End              *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=end,proto3" json:"end,omitempty"`
 	MaxBarsPerSymbol int32                  `protobuf:"varint,5,opt,name=max_bars_per_symbol,json=maxBarsPerSymbol,proto3" json:"max_bars_per_symbol,omitempty"`
 	AllowPartial     bool                   `protobuf:"varint,6,opt,name=allow_partial,json=allowPartial,proto3" json:"allow_partial,omitempty"` // opt-in: a failed/over-budget cold fetch returns the stored subset
+	TimeframeEnum    v1.Timeframe           `protobuf:"varint,7,opt,name=timeframe_enum,json=timeframeEnum,proto3,enum=xstockstrat.common.v1.Timeframe" json:"timeframe_enum,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -2414,6 +2418,7 @@ func (x *BatchGetBarsRequest) GetSymbols() []string {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in marketdata/v1/marketdata.proto.
 func (x *BatchGetBarsRequest) GetTimeframe() string {
 	if x != nil {
 		return x.Timeframe
@@ -2447,6 +2452,13 @@ func (x *BatchGetBarsRequest) GetAllowPartial() bool {
 		return x.AllowPartial
 	}
 	return false
+}
+
+func (x *BatchGetBarsRequest) GetTimeframeEnum() v1.Timeframe {
+	if x != nil {
+		return x.TimeframeEnum
+	}
+	return v1.Timeframe(0)
 }
 
 type SymbolBars struct {
@@ -3782,14 +3794,15 @@ const file_marketdata_v1_marketdata_proto_rawDesc = "" +
 	"\x16GetLatestQuotesRequest\x12\x18\n" +
 	"\asymbols\x18\x01 \x03(\tR\asymbols\"S\n" +
 	"\x17GetLatestQuotesResponse\x128\n" +
-	"\x06quotes\x18\x01 \x03(\v2 .xstockstrat.marketdata.v1.QuoteR\x06quotes\"\x81\x02\n" +
+	"\x06quotes\x18\x01 \x03(\v2 .xstockstrat.marketdata.v1.QuoteR\x06quotes\"\xce\x02\n" +
 	"\x13BatchGetBarsRequest\x12\x18\n" +
-	"\asymbols\x18\x01 \x03(\tR\asymbols\x12\x1c\n" +
-	"\ttimeframe\x18\x02 \x01(\tR\ttimeframe\x120\n" +
+	"\asymbols\x18\x01 \x03(\tR\asymbols\x12 \n" +
+	"\ttimeframe\x18\x02 \x01(\tB\x02\x18\x01R\ttimeframe\x120\n" +
 	"\x05start\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05start\x12,\n" +
 	"\x03end\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x03end\x12-\n" +
 	"\x13max_bars_per_symbol\x18\x05 \x01(\x05R\x10maxBarsPerSymbol\x12#\n" +
-	"\rallow_partial\x18\x06 \x01(\bR\fallowPartial\"X\n" +
+	"\rallow_partial\x18\x06 \x01(\bR\fallowPartial\x12G\n" +
+	"\x0etimeframe_enum\x18\a \x01(\x0e2 .xstockstrat.common.v1.TimeframeR\rtimeframeEnum\"X\n" +
 	"\n" +
 	"SymbolBars\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x122\n" +
@@ -4024,78 +4037,79 @@ var file_marketdata_v1_marketdata_proto_depIdxs = []int32{
 	2,  // 46: xstockstrat.marketdata.v1.GetLatestQuotesResponse.quotes:type_name -> xstockstrat.marketdata.v1.Quote
 	59, // 47: xstockstrat.marketdata.v1.BatchGetBarsRequest.start:type_name -> google.protobuf.Timestamp
 	59, // 48: xstockstrat.marketdata.v1.BatchGetBarsRequest.end:type_name -> google.protobuf.Timestamp
-	1,  // 49: xstockstrat.marketdata.v1.SymbolBars.bars:type_name -> xstockstrat.marketdata.v1.Bar
-	34, // 50: xstockstrat.marketdata.v1.BatchGetBarsResponse.results:type_name -> xstockstrat.marketdata.v1.SymbolBars
-	4,  // 51: xstockstrat.marketdata.v1.BatchGetLatestPriceResponse.results:type_name -> xstockstrat.marketdata.v1.LatestPrice
-	66, // 52: xstockstrat.marketdata.v1.SymbolSector.sector:type_name -> xstockstrat.common.v1.Sector
-	38, // 53: xstockstrat.marketdata.v1.GetCurrentSectorResponse.sectors:type_name -> xstockstrat.marketdata.v1.SymbolSector
-	59, // 54: xstockstrat.marketdata.v1.GetSectorAsOfRequest.as_of:type_name -> google.protobuf.Timestamp
-	66, // 55: xstockstrat.marketdata.v1.GetSectorAsOfResponse.sector:type_name -> xstockstrat.common.v1.Sector
-	66, // 56: xstockstrat.marketdata.v1.SectorHistoryRow.sector:type_name -> xstockstrat.common.v1.Sector
-	59, // 57: xstockstrat.marketdata.v1.SectorHistoryRow.valid_from:type_name -> google.protobuf.Timestamp
-	59, // 58: xstockstrat.marketdata.v1.SectorHistoryRow.valid_to:type_name -> google.protobuf.Timestamp
-	59, // 59: xstockstrat.marketdata.v1.GetSectorHistoryRequest.start:type_name -> google.protobuf.Timestamp
-	59, // 60: xstockstrat.marketdata.v1.GetSectorHistoryRequest.end:type_name -> google.protobuf.Timestamp
-	43, // 61: xstockstrat.marketdata.v1.GetSectorHistoryResponse.rows:type_name -> xstockstrat.marketdata.v1.SectorHistoryRow
-	47, // 62: xstockstrat.marketdata.v1.GetEtfFlagsResponse.flags:type_name -> xstockstrat.marketdata.v1.EtfFlag
-	67, // 63: xstockstrat.marketdata.v1.SymbolServability.reason:type_name -> xstockstrat.common.v1.UnservableReason
-	50, // 64: xstockstrat.marketdata.v1.GetSymbolServabilityResponse.symbols:type_name -> xstockstrat.marketdata.v1.SymbolServability
-	68, // 65: xstockstrat.marketdata.v1.FlaggedSymbol.state:type_name -> xstockstrat.common.v1.DelistedState
-	0,  // 66: xstockstrat.marketdata.v1.FlaggedSymbol.alert_state:type_name -> xstockstrat.marketdata.v1.DelistingAlertState
-	52, // 67: xstockstrat.marketdata.v1.SyncWatchlistDelistingsResponse.flagged:type_name -> xstockstrat.marketdata.v1.FlaggedSymbol
-	5,  // 68: xstockstrat.marketdata.v1.MarketDataService.StreamBars:input_type -> xstockstrat.marketdata.v1.StreamBarsRequest
-	6,  // 69: xstockstrat.marketdata.v1.MarketDataService.StreamQuotes:input_type -> xstockstrat.marketdata.v1.StreamQuotesRequest
-	7,  // 70: xstockstrat.marketdata.v1.MarketDataService.GetBars:input_type -> xstockstrat.marketdata.v1.GetBarsRequest
-	9,  // 71: xstockstrat.marketdata.v1.MarketDataService.GetLatestQuote:input_type -> xstockstrat.marketdata.v1.GetLatestQuoteRequest
-	3,  // 72: xstockstrat.marketdata.v1.MarketDataService.GetLatestPrice:input_type -> xstockstrat.marketdata.v1.GetLatestPriceRequest
-	10, // 73: xstockstrat.marketdata.v1.MarketDataService.BackfillBars:input_type -> xstockstrat.marketdata.v1.BackfillBarsRequest
-	12, // 74: xstockstrat.marketdata.v1.MarketDataService.GetDataCoverage:input_type -> xstockstrat.marketdata.v1.GetDataCoverageRequest
-	15, // 75: xstockstrat.marketdata.v1.MarketDataService.GetLastClosedSession:input_type -> xstockstrat.marketdata.v1.GetLastClosedSessionRequest
-	19, // 76: xstockstrat.marketdata.v1.MarketDataService.DeleteBackfilledData:input_type -> xstockstrat.marketdata.v1.DeleteBackfilledDataRequest
-	17, // 77: xstockstrat.marketdata.v1.MarketDataService.ListAssets:input_type -> xstockstrat.marketdata.v1.ListAssetsRequest
-	22, // 78: xstockstrat.marketdata.v1.MarketDataService.GetFundamentals:input_type -> xstockstrat.marketdata.v1.GetFundamentalsRequest
-	24, // 79: xstockstrat.marketdata.v1.MarketDataService.GetFundamentalsMulti:input_type -> xstockstrat.marketdata.v1.GetFundamentalsMultiRequest
-	31, // 80: xstockstrat.marketdata.v1.MarketDataService.GetLatestQuotes:input_type -> xstockstrat.marketdata.v1.GetLatestQuotesRequest
-	33, // 81: xstockstrat.marketdata.v1.MarketDataService.BatchGetBars:input_type -> xstockstrat.marketdata.v1.BatchGetBarsRequest
-	36, // 82: xstockstrat.marketdata.v1.MarketDataService.BatchGetLatestPrice:input_type -> xstockstrat.marketdata.v1.BatchGetLatestPriceRequest
-	27, // 83: xstockstrat.marketdata.v1.MarketDataService.GetHistoricalFundamentals:input_type -> xstockstrat.marketdata.v1.GetHistoricalFundamentalsRequest
-	29, // 84: xstockstrat.marketdata.v1.MarketDataService.BackfillFundamentals:input_type -> xstockstrat.marketdata.v1.BackfillFundamentalsRequest
-	39, // 85: xstockstrat.marketdata.v1.MarketDataService.GetCurrentSector:input_type -> xstockstrat.marketdata.v1.GetCurrentSectorRequest
-	41, // 86: xstockstrat.marketdata.v1.MarketDataService.GetSectorAsOf:input_type -> xstockstrat.marketdata.v1.GetSectorAsOfRequest
-	44, // 87: xstockstrat.marketdata.v1.MarketDataService.GetSectorHistory:input_type -> xstockstrat.marketdata.v1.GetSectorHistoryRequest
-	46, // 88: xstockstrat.marketdata.v1.MarketDataService.GetEtfFlags:input_type -> xstockstrat.marketdata.v1.GetEtfFlagsRequest
-	49, // 89: xstockstrat.marketdata.v1.MarketDataService.GetSymbolServability:input_type -> xstockstrat.marketdata.v1.GetSymbolServabilityRequest
-	53, // 90: xstockstrat.marketdata.v1.MarketDataService.SyncWatchlistDelistings:input_type -> xstockstrat.marketdata.v1.SyncWatchlistDelistingsRequest
-	55, // 91: xstockstrat.marketdata.v1.MarketDataService.AckDelistingAlerts:input_type -> xstockstrat.marketdata.v1.AckDelistingAlertsRequest
-	1,  // 92: xstockstrat.marketdata.v1.MarketDataService.StreamBars:output_type -> xstockstrat.marketdata.v1.Bar
-	2,  // 93: xstockstrat.marketdata.v1.MarketDataService.StreamQuotes:output_type -> xstockstrat.marketdata.v1.Quote
-	8,  // 94: xstockstrat.marketdata.v1.MarketDataService.GetBars:output_type -> xstockstrat.marketdata.v1.GetBarsResponse
-	2,  // 95: xstockstrat.marketdata.v1.MarketDataService.GetLatestQuote:output_type -> xstockstrat.marketdata.v1.Quote
-	4,  // 96: xstockstrat.marketdata.v1.MarketDataService.GetLatestPrice:output_type -> xstockstrat.marketdata.v1.LatestPrice
-	11, // 97: xstockstrat.marketdata.v1.MarketDataService.BackfillBars:output_type -> xstockstrat.marketdata.v1.BackfillBarsResponse
-	14, // 98: xstockstrat.marketdata.v1.MarketDataService.GetDataCoverage:output_type -> xstockstrat.marketdata.v1.GetDataCoverageResponse
-	16, // 99: xstockstrat.marketdata.v1.MarketDataService.GetLastClosedSession:output_type -> xstockstrat.marketdata.v1.GetLastClosedSessionResponse
-	20, // 100: xstockstrat.marketdata.v1.MarketDataService.DeleteBackfilledData:output_type -> xstockstrat.marketdata.v1.DeleteBackfilledDataResponse
-	18, // 101: xstockstrat.marketdata.v1.MarketDataService.ListAssets:output_type -> xstockstrat.marketdata.v1.ListAssetsResponse
-	23, // 102: xstockstrat.marketdata.v1.MarketDataService.GetFundamentals:output_type -> xstockstrat.marketdata.v1.GetFundamentalsResponse
-	25, // 103: xstockstrat.marketdata.v1.MarketDataService.GetFundamentalsMulti:output_type -> xstockstrat.marketdata.v1.GetFundamentalsMultiResponse
-	32, // 104: xstockstrat.marketdata.v1.MarketDataService.GetLatestQuotes:output_type -> xstockstrat.marketdata.v1.GetLatestQuotesResponse
-	35, // 105: xstockstrat.marketdata.v1.MarketDataService.BatchGetBars:output_type -> xstockstrat.marketdata.v1.BatchGetBarsResponse
-	37, // 106: xstockstrat.marketdata.v1.MarketDataService.BatchGetLatestPrice:output_type -> xstockstrat.marketdata.v1.BatchGetLatestPriceResponse
-	28, // 107: xstockstrat.marketdata.v1.MarketDataService.GetHistoricalFundamentals:output_type -> xstockstrat.marketdata.v1.GetHistoricalFundamentalsResponse
-	30, // 108: xstockstrat.marketdata.v1.MarketDataService.BackfillFundamentals:output_type -> xstockstrat.marketdata.v1.BackfillFundamentalsResponse
-	40, // 109: xstockstrat.marketdata.v1.MarketDataService.GetCurrentSector:output_type -> xstockstrat.marketdata.v1.GetCurrentSectorResponse
-	42, // 110: xstockstrat.marketdata.v1.MarketDataService.GetSectorAsOf:output_type -> xstockstrat.marketdata.v1.GetSectorAsOfResponse
-	45, // 111: xstockstrat.marketdata.v1.MarketDataService.GetSectorHistory:output_type -> xstockstrat.marketdata.v1.GetSectorHistoryResponse
-	48, // 112: xstockstrat.marketdata.v1.MarketDataService.GetEtfFlags:output_type -> xstockstrat.marketdata.v1.GetEtfFlagsResponse
-	51, // 113: xstockstrat.marketdata.v1.MarketDataService.GetSymbolServability:output_type -> xstockstrat.marketdata.v1.GetSymbolServabilityResponse
-	54, // 114: xstockstrat.marketdata.v1.MarketDataService.SyncWatchlistDelistings:output_type -> xstockstrat.marketdata.v1.SyncWatchlistDelistingsResponse
-	56, // 115: xstockstrat.marketdata.v1.MarketDataService.AckDelistingAlerts:output_type -> xstockstrat.marketdata.v1.AckDelistingAlertsResponse
-	92, // [92:116] is the sub-list for method output_type
-	68, // [68:92] is the sub-list for method input_type
-	68, // [68:68] is the sub-list for extension type_name
-	68, // [68:68] is the sub-list for extension extendee
-	0,  // [0:68] is the sub-list for field type_name
+	60, // 49: xstockstrat.marketdata.v1.BatchGetBarsRequest.timeframe_enum:type_name -> xstockstrat.common.v1.Timeframe
+	1,  // 50: xstockstrat.marketdata.v1.SymbolBars.bars:type_name -> xstockstrat.marketdata.v1.Bar
+	34, // 51: xstockstrat.marketdata.v1.BatchGetBarsResponse.results:type_name -> xstockstrat.marketdata.v1.SymbolBars
+	4,  // 52: xstockstrat.marketdata.v1.BatchGetLatestPriceResponse.results:type_name -> xstockstrat.marketdata.v1.LatestPrice
+	66, // 53: xstockstrat.marketdata.v1.SymbolSector.sector:type_name -> xstockstrat.common.v1.Sector
+	38, // 54: xstockstrat.marketdata.v1.GetCurrentSectorResponse.sectors:type_name -> xstockstrat.marketdata.v1.SymbolSector
+	59, // 55: xstockstrat.marketdata.v1.GetSectorAsOfRequest.as_of:type_name -> google.protobuf.Timestamp
+	66, // 56: xstockstrat.marketdata.v1.GetSectorAsOfResponse.sector:type_name -> xstockstrat.common.v1.Sector
+	66, // 57: xstockstrat.marketdata.v1.SectorHistoryRow.sector:type_name -> xstockstrat.common.v1.Sector
+	59, // 58: xstockstrat.marketdata.v1.SectorHistoryRow.valid_from:type_name -> google.protobuf.Timestamp
+	59, // 59: xstockstrat.marketdata.v1.SectorHistoryRow.valid_to:type_name -> google.protobuf.Timestamp
+	59, // 60: xstockstrat.marketdata.v1.GetSectorHistoryRequest.start:type_name -> google.protobuf.Timestamp
+	59, // 61: xstockstrat.marketdata.v1.GetSectorHistoryRequest.end:type_name -> google.protobuf.Timestamp
+	43, // 62: xstockstrat.marketdata.v1.GetSectorHistoryResponse.rows:type_name -> xstockstrat.marketdata.v1.SectorHistoryRow
+	47, // 63: xstockstrat.marketdata.v1.GetEtfFlagsResponse.flags:type_name -> xstockstrat.marketdata.v1.EtfFlag
+	67, // 64: xstockstrat.marketdata.v1.SymbolServability.reason:type_name -> xstockstrat.common.v1.UnservableReason
+	50, // 65: xstockstrat.marketdata.v1.GetSymbolServabilityResponse.symbols:type_name -> xstockstrat.marketdata.v1.SymbolServability
+	68, // 66: xstockstrat.marketdata.v1.FlaggedSymbol.state:type_name -> xstockstrat.common.v1.DelistedState
+	0,  // 67: xstockstrat.marketdata.v1.FlaggedSymbol.alert_state:type_name -> xstockstrat.marketdata.v1.DelistingAlertState
+	52, // 68: xstockstrat.marketdata.v1.SyncWatchlistDelistingsResponse.flagged:type_name -> xstockstrat.marketdata.v1.FlaggedSymbol
+	5,  // 69: xstockstrat.marketdata.v1.MarketDataService.StreamBars:input_type -> xstockstrat.marketdata.v1.StreamBarsRequest
+	6,  // 70: xstockstrat.marketdata.v1.MarketDataService.StreamQuotes:input_type -> xstockstrat.marketdata.v1.StreamQuotesRequest
+	7,  // 71: xstockstrat.marketdata.v1.MarketDataService.GetBars:input_type -> xstockstrat.marketdata.v1.GetBarsRequest
+	9,  // 72: xstockstrat.marketdata.v1.MarketDataService.GetLatestQuote:input_type -> xstockstrat.marketdata.v1.GetLatestQuoteRequest
+	3,  // 73: xstockstrat.marketdata.v1.MarketDataService.GetLatestPrice:input_type -> xstockstrat.marketdata.v1.GetLatestPriceRequest
+	10, // 74: xstockstrat.marketdata.v1.MarketDataService.BackfillBars:input_type -> xstockstrat.marketdata.v1.BackfillBarsRequest
+	12, // 75: xstockstrat.marketdata.v1.MarketDataService.GetDataCoverage:input_type -> xstockstrat.marketdata.v1.GetDataCoverageRequest
+	15, // 76: xstockstrat.marketdata.v1.MarketDataService.GetLastClosedSession:input_type -> xstockstrat.marketdata.v1.GetLastClosedSessionRequest
+	19, // 77: xstockstrat.marketdata.v1.MarketDataService.DeleteBackfilledData:input_type -> xstockstrat.marketdata.v1.DeleteBackfilledDataRequest
+	17, // 78: xstockstrat.marketdata.v1.MarketDataService.ListAssets:input_type -> xstockstrat.marketdata.v1.ListAssetsRequest
+	22, // 79: xstockstrat.marketdata.v1.MarketDataService.GetFundamentals:input_type -> xstockstrat.marketdata.v1.GetFundamentalsRequest
+	24, // 80: xstockstrat.marketdata.v1.MarketDataService.GetFundamentalsMulti:input_type -> xstockstrat.marketdata.v1.GetFundamentalsMultiRequest
+	31, // 81: xstockstrat.marketdata.v1.MarketDataService.GetLatestQuotes:input_type -> xstockstrat.marketdata.v1.GetLatestQuotesRequest
+	33, // 82: xstockstrat.marketdata.v1.MarketDataService.BatchGetBars:input_type -> xstockstrat.marketdata.v1.BatchGetBarsRequest
+	36, // 83: xstockstrat.marketdata.v1.MarketDataService.BatchGetLatestPrice:input_type -> xstockstrat.marketdata.v1.BatchGetLatestPriceRequest
+	27, // 84: xstockstrat.marketdata.v1.MarketDataService.GetHistoricalFundamentals:input_type -> xstockstrat.marketdata.v1.GetHistoricalFundamentalsRequest
+	29, // 85: xstockstrat.marketdata.v1.MarketDataService.BackfillFundamentals:input_type -> xstockstrat.marketdata.v1.BackfillFundamentalsRequest
+	39, // 86: xstockstrat.marketdata.v1.MarketDataService.GetCurrentSector:input_type -> xstockstrat.marketdata.v1.GetCurrentSectorRequest
+	41, // 87: xstockstrat.marketdata.v1.MarketDataService.GetSectorAsOf:input_type -> xstockstrat.marketdata.v1.GetSectorAsOfRequest
+	44, // 88: xstockstrat.marketdata.v1.MarketDataService.GetSectorHistory:input_type -> xstockstrat.marketdata.v1.GetSectorHistoryRequest
+	46, // 89: xstockstrat.marketdata.v1.MarketDataService.GetEtfFlags:input_type -> xstockstrat.marketdata.v1.GetEtfFlagsRequest
+	49, // 90: xstockstrat.marketdata.v1.MarketDataService.GetSymbolServability:input_type -> xstockstrat.marketdata.v1.GetSymbolServabilityRequest
+	53, // 91: xstockstrat.marketdata.v1.MarketDataService.SyncWatchlistDelistings:input_type -> xstockstrat.marketdata.v1.SyncWatchlistDelistingsRequest
+	55, // 92: xstockstrat.marketdata.v1.MarketDataService.AckDelistingAlerts:input_type -> xstockstrat.marketdata.v1.AckDelistingAlertsRequest
+	1,  // 93: xstockstrat.marketdata.v1.MarketDataService.StreamBars:output_type -> xstockstrat.marketdata.v1.Bar
+	2,  // 94: xstockstrat.marketdata.v1.MarketDataService.StreamQuotes:output_type -> xstockstrat.marketdata.v1.Quote
+	8,  // 95: xstockstrat.marketdata.v1.MarketDataService.GetBars:output_type -> xstockstrat.marketdata.v1.GetBarsResponse
+	2,  // 96: xstockstrat.marketdata.v1.MarketDataService.GetLatestQuote:output_type -> xstockstrat.marketdata.v1.Quote
+	4,  // 97: xstockstrat.marketdata.v1.MarketDataService.GetLatestPrice:output_type -> xstockstrat.marketdata.v1.LatestPrice
+	11, // 98: xstockstrat.marketdata.v1.MarketDataService.BackfillBars:output_type -> xstockstrat.marketdata.v1.BackfillBarsResponse
+	14, // 99: xstockstrat.marketdata.v1.MarketDataService.GetDataCoverage:output_type -> xstockstrat.marketdata.v1.GetDataCoverageResponse
+	16, // 100: xstockstrat.marketdata.v1.MarketDataService.GetLastClosedSession:output_type -> xstockstrat.marketdata.v1.GetLastClosedSessionResponse
+	20, // 101: xstockstrat.marketdata.v1.MarketDataService.DeleteBackfilledData:output_type -> xstockstrat.marketdata.v1.DeleteBackfilledDataResponse
+	18, // 102: xstockstrat.marketdata.v1.MarketDataService.ListAssets:output_type -> xstockstrat.marketdata.v1.ListAssetsResponse
+	23, // 103: xstockstrat.marketdata.v1.MarketDataService.GetFundamentals:output_type -> xstockstrat.marketdata.v1.GetFundamentalsResponse
+	25, // 104: xstockstrat.marketdata.v1.MarketDataService.GetFundamentalsMulti:output_type -> xstockstrat.marketdata.v1.GetFundamentalsMultiResponse
+	32, // 105: xstockstrat.marketdata.v1.MarketDataService.GetLatestQuotes:output_type -> xstockstrat.marketdata.v1.GetLatestQuotesResponse
+	35, // 106: xstockstrat.marketdata.v1.MarketDataService.BatchGetBars:output_type -> xstockstrat.marketdata.v1.BatchGetBarsResponse
+	37, // 107: xstockstrat.marketdata.v1.MarketDataService.BatchGetLatestPrice:output_type -> xstockstrat.marketdata.v1.BatchGetLatestPriceResponse
+	28, // 108: xstockstrat.marketdata.v1.MarketDataService.GetHistoricalFundamentals:output_type -> xstockstrat.marketdata.v1.GetHistoricalFundamentalsResponse
+	30, // 109: xstockstrat.marketdata.v1.MarketDataService.BackfillFundamentals:output_type -> xstockstrat.marketdata.v1.BackfillFundamentalsResponse
+	40, // 110: xstockstrat.marketdata.v1.MarketDataService.GetCurrentSector:output_type -> xstockstrat.marketdata.v1.GetCurrentSectorResponse
+	42, // 111: xstockstrat.marketdata.v1.MarketDataService.GetSectorAsOf:output_type -> xstockstrat.marketdata.v1.GetSectorAsOfResponse
+	45, // 112: xstockstrat.marketdata.v1.MarketDataService.GetSectorHistory:output_type -> xstockstrat.marketdata.v1.GetSectorHistoryResponse
+	48, // 113: xstockstrat.marketdata.v1.MarketDataService.GetEtfFlags:output_type -> xstockstrat.marketdata.v1.GetEtfFlagsResponse
+	51, // 114: xstockstrat.marketdata.v1.MarketDataService.GetSymbolServability:output_type -> xstockstrat.marketdata.v1.GetSymbolServabilityResponse
+	54, // 115: xstockstrat.marketdata.v1.MarketDataService.SyncWatchlistDelistings:output_type -> xstockstrat.marketdata.v1.SyncWatchlistDelistingsResponse
+	56, // 116: xstockstrat.marketdata.v1.MarketDataService.AckDelistingAlerts:output_type -> xstockstrat.marketdata.v1.AckDelistingAlertsResponse
+	93, // [93:117] is the sub-list for method output_type
+	69, // [69:93] is the sub-list for method input_type
+	69, // [69:69] is the sub-list for extension type_name
+	69, // [69:69] is the sub-list for extension extendee
+	0,  // [0:69] is the sub-list for field type_name
 }
 
 func init() { file_marketdata_v1_marketdata_proto_init() }

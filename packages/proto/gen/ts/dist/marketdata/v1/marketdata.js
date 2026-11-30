@@ -3883,7 +3883,15 @@ exports.GetLatestQuotesResponse = {
     },
 };
 function createBaseBatchGetBarsRequest() {
-    return { symbols: [], timeframe: "", start: undefined, end: undefined, maxBarsPerSymbol: 0, allowPartial: false };
+    return {
+        symbols: [],
+        timeframe: "",
+        start: undefined,
+        end: undefined,
+        maxBarsPerSymbol: 0,
+        allowPartial: false,
+        timeframeEnum: common_1.Timeframe.TIMEFRAME_UNSPECIFIED,
+    };
 }
 exports.BatchGetBarsRequest = {
     encode(message, writer = new wire_1.BinaryWriter()) {
@@ -3904,6 +3912,9 @@ exports.BatchGetBarsRequest = {
         }
         if (message.allowPartial !== false) {
             writer.uint32(48).bool(message.allowPartial);
+        }
+        if (message.timeframeEnum !== common_1.Timeframe.TIMEFRAME_UNSPECIFIED) {
+            writer.uint32(56).int32((0, common_1.timeframeToNumber)(message.timeframeEnum));
         }
         return writer;
     },
@@ -3956,6 +3967,13 @@ exports.BatchGetBarsRequest = {
                     message.allowPartial = reader.bool();
                     continue;
                 }
+                case 7: {
+                    if (tag !== 56) {
+                        break;
+                    }
+                    message.timeframeEnum = (0, common_1.timeframeFromJSON)(reader.int32());
+                    continue;
+                }
             }
             if ((tag & 7) === 4 || tag === 0) {
                 break;
@@ -3980,6 +3998,11 @@ exports.BatchGetBarsRequest = {
                 : isSet(object.allow_partial)
                     ? globalThis.Boolean(object.allow_partial)
                     : false,
+            timeframeEnum: isSet(object.timeframeEnum)
+                ? (0, common_1.timeframeFromJSON)(object.timeframeEnum)
+                : isSet(object.timeframe_enum)
+                    ? (0, common_1.timeframeFromJSON)(object.timeframe_enum)
+                    : common_1.Timeframe.TIMEFRAME_UNSPECIFIED,
         };
     },
     toJSON(message) {
@@ -4002,6 +4025,9 @@ exports.BatchGetBarsRequest = {
         if (message.allowPartial !== false) {
             obj.allowPartial = message.allowPartial;
         }
+        if (message.timeframeEnum !== common_1.Timeframe.TIMEFRAME_UNSPECIFIED) {
+            obj.timeframeEnum = (0, common_1.timeframeToJSON)(message.timeframeEnum);
+        }
         return obj;
     },
     create(base) {
@@ -4015,6 +4041,7 @@ exports.BatchGetBarsRequest = {
         message.end = object.end ?? undefined;
         message.maxBarsPerSymbol = object.maxBarsPerSymbol ?? 0;
         message.allowPartial = object.allowPartial ?? false;
+        message.timeframeEnum = object.timeframeEnum ?? common_1.Timeframe.TIMEFRAME_UNSPECIFIED;
         return message;
     },
 };

@@ -1004,7 +1004,10 @@ export type BatchGetBarsRequest = Message<"xstockstrat.marketdata.v1.BatchGetBar
      */
     symbols: string[];
     /**
-     * @generated from field: string timeframe = 2;
+     * DEPRECATED: use timeframe_enum. Removed in a future release once all callers migrate.
+     *
+     * @generated from field: string timeframe = 2 [deprecated = true];
+     * @deprecated
      */
     timeframe: string;
     /**
@@ -1025,6 +1028,10 @@ export type BatchGetBarsRequest = Message<"xstockstrat.marketdata.v1.BatchGetBar
      * @generated from field: bool allow_partial = 6;
      */
     allowPartial: boolean;
+    /**
+     * @generated from field: xstockstrat.common.v1.Timeframe timeframe_enum = 7;
+     */
+    timeframeEnum: Timeframe;
 };
 /**
  * Describes the message xstockstrat.marketdata.v1.BatchGetBarsRequest.

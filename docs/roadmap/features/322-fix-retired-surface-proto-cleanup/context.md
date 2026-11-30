@@ -553,3 +553,28 @@ authoritative where they differ.
 ```sdd-batch-setup
 {"mainDev":"3a6695f0cf5083fed9b1ab936d8d5ede9c773179","date":"2026-11-30"}
 ```
+
+## Session 2026-11-30 — sdd-execute sequential, atomic unit Steps 1+2+3
+
+Tooling setup (steps 1–3): go1.27 ✓ · buf ⬇ v1.72.0 (go install) · protoc-gen-go ⬇ v1.36.11 · protoc-gen-go-grpc ⬇ v1.6.2 · protoc-gen-connect-go ⬇ v1.19.2 · grpcio-tools ⬇ 1.80.0 · uv ✓ · ruff ✓ · pnpm ✓ 9.15.9 · Docker codegen ✗ (host-native fallback, Deviation Log)
+
+Field-7 collision re-check: `ComputeIndicatorRequest` (fields 1–6) and `BatchGetBarsRequest` (fields 1–6) on `origin/main-dev` @ `c1d66ca3` and on the working tree — field 7 free in both.
+
+### Step 1 — proto: non-breaking deprecation PR-unit [done]
+- Atomic unit 1+2+3. Deprecated `Opportunity.sparkline` (17), `BatchGetBarsRequest.timeframe` (2) + added `timeframe_enum = 7`, `ComputeIndicatorRequest.timeframe` (6) + added `timeframe_enum = 7` (D-13 "accepted but ignored" wording), `SnapshotOfflinePositionsRequest.user_id` (2), and message-level `option deprecated = true;` on `common.v1.Error`/`Decimal` (accepted by `buf lint` and both `buf breaking` runs, so no comment-only fallback). TDD: N/A (proto).
+- Files modified: `packages/proto/analysis/v1/analysis.proto`, `packages/proto/marketdata/v1/marketdata.proto`, `packages/proto/indicators/v1/indicators.proto`, `packages/proto/trading/v1/trading.proto`, `packages/proto/common/v1/common.proto`
+- Deviations: `buf breaking` against the dev branch used the spec's `#ref=refs/remotes/origin/…` fallback (no local branch) — see Deviation Log.
+
+### Step 2 — proto-gen: regenerate Go, Python and TypeScript stubs [done]
+- Atomic unit 1+2+3. `./scripts/buf-gen.sh` changed 37 generated files (the 40-file list minus three byte-identical `dist/*.js`); a second run is a no-op against the staged output; trading/portfolio/marketdata `go build` + `go vet` pass. TDD: N/A (proto-gen). Go `golangci-lint` SA1019 lint-red window opens here until Steps 5, 7 and 13.
+- Files modified: 37 files under `packages/proto/gen/{go,python,ts}/` for analysis, common, indicators, marketdata, trading
+- Deviations: host-native codegen pinned to CI `proto-freshness` instead of the Docker image — see Deviation Log.
+
+### Step 3 — test: descriptor contract test for the deprecations and enum fields [done]
+- Atomic unit 1+2+3. New descriptor-only test (C-13 verdict: inline-compliant, no domain literal). AC-3/AC-2 red: 5 tests failed with `AssertionError: assert False is True` (fields not deprecated) on the pre-unit stubs → green: 5 passed, full indicators suite 648 passed, coverage 87.25%.
+- Files modified: `services/xstockstrat-indicators/tests/test_proto_deprecations.py`
+- Deviations: pytest run from the service `.venv`; one pre-existing flaky sandbox fork-bomb test failed once and passed on re-run — see Deviation Log.
+
+### Open Threads
+- [ ] `test_sandbox_watchdog.py::test_ac8_fork_bomb_…` is timing-flaky on this VM (`sandbox memory watchdog cannot observe child`); unrelated to 322. Target: `/sdd-qa defect` hand-off.
+- [ ] `packages/proto/gen/ts/node_modules` is not among the sdd-batch-execute worktree links, so `buf-gen.sh` needed one extra link to the main checkout (removed after the commit). Target: the batch-execute git protocol.
