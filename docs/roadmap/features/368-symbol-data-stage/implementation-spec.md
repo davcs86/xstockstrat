@@ -813,7 +813,7 @@ grep -n 'GetString("fundamentals.snapshot_source"' internal/service/marketdata_s
 
 ### Step 9 — docs: the changed default in the docs, the catalog and the twelve durable scenarios
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/` and `services/xstockstrat-marketdata/` (documentation only)
 **Files**:
 - `services/xstockstrat-marketdata/CLAUDE.md` — modify (the `fundamentals.snapshot_source` row only)
@@ -3016,3 +3016,8 @@ _Populated by /sdd-execute as implementation proceeds._
 **Spec said**: "Record in the Deviation Log the list of test functions pinned outside `enabledCfg`, so the Step 9 scenario edits can be checked against it."
 **Actual**: pinned (all in `internal/service/marketdata_service_test.go`): `TestFundamentals_ProviderFollowsLiveConfig_AC7` (snapshot `StringVal` `vendor`), `TestGetFundamentals_DisabledFailedPrecondition`, `TestGetFundamentals_LiveToggle_NoRestart`, `TestGetFundamentals_Finnhub_DisabledFailedPrecondition` (each a literal `&fakeCfg{…}` gaining the `strings` pin). `enabledCfg` pins both branches; `vendorAxisCfg` reduces to `enabledCfg(finnhub.SourceName)`. No failure outside the file; no `edgar`-pinning test changed.
 **Reason**: required record, not a divergence from the plan.
+
+### Deviation: Step 9 — the changed default in the docs
+**Spec said**: "`config-governance.md:619`: `(string, `edgar`)`, with one clause: default changed from `vendor` by feature 368; stored values unchanged."
+**Actual**: as specified, and in the same bullet the stale "Unrecognized ⇒ WARN + fail-safe to `vendor`" (`:621-622`) now reads `edgar`.
+**Reason**: the bullet would otherwise contradict Step 8's code (the unknown-value fallback is `edgar`). Same bullet, same fact; no other line touched.

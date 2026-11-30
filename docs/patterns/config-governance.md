@@ -616,10 +616,10 @@ Registers **5** non-secret `marketdata.*` keys via **seed migration `030_marketd
 (global rows, both environments, `ON CONFLICT … DO NOTHING`), each seeded at its **current code
 default** so applying 030 is a **no-runtime-behavior change**:
 
-- `marketdata.fundamentals.snapshot_source` (string, `vendor`) — **live-read** serving-source axis for
+- `marketdata.fundamentals.snapshot_source` (string, `edgar`) — default changed from `vendor` by feature 368, stored values unchanged; **live-read** serving-source axis for
   the latest-snapshot RPCs: `edgar` derives the snapshot from the newest as-reported SEC filing + a
   live price-join; `vendor` is the unchanged FMP/Finnhub path. Unrecognized ⇒ WARN + fail-safe to
-  `vendor`. Distinct from the boot-frozen `marketdata.fundamentals.provider` (which selects only the
+  `edgar`. Distinct from the boot-frozen `marketdata.fundamentals.provider` (which selects only the
   vendor client). Live-flip to `edgar` is a rollout step, not the migration.
 - `marketdata.edgar.enabled` (bool, `true`) — EDGAR snapshot kill switch, read under
   `snapshot_source=edgar`. **Explicit `true` default** (feature-100 `GetBool` zero-value trap).

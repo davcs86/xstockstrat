@@ -534,3 +534,14 @@
 - Unit gate: `go test ./...` -race exit 0, coverage `total: 87.5%`, golangci-lint `0 issues`, `GetString("fundamentals.snapshot_source", snapshotSourceEdgar)` at `:2054`.
 - Files modified: `services/xstockstrat-marketdata/internal/service/marketdata_service.go`
 - Deviations: none
+
+### Step 9 — docs: the changed default in the docs, the catalog and the twelve durable scenarios [done]
+- `CLAUDE.md:86` row (default `edgar`, vendor fallback for non-filers, fail-safe `edgar`, stored values never changed); `docs/fundamentals.md` axis default; `config-governance.md` global-key bullet; `catalog.tsv:139` `code_default` + description (Step 10's new text, 10 columns); `And "marketdata.fundamentals.snapshot_source" is "vendor"` added to the twelve signed scenarios (counts 8/2/4).
+- Gate: all grep counts as expected; `check-config-wiring.mjs --final` exit 0 (two pre-existing `REPORTED … readers-disagree` lines, unrelated), `--doc-check` exit 0, `check-context-map.py` OK. TDD: N/A (docs).
+- Checked against the Step 7 pinned list: `TestFundamentals_ProviderFollowsLiveConfig_AC7` realizes durable `services/xstockstrat-marketdata/acceptance/fix-config-keys-drift.feature` `@AC-7 @feature-295` ("The fundamentals provider switches without a restart"), which is **not** among the twelve. Not edited (instruction 5) — reported to the operator; see Open Items. The other three pinned tests map to no durable scenario found by grep.
+- Files modified: `services/xstockstrat-marketdata/CLAUDE.md`, `services/xstockstrat-marketdata/docs/fundamentals.md`, `docs/patterns/config-governance.md`, `scripts/config-heal/catalog.tsv`, the three `services/xstockstrat-marketdata/acceptance/*.feature` files listed in the step
+- Deviations: the config-governance bullet's stale "fail-safe to `vendor`" also corrected (Deviation Log)
+
+## Open Items
+
+- **OI-1 (Step 9, operator decision needed).** Durable `fix-config-keys-drift.feature` `@AC-7 @feature-295` ("Then the next GetFundamentals call is served by the FMP client") has no snapshot-source Given; under the new `edgar` default its test needed a `vendor` pin (Step 7). Per Step 9 instruction 5 it was reported, not edited. Options: add the same `And … is "vendor"` Given (a C-16 CHANGE needing sign-off), or leave it. Earliest place to address: before the 368 integration PR.
