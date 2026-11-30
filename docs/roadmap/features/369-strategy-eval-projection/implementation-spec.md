@@ -807,7 +807,7 @@ cd scripts && uv run --extra dev --frozen pytest tests/test_migration_rerun.py -
 
 ### Step 9 — test: `trace_rule` and `resolve_cooldown_days`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluator_traced.py` — modify
@@ -856,7 +856,7 @@ ruff check . && ruff format --check .
 
 ### Step 10 — service: extract `trace_rule`; add `resolve_cooldown_days` and adopt it in the live loop
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/services/evaluator.py` — modify
