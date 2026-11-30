@@ -713,6 +713,12 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
             )
         return caller
 
+    def _read_source(self) -> str:
+        """``projection`` only for that exact stored value; every other value reads ``legacy``."""
+        if self._cfg.get_str("projection.read_source", "legacy") == "projection":
+            return "projection"
+        return "legacy"
+
     def _admin_owner_selector(self, context, caller_user_id: str, owner_user_id: str) -> str:
         """FR-13: the owner whose rows a read targets — ``owner_user_id`` only for an ADMIN."""
         if owner_user_id and caller_user_id and self._has_admin_scope(context):

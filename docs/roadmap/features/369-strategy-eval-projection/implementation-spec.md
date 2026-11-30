@@ -569,7 +569,7 @@ GOWORK=off golangci-lint run --modules-download-mode=mod
 
 ### Step 5 — test: the two accessors, the read classification and the unit gate
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_job_graph_settings.py` — modify
@@ -630,7 +630,7 @@ grep -c '"file": "063_analysis_evaluation_keys.up.sql"' scripts/config-wiring-st
 
 ### Step 6 — config: config `063` (two `analysis` keys), the stored set and the docs rows
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/migrations/063_analysis_evaluation_keys.up.sql` — create
@@ -712,7 +712,7 @@ grep -c '"file": "063_analysis_evaluation_keys.up.sql"' scripts/config-wiring-st
 
 ### Step 7 — service: `JobGraphSettings.evaluation_enabled` and `AnalysisServicer._read_source`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/engine/job_graph.py` — modify
@@ -2932,3 +2932,16 @@ must print 2.
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### DEV-1 — Steps 5+6+7: CLAUDE.md row points at `evaluation.md` by name, not by path
+- **Spec said**: Step 6 item (docs rows) — the `projection.read_source` row ends "detail → `docs/evaluation.md`".
+- **Actual**: the row reads "Detail → this service's `docs/` folder (**`evaluation.md`**, written in Step 39)".
+- **Reason**: `scripts/check-context-map.py` fails on a path reference to a file that does not exist yet; `docs/evaluation.md` is created by Step 39.
+- **Disposition**: wording-only; Step 39 creates the file, after which the reference resolves either way.
+
+### DEV-2 — Steps 5+6+7: unit paused on a pre-existing feature-368 flake
+- **Spec said**: the unit's gate includes the full analysis suite.
+- **Actual**: `tests/test_data_stage_ensure.py::test_a_pending_pass_advances_only_after_the_spacing` (feature 368) failed about 3 runs in 4 on the base tree (fractional `VirtualTime` start). The unit was stashed, not committed red.
+- **Reason**: operator chose a separate bug fix: feature 373 `fix-analysis-virtual-time` (#1650, squash-merged as `a2d478d4`), merged into this branch at `04a4cac6`.
+- **Disposition**: resolved; the full suite now passes twice in a row (2431 passed each, 92.85%).
+
