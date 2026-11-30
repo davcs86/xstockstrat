@@ -12,7 +12,7 @@ from gen.ingest.v1 import ingest_pb2
 from google.protobuf import json_format
 
 from app import telemetry
-from app.engine.job_graph import Child, PermanentJobError, Succeeded, WaitOn
+from app.engine.job_graph import Child, Lane, PermanentJobError, Succeeded, WaitOn
 from app.engine.universe_reads import UniverseReadError, drain_signals, drain_watchlist
 from app.handlers.servicer import (
     _drain_positions_paged,
@@ -272,5 +272,44 @@ def make_universe_handler(settings, *, portfolio, ingest, monotonic=time.monoton
             )
         for _, ok, _, _ in users:
             telemetry.record_data_stage_snapshot_user("ok" if ok else "failed")
+
+    return handler
+
+
+def make_shard_handler():
+    async def handler(job):
+        if job.wait_round > 0:
+            return Succeeded()
+        session, _ = parse_stage_epoch(job.epoch)
+        try:
+            k = int(job.subject)
+        except ValueError as e:
+            raise PermanentJobError(f"data stage: shard subject {job.subject!r}") from e
+        if k < 0:
+            raise PermanentJobError(f"data stage: shard subject {job.subject!r}")
+        async with job.db(5) as conn:
+            rows = await conn.fetch(
+                "SELECT symbol, bool_or(held) AS held FROM analysis.data_stage_universe "
+                "WHERE session_date = $1 GROUP BY symbol ORDER BY symbol OFFSET $2 LIMIT $3",
+                session,
+                k * SHARD_SIZE,
+                SHARD_SIZE,
+            )
+            covered = await conn.fetch(
+                "SELECT symbol FROM analysis.symbol_coverage "
+                "WHERE session_date = $1 AND symbol = ANY($2::text[])",
+                session,
+                [r["symbol"] for r in rows],
+            )
+        if not rows:
+            log.warning("data stage: shard %d of session %s has an empty slice", k, session)
+            return Succeeded()
+        done = {r["symbol"] for r in covered}
+        children = tuple(
+            Child(SYMBOL_KIND, r["symbol"], job.epoch, Lane.HELD if r["held"] else Lane.WATCHLIST)
+            for r in rows
+            if r["symbol"] not in done
+        )
+        return WaitOn(children) if children else Succeeded()
 
     return handler

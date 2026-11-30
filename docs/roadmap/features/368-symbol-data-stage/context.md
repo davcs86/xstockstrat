@@ -605,6 +605,18 @@
 - Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
 - Deviations: none
 
+### Step 22 — test: the shard job [done] (unit 22+23)
+- New `tests/test_data_stage_shard.py` (`real_pg`): `@AC-5` (direct: AAPL lane 20, MSFT lane 10; through the worker the two rows carry those lanes), `@AC-34` (through the worker: 3 shards, ≤ 500 children each, 1,200 `data_stage.symbol` jobs), `@AC-4` (one MSFT job at `2026-11-27#1`; the shard reset to `ready` re-runs, re-parks and adds no second row), `@AC-30` (system-only NVDA), `@AC-67` (benchmark-only SPY, lane 10), shard `"1"` = symbols 501–1,000 in symbol order, the coverage filter and the filtered-empty `Succeeded` (no WARN), the unfiltered-empty slice (one WARN), bad subjects / epochs → `PermanentJobError`, the woken job. Worker runs use a registry of the universe and shard handlers plus a recording symbol handler; `_drain` is imported from `test_retention_prune_job.py`, doubles from `conftest.py` (C-13).
+- TDD red: collection `ImportError: cannot import name 'make_shard_handler' from 'app.jobs.data_stage'` → green: `61 passed` (shard + universe + contract tests).
+- Files modified: `services/xstockstrat-analysis/tests/test_data_stage_shard.py`
+- Deviations: none
+
+### Step 23 — service: the shard job [done] (unit 22+23)
+- `make_shard_handler()`: woken → `Succeeded`; epoch parsed; a non-integer or negative subject → `PermanentJobError`; one `job.db(5)` reads slice k (`GROUP BY symbol`, `bool_or(held)`, `ORDER BY symbol OFFSET k·500 LIMIT 500`) and the slice's `symbol_coverage` rows for S; an empty slice → one WARN + `Succeeded`; a filtered-empty slice → `Succeeded`; else `WaitOn` on `Child(SYMBOL_KIND, symbol, epoch, HELD|WATCHLIST)`. No `Verdict`, no config read.
+- Unit gate: full suite `2236 passed`, coverage 92.43%; ruff check + format clean; contract test passes.
+- Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
+- Deviations: none
+
 ## Open Items
 
 - **OI-1 (Step 9, operator decision needed).** Durable `fix-config-keys-drift.feature` `@AC-7 @feature-295` ("Then the next GetFundamentals call is served by the FMP client") has no snapshot-source Given; under the new `edgar` default its test needed a `vendor` pin (Step 7). Per Step 9 instruction 5 it was reported, not edited. Options: add the same `And … is "vendor"` Given (a C-16 CHANGE needing sign-off), or leave it. Earliest place to address: before the 368 integration PR.

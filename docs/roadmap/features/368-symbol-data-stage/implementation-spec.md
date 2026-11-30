@@ -1663,7 +1663,7 @@ grep -n "RETENTION_BATCH\|RETENTION_SELF_STOP_S" app/jobs/data_stage.py
 
 ### Step 22 — test: the shard job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_shard.py` — create
@@ -1720,7 +1720,7 @@ grep -n "from tests.conftest" tests/test_data_stage_shard.py   # C-13: doubles i
 
 ### Step 23 — service: the shard job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify
