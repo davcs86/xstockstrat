@@ -1,6 +1,9 @@
-Feature: fix-analysis-virtual-time (bug fix)
-  Regression guard: the analysis virtual test clock starts on a whole second, so 5-second advances
-  stay exact and the data-stage ensure test is deterministic.
+# Promoted from docs/roadmap/features/373-fix-analysis-virtual-time/acceptance.feature at launch
+# (Constitution C-16). Source-feature provenance is carried on every scenario's `@feature-373` tag.
+# Durable business rules: the analysis virtual test clock keeps whole-second gaps exact, so the
+# data-stage ensure tests are deterministic. A rule enters only by promotion, never hand-authoring.
+
+Feature: xstockstrat-analysis — deterministic virtual test clock
 
   @AC-1 @FR-1 @regression @feature-373
   Scenario: The virtual clock keeps whole-second gaps exact whatever the real clock reads at start
