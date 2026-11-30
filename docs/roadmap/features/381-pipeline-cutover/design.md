@@ -325,9 +325,8 @@ feature-tag count (~190).
 
 ## 9. Spec obligations (for `/sdd-spec`)
 
-- **S-1…S-5**: the five spec-level items raised by the fourth adversary pass are carried to
-  `/sdd-spec` unchanged. Their text was not relayed to this design run; the orchestrator copies them into
-  `context.md` before `/sdd-spec`.
+- **S-1…S-5**: the five spec-level items raised by the fourth adversary pass, recorded verbatim in
+  `context.md` § "Spec obligations S-1…S-5", are carried to `/sdd-spec` unchanged.
 - Re-read 382's merged code for the exact symbols retired in § 5.
 - Re-verify `G/fix-mcp-deadline-budget.feature:24`'s worst case with the drain deadline.
 

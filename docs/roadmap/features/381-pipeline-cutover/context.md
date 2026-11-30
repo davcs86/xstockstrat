@@ -139,5 +139,13 @@
   AC-20 amended, AC-22 and AC-23 added; spec FR-7 updated.
 - Open for the orchestrator: S-1…S-5 (fourth-pass spec obligations) were not relayed to this run;
   design.md § 9 records them as obligations to copy in before `/sdd-spec`.
+## Spec obligations S-1…S-5 (fourth independent adversary pass, relayed verbatim 2026-11-30)
+
+- S-1: The 382 retirement list misses `_LIVE_MD_TIMEOUT_S`, `_LIVE_EMIT_TIMEOUT_S`, `_COOLDOWN_WRITE_BUDGET_S` and the cooldown `budget_s` argument, `_PAIR_COMPUTE_DEADLINE_S`, `ClosedBarCutoff`, `for_owner`/`GetFormula` timeout handling and `drain_failures{source="calendar"}` (382 design.md:113-117 "Items 381 Must Retire"); also 382's once-per-session evaluation memo.
+- S-2: AC gaps (C-15): D-15 fundamentals_unavailable edge trigger and gap re-alert; dispatch reclaim and dead recovery; kill-switch behaviour; projection-only buckets.
+- S-3: The heal bucket must also exclude a full recompute after New York midnight (window).
+- S-4: The precursor's migration takes the next analysis number, so 381's "034" is re-derived (C-07).
+- S-5: Freeze scope: key the freeze on the analysis image digest (shared inputs like packages/proto/gen/python change the image); limit "analysis config write" to global rows (a per-user override does not restart the window); the hold mechanism must be a CI or deploy-job change, since .do/app.dev.yaml deploys images.
+
 - Author inference recorded as FR-4: only `live_enabled` strategies alert after cutover, so
   `SetStrategyLive` keeps its meaning (369 evaluates every active strategy). The design confirms it.
