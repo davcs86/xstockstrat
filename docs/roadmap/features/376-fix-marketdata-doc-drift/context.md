@@ -384,3 +384,17 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
   - [x] Informational warnings (AC-2/AC-3 are guards only; line hints match the worktree): confirmed, no edit needed.
 - Still open (carried into execution):
   - [ ] Overlap: `services/xstockstrat-marketdata/docs/context-constitution-findings.md` is also modified by in-flight features 320 (`fix-vendor-key-in-url`) and 325 (`fix-ui-gating-gaps`). The edited regions are disjoint, but expect a rebase on this file. No merge-order entry is required (no migration, proto or config-key collision). Target: `/sdd-execute` discovery (re-anchor by text, Instruction 1).
+
+## Session 2026-11-30 — sdd-execute sequential (sdd-batch-execute)
+
+- Up-front confirmation: the operator approved the plan with this record (binding, verbatim):
+  `{"dev":"df77b2cccde2dbeba6f4e16c772a73cac654a20e","directive":"conditional","mainDev":"7233c52d41ddeede8d961071c628ea6b5591cc26","mismatches":[{"detail":"Non-blocking: only the line-number hints have moved, and the spec marks them as hints only (Instruction 1 re-anchors by text). In the merged tree (df77b2c + 7233c52 merged -X ours, local HEAD 9f4d83d) services/xstockstrat-marketdata/docs/context-constitution-findings.md has shifted by +1 from the Resolved section on: '## Resolved' is at :48 (spec says :47), '## Filed as defect reports (2026-10-19)' at :61 (spec :60), the 2026-08-27 re-check note at :50 (spec :49), the last feature-323 bullet '- **RESOLVED (feature 323)** 2026-11-27' at :58 (spec :57), and the report row [`2026-10-19-marketdata-claude-md-drift-defect`] at :69 (spec :68). :6 'Last refreshed 2026-11-15 (`main-dev` @ `d5de836`).', the :8 and :20 headings and the :12 '| Migration 001 column comment ...' row still match. The Timeframe vocabulary line is 1406 bytes without its newline (spec says 1407, which counts the newline). Every other evidence anchor matches the spec: migration 001 line 11 comment; ToCanonical at timeframe.go:16 returning 15m/1h/1d with a default branch saying they are 'unresolvable'; migration 003 'never rewritten'; the CLAUDE.md:17 paragraph ending '— they are just no longer requestable/fetchable.' with 0 hits for superseded, 001_marketdata_hypertables and removed|not stored; the sidecar reads 'triaged / ref: feature:376-fix-marketdata-doc-drift'; the handler comment at marketdata_handler.go:20-21 with the assertion at :18; the fmp.enabled row at CLAUDE.md:66; fundamentalsEnabled at marketdata_service.go:2041. Both Files paths exist. Running the Verification block gives the expected RED: all 9 starred checks FAIL, all 7 unstarred checks PASS, exit 1.","n":1}],"pending":[1],"specHash":"c8380c20ae060db1c3bebb991b4e584176fc9ec7"}`
+- Merged `origin/main-dev@7233c52` into the feature branch (24f44e22c; resolver and ledger-guard clean).
+- Re-spec commits (`respec(fix-marketdata-doc-drift)`, conditional directive, Step 1 line hints only):
+  - e669c23e0 respec(fix-marketdata-doc-drift): align steps 1 with current codebase
+- The `Last refreshed` line is unchanged on `main-dev@7233c52`, so the Open Thread about re-baselining the three unstarred checks does not trigger.
+- Status set to `in-progress`; Step 1 is pending.
+
+```sdd-batch-setup
+{"mainDev":"7233c52d41ddeede8d961071c628ea6b5591cc26","date":"2026-11-30"}
+```
