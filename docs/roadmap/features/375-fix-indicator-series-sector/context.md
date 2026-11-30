@@ -42,3 +42,11 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
   4. Promotion into feature 217's durable suite is a C-16 EXTEND. → D-9.
 - Merged origin/feature/fix-sector-override-reset (374's implementation spec landed there; no conflict). Merge-order row added: 375 after 374 (soft, branch order).
 - Status: spec-ready → design-approved.
+
+## Session 2026-11-30T23:20Z — sdd-spec
+
+- Tree: feature/fix-indicator-series-sector@cdf83859.
+- Wrote implementation-spec.md: 3 steps. Step 1 test (new `tests/test_indicator_series_sector.py`, @AC-1..@AC-6; RED @AC-1/2/3/5/6, characterization @AC-4) + Step 2 service (one line at `servicer.py:4698`) as one unit; Step 3 docs (`docs/sector-overrides.md:16`).
+- Spec-time decision S-1: the tests go in a NEW file importing the fixtures from `tests/test_sector_params.py` and `tests/test_analysis_servicer.py` (C-13), because 374 (in flight in another worktree) edits `tests/test_sector_params.py`; a new file avoids a merge conflict.
+- Evidence re-read in this session: `servicer.py:4673,4682-4686,4698,4706,4713-4725,4728-4732,4766,4786-4797,1484-1501`; `sector_params.py:179-189`; `warmup.py:141-143`; `tests/test_sector_params.py:38,64,85,292,345-349`; `tests/test_analysis_servicer.py:46,66,73,677,7165-7167`.
+- Status: design-approved → implementation-ready.

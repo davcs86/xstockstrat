@@ -16,6 +16,7 @@
 | 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-11-30-analysis-indicator-series-ignores-sector-overrides-defect.md` |
 | 2026-11-30 | `draft` → `spec-ready` | /sdd-review | Product spec approved (1 warning). Round 1 failed criteria 1, 2, 8, 11 on the triage template; fixed in place |
 | 2026-11-30 | `spec-ready` → `design-approved` | /sdd-design | Design debated (2 rounds, full) plus an independent adversary pass; approved by the operator with the adversary's four changes; recon.md + debate.md + design.md written |
+| 2026-11-30 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 3 steps (Steps 1+2 one unit, Step 3 docs) |
 
 ---
 
@@ -26,7 +27,7 @@
 - [Recon](recon.md) — grounded codebase dossier
 - [Debate Register](debate.md) — decisions, rejected alternatives, objections
 - [Design](design.md) — approved architecture
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec fix-indicator-series-sector`_
+- [Implementation Spec](implementation-spec.md) — 3 numbered steps with codebase evidence
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---
@@ -39,4 +40,4 @@ readiness and (after feature 374) the live loop compute for the same symbol.
 
 ## Next Action
 
-`/sdd-spec fix-indicator-series-sector` — generate implementation spec from the approved design
+`/sdd-execute fix-indicator-series-sector sequential` — execute the 3 steps
