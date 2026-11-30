@@ -128,11 +128,13 @@ Feature: pipeline-cutover
 
   @AC-17 @FR-7
   Scenario: Signal confidence survives the cutover through the session signal snapshot
-    Given the session signal snapshot for the user records a best active buy signal on "AAPL" with conviction 0.72
+    Given the session signal snapshot records a buy signal on "AAPL" with conviction 0.55 and headline "own note" in the user's rows
+    And a buy signal on "AAPL" with conviction 0.72 and headline "Insider buy" in the system rows
     And a stored result row for "sma-cross" on "AAPL" for the latest session
     When ListOpportunities is called
-    Then the "AAPL" row has signal_confidence 0.72
+    Then the "AAPL" row has signal_confidence 0.72 and thesis "Insider buy"
     And composite_score and symbol_score are unset
+    And no QuerySignals call is made
 
   @AC-18 @FR-8
   Scenario: A late evaluation run raises the staleness alert
@@ -155,7 +157,7 @@ Feature: pipeline-cutover
   @AC-20 @FR-7
   Scenario: Blend rows are filtered in memory from the session signal snapshot
     Given the fundamentals blend strategy has stored rows for "MSFT" and "KO" for session 2026-12-15
-    And the user's complete signal snapshot for 2026-12-15 marks "MSFT" fundsignal and has no row for "KO"
+    And the complete system signal snapshot for 2026-12-15 marks "MSFT" fundsignal and has no row for "KO"
     When ListOpportunities is called
     Then the blend row for "MSFT" is returned and the blend row for "KO" is not
     And no QuerySignals call is made
@@ -192,22 +194,37 @@ Feature: pipeline-cutover
     And the kill-switch alert fires
 
   @AC-25 @FR-3
-  Scenario: A dispatch that stopped with rows left is continued under a parseable epoch
+  Scenario: A dispatch that stopped after delivering rows is continued under a parseable epoch
     Given session 2026-12-15 is the latest closed session and session 2026-12-16 has no evaluation run
-    And the dispatch job for epoch "2026-12-15" returned Succeeded with 30 outbox rows still pending
+    And the dispatch job for epoch "2026-12-15" delivered 20 rows and returned Succeeded with 30 rows still pending
     When the evaluation ensure ticks
     Then it enqueues "evaluation.dispatch" with epoch "2026-12-15~c1"
-    And that job's handler parses the epoch as session 2026-12-15 without a PermanentJobError
-    And a job with epoch "2026-12-15#r1" fails with a PermanentJobError
+    And the dispatch handler parses "2026-12-15~c1" as session 2026-12-15
+    And parse_session_epoch still rejects "2026-12-15~c1" with a PermanentJobError
 
   @AC-26 @FR-7
-  Scenario: A truncated session signal snapshot keeps blend rows, marked unverified
-    Given the data stage's signal drain for the user hit the 50-page cap for session 2026-12-15
-    And the fundamentals blend strategy has a stored row for "KO", which has no snapshot row
-    When ListOpportunities is called
+  Scenario: A truncated system signal drain keeps the data stage snapshot and blend rows, marked unverified
+    Given the data stage's system signal drain hits the 50-page cap on its last attempt for session 2026-12-15
+    Then the system row is snapshotted with signals_truncated true and keeps the partial signal set
+    And analysis.data_stage.signal_snapshot counts outcome "truncated" once for the system row and session
+    When the fundamentals blend strategy has a stored row for "KO", which has no system snapshot row, and ListOpportunities is called
     Then the blend row for "KO" is returned with blend_membership_unverified true
-    And analysis.data_stage.signal_snapshot counted outcome "truncated" once for the user and session
-    And analysis.opportunity.blend_unverified counted the row
+    And analysis.opportunity.blend_unverified counts the row
+
+  @AC-28 @FR-3
+  Scenario: A dead dispatch is continued with backoff and pages once per session
+    Given session 2026-12-15 is the latest closed session and notify is unavailable
+    When three consecutive continuation dispatch jobs for 2026-12-15 end dead
+    Then the next continuation is enqueued no sooner than 5, 10 and 20 minutes after each dead job finished
+    And analysis.evaluation.dispatch_dead is counted once for session 2026-12-15
+
+  @AC-29 @FR-4
+  Scenario: A covered allowlist transition without a signal is delivered
+    Given "analysis.pipeline.alert_delivery_enabled" is true
+    And live-enabled strategy "sma-cross" has signal_params.symbols ["AAPL"] and "AAPL" has no active signal
+    And one pending outbox row for "sma-cross" on "AAPL" for the latest closed session, kind entry
+    When the dispatcher runs
+    Then notify receives 1 alert for "sma-cross" on "AAPL"
 
   @AC-27 @FR-3
   Scenario: A resent strategy alert is stored and shown once

@@ -256,6 +256,32 @@ source") was proposed PRESERVE by the third pass; under D-20 it is CHANGE (G4b).
 | 10 | ACs | AC-24, AC-25, AC-26, AC-27 |
 | also | `EvaluationEnsure` lacks marketdata | the watch takes `servicer._marketdata` (§ 3) |
 
+## Gate round 6 — sixth independent design-adversary (2026-11-30): approve-with-changes, no Floor breach
+
+### Operator decisions recorded
+
+- **D-24 (368 @AC-3: SOFT TRUNCATION, SIGN CHANGE)** — operator, relayed: "for the signals sources only
+  (`signals`, `system_signals`), a page-capped or failed signal drain keeps the partial set and marks
+  `signals_truncated` instead of leaving the user out; signed C-16 CHANGE of
+  A/symbol-data-stage.feature:37 (@AC-3), implemented in the precursor." → design § 2.1, § 8; AC-26.
+- **D-25 (THESIS: KEEP IT IN THE SNAPSHOT)** — operator, relayed: "add `best_headline` (from the best
+  signal) so Opportunity.thesis (field 6) is unchanged for the UI (insights/opportunities/page.tsx:213,672)
+  and the agent (agent/app/client.py:905, tools.py:1968)." → design § 2.1, § 4.2 step 4; AC-17.
+
+### Fixes (rev 7)
+
+| # | Sixth-pass item | Resolution |
+|---|---|---|
+| 1 | Dispatch coverage contradicted D-4 | dispatcher uses `live_enabled ∧ live_coverage=='covered'` unchanged; signal rule is read-only (legacy queue rule 2b); AC-29 (§ 3, § 4.2) |
+| 2 | Snapshot source | own-scope user rows + `SYSTEM_IDENTITY` rows; best = max over user ∪ system; fundsignal from system rows; fail open on missing/truncated system snapshot; AC-17/20/26, P:300 restated (§ 4.2) |
+| 3 | 368 failure model | D-24 soft truncation; separate folding drain, `drain_signals` kept; delete-then-insert per session; `_SESSION_TABLES` retention (§ 2.1) |
+| 4 | Continuation storm | exponential backoff 5 → 60 min after a dead continuation; `dispatch_dead` once per session; AC-28 (§ 3) |
+| 5 | Thesis | D-25 `best_headline` (§ 4.2) |
+| 6 | Shared parser | dispatch-only `parse_dispatch_epoch`; `parse_session_epoch` unchanged; AC-25 (§ 3) |
+| spec | notify RETURNING/SELECT, `(source_service, key)` index, 256 cap, unpruned growth, keyless internal; cross-instance dead count, progress definition, `evaluation_enabled` false; late-delivery bound | § 9, § 11 |
+| § 8 | FR-4 rows, `A/symbol-data-stage` 37 CHANGE / 22, 229 PRESERVE, thesis PRESERVE, test re-scope | § 8, § 9 |
+| S-1 | 382 symbols (PR #1663, branch read) | listed in § 5 |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.

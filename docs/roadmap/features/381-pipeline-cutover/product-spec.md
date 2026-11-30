@@ -61,7 +61,8 @@ FR-4. **Alerts go only where the live loop alerted.** A transition is delivered 
 strategy has `live_enabled = true` at dispatch time **and** the pair is one the live loop covered:
 the strategy's `signal_params.symbols` allowlist, its deny list, `signal_eligible`, watchlist
 membership, held positions and the blend rule, as encoded today by 369's `live_coverage`
-(`app/jobs/evaluation_parity.py:130-149`). Any other transition is marked `suppressed`.
+(`app/jobs/evaluation_parity.py:130-149`), with no active-signal requirement (the read filter's signal
+rule does not apply to alerts). Any other transition is marked `suppressed`.
 `SetStrategyLive` keeps its meaning. CHANGEs by design: evaluation and alerts happen once per closed
 daily bar instead of on the forming bar every 60 s (program D-2); the fundamentals blend strategy
 sends no alert until program feature 6 (operator decision, 2026-11-30); a fundamentals-unavailable
@@ -87,7 +88,8 @@ with no recompute, no read kick, no materializer, no bars or indicators call and
 `signal_confidence`, the signal direction and the blend read filter read a per-session signal snapshot
 taken by the data stage (operator decision D-22, "SIGNAL READ: SNAPSHOT AT EVALUATION"; supersedes the
 one-page and 50-page read-path reads); a truncated snapshot keeps blend rows, marked unverified and
-counted, never silently dropped. It keeps the live-quote overlay (D-7).
+counted, never silently dropped; `thesis` comes from the snapshot's best headline (D-25). It keeps the
+live-quote overlay (D-7).
 It returns only the pairs legacy would produce (bound through a watchlist or covered by the live
 loop's coverage rule, held symbols included only on that basis), with deny-listed pairs shown muted.
 Held-but-unbound and signal-only rows with no strategy are no longer produced (operator decision

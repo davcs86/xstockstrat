@@ -165,3 +165,15 @@
   removed from the ensure window; sampler scoped and semaphored; absolute floor ≥ 50; § 8 additions incl.
   G13 notify; AC-9/AC-17/AC-20 amended, AC-24…AC-27 added; spec FR-7, affected services, proto and DB
   sections updated. Precursor now also owns `analysis.data_stage_signals` and `Opportunity` field 27.
+
+## Session 2026-11-30 — design gate round 6 and rework (rev 7)
+
+- Container restarted; worktree re-checked at `fc063b19`, deps present.
+- Sixth independent design-adversary on rev 6: approve-with-changes, no Floor breach.
+- **OPERATOR DECISION: "FIX + 7TH ADVERSARY PASS"** — stop at the gate, not approved.
+- **OPERATOR DECISION D-24: "368 @AC-3: SOFT TRUNCATION, SIGN CHANGE"** (signals sources only; precursor).
+- **OPERATOR DECISION D-25: "THESIS: KEEP IT IN THE SNAPSHOT"** (`best_headline`).
+- Rev 7: dispatcher coverage back to `live_coverage` unchanged; snapshot from own + system rows;
+  368 failure-model changes bound on the precursor; continuation backoff and once-per-session page;
+  dispatch-only epoch parser; 382 symbols (PR #1663 branch) added to § 5; AC-17/20/25/26 restated,
+  AC-28/29 added; spec-level items in design § 9.
