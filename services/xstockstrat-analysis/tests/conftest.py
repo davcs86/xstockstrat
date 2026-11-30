@@ -8,6 +8,7 @@ import contextlib
 import contextvars
 import functools
 import importlib.util
+import math
 import pathlib
 import sys
 import types
@@ -579,7 +580,9 @@ class VirtualTime:
 
     def __init__(self, loop):
         self._loop = loop
-        self.now = loop.time()
+        # A whole-second start keeps repeated 5 s advances exact (no 59.999... s gaps);
+        # ceil, not round, so the clock never starts behind the loop's scheduled timers.
+        self.now = float(math.ceil(loop.time()))
 
     async def _drain(self):
         for _ in range(60):

@@ -15,6 +15,7 @@
 |---|---|---|---|
 | 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-11-30-analysis-virtual-time-float-start-flake-defect.md` |
 | 2026-11-30 | `draft` → `implementation-ready` | /sdd-spec | Implementation spec generated with 1 step (Track C design depth `skip`; `/sdd-review product-spec` and `/sdd-design` not run) |
+| 2026-11-30 | `implementation-ready` → `code-completed` | /sdd-execute | Step 1 done (red→green); operator sign-off for skipped review/design gates recorded in context.md |
 
 ---
 

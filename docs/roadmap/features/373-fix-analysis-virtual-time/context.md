@@ -31,3 +31,15 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 
 - OPERATOR SIGN-OFF 2026-11-30: product-spec review and design skipped (SEV-3, one-line test-harness fix).
 - Doc gaps from /sdd-spec fixed at operator request: `@AC-1` now starts at `1234.5678` (a value that drifts; `12345.678901` does not) and checks every 60 s window; FR-1/FR-2 added to product-spec.md with `@FR-*` tags on the scenarios (C-15).
+
+## Session 2026-11-30 — sdd-execute
+
+### Step 1 — test: start `VirtualTime` on a whole second, with a regression test [done]
+- Added `test_the_virtual_clock_keeps_whole_second_gaps_exact_from_a_fractional_start` and changed `VirtualTime.__init__` to `float(math.ceil(loop.time()))` (+ `import math`). No product code changed.
+- RED (pre-fix): AC-1 `assert {59.99999999999977, 60.0} == {60.0}` (1 failed); AC-2 whole-file loop 14 of 15 runs failed.
+- GREEN: AC-1 + AC-2 `2 passed`; whole file ×15 `fails=0`; four `virtual_time` consumer files `91 passed`; full suite `2417 passed`, coverage 92.85% (≥40); `ruff check` clean; `ruff format --check` 182 files formatted (after formatting this step's own inserted lines).
+- C-16: both scenarios promoted with `@feature-373` to `services/xstockstrat-analysis/acceptance/fix-analysis-virtual-time.feature` (new file; no existing scenario covers the virtual clock).
+- Files modified: `services/xstockstrat-analysis/tests/conftest.py`, `services/xstockstrat-analysis/tests/test_data_stage_ensure.py`
+- Deviations: none
+
+**Progress**: 1 done / 1 total. **Stopped at**: all complete. **Next**: integration PR → main-dev.

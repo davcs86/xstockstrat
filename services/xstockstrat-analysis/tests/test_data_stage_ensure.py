@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import types
 from datetime import UTC, date, datetime, timedelta
 
 import grpc
@@ -17,6 +18,7 @@ from tests.conftest import (
     FakeDataStageRuns,
     FakeJobRepo,
     RecordingStub,
+    VirtualTime,
     aio_rpc_error,
     snapshot_watcher,
 )
@@ -295,6 +297,16 @@ async def test_a_pending_pass_advances_only_after_the_spacing(virtual_time, capl
     assert any("data stage pass started" in r.getMessage() for r in caplog.records)
     # The new pass is checked on the tick of its enqueue, not a minute later.
     assert stage.repo.calls[-2:] == ["enqueue", "list_by_run"]
+
+
+async def test_the_virtual_clock_keeps_whole_second_gaps_exact_from_a_fractional_start():
+    # 1234.5678 is a real-clock reading whose 5 s steps drift; 12345.678901 does not.
+    vt = VirtualTime(types.SimpleNamespace(time=lambda: 1234.5678, _scheduled=[]))
+    seen = [vt.now]
+    for _ in range(200):
+        await vt.advance(5)
+        seen.append(vt.now)
+    assert {b - a for a, b in zip(seen, seen[12:])} == {60.0}
 
 
 async def test_a_lost_advance_follows_the_row_another_instance_advanced(virtual_time):

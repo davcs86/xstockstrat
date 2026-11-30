@@ -1,6 +1,6 @@
 # Implementation Spec: fix-analysis-virtual-time
 
-**Status**: `pending`
+**Status**: `complete`
 **Created**: 2026-11-30
 **Feature**: `docs/roadmap/features/373-fix-analysis-virtual-time/feature.md`
 **Total Steps**: 1
@@ -79,7 +79,7 @@ need a matching edit in `/sdd-review`. `@AC-*` IDs are append-only, but the text
 
 ### Step 1 — test: start `VirtualTime` on a whole second, with a regression test
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify
