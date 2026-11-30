@@ -13,10 +13,10 @@ Feature: pipeline-cutover
 
   @AC-2 @FR-1
   Scenario: The merge gate is met after N clean sessions on both hosts and both aspects
-    Given 10 consecutive closed sessions on homelab and on digitalocean after 382 and the precursor were deployed
-    And every report has 0 unexplained readiness mismatches and 0 unexplained opportunity mismatches
-    And every report compares at least 80% of its eligible pairs per aspect and at least 50 pairs
-    And every active strategy has at least 1 compared pair across the window
+    Given 10 consecutive closed sessions on homelab and on digitalocean after 382 and the precursor were deployed, with no analysis deploy during them
+    And every session's readiness sample of about 100 pairs has 0 unexplained mismatches
+    And every session's opportunity report compares at least 80% of the legacy rows that are neither markers nor sentinels, with 0 unexplained mismatches
+    And every live-enabled strategy and every leaf fn kind it uses has at least 1 compared pair across the window
     When the parity sign-off is evaluated for N = 10
     Then the sign-off reads "met" and lists the 10 sessions per host
     And the transition comparison is reported alongside it as supporting evidence
@@ -101,7 +101,7 @@ Feature: pipeline-cutover
     Then its response carries the session date 2026-12-15
     And docs/runbooks/mcp-tools.md describes that field
 
-  # @AC-13 moved to the precursor feature eval-parity-opportunities (operator decision P, 2026-11-30);
+  # @AC-13 belongs to the precursor feature eval-parity-opportunities (operator decision P, 2026-11-30);
   # the ID is not reused here.
 
   @AC-14 @FR-4
@@ -135,9 +135,35 @@ Feature: pipeline-cutover
     And composite_score and symbol_score are unset
 
   @AC-18 @FR-8
-  Scenario: The evaluation-run heartbeat replaces the live-loop heartbeat alert
+  Scenario: A late evaluation run raises the staleness alert
     Given session 2026-12-15 closed at 2026-12-15T21:00Z
-    And no "evaluation run done" log for session 2026-12-15 by 2026-12-16T03:00Z
-    When the analysis heartbeat alert is evaluated
-    Then it fires naming session 2026-12-15
+    And its evaluation run has no done_at at 2026-12-16T03:00Z
+    When the evaluation ensure ticks at 2026-12-16T03:01Z
+    Then it logs WARN "evaluation run late: session=2026-12-15"
+    And the analysis staleness alert fires
     And no alert rule, dashboard panel or produced-signal entry refers to "live_loop: cycle complete"
+
+  @AC-19 @FR-7
+  Scenario: A deny-listed pair is shown muted and an uncovered pair is not shown
+    Given strategy "sma-cross" denies "XOM", is bound to watchlist symbols "XOM" and "AAPL", and is not live-enabled
+    And the snapshot also holds "TSLA", which is neither held, bound nor covered for "sma-cross"
+    And stored result rows for "sma-cross" on "XOM" (entry_denied "deny_list"), "AAPL" and "TSLA"
+    When ListOpportunities is called
+    Then the "XOM" row is muted
+    And there is a row for "AAPL" and no row for "TSLA"
+
+  @AC-20 @FR-7
+  Scenario: Blend rows are filtered in memory from the one signals page
+    Given the fundamentals blend strategy has stored rows for "MSFT" and "KO"
+    And the one QuerySignals page holds a fundsignal-source signal for "MSFT" only
+    When ListOpportunities is called
+    Then the blend row for "MSFT" is returned and the blend row for "KO" is not
+    And exactly 1 QuerySignals call was made
+
+  @AC-21 @FR-4
+  Scenario: The blend strategy sends no alert until program feature 6
+    Given "analysis.pipeline.alert_delivery_enabled" is true and the blend strategy is live-enabled
+    And one pending outbox row for the blend strategy on "MSFT" for the latest session, kind entry
+    When the dispatcher runs
+    Then notify receives no alert
+    And the row's suppress_reason is "blend"

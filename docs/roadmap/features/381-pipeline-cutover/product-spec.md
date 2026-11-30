@@ -34,11 +34,13 @@ dependency). Order: 382 `fix-live-loop-evaluates` merged and deployed → precur
 deployed → an `N`-session window on staging (homelab and digitalocean) → 381. The sign-off has two
 aspects, each per host and per session, with 0 unexplained mismatches and the coverage floor of
 design.md § 2.3:
-- **readiness parity** — 369's projection readiness against the legacy readiness row for the same
-  pair and bar;
-- **opportunity parity** — on the intersection of projection and legacy rows, the readiness-driven
-  fields (conviction, passing/total), with legacy-only rows counted under `membership` and the
-  action rule difference signed as a CHANGE (design.md § 4).
+- **readiness parity** — a stratified sample of ~100 projection pairs per session and host (by
+  strategy and leaf `fn` kind), the legacy readiness computed by the precursor with
+  `compute_readiness_row` on the same bar (operator decision D-10, 2026-11-30);
+- **opportunity parity** — denominator = the session's legacy rows that are neither markers nor
+  sentinels; readiness-driven fields compared on the intersection; projection-only rows reported as
+  `membership` outside the ratio; the action-rule difference signed as a CHANGE (design.md § 2.3);
+- coverage scoped to live-enabled strategies and the `fn` kinds they use; `N = 10`.
 Per-pair entry/exit **state is not a criterion** (its only legacy source is the live loop's
 `analysis.strategy_cooldowns`). After 382 is deployed, 369's transition comparison is reported
 **alongside** the gate as supporting evidence, not as a criterion (operator decision 2026-11-30,
@@ -60,8 +62,10 @@ strategy has `live_enabled = true` at dispatch time **and** the pair is one the 
 the strategy's `signal_params.symbols` allowlist, its deny list, `signal_eligible`, watchlist
 membership, held positions and the blend rule, as encoded today by 369's `live_coverage`
 (`app/jobs/evaluation_parity.py:130-149`). Any other transition is marked `suppressed`.
-`SetStrategyLive` keeps its meaning. One CHANGE remains by design: evaluation and alerts happen once
-per closed daily bar instead of on the forming bar every 60 s (program D-2).
+`SetStrategyLive` keeps its meaning. CHANGEs by design: evaluation and alerts happen once per closed
+daily bar instead of on the forming bar every 60 s (program D-2); the fundamentals blend strategy
+sends no alert until program feature 6 (operator decision, 2026-11-30); a fundamentals-unavailable
+alert is a new edge-triggered outbox kind and a pair evaluated after a gap re-alerts once (D-8).
 
 FR-5. **No alert storm.** Only outbox rows that were not seeded by replay (`state_source` other than
 `replayed`) and whose bar is the dispatch job's own session, when that session is the latest one (no
@@ -80,8 +84,10 @@ FR-7. **Reads come from the projection from merge.** `analysis.projection.read_s
 stored rows, and a pair with no row is marked **not evaluated** (new additive field) instead of being
 served as an empty readiness stamped now (C-16 CHANGE). `ListOpportunities` answers from stored rows
 with no recompute, no read kick, no materializer and no bars or indicators call; it makes at most one
-bounded ingest `QuerySignals` read per call to keep `signal_confidence` and the signal direction
-(operator decision D-6), and the live-quote overlay is decision D-7. `composite_score` and
+bounded ingest `QuerySignals` read per call to keep `signal_confidence`, the signal direction and the
+blend read filter (operator decisions D-6 and blend reads), and keeps the live-quote overlay (D-7).
+It returns only the pairs legacy would produce (watchlist-bound, held, or covered by the live loop's
+coverage rule), with deny-listed pairs shown muted. `composite_score` and
 `symbol_score` are no longer produced until program feature 6 (D-6). `GetStrategyAnalytics` derives
 `queue_share` and `taken_count` from the projection instead of the retired queue (its denominator
 becomes the projection's rows).
@@ -210,6 +216,7 @@ See `acceptance.feature` (scenarios `@AC-*`) — the single source of acceptance
 - [x] **Q1 scope** — resolved 2026-11-30: switch and retire together; no fallback after merge; the merge is the gate (FR-1, FR-8).
 - [x] **Q2 surfaces** — resolved 2026-11-30: UI and agent updated in this feature (FR-9).
 - [x] **Q3 defaults** — resolved 2026-11-30: delivery off after merge (FR-6). Amended at design gate round 2 (D-5): reads come from the projection from merge and `read_source` is retired; "off until I flip" lives entirely on the delivery switch.
+- [x] **Design gate round 3 (2026-11-30)** — operator: D-7 A (keep the quote overlay, 330 before 381); D-8 A (edge-triggered outbox kind, one re-alert after a gap accepted); blend alerts suppressed until program feature 6 (signed CHANGE); blend reads filtered in memory from the one `QuerySignals` page; D-10 stratified sample, N = 10.
 - [x] **Design gate round 2 (2026-11-30)** — operator: P precursor feature `eval-parity-opportunities`; D-5 retire `read_source`; D-6 drop composite/symbol score, keep `signal_confidence` via one bounded `QuerySignals` read; R-4 reopened as supporting evidence after 382. D-7, D-8, blend, D-10, merge order and C-16 groups re-presented at the next gate.
 - [x] **Q4 transition baseline** — resolved for this feature 2026-11-30: parity compares against the legacy readiness and opportunity rows, not the live loop (FR-1); re-baselining transitions stays open for the program, not for this feature.
 - [x] **Design gate round 1 (2026-11-30)** — operator: rework with every adversary objection; the

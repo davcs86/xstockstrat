@@ -109,5 +109,22 @@
   stage's stored tables (no fundsignal-source membership, no per-symbol fundamentals availability).
 - Rev 3 written: spec FR-1/FR-5/FR-6/FR-7/FR-8/FR-9, proto, keys, DB, Q3; acceptance AC-2, AC-7, AC-9
   revised, AC-13 moved, AC-16–AC-18 added; design.md rev 3; debate.md rounds 2 (gate) and 4.
+## Session 2026-11-30 — design gate round 3 and rework (rev 4)
+
+- Third independent design-adversary on rev 3: NEEDS WORK, no Floor breach; resolved N6, N7, N8,
+  N13, #6, #11, #14, #17; partial N1–N5, N9–N12.
+- **OPERATOR DECISION: "rework + 4th adversary pass"** — fold in every fix, stop at the gate, do not
+  mark approved.
+- **OPERATOR DECISIONS recorded as D-14…D-19** (debate.md, quoted there): D-7 A keep the quote
+  overlay (330 before 381); D-8 A edge-triggered fundamentals-unavailable kind, one re-alert after a
+  gap accepted; blend alerts suppressed until program feature 6 (signed CHANGE); blend reads filtered
+  in memory from the one `QuerySignals` page; D-10 stratified ~100-pair readiness sample, opportunity
+  denominator without markers/sentinels, projection-only rows outside the ratio, coverage scoped to
+  live-enabled strategies, N = 10; 381 §§ 2 and 4.2 binding on the precursor.
+- Merge order recorded: 325, 337, 330 before 381; 333 rescoped; a window deploy hold.
+- 382's approved design read at `origin/feature/fix-live-loop-evaluates@07abcc36`
+  (`call_timeout_s`, `_LIVE_CALL_TIMEOUT_S`, `pairs{unreadable,timeout}`); retired with the live loop.
+- Rev 4 written: design.md, spec FR-1/FR-4/FR-7 and Q list, acceptance AC-2 and AC-18 revised,
+  AC-19…AC-21 added, debate.md gate round 3. Inline again; a 4th independent pass follows.
 - Author inference recorded as FR-4: only `live_enabled` strategies alert after cutover, so
   `SetStrategyLive` keeps its meaning (369 evaluates every active strategy). The design confirms it.

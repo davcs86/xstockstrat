@@ -143,6 +143,53 @@ comparison reported alongside the gate after 382 is deployed.
 | #14 | `drained_at` CHECK for `sending` | rewritten (§ 5) |
 | #17 | keep `live_coverage` | in `live_shared.py`, not deleted with parity (§ 5) |
 
+## Gate round 3 — third independent design-adversary (2026-11-30): NEEDS WORK, no Floor breach
+
+Resolved: N6, N7, N8, N13, #6, #11, #14, #17. Partial: N1–N5, N9–N12. Operator: "rework + 4th
+adversary pass".
+
+### Operator decisions recorded
+
+- **D-14 (D-7 A)** — "keep the live-quote overlay"; merge-order row 330 before 381.
+- **D-15 (D-8 A)** — "new edge-triggered fundamentals-unavailable outbox kind with rev-3 mechanics;
+  accept that a pair evaluated after a gap re-alerts once".
+- **D-16 (blend alerts A)** — "suppress until program feature 6"; signed C-16 CHANGE of
+  `fix-blend-queue-fundamentals-universe:14,23,31` and `fundamentals-blend-universe:41`; stated in
+  strat-lab and `docs/runbooks/mcp-tools.md`.
+- **D-17 (blend reads)** — "filter in memory from the one QuerySignals page already fetched for
+  signal_confidence (source = fundsignal slug; system scope included under SIGNAL_SCOPE_UNSPECIFIED),
+  excluding entry_denied='fundamentals_unavailable'; no extra call".
+- **D-18 (D-10 gate)** — "stratified sample: the precursor computes legacy readiness via
+  compute_readiness_row for ~100 projection pairs per session per host, stratified by strategy and
+  leaf fn kind; opportunity denominator = the session's legacy rows that are neither markers nor
+  sentinels; projection-only rows reported as membership outside the ratio; coverage scoped to
+  live-enabled strategies and the fn kinds they use; keep N=10".
+- **D-19 (precursor binding)** — 381 §§ 2 and 4.2 are binding inputs to the precursor's story; any
+  deviation in the precursor's design reopens 381 § 2; AC-13 belongs to the precursor.
+- **Merge order** — 325 before 381 (381 absorbs 325's `max_universe_size` read); 337 before 381; 333
+  rescoped to drop live-loop alerts; 330 before 381; a deploy hold for the window.
+
+### Objections and resolutions (rev 4)
+
+| # | Objection | Resolution |
+|---|---|---|
+| 1 | Projection opportunity set too wide; deny/muted | pair filter (watchlist-bound ∪ held ∪ covered), muted from `deny_list`; **REOPENS O-14**; PRESERVE rows (§ 4.2) |
+| 2 | Gate denominators | D-18 (§ 2.2–2.4) |
+| 3 | Dispatch loses alerts | attempt fencing, never Succeeded with pending/sending, claim 50, page on dead (§ 3) |
+| 4 | Heartbeat | worker liveness + `evaluation run late` staleness, otel files listed (§ 7) |
+| 5 | Precursor coherence | own report table, owns the builder/rules/sampler/field 26; D-19 (§ 2.1) |
+| 6 | C-16 misses | G3/G4/G5/G6/G9/G10 additions (§ 8) |
+| 7 | Boot spawns | `_boot_recompute` kept; spawns cited by symbol (§ 5) |
+| 8 | Signal read | truncation counted separately; deadline borrowing tied to D-14 (§ 4.2) |
+| 9 | Strategy edit blanks readiness | G3, strat-lab, mcp-tools (§ 4.1) |
+| 10 | 382 additions | retired with the live loop (§ 5) |
+| N1 | Module name, citations, tests | `live_shared.py` only; `live_coverage` defined at `evaluation_parity.py:130`; tests listed; 382 raise noted (§ 5) |
+| N2 | `healed` test; signal rows | heal vs last full compute; signal rows compared (§ 2.3) |
+| N10 | Freeze scope and mechanism | any analysis image/config change; deploy-hold row (§ 2.4) |
+| N11 | strat-lab `:51` | listed (§ 7) |
+
+**Superseded:** rev 2's module name `app/engine/live_coverage.py` (D-9 amendment) → `live_shared.py`.
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.
