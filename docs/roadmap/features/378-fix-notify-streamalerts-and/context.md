@@ -80,3 +80,20 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - [ ] Synchronous `emit('error')` trailers-only wire status not yet observed. Step 4 (h) records it. Fallback: Step 3 (a)5 deferred emit.
 - [ ] O-3: acknowledge visibility/no-change is proven at SQL-shape + rowCount level only (no live-DB harness in notify; accepted under C-18).
 - [ ] If `next lint` flags the deprecated `userId` at `traderBff.ts:100` after regen (Step 2), stop and get operator sign-off before removing it (D-5 reversal).
+
+## Session 2026-11-30 — sdd-review impl-spec
+
+- MODE B, advisory: lifecycle stays `implementation-ready`. Criteria verdict: PASS WITH WARNINGS (0 fails, 9 warnings, 0 Floor breaches). Overlap: WARN. Collisions are file-level and rebase-only: `services/xstockstrat-notify/CLAUDE.md` with 322, `docs/context-constitution.md` with 320. No merge-order entry is needed.
+- Version check: the spec reviewed at `c6ff3594e` cited `e6169817e`. `git diff e6169817e c6ff3594e -- services packages docs/context-constitution.md` is empty, so all cited `path:line` evidence still holds. Re-confirmed: `notify.proto:91/:99/:107`, `notifyServiceImpl.ts:170/:174/:180/:196/:200/:215`, and the 13 tracked `notify/v1` stubs.
+- Addressed (in implementation-spec.md):
+  1. Header line 9 now records the re-confirmation at `c6ff3594e`.
+  2. Step 2 Files: the open-ended "any other" bullet is replaced with the exact list of the 13 tracked `notify/v1` stubs. Four (`notify_grpc.pb.go`, `notify.connect.go`, `notify_pb2_grpc.py`, `notify_connect.ts`) are not expected to change and are staged only if rewritten; `__init__.py` should not change.
+  3. Step 1 Verification: all commands now run from the repo root. The buf call runs in a `( cd packages/proto && … )` subshell, so the greps resolve as written.
+  4. Step 2 Verification: the redundant `grep -v` half of the porcelain check is removed, leaving only `test -z`.
+  5. Step 3/4 Lands-with: Step 4 now has an explicit "Execution order" (write the tests → RED run → apply Step 3 → GREEN). It names wire test (h) as the main execution risk, because (h) alone decides whether the Step 3 (a)5 deferred-emit fallback is needed. The Step 3 Verification runs only after Step 4's GREEN run.
+  6. Step 3: (a)3 now keeps `const req = call.request;` (`:170`), which categories, severities and includeAcknowledged still read. The grep expectation is pinned to exactly one hit, `:215` markAlertRead.
+  7. Step 5: one sentence added. Existing Playwright coverage (`e2e/trader/alert-stream.spec.ts`, `stream-reconnect.spec.ts`) goes through the BFF to `mock-backend.ts:714`, which ignores the request. That coverage applies unchanged, so no e2e change is needed.
+  8. Step 4 (f), C-18: one approach is chosen. The `@AC-2` unit call object is an inline one-off. The optional `metadata:false` opt on `stalledCall` is ruled out as a speculative parameter.
+- Still open (carried to the /sdd-execute checkpoint):
+  - [ ] O-3 / C-16 (review warning 8): the acknowledge visibility and no-change guarantees are proven only at SQL-shape and rowCount level against a stub pool. A wrong UPDATE predicate against a real DB is the residual risk. This cannot be addressed in this feature: notify has no live-DB test harness, and adding one is beyond C-18 scope. The Open Thread stays open.
+  - [ ] Wire status of the synchronous `emit('error')` reject (Step 4 (h)) has not been observed yet. Record it at execute time; it decides the Step 3 (a)5 fallback.
