@@ -64,7 +64,10 @@ RPC_KEYS = {"rpc.system", "rpc.service", "rpc.method", "rpc.grpc.status_code"}
 
 def _drive() -> None:
     telemetry.record_live_loop_pair("ok")
+    telemetry.record_live_loop_pair("unreadable")
+    telemetry.record_live_loop_pair("timeout")
     telemetry.record_live_loop_drain_failure("signals")
+    telemetry.record_live_loop_drain_failure("calendar")
     telemetry.record_live_loop_trigger("entry", "alerted")
     telemetry.record_live_loop_cycle_duration(0.5)
     telemetry.record_fundsignal_signal("emitted")

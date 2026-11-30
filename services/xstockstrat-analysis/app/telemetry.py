@@ -613,12 +613,12 @@ _TEMPLATE_ABORT_CODES = frozenset(
 
 
 def record_live_loop_pair(outcome: str) -> None:
-    """outcome: ok | no_bars | error."""
+    """outcome: ok | no_bars | error | unreadable | timeout."""
     _LIVE_LOOP_PAIRS.add(1, {KEY_OUTCOME: outcome})
 
 
 def record_live_loop_drain_failure(source: str) -> None:
-    """source: signals | held | watchlist."""
+    """source: signals | held | watchlist | calendar."""
     _LIVE_LOOP_DRAIN_FAILURES.add(1, {KEY_SOURCE: source})
 
 
