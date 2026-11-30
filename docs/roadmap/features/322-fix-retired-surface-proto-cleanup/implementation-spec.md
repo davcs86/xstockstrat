@@ -809,7 +809,7 @@ grep -n "@AC-8 @FR-6 @feature-191" -A6 services/xstockstrat-analysis/acceptance/
 
 ### Step 17 — service: analysis config watcher stops sending `trading_mode`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/config/watcher.py` — modify
@@ -845,7 +845,7 @@ python3 ../../scripts/check-watcher-copies.py
 
 ### Step 18 — test: analysis watcher request carries no `trading_mode`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_config_watcher.py` — modify
@@ -1635,3 +1635,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: run as written, except that the fence's closing `)` went on its own line because the last fence line ends in a `#` comment. The block's `exit=0` is the trailing grep's, so the "no match" half was read from the log (the first grep printed no line).
 **Reason**: the shape of the fence. There is no content deviation.
 **Disposition**: verdict read from the log lines; no spec change.
+
+### Deviation: Steps 17+18 — analysis config watcher stops sending `trading_mode` / watcher request carries no `trading_mode`
+**Spec said**: Step 17 Verification `cd services/xstockstrat-analysis && ruff check . && ruff format --check . && pytest tests/test_config_watcher.py tests/test_analysis_servicer.py -q -k "watch or Watcher or resolve"`, a `grep` (no match) and `python3 ../../scripts/check-watcher-copies.py`; Step 18 Verification `… && pytest --cov=app --cov-fail-under=40` then `grep -rn "resolve_trading_mode\|\._trading_mode" tests app` expecting one hit.
+**Actual**: both blocks ran unchanged as two separate runs (the second block's relative `cd` cannot follow the first's), with the service's `uv sync --extra dev` `.venv/bin` prepended to `PATH` (`ruff` resolved to the host's 0.16.9; the venv interpreter is Python 3.12.3). The Step 18 fence's closing `)` went on its own line because its last line ends in a `#` comment. Its grep printed the one expected source hit (`tests/test_config_watcher.py:48`, the `hasattr` assertion) plus a `binary file matches` line for the untracked `tests/__pycache__` bytecode the pytest run wrote.
+**Reason**: bare `pytest` otherwise resolves to an interpreter without the service deps; the shape of the fence; `grep -r` scans the ignored bytecode cache.
+**Disposition**: CI-equivalent fallback; verdict read from the log lines; no spec change.
