@@ -1,5 +1,6 @@
 Feature: fix-marketdata-doc-drift (bug fix)
-  Regression guard for defect report docs/reports/2026-10-19-marketdata-claude-md-drift-defect.md: marketdata doc drift (migration 001 timeframe comment, handler Connect-RPC comment, stale CLAUDE.md line cite).
+  Regression guard for defect report docs/reports/2026-10-19-marketdata-claude-md-drift-defect.md: marketdata doc drift.
+  Open: the migration 001 timeframe comment (@AC-1). Already fixed on main-dev and guarded only: the handler Connect-RPC comment (@AC-2) and the CLAUDE.md line cite (@AC-3).
 
   @AC-1 @FR-1 @FR-2 @FR-3 @regression
   Scenario: The stale migration 001 timeframe comment is recorded as superseded without editing the applied migration
