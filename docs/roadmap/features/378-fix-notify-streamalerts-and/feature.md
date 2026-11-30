@@ -14,6 +14,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-11-20-notify-streamalerts-acknowledgealert-body-user-id-defect.md` |
+| 2026-11-30 | `draft` → `spec-ready` | /sdd-review | Product spec approved (4 warnings) |
 
 ---
 
@@ -32,4 +33,4 @@
 
 ## Next Action
 
-`/sdd-design fix-notify-streamalerts-and` — recommended design depth (full) from triage; see context.md
+`/sdd-design fix-notify-streamalerts-and` — full design recommended (2 affected services with a named UI consumer surface (C-14), an additive proto touch on `notify.proto`, and an authz-bypass impact)
