@@ -33,3 +33,25 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 
 - Standing authorization (operator instruction in Claude Code session session_01NpS3HUK8kHaucYF2BrRoae on 2026-11-30: design gate = 'Auto approve, but it should address all warnings in the impl-spec review loop'): the orchestrator auto-approves the design gate once rounds >= 2, no unresolved Floor (F-*) breach and no blocking objection remain, and every CHANGE to an existing @AC business rule is covered by an operator decision below.
 - Impl-spec review loop: address EVERY warning (not only clearly-correct/cheap ones); anything that genuinely cannot be addressed must be recorded as an Open Thread with the reason.
+
+## Session 2026-11-30 — sdd-design
+
+- Phase 0 Recon: wrote recon.md (services: xstockstrat-trading; key reuse patterns: `AccountRepository.GetBrokerAccount` + `errors.Is(err, pgx.ErrNoRows)`, the `DeactivateBrokerAccount` SQL shape, the comment-only down precedent analysis `029`).
+- Phase 1 Grilling: 2 rounds (full, run by /sdd-batch). Chosen approach: migration `013_deactivate_ownerless_broker_accounts` (deactivate `user_id = '' AND is_active`, comment-only down) + a lock-free, per-tick `GetBrokerAccount` pre-resolution of the `pollFills` sole-account fallback (only when `len(brokerMap)==1`; ErrNoRows → adopt, row → skip+WARN, other error → skip+WARN with `error`, fail closed). Rejected: R-1..R-8 (alpacaCallContext/literal bound, verdict cache, known-ids set, hydration-time exclusion, DB-error fallback, WARN throttle, lookup error as `failed`, `ANY($1)` batch query).
+- Constitution rules touched: C-08, C-11, C-16, C-18, P-02, P-03. Floor breaches: none.
+- Business rules: PRESERVE only (`@AC-34`, `@AC-6`, `@AC-8 @feature-157`, and the recon list); no CHANGE, so no operator decision needed under C-16.
+- Approval: auto-approved under the operator standing authorization (operator instruction in Claude Code session session_01NpS3HUK8kHaucYF2BrRoae on 2026-11-30: design gate = 'Auto approve, but it should address all warnings in the impl-spec review loop'); rounds >= 2, no Floor breach, no blocking objection. No reopen petitions were filed.
+- Status: spec-ready → design-approved.
+
+### Decisions
+
+- D-1..D-10 in debate.md. Spec-binding: D-4 (id capture into this file is a precondition gate before the merge that ships 013), D-6 (collect distinct unpooled ids from `candidates` only after `s.mu.Unlock()` at `trading.go:1878`; no `GetBrokerAccount` under `s.mu`/`brokersMu`), D-7 (lookup error counts toward neither polled nor failed; tick not failed; no hunk in `StartFillPoller`/`logTick`), D-8 (corrected 6-file `pollFills(` audit list), D-9 (new tests on `newLegPollSvc` + injected `accountRepo`; counting-fake zero-call case for 1-entry all-pooled, 0-entry, 2-entry pools), D-10 (`broker.timeout_ms` Config Keys row documents the DB-batch coupling).
+- Open non-blocking objections O-4..O-8 must be satisfied by the impl-spec and checked in its review loop.
+
+### Open Threads
+
+- [ ] Coupling the DB-batch bound to `broker.timeout_ms` raises the worst-case per-tick DB stall when the key is raised — accepted; document in the trading CLAUDE.md Config Keys row (target: docs step).
+- [ ] During a DB outage the tick still logs ok; the WARN `error` attribute is the only signal — accepted; asserted by the DB-error unit case (target: pre-resolution step).
+- [ ] Rollback of 013 depends on the pre-apply id capture (D-4) — capture the active `user_id = ''` id list read-only per environment (dev, prod, homelab; homelab expected empty per AC-4) into this file (target: Step 0, before the merge that ships 013).
+- [ ] O-1 call-site classification is manual per test body; a misclassified site surfaces as a test nil-interface panic (target: red-test + audit step).
+- [ ] Follow-up (out of scope, FR-4): orphan in-flight orders on deactivated accounts log `fill poll: no broker for account` every tick indefinitely. A future feature may dedupe/rate-limit the WARN or give operators a disposition path for them (target: future feature; not allocated).
