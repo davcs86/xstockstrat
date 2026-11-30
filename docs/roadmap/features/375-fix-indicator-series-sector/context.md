@@ -15,3 +15,13 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Recommended design depth: full → `/sdd-design fix-indicator-series-sector` (rationale: the rubric counts the named consumer surface xstockstrat-ui as a second service; the report leaves current-sector vs per-bar resolution as a design decision)
 - Operator: "Start working in 'strategy chart ignoring sector overrides' in parallel if possible" (2026-11-30). Branch stacked on `feature/fix-sector-override-reset` (374): the report lives only there, and the fix may use 374's `apply_sector` contract.
 - Development branch: feature/fix-indicator-series-sector
+
+## Session 2026-11-30T22:00Z — sdd-review product-spec
+
+- Tree: feature/fix-indicator-series-sector@c2258bc5 (= origin/feature/fix-sector-override-reset@6e2fa191 + triage commit; contains origin/main-dev@a2d478d4).
+- Deviation from the skill: the criteria and overlap passes were applied inline by this session (a fork cannot spawn the `spec-reviewer` / `feature-overlap` subagents); an independent re-review is open to the orchestrator.
+- Round 1 (triage template) FAILED: criterion 1 (no persona), 2 (no numbered FRs), 8 (no `@FR-*` tags), 11 (no Consumer Surface(s) section). Fixed: product-spec.md rewritten with FR-1..FR-5, persona, consumer surface (UI chart), Open Questions; acceptance.feature rewritten with @AC-1..@AC-6 each tagged @FR-*.
+- Round 2: PASS WITH WARNINGS. Warning: the `## Consumer Surface(s)` UI change is values-only (no UI code) — firm up at design. Trading-domain checks: skipped (non-trading).
+- Overlap: no config key, proto, migration or durable-scenario collision. Soft file-level overlap: feature 369 (`strategy-eval-projection`, unmerged) edits `app/handlers/servicer.py` readiness read path, not `GetIndicatorSeries`. Dependency: stacked on 374 (`fix-sector-override-reset`), which changes `sector_params.apply_sector`'s contract.
+- Product spec approved. Status: draft → spec-ready.
+- Recommended design depth: full (rubric: the named consumer surface xstockstrat-ui counts as a second service).

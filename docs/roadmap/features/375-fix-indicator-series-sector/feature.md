@@ -14,6 +14,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-11-30-analysis-indicator-series-ignores-sector-overrides-defect.md` |
+| 2026-11-30 | `draft` → `spec-ready` | /sdd-review | Product spec approved (1 warning). Round 1 failed criteria 1, 2, 8, 11 on the triage template; fixed in place |
 
 ---
 
@@ -34,4 +35,4 @@ readiness and (after feature 374) the live loop compute for the same symbol.
 
 ## Next Action
 
-`/sdd-design fix-indicator-series-sector` — recommended design depth (full) from triage; see context.md
+`/sdd-design fix-indicator-series-sector` — full design recommended (the xstockstrat-ui consumer surface counts as a second service; current-sector vs per-bar resolution is open)
