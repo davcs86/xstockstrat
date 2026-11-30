@@ -16,6 +16,7 @@
 | 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-11-16-marketdata-edgar-tag-coverage-gaps-defect.md` |
 | 2026-11-30 | `draft` → `spec-ready` | /sdd-review | Product spec approved (8 warnings) |
 | 2026-11-30 | `spec-ready` → `design-approved` | /sdd-design | Design debated (3 rounds, full) and approved; recon.md + debate.md + design.md written |
+| 2026-11-30 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 6 steps |
 
 ---
 
@@ -26,7 +27,7 @@
 - [Recon](recon.md) — Phase 0 codebase dossier
 - [Debate Register](debate.md) — D-1..D-14, R-1..R-8, O-1..O-5
 - [Design](design.md) — approved architecture, rejected alternatives, open risks
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec fix-edgar-fundamentals-have`_
+- [Implementation Spec](implementation-spec.md) — 6 steps (Steps 2–3 one atomic unit)
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---
@@ -35,6 +36,14 @@
 
 The EDGAR derivation maps one tag per quantity (`NetIncomeLoss`, `StockholdersEquity`), so filers that report under `ProfitLoss`, equity-including-NCI, or the `ifrs-full` taxonomy get no `net_income` / `stockholders_equity` / `roe` (24 symbols in the feature 340 homelab audit).
 
+## Reviewers
+
+| Role | Review Focus | Steps |
+|---|---|---|
+| xstockstrat-marketdata service owner | OHLCV ingestion integrity, TimescaleDB hypertable partitioning, Alpaca feed idempotency | 2, 3 |
+
+Steps 1, 4, 5 and 6 are `docs` (no reviewer). No proto, migration or config step, so no Proto Reviewer, DBA or config-team role.
+
 ## Next Action
 
-`/sdd-spec fix-edgar-fundamentals-have` — generate implementation spec from the approved design
+`/sdd-review fix-edgar-fundamentals-have impl-spec` — validate implementation spec, then `/sdd-execute fix-edgar-fundamentals-have`
