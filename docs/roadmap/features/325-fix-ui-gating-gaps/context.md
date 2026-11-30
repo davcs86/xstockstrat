@@ -1122,3 +1122,15 @@ Setup run for `/sdd-execute fix-ui-gating-gaps sequential`, launched by `/sdd-ba
 - Files modified: `services/xstockstrat-ui/src/hooks/useOpportunities.ts`, `services/xstockstrat-ui/src/components/insights/WatchlistReadiness.tsx`, `services/xstockstrat-ui/src/components/insights/WatchlistDetail.tsx`
 - Deviations: the same CI-equivalent fallback as Step 3.
 - Not done: `status.md` and the feature.md history are already `in-progress`, so this commit does not touch them.
+
+## Session 2026-11-30 — sdd-execute sequential, Step 5
+
+### Step 5 — docs: Record the accepted warm-set cost and close the two UI findings [done]
+- Added one `## Latent bugs` row to the marketdata findings for the warm set that only grows between restarts. It gives the per-symbol daily cost (2,880 quote upserts, 288 bar transactions), the FMP and `opportunity.max_universe_size` tripwires, the 2026-11-20 operator ruling and the proposed follow-up `marketdata-warm-set-ttl-prune`. Evidence is cited by symbol: `markWarm`, `markWarmIfServable`, `warmQuotesOnce`, `ingestRecentBars`, `InsertBars`.
+- Marked the UI findings rows for the namespace-editor affordance and the watchlist in-queue flag `RESOLVED 2026-11-30 (feature 325)` in the strike-through form; the in-queue row names `useQueueMembership`.
+- TDD: N/A (docs). Verification passed (`.sdd-logs/v-1.log`, exit=0): two `feature 325` rows (UI `:25`, `:27`), one `warm set`/`max_universe_size` hit (marketdata `:30`), and `git diff --stat -- services/` lists only the two findings files.
+- Config-key wiring gate: step-time N/A (no key touched). `node scripts/check-config-wiring.mjs --final`: exit=0 (`.sdd-logs/v-2.log`); its two `REPORTED:` lines (`analysis fundsignal_loop.py marketdata/fundamentals.provider`, `trading trading.go platform/trading_state`, both `readers-disagree`) are baseline and outside this feature.
+- Feature 317 overlap re-check (open thread from impl-spec review): 317 is `launched`, so its marketdata findings edits are already in this branch; no conflict.
+- Status: in-progress → code-completed.
+- Files modified: `services/xstockstrat-marketdata/docs/context-constitution-findings.md`, `services/xstockstrat-ui/docs/context-constitution-findings.md`
+- Deviations: the Verification block's last line ends with a `#` comment, so its run script put the wrapper's closing `)` on its own line; the block's commands ran unchanged. Not a spec deviation.

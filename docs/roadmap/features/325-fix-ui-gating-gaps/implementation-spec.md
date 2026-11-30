@@ -513,7 +513,7 @@ cases are at `:84` and `:448-465`.
 
 ### Step 5 — docs: Record the accepted warm-set cost and close the two UI findings
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `services/xstockstrat-marketdata/docs/`, `services/xstockstrat-ui/docs/`
 **Files**:
 - `services/xstockstrat-marketdata/docs/context-constitution-findings.md` — modify
