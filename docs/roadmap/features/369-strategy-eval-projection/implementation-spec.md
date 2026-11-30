@@ -2853,7 +2853,7 @@ grep -n "evaluation" ../../docker-compose.yml ../../.do/app.dev.yaml ../../.do/a
 
 ### Step 39 — docs: the evaluation page, the service docs and the program plan
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/`, `services/xstockstrat-analysis/` and `services/xstockstrat-marketdata/` (documentation only)
 **Files**:
 - `services/xstockstrat-analysis/docs/evaluation.md` — create

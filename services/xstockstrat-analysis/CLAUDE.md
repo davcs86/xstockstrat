@@ -123,6 +123,17 @@ feature 369 evaluates from, in eight `analysis.*` tables (migration `032`). Kill
 `analysis.pipeline.data_stage_enabled`; no notify alert is emitted. Detail → this service's `docs/`
 folder (**`data-stage.md`**).
 
+### Strategy evaluation (feature 369)
+
+A shadow path on the job graph: after each data-stage run, `app/engine/evaluation_ensure.py` runs up
+to three passes of `evaluation.run` → `evaluation.shard` → `evaluation.symbol` jobs that evaluate
+every snapshotted user's active strategies on the closed bar and write immutable result rows and
+outbox rows (analysis migration `033`); the dispatcher suppresses every outbox row and the live loop
+still sends every alert; a daily parity report compares both paths. Kill switch
+`analysis.pipeline.evaluation_enabled`; `analysis.projection.read_source` (`legacy` by default)
+moves the two readiness RPCs to the projection. Detail → this service's `docs/` folder
+(**`evaluation.md`**).
+
 ### P&L pattern consumer (feature 042)
 
 `PnLPatternConsumer` (`app/engine/pnl_pattern_consumer.py`) reads one broad global-order `StreamEvents`: events in
@@ -319,7 +330,7 @@ second watcher.
 | `pipeline.data_stage_enabled` | bool | `true` | Feature 368 — kill switch of the daily data stage: when `false` no run, pass or job is created; jobs already created run to completion. Reader `app/engine/job_graph.py:JobGraphSettings`, read fresh at each use via `get_bool(…, default=True)`, so a missing row reads `true`. Seeded by config migration `062`. |
 | `pipeline.data_stage_delay_minutes` | int | `30` | Feature 368 — minutes after the 16:00 New York close before the run of a session starts; bounds `[5,360]`. Reader `app/engine/job_graph.py:JobGraphSettings`, read via `int_positive`, then clamped to the bounds with one WARN per distinct clamped value; read only by the data-stage ensure and frozen on the run row. Seeded by config migration `062`. |
 | `pipeline.evaluation_enabled` | bool | `true` | Feature 369 — kill switch of strategy evaluation on the job graph: when `false` no evaluation run, job, result row, outbox row, closing row or parity report is created. Reader `app/engine/job_graph.py:JobGraphSettings.evaluation_enabled`, read fresh at each use via `get_bool(…, default=True)`, so a missing row reads `true`. Seeded by config migration `063`. |
-| `projection.read_source` | string | `legacy` | Feature 369 — source of `EvaluateReadiness` and `GetWatchlistReadiness`: `legacy` or `projection`; any other value reads `legacy` (no WARN); `ListOpportunities` never reads it. Reader `app/handlers/servicer.py:AnalysisServicer._read_source`, read fresh at each use. Seeded by config migration `063`. Detail → this service's `docs/` folder (**`evaluation.md`**, written in Step 39). |
+| `projection.read_source` | string | `legacy` | Feature 369 — source of `EvaluateReadiness` and `GetWatchlistReadiness`: `legacy` or `projection`; any other value reads `legacy` (no WARN); `ListOpportunities` never reads it. Reader `app/handlers/servicer.py:AnalysisServicer._read_source`, read fresh at each use. Seeded by config migration `063`. Detail → this service's `docs/` folder (**`evaluation.md`**). |
 
 > **Feature-131 fan-out worst case:** the two caps govern disjoint pools (live-only non-held symbols
 > and live-attributed held symbols), so the compound ceiling on **newly-attributed** live rows is
@@ -363,6 +374,7 @@ uv run pytest -m real_pg   # only the real-PostgreSQL tests
 - Load-bearing log: INFO `fundsignal run summary`.
 - Pipeline job graph (feature 367): `loop tick ok` loop `pipeline_worker`, written by the claim loop at most once per 60 s (no `state` after a claim that returned jobs; `idle`, `disabled`; nothing while every slot is held). Instruments `analysis.pipeline.attempts{outcome succeeded|parked|blocked|retried|failed|dead|expired}`, `analysis.pipeline.lease_events{outcome lost_heartbeat|lost_self_fence|report_rejected|report_abandoned|handler_abandoned}`, `analysis.pipeline.db.duration{step, phase wait|total, outcome on total}`, gauges `analysis.pipeline.ready_depth{lane}` and `analysis.pipeline.oldest_ready_age{lane}` (absent when the snapshot is older than 45 s). What to watch → **`pipeline-jobs.md`**.
 - Symbol data stage (feature 368): instruments `analysis.data_stage.symbols{verdict covered|no_vendor_data|fetch_failed}`, `analysis.data_stage.fundamentals{state fresh|stale|unavailable}`, `analysis.data_stage.backfills{kind history|final, outcome}`, `analysis.data_stage.filings{outcome}`, `analysis.data_stage.snapshot_users{outcome ok|failed}`, `analysis.data_stage.holes_confirmed{kind short|long}`, `analysis.data_stage.fetch_deferred{reason rpc|symbol|budget}`, `analysis.data_stage.finality{result match|drift|adjusted|unavailable}` (no symbol, user or run label). INFO `data stage pass started`, `data stage run done`, `data stage job superseded`, `data stage disabled; session S pass p skipped`; WARN `data stage finality drift`, `data stage finality unavailable`, `data stage: long hole confirmed`, `data stage: final bar written but not stored`. What to watch → **`data-stage.md`**.
+- Strategy evaluation (feature 369): instruments `analysis.evaluation.strategies{outcome}`, `analysis.evaluation.symbols{outcome}`, `analysis.evaluation.indicator_calls{kind}`, `analysis.evaluation.formula_call.duration`, `analysis.evaluation.sector_unconfigured`, `analysis.evaluation.outbox{state}`, `analysis.evaluation.parity{aspect, result}`, `analysis.evaluation.run_drain`, gauge `analysis.pipeline.dead_tuple_ratio` (no identifier label). INFO `evaluation pass started`, `evaluation run done`, `evaluation job superseded`, `evaluation parity report`; WARN `evaluation skipped: data stage run not done`, `evaluation skipped: data stage run outside the window`, `evaluation run abandoned`, `evaluation run done with unevaluated symbols`, `evaluation run not closed`, `evaluation parity not written`, `evaluation parity mismatch`. What to watch → **`evaluation.md`**.
 - Load-bearing log (feature 366, FR-2a): INFO `opportunity live-only rotation shortfall: user=%s pool=%d per_compute=%d projected_computes=%d cycle_max_days=%d`, written only when `projected_computes > cycle_max_days` and only when a user's (projected computes, N, cycle days) changes. The projection is counted in computes, not days, because every compute advances the cursor.
 - Tracing: `init_telemetry` installs `GrpcAioInstrumentorServer` (extracts inbound W3C `traceparent`) and `GrpcAioInstrumentorClient` (injects it on outbound calls), so UI → analysis → marketdata/indicators/… is one trace; the client patch covers only `grpc.aio` channels created after `init_telemetry()` runs.
 

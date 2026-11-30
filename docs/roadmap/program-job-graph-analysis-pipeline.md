@@ -52,9 +52,9 @@ These are proposals for the feature designs to confirm or overturn.
 
 - **One queue, owned by analysis.** Marketdata and ingest stay plain RPC servers that an analysis
   job calls. This avoids writing queue semantics in both Go and Python.
-- **The evaluation job is per (user, symbol, bar).** It fetches bars once, computes built-in
-  indicators once and writes one isolated result row per strategy. That is about 1,000 jobs per
-  user per bar instead of up to 10,000.
+- **The evaluation job is per symbol and closed bar** (as built, feature 369). One job evaluates
+  every snapshotted user's active strategies for the symbol: it fetches bars once, computes
+  built-in indicators once and writes one isolated result row per (user, strategy).
 - **Every job carries a universe-run id.** A later ranking feature adds one barrier job that waits
   on a run's symbol jobs and stores a per-symbol rank (D-10).
 - **A dependency parks; it does not requeue.** A parent waits on a child and inherits a terminal
@@ -80,7 +80,7 @@ These are proposals for the feature designs to confirm or overturn.
 |---|---|---|---|
 | 1 | `pipeline-job-graph` | Job tables and worker runtime in analysis: keyed idempotent enqueue, lease with heartbeat and fencing, backoff by error class, park-and-wake dependencies, terminal verdicts, dead-letter, priority lanes (held first), queue telemetry, run id. Migrates no pipeline; its own retention prune is the first real job kind (feature 367). | Reuses the supervision helpers from 259; mutual exclusion is row locks with a lease token, not advisory locks (feature 367 design, R-1) |
 | 2 | `symbol-data-stage` | One run per closed NYSE session with up to four passes: the run snapshots the universe and enqueues one data job per symbol, which fetches the session bar and unconfirmed history through marketdata `BackfillBars` itself (no separate backfill job) and refreshes filings on a schedule. Each symbol gets one of three bar verdicts (`covered`, `no_vendor_data`, `fetch_failed`) and, when covered, the per-symbol bar record that triggers evaluation; a next-morning finality check re-fetches a sample of the session's bars (feature 368). | Reuses 364's interior-hole detection and 343's "No vendor data" state. Removes the reliance on the warm set and on manual backfills for strategy data |
-| 3 | `strategy-eval-projection` | Evaluation jobs write result rows keyed by user, strategy, symbol, bar and definition fingerprint. Transitions go to the outbox. Opportunity and readiness reads become pure reads of the projection. Runs in shadow beside the live loop with a parity report (D-12). | Reuses 327's fingerprint, which already covers referenced formula content |
+| 3 | `strategy-eval-projection` | Evaluation jobs write result rows keyed by user, strategy, symbol, bar and definition fingerprint. Transitions go to the outbox. The two readiness RPCs gain a projection source behind a switch that stays on `legacy`; `ListOpportunities` moves in feature 4. Runs in shadow beside the live loop with a parity report (D-12). | Reuses 327's fingerprint, which already covers referenced formula content |
 | 4 | `pipeline-cutover` | Alerts switch to the new path. The first bar seeds state without alerting. | Live loop; opportunity daily refresh, read kicks and compute state; 366's rotation cursor, cycle keys and read branches; 365's branch; readiness materializer and cache; the per-cycle and per-compute caps and their config keys; the fan-out sites 308 isolated |
 | 5 | `change-driven-reevaluation` | Strategy, formula, watchlist, position and signal changes enqueue targeted jobs; removals tombstone rows (D-3). The daily sweep stays as the correctness backstop. | Likely adds ledger events for watchlist and formula mutations |
 | 6 | `fundamentals-strategy-inputs` | Strategies reference fundamentals directly (D-9). Touches analysis, ingest, portfolio, indicators, the UI and config. | Fundamentals-signal loop, its tables and keys, the blend-universe special case, 309's direction rules |
