@@ -822,3 +822,23 @@ Tooling setup (steps 23–24): go1.27 ✓ (`GOWORK=off`) · golangci-lint ✓ v2
 - [x] Trading `NewWatcher` variadic trap (from the 2026-11-20 sdd-spec thread): both `main.go` calls pass the namespace literal; guards green.
 - [x] Compile-only Go RED (D-10) for trading: recorded as compile-only RED in the step's own terms; no P-06 rejection.
 - [ ] `services/xstockstrat-trading/CLAUDE.md` still lists `TRADING_MODE` in its env block. Target: Step 33.
+
+## Session 2026-11-30 — sdd-execute sequential, atomic unit Steps 25+26
+
+Tooling setup (steps 25–26): go1.27 ✓ (`GOWORK=off`) · golangci-lint ✓ v2.14.0 (`$HOME/go/bin`, built go1.27.0; host `/usr/local/bin` v2.5.0 bypassed via `PATH`)
+
+### Step 25 — service: portfolio `NewWatcher` drops `tradingMode`; unread `Config.TradingMode` removed [done]
+- Atomic unit 25+26. `config.go`: deleted the `Watcher.tradingMode` field, its assignment and `resolveTradingMode`; `NewWatcher(endpoint, namespace, applicationEnv string)` now returns `newWatcher(...)` directly; the doc comment names `applicationEnv` only; `commonv1` stays (`resolveEnvironment`). `Config.TradingMode` and its `getEnv("TRADING_MODE", "paper")` read are removed (orphaned by the signature change). `cmd/server/main.go:58` drops `cfg.TradingMode`. Per-position `commonv1.TradingMode` uses (handler, repository, service) untouched; deployment `TRADING_MODE` values unchanged (`paper`/`paper`/`live`). Config-key wiring gate: not applicable (no key touched).
+- TDD (AC-1): compile-only RED; no assertion-level RED because trading_mode is already omitted (D-10). RED (`.sdd-logs/v-1.log`, Step 25 applied, Step 26 not; block `exit=0` is the trailing grep's): `vet: internal/config/config_test.go:34:9: cfg.TradingMode undefined (type *Config has no field or method TradingMode)`. GREEN (`.sdd-logs/v-2.log`, `exit=0`): build + vet silent; the `tradingMode|TRADING_MODE|resolveTradingMode` grep over `config.go`/`main.go` printed nothing; deployment grep `docker-compose.yml:17`, `.do/app.dev.yaml:30`, `.do/app.yaml:30` unchanged.
+- Files modified: `services/xstockstrat-portfolio/internal/config/config.go`, `services/xstockstrat-portfolio/cmd/server/main.go`
+- Deviations: fence shape; verdict read from the log lines — see Deviation Log.
+
+### Step 26 — test: portfolio config tests drop the dead resolver and env assertions [done]
+- Atomic unit 25+26. `config_test.go`: deleted the two `cfg.TradingMode` assertions, `t.Setenv("TRADING_MODE", "live")` and `TestResolveTradingMode`; the scope comment above `TestResolveEnvironment` names `TestResolveEnvironment` / `APPLICATION_ENV` only (now two lines). `commonv1` import stays. C-13: no domain literal added.
+- TDD (AC-1): RED is the Step 25 compile failure above. GREEN (`.sdd-logs/v-3.log`, `exit=1` = the trailing grep's expected no-match): `0 issues.`, every package `ok` (incl. `internal/config` 66.2%), `total: (statements) 79.4%` (≥ 40%); the `TRADING_MODE|resolveTradingMode` grep over `internal/config` printed nothing.
+- Files modified: `services/xstockstrat-portfolio/internal/config/config_test.go`
+- Deviations: pinned linter via `PATH`; fence shape — see Deviation Log.
+
+### Open Threads
+- [x] Compile-only Go RED (D-10) for portfolio: recorded as compile-only RED in the step's own terms; no P-06 rejection.
+- [ ] `services/xstockstrat-portfolio/CLAUDE.md:148` still names `TRADING_MODE` in its env comment, though portfolio no longer reads it. Target: Step 33.

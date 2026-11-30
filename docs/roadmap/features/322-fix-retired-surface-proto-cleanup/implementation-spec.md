@@ -1157,7 +1157,7 @@ Unit Verification = Steps 23 + 24 commands together.
 
 ### Step 25 — service: portfolio `NewWatcher` drops `tradingMode`; unread `Config.TradingMode` removed
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-portfolio`
 **Files**:
 - `services/xstockstrat-portfolio/internal/config/config.go` — modify
@@ -1197,7 +1197,7 @@ grep -n "TRADING_MODE" ../../docker-compose.yml ../../.do/app.dev.yaml ../../.do
 
 ### Step 26 — test: portfolio config tests drop the dead resolver and env assertions
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-portfolio`
 **Files**:
 - `services/xstockstrat-portfolio/internal/config/config_test.go` — modify
@@ -1657,5 +1657,11 @@ _Populated by /sdd-execute as implementation proceeds._
 ### Deviation: Steps 23+24 — trading `NewWatcher` drops the `tradingMode` parameter / trading config tests drop the dead resolver
 **Spec said**: Step 23 Verification runs `go build`/`go vet ./...` then a chain of greps and two exit-code guards (`! grep … NewWatcher(…TradingMode`, `test "$(grep -cE …)" = 2`); Step 24 Verification runs `golangci-lint`, `go test` with coverage, then three greps; `**TDD**` records a compile-only RED.
 **Actual**: both blocks ran unchanged as two separate runs (the second block's relative `cd` cannot follow the first's); each fence's closing `)` went on its own line because its last line ends in a `#` comment. Step 24's block ran with `$HOME/go/bin` prepended to `PATH` so `golangci-lint` resolves to the pinned v2.14.0 (built go1.27.0), not the host's v2.5.0. Each block's `exit=` is its trailing grep's, so the verdict was read from the log lines; the mid-block guards print nothing, so their status was re-checked with `echo rc` (`guard1 rc=0`, `guard2 rc=0`, `guard3 rc=0`). The RED is compile-only (D-10): with Step 23 applied and Step 24 not, `go vet` failed to compile both test packages; `go vet` stops at the first error in `internal/config`, so the log names `cfg.TradingMode undefined` rather than `undefined: resolveTradingMode`.
+**Reason**: the shape of the fences; host `golangci-lint` is the wrong version; no assertion-level RED exists because the Go watch request already omits `trading_mode`.
+**Disposition**: CI-equivalent fallback (pinned linter); compile-only RED accepted as recorded in the step's `**TDD**` line; verdict read from the log lines; no spec change.
+
+### Deviation: Steps 25+26 — portfolio `NewWatcher` drops `tradingMode`; unread `Config.TradingMode` removed / portfolio config tests drop the dead resolver and env assertions
+**Spec said**: Step 25 Verification runs `go build`/`go vet ./...` then two greps; Step 26 Verification runs `golangci-lint`, then `go test` with coverage, then a `grep -rn` expecting no match; `**TDD**` records a compile-only RED.
+**Actual**: both blocks ran unchanged as two separate runs (the second block's relative `cd` cannot follow the first's); each fence's closing `)` went on its own line because its last line ends in a `#` comment. Step 26's block ran with `$HOME/go/bin` prepended to `PATH` so `golangci-lint` resolves to the pinned v2.14.0 (built go1.27.0), not the host's v2.5.0. Each block's `exit=` is its trailing grep's (Step 26's `exit=1` is the expected no-match), so the verdict was read from the log lines. The RED is compile-only (D-10): with Step 25 applied and Step 26 not, `go vet` failed with `config_test.go:34:9: cfg.TradingMode undefined`; vet stops at the first error, so `resolveTradingMode` is not named. The reworded `:193-195` comment went from three lines to two (CLAUDE.md behaviour 5 cap).
 **Reason**: the shape of the fences; host `golangci-lint` is the wrong version; no assertion-level RED exists because the Go watch request already omits `trading_mode`.
 **Disposition**: CI-equivalent fallback (pinned linter); compile-only RED accepted as recorded in the step's `**TDD**` line; verdict read from the log lines; no spec change.
