@@ -48,7 +48,7 @@ Feature: fix-edgar-historical-fundamentals (bug fix)
   Scenario: a collided row stored before the fix is replaced by the re-derive
     Given a row stored before the fix for "ORCL" labelled "Q1-2026" with filed_date 2025-09-10, period_end 2026-09-07 and shareholders' equity 66772000000
     When the fix is deployed and the fundamentals backfill re-derives "ORCL"
-    Then every stored "ORCL" row carries derivation version 3
+    Then every stored "ORCL" row carries derivation version 4
     And no stored "ORCL" row has a period_end later than its filed_date
     And no stored "ORCL" row has period_end 2026-09-07
     And the stored row labelled "Q1-2026" has period_end 2025-08-31, filed_date 2025-09-10 and shareholders' equity 24154000000
@@ -69,7 +69,7 @@ Feature: fix-edgar-historical-fundamentals (bug fix)
     And the lane's fundamentals.history.backfill.period_types reads "both"
     When the operator runs the documented audit
     Then the audit passes only if the count of rows with period_end later than filed_date is 0
-    And only if every row below derivation version 3 belongs to a symbol the repair reported failed
+    And only if every row below derivation version 4 belongs to a symbol the repair reported failed
     And only if no two rows of one symbol and period type share a period_end
     And only if the audit plans no delete and no insert for every symbol the repair did not report failed
     And the audit reports, per price-join column, how many rows went from a value to null between the pre-repair and post-repair rows
@@ -80,7 +80,7 @@ Feature: fix-edgar-historical-fundamentals (bug fix)
     When the fundamentals backfill runs for "ORCL" with the range 2016-01-01..2026-06-30
     Then the stored quarterly row with period_end 2025-08-31 has filed_date 2025-09-10
     And the stored quarterly row with period_end 2026-08-31 has filed_date 2026-09-11
-    Given every stored "ORCL" row carries derivation version 3 and none has a period_end before 2020-01-01
+    Given every stored "ORCL" row carries derivation version 4 and none has a period_end before 2020-01-01
     When the fundamentals backfill runs for "ORCL" with the range 2026-01-01..2026-06-30
     Then no "ORCL" row with a period_end before 2026-01-01 or after 2026-06-30 is added, changed or removed
 

@@ -354,3 +354,10 @@ Still open:
 - Green (`.sdd-logs/v-4.log`, `exit=0`): `const DerivationVersion = 4` at :834; `4: "43cc4c85…"` at :20; v3 hash count `2`; guard at :460; `go test ./internal/edgar/` ok; `-race` suite `total: (statements) 87.6%`; golangci-lint `0 issues.`. Config-key wiring gate: N/A (no config key).
 - Files modified: `services/xstockstrat-marketdata/internal/edgar/edgar_client.go`, `services/xstockstrat-marketdata/internal/edgar/derivation_version_test.go`
 - Deviations: none beyond the unit's two Deviation Log entries
+
+### Step 4 — docs: feature 348 durable suite, derivation version 3 → 4 (C-16 CHANGE) [done]
+- Changed `derivation version 3` → `derivation version 4` on `fix-edgar-historical-fundamentals.feature:51` (348 `@AC-5`), `:72` (`@AC-7`) and `:83` (`@AC-8`), per the 2026-11-30 operator decision; `:79`'s pre-fix "version 2" and all tags untouched. TDD: N/A (docs). Config-key wiring gate: N/A (no config key).
+- Verification (`.sdd-logs/v-1.log`, `exit=0`): `grep -c` → `0`; `grep -n` → lines 51, 72, 83; `1 file changed, 3 insertions(+), 3 deletions(-)`. The block's closing `)` sits on its own line because the fence's last line ends in a comment (as in Step 1).
+- Closes the "348 literals → Step 4" open thread.
+- Files modified: `services/xstockstrat-marketdata/acceptance/fix-edgar-historical-fundamentals.feature`
+- Deviations: none

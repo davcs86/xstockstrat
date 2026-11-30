@@ -569,7 +569,7 @@ GOWORK=off golangci-lint run --modules-download-mode=mod
 
 ### Step 4 — docs: feature 348 durable suite, derivation version 3 → 4 (C-16 CHANGE)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/acceptance/fix-edgar-historical-fundamentals.feature` — modify
