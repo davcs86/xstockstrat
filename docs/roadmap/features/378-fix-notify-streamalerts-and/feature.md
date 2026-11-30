@@ -18,6 +18,7 @@
 | 2026-11-30 | `spec-ready` → `design-approved` | /sdd-design | Design debated (2 rounds, full) and approved; recon.md + debate.md + design.md written (auto-approved under the operator's standing design-gate authorization) |
 | 2026-11-30 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 6 steps |
 | 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute | → in-progress (sdd-batch-execute setup) |
+| 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute | All 6 steps done (sequential, sdd-batch-execute) |
 
 ---
 

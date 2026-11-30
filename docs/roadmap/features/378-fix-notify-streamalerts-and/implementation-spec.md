@@ -455,7 +455,7 @@ grep -n "from '../fixtures'\|from './fixtures'\|helpers/auth" src/lib/__tests__/
 
 ### Step 6 — docs: notify CLAUDE.md, NOTIFY-5/NOTIFY-7, and the root PLAT-11 landmine list
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify` docs; root `docs/context-constitution.md`
 **Files**:
 - `services/xstockstrat-notify/CLAUDE.md` — modify

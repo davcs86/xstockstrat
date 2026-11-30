@@ -168,3 +168,14 @@ Tooling setup (step 5): node ✓ v24 (/opt/node24/bin) · pnpm ✓ 9.15.9 · xst
 - TDD: red N/A — no behavior change; characterization test added (step `**TDD**: N/A`, AC-1 consumer half). Green: vitest `Tests  10 passed (10)` (9 existing + 1 new), `next lint` warnings only (none in the changed file), `tsc --noEmit` clean, and the C-12 fixtures grep found no matches (as expected).
 - Files modified: `services/xstockstrat-ui/src/lib/__tests__/traderBff.test.ts`
 - Deviations: none
+
+## Session 2026-11-30 — sdd-execute sequential (step 6)
+
+Tooling setup (step 6): none needed (docs step; Verification is grep only) · node ✓ (for `check-config-wiring.mjs --final`)
+
+### Step 6 — docs: notify CLAUDE.md, NOTIFY-5/NOTIFY-7, and the root PLAT-11 landmine list [done]
+- Notify `CLAUDE.md:32-33` now name `StreamAlerts`/`AcknowledgeAlert` as header-only and describe header-caller-or-untargeted matching (O-5). NOTIFY-5's Rule/Why/Evidence cover both RPCs, the NOTIFY-18-form stream reject, the visibility-predicate UPDATE with code 5, and the broadcast last-writer-wins `acknowledged_by` accepted residual (O-4/D-4; closes the docs-step Open Thread). NOTIFY-7 lists all four header-only RPCs. Root PLAT-11 no longer lists notify `StreamAlerts/Acknowledge` as a live body-`user_id` reader.
+- TDD: N/A (docs). Verification (`.sdd-logs/v-1.log`): hits at CLAUDE.md `32:` and `33:`, NOTIFY-5 count `2`, `17:` last-writer-wins, PLAT-11 count `0`; `exit=1` is the last `grep -c` returning status 1 on its expected count of 0, so all five expectations hold.
+- `node scripts/check-config-wiring.mjs --final` → `exit=0` (two pre-existing `REPORTED:` readers-disagree findings in analysis/trading, unrelated to this feature, which declares no config key). Status → `code-completed`.
+- Files modified: `services/xstockstrat-notify/CLAUDE.md`, `services/xstockstrat-notify/docs/context-constitution.md`, `docs/context-constitution.md`
+- Deviations: none
