@@ -475,7 +475,7 @@ cd services/xstockstrat-analysis && PYTHONPATH=../../packages/proto/gen/python u
 
 ### Step 3 — test: stored-only reads in marketdata
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/marketdata_service_test.go` — modify
@@ -527,7 +527,7 @@ threshold applies to it; the tests above are the verification.
 
 ### Step 4 — service: `GetBars` and `GetSectorAsOf` honour `stored_only`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/marketdata_service.go` — modify

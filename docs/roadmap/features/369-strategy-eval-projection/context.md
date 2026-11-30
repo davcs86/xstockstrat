@@ -409,3 +409,15 @@ _(Time from the system clock; the earlier entries of this date carry later label
 - Baseline regen reproduced the committed stubs (clean diff) before the edit; after it, `buf-gen.sh` (docker image) changed exactly the eight listed files; the service stubs stayed byte-identical. marketdata/trading/portfolio `go build` + `go vet` ok; analysis descriptor check ok. TDD: N/A (proto-gen).
 - Files modified: the eight `packages/proto/gen/**/marketdata/v1/*` stubs listed in the step
 - Deviations: none
+
+### Step 3 — test: stored-only reads in marketdata [done] (unit 3+4)
+- `TestGetBarsStoredOnlySkipsWarmAndLiveFetch` (source guard on `funcBody` of `GetBars`, brace-depth scan of the `if !req.GetStoredOnly() {` block) and `TestGetSectorAsOf_StoredOnlyRecordsNoDemand` (flag set → stored sector, empty demand; unset → `AAPL` recorded; no store → `FailedPrecondition`).
+- TDD (AC-44, AC-45) red: `GetBars must read req.GetStoredOnly()` and `stored-only lookup recorded demand: [AAPL]` → green: both PASS; `TestGetBarsMarksSymbolWarm` still PASS.
+- Files modified: `services/xstockstrat-marketdata/internal/service/marketdata_service_test.go`, `services/xstockstrat-marketdata/internal/service/classification_service_test.go`
+- Deviations: none
+
+### Step 4 — service: `GetBars` and `GetSectorAsOf` honour `stored_only` [done] (unit 3+4)
+- `GetBars`: `var snap *assetSet` + `if !req.GetStoredOnly() { snap = s.markWarmIfServable(req.Symbol) }`; live-fetch block opened by `if pageToken == "" && !req.GetStoredOnly() {`. `GetSectorAsOf`: `markClassDemand` guarded by `!req.GetStoredOnly()`.
+- Verification: the `-run` gate ok; `go test ./... -race` ok, coverage total 87.5% (≥ 40%); `golangci-lint` 0 issues; one `type fakeClassStore`; build + vet + service/handler tests ok.
+- Files modified: `services/xstockstrat-marketdata/internal/service/marketdata_service.go`, `services/xstockstrat-marketdata/internal/service/classification_service.go`
+- Deviations: none
