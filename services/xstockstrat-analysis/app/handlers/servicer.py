@@ -6009,6 +6009,7 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
                     marketdata_pb2.BatchGetBarsRequest(
                         symbols=unique_symbols,
                         timeframe="1d",
+                        timeframe_enum=common_pb2.Timeframe.TIMEFRAME_1DAY,
                         start=range_msg.start,
                         end=range_msg.end,
                         max_bars_per_symbol=_READINESS_LOOKBACK_DAYS,

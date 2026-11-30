@@ -630,3 +630,17 @@ Tooling setup (step 7): go1.27 ✓ (`GOWORK=off`) · golangci-lint ✓ v2.14.0 (
 
 ### Open Threads
 - [x] Step 7 commit of the `TimeframeEnum` assertion (from Step 6's thread). Portfolio golangci-lint is green again; the SA1019 lint-red window stays open for trading until Step 13.
+
+## Session 2026-11-30 — sdd-execute sequential, Step 8
+
+Tooling setup (step 8): uv ✓ · Python 3.13 ✓ · `uv sync --extra dev` ⬇ (service `.venv`, pytest 9.0.3) · ruff ✓ 0.16.9 (host; not in the venv)
+
+### Step 8 — service: analysis `_compute_opportunities` sends both timeframe fields [done]
+- The `_compute_opportunities` `BatchGetBarsRequest` now sends `timeframe_enum=common_pb2.Timeframe.TIMEFRAME_1DAY` alongside `timeframe="1d"` (D-1, R-1); `metadata=propagation_meta` is unchanged, and the six `ComputeIndicatorRequest(timeframe=…)` writes are untouched (D-2, R-8). No scoring or look-ahead change.
+- TDD (AC-3): I wrote Step 9's assertion ahead and reverted it before this commit. RED: `test_compute_fanout_uses_batch_and_background_sem_not_interactive` failed at `test_analysis_servicer.py:5730` with `assert 0 == 4` (request had `timeframe: "1d"` and no `timeframe_enum`). GREEN: `1 passed, 409 deselected`; ruff `All checks passed!` / `183 files already formatted`; grep hits `servicer.py:1549` and the new `:6012`. Step 9 commits that assertion.
+- Files modified: `services/xstockstrat-analysis/app/handlers/servicer.py`
+- Deviations: RED/GREEN came from Step 9's assertion, written ahead and reverted; the Verification's `exit=` comes from the trailing grep, so the verdict was read from the pytest lines; venv `PATH` prefix — see Deviation Log.
+
+### Open Threads
+- [ ] Step 9: commit the `req.timeframe` / `req.timeframe_enum` assertions. They no longer go red after Step 8, so cite Step 8's RED above. Target: Step 9.
+

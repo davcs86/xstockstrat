@@ -473,7 +473,7 @@ New logic is in the excluded `service` package — no coverage threshold applies
 
 ### Step 8 — service: analysis `_compute_opportunities` sends both timeframe fields
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/handlers/servicer.py` — modify
@@ -1587,3 +1587,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: Step 6 is already on the branch, so the enum condition cannot fail now; its behavioural RED is Step 6's recorded RED (context.md, Step 6). The RED captured in this step is the lint half: with the new condition and no directive, `golangci-lint` failed with `SA1019: (…BatchGetBarsRequest).Timeframe is deprecated` at `offline_valuation_test.go:358:28` (`1 issues`), so the D-6 directive went on that line. The Verification was invoked with `$HOME/go/bin` prepended to `PATH` so `golangci-lint` resolves to the pinned v2.14.0 (built with go1.27.0) rather than the host's v2.5.0.
 **Reason**: Step 6 landed first (Deviation: Step 6); host `golangci-lint` is the wrong version.
 **Disposition**: CI-equivalent fallback (pinned linter); behavioural RED cited from Step 6.
+
+### Deviation: Step 8 — service: analysis `_compute_opportunities` sends both timeframe fields
+**Spec said**: `**TDD**: red-green required`; Verification runs `ruff check`, `ruff format --check` and `pytest -k "test_compute_fanout_uses_batch_and_background_sem_not_interactive"`, then a `grep` for `timeframe_enum=common_pb2.Timeframe.TIMEFRAME_1DAY` in `servicer.py`.
+**Actual**: the RED/GREEN assertion is Step 9's (`assert req.timeframe == "1d"` / `assert req.timeframe_enum == common_pb2.Timeframe.TIMEFRAME_1DAY` after the `req.symbols` check). It was written in the working tree before Step 9, failed on the pre-change tree (`assert 0 == 4`; the request printed `timeframe: "1d"` and no `timeframe_enum`), passed after the change, and was reverted before the commit so that Step 9 commits it; a re-run on the committed tree passed. The Verification's exit status comes from the trailing `grep`, so the verdict was read from the `pytest` lines. The Verification was run with the service's `uv sync --extra dev` `.venv/bin` prepended to `PATH` (that venv has no `ruff`, so `ruff` resolved to the host's 0.16.9); the fence's closing `)` was put on its own line because the last fence line ends in a `#` comment.
+**Reason**: Step 8's Files hold no test file (F-08), and once this commit lands the enum assertion can no longer go red for Step 9.
+**Disposition**: Step 9 owns the committed assertion. Its RED is the one recorded for this step (context.md).
