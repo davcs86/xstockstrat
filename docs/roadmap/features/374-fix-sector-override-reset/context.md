@@ -60,3 +60,40 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 
 - [ ] Release note for owners of live strategies with overrides (leftover cooldown blocks; review positions opened on wrong-param alerts) — integration PR body + `docs/sector-overrides.md` (docs step).
 - [ ] 369 merges `main-dev` forward after 374 lands (merge-order D-9).
+
+## Session 2026-11-30T10:20Z — sdd-review impl-spec (advisory)
+
+- Run inline (fork; no `spec-reviewer`/`feature-overlap` subagents) against `.claude/skills/sdd-review/reference/impl-spec-criteria.md`; tree feature/fix-sector-override-reset@f7355cd2.
+- Result: 0 failures, 0 warnings (advisory — did not block). Every cited symbol resolves (`_cache_svc`, `_real_bars`, `_materialized_svc`, `_wl`, `_ctx`, `_HEADERS`, `_row`/`_META`, `_eval_pair`); Steps 1+2 `**Lands with**` symmetric and justified by the `:225` assertion (§C); Step 2 states `--cov-fail-under=40` and the ruff gate.
+- Unresolved ✗ / ⚠ carried into execution: none.
+- Overlap findings: none — `origin/feature/strategy-eval-projection` changes none of `app/services/sector_params.py`, `tests/test_sector_params.py`, `docs/sector-overrides.md`; merge-order D-9 row already present.
+
+## Session 2026-11-30T10:30Z — sdd-execute (sequential)
+
+- Mode entry: operator "follow the pipeline until gets fixed" (2026-11-30) = mode-entry + up-front confirmation; checkpoints = blockers + feature end only. Tree: feature/fix-sector-override-reset@f7355cd2, worktree-isolated (369 runs in the main checkout).
+- Tooling: uv ✓ (`uv sync --extra dev`), ruff ✓ (uv), pnpm ✓ 9.15.9 (pre-commit hooks). No DB.
+
+### Steps 1+2 — `apply_sector` returns a resolved copy; regression tests at each scenario's layer [done]
+- Step 2's tests written first in `tests/test_sector_params.py` (`:225` rewritten; new section "Current-sector evaluation (feature 374)"), then `del out.sector_param_overrides[:]` and the two-line constraint docstring in `app/services/sector_params.py` `apply_sector`.
+- RED (before Step 1): `5 failed, 25 passed` — `test_ac14_override_reaches_fundamentals_formula_params` (`assert not True`, has_overrides), `test_apply_sector_returns_resolved_copy_without_overrides` (`assert not True`), `test_ac1_evaluate_after_apply_sector_uses_sector_value` (`{14.0} == {10.0}`), `test_ac1_live_loop_uses_current_sector_override` (`{14.0} == {10.0}`), `test_ac6_live_and_backtest_use_same_sector_params` (`{14.0} == {10.0}`). No import errors.
+- Guards/characterization passed before and after, as predicted: `@AC-2`, `@AC-3`, `@AC-7` (fail-safe guards); `@AC-4`, `@AC-5` — red N/A, characterization (D-8, FR-2).
+- GREEN: `tests/test_sector_params.py` 30 passed; full suite `2426 passed`, coverage 92.87% (≥ 40); `ruff check .` and `ruff format --check .` clean.
+- Files modified: `services/xstockstrat-analysis/app/services/sector_params.py`, `services/xstockstrat-analysis/tests/test_sector_params.py`
+- Deviations: none
+
+### Step 3 — docs: record the resolved-copy contract and upgrade effects [done]
+- `services/xstockstrat-analysis/docs/sector-overrides.md`: one sentence on the resolved copy (O-10) and the feature-374 upgrade note (leftover cooldown blocks, orphaned exit alerts). Verification greps match (`:18`, `:23`); `scripts/check-context-map.py` OK. TDD: N/A (docs).
+- Files modified: `services/xstockstrat-analysis/docs/sector-overrides.md`
+- Deviations: none
+
+### Feature end
+- `node scripts/check-config-wiring.mjs --final` → exit 0 (prints the two pre-existing `readers-disagree` REPORTED lines: `fundsignal_loop.py` `marketdata/fundamentals.provider`, `trading.go` `platform/trading_state` — not this feature).
+- C-16: `@AC-1`…`@AC-7` promoted with `@feature-374` to `services/xstockstrat-analysis/acceptance/fix-sector-override-reset.feature` (dedup: no existing scenario carries `@feature-374`; `@feature-217 @AC-14` PRESERVED unreworded).
+- Defect reports: this feature's own report stays `triaged` → `feature:374-fix-sector-override-reset` (Track C needs no further stamp; `/sdd-archiver` derives resolution at launch). No other report is resolved by it; the `GetIndicatorSeries` report stays `open`.
+- Open threads: [x] release note → integration PR body + `docs/sector-overrides.md`; [ ] 369 merges `main-dev` forward after 374 lands (merge-order D-9).
+
+## Session 2026-11-30T10:45Z — sdd-execute
+**Steps this session**: 1, 2, 3
+**Progress**: 3 done / 3 total
+**Stopped at**: all complete
+**Next**: integration PR → main-dev

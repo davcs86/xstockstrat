@@ -1,6 +1,6 @@
 # Implementation Spec: fix-sector-override-reset
 
-**Status**: `pending`
+**Status**: `complete`
 **Created**: 2026-11-30
 **Feature**: `docs/roadmap/features/374-fix-sector-override-reset/feature.md`
 **Total Steps**: 3
@@ -66,7 +66,7 @@ no Notify code change.
 
 ### Step 1 — service: `apply_sector` returns a copy with no overrides
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/services/sector_params.py` — modify
@@ -127,7 +127,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_sector_params.py -q
 
 ### Step 2 — test: regression tests at each scenario's layer
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_sector_params.py` — modify
@@ -265,7 +265,7 @@ error.
 
 ### Step 3 — docs: record the resolved-copy contract and upgrade effects
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `services/xstockstrat-analysis/docs/`
 **Files**:
 - `services/xstockstrat-analysis/docs/sector-overrides.md` — modify
