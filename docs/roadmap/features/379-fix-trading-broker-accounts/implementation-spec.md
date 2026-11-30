@@ -5,7 +5,8 @@
 **Feature**: `docs/roadmap/features/379-fix-trading-broker-accounts/feature.md`
 **Total Steps**: 6
 **Feature Branch**: `feature/fix-trading-broker-accounts`
-**Tree**: `feature/fix-trading-broker-accounts@b5b8188ab` (contains `origin/main-dev@c1d66ca3b`)
+**Tree**: `feature/fix-trading-broker-accounts@1e6b81f7f` (contains `origin/main-dev@c1d66ca3b`). The
+`trading.go` line hints were re-read on this tree on 2026-11-30 and still match.
 
 ---
 
@@ -59,8 +60,13 @@ changes, so no UI or agent step exists.
 
 - Step 1 must be `done` before the integration PR that ships Step 4 merges to `main-dev`. This is the
   D-4 precondition gate: migration 013 reaches DO staging on that merge, and it reaches production on
-  the `/promote` merge. Step 1 also blocks Step 4 in execution order, because rollback of 013 is
-  possible only from the captured ids (design § Open Risks "Rollback").
+  the `/promote` merge. Rollback of 013 is possible only from the captured ids (design § Open Risks
+  "Rollback").
+  - The gate is the **merge**, not the commit (design D-4: "before the merge that ships 013"). Steps
+    2–6 may be authored and committed while Step 1 is only partly captured. Committing 013 to the
+    feature branch applies it to no environment.
+  - If an environment is unreachable from the executor, Step 1 records `not captured — <reason>` and
+    execution continues. The named merge stays blocked until an operator fills that line.
 - Step 3 [test] covers Step 2 [service] (C-08). The two are **not** an atomic unit, because no
   `step-constraints.md` §C trigger applies:
   - Step 2 changes no signature, constructor or return shape (`pollFills(ctx)` is unchanged) and adds
@@ -76,7 +82,10 @@ changes, so no UI or agent step exists.
 - Step 6 [docs] describes the behavior of Steps 2 and 4, so it comes after both.
 - Shared file with in-flight feature `322-fix-retired-surface-proto-cleanup`:
   `internal/service/trading.go`. The functions touched are disjoint (`SnapshotOfflinePositions`,
-  config readers), so only a textual rebase is needed (context.md, sdd-review overlap findings).
+  config readers), so only a textual rebase is needed (context.md, sdd-review overlap findings). 322
+  also edits `trading_offline_test.go` and, in its Step 33, `services/xstockstrat-trading/CLAUDE.md`
+  (`:13`, `:21`, `:298`). Those lines are disjoint from this feature's Step 6 targets (`:46-49`,
+  `:86`). Re-check both overlaps at execute time, because 322 is still in flight.
 - No other feature claims trading migration `013`. This was checked with
   `git log --remotes -- 'services/xstockstrat-trading/migrations/013*'`, which returned nothing, and
   with a `grep` of `docs/roadmap/features/`, which found only this feature.
@@ -241,6 +250,13 @@ b. Add one unexported method immediately after `pollFills`, before the `const (`
    The shape is advisory, but the behavior is binding:
    - A 1-entry pool whose orders are all pooled reads neither `cfgW` nor `accountRepo`.
    - A 0-entry or 2-or-more-entry pool reads neither.
+
+   The `defer cancel()` sits inside the loop, but it runs at most once because of the `lookupCtx ==
+   nil` gate. The service's `.golangci.yml` enables `govet`, `errcheck`, `staticcheck`, `ineffassign`,
+   `unused` and `sloglint`, and not `gocritic`, so `deferInLoop` is not checked. If the Step 2 lint run
+   flags it anyway, hoist the context creation. First collect the distinct unpooled ids, then return
+   `nil` if there are none, else create one context, `defer cancel()`, and look each id up. The lazy
+   behavior above stays binding.
 
 c. In `pollFills`, insert `lookups := s.fallbackLookups(ctx, brokerMap, candidates)` right after
    `s.mu.Unlock()` (`:1878`).
@@ -483,9 +499,10 @@ cd services/xstockstrat-trading && GOWORK=off golangci-lint run --modules-downlo
 grep -rn "type fallbackLookupRepo" --include="*_test.go" services/xstockstrat-trading | wc -l   # expect 1 (C-13: single declaration site)
 ```
 - The first command must show every listed test `PASS`, and the guard comments must be present.
-- The total must be at least 40%. The new logic lives in `internal/service`, which is excluded from
-  `COVERPKGS` (CI measurement), so no threshold applies to it. The command still has to pass for the
-  service.
+- The second command is a CI-parity run (`.github/workflows/ci.yml:377-378`, threshold 40 at `:334`).
+  Its total must be at least 40%, but it does **not** measure this step. `internal/service` is excluded
+  from `COVERPKGS`, so no coverage threshold applies to the new code. The behavioral proof is the first
+  command's named `-run` list, which must cover every case in Instructions 2–7.
 - Lint must be clean.
 
 ---
@@ -655,8 +672,10 @@ test "$(grep -c '^BEGIN;' scripts/migration-assertions/trading-013.sql)" = "$(gr
 grep -c "trading 013: AC-1\|trading 013: AC-4" scripts/migration-assertions/trading-013.sql   # expect >= 2
 grep -n 'glob.glob(os.path.join(ASSERTIONS, "\*.sql"))' scripts/migration-rerun.py
 ```
-The CI job `Migration rerun (idempotent replay)` must pass on the integration PR. Record its run
-link in `context.md` at integration.
+These checks are structural only. AC-1 and AC-4 are **not** proven locally, and no coverage
+threshold applies to a SQL assertion. The live proof is the CI job `Migration rerun (idempotent
+replay)`, which must pass on the integration PR. Record its run link in `context.md` at integration
+and close the matching Open Thread there. Until then, AC-1 and AC-4 count as unverified.
 
 ---
 
