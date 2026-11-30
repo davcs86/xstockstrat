@@ -1460,7 +1460,7 @@ grep -n "GetCurrentSector\|GetFundamentals(\|BatchGet\|GetLatest" app/jobs/evalu
 
 ### Step 19 — test: the evaluation of one strategy and the state fold
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify
@@ -1552,7 +1552,7 @@ grep -n "def eval_strategy_row" tests/conftest.py   # C-13: one home
 
 ### Step 20 — service: `evaluate_strategy`, the formula reads, the fingerprints and `fold_state`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation_strategy.py` — create

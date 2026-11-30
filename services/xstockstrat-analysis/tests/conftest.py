@@ -849,6 +849,31 @@ def eval_indicators_stub(*, formulas=None, compute=None, execute=None, errors=No
     return stub
 
 
+def eval_strategy_row(strategy_id, user_id, *, components, entry_rule, exit_rule=None, **fields):
+    """Feature 369: an ``analysis.strategies`` row as the repository returns it
+    (``definition_json`` a dict); ``entry_rule``/``exit_rule`` are dicts or JSON strings and any
+    extra ``fields`` go into the definition."""
+
+    def _rule(rule):
+        if rule is None or isinstance(rule, str):
+            return rule
+        return json.dumps(rule)
+
+    definition = {"components": list(components), "entry_rule": _rule(entry_rule)}
+    if exit_rule is not None:
+        definition["exit_rule"] = _rule(exit_rule)
+    definition.update(fields)
+    return {
+        "user_id": user_id,
+        "strategy_id": strategy_id,
+        "display_name": strategy_id,
+        "active": True,
+        "live_enabled": False,
+        "created_at": datetime(2026, 1, 1, tzinfo=UTC),
+        "definition_json": definition,
+    }
+
+
 async def shift_pipeline_job(pool, job_id, **columns_to_seconds):
     """Rewrite time columns to ``now()`` plus the given seconds (negative = past); never sleeps."""
     sets = ", ".join(
