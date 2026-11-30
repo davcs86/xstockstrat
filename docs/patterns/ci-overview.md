@@ -22,7 +22,7 @@ be queued or in progress when the promotion PR is merged (PR #1448).
 | `scripts-python` | `scripts/`: `uv lock --check`, `ruff check` + `ruff format --check` over every Python script, installs postgresql for the `real_pg` tests, and `pytest scripts/tests` (on the `scripts` filter, `ci`). Pattern → `docs/patterns/script-tooling.md` | — |
 | `python-test` (×4) | `pytest --cov` | 40% (indicators: 50%) |
 | `node-lint` (×7) | `pnpm run lint` (all Node + Next.js services) | — |
-| `node-test` (×4) | `pnpm run test:coverage` (Node.js services only) | 40% declared, not enforced (no `--check-coverage`; follow-up defect) |
+| `node-test` (×4) | `pnpm run test:coverage` (Node.js services only); a guard step fails the job if a leaf's `test:coverage` stops passing `--check-coverage` to c8 | 40% lines, enforced by `c8 --check-coverage --lines 40` in each leaf's `test:coverage` |
 | `ledger-db-test` | Applies all migrations to TimescaleDB, runs ledger `pnpm run test:db` (trigger-stub resolve, replay recovery, resolve bound) | — |
 | `portfolio-db-test` | Applies all migrations to TimescaleDB, runs portfolio Go real-Postgres tests (build tag `dbtest`): `go test -tags dbtest -race ./internal/repository/...` (signal-expiry add path, prune tick, backfill); gated into `ci-gate` | — |
 | `marketdata-db-test` | Applies all migrations to TimescaleDB, runs marketdata Go real-Postgres tests (build tag `dbtest`): `go test -tags dbtest -race ./internal/repository/...` (historical-fundamentals transactional replace: pinned deletes, plain inserts, rollback, the audit counts); gated into `ci-gate` | — |
@@ -88,4 +88,4 @@ rolls back on its own if the release is not healthy. Setup and operation → hom
 
 - Go: excludes `cmd/`, `handler/`, `repository/`, `telemetry/`, `service/` packages from threshold.
 - Python ingest: pre-existing shortfall in infrastructure files (`http_server.py`, `main.py`, `telemetry.py`) offset by handler coverage.
-- Node.js leaves (config, ledger, identity, notify): tests run compiled (`tsc && c8 … node --test dist/__tests__/*.test.js`), and the c8 table has a non-zero row per impl module. `--lines 40` is unenforced without `--check-coverage`; verify with `pnpm exec c8 check-coverage --lines 40` after `test:coverage` (follow-up defect `docs/reports/2026-10-28-node-leaf-c8-check-coverage-unenforced-defect.md`).
+- Node.js leaves (config, ledger, identity, notify): tests run compiled (`tsc && c8 … node --test dist/__tests__/*.test.js`), and the c8 table has a non-zero row per impl module. `test:coverage` passes `--check-coverage --lines 40`, so a leaf below 40% lines fails locally and in `node-test`. c8 counts loaded files only, and an empty coverage map still passes, so check for non-zero impl rows when changing the harness.
