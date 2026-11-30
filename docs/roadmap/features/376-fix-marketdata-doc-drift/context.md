@@ -323,3 +323,24 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
   "floor_breaches": []
 }
 ```
+
+## Session 2026-11-30 — sdd-design
+
+- Phase 0 Recon: recon.md (written earlier this batch; services: xstockstrat-marketdata; key reuse patterns: append to the CLAUDE.md § Timeframe vocabulary paragraph, and the findings file's own § Resolved bullet convention).
+- Phase 1 Grilling: 4 rounds (full). Round 4 applied the operator ruling of 2026-11-30 on REOPEN D-5 / P-2. D-5 is superseded by D-13: the § Resolved bullet carries the UTC date of the execute-day edit. The check is self-anchored: exactly 1 bullet in § Resolved matches `RESOLVED <YYYY-MM-DD> — `, contains `leave-and-record` and `(feature 376)`, has a date ≥ 2026-11-30, and inside the execute step equals `date -u`. D-14 makes section bounds prefix matches and extends the R-4 wording grep to the new bullet. O-5 is closed; P-1 and P-2 are marked user reopened.
+- Chosen approach: a docs-only single step. Append the superseded note to `services/xstockstrat-marketdata/CLAUDE.md` § Timeframe vocabulary. Delete findings row `:12` and add one § Resolved bullet dated on the execute day. Close-out is verification only. Rewrite @AC-1 (EXTEND, no date literal). `migrations/` stays byte-identical.
+- Rejected: R-1..R-9 (edit migration 001, new COMMENT migration, MARKETDATA-1 cell, absolute "removed" wording, `Last refreshed` bump, narrowing the report row, keeping row :12 marked, a stored EXEC_DATE pass input, a git-log-derived date).
+- Constitution rules touched: F-01, C-11, C-15, C-16, C-18, P-01..P-04, MARKETDATA-1, MARKETDATA-2. Floor breaches: none (F-01 honored).
+- Business rules: @AC-1 EXTEND (feature's own scenario); this feature's @AC-2/@AC-3, platform.feature @AC-3, proto-deprecated-field-removal-program.feature @AC-8 and fix-config-keys-drift.feature @AC-7 PRESERVE. No CHANGE.
+- Approval: auto-approved under the operator's standing authorization (session session_01NpS3HUK8kHaucYF2BrRoae, 2026-11-30). The impl-spec review loop must address every warning.
+- Status: spec-ready → design-approved.
+
+### Open Threads
+
+- [ ] (a) The context-forge-generated CAGG/compression pointer at `services/xstockstrat-marketdata/CLAUDE.md:4` is out of scope and left for `/context-constitution` (D-8). Target: none in this feature.
+- [ ] (b) The report row (findings `:68`) and the `.status` sidecar resolve by derivation at launch, and are pruned afterwards by `/sdd-archiver` or `/context-constitution` (D-9, D-12). If the feature stalls before `launched`, they stay open. Target: launch.
+- [ ] If close-out check (ii) or (iii) finds a regression, execute stops and records the narrowed-report action here (feature-174 trap). Target: the execute step's close-out.
+- [ ] Residual drift: applied migration 001 still shows 1m/5m to a direct reader. This is accepted under F-01 and mitigated only by the CLAUDE.md note. Target: none (accepted).
+- [ ] Line hints (`:12`, `:57`, `:66`, `:68`, handler `:19-20`) may drift. Target: re-grep in `/sdd-spec` and at execute discovery; all checks are text- and prefix-heading-anchored.
+- [ ] If the edit and its check straddle UTC midnight, the execute-day equality fails. Target: re-run the check in the same execute step (the ≥ 2026-11-30 floor still holds).
+- Former thread (c) (the D-5 date literal) is withdrawn: the operator ruling on P-2 resolved it (D-13).
