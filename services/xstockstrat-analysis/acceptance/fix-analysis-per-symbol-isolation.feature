@@ -41,3 +41,13 @@ Feature: Analysis per-symbol fan-outs isolate a failing symbol or candidate
     When the opportunity surgical retry runs for that user
     Then the heal rows of the healthy symbols are written
     And the failing pair keeps its "unavailable" provenance, no readiness_cache row is written for it, and one WARN tally names it
+
+  # Extends @AC-1 @AC-3 @feature-308 (above) and @AC-1 @FR-1 @feature-245 (fix-screener-symbol-isolation.feature).
+  @regression @feature-369
+  Scenario: Inside one evaluation symbol job a failure is isolated per strategy and per user
+    Given users "u1" and "u2" have active strategies on "AAPL"
+    And evaluating strategy "S2" of user "u1" raises KeyError
+    When the evaluation job for "AAPL" runs
+    Then the result row for "S2" has failure "evaluation_failed"
+    And result rows with a decision exist for the other strategies of user "u1" and for the strategies of user "u2"
+    And the job succeeds

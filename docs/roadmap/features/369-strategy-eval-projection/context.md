@@ -596,3 +596,17 @@ are exact.
 **Progress**: 39 done / 39 total
 **Stopped at**: all complete (integration PR deferred: hard dependency on 374, O-1 gate)
 **Next**: after 374 merges — merge `main-dev` into `feature/strategy-eval-projection`, C-16 promotion, defect closing, then the integration PR (`/sdd-execute strategy-eval-projection` ALL-DONE path)
+
+## Session 2026-11-30 — integration PR preparation (C-16, merge order)
+
+- Merged `origin/main-dev` (now carrying 374 #1653 and 375 #1654, `3a6695f0`) into `feature/strategy-eval-projection`: no conflicts; ledger-guard clean. Full verification re-run before the PR (results in the PR body).
+- **OPERATOR DECISION 2026-11-30 (C-16 promotion): "Approve as planned"** — 71 scenarios promoted NEW with `@feature-369`: 69 → `services/xstockstrat-analysis/acceptance/strategy-eval-projection.feature` (with the Feature Background); AC-44 (outline) and AC-45 → `services/xstockstrat-marketdata/acceptance/strategy-eval-projection.feature` (no Background). 0 DUP, 0 OVERLAP, 0 CONFLICT; no CHANGE to an existing scenario (design.md § Business Rules Touched).
+- **OPERATOR DECISION 2026-11-30 (EXTEND rows): "Add all 5"** — each a new `@regression @feature-369` scenario placed directly after its target; no existing scenario text changed. Each claim verified against the shipped code first:
+  1. after `@FR-2 @feature-367` (analysis `pipeline-job-graph.feature`), extends `@AC-4 @feature-259`: no new boot task or loop name — `app/main.py` `spawn(` set unchanged; evaluation kinds run on the worker; the ensure is an `ensures` hook.
+  2. after `@FR-8 @feature-367` (same file), extends `@AC-2 @AC-3 @AC-18 @feature-337`: the eight `analysis.evaluation.*` instruments and `analysis.pipeline.dead_tuple_ratio` carry host.provider — stamped on every datapoint by `telemetry._with_host_provider`.
+  3. after `@FR-9 @feature-367` (config `pipeline-job-graph.feature`), extends `@AC-14 @feature-295`: `pipeline.evaluation_enabled` bool true and `projection.read_source` string legacy seeded in both environments, relative — config migration `063`.
+  4. after `@AC-3 @feature-308` (`fix-analysis-per-symbol-isolation.feature`), extends `@AC-1 @feature-245`: per-strategy and per-user isolation inside a symbol job — 369 `@AC-5`, `@AC-47`.
+  5. after `@AC-7 @feature-356` (`fix-analysis-held-position-drains.feature`): the held lane comes from 368's snapshot, which drains through the same `_drain_positions_paged`; a failed drain leaves the owner not snapshotted and unevaluated (369 `@AC-63`), never "holding nothing".
+- **OPERATOR DECISION 2026-11-30 (defect reports): "None to close"** — the sector-override report stays `triaged → feature:374`.
+- Merge order: the 369 ← 368 and 369 ← 374 rows set Resolved `Yes` (both merged and launched).
+- O-1 launch gate: measurements recorded above (Steps 33–39 session); grep check prints 2.
