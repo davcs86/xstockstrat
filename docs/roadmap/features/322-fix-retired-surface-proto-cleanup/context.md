@@ -942,3 +942,68 @@ Tooling setup (step 34): none needed (docs step; `grep` / `git` / `node` only)
 ### Open Threads
 - [ ] D-4 launch-gate query on dev and prod for the two pruned keys. Target: launch.
 - [ ] Next: the sequential integration PR `feature/fix-retired-surface-proto-cleanup` → `main-dev` (§5.6). Target: the main session.
+
+## Session 2026-11-30 — sdd-batch-execute promotion plan (awaiting operator confirm)
+
+```sdd-batch-promotion-plan
+## Promotion plan — fix-retired-surface-proto-cleanup (feature 322)
+
+### Verdicts
+| @AC | target suite (path) | CREATE/APPEND | verdict | note |
+|---|---|---|---|---|
+| @AC-1 | docs/sdd/business-rules/platform.feature | APPEND | NEW | Spans the Python, Go and Node config watchers, marketdata and every service CLAUDE.md, so it is cross-cutting. No `@feature-322` exists. The trading_mode scenarios at config-secrets-and-scoping.feature:73-107 (config suite) and platform.feature:122-153 (OTel resource attribute) assert different outcomes. |
+| @AC-2 | services/xstockstrat-analysis/acceptance/fix-retired-surface-proto-cleanup.feature | CREATE | NEW | The observable subject is the Opportunity contract (analysis.proto field 17) and the enrichment call set, which live in analysis. The agent projection is a consumer of that contract. See Notes on the opportunities-latency-fix.feature:24 tension. |
+| @AC-3 | docs/sdd/business-rules/platform.feature | APPEND | NEW | Spans the packages/proto contracts across indicators, marketdata, trading and common. Related to, but not the same as, platform @AC-5/@AC-3/@AC-9 @feature-196. No outcome matches, so this is not an OVERLAP. |
+
+### Ready-to-write blocks
+
+--- /home/user/xstockstrat/docs/sdd/business-rules/platform.feature (APPEND) ---
+  # ─── Retired-surface and proto contract cleanup (feature 322) ──────────────
+  # Promoted from docs/roadmap/features/322-fix-retired-surface-proto-cleanup/acceptance.feature. Provenance: @feature-322.
+
+  # guards: docs/reports/2026-10-19-trading-mode-axis-retained-defect.md
+  @AC-1 @regression @feature-322
+  Scenario: No service sends or documents the retired trading_mode axis except the recorded trading fallback
+    Given feature 147 retired the trading_mode config axis
+    When the Python, Go and Node config watchers build a WatchConfigRequest
+    Then none of them sets trading_mode or keeps a resolveTradingMode resolver
+    And marketdata has no Paper field derived from TRADING_MODE and no unread marketdata.alpaca.paper key
+    And no service CLAUDE.md lists TRADING_MODE=paper unless it names the consumer that still reads it
+
+  # guards: docs/reports/2026-10-19-proto-contract-hygiene-defect.md
+  @AC-3 @regression @feature-322
+  Scenario: Proto contracts carry no stalled migrations or mislabelled caller identity
+    Given the packages/proto contracts at the fix commit
+    When buf lint runs and the contracts are read
+    Then ComputeIndicatorRequest and BatchGetBarsRequest accept the Timeframe enum with the string field deprecated
+    And SnapshotOfflinePositionsRequest.user_id is marked deprecated as resolved from x-user-id
+    And common.v1.Decimal and common.v1.Error are marked deprecated with a comment naming them unused
+    And buf breaking against main-dev reports no breaking change
+
+--- /home/user/xstockstrat/services/xstockstrat-analysis/acceptance/fix-retired-surface-proto-cleanup.feature (CREATE) ---
+# Promoted from docs/roadmap/features/322-fix-retired-surface-proto-cleanup/acceptance.feature (C-16).
+# Provenance: @feature-322. Create the acceptance/ directory entry only if needed (it already exists for analysis).
+
+Feature: fix-retired-surface-proto-cleanup (bug fix)
+  Regression guard for the opportunity sparkline removal residue.
+
+  # guards: docs/reports/2026-10-19-opportunity-sparkline-removal-residue-defect.md
+  @AC-2 @regression @feature-322
+  Scenario: The opportunity contract and consumers reflect the client-side sparkline
+    Given live opportunity enrichment calls only BatchGetLatestPrice for 30 symbols
+    When the durable opportunity acceptance, analysis.proto and the agent opportunity projection are read
+    Then @AC-8 no longer requires BatchGetBars for the sparkline
+    And Opportunity.sparkline field 17 is marked deprecated and its field number is kept
+    And the agent tool output carries no sparkline key
+
+### Notes / ambiguities / conflicts
+- Tag provenance: the source scenarios carry only `@AC-n @regression` and no `@FR-*` tags. I did not invent `@FR` tags. The blocks keep the original tags and add `@feature-322`.
+- Routing call for @AC-2: I chose the analysis suite, because the Then outcomes live in analysis.proto and the opportunity enrichment. The agent projection clause is a consumer of that contract. There is no agent-suite copy, to avoid a duplicate.
+- Tension to resolve before or during the write: AC-2's `Then @AC-8 no longer requires BatchGetBars for the sparkline` refers to the durable scenario at /home/user/xstockstrat/services/xstockstrat-analysis/acceptance/opportunities-latency-fix.feature:24. That line still reads `And it calls BatchGetBars once for all 30 symbols (sparkline)`. If feature 322's PR has not already edited that line, the two scenarios contradict. This is a deliberate, feature-sanctioned CHANGE, not an accidental CONFLICT, so I did not block the write. The orchestrator should confirm that origin/feature/fix-retired-surface-proto-cleanup updates that line. If it does not, flag it for a human, because I never rewrite promoted scenarios.
+- OVERLAP: none. Platform @AC-5, @AC-3 and @AC-9 @feature-196 (platform.feature:331-348) cover "deprecation never changes the schema" and "enum values stay defined". AC-3 adds specific field deprecations and the Timeframe migration. A human may consolidate later.
+- I could not read the source on origin/feature/... directly. I used the working-tree copy at /home/user/xstockstrat/docs/roadmap/features/322-fix-retired-surface-proto-cleanup/acceptance.feature, which has three scenarios.
+- Existing platform.feature already uses @AC-1 and @AC-3 for other features (127, 196). Uniqueness comes from the `@feature-NNN` tag, so there is no collision.
+
+### Coverage check
+- Source scenarios: 3 (@AC-1, @AC-2, @AC-3). Planned (NEW+DUP+OVERLAP): 3 (3 NEW, 0 DUP, 0 OVERLAP, 0 CONFLICT). Nothing skipped.
+```
