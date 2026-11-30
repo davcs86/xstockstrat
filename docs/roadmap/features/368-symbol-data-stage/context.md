@@ -671,6 +671,18 @@
 - Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
 - Deviations: none
 
+### Step 32 — test: replays, superseded jobs, the pass budget and fetch failures [done] (unit 32+33)
+- `tests/test_data_stage_symbol.py` gains: `@AC-15` (a covered row → no `BackfillBars`, coverage and bar rows unchanged), `@AC-33` (a `no_vendor_data` row → no call, 1 row), `@AC-63` (run done, or the run row on a later pass → no marketdata call, INFO `data stage job superseded`, nothing written), no double counting on a replay; fetch failures (`@AC-46` `UNAVAILABLE`, `DEADLINE_EXCEEDED` and a coverage `UNAVAILABLE` → `rpc`, a per-symbol `FAILED` → `symbol`: attempt 1 raises a non-permanent error, attempt 2 defers with `fetch_deferred{reason}` +1 and no row; `@AC-10` pass 4 attempt 2 → `fetch_failed`/`rpc`, state read from stored filings, no bar/hole row, no filings call, `symbols{verdict=fetch_failed}` +1; the pass-4 row keeps `written`/NULL after a history failure; `INVALID_ARGUMENT` → `PermanentJobError`; a `ValueError` propagates on attempts 1 and 2); the pass budget (`@AC-59` 31 min on pass 1 → no call, `fetch_deferred{reason=budget}` +1 on attempt 1; `@AC-60` on pass 4 → `fetch_failed`/`budget` with `unavailable`; 29 min fetches as usual; `@AC-38` the factory takes only `marketdata`). The file's `_bars` helper now raises a mapped exception (the pass-4 history-failure case needs it).
+- TDD red: `13 failed, 27 passed` — e.g. `@AC-15` `assert again.of('BackfillBars') == []` failed (the replay fetched again), `@AC-63` made 3 marketdata calls, `@AC-59` called marketdata → green: `40 passed`.
+- Files modified: `services/xstockstrat-analysis/tests/test_data_stage_symbol.py`
+- Deviations: none
+
+### Step 33 — service: the data job's early exits, pass budget and fetch-failure rule [done] (unit 32+33)
+- `PASS_BUDGET = "30 minutes"`; block 1 now checks the coverage row first (D-34), reads `(now() − pass_created_at) > $2::text::interval AS over_budget` with the run row, supersedes on `pass ≠ p`/`done_at` (INFO, no call), and over budget skips every call (D-61). `_fetch_failure_reason`: `SymbolFetchFailed` → `symbol`; `INVALID_ARGUMENT` → `PermanentJobError`; any other gRPC error → `rpc`; attempt < `FETCH_ATTEMPTS_PER_PASS` re-raises the original error. `_fetch_failed`: passes 1-3 record `fetch_deferred` and succeed; pass 4 reads the fundamentals state (`rpc`/`symbol`, D-47; `budget` → `unavailable`, no call) and writes `fetch_failed` through the shared `_claim_coverage` (the § 6 9.1 locked re-read + 9.2 insert, also used by the normal write) — no hole, bar or filings write.
+- Unit gate: symbol + contract + fetch `93 passed`; full suite `2345 passed`, coverage 92.69%; ruff check + format clean; the C-13 import grep hits; every stub call passes `metadata=`; the forbidden-RPC grep is empty.
+- Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
+- Deviations: none
+
 ## Open Items
 
 - **OI-1 (Step 9, operator decision needed).** Durable `fix-config-keys-drift.feature` `@AC-7 @feature-295` ("Then the next GetFundamentals call is served by the FMP client") has no snapshot-source Given; under the new `edgar` default its test needed a `vendor` pin (Step 7). Per Step 9 instruction 5 it was reported, not edited. Options: add the same `And … is "vendor"` Given (a C-16 CHANGE needing sign-off), or leave it. Earliest place to address: before the 368 integration PR.

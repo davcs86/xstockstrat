@@ -2324,7 +2324,7 @@ grep -n "FOR SHARE" app/jobs/data_stage.py   # the locked re-read of the run row
 
 ### Step 32 — test: replays, superseded jobs, the pass budget and fetch failures
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_symbol.py` — modify
@@ -2392,7 +2392,7 @@ grep -n "from tests.conftest" tests/test_data_stage_symbol.py   # C-13: doubles 
 
 ### Step 33 — service: the data job's early exits, pass budget and fetch-failure rule
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify

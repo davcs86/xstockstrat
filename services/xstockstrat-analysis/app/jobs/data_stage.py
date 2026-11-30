@@ -62,6 +62,7 @@ NO_FILINGS_RECHECK_DAYS = 28
 BACKFILL_TIMEOUT_S = 120
 COVERAGE_TIMEOUT_S = 30
 DATA_STAGE_CALLER = "analysis-data-stage"
+PASS_BUDGET = "30 minutes"
 FUNDAMENTALS_READ_TIMEOUT_S = 10
 FUNDAMENTALS_BACKFILL_TIMEOUT_S = 120
 FUNDAMENTALS_STEP_BUDGET_S = 160
@@ -678,19 +679,79 @@ def _superseded(row, p) -> bool:
     return row["pass"] != p or row["done_at"] is not None
 
 
+async def _claim_coverage(*, conn, symbol, session, p, out, verdict, fail_reason, gaps, state):
+    """§ 6 steps 9.1-9.2: the locked run-row re-read (D-62), then the coverage insert. True only
+    when this attempt stored the row; the caller then writes the rest in the same block."""
+    locked = await conn.fetchrow(
+        "SELECT pass, done_at FROM analysis.data_stage_runs WHERE session_date = $1 FOR SHARE",
+        session,
+    )
+    if locked is None or _superseded(locked, p):
+        log.info("data stage job superseded: %s %s#%d", symbol, session, p)
+        return False
+    coverage = out.coverage
+    inserted = await conn.fetchval(
+        "INSERT INTO analysis.symbol_coverage (symbol, session_date, run_id, pass, bar_verdict, "
+        "fail_reason, earliest_bar, latest_bar, bars_in_window, confirmed_gaps, history_outcome, "
+        "final_outcome, fundamentals_state) "
+        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) "
+        "ON CONFLICT DO NOTHING RETURNING 1",
+        symbol,
+        session,
+        stage_run_id(session, p),
+        p,
+        verdict,
+        fail_reason,
+        _date_of(coverage, "earliest") if coverage is not None else None,
+        _date_of(coverage, "latest") if coverage is not None else None,
+        coverage.bars_total if coverage is not None else None,
+        gaps,
+        out.history_outcome,
+        out.final_outcome,
+        state,
+    )
+    return inserted is not None
+
+
+def _fetch_failure_reason(error, attempts):
+    """Design.md § 6 "Fetch failure": the reason, or a raise for a real defect or attempt 1."""
+    if isinstance(error, SymbolFetchFailed):
+        reason = "symbol"
+    elif _rpc_code(error) == grpc.StatusCode.INVALID_ARGUMENT:
+        raise PermanentJobError(f"data stage: marketdata refused the request: {error}") from error
+    else:
+        reason = "rpc"
+    if attempts < FETCH_ATTEMPTS_PER_PASS:
+        raise error
+    return reason
+
+
 def make_symbol_handler(*, marketdata):
     async def handler(job):
         session, p = parse_stage_epoch(job.epoch)
         symbol = job.subject
         meta = [*SYSTEM_READ_META, ("x-trace-id", uuid.uuid4().hex)]
         async with job.db(10) as conn:
-            run = await conn.fetchrow(
-                "SELECT pass, done_at, day_start, day_end FROM analysis.data_stage_runs "
-                "WHERE session_date = $1",
+            replay = await conn.fetchval(
+                "SELECT EXISTS (SELECT 1 FROM analysis.symbol_coverage "
+                "WHERE symbol = $1 AND session_date = $2)",
+                symbol,
                 session,
+            )
+            if replay:
+                return Succeeded()
+            run = await conn.fetchrow(
+                "SELECT pass, done_at, day_start, day_end, "
+                "(now() - pass_created_at) > $2::text::interval AS over_budget "
+                "FROM analysis.data_stage_runs WHERE session_date = $1",
+                session,
+                PASS_BUDGET,
             )
             if run is None:
                 raise PermanentJobError(f"data stage: no run row for session {session}")
+            if _superseded(run, p):
+                log.info("data stage job superseded: %s %s#%d", symbol, session, p)
+                return Succeeded()
             stored = await conn.fetch(
                 "SELECT first_session, last_session FROM analysis.symbol_bar_hole "
                 "WHERE symbol = $1",
@@ -703,9 +764,23 @@ def make_symbol_handler(*, marketdata):
             )
         stored_runs = [(r["first_session"], r["last_session"]) for r in stored]
         out = BarFetch()
-        await fetch_bars(
-            marketdata, meta, symbol, session, run["day_start"], run["day_end"], stored_runs, out
-        )
+        reason = "budget" if run["over_budget"] else None
+        if reason is None:
+            try:
+                await fetch_bars(
+                    marketdata,
+                    meta,
+                    symbol,
+                    session,
+                    run["day_start"],
+                    run["day_end"],
+                    stored_runs,
+                    out,
+                )
+            except (grpc.RpcError, SymbolFetchFailed) as e:
+                reason = _fetch_failure_reason(e, job.attempts)
+        if reason is not None:
+            return await _fetch_failed(job, marketdata, meta, symbol, session, p, out, reason)
         check = await check_fundamentals(marketdata, meta, symbol, session, filings_row)
         runs = _runs_after_write(stored_runs, out, session)
         window_start = coverage_window(session)[0].date()
@@ -714,34 +789,18 @@ def make_symbol_handler(*, marketdata):
             1 for first, last in runs.items() if last >= window_start and first <= last_allowed
         )
         async with job.db(10) as conn:
-            locked = await conn.fetchrow(
-                "SELECT pass, done_at FROM analysis.data_stage_runs WHERE session_date = $1 "
-                "FOR SHARE",
-                session,
+            claimed = await _claim_coverage(
+                conn=conn,
+                symbol=symbol,
+                session=session,
+                p=p,
+                out=out,
+                verdict=out.verdict,
+                fail_reason=None,
+                gaps=confirmed,
+                state=check.state,
             )
-            if locked is None or _superseded(locked, p):
-                log.info("data stage job superseded: %s %s#%d", symbol, session, p)
-                return Succeeded()
-            inserted = await conn.fetchval(
-                "INSERT INTO analysis.symbol_coverage (symbol, session_date, run_id, pass, "
-                "bar_verdict, earliest_bar, latest_bar, bars_in_window, confirmed_gaps, "
-                "history_outcome, final_outcome, fundamentals_state) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) "
-                "ON CONFLICT DO NOTHING RETURNING 1",
-                symbol,
-                session,
-                stage_run_id(session, p),
-                p,
-                out.verdict,
-                _date_of(out.coverage, "earliest"),
-                _date_of(out.coverage, "latest"),
-                out.coverage.bars_total,
-                confirmed,
-                out.history_outcome,
-                out.final_outcome,
-                check.state,
-            )
-            if inserted is None:
+            if not claimed:
                 return Succeeded()
             if out.history_outcome in ("written", "empty"):
                 await _write_hole_runs(conn=conn, symbol=symbol, out=out, session=session)
@@ -766,6 +825,32 @@ def make_symbol_handler(*, marketdata):
         return Succeeded()
 
     return handler
+
+
+async def _fetch_failed(job, marketdata, meta, symbol, session, p, out, reason):
+    """Design.md § 7: passes 1-3 defer; the last pass records ``fetch_failed`` (D-47, D-61)."""
+    if p < PASSES:
+        telemetry.record_data_stage_fetch_deferred(reason)
+        return Succeeded()
+    state = "unavailable"
+    if reason != "budget":
+        state, _ = await read_fundamentals(marketdata, meta, symbol, session)
+    async with job.db(10) as conn:
+        claimed = await _claim_coverage(
+            conn=conn,
+            symbol=symbol,
+            session=session,
+            p=p,
+            out=out,
+            verdict="fetch_failed",
+            fail_reason=reason,
+            gaps=None,
+            state=state,
+        )
+    if claimed:
+        telemetry.record_data_stage_symbol("fetch_failed")
+        telemetry.record_data_stage_fundamentals(state)
+    return Succeeded()
 
 
 def _record_symbol(symbol, out, check):

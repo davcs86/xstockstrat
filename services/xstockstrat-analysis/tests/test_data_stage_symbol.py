@@ -1,6 +1,7 @@
 """Feature 368 data job (design.md § 6 steps 0, 1, 8, 9): the records it writes."""
 
 import asyncio
+import inspect
 import logging
 from datetime import UTC, date, datetime, timedelta
 
@@ -92,7 +93,13 @@ def _seq(*items):
 
 
 def _bars(final, history=None):
-    return lambda request: final if request.return_bars else history
+    def answer(request):
+        item = final if request.return_bars else history
+        if isinstance(item, BaseException):
+            raise item
+        return item
+
+    return answer
 
 
 def _periods(*period_ends):
@@ -572,3 +579,186 @@ async def test_filings_telemetry_counts_one_outcome_per_call(data_stage_pg, metr
     assert metric_sum(metric_reader, "analysis.data_stage.filings") == 1
     assert metric_sum(metric_reader, "analysis.data_stage.filings", outcome="written") == 1
     assert metric_sum(metric_reader, "analysis.data_stage.fundamentals", state="fresh") == 2
+
+
+# 5. Replays, superseded jobs, fetch failures and the pass budget (Steps 32+33).
+
+DEFERRED = "analysis.data_stage.fetch_deferred"
+UNAVAILABLE = grpc.StatusCode.UNAVAILABLE
+
+
+def _attempt(pool, *, attempts, epoch=EPOCH1, symbol="AAPL"):
+    return StageJob(
+        pool, kind=SYMBOL_KIND, subject=symbol, epoch=epoch, run_id="r", attempts=attempts
+    )
+
+
+async def _overrun(pool, minutes):
+    await pool.execute(
+        "UPDATE analysis.data_stage_runs SET pass_created_at = now() - make_interval(mins => $1)",
+        minutes,
+    )
+
+
+async def test_ac15_a_covered_symbol_is_not_fetched_again(data_stage_pg):
+    await _seed_run(data_stage_pg)
+    await _run(data_stage_pg, _complete())
+    before = (
+        dict(await _coverage_row(data_stage_pg)),
+        [dict(r) for r in await _bar_rows(data_stage_pg)],
+    )
+    again = _complete(close=200.0)
+    assert await _run(data_stage_pg, again) == Succeeded()
+    assert again.of("BackfillBars") == []
+    after = (
+        dict(await _coverage_row(data_stage_pg)),
+        [dict(r) for r in await _bar_rows(data_stage_pg)],
+    )
+    assert after == before
+
+
+async def test_ac33_a_recorded_no_vendor_data_is_not_fetched_again(data_stage_pg):
+    await _seed_run(data_stage_pg)
+    await _run(data_stage_pg, _stub(bars=_bars(_backfill("AAPL", EMPTY)), coverage=_cov()))
+    again = _complete()
+    await _run(data_stage_pg, again)
+    assert again.of("BackfillBars") == []
+    assert await data_stage_pg.fetchval("SELECT count(*) FROM analysis.symbol_coverage") == 1
+
+
+@pytest.mark.parametrize("seed", [{"p": 1, "done": True}, {"p": 2}])
+async def test_ac63_a_done_or_advanced_run_supersedes_the_job(data_stage_pg, caplog, seed):
+    await _seed_run(data_stage_pg, **seed)
+    stub = _complete()
+    with caplog.at_level(logging.INFO):
+        assert await _run(data_stage_pg, stub) == Succeeded()
+    assert stub.calls == []
+    assert any("data stage job superseded" in r.getMessage() for r in caplog.records)
+    assert await _coverage_row(data_stage_pg) is None
+    assert await _bar_rows(data_stage_pg) == []
+
+
+async def test_a_replay_counts_nothing_twice(data_stage_pg, metric_reader):
+    await _seed_run(data_stage_pg)
+    await _run(data_stage_pg, _complete())
+    await _run(data_stage_pg, _complete())
+    assert metric_sum(metric_reader, "analysis.data_stage.symbols") == 1
+    assert metric_sum(metric_reader, "analysis.data_stage.backfills") == 1
+
+
+def _failing(kind):
+    """A stub whose bars fetch fails ``kind`` on the final call."""
+    if kind == "rpc":
+        return _stub(bars=aio_rpc_error(UNAVAILABLE), coverage=_cov())
+    if kind == "deadline":
+        return _stub(bars=aio_rpc_error(grpc.StatusCode.DEADLINE_EXCEEDED), coverage=_cov())
+    if kind == "coverage":
+        return _stub(
+            bars=_bars(_backfill("AAPL", bars=[_bar(S)])), coverage=aio_rpc_error(UNAVAILABLE)
+        )
+    return _stub(
+        bars=_bars(_backfill("AAPL", common_pb2.BACKFILL_SYMBOL_OUTCOME_FAILED)), coverage=_cov()
+    )
+
+
+@pytest.mark.parametrize(
+    ("kind", "reason"),
+    [("rpc", "rpc"), ("deadline", "rpc"), ("coverage", "rpc"), ("symbol", "symbol")],
+)
+async def test_ac46_a_fetch_failure_retries_then_defers(data_stage_pg, metric_reader, kind, reason):
+    await _seed_run(data_stage_pg)
+    handler = make_symbol_handler(marketdata=_failing(kind))
+    with pytest.raises(Exception) as raised:
+        await handler(_attempt(data_stage_pg, attempts=1))
+    assert not isinstance(raised.value, PermanentJobError)
+    handler = make_symbol_handler(marketdata=_failing(kind))
+    assert await handler(_attempt(data_stage_pg, attempts=2)) == Succeeded()
+    assert await _coverage_row(data_stage_pg) is None
+    assert metric_sum(metric_reader, DEFERRED, reason=reason) == 1
+
+
+async def test_ac10_the_last_pass_records_fetch_failed(data_stage_pg, metric_reader):
+    await _seed_run(data_stage_pg, p=4)
+    stub = _stub(
+        bars=aio_rpc_error(UNAVAILABLE), coverage=_cov(), fundamentals=_periods(date(2026, 5, 11))
+    )
+    await data_stage_pg.execute(
+        "INSERT INTO analysis.symbol_filings_check (symbol, next_check_on) VALUES ('AAPL', $1)", S
+    )
+    handler = make_symbol_handler(marketdata=stub)
+    assert await handler(_attempt(data_stage_pg, attempts=2, epoch="2026-11-27#4")) == Succeeded()
+    row = await _coverage_row(data_stage_pg)
+    assert (row["bar_verdict"], row["fail_reason"], row["pass"]) == ("fetch_failed", "rpc", 4)
+    assert row["fundamentals_state"] == "stale"
+    assert (row["final_outcome"], row["history_outcome"]) == (None, None)
+    assert await _bar_rows(data_stage_pg) == []
+    assert await _holes(data_stage_pg) == []
+    assert stub.of("BackfillFundamentals") == []
+    assert (await _filings_row(data_stage_pg))["last_checked_on"] is None
+    assert metric_sum(metric_reader, "analysis.data_stage.symbols", verdict="fetch_failed") == 1
+
+
+async def test_the_last_pass_keeps_the_outcomes_seen_before_a_history_failure(data_stage_pg):
+    await _seed_run(data_stage_pg, p=4)
+    stub = _stub(
+        bars=_bars(_backfill("AAPL", bars=[_bar(S)]), aio_rpc_error(UNAVAILABLE)),
+        coverage=_cov(gaps=[(date(2026, 11, 23), date(2026, 11, 23))]),
+    )
+    await make_symbol_handler(marketdata=stub)(
+        _attempt(data_stage_pg, attempts=2, epoch="2026-11-27#4")
+    )
+    row = await _coverage_row(data_stage_pg)
+    assert (row["final_outcome"], row["history_outcome"]) == ("written", None)
+    assert row["bar_verdict"] == "fetch_failed"
+
+
+async def test_invalid_argument_is_permanent_and_other_errors_propagate(data_stage_pg):
+    await _seed_run(data_stage_pg)
+    bad = _stub(bars=aio_rpc_error(grpc.StatusCode.INVALID_ARGUMENT), coverage=_cov())
+    with pytest.raises(PermanentJobError):
+        await make_symbol_handler(marketdata=bad)(_attempt(data_stage_pg, attempts=1))
+    for attempts in (1, 2):
+        boom = _stub(bars=ValueError("boom"), coverage=_cov())
+        with pytest.raises(ValueError, match="boom"):
+            await make_symbol_handler(marketdata=boom)(_attempt(data_stage_pg, attempts=attempts))
+    assert await _coverage_row(data_stage_pg) is None
+
+
+async def test_ac59_an_over_budget_pass_defers_without_a_call(data_stage_pg, metric_reader):
+    await _seed_run(data_stage_pg)
+    await _overrun(data_stage_pg, 31)
+    stub = _complete()
+    assert await make_symbol_handler(marketdata=stub)(_attempt(data_stage_pg, attempts=1)) == (
+        Succeeded()
+    )
+    assert stub.calls == []
+    assert await _coverage_row(data_stage_pg) is None
+    assert metric_sum(metric_reader, DEFERRED, reason="budget") == 1
+
+
+async def test_ac60_an_over_budget_last_pass_records_fetch_failed(data_stage_pg):
+    await _seed_run(data_stage_pg, p=4)
+    await _overrun(data_stage_pg, 31)
+    stub = _complete()
+    await make_symbol_handler(marketdata=stub)(
+        _attempt(data_stage_pg, attempts=1, epoch="2026-11-27#4")
+    )
+    assert stub.calls == []
+    row = await _coverage_row(data_stage_pg)
+    assert (row["bar_verdict"], row["fail_reason"]) == ("fetch_failed", "budget")
+    assert row["fundamentals_state"] == "unavailable"
+
+
+async def test_a_pass_within_its_budget_fetches_as_usual(data_stage_pg):
+    await _seed_run(data_stage_pg)
+    await _overrun(data_stage_pg, 29)
+    await _run(data_stage_pg, _complete())
+    assert (await _coverage_row(data_stage_pg))["bar_verdict"] == "covered"
+
+
+async def test_ac38_the_handler_reads_no_setting(data_stage_pg):
+    assert list(inspect.signature(make_symbol_handler).parameters) == ["marketdata"]
+    await _seed_run(data_stage_pg)
+    await data_stage_pg.execute("UPDATE analysis.data_stage_runs SET delay_minutes = 30")
+    assert await _run(data_stage_pg, _complete()) == Succeeded()
+    assert (await _coverage_row(data_stage_pg))["bar_verdict"] == "covered"
