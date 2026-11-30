@@ -113,6 +113,16 @@ disjoint from `DurableSchedule` and `analysis.job_schedule`. Its only production
 database access, enforced by `tests/test_job_handler_contract.py`. Detail → this service's `docs/`
 folder (**`pipeline-jobs.md`**).
 
+### Symbol data stage (feature 368)
+
+A daily stage on the job graph: after each NYSE close (`analysis.pipeline.data_stage_delay_minutes`
+after 16:00 New York) `app/engine/data_stage_ensure.py` creates one run with up to four passes of
+`data_stage.universe` → `data_stage.shard` → `data_stage.symbol` jobs, then a next-morning
+`data_stage.finality` job. Each symbol gets a coverage verdict and, when covered, a bar record that
+feature 369 evaluates from, in eight `analysis.*` tables (migration `032`). Kill switch
+`analysis.pipeline.data_stage_enabled`; no notify alert is emitted. Detail → this service's `docs/`
+folder (**`data-stage.md`**).
+
 ### P&L pattern consumer (feature 042)
 
 `PnLPatternConsumer` (`app/engine/pnl_pattern_consumer.py`) reads one broad global-order `StreamEvents`: events in
@@ -139,10 +149,10 @@ Python pattern — see `docs/patterns/docker-build.md` for single-stage `uv` bui
 | Dependency | Type | Reason |
 |---|---|---|
 | xstockstrat-config | gRPC WatchConfig | Live config at startup |
-| xstockstrat-marketdata | gRPC read | Historical OHLCV data for backtesting |
+| xstockstrat-marketdata | gRPC read | Historical OHLCV data for backtesting; the data stage's `GetLastClosedSession`, `BackfillBars`, `GetDataCoverage`, `GetHistoricalFundamentals` and `BackfillFundamentals` (feature 368) |
 | xstockstrat-indicators | gRPC read/write | SMA/EMA/indicator computation; formula reads as the strategy owner; strategy-template saga copies (`InstantiateTemplate`/`ResolveTemplateIntent`, feature 224) |
-| xstockstrat-ingest | gRPC read/write | QuerySignals for signal-weighted backtesting; `IngestSignal`/`ManageSignalSource` for the fundamentals signal producer |
-| xstockstrat-portfolio | gRPC read | Watchlist universe for the fundamentals signal producer; held positions for the `ListOpportunities` queue + `ScreenResult.held` cross-ref |
+| xstockstrat-ingest | gRPC read/write | QuerySignals for signal-weighted backtesting; `IngestSignal`/`ManageSignalSource` for the fundamentals signal producer; the data stage's universe snapshot reads `QuerySignals` (owner and system scope, feature 368) |
+| xstockstrat-portfolio | gRPC read | Watchlist universe for the fundamentals signal producer; held positions for the `ListOpportunities` queue + `ScreenResult.held` cross-ref; the data stage's universe snapshot reads `ListPositions` and `ListWatchlists` (feature 368) |
 | xstockstrat-trading | gRPC read | `ListOrders(strategy_id)` for the `GetStrategyAnalytics` "taken" count (non-cyclic analysis→trading edge); `ListOrders(user_id, strategy_id, symbol)` + owner `x-user-id` (and a per-pass `x-trace-id`) boot-time-only for the exit-cooldown entry-time backfill (`app/engine/entry_backfill.py`) — same stub |
 | xstockstrat-ledger | gRPC write | Store backtest lifecycle events |
 | xstockstrat-notify | gRPC write | Alert on completed backtests |
@@ -350,6 +360,7 @@ uv run pytest -m real_pg   # only the real-PostgreSQL tests
 - Instruments: `analysis.live_loop.pairs{outcome ok|no_bars|error}`, `analysis.live_loop.drain_failures{source signals|held|watchlist}`, `analysis.live_loop.triggers{trigger entry|exit, outcome throttled|alerted|alert_failed}`, `analysis.live_loop.cycle.duration`, `analysis.fundsignal.signals{outcome emitted|failed}`, `analysis.opportunity.recompute{kind full|retry, outcome ok|failed}`, `analysis.opportunity.read_reissue` (label-free; counts `ListOpportunities` read branch (iv) re-reads, the routine steady state, feature 366), `template.instantiate{service, outcome}`. `recompute{kind=full,outcome=failed}` counts both kick-path recompute failures and daily-refresh per-user failures (any exception the per-user catch handles, not only held-drain failures); `ok` is kick-path only, so no failed/(ok+failed) ratio over `kind=full` is meaningful.
 - Load-bearing log: INFO `fundsignal run summary`.
 - Pipeline job graph (feature 367): `loop tick ok` loop `pipeline_worker`, written by the claim loop at most once per 60 s (no `state` after a claim that returned jobs; `idle`, `disabled`; nothing while every slot is held). Instruments `analysis.pipeline.attempts{outcome succeeded|parked|blocked|retried|failed|dead|expired}`, `analysis.pipeline.lease_events{outcome lost_heartbeat|lost_self_fence|report_rejected|report_abandoned|handler_abandoned}`, `analysis.pipeline.db.duration{step, phase wait|total, outcome on total}`, gauges `analysis.pipeline.ready_depth{lane}` and `analysis.pipeline.oldest_ready_age{lane}` (absent when the snapshot is older than 45 s). What to watch → **`pipeline-jobs.md`**.
+- Symbol data stage (feature 368): instruments `analysis.data_stage.symbols{verdict covered|no_vendor_data|fetch_failed}`, `analysis.data_stage.fundamentals{state fresh|stale|unavailable}`, `analysis.data_stage.backfills{kind history|final, outcome}`, `analysis.data_stage.filings{outcome}`, `analysis.data_stage.snapshot_users{outcome ok|failed}`, `analysis.data_stage.holes_confirmed{kind short|long}`, `analysis.data_stage.fetch_deferred{reason rpc|symbol|budget}`, `analysis.data_stage.finality{result match|drift|adjusted|unavailable}` (no symbol, user or run label). INFO `data stage pass started`, `data stage run done`, `data stage job superseded`, `data stage disabled; session S pass p skipped`; WARN `data stage finality drift`, `data stage finality unavailable`, `data stage: long hole confirmed`, `data stage: final bar written but not stored`. What to watch → **`data-stage.md`**.
 - Load-bearing log (feature 366, FR-2a): INFO `opportunity live-only rotation shortfall: user=%s pool=%d per_compute=%d projected_computes=%d cycle_max_days=%d`, written only when `projected_computes > cycle_max_days` and only when a user's (projected computes, N, cycle days) changes. The projection is counted in computes, not days, because every compute advances the cursor.
 - Tracing: `init_telemetry` installs `GrpcAioInstrumentorServer` (extracts inbound W3C `traceparent`) and `GrpcAioInstrumentorClient` (injects it on outbound calls), so UI → analysis → marketdata/indicators/… is one trace; the client patch covers only `grpc.aio` channels created after `init_telemetry()` runs.
 

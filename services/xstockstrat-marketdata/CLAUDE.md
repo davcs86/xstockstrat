@@ -178,6 +178,14 @@ exact DNS SAN `xstockstrat-portfolio` (`internalCallerAllowlist`, `internal/serv
 the flagged symbols, read from the database and never from the in-memory flagged set. Fixed values: at most
 20 000 symbols per call (`InvalidArgument` above it), at most 100 claims per sync, a 10-minute claim lease.
 
+**Data-stage calls (feature 368).** `BackfillBars` itself stays ungated. One more `internalCallerAllowlist`
+grant, `BackfillBars.ledger_quiet` (header `x-internal-caller: analysis-data-stage` **and** the mTLS SAN
+`xstockstrat-analysis`), only suppresses the backfill ledger events. `BackfillBarsRequest.return_bars` returns
+the written bars in the response; it is refused with `InvalidArgument` unless the range is explicit and at
+most 7 days. `GetLastClosedSession(as_of)` is ungated and answers the last closed NYSE regular session from
+`packages/proto/marketsession` (16:00 New York close and the session's day bounds; early closes are not
+modelled).
+
 | `alert_state` | Rule |
 |---|---|
 | `REPORTED` | the alert is acknowledged |
@@ -233,3 +241,6 @@ ALPACA_DATA_URL=https://data.alpaca.markets
 | `marketdata.backfill.started` | Backfill job begins |
 | `marketdata.backfill.completed` | Backfill job done |
 | `marketdata.backfill.failed` | Backfill job error |
+
+A `BackfillBars` call carrying `x-internal-caller: analysis-data-stage` from the `xstockstrat-analysis` SAN
+appends none of the three backfill events; its metrics and logs are unchanged (feature 368).

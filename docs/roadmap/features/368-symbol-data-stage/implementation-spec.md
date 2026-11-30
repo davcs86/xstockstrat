@@ -1,6 +1,6 @@
 # Implementation Spec: symbol-data-stage
 
-**Status**: `pending`
+**Status**: `complete`
 **Created**: 2026-11-28
 **Feature**: `docs/roadmap/features/368-symbol-data-stage/feature.md`
 **Total Steps**: 40
@@ -2918,7 +2918,7 @@ grep -n "DataStageEnsure\|ensures=" app/main.py
 
 ### Step 40 — docs: the data-stage page, the requeue note, the service docs and the program plan
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/`, `services/xstockstrat-analysis/` and `services/xstockstrat-marketdata/` (documentation only)
 **Files**:
 - `services/xstockstrat-analysis/docs/data-stage.md` — create

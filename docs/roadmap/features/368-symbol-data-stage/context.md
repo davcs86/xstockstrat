@@ -720,6 +720,24 @@
 - Files modified: `services/xstockstrat-analysis/app/jobs/__init__.py`, `services/xstockstrat-analysis/app/main.py`
 - Deviations: none
 
+### Step 40 — docs: the data-stage page, the requeue note, the service docs and the program plan [done]
+- New `services/xstockstrat-analysis/docs/data-stage.md` (runs, passes and the four kinds; the run row and the ensure with the missed-session, abandoned-run and kill-switch cases; the bar verdicts, fetch-failure reasons and pass budget; fundamentals states and the check schedule; the finality check, its four results, the drift procedure and the hand-made Grafana rule on `increase(analysis.data_stage.finality{result="drift"}) > 0`, not in `packages/otel`; hole visibility with the find query and the clear statement; the eight tables and retention incl. the `benchmark` list; telemetry and log lines; the 369 seam; rollout order and the staging verification; the accepted risks). `docs/pipeline-jobs.md` § Manual recovery: the D-65 paragraph with a link. Analysis `CLAUDE.md`: `### Symbol data stage (feature 368)` after the 367 subsection, the marketdata / ingest / portfolio dependency rows, one Observability bullet (instrument and label names checked against `app/telemetry.py`). Marketdata `CLAUDE.md`: the ledger-quiet sentence under § Ledger Events Emitted, and a data-stage paragraph after the internal-caller paragraph (`ledger_quiet` grant, `BackfillBars` ungated, `return_bars` ≤ 7 days, `GetLastClosedSession`). Program plan row 2 rewritten (no "backfill child"). `docs/patterns/inter-service-mtls.md`: one bullet after the marketdata bullet.
+- Verification: `check-context-map.py` OK, `check-otel-produced-signals.py` exit 0, `check-config-wiring.mjs --doc-check` exit 0; the `data-stage.md` link greps hit both files; `analysis-data-stage` in the marketdata `CLAUDE.md` (2 lines); `BackfillBars.ledger_quiet` in the mTLS doc (1 line); `backfill child` count 0. TDD: N/A (docs).
+- Files modified: `services/xstockstrat-analysis/docs/data-stage.md`, `services/xstockstrat-analysis/docs/pipeline-jobs.md`, `services/xstockstrat-analysis/CLAUDE.md`, `services/xstockstrat-marketdata/CLAUDE.md`, `docs/roadmap/program-job-graph-analysis-pipeline.md`, `docs/patterns/inter-service-mtls.md`
+- Deviations: none
+
+### Feature close-out — all 40 steps done
+- `node scripts/check-config-wiring.mjs --final` → exit 0; it prints only the two existing `REPORTED … readers-disagree` lines (`fundsignal_loop.py` `marketdata/fundamentals.provider`, `trading.go` `platform/trading_state`), the same as at Step 9 and not caused by this feature.
+- `status.md` → `code-completed`; implementation-spec header `**Status**` → `complete`.
+
 ## Open Items
 
 - **OI-1 (Step 9, operator decision needed).** Durable `fix-config-keys-drift.feature` `@AC-7 @feature-295` ("Then the next GetFundamentals call is served by the FMP client") has no snapshot-source Given; under the new `edgar` default its test needed a `vendor` pin (Step 7). Per Step 9 instruction 5 it was reported, not edited. Options: add the same `And … is "vendor"` Given (a C-16 CHANGE needing sign-off), or leave it. Earliest place to address: before the 368 integration PR.
+
+## Session 2026-11-30 — sdd-execute (sequential) — session end
+**Steps this session**: 1–40 (units 1+2, 3+4, 5+6, 7+8, 9, 10+11+12, 13, 14+15, 16+17, 18+19, 20+21, 22+23, 24+25, 26+27, 28+29, 30+31, 32+33, 34+35, 36+37, 38+39, 40)
+**Progress**: 40 done / 40 total
+**Stopped at**: all complete (lifecycle `code-completed`)
+**Final readiness check**: analysis full suite `2416 passed`, coverage 92.85%, ruff check + format clean; marketdata `GOWORK=off go test ./... -count=1` all ok, `golangci-lint run ./...` 0 issues; config `pnpm test` 473/473 pass.
+**Fundamentals fallback order (checked, not a defect)**: `read_fundamentals`' unranged `page_size=1` fallback returns marketdata's oldest stored period, while design § 8 names P "the newest `period_end`". The fallback runs only when the ranged page (`period_end ≥ S − 190 d`) is empty, so every stored period is older than S − 190 d whichever is returned: the state is `stale` either way, `first_check_on` gives `shift(S)` either way (P + 105 < S), and `next_check_after_call` gives `shift(S + 7)` either way. P is not stored. No decision differs; recorded as a wording gap, not a code change.
+**Next**: integration PR `feature/symbol-data-stage` → `main-dev` (orchestrator: merge-order gate, C-16 promotion, defect-report closing, OI-1), then 369 `strategy-eval-projection`.

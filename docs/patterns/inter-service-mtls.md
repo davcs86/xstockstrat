@@ -78,6 +78,10 @@ A server may also authorize a caller by the **verified peer certificate's DNS SA
 - marketdata `SyncWatchlistDelistings` / `AckDelistingAlerts` ← `xstockstrat-portfolio` (feature 352,
   `internalCallerAllowlist` in `services/xstockstrat-marketdata/internal/service/authz.go`). The
   `x-internal-caller` header is still required as well.
+- marketdata `BackfillBars` ledger suppression (`BackfillBars.ledger_quiet`) ← `xstockstrat-analysis`
+  (feature 368, the same `internalCallerAllowlist`). The `x-internal-caller: analysis-data-stage` header
+  is still required as well; the grant only suppresses the three backfill ledger events, and
+  `BackfillBars` itself stays ungated.
 - ingest and indicators honour `x-user-id: system` grants only from `xstockstrat-analysis` (feature 224,
   `_SYSTEM_GRANT_SAN` / `_ANALYSIS_SAN` in each `app/handlers/servicer.py`), together with an
   allow-listed `x-internal-caller`.
