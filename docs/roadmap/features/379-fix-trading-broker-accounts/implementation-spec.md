@@ -681,7 +681,7 @@ and close the matching Open Thread there. Until then, AC-1 and AC-4 count as unv
 
 ### Step 6 — docs: Trading service docs for the narrowed fallback, migration 013 and the `broker.timeout_ms` coupling
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/CLAUDE.md` — modify

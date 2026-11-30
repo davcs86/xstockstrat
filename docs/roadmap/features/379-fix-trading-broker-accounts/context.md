@@ -176,3 +176,11 @@ Post-deploy check (if the DO staging capture still shows `6c9252af-…`): after 
 - AC-1 and AC-4 are not proven locally. The Open Thread for the CI `migration-rerun` run link at integration stays open. No coverage threshold applies.
 - Files modified: `scripts/migration-assertions/trading-013.sql`
 - Deviations: a supplementary per-line check of the silent `test` lines. See Deviation Log.
+
+### Step 6 — docs: Trading service docs for the narrowed fallback, migration 013 and the `broker.timeout_ms` coupling [done]
+- Trading `CLAUDE.md`: the owner-gate paragraph now records that migration `013` deactivated the pre-feature-312 active owner-less rows, never re-owns them, and that the `LoadBrokerPool` skip stays as the guard. The `broker.timeout_ms` row now documents the per-tick `GetBrokerAccount` batch deadline and the worst-case DB-wait coupling (D-10, O-7). `docs/reconciliation.md` § Order Status Reconciliation gained one paragraph on the narrowed sole-account fallback, the `fill poll: no broker for account` WARN (plus `error` on a lookup error, fail closed, neither polled nor failed) and the per-tick WARN for deactivated accounts (FR-3/FR-4). TDD: N/A (docs). Tooling: none.
+- Verification: pre-edit baseline `.sdd-logs/v-1.log` exit=1, empty. GREEN `.sdd-logs/v-2.log` exit=0. All three greps printed: `50:Trading migration \`013\` (feature 379) deactivated … owner-less rows …`, `88:| \`broker.timeout_ms\` | … \`GetBrokerAccount\` lookups … sole-account fallback …`, and `22:`/`26:` in reconciliation.md.
+- Config-key wiring: step-time gate N/A (no key changed, no `## Config Key Changes`). Final gate `node scripts/check-config-wiring.mjs --final` (`.sdd-logs/v-3.log`, exit=0) printed only two pre-existing `REPORTED:` baseline lines (`fundsignal_loop.py` `fundamentals.provider`, `trading.go` `platform/trading_state`, both `readers-disagree`) that this feature did not cause. status.md → `code-completed`.
+- W7 re-check: `origin/feature/fix-retired-surface-proto-cleanup` (322) edits trading `CLAUDE.md` only around `:238` (`TRADING_MODE` env line) and does not touch `reconciliation.md`. It is disjoint from this step's edits.
+- Files modified: `services/xstockstrat-trading/CLAUDE.md`, `services/xstockstrat-trading/docs/reconciliation.md`
+- Deviations: none

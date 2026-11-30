@@ -19,6 +19,15 @@ Feature 347: on every non-IBKR account each `GetOrder` poll runs under a deadlin
 poll for that order, logged as `fill poll: broker GetOrder failed`; a tick whose every poll failed
 writes no `loop tick ok` record, and the order is polled again on the next tick.
 
+Feature 379 (FR-3/FR-4): the sole-account fallback applies only when the pool holds exactly one
+non-OFFLINE account, and only to an order whose `account_id` has **no** `trading.broker_accounts`
+row, such as the legacy `alpaca-default` (migration `003`). An order whose account has a row but is
+not pooled (inactive, OFFLINE, or skipped at load) is skipped with the WARN
+`fill poll: no broker for account`. A lookup error also skips the order, with the same WARN plus
+`error`, and fails closed; such skips count as neither polled nor failed, so the tick is not failed.
+Orders on deactivated accounts keep their status, are never cross-polled, and log the WARN on every
+tick.
+
 ## Broker State Reconciliation
 
 `StartReconciliationPoller`/`reconcileTick` (feature 102) periodically compares open orders and
