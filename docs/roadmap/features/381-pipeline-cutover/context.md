@@ -126,5 +126,18 @@
   (`call_timeout_s`, `_LIVE_CALL_TIMEOUT_S`, `pairs{unreadable,timeout}`); retired with the live loop.
 - Rev 4 written: design.md, spec FR-1/FR-4/FR-7 and Q list, acceptance AC-2 and AC-18 revised,
   AC-19…AC-21 added, debate.md gate round 3. Inline again; a 4th independent pass follows.
+## Session 2026-11-30 — design gate round 4 and rework (rev 5)
+
+- Fourth independent design-adversary on rev 4: approve-with-changes, no Floor breach; resolved #5,
+  #7, #9, N1, N2, N10 (nits), N11; partial #1, #2, #3, #4, #8, #10; #6 not verifiable.
+- **OPERATOR DECISION: "fix 6 + 5th adversary pass"** — stop at the gate, not approved.
+- **OPERATOR DECISION D-20: "sign a CHANGE, drop them"** (unattributed rows).
+- **OPERATOR DECISION D-21: "alert on it"** (kill switches).
+- Rev 5: design.md self-contained (G1–G12 + G4b inlined with suite:line verdicts; keys, migrations,
+  surfaces inlined); sampler option (a); lease fencing and dead-dispatch recovery; staleness from
+  `GetLastClosedSession`; signal drain within one deadline (reopens the one-page bound); AC-9 and
+  AC-20 amended, AC-22 and AC-23 added; spec FR-7 updated.
+- Open for the orchestrator: S-1…S-5 (fourth-pass spec obligations) were not relayed to this run;
+  design.md § 9 records them as obligations to copy in before `/sdd-spec`.
 - Author inference recorded as FR-4: only `live_enabled` strategies alert after cutover, so
   `SetStrategyLive` keeps its meaning (369 evaluates every active strategy). The design confirms it.

@@ -83,11 +83,17 @@ FR-7. **Reads come from the projection from merge.** `analysis.projection.read_s
 (operator decision D-5): `EvaluateReadiness` and `GetWatchlistReadiness` always answer from 369's
 stored rows, and a pair with no row is marked **not evaluated** (new additive field) instead of being
 served as an empty readiness stamped now (C-16 CHANGE). `ListOpportunities` answers from stored rows
-with no recompute, no read kick, no materializer and no bars or indicators call; it makes at most one
-bounded ingest `QuerySignals` read per call to keep `signal_confidence`, the signal direction and the
-blend read filter (operator decisions D-6 and blend reads), and keeps the live-quote overlay (D-7).
-It returns only the pairs legacy would produce (watchlist-bound, held, or covered by the live loop's
-coverage rule), with deny-listed pairs shown muted. `composite_score` and
+with no recompute, no read kick, no materializer and no bars or indicators call; it drains ingest
+`QuerySignals` pages (at most 50) within one `opportunity.live_enrich_timeout_ms` deadline per call to
+keep `signal_confidence`, the signal direction and the blend read filter (operator decisions D-6 and
+blend reads; the one-page bound was reopened at design gate round 4), and keeps the live-quote overlay
+(D-7).
+It returns only the pairs legacy would produce (bound through a watchlist or covered by the live
+loop's coverage rule, held symbols included only on that basis), with deny-listed pairs shown muted.
+Held-but-unbound and signal-only rows with no strategy are no longer produced (operator decision
+D-20, signed CHANGE); signals still show through `signal_confidence`. The signals are drained in
+bounded pages within one deadline. A page is sent when `alert_delivery_enabled` is on while
+`pipeline.evaluation_enabled` or `pipeline.worker_enabled` is off (operator decision D-21). `composite_score` and
 `symbol_score` are no longer produced until program feature 6 (D-6). `GetStrategyAnalytics` derives
 `queue_share` and `taken_count` from the projection instead of the retired queue (its denominator
 becomes the projection's rows).

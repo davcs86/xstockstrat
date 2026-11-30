@@ -190,6 +190,34 @@ adversary pass".
 
 **Superseded:** rev 2's module name `app/engine/live_coverage.py` (D-9 amendment) → `live_shared.py`.
 
+## Gate round 4 — fourth independent design-adversary (2026-11-30): approve-with-changes, no Floor breach
+
+Resolved: #5, #7, #9, N1, N2, N10 (nits), N11. Partial: #1, #2, #3, #4, #8, #10. Not verifiable: #6.
+Operator: "fix 6 + 5th adversary pass".
+
+### Operator decisions recorded
+
+- **D-20 (unattributed rows)** — "sign a CHANGE, drop them": held-but-unbound and signal-only
+  `(symbol, "")` rows disappear from Decide; signals still show via `signal_confidence` on attributed
+  rows; explicit G-row CHANGE; excluded from the § 2.3 denominator and reported as `unattributed`.
+- **D-21 (kill switches)** — "alert on it": page when `pipeline.evaluation_enabled` or
+  `pipeline.worker_enabled` is off while `alert_delivery_enabled` is on.
+
+### Fixes (rev 5)
+
+| # | Fourth-pass item | Resolution |
+|---|---|---|
+| 1 | Held branch adds pairs | held kept only if bound ∨ covered; `projection_only{reason}` (§ 4.2, § 2.3) |
+| 2 | Sampler window | option (a): 400-day range ending `day_end(S)`, benchmark = primary window, interactive caller's inputs, materializer semaphore, deterministic hash sample, `not_comparable{inputs}`; opportunity `not_comparable{window}` (§ 2.2, § 2.3) |
+| 3 | Dispatch fencing and recovery | `claimed_lease` vs `job.lease_token`; in-attempt bounded backoff; ensure re-enqueues a dead dispatch under `S#r<n>`; `dispatch_dead` counter; duplicate restated (§ 3) |
+| 4 | Staleness | expected session from `GetLastClosedSession`, check before the early return, kill-switch page (§ 3, § 7) |
+| 5 | Self-contained | G1–G12 + G4b inlined with suite:line verdicts; keys, migrations, surfaces inlined (§ 5, § 7, § 8) |
+| 6 | One-page signal bound | **REOPENS D-6/D-17's bound**: drain up to 50 pages within one deadline; truncation counted by cause; AC-9/AC-20 amended (§ 4.2) |
+| also | legacy parity table after 381; risks; S-1…S-5 | kept as evidence (§ 2.1); § 11; listed as spec obligations (§ 9) |
+
+**Note:** `U/fix-symbol-page-alerts-ui.feature:22` ("a strategy-less opportunity chip is labelled by its
+source") was proposed PRESERVE by the third pass; under D-20 it is CHANGE (G4b).
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.

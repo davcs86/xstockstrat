@@ -78,7 +78,7 @@ Feature: pipeline-cutover
     When ListOpportunities is called
     Then it returns rows for those 3 symbols
     And no job is enqueued and no GetBars, ComputeIndicator or ExecuteFormula call is made
-    And at most 1 QuerySignals call is made
+    And the QuerySignals pages read all fall within one opportunity.live_enrich_timeout_ms deadline and number at most 50
 
   @AC-10 @FR-8
   Scenario: The retired loops and keys are gone after the deploy
@@ -153,12 +153,26 @@ Feature: pipeline-cutover
     And there is a row for "AAPL" and no row for "TSLA"
 
   @AC-20 @FR-7
-  Scenario: Blend rows are filtered in memory from the one signals page
+  Scenario: Blend rows are filtered in memory from the drained signals
     Given the fundamentals blend strategy has stored rows for "MSFT" and "KO"
-    And the one QuerySignals page holds a fundsignal-source signal for "MSFT" only
+    And the QuerySignals pages drained for the call hold a fundsignal-source signal for "MSFT" only, on page 2
     When ListOpportunities is called
     Then the blend row for "MSFT" is returned and the blend row for "KO" is not
-    And exactly 1 QuerySignals call was made
+    And no QuerySignals call is made beyond that drain
+
+  @AC-22 @FR-7
+  Scenario: Held-but-unbound and signal-only rows are not produced
+    Given "XOM" is held and bound to no strategy, and "PLTR" has only a buy signal and no strategy row
+    When ListOpportunities is called
+    Then no row has strategy_id "" for "XOM" or "PLTR"
+
+  @AC-23 @FR-6
+  Scenario: Delivery on with evaluation off pages the operator
+    Given "analysis.pipeline.alert_delivery_enabled" is true
+    And "analysis.pipeline.evaluation_enabled" is false
+    When the evaluation ensure ticks
+    Then it logs ERROR "alert delivery on while evaluation is off"
+    And the kill-switch alert fires
 
   @AC-21 @FR-4
   Scenario: The blend strategy sends no alert until program feature 6
