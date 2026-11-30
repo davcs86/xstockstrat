@@ -18,6 +18,7 @@
 | 2026-11-30 | `spec-ready` → `design-approved` | /sdd-design | Design debated (2 rounds, full) plus an independent adversary pass; approved by the operator with the adversary's four changes; recon.md + debate.md + design.md written |
 | 2026-11-30 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 3 steps (Steps 1+2 one unit, Step 3 docs) |
 | 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute | Steps 1+2 done (sequential) |
+| 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute | All 3 steps done; `check-config-wiring --final` exit 0 |
 
 ---
 

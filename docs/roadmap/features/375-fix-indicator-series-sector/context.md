@@ -63,3 +63,15 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - GREEN: new file `6 passed`; `-k "IndicatorSeries or sector"` across the three files `33 passed`; `tests/test_indicator_series_source_symbol.py` `2 passed`; full suite `2423 passed`, coverage 92.85%; `ruff check` and `ruff format --check` clean.
 - Files modified: `services/xstockstrat-analysis/tests/test_indicator_series_sector.py`, `services/xstockstrat-analysis/app/handlers/servicer.py`.
 - Deviations: two, wording/test-detail only — see the Deviation Log.
+
+### Step 3 — docs: the chart is a current-sector surface [done]
+- `services/xstockstrat-analysis/docs/sector-overrides.md` § Live surfaces lists "indicator chart (`GetIndicatorSeries`)" and the reclassification caveat (D-8). No CLAUDE.md edit.
+- Verification: `grep -n GetIndicatorSeries docs/sector-overrides.md` → one match (`:17`, the § Live surfaces bullet); `python3 scripts/check-context-map.py` → "OK - all context-map and doc references resolve."
+- TDD: N/A (docs). Deviations: none.
+
+## Session 2026-11-30T23:55Z — sdd-execute (feature end)
+**Steps this session**: 1, 2, 3
+**Progress**: 3 done / 3 total
+**Stopped at**: all complete — integration PR stage
+- `node scripts/check-config-wiring.mjs --final`: exit 0 (no config key touched).
+- Accountability: out-of-scope changes — none; open questions — none; unaddressed review warnings — none.

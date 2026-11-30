@@ -13,9 +13,11 @@ sector-addressable.
   stitched per bar (`StrategyEvaluator._assemble_sector_resolved`) — correct warm-up across a
   mid-window reclassification; no overrides → one compute, byte-identical. Warm-up prefix sizes for
   the hungriest sector variant (`warmup.required_prefix_bars`).
-- **Live surfaces** (readiness, opportunities, materializer, live loop): the current sector via
-  `GetCurrentSector` (10-min per-process cache in the servicer) → `apply_sector`. Strategies
-  without overrides issue no sector RPC.
+- **Live surfaces** (readiness, opportunities, materializer, live loop, indicator chart
+  (`GetIndicatorSeries`)): the current sector via `GetCurrentSector` (10-min per-process cache in the
+  servicer) → `apply_sector`. Strategies without overrides issue no sector RPC. The chart draws its
+  whole window with the current sector's params, so bars before a reclassification can differ from
+  the backtest, which resolves per bar.
 - **Fail-safe**: unclassified bar/symbol or a marketdata failure → `default_value` (never a
   carry-forward). Backtest `warnings` carry a sector-unavailable notice and the **seed-span**
   notice when a bar resolved against an epoch-seed row (the signed-off pre-go-live look-ahead).

@@ -1,6 +1,6 @@
 # Implementation Spec: fix-indicator-series-sector
 
-**Status**: `in-progress`
+**Status**: `complete`
 **Created**: 2026-11-30
 **Feature**: `docs/roadmap/features/375-fix-indicator-series-sector/feature.md`
 **Total Steps**: 3
@@ -178,7 +178,7 @@ Expected: the new file 6 passed; the full suite passes; ruff clean.
 
 ### Step 3 — docs: the chart is a current-sector surface
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/docs/sector-overrides.md` — modify
