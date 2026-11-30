@@ -114,9 +114,9 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Result: 0 failures, 4 warnings. Advisory; did not block.
 - Carried into execution:
   - [x] Steps 1–2: Step 1's verification runs the module that Step 2 creates. Resolved by order: `/sdd-execute` writes Step 2's test RED first (P-06).
-  - [ ] Steps 11–12: the memo also applies to existing multi-cycle `real_live_loop`/`_make_loop` tests that use `admit_all_cutoff`. Any test that expects a second evaluation goes red. Fix each one explicitly and log it in the Deviation Log (P-03, C-18).
+  - [x] Steps 11–12: the memo also applies to existing multi-cycle `real_live_loop`/`_make_loop` tests that use `admit_all_cutoff`. Any test that expects a second evaluation goes red. Fix each one explicitly and log it in the Deviation Log (P-03, C-18).
   - [x] Step 9, S-9 residual: a crash between the entry-cooldown upsert and `EmitAlert` loses that alert after restart. Accepted under the operator-approved D-29. Reason: the crash window is milliseconds, and moving the write after the alert would bring the duplicates back. Stated in the PR release note.
-  - [ ] Step 12 touches 6 files (more than 5). Advisory only: the edits are mechanical seam updates (`cutoff=`, `**_kw`) and stay in one commit to keep every commit green.
+  - [x] Step 12 touches 6 files (more than 5). Advisory only: the edits are mechanical seam updates (`cutoff=`, `**_kw`) and stay in one commit to keep every commit green.
 - Overlap:
   - No migration, proto or config collision.
   - 330 (`in-progress`) only references conftest's `snapshot_watcher`; no region collision.
@@ -145,4 +145,20 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Blocker raised and answered: the full suite failed only `test_unreadable_formula.py::test_live_loop_permission_denied_pair_is_isolated_and_cycle_continues` (feature 289 @AC-11, durable). Operator decision "Narrow" → D-32 (refusals stay `error`); DV-3.
 - Files: `app/engine/live_loop.py`, `app/main.py`, `tests/test_live_loop_evaluates.py`, `tests/test_live_loop_telemetry.py` (the two `_get_bars(req, **_kw)` signatures).
 - Deviations: DV-3, DV-4.
+### Step 11–12 — closed-bar cutoff and once-per-session memo [done]
+- RED: `ImportError: ClosedBarCutoff` plus 87 failures on the unknown `cutoff` keyword across the live-loop modules. GREEN: 52 passed in the module; neighbour files 331 passed; full suite 2793 passed, coverage 93.68%.
+- Files: `app/engine/live_loop.py`, `app/main.py`, `tests/conftest.py` (`admit_all_cutoff`, `real_live_loop(cutoff=)`), `tests/test_live_loop.py` (`_make_loop` + 12 `fake_eval(**_kw)`), `tests/test_held_position_drains.py`, `tests/test_fundamentals_formula_servicer.py`, `tests/test_fundamentals_pit_pager.py`, `tests/test_live_loop_evaluates.py`.
+- Review warning (memo vs multi-cycle tests) resolved: only the new zero-component unit needed it (DV-6). DV-5.
+### Step 13 — docs [done]
+- TDD: N/A. Analysis `CLAUDE.md` Role + Observability; merge-order row 381 waits for 382.
+- `node scripts/check-config-wiring.mjs --final`: exit 0 (two pre-existing `REPORTED … readers-disagree` lines for `marketdata/fundamentals.provider` and `platform/trading_state`; 382 declares no key).
+
+## Session 2026-11-30 — sdd-execute (sequential), feature end
+**Steps this session**: 1–13
+**Progress**: 13 done / 13 total
+**Stopped at**: all complete → integration PR
+- C-16 promotion: @AC-1..@AC-6 → `services/xstockstrat-analysis/acceptance/fix-live-loop-evaluates.feature` with `@feature-382` (no dedup hits).
+- Defect report `docs/reports/2026-11-30-analysis-live-loop-empty-strategy-definition-defect.status` → `resolved` / `ref: feature:382-fix-live-loop-evaluates`.
+- Pending check (not blocking): homelab staging MCP was 502 during this session; the design.md Open Risks load checks run after deploy on both hosts.
+- Accountability: out-of-scope changes — `tests/test_held_position_drains.py`, `tests/test_fundamentals_formula_servicer.py`, `tests/test_fundamentals_pit_pager.py` were in Step 12's Files (seam updates), none outside the spec; open questions — none; unaddressed review warnings — none.
 

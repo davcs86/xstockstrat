@@ -18,6 +18,7 @@
 | 2026-11-30 | `spec-ready` → `design-approved` | /sdd-design | Operator "APPROVE WITH FIXES + A" after the third independent adversary pass (approve-with-changes, no Floor breach); fixes D-23..D-31, once per closed session |
 | 2026-11-30 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 13 steps |
 | 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute | Sequential mode; Steps 1–8 committed |
+| 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute | All 13 steps done; integration PR to `main-dev` |
 
 ---
 
