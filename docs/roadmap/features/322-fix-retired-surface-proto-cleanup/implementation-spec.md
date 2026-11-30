@@ -963,7 +963,7 @@ Unit Verification = Steps 19 + 20 commands together.
 
 ### Step 21 — service: ingest config watcher stops sending `trading_mode`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `services/xstockstrat-ingest/app/config/watcher.py` — modify
@@ -998,7 +998,7 @@ python3 ../../scripts/check-watcher-copies.py
 
 ### Step 22 — test: ingest watcher request carries no `trading_mode`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `services/xstockstrat-ingest/tests/test_config_watcher.py` — modify
@@ -1647,3 +1647,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: both blocks ran unchanged as two separate runs (the second block's relative `cd` cannot follow the first's), with the service's `uv sync --extra dev` `.venv/bin` prepended to `PATH` (`ruff` resolved to the host's 0.16.9; the venv interpreter is Python 3.12.3). Each fence's closing `)` went on its own line because its last line ends in a `#` comment. The Step 20 grep printed the one expected source hit (`tests/test_config_watcher.py:55`, the `hasattr` assertion) plus a `binary file matches` line for the untracked `tests/__pycache__` bytecode the pytest run wrote.
 **Reason**: bare `pytest` otherwise resolves to an interpreter without the service deps; the shape of the fences; `grep -r` scans the ignored bytecode cache.
 **Disposition**: CI-equivalent fallback; verdict read from the log lines; no spec change.
+
+### Deviation: Steps 21+22 — ingest config watcher stops sending `trading_mode` / watcher request carries no `trading_mode`
+**Spec said**: Step 21 Verification `cd services/xstockstrat-ingest && ruff check . && ruff format --check . && pytest tests/test_config_watcher.py tests/test_ingest_servicer.py -q -k "watch or Watcher or resolve"`, a `grep` (no match) and `python3 ../../scripts/check-watcher-copies.py`; Step 22 Verification `… && pytest --cov=app --cov-fail-under=40` then `grep -rn "resolve_trading_mode\|\._trading_mode" tests app` expecting one hit; Step 22 Instruction 1 names only the import, the three resolver tests and the new test.
+**Actual**: both blocks ran unchanged as two separate runs (the second block's relative `cd` cannot follow the first's), with the service's `uv sync --extra dev` `.venv/bin` prepended to `PATH` (`ruff` resolved to the host's 0.16.9; the venv interpreter is Python 3.12.3). Each fence's closing `)` went on its own line because its last line ends in a `#` comment. The Step 22 block's `exit=` is the trailing grep's, so the RED/GREEN verdict was read from the pytest lines; its grep printed the one expected source hit (`tests/test_config_watcher.py:48`, the `hasattr` assertion) plus a `binary file matches` line for the untracked `tests/__pycache__` bytecode. The `test_config_watcher.py` module docstring's "APPLICATION_ENV/TRADING_MODE" became "APPLICATION_ENV", as Step 20 did for indicators, because the watcher no longer resolves `TRADING_MODE`.
+**Reason**: bare `pytest` otherwise resolves to an interpreter without the service deps; the shape of the fences; the docstring would otherwise misstate the watcher's scope.
+**Disposition**: CI-equivalent fallback; verdict read from the log lines; docstring edit inside a listed file; no spec change.
