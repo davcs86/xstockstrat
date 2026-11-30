@@ -909,7 +909,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --final   # the live loop's rea
 
 ### Step 11 — test: the repository additions and their in-memory doubles
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify
@@ -967,7 +967,7 @@ grep -n "def count_by_run\|def dead_tuple_ratio" tests/conftest.py   # C-13: one
 
 ### Step 12 — service: `count_by_run`, `finished_at`, `dead_tuple_ratio`, `list_active_for_owners`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/repositories/pipeline_jobs.py` — modify

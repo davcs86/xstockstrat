@@ -163,8 +163,19 @@ RETURNING j.state
 """
 
 _LIST_BY_RUN_SQL = """
-SELECT job_id, kind, subject, epoch, lane, state FROM analysis.pipeline_jobs
+SELECT job_id, kind, subject, epoch, lane, state, finished_at FROM analysis.pipeline_jobs
  WHERE run_id = $1 ORDER BY job_id
+"""
+
+_COUNT_BY_RUN_SQL = f"""
+SELECT count(*)::int AS total,
+       (count(*) FILTER (WHERE state NOT IN {_FINISHED_SQL}))::int AS unfinished
+  FROM analysis.pipeline_jobs WHERE run_id = $1
+"""
+
+_DEAD_TUPLE_RATIO_SQL = """
+SELECT n_dead_tup::float8 / NULLIF(n_live_tup, 0) FROM pg_stat_user_tables
+ WHERE schemaname = 'analysis' AND relname = 'pipeline_jobs'
 """
 
 _READY_STATS_SQL = """
@@ -400,6 +411,18 @@ SELECT job_id FROM analysis.pipeline_jobs WHERE kind = $1 AND subject = $2 AND e
     async def list_by_run(self, run_id, *, conn=None):
         async with self._txn(conn) as tx:
             return [dict(r) for r in await tx.fetch(_LIST_BY_RUN_SQL, run_id)]
+
+    async def count_by_run(self, run_id, *, conn=None):
+        """``(total, unfinished)`` jobs of one run."""
+        async with self._txn(conn) as tx:
+            row = await tx.fetchrow(_COUNT_BY_RUN_SQL, run_id)
+        return row["total"], row["unfinished"]
+
+    async def dead_tuple_ratio(self, *, conn=None):
+        """Dead over live tuples of the job table; ``None`` when unknown or the table is empty."""
+        async with self._txn(conn, step="stats") as tx:
+            ratio = await tx.fetchval(_DEAD_TUPLE_RATIO_SQL)
+        return None if ratio is None else float(ratio)
 
     async def ready_stats(self, *, conn=None):
         """Per lane value → (depth, age in seconds) of claimable ready rows; absent lanes read 0."""

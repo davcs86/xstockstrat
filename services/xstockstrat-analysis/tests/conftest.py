@@ -631,6 +631,7 @@ class FakeJobRepo:
         self.delay: dict[str, float] = {}
         self.lane_queue_max = 0
         self.omit_renewals = False
+        self.dead_ratio = None
         self._next_id = 1
 
     def add(self, *, kind="probe", subject="AAPL", epoch="2026-11-27", lane=10, **fields):
@@ -834,12 +835,24 @@ class FakeJobRepo:
         held = await self._laned("list_by_run", False)
         try:
             return [
-                self._row(j) | {"state": j["state"]}
+                self._row(j) | {"state": j["state"], "finished_at": j.get("finished_at")}
                 for j in self.jobs.values()
                 if j["run_id"] == run_id
             ]
         finally:
             held.release()
+
+    async def count_by_run(self, run_id, *, conn=None):
+        held = await self._laned("count_by_run", False)
+        try:
+            rows = [j for j in self.jobs.values() if j["run_id"] == run_id]
+            unfinished = [j for j in rows if j["state"] not in _PIPELINE_FINISHED]
+            return len(rows), len(unfinished)
+        finally:
+            held.release()
+
+    async def dead_tuple_ratio(self, *, conn=None):
+        return self.dead_ratio
 
     async def ready_stats(self, *, conn=None):
         held = await self._laned("ready_stats", False)

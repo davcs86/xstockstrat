@@ -32,6 +32,16 @@ def _to_dict(row) -> dict | None:
     return d
 
 
+async def list_active_for_owners(user_ids, *, conn) -> list[dict]:
+    """The active strategies of ``user_ids`` in ``(user_id, created_at, strategy_id)`` order."""
+    rows = await conn.fetch(
+        "SELECT * FROM analysis.strategies WHERE user_id = ANY($1::text[]) AND active "
+        "ORDER BY user_id, created_at, strategy_id",
+        list(user_ids),
+    )
+    return [_to_dict(r) for r in rows]
+
+
 class StrategiesRepository:
     """CRUD persistence for the ``analysis.strategies`` table."""
 
