@@ -22,7 +22,7 @@ Feature: fix-live-loop-evaluates (bug fix)
 
   @AC-3 @FR-3 @regression
   Scenario: A strategy whose stored definition cannot be read is skipped, not evaluated as empty
-    Given a live strategy "S1" of owner "u1" whose stored definition text is "not json"
+    Given a live strategy "S1" of owner "u1" whose stored definition is the JSON string "not a definition" instead of a JSON object
     And a live strategy "S2" of owner "u1" whose stored definition has component "a" (SMA period 1) and entry rule "a > 100"
     And the owner's watchlist contains "AAPL", whose last two daily closes are 94 and 104
     When the live loop runs one cycle
