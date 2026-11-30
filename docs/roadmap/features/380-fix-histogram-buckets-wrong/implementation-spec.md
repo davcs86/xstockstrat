@@ -229,7 +229,7 @@ cd services/xstockstrat-ingest && uv run --extra dev pytest -q --cov=app && uv r
 
 ### Step 7 — test: marketdata vendor histogram through the real export path, and the guard
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/telemetry/otel_test.go` — modify
@@ -262,7 +262,7 @@ cd services/xstockstrat-marketdata && GOWORK=off go test ./internal/telemetry/ -
 
 ### Step 8 — service: marketdata `DurationBucketsS` and the histogram registry
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/telemetry/otel.go` — modify

@@ -80,3 +80,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - GREEN: target files 33 passed; full suite 617 passed, coverage 88%; ruff check + format clean.
 - Files modified: `services/xstockstrat-ingest/app/telemetry.py`, `services/xstockstrat-ingest/tests/test_telemetry_duration_buckets.py`
 - Deviations: none
+
+### Steps 7+8 — marketdata vendor histogram [done]
+- `DurationBucketsS` and a package `histograms` registry (appended by `NewHistogram`) in `internal/telemetry/otel.go`; `marketdata.vendor.request.duration` passes `metric.WithExplicitBucketBoundaries(DurationBucketsS...)`. New tests in `internal/telemetry/otel_test.go`: `TestVendorDurationExportsSecondBuckets` (real OTLP export via `newOTLPReceiver`/`startTelemetry`/`flush`) and the guard `TestSecondsHistogramsHaveExplicitBuckets`.
+- RED: first a build failure (symbols absent); then, with the constant and registry in place but the option not yet passed, the behavioural RED — `bounds = [0 5 10 25 … 10000], want [0.0005 … 1800]` and `seconds-unit histogram marketdata.vendor.request.duration has no explicit buckets`.
+- GREEN: `GOWORK=off go test ./...` all packages ok; golangci-lint 0 issues; gofmt clean.
+- Files modified: `services/xstockstrat-marketdata/internal/telemetry/otel.go`, `services/xstockstrat-marketdata/internal/telemetry/otel_test.go`
+- Deviations: none
