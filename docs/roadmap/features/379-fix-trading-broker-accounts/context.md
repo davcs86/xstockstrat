@@ -92,3 +92,20 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - [ ] The product spec waived a production row *count*. Design D-4 nonetheless requires the rollback id capture in every environment that the migration reaches, production included. Step 1 records any environment that cannot be reached as `not captured — <reason>`, which blocks the merge that ships 013 to that environment. Target: Step 1, and the `/promote` PR for production.
 - [ ] AC-1's last Then ("`LoadBrokerPool` logs no owner-less WARN") follows structurally from the deactivation plus `ListActiveBrokerAccounts`' `is_active = TRUE` filter. The live proof is the dev-log check after deploy, recorded in Step 1's capture block. Target: after the integration PR deploys to dev.
 - [ ] Step 5's SQL assertion can run only in CI `migration-rerun`, because the offline executor may not start a DB. Record its run link at integration. Target: the integration PR.
+
+## Session 2026-11-30 — sdd-review impl-spec
+
+- Result: PASS WITH WARNINGS. 0 FAIL, 7 WARN, no Floor breach. Advisory: lifecycle unchanged (`implementation-ready`).
+- Overlap: WARN only. 322 shares `internal/service/trading.go` (disjoint functions; textual rebase). Trading migration `013` is unclaimed. No proto or config-key collision.
+- Addressed in implementation-spec.md (commit `05820d86d`):
+  - [x] W1 (Step 1 needs live access to four DBs, so execute could stall). Step Dependencies now state that the D-4 gate is the **merge**, not the commit (design D-4). Steps 2–6 may be authored while Step 1 is only partly captured, and an unreachable environment records `not captured — <reason>`.
+  - [x] W3 (Step 3's 40% floor does not measure `internal/service`). Verification now labels the coverage command a CI-parity run (`ci.yml:377-378`, threshold `:334`) and names the `-run` list as the behavioral proof.
+  - [x] W4 (stale tree pin). Tree is now `@1e6b81f7f`. Line hints re-read on that tree: `pollFills` `:1850`, `s.mu.Unlock()` `:1878`, fallback `:1884-1893`, WARN `:1894-1897`, `applyBrokerOrderStatus` `:1909`, `logTick` `:1911`, `pollBracketLegFills` `:1912`, `const (` `:1915`, `accountRepo` `:140`, `brokerTimeout` `:2960`.
+  - [x] W5 (`defer cancel()` inside the loop). The service `.golangci.yml` does not enable `gocritic`, so `deferInLoop` is not checked. Step 2 now gives a hoisted shape to use if lint flags it anyway.
+  - [x] W6 (pgx import couples the service to the driver). This is a NOTE. It was already recorded as the repo idiom (C-18), so no change.
+  - [x] W7 (322 overlap). Step Dependencies now name 322's other edits: `trading_offline_test.go`, and in its Step 33, trading `CLAUDE.md` `:13`, `:21` and `:298`. These are disjoint from Step 6's `:46-49` and `:86`.
+  - [x] W2, spec side. Step 5 Verification now states that AC-1 and AC-4 are not proven locally and stay unverified until the CI run passes.
+- Still open (carried into /sdd-execute):
+  - [ ] W2: AC-1 and AC-4 are proven only by the CI `migration-rerun` job. Record its run link here at integration. Reason left open: no database may be started offline.
+  - [ ] W7: re-check the 322 overlap on `trading.go`, `trading_offline_test.go` and trading `CLAUDE.md` at execute time. Reason left open: 322 is still in flight, so its line numbers may move.
+  - [ ] W1: the Step 1 capture of the four environments still needs operator DB access. It blocks only the named merges. Reason left open: it needs live access to the tailnet and production.
