@@ -73,3 +73,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - GREEN: target files 58 passed; full suite 2738 passed, coverage 93.53%; ruff check + format clean.
 - Files modified: `services/xstockstrat-analysis/app/telemetry.py`, `services/xstockstrat-analysis/tests/test_telemetry_duration_buckets.py`
 - Deviations: none
+
+### Steps 5+6 — ingest poll histogram [done]
+- `DURATION_BUCKETS_S` added; `ingest.source.poll.duration` passes it. New `tests/test_telemetry_duration_buckets.py`.
+- RED: 2 failed — `AttributeError … DURATION_BUCKETS_S` and guard `['ingest.source.poll.duration']`.
+- GREEN: target files 33 passed; full suite 617 passed, coverage 88%; ruff check + format clean.
+- Files modified: `services/xstockstrat-ingest/app/telemetry.py`, `services/xstockstrat-ingest/tests/test_telemetry_duration_buckets.py`
+- Deviations: none

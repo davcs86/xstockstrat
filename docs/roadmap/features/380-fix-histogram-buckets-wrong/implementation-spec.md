@@ -174,7 +174,7 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest -q --cov=app --cov
 
 ### Step 5 — test: ingest poll histogram and the recurrence guard
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `services/xstockstrat-ingest/tests/test_telemetry_duration_buckets.py` — create
@@ -202,7 +202,7 @@ cd services/xstockstrat-ingest && uv run --extra dev pytest -q tests/test_teleme
 
 ### Step 6 — service: ingest `DURATION_BUCKETS_S`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `services/xstockstrat-ingest/app/telemetry.py` — modify
