@@ -8,6 +8,7 @@ import contextlib
 import contextvars
 import functools
 import importlib.util
+import json
 import math
 import pathlib
 import sys
@@ -40,7 +41,7 @@ def _setup_gen_path() -> None:
 
 _setup_gen_path()
 
-from datetime import date, timedelta  # noqa: E402
+from datetime import UTC, date, datetime, timedelta  # noqa: E402
 
 from gen.marketdata.v1 import marketdata_pb2  # noqa: E402
 
@@ -535,6 +536,227 @@ def stage_marketdata_stub(*, bars=None, coverage=None, fundamentals=None, filing
             "GetHistoricalFundamentals": fundamentals,
             "BackfillFundamentals": filings,
         }
+    )
+
+
+@pytest.fixture
+async def evaluation_pg(data_stage_pg):
+    """Feature 369: ``data_stage_pg`` plus fresh evaluation tables (the owning migration alone),
+    the two ``analysis.strategies`` columns the evaluation SQL reads, the cooldown table and the
+    readiness cache."""
+    (owner,) = sorted(_MIGRATIONS_DIR.glob("*_strategy_eval_projection.up.sql"))
+    down = owner.with_name(owner.name.replace(".up.sql", ".down.sql"))
+    await data_stage_pg.execute(down.read_text())
+    await data_stage_pg.execute(owner.read_text())
+    await data_stage_pg.execute(
+        "ALTER TABLE analysis.strategies "
+        "ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(), "
+        "ADD COLUMN IF NOT EXISTS live_enabled boolean NOT NULL DEFAULT false;"
+    )
+    await data_stage_pg.execute("DROP TABLE IF EXISTS analysis.strategy_cooldowns;")
+    for prefix in ("009", "012", "014"):
+        (mig,) = sorted(_MIGRATIONS_DIR.glob(f"{prefix}_*.up.sql"))
+        await data_stage_pg.execute(mig.read_text())
+    (cache,) = sorted(_MIGRATIONS_DIR.glob("022_*.up.sql"))
+    await data_stage_pg.execute("DROP TABLE IF EXISTS analysis.readiness_cache;")
+    await data_stage_pg.execute(cache.read_text())
+    yield data_stage_pg
+
+
+def daily_bars(session, n, *, close=100.0, closes=None):
+    """``n`` daily ``marketdata_pb2.Bar`` on consecutive weekdays ending on ``session``, each at
+    05:00 UTC of its date; ``closes`` (oldest first) overrides the flat ``close``."""
+    days = []
+    day = session
+    while len(days) < n:
+        if day.weekday() < 5:
+            days.append(day)
+        day -= timedelta(days=1)
+    days.reverse()
+    values = list(closes) if closes is not None else [close] * n
+    assert len(values) == n, (len(values), n)
+    bars = []
+    for d, c in zip(days, values, strict=True):
+        b = marketdata_pb2.Bar(open=c, high=c, low=c, close=c, volume=1000)
+        b.time.FromDatetime(datetime(d.year, d.month, d.day, 5, tzinfo=UTC))
+        bars.append(b)
+    return bars
+
+
+def _utc_at(day, hour, minute=0, second=0):
+    return datetime(day.year, day.month, day.day, hour, minute, second, tzinfo=UTC)
+
+
+async def seed_session(
+    pool,
+    session,
+    *,
+    users,
+    universe,
+    bars,
+    done=True,
+    snapshotted=None,
+    stage_pass_age_s=0,
+    eval_pass=1,
+    eval_pass_age_s=0,
+    eval_done_age_s=None,
+    eval_closed=False,
+):
+    """Feature 369: one session's 368 run row, snapshot users, universe and bar records, and the
+    ``analysis.evaluation_runs`` row the handlers read (``eval_pass=None`` writes none)."""
+    if eval_closed:
+        assert eval_done_age_s is not None, "eval_closed needs eval_done_age_s"
+    snap = set(users) if snapshotted is None else set(snapshotted)
+    await pool.execute(
+        "INSERT INTO analysis.data_stage_runs (session_date, closed_at, day_start, day_end, "
+        "delay_minutes, pass, pass_created_at, done_at) VALUES ($1, $2, $3, $4, 30, 1, "
+        "now() - make_interval(secs => $5), "
+        "CASE WHEN $6 THEN now() - make_interval(secs => $5) END)",
+        session,
+        _utc_at(session, 21),
+        _utc_at(session, 5),
+        _utc_at(session + timedelta(days=1), 4, 59, 59),
+        float(stage_pass_age_s),
+        done,
+    )
+    counts = {}
+    for user, _symbol, _held in universe:
+        counts[user] = counts.get(user, 0) + 1
+    rows = [("system", True, None, counts.get("system", 0))]
+    for user in users:
+        ok = user in snap
+        rows.append((user, ok, None if ok else "held", counts.get(user, 0)))
+    await pool.execute(
+        "INSERT INTO analysis.data_stage_users (session_date, user_id, snapshotted, "
+        "failed_source, symbol_count) "
+        "SELECT $1, * FROM unnest($2::text[], $3::boolean[], $4::text[], $5::int[])",
+        session,
+        [r[0] for r in rows],
+        [r[1] for r in rows],
+        [r[2] for r in rows],
+        [r[3] for r in rows],
+    )
+    if universe:
+        await pool.execute(
+            "INSERT INTO analysis.data_stage_universe (session_date, user_id, symbol, held) "
+            "SELECT $1, * FROM unnest($2::text[], $3::text[], $4::boolean[])",
+            session,
+            [u[0] for u in universe],
+            [u[1] for u in universe],
+            [u[2] for u in universe],
+        )
+    if bars:
+        await pool.execute(
+            "INSERT INTO analysis.symbol_bar (symbol, session_date, run_id, open, high, low, "
+            "close, volume, created_at) "
+            "SELECT s, $1, $2, 100.0, 100.0, 100.0, 100.0, 1000, $3 FROM unnest($4::text[]) s",
+            session,
+            f"data_stage:{session.isoformat()}#1",
+            _utc_at(session, 22),
+            list(bars),
+        )
+    if eval_pass is None:
+        return
+    done_sql = "CASE WHEN $5 THEN now() - make_interval(secs => $4) END"
+    await pool.execute(
+        "INSERT INTO analysis.evaluation_runs (session_date, pass, pass_created_at, done_at, "
+        "unevaluated, closed_at) VALUES ($1, $2, now() - make_interval(secs => $3), "
+        f"{done_sql}, CASE WHEN $5 THEN 0 END, CASE WHEN $6 THEN {done_sql} END)",
+        session,
+        eval_pass,
+        float(eval_pass_age_s),
+        float(eval_done_age_s if eval_done_age_s is not None else 0),
+        eval_done_age_s is not None,
+        eval_closed,
+    )
+
+
+async def seed_strategy(
+    pool, user_id, strategy_id, definition_json, *, active=True, live_enabled=False, created_at=None
+):
+    """Feature 369: one ``analysis.strategies`` row; ``created_at=None`` is one day ago."""
+    await pool.execute(
+        "INSERT INTO analysis.strategies (user_id, strategy_id, display_name, active, "
+        "definition_json, live_enabled, created_at) "
+        "VALUES ($1, $2, $2, $3, $4::jsonb, $5, COALESCE($6, now() - interval '1 day'))",
+        user_id,
+        strategy_id,
+        active,
+        definition_json if isinstance(definition_json, str) else json.dumps(definition_json),
+        live_enabled,
+        created_at,
+    )
+
+
+_RESULT_STATE_COLUMNS = (
+    "decision",
+    "in_position",
+    "state_source",
+    "bar_time",
+    "bar_epoch",
+    "first_bar_time",
+    "entry_readiness",
+    "exit_readiness",
+)
+
+
+async def seed_result(pool, user_id, strategy_id, symbol, bar_date, **fields):
+    """Feature 369: one ``analysis.strategy_eval_results`` row, a success row by default;
+    ``failure=`` clears the decision and state columns (``formula_unreadable`` keeps the traces)."""
+    bar_time = _utc_at(bar_date, 5)
+    row = {
+        "fingerprint": "fp1",
+        "def_fingerprint": "fp1",
+        "run_id": f"evaluation:{bar_date.isoformat()}#1",
+        "failure": None,
+        "defer_reason": None,
+        "decision": "neither",
+        "in_position": False,
+        "entry_at": None,
+        "last_exit_at": None,
+        "state_source": "replayed",
+        "entry_denied": None,
+        "inputs_differ": False,
+        "bar_time": bar_time,
+        "bar_epoch": int(bar_time.timestamp()),
+        "first_bar_time": _utc_at(bar_date - timedelta(days=399), 5),
+        "conviction": None,
+        "entry_readiness": {},
+        "exit_readiness": {},
+    }
+    failure = fields.get("failure")
+    if failure is not None:
+        for col in _RESULT_STATE_COLUMNS:
+            if failure == "formula_unreadable" and col in ("entry_readiness", "exit_readiness"):
+                continue
+            row[col] = None
+    row.update(fields)
+    for col in ("entry_readiness", "exit_readiness"):
+        if row[col] is not None and not isinstance(row[col], str):
+            row[col] = json.dumps(row[col])
+    columns = ["user_id", "strategy_id", "symbol", "bar_date", *row, "computed_at"]
+    values = [user_id, strategy_id, symbol, bar_date, *row.values()]
+    placeholders = [
+        f"${i}::jsonb" if c in ("entry_readiness", "exit_readiness") else f"${i}"
+        for i, c in enumerate(columns[:-1], start=1)
+    ]
+    await pool.execute(
+        f"INSERT INTO analysis.strategy_eval_results ({', '.join(columns)}) "
+        f"VALUES ({', '.join(placeholders)}, now())",
+        *values,
+    )
+
+
+async def seed_marker(pool, session, symbol, *, pass_=1, complete=True, deferred=0):
+    """Feature 369: one ``analysis.evaluation_symbols`` row."""
+    await pool.execute(
+        "INSERT INTO analysis.evaluation_symbols (session_date, symbol, pass, complete, deferred) "
+        "VALUES ($1, $2, $3, $4, $5)",
+        session,
+        symbol,
+        pass_,
+        complete,
+        deferred,
     )
 
 

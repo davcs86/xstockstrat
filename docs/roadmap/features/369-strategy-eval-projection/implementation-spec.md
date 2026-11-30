@@ -1128,7 +1128,7 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest tests/test_telemet
 
 ### Step 15 — test: the evaluation fixtures, the key helpers, the run job and the shard job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify
@@ -1244,7 +1244,7 @@ grep -n "from tests.conftest" tests/test_evaluation_run_shard.py
 
 ### Step 16 — service: the evaluation module, its key helpers, the run job and the shard job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation.py` — create

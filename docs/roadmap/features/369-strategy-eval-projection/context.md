@@ -455,3 +455,9 @@ _(Time from the system clock; the earlier entries of this date carry later label
 - TDD: red — 17 failed, all `AttributeError: module 'app.telemetry' has no attribute 'record_evaluation_*' / 'set_pipeline_dead_tuple_ratio'` → green: Step 13 gate 61 passed; Step 14 gate 31 passed; full suite 2457 passed, 92.90%; ruff check + format clean; `check-otel-produced-signals` exit 0; `check-context-map` ok.
 - Files modified: `services/xstockstrat-analysis/tests/test_evaluation_telemetry.py`, `services/xstockstrat-analysis/tests/test_telemetry_allowlist.py`, `services/xstockstrat-analysis/tests/test_pipeline_telemetry.py`, `services/xstockstrat-analysis/app/telemetry.py`, `services/xstockstrat-analysis/app/engine/job_graph.py`
 - Deviations: none
+
+### Steps 15+16 — the evaluation fixtures, the key helpers, the run job and the shard job [done] (unit 15+16)
+- `tests/conftest.py`: `evaluation_pg` (on `data_stage_pg`: 033 down then up alone, the two `analysis.strategies` columns, `strategy_cooldowns` via 009/012/014, `readiness_cache` via 022), `daily_bars`, `seed_session`, `seed_strategy`, `seed_result`, `seed_marker` (S-6, S-14). `app/jobs/evaluation.py`: the seven kinds, the key helpers, `PASSES`/`SHARD_SIZE`/`LIGHT_DB_BUDGET_S`, `UNIVERSE_SQL` (design § 3.0 verbatim), `make_run_handler` and `make_shard_handler` (woken → `Succeeded`, switch off → `Succeeded` with no block, a missing or superseded run row → `Succeeded`).
+- TDD: red — collection `ModuleNotFoundError: No module named 'app.jobs.evaluation'` → green: `test_evaluation_run_shard.py` + handler contract + pipeline boot 49 passed; full suite 2478 passed, 92.96%; ruff check + format clean; C-13 greps one home; no `Verdict`/executor in the module.
+- Files modified: `services/xstockstrat-analysis/tests/conftest.py`, `services/xstockstrat-analysis/tests/test_evaluation_run_shard.py`, `services/xstockstrat-analysis/app/jobs/evaluation.py`
+- Deviations: none
