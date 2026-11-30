@@ -1134,3 +1134,51 @@ Setup run for `/sdd-execute fix-ui-gating-gaps sequential`, launched by `/sdd-ba
 - Status: in-progress → code-completed.
 - Files modified: `services/xstockstrat-marketdata/docs/context-constitution-findings.md`, `services/xstockstrat-ui/docs/context-constitution-findings.md`
 - Deviations: the Verification block's last line ends with a `#` comment, so its run script put the wrapper's closing `)` on its own line; the block's commands ran unchanged. Not a spec deviation.
+
+## Session 2026-11-30 — sdd-batch-execute promotion plan (awaiting operator confirm)
+
+```sdd-batch-promotion-plan
+## Promotion plan — fix-ui-gating-gaps (feature 325)
+
+### Verdicts
+| @AC | target suite (path) | CREATE/APPEND | verdict | note |
+|---|---|---|---|---|
+| AC-1 | services/xstockstrat-ui/acceptance/fix-ui-gating-gaps.feature | CREATE | NEW | Subject is the config-ui namespace editor Actions menu, which lives in xstockstrat-ui. Grep of the ui suites for "Admin only" and "Admin scope required" found nothing. |
+| AC-2 | services/xstockstrat-ui/acceptance/fix-ui-gating-gaps.feature | CREATE (same file) | NEW | Subject is the WatchlistReadiness in-queue marker in xstockstrat-ui. The only "in queue" hit is watchlist-opportunity-signal-cues.feature:26, which asserts badge icon and colour, not queue membership past row 50. That is not the same outcome, so it is not an OVERLAP. |
+
+### Ready-to-write blocks
+--- /home/user/xstockstrat/services/xstockstrat-ui/acceptance/fix-ui-gating-gaps.feature (CREATE) ---
+# Promoted from docs/roadmap/features/325-fix-ui-gating-gaps/acceptance.feature (Constitution C-16).
+# Provenance: @feature-325.
+
+Feature: fix-ui-gating-gaps (bug fix)
+  Regression guard for two xstockstrat-ui defect reports (namespace editor admin gate, watchlist in-queue flag).
+
+  # guards: docs/reports/2026-10-19-ui-namespace-editor-non-admin-edit-defect.md
+  @AC-1 @regression @feature-325
+  Scenario: A non-admin sees no working Edit affordance in the config-ui namespace editor
+    Given a logged-in viewer user without admin scope
+    When they open /config-ui/<namespace> and a row's Actions menu
+    Then no Edit action is offered, or an "Admin only" notice is shown as on config-ui/sources
+    And they never reach a "Save error: Admin scope required" message
+
+  # guards: docs/reports/2026-10-19-ui-watchlist-inqueue-first-page-only-defect.md
+  @AC-2 @regression @feature-325
+  Scenario: A watchlisted symbol ranked below the first opportunity page shows as in queue
+    Given a user's opportunity queue holds more than 50 rows
+    And a watchlist contains a symbol whose opportunity ranks below row 50
+    When the user opens that watchlist's detail
+    Then WatchlistReadiness marks that symbol as in queue
+
+### Notes / ambiguities / conflicts
+- Both scenarios go to xstockstrat-ui. This is the only service in the feature.md Reviewers table, and both `Then` outcomes are UI-rendered. Neither guarantee spans services, so nothing goes to docs/sdd/business-rules/platform.feature.
+- The source scenarios carry no @FR-* tags, only @AC-n and @regression. I did not invent @FR tags, to keep the scenarios verbatim. The blocks add only @feature-325. If the caller wants @FR tags, they must come from product-spec.md.
+- The `# guards:` comment lines are kept from the source as provenance.
+- The target file does not exist yet, and the acceptance/ directory already exists for the ui service. The orchestrator creates only the file.
+- Existing neighbours with related subjects: config-ui-usability.feature, watchlist-readiness-list-ux.feature and opportunities-pagination-drain.feature. None asserts the same outcome and none contradicts these scenarios, so there is no CONFLICT.
+- I read acceptance.feature from the local working tree path `docs/roadmap/features/325-fix-ui-gating-gaps/`, not from origin/feature/fix-ui-gating-gaps. I did not run `git show` against that branch, so the caller should confirm the two copies match.
+- Grep for `@feature-325` across all .feature files found no matches. This is a first run, so there are no DUPs.
+
+### Coverage check
+- Source scenarios: 2 (AC-1, AC-2). Planned (NEW+DUP+OVERLAP): 2 (2 NEW, 0 DUP, 0 OVERLAP). Nothing skipped.
+```
