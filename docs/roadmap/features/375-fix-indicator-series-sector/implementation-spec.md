@@ -1,6 +1,6 @@
 # Implementation Spec: fix-indicator-series-sector
 
-**Status**: `pending`
+**Status**: `in-progress`
 **Created**: 2026-11-30
 **Feature**: `docs/roadmap/features/375-fix-indicator-series-sector/feature.md`
 **Total Steps**: 3
@@ -57,7 +57,7 @@ corrected series for override strategies once Step 2 is deployed. Agent and Noti
 
 ### Step 1 — test: `GetIndicatorSeries` resolves the current sector
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_indicator_series_sector.py` — create
@@ -132,7 +132,7 @@ Step 2's Verification.
 
 ### Step 2 — service: resolve the current sector once in `GetIndicatorSeries`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/handlers/servicer.py` — modify
@@ -210,3 +210,14 @@ grep -n "GetIndicatorSeries" services/xstockstrat-analysis/docs/sector-overrides
 python3 scripts/check-context-map.py
 ```
 Expected: one match on the § Live surfaces bullet; the context-map check passes.
+
+---
+
+## Deviation Log
+
+- **Step 1** — `@AC-6`'s failing formula raises `RuntimeError("formula boom")` from `ExecuteFormula`,
+  not the `_Unavailable` fixture: `_component_error_text` (`app/handlers/servicer.py:7861`) calls
+  `.details()` on an `RpcError`, which `_Unavailable` lacks, so that fixture would have failed the
+  test for the wrong reason. **Disposition**: in-scope test detail; the scenario is unchanged.
+- **Step 2** — the docstring addition is "Overrides use the current sector (feature 375)." rather than
+  naming `_sector_definition`, to keep the line within ruff's 100 columns. **Disposition**: wording only.

@@ -50,3 +50,16 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Spec-time decision S-1: the tests go in a NEW file importing the fixtures from `tests/test_sector_params.py` and `tests/test_analysis_servicer.py` (C-13), because 374 (in flight in another worktree) edits `tests/test_sector_params.py`; a new file avoids a merge conflict.
 - Evidence re-read in this session: `servicer.py:4673,4682-4686,4698,4706,4713-4725,4728-4732,4766,4786-4797,1484-1501`; `sector_params.py:179-189`; `warmup.py:141-143`; `tests/test_sector_params.py:38,64,85,292,345-349`; `tests/test_analysis_servicer.py:46,66,73,677,7165-7167`.
 - Status: design-approved → implementation-ready.
+
+## Session 2026-11-30T23:40Z — sdd-execute (sequential)
+
+- Mode entry + up-front confirmation: the operator's "Start working in 'strategy chart ignoring sector overrides' in parallel if possible" plus the standing "follow the pipeline until it gets fixed"; checkpoints = blockers + feature end.
+- impl-spec review (advisory, applied inline — no `spec-reviewer` agent available to a fork): 0 failures; evidence re-read this session; one finding fixed before execution (`_echo_stub` cited at `:85`, not `:83`).
+- Tooling: uv ✓ (`uv sync --extra dev`), ruff ✓ (uv), pnpm ✓ (installed in this worktree for the pre-commit hook). No proto, Go or config tooling needed.
+
+### Steps 1+2 — test + service: `GetIndicatorSeries` resolves the current sector [done]
+- New `tests/test_indicator_series_sector.py` (@AC-1..@AC-6) imports the fixtures from `tests/test_sector_params.py` and `tests/test_analysis_servicer.py` (C-13); `servicer.py` `GetIndicatorSeries` builds `definition` through `self._sector_definition(...)`.
+- RED (before Step 2): `5 failed, 1 passed` — @AC-1 `assert {20.0} == {10.0}`, @AC-2 `{20.0} == {14.0}`, @AC-3 `{20.0} == {14.0}`, @AC-5 `21 == 11`, @AC-6 `{20.0} == {10.0}`; @AC-4 passed (characterization, as specced).
+- GREEN: new file `6 passed`; `-k "IndicatorSeries or sector"` across the three files `33 passed`; `tests/test_indicator_series_source_symbol.py` `2 passed`; full suite `2423 passed`, coverage 92.85%; `ruff check` and `ruff format --check` clean.
+- Files modified: `services/xstockstrat-analysis/tests/test_indicator_series_sector.py`, `services/xstockstrat-analysis/app/handlers/servicer.py`.
+- Deviations: two, wording/test-detail only — see the Deviation Log.
