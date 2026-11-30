@@ -870,7 +870,7 @@ node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring
 
 ### Step 10 — config: config `062` (two `analysis.pipeline.*` keys, the changed seeded default), the bounds, the stored set and the docs rows
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/migrations/062_analysis_data_stage_keys.up.sql` — create
@@ -995,7 +995,7 @@ node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring
 
 ### Step 11 — test: the settings accessors, the read classification and the unit gate
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_job_graph_settings.py` — modify
@@ -1061,7 +1061,7 @@ grep -n "analysis.pipeline.data_stage_delay_minutes" services/xstockstrat-config
 
 ### Step 12 — service: the two `JobGraphSettings` accessors
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/engine/job_graph.py` — modify
@@ -3021,3 +3021,8 @@ _Populated by /sdd-execute as implementation proceeds._
 **Spec said**: "`config-governance.md:619`: `(string, `edgar`)`, with one clause: default changed from `vendor` by feature 368; stored values unchanged."
 **Actual**: as specified, and in the same bullet the stale "Unrecognized ⇒ WARN + fail-safe to `vendor`" (`:621-622`) now reads `edgar`.
 **Reason**: the bullet would otherwise contradict Step 8's code (the unknown-value fallback is `edgar`). Same bullet, same fact; no other line touched.
+
+### Step 10 — stored-set regeneration route
+**Spec said**: regenerate `scripts/config-wiring-stored.json` by one of three routes, named at the Phase-2 confirmation (Step 10 item 8).
+**Actual**: the operator chose the throwaway local PostgreSQL 16 route (2026-11-30). The cluster ran from `/usr/lib/postgresql/16/bin` under `/tmp` as the `postgres` user, on TCP `127.0.0.1:55432` rather than a Unix socket, because `migrate` ignores a socket `host=` query parameter. It was stopped and removed right after generation. `scripts/config-heal-dryrun.py --fresh` was also run on it (the CI job's second check); `scripts/config-heal/dryrun-fresh.tsv` came out unchanged.
+**Disposition**: operator-chosen route; artifact generation only. Migrations 062 up/down were verified offline (static seed test + inspection), never by a live apply.

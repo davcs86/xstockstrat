@@ -72,6 +72,7 @@ AC6_ROWS = [
     ("pipeline.lease_seconds", "int", 60),
     ("pipeline.max_attempts", "int", 5),
     ("pipeline.retention_days", "int", 7),
+    ("pipeline.data_stage_delay_minutes", "int", 30),
 ]
 
 _TYPE_BY_KEY = {key: typ for key, typ, _ in AC6_ROWS}

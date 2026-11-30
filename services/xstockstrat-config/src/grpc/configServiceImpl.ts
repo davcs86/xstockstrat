@@ -192,6 +192,7 @@ const SCALAR_BOUNDS_REGISTRY: Record<string, { minValue: number; maxValue: numbe
   'analysis.pipeline.lease_seconds': { minValue: 45, maxValue: 600 },
   'analysis.pipeline.max_attempts': { minValue: 2, maxValue: 20 },
   'analysis.pipeline.retention_days': { minValue: 1, maxValue: 90 },
+  'analysis.pipeline.data_stage_delay_minutes': { minValue: 5, maxValue: 360 },
   // feature 341: floor = the 200-bar drawn window; ceiling = the operator-signed ohlcv lock budget —
   // raising it needs a new design pass (docs/runbooks/ohlcv-lock-budget-tuning.md).
   'ui.chart.indicator_history_bars': { minValue: 200, maxValue: 1000 },

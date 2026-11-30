@@ -323,6 +323,7 @@ describe('signal_decay_half_life_hours write-time scalar bounds', () => {
     { ns: 'analysis', key: 'pipeline.lease_seconds', field: 'intVal', min: 45, max: 600 },
     { ns: 'analysis', key: 'pipeline.max_attempts', field: 'intVal', min: 2, max: 20 },
     { ns: 'analysis', key: 'pipeline.retention_days', field: 'intVal', min: 1, max: 90 },
+    { ns: 'analysis', key: 'pipeline.data_stage_delay_minutes', field: 'intVal', min: 5, max: 360 },
   ];
 
   for (const { ns, key, field, min, max } of TIMEOUT_KEY_FORMS) {

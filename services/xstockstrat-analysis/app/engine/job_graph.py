@@ -189,7 +189,7 @@ def validate_verdict(label: str) -> str:
 
 
 class JobGraphSettings:
-    """Reads the six `analysis.pipeline.*` keys fresh at each use (PLAT-6)."""
+    """Reads the `analysis.pipeline.*` keys fresh at each use (PLAT-6)."""
 
     def __init__(self, config_watcher):
         self._cfg = config_watcher
@@ -227,6 +227,13 @@ class JobGraphSettings:
     def retention_days(self) -> int:
         v = int_positive(self._cfg, "pipeline.retention_days", 7)
         return self._clamped("pipeline.retention_days", v, 1, 90)
+
+    def data_stage_enabled(self) -> bool:
+        return self._cfg.get_bool("pipeline.data_stage_enabled", default=True)
+
+    def data_stage_delay_minutes(self) -> int:
+        v = int_positive(self._cfg, "pipeline.data_stage_delay_minutes", 30)
+        return self._clamped("pipeline.data_stage_delay_minutes", v, 5, 360)
 
     def on_change(self, callback) -> None:
         self._cfg.on_change(callback)
