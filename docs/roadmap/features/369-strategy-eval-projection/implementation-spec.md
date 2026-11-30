@@ -2407,7 +2407,7 @@ grep -c "conn=tx" app/engine/evaluation_ensure.py   # every row change enqueues 
 
 ### Step 33 — test: the parity job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_parity.py` — create
@@ -2485,7 +2485,7 @@ grep -n "from tests.conftest" tests/test_evaluation_parity.py   # C-13: fixtures
 
 ### Step 34 — service: the parity job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation_parity.py` — create
