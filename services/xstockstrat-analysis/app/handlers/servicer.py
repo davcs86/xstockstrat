@@ -4774,7 +4774,7 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
         fault isolation: a component that fails to compute populates ``ComponentSeries.error`` and
         never fails the whole RPC. ``None`` points (warm-up head / NaN / gap) round-trip as an unset
         ``DoubleValue``, never a fabricated ``0.0`` (AC-4a / P-03). Owner-scoped like
-        ``EvaluateReadiness`` (feature 133)."""
+        ``EvaluateReadiness`` (feature 133). Overrides use the current sector (feature 375)."""
         propagation_meta = [
             (k, v)
             for k, v in context.invocation_metadata()
@@ -4791,7 +4791,9 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
                 f"strategy '{request.strategy_id}' not found or not owned",
             )
             return
-        definition = _row_to_strategy_definition(row)
+        definition = await self._sector_definition(
+            _row_to_strategy_definition(row), request.symbol, propagation_meta
+        )
         # ScoreStrategy already acquires _component_series_sem at its call site — pass None to
         # avoid a double-acquire (SERIAL assembly inside the already-held bound).
         evaluator = StrategyEvaluator(self._indicators, propagation_meta, component_sem=None)
