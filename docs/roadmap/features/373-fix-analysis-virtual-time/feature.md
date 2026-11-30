@@ -6,6 +6,8 @@
 **Severity**: SEV-3
 **Created**: 2026-11-30
 **Last Updated**: 2026-11-30
+**Committed to main**: f30804db44454e4960fe34218f3e06cfcd815082
+**Launched date**: 2026-11-30
 
 ---
 
@@ -17,6 +19,7 @@
 | 2026-11-30 | `draft` → `implementation-ready` | /sdd-spec | Implementation spec generated with 1 step (Track C design depth `skip`; `/sdd-review product-spec` and `/sdd-design` not run) |
 | 2026-11-30 | `implementation-ready` → `code-completed` | /sdd-execute | Step 1 done (red→green); operator sign-off for skipped review/design gates recorded in context.md |
 
+| 2026-11-30 | `code-completed` → `launched` | CI workflow | Promoted via PR #1651; committed f30804db44454e4960fe34218f3e06cfcd815082 |
 ---
 
 ## Artifacts

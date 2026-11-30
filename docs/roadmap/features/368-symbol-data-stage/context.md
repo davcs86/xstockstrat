@@ -748,3 +748,10 @@
 - **C-16 promotion done — OPERATOR DECISION: "Approve, AC-21 to config".** 67 scenarios, all tagged `@feature-368`: analysis 61 (with the Background), marketdata 5 (AC-13, 14, 37, 48, 58), config 1 (AC-21), each in a new `acceptance/symbol-data-stage.feature`. 0 duplicates.
 - Defect reports: none (the reports cited by the features whose scenarios Step 9 changed are pruned or triaged to other features).
 - Merge-order row 368 ← 367: Resolved `Yes` (367 `launched`). `main-dev` merge: already up to date; ledger-guard clean.
+
+## Session 2026-11-30 (CI: feature status automation)
+
+- Promotion PR #1651 merged to main
+- Feature promoted and committed: f30804db44454e4960fe34218f3e06cfcd815082
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-11-30
