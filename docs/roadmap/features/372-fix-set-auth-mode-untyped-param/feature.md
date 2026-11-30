@@ -6,6 +6,8 @@
 **Severity**: SEV-3
 **Created**: 2026-11-29
 **Last Updated**: 2026-11-29
+**Committed to main**: f2ec333aa1bb6888af655faf03c1dee359627234
+**Launched date**: 2026-11-30
 
 ---
 
@@ -23,6 +25,7 @@
 | 2026-11-29 | `implementation-ready` → `in-progress` | /sdd-execute | Step 1 done (sequential mode) |
 | 2026-11-29 | `in-progress` → `code-completed` | /sdd-execute | Steps 1–3 done (sequential); config-wiring --final exit 0 |
 
+| 2026-11-30 | `code-completed` → `launched` | CI workflow | Promoted via PR #1648; committed f2ec333aa1bb6888af655faf03c1dee359627234 |
 ---
 
 ## Artifacts

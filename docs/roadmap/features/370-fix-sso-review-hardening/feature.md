@@ -6,6 +6,8 @@
 **Severity**: SEV-3
 **Created**: 2026-11-28
 **Last Updated**: 2026-11-28
+**Committed to main**: f2ec333aa1bb6888af655faf03c1dee359627234
+**Launched date**: 2026-11-30
 
 ---
 
@@ -17,6 +19,7 @@
 | 2026-11-28 | `draft` → `implementation-ready` | /sdd-spec | Implementation spec generated with 6 steps (design optional for Track C; not run) |
 | 2026-11-28 | `implementation-ready` → `code-completed` | /sdd-execute (sequential) | Steps 1–6 done on `claude/345-sso-security-nits`; integration PR to `main-dev` |
 
+| 2026-11-30 | `code-completed` → `launched` | CI workflow | Promoted via PR #1648; committed f2ec333aa1bb6888af655faf03c1dee359627234 |
 ---
 
 ## Artifacts

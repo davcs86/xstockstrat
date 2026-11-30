@@ -3,6 +3,8 @@
 **Development Branch**: `feature/authelia-sso`
 **Created**: 2026-11-15
 **Last Updated**: 2026-11-27
+**Committed to main**: f2ec333aa1bb6888af655faf03c1dee359627234
+**Launched date**: 2026-11-30
 
 ---
 
@@ -29,6 +31,7 @@
 | 2026-11-27 | `implementation-ready` → `in-progress` | /sdd-execute | Steps 1+2 done (sequential mode) |
 | 2026-11-27 | `in-progress` → `code-completed` | /sdd-execute | All 58 steps done (sequential); `check-config-wiring --final` exit 0; 70 scenarios promoted (C-16); integration PR to `main-dev` |
 
+| 2026-11-30 | `code-completed` → `launched` | CI workflow | Promoted via PR #1648; committed f2ec333aa1bb6888af655faf03c1dee359627234 |
 ---
 
 ## Artifacts

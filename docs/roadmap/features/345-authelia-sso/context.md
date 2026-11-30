@@ -1218,3 +1218,10 @@
   `429`, the #1646 requirement and the tunnel-through-the-app-VM DB path, Link SSO's visibility in `both`.
 - Status unchanged: `code-completed` until promotion. Production is deferred (owner, 2026-11-29: no prod bring-up
   planned).
+
+## Session 2026-11-30 (CI: feature status automation)
+
+- Promotion PR #1648 merged to main
+- Feature promoted and committed: f2ec333aa1bb6888af655faf03c1dee359627234
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-11-30

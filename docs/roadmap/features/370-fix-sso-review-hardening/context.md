@@ -49,3 +49,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - `[WebServer] ECONNRESET` lines appear throughout the e2e log. They are pre-existing: an unmodified `main-dev` build logs 62 over the same specs.
 - Deviations: see the implementation-spec Deviation Log. That includes the e2e fixture change landing one commit after Step 3.
 - Durable suites (C-16): no existing `@AC-*` contradicts the fixes; AC-1..AC-10 are promoted at launch by `/sdd-archiver`.
+
+## Session 2026-11-30 (CI: feature status automation)
+
+- Promotion PR #1648 merged to main
+- Feature promoted and committed: f2ec333aa1bb6888af655faf03c1dee359627234
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-11-30

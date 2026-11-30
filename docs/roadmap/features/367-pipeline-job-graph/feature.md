@@ -3,6 +3,8 @@
 **Development Branch**: `feature/pipeline-job-graph`
 **Created**: 2026-11-27
 **Last Updated**: 2026-11-28
+**Committed to main**: f2ec333aa1bb6888af655faf03c1dee359627234
+**Launched date**: 2026-11-30
 
 ---
 
@@ -17,6 +19,7 @@
 | 2026-11-27 | `implementation-ready` → `in-progress` | /sdd-execute | Sequential mode; Steps 1+2+3 (config unit) committed |
 | 2026-11-28 | `in-progress` → `code-completed` | /sdd-execute | All 19 steps committed on `feature/pipeline-job-graph` (15 step commits) |
 
+| 2026-11-30 | `code-completed` → `launched` | CI workflow | Promoted via PR #1648; committed f2ec333aa1bb6888af655faf03c1dee359627234 |
 ---
 
 ## Artifacts
