@@ -286,3 +286,67 @@ Effect: `acceptance.feature` @AC-1 Given changed from "the agent container start
 - Deviations: in the findings row, the Impact cell was also set to `Resolved` to match the `:29` form (see the Deviation Log).
 - Lifecycle: `in-progress` → `code-completed`. No ledger insight recorded, because nothing here generalizes.
 - Open: the post-merge dev smoke test (the agent serves :9000 with `MCP_TRANSPORT=http`; watch for a supervisord restart loop). The DO `health_check` follow-up stays out of scope (D-5).
+
+## Session 2026-11-30 — sdd-batch-execute promotion plan (awaiting operator confirm)
+
+```sdd-batch-promotion-plan
+## Promotion plan - fix-agent-mcp-transport-fallthrough (feature 331)
+
+### Verdicts
+| @AC | target suite (path) | CREATE/APPEND | verdict | note |
+|---|---|---|---|---|
+| AC-1 | services/xstockstrat-agent/acceptance/fix-agent-mcp-transport-fallthrough.feature | CREATE | NEW | Unrecognized MCP_TRANSPORT fails startup. Subject is the agent process, so single-service. |
+| AC-2 | same | CREATE | NEW | Unset MCP_TRANSPORT starts Streamable HTTP on 9000. |
+| AC-3 | same | CREATE | NEW | Scenario Outline. Explicit http/stdio still select their transport. |
+
+### Ready-to-write blocks
+--- /home/user/xstockstrat/services/xstockstrat-agent/acceptance/fix-agent-mcp-transport-fallthrough.feature (CREATE) ---
+# Promoted from docs/roadmap/features/331-fix-agent-mcp-transport-fallthrough/acceptance.feature
+# (Constitution C-16). Source-feature provenance is carried on every scenario's `@feature-331` tag.
+# Durable business rules xstockstrat-agent already guarantees - a rule enters only by promotion
+# from a reviewed feature acceptance.feature, never by hand-authoring.
+
+Feature: xstockstrat-agent - MCP transport selection never silently falls through to stdio
+  Regression guard for defect report: agent silently starts stdio transport when MCP_TRANSPORT is
+  unset or mistyped.
+
+  # guards: docs/reports/2026-10-19-agent-mcp-transport-stdio-fallthrough-defect.md
+  @AC-1 @regression @feature-331
+  Scenario: an unrecognized MCP_TRANSPORT fails the agent at startup
+    Given the agent process starts with MCP_TRANSPORT="htp"
+    When the agent resolves its transport
+    Then the process exits non-zero with an error naming the value "htp"
+    And it does not start the stdio transport
+
+  # guards: docs/reports/2026-10-19-agent-mcp-transport-stdio-fallthrough-defect.md
+  @AC-2 @regression @feature-331
+  Scenario: an unset MCP_TRANSPORT starts the Streamable HTTP transport
+    Given the agent container starts with MCP_TRANSPORT unset
+    When the agent resolves its transport
+    Then it runs the Streamable HTTP transport on port 9000
+    And it does not start the stdio transport
+
+  # guards: docs/reports/2026-10-19-agent-mcp-transport-stdio-fallthrough-defect.md
+  @AC-3 @regression @feature-331
+  Scenario Outline: an explicit recognized MCP_TRANSPORT still selects its transport
+    Given the agent starts with MCP_TRANSPORT="<value>"
+    When the agent resolves its transport
+    Then it runs the <transport> transport
+
+    Examples:
+      | value | transport            |
+      | http  | Streamable HTTP :9000 |
+      | stdio | stdio                |
+
+### Notes / ambiguities / conflicts
+- Dedup: grepped (case-insensitive "transport", "fall-through", "feature-331") across services/xstockstrat-agent/acceptance/*.feature (48 suites): no matches. In docs/sdd/business-rules/platform.feature the only "transport" hit is line 216, the inter-service mTLS guarantee, which is unrelated. No DUP, OVERLAP or CONFLICT.
+- Routing: all three scenarios assert on the agent process's transport selection, so the agent suite owns them. Nothing is cross-cutting, and platform.feature is not touched.
+- The source acceptance.feature has no @FR-n tags (only @AC-n @regression). I did not invent @FR tags, since the rules forbid inventing content. The orchestrator may add them if feature.md or product-spec.md defines FRs. Tags are written as "@AC-n @regression @feature-331".
+- I read the local working-tree copy of acceptance.feature, not origin/feature/fix-agent-mcp-transport-fallthrough. The orchestrator should confirm the two are identical before writing.
+- The scenario text is verbatim, including the unaligned Examples table. I added a feature-level title line, and I kept the source's two-line description. The title line is the only addition.
+- services/xstockstrat-agent/CLAUDE.md says `sse` is still accepted as a deprecated MCP_TRANSPORT alias. No source scenario covers it, so none is promoted. Under AC-1, "htp" is rejected, and `sse` is not claimed either way.
+- The acceptance/ directory already exists, so nothing needs creating lazily. Only the new file is CREATEd.
+
+### Coverage check
+- Source scenarios: 3 (AC-1, AC-2, AC-3; AC-3 is a Scenario Outline with 2 example rows). Planned: 3 NEW, 0 DUP, 0 OVERLAP, 0 CONFLICT. None were skipped, and every @AC-* is accounted for.
+```
