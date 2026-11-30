@@ -14,6 +14,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-11-30-analysis-virtual-time-float-start-flake-defect.md` |
+| 2026-11-30 | `draft` → `implementation-ready` | /sdd-spec | Implementation spec generated with 1 step (Track C design depth `skip`; `/sdd-review product-spec` and `/sdd-design` not run) |
 
 ---
 
@@ -21,8 +22,19 @@
 
 - [Product Spec](product-spec.md) — bug description and fix scope
 - [Acceptance Scenarios](acceptance.feature) — regression scenario(s) (`@AC-*`, C-15)
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec fix-analysis-virtual-time`_
+- [Implementation Spec](implementation-spec.md)
 - [Context Log](context.md) — session history, decisions, deviations
+
+---
+
+## Reviewers
+
+_(Snapshot finalized by /sdd-spec on 2026-11-30 from docs/runbooks/reviewer-registry.md and the
+per-step `**Reviewers**` lines. Re-run /sdd-spec if the registry changes.)_
+
+| Role | Review Focus |
+|---|---|
+| `xstockstrat-analysis` owner | Backtest reproducibility, strategy scoring determinism, no look-ahead bias (here: determinism of the shared `virtual_time` test clock) |
 
 ---
 
@@ -34,4 +46,4 @@ virtual steps accumulate float error and the feature-368 ensure test
 
 ## Next Action
 
-`/sdd-spec fix-analysis-virtual-time` — recommended design depth (skip) from triage; see context.md
+`/sdd-review fix-analysis-virtual-time impl-spec` — validate implementation spec, then `/sdd-execute fix-analysis-virtual-time`

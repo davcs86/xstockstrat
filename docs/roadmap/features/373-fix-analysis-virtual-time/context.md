@@ -15,3 +15,14 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Found while executing feature 369 Steps 5+6+7 (blocked on it); operator chose "separate bug fix first" (2026-11-30).
 - Recommended design depth: skip → `/sdd-spec fix-analysis-virtual-time` (rationale: SEV-3, single service, no proto/migration/config, clear root cause)
 - Development branch: feature/fix-analysis-virtual-time
+
+## Session 2026-11-30T00:00Z — sdd-spec
+
+- Tree: feature/fix-analysis-virtual-time@47cbdc4 ≡ origin/feature/fix-analysis-virtual-time (contains origin/main-dev).
+- Generated implementation-spec.md with 1 step. Status draft → implementation-ready. The Step 1 draft guard was passed without a separate user `yes`. The basis is Track C `skip` in bug-triage.md § Track C step 3 and triage's Next Action. `/sdd-review product-spec` and `/sdd-design` were not run.
+- Key codebase findings:
+  - Fix site `services/xstockstrat-analysis/tests/conftest.py:582` (`self.now = loop.time()` in `VirtualTime`, `:577`). conftest has no `import math` (stdlib block `:6-14`). Fix: `float(math.ceil(loop.time()))`. The ceiling keeps the clock from starting behind real loop timers.
+  - The flake is wider than the report says. Unmodified tree: 9 of 15 whole-file runs failed. Besides `test_a_pending_pass_advances_only_after_the_spacing`, the same root cause also failed `test_ac50_the_last_pass_is_marked_done_with_a_symbol_still_pending` (`:272`) and `test_a_run_done_after_16_hours_gets_its_finality_job_at_done` (`:399`) once each. Integer start (temporary out-of-repo pytest plugin): 0 of 15. All 4 virtual_time consumer files: 90 passed ×3.
+  - A pinned fractional start of `1234.5678` (or `3.7`) fails the AC-2 test every run. The AC-1 scenario's example `12345.678901` does not drift at all, so it cannot be a RED. The Step 1 test uses `1234.5678` and checks every 60 s window. Confirmed RED (`{59.99999999999977, 60.0} == {60.0}`) on the pre-fix fixture and GREEN with the integer start.
+  - Baseline full suite: 2416 passed, coverage 92.85%; ruff check clean; 182 files formatted.
+- Open threads for /sdd-review impl-spec: (1) the AC-1 scenario text and example value need to match the test (`1234.5678`, any 60 s window). (2) acceptance.feature has no `@FR-N` tags and product-spec has no FR-N list (C-15). (3) the AC-2 RED is probabilistic (15-run loop), and AC-1 is the deterministic RED.
