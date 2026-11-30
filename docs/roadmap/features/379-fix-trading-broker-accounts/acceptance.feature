@@ -39,3 +39,16 @@ Feature: fix-trading-broker-accounts (bug fix)
     When the trading 013 migration is applied, and then applied again
     Then both runs succeed
     And no `trading.broker_accounts` row's is_active or updated_at changes
+
+  @AC-5 @FR-4 @regression
+  Scenario Outline: Partial and full fills on a pooled account are applied exactly as before the fix
+    Given the broker pool holds exactly one non-offline account "acct-owned-1" (ALPACA, user_id "user-42")
+    And `trading.orders` holds order "ord-903" with account_id "acct-owned-1", broker_order_id "brk-903", status NEW, qty 10, filled_qty 0
+    When the fill poller runs and the "acct-owned-1" broker client returns status <broker_status> with filled_qty <filled> and filled_avg_price 101.25 for "brk-903"
+    Then the "acct-owned-1" broker client receives a `GetOrder` call for "brk-903"
+    And order "ord-903" has status <broker_status>, filled_qty <filled> and filled_avg_price 101.25
+
+    Examples:
+      | broker_status    | filled |
+      | PARTIALLY_FILLED | 4      |
+      | FILLED           | 10     |
