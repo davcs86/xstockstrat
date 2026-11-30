@@ -16,6 +16,7 @@
 | 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-11-20-trading-broker-accounts-ownerless-rows-cleanup-defect.md` |
 | 2026-11-30 | `draft` → `spec-ready` | /sdd-review | Product spec approved (4 warnings) |
 | 2026-11-30 | `spec-ready` → `design-approved` | /sdd-design | Design debated (2 rounds, full) and approved; recon.md + debate.md + design.md written |
+| 2026-11-30 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 6 steps |
 
 ---
 
@@ -26,8 +27,19 @@
 - [Recon](recon.md) — grounded codebase dossier (Phase 0)
 - [Debate Register](debate.md) — settled decisions, locked rejected alternatives, objections
 - [Design](design.md) — approved design (2 rounds, full)
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec fix-trading-broker-accounts`_
+- [Implementation Spec](implementation-spec.md) — 6 numbered steps (id-capture gate, fill-poller fallback + tests, migration 013 + CI replay assertion, docs)
 - [Context Log](context.md) — session history, decisions, deviations
+
+---
+
+## Reviewers
+
+Snapshot from `docs/runbooks/reviewer-registry.md` by /sdd-spec (2026-11-30); stable unless /sdd-spec re-runs.
+
+| Reviewer | Focus | Steps |
+|---|---|---|
+| xstockstrat-trading owner | Order execution correctness, broker API safety, fill detection, paper-only dev invariant | 2, 3, 4, 5 |
+| DBA | Migration NNN numbering (no gaps, no conflicts), up+down pair present, run-order compliance with `scripts/db-migrate.sh` | 4, 5 |
 
 ---
 
@@ -37,4 +49,4 @@ Pre-feature-312 headerless `RegisterBrokerAccount` calls left active `trading.br
 
 ## Next Action
 
-`/sdd-spec fix-trading-broker-accounts` — generate implementation spec from the approved design
+`/sdd-review fix-trading-broker-accounts impl-spec` — validate implementation spec, then `/sdd-execute fix-trading-broker-accounts`
