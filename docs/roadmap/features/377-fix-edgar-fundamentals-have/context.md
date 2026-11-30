@@ -317,3 +317,19 @@ Still open:
 
 - [ ] Pre-fix RED split for Step 2 tests 1-14 is reasoned, not run. Confirm it at /sdd-execute Step 2.
 - [ ] 320 and 377 both edit `services/xstockstrat-marketdata/docs/fundamentals.md` (different regions). The feature that merges second rebases it.
+
+## Session 2026-11-30 — sdd-execute sequential (sdd-batch-execute)
+
+- Up-front confirmation (operator-approved record, binding, verbatim):
+  `{"dev":"671d05ddf8cbd01352e7cdbdd9c1e79f01c2ca39","directive":"conditional","mainDev":"7233c52d41ddeede8d961071c628ea6b5591cc26","mismatches":[{"detail":"Small line-number drift only. Every symbol and fact the spec relies on is present, and both Files paths are correct: fallback_tags_test.go does not exist yet (it is a create), and derivation_version_test.go exists. (1) period_identity_test.go: fixtureLYFT is at :26, not :24-25. :24 is fixtureORCL and :25 is fixtureCRWD; loadFixture :29, periodEnding :59, identityList :117, synFact :236, synFiling :241, synCF :254 and deriveSyn :280 all match. (2) ttm_roe_test.go: axpFacts' NetIncomeLoss and StockholdersEquity map entries are at :36-37 (the return block is :35-37), not :33-35. The niUnits slice is at :22-30 (entries :23-29), not :21-27. The claim that no standalone Q4-2025 fact exists still holds; Q4 is derived from FY 7200e6 at :26. axpAccn/axpForm :42-48, periodByFP :51, fetchAXP :62 and the niFact literals at :93/:106 match. derivation_version_test.go matches: golden map :16-20, gaap assignments :28-30, lookup :55, and grep -c of the 52430c20... hash is 2. No ProfitLoss, NCI-equity tag or _feature377 reference exists in the service. The CRWD/LYFT/ORCL testdata us-gaap keys contain no NCI-equity tag (confirmed). Tooling note, not a blocker: the host golangci-lint is v2.5.0 built with go1.25.1, but v2.14.0 is required. tooling-setup.md documents the install (GOTOOLCHAIN=go1.27.0 go install ...@v2.14.0). Go 1.27.0 is available: go.mod is at go 1.27.0, and GOTOOLCHAIN=auto auto-downloaded go1.27.0 from the module proxy.","n":2},{"detail":"Line drift of about 1 in docs/runbooks/historical-backfill.md. The canary trigger_backfill(...) is at :221-225, not :220-224. The pass condition 'derivation_version < 3' is at :230, not :229. The Lane B paragraph is at :247-251, not :247-250. The :148 section heading and the :199 'Repair after the version-3 deploy (feature 348)' heading match. Also, cmd/fundamentals-audit/main.go defines -from at :66 and -post-repair-failed at :68. The spec cites :29,:62; :29 is the usage line that names all three flags. audit.go PostRepairVerdict :226-249 and reconcile/plan.go :84-103 (the Identical path) match. No runbook mentions ADBT or HONA; the remedy is in docs/roadmap/ledger/fails.md:4209. The file exists.","n":6}],"pending":[1,2,3,4,5,6],"specHash":"367d7730edc8f65afe7909c1a49ce0d4b26685ee"}`
+- Merged `origin/main-dev` 7233c52d4 into the feature branch (`2296ed87c`). The merge was clean, the resolver had nothing to resolve, and ledger-guard reported clean.
+- Re-spec (directive conditional, steps 2 and 6): only line-number anchors in Codebase Evidence changed (Step 6 Instructions' Lane B anchor too). No instruction semantics changed. respec(fix-edgar-fundamentals-have) commits on `origin/main-dev..HEAD` (first-parent):
+  - `572ded927` respec(fix-edgar-fundamentals-have): align steps 2,6 with current codebase
+  - `44cd55af4` respec(fix-edgar-fundamentals-have): align steps 2,6 with current codebase — feature.md
+  - `0d2fee8f2` respec(fix-edgar-fundamentals-have): align steps 2,6 with current codebase — status.md
+- Tooling setup (steps 1-6): go1.27.0 ✓ · golangci-lint ✗ v2.5.0 on host (install the pinned v2.14.0 at Step 2/3 per tooling-setup.md) · docs steps need no tooling.
+- Status `implementation-ready` → `in-progress`.
+
+```sdd-batch-setup
+{"mainDev":"7233c52d41ddeede8d961071c628ea6b5591cc26","date":"2026-11-30"}
+```
