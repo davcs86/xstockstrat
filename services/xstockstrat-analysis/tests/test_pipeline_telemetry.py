@@ -35,6 +35,7 @@ _PIPELINE_INSTRUMENTS = {
     "analysis.pipeline.db.duration",
     "analysis.pipeline.ready_depth",
     "analysis.pipeline.oldest_ready_age",
+    "analysis.pipeline.dead_tuple_ratio",
 }
 _GUARD_S = 15
 
@@ -241,6 +242,7 @@ def test_ac3_feature_337_new_instruments_carry_host_provider(otel_reset, monkeyp
         telemetry.record_pipeline_db_duration("claim", "total", 0.01, "ok")
         telemetry.register_pipeline_gauges()
         telemetry.set_pipeline_ready_stats({"watchlist": (2, 5.0)}, at=time.monotonic())
+        telemetry.set_pipeline_dead_tuple_ratio(0.2, at=time.monotonic())
         test_telemetry._flush_all()
     finally:
         srv.shutdown()
@@ -263,3 +265,43 @@ def test_ac3_feature_337_new_instruments_carry_host_provider(otel_reset, monkeyp
         assert dps, name
         for dp in dps:
             assert "host.provider" in {a.key for a in dp.attributes}, name
+
+
+def test_ac26_the_burst_signals_show_depth_age_rate_and_dead_tuples(metric_reader):
+    telemetry.register_pipeline_gauges()
+    telemetry.set_pipeline_ready_stats(
+        {"held": (40, 0.0), "watchlist": (900, 120.0)}, at=time.monotonic()
+    )
+    for _ in range(15):
+        telemetry.record_pipeline_attempt("succeeded")
+    telemetry.set_pipeline_dead_tuple_ratio(200 / 1000, at=time.monotonic())
+    depth = {
+        dict(p.attributes)["lane"]: p.value
+        for p in _points(metric_reader, "analysis.pipeline.ready_depth")
+    }
+    age = {
+        dict(p.attributes)["lane"]: p.value
+        for p in _points(metric_reader, "analysis.pipeline.oldest_ready_age")
+    }
+    assert depth == {"held": 40, "watchlist": 900}
+    assert age["watchlist"] == 120.0
+    assert _sum(metric_reader, "analysis.pipeline.attempts", "succeeded") == 15
+    (ratio,) = _points(metric_reader, "analysis.pipeline.dead_tuple_ratio")
+    assert ratio.value == pytest.approx(0.2) and dict(ratio.attributes) == {}
+
+
+async def test_stats_step_sets_the_dead_tuple_gauge(metric_reader):
+    telemetry.register_pipeline_gauges()
+    repo = FakeJobRepo(time.monotonic)
+    repo.dead_ratio = 0.2
+    worker = _worker(repo, None, _probe(None))
+    await worker.stats_step()
+    (ratio,) = _points(metric_reader, "analysis.pipeline.dead_tuple_ratio")
+    assert ratio.value == pytest.approx(0.2)
+    repo.dead_ratio = None
+    await worker.stats_step()
+    assert _points(metric_reader, "analysis.pipeline.dead_tuple_ratio") == []
+    telemetry.set_pipeline_dead_tuple_ratio(
+        0.2, at=time.monotonic() - (telemetry.PIPELINE_STATS_STALE_S + 1)
+    )
+    assert _points(metric_reader, "analysis.pipeline.dead_tuple_ratio") == []

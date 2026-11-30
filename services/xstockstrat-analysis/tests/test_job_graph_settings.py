@@ -184,3 +184,46 @@ def test_data_stage_seed_values_are_what_the_reader_returns(environment):
     s = _settings(**seeded)
     assert s.data_stage_enabled() is seeded["pipeline.data_stage_enabled"]
     assert s.data_stage_delay_minutes() == seeded["pipeline.data_stage_delay_minutes"]
+
+
+_EVAL_SEED_ROW = re.compile(
+    r"\('analysis', '((?:pipeline|projection)\.[a-z_]+)', '(bool|string)', '([a-z]+)',"
+    r"\s*'(?:[^']|'')*',\s*'[a-z]+', 'xstockstrat-analysis', '[^']+', '([a-z]+)', NULL\)"
+)
+
+
+def evaluation_seeded_rows():
+    """Feature 369: the four `(key, type, value, environment)` tuples of config `063`."""
+    files = sorted(_SEED_DIR.glob("*_analysis_evaluation_keys.up.sql"))
+    assert len(files) == 1, files
+    rows = _EVAL_SEED_ROW.findall(files[0].read_text())
+    assert len(rows) == 4
+    return rows
+
+
+def test_evaluation_enabled_unset_reads_true():
+    assert _settings().evaluation_enabled() is True
+
+
+def test_evaluation_enabled_stored_false_reads_false():
+    assert _settings(**{"pipeline.evaluation_enabled": False}).evaluation_enabled() is False
+
+
+def test_evaluation_enabled_is_read_fresh_per_call():
+    w = snapshot_watcher(**{"pipeline.evaluation_enabled": True})
+    s = JobGraphSettings(w)
+    assert s.evaluation_enabled() is True
+    w._snapshot.values["pipeline.evaluation_enabled"].bool_val = False
+    assert s.evaluation_enabled() is False
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_evaluation_enabled_seed_is_what_the_reader_returns(environment):
+    seeded = {
+        key: value == "true"
+        for key, typ, value, env in evaluation_seeded_rows()
+        if env == environment and typ == "bool"
+    }
+    assert seeded == {"pipeline.evaluation_enabled": True}
+    s = _settings(**seeded)
+    assert s.evaluation_enabled() is seeded["pipeline.evaluation_enabled"]

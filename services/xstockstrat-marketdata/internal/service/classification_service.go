@@ -134,7 +134,10 @@ func (s *MarketDataService) GetSectorAsOf(ctx context.Context, req *marketdatav1
 	if s.class.store == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("classification store not configured"))
 	}
-	s.markClassDemand(symbol)
+	// A stored-only lookup never records classification demand.
+	if !req.GetStoredOnly() {
+		s.markClassDemand(symbol)
+	}
 	sector, found, err := s.class.store.SectorAsOf(ctx, symbol, req.GetAsOf().AsTime())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
