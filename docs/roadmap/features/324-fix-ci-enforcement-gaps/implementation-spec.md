@@ -423,7 +423,7 @@ Expected: `matrix ok`; a count of 9 (14 before); exactly two consumer lines, the
 
 ### Step 7 — test: @AC-2 proof sequence against the existing `scripts-python` gate (D-9)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `scripts/` (Python operator tooling) and `.github/workflows/ci.yml` (`scripts-python` job, read only)
 **Files**:
 - `docs/roadmap/features/324-fix-ci-enforcement-gaps/context.md` — modify (proof record)
@@ -623,3 +623,9 @@ _Populated by /sdd-execute as implementation proceeds._
 - **Spec said**: Instruction 1 runs `pnpm install --no-frozen-lockfile` and `pnpm --filter @xstockstrat/proto run build` from the repo root before measuring.
 - **Actual**: neither ran. This step ran under `/sdd-batch-execute`, whose worktree links the main checkout's `node_modules` and forbids any Node package install there. The leaves resolve `@xstockstrat/proto` through that link to the main checkout's committed `packages/proto/gen/ts` (its `dist/` is tracked), so a worktree build would not be read. c8 is 10.1.3 and node is v22.23.5 (CI uses 24). At `cd161b1ec` the values differ from the spec-time records: config 94.37% (478 tests, 9 rows), identity 85.77% (225 tests, 12 rows), ledger 85.78%, notify 90.94% (LH/LF 2540/2793).
 - **Disposition**: every leaf is at or above 40 with all impl rows non-zero; Verification exit=0. Step 4 must size its module from notify's 2540/2793, not the spec-time 2518/2776.
+
+### DEV-3 — Step 7: ci.yml anchors shifted; measured values moved (2026-11-30)
+
+- **Spec said**: `scripts-python` at `ci.yml:913-951`, `ci-gate` entries at `:1524`/`:1559`; the dry run recorded "60 files already formatted", pytest 491 passed and the `test_manage_users.py` F401 at `:20:8`.
+- **Actual**: Steps 3 and 6 moved ci.yml lines by +8: `scripts-python` is at `:921`, its run lines at `:948`/`:951`/`:959`, and `ci-gate` at `:1532`/`:1567`. The content is unchanged and Block 1 passed. At `c07741fb3` the run printed "67 files already formatted" and 552 passed. The plant puts `import os` before the `import json` anchor, so the F401 reads `scripts/tests/test_manage_users.py:19:8`.
+- **Disposition**: no behavior differs, and every Verification expectation held (exit=0). The merge-train Block 1 re-check (O-21) uses YAML keys, not line numbers.

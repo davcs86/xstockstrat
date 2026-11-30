@@ -855,6 +855,32 @@ text, including every mismatch detail, is the `Approved-record:` line of commit 
 - Files modified: `.github/workflows/ci.yml`
 - Deviations: none
 
+### Step 7 — test: @AC-2 proof sequence against the existing `scripts-python` gate (D-9) [done]
+- Proof-only run at `c07741fb3` after `uv sync --project scripts --extra dev --frozen` (ruff 0.17.4, uv 0.11.32, python 3.13.18, PostgreSQL 16 `initdb` for the real_pg tests). TDD: N/A (proof-only). The Verification run exited `exit=0`, and nothing under `scripts/` is staged or modified (`git status --porcelain scripts/` empty).
+- Block 1, the wiring check (`python3` YAML asserts on `scripts-python` and `ci-gate`), printed `scripts-python gate wired`.
+- Block 2, green:
+
+  | Command | Output | rc |
+  |---|---|---|
+  | `uv run --project scripts --no-sync ruff check scripts/` | `All checks passed!` | `root check rc=0` |
+  | `uv run --project scripts --no-sync ruff format --check scripts/` | `67 files already formatted` | `root format rc=0` |
+  | `cd scripts && uv run --no-sync ruff check . && uv run --no-sync ruff format --check . && uv run --no-sync pytest -q` | `All checks passed!`, `67 files already formatted`, `552 passed in 25.71s` | `job form rc=0` |
+
+- Block 3, AC-2 red (the plant inserts `import os` before the anchor; each file is restored with `git checkout --` and never staged):
+
+  | Plant | Root form (`ruff check scripts/`) | Job form (`ruff check .` in `scripts/`) |
+  |---|---|---|
+  | `scripts/ledger-guard.py`, anchor `import argparse` | `scripts/ledger-guard.py:9:8: F401 [*] \`os\` imported but unused`, rc=1 | rc=1 |
+  | `scripts/tests/test_manage_users.py`, anchor `import json` | `scripts/tests/test_manage_users.py:19:8: F401 [*] \`os\` imported but unused`, rc=1 | rc=1 |
+  | `scripts/config-wiring-fixtures/gate/row-checks/services/xstockstrat-ingest/app/reader.py`, line 1 | no F401, rc=0 | rc=0 |
+
+- Equivalence (O-14): in every case, `ruff check scripts/` from the repo root and the job's `ruff check .` in `scripts/` gave the same result. This equivalence carries to the C-16 promotion of @AC-2.
+- Pre-fix red state (O-19): the red state of @AC-2 is the tree before `c4b70c277` (`chore(scripts): pytest/ruff harness, shell freeze gate and tooling audit (port PR 1 of N) (#1514)`), confirmed an ancestor of HEAD. It is cited and was not re-run.
+- O-4: closed by the 0.17.4 lock (`scripts/uv.lock:402-403`), while `scripts-python` stays the only ruff gate over `scripts/`.
+- Config-key wiring gate: not applicable (no `config` step, no migration, no key).
+- Files modified: `docs/roadmap/features/324-fix-ci-enforcement-gaps/context.md`
+- Deviations: DEV-3 (ci.yml anchors moved +8 after Steps 3 and 6; 67 files and 552 tests vs the spec-time 60 and 491; the F401 is at `:19:8`, not the spec-time `:20:8`). Full detail in Deviation Log.
+
 ## c8 measurement
 
 | Leaf | Git SHA | Node | Tests pass / fail | All files % Lines | `--lines 101` forced-miss aggregate | Impl rows non-zero / total | LH / LF (lcov) | Verdict |
