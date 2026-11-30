@@ -41,3 +41,16 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - **OPERATOR DECISION (369 O-1): "re-measure after 380 deploys"** — 380 records it in 369's context.md and merge-order.md, and realigns 369's `analysis.evaluation.formula_call.duration` to `DURATION_BUCKETS_S`.
 - Orchestrator-level choice (D-9), flagged for the operator: `analysis.evaluation.run_drain` keeps its hour-scale buckets because the new list stops at 1800 s.
 - Status: spec-ready → design-approved.
+
+## Session 2026-11-30 — sdd-spec
+
+- Implementation spec written: 11 steps (5 atomic test+service units, one per service, plus docs). Discovery inline (the fork cannot start `codebase-discovery`); evidence grepped on f9819b31.
+- Guards: Python walks `vars(telemetry)` (no production change); Go and Node get a minimal histogram registry in the wrapper (`histograms` / `boundHistograms()`) so the test can enumerate every seconds-unit histogram.
+- Status: design-approved → implementation-ready.
+
+## Session 2026-11-30 — sdd-review impl-spec (advisory, inline)
+
+- Result: 0 failures, 1 warning (advisory — did not block).
+- Unresolved ⚠ carried into execution:
+  - Step 1: a test that imports a not-yet-defined constant fails at collection; record the guard's named failure as the behavioural RED (P-06) — [ ] unaddressed
+- Overlap findings: file-level WARN with in-flight 337 (same telemetry modules); no migration, proto or config collision.
