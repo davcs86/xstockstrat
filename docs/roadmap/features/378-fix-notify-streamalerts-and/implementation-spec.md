@@ -198,7 +198,7 @@ cd ../xstockstrat-notify && pnpm run build
 - `matchesSubscriber` at `:399-402`: `if (sub.userId && alert.targetUserId && alert.targetUserId !== sub.userId) { return false; }`, the root cause (empty `sub.userId` skips the owner check).
 - Reuse targets (recon.md § Patterns to REUSE):
   - header read `const userId = (call.metadata?.get?.('x-user-id')?.[0] ?? '').toString();` with `callback({ code: 3, message: 'x-user-id header required' })` (`listAlerts` `:241-244`, `getAlert` `:282-285`);
-  - `ALERT_ID_RE` at `:16`;
+  - `ALERT_ID_RE` at `:17`;
   - `getAlert`'s guard `if (!ALERT_ID_RE.test(alertId ?? '')) { return callback({ code: 5, message: 'alert not found' }); }` (`:287-289`);
   - visibility predicate `(a.target_user_id = $1 OR a.target_user_id IS NULL)` (`:295`);
   - `(result.rowCount ?? 0)` precedent at `:349` (`unregisterPushSubscription`);
@@ -280,13 +280,13 @@ cd services/xstockstrat-notify && pnpm run lint && pnpm run test:coverage && pnp
   - `metaCall(userId|null, request)` at `:538-543` returns `{ request, metadata: { get: (k) => (k === 'x-user-id' && userId ? [userId] : []) } }`;
   - `capturingPool(rows)` at `:524-536` records `{sql, params}` and returns `rowCount: rows.length`;
   - `makePool` at `:50-56` returns `{ rows }` with NO `rowCount`, so it is not used for acknowledge tests (O-6);
-  - `makeImpl` at `:58-61`;
+  - `makeImpl` at `:59-62`;
   - `emitAndFlush` at `:339`;
   - `emitOnce` at `:806`;
   - `until` at `:926`;
   - `install`/`counterValue`/`values` from `./fixtures/collectingReader.js` (`:31`);
   - gauge-read precedent `assert.deepEqual(await values(reader, 'notify.stream.subscribers'), [2])` at `:795`;
-  - the `getAlert` describe block at `:1244` with `callGetAlert(pool, call)` (`:1265-1268`) and the no-header template (`:1312-1317`).
+  - the `getAlert` describe block at `:1244` with `callGetAlert(pool, call)` (`:1266-1269`) and the no-header template (`:1310-1315`).
 - `matchesSubscriber` fixtures at `:664-720`: the empty-`userId` cases use untargeted `makeAlert` defaults, so they stay valid and are NOT edited.
 
 **Lands with**: `Step 3`
@@ -365,7 +365,7 @@ Once Step 3 is applied but before the fixture migration below, the un-migrated f
      - `assert.deepEqual(await values(reader, 'notify.stream.subscribers'), [0])` (gauge unchanged; `:795` precedent).
   7. Record the observed `grpc-status`, and whether it came from headers or trailers, in context.md (design Open Risk 1). If it is not `'3'`, apply Step 3 (a)5's deferred-emit fallback.
 - (i) **`acknowledgeAlert` describe** (new, after the `getAlert` block, `:1244`). Use only `capturingPool`, never
-  `makePool` (O-3, O-6). Add a local `callAck(pool, call)` that mirrors `callGetAlert` (`:1265-1268`) inside the
+  `makePool` (O-3, O-6). Add a local `callAck(pool, call)` that mirrors `callGetAlert` (`:1266-1269`) inside the
   describe; it is not a module-level helper. Use the `getAlert` block's `ALERT_ID` literal style for a valid uuid.
   - **`@AC-3`:**
     - Call `capturingPool([])` with `metaCall('user-a', { alertId: ALERT_ID, userId: 'user-b' })`.
