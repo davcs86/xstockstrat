@@ -730,19 +730,21 @@ async def seed_result(pool, user_id, strategy_id, symbol, bar_date, **fields):
             if failure == "formula_unreadable" and col in ("entry_readiness", "exit_readiness"):
                 continue
             row[col] = None
+    row["computed_at"] = None
     row.update(fields)
     for col in ("entry_readiness", "exit_readiness"):
         if row[col] is not None and not isinstance(row[col], str):
             row[col] = json.dumps(row[col])
-    columns = ["user_id", "strategy_id", "symbol", "bar_date", *row, "computed_at"]
+    columns = ["user_id", "strategy_id", "symbol", "bar_date", *row]
     values = [user_id, strategy_id, symbol, bar_date, *row.values()]
+    casts = {"entry_readiness": "::jsonb", "exit_readiness": "::jsonb"}
     placeholders = [
-        f"${i}::jsonb" if c in ("entry_readiness", "exit_readiness") else f"${i}"
-        for i, c in enumerate(columns[:-1], start=1)
+        f"COALESCE(${i}::timestamptz, now())" if c == "computed_at" else f"${i}{casts.get(c, '')}"
+        for i, c in enumerate(columns, start=1)
     ]
     await pool.execute(
         f"INSERT INTO analysis.strategy_eval_results ({', '.join(columns)}) "
-        f"VALUES ({', '.join(placeholders)}, now())",
+        f"VALUES ({', '.join(placeholders)})",
         *values,
     )
 

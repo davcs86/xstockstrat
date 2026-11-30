@@ -1632,7 +1632,7 @@ grep -n "strategy_cooldowns" app/jobs/evaluation_strategy.py   # no output (FR-4
 
 ### Step 21 — test: the symbol job's reads, write blocks and outbox
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_symbol_job.py` — create
@@ -1719,7 +1719,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --final
 
 ### Step 22 — service: the symbol job handler
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation_symbol.py` — create
@@ -2945,3 +2945,9 @@ _Populated by /sdd-execute as implementation proceeds._
 - **Reason**: operator chose a separate bug fix: feature 373 `fix-analysis-virtual-time` (#1650, squash-merged as `a2d478d4`), merged into this branch at `04a4cac6`.
 - **Disposition**: resolved; the full suite now passes twice in a row (2431 passed each, 92.85%).
 
+
+### DEV-3 — Step 21: the Step 15 `seed_result` fixture made `computed_at` overridable
+- **Spec said**: Step 15 — "`seed_result` … Any column is overridable"; Step 21's **Files** lists only the new test file.
+- **Actual**: `tests/conftest.py` `seed_result` hardcoded `computed_at = now()`; Step 21's "two rows for one bar, the earlier `computed_at` is the prior state" case needs it set. `computed_at` now defaults to `now()` and is overridable.
+- **Reason**: a defect in this feature's own Step 15 fixture, found by the first consumer that needs the column.
+- **Disposition**: fixed in the Steps 21+22 commit (one function in `tests/conftest.py`); no other fixture changed.
