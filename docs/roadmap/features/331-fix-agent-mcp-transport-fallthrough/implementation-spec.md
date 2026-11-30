@@ -339,7 +339,7 @@ the old behavior (atomic unit).
 
 ### Step 3 — docs: state the http default and the fail-closed behavior
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent` (documentation only: `docs/runbooks/` and the agent docs; operator classification 2026-11-30)
 **Files**:
 - `docs/runbooks/mcp-tools.md` — modify
@@ -426,3 +426,9 @@ npx --yes markdownlint-cli2 --config .markdownlint.yaml services/xstockstrat-age
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### Step 3 — findings row Impact cell set to `Resolved`
+
+- **Spec said**: Instruction 3 — strike the `:30` Issue text and add `**RESOLVED (feature 331):**` "in the `:29` form"; it did not name the Impact cell.
+- **Actual**: besides the struck Issue text and the RESOLVED note, the row's Impact cell ("Still open after feature 079 … deliberate (AC-4) …") was replaced with `Resolved`, as row `:29` has it. Left as it was, the cell would say the defect is still open next to the RESOLVED marker. The Evidence cell is unchanged.
+- **Disposition**: read as part of "the `:29` form"; same file, inside the step's **Files**.

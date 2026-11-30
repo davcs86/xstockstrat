@@ -274,3 +274,15 @@ Effect: `acceptance.feature` @AC-1 Given changed from "the agent container start
 - Green, from the union Verification (the same command for both members): `uv sync --frozen --extra dev && uv run pytest --cov=app --cov-fail-under=40 && ruff check . && ruff format --check .`. Output: `1046 passed in 119.67s`, `Required test coverage of 40% reached. Total coverage: 90.04%`, `All checks passed!`, `90 files already formatted`, `exit=0`. `tests/test_transport_config.py` ran 18 tests with none skipped. The config-key wiring gate does not apply: no config key is touched.
 - Files modified: `services/xstockstrat-agent/app/main.py`
 - Deviations: none
+
+### Step 3 — docs: state the http default and the fail-closed behavior [done]
+- `mcp-tools.md` Transport Modes table: `stdio` must now be set explicitly (the shipped `claude_mcp_config.json` sets it), and `http` is the default when `MCP_TRANSPORT` is unset. A new paragraph under the table covers the fail-closed startup, the supervisord restart loop with nothing on :9000 (no DO `health_check` yet), and the bare `python -m app.main` http/`MTLS_*` caveat. The `sse` alias note is untouched. In the agent `CLAUDE.md:4`, the `(MCP_TRANSPORT stdio default)` parenthetical is removed and the constitution-pointer markers are kept. In the findings file, the `:30` row is struck and marked RESOLVED (feature 331), and the `:82` report row gains ` — **triaged; fixed in code (feature 331)**` inside its Title cell. The row still has two cells, and the report sidecar was not edited.
+- TDD: N/A (docs).
+- Verification: `uv run pytest -q --cov=app --cov-fail-under=40` → `1046 passed in 118.21s`, `Required test coverage of 40% reached. Total coverage: 90.04%`, `exit=0` (run 3).
+  - Run 1 exited 4 (`unrecognized arguments: --cov=app`). The worktree's fresh `.venv` lacked the dev extras, so this was a tooling gap, not a doc failure. `uv sync --frozen --extra dev` fixed it.
+  - The read-back plus `markdownlint-cli2` on the agent `CLAUDE.md` gave `Summary: 0 issues in 0 files`, `exit=0` (run 4).
+- Final config-wiring gate (`node scripts/check-config-wiring.mjs --final`): `exit=0`. It printed only two pre-existing `REPORTED:` lines, for analysis `fundsignal_loop.py` and trading `trading.go`, which are unrelated to 331. 331 touches no config key.
+- Files modified: `docs/runbooks/mcp-tools.md`, `services/xstockstrat-agent/CLAUDE.md`, `services/xstockstrat-agent/docs/context-constitution-findings.md`
+- Deviations: in the findings row, the Impact cell was also set to `Resolved` to match the `:29` form (see the Deviation Log).
+- Lifecycle: `in-progress` → `code-completed`. No ledger insight recorded, because nothing here generalizes.
+- Open: the post-merge dev smoke test (the agent serves :9000 with `MCP_TRANSPORT=http`; watch for a supervisord restart loop). The DO `health_check` follow-up stays out of scope (D-5).
