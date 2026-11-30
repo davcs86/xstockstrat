@@ -34,3 +34,17 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - 369's job has the same defect and its parity baseline (legacy traced readiness) is already correct → 369 diverges today for override strategies; the shared fix removes that.
 - Proposed (D-1): `apply_sector` clears `sector_param_overrides` on its resolved copy. Rejected R-1 (per-caller `sector_by_bar`), R-2 (evaluator `None` = resolved), R-3 (fold `GetIndicatorSeries` in).
 - Open for the operator at the gate: approve the design; and the scope question on `GetIndicatorSeries` (chart ignores overrides entirely — separate defect or in scope).
+
+## Session 2026-11-30T09:30Z — sdd-design (approval)
+
+- Independent `design-adversary` review (the inline rounds were run by a fork without subagents): verdict SOUND, approve with changes; every code-checkable claim verified on the tree, no Floor breach; it reopened O-8 (petition P-1).
+- **OPERATOR DECISION 2026-11-30: "Approve with all 4 changes"** — (a) record the restart effects (leftover cooldown blocks up to `cooldown_days`; orphaned exit alerts for positions opened on wrong-param alerts; no alert storm) in Open Risks plus a release note; (b) tests at each scenario's layer (D-8: `@AC-1/2/3/7` through the live loop, servicer `EvaluateReadiness` test, `@AC-4/5` characterization); (c) HARD merge order 374 before 369 (D-9, merge-order.md row added); (d) two-line constraint docstring on `apply_sector` (D-10).
+- **OPERATOR DECISION 2026-11-30: `GetIndicatorSeries` → "File separate defect"** — recorded as `docs/reports/2026-11-30-analysis-indicator-series-ignores-sector-overrides-defect.md` (status open, not triaged).
+- Chosen approach: `apply_sector` clears `sector_param_overrides` on its resolved copy (D-1). Rejected: R-1 per-caller `sector_by_bar`, R-2 evaluator `None` = resolved, R-3 fold the chart path.
+- Constitution rules touched: C-08, C-10, C-13, C-14, C-15, C-16 (PRESERVE `@feature-217 @AC-14`), C-18, P-03, P-06. Floor breaches: none.
+- Status: spec-ready → design-approved.
+
+## Open Threads
+
+- [ ] Release note for owners of live strategies with overrides (leftover cooldown blocks; review positions opened on wrong-param alerts) — integration PR body + `docs/sector-overrides.md` (docs step).
+- [ ] 369 merges `main-dev` forward after 374 lands (merge-order D-9).
