@@ -374,3 +374,13 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 
 - [ ] If `/context-constitution` refreshes the marketdata findings file on `main-dev` before execute, three unstarred checks change: the `Last refreshed` literal, the 2026-08-27 note comparison and the report-row comparison. In that case re-baseline them from the new `origin/main-dev` text and log a Deviation. Do not edit those lines. Target: `/sdd-execute` discovery.
 - Carried unchanged from the sdd-design session: (a) the CLAUDE.md:4 pointer, (b) the derived resolution at launch, the close-out regression trap, the residual migration-001 drift, line-hint drift, and the UTC-midnight straddle.
+
+## Session 2026-11-30 — sdd-review impl-spec (advisory)
+
+- Result: 0 failures, 4 warnings (advisory, did not block). Overlap: WARN, file-level only.
+- Addressed (implementation-spec.md edited, 9a466e1):
+  - [x] Step 1: the FR-1 `migrations/` check compared against the moving `origin/main-dev` (C-15 / F-01 guard). It now diffs against the fork point `B=$(git merge-base HEAD origin/main-dev)`. The `.status` sidecar check had the same flaw and was changed the same way. Verified 2026-11-30: the fork point is `c1d66ca`, both diffs are empty, and the block still shows 9 starred FAIL / 7 unstarred PASS on the pre-step tree. This replaces design's literal `git diff --exit-code origin/main-dev` with the fork-point form; it guards the same invariant.
+  - [x] Step 1: the `*bullet date = today (UTC)` check depends on the wall clock (D-13). The Verification results now say that on a re-run outside the execute step this single FAIL is expected, and `*bullet date >= 2026-11-30` is the durable date check. D-13 itself is unchanged.
+  - [x] Informational warnings (AC-2/AC-3 are guards only; line hints match the worktree): confirmed, no edit needed.
+- Still open (carried into execution):
+  - [ ] Overlap: `services/xstockstrat-marketdata/docs/context-constitution-findings.md` is also modified by in-flight features 320 (`fix-vendor-key-in-url`) and 325 (`fix-ui-gating-gaps`). The edited regions are disjoint, but expect a rebase on this file. No merge-order entry is required (no migration, proto or config-key collision). Target: `/sdd-execute` discovery (re-anchor by text, Instruction 1).
