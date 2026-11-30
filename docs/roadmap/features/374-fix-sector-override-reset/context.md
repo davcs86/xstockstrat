@@ -26,3 +26,11 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Durable guarantee touched: `@feature-217 @AC-14` ("the same override applies on the live-snapshot surfaces") is violated today; the fix restores it (PRESERVE, not CHANGE) — to be confirmed by recon.
 - `tests/test_sector_params.py:225` asserts `apply_sector(live, ENERGY) is not live` (re-applying keeps overrides) — any design that clears overrides on the copy changes that pinned behaviour.
 - Recommended design depth: full (operator decision 2026-11-30: "Start 374 now with full design").
+
+## Session 2026-11-30T07:40Z — sdd-design (full) — Phase 0 + rounds 1–2, awaiting approval
+
+- Run inline (fork; no subagents): recon, scenario read and both debate rounds done by the orchestrator against code read on `feature/fix-sector-override-reset@cf57b3f2`.
+- **Recon correction (measured):** only the live loop is buggy. `evaluate`/`evaluate_with_series(sector_by_bar=None)` after `apply_sector` computes the default (probe: 14.0); `evaluate_conditions_traced`, which all six servicer `_sector_definition` callers use, computes the sector value (10.0). The defect report (point-in-time record, left as written) overstates the scope; product-spec Problem Statement, FR-2 and Consumer Surface(s) were corrected to match (FR-2 is now a regression guard; UI/Agent show no visible change; Notify alerts are the user-visible change).
+- 369's job has the same defect and its parity baseline (legacy traced readiness) is already correct → 369 diverges today for override strategies; the shared fix removes that.
+- Proposed (D-1): `apply_sector` clears `sector_param_overrides` on its resolved copy. Rejected R-1 (per-caller `sector_by_bar`), R-2 (evaluator `None` = resolved), R-3 (fold `GetIndicatorSeries` in).
+- Open for the operator at the gate: approve the design; and the scope question on `GetIndicatorSeries` (chart ignores overrides entirely — separate defect or in scope).
