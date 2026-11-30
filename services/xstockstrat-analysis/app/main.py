@@ -155,7 +155,7 @@ async def serve():
 
         spawn(_boot_recompute(), "boot-recompute", forever=False)
 
-        from app.engine.live_loop import LiveEvaluationLoop
+        from app.engine.live_loop import _LIVE_CALL_TIMEOUT_S, LiveEvaluationLoop
         from app.repositories.strategy_cooldowns import StrategyCooldownsRepository
         from app.services.evaluator import StrategyEvaluator
 
@@ -166,7 +166,9 @@ async def serve():
             ingest_stub=servicer._ingest,
             notify_stub=servicer._notify,
             ledger_stub=servicer._ledger,
-            evaluator=StrategyEvaluator(servicer._indicators, ()),
+            evaluator=StrategyEvaluator(
+                servicer._indicators, (), call_timeout_s=_LIVE_CALL_TIMEOUT_S
+            ),
             cooldowns_repo=StrategyCooldownsRepository(db_pool),
             portfolio_stub=servicer._portfolio,
         )

@@ -39,9 +39,10 @@
    `ComputeIndicator`/`ExecuteFormula`/`GetFormula` so indicators clamps the sandbox; every other caller
    keeps no timeout; `for_owner` carries it (D-31). The loop's own marketdata calls pass
    `timeout=_LIVE_MD_TIMEOUT_S` (10 s, D-28). `asyncio.wait_for(compute, _PAIR_COMPUTE_DEADLINE_S)`
-   (120 s) is only the backstop. A pair is `timeout` on `asyncio.TimeoutError` or
-   `_is_transient_formula_error` (`evaluator.py:149-155`: any `grpc.RpcError`, or a sandbox-timeout
-   `FormulaExecutionError`); 5 consecutive timeouts end the cycle early (D-24). Under the live deadline a
+   (120 s) is only the backstop. A pair is `timeout` on `asyncio.TimeoutError`, a `DEADLINE_EXCEEDED`/
+   `UNAVAILABLE` `grpc.RpcError`, or a sandbox-timeout `FormulaExecutionError`; a refusal stays `error`
+   (feature 289 @AC-11 PRESERVE); 5 consecutive timeouts end the cycle early (D-24 narrowed by D-32,
+   operator decision during /sdd-execute). Under the live deadline a
    `GetFormula` `DEADLINE_EXCEEDED` in `declared_formula_fundamentals` re-raises instead of recording
    UNKNOWN (D-31). Bars trimmed to zero count `no_bars` (D-29). The rotation cursor is the last
    ATTEMPTED pair (`live_loop.py:497`). A per-strategy breaker is waived (D-28).

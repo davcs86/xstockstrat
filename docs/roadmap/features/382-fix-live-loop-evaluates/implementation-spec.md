@@ -572,7 +572,7 @@ grep -n "from tests.conftest import\|from tests.test_evaluation_end_to_end impor
 
 ### Step 9 — service: bounded compute half, apply half, deadlines and restart suppression (D-16, D-17, D-18, D-24, D-28, D-29, D-30)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/engine/live_loop.py` — modify
@@ -679,7 +679,7 @@ grep -n "timeout=_LIVE_\|budget_s=_COOLDOWN\|wait_for\|_EVAL_TIMEOUT\|call_timeo
 
 ### Step 10 — test: @AC-5 and the compute/apply units (D-16, D-18, D-22, D-24, D-28, D-29, D-30)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_live_loop_evaluates.py` — modify
@@ -1030,3 +1030,14 @@ grep -n "fix-live-loop-evaluates" docs/roadmap/features/merge-order.md
 - **Expected**: `FakePool`/`FakeConn` log assertions (`BEGIN; SET LOCAL statement_timeout`, `COMMIT`, `release`).
 - **Actual**: conftest's `FakeConn` models only read transactions — `execute` returns `None`, so `bounded_txn`'s COMMIT check raises `TxnNotCommitted`. The unit test patches `strategy_cooldowns.bounded_txn` with a recording context manager (budget, pool, SQL, args, raw `execute` not used); the `real_pg` test `test_budgeted_upserts_persist` proves the real bounded transaction.
 - **Disposition**: in-scope test-shape change; conftest untouched.
+
+### DV-3 — D-24 narrowed by D-32 (operator blocker decision)
+- **Expected**: Step 9 Instructions 2 — `timeout` on `TimeoutError or _is_transient_formula_error(e)` (any `grpc.RpcError`).
+- **Actual**: `live_loop._is_pair_timeout`: `TimeoutError`, a `DEADLINE_EXCEEDED`/`UNAVAILABLE` `grpc.RpcError`, or a sandbox-timeout `FormulaExecutionError`. Refusals stay `error`.
+- **Reason**: the full suite turned `tests/test_unreadable_formula.py::test_live_loop_permission_denied_pair_is_isolated_and_cycle_continues` red; it pins feature 289 @AC-11 (durable, `private-by-default-templates.feature:22-25`). Raised as a blocker; the operator chose "Narrow" (C-16 PRESERVE; avoids a refusal-driven early break).
+- **Disposition**: D-32 in debate.md; design.md item 5 updated; Step 10's classification test gains deadline/unavailable/refusal cases.
+
+### DV-4 — Step 10's 215 tests reuse the feature-215 fixtures through an alias, not inheritance
+- **Expected**: tests built from `TestLiveLoopFundamentalsDenyEntry_feature215` helpers.
+- **Actual**: imported as `_F215` and used through one instance, so pytest does not re-collect that class's own tests in the new module.
+- **Disposition**: test-shape only.

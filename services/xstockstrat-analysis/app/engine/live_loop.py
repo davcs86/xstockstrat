@@ -24,6 +24,7 @@ from bisect import bisect_right
 from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 
+import grpc
 from gen.analysis.v1 import analysis_pb2
 from gen.common.v1 import common_pb2
 from gen.ingest.v1 import ingest_pb2
@@ -60,7 +61,7 @@ from app.identity import SYSTEM_READ_META, owner_metadata
 from app.repositories.strategies import StrategiesRepository
 from app.services import sector_params, warmup
 from app.services.cooldown import is_cooldown_active, resolve_cooldown_days
-from app.services.evaluator import _bar_date, _validate_definition
+from app.services.evaluator import _bar_date, _is_transient_formula_error, _validate_definition
 from app.services.fundamentals_guard import (
     Availability,
     _definition_has_fundamental,
@@ -77,12 +78,34 @@ _FUNDAMENTALS_CHUNK = 50
 # Sentinel _eval_pair returns when GetBars came back empty, so _run_cycle can distinguish a
 # genuine data gap (worth a WARN) from an evaluated-but-no-decision pair.
 _EVAL_NO_BARS = "no_bars"
+_EVAL_TIMEOUT = "timeout"
+_EVAL_UNCHANGED = "unchanged"
+
+# >= indicators sandbox.timeout_ms + startup_grace_ms + 0.5 s on every staging host (15.5/20.5 s
+# measured); revisit if those keys rise.
+_LIVE_CALL_TIMEOUT_S = 30
+_LIVE_MD_TIMEOUT_S = 10
+_LIVE_EMIT_TIMEOUT_S = 5
+_COOLDOWN_WRITE_BUDGET_S = 5
+_PAIR_COMPUTE_DEADLINE_S = 120
+_MAX_CONSECUTIVE_TIMEOUTS = 5
+# Refusals (PERMISSION_DENIED, NOT_FOUND, ...) stay `error`: feature 289 @AC-11 pins their log line.
+_PAIR_TIMEOUT_CODES = frozenset({grpc.StatusCode.DEADLINE_EXCEEDED, grpc.StatusCode.UNAVAILABLE})
 
 # Live (strategy, symbol) pairs deferred past max_strategies_per_cycle in a cycle.
 _TRUNCATION_COUNTER = metrics.get_meter(__name__).create_counter(
     "analysis.live_loop.truncated_pairs",
     description="Live (strategy, symbol) pairs deferred past max_strategies_per_cycle in one cycle",
 )
+
+
+def _is_pair_timeout(exc: BaseException) -> bool:
+    if isinstance(exc, TimeoutError):
+        return True
+    if isinstance(exc, grpc.RpcError):
+        code = getattr(exc, "code", None)
+        return callable(code) and code() in _PAIR_TIMEOUT_CODES
+    return _is_transient_formula_error(exc)
 
 
 def _pair_label(key: tuple | None) -> str:
@@ -314,6 +337,8 @@ class LiveEvaluationLoop:
         # Exit-cooldown state: _last_entry_at parallels _last_exit_at (durable). _replayed = keys
         # whose one-time-since-restart bar-replay ran; _logged_unresolved = log-once-per-key set.
         self._last_entry_at: dict[tuple[str, str, str], datetime] = {}
+        # Boot-time last_entry_at snapshot: an entry on that same bar was already alerted.
+        self._hydrated_entry_at: dict[tuple[str, str, str], datetime] = {}
         self._replayed: set[tuple[str, str, str]] = set()
         self._logged_unresolved: set[tuple[str, str, str]] = set()
         # Effective budget the overflow WARN already fired for; None = not over budget. In-memory,
@@ -339,6 +364,7 @@ class LiveEvaluationLoop:
             last_entry_at = r.get("last_entry_at")
             if last_entry_at is not None:
                 self._last_entry_at[key] = last_entry_at
+                self._hydrated_entry_at[key] = last_entry_at
 
     async def run_forever(self):
         """Entry point — runs indefinitely. Call as asyncio.create_task(loop.run_forever())."""
@@ -513,32 +539,50 @@ class LiveEvaluationLoop:
         last_idx = None
         dataless: list = []
         errors = 0
+        timeouts = 0
+        consecutive_timeouts = 0
+        attempted = 0
         t0 = time.monotonic()
         for i in range(n):
             idx = (start + i) % len(pairs)
             _ca, strategy_id, symbol, definition, deny_entry = records[idx]
             last_idx = idx
+            attempted += 1
             try:  # per-pair isolation
-                if (
-                    await self._eval_pair(definition, symbol, throttle, deny_entry=deny_entry)
-                    == _EVAL_NO_BARS
-                ):
-                    dataless.append((strategy_id, symbol))
-                    telemetry.record_live_loop_pair("no_bars")
-                else:
-                    telemetry.record_live_loop_pair("ok")
+                outcome = await self._eval_pair(definition, symbol, throttle, deny_entry=deny_entry)
             except Exception as e:
                 errors += 1
+                consecutive_timeouts = 0
                 telemetry.record_live_loop_pair("error")
                 log.warning("live_loop: (%s,%s) error: %s — continuing", strategy_id, symbol, e)
+                continue
+            if outcome == _EVAL_TIMEOUT:
+                timeouts += 1
+                consecutive_timeouts += 1
+                telemetry.record_live_loop_pair("timeout")
+                if consecutive_timeouts >= _MAX_CONSECUTIVE_TIMEOUTS:
+                    log.warning(
+                        "live_loop: %d consecutive pair timeouts — ending cycle early",
+                        consecutive_timeouts,
+                    )
+                    break
+                continue
+            consecutive_timeouts = 0
+            if outcome == _EVAL_NO_BARS:
+                dataless.append((strategy_id, symbol))
+                telemetry.record_live_loop_pair("no_bars")
+            else:
+                telemetry.record_live_loop_pair("ok")
         self._cursor_key = pairs[last_idx]
         log.info(
-            "live_loop: evaluated %d/%d pairs in %.1fs (errors=%d, no_bars=%d); cursor now at %s",
-            n,
+            "live_loop: evaluated %d/%d pairs in %.1fs (errors=%d, no_bars=%d, timeouts=%d); "
+            "cursor now at %s",
+            attempted,
             len(pairs),
             time.monotonic() - t0,
             errors,
             len(dataless),
+            timeouts,
             _pair_label(self._cursor_key),
         )
         if dataless:
@@ -647,7 +691,8 @@ class LiveEvaluationLoop:
                         timeframe="1d",
                         timeframe_enum=common_pb2.Timeframe.TIMEFRAME_1DAY,
                         range=rng,
-                    )
+                    ),
+                    timeout=_LIVE_MD_TIMEOUT_S,
                 )
                 bench_bars = list(resp.bars)
             except Exception as e:  # noqa: BLE001 — a benchmark fetch must never crash the loop
@@ -694,7 +739,7 @@ class LiveEvaluationLoop:
             return None
         try:
             resp = await self._marketdata.GetFundamentals(
-                marketdata_pb2.GetFundamentalsRequest(symbol=symbol)
+                marketdata_pb2.GetFundamentalsRequest(symbol=symbol), timeout=_LIVE_MD_TIMEOUT_S
             )
         except Exception as e:  # noqa: BLE001 — a fundamentals fetch must never crash the loop
             log.warning("live_loop: GetFundamentals(%s) snapshot failed: %s", symbol, e)
@@ -703,13 +748,36 @@ class LiveEvaluationLoop:
         return _snapshot_periods(resp)
 
     async def _eval_pair(self, definition, symbol, throttle, deny_entry=False):
+        try:
+            computed = await asyncio.wait_for(
+                self._compute_pair(definition, symbol, deny_entry), _PAIR_COMPUTE_DEADLINE_S
+            )
+        except Exception as e:
+            if not _is_pair_timeout(e):
+                raise
+            log.warning(
+                "live_loop: (%s,%s) abandoned — compute did not finish (%s: %s)",
+                definition.strategy_id,
+                symbol,
+                type(e).__name__,
+                e,
+            )
+            return _EVAL_TIMEOUT
+        if computed == _EVAL_NO_BARS:
+            return _EVAL_NO_BARS
+        bars, decisions, avail, deny_entry, definition = computed
+        await self._apply_pair(definition, symbol, throttle, bars, decisions, avail, deny_entry)
+
+    async def _compute_pair(self, definition, symbol, deny_entry):
+        """Pure half: reads and evaluation only — no state write, no side-effecting RPC."""
         bars_resp = await self._marketdata.GetBars(
             marketdata_pb2.GetBarsRequest(
                 symbol=symbol,
                 timeframe="1d",
                 timeframe_enum=common_pb2.Timeframe.TIMEFRAME_1DAY,
                 range=self._recent_range(),
-            )
+            ),
+            timeout=_LIVE_MD_TIMEOUT_S,
         )
         bars = list(bars_resp.bars)
         if not bars:
@@ -733,9 +801,7 @@ class LiveEvaluationLoop:
         fund_snap = await self._load_fundamentals_snapshot(
             definition, symbol, formula_fund_map, failures=failures
         )
-        key = (definition.user_id, definition.strategy_id, symbol)
-        # Feature 215 (FR-4): deny entry (exits still fire) while fundamentals are unavailable;
-        # WARN + alert only on entering that state. UNKNOWN/DISABLED/NOT_ASSESSED change nothing.
+        # Feature 215 (FR-4): deny entry (exits still fire) while fundamentals are unavailable.
         avail = assess(
             definition,
             formula_fund_map,
@@ -748,6 +814,19 @@ class LiveEvaluationLoop:
         )
         if avail is Availability.UNAVAILABLE:
             deny_entry = True
+        if sector_params.has_overrides(definition):  # feature 217: current-sector params
+            sector, _ = await sector_params.fetch_current_sector(self._marketdata, symbol)
+            definition = sector_params.apply_sector(definition, sector)
+        decisions = await evaluator.evaluate(
+            definition, bars, None, benchmark_bars, fundamentals, formula_fund_map, fund_snap
+        )
+        return bars, decisions, avail, deny_entry, definition
+
+    async def _apply_pair(self, definition, symbol, throttle, bars, decisions, avail, deny_entry):
+        key = (definition.user_id, definition.strategy_id, symbol)
+        # Feature 215: WARN + alert only on entering the unavailable state; UNKNOWN/DISABLED/
+        # NOT_ASSESSED change nothing. Runs even when there are no decisions.
+        if avail is Availability.UNAVAILABLE:
             if key not in self._fund_unavailable:
                 self._fund_unavailable.add(key)
                 log.warning(
@@ -762,12 +841,6 @@ class LiveEvaluationLoop:
                     log.warning("live_loop: fundamentals-unavailable alert failed: %s", e)
         elif avail in (Availability.AVAILABLE, Availability.NOT_REQUIRED):
             self._fund_unavailable.discard(key)
-        if sector_params.has_overrides(definition):  # feature 217: current-sector params
-            sector, _ = await sector_params.fetch_current_sector(self._marketdata, symbol)
-            definition = sector_params.apply_sector(definition, sector)
-        decisions = await evaluator.evaluate(
-            definition, bars, None, benchmark_bars, fundamentals, formula_fund_map, fund_snap
-        )
         if not decisions:
             return
 
@@ -829,6 +902,11 @@ class LiveEvaluationLoop:
                 )
             return  # steady state or a gated transition attempt — no alert, no state write
 
+        if trigger == "entry" and self._hydrated_entry_at.get(key) == current_bar_dt:
+            self._last_state[key] = True
+            self._last_entry_at[key] = new_entry_time
+            return  # alerted before the restart
+
         new_state = new_in_position
         if trigger == "exit":
             # Start the cooldown clock on the exit fact, BEFORE the alert-throttle check below —
@@ -877,7 +955,8 @@ class LiveEvaluationLoop:
                 tags=[f"strategy_id:{definition.strategy_id}"],
                 context=ctx,
                 target_user_id=definition.user_id,
-            )
+            ),
+            timeout=_LIVE_EMIT_TIMEOUT_S,
         )
 
     async def _emit_fundamentals_unavailable_alert(self, definition, symbol):
@@ -894,7 +973,8 @@ class LiveEvaluationLoop:
                 tags=[f"strategy_id:{definition.strategy_id}"],
                 context=ctx,
                 target_user_id=definition.user_id,
-            )
+            ),
+            timeout=_LIVE_EMIT_TIMEOUT_S,
         )
 
     async def _emit_ledger(self, definition, symbol, trigger):
@@ -911,7 +991,8 @@ class LiveEvaluationLoop:
                     source_service="xstockstrat-analysis",
                     stream_key=f"strategy:{definition.strategy_id}",
                     payload=payload,
-                )
+                ),
+                timeout=_LIVE_EMIT_TIMEOUT_S,
             )
         except Exception as e:
             log.warning("live_loop: ledger emit failed: %s", e)
@@ -926,7 +1007,9 @@ class LiveEvaluationLoop:
         if self._cooldowns_repo is None:
             return
         try:
-            await self._cooldowns_repo.upsert_exit(key[0], key[1], key[2], ts)
+            await self._cooldowns_repo.upsert_exit(
+                key[0], key[1], key[2], ts, budget_s=_COOLDOWN_WRITE_BUDGET_S
+            )
         except Exception as e:
             log.warning("live_loop: cooldown write failed: %s", e)
 
@@ -938,6 +1021,8 @@ class LiveEvaluationLoop:
         if self._cooldowns_repo is None:
             return
         try:
-            await self._cooldowns_repo.upsert_entry(key[0], key[1], key[2], ts)
+            await self._cooldowns_repo.upsert_entry(
+                key[0], key[1], key[2], ts, budget_s=_COOLDOWN_WRITE_BUDGET_S
+            )
         except Exception as e:
             log.warning("live_loop: entry cooldown write failed: %s", e)

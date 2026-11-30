@@ -3,18 +3,23 @@
 Defect: docs/reports/2026-11-30-analysis-live-loop-empty-strategy-definition-defect.md
 """
 
+import asyncio
+import inspect
 import json
 import logging
-from datetime import UTC, date, datetime
-from unittest.mock import AsyncMock
+from datetime import UTC, date, datetime, timedelta
+from unittest.mock import AsyncMock, MagicMock
 
 import grpc
 import pytest
 from gen.analysis.v1 import analysis_pb2
+from gen.indicators.v1 import indicators_pb2
 from gen.ingest.v1 import ingest_pb2
 from gen.portfolio.v1 import portfolio_pb2
 from google.protobuf import json_format
 
+import app.engine.live_loop as live_loop_module
+import app.main as app_main
 from app.engine.live_loop import LiveEvaluationLoop
 from app.handlers.servicer import _row_to_strategy_definition
 from app.services.evaluator import StrategyEvaluator
@@ -33,6 +38,12 @@ from tests.conftest import (
 )
 from tests.test_evaluation_end_to_end import SMA, _definition, _identity
 from tests.test_evaluation_strategy import FORMULA, _formula_echo
+from tests.test_live_loop import (
+    _DEFAULT_BAR_DT,
+    _decision,
+    _make_loop,
+)
+from tests.test_live_loop import TestLiveLoopFundamentalsDenyEntry_feature215 as _F215
 from tests.test_live_loop_telemetry import metric_sum
 
 metric_reader = test_telemetry.metric_reader
@@ -261,3 +272,184 @@ async def test_real_pg_live_loop_reads_stored_definition(evaluation_pg):
     await loop._run_cycle()
     assert len(indicators.of("ComputeIndicator")) == 1
     assert loop._last_state[KEY] is True
+
+
+_FORMULA_ENTRY = {"fn": ">", "lhs": "f", "rhs": 100}
+
+
+def _formula_live_definition():
+    return {"components": [FORMULA], "entry_rule": json.dumps(_FORMULA_ENTRY)}
+
+
+def _last_close(request):
+    return list(request.input_data["close"])[-1]
+
+
+def _formula_loop(watchlist, closes, delay):
+    bars = {sym: daily_bars(S, 2, closes=closes[sym]) for sym in watchlist}
+    loop, md, indicators = _live(
+        [_text_row("S1", "u1", _formula_live_definition())], bars, watchlist=watchlist
+    )
+    indicators = eval_indicators_stub(execute=_formula_echo, delay=delay)
+    loop._evaluator = StrategyEvaluator(indicators, ())
+    return loop, md, indicators
+
+
+async def test_ac5_hung_pair_abandoned_cycle_continues(monkeypatch, caplog, metric_reader):
+    monkeypatch.setattr(live_loop_module, "_PAIR_COMPUTE_DEADLINE_S", 0.05)
+    closes = {"AAPL": [94.0, 104.0], "MSFT": [95.0, 105.0]}
+
+    def hang_aapl(method, request):
+        return 3600 if method == "ExecuteFormula" and _last_close(request) == 104.0 else 0
+
+    loop, _md, indicators = _formula_loop(("AAPL", "MSFT"), closes, hang_aapl)
+    with caplog.at_level(logging.WARNING):
+        await asyncio.wait_for(loop._run_cycle(), 5)
+    warns = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert any("S1,AAPL" in m and "abandoned" in m for m in warns)
+    assert metric_sum(metric_reader, "analysis.live_loop.pairs", outcome="timeout") == 1
+    assert metric_sum(metric_reader, "analysis.live_loop.pairs", outcome="ok") == 1
+    assert any(_last_close(r) == 105.0 for _m, r, _meta in indicators.of("ExecuteFormula"))
+
+
+async def test_five_consecutive_timeouts_end_cycle_early(monkeypatch, caplog, metric_reader):
+    monkeypatch.setattr(live_loop_module, "_PAIR_COMPUTE_DEADLINE_S", 0.02)
+    symbols = ("AAA", "BBB", "CCC", "DDD", "EEE", "FFF", "GGG")
+    closes = {sym: [94.0, 104.0] for sym in symbols}
+    loop, md, _ind = _formula_loop(
+        symbols, closes, lambda m, r: 3600 if m == "ExecuteFormula" else 0
+    )
+    with caplog.at_level(logging.WARNING):
+        await asyncio.wait_for(loop._run_cycle(), 5)
+    assert metric_sum(metric_reader, "analysis.live_loop.pairs", outcome="timeout") == 5
+    early = [r for r in caplog.records if "ending cycle early" in r.getMessage()]
+    assert len(early) == 1
+    assert len(md.of("GetBars")) == 5
+    assert loop._cursor_key[1:] == ("S1", "EEE")
+
+
+@pytest.mark.parametrize(
+    ("error", "outcome"),
+    [
+        (
+            indicators_pb2.ExecuteFormulaResponse(
+                success=False, exit_reason=indicators_pb2.SANDBOX_EXIT_REASON_TIMEOUT
+            ),
+            "timeout",
+        ),
+        (RuntimeError("boom"), "error"),
+        (aio_rpc_error(grpc.StatusCode.DEADLINE_EXCEEDED), "timeout"),
+        (aio_rpc_error(grpc.StatusCode.UNAVAILABLE), "timeout"),
+        (aio_rpc_error(grpc.StatusCode.PERMISSION_DENIED), "error"),
+    ],
+    ids=["sandbox-timeout", "runtime-error", "deadline", "unavailable", "refusal"],
+)
+async def test_compute_failure_classification(error, outcome, metric_reader):
+    loop, _md, _ind = _formula_loop(("AAPL",), {"AAPL": [94.0, 104.0]}, None)
+    if isinstance(error, BaseException):
+        indicators = eval_indicators_stub(errors={"ExecuteFormula": error})
+    else:
+        indicators = eval_indicators_stub(execute=error)
+    loop._evaluator = StrategyEvaluator(indicators, ())
+    await loop._run_cycle()
+    assert metric_sum(metric_reader, "analysis.live_loop.pairs", outcome=outcome) == 1
+
+
+# D-16/D-29: the 215 bookkeeping and its alert belong to the apply half.
+_F = _F215()
+
+
+async def test_compute_cancel_keeps_215_alert_for_next_visit(monkeypatch):
+    monkeypatch.setattr(live_loop_module, "_PAIR_COMPUTE_DEADLINE_S", 0.02)
+    loop = _F._loop(_F._not_found)
+    key = ("u1", _F._SID, "SCHD")
+    hang = asyncio.Event()
+
+    async def _evaluate(*_a, **_k):
+        await hang.wait()
+        return [_decision(False, False)]
+
+    loop._evaluator.evaluate = AsyncMock(side_effect=_evaluate)
+    assert await loop._eval_pair(_F._blend(), "SCHD", throttle=0) == "timeout"
+    assert _F._fund_alerts(loop) == []
+    assert key not in loop._fund_unavailable
+    hang.set()
+    await loop._eval_pair(_F._blend(), "SCHD", throttle=0)
+    assert len(_F._fund_alerts(loop)) == 1
+
+
+async def test_get_fundamentals_carries_deadline():
+    loop = _F._loop(_F._aapl_snapshot)
+    loop._evaluator.evaluate = AsyncMock(return_value=[_decision(False, False)])
+    await loop._eval_pair(_F._blend(), "AAPL", throttle=0)
+    assert loop._marketdata.GetFundamentals.await_args.kwargs["timeout"] == 10
+
+
+async def test_215_alert_when_decisions_empty():
+    loop = _F._loop(_F._not_found)
+    loop._evaluator.evaluate = AsyncMock(return_value=[])
+    await loop._eval_pair(_F._blend(), "SCHD", throttle=0)
+    assert len(_F._fund_alerts(loop)) == 1
+    assert ("u1", _F._SID, "SCHD") in loop._fund_unavailable
+
+
+def _alerting_loop(repo=None):
+    loop = _make_loop(cooldowns_repo=repo)
+    loop._evaluator.evaluate = AsyncMock(return_value=[_decision(True, False)])
+    return loop
+
+
+_DEFN = analysis_pb2.StrategyDefinition(strategy_id="s1", user_id="u1", display_name="S1")
+
+
+async def test_live_calls_carry_deadlines():
+    repo = MagicMock()
+    repo.upsert_entry = AsyncMock()
+    loop = _alerting_loop(repo)
+    await loop._eval_pair(_DEFN, "AAPL", throttle=0)
+    assert loop._marketdata.GetBars.await_args.kwargs["timeout"] == 10
+    assert loop._notify.EmitAlert.await_args.kwargs["timeout"] == 5
+    assert loop._ledger.AppendEvent.await_args.kwargs["timeout"] == 5
+    assert repo.upsert_entry.await_args.kwargs["budget_s"] == 5
+
+
+async def test_emit_alert_timeout_takes_alert_failed_path(metric_reader):
+    loop = _alerting_loop()
+    loop._notify.EmitAlert = AsyncMock(side_effect=aio_rpc_error(grpc.StatusCode.DEADLINE_EXCEEDED))
+    with pytest.raises(grpc.aio.AioRpcError):
+        await loop._eval_pair(_DEFN, "AAPL", throttle=0)
+    triggers = "analysis.live_loop.triggers"
+    assert metric_sum(metric_reader, triggers, trigger="entry", outcome="alert_failed") == 1
+    assert loop._last_state.get(("u1", "s1", "AAPL")) is not True
+    loop._notify.EmitAlert = AsyncMock(return_value=MagicMock())
+    await loop._eval_pair(_DEFN, "AAPL", throttle=0)
+    loop._notify.EmitAlert.assert_awaited_once()
+
+
+@pytest.mark.parametrize(("hydrated", "alerts"), [(_DEFAULT_BAR_DT, 0), (None, 1)])
+async def test_restart_entry_not_realerted(hydrated, alerts):
+    repo = MagicMock()
+    other = _DEFAULT_BAR_DT - timedelta(days=90)
+    repo.list_all = AsyncMock(
+        return_value=[
+            {
+                "user_id": "u1",
+                "strategy_id": "s1",
+                "symbol": "AAPL",
+                "last_exit_at": None,
+                "last_entry_at": hydrated or other,
+            }
+        ]
+    )
+    repo.upsert_entry = AsyncMock()
+    loop = _alerting_loop(repo)
+    await loop.hydrate_cooldowns()
+    await loop._eval_pair(_DEFN, "AAPL", throttle=0)
+    assert loop._last_state[("u1", "s1", "AAPL")] is True
+    assert loop._notify.EmitAlert.await_count == alerts
+    assert loop._ledger.AppendEvent.await_count == alerts
+
+
+def test_live_evaluator_wired_with_call_timeout():
+    source = "".join(inspect.getsource(app_main.serve).split())
+    assert "call_timeout_s=_LIVE_CALL_TIMEOUT_S" in source

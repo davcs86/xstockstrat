@@ -140,3 +140,9 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - RED: 8 failed (@AC-1..@AC-4, the D-21 units, `real_pg`). GREEN: 21 passed. The live-loop neighbour files and 369 end-to-end: 189 passed.
 - Files: `app/engine/live_loop.py`, `app/telemetry.py`, `tests/test_live_loop_evaluates.py`, `tests/test_telemetry_allowlist.py`.
 - Deviations: DV-1 (Steps 1–8 land in one commit).
+### Step 9–10 — bounded compute half, apply half, deadlines, restart suppression [done]
+- RED: 8 failed (no `_PAIR_COMPUTE_DEADLINE_S`, no timeouts/budget kwargs, 215 alert before `evaluate`, no restart suppression, no boot wiring). GREEN: 36 passed in the module; live-loop neighbours 261 passed.
+- Blocker raised and answered: the full suite failed only `test_unreadable_formula.py::test_live_loop_permission_denied_pair_is_isolated_and_cycle_continues` (feature 289 @AC-11, durable). Operator decision "Narrow" → D-32 (refusals stay `error`); DV-3.
+- Files: `app/engine/live_loop.py`, `app/main.py`, `tests/test_live_loop_evaluates.py`, `tests/test_live_loop_telemetry.py` (the two `_get_bars(req, **_kw)` signatures).
+- Deviations: DV-3, DV-4.
+
