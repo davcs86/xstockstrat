@@ -19,6 +19,7 @@
 | 2026-11-20 | `spec-ready` → `design-approved` | /sdd-design | Design debated (3 rounds, full) and approved; recon.md + debate.md + design.md written. The operator answered O-1 with option (A), keep `ComputeIndicatorRequest.timeframe_enum = 7`, which satisfies D-11; D-14 adds `xstockstrat-ui` to scope and reviewers |
 | 2026-11-20 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 34 steps |
 | 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute sequential (sdd-batch-execute setup) | → in-progress (sdd-batch-execute setup); main-dev `3a6695f0` merged, steps 1,2,4,5,8,9,10,12,17–24,28–34 re-specced (D-3 revised by operator; Steps 29/30 moot) |
+| 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute sequential (sdd-batch-execute) | Step 34 complete: all 34 steps done; `check-config-wiring.mjs --final` exit 0 |
 
 ---
 

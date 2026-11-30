@@ -927,3 +927,18 @@ Tooling setup (step 33): none needed (docs step; `grep` only)
 ### Open Threads
 - [x] Service `CLAUDE.md` env blocks list no `TRADING_MODE` (from the Steps 18, 20, 22, 24, 26 and 31 threads).
 - [ ] `services/xstockstrat-marketdata/CLAUDE.md:230` still names `TRADING_MODE` ("no longer used for config scope"), though marketdata now reads it nowhere (Step 27). The spec classes it as already-correct prose and its Verification expects it to remain, so it is unedited. Target: operator call (follow-up).
+
+## Session 2026-11-30 — sdd-execute sequential, Step 34
+
+Tooling setup (step 34): none needed (docs step; `grep` / `git` / `node` only)
+
+### Step 34 — docs: `config-governance.md` marks the two retired keys [done]
+- The feature-184 `analysis.opportunity.sparkline_bars` row now has bounds `—` and the description "**Retired** — no reader; rows deleted by config migration `046` (feature 305)." The feature 095 entry is prefixed "**Retired** (no reader since feature 227; rows deleted by config migration `046`, feature 305):" and its "Read live" sentence is past tense. The Supersedes paragraph's `sparkline_bars` clause gains "; its rows are deleted by config migration `046` (feature 305)". The feature 305 entry already says both keys are unread and deleted and names no code reader, so it is unchanged. The `live_enrich_ttl_seconds` rows (`:321`, `:707`, `:758`) are untouched (feature 330, D-8). Migration `046_config_dead_rows_prune` confirmed on the branch (both keys, both environments).
+- TDD: N/A (docs). Verification (`.sdd-logs/v-1.log`, `exit=0` = the trailing `git diff --stat`'s): `sparkline_bars` hits `:435` (feature 305, deleted), `:593` (**inert** … rows deleted by `046`), `:700` (**Retired**), `:836` (under the `:835` **Retired** prefix, past tense); `1 file changed, 6 insertions(+), 5 deletions(-)`. Config-key wiring gate: step-time `--declared-from product-spec.md` (`.sdd-logs/v-2.log`) `exit=0`, no output; `--final` (`.sdd-logs/v-3.log`) `exit=0`, two `REPORTED:` lines unrelated to 322 (`marketdata/fundamentals.provider`, `platform/trading_state` readers-disagree).
+- Files modified: `docs/patterns/config-governance.md`
+- Deviations: paragraph rewrap puts the unchanged `live_enrich_ttl_seconds` sentence on a changed line; fence shape — see Deviation Log.
+- All 34 steps done: status.md `in-progress` → `code-completed`; feature.md history row added. No ledger insight (nothing new generalizes).
+
+### Open Threads
+- [ ] D-4 launch-gate query on dev and prod for the two pruned keys. Target: launch.
+- [ ] Next: the sequential integration PR `feature/fix-retired-surface-proto-cleanup` → `main-dev` (§5.6). Target: the main session.

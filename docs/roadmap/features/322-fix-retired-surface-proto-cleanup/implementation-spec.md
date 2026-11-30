@@ -1506,7 +1506,7 @@ grep -n "TRADING_MODE" docker-compose.yml .do/app.dev.yaml .do/app.yaml   # unch
 
 ### Step 34 — docs: `config-governance.md` marks the two retired keys
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/patterns/`
 **Files**:
 - `docs/patterns/config-governance.md` — modify
@@ -1700,4 +1700,10 @@ _Populated by /sdd-execute as implementation proceeds._
 **Spec said**: Verification runs four `grep -n` lines (two expecting no match, one expecting only trading `:13` and marketdata `:230`, one showing the deployment values).
 **Actual**: run as written, except that the fence's closing `)` went on its own line because the last fence line ends in a `#` comment. The block's `exit=0` is the trailing deployment grep's, so the two "no match" halves were read from the log (neither printed a line). The `.do` values sit on the line after each `key: TRADING_MODE` hit and were read separately (`.do/app.dev.yaml:31` `value: paper`, `.do/app.yaml:31` `value: live`).
 **Reason**: the shape of the fence; the grep prints only the `key:` line.
+**Disposition**: verdict read from the log lines; no spec change.
+
+### Deviation: Step 34 — docs: `config-governance.md` marks the two retired keys
+**Spec said**: edit item 3 appends "; its rows are deleted by config migration `046` (feature 305)" to the `sparkline_bars` clause and leaves the `live_enrich_ttl_seconds` half untouched; the Verification's `git diff --stat` expects the `live_enrich_ttl_seconds` rows out of the diff.
+**Actual**: appended as written; the paragraph was rewrapped, so its `live_enrich_ttl_seconds` sentence (wording unchanged) now sits on a changed diff line. The `:321`, `:707` and `:758` rows are not in the diff. The fence's closing `)` was put on its own line because the last fence line ends in a `#` comment; `exit=0` is the trailing `git diff --stat`'s, so the verdict was read from the grep lines.
+**Reason**: line length after the append; the shape of the fence.
 **Disposition**: verdict read from the log lines; no spec change.
