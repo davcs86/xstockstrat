@@ -498,7 +498,7 @@ cd services/xstockstrat-analysis && PYTHONPATH=../../packages/proto/gen/python u
 
 ### Step 3 — test: the calendar RPC table
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/last_closed_session_test.go` — create
@@ -556,7 +556,7 @@ GOWORK=off golangci-lint run --modules-download-mode=mod
 
 ### Step 4 — service: the calendar RPC and the exported close helper
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `packages/proto/marketsession/marketsession.go` — modify

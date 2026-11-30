@@ -498,3 +498,15 @@
 - Baseline regen reproduced the committed stubs (clean diff) before the edit; after it, `buf-gen.sh` (docker image) changed exactly the twelve listed files (1465+/482−). marketdata/trading/portfolio `go build` + `go vet` ok; analysis Python descriptor check ok. TDD: N/A (proto-gen).
 - Files modified: the twelve `packages/proto/gen/**/marketdata/v1/*` stubs listed in the step
 - Deviations: none
+
+### Step 3 — test: the calendar RPC table [done] (unit 3+4)
+- `last_closed_session_test.go` table (AC-37, before/at close, AC-16 weekend, AC-17 holiday, AC-43 half day 13:30/14:00, DST Sunday, 2026-11-02 EST and 2026-03-09 EDT rows, unset `as_of`); handler adapter test; `marketsession` `Close` Jan/Jul test.
+- TDD (AC-37) red: `internal/service [build failed]` (`GetLastClosedSession` undefined), handler `code = Unimplemented`, `marketsession_test.go: undefined: Close` → green: all `LastClosedSession` tests PASS, `marketsession` ok.
+- Files modified: `services/xstockstrat-marketdata/internal/service/last_closed_session_test.go`, `services/xstockstrat-marketdata/internal/handler/marketdata_handler_test.go`, `packages/proto/marketsession/marketsession_test.go`
+- Deviations: none
+
+### Step 4 — service: the calendar RPC and the exported close helper [done] (unit 3+4)
+- `closeAt` → exported `Close` (doc comment, `Reference` call updated); `MarketDataService.GetLastClosedSession`; handler + gRPC adapter methods; no allowlist entry.
+- Union gate: `go test ./...` -race exit 0, coverage `total: 87.7%` (≥ 40%), golangci-lint `0 issues`, portfolio/trading build ok.
+- Files modified: `packages/proto/marketsession/marketsession.go`, `services/xstockstrat-marketdata/internal/service/last_closed_session.go`, `services/xstockstrat-marketdata/internal/handler/marketdata_handler.go`
+- Deviations: none

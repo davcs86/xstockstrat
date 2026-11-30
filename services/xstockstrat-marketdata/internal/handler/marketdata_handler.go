@@ -128,6 +128,15 @@ func (h *MarketDataHandler) BackfillBars(ctx context.Context, req *connect.Reque
 	return connect.NewResponse(resp), nil
 }
 
+// GetLastClosedSession reports the last closed NYSE regular session (feature 368).
+func (h *MarketDataHandler) GetLastClosedSession(ctx context.Context, req *connect.Request[marketdatav1.GetLastClosedSessionRequest]) (*connect.Response[marketdatav1.GetLastClosedSessionResponse], error) {
+	resp, err := h.svc.GetLastClosedSession(ctx, req.Msg)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(resp), nil
+}
+
 // GetHistoricalFundamentals serves point-in-time historical fundamentals (feature 198). The
 // service returns typed connect errors (e.g. InvalidArgument), so pass them through unwrapped.
 func (h *MarketDataHandler) GetHistoricalFundamentals(ctx context.Context, req *connect.Request[marketdatav1.GetHistoricalFundamentalsRequest]) (*connect.Response[marketdatav1.GetHistoricalFundamentalsResponse], error) {
@@ -442,6 +451,14 @@ func (a *grpcMarketDataAdapter) ListAssets(ctx context.Context, req *marketdatav
 
 func (a *grpcMarketDataAdapter) GetDataCoverage(ctx context.Context, req *marketdatav1.GetDataCoverageRequest) (*marketdatav1.GetDataCoverageResponse, error) {
 	resp, err := a.h.GetDataCoverage(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, toGRPCError(ctx, err)
+	}
+	return resp.Msg, nil
+}
+
+func (a *grpcMarketDataAdapter) GetLastClosedSession(ctx context.Context, req *marketdatav1.GetLastClosedSessionRequest) (*marketdatav1.GetLastClosedSessionResponse, error) {
+	resp, err := a.h.GetLastClosedSession(ctx, connect.NewRequest(req))
 	if err != nil {
 		return nil, toGRPCError(ctx, err)
 	}

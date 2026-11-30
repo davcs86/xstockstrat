@@ -41,3 +41,17 @@ func TestPrevTradingDay_SkipsCarterClosure(t *testing.T) {
 		t.Errorf("PrevTradingDay(2025-01-10) = %s, want 2025-01-08", got.Format("2006-01-02"))
 	}
 }
+
+func TestClose_Is1600NewYork(t *testing.T) {
+	for _, c := range []struct {
+		d    time.Time
+		want string
+	}{
+		{time.Date(2026, time.January, 15, 12, 0, 0, 0, time.UTC), "2026-01-15T21:00:00Z"},
+		{time.Date(2026, time.July, 15, 12, 0, 0, 0, time.UTC), "2026-07-15T20:00:00Z"},
+	} {
+		if got := Close(c.d).UTC().Format(time.RFC3339); got != c.want {
+			t.Errorf("Close(%s) = %s, want %s", c.d.Format("2006-01-02"), got, c.want)
+		}
+	}
+}

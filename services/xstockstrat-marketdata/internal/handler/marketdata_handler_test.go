@@ -176,3 +176,14 @@ func TestAckDelistingAlerts_AdapterMapsPermissionDenied(t *testing.T) {
 		t.Fatalf("AckDelistingAlerts without a grant = %v, want PermissionDenied", err)
 	}
 }
+
+func TestGetLastClosedSession_AdapterImplemented(t *testing.T) {
+	adapter := NewMarketDataHandler(&service.MarketDataService{}).GRPCHandler()
+	resp, err := adapter.GetLastClosedSession(context.Background(), &marketdatav1.GetLastClosedSessionRequest{})
+	if err != nil {
+		t.Fatalf("GetLastClosedSession = %v, want a response", err)
+	}
+	if resp.GetSessionDate() == "" {
+		t.Fatal("GetLastClosedSession returned an empty session_date")
+	}
+}
