@@ -7,12 +7,15 @@ import re
 import time
 import uuid
 import zlib
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as dtime
 
 from gen.common.v1 import common_pb2
 from gen.ingest.v1 import ingest_pb2
+from gen.marketdata.v1 import marketdata_pb2
 from google.protobuf import json_format
+from google.protobuf.timestamp_pb2 import Timestamp
 
 from app import telemetry
 from app.engine.job_graph import Child, Lane, PermanentJobError, Succeeded, WaitOn
@@ -54,6 +57,9 @@ STALE_AFTER_DAYS = 190
 FILING_DUE_DAYS = 105
 FILING_RECHECK_DAYS = 7
 NO_FILINGS_RECHECK_DAYS = 28
+BACKFILL_TIMEOUT_S = 120
+COVERAGE_TIMEOUT_S = 30
+DATA_STAGE_CALLER = "analysis-data-stage"
 
 _SESSION_TABLES = (
     "symbol_coverage",
@@ -428,3 +434,102 @@ def next_check_after_call(newest_period_end, session: date, w: int, outcome: str
     if fundamentals_state(newest_period_end, session, False) == "fresh" and due > session:
         return shift(due, w)
     return shift(session + timedelta(days=FILING_RECHECK_DAYS), w)
+
+
+class SymbolFetchFailed(RuntimeError):
+    """A per-symbol ``FAILED`` outcome from ``BackfillBars`` (design.md § 6, fetch failure)."""
+
+    def __init__(self, symbol: str, call: str):
+        super().__init__(f"data stage: {call} fetch failed for {symbol}")
+        self.symbol, self.call = symbol, call
+
+
+@dataclass
+class BarFetch:
+    final_outcome: str | None = None
+    history_outcome: str | None = None
+    captured: object = None
+    coverage: object = None
+    history_start: date | None = None
+    holes: list | None = None
+    verdict: str | None = None
+
+
+def _range(start: datetime, end: datetime):
+    return common_pb2.TimeRange(start=_timestamp(start), end=_timestamp(end))
+
+
+def _timestamp(dt: datetime):
+    ts = Timestamp()
+    ts.FromDatetime(dt)
+    return ts
+
+
+async def _backfill_bars(marketdata, meta, symbol, start, end, *, return_bars, call):
+    response = await marketdata.BackfillBars(
+        marketdata_pb2.BackfillBarsRequest(
+            symbols=[symbol],
+            timeframe_enum=common_pb2.Timeframe.TIMEFRAME_1DAY,
+            range=_range(start, end),
+            return_bars=return_bars,
+        ),
+        metadata=list(meta) + [("x-internal-caller", DATA_STAGE_CALLER)],
+        timeout=BACKFILL_TIMEOUT_S,
+    )
+    outcome = symbol_outcome(response, symbol)
+    if outcome == "failed":
+        raise SymbolFetchFailed(symbol, call)
+    return outcome, response
+
+
+async def _coverage(marketdata, meta, symbol, session):
+    return await marketdata.GetDataCoverage(
+        marketdata_pb2.GetDataCoverageRequest(
+            symbol=symbol,
+            timeframe=common_pb2.Timeframe.TIMEFRAME_1DAY,
+            range=_range(*coverage_window(session)),
+        ),
+        metadata=list(meta),
+        timeout=COVERAGE_TIMEOUT_S,
+    )
+
+
+def _latest_date(coverage):
+    return coverage.latest.ToDatetime(tzinfo=UTC).date() if coverage.HasField("latest") else None
+
+
+async def fetch_bars(marketdata, meta, symbol, session, day_start, day_end, stored_runs, out):
+    """Design.md § 6 steps 2-7; ``out`` holds every outcome observed before a raised failure."""
+    out.final_outcome, final = await _backfill_bars(
+        marketdata, meta, symbol, day_start, day_end, return_bars=True, call="final"
+    )
+    out.captured = captured_bar(final.bars, day_start, day_end)
+    out.coverage = await _coverage(marketdata, meta, symbol, session)
+    unconfirmed = unconfirmed_gaps(out.coverage.gaps, session, stored_runs)
+    if unconfirmed:
+        out.history_start = min(first for first, _ in unconfirmed)
+        out.history_outcome, _ = await _backfill_bars(
+            marketdata,
+            meta,
+            symbol,
+            datetime.combine(out.history_start, dtime(0), tzinfo=UTC),
+            day_start - timedelta(seconds=1),
+            return_bars=False,
+            call="history",
+        )
+        out.coverage = await _coverage(marketdata, meta, symbol, session)
+    out.holes = (
+        holes_to_store(out.coverage.gaps, out.history_start, session)
+        if out.history_outcome in ("written", "empty")
+        else []
+    )
+    latest = _latest_date(out.coverage)
+    out.verdict = bar_verdict(
+        out.final_outcome,
+        latest,
+        session,
+        list(_pre_session_runs(out.coverage.gaps, session)),
+        list(stored_runs) + out.holes,
+    )
+    if out.final_outcome == "written" and latest != session:
+        log.warning("data stage: final bar written but not stored: %s %s", symbol, session)

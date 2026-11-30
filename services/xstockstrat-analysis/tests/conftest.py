@@ -524,6 +524,19 @@ class StageJob:
         """Hook for a test that observes the database between blocks."""
 
 
+def stage_marketdata_stub(*, bars=None, coverage=None, fundamentals=None, filings=None):
+    """Feature 368: a ``RecordingStub`` answering the four marketdata calls of the data job; each
+    value is a response, an exception, or a function of the request."""
+    return RecordingStub(
+        {
+            "BackfillBars": bars,
+            "GetDataCoverage": coverage,
+            "GetHistoricalFundamentals": fundamentals,
+            "BackfillFundamentals": filings,
+        }
+    )
+
+
 async def shift_pipeline_job(pool, job_id, **columns_to_seconds):
     """Rewrite time columns to ``now()`` plus the given seconds (negative = past); never sleeps."""
     sets = ", ".join(

@@ -1899,7 +1899,7 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest tests/test_job_han
 
 ### Step 26 — test: the bars fetch
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify
@@ -1974,7 +1974,7 @@ grep -n "from tests.conftest" tests/test_data_stage_fetch.py
 
 ### Step 27 — service: the bars fetch
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify

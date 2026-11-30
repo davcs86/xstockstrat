@@ -630,6 +630,20 @@
 - Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
 - Deviations: none
 
+### Step 26 — test: the bars fetch [done] (unit 26+27)
+- `tests/conftest.py`: `stage_marketdata_stub(*, bars, coverage, fundamentals, filings)` — a `RecordingStub` mapping the four marketdata calls to the given values (C-13 home; consumers Steps 26, 28, 30, 32).
+- New `tests/test_data_stage_fetch.py` (no `real_pg`): `@AC-6` (written, 1 coverage call, no history, covered, close 190.00), `@AC-7`/`@AC-39` (history from ≤ 2026-11-25 to `day_start − 1 s`, no `return_bars`, verdict from the second coverage), `@AC-8`, `@AC-9` (empty/empty → `no_vendor_data`, no hole contains S), `@AC-23`, `@AC-24` (stored run → no history call), `@AC-25`, `@AC-17`, `@AC-42` (one long run 2026-09-01..10-30), a `SKIPPED` history (no hole, `no_vendor_data`), the "final bar written but not stored" WARN, two in-day bars (nothing captured, verdict kept), call order / `return_bars` / timeouts 120 s and 30 s / metadata (`BackfillBars` = meta + `x-internal-caller: analysis-data-stage`, coverage = meta only), and the error cases (gRPC error from the final, history or coverage call propagates unchanged; per-symbol `FAILED` raises `SymbolFetchFailed`; outcomes observed before the failure are kept).
+- TDD red: collection `ImportError: cannot import name 'BarFetch' from 'app.jobs.data_stage'` → green: `18 passed`.
+- Files modified: `services/xstockstrat-analysis/tests/conftest.py`, `services/xstockstrat-analysis/tests/test_data_stage_fetch.py`
+- Deviations: none
+
+### Step 27 — service: the bars fetch [done] (unit 26+27)
+- `app/jobs/data_stage.py`: `BACKFILL_TIMEOUT_S`, `COVERAGE_TIMEOUT_S`, `DATA_STAGE_CALLER`; `SymbolFetchFailed(symbol, call)`; `BarFetch` dataclass (all fields `None`); `fetch_bars(marketdata, meta, symbol, session, day_start, day_end, stored_runs, out)` — final `BackfillBars` with `return_bars`, coverage over `coverage_window(S)`, history `BackfillBars` from `history_start` (00:00Z of the earliest unconfirmed gap's first date) to `day_start − 1 s` only when U is non-empty followed by a second coverage, holes only when the history outcome is `written`/`empty`, the verdict against stored ∪ new runs, and the WARN. No `.db(`, no config read, no `except`, no other RPC.
+- Spec-time reading recorded: a per-symbol `FAILED` raises before the outcome is assigned, so the failing call's outcome stays `None` (Step 26 instruction "both `None` when the final call failed").
+- Unit gate: fetch + contract + rules `72 passed`; full suite `2289 passed`, coverage 92.53%; ruff check + format clean; both C-13 greps hit; every stub call passes `metadata=`; the forbidden-RPC grep is empty.
+- Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
+- Deviations: none
+
 ## Open Items
 
 - **OI-1 (Step 9, operator decision needed).** Durable `fix-config-keys-drift.feature` `@AC-7 @feature-295` ("Then the next GetFundamentals call is served by the FMP client") has no snapshot-source Given; under the new `edgar` default its test needed a `vendor` pin (Step 7). Per Step 9 instruction 5 it was reported, not edited. Options: add the same `And … is "vendor"` Given (a C-16 CHANGE needing sign-off), or leave it. Earliest place to address: before the 368 integration PR.
