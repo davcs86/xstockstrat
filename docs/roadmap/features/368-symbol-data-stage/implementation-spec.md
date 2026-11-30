@@ -1152,7 +1152,7 @@ cd scripts && uv run --extra dev --frozen pytest tests/test_migration_rerun.py -
 
 ### Step 14 — test: the shared drains and the unchanged legacy behaviour
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_universe_reads.py` — create
@@ -1208,7 +1208,7 @@ grep -n "from tests.conftest\|from tests.test_live_loop_telemetry\|metric_reader
 
 ### Step 15 — service: the system-read identity and the shared universe drains
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/identity.py` — modify

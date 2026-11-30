@@ -557,6 +557,18 @@
 - Files modified: `services/xstockstrat-analysis/migrations/032_symbol_data_stage.{up,down}.sql`, `scripts/migration-rerun.py`
 - Deviations: spec said four indexes; design § 11 has three (Deviation Log)
 
+### Step 14 — test: the shared drains and the unchanged legacy behaviour [done] (unit 14+15)
+- `tests/test_universe_reads.py` (12 cases: union, `rpc` partial on page 2 for both drains, 51 pages → `page_cap` with 50 pages, exactly 50 pages return, `timeout` keyword only when given, delisted binding + `symbols` fallback, `@AC-32` page cap through `_drain_watchlist` silent (no metric, no WARNING), `rpc` through both wrappers → partial + `drain_failures` +1 + the old WARN text, `_drain_positions_paged` timeout keyword); `test_identity.py` gains the `SYSTEM_READ_META` value test. `RecordingStub`, `_make_loop`, `metric_reader`/`metric_sum` imported (C-13).
+- TDD (AC-32) red: `ImportError: cannot import name 'universe_reads' from 'app.engine'` (collection) and `test_system_read_meta_is_the_platform_wide_signals_read` `ImportError` → green: 160 passed across the union of both steps' test files.
+- Files modified: `services/xstockstrat-analysis/tests/test_universe_reads.py`, `services/xstockstrat-analysis/tests/test_identity.py`
+- Deviations: none
+
+### Step 15 — service: the system-read identity and the shared universe drains [done] (unit 14+15)
+- `app/identity.SYSTEM_READ_META` (moved from `live_loop._SYSTEM_READ_META`); new `app/engine/universe_reads.py` (`DRAIN_PAGES`, `DRAIN_PAGE_SIZE`, `UniverseReadError(partial, reason)`, `drain_signals`, `drain_watchlist`; `timeout` passed only when not `None`; no log, no metric); `_drain_signals_with` / `_drain_watchlist` are wrappers (`rpc` → old WARN with `err.__cause__` + metric + partial; `page_cap` → partial, silent); `_drain_positions_paged(…, timeout=None)`. Now-unused `SYSTEM_IDENTITY` and `portfolio_pb2` imports dropped from `live_loop.py` (ruff F401 on the step's own change).
+- Unit gate: full suite `2183 passed`, coverage 92.30%; ruff check + format clean; `grep -rn _SYSTEM_READ_META app tests` → no output.
+- Files modified: `services/xstockstrat-analysis/app/identity.py`, `services/xstockstrat-analysis/app/engine/universe_reads.py`, `services/xstockstrat-analysis/app/engine/live_loop.py`, `services/xstockstrat-analysis/app/handlers/servicer.py`
+- Deviations: none
+
 ## Open Items
 
 - **OI-1 (Step 9, operator decision needed).** Durable `fix-config-keys-drift.feature` `@AC-7 @feature-295` ("Then the next GetFundamentals call is served by the FMP client") has no snapshot-source Given; under the new `edgar` default its test needed a `vendor` pin (Step 7). Per Step 9 instruction 5 it was reported, not edited. Options: add the same `And … is "vendor"` Given (a C-16 CHANGE needing sign-off), or leave it. Earliest place to address: before the 368 integration PR.
