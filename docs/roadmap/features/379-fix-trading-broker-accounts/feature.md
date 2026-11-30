@@ -14,6 +14,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-11-20-trading-broker-accounts-ownerless-rows-cleanup-defect.md` |
+| 2026-11-30 | `draft` → `spec-ready` | /sdd-review | Product spec approved (4 warnings) |
 
 ---
 
@@ -32,4 +33,4 @@ Pre-feature-312 headerless `RegisterBrokerAccount` calls left active `trading.br
 
 ## Next Action
 
-`/sdd-design fix-trading-broker-accounts` — recommended design depth (full) from triage; see context.md
+`/sdd-design fix-trading-broker-accounts` — full design recommended (DB data migration on dev/prod data with DBA + service-owner approval, plus a fill-polling behavior change in trading)
