@@ -160,5 +160,6 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - C-16 promotion: @AC-1..@AC-6 → `services/xstockstrat-analysis/acceptance/fix-live-loop-evaluates.feature` with `@feature-382` (no dedup hits).
 - Defect report `docs/reports/2026-11-30-analysis-live-loop-empty-strategy-definition-defect.status` → `resolved` / `ref: feature:382-fix-live-loop-evaluates`.
 - Pending check (not blocking): homelab staging MCP was 502 during this session; the design.md Open Risks load checks run after deploy on both hosts.
+- Integration PR: #1663 (`feature/fix-live-loop-evaluates` → `main-dev`, ready), after merging `origin/main-dev`@c468cc41 (workflow-only change).
 - Accountability: out-of-scope changes — `tests/test_held_position_drains.py`, `tests/test_fundamentals_formula_servicer.py`, `tests/test_fundamentals_pit_pager.py` were in Step 12's Files (seam updates), none outside the spec; open questions — none; unaddressed review warnings — none.
 
