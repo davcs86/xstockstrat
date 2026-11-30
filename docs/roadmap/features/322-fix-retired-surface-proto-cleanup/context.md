@@ -842,3 +842,24 @@ Tooling setup (steps 25–26): go1.27 ✓ (`GOWORK=off`) · golangci-lint ✓ v2
 ### Open Threads
 - [x] Compile-only Go RED (D-10) for portfolio: recorded as compile-only RED in the step's own terms; no P-06 rejection.
 - [ ] `services/xstockstrat-portfolio/CLAUDE.md:148` still names `TRADING_MODE` in its env comment, though portfolio no longer reads it. Target: Step 33.
+
+## Session 2026-11-30 — sdd-execute sequential, atomic unit Steps 27+28
+
+Tooling setup (steps 27–28): go1.27 ✓ (`GOWORK=off`) · golangci-lint ✓ v2.14.0 (`$HOME/go/bin`, built go1.27.0; host `/usr/local/bin` v2.5.0 bypassed via `PATH`)
+
+### Step 27 — service: marketdata drops the watcher `tradingMode` and the Alpaca `Paper` vestige [done]
+- Atomic unit 27+28. `alpaca/client.go`: deleted `ClientConfig.Paper`; `NewLiveClient(settings func() Settings)` returns `newClient(ClientConfig{}, settings)`; `conf()` no longer copies `Paper`; the "paper is fixed…" sentence is gone. `config/config.go`: deleted the `Watcher.tradingMode` field, its assignment and `resolveTradingMode`; `NewWatcher(endpoint, namespace, applicationEnv string)` returns `newWatcher(...)` directly; the doc comment names `applicationEnv` only; `Config.TradingMode` and its `getEnv("TRADING_MODE", "paper")` read are removed; `commonv1` stays (`resolveEnvironment`). `cmd/server/main.go` drops `cfg.TradingMode` from `NewWatcher` and the trailing `cfg.TradingMode == "paper"` argument from `alpaca.NewLiveClient`. Alpaca market-data client construction only — no trading broker, order type or fill handling touched; deployment `TRADING_MODE` values unchanged. Config-key wiring gate: not applicable (no key touched).
+- TDD (AC-1): compile-only RED; no assertion-level RED because trading_mode is already omitted (D-10). RED (`.sdd-logs/v-1.log`, only the two `client_test.go` callers changed; block `exit=0` is the trailing grep's): `vet: internal/alpaca/client_test.go:768:3: not enough arguments in call to alpaca.NewLiveClient` (`have (func() alpaca.Settings)`, `want (func() alpaca.Settings, bool)`). GREEN (`.sdd-logs/v-2.log`, `exit=0`): build + vet silent; the `Paper\b` and `tradingMode|TRADING_MODE|resolveTradingMode|TradingMode` greps printed nothing; deployment grep `docker-compose.yml:17`, `.do/app.dev.yaml:30`, `.do/app.yaml:30` unchanged.
+- Files modified: `services/xstockstrat-marketdata/internal/config/config.go`, `services/xstockstrat-marketdata/internal/alpaca/client.go`, `services/xstockstrat-marketdata/cmd/server/main.go`
+- Deviations: fence shape; verdict read from the log lines — see Deviation Log.
+
+### Step 28 — test: marketdata test call sites follow the new signatures [done]
+- Atomic unit 27+28. `client_test.go`: both `NewLiveClient` callers (`TestLiveClient_RateLimitFollowsSettings_AC32` `:768`, `f347Client` `:890`) drop the `, true` argument; nothing else changed. `config_test.go`: deleted the two `cfg.TradingMode` assertions, `t.Setenv("TRADING_MODE", "live")` and `TestResolveTradingMode`; the scope comment names `TestResolveEnvironment` / `APPLICATION_ENV` only (now two lines). `internal/telemetry/otel_test.go:51` kept. C-13: no domain literal added.
+- TDD (AC-1): RED is the test-first compile failure above. GREEN (`.sdd-logs/v-3.log`, `exit=1` = the trailing grep's expected no-match): `0 issues.`, every package `ok` (incl. `internal/alpaca` and `internal/config`), `total: (statements) 87.6%` (≥ 40%); the `resolveTradingMode|TRADING_MODE` grep over `internal/config internal/alpaca` and the single-line `NewLiveClient(…}, true|false)` grep printed nothing.
+- Files modified: `services/xstockstrat-marketdata/internal/alpaca/client_test.go`, `services/xstockstrat-marketdata/internal/config/config_test.go`
+- Deviations: pinned linter via `PATH`; fence shape — see Deviation Log.
+
+### Open Threads
+- [x] Compile-only Go RED (D-10) for marketdata: captured test-first as the step's `**TDD**` line specifies; no P-06 rejection. All three Go watcher units are done.
+- [ ] `services/xstockstrat-marketdata/CLAUDE.md:230` still names `TRADING_MODE` in its env-block comment, though marketdata no longer reads it at all. Target: Step 33.
+
