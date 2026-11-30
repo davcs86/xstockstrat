@@ -18,6 +18,7 @@
 | 2026-11-30 | `spec-ready` → `design-approved` | /sdd-design | Design debated (3 rounds, full) and approved; recon.md + debate.md + design.md written |
 | 2026-11-30 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 6 steps |
 | 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute | → in-progress (sdd-batch-execute setup) |
+| 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute | All 6 steps done (sequential; Step 6 runbook re-derive procedure) |
 
 ---
 

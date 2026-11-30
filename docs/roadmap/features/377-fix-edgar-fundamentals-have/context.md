@@ -368,3 +368,12 @@ Still open:
 - Closes the "Derived-Q4 basis, standalone-Q4 and SingleMetricAnchors → Step 5" open thread.
 - Files modified: `services/xstockstrat-marketdata/docs/fundamentals.md`
 - Deviations: none
+
+### Step 6 — docs: runbook — re-derive after the version-4 deploy (rollout, ADBT/HONA remedy, surface checks) [done]
+- Added "**Re-derive after the version-4 deploy (feature 377).**" to `docs/runbooks/historical-backfill.md` (`:253-287`), directly after the version-3 Lane B paragraph: pre-merge audit at `-stored-version 3` with its three expected non-failure outputs, the ADBT/HONA clear-and-re-run remedy (from `fails.md:4209`), deploy, the 9-symbol canary with unchanged/new values and the before/after `roe`/`debt_to_equity` record, pass conditions as version-3 step 8 with `derivation_version < 4` and `-stored-version 4`, and the C-14 `screen_symbols` / ROE-tile checks. The ADBT/HONA `trigger_backfill` re-run is ordered "after step 3" so it derives at version 4. TDD: N/A (docs).
+- Verification: before the edit (`.sdd-logs/v-1.log`) there were no matches and `exit=1`. After it (`.sdd-logs/v-2.log`, `exit=0`) the greps hit lines 253, 282, 265, 283 and 286.
+- Config-key wiring gate `--final` (`.sdd-logs/v-3.log`, `exit=0`): two baseline `REPORTED:` lines (analysis `marketdata/fundamentals.provider`, trading `platform/trading_state`: readers-disagree). Neither is a key this feature touches, so neither blocks.
+- Closes the "Rollout and ADBT/HONA → Step 6" and "Production magnitudes → Step 6" open threads. The magnitudes themselves are recorded at the live canary run.
+- Status `in-progress` → `code-completed`.
+- Files modified: `docs/runbooks/historical-backfill.md`
+- Deviations: none

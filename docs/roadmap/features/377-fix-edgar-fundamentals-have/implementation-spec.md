@@ -672,7 +672,7 @@ grep -n "telescopes" docs/fundamentals.md
 
 ### Step 6 — docs: runbook — re-derive after the version-4 deploy (rollout, ADBT/HONA remedy, surface checks)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/runbooks/`
 **Files**:
 - `docs/runbooks/historical-backfill.md` — modify
