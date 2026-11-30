@@ -6,6 +6,8 @@
 **Severity**: SEV-3
 **Created**: 2026-11-30
 **Last Updated**: 2026-11-30
+**Committed to main**: f30804db44454e4960fe34218f3e06cfcd815082
+**Launched date**: 2026-11-30
 
 ---
 
@@ -20,6 +22,7 @@
 | 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute | Steps 1+2 (one unit) done: `apply_sector` clears overrides on its copy; regression tests at each scenario's layer |
 | 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute | All 3 steps done; `check-config-wiring --final` exit 0; scenarios promoted (C-16) |
 
+| 2026-11-30 | `code-completed` → `launched` | CI workflow | Promoted via PR #1651; committed f30804db44454e4960fe34218f3e06cfcd815082 |
 ---
 
 ## Artifacts

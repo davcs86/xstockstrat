@@ -97,3 +97,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 **Progress**: 3 done / 3 total
 **Stopped at**: all complete
 **Next**: integration PR → main-dev
+
+## Session 2026-11-30 (CI: feature status automation)
+
+- Promotion PR #1651 merged to main
+- Feature promoted and committed: f30804db44454e4960fe34218f3e06cfcd815082
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-11-30
