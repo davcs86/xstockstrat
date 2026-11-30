@@ -113,3 +113,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 **Progress**: 11 done / 11 total
 **Stopped at**: all complete
 **Next**: integration PR into main-dev; post-deploy: Grafana `le` check, then re-take 369's O-1.
+
+## Session 2026-11-30 (CI: feature status automation)
+
+- Promotion PR #1657 merged to main
+- Feature promoted and committed: 9ac340dc863dfac94df6e956f0390c1046dfcdf0
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-11-30

@@ -615,3 +615,10 @@ are exact.
 
 - **OPERATOR DECISION 2026-11-30: "re-measure after 380 deploys".** The O-1 sandbox measurements above were taken on the millisecond-scale default buckets of `indicators.sandbox.duration` / `indicators.sandbox.queue_wait`, so their p50/p95 are interpolations. O-1 must be re-taken over a sample window that starts after feature 380 is deployed, before 369 is promoted to production.
 - Feature 380 also realigns `analysis.evaluation.formula_call.duration` from `[0.05 … 30]` to the analysis `DURATION_BUCKETS_S`, so the shadow comparison against `indicators.sandbox.duration` uses the same edges. `analysis.evaluation.run_drain` keeps its hour-scale buckets.
+
+## Session 2026-11-30 (CI: feature status automation)
+
+- Promotion PR #1657 merged to main
+- Feature promoted and committed: 9ac340dc863dfac94df6e956f0390c1046dfcdf0
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-11-30
