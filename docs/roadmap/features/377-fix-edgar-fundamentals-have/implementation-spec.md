@@ -604,7 +604,7 @@ git diff --stat -- acceptance/fix-edgar-historical-fundamentals.feature         
 
 ### Step 5 — docs: `fundamentals.md` — version 4, the FR-4 limit, the NCI approximation and its edges
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/docs/fundamentals.md` — modify

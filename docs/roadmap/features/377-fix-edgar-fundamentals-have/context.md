@@ -361,3 +361,10 @@ Still open:
 - Closes the "348 literals → Step 4" open thread.
 - Files modified: `services/xstockstrat-marketdata/acceptance/fix-edgar-historical-fundamentals.feature`
 - Deviations: none
+
+### Step 5 — docs: `fundamentals.md` — version 4, the FR-4 limit, the NCI approximation and its edges [done]
+- `services/xstockstrat-marketdata/docs/fundamentals.md`: version 3 → 4 at `:78` and `:86`; the NCI-equity us-gaap fallback added to the anchor list (`:94-96`); three notes under the ratio-bases paragraph (D-10 telescoping / at most three quarters of NCI offset, D-13 standalone fallback Q4, D-9 lower `single_metric_anchors`); a new "**EDGAR tag fallbacks (feature 377).**" paragraph (`:160-173`) with the precedence rule, the NCI approximation and the IFRS (FR-4, D-1) limit. The new paragraph sits directly after the own-period-selection paragraph instead of splitting it. TDD: N/A (docs). Config-key wiring gate: N/A (no config key).
+- Verification (`.sdd-logs/v-1.log`, `exit=0`): `grep -c "version 3"` → `0`; "version 4" at 78 and 86; "EDGAR tag fallbacks (feature 377)" at 160; `ifrs-full` at 169, 171; `single_metric_anchors` at 150; `telescopes` at 145.
+- Closes the "Derived-Q4 basis, standalone-Q4 and SingleMetricAnchors → Step 5" open thread.
+- Files modified: `services/xstockstrat-marketdata/docs/fundamentals.md`
+- Deviations: none
