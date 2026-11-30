@@ -55,3 +55,40 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - [ ] Rollback of 013 depends on the pre-apply id capture (D-4) — capture the active `user_id = ''` id list read-only per environment (dev, prod, homelab; homelab expected empty per AC-4) into this file (target: Step 0, before the merge that ships 013).
 - [ ] O-1 call-site classification is manual per test body; a misclassified site surfaces as a test nil-interface panic (target: red-test + audit step).
 - [ ] Follow-up (out of scope, FR-4): orphan in-flight orders on deactivated accounts log `fill poll: no broker for account` every tick indefinitely. A future feature may dedupe/rate-limit the WARN or give operators a disposition path for them (target: future feature; not allocated).
+
+## Session 2026-11-30 — sdd-spec
+
+- Generated implementation-spec.md with 6 steps. Status: design-approved → implementation-ready.
+  1. docs: D-4 pre-migration id-capture gate.
+  2. service: `pollFills` per-tick `fallbackLookups` pre-resolution.
+  3. test: `trading_fill_poll_fallback_test.go`.
+  4. migration: `013_deactivate_ownerless_broker_accounts`.
+  5. test: `scripts/migration-assertions/trading-013.sql`.
+  6. docs: trading CLAUDE.md and reconciliation.md.
+- Tree: `feature/fix-trading-broker-accounts@b5b8188ab` (contains `origin/main-dev@c1d66ca3b`). The recon line numbers in `trading.go` were re-read and still match (`pollFills` `:1850`, fallback `:1884-1893`, WARN `:1894-1897`, `s.mu.Unlock()` `:1878`).
+- Key codebase findings:
+  - The trading migration tip on disk and on `origin/main-dev` is `012_bracket_legs`. No remote branch carries a `services/xstockstrat-trading/migrations/013*` file.
+  - Gate scripts:
+    - `scripts/migration-rerun.py` pins the clean end state only for ingest, analysis and config (`:1114`), and globs every `migration-assertions/*.sql` (`:575`). A new `trading-013.sql` is therefore picked up with no script edit.
+    - No existing assertion mentions `broker_accounts`, so the fails.md:4124 "edit earlier assertions" rule needs no edit.
+    - `.github/workflows/ci.yml:955` `migration-rerun` is the live replay proof for AC-1 (DB Thens) and AC-4.
+  - Call-site audit (D-8): every test `pollFills(` site was opened. None has a 1-entry pool together with an unpooled in-flight order, so no existing test file needs an `accountRepo` fake. `trading_telemetry_test.go:749` (a 0-entry pool, an unpooled order, nil `accountRepo`) doubles as a guard for the `len(brokerMap) == 1` gate.
+  - Lookups and lookup context:
+    - `pgx` (`github.com/jackc/pgx/v5`, a direct dependency in `go.mod:8`) is not yet imported by non-test `internal/service`. Step 2 adds it, for `errors.Is(err, pgx.ErrNoRows)`.
+    - The batch deadline uses `s.brokerTimeout()` (`trading.go:2960`), not `alpacaCallContext` (R-1).
+    - The lookup context is created lazily, because `config.Watcher` embeds `watchCore` by value and a nil `cfgW` panics. A 1-entry pool whose orders are all pooled therefore reads no config and makes no DB call.
+  - None of the existing `GetBrokerAccount` fakes (`offlineAccountRepo`, `fixedAccountRepo`, `mockResumeAccountRepo`) returns a wrapped `pgx.ErrNoRows`, counts calls or records the deadline. Step 3 adds one single-consumer fake, `fallbackLookupRepo` (C-13 inline; C-18 trade-off: changing the shared fakes would alter their tests' semantics).
+  - Recon correction: the `LoadBrokerPool` owner-less skip doc is at `services/xstockstrat-trading/CLAUDE.md:46-49`, not `docs/reconciliation.md:48`. Step 6 targets the CLAUDE.md paragraph and `reconciliation.md` § Order Status Reconciliation.
+
+### Decisions
+
+- Step 2 (service) is numbered before Step 3 (test), against the design's build order of red tests first. A red test committed alone would fail F-05, so it cannot be its own earlier step. Red still comes first inside the `/sdd-execute` TDD cycle (`tdd-gate.md`). No step-constraints §C trigger applies, so neither the 2/3 pair nor the 4/5 pair is a `**Lands with**` unit.
+- AC-3, AC-5 and the zero-lookup test pass on today's code, so they are labelled guards. AC-3's one-lookup assertion is red today. AC-2, the lookup-error case and the distinct-ids case are the red tests (fails.md 2026-11-16 rule).
+- The migration 013 down mirrors the in-service no-op precedent, `010_normalize_tif.down.sql`, and analysis `029`.
+- O-4..O-8 are satisfied in the spec (see its Execution Summary). Their debate.md status is left to the impl-spec review loop.
+
+### Open Threads
+
+- [ ] The product spec waived a production row *count*. Design D-4 nonetheless requires the rollback id capture in every environment that the migration reaches, production included. Step 1 records any environment that cannot be reached as `not captured — <reason>`, which blocks the merge that ships 013 to that environment. Target: Step 1, and the `/promote` PR for production.
+- [ ] AC-1's last Then ("`LoadBrokerPool` logs no owner-less WARN") follows structurally from the deactivation plus `ListActiveBrokerAccounts`' `is_active = TRUE` filter. The live proof is the dev-log check after deploy, recorded in Step 1's capture block. Target: after the integration PR deploys to dev.
+- [ ] Step 5's SQL assertion can run only in CI `migration-rerun`, because the offline executor may not start a DB. Record its run link at integration. Target: the integration PR.
