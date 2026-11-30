@@ -176,7 +176,7 @@ Bytes per 15 s poll are rows × B_row, per open watchlist detail.
 
 ### Step 1 — test: Namespace editor admin gate (AC-1 e2e)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/e2e/config-ui/namespace-editor-admin-gate.spec.ts` — create
@@ -251,7 +251,7 @@ touches no file under `src/lib/**`, so the vitest floor is expected to be unchan
 
 ### Step 2 — service: Gate the namespace editor's Edit action on the admin bit
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/app/config-ui/[namespace]/NamespaceEditor.tsx` — modify
@@ -580,3 +580,18 @@ Run after the `main-dev` deploy and record the results in `context.md`.
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### Steps 1+2 — e2e harness run in CI mode (2026-11-30)
+
+- **Spec said**: run the Verification blocks as written, which locally starts Playwright's
+  `pnpm dev` web server.
+- **Actual**: in this worktree the local `pnpm dev` server never finished the `setup` project.
+  `e2e/warmup.setup.ts` hit its 10 s local test timeout on two runs, so no spec case ran. Every
+  Verification run that counts was therefore made with `CI=1`, the `frontend-e2e` job's mode. That
+  mode serves a `pnpm build && pnpm start` production bundle, with 30 s/15 s timeouts and
+  `retries: 1`. Each run also put `/opt/node24/bin` first on `PATH` (Node 24, per root CLAUDE.md).
+  The blocks ran unchanged. Running the union of the Step 1 and Step 2 blocks in one script needed
+  one added `cd ../..` between them, because each block starts with `cd services/xstockstrat-ui`.
+- **Disposition**: CI-equivalent fallback. RED: cases 1a and 1b failed on assertions, with no
+  retry recovering them; 1c and 1d passed, as the spec expects for characterization cases. GREEN:
+  all 4 cases and all 81 `e2e/config-ui` tests passed on the first attempt, with no retry.

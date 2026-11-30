@@ -1058,3 +1058,33 @@ Setup run for `/sdd-execute fix-ui-gating-gaps sequential`, launched by `/sdd-ba
 ```sdd-batch-setup
 {"mainDev":"3a6695f0cf5083fed9b1ab936d8d5ede9c773179","date":"2026-11-30"}
 ```
+
+## Session 2026-11-30 — sdd-execute sequential, Steps 1+2 (atomic unit)
+
+### Step 1 — test: Namespace editor admin gate (AC-1 e2e) [done]
+- Added the 4-case e2e spec, in the unit with Step 2:
+  - 1a `@AC-1`: a settled non-admin sees no Actions button and one "Admin only: read-only view" notice.
+  - 1b: the trigger stays disabled while `/api/auth/me` is held.
+  - 1c: an admin whose `/me` returns 500 can still edit and save (fail-open).
+  - 1d: a non-admin whose `/me` returns 500 sees `Save error: Admin scope required` from the real BFF.
+- Rows and stub bodies come from `e2e/fixtures` and auth from `e2e/helpers/auth`, so INVENTORY.md is unchanged.
+- TDD: AC-1 red: 1a `getByText('Admin only: read-only view')` expected 1, received 0. 1b `toBeDisabled()` received enabled. Neither recovered on retry (`.sdd-logs/v-3.log`, `CI=1`). 1c and 1d passed: red N/A, characterization. Green: 4 passed with no retry (`.sdd-logs/v-4.log`).
+- Files modified: `services/xstockstrat-ui/e2e/config-ui/namespace-editor-admin-gate.spec.ts`
+- Deviations: CI-equivalent fallback (`CI=1`, Node 24 on PATH). The local `pnpm dev` warmup timed out twice. Details are in the Deviation Log.
+
+### Step 2 — service: Gate the namespace editor's Edit action on the admin bit [done]
+- `NamespaceEditor` derives `editGate` from `useIsAdmin()` and `useCurrentUserId()` over the shared `['auth-me']` query:
+  - `loading` while that query is loading;
+  - `readonly` for a settled user id without the admin bit;
+  - `edit` otherwise, which fails open when `/me` fails.
+- `editGate` is threaded through `EditState` beside `isNativeEnv`. `ActionsCell` hides the trigger for `readonly` and passes `disabled` to `DropdownMenuTrigger` for `loading`.
+- One `CardNotice` "Admin only: read-only view" sits above the table card.
+- `COLUMNS` stays at module scope. `configUiBff.ts` is unchanged, with `requireAdminScope` still at `:39`.
+- TDD: green is the Step 1 cases passing. The unit's union Verification also passed:
+  - lint (only pre-existing warnings in other files) and `tsc --noEmit`;
+  - `e2e/config-ui`: 81 passed;
+  - vitest: 1147 passed, 2 skipped, statements 84.7%.
+- Files modified: `services/xstockstrat-ui/src/app/config-ui/[namespace]/NamespaceEditor.tsx`
+- Deviations: the same CI-equivalent fallback as Step 1.
+- Not done: `status.md` and the feature.md history row were already set to `in-progress` by the setup run, so this commit does not touch them.
+- Still open, and out of scope here: the per-user "self-service" text at `NamespaceEditor.tsx` now sits beside the read-only notice for a non-admin. Target: `/sdd-qa defect`.
