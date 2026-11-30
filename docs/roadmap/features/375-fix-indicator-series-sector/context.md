@@ -25,3 +25,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Overlap: no config key, proto, migration or durable-scenario collision. Soft file-level overlap: feature 369 (`strategy-eval-projection`, unmerged) edits `app/handlers/servicer.py` readiness read path, not `GetIndicatorSeries`. Dependency: stacked on 374 (`fix-sector-override-reset`), which changes `sector_params.apply_sector`'s contract.
 - Product spec approved. Status: draft → spec-ready.
 - Recommended design depth: full (rubric: the named consumer surface xstockstrat-ui counts as a second service).
+
+## Session 2026-11-30T22:30Z — sdd-design (full, awaiting approval)
+
+- Tree: feature/fix-indicator-series-sector@92855690 (merged origin/feature/fix-sector-override-reset@6e2fa191: already up to date).
+- Phase 0 Recon: wrote recon.md inline (no `codebase-discovery` / `scenario-recon` agents available to a fork). Key reuse: `AnalysisServicer._sector_definition` (servicer.py:1484-1501), `warmup.first_value_bars` unchanged.
+- Phase 1: 2 rounds, run inline (proposer and adversary roles by one session — not independent). Proposed: resolve the current sector once per RPC via `_sector_definition` at servicer.py:4698 (D-2). Rejected: per-bar as-of sectors (R-1), per-component resolution (R-2), building on 374's contract (R-3). Open: O-5 (RPC-layer tests, to /sdd-spec), O-6 (reclassified-window risk, accepted).
+- design.md written as a DRAFT; status stays spec-ready pending the operator's approval (P-04). Independent adversary pass recommended before approval.
