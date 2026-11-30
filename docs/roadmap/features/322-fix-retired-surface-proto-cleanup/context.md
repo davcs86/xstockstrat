@@ -885,3 +885,18 @@ Tooling setup (step 30): none needed (moot step; `test` only)
 - TDD: red N/A — no behavior change (moot, no code edited). GREEN (`.sdd-logs/v-1.log`, `exit=0`): the log is empty; `test ! -e …/configWatcher.test.ts` passed.
 - Files modified: none
 - Deviations: fence shape; verdict read from the `exit=` line — see Deviation Log.
+
+## Session 2026-11-30 — sdd-execute sequential, Step 31
+
+Tooling setup (step 31): pnpm ✓ 9.15.9 · Node v22 (pinned 24; noted) · identity/ledger/notify `node_modules` linked from the main checkout (no install) · `tsc` / `eslint` ✓. The linked `@xstockstrat/proto` resolves to the main checkout's stubs; `config.proto` is unchanged on this branch versus `origin/main-dev`, so no stub overlay is needed.
+
+### Step 31 — service: shared Node watcher copies stop setting `tradingMode` [done]
+- In `xstockstrat-identity`'s `configWatcher.ts`: `WatchConfigRequest` added to the config import, `TradingMode` dropped from the common import, the `startWatch()` comment reworded to "Config is scoped by environment.", and the request built as `WatchConfigRequest.fromPartial({ namespace, clientId, version: '', environment, userId: '' })` with no `tradingMode`. The identity `pnpm run build` (`tsc`) passed first, which is the first compile proof of the `fromPartial` shape; the file was then copied over the ledger and notify copies. No outbound call added; the wire request is unchanged (`trading_mode` still encodes as zero). Config-key wiring gate: not applicable (no key touched).
+- TDD (AC-1): red N/A — no behavior change; characterization test added in Step 32 (its Files). Pre-change baseline (`.sdd-logs/v-1.log`, `exit=0` = the trailing grep's hits): nine `tradingMode`/`TradingMode`/`trading_mode` hits at `:8`, `:80`, `:89` in each copy. GREEN (`.sdd-logs/v-2.log`, `exit=1` = the trailing grep's expected no-match): `check-watcher-copies: all groups byte-identical`; `tsc` silent for all three; lint `0 errors` (319 / 292 / 421 warnings, identical to the baseline, none in `configWatcher.ts`); the grep printed nothing.
+- Files modified: `services/xstockstrat-identity/src/services/configWatcher.ts`, `services/xstockstrat-ledger/src/services/configWatcher.ts`, `services/xstockstrat-notify/src/services/configWatcher.ts`
+- Deviations: fence shape; verdict read from the log lines — see Deviation Log.
+
+### Open Threads
+- [x] `WatchConfigRequest.fromPartial` shape is unproven (from the 2026-11-20 review and Step 29 threads): it compiles in all three services.
+- [ ] Step 32: the three watcher tests characterise the request (`NS` namespace, `tradingMode === TradingMode.TRADING_MODE_UNSPECIFIED`). Target: Step 32.
+- [ ] `services/xstockstrat-{identity,ledger,notify}/CLAUDE.md` still list `TRADING_MODE=paper` in their env blocks. Target: Step 33.

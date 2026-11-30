@@ -1383,7 +1383,7 @@ test ! -e services/xstockstrat-config/src/__tests__/configWatcher.test.ts   # mu
 
 ### Step 31 — service: shared Node watcher copies stop setting `tradingMode`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`, `xstockstrat-ledger`, `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-identity/src/services/configWatcher.ts` — modify
@@ -1683,3 +1683,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: run as written, except that the fence's closing `)` went on its own line because the fence line ends in a `#` comment. The block printed `exit=0` with an empty log.
 **Reason**: the shape of the fence. The step is moot (feature 323 `eb3839d91` deleted the test file with the watcher), so there is no code change.
 **Disposition**: verdict read from the `exit=` line; no spec change.
+
+### Deviation: Step 31 — service: shared Node watcher copies stop setting `tradingMode`
+**Spec said**: `**TDD**: red-green required` with the expected record "red N/A — no behavior change; characterization test added"; Verification runs `python3 scripts/check-watcher-copies.py`, then `pnpm run build && pnpm run lint` per service, then a `grep` expecting no match.
+**Actual**: run as written, except that the fence's closing `)` went on its own line because the last fence line ends in a `#` comment. The block's `exit=1` is the trailing grep's (no match, the expected result), so the verdict was read from the log lines. The characterization test is Step 32's (its Files hold the three test files, F-08); this step's pre-change baseline run printed the nine `tradingMode`/`TradingMode`/`trading_mode` grep hits. `WatchConfigRequest.fromPartial({…})` compiled on the first identity `pnpm run build`, so no alternative request shape was needed.
+**Reason**: the shape of the fence; the step adds no wire-visible behaviour (the request still encodes `trading_mode` as its zero value).
+**Disposition**: verdict read from the log lines; no spec change.
