@@ -1355,7 +1355,7 @@ grep -rn "tradingMode\|TradingMode" services/xstockstrat-config/src   # no match
 
 ### Step 30 — test: config-service watcher request characterization
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - none — moot (the target file no longer exists)
@@ -1677,3 +1677,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: run as written, except that the fence's closing `)` went on its own line because the last fence line ends in a `#` comment. The block's `exit=1` is the trailing grep's (no match, the expected result) and the log is empty; the `test ! -e` half was re-checked on its own (`rc=0`).
 **Reason**: the shape of the fence. The step is moot (feature 323 `eb3839d91` deleted the file), so there is no code change.
 **Disposition**: verdict read from the log lines; no spec change.
+
+### Deviation: Step 30 — test: config-service watcher request characterization
+**Spec said**: Verification runs `test ! -e services/xstockstrat-config/src/__tests__/configWatcher.test.ts` (must exit 0).
+**Actual**: run as written, except that the fence's closing `)` went on its own line because the fence line ends in a `#` comment. The block printed `exit=0` with an empty log.
+**Reason**: the shape of the fence. The step is moot (feature 323 `eb3839d91` deleted the test file with the watcher), so there is no code change.
+**Disposition**: verdict read from the `exit=` line; no spec change.

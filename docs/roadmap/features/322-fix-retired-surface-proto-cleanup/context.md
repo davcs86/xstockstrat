@@ -875,3 +875,13 @@ Tooling setup (step 29): none needed (moot step; `test` and `grep` only)
 
 ### Open Threads
 - [ ] The first compile proof of the `WatchConfigRequest.fromPartial` request shape moves to Step 31 (identity build first), as the re-spec records. Target: Step 31.
+
+## Session 2026-11-30 — sdd-execute sequential, Step 30
+
+Tooling setup (step 30): none needed (moot step; `test` only)
+
+### Step 30 — test: config-service watcher request characterization [done]
+- Moot — test file deleted by feature 323 (eb3839d91); no change. At `origin/feature/fix-retired-surface-proto-cleanup` @ `80af9d2e`, `services/xstockstrat-config/src/__tests__/` holds no `configWatcher.test.ts` (the only watch-named test is `watchConfigWireZero.test.ts`) and `src/services/` holds `logger.ts` only. `@AC-1` stays covered by Step 32 for the identity, ledger and notify watchers. Config-key wiring gate: not applicable (no key touched).
+- TDD: red N/A — no behavior change (moot, no code edited). GREEN (`.sdd-logs/v-1.log`, `exit=0`): the log is empty; `test ! -e …/configWatcher.test.ts` passed.
+- Files modified: none
+- Deviations: fence shape; verdict read from the `exit=` line — see Deviation Log.
