@@ -1009,7 +1009,9 @@ class LiveEvaluationLoop:
 
         # Alert throttle: suppress repeats within alert_throttle_seconds.
         now = time.monotonic()
-        if now - self._last_alert_ts.get(key, 0.0) < throttle:
+        last_alert = self._last_alert_ts.get(key)
+        # monotonic() counts from boot: a 0.0 default would throttle every first alert near boot.
+        if last_alert is not None and now - last_alert < throttle:
             self._last_state[key] = new_state  # still record the transition
             telemetry.record_live_loop_trigger(trigger, "throttled")
             return

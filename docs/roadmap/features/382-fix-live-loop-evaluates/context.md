@@ -163,3 +163,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Integration PR: #1663 (`feature/fix-live-loop-evaluates` → `main-dev`, ready), after merging `origin/main-dev`@c468cc41 (workflow-only change).
 - Accountability: out-of-scope changes — `tests/test_held_position_drains.py`, `tests/test_fundamentals_formula_servicer.py`, `tests/test_fundamentals_pit_pager.py` were in Step 12's Files (seam updates), none outside the spec; open questions — none; unaddressed review warnings — none.
 
+
+## Session 2026-11-30 — CI fix on PR #1663 (orchestrator)
+
+- CI red: 3 tests in `tests/test_live_loop_evaluates.py` failed in CI (`EmitAlert.await_count 0 == 1`) and reproduced locally after a container restart.
+- Root cause (pre-existing on main-dev, `live_loop.py:821` there): the alert throttle compared `time.monotonic()` with a `0.0` default for a never-alerted pair. `monotonic()` counts from host boot, so within `engine.alert_throttle_seconds` (300 s) of a boot every first alert was throttled (state recorded, alert dropped). CI runners and freshly restarted hosts hit it; in production it would swallow first alerts for 5 min after any host restart.
+- Fix: an absent `_last_alert_ts` entry means "never alerted" (no throttle). Regression test `test_first_alert_is_not_throttled_near_host_boot` pins `monotonic()` at 1.0: RED without the fix (1 failed), GREEN with it (53/53 in the file; full suite 2794 passed; ruff clean).
+- Deviation: outside the 382 steps' file scope by one line in `live_loop.py` (same file 382 already changes); recorded here.

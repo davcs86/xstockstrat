@@ -642,3 +642,14 @@ async def test_bars_trimmed_to_zero_count_no_bars(metric_reader):
 
 def test_boot_wires_closed_bar_cutoff():
     assert "cutoff=ClosedBarCutoff(" in inspect.getsource(app_main.serve)
+
+
+async def test_first_alert_is_not_throttled_near_host_boot(monkeypatch):
+    # time.monotonic() counts from boot; a fresh host must still alert a pair's first transition.
+    monkeypatch.setattr(live_loop_module.time, "monotonic", lambda: 1.0)
+    loop, _md, _indicators = _live(
+        [_text_row("S1", "u1", _definition())], {"AAPL": _entering_bars()}
+    )
+    await loop._run_cycle()
+    assert loop._last_state[KEY] is True
+    assert loop._notify.EmitAlert.await_count == 1
