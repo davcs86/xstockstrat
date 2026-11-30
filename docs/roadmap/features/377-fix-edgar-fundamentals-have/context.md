@@ -204,3 +204,50 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
   "floor_breaches": []
 }
 ```
+
+## Session 2026-11-30 — sdd-design
+
+### OPERATOR DECISIONS (binding, recorded 2026-11-30)
+
+- Operator decision 2026-11-30 (C-16, closes O-3): **YES**. The EDGAR DerivationVersion bump 3 → 4 is sanctioned. The existing business rules **348:@AC-5**, **348:@AC-7** and **348:@AC-8** in `services/xstockstrat-marketdata/acceptance/fix-edgar-historical-fundamentals.feature` (lines 51, 72, 83) change from "derivation version 3" to "derivation version 4" in the same change.
+
+### Summary
+
+- **Phase 0 Recon:** recon.md was already written.
+  - Service: xstockstrat-marketdata.
+  - Key reuse patterns: the `tagRank`/`candSet.add` precedence (`edgar_client.go:245-264`) and the feature 223 `DerivationVersion` + golden mechanism.
+- **Phase 1 Grilling:** 3 rounds (full). Round 3 was SOUND, with no blocking objection. The design was auto-approved under the standing operator authorization.
+- **Chosen approach:**
+  - Add the rank-2 us-gaap-only fallbacks `ProfitLoss` → net_income and the NCI-inclusive equity tag → stockholders_equity. One `fallbackTags` set drives both the rank and the guard.
+  - A shared `prefer(cand, cur rankFiled)` comparator handles the bucket and TTM picks.
+  - DerivationVersion goes 3 → 4. The golden fixture gets two ProfitLoss facts (D-11).
+  - Stale comments are reworded (D-12). AC-6 is rewritten to the BMO 6-K CAD shape (D-7, D-14). The 348 version literals change from 3 to 4.
+- **Rejected:** R-1..R-8, including:
+  - guard all tags;
+  - pre-filter niFacts;
+  - a USD-anchored AC-6;
+  - skip a mixed-rank Q4;
+  - a separate equity key;
+  - an unchanged golden;
+  - an acceptTag helper;
+  - a Q4 override logic.
+- **Constitution rules touched:** F-05, C-11, C-15, C-16, C-18. Floor breaches: none.
+- **Status:** spec-ready → design-approved. Artifacts: recon.md, debate.md, design.md.
+
+## Decisions
+
+- The approach is design.md § Chosen Approach (D-1..D-14). The derivation change, the version bump and the golden hash land in one commit (F-05).
+- 348:@AC-5/@AC-7/@AC-8 version literal 3 → 4 is a CHANGE, covered by the operator decision above.
+
+## Open Threads
+
+- [ ] The v4 golden hash must differ from v3's `52430c20…`. If it does not, the fixture extension is not exercising the fallback. Target: the version-bump/golden step.
+- [ ] Mixed-tag (AVGO/HSY-like) filers re-derive with changed stored roe, D/E and P/B, so historical values change on the UI tile and in agent screens. Production magnitudes are unverified. Target: the rollout/verification step.
+- [ ] The derived Q4 can mix tag bases (≤3 quarters NCI offset in the TTMs after FY). This is documented and accepted. Target: the fundamentals.md docs step.
+- [ ] A standalone fallback Q4 at FY end takes priority over a primary-derived Q4 (`edgar_client.go:752-753`). Target: the standalone-Q4 pin test and docs step.
+- [ ] NCI-equity in anchorKeys could move a period's end. The move is bounded by `latestEnd` and the filer guard (`plan.go:157-170`). Target: the LYFT/AXP/ORCL anchor-identity pin test step.
+- [ ] SingleMetricAnchors audit counts drop for filings anchored only by Assets. This is expected. Target: the docs step.
+- [ ] PostRepairVerdict reports FAIL lane-wide until the repair is re-run after the bump, and ADBT/HONA need clear-and-re-run. Target: the rollout procedure step.
+- [ ] Edit the 348 suite literals at :51/:72/:83 in the same change. The operator decision is now recorded above. Target: the acceptance/business-rule step.
+- [ ] BMO keeps EDGAR rows with no net_income/equity and gets no vendor fill. Out of scope, so no target step.
+- [ ] Impl-spec review loop: address every warning. Record anything that cannot be addressed here, with the reason.
