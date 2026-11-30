@@ -49,6 +49,9 @@ Feature 369's evaluation job reads strategies through the repository and is not 
 - **FR-3.** A live strategy whose stored definition cannot be read is never evaluated as an empty
   definition: the live loop skips that strategy for the cycle with a WARN naming it, and still
   evaluates the other live strategies.
+- **FR-4.** One live (strategy, symbol) pair whose computation does not finish within a bounded time is
+  abandoned for that cycle with a WARN, and the cycle goes on to the next pair; the loop never stalls on
+  a single hung dependency call.
 
 ## Affected Services
 

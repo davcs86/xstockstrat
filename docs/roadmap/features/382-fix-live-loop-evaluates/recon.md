@@ -104,9 +104,75 @@ most-tagged: 369, 368, 215, 356, 262, 224, 186, 374, 217).
   seed `in_position` before reading the newest bar, so a level rule that already held on the previous
   bar seeds "in position" and does not alert. Only a genuine transition on the newest bar alerts — at
   most one per pair, the same as any restart.
-- **Cooldown rows** written before the fix are absent (no transition ever fired), so no stale cooldown
-  blocks re-entry — the inverse of 374's risk.
+- **Cooldown rows (corrected in round 2).** The live loop itself wrote none (no transition ever fired),
+  but `entry_backfill` DOES write `last_entry_at` rows from real orders (`entry_backfill.py:98-100`,
+  `_write_entry_cooldown`), so pairs with a real filled order start the fixed loop with an entry anchor.
+  No stale `last_exit_at` exists, so no re-entry is blocked at deploy.
 - **381 pipeline-cutover** (draft) retires `live_loop.py`; 382 must merge first.
+
+## Round-2 measurements (2026-11-30, read-only staging MCP tools + Grafana)
+
+**Load model correction.** `run_forever` (`live_loop.py:341-358`) is one task: `sleep(eval_interval)` →
+`_run_cycle` → repeat, so `self._lock` (`:346-349`) never sees an overlapping cycle; the period is
+`eval_interval + cycle duration`. `_run_cycle` evaluates pairs serially (`:494-510`), so a cycle costs
+`Σ per-pair latency`, and full rotation over all pairs costs the same whatever
+`engine.max_strategies_per_cycle` is.
+
+**Post-fix pair count = today's.** Live strategies (`list_strategies`, both hosts): `squeeze_breakout_trend`,
+`dip_buyer_vol_stop` (no `signal_params.symbols`, no `denied_symbols`, `signal_eligible` false) and
+`fundamentals_macd_blend` (`signal_eligible` true, but the blend branch ignores it and uses the
+fundamentals universe: `live_loop.py:150-152`, `:411`). So the fixed definitions resolve the same
+universes the broken ones did: `watchlist ∪ held` for the first two, the fundamentals universe for the
+blend.
+
+| Host | watchlist ∪ held | blend universe | pairs | `max_strategies_per_cycle` | `eval_interval_seconds` |
+|---|---|---|---|---|---|
+| homelab | 379 ∪ 0 = 379 | 366 | 1,124 | 500 | 60 |
+| digitalocean | 378 ∪ 36 = 401 | 369 | 1,171 | 200 | 60 |
+
+**Per-pair work after the fix** (`backtest.fundamentals.enabled` = true on both hosts, so the blend's
+fundamentals-only `fscore` runs once on the snapshot channel):
+
+| Strategy | `ComputeIndicator` | `ExecuteFormula` (sandbox) | `GetFormula` | other |
+|---|---|---|---|---|
+| squeeze_breakout_trend | 1 | 2 | 2 | — |
+| dip_buyer_vol_stop | 3 | 1 | 1 | — |
+| fundamentals_macd_blend | 1 | 1 | 1 | `GetFundamentals` snapshot |
+
+No live strategy has `sector_param_overrides`, so 374's `GetCurrentSector` adds 0 calls today (1 per pair
+for any future override strategy: `live_loop.py:742-744`, uncached in the loop).
+
+**Expected durations** (sandbox mean 0.65 s homelab, 3.95 s digitalocean + 0.37 s queue wait, from the
+7-day histograms; builtins and `GetBars` are milliseconds):
+
+| Host | full rotation | one cycle | cycle period |
+|---|---|---|---|
+| homelab | 379×1.3 + 379×0.65 + 366×0.65 ≈ 977 s ≈ **16 min** | 500 pairs ≈ 7 min | ≈ 8 min |
+| digitalocean | 401×8.6 + 401×4.3 + 369×4.3 ≈ 6,760 s ≈ **113 min** | 200 pairs ≈ 19 min | ≈ 20 min |
+
+**Stored definitions are objects (D-2 precondition).** Method: `list_strategies(include_inactive=true)`
+returns each definition decoded by `_to_dict` and parsed; a non-object JSONB value would parse to zero
+components. Homelab: 1 user (`list_users`), 3 strategies, every one with ≥ 2 components. digitalocean: 1
+user, 23 strategies, every one with ≥ 1 component. Limit: the tool returns only the caller's rows; each
+host has a single user, so this covers every user row (seeded `system` templates live outside
+`analysis.strategies`' live set).
+
+**369 shadow baseline for alert volume.** `analysis_evaluation_strategies_total{outcome="ok"}` increased
+1,051 (homelab) / 2,019 (digitalocean) in 12 h (about one and two sessions of pairs), and
+`analysis_evaluation_outbox_total{state="pending"}` 6 / 7: about **5–10 closed-bar transitions per session
+per host**.
+
+## Remaining D-2 reach (call sites that see a `ParseError` after the fix)
+
+| Call site | Today on a non-object row | After D-2 |
+|---|---|---|
+| `servicer.py:3631` `ListStrategyDefinitions` (list comprehension) | empty definition in the list | the RPC fails (`INTERNAL`) for that owner |
+| `servicer.py:4540` watchlist-readiness refresh group (inside `try` at `:4525`) | empty definition evaluated | the whole refresh aborts to `except Exception` at `:4617` ("a refresh failure never fails the read"), logged; the read still serves |
+| `servicer.py:5781` owner opportunity compute (per live row) | empty definition | that user's compute fails and retries |
+| `servicer.py:6437` `_load_strategy_definition` (binding) | empty definition | the binding resolve fails for that compute |
+| `evaluation_strategy.py:206` (369) | evaluated empty | classified `defect` by `_classify` (`:168-180`; `ParseError` is not a `ValueError`) |
+| `entry_backfill.py:130-132` | empty | per-row `except Exception` skip (WARN) |
+| `data_stage.py:116-125` (368) | empty | per-row `ParseError` skip (WARN) |
 - `fails.md` 2026-11-28 (367): pin library behaviour with a test at design time — done here for asyncpg
   JSONB decoding and `ParseDict` on non-object input.
 - Not found: any existing guard that rejects a non-object `definition_json`.

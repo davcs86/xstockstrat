@@ -36,3 +36,18 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Objection O-2 (alert burst on deploy) refuted from code: replay seeds `in_position` from `bars[:-1]` (`live_loop.py:764-777`).
 - C-15 amendment: @AC-3's Given changed from "text is not json" (impossible in a JSONB column) to a JSONB string value, matching D-2.
 - design.md written as a DRAFT; status stays `spec-ready`. Awaiting: an independent design-adversary pass (orchestrator) and operator approval.
+
+## Session 2026-11-30 — sdd-design round 2 (operator: "Another round") — stopped at the approval gate
+
+- OPERATOR DECISION 2026-11-30 (AskUserQuestion, relayed by the orchestrator): "Another round" at the design gate. An independent design-adversary returned NEEDS WORK (approve-with-changes), no Floor breach, root cause independently confirmed (the live loop is the only raw reader). Its findings are this round's objections O-6..O-14; REOPEN O-1 and O-3 accepted (P-1, P-2).
+- Measurement (read-only staging MCP tools + Grafana, 2026-11-30 ~18:30 UTC):
+  - Users: `list_users` → 1 user on homelab (`a169f6e3…`), 1 on digitalocean (`80880990…`).
+  - Stored definitions are objects: `list_strategies(include_inactive=true)` — homelab 3 strategies, digitalocean 23; every definition has ≥ 1 component (a non-object JSONB value decodes then parses to 0 components, so this method detects one). Limit: the tool returns the caller's rows only; each host has one user.
+  - Live strategies (both hosts): `squeeze_breakout_trend`, `dip_buyer_vol_stop` (no allowlist, no deny list, `signal_eligible` false), `fundamentals_macd_blend` (`signal_eligible` true; the blend branch uses the fundamentals universe). No `sector_param_overrides`.
+  - Universe: homelab watchlist 379 symbols, 0 positions → 2×379 + 366 blend = 1,124 pairs; digitalocean watchlist 378 ∪ held 36 = 401 → 2×401 + 369 = 1,171 pairs. Config: `engine.max_strategies_per_cycle` 500 / 200, `engine.eval_interval_seconds` 60 / 60, `backtest.fundamentals.enabled` true / true.
+  - 369 shadow volume: `analysis_evaluation_outbox_total{state="pending"}` +6 / +7 and `analysis_evaluation_strategies_total{outcome="ok"}` +1,051 / +2,019 over 12 h → about 5–10 closed-bar transitions per session per host.
+- Revised design: D-7 load model (rotation ≈ 16 min homelab, ≈ 113 min digitalocean), D-8 reject non-mapping incl. JSONB `null`, D-9 levers + numeric acceptance/rollback, D-10 validate once per row per cycle, D-11 60 s compute-half deadline (apply half never cancelled), D-12 tests incl. `real_pg`, D-13 `unreadable`/`timeout` outcomes, D-14 volume estimate. Rejected R-5 per-RPC timeouts in the shared evaluator, R-6 deadline over the whole pair, R-7 a deadline config key.
+- recon.md corrected: `entry_backfill` writes `last_entry_at` from real orders (`entry_backfill.py:98-100`); recon gains § Round-2 measurements and § Remaining D-2 reach (servicer `:3631`, `:4540`→`:4617`, `:5781`, `:6437`; 369 `defect`; entry_backfill and 368 skip).
+- C-15 amendment: FR-4 (bounded per-pair compute) + @AC-5; @AC-1 asserts one entry alert and one `analysis.strategy.triggered` ledger event; @AC-3 becomes an outline (JSON string, JSON null) and asserts the `unreadable` outcome; @AC-4 covers `signal_eligible` widening.
+- Open for the operator: O-11 — accept intraday-bar exits (durable `last_exit_at`, 31-day re-entry block) with a release note (default), or restrict the live loop to closed bars in 382.
+- design.md is a DRAFT; status stays `spec-ready`.

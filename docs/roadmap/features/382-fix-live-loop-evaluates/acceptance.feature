@@ -12,6 +12,8 @@ Feature: fix-live-loop-evaluates (bug fix)
     When the live loop runs one cycle
     Then the "a" component is computed once for "AAPL"
     And the pair ("u1", "S1", "AAPL") is in position after the cycle
+    And exactly one entry alert is sent for ("u1", "S1", "AAPL")
+    And exactly one "analysis.strategy.triggered" ledger event is written for ("u1", "S1", "AAPL")
 
   @AC-2 @FR-2 @regression
   Scenario: The stored symbols allowlist and deny list decide which symbols the live loop evaluates
@@ -21,11 +23,35 @@ Feature: fix-live-loop-evaluates (bug fix)
     Then the live loop fetches bars for "AAPL" only
 
   @AC-3 @FR-3 @regression
-  Scenario: A strategy whose stored definition cannot be read is skipped, not evaluated as empty
-    Given a live strategy "S1" of owner "u1" whose stored definition is the JSON string "not a definition" instead of a JSON object
+  Scenario Outline: A strategy whose stored definition is not a JSON object is skipped, not evaluated as empty
+    Given a live strategy "S1" of owner "u1" whose stored definition is <stored> instead of a JSON object
     And a live strategy "S2" of owner "u1" whose stored definition has component "a" (SMA period 1) and entry rule "a > 100"
     And the owner's watchlist contains "AAPL", whose last two daily closes are 94 and 104
     When the live loop runs one cycle
     Then a WARN names strategy "S1" as unreadable
+    And the live-loop pair counter records one "unreadable" outcome
     And no bars are fetched for strategy "S1"
     And the pair ("u1", "S2", "AAPL") is in position after the cycle
+
+    Examples:
+      | stored                              |
+      | the JSON string "not a definition"  |
+      | JSON null                           |
+
+  @AC-4 @FR-2 @regression
+  Scenario: A signal-eligible strategy also evaluates the owner's and the system's signalled symbols
+    Given a live strategy "S1" of owner "u1" whose stored definition has component "a" (SMA period 1), entry rule "a > 100" and "signal_eligible" true
+    And the owner's watchlist contains "AAPL"
+    And the owner has an active signal for "MSFT" and the system has an active signal for "NVDA"
+    When the live loop runs one cycle
+    Then the live loop fetches bars for "AAPL", "MSFT" and "NVDA"
+
+  @AC-5 @FR-4 @regression
+  Scenario: A pair whose computation hangs is abandoned and the cycle continues
+    Given a live strategy "S1" of owner "u1" whose stored definition has a custom-formula component and entry rule on it
+    And the owner's watchlist contains "AAPL" and "MSFT"
+    And the formula call for "AAPL" does not return
+    When the live loop runs one cycle
+    Then the pair ("u1", "S1", "AAPL") is abandoned after the per-pair deadline with a WARN
+    And the live-loop pair counter records one "timeout" outcome
+    And the pair ("u1", "S1", "MSFT") is evaluated in the same cycle
