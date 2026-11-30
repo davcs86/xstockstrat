@@ -2,8 +2,9 @@
 
 There was no descriptor-parity test for ``_opportunity_to_dict`` before this feature, so the
 projection had silently drifted (it omitted ``valid_until`` and ``signal_confidence``). Step 11
-back-filled those two and added ``data_unavailable``, so EVERY ``Opportunity`` proto field is now
-projected — there is no silent allow-list. This guard (mirroring
+back-filled those two and added ``data_unavailable``, so EVERY non-deprecated ``Opportunity`` proto
+field is projected. A field marked ``[deprecated = true]`` in the descriptor (``sparkline``, 17) is
+excluded from both the projection and this guard — that is the only opt-out. This guard (mirroring
 test_backtest_view.py::test_summary_key_set_covers_every_proto_field) fails the moment a new proto
 field is added to the shared message without a matching projection.
 
@@ -48,11 +49,19 @@ def _full_opportunity(analysis_pb2):
     return o
 
 
+def _non_deprecated_fields(analysis_pb2) -> set[str]:
+    return {
+        name
+        for name, f in analysis_pb2.Opportunity.DESCRIPTOR.fields_by_name.items()
+        if not f.GetOptions().deprecated
+    }
+
+
 def test_opportunity_projection_covers_every_proto_field():
     from gen.analysis.v1 import analysis_pb2  # in-function per AGENT-2 — the module stays pure
 
     emitted = set(_opportunity_to_dict(_full_opportunity(analysis_pb2), analysis_pb2))
-    assert emitted == set(analysis_pb2.Opportunity.DESCRIPTOR.fields_by_name)
+    assert emitted == _non_deprecated_fields(analysis_pb2)
 
 
 def test_guard_has_teeth():
@@ -60,9 +69,18 @@ def test_guard_has_teeth():
 
     emitted = set(_opportunity_to_dict(_full_opportunity(analysis_pb2), analysis_pb2))
     # Dropping any projected field must break parity — proving a newly-added proto field would too.
-    assert (emitted - {"data_unavailable"}) != set(
-        analysis_pb2.Opportunity.DESCRIPTOR.fields_by_name
-    )
+    assert (emitted - {"data_unavailable"}) != _non_deprecated_fields(analysis_pb2)
+
+
+def test_deprecated_sparkline_is_never_projected():
+    """@AC-2 (feature 322) — sparkline (field 17) is deprecated and, even when populated, never
+    reaches the projection."""
+    from gen.analysis.v1 import analysis_pb2
+
+    assert analysis_pb2.Opportunity.DESCRIPTOR.fields_by_name["sparkline"].GetOptions().deprecated
+    o = _full_opportunity(analysis_pb2)
+    assert len(o.sparkline) == 1
+    assert "sparkline" not in _opportunity_to_dict(o, analysis_pb2)
 
 
 def test_composite_score_projected_with_value_and_omitted_when_unset():

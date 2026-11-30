@@ -29,7 +29,6 @@ type Config struct {
 	FMPAPIKey       string
 	FinnhubAPIKey   string
 	ApplicationEnv  string
-	TradingMode     string
 }
 
 // LoadFromEnv reads configuration from environment variables with sane defaults.
@@ -45,7 +44,6 @@ func LoadFromEnv() *Config {
 		// Vendor credentials (Alpaca/FMP/Finnhub) are not env vars: they start empty here and are
 		// populated in cmd/server/main.go via Watcher.ResolveSecret before the vendor clients build.
 		ApplicationEnv: getEnv("APPLICATION_ENV", "development"),
-		TradingMode:    getEnv("TRADING_MODE", "paper"),
 	}
 }
 
@@ -56,12 +54,11 @@ type Watcher struct {
 	namespace   string
 	client      configv1.ConfigServiceClient
 	environment commonv1.Environment
-	tradingMode commonv1.TradingMode
 }
 
-// NewWatcher dials the config service and starts the background watch loop. applicationEnv/
-// tradingMode scope every WatchConfig request to this deployment's rows, not the dev/all default.
-func NewWatcher(endpoint, namespace, applicationEnv, tradingMode string) (*Watcher, error) {
+// NewWatcher dials the config service and starts the background watch loop. applicationEnv
+// scopes every WatchConfig request to this deployment's rows, not the dev/all default.
+func NewWatcher(endpoint, namespace, applicationEnv string) (*Watcher, error) {
 	creds, err := mtls.ClientConfig("xstockstrat-config")
 	if err != nil {
 		return nil, fmt.Errorf("mtls config: %w", err)
@@ -70,9 +67,7 @@ func NewWatcher(endpoint, namespace, applicationEnv, tradingMode string) (*Watch
 	if err != nil {
 		return nil, fmt.Errorf("dial config service %s: %w", endpoint, err)
 	}
-	w := newWatcher(configv1.NewConfigServiceClient(conn), namespace, resolveEnvironment(applicationEnv))
-	w.tradingMode = resolveTradingMode(tradingMode)
-	return w, nil
+	return newWatcher(configv1.NewConfigServiceClient(conn), namespace, resolveEnvironment(applicationEnv)), nil
 }
 
 // newWatcher starts the watch loop on an already-built client (no dial).
@@ -97,14 +92,6 @@ func resolveEnvironment(applicationEnv string) commonv1.Environment {
 		return commonv1.Environment_ENVIRONMENT_PRODUCTION
 	}
 	return commonv1.Environment_ENVIRONMENT_STAGING
-}
-
-// resolveTradingMode maps TradingMode to the proto enum; anything but "live" → paper.
-func resolveTradingMode(tradingMode string) commonv1.TradingMode {
-	if tradingMode == "live" {
-		return commonv1.TradingMode_TRADING_MODE_LIVE
-	}
-	return commonv1.TradingMode_TRADING_MODE_PAPER
 }
 
 // InternalCallerID is the x-internal-caller identity this service presents to the config

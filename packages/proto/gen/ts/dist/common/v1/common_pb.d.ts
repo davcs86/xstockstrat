@@ -44,9 +44,10 @@ export type PageResponse = Message<"xstockstrat.common.v1.PageResponse"> & {
  */
 export declare const PageResponseSchema: GenMessage<PageResponse>;
 /**
- * Standard error envelope
+ * Standard error envelope. DEPRECATED: unused — no message or service references it.
  *
  * @generated from message xstockstrat.common.v1.Error
+ * @deprecated
  */
 export type Error = Message<"xstockstrat.common.v1.Error"> & {
     /**
@@ -67,12 +68,14 @@ export type Error = Message<"xstockstrat.common.v1.Error"> & {
 /**
  * Describes the message xstockstrat.common.v1.Error.
  * Use `create(ErrorSchema)` to create a new message.
+ * @deprecated
  */
 export declare const ErrorSchema: GenMessage<Error>;
 /**
- * Money / decimal representation
+ * Money / decimal representation. DEPRECATED: unused — no message or service references it.
  *
  * @generated from message xstockstrat.common.v1.Decimal
+ * @deprecated
  */
 export type Decimal = Message<"xstockstrat.common.v1.Decimal"> & {
     /**
@@ -97,6 +100,7 @@ export type Decimal = Message<"xstockstrat.common.v1.Decimal"> & {
 /**
  * Describes the message xstockstrat.common.v1.Decimal.
  * Use `create(DecimalSchema)` to create a new message.
+ * @deprecated
  */
 export declare const DecimalSchema: GenMessage<Decimal>;
 /**

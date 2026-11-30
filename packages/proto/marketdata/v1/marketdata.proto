@@ -358,11 +358,13 @@ message GetLatestQuotesResponse {
 
 message BatchGetBarsRequest {
   repeated string symbols = 1;
-  string timeframe = 2;
+  // DEPRECATED: use timeframe_enum. Removed in a future release once all callers migrate.
+  string timeframe = 2 [deprecated = true];
   google.protobuf.Timestamp start = 3;
   google.protobuf.Timestamp end = 4;
   int32 max_bars_per_symbol = 5;
   bool allow_partial = 6; // opt-in: a failed/over-budget cold fetch returns the stored subset
+  xstockstrat.common.v1.Timeframe timeframe_enum = 7;
 }
 
 message SymbolBars {

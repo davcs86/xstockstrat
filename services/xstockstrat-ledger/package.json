@@ -10,7 +10,7 @@
     "dev": "ts-node src/index.ts",
     "proto:gen": "cd ../../packages/proto && buf generate",
     "test": "tsc && node --test dist/__tests__/*.test.js",
-    "test:coverage": "tsc && c8 --reporter=text --reporter=lcov --lines 40 node --test dist/__tests__/*.test.js",
+    "test:coverage": "tsc && c8 --reporter=text --reporter=lcov --check-coverage --lines 40 node --test dist/__tests__/*.test.js",
     "test:db": "tsc && node --test --test-concurrency=1 dist/__tests__/db/*.test.js",
     "lint": "eslint src --ext .ts",
     "lint:fix": "eslint src --ext .ts --fix",

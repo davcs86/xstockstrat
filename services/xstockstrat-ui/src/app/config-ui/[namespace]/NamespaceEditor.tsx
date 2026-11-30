@@ -15,12 +15,14 @@ import {
   DropdownMenuItem,
 } from '@/components/ui/dropdown-menu';
 import { PageBreadcrumb } from '@/components/shared/PageBreadcrumb';
+import { CardNotice } from '@/components/shared/CardNotice';
 import { DataTable } from '@/components/ui/data-table';
 import { timestampToDate } from '@/lib/protoTime';
 import { envToProto, useConfigKeys } from '@/app/config-ui/hooks/useConfigKeys';
 import { useSetConfig } from '@/app/config-ui/hooks/useSetConfig';
 import { errMessage } from '@/lib/errMessage';
 import { configFqn } from '@/lib/configFqn';
+import { useCurrentUserId, useIsAdmin } from '@/hooks/useLiveStrategies';
 
 // config.v1.ValueType.VALUE_TYPE_FLOAT_SCALAR (numeric on the es-generated browser client).
 const VALUE_TYPE_FLOAT_SCALAR = 2;
@@ -35,6 +37,8 @@ function validateScalar(value: string, min: number, max: number): string | null 
   return null;
 }
 
+type EditGate = 'loading' | 'edit' | 'readonly';
+
 type EditState = {
   namespace: string;
   editingKey: string | null;
@@ -46,6 +50,7 @@ type EditState = {
   setValidationError: (v: string | null) => void;
   saving: boolean;
   isNativeEnv: boolean;
+  editGate: EditGate;
   startEdit: (k: ConfigKeyMeta) => void;
   cancelEdit: () => void;
   handleSave: (key: string) => void;
@@ -141,14 +146,22 @@ function UpdatedCell({ row }: RowProps) {
 }
 
 function ActionsCell({ row }: RowProps) {
-  const { editingKey, validationError, saving, isNativeEnv, startEdit, cancelEdit, handleSave } =
-    useEditContext();
+  const {
+    editingKey,
+    validationError,
+    saving,
+    isNativeEnv,
+    editGate,
+    startEdit,
+    cancelEdit,
+    handleSave,
+  } = useEditContext();
   const k = row.original;
   return (
     <div className="flex items-center gap-1">
-      {editingKey !== k.key && (
+      {editingKey !== k.key && editGate !== 'readonly' && (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+          <DropdownMenuTrigger asChild disabled={editGate === 'loading'}>
             <Button
               type="button"
               variant="ghost"
@@ -231,6 +244,15 @@ type Props = {
 
 export function NamespaceEditor({ namespace, env, user, nativeEnv }: Props) {
   const isNativeEnv = env === nativeEnv;
+  const { data: isAdmin, isLoading: meLoading } = useIsAdmin();
+  const { data: currentUserId } = useCurrentUserId();
+  // A failed /me settles with no user id and fails open (edit); the BFF's requireAdminScope
+  // stays the authority on SetConfig.
+  const editGate: EditGate = meLoading
+    ? 'loading'
+    : currentUserId && !isAdmin
+      ? 'readonly'
+      : 'edit';
 
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editValue, setEditValue] = useState('');
@@ -301,6 +323,7 @@ export function NamespaceEditor({ namespace, env, user, nativeEnv }: Props) {
     setValidationError,
     saving,
     isNativeEnv,
+    editGate,
     startEdit: (k) => {
       setEditingKey(k.key);
       // Never seed a secret's editor with its redacted placeholder — a secret
@@ -357,6 +380,8 @@ export function NamespaceEditor({ namespace, env, user, nativeEnv }: Props) {
         {saveError && (
           <p className="text-destructive text-sm">Save error: {errMessage(saveError)}</p>
         )}
+
+        {editGate === 'readonly' && <CardNotice>Admin only: read-only view</CardNotice>}
 
         {!loading && !keysError && (
           <Card>

@@ -87,7 +87,7 @@ func (h *TradingHandler) SnapshotOfflinePositions(ctx context.Context, req *conn
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("account_id is required"))
 	}
 	// Caller identity from the trusted x-user-id header the edge injects.
-	req.Msg.UserId = extractUserID(ctx)
+	req.Msg.UserId = extractUserID(ctx) //nolint:staticcheck // SA1019: carrier for the header-derived caller (322)
 	resp, err := h.svc.SnapshotOfflinePositions(ctx, req.Msg)
 	if err != nil {
 		return nil, connect.NewError(connectCodeFromErr(err), err)

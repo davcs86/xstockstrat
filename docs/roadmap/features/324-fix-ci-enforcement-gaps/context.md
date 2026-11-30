@@ -801,3 +801,157 @@ Operator's answer (option selected): "Keep as written (Recommended)".
 Option text as offered: "Step 9 marks the report resolved with the commit ref. If the archiver prunes it first, the step becomes a recorded no-op deviation. Recorded verbatim."
 
 Effect: Step 9 unchanged; the Step 9 confirmation is cleared. If the report is already pruned at Step 9, record a no-op deviation in the Deviation Log.
+
+## Session 2026-11-30 — sdd-execute sequential (sdd-batch-execute)
+
+Up-front confirmation: the operator approved the plan with this record (binding, verbatim; the full
+text, including every mismatch detail, is the `Approved-record:` line of commit `4f88410fc`):
+`{"mainDev":"3a6695f0cf5083fed9b1ab936d8d5ede9c773179","dev":"34950ff2070551e2904f545a99262153658361d8","specHash":"1d9f1f3c9a404c2a8b3f06b15fd81fbae6f1f6bf","directive":"conditional","pending":[1,2,3,4,5,6,7,8,9],"mismatches":[…9 entries, see 4f88410fc…]}`
+
+- Merge: `origin/main-dev@3a6695f0` merged into the branch at `463bacabb` (resolver: no conflicts; ledger-guard clean).
+- Re-spec (conditional): steps 1,2,3,5,6,7,8,9 re-anchored to the `3a6695f0` tree; step 4 had no mismatch and is unchanged.
+- respec(fix-ci-enforcement-gaps) commits on the branch (`git log --first-parent origin/main-dev..HEAD`):
+  - `4f88410fc` respec(fix-ci-enforcement-gaps): align steps 1,2,3,4,5,6,7,8,9 with current codebase
+- Tooling (detection only): node v22.23.5 (CI pins 24; no Node 24 on this host) · pnpm 9.15.9 ✓ · python 3.13.18 ✓ · uv 0.11.32 ✓ · ruff via `uv sync --project scripts` (per step) · PostgreSQL 16 `initdb` ✓ · pre-commit hook wired (hook=0).
+
+### Decisions
+
+- **Step 3 guard placement** (operator decision 2026-11-30, AskUserQuestion, session_01NpS3HSgoRnq9uq8U2ArdZT, binding): the `coverage flag guard` step goes AFTER the new `typecheck (xstockstrat-ui)` step, i.e. immediately before `test with coverage`. Step 3's Verification now asserts that exact position.
+
+```sdd-batch-setup
+{"mainDev":"3a6695f0cf5083fed9b1ab936d8d5ede9c773179","date":"2026-11-30"}
+```
+
+### Step 1 — docs: Sync the feature branch to main-dev and re-stamp recon.md (D-7) [done]
+- `origin/main-dev` had moved to `c1d66ca3b`; merged cleanly as `74d0e8ada` (pushed alone, before the step commit). recon.md line 5 re-stamped and the Codebase Map re-grepped at `74d0e8a`; every re-spec value at `3a6695f0` held. TDD: N/A (docs). Verification exit=0: `synced`, `re-stamped`, 4 `test:coverage` lines, 14 `coverage_threshold` lines, 3 `scripts-python` lines, 2 `pyproject.toml` lines.
+- Files modified: `docs/roadmap/features/324-fix-ci-enforcement-gaps/recon.md`
+- Deviations: DEV-1 (second main-dev merge; line-5 stamp keeps the spec's literal date and notes the 2026-11-30 re-grep) — full detail in Deviation Log
+
+### Step 2 — test: Per-leaf c8 baseline records (D-8) [done]
+- Measured the four leaves at `cd161b1ec` (node v22.23.5, c8 10.1.3): `pnpm run test:coverage` (exit 0 each), then at once `pnpm exec c8 check-coverage --lines 101` (no `--all`/`--src`/`--allowExternal`). No leaf is below 40, so D-4 adds no test step. TDD: red = Verification run before the section existed (`grep -c` printed `0`, exit=1); green = the same block after (four rows, count `1`, exit=0).
+- Files modified: `docs/roadmap/features/324-fix-ci-enforcement-gaps/context.md`
+- Deviations: DEV-2 (Instruction 1's `pnpm install` and proto build not run; the worktree links the main checkout's `node_modules`) — full detail in Deviation Log
+
+### Step 3 — test: `node-test` guard step for the coverage flag (D-5) [done]
+- Atomic unit steps 3+4+5, one commit. Added the `coverage flag guard` step to `node-test`, right after `typecheck (xstockstrat-ui)` and right before `test with coverage` (operator decision 2026-11-30). AC-1 guard red: Verification with the guard in place but the scripts unflagged printed `config/identity/ledger/notify guard=1` (each `test:coverage must pass --check-coverage to c8 before node: …`), exit=0. Green after Step 5: `guard=0` four times, all YAML asserts passed, exit=0.
+- Files modified: `.github/workflows/ci.yml`
+- Deviations: none
+
+### Step 4 — test: @AC-1 below-40 proof in notify [done]
+- Atomic unit steps 3+4+5. Sizing from Step 2's notify row: T = 2793, covered = 2540, c = 42, so U > (2540 + 42) / 0.4 − 2793 − 42 = 3620; +300 margin = 3920. The spec's 40 functions × 101 lines (4040 generated lines) clear it, so the count stayed at 40. The `acProof.js` row read 1.02% Lines, uncovered 43-4082 (LF ≈ 4082, LH ≈ 42 derived from the row). Total after: 2582 / 6875 = 37.55%.
+- AC-1 red (unflagged): `test:coverage rc=0` at `All files | 37.55`; `forced-miss rc=1` (`(37.55%) … (101%)`). A second unflagged run then ran `pnpm exec c8 check-coverage --lines 40` with the module still present: `(37.55%) does not meet global threshold (40%)`, `check-coverage-40 rc=1`. An earlier `--lines 40` run made after the block had deleted the module exited 0, because c8 drops a deleted source from the report. That run is not recorded as evidence.
+- AC-1 green (flagged): `test:coverage rc=1`, `ERROR: Coverage for lines (37.55%) does not meet global threshold (40%)`, a non-empty `acProof.js` row, and `forced-miss rc=1` at 37.55%. Notify ran 425 tests, 0 failed. `acProof.ts`, `dist/acProof.js` and the `fanout.test.ts` import were reverted and never staged. `git status --porcelain services/xstockstrat-notify/src` printed nothing.
+- Files modified: `docs/roadmap/features/324-fix-ci-enforcement-gaps/context.md`
+- Deviations: none
+
+### Step 5 — service: `--check-coverage` in the four leaf `test:coverage` scripts (D-1) [done]
+- Atomic unit steps 3+4+5. Inserted `--check-coverage ` before `--lines 40` in the four leaf `test:coverage` scripts and changed nothing else. Verification exit=0: `grep -c` printed 1 per file; `config ok`, `identity ok`, `ledger ok`, `notify ok` (coverage ≥ 40 and lint clean); `git status` listed only `ci.yml` and the four `package.json` files. The D-8 second pass is in `## c8 measurement` below.
+- Files modified: `services/xstockstrat-config/package.json`, `services/xstockstrat-identity/package.json`, `services/xstockstrat-ledger/package.json`, `services/xstockstrat-notify/package.json`
+- Deviations: none
+- Config-key wiring gate: not applicable (no `config` step, no migration, no key in the product spec).
+
+### Step 6 — config: Delete the dead `coverage_threshold` values from the `node-test` matrix (D-1, R-8) [done]
+- Deleted the five `coverage_threshold: 40` lines from the `node-test` matrix (`ci.yml:789,791,793,795,799`, as re-spec'd) and replaced the ui comment with the spec's two lines; Go and Python jobs untouched. TDD: N/A (config). Pre-change run: `AssertionError` (every entry carried `coverage_threshold`), count `14`. Verification exit=0: `matrix ok`, count `9`, consumers only `387: THRESHOLD=` and `522: --cov-fail-under=`. Config-key wiring gate (`--declared-from product-spec.md`, step-time): exit=0, no findings.
+- Files modified: `.github/workflows/ci.yml`
+- Deviations: none
+
+### Step 7 — test: @AC-2 proof sequence against the existing `scripts-python` gate (D-9) [done]
+- Proof-only run at `c07741fb3` after `uv sync --project scripts --extra dev --frozen` (ruff 0.17.4, uv 0.11.32, python 3.13.18, PostgreSQL 16 `initdb` for the real_pg tests). TDD: N/A (proof-only). The Verification run exited `exit=0`, and nothing under `scripts/` is staged or modified (`git status --porcelain scripts/` empty).
+- Block 1, the wiring check (`python3` YAML asserts on `scripts-python` and `ci-gate`), printed `scripts-python gate wired`.
+- Block 2, green:
+
+  | Command | Output | rc |
+  |---|---|---|
+  | `uv run --project scripts --no-sync ruff check scripts/` | `All checks passed!` | `root check rc=0` |
+  | `uv run --project scripts --no-sync ruff format --check scripts/` | `67 files already formatted` | `root format rc=0` |
+  | `cd scripts && uv run --no-sync ruff check . && uv run --no-sync ruff format --check . && uv run --no-sync pytest -q` | `All checks passed!`, `67 files already formatted`, `552 passed in 25.71s` | `job form rc=0` |
+
+- Block 3, AC-2 red (the plant inserts `import os` before the anchor; each file is restored with `git checkout --` and never staged):
+
+  | Plant | Root form (`ruff check scripts/`) | Job form (`ruff check .` in `scripts/`) |
+  |---|---|---|
+  | `scripts/ledger-guard.py`, anchor `import argparse` | `scripts/ledger-guard.py:9:8: F401 [*] \`os\` imported but unused`, rc=1 | rc=1 |
+  | `scripts/tests/test_manage_users.py`, anchor `import json` | `scripts/tests/test_manage_users.py:19:8: F401 [*] \`os\` imported but unused`, rc=1 | rc=1 |
+  | `scripts/config-wiring-fixtures/gate/row-checks/services/xstockstrat-ingest/app/reader.py`, line 1 | no F401, rc=0 | rc=0 |
+
+- Equivalence (O-14): in every case, `ruff check scripts/` from the repo root and the job's `ruff check .` in `scripts/` gave the same result. This equivalence carries to the C-16 promotion of @AC-2.
+- Pre-fix red state (O-19): the red state of @AC-2 is the tree before `c4b70c277` (`chore(scripts): pytest/ruff harness, shell freeze gate and tooling audit (port PR 1 of N) (#1514)`), confirmed an ancestor of HEAD. It is cited and was not re-run.
+- O-4: closed by the 0.17.4 lock (`scripts/uv.lock:402-403`), while `scripts-python` stays the only ruff gate over `scripts/`.
+- Config-key wiring gate: not applicable (no `config` step, no migration, no key).
+- Files modified: `docs/roadmap/features/324-fix-ci-enforcement-gaps/context.md`
+- Deviations: DEV-3 (ci.yml anchors moved +8 after Steps 3 and 6; 67 files and 552 tests vs the spec-time 60 and 491; the F401 is at `:19:8`, not the spec-time `:20:8`). Full detail in Deviation Log.
+
+### Step 8 — docs: Flip the c8 enforcement claims in the CI overview and the two skill references (C-10) [done]
+- Replaced the "declared, not enforced" c8 claims with the enforced wording from Instructions 1–4 (`ci-overview.md:25`, `:91`; `spec-template.md:163`; `lang-node.md:9`, `:47`, `:48`, `:52-54`). TDD: N/A (docs). Verification printed nothing for the stale-claim grep, then `--check-coverage` counts `ci-overview.md:2`, `spec-template.md:1`, `lang-node.md:3`, and nothing for the root `CLAUDE.md` grep. The block's `exit=1` is the last `grep` finding no match, which is the expected empty result.
+- Files modified: `docs/patterns/ci-overview.md`, `.claude/skills/sdd-spec/reference/spec-template.md`, `.claude/skills/sdd-qa/reference/lang-node.md`
+- Deviations: none
+- Config-key wiring gate: not applicable (no `config` step, no migration, no key).
+
+### Step 9 — docs: Mark the leaf findings rows and both defect-report sidecars resolved [done]
+- Appended ` → fix: feature 324` to the c8 row's second cell in the four leaf findings files (config `:60`, identity `:62`, ledger `:62`, notify `:77`). Set the c8 sidecar to `resolved` / `ref: feature:324-fix-ci-enforcement-gaps`. `git merge-base --is-ancestor c4b70c27 origin/main-dev` exited 0, so the ruff sidecar is now `resolved` / `ref: commit:c4b70c27`. The Step 7 proof and the pre-`c4b70c27` red state stay in this file. Neither report body was edited. TDD: N/A (docs).
+- Verification exit=0: `c4b70c277 chore(scripts): pytest/ruff harness, shell freeze gate and tooling audit (port PR 1 of N) (#1514)` (git prints a 9-char short hash for the same commit). Each findings file printed count `:1`. The sidecars printed `resolved`, `ref: feature:324-fix-ci-enforcement-gaps`, `resolved`, `ref: commit:c4b70c27`. The `--stat` for both report bodies was empty.
+- All steps are done. `node scripts/check-config-wiring.mjs --final` exited 0 and printed two baseline `REPORTED:` lines, neither for a key in this feature: `services/xstockstrat-analysis/app/engine/fundsignal_loop.py:marketdata/fundamentals.provider:readers-disagree` and `services/xstockstrat-trading/internal/service/trading.go:platform/trading_state:readers-disagree`. Status moved from in-progress to code-completed.
+- Files modified: `services/xstockstrat-{config,identity,ledger,notify}/docs/context-constitution-findings.md`, `docs/reports/2026-10-28-node-leaf-c8-check-coverage-unenforced-defect.status`, `docs/reports/2026-10-29-scripts-ruff-lint-gap-defect.status`
+- Deviations: none
+- Ledger: no new insights line. Nothing generalizes beyond what is already recorded.
+
+## c8 measurement
+
+| Leaf | Git SHA | Node | Tests pass / fail | All files % Lines | `--lines 101` forced-miss aggregate | Impl rows non-zero / total | LH / LF (lcov) | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| xstockstrat-config | `cd161b1ec` | v22.23.5 | 478 / 0 | 94.37 | 94.37% | 9 / 9 | 1711 / 1813 | >= 40 |
+| xstockstrat-identity | `cd161b1ec` | v22.23.5 | 225 / 0 | 85.77 | 85.77% | 12 / 12 | 1942 / 2264 | >= 40 |
+| xstockstrat-ledger | `cd161b1ec` | v22.23.5 | 168 / 0 | 85.78 | 85.78% | 10 / 10 | 1352 / 1576 | >= 40 |
+| xstockstrat-notify | `cd161b1ec` | v22.23.5 | 425 / 0 | 90.94 | 90.94% | 20 / 20 | 2540 / 2793 | >= 40 |
+
+Step 4 sizes its proof module from notify's row: T = 2793, covered = 2540 (spec-time 2776 / 2518).
+
+Second pass (D-8), with `--check-coverage --lines 40` in every leaf's `test:coverage` (Steps 3+4+5 tree, node v22.23.5):
+
+| Leaf | Exit code after flag | Tests pass / fail | All files % Lines |
+|---|---|---|---|
+| xstockstrat-config | 0 | 478 / 0 | 94.37 |
+| xstockstrat-identity | 0 | 225 / 0 | 85.77 |
+| xstockstrat-ledger | 0 | 168 / 0 | 85.78 |
+| xstockstrat-notify | 0 | 425 / 0 | 90.94 |
+
+## Session 2026-11-30 — sdd-batch-execute promotion plan (awaiting operator confirm)
+
+```sdd-batch-promotion-plan
+## Promotion plan — fix-ci-enforcement-gaps (feature 324)
+
+### Verdicts
+| @AC | target suite (path) | CREATE/APPEND | verdict | note |
+|---|---|---|---|---|
+| AC-1 | docs/sdd/business-rules/platform.feature | APPEND | NEW | Node-leaf c8 40% threshold enforced by the CI node-test job. This is a CI/deploy-surface guarantee spanning Node leaves, so it is cross-cutting. The sibling c8 rule (feature 252 @AC-4) is already in platform.feature. |
+| AC-2 | docs/sdd/business-rules/platform.feature | APPEND | NEW | CI job runs ruff check/format --check over scripts/. No service owns scripts/ or CI workflows (feature.md: registry has no owner row), so it is cross-cutting. |
+
+### Ready-to-write blocks
+--- /home/user/xstockstrat/docs/sdd/business-rules/platform.feature (APPEND) ---
+# Feature 324 (fix-ci-enforcement-gaps): CI enforcement gaps — Node-leaf c8 threshold and scripts/ ruff.
+
+  # guards: docs/reports/2026-10-28-node-leaf-c8-check-coverage-unenforced-defect.md
+  @AC-1 @regression @feature-324
+  Scenario: A Node leaf below 40% line coverage fails its coverage run
+    Given services/xstockstrat-notify on a tree whose line coverage is below 40%
+    When pnpm run test:coverage runs as the CI node-test job does
+    Then the command exits non-zero and the node-test job fails
+
+  # guards: docs/reports/2026-10-29-scripts-ruff-lint-gap-defect.md
+  @AC-2 @regression @feature-324
+  Scenario: scripts/ Python is ruff-clean and CI enforces it
+    Given a pull request that touches a Python file under scripts/
+    When CI runs
+    Then a job runs ruff check scripts/ and ruff format --check scripts/
+    And both exit 0 on the fix commit, and a newly introduced unused import under scripts/ fails the job
+
+### Notes / ambiguities / conflicts
+- No CONFLICT. platform.feature @AC-4 @feature-252 (line ~565) asserts "c8 check-coverage --lines 40" exits 0 for identity and ledger. 324 @AC-1 asserts the inverse (below 40% fails) for notify. They are complementary, not contradictory. It is not an OVERLAP either, since the outcome differs.
+- No existing @feature-324 tags in any suite, and no existing ruff-on-scripts/ rule. Both scenarios are therefore NEW, and a re-run would yield DUP.
+- Source scenarios carry no @FR-* tags (a bug-fix acceptance.feature). They are promoted verbatim with only @feature-324 added. I did not invent @FR tags. The caller may want to add them if the suite convention requires one.
+- AC-1 attribution call: the Given names xstockstrat-notify, but the Then asserts on the CI node-test job, which covers all Node leaves. I routed it to platform.feature. The alternative is services/xstockstrat-notify/acceptance/fix-ci-enforcement-gaps.feature. That is not recommended, because the guarantee would then sit apart from the feature 252 c8 rule.
+- Place the block at the end of platform.feature, after the feature 279 section (comment at line ~1083). The file is Feature: Platform-wide guarantees, so no new Feature header is needed. Verify the final newline before appending.
+
+### Coverage check
+- Source scenarios: 2. Planned (NEW+DUP+OVERLAP): 2 (2 NEW, 0 DUP, 0 OVERLAP). None skipped. No acceptance/ directory needs to be created.
+```

@@ -91,7 +91,12 @@ def snapshot_watcher(namespace="analysis", **values):
     return w
 
 
-def real_live_loop(ingest, indicators, rows, *, config_watcher, marketdata_stub):
+def admit_all_cutoff():
+    """Feature 382: a live-loop cutoff that admits every fixture bar."""
+    return types.SimpleNamespace(current=AsyncMock(return_value=datetime.max.replace(tzinfo=UTC)))
+
+
+def real_live_loop(ingest, indicators, rows, *, config_watcher, marketdata_stub, cutoff=None):
     """A real ``LiveEvaluationLoop`` over ``rows`` with empty portfolio pages; no cooldowns repo."""
     from app.engine.live_loop import LiveEvaluationLoop
     from app.services.evaluator import StrategyEvaluator
@@ -113,6 +118,7 @@ def real_live_loop(ingest, indicators, rows, *, config_watcher, marketdata_stub)
         ledger_stub=AsyncMock(),
         evaluator=StrategyEvaluator(indicators, ()),
         portfolio_stub=portfolio,
+        cutoff=cutoff or admit_all_cutoff(),
     )
 
 

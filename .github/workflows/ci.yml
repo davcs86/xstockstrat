@@ -786,17 +786,12 @@ jobs:
       matrix:
         include:
           - service: xstockstrat-config
-            coverage_threshold: 40
           - service: xstockstrat-ledger
-            coverage_threshold: 40
           - service: xstockstrat-identity
-            coverage_threshold: 40
           - service: xstockstrat-notify
-            coverage_threshold: 40
-          # xstockstrat-ui runs the vitest unit suite (feature 065); the real coverage gate is
-          # vitest's own scoped src/lib threshold (vitest.config.ts) — this entry just runs it.
+          # xstockstrat-ui runs the vitest unit suite (feature 065); vitest.config.ts owns its
+          # coverage gate, so this entry only runs the suite.
           - service: xstockstrat-ui
-            coverage_threshold: 40
     steps:
       - uses: actions/checkout@v7
 
@@ -820,6 +815,19 @@ jobs:
         if: matrix.service == 'xstockstrat-ui'
         working-directory: services/xstockstrat-ui
         run: pnpm run typecheck
+
+      - name: coverage flag guard
+        if: matrix.service != 'xstockstrat-ui'
+        working-directory: services/${{ matrix.service }}
+        run: |
+          node -e '
+          const t = require("./package.json").scripts["test:coverage"].split(/\s+/);
+          const c8 = t.indexOf("c8"), flag = t.indexOf("--check-coverage"), node = t.indexOf("node");
+          if (!(c8 >= 0 && flag > c8 && node > flag)) {
+            console.error("test:coverage must pass --check-coverage to c8 before node: " + t.join(" "));
+            process.exit(1);
+          }
+          '
 
       - name: test with coverage
         working-directory: services/${{ matrix.service }}

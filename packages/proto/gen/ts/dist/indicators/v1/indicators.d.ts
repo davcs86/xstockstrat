@@ -1,6 +1,6 @@
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import { type CallOptions, type ChannelCredentials, Client, type ClientOptions, type ClientUnaryCall, type handleUnaryCall, type Metadata, type ServiceError, type UntypedServiceImplementation } from "@grpc/grpc-js";
-import { TemplateMeta, TemplateOperation, TemplateOrigin, TimeRange } from "../../common/v1/common";
+import { TemplateMeta, TemplateOperation, TemplateOrigin, Timeframe, TimeRange } from "../../common/v1/common";
 export declare const protobufPackage = "xstockstrat.indicators.v1";
 export declare enum SandboxExitReason {
     SANDBOX_EXIT_REASON_UNSPECIFIED = "SANDBOX_EXIT_REASON_UNSPECIFIED",
@@ -60,7 +60,14 @@ export interface ComputeIndicatorRequest {
     };
     range?: TimeRange | undefined;
     symbol: string;
+    /**
+     * DEPRECATED: ignored by the server.
+     *
+     * @deprecated
+     */
     timeframe: string;
+    /** accepted but ignored by the server; carried for contract parity with BatchGetBarsRequest */
+    timeframeEnum: Timeframe;
 }
 export interface ComputeIndicatorRequest_ParamsEntry {
     key: string;
