@@ -863,3 +863,15 @@ Tooling setup (steps 27–28): go1.27 ✓ (`GOWORK=off`) · golangci-lint ✓ v2
 - [x] Compile-only Go RED (D-10) for marketdata: captured test-first as the step's `**TDD**` line specifies; no P-06 rejection. All three Go watcher units are done.
 - [ ] `services/xstockstrat-marketdata/CLAUDE.md:230` still names `TRADING_MODE` in its env-block comment, though marketdata no longer reads it at all. Target: Step 33.
 
+## Session 2026-11-30 — sdd-execute sequential, Step 29
+
+Tooling setup (step 29): none needed (moot step; `test` and `grep` only)
+
+### Step 29 — service: config-service watcher stops setting `tradingMode` [done]
+- Moot — file deleted by feature 323 (eb3839d91); no change. `ls services/xstockstrat-config/src/services/` at `origin/feature/fix-retired-surface-proto-cleanup` @ `74e99e1d` → `logger.ts` only. The `tradingMode: TradingMode.TRADING_MODE_UNSPECIFIED` watcher writes live only in the identity, ledger and notify copies, which Steps 31–32 own. Config-key wiring gate: not applicable (no key touched).
+- TDD: red N/A — no behavior change (moot, no code edited). GREEN (`.sdd-logs/v-1.log`, `exit=1` = the trailing grep's expected no-match): the log is empty (no `tradingMode`/`TradingMode` hit under `services/xstockstrat-config/src`); `test ! -e …/configWatcher.ts` re-checked on its own → `rc=0`.
+- Files modified: none
+- Deviations: fence shape; verdict read from the log lines — see Deviation Log.
+
+### Open Threads
+- [ ] The first compile proof of the `WatchConfigRequest.fromPartial` request shape moves to Step 31 (identity build first), as the re-spec records. Target: Step 31.

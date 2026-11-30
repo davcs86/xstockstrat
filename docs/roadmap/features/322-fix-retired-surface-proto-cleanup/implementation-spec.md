@@ -1325,7 +1325,7 @@ Unit Verification = Steps 27 + 28 commands together.
 
 ### Step 29 — service: config-service watcher stops setting `tradingMode`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - none — moot (the target file no longer exists)
@@ -1671,3 +1671,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: both blocks ran unchanged as two separate runs (the second block's relative `cd` cannot follow the first's); each fence's closing `)` went on its own line because its last line ends in a `#` comment. Step 28's block ran with `$HOME/go/bin` prepended to `PATH` so `golangci-lint` resolves to the pinned v2.14.0 (built go1.27.0), not the host's v2.5.0. Each block's `exit=` is its trailing grep's (Step 28's `exit=1` is the expected no-match), so the verdict was read from the log lines. The RED is compile-only and test-first (D-10): with only the two `client_test.go` callers changed, the Step 27 block's `go vet` failed with `client_test.go:768:3: not enough arguments in call to alpaca.NewLiveClient`. The reworded `config_test.go` scope comment went from three lines to two (CLAUDE.md behaviour 5 cap), and gofmt removed the blank line left by deleting `TestResolveTradingMode`.
 **Reason**: the shape of the fences; host `golangci-lint` is the wrong version; no assertion-level RED exists because the Go watch request already omits `trading_mode`.
 **Disposition**: CI-equivalent fallback (pinned linter); compile-only RED accepted as recorded in the step's `**TDD**` line; verdict read from the log lines; no spec change.
+
+### Deviation: Step 29 — service: config-service watcher stops setting `tradingMode`
+**Spec said**: Verification runs `test ! -e services/xstockstrat-config/src/services/configWatcher.ts` (must exit 0), then `grep -rn "tradingMode\|TradingMode" services/xstockstrat-config/src` (no match).
+**Actual**: run as written, except that the fence's closing `)` went on its own line because the last fence line ends in a `#` comment. The block's `exit=1` is the trailing grep's (no match, the expected result) and the log is empty; the `test ! -e` half was re-checked on its own (`rc=0`).
+**Reason**: the shape of the fence. The step is moot (feature 323 `eb3839d91` deleted the file), so there is no code change.
+**Disposition**: verdict read from the log lines; no spec change.
