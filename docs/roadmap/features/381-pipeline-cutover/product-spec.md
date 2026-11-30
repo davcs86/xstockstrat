@@ -28,12 +28,18 @@ durable per-item pipeline replaces six bespoke loops.
 
 FR-1. **The merge is the gate.** Nothing of this feature merges to `main-dev` before the parity
 sign-off is recorded in this feature's `context.md` (operator decision 2026-11-30: switch and retire
-together, no fallback after merge). The sign-off compares 369's projection with the **legacy
-readiness and opportunity rows** on staging (homelab and digitalocean): for every pair in 369's
-comparable subset (about 1,100 pair states per host per session), the readiness verdict and the
-per-pair entry/exit state must agree, with zero unexplained mismatches, for `<N>` consecutive closed
-sessions on both hosts. `<N>` is set at the design gate. Transition parity against the live loop is
-not a sign-off criterion while the live loop is not a valid baseline (finding, context.md).
+together, no fallback after merge). The sign-off has two aspects, both on staging (homelab and
+digitalocean), over `<N>` consecutive closed sessions per host, each with 0 unexplained mismatches
+and at least `K_aspect` compared pairs per host per session (operator decision 2026-11-30, design
+gate round 1):
+- **readiness parity** — 369's projection readiness verdict against the legacy readiness row for
+  the same pair and bar;
+- **opportunity parity** — 369's projection opportunity row (action and conviction) against the
+  legacy opportunity row for the same user, strategy, symbol and session.
+Per-pair entry/exit **state is not a criterion**: its only legacy source is
+`analysis.strategy_cooldowns`, written by the live loop, which is not a valid baseline (finding,
+context.md). Transition parity against the live loop is not a criterion either. `<N>` and
+`K_aspect` are taken from measured values at the design gate (design.md § 2).
 
 FR-2. **O-1 re-measure before the merge.** The O-1 sandbox measurement (p50 and p95 of
 `indicators.sandbox.duration` and `indicators.sandbox.queue_wait` per staging host, at least 50
@@ -46,13 +52,17 @@ dispatcher sends each pending outbox transition as a strategy alert to notify an
 `analysis.strategy.triggered` ledger event, exactly once per outbox row, and marks the row
 `delivered`. With the switch off, it marks rows `suppressed` as today.
 
-FR-4. **Only live-enabled strategies alert.** A transition is delivered only when its strategy has
-`live_enabled = true` at dispatch time; other transitions are marked `suppressed`. `SetStrategyLive`
-keeps its meaning (it turns alerts on and off for a strategy).
+FR-4. **Alerts go only where the live loop alerted.** A transition is delivered only when its
+strategy has `live_enabled = true` at dispatch time **and** the pair is one the live loop covered:
+the strategy's `signal_params.symbols` allowlist, its deny list, `signal_eligible`, watchlist
+membership, held positions and the blend rule, as encoded today by 369's `live_coverage`
+(`app/jobs/evaluation_parity.py:130-149`). Any other transition is marked `suppressed`.
+`SetStrategyLive` keeps its meaning. One CHANGE remains by design: evaluation and alerts happen once
+per closed daily bar instead of on the forming bar every 60 s (program D-2).
 
-FR-5. **Turning delivery on alerts nothing already true.** When the delivery switch is turned on,
-outbox rows created before that moment are marked `suppressed` without sending; only transitions
-created after it are delivered.
+FR-5. **No alert storm.** Only outbox rows that were not seeded by replay (`state_source` other than
+`replayed`) and whose bar is the latest closed session at dispatch time are delivered; rows for
+older bars and rows created before delivery was turned on are marked `suppressed`.
 
 FR-6. **Defaults after merge: no alerts until the operator flips delivery on.** The delivery switch
 seeds `false` (operator decision 2026-11-30). Because the live loop is removed in the same change,
@@ -61,8 +71,10 @@ on**. This consequence is intended.
 
 FR-7. **Reads come from the projection.** `EvaluateReadiness` and `GetWatchlistReadiness` answer from
 369's stored rows (the projection path that already exists behind `analysis.projection.read_source`),
-and `ListOpportunities` answers from stored rows as a pure read: no recompute, no read kick, no
-materializer, no marketdata or indicators call. What these RPCs serve while
+and `ListOpportunities` answers from stored rows: no recompute, no read kick, no materializer, no
+bars or indicators call (a read-time live-quote overlay is a design decision, D-7).
+`GetStrategyAnalytics` stops reading `queue_share` and `taken_count` from the retired
+`analysis.opportunities` queue and derives them from the projection (design § 4). What these RPCs serve while
 `analysis.projection.read_source` is `legacy` after the legacy compute is removed is decided at the
 design gate (operator instruction 2026-11-30; see Open Questions).
 
@@ -73,9 +85,11 @@ caps; and 308's isolated fan-out sites are removed from the analysis service, an
 in § Config Key Changes are removed by a config migration (C-05).
 
 FR-9. **The UI and the agent follow the new semantics.** The `/insights` opportunities and watchlist
-readiness views and the agent tools backed by `ListOpportunities` and the readiness RPCs present the
-projection's answers: no "computing" cold-read state, the PENDING/UNKNOWN mapping of 369, and an
-"as of" session date taken from the stored rows. `docs/runbooks/mcp-tools.md` and, where a changed
+readiness views, the `/trader/positions/[symbol]` readiness and opportunity panel, the Copilot rail
+(`src/components/copilot/CopilotRail.tsx`), the strategy analytics header (Edge / queue share) and the
+agent tools backed by `ListOpportunities` and the readiness RPCs present the projection's answers: no
+"computing" cold-read state, the PENDING/UNKNOWN mapping of 369, and an "as of" session date from an
+additive proto field (design § 4). `docs/runbooks/mcp-tools.md` and, where a changed
 tool is encoded there, the `strat-lab` plugin (`docs/patterns/strat-lab-plugin.md`) are updated in
 the same change.
 
@@ -99,13 +113,13 @@ the same change.
 
 ## Consumer Surface(s)
 
-- [x] **UI** — `xstockstrat-ui` `/insights`: opportunities page (`src/app/insights/opportunities/page.tsx`, `src/hooks/useOpportunities.ts`) and watchlist readiness (`src/components/insights/WatchlistReadiness.tsx`, `src/hooks/useWatchlistReadiness.ts`, `src/lib/readinessRollup.ts`): the cold-read "computing" state goes away, PENDING/UNKNOWN follow 369, and the "as of" date is the stored session (FR-9). Operator decision 2026-11-30: updated in this feature.
+- [x] **UI** — `xstockstrat-ui` `/insights`: opportunities page (`src/app/insights/opportunities/page.tsx`, `src/hooks/useOpportunities.ts`) and watchlist readiness (`src/components/insights/WatchlistReadiness.tsx`, `src/hooks/useWatchlistReadiness.ts`, `src/lib/readinessRollup.ts`); `/trader/positions/[symbol]` (SignalReadiness via `EvaluateReadiness`, `useOpportunities(…, symbol)`); the Copilot rail (`src/components/copilot/CopilotRail.tsx`); the strategy analytics Edge / queue-share header (`GetStrategyAnalytics`). The cold-read "computing" state goes away, PENDING/UNKNOWN follow 369, and the "as of" date is the stored session (FR-9). Operator decision 2026-11-30: updated in this feature.
 - [x] **Agent** — `xstockstrat-agent` tools backed by `ListOpportunities` and the readiness RPCs (`app/tools.py`), `docs/runbooks/mcp-tools.md`, and the `strat-lab` plugin where it encodes a changed tool (FR-9).
 - [ ] **None**
 
 ## Proto Contract Changes
 
-- [x] No breaking proto change intended. Whether `ListOpportunitiesResponse.computing` and `compute_failed` are deprecated (kept, always false) or need an additive field for the stored session date is a design output; any removal would need the breaking-proto gate (2 owners + platform lead).
+- [x] Additive only (1 service owner): a session-date field on `Opportunity` (and, under D-5 option A, a not-evaluated marker on `SymbolReadiness`); `ListOpportunitiesResponse.computing` and `compute_failed` are kept and always false (deprecation comment, C-09). No field is removed or renumbered.
 
 ## Config Key Changes
 
@@ -142,6 +156,14 @@ All are stored namespace-relative (`engine.…`, `opportunity.…`, `readiness.�
 `readiness_materializer.…`) under namespace `analysis`; the FQN is display-only. Live mechanism today:
 `WatchConfig`; after removal nothing reads them.
 
+Also retired: `analysis.strategy.max_concurrent_entry_backfill` (int, default 4, reader
+`app/engine/entry_backfill.py`, no seed migration — code default only). Depending on D-6 (signal
+axis) the keys read only by the retired compute's signal path become unread and retire too:
+`opportunity.signal_rank_weight`, `scoring.signal_decay_half_life_hours` (seeded, bounds entry),
+`scoring.composite_weight_signal` (design § 5 lists the set per option, checked with
+`node scripts/check-config-wiring.mjs --final`). The config migration's down restores code defaults,
+not operator-set values.
+
 The `SetConfig` bounds entries for retired keys (`services/xstockstrat-config/src/grpc/configServiceImpl.ts`
 `SCALAR_BOUNDS_REGISTRY`) are removed with them. Keys still read by the projection read path
 (`opportunity.valid_window_hours`, `signal_rank_weight`, `snooze_default_hours`,
@@ -177,6 +199,9 @@ See `acceptance.feature` (scenarios `@AC-*`) — the single source of acceptance
 - [x] **Q2 surfaces** — resolved 2026-11-30: UI and agent updated in this feature (FR-9).
 - [x] **Q3 defaults** — resolved 2026-11-30: delivery off and read source `legacy` after merge (FR-6); the no-alerts consequence is stated in FR-6.
 - [x] **Q4 transition baseline** — resolved for this feature 2026-11-30: parity compares against the legacy readiness and opportunity rows, not the live loop (FR-1); re-baselining transitions stays open for the program, not for this feature.
+- [x] **Design gate round 1 (2026-11-30)** — operator: rework with every adversary objection; the
+  merge gate adds an opportunity comparison and drops state; D-5, D-6, D-7, D-8 and blend are
+  re-presented individually at the next gate (design.md § 8).
 - [x] **Routed to the design gate by operator instruction (2026-11-30)**, each needing operator sign-off there: (a) what `legacy` serves after the legacy compute is removed (FR-7) — the design proposes, the operator decides; (b) `<N>` in FR-1; (c) every C-16 CHANGE of a promoted read-path or live-loop scenario (features 048, 131, 177, 180, 181, 185, 187, 190, 191, 199, 200, 289, 308, 365, 366, listed in 369 `recon.md`); (d) blend-universe restriction (369 recon N1); (e) whether live-quote enrichment survives a pure read; (f) proto deprecation of `computing` / `compute_failed`.
 - Overlaps found by the product-spec review (2026-11-30), for `merge-order.md` (operator confirms the rows): 325 `fix-ui-gating-gaps` (implementation-ready) changes `ListOpportunities` and reads `opportunity.max_universe_size`, which this feature retires; 337 `metrics-host-provider-label` (in-progress) edits the live loop's telemetry, which this feature deletes; 333 `otel-env-provider-scoped-alerts` (spec-ready) alerts on live-loop metrics; 330 `fix-live-enrich-ttl-seed` (in-progress) touches a key this feature keeps.
 - Known trap (ledger `fails.md`, feature 193): a documented fallback the code did not implement — the blend kill-switch doc/code gap was resolved in favour of the loop's behaviour; the projection must not change it silently.

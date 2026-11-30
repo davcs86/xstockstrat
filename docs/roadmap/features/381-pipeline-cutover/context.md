@@ -66,5 +66,26 @@
   D-5 (read_source after retirement), D-6 (signal axis), D-7 (fields without a source), D-8 (215
   fundamentals-unavailable alert), D-10 (N, K), blend universe, merge-order rows, and the grouped
   C-16 rows in design.md § 7. Status stays `spec-ready` until approval.
+## Session 2026-11-30 — design gate round 1 and rework (rev 2)
+
+- Independent design-adversary on rev 1: **NEEDS WORK (approve-with-changes), no Floor breach**,
+  17 objections (debate.md O-11…O-27).
+- **OPERATOR DECISION (gate round 1): "rework with all fixes"** — revise design.md with every
+  objection, redo the C-16 inventory by behaviour grep, re-run the debate, stop at the gate again;
+  a second independent adversary pass follows.
+- **OPERATOR DECISION (merge gate): "add an opportunity comparison"** — extend 369's parity (or a
+  sibling job) to opportunities; state is not a criterion; gate = readiness parity + opportunity
+  parity over consecutive closed sessions per host, K per aspect from measured values, 0 unexplained
+  mismatches; verify materializer timing on one session first.
+- **OPERATOR DECISION:** D-5, D-6, D-7, D-8 and blend are not taken now; each is re-presented
+  individually at the next gate.
+- Coordinator: feature 382 `fix-live-loop-evaluates` merges before 381 → `merge-order.md` row added.
+- Measured (Loki, session 2026-11-27): readiness compared 0 (digitalocean) / 1 (homelab), candidates
+  ~180 / ~405; transitions 728/729 and 674/675 match (state baseline is the broken live loop).
+  Opportunity parity cannot be measured until the comparator exists → measurement plan, design § 2.3.
+- Rev 2 written: product spec FR-1/FR-4/FR-5/FR-7/FR-9, proto and keys updated; acceptance.feature
+  AC-1, AC-2, AC-4, AC-7, AC-9 revised, AC-13…AC-15 added; design.md rev 2; debate.md round 3; recon
+  § 7b. Inline rounds again (not independent).
+- New decision surfaced: P (how the comparator ships before the window).
 - Author inference recorded as FR-4: only `live_enabled` strategies alert after cutover, so
   `SetStrategyLive` keeps its meaning (369 evaluates every active strategy). The design confirms it.

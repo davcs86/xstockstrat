@@ -66,6 +66,51 @@ P2 = P1 + D-2…D-11 below, with D-5, D-6, D-7, D-8 and D-10 left as operator de
 - **R-4** Live-loop transition parity as a sign-off criterion. The live loop is not a valid baseline
   (context.md finding).
 
-## Open — operator decisions at the gate
+## Open — operator decisions at the gate (rev 1)
 
 D-5, D-6, D-7, D-8, D-10 (see design.md § 8).
+
+## Gate round 1 — independent design-adversary (2026-11-30): NEEDS WORK, no Floor breach
+
+Operator decision: rework with every fix; add an opportunity comparison to the merge gate, state is
+not a criterion; re-present D-5/D-6/D-7/D-8/blend individually. Objections O-11…O-27 (adversary 1–17):
+
+| # | Objection | Resolution in rev 2 |
+|---|---|---|
+| O-11 | Parity state comes only from `strategy_cooldowns` (live loop); nothing on opportunities | FR-1 restated: readiness + opportunity aspects; state dropped (design § 2) |
+| O-12 | K unmeasured; comparability window vs parity/materializer timing; ~1,100 was a transition figure | Measured session 2026-11-27 (readiness compared 0/1); comparator next morning, materializer on, verify one session; K from first 3 sessions (§ 2) |
+| O-13 | `live_enabled` alone widens who alerts | FR-4 + `live_coverage` at dispatch, moved to `app/engine/live_coverage.py` (§ 3) |
+| O-14 | Snapshot lacks provenance; read-side blend needs ingest | provenance only `position`; source filters CHANGE; read-side blend dropped (decision) (§ 4) |
+| O-15 | Sends inside a 10 s txn; notify dedup in-memory | claim → send outside txn → mark; ledger idempotency key; one duplicate notify accepted (§ 3) |
+| O-16 | `enabled_since` stamped by the once-per-session dispatcher | ensure tick maintains it (§ 3) |
+| O-17 | Storm vectors (replayed rows, late rows) | latest-session-only, non-replayed, constants (§ 3) |
+| O-18 | `GetStrategyAnalytics` reads the retired queue | projection-derived (§ 4, AC-15) |
+| O-19 | Missing surfaces; fabricated 0/0; "as of" needs a field | surfaces added; not-evaluated marker (D-5); `session_date = 26` (§ 4, § 7) |
+| O-20 | AC-9 vs quote overlay | AC-9 now forbids bars/indicators only (D-7) |
+| O-21 | Orphaned keys under D-6 A | listed per option, checked by `check-config-wiring --final` (§ 5) |
+| O-22 | C-16 inventory by tags missed rows | behaviour inventory G1–G11 (§ 8) |
+| O-23 | D-8 A changes 369's writer and CHECK | stated (§ 3) |
+| O-24 | Migration downs and retention | down converts states, cumulative DDL, real_pg test, defaults-not-values, retention extended (§ 5) |
+| O-25 | Soak on shared staging fights main-dev | homelab only, deploys paused, rehearse downs (§ 6) |
+| O-26 | strat-lab same-PR lines | listed (§ 7) |
+| O-27 | Keep `live_coverage` when retiring parity | amended D-9 (§ 5) |
+
+## Round 3 — revised proposal (rev 2, inline)
+
+- O-28 (new, inline adversary): the comparator must run on staging before the window, but nothing of
+  381 merges first. → decision P (precursor feature recommended).
+- O-29: K for opportunities cannot be measured before the comparator exists. → measurement plan
+  (§ 2.3), K recorded in context.md before the window counts.
+- No new objection left unresolved besides the operator decisions in design.md § 9.
+
+## Amended decisions
+
+- **D-3 (amended)** `enabled_since` is maintained by the evaluation ensure tick, not the dispatcher.
+- **D-4 (amended)** dispatch filters by `live_enabled` **and** `live_coverage == covered`.
+- **D-9 (amended)** retire the parity jobs after sign-off; `live_coverage` survives in
+  `app/engine/live_coverage.py`.
+- **D-10 (amended)** two aspects, `N = 10`, `K_aspect` measured; no state aspect.
+- **D-11 (amended)** soak on homelab only with `main-dev` deploys paused, after the window; rehearse
+  the downs.
+- **D-12 (new)** state machine `pending → sending → delivered | suppressed` with claim/send/mark.
+- **D-13 (new)** `Opportunity.session_date = 26` (additive).

@@ -90,7 +90,18 @@ Kept: `analysis.opportunity_actions` (user snooze/dismiss, keyed `user|symbol|st
 by the projection), `analysis.job_schedule` rows for `opportunity_refresh` (row left; pruning is a
 design detail).
 
+## 7b. Measured parity (added rev 2, 2026-11-30)
+
+`evaluation parity report` log lines for session 2026-11-27 (Loki, `service_name="analysis"`):
+digitalocean `readiness.compared=0`, not comparable window 176 / inputs 4, transitions aligned 729,
+match 728, mismatch 1; homelab `readiness.compared=1`, window 395 / inputs 9, transitions aligned 675,
+match 674, mismatch 1. Both mismatches: WST `dip_buyer_vol_stop`, live `neither`, new `entry`.
+`analysis_evaluation_parity_total` had not incremented in Prometheus at query time.
+
 ## 8. Existing business rules (C-16) — promoted scenarios touched
+
+**Superseded in rev 2** by the behaviour inventory in design.md § 8 (the feature-tag counts below
+missed rows; kept for the record).
 
 Counts of promoted scenarios tagged with each feature (`grep -rhcE "@feature-<n>\b"
 services/*/acceptance/*.feature docs/sdd/business-rules/platform.feature`):
