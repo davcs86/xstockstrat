@@ -741,3 +741,10 @@
 **Final readiness check**: analysis full suite `2416 passed`, coverage 92.85%, ruff check + format clean; marketdata `GOWORK=off go test ./... -count=1` all ok, `golangci-lint run ./...` 0 issues; config `pnpm test` 473/473 pass.
 **Fundamentals fallback order (checked, not a defect)**: `read_fundamentals`' unranged `page_size=1` fallback returns marketdata's oldest stored period, while design § 8 names P "the newest `period_end`". The fallback runs only when the ranged page (`period_end ≥ S − 190 d`) is empty, so every stored period is older than S − 190 d whichever is returned: the state is `stale` either way, `first_check_on` gives `shift(S)` either way (P + 105 < S), and `next_check_after_call` gives `shift(S + 7)` either way. P is not stored. No decision differs; recorded as a wording gap, not a code change.
 **Next**: integration PR `feature/symbol-data-stage` → `main-dev` (orchestrator: merge-order gate, C-16 promotion, defect-report closing, OI-1), then 369 `strategy-eval-projection`.
+
+## Session 2026-11-30 — integration-PR prep (orchestrator)
+
+- **OI-1 resolved — OPERATOR DECISION: "Add the vendor Given".** `services/xstockstrat-marketdata/acceptance/fix-config-keys-drift.feature` `@AC-7 @feature-295` gains `And "marketdata.fundamentals.snapshot_source" is "vendor"` (C-16 CHANGE, signed off).
+- **C-16 promotion done — OPERATOR DECISION: "Approve, AC-21 to config".** 67 scenarios, all tagged `@feature-368`: analysis 61 (with the Background), marketdata 5 (AC-13, 14, 37, 48, 58), config 1 (AC-21), each in a new `acceptance/symbol-data-stage.feature`. 0 duplicates.
+- Defect reports: none (the reports cited by the features whose scenarios Step 9 changed are pruned or triaged to other features).
+- Merge-order row 368 ← 367: Resolved `Yes` (367 `launched`). `main-dev` merge: already up to date; ledger-guard clean.
