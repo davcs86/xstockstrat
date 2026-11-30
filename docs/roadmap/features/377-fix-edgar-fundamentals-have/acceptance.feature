@@ -1,9 +1,57 @@
 Feature: fix-edgar-fundamentals-have (bug fix)
   Regression guard for defect report docs/reports/2026-11-16-marketdata-edgar-tag-coverage-gaps-defect.md: EDGAR fundamentals have no net income or ROE for filers that report under tags the derivation does not read.
+  Fixture values are synthetic companyfacts shaped after the named filer (AVGO, CARR/HSY/SNOW, BMO); all amounts are USD unless stated.
 
-  @AC-1 @regression
-  Scenario: A filer reporting net income and equity under substitute standard tags still gets net income, equity and ROE
-    Given the SEC companyfacts for AVGO (CIK0001730168) carry quarterly `ProfitLoss` and `StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` facts after 2019 and no `NetIncomeLoss` / `StockholdersEquity` facts after 2019
-    When `edgar.Client.FetchHistorical` derives the quarterly periods after 2019
-    Then each period carries a `net_income` in `extra_metrics` and a non-nil `roe`, or the EDGAR lane documents the gap as a deliberate limit
-    And no value is fabricated for a period that has no fact under any accepted tag
+  @AC-1 @FR-1 @regression
+  Scenario: A quarter tagged only with us-gaap ProfitLoss gets net income (AVGO shape)
+    Given companyfacts for AVGO (CIK0001730168) with a us-gaap `ProfitLoss` fact of 5000000000 for the quarter 2026-05-04 to 2026-08-02
+    And no us-gaap `NetIncomeLoss` fact for that quarter
+    When `edgar.Client.FetchHistorical` derives the quarter ending 2026-08-02
+    Then that period's `net_income` in `extra_metrics` is 5000000000
+
+  @AC-2 @FR-1 @regression
+  Scenario: NetIncomeLoss wins over ProfitLoss for the same quarter (JEF shape)
+    Given companyfacts for JEF with a us-gaap `NetIncomeLoss` fact of 150000000 and a us-gaap `ProfitLoss` fact of 160000000 for the quarter 2023-03-01 to 2023-05-31
+    When `edgar.Client.FetchHistorical` derives the quarter ending 2023-05-31
+    Then that period's `net_income` in `extra_metrics` is 150000000
+
+  @AC-3 @FR-2 @regression
+  Scenario: A balance sheet tagged only with equity including NCI gets stockholders' equity (CARR/HSY/SNOW shape)
+    Given companyfacts for CARR with a us-gaap `StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` instant fact of 15000000000 at 2026-09-30 in a 10-Q
+    And no us-gaap `StockholdersEquity` fact at 2026-09-30
+    When `edgar.Client.FetchHistorical` derives the quarter ending 2026-09-30
+    Then that period's `stockholders_equity` is 15000000000
+
+  @AC-4 @FR-2 @regression
+  Scenario: StockholdersEquity wins over equity including NCI at the same date
+    Given companyfacts for HSY with a us-gaap `StockholdersEquity` instant fact of 4600000000 and a us-gaap `StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` instant fact of 4650000000, both at 2025-12-31
+    When `edgar.Client.FetchHistorical` derives the annual period ending 2025-12-31
+    Then that period's `stockholders_equity` is 4600000000
+
+  @AC-5 @FR-3 @regression
+  Scenario: A quarter derived from both fallbacks gets a trailing-twelve-month ROE (AVGO shape)
+    Given companyfacts for AVGO with us-gaap `ProfitLoss` facts of 5000000000 for each of the four quarters ending 2025-11-02, 2026-02-01, 2026-05-03 and 2026-08-02
+    And a us-gaap `StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` instant fact of 80000000000 at 2026-08-02
+    And no us-gaap `NetIncomeLoss` or `StockholdersEquity` facts after 2019-11-03
+    When `edgar.Client.FetchHistorical` derives the quarter ending 2026-08-02
+    Then that period's `roe` is 0.25
+
+  @AC-6 @FR-4 @FR-5 @regression
+  Scenario: An IFRS-only filer stays without net income, equity and ROE (BMO shape)
+    Given companyfacts for BMO with only `ifrs-full` facts: `ProfitLoss` of 2000000000 CAD for the quarter 2026-05-01 to 2026-07-31 and `Equity` of 85000000000 CAD at 2026-07-31
+    And no `us-gaap` namespace
+    When `edgar.Client.FetchHistorical` derives the quarter ending 2026-07-31
+    Then that period has no `net_income`, no `stockholders_equity` and a nil `roe`
+
+  @AC-7 @FR-5 @regression
+  Scenario: A quarter with no fact under any accepted tag gets no net income
+    Given companyfacts for AVGO with no us-gaap `NetIncomeLoss` or `ProfitLoss` fact for the quarter 2026-05-04 to 2026-08-02
+    And a us-gaap `ProfitLoss` fact of 4800000000 for the prior quarter 2026-02-02 to 2026-05-03
+    When `edgar.Client.FetchHistorical` derives the quarter ending 2026-08-02
+    Then that period has no `net_income` in `extra_metrics`
+
+  @AC-8 @FR-6
+  Scenario: Periods derived after the fix carry the bumped derivation version
+    Given any companyfacts that derive at least one period
+    When `edgar.Client.FetchHistorical` derives the periods
+    Then every derived period's `DerivationVersion` is 4
