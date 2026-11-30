@@ -14,6 +14,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-10-19-marketdata-claude-md-drift-defect.md` |
+| 2026-11-30 | `draft` → `spec-ready` | /sdd-review | Product spec approved (5 warnings) |
 
 ---
 
@@ -32,4 +33,4 @@ Three marketdata doc/comment drifts: migration 001's `ohlcv.timeframe` comment l
 
 ## Next Action
 
-`/sdd-design fix-marketdata-doc-drift quick` — recommended design depth (quick) from triage; see context.md
+`/sdd-design fix-marketdata-doc-drift quick` — quick design recommended (single service, docs-only, no proto/config/DB gates, no consumer surface; one adversarial round settles where the FR-2 note goes)
