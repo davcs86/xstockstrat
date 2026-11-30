@@ -2948,3 +2948,25 @@ Feature: Platform-wide guarantees
       | analysis.pipeline.lease_seconds      | 0      | 60        |
       | analysis.pipeline.max_attempts       | 0      | 5         |
       | analysis.pipeline.retention_days     | -3     | 7         |
+
+  # ─── Retired-surface and proto contract cleanup (feature 322) ──────────────
+  # Promoted from docs/roadmap/features/322-fix-retired-surface-proto-cleanup/acceptance.feature. Provenance: @feature-322.
+
+  # guards: docs/reports/2026-10-19-trading-mode-axis-retained-defect.md
+  @AC-1 @regression @feature-322
+  Scenario: No service sends or documents the retired trading_mode axis except the recorded trading fallback
+    Given feature 147 retired the trading_mode config axis
+    When the Python, Go and Node config watchers build a WatchConfigRequest
+    Then none of them sets trading_mode or keeps a resolveTradingMode resolver
+    And marketdata has no Paper field derived from TRADING_MODE and no unread marketdata.alpaca.paper key
+    And no service CLAUDE.md lists TRADING_MODE=paper unless it names the consumer that still reads it
+
+  # guards: docs/reports/2026-10-19-proto-contract-hygiene-defect.md
+  @AC-3 @regression @feature-322
+  Scenario: Proto contracts carry no stalled migrations or mislabelled caller identity
+    Given the packages/proto contracts at the fix commit
+    When buf lint runs and the contracts are read
+    Then ComputeIndicatorRequest and BatchGetBarsRequest accept the Timeframe enum with the string field deprecated
+    And SnapshotOfflinePositionsRequest.user_id is marked deprecated as resolved from x-user-id
+    And common.v1.Decimal and common.v1.Error are marked deprecated with a comment naming them unused
+    And buf breaking against main-dev reports no breaking change
