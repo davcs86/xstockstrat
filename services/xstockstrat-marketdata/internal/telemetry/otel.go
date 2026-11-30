@@ -210,8 +210,20 @@ type Histogram struct {
 	b    binding[metric.Float64Histogram]
 }
 
+// DurationBucketsS must be passed to every unit "s" histogram: the SDK default buckets are
+// millisecond-scale (feature 380).
+var DurationBucketsS = []float64{
+	0.0005, 0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5,
+	10, 15, 30, 60, 120, 300, 600, 1200, 1800,
+}
+
+// histograms lists every Histogram the package declares, for the buckets guard test.
+var histograms []*Histogram
+
 func NewHistogram(name string, opts ...metric.Float64HistogramOption) *Histogram {
-	return &Histogram{name: name, opts: opts}
+	h := &Histogram{name: name, opts: opts}
+	histograms = append(histograms, h)
+	return h
 }
 
 func (h *Histogram) Record(ctx context.Context, v float64, attrs ...attribute.KeyValue) {
@@ -377,7 +389,7 @@ const (
 
 var (
 	vendorRequests   = NewCounter("marketdata.vendor.requests")
-	vendorDuration   = NewHistogram("marketdata.vendor.request.duration", metric.WithUnit("s"))
+	vendorDuration   = NewHistogram("marketdata.vendor.request.duration", metric.WithUnit("s"), metric.WithExplicitBucketBoundaries(DurationBucketsS...))
 	streamReconnect  = NewCounter("marketdata.stream.reconnects")
 	backfillSymbols  = NewCounter("marketdata.backfill.symbols")
 	periodsLeftOut   = NewCounter("marketdata.backfill.periods_left_out")
