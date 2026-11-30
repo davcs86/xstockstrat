@@ -9,6 +9,9 @@
 
 ## Problem Statement
 
+Persona: the trader who owns live-enabled strategies and relies on live entry/exit alerts (today the
+single operator on staging).
+
 Observed: the analysis live loop has produced no entry or exit transition for at least 90 days on
 staging (homelab and digitalocean). `analysis_live_loop_triggers_total` has no series; no live alert
 and no `analysis.strategy.triggered` ledger event was emitted. The loop evaluates about 687k
@@ -37,9 +40,27 @@ Proven by the reproduction and by the `local_pg` probe (`asyncpg` returns JSONB 
 
 Feature 369's evaluation job reads strategies through the repository and is not affected.
 
+## Functional Requirements
+
+- **FR-1.** The live loop evaluates each live strategy with its stored components and entry/exit
+  rules, as the other readers of `analysis.strategies` (readiness, opportunities, backtest) do.
+- **FR-2.** The live loop applies the strategy's stored universe and gating fields: the
+  `signal_params.symbols` allowlist, `denied_symbols`, `signal_eligible` and the cooldown fields.
+- **FR-3.** A live strategy whose stored definition cannot be read is never evaluated as an empty
+  definition: the live loop skips that strategy for the cycle with a WARN naming it, and still
+  evaluates the other live strategies.
+
 ## Affected Services
 
 xstockstrat-analysis
+
+## Consumer Surface(s)
+
+- [ ] UI — no change
+- [ ] Agent tool — no change
+- [x] None — internal/platform-only, justified: no RPC, response field or stored shape changes. The
+  observable effect is that the existing live alert path (notify alerts and the
+  `analysis.strategy.triggered` ledger event) starts firing again for live strategies.
 
 ## Fix Scope
 

@@ -18,3 +18,12 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Slug deviation: derived from the title's first three content words ("the" dropped).
 - Recommended design depth: quick → `/sdd-design fix-live-loop-evaluates quick` (rationale: SEV-2; single service; no proto/migration/config; cause proven)
 - Development branch: feature/fix-live-loop-evaluates
+
+## Session 2026-11-30 — sdd-review product-spec
+
+- Run by a worker fork that cannot spawn the `spec-reviewer` / `feature-overlap` subagents: the criteria and the overlap scan were applied inline, so this review is not independent.
+- Round 1 failed criteria 1 (no persona), 2 (no numbered FRs), 8 (scenarios without `@FR` tags, FR coverage) and 11 (no `## Consumer Surface(s)`). Fixed in place: persona, FR-1..FR-3, consumer surface `None` with justification, `@AC-1..@AC-3` each tagged `@FR-n` with concrete values. Re-check: all core criteria pass; trading-domain checks skipped (non-trading).
+- Product spec approved. Status: draft → spec-ready.
+- Warnings: none.
+- Overlap findings: no config key, migration or proto collision. WARN: 381 `pipeline-cutover` (draft) retires `app/engine/live_loop.py`; 382 must merge before 381 (record the merge-order row at design/spec). 330 touches `servicer.py` at `:4827` only.
+- Recommended design depth: quick (SEV-2 bug, one service, no proto/migration/config, root cause proven).

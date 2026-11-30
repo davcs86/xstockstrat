@@ -14,6 +14,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-11-30-analysis-live-loop-empty-strategy-definition-defect.md` |
+| 2026-11-30 | `draft` → `spec-ready` | /sdd-review | Product spec approved after one in-place fix round (persona, FR-1..FR-3, consumer surface, `@FR` tags); 1 overlap warning |
 
 ---
 
@@ -35,4 +36,4 @@ staging for at least 90 days.
 
 ## Next Action
 
-`/sdd-design fix-live-loop-evaluates quick` — recommended design depth (quick) from triage; see context.md
+`/sdd-design fix-live-loop-evaluates quick` — quick design recommended (SEV-2 bug, one service, no proto/migration/config, cause proven)
