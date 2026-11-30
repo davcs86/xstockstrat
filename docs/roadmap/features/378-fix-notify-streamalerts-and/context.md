@@ -31,3 +31,23 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 
 - Standing authorization (operator instruction in Claude Code session session_01NpS3HUK8kHaucYF2BrRoae on 2026-11-30: design gate = 'Auto approve, but it should address all warnings in the impl-spec review loop'): the orchestrator auto-approves the design gate once rounds >= 2, no unresolved Floor (F-*) breach and no blocking objection remain, and every CHANGE to an existing @AC business rule is covered by an operator decision below.
 - Impl-spec review loop: address EVERY warning (not only clearly-correct/cheap ones); anything that genuinely cannot be addressed must be recorded as an Open Thread with the reason.
+
+## Session 2026-11-30 — sdd-design
+
+- Phase 0 Recon: wrote recon.md (services: xstockstrat-notify (provider), xstockstrat-ui (consumer); key reuse patterns: the getAlert header read + ALERT_ID_RE + visibility predicate (`notifyServiceImpl.ts:241,:282-301`), and the eviction stream-error form `call.emit('error', {code, details})` (`:132`)).
+- Phase 1 Grilling: 2 rounds (full, run by /sdd-batch). Adversary verdict in round 2: SOUND. Chosen approach: StreamAlerts and AcknowledgeAlert become header-only (missing x-user-id → code 3; the stream rejects via synchronous `call.emit('error')` before `subscribers.set`); AcknowledgeAlert does ALERT_ID_RE → a single visibility-predicate UPDATE → `(rowCount ?? 0) === 0` → code 5; `matchesSubscriber` fails closed; proto `user_id` fields are annotation-only `[deprecated = true]`; no UI change. Rejected: R-1..R-7 (destroy/end, interceptor, SELECT-then-UPDATE, acknowledged=false guard, pre-emptive deferred emit, strict `rowCount === 0`, third test helper).
+- Decisions: D-1..D-9 in debate.md. Accepted residual: broadcast re-acknowledge is last-writer-wins on acknowledged_by/acknowledged_at (D-4, O-4). BFF `traderBff.ts:100` spread and e2e mock-backend `streamAlerts` are left unchanged (D-5; settles product-spec review warning 3).
+- Constitution rules touched: C-01, C-03, C-11, C-14, C-15, C-16, C-18, F-01, F-04, F-06, F-07, P-02, PLAT-4, NOTIFY-5, NOTIFY-7. Floor breaches: none.
+- Business rules: @AC-1..@AC-6 (feature-378) EXTEND; all cross-feature rules PRESERVE; no CHANGE, so no operator CHANGE decision required.
+- Approval: auto-approved under the operator's standing design-gate authorization (operator instruction in Claude Code session session_01NpS3HUK8kHaucYF2BrRoae on 2026-11-30: 'Auto approve, but it should address all warnings in the impl-spec review loop'): rounds >= 2, no Floor breach, no blocking objection.
+- Carry-forward obligation (non-blocking): the impl-spec must carry O-1..O-9 verbatim (wire-test assertions, capturingPool assertions, Accepted Residual, CLAUDE.md:32-33 + NOTIFY-5/-7 wording, `rowCount ?? 0` + no-rowCount test, TypeError RED signature + emit-dispatching mock, explicit `:952-957` header addition, single extended registerSubscriber helper). The impl-spec review loop must address every warning.
+- Status: spec-ready → design-approved.
+
+### Open Threads (from design.md Open Risks)
+
+- [ ] Synchronous `emit('error')` trailers-only wire status not yet observed on this repo's wire — run the RED raw-http2 reject test before writing the handler and record the observed grpc-status here; deferred emit (R-5 exception) is the fallback. Target: notify service+test step (RED phase).
+- [ ] Visibility/no-change is proven at SQL-shape + rowCount level, not against a live DB (O-3). Target: notify service+test step (note in step).
+- [ ] Broadcast acknowledged_by is last-writer-wins (accepted residual); audit consumers could assume first acknowledger. Target: notify docs step.
+- [ ] Any non-UI caller of StreamAlerts/AcknowledgeAlert without x-user-id now gets code 3; recon found none. Target: notify service+test step (repo-wide grep).
+- [ ] Regenerated TS stubs mark user_id @deprecated; a lint rule could flag `traderBff.ts:100`. Target: proto step (`pnpm lint` + `tsc` in xstockstrat-ui).
+- [ ] A missed streamAlerts test call site fails with a TypeError or 5 s timeout. Target: impl-spec enumerates `notifyServiceImpl.test.ts:330,:730,:753-758,:784,:836,:952-957` and `webhookWorker.test.ts:770`.
