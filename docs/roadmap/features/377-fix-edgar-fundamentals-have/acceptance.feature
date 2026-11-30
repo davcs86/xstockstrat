@@ -55,3 +55,18 @@ Feature: fix-edgar-fundamentals-have (bug fix)
     Given any companyfacts that derive at least one period
     When `edgar.Client.FetchHistorical` derives the periods
     Then every derived period's `DerivationVersion` is 4
+
+  @AC-9 @FR-1 @FR-3 @regression
+  Scenario: The trailing-twelve-month ROE sums quarters taken from both NetIncomeLoss and ProfitLoss
+    Given companyfacts for a synthetic filer with us-gaap `NetIncomeLoss` facts of 1000000000 for the quarters ending 2025-12-31 and 2026-03-31
+    And us-gaap `ProfitLoss` facts of 1000000000 and no us-gaap `NetIncomeLoss` fact for the quarters ending 2026-06-30 and 2026-09-30
+    And a us-gaap `StockholdersEquity` instant fact of 8000000000 at 2026-09-30
+    When `edgar.Client.FetchHistorical` derives the quarter ending 2026-09-30
+    Then that period's `roe` is 0.5
+
+  @AC-10 @FR-2 @regression
+  Scenario: Debt-to-equity uses the equity-including-NCI fallback (CARR shape)
+    Given companyfacts for CARR with a us-gaap `LongTermDebt` instant fact of 30000000000 and a us-gaap `StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` instant fact of 15000000000, both at 2026-09-30 in a 10-Q
+    And no us-gaap `StockholdersEquity` fact at 2026-09-30
+    When `edgar.Client.FetchHistorical` derives the quarter ending 2026-09-30
+    Then that period's debt-to-equity is 2.0
