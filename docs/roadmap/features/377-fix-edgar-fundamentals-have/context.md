@@ -251,3 +251,50 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - [ ] Edit the 348 suite literals at :51/:72/:83 in the same change. The operator decision is now recorded above. Target: the acceptance/business-rule step.
 - [ ] BMO keeps EDGAR rows with no net_income/equity and gets no vendor fill. Out of scope, so no target step.
 - [ ] Impl-spec review loop: address every warning. Record anything that cannot be addressed here, with the reason.
+
+## Session 2026-11-30 — sdd-spec
+
+- Wrote implementation-spec.md with 6 steps. Status: design-approved → implementation-ready. The steps:
+  1. docs: AC-6 rewrite to the D-7/D-14 BMO 6-K CAD shape, and FR-4 reworded to D-1.
+  2. test: `internal/edgar/fallback_tags_test.go` with 14 `_feature377` tests, plus the golden-fixture extension (D-11).
+  3. service: the `edgar_client.go` changes, `DerivationVersion` 4 and `derivationGolden[4]`. **Steps 2–3 are one atomic unit (F-05).**
+  4. docs: the 348 suite literals 3 → 4 (C-16 CHANGE, covered by the operator decision above).
+  5. docs: `fundamentals.md`.
+  6. docs: a version-4 re-derive section in `docs/runbooks/historical-backfill.md` (ADBT/HONA remedy, canary, C-14 surface checks).
+- Key codebase findings:
+  - Edit points in `edgar_client.go`:
+    - the guard at `:441`, ahead of the niFacts append (`:446-450`) and the bucket adds (`:473`, `:479`);
+    - `tagRank` at `:244-250`;
+    - `candSet.add` at `:260-261`;
+    - `niFact` at `:699-703`;
+    - `toNIFact` at `:705`, with a single caller at `:447`;
+    - the TTM picks at `:737`, `:747` and `:763`;
+    - `DerivationVersion` at `:811`.
+  - `niFact` test literals use named fields (`ttm_roe_test.go:93,106`), so adding `rank` compiles.
+  - The tests go through `FetchHistorical`/`DeriveHistorical`/`collectFilings` only, so the RED is a behaviour failure, not a compile failure.
+  - `opQ3` hardcodes label `Q3-2026` (`own_period_test.go:69-80`), so it serves only the 2026-09-30 scenarios (AC-3, AC-9, AC-10). AVGO, JEF, HSY and BMO dates use `synCF`/`deriveSyn` + `periodEnding` (`period_identity_test.go:254,280,59`). Both are recon REUSE helpers. This refines design step 9's helper choice; it is not a change of approach.
+  - The real LYFT/ORCL/CRWD fixtures carry no NCI-equity tag, so the D-9 anchor-identity pin injects a copy of every StockholdersEquity datum (val+1) and compares identity lists.
+  - Pins that pass before the fix are AC-2, AC-4, AC-6, the FY-annual precedence test and the anchor pin. They are proven by Step 3's three mutation checks (insights 2026-11-18).
+- Spec refinements of design (evidence-backed, no approach change):
+  - The `trailingNetIncome` doc (`:720-722`) and the `:744` comment also say "earliest filed". They are reworded with the D-12 comments, because they become false once rank decides first.
+  - Design Open Risk 7 ("PostRepairVerdict FAIL lane-wide until re-run") is narrower in code. `PostRepairVerdict` fails a symbol only on a guard trip, a derive error or a planned delete/insert, never on version alone (`internal/fundaudit/audit.go:226-249`). A v3 row whose identity v4 reproduces is Identical and is re-derived in place (`internal/reconcile/plan.go:84-103`). So only the symbols with new fallback-anchored periods or a moved anchor plan inserts/deletes before the backfill. Step 6 states this as expected output, not failure.
+
+## Decisions
+
+- design.md § Chosen Approach is carried into the spec unchanged. Steps 2–3 land together. The literal-3 fixtures stay (D-5); the call-site grep confirms none reads `edgar.DerivationVersion`.
+- The C-14 surfaces (UI ROE tile, Agent tools) get no code step, per the product spec's "no code change". Step 6's rollout procedure carries their post-deploy checks.
+- At launch, `@AC-1..@AC-10` are promoted with `@feature-377` into the new `services/xstockstrat-marketdata/acceptance/fix-edgar-fundamentals-have.feature` (EXTEND).
+
+## Open Threads
+
+Design threads (session above) and the step that closes each:
+- [ ] v4 golden ≠ v3 → Step 3, instruction 7.
+- [ ] Production magnitudes → Step 6, canary, which records before/after roe and D/E.
+- [ ] Derived-Q4 basis, standalone-Q4 and SingleMetricAnchors → Step 5.
+- [ ] Anchor move → the Step 2 pin, test 14.
+- [ ] Rollout and ADBT/HONA → Step 6.
+- [ ] 348 literals → Step 4.
+- [ ] BMO vendor fill: out of scope, no step.
+
+Still open:
+- [ ] Impl-spec review loop: address every warning, and record here, with the reason, anything that cannot be addressed.
