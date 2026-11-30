@@ -51,3 +51,32 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - [ ] Any non-UI caller of StreamAlerts/AcknowledgeAlert without x-user-id now gets code 3; recon found none. Target: notify service+test step (repo-wide grep).
 - [ ] Regenerated TS stubs mark user_id @deprecated; a lint rule could flag `traderBff.ts:100`. Target: proto step (`pnpm lint` + `tsc` in xstockstrat-ui).
 - [ ] A missed streamAlerts test call site fails with a TypeError or 5 s timeout. Target: impl-spec enumerates `notifyServiceImpl.test.ts:330,:730,:753-758,:784,:836,:952-957` and `webhookWorker.test.ts:770`.
+
+## Session 2026-11-30 — sdd-spec
+
+- Generated implementation-spec.md with 6 steps. Status → implementation-ready.
+  - Steps 1+2 (proto + proto-gen) form one atomic unit.
+  - Steps 3+4 (notify service + test) form one atomic unit: the handler change turns every un-migrated `streamAlerts` fixture into `TypeError: call.emit is not a function`.
+  - Step 5 is the /trader BFF header pin.
+  - Step 6 is docs.
+- Scenario coverage (C-15): `@AC-1`..`@AC-6` are all covered by Step 4. `@AC-1` is also covered by Step 5 (consumer half).
+- Key codebase findings (re-grepped at `e6169817e`):
+  - The recon line refs still hold: `streamAlerts` `notifyServiceImpl.ts:169` (`:174` body filter, `:180` `subscribers.set`), `acknowledgeAlert` `:196-206`, `matchesSubscriber` `:399-402`, `ALERT_ID_RE` `:16`, the getAlert header/regex/predicate `:282-295`, the `rowCount ?? 0` precedent `:349`, and the eviction emit `:132`.
+  - Stream test call sites: `registerSubscriber` `:328-336` (7 callers), `:730`, `:753-763`, `:784`, `stalledCall` `:817-836`, the raw-http2 test `:952-957`/`:963`/`:975`, and `webhookWorker.test.ts:770`.
+  - `capturingPool` (`:524`) returns `rowCount: rows.length`. `makePool` (`:50`) returns no `rowCount`, so it is not used for acknowledge tests.
+  - The tracked stubs for the proto-gen step include `packages/proto/gen/ts/dist/notify/v1/*`.
+  - No migration (last notify migration is `005_email_outbox`), no config key, no new outbound call.
+- Spec-level decisions (refinements within the design; none reverses a D-n or revives an R-n):
+  - **O-9 mechanics.** `registerSubscriber(impl, userId = 'u-sub')` is extended by spreading the existing `metaCall`. The sites that need a custom request, write, on or emit (`:730`, `:753`, `:784`, `stalledCall`) spread `...metaCall(...)` instead of calling `registerSubscriber`, because they cannot call it as is. `webhookWorker.test.ts:770` adds the same `metadata` shape inline (`metaCall` is file-local). There is no third helper (R-7).
+  - **C-14.** A characterization vitest (Step 5, `TDD: N/A`) pins that `traderBff.ts` `streamAlerts` forwards `x-user-id`. No existing UI test did. After this fix the header is the stream's only identity, so this gives the named /trader surface a step without a UI source change (D-5 kept).
+  - **C-16.** The durable suite `services/xstockstrat-notify/acceptance/fix-notify-streamalerts-and.feature` (design §5) is written by `/sdd-execute`'s integration promotion (ALL-DONE 2.5), not by a step, so it is not promoted twice.
+  - **Root PLAT-11** (`docs/context-constitution.md:35`) lists "notify `StreamAlerts/Acknowledge`" as live body-`user_id` readers. That goes stale with this fix, so Step 6 removes it. It was not in design §5's doc list, so the addition is recorded here.
+  - **notify `CLAUDE.md:32`.** The design §5 sentence is used verbatim, and the existing "Per-user read state (`notify.alert_reads`, feature 203):" prefix is kept.
+  - **Accepted residual (O-4/D-4).** Broadcast last-writer-wins on `acknowledged_by` is documented in the NOTIFY-5 row (Step 6).
+  - **Constitution IDs.** design.md's Constitution list cites `F-01`/`F-06`/`F-07` with meanings that do not match `docs/sdd/constitution.md` (there F-01 is the migration rule, F-06 the DB budget, F-07 hardcoded config). The intended rules are F-04 (wire pinned by test), F-05 (green at every commit, which the Lands-with units serve) and C-08/P-06 (red-before-green). The spec cites the latter. No Floor rule is at risk.
+
+### Open Threads
+
+- [ ] Synchronous `emit('error')` trailers-only wire status not yet observed. Step 4 (h) records it. Fallback: Step 3 (a)5 deferred emit.
+- [ ] O-3: acknowledge visibility/no-change is proven at SQL-shape + rowCount level only (no live-DB harness in notify; accepted under C-18).
+- [ ] If `next lint` flags the deprecated `userId` at `traderBff.ts:100` after regen (Step 2), stop and get operator sign-off before removing it (D-5 reversal).
