@@ -2,9 +2,9 @@
 xstockstrat-agent — MCP server entry point.
 
 Transport is selected via MCP_TRANSPORT env var:
-  stdio  (default) -- launched directly by a local MCP client
-  http             -- Streamable HTTP for remote MCP connections on MCP_HTTP_PORT (default 9000)
+  http   (default) -- Streamable HTTP for remote MCP connections on MCP_HTTP_PORT (default 9000)
                       plus the internal tool-catalog gRPC server on GRPC_PORT (default 50061)
+  stdio            -- launched directly by a local MCP client; must be set explicitly
 
 `MCP_TRANSPORT=sse` is a deprecated alias for `http`: it starts the same server and logs a
 warning. The legacy HTTP+SSE transport it used to name (GET /sse + POST /messages) was removed
@@ -53,7 +53,7 @@ REMOVED_TRANSPORT_PATHS = ("/sse", "/messages")
 
 def resolve_transport() -> str:
     """Canonical MCP_TRANSPORT. `sse` is a deprecated alias for `http` (feature 079)."""
-    raw = os.environ.get("MCP_TRANSPORT", "stdio")
+    raw = os.environ.get("MCP_TRANSPORT", "http")
     if raw == "sse":
         log.warning(
             "MCP_TRANSPORT=sse is deprecated and now selects the Streamable HTTP "
@@ -61,9 +61,7 @@ def resolve_transport() -> str:
         )
         return "http"
     if raw not in ("stdio", "http"):
-        # The agent has no HTTP healthcheck (only a TCP probe on 9000), so an unrecognized value
-        # would serve nothing with no diagnostic — hence this warning before the stdio fall-through.
-        log.warning("MCP_TRANSPORT=%r is not recognized; falling back to stdio", raw)
+        raise RuntimeError(f"MCP_TRANSPORT={raw!r} is not recognized; expected 'http' or 'stdio'")
     return raw
 
 

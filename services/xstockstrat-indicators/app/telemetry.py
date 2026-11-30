@@ -15,6 +15,11 @@ log = logging.getLogger(__name__)
 
 # Matches scripts/testdata/rpc-status-vectors.json bucket bounds (shared by all runtimes).
 RPC_DURATION_BUCKETS_MS = [0, 5, 10, 25, 50, 75, 100, 250, 500, 750, 1000, 2500, 5000, 7500, 10000]
+# Every unit="s" histogram passes this: the SDK default buckets are ms-scale (feature 380).
+DURATION_BUCKETS_S = [
+    0.0005, 0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5,
+    10, 15, 30, 60, 120, 300, 600, 1200, 1800,
+]  # fmt: skip
 
 
 def _enabled() -> bool:
@@ -400,10 +405,16 @@ _SANDBOX_EXECUTIONS = Counter(
     "indicators.sandbox.executions", description="Sandbox formula runs by exit reason"
 )
 _SANDBOX_DURATION = Histogram(
-    "indicators.sandbox.duration", unit="s", description="Sandbox formula run duration"
+    "indicators.sandbox.duration",
+    unit="s",
+    description="Sandbox formula run duration",
+    buckets=DURATION_BUCKETS_S,
 )
 _SANDBOX_QUEUE_WAIT = Histogram(
-    "indicators.sandbox.queue_wait", unit="s", description="Wait for a sandbox concurrency slot"
+    "indicators.sandbox.queue_wait",
+    unit="s",
+    description="Wait for a sandbox concurrency slot",
+    buckets=DURATION_BUCKETS_S,
 )
 _TEMPLATE_INSTANTIATE = Counter(
     "template.instantiate", description="InstantiateTemplate calls by outcome"

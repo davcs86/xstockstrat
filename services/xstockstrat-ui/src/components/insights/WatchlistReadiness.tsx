@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { X, TriangleAlert } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -30,6 +30,7 @@ import {
   WATCHLIST_READINESS_PAGE_SIZE,
   type WatchlistReadinessRow,
 } from '@/hooks/useWatchlistReadiness';
+import { useQueueMembership } from '@/hooks/useOpportunities';
 
 type Readiness = NonNullable<WatchlistReadinessRow['readiness']>;
 export type Binding = {
@@ -188,7 +189,6 @@ function comparePairs(a: Binding, b: Binding): number {
 export function WatchlistReadiness({
   watchlistId,
   bindings,
-  inQueue,
   strategies,
   onRemoveSymbol,
   onRebindSymbol,
@@ -198,7 +198,6 @@ export function WatchlistReadiness({
 }: {
   watchlistId: string;
   bindings: Binding[];
-  inQueue?: Set<string>;
   strategies: StrategyDef[];
   onRemoveSymbol: (symbol: string) => void;
   onRebindSymbol: (symbol: string, strategyId: string) => void;
@@ -257,6 +256,8 @@ export function WatchlistReadiness({
     readable.map((b) => ({ symbol: b.symbol, strategyId: b.strategyId })),
     afterCursor.length > pageBound.length,
   );
+  const { data: membership } = useQueueMembership(bound.length > 0);
+  const inQueue = useMemo(() => new Set(membership), [membership]);
   const byPair = readinessRowMap(data?.rows);
   const nextToken = data?.page?.nextPageToken ?? '';
 
@@ -326,7 +327,7 @@ export function WatchlistReadiness({
             const rr = byPair.get(readinessRowKey(binding.symbol, binding.strategyId));
             const state = rr?.state ?? ReadinessState.PENDING;
             const r = rr?.readiness;
-            const queued = inQueue?.has(binding.symbol.toUpperCase()) ?? false;
+            const queued = inQueue.has(binding.symbol.toUpperCase());
             const cueState = r ? readinessState(r) : 'nodata';
             const flagged = Boolean(binding.delisted);
             const firing = !flagged && state === ReadinessState.RESOLVED && r ? isFiring(r) : false;

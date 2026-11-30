@@ -6,7 +6,7 @@ Services: `xstockstrat-ledger`, `xstockstrat-identity`, `xstockstrat-notify`,
 ## Layout
 
 Node's built-in `node:test` (`describe`/`it`), no Jest or Vitest. Tests live in
-`src/__tests__/<name>.test.ts`. Coverage via `c8 --lines 40` — declared, not enforced: no script passes `--check-coverage` (see § Commands).
+`src/__tests__/<name>.test.ts`. Coverage via `c8 --check-coverage --lines 40` in `test:coverage` — enforced locally and in CI (see § Commands).
 
 ## One runner — compile first
 
@@ -44,11 +44,9 @@ go red. An exit code of 0 is not evidence.
 
 ```bash
 pnpm --filter xstockstrat-<svc> run test
-pnpm --filter xstockstrat-<svc> run test:coverage   # c8 --reporter=text --lines 40 …
-pnpm --filter xstockstrat-<svc> exec c8 check-coverage --lines 40   # right after test:coverage — the only enforcing check
+pnpm --filter xstockstrat-<svc> run test:coverage   # c8 --reporter=text --check-coverage --lines 40 … (fails below 40% lines)
+pnpm --filter xstockstrat-<svc> exec c8 check-coverage --lines 40   # optional re-check right after test:coverage (reads coverage/tmp)
 pnpm --filter xstockstrat-<svc> run lint
 ```
 
-40% lines is declared for all four but not enforced by CI; check it with the `check-coverage` line above.
-Follow-up: `docs/reports/2026-10-28-node-leaf-c8-check-coverage-unenforced-defect.md`. `docs/patterns/ci-overview.md`
-is the reference.
+40% lines is enforced for all four by `test:coverage` (`--check-coverage`), locally and in the `node-test` job. `docs/patterns/ci-overview.md` is the reference.

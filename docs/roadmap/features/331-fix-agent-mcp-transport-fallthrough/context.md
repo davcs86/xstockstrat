@@ -236,3 +236,117 @@ Operator's answer (option selected): "Confirm reword (Recommended)".
 Option text as offered: "AC-1's Given becomes "the agent process starts"; recorded verbatim in 331's context.md and the confirmation is cleared. 331 is the smallest feature (3 steps)."
 
 Effect: `acceptance.feature` @AC-1 Given changed from "the agent container starts with MCP_TRANSPORT="htp"" to "the agent process starts with MCP_TRANSPORT="htp"" (O-2 closed; the proof is process-level, supervisord keeps the container alive). Only the Given text changed; the @AC-1 ID, When and Then are unchanged (C-15).
+
+## Session 2026-11-30 — sdd-execute sequential (sdd-batch-execute)
+
+- Up-front confirmation: the operator approved the plan with this record (binding, verbatim):
+
+  ```json
+  {"mainDev":"c1d66ca3bcfa641dd974adb257dd0406af21306b","dev":"a9d246b5e082eefdeb81b74c610f5f03d08a546c","specHash":"73d20bd7ac9bf6e969043b03a3d9b74f1eedc4a3","directive":"Honour the 2026-11-10 operator decision in context.md: unset MCP_TRANSPORT -> Streamable HTTP :9000, explicit stdio -> stdio, any other value -> exit non-zero; DO health_check out of scope.","pending":[1,2,3],"mismatches":[{"n":1,"detail":"All Files paths exist (services/xstockstrat-agent/tests/test_transport_config.py). Test-file anchors still hold (:22-26 imports, :29-47 TestMainDispatch, :34 parametrize incl. ('banana','stdio'), :64-69 test_unset_defaults_to_stdio with delenv at :66, :71-78 fallthrough test with AC-4 comment at :74-75, :92-95 test_neither_set_defaults_to_9000). conftest :98-116/:126/:128/:132-134, test_telemetry.py:127/:392/:394-396 and insights.md:353-361 also hold. DRIFT: (a) app/main.py:286 asyncio.run dispatch is now :333, and `if __name__ == \"__main__\": main()` is now :336-337 (was :289-290). (b) The app/main.py:64 warning is now :66 (:44 basicConfig still holds). (c) The ledger citation fails.md:4236-4239 now points at an unrelated entry (fix-portfolio-signal-expiry-backfill); the 331 R-6 entry is now at fails.md:4267-4268. (d) Peer 360 has landed: test_transport_config.py now has class TestResolveGrpcPort at :105 (3 tests), so the file has 18 tests today. The step's expected counts are stale: RED should be 6 failed / 15 passed (not 12 passed), and the post-change file count 21 (not 18). Re-measure the suite total (825/828 baseline is pre-360)."},{"n":2,"detail":"Files path services/xstockstrat-agent/app/main.py exists. Content matches, but every main.py line anchor has shifted by +2 in resolve_transport and by about +47 in main(): resolve_transport is :54-67 (spec :52-65); raw default is :56 (spec :54); sse branch :57-62 (spec :55-60); `if raw not in` :63 (spec :61); comment :64-65 (spec :62-63); warning :66 (spec :64); return raw :67 (spec :65); main() :328-333 (spec :281-286); init_telemetry() :332 (spec :285); dispatch :333 (spec :286). The docstring stdio-default line is still :5, with http at :6-7 (peer 360's GRPC_PORT line is already at :7). The app/mtls.py raise spans :25-27, text unchanged. The resolve_transport call sites are main.py:333 (not :286) and tests :54,60,68,76 (unchanged); there are no other importers. Deploy anchors: docker-compose.yml MCP_TRANSPORT is :576 (spec :573) and deploy/homelab/compose.yml is :347 (spec :320); .do/app.yaml:384, .do/app.dev.yaml:386 and claude_mcp_config.json:11 hold. ci.yml python-lint is now :408-446 (agent in the matrix at :426, ruff check :443, ruff format :446), not :405-423. Peer re-run trigger is not tripped: only app/auth.py:13 has a top-level gen import."},{"n":3,"detail":"All three Files paths exist (docs/runbooks/mcp-tools.md, services/xstockstrat-agent/CLAUDE.md, services/xstockstrat-agent/docs/context-constitution-findings.md), as does the report docs/reports/2026-10-19-agent-mcp-transport-stdio-fallthrough-defect.md(+.status). These hold: mcp-tools.md :4, :18-21 (:20 '(default)' on stdio) and :23-29; CLAUDE.md :4 parenthetical and :11; findings :29 (resolved-row form), :30 (open row), :77, :79-84, :82 and :83 (feature-273 suffix form); context-constitution.md has no MCP_TRANSPORT. DRIFT: (a) CLAUDE.md:143 is now the extract.max_bytes config row; the `MCP_TRANSPORT=http` line it cites is now :164 (still needs no change). (b) test_tools_endpoint.py:150-151 no longer holds the tool-count statements; they are now at :165-167 ('registers forty-five tools' / 'forty-five tools'). (c) The ci.yml markdown-lint job is now :1250-1264 (spec :1118-1132)."}]}
+  ```
+
+- Merged `origin/main-dev@c1d66ca3` into the feature branch (`e7121ab2`; `docs/roadmap/ledger/fails.md` resolved by union; `ledger-guard` clean).
+- Re-spec commits (`git log --first-parent origin/main-dev..HEAD`):
+  - `e0f14688e` respec(fix-agent-mcp-transport-fallthrough): align steps 1,2,3 with current codebase
+- Re-spec deviation from the record, measured: the record's mismatch 1(d) said `tests/test_transport_config.py` has 18 tests today. `--collect-only` collects 15 (the 12 tests from before 360 plus its 3 `TestResolveGrpcPort` tests). So Step 1's RED stays 6 failed / 12 passed with 18 tests after, not 6 / 15 and 21. The suite baseline is 1043 passed (90.04% coverage), so the totals become 1046 (1045 if the subprocess test is dropped). The R-6 ledger entry is at `fails.md:4266-4269`.
+- Tooling (steps 1,2,3): python 3.13 ✓ · uv ✓ · ruff/pytest ✓ (uv sync) · docs step needs nothing.
+- Lifecycle: `implementation-ready` → `in-progress`.
+
+```sdd-batch-setup
+{"mainDev":"c1d66ca3bcfa641dd974adb257dd0406af21306b","date":"2026-11-30"}
+```
+
+### Step 1 — test: transport regression tests (red first) [done]
+- Atomic unit Steps 1+2, landed as one commit. `TestMainDispatch` now shares one class-local `recorded` fixture, and the `("banana", "stdio")` row is gone. Added: the AC-2 test (unset → http dispatch); the AC-1 dispatch test over `["htp", ""]` (`RuntimeError` with the full message, and `recorded == []`); the AC-1 `python -m app.main` subprocess test. `TestResolveTransport` now expects unset → `"http"` and `htp` → raise. The file collects 18 tests.
+- TDD (AC-1, AC-2), red: `uv run pytest tests/test_transport_config.py -q` → `6 failed, 12 passed`. The six failures:
+  - unset dispatch: `assert ['stdio'] == ['http']`
+  - AC-1 dispatch, `htp` and `""`: `DID NOT RAISE <class 'RuntimeError'>`
+  - resolve unset: `assert 'stdio' == 'http'`
+  - resolve `htp`: `DID NOT RAISE`
+  - subprocess: `returncode != 0` already held, because the child exited on `ModuleNotFoundError: No module named 'gen'`. The failing assertion was `"expected 'http' or 'stdio'" in proc.stderr`; stderr held `MCP_TRANSPORT='htp' is not recognized; falling back to stdio`. This is the exit path the spec measured, not the 20s timeout.
+- Green: all 18 pass once Step 2 is applied.
+- O-5: the subprocess test ran green within seconds. It was not dropped, so no P-03 deviation applies.
+- Files modified: `services/xstockstrat-agent/tests/test_transport_config.py`
+- Deviations: none
+
+### Step 2 — service: `resolve_transport()` fails closed [done]
+- Atomic unit Steps 1+2. `resolve_transport()` now defaults to `"http"`. Any other value except the `sse` alias raises `RuntimeError(f"MCP_TRANSPORT={raw!r} is not recognized; expected 'http' or 'stdio'")`. The old comment and the fall-through warning are removed. The module docstring marks `http` as the default and says `stdio` must be set explicitly; peer 360's `GRPC_PORT` line is kept. `main()` is untouched.
+- Green, from the union Verification (the same command for both members): `uv sync --frozen --extra dev && uv run pytest --cov=app --cov-fail-under=40 && ruff check . && ruff format --check .`. Output: `1046 passed in 119.67s`, `Required test coverage of 40% reached. Total coverage: 90.04%`, `All checks passed!`, `90 files already formatted`, `exit=0`. `tests/test_transport_config.py` ran 18 tests with none skipped. The config-key wiring gate does not apply: no config key is touched.
+- Files modified: `services/xstockstrat-agent/app/main.py`
+- Deviations: none
+
+### Step 3 — docs: state the http default and the fail-closed behavior [done]
+- `mcp-tools.md` Transport Modes table: `stdio` must now be set explicitly (the shipped `claude_mcp_config.json` sets it), and `http` is the default when `MCP_TRANSPORT` is unset. A new paragraph under the table covers the fail-closed startup, the supervisord restart loop with nothing on :9000 (no DO `health_check` yet), and the bare `python -m app.main` http/`MTLS_*` caveat. The `sse` alias note is untouched. In the agent `CLAUDE.md:4`, the `(MCP_TRANSPORT stdio default)` parenthetical is removed and the constitution-pointer markers are kept. In the findings file, the `:30` row is struck and marked RESOLVED (feature 331), and the `:82` report row gains ` — **triaged; fixed in code (feature 331)**` inside its Title cell. The row still has two cells, and the report sidecar was not edited.
+- TDD: N/A (docs).
+- Verification: `uv run pytest -q --cov=app --cov-fail-under=40` → `1046 passed in 118.21s`, `Required test coverage of 40% reached. Total coverage: 90.04%`, `exit=0` (run 3).
+  - Run 1 exited 4 (`unrecognized arguments: --cov=app`). The worktree's fresh `.venv` lacked the dev extras, so this was a tooling gap, not a doc failure. `uv sync --frozen --extra dev` fixed it.
+  - The read-back plus `markdownlint-cli2` on the agent `CLAUDE.md` gave `Summary: 0 issues in 0 files`, `exit=0` (run 4).
+- Final config-wiring gate (`node scripts/check-config-wiring.mjs --final`): `exit=0`. It printed only two pre-existing `REPORTED:` lines, for analysis `fundsignal_loop.py` and trading `trading.go`, which are unrelated to 331. 331 touches no config key.
+- Files modified: `docs/runbooks/mcp-tools.md`, `services/xstockstrat-agent/CLAUDE.md`, `services/xstockstrat-agent/docs/context-constitution-findings.md`
+- Deviations: in the findings row, the Impact cell was also set to `Resolved` to match the `:29` form (see the Deviation Log).
+- Lifecycle: `in-progress` → `code-completed`. No ledger insight recorded, because nothing here generalizes.
+- Open: the post-merge dev smoke test (the agent serves :9000 with `MCP_TRANSPORT=http`; watch for a supervisord restart loop). The DO `health_check` follow-up stays out of scope (D-5).
+
+## Session 2026-11-30 — sdd-batch-execute promotion plan (awaiting operator confirm)
+
+```sdd-batch-promotion-plan
+## Promotion plan - fix-agent-mcp-transport-fallthrough (feature 331)
+
+### Verdicts
+| @AC | target suite (path) | CREATE/APPEND | verdict | note |
+|---|---|---|---|---|
+| AC-1 | services/xstockstrat-agent/acceptance/fix-agent-mcp-transport-fallthrough.feature | CREATE | NEW | Unrecognized MCP_TRANSPORT fails startup. Subject is the agent process, so single-service. |
+| AC-2 | same | CREATE | NEW | Unset MCP_TRANSPORT starts Streamable HTTP on 9000. |
+| AC-3 | same | CREATE | NEW | Scenario Outline. Explicit http/stdio still select their transport. |
+
+### Ready-to-write blocks
+--- /home/user/xstockstrat/services/xstockstrat-agent/acceptance/fix-agent-mcp-transport-fallthrough.feature (CREATE) ---
+# Promoted from docs/roadmap/features/331-fix-agent-mcp-transport-fallthrough/acceptance.feature
+# (Constitution C-16). Source-feature provenance is carried on every scenario's `@feature-331` tag.
+# Durable business rules xstockstrat-agent already guarantees - a rule enters only by promotion
+# from a reviewed feature acceptance.feature, never by hand-authoring.
+
+Feature: xstockstrat-agent - MCP transport selection never silently falls through to stdio
+  Regression guard for defect report: agent silently starts stdio transport when MCP_TRANSPORT is
+  unset or mistyped.
+
+  # guards: docs/reports/2026-10-19-agent-mcp-transport-stdio-fallthrough-defect.md
+  @AC-1 @regression @feature-331
+  Scenario: an unrecognized MCP_TRANSPORT fails the agent at startup
+    Given the agent process starts with MCP_TRANSPORT="htp"
+    When the agent resolves its transport
+    Then the process exits non-zero with an error naming the value "htp"
+    And it does not start the stdio transport
+
+  # guards: docs/reports/2026-10-19-agent-mcp-transport-stdio-fallthrough-defect.md
+  @AC-2 @regression @feature-331
+  Scenario: an unset MCP_TRANSPORT starts the Streamable HTTP transport
+    Given the agent container starts with MCP_TRANSPORT unset
+    When the agent resolves its transport
+    Then it runs the Streamable HTTP transport on port 9000
+    And it does not start the stdio transport
+
+  # guards: docs/reports/2026-10-19-agent-mcp-transport-stdio-fallthrough-defect.md
+  @AC-3 @regression @feature-331
+  Scenario Outline: an explicit recognized MCP_TRANSPORT still selects its transport
+    Given the agent starts with MCP_TRANSPORT="<value>"
+    When the agent resolves its transport
+    Then it runs the <transport> transport
+
+    Examples:
+      | value | transport            |
+      | http  | Streamable HTTP :9000 |
+      | stdio | stdio                |
+
+### Notes / ambiguities / conflicts
+- Dedup: grepped (case-insensitive "transport", "fall-through", "feature-331") across services/xstockstrat-agent/acceptance/*.feature (48 suites): no matches. In docs/sdd/business-rules/platform.feature the only "transport" hit is line 216, the inter-service mTLS guarantee, which is unrelated. No DUP, OVERLAP or CONFLICT.
+- Routing: all three scenarios assert on the agent process's transport selection, so the agent suite owns them. Nothing is cross-cutting, and platform.feature is not touched.
+- The source acceptance.feature has no @FR-n tags (only @AC-n @regression). I did not invent @FR tags, since the rules forbid inventing content. The orchestrator may add them if feature.md or product-spec.md defines FRs. Tags are written as "@AC-n @regression @feature-331".
+- I read the local working-tree copy of acceptance.feature, not origin/feature/fix-agent-mcp-transport-fallthrough. The orchestrator should confirm the two are identical before writing.
+- The scenario text is verbatim, including the unaligned Examples table. I added a feature-level title line, and I kept the source's two-line description. The title line is the only addition.
+- services/xstockstrat-agent/CLAUDE.md says `sse` is still accepted as a deprecated MCP_TRANSPORT alias. No source scenario covers it, so none is promoted. Under AC-1, "htp" is rejected, and `sse` is not claimed either way.
+- The acceptance/ directory already exists, so nothing needs creating lazily. Only the new file is CREATEd.
+
+### Coverage check
+- Source scenarios: 3 (AC-1, AC-2, AC-3; AC-3 is a Scenario Outline with 2 example rows). Planned: 3 NEW, 0 DUP, 0 OVERLAP, 0 CONFLICT. None were skipped, and every @AC-* is accounted for.
+```
