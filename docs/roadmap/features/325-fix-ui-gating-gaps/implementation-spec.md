@@ -314,7 +314,7 @@ grep -n "requireAdminScope" src/lib/configUiBff.ts                            # 
 
 ### Step 3 — test: Watchlist queue-membership drain (AC-2 e2e) and its queue fixture
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/e2e/insights/watchlist-queue-membership.spec.ts` — create
@@ -411,7 +411,7 @@ check for the fake-clock cases runs in Step 4's Verification, where they are gre
 
 ### Step 4 — service: Derive watchlist in-queue from a bounded queue-membership drain
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/hooks/useOpportunities.ts` — modify
@@ -595,3 +595,16 @@ _Populated by /sdd-execute as implementation proceeds._
 - **Disposition**: CI-equivalent fallback. RED: cases 1a and 1b failed on assertions, with no
   retry recovering them; 1c and 1d passed, as the spec expects for characterization cases. GREEN:
   all 4 cases and all 81 `e2e/config-ui` tests passed on the first attempt, with no retry.
+
+### Steps 3+4 — e2e harness run in CI mode (2026-11-30)
+
+- **Spec said**: run the Step 3 and Step 4 Verification blocks as written, which locally start
+  Playwright's `pnpm dev` web server.
+- **Actual**: the same fallback as Steps 1+2. Every counted run used `CI=1` (the `frontend-e2e`
+  job's mode: a `pnpm build && pnpm start` bundle, 30 s/15 s timeouts, `retries: 1`) with
+  `/opt/node24/bin` first on `PATH`. Each block ran unchanged as its own run, so no `cd ../..` was
+  needed between them.
+- **Disposition**: CI-equivalent fallback. RED: all 3 new cases failed on the `in-queue` badge
+  assertion, with no retry recovering them. GREEN: the 3 cases passed on the first attempt; the
+  Step 4 sibling run passed 149 cases and the `--repeat-each=10` run passed 30 cases, with no
+  retry or flaky line in either log.

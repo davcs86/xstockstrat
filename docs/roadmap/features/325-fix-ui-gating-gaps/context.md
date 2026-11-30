@@ -1088,3 +1088,37 @@ Setup run for `/sdd-execute fix-ui-gating-gaps sequential`, launched by `/sdd-ba
 - Deviations: the same CI-equivalent fallback as Step 1.
 - Not done: `status.md` and the feature.md history row were already set to `in-progress` by the setup run, so this commit does not touch them.
 - Still open, and out of scope here: the per-user "self-service" text at `NamespaceEditor.tsx` now sits beside the read-only notice for a non-admin. Target: `/sdd-qa defect`.
+
+## Session 2026-11-30 — sdd-execute sequential, Steps 3+4 (atomic unit)
+
+### Step 3 — test: Watchlist queue-membership drain (AC-2 e2e) and its queue fixture [done]
+- Part of the Steps 3+4 unit. Added `membershipQueueRows(count, placed)` to `e2e/fixtures/opportunities.ts`, with its INVENTORY.md row after `LYFT_SOURCE_LABEL_OPPORTUNITIES`.
+- Added the 3-case spec, which uses a per-test ListOpportunities route that pages by `pageSize` and an integer-offset token:
+  - Case A `@AC-2`: RANKX is at index 60 of 70 rows. The badge shows, 1 `pageSize` 1000 request, then a second after `fastForward(15_000)`.
+  - Case B: TAILA at 2,400 is badged and TAILB at 3,200 is not, after exactly 3 requests with tokens `''`, `1000`, `2000`.
+  - Case C: after a `computing: true` refetch the badge and the row stay.
+- Target symbols RANKX/TAILA/TAILB are in no fixture or sentinel.
+- TDD: AC-2 red: `getByTestId('readiness-row-RANKX').getByTestId('in-queue')` not found, and the same for Cases B and C. No retry recovered them (`.sdd-logs/v-1.log`, `CI=1`). Green: 3 passed on the first attempt (`.sdd-logs/v-2.log`).
+- Files modified: `services/xstockstrat-ui/e2e/insights/watchlist-queue-membership.spec.ts`, `services/xstockstrat-ui/e2e/fixtures/opportunities.ts`, `services/xstockstrat-ui/e2e/fixtures/INVENTORY.md`
+- Deviations: CI-equivalent fallback (`CI=1`, Node 24 on PATH), as for Steps 1+2. See the Deviation Log.
+
+### Step 4 — service: Derive watchlist in-queue from a bounded queue-membership drain [done]
+- Part of the Steps 3+4 unit. `useOpportunities.ts` exports `QUEUE_DEFAULT_FILTERS` (`as const`), and `useOpportunities` takes its defaults from it, so the query key is unchanged.
+- Added `useQueueMembership(enabled)` on `['opportunities','membership']`:
+  - it sends `pageSize` 1000 (`MEMBERSHIP_PAGE_SIZE`) and follows the token up to `MAX_MEMBERSHIP_PAGES` = 3;
+  - it throws on `computing`/`computeFailed` and returns a sorted, unique, upper-cased `string[]`;
+  - it sets `retry: false` and a 15 s `refetchInterval`.
+- `WatchlistReadiness` calls the hook with `bound.length > 0` above the early return and memoizes a Set from it. Its `inQueue` prop is gone.
+- `WatchlistDetail` no longer has the `useOpportunities` import or call, the Set, the prop, or the orphaned docstring sentence.
+- TDD: green is the Step 3 cases. The union Verification also passed (`.sdd-logs/v-3.log`, exit=0):
+  - lint (pre-existing warnings only) and `tsc`;
+  - vitest: 1147 passed, statements 84.7%;
+  - the sibling e2e set: 150 passed, including setup;
+  - `--repeat-each=10`: 31 passed, including setup, with no retry;
+  - the `WatchlistDetail` grep: no output;
+  - `setQueryData`: only `useWatchlists.ts:140,180`.
+- The `QUEUE_DEFAULT_FILTERS` hoist is red N/A (no behavior change). Its characterization is `e2e/insights/opportunities.spec.ts`, which passed in that run.
+- Config-key wiring gate: N/A, because no config key is touched.
+- Files modified: `services/xstockstrat-ui/src/hooks/useOpportunities.ts`, `services/xstockstrat-ui/src/components/insights/WatchlistReadiness.tsx`, `services/xstockstrat-ui/src/components/insights/WatchlistDetail.tsx`
+- Deviations: the same CI-equivalent fallback as Step 3.
+- Not done: `status.md` and the feature.md history are already `in-progress`, so this commit does not touch them.
