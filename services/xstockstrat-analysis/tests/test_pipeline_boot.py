@@ -56,6 +56,7 @@ def test_the_job_graph_is_disjoint_from_the_durable_scheduler():
         APP / "engine" / "job_graph.py",
         APP / "repositories" / "pipeline_jobs.py",
         APP / "engine" / "data_stage_ensure.py",
+        APP / "engine" / "evaluation_ensure.py",
         *sorted((APP / "jobs").rglob("*.py")),
     ]
     for path in files:
@@ -80,8 +81,12 @@ def test_build_registry_registers_the_stage_kinds_only_with_all_three_stubs():
         assert build_registry(settings, **partial).kinds() == (PRUNE_KIND,)
 
 
-def test_serve_shares_one_job_repository_and_passes_the_data_stage_ensure():
+def test_serve_shares_one_job_repository_and_passes_both_ensures():
     source = inspect.getsource(app_main.serve)
     assert source.count("PipelineJobsRepository(") == 1
-    assert "ensures=(data_stage_ensure.tick,)" in source
     assert "DataStageRuns(db_pool)" in source
+    flat = "".join(source.split())
+    assert "EvaluationEnsure(pipeline_repo,EvaluationRuns(db_pool,pipeline_repo)" in flat
+    assert "data_stage_ensure.tick" in source and "evaluation_ensure.tick" in source
+    assert "ensures=ensures" in source
+    assert "indicators=servicer._indicators" in source and "cfg=cfg_watcher" in source

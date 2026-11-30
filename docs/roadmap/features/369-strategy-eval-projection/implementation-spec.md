@@ -2718,7 +2718,7 @@ grep -c "_read_source()" app/handlers/servicer.py   # 2 call sites (the definiti
 
 ### Step 37 — test: boot wiring, the end-to-end run and the unchanged live path
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_end_to_end.py` — create
@@ -2796,7 +2796,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --final && python3 scripts/chec
 
 ### Step 38 — service: registry and startup wiring
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/__init__.py` — modify
