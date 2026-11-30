@@ -801,3 +801,23 @@ Operator's answer (option selected): "Keep as written (Recommended)".
 Option text as offered: "Step 9 marks the report resolved with the commit ref. If the archiver prunes it first, the step becomes a recorded no-op deviation. Recorded verbatim."
 
 Effect: Step 9 unchanged; the Step 9 confirmation is cleared. If the report is already pruned at Step 9, record a no-op deviation in the Deviation Log.
+
+## Session 2026-11-30 — sdd-execute sequential (sdd-batch-execute)
+
+Up-front confirmation: the operator approved the plan with this record (binding, verbatim; the full
+text, including every mismatch detail, is the `Approved-record:` line of commit `4f88410fc`):
+`{"mainDev":"3a6695f0cf5083fed9b1ab936d8d5ede9c773179","dev":"34950ff2070551e2904f545a99262153658361d8","specHash":"1d9f1f3c9a404c2a8b3f06b15fd81fbae6f1f6bf","directive":"conditional","pending":[1,2,3,4,5,6,7,8,9],"mismatches":[…9 entries, see 4f88410fc…]}`
+
+- Merge: `origin/main-dev@3a6695f0` merged into the branch at `463bacabb` (resolver: no conflicts; ledger-guard clean).
+- Re-spec (conditional): steps 1,2,3,5,6,7,8,9 re-anchored to the `3a6695f0` tree; step 4 had no mismatch and is unchanged.
+- respec(fix-ci-enforcement-gaps) commits on the branch (`git log --first-parent origin/main-dev..HEAD`):
+  - `4f88410fc` respec(fix-ci-enforcement-gaps): align steps 1,2,3,4,5,6,7,8,9 with current codebase
+- Tooling (detection only): node v22.23.5 (CI pins 24; no Node 24 on this host) · pnpm 9.15.9 ✓ · python 3.13.18 ✓ · uv 0.11.32 ✓ · ruff via `uv sync --project scripts` (per step) · PostgreSQL 16 `initdb` ✓ · pre-commit hook wired (hook=0).
+
+### Decisions
+
+- **Step 3 guard placement** (operator decision 2026-11-30, AskUserQuestion, session_01NpS3HSgoRnq9uq8U2ArdZT, binding): the `coverage flag guard` step goes AFTER the new `typecheck (xstockstrat-ui)` step, i.e. immediately before `test with coverage`. Step 3's Verification now asserts that exact position.
+
+```sdd-batch-setup
+{"mainDev":"3a6695f0cf5083fed9b1ab936d8d5ede9c773179","date":"2026-11-30"}
+```
