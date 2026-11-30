@@ -41,6 +41,7 @@ re-run /sdd-spec if the registry changes.)_
 | `xstockstrat-analysis` service owner | Backtest reproducibility, strategy scoring determinism, no look-ahead bias |
 | `xstockstrat-config` service owner | Config key naming (`<service>.<category>.<key>`), environment (`production`/`staging`) / global-per-user scoping, secret encryption + redaction, WatchConfig stream stability |
 | `xstockstrat-ui` service owner | Trading UI correctness, analytics display accuracy, config mutation safety, Connect-RPC call safety, environment scope correctness, no secret values rendered in UI, no direct DB access (except audit log) |
+| `xstockstrat-notify` service owner | Stream delivery guarantees, backpressure handling, alert deduplication |
 | `xstockstrat-agent` service owner | MCP tool contract stability (name, parameters, return shape) and `docs/runbooks/mcp-tools.md` parity |
 | DBA | Migration NNN numbering, up+down pair present, index correctness, run-order compliance with `scripts/db-migrate.sh` |
 

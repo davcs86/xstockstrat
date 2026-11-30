@@ -78,7 +78,7 @@ Feature: pipeline-cutover
     When ListOpportunities is called
     Then it returns rows for those 3 symbols
     And no job is enqueued and no GetBars, ComputeIndicator or ExecuteFormula call is made
-    And the QuerySignals pages read all fall within one opportunity.live_enrich_timeout_ms deadline and number at most 50
+    And no QuerySignals call is made
 
   @AC-10 @FR-8
   Scenario: The retired loops and keys are gone after the deploy
@@ -127,8 +127,8 @@ Feature: pipeline-cutover
     And it is not reported as 0 of 0 conditions passing
 
   @AC-17 @FR-7
-  Scenario: Signal confidence survives the cutover through one bounded signals read
-    Given an active buy signal on "AAPL" with conviction 0.72 for the user
+  Scenario: Signal confidence survives the cutover through the session signal snapshot
+    Given the session signal snapshot for the user records a best active buy signal on "AAPL" with conviction 0.72
     And a stored result row for "sma-cross" on "AAPL" for the latest session
     When ListOpportunities is called
     Then the "AAPL" row has signal_confidence 0.72
@@ -138,7 +138,7 @@ Feature: pipeline-cutover
   Scenario: A late evaluation run raises the staleness alert
     Given session 2026-12-15 closed at 2026-12-15T21:00Z
     And its evaluation run has no done_at at 2026-12-16T03:00Z
-    When the evaluation ensure ticks at 2026-12-16T03:01Z
+    When the evaluation watch ticks at 2026-12-16T03:01Z
     Then it logs WARN "evaluation run late: session=2026-12-15"
     And the analysis staleness alert fires
     And no alert rule, dashboard panel or produced-signal entry refers to "live_loop: cycle complete"
@@ -153,12 +153,12 @@ Feature: pipeline-cutover
     And there is a row for "AAPL" and no row for "TSLA"
 
   @AC-20 @FR-7
-  Scenario: Blend rows are filtered in memory from the drained signals
-    Given the fundamentals blend strategy has stored rows for "MSFT" and "KO"
-    And the QuerySignals pages drained for the call hold a fundsignal-source signal for "MSFT" only, on page 2
+  Scenario: Blend rows are filtered in memory from the session signal snapshot
+    Given the fundamentals blend strategy has stored rows for "MSFT" and "KO" for session 2026-12-15
+    And the user's complete signal snapshot for 2026-12-15 marks "MSFT" fundsignal and has no row for "KO"
     When ListOpportunities is called
     Then the blend row for "MSFT" is returned and the blend row for "KO" is not
-    And no QuerySignals call is made beyond that drain
+    And no QuerySignals call is made
 
   @AC-22 @FR-7
   Scenario: Held-but-unbound and signal-only rows are not produced
@@ -170,7 +170,7 @@ Feature: pipeline-cutover
   Scenario: Delivery on with evaluation off pages the operator
     Given "analysis.pipeline.alert_delivery_enabled" is true
     And "analysis.pipeline.evaluation_enabled" is false
-    When the evaluation ensure ticks
+    When the maintenance tick runs the evaluation watch
     Then it logs ERROR "alert delivery on while evaluation is off"
     And the kill-switch alert fires
 
@@ -181,3 +181,39 @@ Feature: pipeline-cutover
     When the dispatcher runs
     Then notify receives no alert
     And the row's suppress_reason is "blend"
+
+  @AC-24 @FR-6
+  Scenario: Delivery on with the worker off pages the operator
+    Given "analysis.pipeline.alert_delivery_enabled" is true
+    And "analysis.pipeline.worker_enabled" is false and "analysis.pipeline.evaluation_enabled" is true
+    When the maintenance tick runs
+    Then no reap, settle, ensure or stats step runs
+    And the evaluation watch logs ERROR "alert delivery on while evaluation is off: worker=false evaluation=true"
+    And the kill-switch alert fires
+
+  @AC-25 @FR-3
+  Scenario: A dispatch that stopped with rows left is continued under a parseable epoch
+    Given session 2026-12-15 is the latest closed session and session 2026-12-16 has no evaluation run
+    And the dispatch job for epoch "2026-12-15" returned Succeeded with 30 outbox rows still pending
+    When the evaluation ensure ticks
+    Then it enqueues "evaluation.dispatch" with epoch "2026-12-15~c1"
+    And that job's handler parses the epoch as session 2026-12-15 without a PermanentJobError
+    And a job with epoch "2026-12-15#r1" fails with a PermanentJobError
+
+  @AC-26 @FR-7
+  Scenario: A truncated session signal snapshot keeps blend rows, marked unverified
+    Given the data stage's signal drain for the user hit the 50-page cap for session 2026-12-15
+    And the fundamentals blend strategy has a stored row for "KO", which has no snapshot row
+    When ListOpportunities is called
+    Then the blend row for "KO" is returned with blend_membership_unverified true
+    And analysis.data_stage.signal_snapshot counted outcome "truncated" once for the user and session
+    And analysis.opportunity.blend_unverified counted the row
+
+  @AC-27 @FR-3
+  Scenario: A resent strategy alert is stored and shown once
+    Given notify has stored an alert with idempotency_key "u1|sma-cross|AAPL|2026-12-15|entry"
+    When EmitAlert is called again with the same idempotency_key
+    Then it returns the first alert's alert_id
+    And notify stores no second alert row
+    And no StreamAlerts subscriber, Web Push device or fan-out channel receives it again
+    And an EmitAlert with an empty idempotency_key is never deduplicated

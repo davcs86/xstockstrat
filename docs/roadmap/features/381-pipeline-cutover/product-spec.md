@@ -83,16 +83,15 @@ FR-7. **Reads come from the projection from merge.** `analysis.projection.read_s
 (operator decision D-5): `EvaluateReadiness` and `GetWatchlistReadiness` always answer from 369's
 stored rows, and a pair with no row is marked **not evaluated** (new additive field) instead of being
 served as an empty readiness stamped now (C-16 CHANGE). `ListOpportunities` answers from stored rows
-with no recompute, no read kick, no materializer and no bars or indicators call; it drains ingest
-`QuerySignals` pages (at most 50) within one `opportunity.live_enrich_timeout_ms` deadline per call to
-keep `signal_confidence`, the signal direction and the blend read filter (operator decisions D-6 and
-blend reads; the one-page bound was reopened at design gate round 4), and keeps the live-quote overlay
-(D-7).
+with no recompute, no read kick, no materializer, no bars or indicators call and **no ingest call**:
+`signal_confidence`, the signal direction and the blend read filter read a per-session signal snapshot
+taken by the data stage (operator decision D-22, "SIGNAL READ: SNAPSHOT AT EVALUATION"; supersedes the
+one-page and 50-page read-path reads); a truncated snapshot keeps blend rows, marked unverified and
+counted, never silently dropped. It keeps the live-quote overlay (D-7).
 It returns only the pairs legacy would produce (bound through a watchlist or covered by the live
 loop's coverage rule, held symbols included only on that basis), with deny-listed pairs shown muted.
 Held-but-unbound and signal-only rows with no strategy are no longer produced (operator decision
-D-20, signed CHANGE); signals still show through `signal_confidence`. The signals are drained in
-bounded pages within one deadline. A page is sent when `alert_delivery_enabled` is on while
+D-20, signed CHANGE); signals still show through `signal_confidence`. A page is sent when `alert_delivery_enabled` is on while
 `pipeline.evaluation_enabled` or `pipeline.worker_enabled` is off (operator decision D-21). `composite_score` and
 `symbol_score` are no longer produced until program feature 6 (D-6). `GetStrategyAnalytics` derives
 `queue_share` and `taken_count` from the projection instead of the retired queue (its denominator
@@ -130,6 +129,9 @@ same change.
 
 - `xstockstrat-analysis` — delivering dispatcher, live-enabled filter, `ListOpportunities` projection read, retirement of the loops.
 - `xstockstrat-config` — migration removing the retired keys and seeding the delivery switch.
+- `xstockstrat-notify` — `EmitAlert` idempotency key: additive proto field and a notify migration that
+  dedups a repeated key before stream, history, push and fan-out (operator decision D-23).
+- `packages/proto` — `EmitAlertRequest.idempotency_key` (field 10).
 - `packages/otel` — alert rule, dashboard panel and produced-signal entry move from the live-loop heartbeat to an evaluation-run heartbeat (design § 7).
 - `xstockstrat-ui` — `/insights` opportunities and watchlist readiness views.
 - `xstockstrat-agent` — tools backed by `ListOpportunities` and the readiness RPCs.
@@ -142,7 +144,7 @@ same change.
 
 ## Proto Contract Changes
 
-- [x] Additive only (1 service owner): `Opportunity.session_date` (field 26) and a not-evaluated marker on `SymbolReadiness` (D-5); `ListOpportunitiesResponse.computing` / `compute_failed` and `Opportunity.composite_score` / `symbol_score` are kept and left unset/false (deprecation comments, C-09). No field is removed or renumbered.
+- [x] Additive only (1 service owner): `Opportunity.session_date` (field 26) and a not-evaluated marker on `SymbolReadiness` (D-5); `ListOpportunitiesResponse.computing` / `compute_failed` and `Opportunity.composite_score` / `symbol_score` are kept and left unset/false (deprecation comments, C-09); `Opportunity.blend_membership_unverified` (D-22); `EmitAlertRequest.idempotency_key = 10` (D-23). No field is removed or renumbered; `buf breaking` must pass.
 
 ## Config Key Changes
 
@@ -197,11 +199,13 @@ key rows in `services/xstockstrat-analysis/CLAUDE.md`.
 ## Database Changes
 
 - Analysis migration `034` (next free number on `origin/main-dev` after the precursor): outbox
-  states `sending` / `delivered`, columns `claimed_at` and `suppress_reason`, the rewritten
+  states `sending` / `delivered`, columns `claimed_lease` and `suppress_reason`, the rewritten
   `drained_at` CHECK; table `analysis.evaluation_delivery`; dropping `opportunities`,
   `opportunity_compute_state`, `readiness_cache` and `strategy_cooldowns` (design § 5). Up + down
   pair, run order per `scripts/db-migrate.sh`, DBA review, `real_pg` up → down → up test. A dropped
   table's down recreates it empty with its cumulative DDL.
+- Notify migration `006_alert_idempotency` (next after `005_email_outbox`): `notify.alerts.idempotency_key`
+  and a unique partial index; idempotent insert before fan-out (D-23). Up + down, `real_pg` test.
 
 ## Feature Workflow Notes
 

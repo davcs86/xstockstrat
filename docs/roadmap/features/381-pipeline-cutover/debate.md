@@ -218,6 +218,44 @@ Operator: "fix 6 + 5th adversary pass".
 **Note:** `U/fix-symbol-page-alerts-ui.feature:22` ("a strategy-less opportunity chip is labelled by its
 source") was proposed PRESERVE by the third pass; under D-20 it is CHANGE (G4b).
 
+## Gate round 5 — fifth independent design-adversary (2026-11-30): approve-with-changes, no Floor breach
+
+### Operator decisions recorded
+
+- **D-22 (SIGNAL READ: SNAPSHOT AT EVALUATION)** — operator, relayed: "Store each user's best active
+  signal per symbol at evaluation time (369/368 already reads QuerySignals for the data-stage universe
+  …); reads make ZERO ingest calls; signal_confidence and the blend in-memory filter (D-17) read the
+  snapshot; refresh once per session (no intraday signal freshness accepted). Supersedes D-17's 'one
+  page' and rev 5's 50-page read-path drain (record withdrawn). Amend AC-9/AC-20. Truncation of the
+  session-time drain must fail open for blend membership (mark, never silently drop) and be counted."
+  → design § 4.2 (snapshot table written by 368's universe job, owned by the precursor), AC-9/AC-17/AC-20
+  amended, AC-26 added.
+- **D-23 (DUPLICATES: ADD AN IDEMPOTENCY KEY TO EmitAlert)** — operator, relayed: "additive proto
+  field (C-09; buf breaking must pass; field number free → field 10, after correlation_id=9), notify
+  dedupes in its DB (new notify migration — next after 005_email_outbox — unique key, idempotent insert
+  before fan-out/stream/history/push) using stable key user|strategy|symbol|bar_date|kind
+  (fails.md:2117-2123). Duplicates become zero; update §11 risks and dispatch retry rules. Add notify to
+  affected services, reviewers, C-14/C-16 scope; check notify acceptance suites." → design § 3, § 5,
+  § 7, § 8 G13, § 11; AC-27.
+- **Withdrawn**: rev 5 fix #6 (50-page read-path drain) — superseded by D-22. D-17's "one page" is
+  superseded; D-17's in-memory filter stands, reading the snapshot.
+
+### Fixes (rev 6)
+
+| # | Fifth-pass item | Resolution |
+|---|---|---|
+| 1 | Kill-switch/staleness unreachable with the worker off (`maintenance_tick` gates ensures on `enabled()`) | ungated `JobGraph.watches` run before every gate; `EvaluationWatch` owns switch observation, kill-switch page, staleness; marketdata stub passed in `main.py`; AC-24 (§ 3, § 7) |
+| 2 | `covered` too wide | covered := `live_enabled ∧ live_coverage=='covered' ∧ (held ∨ snapshot signal)` (legacy rule 2b); dispatcher uses it; buckets must add up (§ 4.2, § 2.3) |
+| 3 | Read-path drain | removed (D-22) |
+| 4 | Duplicates | zero via key; any send error retried in-attempt, relying on the key (§ 3) |
+| 5 | Recovery bound | by time: while S is latest and the next run has not opened; progressing self-stop returns `Succeeded` and the ensure continues it (§ 3) |
+| 6 | `S#r<n>` fails `parse_session_epoch`; `_enqueued` per-process; parity window; cancellation; `evaluation_enabled` early return | continuation epoch `S~c<n>`, parser extended; state from `pipeline_jobs`; `_WINDOW_SQL` and `_closing` drop parity, `034` deletes parity jobs; no shield / `BaseException`; dispatch obeys only `alert_delivery_enabled`; AC-25 (§ 3, § 5) |
+| 7 | Sampler | `not_comparable{inputs}` only for `fundamental_inputs` and sector overrides; materializer semaphore to every loader; 368's stored bar, `not_comparable{finality}` (§ 2.2) |
+| 8 | § 8 additions | G5 `G/symbol-opportunity-ranking:11`; `C/fix-python-config-stored-zero:9`; `P:462/498/1450` rows; `P:300` (@AC-26 f224); `P:1339/1357/2588` owners; latency-fix, trader-feedback, sparkline PRESERVE; `P:2717` CHANGE; G13 notify |
+| 9 | Absolute floor | ≥ 50 compared per aspect per session; denominators listed (§ 2.4) |
+| 10 | ACs | AC-24, AC-25, AC-26, AC-27 |
+| also | `EvaluationEnsure` lacks marketdata | the watch takes `servicer._marketdata` (§ 3) |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.

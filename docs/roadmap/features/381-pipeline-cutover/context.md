@@ -149,3 +149,19 @@
 
 - Author inference recorded as FR-4: only `live_enabled` strategies alert after cutover, so
   `SetStrategyLive` keeps its meaning (369 evaluates every active strategy). The design confirms it.
+
+## Session 2026-11-30 — design gate round 5 and rework (rev 6)
+
+- Fifth independent design-adversary on rev 5: approve-with-changes, no Floor breach.
+- **OPERATOR DECISION: "FIX + 6TH ADVERSARY PASS"** — stop at the gate, not approved.
+- **OPERATOR DECISION D-22: "SIGNAL READ: SNAPSHOT AT EVALUATION"** — per-session best-signal snapshot
+  written by 368's universe job (owned by the precursor); zero ingest calls on read; truncation fails
+  open for blend membership, marked and counted. Rev 5's 50-page read-path drain withdrawn.
+- **OPERATOR DECISION D-23: "DUPLICATES: ADD AN IDEMPOTENCY KEY TO EmitAlert"** — field 10, notify
+  migration `006_alert_idempotency`, dedup before stream/history/push/fan-out; notify added to affected
+  services, reviewers, C-14/C-16 scope.
+- Rev 6: ungated `JobGraph.watches` (kill switch + staleness with the worker off); covered requires a
+  snapshot signal for non-held pairs; time-bounded recovery with continuation epoch `S~c<n>`; parity
+  removed from the ensure window; sampler scoped and semaphored; absolute floor ≥ 50; § 8 additions incl.
+  G13 notify; AC-9/AC-17/AC-20 amended, AC-24…AC-27 added; spec FR-7, affected services, proto and DB
+  sections updated. Precursor now also owns `analysis.data_stage_signals` and `Opportunity` field 27.
