@@ -152,7 +152,7 @@ list, `0 rows`, or `not captured — <reason>` plus the named blocked merge.
 
 ### Step 2 — service: Per-tick pre-resolution of the `pollFills` sole-account fallback
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/service/trading.go` — modify
@@ -741,3 +741,13 @@ Each command must print at least one line.
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### Step 2 — Verification fence re-specced (2026-11-30)
+- **Spec said**: line 1 of the Verification block ran `cd services/xstockstrat-trading && …` in the top-level shell, so lines 2-3 resolved their repo-root paths from the service directory.
+- **Actual**: operator decision B on the Step 2 blocker. A separate `respec(fix-trading-broker-accounts)` commit (`5d5aab5d7`) wrapped line 1 in a subshell `( cd services/xstockstrat-trading && … )`; lines 2-3 now run from the repo root. No other step text changed.
+- **Disposition**: operator-approved re-spec (sequential-mode §5.3/§5.7).
+
+### Step 2 — Step 3 guard (a) needs an IBKR sole entry (2026-11-30)
+- **Spec said**: Step 3 Instruction 7(a) sets `cfgW` to `nil` on a 1-entry pool whose orders are all pooled.
+- **Actual**: with an ALPACA sole entry the pooled `GetOrder` goes through `alpacaCallContext` → `brokerTimeout()` and panics on the nil `cfgW` (observed in the Step 2 RED run, `trading.go:2953`), independent of the new lookup. The RED/GREEN copy of the Step 3 test used an IBKR sole entry for (a), for which `alpacaCallContext` reads no config. Step 2's own code is unaffected.
+- **Disposition**: carried to Step 3 — build subtest (a) on `ibkrType` (the instruction leaves the broker type open).

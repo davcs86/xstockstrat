@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/keepalive"
@@ -1876,18 +1877,23 @@ func (s *TradingService) pollFills(ctx context.Context) {
 		candidates = append(candidates, o)
 	}
 	s.mu.Unlock()
+	lookups := s.fallbackLookups(ctx, brokerMap, candidates)
 
 	polled, failed := 0, 0
 	for _, order := range candidates {
 		// Resolve the broker for this order's account.
 		entry, ok := brokerMap[order.AccountId]
 		if !ok {
-			// Fallback: use sole account if pool has exactly one.
-			if len(brokerMap) == 1 {
-				for _, e := range brokerMap {
-					entry = e
-					ok = true
-					break
+			if err, looked := lookups[order.AccountId]; looked {
+				if errors.Is(err, pgx.ErrNoRows) {
+					for _, e := range brokerMap {
+						entry = e
+						ok = true
+						break
+					}
+				} else if err != nil {
+					slog.WarnContext(ctx, "fill poll: no broker for account", "order_id", order.OrderId, "account_id", order.AccountId, "error", err)
+					continue
 				}
 			}
 		}
@@ -1910,6 +1916,33 @@ func (s *TradingService) pollFills(ctx context.Context) {
 	}
 	s.logTick(ctx, telemetry.LoopFillPoller, start, len(candidates), polled, failed)
 	s.pollBracketLegFills(ctx, brokerMap)
+}
+
+// fallbackLookups resolves, outside every lock, whether each unpooled account of a 1-entry pool has a
+// broker_accounts row; only an ErrNoRows verdict may adopt the sole entry (FR-3/FR-5).
+func (s *TradingService) fallbackLookups(ctx context.Context, brokerMap map[string]brokerPoolEntry, candidates []*tradingv1.Order) map[string]error {
+	if len(brokerMap) != 1 {
+		return nil
+	}
+	var lookups map[string]error
+	var lookupCtx context.Context
+	for _, o := range candidates {
+		if _, pooled := brokerMap[o.AccountId]; pooled {
+			continue
+		}
+		if _, seen := lookups[o.AccountId]; seen {
+			continue
+		}
+		if lookupCtx == nil {
+			var cancel context.CancelFunc
+			lookupCtx, cancel = context.WithTimeout(ctx, s.brokerTimeout())
+			defer cancel()
+			lookups = map[string]error{}
+		}
+		_, err := s.accountRepo.GetBrokerAccount(lookupCtx, o.AccountId)
+		lookups[o.AccountId] = err
+	}
+	return lookups
 }
 
 const (

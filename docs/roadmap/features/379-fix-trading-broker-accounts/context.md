@@ -140,3 +140,12 @@ Post-deploy check (if the DO staging capture still shows `6c9252af-…`): after 
 - Appended the D-4 capture block above. All four environments read `not captured — <reason>` with the blocked merge named (Instruction 3); TDD: N/A (docs). The D-4 gate stays open: the integration PR to `main-dev` and the `/promote` PR stay blocked until an operator fills the lines.
 - Files modified: `docs/roadmap/features/379-fix-trading-broker-accounts/context.md`
 - Deviations: none
+
+### Step 2 — service: Per-tick pre-resolution of the `pollFills` sole-account fallback [done]
+- Blocker decision (operator, binding): **B** — Step 2's Verification re-specced in `5d5aab5d7` (line 1 wrapped in a subshell so lines 2-3 run from the repo root), then Step 2 re-run from scratch.
+- Tooling setup (step 2): go1.27.0 ✓ · golangci-lint ⬇ v2.14.0 (built with go1.27.0, `/root/go/bin`; the host `/usr/local/bin` v2.5.0 shadows it on PATH, so verification ran with `/root/go/bin` prepended).
+- Added `fallbackLookups` (after `pollFills`) and the `pgx` import in `trading.go`; `pollFills` calls it after `s.mu.Unlock()` and adopts the sole entry only on `pgx.ErrNoRows`, skips a found row with the existing WARN, and skips any other lookup error with the WARN plus `error` (fail closed; counts toward neither polled nor failed).
+- TDD: RED with Step 3's test file present on the pre-Step-2 tree (`.sdd-logs/v-2.log`, exit=1): AC-2 alpaca/ibkr/offline_row `GetOrder called for brk-901 through acct-owned-1's client`; AC-3 `lookups = [], want [alpaca-default]`; lookup-error `GetOrder calls = [brk-901], want none on a lookup error`; distinct-ids `lookups = [], want exactly one`; guards AC-5 and NoLookupOnCommonPath passed. GREEN (`v-3.log`, exit=0): `ok github.com/xstockstrat/trading/internal/service 14.048s`, `0 issues.`; a `-run … -v` check showed all 6 tests (11 cases incl. subtests) PASS. Committed-tree run without the Step 3 file (`v-4.log`, exit=0): `ok … 15.119s`, `0 issues.`; diff hunks touch only imports and `pollFills` (no `StartFillPoller`/`logTick` hunk). No coverage threshold applies (`internal/service` is outside `COVERPKGS`).
+- Step 3's test file was written only to run RED/GREEN and is not committed here (F-08); Step 3 authors and commits it. Config-key wiring gate: N/A (no `## Config Key Changes`, no key touched).
+- Files modified: `services/xstockstrat-trading/internal/service/trading.go`
+- Deviations: Verification re-spec (operator B); Step 3 guard (a) must use an IBKR sole entry — see Deviation Log.
