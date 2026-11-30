@@ -103,7 +103,7 @@ of the old rule are removed by Step 2 (`app/main.py:62-63` comment) and Step 1
 
 ### Step 1 — test: transport regression tests (red first)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/tests/test_transport_config.py` — modify
@@ -123,14 +123,17 @@ of the old rule are removed by Step 2 (`app/main.py:62-63` comment) and Step 1
 - `:92-95` — `test_neither_set_defaults_to_9000` (the port half of AC-2; unchanged).
 - `:22-26` — imports today: `logging`, `pytest`, `import app.main as main_mod`. Attributes are read
   inside test bodies on purpose (`:12-15`).
+- `:105` — `class TestResolveGrpcPort` (3 tests, peer 360, now on `main-dev`). Not touched by this
+  step. Re-measured 2026-11-30 (`--collect-only`): the file collects **15** tests today (4 dispatch
+  rows, 4 resolve, 4 HTTP-port, 3 gRPC-port).
 - `tests/conftest.py:126` — autouse `monkeypatch.setenv("MCP_TRANSPORT", "stdio")`; `:128`
   `CONFIG_ENDPOINT`; `:132-134` `MTLS_*` dummies. Unset cases must `delenv` (`test_transport_config.py:17-19`).
 - `tests/test_telemetry.py:127` — `SERVICE_DIR = pathlib.Path(__file__).resolve().parent.parent`;
   `:392` — `"PYTHONPATH": str(SERVICE_DIR)` in a child env; `:394-396` — `subprocess.Popen([sys.executable, "-c", CHILD], cwd=SERVICE_DIR, …)`.
   The `-m app.main` entry form is new, not a reuse (design.md § 2).
-- `app/main.py:286` — `asyncio.run(_run_http() if resolve_transport() == "http" else _run_stdio())`;
-  `:289-290` — `if __name__ == "__main__": main()`.
-- `app/main.py:44` — `logging.basicConfig(...)` writes to stderr; `:64` — today's warning
+- `app/main.py:333` — `asyncio.run(_run_http() if resolve_transport() == "http" else _run_stdio())`;
+  `:336-337` — `if __name__ == "__main__": main()`.
+- `app/main.py:44` — `logging.basicConfig(...)` writes to stderr; `:66` — today's warning
   `"MCP_TRANSPORT=%r is not recognized; falling back to stdio"`.
 - Measured on this tree, today's code, child env as the test builds it (conftest values plus
   `MCP_TRANSPORT=htp`, `OTEL_ENABLED=false`, `PYTHONPATH=<service dir>`): `python -m app.main` exits
@@ -139,7 +142,7 @@ of the old rule are removed by Step 2 (`app/main.py:62-63` comment) and Step 1
   `ModuleNotFoundError: No module named 'gen'` raised from `app/config/watcher.py:26` (the child has
   no conftest `gen` path, `tests/conftest.py:98-116`). So **the non-zero exit is already true on
   today's code** and is not the discriminator.
-- Ledger: `docs/roadmap/ledger/fails.md:4236-4239` (this feature, R-6) — the RED must match text only
+- Ledger: `docs/roadmap/ledger/fails.md:4266-4269` (this feature, R-6) — the RED must match text only
   the fixed code emits and assert the old message is absent. `docs/roadmap/ledger/insights.md:353-361`
   — assert dispatch through `main()`, not only the return value.
 
@@ -228,12 +231,13 @@ Edit only `services/xstockstrat-agent/tests/test_transport_config.py`.
    it skip/xfail or raise the timeout silently. Stop and report at the checkpoint. Dropping it is
    allowed only as a recorded P-03 deviation (`context.md` and `## Deviation Log`, naming the
    observed failure), and AC-1 then rests on the in-process `main()` test from instruction 2, which
-   must exist and pass either way. With it dropped the counts are 17 in the file and 827 in the suite.
+   must exist and pass either way. With it dropped the counts are 17 in the file and 1045 in the suite.
 5. C-13: the test uses no mocked domain data (env-var strings only), so there is no fixture-home
    question; the literals stay inline. `tests/conftest.py` is not edited.
 6. Capture RED on the tree without Step 2:
    `cd services/xstockstrat-agent && uv run pytest tests/test_transport_config.py -q`.
-   Expected: **6 failed, 12 passed**, each for a behavior reason, not an import error:
+   Expected: **6 failed, 12 passed** (18 collected: 15 today + 3 net new; the 3 `TestResolveGrpcPort`
+   tests are among the 12 passing), each for a behavior reason, not an import error:
    - AC-2 dispatch: `recorded == ["stdio"]`, not `["http"]`.
    - AC-1 dispatch (`htp`, `""`): `DID NOT RAISE RuntimeError`.
    - resolve unset: returns `"stdio"`. resolve `htp`: `DID NOT RAISE`.
@@ -252,15 +256,17 @@ cd services/xstockstrat-agent && uv sync --frozen --extra dev \
   && ruff check . && ruff format --check .
 ```
 
-Passes only with Step 2 applied (atomic unit). Expect 828 passed (825 baseline + 3 net new cases),
-coverage ≥ 40%, and `tests/test_transport_config.py` at 18 passed. Confirm the cases executed
+Passes only with Step 2 applied (atomic unit). Baseline re-measured 2026-11-30 on
+`feature/fix-agent-mcp-transport-fallthrough@e7121ab2` (contains `main-dev@c1d66ca3`): 1043 passed,
+90.04% coverage; `tests/test_transport_config.py` 15 passed. Expect 1046 passed (1043 + 3 net new
+cases), coverage ≥ 40%, and `tests/test_transport_config.py` at 18 passed. Confirm the cases executed
 (`uv run pytest tests/test_transport_config.py -q` shows 18, none skipped).
 
 ---
 
 ### Step 2 — service: `resolve_transport()` fails closed
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/app/main.py` — modify
@@ -268,25 +274,25 @@ coverage ≥ 40%, and `tests/test_transport_config.py` at 18 passed. Confirm the
 **Reviewers**: `xstockstrat-agent` owner — MCP tool contract stability and `docs/runbooks/mcp-tools.md` parity; OAuth 2.1 edge-auth correctness and statelessness
 
 **Codebase Evidence**:
-- `app/main.py:52-65` — `def resolve_transport() -> str`.
-  - `:54` `raw = os.environ.get("MCP_TRANSPORT", "stdio")`
-  - `:55-60` `if raw == "sse":` deprecation warning, `return "http"`
-  - `:61` `if raw not in ("stdio", "http"):`; `:62-63` comment justifying the warning before the
-    stdio fall-through; `:64` `log.warning("MCP_TRANSPORT=%r is not recognized; falling back to stdio", raw)`
-  - `:65` `return raw`
+- `app/main.py:54-67` — `def resolve_transport() -> str`.
+  - `:56` `raw = os.environ.get("MCP_TRANSPORT", "stdio")`
+  - `:57-62` `if raw == "sse":` deprecation warning, `return "http"`
+  - `:63` `if raw not in ("stdio", "http"):`; `:64-65` comment justifying the warning before the
+    stdio fall-through; `:66` `log.warning("MCP_TRANSPORT=%r is not recognized; falling back to stdio", raw)`
+  - `:67` `return raw`
 - `app/main.py:4-7` — module docstring: `:5` `  stdio  (default) -- launched directly by a local MCP client`,
-  `:6-7` the `http` entry.
-- `app/main.py:281-286` — `main()`; `:285` `init_telemetry()` (non-fatal); `:286` evaluates
+  `:6-7` the `http` entry (`:7` is peer 360's `GRPC_PORT` line, already on `main-dev`; keep it).
+- `app/main.py:328-333` — `main()`; `:332` `init_telemetry()` (non-fatal); `:333` evaluates
   `resolve_transport()` before either runner coroutine is built.
-- Fail-closed raise shape to reuse: `app/mtls.py:25-26` — `raise RuntimeError("mtls: MTLS_CERT, MTLS_KEY and MTLS_CA_CERT must all be set (fail-closed)")`.
-- Call sites of `resolve_transport` (repo-wide grep, tests included): `app/main.py:286` and
+- Fail-closed raise shape to reuse: `app/mtls.py:25-27` — `raise RuntimeError("mtls: MTLS_CERT, MTLS_KEY and MTLS_CA_CERT must all be set (fail-closed)")`.
+- Call sites of `resolve_transport` (repo-wide grep, tests included): `app/main.py:333` and
   `tests/test_transport_config.py:54,60,68,76` only. No other importer.
 - `MCP_TRANSPORT` is a boot env var, not a `WatchConfig` key (F-07 not engaged). Deploy values are
-  already a literal `http`: `docker-compose.yml:573`, `deploy/homelab/compose.yml:320`,
+  already a literal `http`: `docker-compose.yml:576`, `deploy/homelab/compose.yml:347`,
   `.do/app.yaml:384`, `.do/app.dev.yaml:386`. Local stdio is explicit:
   `services/xstockstrat-agent/claude_mcp_config.json:11`. No deploy file changes; no new env var or port.
-- Lint: the agent is in the CI `python-lint` matrix (`.github/workflows/ci.yml:405-423`, steps
-  `ruff check .` and `ruff format --check .`). design.md § 5 cites `fails.md:432` for the agent
+- Lint: the agent is in the CI `python-lint` matrix (`.github/workflows/ci.yml:408-446`, agent in the
+  matrix at `:426`, steps `ruff check .` at `:443` and `ruff format --check .` at `:446`). design.md § 5 cites `fails.md:432` for the agent
   being absent from that matrix; that is no longer true on this tree, so the whole-service ruff
   commands apply. Fix only lines this step touches.
 
@@ -300,20 +306,20 @@ coverage ≥ 40%, and `tests/test_transport_config.py` at 18 passed. Confirm the
 
 Edit only `services/xstockstrat-agent/app/main.py`, after Step 1's RED is captured.
 
-1. `:54` — change the default: `raw = os.environ.get("MCP_TRANSPORT", "http")`.
-2. `:55-60` — leave the `sse` alias branch as is.
-3. `:61-64` — keep the `if raw not in ("stdio", "http"):` test at `:61`; replace the comment
-   (`:62-63`) and the warning (`:64`) with:
+1. `:56` — change the default: `raw = os.environ.get("MCP_TRANSPORT", "http")`.
+2. `:57-62` — leave the `sse` alias branch as is.
+3. `:63-66` — keep the `if raw not in ("stdio", "http"):` test at `:63`; replace the comment
+   (`:64-65`) and the warning (`:66`) with:
 
    ```python
    raise RuntimeError(f"MCP_TRANSPORT={raw!r} is not recognized; expected 'http' or 'stdio'")
    ```
 
-   `:65` `return raw` stays. No normalization: no case folding, no stripping; `""` raises (D-3).
+   `:67` `return raw` stays. No normalization: no case folding, no stripping; `""` raises (D-3).
    Use `RuntimeError`, not `SystemExit` or `sys.exit` (R-1). Do not move the check into `main()` (R-2).
 4. `:5-6` — module docstring: mark `http` as the default and say `stdio` must be set explicitly.
-   Do not add a new inline comment in `resolve_transport()`.
-5. Do not touch `main()` (`:281-286`), `_run_stdio`, `_run_http`, `supervisord.conf` or any deploy
+   Keep peer 360's `GRPC_PORT` line at `:7`. Do not add a new inline comment in `resolve_transport()`.
+5. Do not touch `main()` (`:328-333`), `_run_stdio`, `_run_http`, `supervisord.conf` or any deploy
    file. No new outbound gRPC call is added (header propagation not engaged).
 6. Capture GREEN with the Verification command, and record red → green for AC-1 and AC-2 in the PR
    body and `context.md` (not in this file, F-09).
@@ -326,15 +332,15 @@ cd services/xstockstrat-agent && uv sync --frozen --extra dev \
   && ruff check . && ruff format --check .
 ```
 
-Expect 828 passed, coverage ≥ 40%, ruff clean. Without Step 1 this fails on the three tests that pin
+Expect 1046 passed (re-measured baseline 1043, see Step 1), coverage ≥ 40%, ruff clean. Without Step 1 this fails on the three tests that pin
 the old behavior (atomic unit).
 
 ---
 
 ### Step 3 — docs: state the http default and the fail-closed behavior
 
-**Status**: `pending`
-**Service**: `docs/runbooks/`, `xstockstrat-agent` (documentation only)
+**Status**: `done`
+**Service**: `xstockstrat-agent` (documentation only: `docs/runbooks/` and the agent docs; operator classification 2026-11-30)
 **Files**:
 - `docs/runbooks/mcp-tools.md` — modify
 - `services/xstockstrat-agent/CLAUDE.md` — modify
@@ -348,7 +354,7 @@ the old behavior (atomic unit).
   `:4` already points connection setup at `services/xstockstrat-agent/claude_mcp_config.json`.
 - `services/xstockstrat-agent/CLAUDE.md:4` — the constitution-pointer line contains
   ``defects (`MCP_TRANSPORT` stdio default) in [`docs/context-constitution-findings.md`]``. `:11`
-  and `:143` already read `MCP_TRANSPORT=http` and need no change.
+  and `:164` already read `MCP_TRANSPORT=http` and need no change.
 - `services/xstockstrat-agent/docs/context-constitution-findings.md:30` — the open Latent-bugs row
   "`MCP_TRANSPORT` default is `"stdio"` …". The resolved-row convention is at `:29`:
   `~~<old text>~~ **RESOLVED (feature 093):** <what changed>`.
@@ -358,11 +364,12 @@ the old behavior (atomic unit).
   The convention for a fixed-but-not-yet-closed report is at `:83`:
   `— **triaged; fixed in code (feature 273, verified 2026-11-04)**`. `:77` says a row stays until its
   report is resolved; the report sidecar reads `triaged` and closing it is a launch-time step.
-- Tests that read these documents: `services/xstockstrat-agent/tests/test_tools_endpoint.py:150-151`
-  (tool-count statements in the agent `CLAUDE.md` and `mcp-tools.md`),
+- Tests that read these documents: `services/xstockstrat-agent/tests/test_tools_endpoint.py:165-167`
+  (tool-count statements "registers forty-five tools" / "forty-five tools" in the agent `CLAUDE.md`
+  and `mcp-tools.md`),
   `tests/test_watchlist_tools.py:329-334`, `tests/test_ingest_signal_watchlist.py:252-266`,
   `tests/test_extraction_instructions.py:26`. None asserts on the Transport Modes table.
-- CI `markdown-lint` job lints `**/CLAUDE.md` (`.github/workflows/ci.yml:1118-1132`).
+- CI `markdown-lint` job lints `**/CLAUDE.md` (`.github/workflows/ci.yml:1250-1264`).
 - Not needing change (re-grepped): `services/xstockstrat-agent/docs/context-constitution.md` has no
   `MCP_TRANSPORT` line; `services/xstockstrat-agent/app/main.py:5` is Step 2's.
 
@@ -401,7 +408,7 @@ the old behavior (atomic unit).
 cd services/xstockstrat-agent && uv run pytest -q --cov=app --cov-fail-under=40
 ```
 
-The doc-parity tests that read `mcp-tools.md` and the agent `CLAUDE.md` stay green (828 passed).
+The doc-parity tests that read `mcp-tools.md` and the agent `CLAUDE.md` stay green (1046 passed).
 Then read the changed lines and confirm they match the Instructions:
 
 ```bash
@@ -419,3 +426,9 @@ npx --yes markdownlint-cli2 --config .markdownlint.yaml services/xstockstrat-age
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### Step 3 — findings row Impact cell set to `Resolved`
+
+- **Spec said**: Instruction 3 — strike the `:30` Issue text and add `**RESOLVED (feature 331):**` "in the `:29` form"; it did not name the Impact cell.
+- **Actual**: besides the struck Issue text and the RESOLVED note, the row's Impact cell ("Still open after feature 079 … deliberate (AC-4) …") was replaced with `Resolved`, as row `:29` has it. Left as it was, the cell would say the defect is still open next to the RESOLVED marker. The Evidence cell is unchanged.
+- **Disposition**: read as part of "the `:29` form"; same file, inside the step's **Files**.
