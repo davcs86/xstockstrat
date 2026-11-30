@@ -23,3 +23,41 @@
 - Author inferences, not operator statements: two-phase shape (switch behind flags, retire later);
   UI and agent adapted here; defaults off/legacy after merge. Each is an Open Question (Q1–Q3).
 - Paused before `/sdd-review` for operator answers to Q1–Q3 (scope, C-14, activation default).
+
+## Session 2026-11-30 — operator answers and spec update
+
+- **OPERATOR DECISION Q1 (scope): "switch and retire together"** — one change flips to the new path
+  and removes the old loops; no fallback after merge, so the merge itself is the gate (FR-1, FR-8).
+  Rejected: switch behind flags and retire later.
+- **OPERATOR DECISION Q2 (surfaces): "update them in 381"** — `/insights` opportunities and watchlist
+  readiness views and the agent's opportunities/readiness tools change here (C-14: `xstockstrat-ui`,
+  `xstockstrat-agent`; the `strat-lab` plugin where it encodes a changed tool) (FR-9).
+- **OPERATOR DECISION Q3 (defaults): "off until the operator flips"** — delivery off and read source
+  `legacy` after merge. Consequence stated in FR-6: with the live loop removed in the same change, no
+  alert is sent until delivery is turned on. Operator instruction: confirm the read path still has a
+  working source while `read_source` is `legacy` after retirement, else raise it at the design gate.
+  Checked: legacy `ListOpportunities` reads the queue built by the retired refresh and read kicks
+  (`servicer.py` `ListOpportunities`, `_kick_opportunity_recompute`), and legacy `EvaluateReadiness`
+  reads the retired readiness cache and computes on read (`compute_readiness_row`). After retirement
+  `legacy` has no working source → routed to the design gate (product spec Open Questions (a)).
+- **FINDING (2026-11-30, read-only investigation; a finding, not a decision):** the staging live loop
+  is not a valid parity baseline. It fetches bars for every pair (~688k `GetBars`/day on homelab,
+  matching `analysis_live_loop_pairs_total{outcome="ok"}`) but issues only ~19k component computes a
+  day where ≥ 1.4M are expected; logs show "evaluated 500/1124 pairs in 1.3s"; 3 live strategies ×
+  ~375 symbols per host; DINO's bars show an RSI<35 entry around Nov 5–18 that should have fired; no
+  `analysis_live_loop_triggers_total` series in 90 days. Root cause not pinned (deployed-vs-source
+  difference, or a silent return in the component-compute path). The operator decides separately
+  whether to triage it. For 381: the parity baseline is 369's projection against the legacy
+  readiness and opportunity rows (which do compute components), about 1,100 pair states per host per
+  session in 369's comparable subset; transition parity is not a sign-off criterion while the live
+  loop is broken; re-baselining transitions stays an open program item.
+- **sdd-review product-spec — PASS WITH WARNINGS (inline; the spec-reviewer and feature-overlap
+  subagents could not be spawned from this run, so this review is not independent).** Criteria 1–11
+  pass. Fixed before the verdict: the retired-key table gained `path:symbol` readers (criterion 6).
+  Warnings: FR-1's `<N>` is a design-gate value (AC-1/AC-2 use N = 10 as the example); C-10(b) field
+  parity across the three read RPCs is a design obligation. Trading-domain checks skipped. Overlaps:
+  325, 330, 333, 337 (product spec Open Questions); proposed `merge-order.md` rows await operator
+  confirmation. Demoted-duplicate check: no match. Tree: feature/pipeline-cutover@570ae8ba + this
+  session's edits, origin/main-dev@c5ebf026.
+- Author inference recorded as FR-4: only `live_enabled` strategies alert after cutover, so
+  `SetStrategyLive` keeps its meaning (369 evaluates every active strategy). The design confirms it.

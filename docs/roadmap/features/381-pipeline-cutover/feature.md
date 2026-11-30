@@ -11,6 +11,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-11-30 | `idea` → `draft` | /sdd-story | Product spec generated. Feature 4 of 9 in `docs/roadmap/program-job-graph-analysis-pipeline.md`. Paused for operator scope decisions (context.md) before `/sdd-review` |
+| 2026-11-30 | `draft` → `spec-ready` | /sdd-review | Product spec approved after operator answers Q1–Q4 (round 1 inline; the independent spec-reviewer could not be spawned from this run). PASS WITH WARNINGS; overlaps with 325, 330, 333, 337 recorded |
 
 ---
 
@@ -45,4 +46,4 @@ re-run /sdd-spec if the registry changes.)_
 
 ## Next Action
 
-Operator answers the scope questions Q1–Q3 in product-spec.md, then `/sdd-review pipeline-cutover product-spec`
+`/sdd-design pipeline-cutover` (full)
