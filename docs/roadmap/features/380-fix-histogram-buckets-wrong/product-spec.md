@@ -20,6 +20,23 @@ homelab 100% of 12,656 runs at `le=5`; digitalocean 53.7% of 10,310 at `le=5` an
 Expected: each seconds-unit histogram exports second-scale boundaries that resolve its observed range,
 so p50/p95 come from real bucket edges. Metric names, units and labels are unchanged.
 
+## Functional Requirements
+
+- **FR-1.** Each in-scope seconds-unit histogram exports explicit bucket boundaries in seconds whose
+  edges resolve its observed range: for `indicators.sandbox.duration`, a 0.3 s observation falls in
+  a bucket whose upper edge is ≤ 1 s, and a 4 s observation in a bucket whose upper edge is ≤ 5 s
+  and greater than 2.5 s.
+- **FR-2.** The boundaries cover each instrument's bounded maximum (for the sandbox, the configured
+  timeout plus startup grace: `sandbox.timeout_ms` 5000 + `sandbox.startup_grace_ms` 5000 = 10 s at
+  the defaults) with at least one finite edge at or above it, so a timed-out run is not lumped into
+  `+Inf` with arbitrarily long ones.
+- **FR-3.** Metric name, unit and attribute keys of every changed histogram are unchanged, and
+  millisecond-unit histograms (`rpc.server.duration`, `mcp.tool.duration`,
+  `http.server.duration`) are unchanged.
+- **FR-4.** Which of the six listed seconds-unit histograms are in scope, and whether their
+  boundaries come from one shared definition or per instrument, is decided at `/sdd-design` and
+  recorded there; every histogram left out is named with the reason.
+
 ## Reproduction Steps
 
 1. In Grafana Cloud, run
@@ -51,6 +68,22 @@ xstockstrat-identity (`identity.audit.append.duration`). Scope across these is a
 See `acceptance.feature` — the regression scenario(s) that must fail on the buggy behavior and pass
 after the fix (Constitution **C-15**). Plus: existing tests pass; affected service(s) smoke-tested on
 dev.
+
+## Consumer Surface(s)
+
+_Constitution **C-14**._
+
+- [ ] **UI** — none: no `xstockstrat-ui` page reads these metrics.
+- [ ] **Agent** — none: no agent tool reads these metrics.
+- [ ] **Notify** — none.
+- [x] **None — internal/platform-only.** The consumers are Grafana Cloud dashboards, PromQL queries
+  run by operators, and feature 369's O-1 launch-gate record. After the fix, `le` series from
+  before and after the deploy carry different edges; quantiles over a window that spans the deploy
+  mix both sets (stated in design).
+
+## Open Questions
+
+None. Scope across the six histograms and the boundary values are settled at `/sdd-design` (FR-4).
 
 ## Out of Scope
 

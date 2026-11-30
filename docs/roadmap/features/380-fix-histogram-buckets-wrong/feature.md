@@ -14,6 +14,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-11-30-histogram-buckets-wrong-for-seconds-unit-metrics-defect.md` |
+| 2026-11-30 | `draft` → `spec-ready` | /sdd-review | Product spec approved (1 warning: file overlap with in-flight 337) |
 
 ---
 
@@ -33,4 +34,4 @@ boundaries, which are millisecond-scale, so their p50/p95 are interpolations ins
 
 ## Next Action
 
-`/sdd-design fix-histogram-buckets-wrong` — recommended design depth (full) from triage; see context.md
+`/sdd-design fix-histogram-buckets-wrong` — full design recommended (≥2 affected services)
