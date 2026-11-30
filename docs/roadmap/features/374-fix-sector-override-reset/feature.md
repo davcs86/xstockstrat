@@ -16,6 +16,7 @@
 | 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-11-30-analysis-sector-override-reset-to-default-defect.md` |
 | 2026-11-30 | `draft` → `spec-ready` | /sdd-review | Product spec approved (1 warning: overlap with 369 on the shared evaluation path) |
 | 2026-11-30 | `spec-ready` → `design-approved` | /sdd-design | Design debated (2 rounds, full, plus an independent design-adversary review) and approved with the adversary's four changes; recon.md + debate.md + design.md written |
+| 2026-11-30 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 3 steps |
 
 ---
 
@@ -26,7 +27,7 @@
 - [Recon](recon.md) — grounded codebase dossier
 - [Debate Register](debate.md) — decisions, rejected alternatives, objections
 - [Design](design.md) — approved architecture
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec fix-sector-override-reset`_
+- [Implementation Spec](implementation-spec.md)
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---
@@ -37,6 +38,16 @@ Live and readiness evaluation of a strategy with per-sector param overrides (fea
 override's default value instead of the symbol's sector value, because `apply_sector` keeps the
 overrides on its copy and the evaluator re-resolves them to the default bucket.
 
+## Reviewers
+
+Snapshot from `docs/runbooks/reviewer-registry.md` at `/sdd-spec` time (stable unless `/sdd-spec` re-runs).
+
+| Reviewer | Review Focus | Steps |
+|---|---|---|
+| xstockstrat-analysis service owner | Backtest reproducibility, strategy scoring determinism, no look-ahead bias | 1 (service), 2 (test) |
+
+Step 3 (docs) has no reviewer.
+
 ## Next Action
 
-`/sdd-spec fix-sector-override-reset` — generate implementation spec from the approved design
+`/sdd-review fix-sector-override-reset impl-spec` — validate implementation spec, then `/sdd-execute fix-sector-override-reset`

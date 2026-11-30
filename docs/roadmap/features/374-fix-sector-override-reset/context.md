@@ -44,6 +44,18 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Constitution rules touched: C-08, C-10, C-13, C-14, C-15, C-16 (PRESERVE `@feature-217 @AC-14`), C-18, P-03, P-06. Floor breaches: none.
 - Status: spec-ready → design-approved.
 
+## Session 2026-11-30 — sdd-spec
+
+- Tree: feature/fix-sector-override-reset@6e2fa19 ≡ origin/feature/fix-sector-override-reset (contains origin/main-dev). Discovery inline (recon.md reused; gaps grepped on this tree).
+- Generated implementation-spec.md with 3 steps. Status → implementation-ready. Steps 1 (service: `apply_sector` adds `del out.sector_param_overrides[:]` + 2-line docstring) and 2 (test) are one atomic unit (`**Lands with**`), because Step 1 alone turns `tests/test_sector_params.py:225` red. Step 3 is docs (`services/xstockstrat-analysis/docs/sector-overrides.md`).
+- Key codebase findings:
+  - The live loop's per-pair method is `LiveEvaluationLoop._eval_pair(definition, symbol, throttle, deny_entry=False)` (`app/engine/live_loop.py:682`). The sector apply is at `:742-744`. The definition needs a real `user_id` because `for_owner` → `owner_metadata` raises on an empty owner.
+  - Throwaway probe (deleted, not committed): `real_live_loop` + `_eval_pair` → period {14.0} (bug); `_cache_svc` `EvaluateReadiness` → {10.0}; `_materialized_svc` `_compute_opportunities` → {10.0}. This confirms that @AC-4/@AC-5 are characterization tests and @AC-1/@AC-6 are the RED cases.
+  - No production code re-applies a sector to an applied copy (`grep apply_sector`: `sector_params.py:102,124`, `servicer.py:1495,1501`, `live_loop.py:744`), so D-4 holds.
+  - The merge-order row 369-after-374 already exists (`merge-order.md:132`). No step touches it.
+- Assumption (recorded in the spec): @AC-6's backtest half uses the existing `_wire`/`_windowed_req` fixture window (`_W_START` = 2020-09-13), not the scenario's literal 2026 dates. The classification row from 2015-01-01 covers both, and the asserted behaviour (same sector → same params) does not depend on the dates.
+- `uv sync --extra dev` was run in `services/xstockstrat-analysis` to probe (creates the git-ignored `.venv`).
+
 ## Open Threads
 
 - [ ] Release note for owners of live strategies with overrides (leftover cooldown blocks; review positions opened on wrong-param alerts) — integration PR body + `docs/sector-overrides.md` (docs step).
