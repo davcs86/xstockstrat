@@ -145,5 +145,5 @@ run (no dedup), and the events are visible in the owner's `owner_only` `QueryEve
 > mTLS: requires `MTLS_CERT`/`MTLS_KEY`/`MTLS_CA_CERT` (fail-closed) — see root CLAUDE.md § Environment Variable Naming Convention.
 
 ```text
-# GRPC_PORT, *_ENDPOINT, APPLICATION_ENV, TRADING_MODE: see docker-compose.yml / internal/config/config.go
+# GRPC_PORT, *_ENDPOINT, APPLICATION_ENV: see docker-compose.yml / internal/config/config.go
 ```

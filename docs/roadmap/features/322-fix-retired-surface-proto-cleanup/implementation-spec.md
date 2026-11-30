@@ -1458,7 +1458,7 @@ grep -n "__tests__/fixtures" services/xstockstrat-{identity,ledger,notify}/src/_
 
 ### Step 33 — docs: service `CLAUDE.md` env blocks stop listing `TRADING_MODE`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: service docs (`xstockstrat-analysis`, `-identity`, `-indicators`, `-ingest`, `-ledger`, `-notify`, `-portfolio`, `-trading`)
 **Files**:
 - `services/xstockstrat-analysis/CLAUDE.md` — modify
@@ -1694,4 +1694,10 @@ _Populated by /sdd-execute as implementation proceeds._
 **Spec said**: Instructions "add one test that constructs the watcher through the file's existing setup helper"; `**TDD**` "red N/A — no behavior change; characterization test added"; Verification runs `pnpm run lint && pnpm run test:coverage && pnpm exec c8 check-coverage --lines 40` per service, then a C-13 `grep` expecting no match.
 **Actual**: identity and notify use their `seeded()` helper. `xstockstrat-ledger`'s test file has no setup helper, so its test constructs the watcher inline (`new ConfigWatcher('xstockstrat-config:50060', NS)`), as that file's channel-options test does, and also asserts `opens.length === 1`. For the red-N/A evidence the Verification also ran once against the pre-Step-31 watchers (`git show 4d424cb43^:…`, written into the worktree and restored with `git checkout HEAD --` before the GREEN run; not committed): the new tests passed there too. The fence's closing `)` was put on its own line because the last fence line ends in a `#` comment. Both runs printed `exit=1`, which is the trailing grep's no-match (re-checked alone: `rc=1`); the verdict was read from the lint, test and coverage lines.
 **Reason**: the ledger file has no helper to reuse (the Instructions also say to keep each file's structure); the shape of the fence.
+**Disposition**: verdict read from the log lines; no spec change.
+
+### Deviation: Step 33 — docs: service `CLAUDE.md` env blocks stop listing `TRADING_MODE`
+**Spec said**: Verification runs four `grep -n` lines (two expecting no match, one expecting only trading `:13` and marketdata `:230`, one showing the deployment values).
+**Actual**: run as written, except that the fence's closing `)` went on its own line because the last fence line ends in a `#` comment. The block's `exit=0` is the trailing deployment grep's, so the two "no match" halves were read from the log (neither printed a line). The `.do` values sit on the line after each `key: TRADING_MODE` hit and were read separately (`.do/app.dev.yaml:31` `value: paper`, `.do/app.yaml:31` `value: live`).
+**Reason**: the shape of the fence; the grep prints only the `key:` line.
 **Disposition**: verdict read from the log lines; no spec change.

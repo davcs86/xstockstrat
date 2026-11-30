@@ -913,3 +913,17 @@ Tooling setup (step 32): pnpm ✓ 9.15.9 · Node v22 (pinned 24; noted) · ident
 
 ### Open Threads
 - [x] Step 32: the three watcher tests characterise the request (from Step 31's thread).
+
+## Session 2026-11-30 — sdd-execute sequential, Step 33
+
+Tooling setup (step 33): none needed (docs step; `grep` only)
+
+### Step 33 — docs: service `CLAUDE.md` env blocks stop listing `TRADING_MODE` [done]
+- Deleted the `TRADING_MODE=paper   # paper | live` env-block line from the analysis, identity, indicators, ingest, ledger and notify `CLAUDE.md` files, and trading's `TRADING_MODE=paper … cleanup: feature 322` line (no trading reader left after Steps 23–24, D-3 revised). Portfolio's env comment now reads `# GRPC_PORT, *_ENDPOINT, APPLICATION_ENV: see docker-compose.yml / internal/config/config.go`. Trading `:13`, marketdata `:230`, the root `CLAUDE.md`, `docker-compose.yml` and `.do/app*.yaml` are untouched. Config-key wiring gate: not applicable (no key touched).
+- TDD: N/A (docs). Verification (`.sdd-logs/v-1.log`, `exit=0` = the trailing deployment grep's): the `TRADING_MODE=` grep and the portfolio grep printed nothing; the service-wide grep printed only `services/xstockstrat-marketdata/CLAUDE.md:230` and `services/xstockstrat-trading/CLAUDE.md:13`; deployment `docker-compose.yml:17 TRADING_MODE: paper`, `.do/app.dev.yaml:30`/`:31 value: paper`, `.do/app.yaml:30`/`:31 value: live`.
+- Files modified: `services/xstockstrat-analysis/CLAUDE.md`, `services/xstockstrat-identity/CLAUDE.md`, `services/xstockstrat-indicators/CLAUDE.md`, `services/xstockstrat-ingest/CLAUDE.md`, `services/xstockstrat-ledger/CLAUDE.md`, `services/xstockstrat-notify/CLAUDE.md`, `services/xstockstrat-portfolio/CLAUDE.md`, `services/xstockstrat-trading/CLAUDE.md`
+- Deviations: fence shape; `exit=` is the trailing grep's — see Deviation Log.
+
+### Open Threads
+- [x] Service `CLAUDE.md` env blocks list no `TRADING_MODE` (from the Steps 18, 20, 22, 24, 26 and 31 threads).
+- [ ] `services/xstockstrat-marketdata/CLAUDE.md:230` still names `TRADING_MODE` ("no longer used for config scope"), though marketdata now reads it nowhere (Step 27). The spec classes it as already-correct prose and its Verification expects it to remain, so it is unedited. Target: operator call (follow-up).

@@ -373,5 +373,4 @@ uv run pytest -m real_pg   # only the real-PostgreSQL tests
 PORTFOLIO_ENDPOINT=xstockstrat-portfolio:50052   # feature 062 — fundamentals signal producer watchlist universe; feature 083 — ListOpportunities held positions
 TRADING_ENDPOINT=xstockstrat-trading:50051       # feature 083 — GetStrategyAnalytics ListOrders "taken" count
 APPLICATION_ENV=development         # development | production
-TRADING_MODE=paper                     # paper | live
 ```
