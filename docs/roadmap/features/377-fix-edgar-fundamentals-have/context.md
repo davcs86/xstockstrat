@@ -35,3 +35,172 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 
 - Standing authorization (operator instruction in Claude Code session session_01NpS3HUK8kHaucYF2BrRoae on 2026-11-30: design gate = 'Auto approve, but it should address all warnings in the impl-spec review loop'): the orchestrator auto-approves the design gate once rounds >= 2, no unresolved Floor (F-*) breach and no blocking objection remain, and every CHANGE to an existing @AC business rule is covered by an operator decision below.
 - Impl-spec review loop: address EVERY warning (not only clearly-correct/cheap ones); anything that genuinely cannot be addressed must be recorded as an Open Thread with the reason.
+
+## Session 2026-11-30 — sdd-batch design gate (round 2)
+
+`/sdd-design fix-edgar-fundamentals-have` (full mode) is at its approval gate after round 2 (gate policy: auto). Per the grilling protocol, design.md is not written and status.md is unchanged (stays `spec-ready`). Debate register: `debate.md` (D-1..D-10, R-1..R-5, O-1..O-5).
+
+## Open Threads
+
+- **Approach:** All production edits are in `services/xstockstrat-marketdata/internal/edgar/edgar_client.go`, in one commit with the version bump (F-05):
+  - Add `ProfitLoss` → `net_income` (flowTags) and `StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` → `stockholders_equity` (instantTags) as rank-2 fallbacks. A single `fallbackTags` set drives both tagRank and a us-gaap-only guard. The guard applies to the fallback tags only; existing tags stay taxonomy-blind (D-1, D-2).
+  - One `prefer(cand, cur rankFiled)` comparator (rank first, then earliest filed) is shared by candSet.add and both trailingNetIncome picks. The derived Q4 also carries rank (D-3, D-6).
+  - `DerivationVersion` 3→4, with a new golden hash. fundamentals.md documents the FR-4 limit, the NCI approximation, the bounded derived-Q4 ratio-basis offset and the expected drop in SingleMetricAnchors (D-9, D-10).
+  - acceptance.feature AC-6 is rewritten to the BMO-shaped ifrs-full Assets + ProfitLoss CAD fixture (D-4, D-7).
+  - Tests are written RED first. They include the cross-filing switch test, the AC-5/AC-7 fixture construction (D-8) and the LYFT/AXP/ORCL anchor-identity pinning test (D-9).
+  - The R-4 literal-3 fixtures stay at 3 (D-5).
+- **Strongest open objection (blocking):**
+  - O-3 [C-16]: the 348 @AC-5/@AC-7/@AC-8 version-literal 3→4 CHANGE (fix-edgar-historical-fundamentals.feature:51,72,83) has no operator decision on record. The standing authorization above does not name these ids. An explicit operator yes/no naming 348 @AC-5, @AC-7 and @AC-8 is needed before the gate can auto-approve. After the bump, fundaudit PostRepairVerdict reports FAIL lane-wide until the repair is re-run.
+  - O-5 [C-15/C-11], also blocking: the current AC-6 Given (ifrs-full ProfitLoss + Equity only) derives no period under D-1. The rewrite is decided (D-7) but stays open until a proposal adopts it concretely.
+- **Floor status:** no F-* breach found (adversary and synthesis agree).
+- **Uncovered @AC changes:**
+  - CHANGE without an operator decision: 348:@AC-5, 348:@AC-7 and 348:@AC-8.
+  - PRESERVE: 348:@AC-1, 348:@AC-9 (filer guard holds; primary tags keep rank 1), 216:@AC-4 and 216:@AC-5.
+  - EXTEND: 377:@AC-1..@AC-10.
+- **Rollout note carried to spec:** the procedure must restate the clear-and-re-run remedy for rows already failing the filer guard at v1/v2 (ADBT, HONA).
+
+```sdd-batch-design-state
+{
+  "round": 2,
+  "synth": {
+    "approach": "The mechanism is the r2 proposal, unchanged. The adversary's round-2 fixes are added below. All production edits are in services/xstockstrat-marketdata/internal/edgar/edgar_client.go, in one commit together with the version bump (F-05).\n\n1. **Vocabulary**\n   - Add \"ProfitLoss\":\"net_income\" to flowTags (:187).\n   - Add \"StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest\":\"stockholders_equity\" to instantTags (:195).\n   - One fallbackTags map[string]bool, declared next to them, is the only list of fallback tags (D-2).\n\n2. **Fallback-only us-gaap guard (D-1)**\n   - Add usGaapTaxonomy=\"us-gaap\" next to deiTaxonomy (:374).\n   - Extend the skip at :441 to: `(!isFlow && !isInstant) || (fallbackTags[tag] && taxonomy != usGaapTaxonomy)`. The guard then runs before the niFacts append (:446-449) and before the bucket adds.\n   - Existing tags stay taxonomy-blind.\n\n3. **Rank and comparator (D-2, revised signature per C-18)**\n   - tagRank (:245-250) returns Revenues 0, fallbackTags 2, anything else 1.\n   - Add `type rankFiled struct{ rank int; filed time.Time }` and `prefer(cand, cur rankFiled) bool`, which returns `cand.rank < cur.rank || (cand.rank == cur.rank && cand.filed.Before(cur.filed))`. The named challenger/incumbent structs replace the four positional args, so a swapped call no longer compiles silently.\n   - candSet.add (:258-263) keeps its `!ok ||` and calls prefer. Behaviour is unchanged.\n\n4. **Trailing-twelve-month precedence (D-3)**\n   - Add `rank int` to niFact (:699-703). Call toNIFact(d, unit, tagRank(tag)) at :447.\n   - Add rank to the local q struct (:724-727). The derived-Q4 q{…} literal (:763) also sets rank.\n   - The quarter pick (:737) and the FY pick (:747) become `!ok || prefer(...)`, still after the unit/PIT filter (:731).\n   - Fix the stale comments at :433 and :697 only.\n\n5. **Version and docs**\n   - Set DerivationVersion=4 (:811) and add a \"4 =\" line to the comment at :807-810.\n   - Add derivationGolden[4] in derivation_version_test.go:16-20, using the hash the test prints (R-5; expected to equal the v3 hash but unverified).\n   - fundamentals.md:\n     - Change 3→4 at :78 and :86.\n     - Add the FR-4 limit, worded as in D-1.\n     - Add the NCI-approximation note.\n     - Add a sharpened ratio-basis note: with rank-first, a Q4 derived as FY−3Q can carry the FY tag's basis while the in-year quarters carry the other (HSY-like split: NetIncomeLoss in the 10-K, ProfitLoss in the 10-Qs). The TTM ending at FY-end telescopes to FY and stays exact. The TTMs at the next three quarter-ends carry the Q4's offset of up to three quarters of NCI, within the accepted NCI approximation.\n     - State that a drop in SingleMetricAnchors counts (edgar_client.go:512-521, reported at fundaudit/audit.go:117,178) is expected audit output for filings currently anchored only by Assets.\n   - product-spec.md FR-4: reword in the D-1 form.\n   - **NEW: acceptance.feature AC-6 (lines 39-44) is rewritten in the same change to match D-4**, because the current text is unsatisfiable:\n     - Given: BMO companyfacts with ifrs-full Assets (CAD) at 2026-07-31, and ifrs-full ProfitLoss of 2000000000 CAD for 2026-05-01..2026-07-31, and no us-gaap namespace.\n     - Then: a quarterly CAD period ending 2026-07-31 exists, with no net_income, no stockholders_equity and a nil roe.\n\n6. **Tests, RED first (`Test…_feature377`, internal/edgar/)**\n   - AC-1..4, AC-9 and AC-10 use the opFlow/opInst/opQ3 fixtures (own_period_test.go:61,65,69).\n   - AC-5 (fallback TTM) is built from axpFacts/fetchAXP (ttm_roe_test.go:15,62), or from several opFlow facts with distinct earlier filed dates. It needs four quarterly ProfitLoss facts in one unit, filed on or before the cutoff, inside the 350-day window (:766). opQ3 alone is a single filing and cannot supply them.\n   - AC-7 includes an anchor fact (Assets) so the period exists.\n   - Same-end precedence on both paths: an earlier-filed ProfitLoss loses to NetIncomeLoss in the bucket path, in the TTM quarters and in the FY annuals (checked through the derived Q4).\n   - Cross-filing switch test with cutoffs on both sides of t2 (closes O-4).\n   - AC-6 per D-4: the CAD ifrs-full Assets + ProfitLoss fixture via synFact, plus a direct collectFilings assertion of zero niFacts and no net_income candidate.\n   - **NEW, anchor identity pinning:** fiscal_period, period_end and filed_date are unchanged for the LYFT, AXP and ORCL fixtures. Adding the NCI-equity tag to the stockholders_equity anchor key (:242, :296, :498) must not move any existing period's end.\n   - Regressions: AXP, and LYFT roe 0.942632 and 0.868791, unchanged.\n\n7. **R-4 literal-3 test fixtures stay at 3 (D-5).**\n\n8. **348 filer guard (@AC-9) holds**\n   - Primary tags keep rank 1, so every filerKeys value is reproduced.\n   - roe, D/E and P/B may change; they are outside filerKeys.\n   - The v4 replace pass re-runs lane-wide. The spec's rollout procedure must restate the clear-and-re-run remedy for rows already failing the guard at v1/v2 (ADBT, HONA; fails.md 2026-11-18).\n\n9. **Gate precondition, not resolvable by design**\n   - 348 @AC-5/@AC-7/@AC-8 (version literal 3→4 at fix-edgar-historical-fundamentals.feature:51,72,83) need an explicit operator yes/no that names those three ids, recorded in context.md.\n   - Once recorded, those suite literals are updated (C-16).\n   - Until it is recorded the design cannot auto-approve. After the bump, fundaudit PostRepairVerdict (audit.go:243-244) reports FAIL lane-wide until the repair is re-run.",
+    "open_objections": [
+      {
+        "text": "[C-15/C-11] The acceptance.feature AC-6 Given clause (lines 41-44: ifrs-full ProfitLoss + Equity only) cannot be satisfied under D-1. ProfitLoss is dropped by the guard and Equity is unmapped, so ownPeriod returns ok=false (edgar_client.go:498-502) and 'that period' does not exist. The fix is folded into approach step 5: rewrite AC-6 to ifrs-full Assets (CAD) + ifrs-full ProfitLoss (CAD), with Then = a CAD quarterly period exists with no net_income, no stockholders_equity and a nil roe. It stays open until the next proposal adopts the edit concretely.",
+        "blocking": true
+      },
+      {
+        "text": "[C-16] O-3 (still open): the 348 @AC-5/@AC-7/@AC-8 version-literal 3→4 CHANGE has no operator decision on record. The context.md OPERATOR DECISIONS block holds only the standing authorization. This is a gate precondition: an explicit yes/no naming the three @AC ids is needed (fails.md fix-indicator-pane-warmup).",
+        "blocking": true
+      }
+    ],
+    "floor_breaches": [],
+    "business_rule_changes": [
+      {
+        "ac_id": "348:@AC-5",
+        "kind": "CHANGE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "348:@AC-7",
+        "kind": "CHANGE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "348:@AC-8",
+        "kind": "CHANGE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "348:@AC-9",
+        "kind": "PRESERVE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "348:@AC-1",
+        "kind": "PRESERVE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "216:@AC-4",
+        "kind": "PRESERVE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "216:@AC-5",
+        "kind": "PRESERVE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "377:@AC-1..@AC-10",
+        "kind": "EXTEND",
+        "covered_by_operator_decision": false
+      }
+    ],
+    "rejected_alternatives": [
+      "Guard every tag to us-gaap/dei (R-1): it removes BMO's existing CAD rows and triggers ErrFreshEmpty.",
+      "Pre-filter fallback niFacts by end (R-2): the filter runs before the PIT cutoff and wrongly suppresses ProfitLoss.",
+      "AC-6 fixture with us-gaap Assets + ifrs-full ProfitLoss (R-3): the test passes vacuously because of the unit filter at :731.",
+      "Filed-first with rank as the tie-break on the TTM path: FR-1/AC-2 would then hold only within a single filing.",
+      "prefer(r, filed, cr, cfiled) with four positional args: a swapped incumbent/challenger still compiles at three call sites. Lost to prefer(cand, cur rankFiled).",
+      "Skip the Q4 derivation when the FY and in-year quarters differ in rank class: HSY-like filers drop to n<4 annualization and lose the feature-222 Q4. Documenting the bounded offset is cheaper.",
+      "Map the fallback equity to a separate key merged in buildPeriod, to freeze anchor identity: it adds a parallel metric key (DRY) and breaks FR-2 'feeds the anchor' and the AC-3/CARR dating. A pinning test is enough.",
+      "Convert the R-4 literal-3 fixtures to edgar.DerivationVersion: churn with no coverage gain (D-5)."
+    ],
+    "open_risks": [
+      "The v4 golden hash is unverified until TestDerivationVersion_GoldenDriftGuard_feature223 runs (R-5).",
+      "Mixed-tag (AVGO/HSY-like) filers re-derive with changed stored roe, D/E and P/B once n goes from below 4 to 4, or once a later comparative NetIncomeLoss passes the cutoff. Historical values change on the UI tile and in agent screens. Production magnitudes are not checked against live data.",
+      "A derived Q4 (FY−3Q) can mix tag bases, so the TTMs at the three quarter-ends after FY carry up to three quarters of NCI offset. This is documented and accepted under the NCI approximation.",
+      "Adding NCI-equity to anchorKeys can move a period's end if its NCI-equity end is later than the Assets/Liabilities/StockholdersEquity ends. This is pinned only by the LYFT/AXP/ORCL identity test, not by live data.",
+      "The audit SingleMetricAnchors counts drop for Assets-only-anchored filings. This is expected, but it changes the 348 operator audit report numbers.",
+      "After the bump, PostRepairVerdict reports FAIL lane-wide until the repair is re-run. Rows already failing the filer guard at v1/v2 (ADBT, HONA) need the clear-and-re-run remedy written into the procedure.",
+      "BMO keeps EDGAR rows with no net_income/equity and gets no vendor fill (R-9, out of scope)."
+    ],
+    "constitution_rules_touched": [
+      "F-05",
+      "C-11",
+      "C-15",
+      "C-16",
+      "C-18"
+    ],
+    "rationale": "The adversary found no Floor breach. I re-checked the r2 mechanism in code:\n- tagRank and candSet.add sit at edgar_client.go:245-263, and the change to them keeps their behaviour.\n- ownPeriod (:498-502) returns ok=false when a filing has neither an anchor nor a flow.\n\nI read acceptance.feature:39-44 and confirmed the new blocking gap. AC-6 still describes ifrs-full ProfitLoss + Equity only. Under D-1 that derives no period, so the scenario contradicts D-4. The fix is mechanical and folded into step 5. It stays open (blocking) because the proposal did not include it.\n\nO-3 is unchanged. context.md:36 holds only the standing authorization, which does not name 348 @AC-5/7/8. So the CHANGE rows stay covered_by_operator_decision=false, and the gate cannot auto-approve until the operator answers.\n\nClosures:\n- O-1: closed. FR-4 and the fundamentals.md wording are adopted verbatim in the D-1 form. The remaining AC-6 scenario-text defect is tracked as its own new objection.\n- O-2: closed. The test design matches D-4 and includes the direct collectFilings assertion.\n- O-4: closed. Rank-first is confirmed per FR-1, and the cross-filing switch test has cutoffs on both sides of the switch.\n\nThe adversary's non-blocking items are all cheap and are folded in, so they are recorded as decisions rather than left open:\n- the prefer struct signature and the derived-Q4 rank;\n- the AC-5/AC-7 fixture construction;\n- the anchor identity pinning test and the audit-count note;\n- the sharpened ratio-basis sentence;\n- the ADBT/HONA remedy.\n\nThe register is honoured: D-1..D-5 stand, R-1..R-3 are not re-proposed, and nothing is reopened. D-2 is kept; the signature refinement is a new decision and does not contradict it.",
+    "register_delta": {
+      "new_decisions": [
+        {
+          "text": "The shared comparator takes named structs: type rankFiled{rank int; filed time.Time}; prefer(cand, cur rankFiled) bool. It is used by candSet.add (:261) and both trailingNetIncome picks (:737, :747). The derived-Q4 q{…} literal (:763) also sets rank.",
+          "evidence": "Adversary r2 C-18: the four positional (int, time.Time) args compile silently when swapped across three call sites (edgar_client.go:261,737,747,763)."
+        },
+        {
+          "text": "acceptance.feature AC-6 (lines 39-44) is rewritten in the same change to the D-4 shape. Given: ifrs-full Assets (CAD) at 2026-07-31 + ifrs-full ProfitLoss (CAD), no us-gaap. Then: a quarterly CAD period exists with no net_income, no stockholders_equity and a nil roe.",
+          "evidence": "The current Given (ProfitLoss + Equity only) yields no period under D-1, because ownPeriod returns ok=false (edgar_client.go:498-502)."
+        },
+        {
+          "text": "AC-5 is built from axpFacts/fetchAXP or from several opFlow facts with distinct earlier filed dates (four quarterly ProfitLoss facts within 350 days, :766). AC-7 fixtures include an Assets anchor.",
+          "evidence": "opQ3 is a single-filing payload; trailingNetIncome needs n=4 quarters within the window (edgar_client.go:766)."
+        },
+        {
+          "text": "A pinning test asserts that fiscal_period, period_end and filed_date are unchanged for the LYFT, AXP and ORCL fixtures after NCI-equity joins the stockholders_equity anchor key. fundamentals.md states that lower SingleMetricAnchors counts are expected audit output.",
+          "evidence": "anchorKeys feed latestEnd at edgar_client.go:242,296,498; SingleMetricAnchors at :512-521 is reported at fundaudit/audit.go:117,178."
+        },
+        {
+          "text": "The fundamentals.md ratio-basis note says: the TTM at FY-end telescopes to FY and is exact; the TTMs at the next three quarter-ends carry the derived Q4's tag-basis offset (≤3 quarters of NCI). The rollout procedure restates the clear-and-re-run remedy for rows already failing the filer guard at v1/v2 (ADBT, HONA).",
+          "evidence": "Derived Q4 at edgar_client.go:762-763; fails.md 2026-11-04 ratio-basis rule and 2026-11-18 fix-edgar-historical-fundamentals lane rehearsal."
+        }
+      ],
+      "new_rejected": [
+        {
+          "text": "Skip the Q4 derivation when FY and in-year quarters differ in rank class",
+          "why": "HSY-like filers drop to n<4 annualization and lose the feature-222 Q4; the bounded offset is cheaper to document"
+        },
+        {
+          "text": "Map the fallback equity to a separate metric key merged in buildPeriod to freeze anchor identity",
+          "why": "Adds a parallel metric key (DRY) and contradicts FR-2 'feeds the anchor' plus the AC-3/CARR dating; a pinning test suffices"
+        }
+      ],
+      "new_objections": [
+        {
+          "text": "[C-15/C-11] The acceptance.feature AC-6 Given clause (ifrs-full ProfitLoss + Equity only) describes a period that never exists under D-1; it must be rewritten to the D-4 ifrs-full Assets + ProfitLoss CAD shape in the same change",
+          "blocking": true
+        }
+      ],
+      "closed_objections": [
+        {
+          "id": "O-1",
+          "how": "The r2 proposal adopts the D-1 wording verbatim in FR-4 and fundamentals.md and does not widen the guard. The AC-6 scenario-text gap is tracked separately as this round's new objection."
+        },
+        {
+          "id": "O-2",
+          "how": "The r2 proposal adopts the D-4 CAD ifrs-full Assets + ProfitLoss fixture and the direct collectFilings zero-niFacts assertion, with the guard at :441."
+        },
+        {
+          "id": "O-4",
+          "how": "The r2 proposal confirms rank-first per FR-1 and specifies the ProfitLoss→NetIncomeLoss cross-filing switch test with as-of cutoffs on both sides of the switch filing."
+        }
+      ],
+      "reopen_petitions": [],
+      "reopened": []
+    }
+  },
+  "floor_breaches": []
+}
+```
