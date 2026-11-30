@@ -109,7 +109,7 @@ cd services/xstockstrat-indicators && uv run --extra dev pytest -q --cov=app && 
 
 ### Step 3 — test: analysis seconds histograms and the recurrence guard
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_telemetry_duration_buckets.py` — create
@@ -143,7 +143,7 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest -q tests/test_tele
 
 ### Step 4 — service: analysis `DURATION_BUCKETS_S`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/telemetry.py` — modify

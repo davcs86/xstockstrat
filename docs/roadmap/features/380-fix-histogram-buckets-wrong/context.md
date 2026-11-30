@@ -66,3 +66,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - GREEN: target files 35 passed; full suite 649 passed, coverage 87.25%; ruff check + format clean. One run had `test_sandbox_watchdog.py::test_ac8_fork_bomb…` fail under concurrent machine load (a real fork-bomb test, unrelated to telemetry); it passed 3/3 alone and the full suite re-run passed.
 - Files modified: `services/xstockstrat-indicators/app/telemetry.py`, `services/xstockstrat-indicators/tests/test_telemetry_duration_buckets.py`
 - Deviations: none
+
+### Steps 3+4 — analysis seconds histograms [done]
+- `DURATION_BUCKETS_S` added; `analysis.live_loop.cycle.duration` passes it; `analysis.evaluation.formula_call.duration` (feature 369) realigned from `[0.05 … 30]` to it (D-8); `pipeline.db.duration` and `evaluation.run_drain` unchanged (D-4, D-9). New `tests/test_telemetry_duration_buckets.py`.
+- RED: 3 failed — `AttributeError … DURATION_BUCKETS_S` (×2) and guard `['analysis.live_loop.cycle.duration']`.
+- GREEN: target files 58 passed; full suite 2738 passed, coverage 93.53%; ruff check + format clean.
+- Files modified: `services/xstockstrat-analysis/app/telemetry.py`, `services/xstockstrat-analysis/tests/test_telemetry_duration_buckets.py`
+- Deviations: none
