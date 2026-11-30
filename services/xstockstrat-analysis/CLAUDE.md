@@ -71,8 +71,8 @@ per-symbol rows are in-memory only (on `latest_backtest`, not in history). The
 default of 20) as typed `BacktestRunSummary`s, so past run results survive a restart and are visible in
 the UI's "Past Runs" table. Full trades/diagnostics are **not** copied into history — those remain on the
 in-memory `latest_backtest`; the history table stays a compact summary. All persistence is best-effort
-(`try/except → log.warning`) so a DB failure never fails a run. Reuses the existing asyncpg pool
-(no new pool — budget stays 2).
+(`try/except → log.warning`) so a DB failure never fails a run. Run-history persistence reuses the
+service asyncpg pool; the pipeline job graph (feature 367) has its own fixed control pool of 2.
 
 ### Fundamentals Signal Producer (feature 062)
 
@@ -103,6 +103,26 @@ advances the schedule. Every boot task in `app/main.py` is started with `supervi
 in `_BACKGROUND_TASKS`; an exception exit logs ERROR naming the task). Peers adding a boot task reuse
 `spawn` — never a bare `create_task`.
 
+### Pipeline job graph (feature 367)
+
+A durable job graph with a worker runtime: idempotent keyed jobs, fenced leases with a heartbeat,
+classified retries, park-and-wake dependencies, terminal verdicts and a dead-letter state, in the
+plain tables `analysis.pipeline_jobs` and `analysis.pipeline_job_deps` (migration `031`). It is
+disjoint from `DurableSchedule` and `analysis.job_schedule`. Its only production kind is
+`pipeline.retention_prune`; `app/main.py` starts its three boot tasks. `job.db()` is a handler's only
+database access, enforced by `tests/test_job_handler_contract.py`. Detail → this service's `docs/`
+folder (**`pipeline-jobs.md`**).
+
+### Symbol data stage (feature 368)
+
+A daily stage on the job graph: after each NYSE close (`analysis.pipeline.data_stage_delay_minutes`
+after 16:00 New York) `app/engine/data_stage_ensure.py` creates one run with up to four passes of
+`data_stage.universe` → `data_stage.shard` → `data_stage.symbol` jobs, then a next-morning
+`data_stage.finality` job. Each symbol gets a coverage verdict and, when covered, a bar record that
+feature 369 evaluates from, in eight `analysis.*` tables (migration `032`). Kill switch
+`analysis.pipeline.data_stage_enabled`; no notify alert is emitted. Detail → this service's `docs/`
+folder (**`data-stage.md`**).
+
 ### P&L pattern consumer (feature 042)
 
 `PnLPatternConsumer` (`app/engine/pnl_pattern_consumer.py`) reads one broad global-order `StreamEvents`: events in
@@ -129,10 +149,10 @@ Python pattern — see `docs/patterns/docker-build.md` for single-stage `uv` bui
 | Dependency | Type | Reason |
 |---|---|---|
 | xstockstrat-config | gRPC WatchConfig | Live config at startup |
-| xstockstrat-marketdata | gRPC read | Historical OHLCV data for backtesting |
+| xstockstrat-marketdata | gRPC read | Historical OHLCV data for backtesting; the data stage's `GetLastClosedSession`, `BackfillBars`, `GetDataCoverage`, `GetHistoricalFundamentals` and `BackfillFundamentals` (feature 368) |
 | xstockstrat-indicators | gRPC read/write | SMA/EMA/indicator computation; formula reads as the strategy owner; strategy-template saga copies (`InstantiateTemplate`/`ResolveTemplateIntent`, feature 224) |
-| xstockstrat-ingest | gRPC read/write | QuerySignals for signal-weighted backtesting; `IngestSignal`/`ManageSignalSource` for the fundamentals signal producer |
-| xstockstrat-portfolio | gRPC read | Watchlist universe for the fundamentals signal producer; held positions for the `ListOpportunities` queue + `ScreenResult.held` cross-ref |
+| xstockstrat-ingest | gRPC read/write | QuerySignals for signal-weighted backtesting; `IngestSignal`/`ManageSignalSource` for the fundamentals signal producer; the data stage's universe snapshot reads `QuerySignals` (owner and system scope, feature 368) |
+| xstockstrat-portfolio | gRPC read | Watchlist universe for the fundamentals signal producer; held positions for the `ListOpportunities` queue + `ScreenResult.held` cross-ref; the data stage's universe snapshot reads `ListPositions` and `ListWatchlists` (feature 368) |
 | xstockstrat-trading | gRPC read | `ListOrders(strategy_id)` for the `GetStrategyAnalytics` "taken" count (non-cyclic analysis→trading edge); `ListOrders(user_id, strategy_id, symbol)` + owner `x-user-id` (and a per-pass `x-trace-id`) boot-time-only for the exit-cooldown entry-time backfill (`app/engine/entry_backfill.py`) — same stub |
 | xstockstrat-ledger | gRPC write | Store backtest lifecycle events |
 | xstockstrat-notify | gRPC write | Alert on completed backtests |
@@ -256,22 +276,23 @@ second watcher.
 | `fundsignal.max_symbols_per_run` | int | `200` | Cap on symbols scanned per cycle — **applied only when FMP is the active fundamentals provider** (feature 154; the cap is purely an FMP daily-budget guard). Under FMP it uses a stateless rotating offset so no user's late-alphabet tickers are permanently starved; under a non-FMP provider the whole union is scored (full coverage across cycles via the existing deferred-resume). |
 | `fundsignal.daily_call_budget` | int | `200` | Max cached `GetFundamentalsMulti` chunk calls per cycle; ≤ `marketdata.fmp.daily_request_cap` (250) |
 | `fundsignal.source_slug` | string | `fundamentals` | Slug of the registered `derived` signal source the producer emits under |
-| `fundsignal.scoring_formula_id` | string | `""` | Optional 063 scoring formula id; empty → built-in deterministic default score |
-| `fundsignal.buy_quantile` | float | `0.80` | Cross-sectional score quantile ≥ → `buy` |
+| `fundsignal.scoring_formula_id` | string | `""` | Optional 063 scoring formula id; empty → built-in deterministic default score. Scale contract: a system scoring composite is in [0,1], 0.5 neutral; not clamped |
+| `fundsignal.buy_quantile` | float | `0.80` | Cross-sectional score quantile ≥ → `buy`; small or collapsed cross-sections follow the degenerate rule (the **Direction** bullet in **`fundsignal.md`**, in this service's `docs/` folder) |
 | `fundsignal.sell_quantile` | float | `0.20` | Cross-sectional score quantile ≤ → `sell` |
 | `fundsignal.min_conviction_to_emit` | float | `0.0` | Drop symbols whose score is below this before emitting |
 | `fundsignal.valid_days` | int | `90` | Emitted signal validity window (`valid_until` = run date + this) |
 | `fundsignal.startup_jitter_seconds` | int | `30` | One-shot random delay [0, N] seconds applied once at producer loop entry to stagger concurrent redeploys (feature 156); a configured `0` is honoured (disables jitter). |
 | `fundsignal.retry_seconds` | int | `300` | On a caught cycle error, `blocked_until_ms` advances by this many seconds (not a full `run_interval_hours`), so a transient failure retries in minutes (feature 156); read presence-aware. |
 | `opportunity.max_universe_size` | int | `100` | Max candidates traced per opportunity compute (feature 097); watchlist/held rank **above the cut** so a curated symbol is never truncated — only the speculative signal tail is dropped (FR-1). Seeded by migration `028` (feature 184); bounds `[1,1000]`. |
-| `opportunity.valid_window_hours` | int | `24` | `valid_until` = the compute's session date + this window (feature 097). Seeded by migration `028` (feature 184); bounds `[1,168]`. |
+| `opportunity.valid_window_hours` | int | `24` | `valid_until` = the compute's session date + this window (feature 097). **Live-only rows** (feature 366) are instead stamped `computed_at + opportunity.live_only_cycle_max_days` days, at compute and at the surgical heal, with no 168h cap (operator O-5). Seeded by migration `028` (feature 184); bounds `[1,168]`. |
 | `opportunity.snooze_default_hours` | int | `24` | Default bounded "snooze until" when a SNOOZE carries no explicit timestamp (feature 097). Seeded by migration `028` (feature 184); unbounded. |
 | `opportunity.signal_rank_weight` | float | `0.3` | Weight `w ∈ [0,1]` of the independent signal axis in the queue ORDER BY (feature 097, OR-G); `rank = (1−w)·conviction + w·signal_axis`. This is a distinct scalar from the removed `analysis.signals.source_weights` key (superseded by feature 134, deleted by feature 161) — not a re-purpose. Seeded by migration `028` (feature 184); bounds `[0,1]`. |
 | `opportunity.refresh_hour_utc` | int | `0` | Hour (UTC) of the **configured daily refresh** pass (feature 097) — a wall-clock refresh, **not** market close (holiday/DST/early-close drift is expected; a calendar-aligned refresh is a future feature). `0` = midnight is legitimate and is honoured. Also the wall-clock anchor for the DurableSchedule-backed opportunity refresh (feature 158). Seeded by migration `028` (feature 184); bounds `[0,23]`. |
 | `opportunity.startup_jitter_seconds` | int | `30` | One-shot random delay `[0, N]` seconds applied once at the opportunity refresh loop entry to stagger concurrent redeploys (feature 158); a configured `0` is honoured (disables jitter). Mirrors `analysis.fundsignal.startup_jitter_seconds`. Seeded by migration `028` (feature 184); unbounded. |
 | `opportunity.retry_seconds` | int | `300` | On a caught enumeration error the wall-clock `blocked_until_ms` advances by this many seconds (retry soon), not to the next wall-clock hour (feature 158); the getter honours a stored `0`, then `max(1, …)` at the read site floors it to 1 s. Mirrors `analysis.fundsignal.retry_seconds`. Seeded by migration `028` (feature 184); unbounded. |
 | `opportunity.max_live_strategies_per_symbol` | int | `5` | Per-symbol cap (feature 131): how many live-enabled strategies may **newly** attribute to one symbol via live-coverage. Enforced only at the two candidate-**creation** sites (`_capped_live`); tagging an already-existing curated row (a watchlist-bound or held strategy that is also live) is uncapped. Tiebreak is `created_at` ascending. AC-7. Seeded by migration `028` (feature 184); bounds `[1,50]`. |
-| `opportunity.max_live_only_symbols_per_compute` | int | `20` | Cap (feature 131) on distinct **non-held** signal+live-covered symbols that get a new candidate row per compute pass (design step 6). Ranked by max active-signal conviction descending. Composes **multiplicatively** with the per-symbol cap. AC-8. Seeded by migration `028` (feature 184); bounds `[1,500]`. |
+| `opportunity.max_live_only_symbols_per_compute` | int | `20` | Per-compute **chunk limit** of the live-only rotation (feature 366; was a conviction-ranked truncation, feature 131 AC-8). Each compute evaluates the next N symbols of `sorted(competitive_pool)` (the **non-held** signal+live-covered symbols) after the persisted `analysis.opportunity_compute_state.live_only_cursor`, wrapping. Earlier-chunk rows are carried until the symbol's next turn, until it leaves the pool, or until the row ages `>=` one cycle (`opportunity.live_only_cycle_max_days`). Composes **multiplicatively** with the per-symbol cap. Read via `int_positive` (a stored ≤ 0 reads as the default). The C-16 CHANGE of 131 @AC-8 is operator-signed (2026-11-26, "Rotate across passes"). Seeded by migration `028` (feature 184); bounds `[1,500]`. |
+| `opportunity.live_only_cycle_max_days` | int | `3` | Live-only rotation cycle bound in days (feature 366). A full rotation of the live-only pool should finish within this many computes at one daily refresh; when `ceil(pool / max_live_only_symbols_per_compute)` exceeds it, the per-compute limit wins and the shortfall is logged (FR-2a; the expected default at homelab scale, operator O-6). Fresh live-only rows are stamped `valid_until = computed_at + this many days`, and a carried live-only row aged `>=` this many days is dropped. Read via `int_positive` (`_live_only_cycle_days`; a stored ≤ 0 reads as `3`). Seeded by config migration `056`; bounds `[1,30]`. |
 | `opportunity.max_live_held_symbols_per_compute` | int | `20` | Cap (feature 131) on distinct **held** symbols that may receive a new live-only strategy attribution per compute pass (ranked by held market value descending); does **not** bound the held-row count itself — every held symbol still yields ≥1 row. AC-9. Seeded by migration `028` (feature 184); bounds `[1,500]`. |
 | `opportunity.max_concurrent_bars_fetches` | int | `2` | Process-lifetime singleton semaphore (`_bars_fetch_sem`) bounding cross-request concurrency of the **interactive** read-path bars-fetch calls — the `EvaluateReadiness` SLOW path (`_enrich_opportunities_live` is one `BatchGetLatestPrice` under `asyncio.wait_for`, no sem) (feature 141, SEV-2 fix for TimescaleDB "out of shared memory" under multi-user load). **Feature 185 (FR-3):** the `_compute_opportunities` bars-fetch fan-out was moved OFF this sem onto the background `_readiness_materializer_bars_sem` so a heavy cold/daily recompute can no longer starve an interactive read; this key now governs only the interactive paths. Mirrors `analysis.series.max_concurrent_components`'s shape, but default `2` (not `4`) to match `xstockstrat-marketdata`'s own `DB_POOL_MAX` default so analysis never queues more concurrent bars-fetch attempts than marketdata can actually execute. Read once in `AnalysisServicer.__init__` via `int_positive` (a stored ≤ 0 reads as the default). Seeded by migration `028` (feature 184); bounds `[1,5]`. |
 | `opportunity.max_concurrent_candidates` | int | `4` | Bounds the per-candidate `evaluate_conditions_traced` fan-out in `_compute_opportunities` Phase 2 (feature 176) — **separate** from `analysis.opportunity.max_concurrent_bars_fetches` so a large opportunity compute cannot starve interactive readiness (priority-inversion guard). Read once in `AnalysisServicer.__init__` via `int_positive` (a stored ≤ 0 reads as the default). Seeded by migration `028` (feature 184); bounds `[1,50]`. |
@@ -289,11 +310,23 @@ second watcher.
 | `snapshot.signal_timeout_ms` | int | `500` | Feature 042 — max ms the consumer waits for active signals when composing a snapshot; on timeout the snapshot carries an empty signals list (FR-6). |
 | `patterns.min_sample_count` | int | `5` | Feature 042 — minimum samples in a bucket before a factor appears in `QueryPnLPatterns` results (query-time drop). |
 | `patterns.indicator_bucket_count` | int | `5` | Feature 042 — number of quantile buckets used to group indicator-value factors at `QueryPnLPatterns` time (data-dependent boundaries). |
+| `pipeline.worker_enabled` | bool | `true` | Feature 367 — pipeline job graph kill switch: when `false` no job is claimed, the daily prune job is not enqueued and expired leases are not reaped; running jobs finish. Reader `app/engine/job_graph.py:JobGraphSettings`, read fresh at each use via `get_bool`. Seeded by config migration `061`. |
+| `pipeline.worker_concurrency` | int | `4` | Feature 367 — jobs one instance runs at once; bounds `[1,16]`. Reader `app/engine/job_graph.py:JobGraphSettings`, read fresh at each use, read via `int_positive`, then clamped to the bounds with one WARN per distinct clamped value. Seeded by config migration `061`. |
+| `pipeline.poll_interval_ms` | int | `1000` | Feature 367 — delay between claim polls while work flows; idle polling backs off to `max(poll_interval_ms, 5000)` ms; bounds `[200,5000]`. Reader `app/engine/job_graph.py:JobGraphSettings`, read fresh at each use, read via `int_positive`, then clamped to the bounds with one WARN per distinct clamped value. Seeded by config migration `061`. |
+| `pipeline.lease_seconds` | int | `60` | Feature 367 — lease length without a heartbeat (heartbeat period fixed at 7.5 s); bounds `[45,600]`. Reader `app/engine/job_graph.py:JobGraphSettings`, read fresh at each use, read via `int_positive`, then clamped to the bounds with one WARN per distinct clamped value. Seeded by config migration `061`. |
+| `pipeline.max_attempts` | int | `5` | Feature 367 — attempts before a job ends `dead`; bounds `[2,20]`. Reader `app/engine/job_graph.py:JobGraphSettings`, read fresh at each use, read via `int_positive`, then clamped to the bounds with one WARN per distinct clamped value. Seeded by config migration `061`. |
+| `pipeline.retention_days` | int | `7` | Feature 367 — age at which `succeeded` jobs are pruned; `failed`, `dead` and `blocked` jobs are kept `max(30, retention_days)` days; bounds `[1,90]`. Reader `app/engine/job_graph.py:JobGraphSettings`, read fresh at each use, read via `int_positive`, then clamped to the bounds with one WARN per distinct clamped value. Seeded by config migration `061`. |
+| `pipeline.data_stage_enabled` | bool | `true` | Feature 368 — kill switch of the daily data stage: when `false` no run, pass or job is created; jobs already created run to completion. Reader `app/engine/job_graph.py:JobGraphSettings`, read fresh at each use via `get_bool(…, default=True)`, so a missing row reads `true`. Seeded by config migration `062`. |
+| `pipeline.data_stage_delay_minutes` | int | `30` | Feature 368 — minutes after the 16:00 New York close before the run of a session starts; bounds `[5,360]`. Reader `app/engine/job_graph.py:JobGraphSettings`, read via `int_positive`, then clamped to the bounds with one WARN per distinct clamped value; read only by the data-stage ensure and frozen on the run row. Seeded by config migration `062`. |
 
 > **Feature-131 fan-out worst case:** the two caps govern disjoint pools (live-only non-held symbols
 > and live-attributed held symbols), so the compound ceiling on **newly-attributed** live rows is
 > `max_live_strategies_per_symbol × (max_live_only_symbols_per_compute + max_live_held_symbols_per_compute)`
-> = 200 at the defaults — no single key is *the* row ceiling.
+> = 200 at the defaults — no single key is *the* row ceiling. **Feature 366** adds carried live-only rows
+> from earlier rotation chunks on top of the fresh chunk: at most
+> `min(P - N, N × computes_per_cycle) × max_live_strategies_per_symbol` (P = live-only pool size,
+> N = `max_live_only_symbols_per_compute`, `computes_per_cycle` = the computes within one
+> `live_only_cycle_max_days` window). No cap applies to carried rows (O-14).
 
 ## Ledger Events Emitted
 
@@ -316,16 +349,19 @@ uv run pytest -m real_pg   # only the real-PostgreSQL tests
 ```
 
 `real_pg`-marked tests run against a throwaway PostgreSQL that the session-scoped `local_pg` fixture
-(`tests/conftest.py`) starts and removes. Binaries are found via `XSTOCKSTRAT_PG_BIN` (test-only: the
-PostgreSQL `bin` dir — not an inter-service connection var), else `pg_ctl` on `PATH`, else the newest
-`/usr/lib/postgresql/*/bin` or Homebrew install (`brew install postgresql@16`). Without binaries they
-skip locally and fail under `CI=true`.
+(`scripts/local_pg.py`, registered by `tests/conftest.py`) starts and removes. Binaries are found via
+`XSTOCKSTRAT_PG_BIN` (test-only: the PostgreSQL `bin` dir — not an inter-service connection var), else
+`pg_ctl` on `PATH`, else the newest `/usr/lib/postgresql/*/bin` or Homebrew install
+(`brew install postgresql@16`). Without binaries they skip locally and fail under `CI=true`.
 
 ## Observability (feature 294-signal-map-instrumentation)
 
 - INFO `loop tick ok` carries `loop`, `duration_ms` and optional `state` (no `state` = work was done); a tick writes no record when every item that reached its fallible call failed. Written by `fundsignal` (24 h), `opportunity_refresh` (24 h), `readiness_materializer` (24 h), `template_intent_sweep` (300 s) and `pnl_consumer` (event-driven, throttled to one per 60 s); states `idle`, `disabled`. A not-due or lock-held tick writes nothing. `live_loop` keeps `live_loop: cycle complete` and writes no `loop tick ok`.
-- Instruments: `analysis.live_loop.pairs{outcome ok|no_bars|error}`, `analysis.live_loop.drain_failures{source signals|held|watchlist}`, `analysis.live_loop.triggers{trigger entry|exit, outcome throttled|alerted|alert_failed}`, `analysis.live_loop.cycle.duration`, `analysis.fundsignal.signals{outcome emitted|failed}`, `analysis.opportunity.recompute{kind full|retry, outcome ok|failed}`, `template.instantiate{service, outcome}`. `recompute{kind=full,outcome=failed}` counts both kick-path recompute failures and daily-refresh per-user failures (any exception the per-user catch handles, not only held-drain failures); `ok` is kick-path only, so no failed/(ok+failed) ratio over `kind=full` is meaningful.
+- Instruments: `analysis.live_loop.pairs{outcome ok|no_bars|error}`, `analysis.live_loop.drain_failures{source signals|held|watchlist}`, `analysis.live_loop.triggers{trigger entry|exit, outcome throttled|alerted|alert_failed}`, `analysis.live_loop.cycle.duration`, `analysis.fundsignal.signals{outcome emitted|failed}`, `analysis.opportunity.recompute{kind full|retry, outcome ok|failed}`, `analysis.opportunity.read_reissue` (label-free; counts `ListOpportunities` read branch (iv) re-reads, the routine steady state, feature 366), `template.instantiate{service, outcome}`. `recompute{kind=full,outcome=failed}` counts both kick-path recompute failures and daily-refresh per-user failures (any exception the per-user catch handles, not only held-drain failures); `ok` is kick-path only, so no failed/(ok+failed) ratio over `kind=full` is meaningful.
 - Load-bearing log: INFO `fundsignal run summary`.
+- Pipeline job graph (feature 367): `loop tick ok` loop `pipeline_worker`, written by the claim loop at most once per 60 s (no `state` after a claim that returned jobs; `idle`, `disabled`; nothing while every slot is held). Instruments `analysis.pipeline.attempts{outcome succeeded|parked|blocked|retried|failed|dead|expired}`, `analysis.pipeline.lease_events{outcome lost_heartbeat|lost_self_fence|report_rejected|report_abandoned|handler_abandoned}`, `analysis.pipeline.db.duration{step, phase wait|total, outcome on total}`, gauges `analysis.pipeline.ready_depth{lane}` and `analysis.pipeline.oldest_ready_age{lane}` (absent when the snapshot is older than 45 s). What to watch → **`pipeline-jobs.md`**.
+- Symbol data stage (feature 368): instruments `analysis.data_stage.symbols{verdict covered|no_vendor_data|fetch_failed}`, `analysis.data_stage.fundamentals{state fresh|stale|unavailable}`, `analysis.data_stage.backfills{kind history|final, outcome}`, `analysis.data_stage.filings{outcome}`, `analysis.data_stage.snapshot_users{outcome ok|failed}`, `analysis.data_stage.holes_confirmed{kind short|long}`, `analysis.data_stage.fetch_deferred{reason rpc|symbol|budget}`, `analysis.data_stage.finality{result match|drift|adjusted|unavailable}` (no symbol, user or run label). INFO `data stage pass started`, `data stage run done`, `data stage job superseded`, `data stage disabled; session S pass p skipped`; WARN `data stage finality drift`, `data stage finality unavailable`, `data stage: long hole confirmed`, `data stage: final bar written but not stored`. What to watch → **`data-stage.md`**.
+- Load-bearing log (feature 366, FR-2a): INFO `opportunity live-only rotation shortfall: user=%s pool=%d per_compute=%d projected_computes=%d cycle_max_days=%d`, written only when `projected_computes > cycle_max_days` and only when a user's (projected computes, N, cycle days) changes. The projection is counted in computes, not days, because every compute advances the cursor.
 - Tracing: `init_telemetry` installs `GrpcAioInstrumentorServer` (extracts inbound W3C `traceparent`) and `GrpcAioInstrumentorClient` (injects it on outbound calls), so UI → analysis → marketdata/indicators/… is one trace; the client patch covers only `grpc.aio` channels created after `init_telemetry()` runs.
 
 ## Environment Variables

@@ -78,6 +78,7 @@ This file covers always-needed platform conventions. For larger reference sectio
 | OTel / Grafana Cloud wiring | `docs/setup/grafana-cloud.md` |
 | Feature workflow (branch, PR, promote) | `docs/runbooks/feature-workflow.md` |
 | Using or troubleshooting the agent MCP tools | `docs/runbooks/mcp-tools.md` |
+| Changing a deployment's `identity/auth.mode` (`local`/`both`/`oidc`), Authelia SSO cutover, rollback or break-glass | `docs/runbooks/authelia-sso-cutover.md` |
 | Adding/refactoring a skill, subagent, saved workflow (`.claude/workflows/`), or `CLAUDE.md`; how the AI tooling curates context (subagent delegation, progressive disclosure, structured `context.md` memory, multi-feature workflows) | `docs/patterns/context-engineering.md` |
 | SDD binding rules — Constitution constraint IDs (`C-*`/`P-*`/`F-*`) cited by review/design/execute | `docs/sdd/constitution.md` |
 | Acceptance scenarios & business rules (Gherkin `@AC-*`) — per-feature `acceptance.feature`, durable per-service suites read by recon/design, C-15/C-16 | `docs/sdd/business-rules/CLAUDE.md`, `docs/sdd/constitution.md` |
@@ -217,7 +218,7 @@ locks — theirs is the real backend-slot budget. Full rationale, the direct-vs-
 | xstockstrat-marketdata | Go | pool `:25061` | default 2 | `DB_POOL_MAX` unset |
 | xstockstrat-indicators | Python | pool `:25061` | default 2 | `DB_POOL_MAX` unset |
 | xstockstrat-ingest | Python | pool `:25061` | default 2 | `DB_POOL_MAX` unset |
-| xstockstrat-analysis | Python | pool `:25061` | default 2 | `DB_POOL_MAX` unset |
+| xstockstrat-analysis | Python | pool `:25061` | service 2 (`DB_POOL_MAX` unset) + pipeline control 2 (fixed, not env-overridable) | client connections to PgBouncer, not backend slots |
 | xstockstrat-ledger | Node | direct `:25060` | 2 | 1 query-pool conn (`DB_POOL_MAX=1`) + 1 dedicated LISTEN/NOTIFY conn (`EventNotifier`). Live `StreamEvents` subscribers share the single listener and never borrow from the query pool, so concurrent streams can't starve `AppendEvent`. |
 | xstockstrat-identity | Node | direct `:25060` | 2 | |
 | xstockstrat-config | Node | direct `:25060` | 2 | |
@@ -304,6 +305,10 @@ xstockstrat-ingest → xstockstrat-marketdata (raw data push)
 xstockstrat-indicators → xstockstrat-ledger (audit.admin_read)
 xstockstrat-analysis → xstockstrat-ingest (QuerySignals for signal-weighted backtests)
 xstockstrat-ui → xstockstrat-agent (gRPC ListTools, internal tool catalog)
+xstockstrat-ui → xstockstrat-identity (ResolveExternalIdentity, IssueSessionForUser, LinkExternalIdentity, GetExternalIdentityLinks)
+xstockstrat-agent → xstockstrat-identity (ResolveExternalIdentity)
+xstockstrat-ui → xstockstrat-config (GetSecret, ui OIDC client secret)
+xstockstrat-ui, xstockstrat-agent → external HTTPS (the OIDC issuer: discovery, JWKS, token)
 ```
 
 ---

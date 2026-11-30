@@ -1,6 +1,30 @@
 {
     "rows": [
         {
+            "key": "extract.call_budget_seconds",
+            "file": "057_mcp_deadline_budget.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "agent",
+            "value_type": "float",
+            "description": "Whole-call budget (seconds) for the URL fetches of one extract_email_content / extract_website_content call. Identity auth (10 s) + the source lookup (10 s) + this value must stay at or below 57 s, 3 s under the MCP client's 60 s timeout. Read live; a non-finite or <= 0 value reads as 35. SetConfig-bounded [5,35].",
+            "environment": "production",
+            "default_value": "35",
+            "consuming_service": "xstockstrat-agent"
+        },
+        {
+            "key": "extract.call_budget_seconds",
+            "file": "057_mcp_deadline_budget.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "agent",
+            "value_type": "float",
+            "description": "Whole-call budget (seconds) for the URL fetches of one extract_email_content / extract_website_content call. Identity auth (10 s) + the source lookup (10 s) + this value must stay at or below 57 s, 3 s under the MCP client's 60 s timeout. Read live; a non-finite or <= 0 value reads as 35. SetConfig-bounded [5,35].",
+            "environment": "staging",
+            "default_value": "35",
+            "consuming_service": "xstockstrat-agent"
+        },
+        {
             "key": "extract.connect_timeout_seconds",
             "file": "041_heal_config_keys_to_reader_catalog.up.sql",
             "global": true,
@@ -142,6 +166,30 @@
             "description": "Allow RFC 7591 DCR at `/oauth/register` (disabled ⇒ 403)",
             "environment": "staging",
             "default_value": "true",
+            "consuming_service": "xstockstrat-agent"
+        },
+        {
+            "key": "oidc.issuer",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "agent",
+            "value_type": "string",
+            "description": "OIDC issuer URL for MCP bearer tokens in auth.mode oidc. Read by xstockstrat-agent. Valid form (FR-14): https (http only on localhost, 127.0.0.1 or [::1]), a lowercase host, no IP except loopback, no IDN or xn-- label, no default port, no userinfo, query, fragment or %, and no trailing slash. Empty is invalid in auth.mode both or oidc.",
+            "environment": "production",
+            "default_value": "",
+            "consuming_service": "xstockstrat-agent"
+        },
+        {
+            "key": "oidc.issuer",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "agent",
+            "value_type": "string",
+            "description": "OIDC issuer URL for MCP bearer tokens in auth.mode oidc. Read by xstockstrat-agent. Valid form (FR-14): https (http only on localhost, 127.0.0.1 or [::1]), a lowercase host, no IP except loopback, no IDN or xn-- label, no default port, no userinfo, query, fragment or %, and no trailing slash. Empty is invalid in auth.mode both or oidc.",
+            "environment": "staging",
+            "default_value": "",
             "consuming_service": "xstockstrat-agent"
         },
         {
@@ -961,6 +1009,30 @@
             "consuming_service": "xstockstrat-analysis"
         },
         {
+            "key": "opportunity.live_only_cycle_max_days",
+            "file": "056_analysis_live_only_cycle_max_days.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "int",
+            "description": "Live-only opportunity rotation (feature 366): a full rotation of the live-only pool should finish within this many days, and a carried live-only row older than this is dropped. Fresh live-only rows are stamped valid_until = computed_at + this many days. Bounds [1,30]. A value of 0 or less reads as 3.",
+            "environment": "production",
+            "default_value": "3",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "opportunity.live_only_cycle_max_days",
+            "file": "056_analysis_live_only_cycle_max_days.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "int",
+            "description": "Live-only opportunity rotation (feature 366): a full rotation of the live-only pool should finish within this many days, and a carried live-only row older than this is dropped. Fresh live-only rows are stamped valid_until = computed_at + this many days. Bounds [1,30]. A value of 0 or less reads as 3.",
+            "environment": "staging",
+            "default_value": "3",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
             "key": "opportunity.max_concurrent_bars_fetches",
             "file": "028_analysis_opportunity_keys.up.sql",
             "global": true,
@@ -1318,6 +1390,198 @@
             "description": "Feature 042 — minimum samples in a bucket before a factor appears in `QueryPnLPatterns` results (query-time drop).",
             "environment": "staging",
             "default_value": "5",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.data_stage_delay_minutes",
+            "file": "062_analysis_data_stage_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "int",
+            "description": "Daily data stage (feature 368): minutes after the 16:00 New York close before the run of a session starts; read once per run and frozen on the run row. Bounds [5,360]. A value of 0 or less reads as 30.",
+            "environment": "production",
+            "default_value": "30",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.data_stage_delay_minutes",
+            "file": "062_analysis_data_stage_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "int",
+            "description": "Daily data stage (feature 368): minutes after the 16:00 New York close before the run of a session starts; read once per run and frozen on the run row. Bounds [5,360]. A value of 0 or less reads as 30.",
+            "environment": "staging",
+            "default_value": "30",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.data_stage_enabled",
+            "file": "062_analysis_data_stage_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "bool",
+            "description": "Kill switch of the daily data stage (feature 368): when false no run, pass or job is created; jobs already created run to completion. Read fresh at each use.",
+            "environment": "production",
+            "default_value": "true",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.data_stage_enabled",
+            "file": "062_analysis_data_stage_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "bool",
+            "description": "Kill switch of the daily data stage (feature 368): when false no run, pass or job is created; jobs already created run to completion. Read fresh at each use.",
+            "environment": "staging",
+            "default_value": "true",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.lease_seconds",
+            "file": "061_analysis_pipeline_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "int",
+            "description": "Pipeline job graph (feature 367): the lease length in seconds a claimed job holds without a heartbeat; the heartbeat period is fixed at 7.5 s. Bounds [45,600]. A value of 0 or less reads as 60.",
+            "environment": "production",
+            "default_value": "60",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.lease_seconds",
+            "file": "061_analysis_pipeline_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "int",
+            "description": "Pipeline job graph (feature 367): the lease length in seconds a claimed job holds without a heartbeat; the heartbeat period is fixed at 7.5 s. Bounds [45,600]. A value of 0 or less reads as 60.",
+            "environment": "staging",
+            "default_value": "60",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.max_attempts",
+            "file": "061_analysis_pipeline_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "int",
+            "description": "Pipeline job graph (feature 367): the attempts a job may use before it ends dead. Bounds [2,20]. A value of 0 or less reads as 5.",
+            "environment": "production",
+            "default_value": "5",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.max_attempts",
+            "file": "061_analysis_pipeline_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "int",
+            "description": "Pipeline job graph (feature 367): the attempts a job may use before it ends dead. Bounds [2,20]. A value of 0 or less reads as 5.",
+            "environment": "staging",
+            "default_value": "5",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.poll_interval_ms",
+            "file": "061_analysis_pipeline_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "int",
+            "description": "Pipeline job graph (feature 367): the delay in milliseconds between claim polls while work flows; idle polling backs off to max(poll_interval_ms, 5000) ms. Bounds [200,5000]. A value of 0 or less reads as 1000.",
+            "environment": "production",
+            "default_value": "1000",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.poll_interval_ms",
+            "file": "061_analysis_pipeline_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "int",
+            "description": "Pipeline job graph (feature 367): the delay in milliseconds between claim polls while work flows; idle polling backs off to max(poll_interval_ms, 5000) ms. Bounds [200,5000]. A value of 0 or less reads as 1000.",
+            "environment": "staging",
+            "default_value": "1000",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.retention_days",
+            "file": "061_analysis_pipeline_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "int",
+            "description": "Pipeline job graph (feature 367): the age in days at which succeeded jobs are pruned; failed, dead and blocked jobs are kept max(30, retention_days) days. Bounds [1,90]. A value of 0 or less reads as 7.",
+            "environment": "production",
+            "default_value": "7",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.retention_days",
+            "file": "061_analysis_pipeline_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "int",
+            "description": "Pipeline job graph (feature 367): the age in days at which succeeded jobs are pruned; failed, dead and blocked jobs are kept max(30, retention_days) days. Bounds [1,90]. A value of 0 or less reads as 7.",
+            "environment": "staging",
+            "default_value": "7",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.worker_concurrency",
+            "file": "061_analysis_pipeline_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "int",
+            "description": "Pipeline job graph (feature 367): the number of jobs one analysis instance runs at once. Bounds [1,16]. A value of 0 or less reads as 4.",
+            "environment": "production",
+            "default_value": "4",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.worker_concurrency",
+            "file": "061_analysis_pipeline_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "int",
+            "description": "Pipeline job graph (feature 367): the number of jobs one analysis instance runs at once. Bounds [1,16]. A value of 0 or less reads as 4.",
+            "environment": "staging",
+            "default_value": "4",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.worker_enabled",
+            "file": "061_analysis_pipeline_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "bool",
+            "description": "Pipeline job graph (feature 367) kill switch. When false no job is claimed, the daily prune job is not enqueued and expired leases are not reaped; jobs already running finish and write their result. Read fresh at each use.",
+            "environment": "production",
+            "default_value": "true",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.worker_enabled",
+            "file": "061_analysis_pipeline_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "bool",
+            "description": "Pipeline job graph (feature 367) kill switch. When false no job is claimed, the daily prune job is not enqueued and expired leases are not reaped; jobs already running finish and write their result. Read fresh at each use.",
+            "environment": "staging",
+            "default_value": "true",
             "consuming_service": "xstockstrat-analysis"
         },
         {
@@ -1967,6 +2231,30 @@
             "environment": "staging",
             "default_value": "4",
             "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "auth.mode",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "identity",
+            "value_type": "string",
+            "description": "Login mode for this deployment: local (password; built-in MCP OAuth), both (SSO and password; Link SSO; built-in MCP OAuth) or oidc (SSO only; MCP accepts issuer tokens only). Any other value reads as local. Read globally; set with scripts/manage-users.py set-auth-mode.",
+            "environment": "production",
+            "default_value": "local",
+            "consuming_service": "xstockstrat-identity"
+        },
+        {
+            "key": "auth.mode",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "identity",
+            "value_type": "string",
+            "description": "Login mode for this deployment: local (password; built-in MCP OAuth), both (SSO and password; Link SSO; built-in MCP OAuth) or oidc (SSO only; MCP accepts issuer tokens only). Any other value reads as local. Read globally; set with scripts/manage-users.py set-auth-mode.",
+            "environment": "staging",
+            "default_value": "local",
+            "consuming_service": "xstockstrat-identity"
         },
         {
             "key": "jwt.access_ttl_seconds",
@@ -2713,6 +3001,30 @@
             "consuming_service": "xstockstrat-marketdata"
         },
         {
+            "key": "bars.miss_backoff_ms",
+            "file": "058_marketdata_bars_miss_backoff.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "marketdata",
+            "value_type": "int",
+            "description": "Marketdata GetBars miss window: milliseconds a servable symbol with no stored bars is not live-fetched again by GetBars after a live fetch returned none. Read live on each miss. A value of 0 or less disables the back-off, so every miss fetches and warns. Explicit-range reads always fetch.",
+            "environment": "production",
+            "default_value": "1800000",
+            "consuming_service": "xstockstrat-marketdata"
+        },
+        {
+            "key": "bars.miss_backoff_ms",
+            "file": "058_marketdata_bars_miss_backoff.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "marketdata",
+            "value_type": "int",
+            "description": "Marketdata GetBars miss window: milliseconds a servable symbol with no stored bars is not live-fetched again by GetBars after a live fetch returned none. Read live on each miss. A value of 0 or less disables the back-off, so every miss fetches and warns. Explicit-range reads always fetch.",
+            "environment": "staging",
+            "default_value": "1800000",
+            "consuming_service": "xstockstrat-marketdata"
+        },
+        {
             "key": "classification.enabled",
             "file": "041_heal_config_keys_to_reader_catalog.up.sql",
             "global": true,
@@ -3367,9 +3679,9 @@
             "is_secret": false,
             "namespace": "marketdata",
             "value_type": "string",
-            "description": "Live-read serving source for the latest-fundamentals snapshot RPCs (feature 211): \"edgar\" derives the snapshot from the latest as-reported SEC filing + a live price; \"vendor\" is the FMP/Finnhub path. Seeded vendor (no serving change at deploy); the live-flip to edgar is the rollout. Unrecognized value → WARN + fail-safe to vendor.",
+            "description": "Live-read serving source for the latest-fundamentals snapshot RPCs (feature 211): \"edgar\" derives the snapshot from the latest as-reported SEC filing + a live price; \"vendor\" is the FMP/Finnhub path. The code default and the seeded default are edgar (feature 368). A migration never changes a stored value, so an environment whose stored value is vendor keeps serving vendor until an operator sets edgar. Unrecognized value → WARN + fail-safe to edgar.",
             "environment": "production",
-            "default_value": "vendor",
+            "default_value": "edgar",
             "consuming_service": "xstockstrat-marketdata"
         },
         {
@@ -3379,9 +3691,9 @@
             "is_secret": false,
             "namespace": "marketdata",
             "value_type": "string",
-            "description": "Live-read serving source for the latest-fundamentals snapshot RPCs (feature 211): \"edgar\" derives the snapshot from the latest as-reported SEC filing + a live price; \"vendor\" is the FMP/Finnhub path. Seeded vendor (no serving change at deploy); the live-flip to edgar is the rollout. Unrecognized value → WARN + fail-safe to vendor.",
+            "description": "Live-read serving source for the latest-fundamentals snapshot RPCs (feature 211): \"edgar\" derives the snapshot from the latest as-reported SEC filing + a live price; \"vendor\" is the FMP/Finnhub path. The code default and the seeded default are edgar (feature 368). A migration never changes a stored value, so an environment whose stored value is vendor keeps serving vendor until an operator sets edgar. Unrecognized value → WARN + fail-safe to edgar.",
             "environment": "staging",
-            "default_value": "vendor",
+            "default_value": "edgar",
             "consuming_service": "xstockstrat-marketdata"
         },
         {
@@ -4508,6 +4820,30 @@
             "namespace": "trading",
             "value_type": "bool",
             "description": "Kill switch for adaptive Alpaca broker pacing in trading. When true the Alpaca client paces requests from the X-RateLimit-Limit, X-RateLimit-Remaining and X-RateLimit-Reset response headers and retries an HTTP 429 within a budget derived from broker.timeout_ms and order_intent.stale_multiplier. When false every broker call is one unpaced attempt, as before feature 347. Read live on every Alpaca request. IBKR is not affected.",
+            "environment": "staging",
+            "default_value": "true",
+            "consuming_service": "xstockstrat-trading"
+        },
+        {
+            "key": "broker.paper",
+            "file": "059_trading_broker_paper_per_environment.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "trading",
+            "value_type": "bool",
+            "description": "Paper or live for this deployment: true stamps new orders and registers new broker accounts as paper, false as live. Seeded per environment (staging true, production false); with no row trading resolves paper unless APPLICATION_ENV is production. Read live. Accounts already registered keep routing by their own stored mode, so changing this value does not re-route them.",
+            "environment": "production",
+            "default_value": "false",
+            "consuming_service": "xstockstrat-trading"
+        },
+        {
+            "key": "broker.paper",
+            "file": "059_trading_broker_paper_per_environment.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "trading",
+            "value_type": "bool",
+            "description": "Paper or live for this deployment: true stamps new orders and registers new broker accounts as paper, false as live. Seeded per environment (staging true, production false); with no row trading resolves paper unless APPLICATION_ENV is production. Read live. Accounts already registered keep routing by their own stored mode, so changing this value does not re-route them.",
             "environment": "staging",
             "default_value": "true",
             "consuming_service": "xstockstrat-trading"
@@ -5089,6 +5425,174 @@
             "consuming_service": "xstockstrat-ui"
         },
         {
+            "key": "oidc.client_id",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "ui",
+            "value_type": "string",
+            "description": "OIDC client ID of the xstockstrat web client registered at ui/oidc.issuer. Empty is invalid in auth.mode both or oidc.",
+            "environment": "production",
+            "default_value": "",
+            "consuming_service": "xstockstrat-ui"
+        },
+        {
+            "key": "oidc.client_id",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "ui",
+            "value_type": "string",
+            "description": "OIDC client ID of the xstockstrat web client registered at ui/oidc.issuer. Empty is invalid in auth.mode both or oidc.",
+            "environment": "staging",
+            "default_value": "",
+            "consuming_service": "xstockstrat-ui"
+        },
+        {
+            "key": "oidc.client_secret",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": true,
+            "namespace": "ui",
+            "value_type": "string",
+            "description": "OIDC client secret of the xstockstrat web client (encrypted secret; set per environment with SetConfig). Decrypted only by GetSecret for xstockstrat-ui.",
+            "environment": "production",
+            "default_value": null,
+            "consuming_service": "xstockstrat-ui"
+        },
+        {
+            "key": "oidc.client_secret",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": true,
+            "namespace": "ui",
+            "value_type": "string",
+            "description": "OIDC client secret of the xstockstrat web client (encrypted secret; set per environment with SetConfig). Decrypted only by GetSecret for xstockstrat-ui.",
+            "environment": "staging",
+            "default_value": null,
+            "consuming_service": "xstockstrat-ui"
+        },
+        {
+            "key": "oidc.issuer",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "ui",
+            "value_type": "string",
+            "description": "OIDC issuer URL for web sign-in and Link SSO. Read by xstockstrat-ui. Valid form (FR-14): https (http only on localhost, 127.0.0.1 or [::1]), a lowercase host, no IP except loopback, no IDN or xn-- label, no default port, no userinfo, query, fragment or %, and no trailing slash. Empty is invalid in auth.mode both or oidc.",
+            "environment": "production",
+            "default_value": "",
+            "consuming_service": "xstockstrat-ui"
+        },
+        {
+            "key": "oidc.issuer",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "ui",
+            "value_type": "string",
+            "description": "OIDC issuer URL for web sign-in and Link SSO. Read by xstockstrat-ui. Valid form (FR-14): https (http only on localhost, 127.0.0.1 or [::1]), a lowercase host, no IP except loopback, no IDN or xn-- label, no default port, no userinfo, query, fragment or %, and no trailing slash. Empty is invalid in auth.mode both or oidc.",
+            "environment": "staging",
+            "default_value": "",
+            "consuming_service": "xstockstrat-ui"
+        },
+        {
+            "key": "oidc.mcp_client_id",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "ui",
+            "value_type": "string",
+            "description": "Pre-registered issuer client ID shown on /accounts/authorized-apps for Claude.ai MCP connectors (full scope) in auth.mode oidc. Empty hides the line.",
+            "environment": "production",
+            "default_value": "",
+            "consuming_service": "xstockstrat-ui"
+        },
+        {
+            "key": "oidc.mcp_client_id",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "ui",
+            "value_type": "string",
+            "description": "Pre-registered issuer client ID shown on /accounts/authorized-apps for Claude.ai MCP connectors (full scope) in auth.mode oidc. Empty hides the line.",
+            "environment": "staging",
+            "default_value": "",
+            "consuming_service": "xstockstrat-ui"
+        },
+        {
+            "key": "oidc.mcp_client_id_claude_code",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "ui",
+            "value_type": "string",
+            "description": "Pre-registered issuer client ID shown on /accounts/authorized-apps for Claude Code MCP clients (full scope) in auth.mode oidc. Empty hides the line.",
+            "environment": "production",
+            "default_value": "",
+            "consuming_service": "xstockstrat-ui"
+        },
+        {
+            "key": "oidc.mcp_client_id_claude_code",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "ui",
+            "value_type": "string",
+            "description": "Pre-registered issuer client ID shown on /accounts/authorized-apps for Claude Code MCP clients (full scope) in auth.mode oidc. Empty hides the line.",
+            "environment": "staging",
+            "default_value": "",
+            "consuming_service": "xstockstrat-ui"
+        },
+        {
+            "key": "oidc.mcp_client_id_claude_code_readonly",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "ui",
+            "value_type": "string",
+            "description": "Pre-registered issuer client ID shown on /accounts/authorized-apps for Claude Code MCP clients (read-only scope) in auth.mode oidc. Empty hides the line.",
+            "environment": "production",
+            "default_value": "",
+            "consuming_service": "xstockstrat-ui"
+        },
+        {
+            "key": "oidc.mcp_client_id_claude_code_readonly",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "ui",
+            "value_type": "string",
+            "description": "Pre-registered issuer client ID shown on /accounts/authorized-apps for Claude Code MCP clients (read-only scope) in auth.mode oidc. Empty hides the line.",
+            "environment": "staging",
+            "default_value": "",
+            "consuming_service": "xstockstrat-ui"
+        },
+        {
+            "key": "oidc.mcp_client_id_readonly",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "ui",
+            "value_type": "string",
+            "description": "Pre-registered issuer client ID shown on /accounts/authorized-apps for Claude.ai MCP connectors (read-only scope) in auth.mode oidc. Empty hides the line.",
+            "environment": "production",
+            "default_value": "",
+            "consuming_service": "xstockstrat-ui"
+        },
+        {
+            "key": "oidc.mcp_client_id_readonly",
+            "file": "060_authelia_sso_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "ui",
+            "value_type": "string",
+            "description": "Pre-registered issuer client ID shown on /accounts/authorized-apps for Claude.ai MCP connectors (read-only scope) in auth.mode oidc. Empty hides the line.",
+            "environment": "staging",
+            "default_value": "",
+            "consuming_service": "xstockstrat-ui"
+        },
+        {
             "key": "performance.equity_curve_start_date",
             "file": "023_ui_performance_keys.up.sql",
             "global": true,
@@ -5137,5 +5641,5 @@
             "consuming_service": "xstockstrat-ui"
         }
     ],
-    "inputs_sha256": "554ca640c743a1363eee57f7c7c72c581dda682372011fab029fab2e3d31be8f"
+    "inputs_sha256": "6ae22576d4fd86b288ce61f06b3444d3ae3fab1746787009595cc80b5abaa138"
 }
