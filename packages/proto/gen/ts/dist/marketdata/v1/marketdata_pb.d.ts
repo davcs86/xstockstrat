@@ -245,6 +245,12 @@ export type GetBarsRequest = Message<"xstockstrat.marketdata.v1.GetBarsRequest">
      * @generated from field: xstockstrat.common.v1.Timeframe timeframe_enum = 5;
      */
     timeframeEnum: Timeframe;
+    /**
+     * When set, the read serves stored bars only: it does not mark the symbol warm and makes no vendor request.
+     *
+     * @generated from field: bool stored_only = 6;
+     */
+    storedOnly: boolean;
 };
 /**
  * Describes the message xstockstrat.marketdata.v1.GetBarsRequest.
@@ -1151,6 +1157,12 @@ export type GetSectorAsOfRequest = Message<"xstockstrat.marketdata.v1.GetSectorA
      * @generated from field: google.protobuf.Timestamp as_of = 2;
      */
     asOf?: Timestamp | undefined;
+    /**
+     * When set, the lookup records no classification demand.
+     *
+     * @generated from field: bool stored_only = 3;
+     */
+    storedOnly: boolean;
 };
 /**
  * Describes the message xstockstrat.marketdata.v1.GetSectorAsOfRequest.

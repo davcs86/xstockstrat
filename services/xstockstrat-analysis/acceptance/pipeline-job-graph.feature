@@ -148,6 +148,14 @@ Feature: xstockstrat-analysis — pipeline job graph
     Then "pipeline-claim", "pipeline-maintenance" and "pipeline-heartbeat" are started through spawn
     And each is retained, so an exception exit logs ERROR naming the task
 
+  # Extends @FR-2 @feature-367 (above) and @AC-4 @FR-2 @feature-259 (fix-python-loop-supervision.feature).
+  @regression @feature-369
+  Scenario: Strategy evaluation adds no boot task and no loop name
+    Given analysis starts with a database configured
+    Then the evaluation run, shard, symbol, closing, dispatcher, retention and parity work runs as job kinds on the pipeline worker
+    And the evaluation ensure runs as a pipeline worker ensures hook
+    And the boot tasks started through spawn are the same as before feature 369, with no new loop name
+
   # Extends @AC-3 @FR-1 @feature-337 (platform.feature): every exported datapoint carries host.provider.
   @FR-8 @regression @feature-367
   Scenario: The pipeline instruments carry host.provider
@@ -155,3 +163,12 @@ Feature: xstockstrat-analysis — pipeline job graph
     When analysis.pipeline.attempts, analysis.pipeline.lease_events, analysis.pipeline.db.duration,
       analysis.pipeline.ready_depth and analysis.pipeline.oldest_ready_age are exported
     Then every exported datapoint of the five instruments carries the "host.provider" key
+
+  # Extends @FR-8 @feature-367 (above) and @AC-2 @AC-3 @AC-18 @feature-337 (platform.feature).
+  @regression @feature-369
+  Scenario: The evaluation instruments carry host.provider
+    Given analysis runs with HOST_PROVIDER "homelab" and OTel export enabled
+    When analysis.evaluation.strategies, analysis.evaluation.symbols, analysis.evaluation.indicator_calls,
+      analysis.evaluation.formula_call.duration, analysis.evaluation.sector_unconfigured, analysis.evaluation.outbox,
+      analysis.evaluation.parity, analysis.evaluation.run_drain and analysis.pipeline.dead_tuple_ratio are exported
+    Then every exported datapoint of the nine instruments carries the "host.provider" key

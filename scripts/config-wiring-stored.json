@@ -1441,6 +1441,30 @@
             "consuming_service": "xstockstrat-analysis"
         },
         {
+            "key": "pipeline.evaluation_enabled",
+            "file": "063_analysis_evaluation_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "bool",
+            "description": "Kill switch of strategy evaluation on the pipeline job graph (feature 369). When false no evaluation run, job, result row, outbox row, closing row or parity report is created; jobs already created run to completion. A missing row reads true. Read fresh at each use.",
+            "environment": "production",
+            "default_value": "true",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "pipeline.evaluation_enabled",
+            "file": "063_analysis_evaluation_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "bool",
+            "description": "Kill switch of strategy evaluation on the pipeline job graph (feature 369). When false no evaluation run, job, result row, outbox row, closing row or parity report is created; jobs already created run to completion. A missing row reads true. Read fresh at each use.",
+            "environment": "staging",
+            "default_value": "true",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
             "key": "pipeline.lease_seconds",
             "file": "061_analysis_pipeline_keys.up.sql",
             "global": true,
@@ -1582,6 +1606,30 @@
             "description": "Pipeline job graph (feature 367) kill switch. When false no job is claimed, the daily prune job is not enqueued and expired leases are not reaped; jobs already running finish and write their result. Read fresh at each use.",
             "environment": "staging",
             "default_value": "true",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "projection.read_source",
+            "file": "063_analysis_evaluation_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "string",
+            "description": "Source of EvaluateReadiness and GetWatchlistReadiness (feature 369): legacy or projection; any other value reads legacy. ListOpportunities never reads it. Differences from legacy under projection: fundamentals and sector-override strategies use point-in-time inputs; a formula the owner may not read gives a formula_unreadable row; intraday reads serve the last final bar, not the forming bar; a strategy edited after its bar is served its last evaluated row until the next bar.",
+            "environment": "production",
+            "default_value": "legacy",
+            "consuming_service": "xstockstrat-analysis"
+        },
+        {
+            "key": "projection.read_source",
+            "file": "063_analysis_evaluation_keys.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "analysis",
+            "value_type": "string",
+            "description": "Source of EvaluateReadiness and GetWatchlistReadiness (feature 369): legacy or projection; any other value reads legacy. ListOpportunities never reads it. Differences from legacy under projection: fundamentals and sector-override strategies use point-in-time inputs; a formula the owner may not read gives a formula_unreadable row; intraday reads serve the last final bar, not the forming bar; a strategy edited after its bar is served its last evaluated row until the next bar.",
+            "environment": "staging",
+            "default_value": "legacy",
             "consuming_service": "xstockstrat-analysis"
         },
         {
@@ -5641,5 +5689,5 @@
             "consuming_service": "xstockstrat-ui"
         }
     ],
-    "inputs_sha256": "6ae22576d4fd86b288ce61f06b3444d3ae3fab1746787009595cc80b5abaa138"
+    "inputs_sha256": "af3bf79207e483adf86198ee6f7bc8a1304eec20ee57557c27c678c3e0bccb10"
 }

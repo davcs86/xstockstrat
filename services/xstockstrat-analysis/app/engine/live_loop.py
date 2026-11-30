@@ -59,7 +59,7 @@ from app.handlers.servicer import (
 from app.identity import SYSTEM_READ_META, owner_metadata
 from app.repositories.strategies import LIVE_ENABLED_PREDICATE_SQL
 from app.services import sector_params, warmup
-from app.services.cooldown import effective_cooldown_days, is_cooldown_active
+from app.services.cooldown import is_cooldown_active, resolve_cooldown_days
 from app.services.evaluator import _bar_date
 from app.services.fundamentals_guard import (
     Availability,
@@ -753,13 +753,10 @@ class LiveEvaluationLoop:
         # Cooldown inputs use bar time (bars[-1]) — the SAME time-source the backtest gate feeds
         # the shared helper, so both call sites stay in parity.
         current_bar_dt = bars[-1].time.ToDatetime(tzinfo=UTC)
-        cooldown_days = effective_cooldown_days(
-            definition.cooldown_days if definition.HasField("cooldown_days") else None,
-            default_cooldown_days(self._cfg),
-        )
         # A configured 0 is a legitimate exit-cooldown default (no minimum hold).
-        exit_cooldown_days = effective_cooldown_days(
-            definition.exit_cooldown_days if definition.HasField("exit_cooldown_days") else None,
+        cooldown_days, exit_cooldown_days = resolve_cooldown_days(
+            definition,
+            default_cooldown_days(self._cfg),
             self._cfg.get_int_present("strategy.default_exit_cooldown_days", 0),
         )
 
