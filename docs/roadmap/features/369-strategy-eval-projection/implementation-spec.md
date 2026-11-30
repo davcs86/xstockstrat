@@ -2225,7 +2225,7 @@ grep -n "DELETE FROM analysis\.\(evaluation_runs\|evaluation_parity\)" app/jobs/
 
 ### Step 31 — test: the evaluation ensure
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_ensure.py` — create
@@ -2327,7 +2327,7 @@ grep -n "virtual_time\|from tests.conftest" tests/test_evaluation_ensure.py   # 
 
 ### Step 32 — service: `EvaluationRuns` and `EvaluationEnsure`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/engine/evaluation_ensure.py` — create
@@ -2951,3 +2951,9 @@ _Populated by /sdd-execute as implementation proceeds._
 - **Actual**: `tests/conftest.py` `seed_result` hardcoded `computed_at = now()`; Step 21's "two rows for one bar, the earlier `computed_at` is the prior state" case needs it set. `computed_at` now defaults to `now()` and is overridable.
 - **Reason**: a defect in this feature's own Step 15 fixture, found by the first consumer that needs the column.
 - **Disposition**: fixed in the Steps 21+22 commit (one function in `tests/conftest.py`); no other fixture changed.
+
+### DEV-4 — Step 32: a compare-and-set that matches no row is re-read on the next tick
+- **Spec said**: Step 32 item 3 — "a compare-and-set that matches no row re-reads the run row and continues from it".
+- **Actual**: an unmatched `mark_done`/`advance` returns from the tick; the next tick's `window()` read (at most `ENSURE_PERIOD_S` later) is the re-read, and the tick continues from that row.
+- **Reason**: the listed `EvaluationRuns` API has no single-row read; adding one only to continue within the same tick adds a statement for a case that loses at most one period (the other instance has already done the work the row reflects).
+- **Disposition**: behaviour-equivalent within one tick period; the CAS tests and the second-instance cases (`@AC-20`, open run) cover it.
