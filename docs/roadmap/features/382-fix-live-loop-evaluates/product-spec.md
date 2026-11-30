@@ -53,8 +53,10 @@ Feature 369's evaluation job reads strategies through the repository and is not 
   abandoned for that cycle with a WARN, and the cycle goes on to the next pair; the loop never stalls on
   a single hung dependency call.
 - **FR-5.** The live loop decides on closed session bars only: a daily bar of a session that has not yet
-  closed (per marketdata's last-closed-session answer, the cutoff 369 uses) is never evaluated, so no
-  alert or durable cooldown comes from a forming bar.
+  closed (per marketdata's last-closed-session answer) is never evaluated, and the last closed session's
+  bar is used only once 369 would evaluate it (its data-stage run is done; with the data stage disabled,
+  after the configured delay), so no alert or durable cooldown comes from a forming or incomplete bar.
+  Each (strategy, symbol) pair is evaluated once per closed session unless its definition changes.
 
 ## Affected Services
 

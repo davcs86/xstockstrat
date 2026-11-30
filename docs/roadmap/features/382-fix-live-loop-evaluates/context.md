@@ -66,3 +66,14 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - D-11's evidence cell corrected in place (operator-directed): `wait_for` sends no gRPC deadline, so indicators never clamps and a cancelled call's slot is held until its thread ends.
 - C-15 amendment: FR-5 + @AC-6 (closed bars only).
 - design.md remains a DRAFT; status stays `spec-ready`. Next: a third independent adversary pass (orchestrator).
+
+## Session 2026-11-30 — sdd-design round 4 — APPROVED
+
+- Third independent design-adversary pass (orchestrator): verdict approve-with-changes, no Floor breach.
+- Operator decision: "APPROVE WITH FIXES + A". No further adversary round.
+- Folded in as D-23..D-31 (debate.md): D-23 cutoff = 369's real cutoff (`data_stage_runs.done_at`, data-stage-disabled fallback `closed_at + delay`, else `day_start(S)`), supersedes D-15 whose "same cutoff 369 evaluates at" evidence was wrong; D-24 timeout classification via `_is_transient_formula_error`; D-25 calendar reuses the last good answer + `drain_failures{source="calendar"}`; D-26 injectable `cutoff=` seam + `admit_all_cutoff()` for fixtures; D-27 Alternative A (once per closed session, in-memory memo keyed by cutoff + `_definition_fingerprint`), supersedes D-19's load model; D-28 cursor = last ATTEMPTED pair, 10 s marketdata timeouts, per-strategy breaker waived; D-29 zero-bars-after-trim = `no_bars`, 215 apply when `decisions` empty, restart re-alert suppression; D-30 `_COOLDOWN_WRITE_BUDGET_S` is new, duplicate-alert retry on the next rotation; D-31 GetFormula `DEADLINE_EXCEEDED` re-raises under the live deadline, `for_owner` carries `call_timeout_s`, items 381 must retire.
+- Register hygiene: O-5 closed (D-15/D-23); D-14's stale "intraday-bar transitions" text corrected; P-3 accepted (narrow R-5).
+- C-15 amendment: FR-5 and @AC-6 now state the run-done admission (Scenario Outline with a "run not done" row; bars stamped at 00:00 New York, marketdata's daily-bar convention); FR-5 adds once-per-session evaluation.
+- Pending check (not blocking): homelab staging MCP returned 502 at approval; homelab post-deploy measurements stay in Open Risks.
+- Status: spec-ready → design-approved. Next: `/sdd-spec fix-live-loop-evaluates`.
+
