@@ -2559,7 +2559,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --final
 
 ### Step 35 — test: the projection read path
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_projection_read_path.py` — create
@@ -2650,7 +2650,7 @@ grep -n "from tests.conftest" tests/test_projection_read_path.py   # C-13: fixtu
 
 ### Step 36 — service: `StrategyEvalResultsRepository` and the projection branch
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/repositories/strategy_eval_results.py` — create
