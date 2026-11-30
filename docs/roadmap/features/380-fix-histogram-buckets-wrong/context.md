@@ -25,3 +25,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Trading-domain checks: skipped (non-trading feature).
 - Warnings: overlap (WARN, file-level) — feature 337 `metrics-host-provider-label` (in-progress, 13/15 steps, branch not merged into main-dev) edits the same telemetry modules in Python, Go and Node. No config-key, migration or proto collision. Merge order to be settled at design.
 - Recommended design depth: full (≥2 affected services).
+
+## Session 2026-11-30 — sdd-design (full) — STOPPED at the approval gate
+
+- Phase 0 recon and both debate rounds run inline by the fork (independent agents unavailable); recon.md, debate.md and a DRAFT design.md written. The orchestrator runs an independent design-adversary before the operator decides.
+- Live evidence (Grafana Cloud, 7 d): advisory honoured in production (`analysis_pipeline_db_duration_seconds_bucket` exports the custom edges); vendor 100% ≤ 5 s, mean 42 ms; live loop mean 6.45 s, 52.9% ≤ 5 s; poll and audit histograms have no samples.
+- Proposal: one second-scale list `DURATION_BUCKETS_S` (0.005 … 600, 18 edges) per service, applied to all six seconds-unit histograms on default buckets, pinned by `bucket_boundaries_s` in `scripts/testdata/rpc-status-vectors.json`. Pipeline-db and ms histograms unchanged. No C-16 CHANGE.
+- Awaiting operator decision: approve / steer / another round.
