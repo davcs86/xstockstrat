@@ -644,6 +644,19 @@
 - Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
 - Deviations: none
 
+### Step 28 — test: the fundamentals check [done] (unit 28+29)
+- `tests/test_data_stage_fetch.py` gains the § 8 cases: `read_fundamentals` (ranged read from S − 190 d, `page_size` 50, 10 s, no `as_of_date`; an empty page → one unranged `page_size` 1 read; fresh / stale / nothing stored / gRPC error → `unavailable`, no exception) and `check_fundamentals` (`@AC-11` due row called and a new symbol with P 2026-10-28 waits until 2027-02-10..16; `@AC-12` `UNAVAILABLE` → `fresh`/`error`/S + 7..13; `@AC-22` `FAILED_PRECONDITION` → `stale`/`disabled`; `@AC-27` fed-back row makes no call 2026-11-30..12-03; `@AC-28` nothing stored → ≥ 2026-12-25 and no call until 2026-12-24, each `unavailable`; outcome mapping; state read before the call (D-31); a not-due row stores nothing; the step bound with a patched 0.2 s budget and a stalling stub; a `ValueError` swallowed; metadata on both calls without the stage caller; the request names the symbol only, 120 s).
+- TDD red: collection `ImportError: cannot import name 'check_fundamentals' from 'app.jobs.data_stage'` → green: `34 passed` (the fetch file).
+- Files modified: `services/xstockstrat-analysis/tests/test_data_stage_fetch.py`
+- Deviations: none
+
+### Step 29 — service: the fundamentals check [done] (unit 28+29)
+- `app/jobs/data_stage.py`: `FUNDAMENTALS_READ_TIMEOUT_S`, `FUNDAMENTALS_BACKFILL_TIMEOUT_S`, `FUNDAMENTALS_STEP_BUDGET_S`, `FUNDAMENTALS_PAGE`; `FundamentalsCheck(state, outcome, next_check_on)`; `read_fundamentals` (any exception → `("unavailable", None)`); `check_fundamentals` under `asyncio.timeout(FUNDAMENTALS_STEP_BUDGET_S)` and `except Exception` — due = stored `next_check_on <= S`, or no row and `first_check_on <= S`; `FAILED_PRECONDITION` → `disabled`, any other gRPC error → `error`; a non-gRPC exception or the budget cuts the step (state kept, no outcome, no `next_check_on`). No `.db(`, no config read.
+- Recorded reading: marketdata pages ascending by `period_end` (`app/handlers/servicer.py` `_read_all_fundamentals` docstring), so the unranged `page_size` 1 read returns the oldest stored period, not the newest. It only runs when the S − 190 d read is empty, so every stored period is older than S − 190: state `stale`, `first_check_on` = `shift(S)` and `next_check_after_call` = `shift(S + 7)` are the same for any such P. P's value in that branch is not used beyond None vs. not None.
+- Unit gate: fetch + contract + rules `88 passed`; full suite `2305 passed`, coverage 92.58%; ruff check + format clean; C-13 import grep hits; every stub call passes `metadata=`; the forbidden-RPC grep is empty.
+- Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
+- Deviations: none
+
 ## Open Items
 
 - **OI-1 (Step 9, operator decision needed).** Durable `fix-config-keys-drift.feature` `@AC-7 @feature-295` ("Then the next GetFundamentals call is served by the FMP client") has no snapshot-source Given; under the new `edgar` default its test needed a `vendor` pin (Step 7). Per Step 9 instruction 5 it was reported, not edited. Options: add the same `And … is "vendor"` Given (a C-16 CHANGE needing sign-off), or leave it. Earliest place to address: before the 368 integration PR.

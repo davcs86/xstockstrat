@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as dtime
 
+import grpc
 from gen.common.v1 import common_pb2
 from gen.ingest.v1 import ingest_pb2
 from gen.marketdata.v1 import marketdata_pb2
@@ -25,6 +26,7 @@ from app.handlers.servicer import (
     _normalize_symbol,
     _PositionsPageError,
     _row_to_strategy_definition,
+    _rpc_code,
 )
 from app.identity import SYSTEM_IDENTITY, SYSTEM_READ_META, is_real_owner, owner_metadata
 from app.repositories.strategies import _to_dict
@@ -60,6 +62,10 @@ NO_FILINGS_RECHECK_DAYS = 28
 BACKFILL_TIMEOUT_S = 120
 COVERAGE_TIMEOUT_S = 30
 DATA_STAGE_CALLER = "analysis-data-stage"
+FUNDAMENTALS_READ_TIMEOUT_S = 10
+FUNDAMENTALS_BACKFILL_TIMEOUT_S = 120
+FUNDAMENTALS_STEP_BUDGET_S = 160
+FUNDAMENTALS_PAGE = 50
 
 _SESSION_TABLES = (
     "symbol_coverage",
@@ -533,3 +539,72 @@ async def fetch_bars(marketdata, meta, symbol, session, day_start, day_end, stor
     )
     if out.final_outcome == "written" and latest != session:
         log.warning("data stage: final bar written but not stored: %s %s", symbol, session)
+
+
+@dataclass
+class FundamentalsCheck:
+    state: str = "unavailable"
+    outcome: str | None = None
+    next_check_on: date | None = None
+
+
+async def _fundamentals_page(marketdata, meta, symbol, *, range_start, page_size):
+    request = marketdata_pb2.GetHistoricalFundamentalsRequest(
+        symbol=symbol, page=common_pb2.PageRequest(page_size=page_size)
+    )
+    if range_start is not None:
+        request.range_start.CopyFrom(_timestamp(range_start))
+    response = await marketdata.GetHistoricalFundamentals(
+        request, metadata=list(meta), timeout=FUNDAMENTALS_READ_TIMEOUT_S
+    )
+    return [p.period_end.ToDatetime(tzinfo=UTC).date() for p in response.periods]
+
+
+async def read_fundamentals(marketdata, meta, symbol, session) -> tuple[str, date | None]:
+    """Design.md § 8 read; on an empty recent page one unranged period tells stale from none."""
+    try:
+        since = session - timedelta(days=STALE_AFTER_DAYS)
+        ends = await _fundamentals_page(
+            marketdata,
+            meta,
+            symbol,
+            range_start=datetime.combine(since, dtime(0), tzinfo=UTC),
+            page_size=FUNDAMENTALS_PAGE,
+        )
+        if not ends:
+            ends = await _fundamentals_page(marketdata, meta, symbol, range_start=None, page_size=1)
+    except Exception as e:
+        log.warning("data stage: fundamentals read failed for %s: %s", symbol, e)
+        return "unavailable", None
+    newest = max(ends, default=None)
+    return fundamentals_state(newest, session, False), newest
+
+
+async def check_fundamentals(marketdata, meta, symbol, session, row) -> FundamentalsCheck:
+    """Design.md § 8; never raises (D-25). A cut step keeps the state and stores no schedule."""
+    result = FundamentalsCheck()
+    try:
+        async with asyncio.timeout(FUNDAMENTALS_STEP_BUDGET_S):
+            result.state, newest = await read_fundamentals(marketdata, meta, symbol, session)
+            w = filings_weekday(symbol)
+            first = first_check_on(newest, session, w) if row is None else None
+            due = row["next_check_on"] <= session if row is not None else first <= session
+            if not due:
+                result.next_check_on = first
+                return result
+            try:
+                response = await marketdata.BackfillFundamentals(
+                    marketdata_pb2.BackfillFundamentalsRequest(symbols=[symbol]),
+                    metadata=list(meta),
+                    timeout=FUNDAMENTALS_BACKFILL_TIMEOUT_S,
+                )
+                outcome = filings_outcome_of(response, symbol)
+            except grpc.RpcError as e:
+                failed_precondition = _rpc_code(e) == grpc.StatusCode.FAILED_PRECONDITION
+                outcome = "disabled" if failed_precondition else "error"
+            result.outcome = outcome
+            result.next_check_on = next_check_after_call(newest, session, w, outcome)
+    except Exception as e:
+        log.warning("data stage: fundamentals step cut for %s: %r", symbol, e)
+        result.outcome = result.next_check_on = None
+    return result

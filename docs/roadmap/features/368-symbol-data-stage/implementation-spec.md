@@ -2040,7 +2040,7 @@ grep -n "GetBars\|BatchGetBars\|GetLatestQuote\|GetLatestPrice\|GetFundamentals(
 
 ### Step 28 — test: the fundamentals check
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_fetch.py` — modify
@@ -2106,7 +2106,7 @@ grep -n "from tests.conftest" tests/test_data_stage_fetch.py   # C-13: doubles i
 
 ### Step 29 — service: the fundamentals check
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify
