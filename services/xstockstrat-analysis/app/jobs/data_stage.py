@@ -6,8 +6,11 @@ import math
 import re
 import time
 import uuid
-from datetime import date, timedelta
+import zlib
+from datetime import UTC, date, datetime, timedelta
+from datetime import time as dtime
 
+from gen.common.v1 import common_pb2
 from gen.ingest.v1 import ingest_pb2
 from google.protobuf import json_format
 
@@ -44,6 +47,13 @@ RETENTION_SELF_STOP_S = 120
 SESSION_KEEP_MIN_DAYS = 30
 HOLE_KEEP_DAYS = 730
 FILINGS_KEEP_DAYS = 365
+WINDOW_DAYS = 730
+LONG_HOLE_DAYS = 30
+FETCH_ATTEMPTS_PER_PASS = 2
+STALE_AFTER_DAYS = 190
+FILING_DUE_DAYS = 105
+FILING_RECHECK_DAYS = 7
+NO_FILINGS_RECHECK_DAYS = 28
 
 _SESSION_TABLES = (
     "symbol_coverage",
@@ -313,3 +323,108 @@ def make_shard_handler():
         return WaitOn(children) if children else Succeeded()
 
     return handler
+
+
+# The data job's rules (design.md §§ 6, 8): pure functions, no I/O.
+
+_OUTCOME_NAMES = {
+    common_pb2.BACKFILL_SYMBOL_OUTCOME_EMPTY: "empty",
+    common_pb2.BACKFILL_SYMBOL_OUTCOME_SKIPPED: "skipped",
+    common_pb2.BACKFILL_SYMBOL_OUTCOME_FAILED: "failed",
+}
+
+
+def coverage_window(session: date) -> tuple[datetime, datetime]:
+    cov_end = datetime.combine(session, dtime(16), tzinfo=UTC)
+    return cov_end - timedelta(days=WINDOW_DAYS), cov_end
+
+
+def gap_dates(gap) -> tuple[date, date]:
+    return gap.start.ToDatetime(tzinfo=UTC).date(), gap.end.ToDatetime(tzinfo=UTC).date()
+
+
+def _pre_session_runs(gaps, session: date):
+    last_allowed = session - timedelta(days=1)
+    for gap in gaps:
+        first, last = gap_dates(gap)
+        last = min(last, last_allowed)
+        if first <= last:
+            yield first, last
+
+
+def _contained(run, runs) -> bool:
+    first, last = run
+    return any(a <= first and last <= b for a, b in runs)
+
+
+def unconfirmed_gaps(gaps, session: date, stored_runs) -> list[tuple[date, date]]:
+    return [r for r in _pre_session_runs(gaps, session) if not _contained(r, stored_runs)]
+
+
+def holes_to_store(gaps, history_start: date, session: date) -> list[tuple[date, date]]:
+    return [
+        (max(first, history_start), last)
+        for first, last in _pre_session_runs(gaps, session)
+        if max(first, history_start) <= last
+    ]
+
+
+def is_long_hole(first: date, last: date) -> bool:
+    return (last - first).days + 1 > LONG_HOLE_DAYS
+
+
+def symbol_outcome(response, symbol: str) -> str:
+    for result in response.symbol_results:
+        if result.symbol == symbol:
+            return _OUTCOME_NAMES[result.outcome]
+    return "written"
+
+
+filings_outcome_of = symbol_outcome
+
+
+def bar_verdict(final_outcome, latest_date, session, pre_session_gaps, contained_by) -> str:
+    if (
+        final_outcome == "written"
+        and latest_date == session
+        and all(_contained(g, contained_by) for g in pre_session_gaps)
+    ):
+        return "covered"
+    return "no_vendor_data"
+
+
+def captured_bar(bars, day_start: datetime, day_end: datetime):
+    inside = [b for b in bars if day_start <= b.time.ToDatetime(tzinfo=UTC) <= day_end]
+    return inside[0] if len(inside) == 1 else None
+
+
+def filings_weekday(symbol: str) -> int:
+    return zlib.crc32(symbol.encode()) % 5
+
+
+def shift(d: date, w: int) -> date:
+    return d + timedelta(days=(w - d.weekday()) % 7)
+
+
+def fundamentals_state(newest_period_end, session: date, read_failed: bool) -> str:
+    if read_failed or newest_period_end is None:
+        return "unavailable"
+    if newest_period_end >= session - timedelta(days=STALE_AFTER_DAYS):
+        return "fresh"
+    return "stale"
+
+
+def first_check_on(newest_period_end, session: date, w: int) -> date:
+    if newest_period_end is None:
+        return shift(session, w)
+    due = newest_period_end + timedelta(days=FILING_DUE_DAYS)
+    return shift(session, w) if due <= session else shift(due, w)
+
+
+def next_check_after_call(newest_period_end, session: date, w: int, outcome: str) -> date:
+    if newest_period_end is None:
+        return shift(session + timedelta(days=NO_FILINGS_RECHECK_DAYS), w)
+    due = newest_period_end + timedelta(days=FILING_DUE_DAYS)
+    if fundamentals_state(newest_period_end, session, False) == "fresh" and due > session:
+        return shift(due, w)
+    return shift(session + timedelta(days=FILING_RECHECK_DAYS), w)

@@ -1765,7 +1765,7 @@ grep -n "def make_shard_handler" app/jobs/data_stage.py
 
 ### Step 24 — test: the data job's rules
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_rules.py` — create
@@ -1833,7 +1833,7 @@ grep -n "conftest\|def .*fixture" tests/test_data_stage_rules.py   # C-13: no fi
 
 ### Step 25 — service: the data job's rules (pure functions)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify

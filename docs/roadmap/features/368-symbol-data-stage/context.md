@@ -617,6 +617,19 @@
 - Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
 - Deviations: none
 
+### Step 24 — test: the data job's rules [done] (unit 24+25)
+- New `tests/test_data_stage_rules.py` (no `real_pg`, no fixture; inline one-off values, C-13): coverage window, `@AC-8`/`@AC-24`/`@AC-9` gap and hole rules (overlap-only stays unconfirmed; S never a gap; clip to S − 1 and to history start; 62-day run long, 30-day not), `symbol_outcome`/`filings_outcome_of` for EMPTY/SKIPPED/FAILED and a missing entry, the § 6 step 7 verdict table, `captured_bar` (0/1/2 bars, out-of-bounds ignored), `filings_weekday` + `shift` over a whole week × w, `fundamentals_state` (`@AC-12`, `@AC-22`, the S − 190 boundary, `@AC-28`, a read error), and the schedule (`@AC-11`, overdue/empty → `shift(S)`, `@AC-12`/`@AC-22` error and disabled → 2026-12-04..10, `@AC-27`, `@AC-28`, fresh not overdue → `shift(P + 105)`).
+- TDD red: collection `ImportError: cannot import name 'bar_verdict' from 'app.jobs.data_stage'` → green: `35 passed`.
+- Files modified: `services/xstockstrat-analysis/tests/test_data_stage_rules.py`
+- Deviations: none
+
+### Step 25 — service: the data job's rules (pure functions) [done] (unit 24+25)
+- `app/jobs/data_stage.py`: the seven § 12 constants and `coverage_window`, `gap_dates`, `unconfirmed_gaps`, `holes_to_store`, `is_long_hole` (inclusive length > 30 d), `symbol_outcome` (`filings_outcome_of` is the same mapping), `bar_verdict` (never `fetch_failed`), `captured_bar`, `filings_weekday`, `shift`, `fundamentals_state`, `first_check_on`, `next_check_after_call`. No handler changed.
+- Spec-literal reading recorded: `next_check_after_call` applies "nothing stored → S + 28" first and "fresh and P + 105 > S → P + 105" before the S + 7 fallback, so `error`/`disabled` reach S + 7 through "otherwise"; the outcome argument does not change the date (design § 8 lists the same three rules). The mapping covers EMPTY/SKIPPED/FAILED only: marketdata never emits `INCOMPLETE` (only ingest does, `xstockstrat-ingest/app/handlers/servicer.py:311`), and the migration-032 CHECKs admit only those names.
+- Unit gate: `test_job_handler_contract.py` + `test_data_stage_universe.py` `48 passed`; full suite `2271 passed`, coverage 92.49%; ruff check + format clean; the C-13 grep finds nothing.
+- Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
+- Deviations: none
+
 ## Open Items
 
 - **OI-1 (Step 9, operator decision needed).** Durable `fix-config-keys-drift.feature` `@AC-7 @feature-295` ("Then the next GetFundamentals call is served by the FMP client") has no snapshot-source Given; under the new `edgar` default its test needed a `vendor` pin (Step 7). Per Step 9 instruction 5 it was reported, not edited. Options: add the same `And … is "vendor"` Given (a C-16 CHANGE needing sign-off), or leave it. Earliest place to address: before the 368 integration PR.
