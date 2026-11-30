@@ -77,3 +77,27 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Pending check (not blocking): homelab staging MCP returned 502 at approval; homelab post-deploy measurements stay in Open Risks.
 - Status: spec-ready → design-approved. Next: `/sdd-spec fix-live-loop-evaluates`.
 
+
+## Session 2026-11-30T21:00Z — sdd-spec
+
+- Tree: feature/fix-live-loop-evaluates@48d5270 ≡ origin/feature/fix-live-loop-evaluates (merged origin/main-dev@7233c52; merge commit pushed, no analysis files changed by the merge, so recon line numbers hold).
+- Generated implementation-spec.md with 13 steps (12 analysis service/test steps in 6 pairs, 1 docs step). Status → implementation-ready. Atomic units: Steps 9+10 (compute/apply split + deadlines; fixed-signature `_get_bars(req)` side effects at `test_live_loop_telemetry.py:115,176`) and Steps 11+12 (required `cutoff` constructor keyword; 4 construction sites + 14 `fake_eval` fakes).
+- Scenario coverage: @AC-1..@AC-4 → Step 8; @AC-5 → Step 10; @AC-6 → Step 12.
+- Key codebase findings (measured on a scratch copy of the tree, nothing committed):
+  - The D-8 guard alone leaves the whole analysis suite green (2,372 non-real_pg + 366 real_pg passed): no test pins the old empty-parse behaviour (fails.md 2026-11-26 search done).
+  - `timeout=` on the live loop's GetBars/GetFundamentals/EmitAlert/AppendEvent turns exactly 2 tests red (`test_live_loop_telemetry.py::test_ac15_ok_and_no_bars_pairs_counted`, `::test_ac51_triggers_and_cycle_duration`).
+  - D-1 + a zero-component WARN placed before the owner drains turns `test_held_position_drains.py::test_ac7_failed_owner_skipped_once_per_cycle` red → the WARN goes after the drain `try` (S-7).
+  - `import app.engine.data_stage_ensure` loads `app.engine.live_loop` (via `app/jobs/__init__.py` → `evaluation_parity.py:12`) → `ClosedBarCutoff` imports `ASK_TIMEOUT_S`/`_ts` lazily; `DataStageRuns` and `JobGraphSettings` are injected from `main.py`.
+  - marketdata `day_start` = 00:00:00 NY = the daily bar stamp, so the cutoff is an exclusive bound (`day_end + 1 s` admitted, else `day_start`) — S-1.
+  - `_eval_pair` must stay the per-pair seam (14 fakes, ~60 direct calls); the memo lives inside it, because `test_restart_resets_cursor_to_oldest` would fail with a `_run_cycle` memo (S-2).
+  - `GetHistoricalFundamentals` already carries a 10 s per-page timeout via the shared helper (`servicer.py:326`); not edited (S-6).
+- Open for impl-spec review (S-9): D-29's restart suppression compares against a boot-time `_hydrated_entry_at` snapshot (not `_last_entry_at`, which is set before EmitAlert and would suppress an alert_failed retry). Residual: a crash between the entry-cooldown upsert and EmitAlert loses that alert after restart.
+
+## Decisions (sdd-spec, 2026-11-30)
+
+- S-1..S-11 spec-level resolutions recorded in implementation-spec.md § Execution Summary; none changes a settled D-n.
+
+## Open Threads (sdd-spec, 2026-11-30)
+
+- S-9 residual (above) — reviewer to accept or reopen D-29.
+- Proposed only (not in scope): consolidate the four duplicated `_identity` ComputeIndicator echo helpers in analysis tests into conftest.
