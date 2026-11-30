@@ -16,6 +16,7 @@
 | 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-10-19-marketdata-claude-md-drift-defect.md` |
 | 2026-11-30 | `draft` → `spec-ready` | /sdd-review | Product spec approved (5 warnings) |
 | 2026-11-30 | `spec-ready` → `design-approved` | /sdd-design | Design debated (4 rounds, full) and approved; recon.md + debate.md + design.md written |
+| 2026-11-30 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 1 step; @AC-1 narrowed to CLAUDE.md § Timeframe vocabulary (EXTEND, D-6/D-10) |
 
 ---
 
@@ -26,8 +27,18 @@
 - [Recon](recon.md) — grounded codebase dossier (Phase 0)
 - [Debate Register](debate.md) — settled decisions, rejected alternatives, objections
 - [Design](design.md) — approved design (4 rounds, full)
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec fix-marketdata-doc-drift`_
+- [Implementation Spec](implementation-spec.md) — 1 docs step (superseded note, findings row → § Resolved bullet, verification-only close-out)
 - [Context Log](context.md) — session history, decisions, deviations
+
+---
+
+## Reviewers
+
+Snapshot from `docs/runbooks/reviewer-registry.md` (stable unless `/sdd-spec` re-runs).
+
+| Step | Category | Reviewers |
+|---|---|---|
+| 1 | `docs` | None |
 
 ---
 
@@ -37,4 +48,4 @@ Three marketdata doc/comment drifts: migration 001's `ohlcv.timeframe` comment l
 
 ## Next Action
 
-`/sdd-spec fix-marketdata-doc-drift` — generate implementation spec from the approved design
+`/sdd-review fix-marketdata-doc-drift impl-spec` — validate implementation spec, then `/sdd-execute fix-marketdata-doc-drift`
