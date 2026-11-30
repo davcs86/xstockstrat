@@ -37,11 +37,12 @@ Feature: fix-edgar-fundamentals-have (bug fix)
     Then that period's `roe` is 0.25
 
   @AC-6 @FR-4 @FR-5 @regression
-  Scenario: An IFRS-only filer stays without net income, equity and ROE (BMO shape)
-    Given companyfacts for BMO with only `ifrs-full` facts: `ProfitLoss` of 2000000000 CAD for the quarter 2026-05-01 to 2026-07-31 and `Equity` of 85000000000 CAD at 2026-07-31
+  Scenario: An IFRS-only filer's quarter exists but has no net income, equity or ROE (BMO shape)
+    Given companyfacts for BMO with only `ifrs-full` facts: an `Assets` instant fact of 1400000000000 CAD at 2026-07-31 in a 6-K, and a `ProfitLoss` fact of 2000000000 CAD for the quarter 2026-05-01 to 2026-07-31 in the same 6-K
     And no `us-gaap` namespace
     When `edgar.Client.FetchHistorical` derives the quarter ending 2026-07-31
-    Then that period has no `net_income`, no `stockholders_equity` and a nil `roe`
+    Then a quarterly period ending 2026-07-31 in CAD exists
+    And that period has no `net_income` in `extra_metrics`, no `stockholders_equity` and a nil `roe`
 
   @AC-7 @FR-5 @regression
   Scenario: A quarter with no fact under any accepted tag gets no net income

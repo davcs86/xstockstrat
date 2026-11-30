@@ -333,3 +333,9 @@ Still open:
 ```sdd-batch-setup
 {"mainDev":"7233c52d41ddeede8d961071c628ea6b5591cc26","date":"2026-11-30"}
 ```
+
+### Step 1 — docs: rewrite `@AC-6` to the BMO 6-K CAD shape and reword FR-4 [done]
+- Rewrote `@AC-6` (acceptance.feature:39-45) to the D-7/D-14 shape: ifrs-full `Assets` + `ProfitLoss` in CAD in one 6-K, a CAD quarterly period exists with no net_income/equity/roe; tag line unchanged. Reworded FR-4 (product-spec.md:81-88) to the D-1 meaning (fallback tags us-gaap only; existing tags stay taxonomy-blind). TDD: N/A (docs).
+- Verification (`.sdd-logs/v-1.log`): counts 1,1,0,1,1,0 as expected; `exit=1` is the final `grep -c`'s no-match status for its expected 0. The block's closing `)` was placed on its own line because the fence's last line ends in a comment.
+- Files modified: `docs/roadmap/features/377-fix-edgar-fundamentals-have/acceptance.feature`, `docs/roadmap/features/377-fix-edgar-fundamentals-have/product-spec.md`
+- Deviations: none

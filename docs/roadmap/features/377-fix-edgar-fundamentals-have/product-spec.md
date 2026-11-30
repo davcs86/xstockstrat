@@ -78,11 +78,14 @@ xstockstrat-marketdata
   debt-to-equity, the balance-sheet anchor and `stockholders_equity_usd`.
 - **FR-3 (ratios follow):** A quarterly period that gets `net_income` and `stockholders_equity` through
   FR-1/FR-2 gets a non-nil `roe`, computed by the existing formulas (TTM for quarterly rows).
-- **FR-4 (IFRS stays out, documented):** Facts in the `ifrs-full` taxonomy are not mapped. In
-  particular, `ifrs-full` `ProfitLoss` never feeds `net_income`, even though it has the same tag name
-  as the `us-gaap` fallback. An IFRS-only filer, for example BMO, keeps no `net_income`,
-  `stockholders_equity` or `roe`. The limit is written down in
-  `services/xstockstrat-marketdata/docs/fundamentals.md` as a deliberate limit of the EDGAR lane.
+- **FR-4 (IFRS stays out of the fallbacks, documented):** The two fallback tags of FR-1/FR-2 are
+  read from the `us-gaap` taxonomy only. In particular, `ifrs-full` `ProfitLoss` never feeds
+  `net_income`, even though it has the same tag name as the `us-gaap` fallback. Tags mapped before
+  this fix keep their taxonomy-blind behaviour, so an IFRS filer's `ifrs-full` `Assets` and
+  `Liabilities` still anchor its periods in its own currency (CAD for BMO). An IFRS-only filer such
+  as BMO therefore keeps its periods but has no `net_income`, `stockholders_equity` or `roe`. The
+  limit is written down in `services/xstockstrat-marketdata/docs/fundamentals.md` as a deliberate
+  limit of the EDGAR lane.
 - **FR-5 (no fabrication):** A period with no fact under any tag accepted by FR-1/FR-2 stays without
   that value. Nothing is carried forward from another period or computed from other line items.
 - **FR-6 (stored rows re-derive):** `DerivationVersion` is bumped (3 → 4) so stored EDGAR rows are

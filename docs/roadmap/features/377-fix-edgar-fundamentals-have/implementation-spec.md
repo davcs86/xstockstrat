@@ -124,7 +124,7 @@ Step 6 writes the post-deploy checks for both surfaces into the rollout procedur
 
 ### Step 1 — docs: rewrite `@AC-6` to the BMO 6-K CAD shape and reword FR-4
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/roadmap/features/377-fix-edgar-fundamentals-have/`
 **Files**:
 - `docs/roadmap/features/377-fix-edgar-fundamentals-have/acceptance.feature` — modify
