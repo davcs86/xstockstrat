@@ -508,3 +508,48 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - [ ] `WatchConfigRequest.fromPartial` shape is unproven until Step 29 builds. Target: Steps 29, 31.
 - [ ] Rebase onto `origin/main-dev` (168 commits behind) and re-grep symbols before Step 1; expect doc merges with 321 in `config-governance.md`. Target: pre-flight.
 - [ ] Next: `/sdd-execute fix-retired-surface-proto-cleanup` (preferably `sequential`).
+
+## Session 2026-11-30 — sdd-execute sequential (sdd-batch-execute)
+
+**Up-front confirmation (operator-approved plan record).** Mode `sequential`, directive "Proto/codegen
+steps: run ./scripts/buf-gen.sh where required (CLAUDE.md); stop at the proto approval gate.", pending
+steps 1–34. Record (the 23-entry `mismatches` list is carried verbatim as the `Approved-record:` line
+of the respec commit `e0bde2bad`):
+
+```json
+{"mainDev":"3a6695f0cf5083fed9b1ab936d8d5ede9c773179","dev":"97ff0df153c1e5133f33e84457bb21a7d5e1f2ae","specHash":"df3cf87e49e240ed59832b57f920040d4da65431","directive":"Proto/codegen steps: run ./scripts/buf-gen.sh where required (CLAUDE.md); stop at the proto approval gate.","pending":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34],"mismatches":"<23 entries — verbatim in the body of respec commit e0bde2bad>"}
+```
+
+**Setup actions.**
+- Merged `origin/main-dev` @ `3a6695f0` into `feature/fix-retired-surface-proto-cleanup` (`942cdc337`;
+  merge-train resolver: nothing to resolve; ledger-guard clean).
+- Tooling detection (installs stay per step): go1.27.0 ✓ · golangci-lint ✗ v2.5.0 (built go1.25.1;
+  pinned v2.14.0 install via `GOTOOLCHAIN=go1.27.0 go install` at the first Go lint step) · uv ✓ ·
+  Python 3.13 ✓ · pnpm ✓ 9.15.9 · Node v22 (pinned 24; noted) · buf ✗ (documented path: start
+  `dockerd` and run `python3 scripts/localenv-setup.py`; host fallback per
+  `docs/runbooks/codegen-toolchain-host-setup.md`).
+- Re-spec commits (`git log --first-parent origin/main-dev..HEAD`):
+  - `e0bde2bad` respec(fix-retired-surface-proto-cleanup): align steps 1,2,4,5,8,9,10,12,17,18,19,20,21,22,23,24,28,29,30,31,32,33,34 with current codebase
+
+**Decisions.**
+- **D-3 revised — OPERATOR DECISION (2026-11-30, AskUserQuestion, session_01NpS3HSgoRnq9uq8U2ArdZT,
+  binding).** Trading has no live `Config.TradingMode` consumer since feature 321/#1630
+  (`environmentIsPaper` now falls back to `ApplicationEnv != "production"`). Steps 23/24 therefore also
+  remove trading's `Config.TradingMode` field and its `TRADING_MODE` env read (as Step 25 does for
+  portfolio) and delete the dead `cfg.TradingMode` default/override assertions in `config_test.go`.
+  Consequence carried into the re-spec: Step 24 also drops the `TradingMode:` fixture field in four
+  `internal/service` test files (owner-gate, offline, ibkr-auth, paper-env) that stop compiling once the
+  field is gone, and Step 33 deletes trading's `TRADING_MODE` env-block line.
+- Steps 29/30 are moot: feature 323 (`eb3839d91`) deleted the config-service `configWatcher.ts` and its
+  test. The first compile proof of the `WatchConfigRequest.fromPartial` shape moves to Step 31
+  (identity build first).
+- Step 28 also fixes the second `NewLiveClient` test caller (`f347Client`, `client_test.go:890`).
+
+**Not re-specced (outside step bodies, stale hints only).** The header "Evidence stamp", the Scope note
+"Trading's `Config.TradingMode` stays…" and the `## Step Dependencies` bullets on Step 29 /
+`check-watcher-copies.sh` / branches 310 and 312 predate this session; the step bodies above are
+authoritative where they differ.
+
+```sdd-batch-setup
+{"mainDev":"3a6695f0cf5083fed9b1ab936d8d5ede9c773179","date":"2026-11-30"}
+```
