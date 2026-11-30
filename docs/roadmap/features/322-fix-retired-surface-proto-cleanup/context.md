@@ -763,3 +763,22 @@ Tooling setup (steps 17–18): uv ✓ · `uv sync --extra dev` ⬇ (analysis `.v
 - [ ] `tests/test_config_watcher.py` module docstring (`:1-7`) still says the watcher resolves "APPLICATION_ENV/TRADING_MODE" into its scope; the spec's Instructions do not name it, so it is unedited. Target: operator call (follow-up).
 - [ ] `services/xstockstrat-analysis/CLAUDE.md` still lists `TRADING_MODE=paper`, and `services/xstockstrat-analysis/docs/context-constitution-findings.md:35` still records the `resolve_trading_mode` finding as open. Target: Step 33 (CLAUDE.md env block) and `/context-constitution` (findings).
 
+## Session 2026-11-30 — sdd-execute sequential, atomic unit Steps 19+20
+
+Tooling setup (steps 19–20): uv ✓ · `uv sync --extra dev` ⬇ (indicators `.venv`, pytest 9.0.3, Python 3.12.3) · ruff ✓ 0.16.9 (host; not in the venv)
+
+### Step 19 — service: indicators config watcher stops sending `trading_mode` [done]
+- Atomic unit 19+20. Deleted `resolve_trading_mode`, the `self._trading_mode = …` assignment and the `trading_mode=` argument in `_build_watch_request`; `resolve_environment`, `self._environment` and the `os`/`common_pb2` imports stay. `app/config/watch_core.py` and `live_limits.py` are untouched and `check-watcher-copies.py` printed `all groups byte-identical`. Config-key wiring gate: not applicable (no key touched).
+- TDD (AC-1): the red/green is Step 20's (below). Step 19 GREEN (`.sdd-logs/v-2.log`, `exit=0`): `All checks passed!`, `66 files already formatted`, `28 passed`, and the `trading_mode` grep printed nothing.
+- Files modified: `services/xstockstrat-indicators/app/config/watcher.py`
+- Deviations: venv `PATH` prefix — see Deviation Log.
+
+### Step 20 — test: indicators watcher request carries no `trading_mode` [done]
+- Atomic unit 19+20. `test_config_watcher.py` drops `resolve_trading_mode` from the import and its three tests, its module docstring now says "APPLICATION_ENV", and it adds `test_watch_request_never_carries_trading_mode` (as Step 18 item 1, `w.namespace = "indicators"`; class-level `_trading_mode = TRADING_MODE_LIVE` stand-in, `ConfigWatcher.__new__`; asserts `trading_mode == TRADING_MODE_UNSPECIFIED` and no `resolve_trading_mode` export; no `HasField`). C-13: no domain literal. `tests/test_telemetry.py` untouched.
+- TDD (AC-1): red (`.sdd-logs/v-1.log`, pre-Step-19 tree): `1 failed, 645 passed` — `test_watch_request_never_carries_trading_mode` `assert 2 == 0` at `tests/test_config_watcher.py:54` (request carried `trading_mode: TRADING_MODE_LIVE`) → green (`.sdd-logs/v-3.log`, `exit=0`): `All checks passed!`, `66 files already formatted`, `646 passed`, `Total coverage: 87.25%` (≥ 50%); the grep's one source hit is `tests/test_config_watcher.py:55` (the `hasattr` assertion).
+- Files modified: `services/xstockstrat-indicators/tests/test_config_watcher.py`
+- Deviations: venv `PATH` prefix; fence shape; the grep also reports the untracked `__pycache__` bytecode — see Deviation Log.
+
+### Open Threads
+- [ ] `services/xstockstrat-indicators/CLAUDE.md` still lists `TRADING_MODE=paper` in its env block. Target: Step 33.
+
