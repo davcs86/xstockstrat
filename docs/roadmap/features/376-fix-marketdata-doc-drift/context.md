@@ -344,3 +344,33 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - [ ] Line hints (`:12`, `:57`, `:66`, `:68`, handler `:19-20`) may drift. Target: re-grep in `/sdd-spec` and at execute discovery; all checks are text- and prefix-heading-anchored.
 - [ ] If the edit and its check straddle UTC midnight, the execute-day equality fails. Target: re-run the check in the same execute step (the ≥ 2026-11-30 floor still holds).
 - Former thread (c) (the D-5 date literal) is withdrawn: the operator ruling on P-2 resolved it (D-13).
+
+## Session 2026-11-30 — sdd-spec
+
+- Generated implementation-spec.md with 1 step (`docs`). Status: design-approved → implementation-ready.
+- @AC-1 in acceptance.feature was narrowed, as design item 5 requires (D-6, D-10; EXTEND of the feature's own scenario, no date literal):
+  - When/Then now name only CLAUDE.md § Timeframe vocabulary.
+  - The "marked resolved" Then is now "row absent from § Documentation that lies" plus "one § Resolved bullet, dated the day the fix lands, carries `leave-and-record (F-01)` and `(feature 376)`".
+- Scenario coverage (C-15): Step 1 covers AC-1, AC-2 and AC-3.
+  - AC-1 is the RED assertion. All 9 starred checks FAIL at `037783d` and all 7 unstarred checks PASS.
+  - A simulated post-edit copy of the two files passes all 16 checks.
+  - AC-2 and AC-3 are guards that pass before and after (close-out checks 3(ii) and 3(iii)).
+- Key codebase findings:
+  - The feature branch (`037783d`) is `origin/main-dev@c1d66ca` plus SDD docs, and `origin/main-dev` is now `7233c52`.
+  - For the marketdata files this step edits, the only drift is one new § Latent bugs row (feature-325 warm set). The checks are text- and prefix-heading-anchored, so they are unaffected.
+  - The `migrations/` tree is identical to `origin/main-dev`. Migration 001 `:11` carries the stale comment. `ToCanonical` is at `internal/timeframe/timeframe.go:16`. Migration 003's header says `''` and `1m` rows are "counted below, never rewritten".
+  - Findings headings are at `:8`, `:20`, `:47` and `:60`. The row to delete is `:12`, and the last § Resolved bullet is `:57` (feature 323). The 2026-08-27 note is `:49`, the report row is `:68` and the sidecar is `triaged`.
+  - Guards hold at HEAD. The handler comment `:20-21` says "served only over native gRPC". The `fmp.enabled` row (`CLAUDE.md:66`) cites `fundamentalsEnabled()` + `internal/service/marketdata_service.go` with no line number, and the symbol is at `:2041`.
+- Exact note and bullet text are fixed in the spec, so execute does not compose wording (R-4/D-14 wording greps pass on both).
+
+### Decisions
+
+- The spec has one `docs` step with `**TDD**: N/A (docs, no code)`. RED-before-GREEN applies to the check block instead.
+  - No `service` step means no C-08 test pairing.
+  - A separate verification-only `test` step would have no file to commit. design.md places the close-out inside the single execute step (Open Risks).
+- The verification script is self-contained and stateless (R-8). Its date check reads the bullet's own date: it must be ≥ 2026-11-30 and must equal `date -u +%Y-%m-%d` in the same shell (D-13).
+
+### Open Threads
+
+- [ ] If `/context-constitution` refreshes the marketdata findings file on `main-dev` before execute, three unstarred checks change: the `Last refreshed` literal, the 2026-08-27 note comparison and the report-row comparison. In that case re-baseline them from the new `origin/main-dev` text and log a Deviation. Do not edit those lines. Target: `/sdd-execute` discovery.
+- Carried unchanged from the sdd-design session: (a) the CLAUDE.md:4 pointer, (b) the derived resolution at launch, the close-out regression trap, the residual migration-001 drift, line-hint drift, and the UTC-midnight straddle.
