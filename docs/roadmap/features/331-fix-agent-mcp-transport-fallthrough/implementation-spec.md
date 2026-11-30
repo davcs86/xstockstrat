@@ -334,7 +334,7 @@ the old behavior (atomic unit).
 ### Step 3 — docs: state the http default and the fail-closed behavior
 
 **Status**: `pending`
-**Service**: `docs/runbooks/`, `xstockstrat-agent` (documentation only)
+**Service**: `xstockstrat-agent` (documentation only: `docs/runbooks/` and the agent docs; operator classification 2026-11-30)
 **Files**:
 - `docs/runbooks/mcp-tools.md` — modify
 - `services/xstockstrat-agent/CLAUDE.md` — modify
