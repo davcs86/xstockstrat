@@ -604,3 +604,16 @@ Tooling setup (step 5): go1.27 ✓ (`GOWORK=off`) · golangci-lint ⬇ v2.14.0 (
 
 ### Open Threads
 - [x] Step 5 commit of `TestBatchGetBars_PrefersTimeframeEnum` (from Step 4's thread). Marketdata golangci-lint is green again; the SA1019 lint-red window stays open for portfolio and trading until Steps 7 and 13.
+
+## Session 2026-11-30 — sdd-execute sequential, Step 6
+
+Tooling setup (step 6): go1.27 ✓ (`GOWORK=off`; this step runs no lint, so golangci-lint is not needed)
+
+### Step 6 — service: portfolio offline valuation sends both timeframe fields [done]
+- `fetchMarks` now sends `TimeframeEnum: commonv1.Timeframe_TIMEFRAME_1DAY` alongside `Timeframe: "1d"` (D-1). The string line carries a scoped `//nolint:staticcheck // SA1019` directive, and the `commonv1` import is added. P&L maths, broker handling, order types and fill handling are unchanged.
+- TDD (AC-3): I wrote Step 7's assertion ahead and reverted it before this commit. RED: both `TestListPositions_BarsRequestShape` subtests (`default_lookback_21`, `lookback_5`) failed at `offline_valuation_test.go:359`; the request was printed with `timeframe:"1d"` and no `timeframe_enum`. GREEN: `ok github.com/xstockstrat/portfolio/internal/service`, and a verbose re-run showed both subtests PASS. Step 7 commits that assertion.
+- Files modified: `services/xstockstrat-portfolio/internal/service/offline_valuation.go`
+- Deviations: RED/GREEN came from Step 7's assertion, written ahead and reverted. The Verification's `exit=` comes from the trailing grep, so the verdict was read from the `go test` lines. See Deviation Log.
+
+### Open Threads
+- [ ] Step 7: commit the `req.TimeframeEnum != commonv1.Timeframe_TIMEFRAME_1DAY` assertion. It no longer goes red after Step 6, so cite Step 6's RED above. Portfolio golangci-lint SA1019 stays red until Step 7. Target: Step 7.

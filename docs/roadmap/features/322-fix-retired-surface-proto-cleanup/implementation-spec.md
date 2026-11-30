@@ -404,7 +404,7 @@ must still hold.
 
 ### Step 6 — service: portfolio offline valuation sends both timeframe fields
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-portfolio`
 **Files**:
 - `services/xstockstrat-portfolio/internal/service/offline_valuation.go` — modify
@@ -1575,3 +1575,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: Step 4 is already on the branch, so the enum cases cannot fail now; their behavioural RED is Step 4's recorded RED (context.md, Step 4). The RED captured in this step is the lint half: with the new tests and no directives, `golangci-lint` failed with SA1019 on the `BatchGetBarsRequest.Timeframe` literals. Directives went on all eight string-setting request literals (the seven listed plus the new `enum_wins_over_1h` case; the `string_1h` case is the moved `:1685` literal). `golangci-lint` printed only 3 of them (its default `max-same-issues` is 3), so lint was re-run clean rather than counting flags. The Verification was invoked with `$HOME/go/bin` prepended to `PATH` so `golangci-lint` resolves to the pinned v2.14.0 (built with go1.27.0) rather than the host's v2.5.0. The `func batchReq` grep matches `batchReq` (one declaration) and its existing wrapper `batchReqFor`, which the step's Codebase Evidence already names. The block's `exit=` is the trailing grep's, so the verdict was read from the lint and `go test` lines.
 **Reason**: Step 4 landed first (Deviation: Step 4); host `golangci-lint` is the wrong version.
 **Disposition**: CI-equivalent fallback (pinned linter); behavioural RED cited from Step 4.
+
+### Deviation: Step 6 — service: portfolio offline valuation sends both timeframe fields
+**Spec said**: `**TDD**: red-green required`; Verification runs `go build`/`go vet`/`go test -run 'TestListPositions_BarsRequestShape'` then a `grep` for `TimeframeEnum`/`Timeframe:` in `offline_valuation.go`.
+**Actual**: the RED/GREEN assertion is Step 7's (`|| req.TimeframeEnum != commonv1.Timeframe_TIMEFRAME_1DAY` on the `:358` condition, "1d (string + enum)" message). It was written in the working tree before Step 7, failed on the pre-change tree (both subtests: request printed with `timeframe:"1d"` and no `timeframe_enum`), passed after the change, and was reverted before the commit so that Step 7 commits it. The Verification's exit status comes from the trailing `grep`, so a test failure still exits 0. The RED/GREEN verdict was therefore read from the `go test` lines in the log, not from `exit=`. The fence's closing `)` was put on its own line because the last fence line ends in a `#` comment.
+**Reason**: Step 6's Files hold no test file (F-08), and once this commit lands the enum condition can no longer go red for Step 7.
+**Disposition**: Step 7 owns the committed assertion. Its RED is the one recorded for this step (context.md).
