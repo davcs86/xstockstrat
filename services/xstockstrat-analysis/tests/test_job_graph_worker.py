@@ -562,3 +562,60 @@ async def test_one_failing_maintenance_step_does_not_skip_the_others(virtual_tim
     await worker.maintenance_tick()
     await worker.maintenance_tick()
     assert "ready_stats" not in repo.calls  # stats run on ticks 1, 4, 7, ...
+
+
+def _ensure_worker(vt, repo, settings, ensures):
+    return JobGraphWorker(
+        repo,
+        _FakePool(),
+        settings,
+        _registry(_gated()[2]),
+        monotonic=lambda: vt.now,
+        utc_today=lambda: DAY,
+        rand=lambda: 0.0,
+        ensures=ensures,
+    )
+
+
+async def test_extra_ensures_run_once_per_maintenance_tick_after_the_prune_ensure(virtual_time):
+    repo = FakeJobRepo(lambda: virtual_time.now)
+    _, settings = _settings()
+
+    async def extra():
+        repo.calls.append("extra")
+
+    worker = _ensure_worker(virtual_time, repo, settings, (extra,))
+    await worker.maintenance_tick()
+    assert repo.calls == ["reap", "settle_batch", "enqueue", "extra", "ready_stats"]
+    await worker.maintenance_tick()
+    assert repo.calls.count("extra") == 2
+
+
+async def test_extra_ensures_do_not_run_with_the_worker_disabled(virtual_time):
+    repo = FakeJobRepo(lambda: virtual_time.now)
+    _, settings = _settings(**{"pipeline.worker_enabled": False})
+    ran = []
+
+    async def extra():
+        ran.append(1)
+
+    worker = _ensure_worker(virtual_time, repo, settings, (extra,))
+    await worker.maintenance_tick()
+    assert ran == []
+
+
+async def test_a_raising_ensure_is_logged_and_skips_nothing_else(virtual_time, caplog):
+    repo = FakeJobRepo(lambda: virtual_time.now)
+    _, settings = _settings()
+
+    async def broken():
+        raise OSError("down")
+
+    async def after():
+        repo.calls.append("after")
+
+    worker = _ensure_worker(virtual_time, repo, settings, (broken, after))
+    with caplog.at_level(logging.WARNING):
+        await worker.maintenance_tick()
+    assert repo.calls == ["reap", "settle_batch", "enqueue", "after", "ready_stats"]
+    assert any("pipeline ensure failed (OSError: down)" in r.getMessage() for r in caplog.records)

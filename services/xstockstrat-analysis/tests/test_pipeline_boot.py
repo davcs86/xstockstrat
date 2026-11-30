@@ -7,7 +7,11 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app import main as app_main
+from app.engine.job_graph import PRUNE_KIND, JobGraphSettings
+from app.jobs import build_registry
+from app.jobs.data_stage import FINALITY_KIND, SHARD_KIND, SYMBOL_KIND, UNIVERSE_KIND
 from app.repositories.read_budget import control_pool_reset
+from tests.conftest import RecordingStub, snapshot_watcher
 
 APP = Path(__file__).resolve().parent.parent / "app"
 
@@ -51,8 +55,33 @@ def test_the_job_graph_is_disjoint_from_the_durable_scheduler():
     files = [
         APP / "engine" / "job_graph.py",
         APP / "repositories" / "pipeline_jobs.py",
+        APP / "engine" / "data_stage_ensure.py",
         *sorted((APP / "jobs").rglob("*.py")),
     ]
     for path in files:
         text = path.read_text()
         assert "job_schedule" not in text and "DurableSchedule" not in text, path.name
+
+
+_STAGE_KINDS = {UNIVERSE_KIND, SHARD_KIND, SYMBOL_KIND, FINALITY_KIND}
+
+
+def test_build_registry_registers_the_stage_kinds_only_with_all_three_stubs():
+    settings = JobGraphSettings(snapshot_watcher())
+    assert build_registry(settings).kinds() == (PRUNE_KIND,)
+    stubs = {"marketdata": RecordingStub(), "portfolio": RecordingStub(), "ingest": RecordingStub()}
+    full = build_registry(settings, **stubs)
+    assert set(full.kinds()) == {PRUNE_KIND, *_STAGE_KINDS}
+    assert full.child_kinds(UNIVERSE_KIND) == (SHARD_KIND,)
+    assert full.child_kinds(SHARD_KIND) == (SYMBOL_KIND,)
+    assert full.child_kinds(SYMBOL_KIND) == full.child_kinds(FINALITY_KIND) == ()
+    for missing in stubs:
+        partial = {k: v for k, v in stubs.items() if k != missing}
+        assert build_registry(settings, **partial).kinds() == (PRUNE_KIND,)
+
+
+def test_serve_shares_one_job_repository_and_passes_the_data_stage_ensure():
+    source = inspect.getsource(app_main.serve)
+    assert source.count("PipelineJobsRepository(") == 1
+    assert "ensures=(data_stage_ensure.tick,)" in source
+    assert "DataStageRuns(db_pool)" in source

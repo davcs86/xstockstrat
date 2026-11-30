@@ -2,7 +2,7 @@
 
 **Development Branch**: `feature/symbol-data-stage`
 **Created**: 2026-11-28
-**Last Updated**: 2026-11-29
+**Last Updated**: 2026-11-30
 
 ---
 
@@ -16,6 +16,8 @@
 | 2026-11-28 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 30 steps |
 | 2026-11-28 | `implementation-ready` → `implementation-ready` | /sdd-spec | Implementation spec regenerated (revision 2) with 40 steps, answering the advisory impl-spec review round 1; status unchanged |
 | 2026-11-29 | `implementation-ready` → `implementation-ready` | operator (369 design gate) | Design and spec amended in place: the snapshot also lists active strategies' benchmark symbols (D-68; `@AC-67`, `@AC-68`); no step renumbered; status unchanged |
+| 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute (sequential) | Steps 1+2 (proto unit) done on `feature/symbol-data-stage` |
+| 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute (sequential) | All 40 steps done on `feature/symbol-data-stage`; `check-config-wiring --final` exit 0 |
 
 ---
 

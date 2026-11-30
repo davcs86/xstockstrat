@@ -152,6 +152,30 @@ Append-only log — one entry per feature that registered new keys. Newest first
 
 Stored keys are namespace-relative from migration `044` (feature 296): the key names in the entries below are the stored (relative) key under the entry's namespace unless an entry says otherwise; older entries that print the prefixed spelling describe the reader's string at the time.
 
+### feature 368 — symbol-data-stage (`xstockstrat-config` / `xstockstrat-analysis` / `xstockstrat-marketdata`)
+
+The two tunables of the daily data stage on the analysis job graph. Both keys are **seeded** at their code
+default (staging + production, global, insert-if-absent) by config migration `analysis_data_stage_keys`,
+with the number-free actor sentinel `system:config-migration-feature-symbol-data-stage`; the down deletes
+only a global row that still carries that sentinel and still holds its seeded value, so a value an operator
+has changed survives a rollback. The int key has a full-dotted `SCALAR_BOUNDS_REGISTRY` entry in
+`xstockstrat-config` (`configServiceImpl.ts`), is read via `int_positive` and is then clamped to the same
+bounds on read, with one WARN per distinct clamped value. The existing `registry.receivers` entries for
+`job_graph.py` attribute the reads; no `findings` entry.
+
+The same migration changes the seeded default of `marketdata.fundamentals.snapshot_source` from `vendor` to
+`edgar` (FR-7): it updates `default_value` and rewrites the description (guarded on the exact old text, so
+an operator-edited description survives) and writes one `config.config_audit` row per updated row. No
+stored `value_data` changes and no notify fires, so an environment storing `vendor` keeps serving vendor
+until an operator sets `edgar`. The down restores `vendor` and the old description.
+Approval: owner + config team.
+
+| Namespace | Key | Type | Default | Reader | Bounds | Notes |
+|---|---|---|---|---|---|---|
+| `analysis` | `pipeline.data_stage_enabled` | bool | `true` | `app/engine/job_graph.py:JobGraphSettings.data_stage_enabled` | — | Kill switch: when `false` no run, pass or job is created; jobs already created run to completion. |
+| `analysis` | `pipeline.data_stage_delay_minutes` | int | `30` | `app/engine/job_graph.py:JobGraphSettings.data_stage_delay_minutes` | `[5,360]` | Minutes after the 16:00 New York close before the run of a session starts; read only by the data-stage ensure and frozen on the run row. |
+| `marketdata` | `fundamentals.snapshot_source` | string | `edgar` (was `vendor`) | `internal/service/marketdata_service.go:snapshotSource` | — | Seeded default and description changed; stored values untouched. |
+
 ### feature 367 — pipeline-job-graph (`xstockstrat-config` / `xstockstrat-analysis`)
 
 The tunables of the pipeline job graph in analysis (a Postgres-backed job table with fenced leases,
@@ -616,10 +640,10 @@ Registers **5** non-secret `marketdata.*` keys via **seed migration `030_marketd
 (global rows, both environments, `ON CONFLICT … DO NOTHING`), each seeded at its **current code
 default** so applying 030 is a **no-runtime-behavior change**:
 
-- `marketdata.fundamentals.snapshot_source` (string, `vendor`) — **live-read** serving-source axis for
+- `marketdata.fundamentals.snapshot_source` (string, `edgar`) — default changed from `vendor` by feature 368, stored values unchanged; **live-read** serving-source axis for
   the latest-snapshot RPCs: `edgar` derives the snapshot from the newest as-reported SEC filing + a
   live price-join; `vendor` is the unchanged FMP/Finnhub path. Unrecognized ⇒ WARN + fail-safe to
-  `vendor`. Distinct from the boot-frozen `marketdata.fundamentals.provider` (which selects only the
+  `edgar`. Distinct from the boot-frozen `marketdata.fundamentals.provider` (which selects only the
   vendor client). Live-flip to `edgar` is a rollout step, not the migration.
 - `marketdata.edgar.enabled` (bool, `true`) — EDGAR snapshot kill switch, read under
   `snapshot_source=edgar`. **Explicit `true` default** (feature-100 `GetBool` zero-value trap).

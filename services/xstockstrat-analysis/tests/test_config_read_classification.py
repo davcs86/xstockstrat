@@ -64,6 +64,7 @@ FR3_KEYS = frozenset(
         "pipeline.lease_seconds",
         "pipeline.max_attempts",
         "pipeline.retention_days",
+        "pipeline.data_stage_delay_minutes",
     }
 )
 

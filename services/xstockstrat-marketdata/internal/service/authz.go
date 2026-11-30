@@ -15,17 +15,19 @@ const HeaderInternalCaller = "x-internal-caller"
 const (
 	rpcSyncWatchlistDelistings = "SyncWatchlistDelistings"
 	rpcAckDelistingAlerts      = "AckDelistingAlerts"
+	rpcBackfillBarsLedgerQuiet = "BackfillBars.ledger_quiet"
 )
 
 // internalCallerGrant is a least-privilege {callerID, rpc, peerSAN} grant: the header alone is
 // forgeable, so the verified mTLS peer must carry peerSAN as well.
 type internalCallerGrant struct{ callerID, rpc, peerSAN string }
 
-// internalCallerAllowlist enumerates the internal callers authorized for specific marketdata RPCs.
-// A future gated RPC needs its own explicit grant; every other marketdata RPC is ungated.
+// internalCallerAllowlist enumerates the internal callers authorized for specific marketdata RPCs; every
+// other RPC is ungated. The BackfillBars.ledger_quiet grant only suppresses ledger events.
 var internalCallerAllowlist = []internalCallerGrant{
 	{callerID: "portfolio", rpc: rpcSyncWatchlistDelistings, peerSAN: "xstockstrat-portfolio"},
 	{callerID: "portfolio", rpc: rpcAckDelistingAlerts, peerSAN: "xstockstrat-portfolio"},
+	{callerID: "analysis-data-stage", rpc: rpcBackfillBarsLedgerQuiet, peerSAN: "xstockstrat-analysis"},
 }
 
 // verifiedPeerDNSNames returns the DNS SANs of the verified mTLS peer leaf, nil when any link is missing.

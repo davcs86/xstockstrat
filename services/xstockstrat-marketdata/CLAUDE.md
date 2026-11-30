@@ -83,7 +83,7 @@ resolved via the separate `GetSecret` RPC (`x-internal-caller: marketdata`), nev
 | `edgar.base_url` | string | `https://data.sec.gov` | SEC EDGAR XBRL base URL (`/api/xbrl/companyfacts/CIK{cik}.json`). Ticker→CIK map is fetched from `https://www.sec.gov/files/company_tickers.json` (not under this base). |
 | `edgar.user_agent` | string | `xstockstrat/1.0 (ops@xstockstrat.local)` | SEC fair-use `User-Agent` (operator should set a real contact). **Non-secret** ordinary config — read via `GetString`, never `GetSecret`; EDGAR is keyless (F-06). |
 | `edgar.rate_limit_rps` | int | `10` | Max outbound SEC requests/sec (SEC fair-use ceiling). `0` disables throttling. |
-| `fundamentals.snapshot_source` | string | `vendor` | **Live-read** serving source for the latest-snapshot RPCs (`GetFundamentals`/`GetFundamentalsMulti`, feature 211): `edgar` derives the snapshot from the newest as-reported SEC filing + a live price-join (same financial-debt D/E + currency-consistent P/B convention as the historical lane); `vendor` is the unchanged FMP/Finnhub path. Read on **every** call (`snapshotSource()`) — flipping it takes effect on the next call, no restart. An unrecognized value logs a WARN and fails safe to `vendor` (a live typo must not take serving down). Distinct from `marketdata.fundamentals.provider`, which selects only the *vendor* client and is boot-frozen. |
+| `fundamentals.snapshot_source` | string | `edgar` | **Live-read** serving source for the latest-snapshot RPCs (`GetFundamentals`/`GetFundamentalsMulti`, feature 211): `edgar` derives the snapshot from the newest as-reported SEC filing + a live price-join (same financial-debt D/E + currency-consistent P/B convention as the historical lane), with the vendor as the fallback for a symbol with no producible EDGAR snapshot; `vendor` is the unchanged FMP/Finnhub path. Read on **every** call (`snapshotSource()`) — flipping it takes effect on the next call, no restart. An unrecognized value logs a WARN and fails safe to `edgar` (a live typo must not take serving down). The default changed from `vendor` in feature 368; a default change never changes a stored value. Distinct from `marketdata.fundamentals.provider`, which selects only the *vendor* client and is boot-frozen. |
 | `edgar.enabled` | bool | `true` | Kill switch for the EDGAR-canonical snapshot source (feature 211), read only under `snapshot_source=edgar`. **Explicit `true` default** (the feature-100 `GetBool` zero-value trap: a missing key must not read as disabled); `false` ⇒ `FailedPrecondition` + WARN (deliberate all-off). |
 | `edgar.cache_ttl_hours` | int | `24` | Hours an EDGAR snapshot cache row (`marketdata.fundamentals`, `source=edgar`) stays fresh before re-derivation (feature 211). A cached row whose `source` is a *vendor* value is never served under the edgar axis (source-aware self-heal), so a `snapshot_source` cutover heals stale vendor rows in one call. |
 | `dividends.enabled` | bool | `false` | Master gate for the Alpaca cash-dividend corporate-actions feed backing the PIT T12M dividend yield (feature 211, FR-4). Read on `BackfillFundamentals`. Off/absent/unentitled/errored ⇒ `dividend_yield` left **missing** (never a fabricated 0); a feed error is WARN-logged for post-deploy audit. Reuses the resolved Alpaca creds — no new env var/secret. |
@@ -178,6 +178,14 @@ exact DNS SAN `xstockstrat-portfolio` (`internalCallerAllowlist`, `internal/serv
 the flagged symbols, read from the database and never from the in-memory flagged set. Fixed values: at most
 20 000 symbols per call (`InvalidArgument` above it), at most 100 claims per sync, a 10-minute claim lease.
 
+**Data-stage calls (feature 368).** `BackfillBars` itself stays ungated. One more `internalCallerAllowlist`
+grant, `BackfillBars.ledger_quiet` (header `x-internal-caller: analysis-data-stage` **and** the mTLS SAN
+`xstockstrat-analysis`), only suppresses the backfill ledger events. `BackfillBarsRequest.return_bars` returns
+the written bars in the response; it is refused with `InvalidArgument` unless the range is explicit and at
+most 7 days. `GetLastClosedSession(as_of)` is ungated and answers the last closed NYSE regular session from
+`packages/proto/marketsession` (16:00 New York close and the session's day bounds; early closes are not
+modelled).
+
 | `alert_state` | Rule |
 |---|---|
 | `REPORTED` | the alert is acknowledged |
@@ -233,3 +241,6 @@ ALPACA_DATA_URL=https://data.alpaca.markets
 | `marketdata.backfill.started` | Backfill job begins |
 | `marketdata.backfill.completed` | Backfill job done |
 | `marketdata.backfill.failed` | Backfill job error |
+
+A `BackfillBars` call carrying `x-internal-caller: analysis-data-stage` from the `xstockstrat-analysis` SAN
+appends none of the three backfill events; its metrics and logs are unchanged (feature 368).
