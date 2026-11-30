@@ -112,7 +112,7 @@ async def test_ac15_ok_and_no_bars_pairs_counted(metric_reader):
     loop._evaluator.evaluate = AsyncMock(return_value=[_decision(False, False)])
     bars = (await loop._marketdata.GetBars()).bars
 
-    async def _get_bars(req):
+    async def _get_bars(req, **_kw):
         return SimpleNamespace(bars=bars if req.symbol == "AAA" else [])
 
     loop._marketdata.GetBars = AsyncMock(side_effect=_get_bars)
@@ -173,7 +173,7 @@ async def test_ac51_triggers_and_cycle_duration(metric_reader, monkeypatch, capl
     async def _evaluate(definition, bars, *args):
         return [_decision(True, False)] if bars[-1].symbol == "AAA" else [_decision(False, True)]
 
-    async def _get_bars(req):
+    async def _get_bars(req, **_kw):
         bar = _bar_at(_DEFAULT_BAR_DT)
         bar.symbol = req.symbol
         return SimpleNamespace(bars=[bar])

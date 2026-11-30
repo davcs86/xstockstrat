@@ -20,7 +20,7 @@ from gen.marketdata.v1 import marketdata_pb2
 import app.engine.live_loop as live_loop_module
 from app.engine.live_loop import LiveEvaluationLoop
 from app.services.evaluator import FormulaExecutionError
-from tests.conftest import snapshot_watcher
+from tests.conftest import admit_all_cutoff, snapshot_watcher
 
 # Fixed default bar time; feature 069 made _eval_pair read bars[-1].time, so the mock bar must
 # carry a real, tz-aware protobuf Timestamp (an object() stub has no .time).
@@ -48,6 +48,7 @@ def _make_loop(cooldowns_repo=None) -> LiveEvaluationLoop:
         ledger_stub=AsyncMock(),
         evaluator=AsyncMock(),
         cooldowns_repo=cooldowns_repo,
+        cutoff=admit_all_cutoff(),
     )
     # feature 224: the loop evaluates via a per-owner clone; the mock clones to itself.
     loop._evaluator.for_owner = MagicMock(return_value=loop._evaluator)
@@ -252,7 +253,7 @@ class TestLiveEvaluationLoopIsolation:
         )
         calls = []
 
-        async def fake_eval(defn, symbol, throttle, deny_entry=False):
+        async def fake_eval(defn, symbol, throttle, deny_entry=False, **_kw):
             calls.append(symbol)
             if symbol == "AAA":
                 raise RuntimeError("boom")
@@ -720,7 +721,7 @@ class TestLiveLoopFairShare:
         )
         seen = []
 
-        async def fake_eval(defn, symbol, throttle, deny_entry=False):
+        async def fake_eval(defn, symbol, throttle, deny_entry=False, **_kw):
             seen.append(symbol)
 
         loop._eval_pair = fake_eval
@@ -745,7 +746,7 @@ class TestLiveLoopFairShare:
         loop._db.fetch = AsyncMock(return_value=[_live_row("s1", "u1", symbols=["A", "B", "C"])])
         seen = []
 
-        async def fake_eval(defn, symbol, throttle, deny_entry=False):
+        async def fake_eval(defn, symbol, throttle, deny_entry=False, **_kw):
             seen.append(symbol)
 
         loop._eval_pair = fake_eval
@@ -759,7 +760,7 @@ class TestLiveLoopFairShare:
     async def test_truncation_warns_only_when_over_budget(self, caplog):
         loop = _make_loop()
 
-        async def fake_eval(defn, symbol, throttle, deny_entry=False):
+        async def fake_eval(defn, symbol, throttle, deny_entry=False, **_kw):
             pass
 
         loop._eval_pair = fake_eval
@@ -787,7 +788,7 @@ class TestLiveLoopFairShare:
             return_value=[_live_row("s1", "u1", symbols=["A", "B", "C", "D", "E"])]
         )
 
-        async def fake_eval(defn, symbol, throttle, deny_entry=False):
+        async def fake_eval(defn, symbol, throttle, deny_entry=False, **_kw):
             pass
 
         loop._eval_pair = fake_eval
@@ -811,7 +812,7 @@ class TestLiveLoopFairShare:
     async def test_overflow_warn_once_per_state(self, caplog, monkeypatch):
         loop = _make_loop()
 
-        async def fake_eval(defn, symbol, throttle, deny_entry=False):
+        async def fake_eval(defn, symbol, throttle, deny_entry=False, **_kw):
             pass
 
         loop._eval_pair = fake_eval
@@ -863,7 +864,7 @@ class TestLiveLoopFairShare:
         loop = _make_loop()
         loop._cfg = snapshot_watcher(**{"engine.max_strategies_per_cycle": budget})
 
-        async def fake_eval(defn, symbol, throttle, deny_entry=False):
+        async def fake_eval(defn, symbol, throttle, deny_entry=False, **_kw):
             pass
 
         loop._eval_pair = fake_eval
@@ -911,7 +912,7 @@ class TestLiveLoopOwnerScoped:
         self._wire(loop, {"u1": ["AAA"], "u2": ["BBB"]}, signals=["ZZZ"])
         seen = []
 
-        async def fake_eval(defn, symbol, throttle, deny_entry=False):
+        async def fake_eval(defn, symbol, throttle, deny_entry=False, **_kw):
             seen.append((defn.user_id, symbol))
 
         loop._eval_pair = fake_eval
@@ -936,7 +937,7 @@ class TestLiveLoopOwnerScoped:
         self._wire(loop, {"u1": ["AAA"]}, signals=["ZZZ"])
         seen = []
 
-        async def fake_eval(defn, symbol, throttle, deny_entry=False):
+        async def fake_eval(defn, symbol, throttle, deny_entry=False, **_kw):
             seen.append(symbol)
 
         loop._eval_pair = fake_eval
@@ -952,7 +953,7 @@ class TestLiveLoopOwnerScoped:
         self._wire(loop, {"u1": ["AAA"]}, signals=[])
         seen = {}
 
-        async def fake_eval(defn, symbol, throttle, deny_entry=False):
+        async def fake_eval(defn, symbol, throttle, deny_entry=False, **_kw):
             seen[symbol] = deny_entry
 
         loop._eval_pair = fake_eval
@@ -1102,7 +1103,7 @@ class TestLiveLoopBlendUniverse:
     def _seen_capture(loop):
         seen: set = set()
 
-        async def fake_eval(defn, symbol, throttle, deny_entry=False):
+        async def fake_eval(defn, symbol, throttle, deny_entry=False, **_kw):
             seen.add((defn.strategy_id, symbol))
 
         loop._eval_pair = fake_eval
@@ -1364,7 +1365,7 @@ class TestLiveLoopSignalScopes:
     async def _seen(self, loop):
         seen = set()
 
-        async def fake_eval(defn, symbol, throttle, deny_entry=False):
+        async def fake_eval(defn, symbol, throttle, deny_entry=False, **_kw):
             seen.add((defn.user_id, symbol))
 
         loop._eval_pair = fake_eval
