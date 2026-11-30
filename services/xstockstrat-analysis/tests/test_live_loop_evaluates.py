@@ -20,13 +20,16 @@ from google.protobuf import json_format
 
 import app.engine.live_loop as live_loop_module
 import app.main as app_main
-from app.engine.live_loop import LiveEvaluationLoop
+from app.engine.job_graph import JobGraphSettings
+from app.engine.live_loop import ClosedBarCutoff, LiveEvaluationLoop
 from app.handlers.servicer import _row_to_strategy_definition
 from app.services.evaluator import StrategyEvaluator
 from app.services.fundamentals_guard import Availability
 from tests import test_telemetry
 from tests.conftest import (
+    FakeDataStageRuns,
     RecordingStub,
+    admit_all_cutoff,
     aio_rpc_error,
     daily_bars,
     eval_indicators_stub,
@@ -149,8 +152,8 @@ def _text_row(sid, user, definition, *, created_at=None):
     }
 
 
-def _live(rows, bars, *, watchlist=("AAPL",), ingest=None, compute=_identity):
-    md = eval_marketdata_stub(bars=bars)
+def _live(rows, bars, *, watchlist=("AAPL",), ingest=None, compute=_identity, cutoff=None, md=None):
+    md = md or eval_marketdata_stub(bars=bars)
     indicators = eval_indicators_stub(compute=compute)
     loop = real_live_loop(
         ingest or RecordingStub(),
@@ -158,6 +161,7 @@ def _live(rows, bars, *, watchlist=("AAPL",), ingest=None, compute=_identity):
         rows,
         config_watcher=snapshot_watcher(),
         marketdata_stub=md,
+        cutoff=cutoff,
     )
     loop._portfolio.ListWatchlists = AsyncMock(
         return_value=portfolio_pb2.ListWatchlistsResponse(
@@ -253,7 +257,7 @@ async def test_zero_component_definition_warned_once_and_evaluated(caplog):
         await loop._run_cycle()
     warns = [r.getMessage() for r in caplog.records if "has no components" in r.getMessage()]
     assert len(warns) == 1
-    assert len(md.of("GetBars")) == 2
+    assert len(md.of("GetBars")) == 1
 
 
 @pytest.mark.real_pg
@@ -268,6 +272,7 @@ async def test_real_pg_live_loop_reads_stored_definition(evaluation_pg):
         notify_stub=AsyncMock(),
         ledger_stub=AsyncMock(),
         evaluator=StrategyEvaluator(indicators, ()),
+        cutoff=admit_all_cutoff(),
     )
     await loop._run_cycle()
     assert len(indicators.of("ComputeIndicator")) == 1
@@ -453,3 +458,187 @@ async def test_restart_entry_not_realerted(hydrated, alerts):
 def test_live_evaluator_wired_with_call_timeout():
     source = "".join(inspect.getsource(app_main.serve).split())
     assert "call_timeout_s=_LIVE_CALL_TIMEOUT_S" in source
+
+
+# --- closed-bar cutoff and the once-per-session memo (Steps 11-12) ---
+
+_NOW = datetime(2026, 11, 30, 15, tzinfo=UTC)
+_DAY_START = datetime(2026, 11, 27, 5, tzinfo=UTC)
+_DAY_END = datetime(2026, 11, 28, 4, 59, 59, tzinfo=UTC)
+_CLOSED_AT = datetime(2026, 11, 27, 21, tzinfo=UTC)
+
+
+def _ts(dt):
+    from google.protobuf.timestamp_pb2 import Timestamp
+
+    t = Timestamp()
+    t.FromDatetime(dt)
+    return t
+
+
+def _calendar_md(bars):
+    from gen.marketdata.v1 import marketdata_pb2
+
+    md = eval_marketdata_stub(bars=bars)
+    md._responses["GetLastClosedSession"] = marketdata_pb2.GetLastClosedSessionResponse(
+        session_date="2026-11-27",
+        closed_at=_ts(_CLOSED_AT),
+        day_start=_ts(_DAY_START),
+        day_end=_ts(_DAY_END),
+    )
+    return md
+
+
+def _cutoff(md, *, done=True, cfg=None, now=_NOW):
+    runs = FakeDataStageRuns(lambda: now)
+    runs.seed(S, closed_at=_CLOSED_AT, done_at=now if done else None)
+    return ClosedBarCutoff(md, runs, JobGraphSettings(cfg or snapshot_watcher()), now=lambda: now)
+
+
+@pytest.mark.parametrize(
+    ("close_26", "close_27", "run_done", "used", "in_position", "alerts"),
+    [
+        (95.0, 95.0, True, 95.0, False, 0),
+        (95.0, 101.0, True, 101.0, True, 1),
+        (95.0, 101.0, False, 95.0, False, 0),
+    ],
+    ids=["done-no-entry", "done-entry", "not-done"],
+)
+async def test_ac6_decides_on_last_closed_bar_at_369_cutoff(
+    close_26, close_27, run_done, used, in_position, alerts
+):
+    bars = daily_bars(date(2026, 11, 30), 4, closes=[94.0, close_26, close_27, 104.0])
+    md = _calendar_md({"AAPL": bars})
+    loop, _md, indicators = _live(
+        [_text_row("S1", "u1", _definition())],
+        None,
+        md=md,
+        cutoff=_cutoff(md, done=run_done),
+    )
+    await loop._run_cycle()
+    _m, request, _meta = indicators.of("ComputeIndicator")[-1]
+    assert list(request.values)[-1] == used
+    assert loop._last_state[KEY] is in_position
+    assert loop._notify.EmitAlert.await_count == alerts
+
+
+@pytest.mark.parametrize(
+    ("now", "expected"),
+    [
+        (_CLOSED_AT + timedelta(minutes=29), _DAY_START),
+        (_CLOSED_AT + timedelta(minutes=30), _DAY_END + timedelta(seconds=1)),
+    ],
+    ids=["before-delay", "after-delay"],
+)
+async def test_cutoff_with_data_stage_disabled_waits_for_the_delay(now, expected):
+    cfg = snapshot_watcher(**{"pipeline.data_stage_enabled": False})
+    md = _calendar_md({})
+    cutoff = _cutoff(md, done=False, cfg=cfg, now=now)
+    assert await cutoff.current() == expected
+
+
+async def test_failed_ask_reuses_last_cutoff(metric_reader):
+    md = _calendar_md({})
+    cutoff = _cutoff(md)
+    good = await cutoff.current()
+    md._responses["GetLastClosedSession"] = aio_rpc_error(grpc.StatusCode.UNAVAILABLE)
+    assert await cutoff.current() == good
+    calendar = metric_sum(metric_reader, "analysis.live_loop.drain_failures", source="calendar")
+    assert calendar == 1
+
+
+async def test_cycle_skipped_until_a_cutoff_is_obtained(caplog):
+    md = _calendar_md({"AAPL": _entering_bars()})
+    md._responses["GetLastClosedSession"] = aio_rpc_error(grpc.StatusCode.UNAVAILABLE)
+    loop, _md, _ind = _live([_text_row("S1", "u1", _definition())], None, md=md, cutoff=_cutoff(md))
+    with caplog.at_level(logging.WARNING):
+        await loop._run_cycle()
+    assert md.of("GetBars") == []
+    assert loop._cursor_key is None
+    assert any("skipping cycle" in r.getMessage() for r in caplog.records)
+
+
+async def test_calendar_ask_carries_system_metadata_and_deadline():
+    md = _calendar_md({})
+    await _cutoff(md).current()
+    ((_m, _req, meta),) = md.of("GetLastClosedSession")
+    headers = dict(meta)
+    assert headers["x-user-id"] == "system"
+    assert headers["x-internal-caller"]
+    assert headers["x-trace-id"]
+    assert md.GetLastClosedSession.await_args.kwargs["timeout"] == 2
+
+
+def _memo_loop(rows, bars=None, cutoff=None):
+    return _live(rows, {"AAPL": _entering_bars()} if bars is None else bars, cutoff=cutoff)
+
+
+async def test_memo_skips_unchanged_pair(metric_reader):
+    loop, md, _ind = _memo_loop([_text_row("S1", "u1", _definition())])
+    await loop._run_cycle()
+    await loop._run_cycle()
+    assert len(md.of("GetBars")) == 1
+    assert metric_sum(metric_reader, "analysis.live_loop.pairs", outcome="ok") == 1
+
+
+async def test_memo_invalidated_by_definition_edit():
+    rows = [_text_row("S1", "u1", _definition())]
+    loop, md, _ind = _memo_loop(rows)
+    await loop._run_cycle()
+    edited = {**_definition(), "entry_rule": json.dumps({"fn": ">", "lhs": "a", "rhs": 200})}
+    rows[0]["definition_json"] = json.dumps(edited)
+    await loop._run_cycle()
+    assert len(md.of("GetBars")) == 2
+
+
+async def test_memo_invalidated_by_cutoff_advance():
+    bound = {"value": datetime(2026, 11, 28, tzinfo=UTC)}
+
+    async def _current():
+        return bound["value"]
+
+    cutoff = admit_all_cutoff()
+    cutoff.current = _current
+    loop, md, _ind = _memo_loop([_text_row("S1", "u1", _definition())], cutoff=cutoff)
+    await loop._run_cycle()
+    bound["value"] = datetime(2026, 12, 1, tzinfo=UTC)
+    await loop._run_cycle()
+    assert len(md.of("GetBars")) == 2
+
+
+async def test_no_memo_after_no_bars():
+    loop, md, _ind = _memo_loop([_text_row("S1", "u1", _definition())], bars={})
+    await loop._run_cycle()
+    await loop._run_cycle()
+    assert len(md.of("GetBars")) == 2
+
+
+async def test_no_memo_after_alert_failed():
+    loop, md, _ind = _memo_loop([_text_row("S1", "u1", _definition())])
+    loop._notify.EmitAlert = AsyncMock(side_effect=RuntimeError("notify down"))
+    await loop._run_cycle()
+    loop._notify.EmitAlert = AsyncMock()
+    await loop._run_cycle()
+    assert len(md.of("GetBars")) == 2
+    assert loop._notify.EmitAlert.await_count == 1
+
+
+async def test_no_memo_while_fundamentals_unavailable():
+    loop, md, _ind = _memo_loop([_text_row("S1", "u1", _definition())])
+    await loop._run_cycle()
+    loop._fund_unavailable.add(KEY)
+    await loop._run_cycle()
+    assert len(md.of("GetBars")) == 2
+
+
+async def test_bars_trimmed_to_zero_count_no_bars(metric_reader):
+    cutoff = admit_all_cutoff()
+    cutoff.current = AsyncMock(return_value=datetime(2020, 1, 1, tzinfo=UTC))
+    loop, _md, indicators = _memo_loop([_text_row("S1", "u1", _definition())], cutoff=cutoff)
+    await loop._run_cycle()
+    assert metric_sum(metric_reader, "analysis.live_loop.pairs", outcome="no_bars") == 1
+    assert indicators.of("ComputeIndicator") == []
+
+
+def test_boot_wires_closed_bar_cutoff():
+    assert "cutoff=ClosedBarCutoff(" in inspect.getsource(app_main.serve)

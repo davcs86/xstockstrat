@@ -155,10 +155,13 @@ async def serve():
 
         spawn(_boot_recompute(), "boot-recompute", forever=False)
 
-        from app.engine.live_loop import _LIVE_CALL_TIMEOUT_S, LiveEvaluationLoop
+        from app.engine.data_stage_ensure import DataStageEnsure, DataStageRuns
+        from app.engine.job_graph import JobGraphSettings, JobGraphWorker
+        from app.engine.live_loop import _LIVE_CALL_TIMEOUT_S, ClosedBarCutoff, LiveEvaluationLoop
         from app.repositories.strategy_cooldowns import StrategyCooldownsRepository
         from app.services.evaluator import StrategyEvaluator
 
+        pipeline_settings = JobGraphSettings(cfg_watcher)
         live_loop = LiveEvaluationLoop(
             config_watcher=cfg_watcher,
             db_pool=db_pool,
@@ -171,6 +174,7 @@ async def serve():
             ),
             cooldowns_repo=StrategyCooldownsRepository(db_pool),
             portfolio_stub=servicer._portfolio,
+            cutoff=ClosedBarCutoff(servicer._marketdata, DataStageRuns(db_pool), pipeline_settings),
         )
         # ── Hydrate persisted re-entry cooldowns ──
         # Best-effort — a failure never blocks startup.
@@ -243,13 +247,10 @@ async def serve():
         log.info("template intent sweep started")
 
         # ── Pipeline job graph (feature 367) ──
-        from app.engine.data_stage_ensure import DataStageEnsure, DataStageRuns
         from app.engine.evaluation_ensure import EvaluationEnsure, EvaluationRuns
-        from app.engine.job_graph import JobGraphSettings, JobGraphWorker
         from app.jobs import build_registry, evaluation
         from app.repositories.pipeline_jobs import PipelineJobsRepository
 
-        pipeline_settings = JobGraphSettings(cfg_watcher)
         pipeline_repo = PipelineJobsRepository(control_pool)
         data_stage_ensure = DataStageEnsure(
             pipeline_repo, DataStageRuns(db_pool), servicer._marketdata, pipeline_settings

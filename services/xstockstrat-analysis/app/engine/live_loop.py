@@ -20,8 +20,9 @@ A held + denied symbol is retained for exit only (entry-only deny). The pre-132
 import asyncio
 import logging
 import time
+import uuid
 from bisect import bisect_right
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import NamedTuple
 
 import grpc
@@ -46,6 +47,7 @@ from app.engine.universe_reads import (
     drain_watchlist,
 )
 from app.handlers.servicer import (
+    _definition_fingerprint,
     _drain_positions_paged,
     _fetch_historical_fundamentals_paged,
     _normalize_symbol,
@@ -298,6 +300,53 @@ def _replay_state(
     return in_position, entry_time, last_exit_at
 
 
+class ClosedBarCutoff:
+    """Exclusive upper bound on the bar times the live loop decides on: bars of the last closed
+    session S once 369 would evaluate S (its data-stage run done), else only bars before S."""
+
+    def __init__(self, marketdata, runs, settings, *, now=lambda: datetime.now(UTC)):
+        self._marketdata = marketdata
+        self._runs = runs
+        self._settings = settings
+        self._now = now
+        self._keep_before: datetime | None = None
+
+    async def current(self) -> datetime | None:
+        # lazy: data_stage_ensure -> app.jobs -> evaluation_parity imports this module
+        from app.engine.data_stage_ensure import ASK_TIMEOUT_S, _ts
+
+        try:
+            resp = await self._marketdata.GetLastClosedSession(
+                marketdata_pb2.GetLastClosedSessionRequest(as_of=_ts(self._now())),
+                metadata=[*SYSTEM_READ_META, ("x-trace-id", uuid.uuid4().hex)],
+                timeout=ASK_TIMEOUT_S,
+            )
+            session = date.fromisoformat(resp.session_date)
+            closed_at = resp.closed_at.ToDatetime(tzinfo=UTC)
+            day_start = resp.day_start.ToDatetime(tzinfo=UTC)
+            day_end = resp.day_end.ToDatetime(tzinfo=UTC)
+            if self._settings.data_stage_enabled():
+                run = await self._runs.read(session)
+                admitted = run is not None and run["done_at"] is not None
+            else:
+                delay = timedelta(minutes=self._settings.data_stage_delay_minutes())
+                admitted = self._now() >= closed_at + delay
+        except Exception as e:  # noqa: BLE001 — the last good cutoff is the fallback
+            log.warning(
+                "live_loop: calendar ask failed (%s: %s) — reusing last cutoff", type(e).__name__, e
+            )
+            telemetry.record_live_loop_drain_failure("calendar")
+            return self._keep_before
+        self._keep_before = day_end + timedelta(seconds=1) if admitted else day_start
+        return self._keep_before
+
+
+def _trim(bars, cutoff):
+    if cutoff is None:
+        return bars
+    return [b for b in bars if b.time.ToDatetime(tzinfo=UTC) < cutoff]
+
+
 class LiveEvaluationLoop:
     def __init__(
         self,
@@ -310,6 +359,8 @@ class LiveEvaluationLoop:
         evaluator,
         cooldowns_repo=None,
         portfolio_stub=None,
+        *,
+        cutoff,
     ):
         self._cfg = config_watcher
         self._db = db_pool
@@ -322,6 +373,10 @@ class LiveEvaluationLoop:
         # Fair-share rotation cursor: last (created_at, strategy_id, symbol) processed, so the next
         # cycle resumes just past it. In-memory — a restart resets to None (resume at the oldest).
         self._cursor_key: tuple | None = None
+        self._cutoff = cutoff
+        # Once per closed session (feature 382): key -> (cutoff, definition fingerprint) of its last
+        # committed evaluation. In-memory, so a restart re-evaluates once.
+        self._evaluated: dict[tuple[str, str, str], tuple[datetime, str]] = {}
         self._evaluator = evaluator
         # All live-loop state is keyed by (user_id, strategy_id, symbol) so two owners registering
         # the same strategy_id never share transition/cooldown state.
@@ -394,6 +449,10 @@ class LiveEvaluationLoop:
         a rotating cursor evaluates at most ``max_strategies_per_cycle`` of them per cycle — so a
         large fleet is covered fairly across cycles instead of the first N always winning.
         """
+        keep_before = await self._cutoff.current()
+        if keep_before is None:
+            log.warning("live_loop: no closed-session cutoff yet — skipping cycle")
+            return
         max_pairs = int_positive(self._cfg, "engine.max_strategies_per_cycle", 50)
         throttle = self._cfg.get_int("engine.alert_throttle_seconds", default=300)
         # Fundamentals-universe force-run: blend_id names the governed strategy; blend_enabled is
@@ -422,6 +481,7 @@ class LiveEvaluationLoop:
         # records: (created_at, strategy_id, symbol, definition, deny_entry) — extra per-pair state
         # rides the sortable key so no (strategy_id, symbol) collision across owners loses it.
         records: list[tuple] = []
+        unreadable = 0
         for row in rows:
             d = dict(row)
             row_key = (d.get("user_id"), d.get("strategy_id"))
@@ -433,6 +493,7 @@ class LiveEvaluationLoop:
                     "live_loop: strategy %s/%s skipped — unreadable definition: %s", *row_key, e
                 )
                 telemetry.record_live_loop_pair("unreadable")
+                unreadable += 1
                 continue
             except ValueError as e:
                 if row_key not in self._invalid_definition_warned:
@@ -443,6 +504,7 @@ class LiveEvaluationLoop:
                         e,
                     )
                 telemetry.record_live_loop_pair("unreadable")
+                unreadable += 1
                 continue
             owner = definition.user_id
             if owner in failed_owners:
@@ -493,6 +555,7 @@ class LiveEvaluationLoop:
                 )
             universe = resolved.universe
             deny_entry = resolved.deny_entry
+            fingerprint = _definition_fingerprint(d.get("definition_json"))
             for symbol in sorted(universe):
                 records.append(
                     (
@@ -501,6 +564,7 @@ class LiveEvaluationLoop:
                         symbol,
                         definition,
                         symbol in deny_entry,
+                        fingerprint,
                     )
                 )
         if not records:
@@ -540,16 +604,24 @@ class LiveEvaluationLoop:
         dataless: list = []
         errors = 0
         timeouts = 0
+        unchanged = 0
         consecutive_timeouts = 0
         attempted = 0
         t0 = time.monotonic()
         for i in range(n):
             idx = (start + i) % len(pairs)
-            _ca, strategy_id, symbol, definition, deny_entry = records[idx]
+            _ca, strategy_id, symbol, definition, deny_entry, fingerprint = records[idx]
             last_idx = idx
             attempted += 1
             try:  # per-pair isolation
-                outcome = await self._eval_pair(definition, symbol, throttle, deny_entry=deny_entry)
+                outcome = await self._eval_pair(
+                    definition,
+                    symbol,
+                    throttle,
+                    deny_entry=deny_entry,
+                    cutoff=keep_before,
+                    fingerprint=fingerprint,
+                )
             except Exception as e:
                 errors += 1
                 consecutive_timeouts = 0
@@ -567,6 +639,9 @@ class LiveEvaluationLoop:
                     )
                     break
                 continue
+            if outcome == _EVAL_UNCHANGED:
+                unchanged += 1
+                continue
             consecutive_timeouts = 0
             if outcome == _EVAL_NO_BARS:
                 dataless.append((strategy_id, symbol))
@@ -575,14 +650,16 @@ class LiveEvaluationLoop:
                 telemetry.record_live_loop_pair("ok")
         self._cursor_key = pairs[last_idx]
         log.info(
-            "live_loop: evaluated %d/%d pairs in %.1fs (errors=%d, no_bars=%d, timeouts=%d); "
-            "cursor now at %s",
+            "live_loop: evaluated %d/%d pairs in %.1fs (errors=%d, no_bars=%d, timeouts=%d, "
+            "unchanged=%d, unreadable=%d); cursor now at %s",
             attempted,
             len(pairs),
             time.monotonic() - t0,
             errors,
             len(dataless),
             timeouts,
+            unchanged,
+            unreadable,
             _pair_label(self._cursor_key),
         )
         if dataless:
@@ -658,7 +735,7 @@ class LiveEvaluationLoop:
         start.FromDatetime(datetime.now(UTC) - timedelta(days=_LOOKBACK_DAYS))
         return common_pb2.TimeRange(start=start, end=end)
 
-    async def _load_benchmark_bars(self, definition):
+    async def _load_benchmark_bars(self, definition, cutoff=None):
         """Feature 152 — preload bars for each distinct ``source_symbol`` a component
         references, over the live window widened by that benchmark's own warmup (builtins via
         ``builtin_lookback_bars``, custom formulas via the declared ``warmup_period``), so a
@@ -694,7 +771,7 @@ class LiveEvaluationLoop:
                     ),
                     timeout=_LIVE_MD_TIMEOUT_S,
                 )
-                bench_bars = list(resp.bars)
+                bench_bars = _trim(list(resp.bars), cutoff)
             except Exception as e:  # noqa: BLE001 — a benchmark fetch must never crash the loop
                 log.warning("live_loop: benchmark GetBars(%s) failed: %s", sym, e)
                 bench_bars = []
@@ -747,10 +824,21 @@ class LiveEvaluationLoop:
             return []
         return _snapshot_periods(resp)
 
-    async def _eval_pair(self, definition, symbol, throttle, deny_entry=False):
+    async def _eval_pair(
+        self, definition, symbol, throttle, deny_entry=False, *, cutoff=None, fingerprint=None
+    ):
+        key = (definition.user_id, definition.strategy_id, symbol)
+        memo = (cutoff, fingerprint) if cutoff is not None and fingerprint is not None else None
+        if (
+            memo is not None
+            and self._evaluated.get(key) == memo
+            and key not in self._fund_unavailable
+        ):
+            return _EVAL_UNCHANGED
         try:
             computed = await asyncio.wait_for(
-                self._compute_pair(definition, symbol, deny_entry), _PAIR_COMPUTE_DEADLINE_S
+                self._compute_pair(definition, symbol, deny_entry, cutoff),
+                _PAIR_COMPUTE_DEADLINE_S,
             )
         except Exception as e:
             if not _is_pair_timeout(e):
@@ -767,8 +855,10 @@ class LiveEvaluationLoop:
             return _EVAL_NO_BARS
         bars, decisions, avail, deny_entry, definition = computed
         await self._apply_pair(definition, symbol, throttle, bars, decisions, avail, deny_entry)
+        if memo is not None and key not in self._fund_unavailable:
+            self._evaluated[key] = memo
 
-    async def _compute_pair(self, definition, symbol, deny_entry):
+    async def _compute_pair(self, definition, symbol, deny_entry, cutoff=None):
         """Pure half: reads and evaluation only — no state write, no side-effecting RPC."""
         bars_resp = await self._marketdata.GetBars(
             marketdata_pb2.GetBarsRequest(
@@ -779,7 +869,7 @@ class LiveEvaluationLoop:
             ),
             timeout=_LIVE_MD_TIMEOUT_S,
         )
-        bars = list(bars_resp.bars)
+        bars = _trim(list(bars_resp.bars), cutoff)
         if not bars:
             # Report the gap to _run_cycle for a summarized per-cycle WARN; a data-less live
             # evaluation was otherwise silent (gaps live only in RPC response fields).
@@ -787,7 +877,7 @@ class LiveEvaluationLoop:
 
         # Preload benchmark (source_symbol) bars for backtest/live parity; the call shape is
         # unchanged when no component sets a source_symbol (the common case).
-        benchmark_bars = await self._load_benchmark_bars(definition)
+        benchmark_bars = await self._load_benchmark_bars(definition, cutoff)
         # Preload point-in-time fundamentals (feature 198) for backtest/live parity — None unless a
         # COMPONENT_KIND_FUNDAMENTAL operand is present; the evaluator applies the per-bar T+1 gate.
         failures: dict = {}

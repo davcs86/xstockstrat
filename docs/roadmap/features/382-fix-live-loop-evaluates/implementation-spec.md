@@ -1,6 +1,6 @@
 # Implementation Spec: fix-live-loop-evaluates
 
-**Status**: `in-progress`
+**Status**: `complete`
 **Created**: 2026-11-30
 **Feature**: `docs/roadmap/features/382-fix-live-loop-evaluates/feature.md`
 **Total Steps**: 13
@@ -766,7 +766,7 @@ grep -n "from tests.conftest import\|from tests.test_live_loop import" services/
 
 ### Step 11 — service: closed-bar cutoff and the once-per-session memo (D-23, D-25, D-26, D-27, D-29)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/engine/live_loop.py` — modify
@@ -877,7 +877,7 @@ grep -n "SYSTEM_READ_META\|x-trace-id\|GetLastClosedSession" services/xstockstra
 
 ### Step 12 — test: @AC-6, cutoff/memo units and the `cutoff` seam at every construction (D-22, D-23, D-25, D-26, D-27)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify
@@ -979,7 +979,7 @@ grep -rn "LiveEvaluationLoop(" services/xstockstrat-analysis/tests | wc -l
 
 ### Step 13 — docs: analysis CLAUDE.md and the merge-order row (D-6, D-13, D-25)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `services/xstockstrat-analysis/CLAUDE.md`, `docs/roadmap/features/`
 **Files**:
 - `services/xstockstrat-analysis/CLAUDE.md` — modify
@@ -1041,3 +1041,13 @@ grep -n "fix-live-loop-evaluates" docs/roadmap/features/merge-order.md
 - **Expected**: tests built from `TestLiveLoopFundamentalsDenyEntry_feature215` helpers.
 - **Actual**: imported as `_F215` and used through one instance, so pytest does not re-collect that class's own tests in the new module.
 - **Disposition**: test-shape only.
+
+### DV-5 — ClosedBarCutoff catches one broad `Exception` around the ask and the run read
+- **Expected**: Step 11 Instructions 1b/1c — `(grpc.RpcError, TimeoutError, ValueError)` around the ask, `Exception` around `runs.read`.
+- **Actual**: one `except Exception` around both, with the same WARN, `drain_failures{calendar}` count and last-good fallback.
+- **Disposition**: same observable behaviour (the spec already widened the read side to `Exception` as the last-good fallback); one handler instead of two.
+
+### DV-6 — the zero-component unit asserts one evaluation over two cycles
+- **Expected**: Step 8 Instructions 6 — `GetBars` called each cycle.
+- **Actual**: with the Step 11 memo (D-27) the second cycle is `unchanged`; the test asserts one `GetBars`. This was the only existing multi-cycle test the memo turned red (the impl-spec review warning).
+- **Disposition**: test follows the approved D-27 behaviour.
