@@ -5726,6 +5726,8 @@ class TestOpportunitySemaphoreIsolation:
         assert svc._marketdata.BatchGetBars.await_count == 1
         req = svc._marketdata.BatchGetBars.await_args.args[0]
         assert set(req.symbols) == {"AAPL", "MSFT"}
+        assert req.timeframe == "1d"
+        assert req.timeframe_enum == common_pb2.Timeframe.TIMEFRAME_1DAY
         # No benchmark symbols in _GT_100 strategy → bg sem acquires == 0. With benchmarks, bg > 0.
         assert fg.acquires == 0  # the interactive sem is untouched by the compute (isolation)
 

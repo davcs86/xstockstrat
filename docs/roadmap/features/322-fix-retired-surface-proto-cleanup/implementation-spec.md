@@ -506,7 +506,7 @@ grep -n "timeframe_enum=common_pb2.Timeframe.TIMEFRAME_1DAY" app/handlers/servic
 
 ### Step 9 — test: analysis `BatchGetBars` request carries string and enum
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_analysis_servicer.py` — modify
@@ -1593,3 +1593,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: the RED/GREEN assertion is Step 9's (`assert req.timeframe == "1d"` / `assert req.timeframe_enum == common_pb2.Timeframe.TIMEFRAME_1DAY` after the `req.symbols` check). It was written in the working tree before Step 9, failed on the pre-change tree (`assert 0 == 4`; the request printed `timeframe: "1d"` and no `timeframe_enum`), passed after the change, and was reverted before the commit so that Step 9 commits it; a re-run on the committed tree passed. The Verification's exit status comes from the trailing `grep`, so the verdict was read from the `pytest` lines. The Verification was run with the service's `uv sync --extra dev` `.venv/bin` prepended to `PATH` (that venv has no `ruff`, so `ruff` resolved to the host's 0.16.9); the fence's closing `)` was put on its own line because the last fence line ends in a `#` comment.
 **Reason**: Step 8's Files hold no test file (F-08), and once this commit lands the enum assertion can no longer go red for Step 9.
 **Disposition**: Step 9 owns the committed assertion. Its RED is the one recorded for this step (context.md).
+
+### Deviation: Step 9 — test: analysis `BatchGetBars` request carries string and enum
+**Spec said**: `**TDD**: red-green required` — on the pre-Step-8 tree `req.timeframe_enum` is `TIMEFRAME_UNSPECIFIED`, so the new assertion fails; Verification runs `ruff check`, `ruff format --check` and `pytest --cov=app --cov-fail-under=40`.
+**Actual**: Step 8 is already on the branch, so the RED was captured by temporarily writing the pre-Step-8 `servicer.py` (`git show a3f840d6c^:…`) into the worktree, running the Verification (1 failed: `assert 0 == 4` at `test_analysis_servicer.py:5730`), then restoring it with `git checkout HEAD --` before the GREEN run; `servicer.py` is not in this commit. Both runs had the service's `uv sync --extra dev` `.venv/bin` prepended to `PATH` (`ruff` resolved to the host's 0.16.9; the venv interpreter is Python 3.12.3, not the pinned 3.13).
+**Reason**: Step 8 landed first (Deviation: Step 8); bare `pytest` otherwise resolves to an interpreter without the service deps.
+**Disposition**: CI-equivalent fallback; RED reproduced in this session against the pre-Step-8 servicer.

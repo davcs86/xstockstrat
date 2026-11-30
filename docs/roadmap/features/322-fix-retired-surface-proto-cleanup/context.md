@@ -644,3 +644,16 @@ Tooling setup (step 8): uv ✓ · Python 3.13 ✓ · `uv sync --extra dev` ⬇ (
 ### Open Threads
 - [ ] Step 9: commit the `req.timeframe` / `req.timeframe_enum` assertions. They no longer go red after Step 8, so cite Step 8's RED above. Target: Step 9.
 
+## Session 2026-11-30 — sdd-execute sequential, Step 9
+
+Tooling setup (step 9): uv ✓ · `uv sync --extra dev` ⬇ (service `.venv`, pytest 9.0.3, Python 3.12.3) · ruff ✓ 0.16.9 (host; not in the venv)
+
+### Step 9 — test: analysis `BatchGetBars` request carries string and enum [done]
+- `test_compute_fanout_uses_batch_and_background_sem_not_interactive` now also asserts `req.timeframe == "1d"` and `req.timeframe_enum == common_pb2.Timeframe.TIMEFRAME_1DAY` after the `req.symbols` check. C-13: no new domain literal; reuses `_materialized_svc`, `_wl` and `_FIRING_BARS`.
+- TDD (AC-3): red (pre-Step-8 `servicer.py` written into the worktree for the run, then restored): `1 failed, 2431 passed`, `assert 0 == 4` at `test_analysis_servicer.py:5730` (request had `timeframe: "1d"` and no `timeframe_enum`) → green: ruff `All checks passed!` / `183 files already formatted`, `2432 passed, 14 warnings`, `Total coverage: 92.87%` (≥ 40%).
+- Files modified: `services/xstockstrat-analysis/tests/test_analysis_servicer.py`
+- Deviations: RED via a temporary pre-Step-8 `servicer.py` (restored, not committed); venv `PATH` prefix — see Deviation Log.
+
+### Open Threads
+- [x] Step 9 commit of the `req.timeframe` / `req.timeframe_enum` assertions (from Step 8's thread).
+
