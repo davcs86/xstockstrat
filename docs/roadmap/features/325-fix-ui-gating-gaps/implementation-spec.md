@@ -184,7 +184,7 @@ Bytes per 15 s poll are rows × B_row, per open watchlist detail.
 **Reviewers**: `xstockstrat-ui` owner — config mutation safety, environment scope correctness
 
 **Codebase Evidence**:
-- Auth helpers: `e2e/helpers/auth.ts:83` (`addAuthCookie`, no roles) and `:88` (`addAdminCookie`);
+- Auth helpers: `e2e/helpers/auth.ts:100` (`addAuthCookie`, no roles) and `:105` (`addAdminCookie`);
   both imported together at `e2e/config-ui/namespace-editor-rows.spec.ts:3`.
 - Non-admin notice model: `e2e/config-ui/sources.spec.ts` "a non-admin sees the admin-only notice,
   not the table" (`addAuthCookie`, then `getByText('Admin only')`).
@@ -324,28 +324,29 @@ grep -n "requireAdminScope" src/lib/configUiBff.ts                            # 
 **Reviewers**: `xstockstrat-ui` owner — analytics display accuracy, Connect-RPC call safety
 
 **Codebase Evidence**:
-- The shared mock never paginates and returns no `page`: `e2e/mock-backend.ts:964-1037`
-  (`listOpportunities`; symbol filter `:980-986`; response `:1030-1037`). It must stay single-page
-  (`e2e/insights/opportunities.spec.ts:107-111`).
-- Per-test paging route precedent: `e2e/insights/opportunities.spec.ts:112-136`
+- The shared mock never paginates and returns no `page`: `e2e/mock-backend.ts:1008`
+  (`listOpportunities`; symbol filter `:1024-1030`; response `:1074-1081`). It must stay single-page
+  (`e2e/insights/opportunities.spec.ts:108-112`).
+- Per-test paging route precedent: `e2e/insights/opportunities.spec.ts:113-137`
   (`mockOpportunitiesPaged`: reads `req.page?.pageToken` as an integer offset, emits
   `page.nextPageToken`). The server pages the same way
-  (`services/xstockstrat-analysis/app/handlers/servicer.py:4687-4691`, `:4744-4745`).
+  (`services/xstockstrat-analysis/app/handlers/servicer.py:4835-4837`, `:4891-4892`).
 - Raw `page.route` bodies must be Connect-JSON; rows without `validUntil` avoid the BigInt and
-  Timestamp traps: `e2e/fixtures/opportunities.ts:95-122` (`LYFT_SOURCE_LABEL_OPPORTUNITIES`),
+  Timestamp traps: `e2e/fixtures/opportunities.ts:108-133` (`LYFT_SOURCE_LABEL_OPPORTUNITIES`),
   `opportunities.spec.ts:22-30` (`toJson`), fails.md 2026-08-31 (feature 167).
 - Seeded watchlist with bound rows: `e2e/insights/watchlist-readiness-list.spec.ts:14-34`
   (`mockWatchlists(page, seed)` with `strategyId: 'strat-live-001'`); helper
   `e2e/helpers/watchlistMock.ts:62-67`. Its `GetWatchlistReadiness` route resolves any symbol
   (`watchlistMock.ts:270`).
-- Request-body matching: `e2e/trader/position-detail.spec.ts:1139-1143` (`req.postDataJSON()`).
+- Request-body matching: `e2e/trader/position-detail.spec.ts:1164-1168` (`req.postDataJSON()`);
+  `route.request().postDataJSON()` capture at `:887`, `:1016`, `:1034`.
   The browser transport sends JSON (`src/lib/browserClients/transport.ts:56-58`).
 - Fake clock precedent: `e2e/insights/watchlists.spec.ts:704-752` (`page.clock.install()`,
   `page.clock.fastForward(10_000)`).
 - In-queue badge selector: `data-testid="in-queue"` inside `readiness-row-<SYMBOL>`
   (`src/components/insights/WatchlistReadiness.tsx:337,377`; used at `watchlists.spec.ts:457-461`).
 - `TEST_USER_ID`: `e2e/fixtures/users.ts:9`. Fixture barrel: `e2e/fixtures/index.ts:22`.
-- Inventory: the opportunity rows are at `e2e/fixtures/INVENTORY.md:42-47`.
+- Inventory: the opportunity rows are at `e2e/fixtures/INVENTORY.md:44-48`.
 - **Not found**: a queue fixture above 50 rows, and any test for a symbol ranked beyond page 1 in
   the watchlist (recon.md:87, 95).
 
@@ -366,7 +367,7 @@ the spec imports nothing Step 4 creates.
    `opportunityKey` `u1|<SYMBOL>|`, and no `validUntil`, following
    `LYFT_SOURCE_LABEL_OPPORTUNITIES`. It is **not** added to `OPPORTUNITIES`.
 2. `e2e/fixtures/INVENTORY.md`: add a canonical row after the `LYFT_SOURCE_LABEL_OPPORTUNITIES`
-   row (`:45` on `fb52065c`; place by symbol if the line moved) (symbol `membershipQueueRows`,
+   row (`:48` on `3a6695f0`; place by symbol if the line moved) (symbol `membershipQueueRows`,
    module `e2e/fixtures/opportunities.ts`, shape `xstockstrat.analysis.v1.Opportunity`
    Connect-JSON for `page.route` bodies only, consumer the new spec).
 3. Create the spec. A local helper routes
@@ -391,7 +392,7 @@ the spec imports nothing Step 4 creates.
    with `reload()` (fails.md 2026-08-25).
 7. Test data (C-12): queue rows come from `membershipQueueRows`; the target symbols, row counts
    and the `computing` body are scenario one-offs and stay inline. Use target symbols that are in
-   neither `OPPORTUNITIES` nor the reserved sentinels (`INVENTORY.md:72-91`).
+   neither `OPPORTUNITIES` nor the reserved sentinels (`INVENTORY.md:75-93`).
 
 **Verification**:
 ```bash
@@ -427,7 +428,7 @@ check for the fake-clock cases runs in Step 4's Verification, where they are gre
   Take/Dismiss/Snooze: `:65-71`.
 - Callers of `useOpportunities` (grepped): `src/components/copilot/CopilotRail.tsx:38`,
   `src/components/insights/WatchlistDetail.tsx:72`, `src/components/insights/SignalReadiness.tsx:33`,
-  `src/app/trader/positions/[symbol]/page.tsx:201`, `src/app/insights/opportunities/page.tsx:126`.
+  `src/app/trader/positions/[symbol]/page.tsx:205`, `src/app/insights/opportunities/page.tsx:131`.
   None changes signature.
 - `WatchlistDetail.tsx`: import `:32`, stale docstring `:51-54` ("The opportunity queue hook is
   called above any early return"), `useOpportunities()` `:72`, the Set `:91-93`,
@@ -448,8 +449,8 @@ check for the fake-clock cases runs in Step 4's Verification, where they are gre
   outbound RPC, so header propagation is unaffected.
 - The Copilot rail renders nothing unless toggled on (`CopilotRail.tsx:101`), so its
   `useOpportunities(0)` (`:38`) is the only other queue read on this page (D-6).
-- Server behaviour the drain relies on: no `page_size` clamp (`servicer.py:4688`), full read then
-  slice (`:4743-4745`), every no-rows branch kicks a recompute (`:4792`).
+- Server behaviour the drain relies on: no `page_size` clamp (`servicer.py:4835`), full read then
+  slice (`:4890-4892`), recompute kicks in the read's `finally` (`:4869-4872`).
 
 **Lands with**: `Step 3`
 
@@ -523,7 +524,7 @@ cases are at `:84` and `:448-465`.
 **Codebase Evidence**:
 - Marketdata findings: `## Latent bugs` table at
   `services/xstockstrat-marketdata/docs/context-constitution-findings.md:20-29` (columns Issue,
-  Impact, Evidence). `grep -n "warm" …` finds only an unrelated open question at `:44`.
+  Impact, Evidence). `grep -n "warm" …` finds only an unrelated open question at `:43`.
 - UI findings: the namespace-editor row at
   `services/xstockstrat-ui/docs/context-constitution-findings.md:25` and the watchlist in-queue
   row at `:27`. The resolved-row form is strike-through plus
