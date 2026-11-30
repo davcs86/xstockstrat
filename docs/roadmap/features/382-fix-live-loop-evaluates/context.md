@@ -101,3 +101,42 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 
 - S-9 residual (above) — reviewer to accept or reopen D-29.
 - Proposed only (not in scope): consolidate the four duplicated `_identity` ComputeIndicator echo helpers in analysis tests into conftest.
+
+## Session 2026-11-30 — sdd-review impl-spec (advisory)
+
+- Run inline by the worker fork. Subagent nesting is capped at depth 1, so `spec-reviewer` and `feature-overlap` could not be spawned, and this review is not independent.
+- Tree: `feature/fix-live-loop-evaluates`@2d551059, clean and equal to origin.
+- B2/B3/B3b:
+  - Every step has evidence, exact paths, a runnable verification, ruff, and `--cov-fail-under=40` (matches `ci.yml:476-477`).
+  - Every service step has a paired test step. `Lands with` pairs are 9+10 and 11+12.
+  - The one new outbound RPC, `GetLastClosedSession`, carries `SYSTEM_READ_META` and `x-trace-id` (C-03/PLAT-4).
+  - There are no migration, proto or config steps. Trading-domain checks are N/A.
+- Result: 0 failures, 4 warnings. Advisory; did not block.
+- Carried into execution:
+  - [x] Steps 1–2: Step 1's verification runs the module that Step 2 creates. Resolved by order: `/sdd-execute` writes Step 2's test RED first (P-06).
+  - [ ] Steps 11–12: the memo also applies to existing multi-cycle `real_live_loop`/`_make_loop` tests that use `admit_all_cutoff`. Any test that expects a second evaluation goes red. Fix each one explicitly and log it in the Deviation Log (P-03, C-18).
+  - [x] Step 9, S-9 residual: a crash between the entry-cooldown upsert and `EmitAlert` loses that alert after restart. Accepted under the operator-approved D-29. Reason: the crash window is milliseconds, and moving the write after the alert would bring the duplicates back. Stated in the PR release note.
+  - [ ] Step 12 touches 6 files (more than 5). Advisory only: the edits are mechanical seam updates (`cutoff=`, `**_kw`) and stay in one commit to keep every commit green.
+- Overlap:
+  - No migration, proto or config collision.
+  - 330 (`in-progress`) only references conftest's `snapshot_watcher`; no region collision.
+  - 381 retires `live_loop.py`. The 382 → 381 merge-order row lands in Step 13.
+
+## Session 2026-11-30 — sdd-execute (sequential)
+
+- Mode entry and the per-feature up-front confirm: the operator's "APPROVE WITH FIXES + A" message ("this approval is the mode-entry and up-front confirmation; checkpoints are blockers and feature end only"). Re-spec gate: `origin/main-dev`@7233c52 is already an ancestor, and no evidence drifted.
+- Tooling: uv 0.11.32, `uv sync --extra dev`, and the `real_pg` harness (`/usr/lib/postgresql/16`, the `local_pg` fixture only; no other DB).
+
+### Step 1–2 — parser guard [done]
+- RED: `test_row_to_definition_rejects_non_object` 6 failed (str/None returned an empty definition; number/boolean raised TypeError). GREEN: 8 passed. Full suite at this point: 2746 passed, coverage gate 40 met (exit 0).
+- Files: `app/handlers/servicer.py`, `tests/test_live_loop_evaluates.py`.
+### Step 3–4 — evaluator opt-in deadline [done]
+- RED: 4 failed (`call_timeout_s` unknown keyword). GREEN: 13 passed.
+- Files: `app/services/evaluator.py`, `tests/test_live_loop_evaluates.py`.
+### Step 5–6 — budgeted cooldown upserts [done]
+- RED: 3 failed (`budget_s` unknown keyword). GREEN: 6 passed, including `real_pg` `test_budgeted_upserts_persist`.
+- Files: `app/repositories/strategy_cooldowns.py`, `tests/test_strategy_cooldowns_repo.py`. Deviation DV-2.
+### Step 7–8 — decoded rows and row checks [done]
+- RED: 8 failed (@AC-1..@AC-4, the D-21 units, `real_pg`). GREEN: 21 passed. The live-loop neighbour files and 369 end-to-end: 189 passed.
+- Files: `app/engine/live_loop.py`, `app/telemetry.py`, `tests/test_live_loop_evaluates.py`, `tests/test_telemetry_allowlist.py`.
+- Deviations: DV-1 (Steps 1–8 land in one commit).

@@ -57,10 +57,10 @@ from app.handlers.servicer import (
     default_cooldown_days,
 )
 from app.identity import SYSTEM_READ_META, owner_metadata
-from app.repositories.strategies import LIVE_ENABLED_PREDICATE_SQL
+from app.repositories.strategies import StrategiesRepository
 from app.services import sector_params, warmup
 from app.services.cooldown import is_cooldown_active, resolve_cooldown_days
-from app.services.evaluator import _bar_date
+from app.services.evaluator import _bar_date, _validate_definition
 from app.services.fundamentals_guard import (
     Availability,
     _definition_has_fundamental,
@@ -319,6 +319,8 @@ class LiveEvaluationLoop:
         # Effective budget the overflow WARN already fired for; None = not over budget. In-memory,
         # so a restart re-warns once.
         self._overflow_warned_budget: int | None = None
+        self._invalid_definition_warned: set[tuple[str, str]] = set()
+        self._no_components_warned: set[tuple[str, str]] = set()
         self._lock = asyncio.Lock()
 
     async def hydrate_cooldowns(self):
@@ -372,10 +374,7 @@ class LiveEvaluationLoop:
         # the operator kill-switch (get_bool honors an explicit false via HasField).
         blend_id = blend_strategy_id(self._cfg)
         blend_enabled = self._cfg.get_bool("engine.fundamentals_blend_enabled", True)
-        rows = await self._db.fetch(
-            f"SELECT * FROM analysis.strategies WHERE {LIVE_ENABLED_PREDICATE_SQL} "
-            "ORDER BY created_at, strategy_id"
-        )
+        rows = await StrategiesRepository(self._db).list_live_enabled()
         # The override activates only when the kill-switch is on AND that strategy is live now.
         blend_active = blend_enabled and any(
             dict(row).get("strategy_id") == blend_id for row in rows
@@ -399,7 +398,26 @@ class LiveEvaluationLoop:
         records: list[tuple] = []
         for row in rows:
             d = dict(row)
-            definition = _row_to_strategy_definition(d)
+            row_key = (d.get("user_id"), d.get("strategy_id"))
+            try:
+                definition = _row_to_strategy_definition(d)
+                _validate_definition(definition)
+            except json_format.ParseError as e:
+                log.warning(
+                    "live_loop: strategy %s/%s skipped — unreadable definition: %s", *row_key, e
+                )
+                telemetry.record_live_loop_pair("unreadable")
+                continue
+            except ValueError as e:
+                if row_key not in self._invalid_definition_warned:
+                    self._invalid_definition_warned.add(row_key)
+                    log.warning(
+                        "live_loop: strategy %s/%s skipped — unreadable definition: %s",
+                        *row_key,
+                        e,
+                    )
+                telemetry.record_live_loop_pair("unreadable")
+                continue
             owner = definition.user_id
             if owner in failed_owners:
                 continue
@@ -424,6 +442,11 @@ class LiveEvaluationLoop:
             except ValueError as e:
                 log.warning("live_loop: strategy %s skipped — %s", definition.strategy_id, e)
                 continue
+            if not definition.components and row_key not in self._no_components_warned:
+                self._no_components_warned.add(row_key)
+                log.warning(
+                    "live_loop: strategy %s/%s has no components — it can never enter", *row_key
+                )
             created_at = d.get("created_at")
             if definition.strategy_id == blend_id:
                 # Blend strategy — fundamentals-only execution (FR-1, FR-4).

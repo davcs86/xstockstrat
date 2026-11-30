@@ -1,6 +1,6 @@
 # Implementation Spec: fix-live-loop-evaluates
 
-**Status**: `pending`
+**Status**: `in-progress`
 **Created**: 2026-11-30
 **Feature**: `docs/roadmap/features/382-fix-live-loop-evaluates/feature.md`
 **Total Steps**: 13
@@ -135,7 +135,7 @@ agent step is required. This is a decision, not an omission.
 
 ### Step 1 — service: `_row_to_strategy_definition` rejects a non-object `definition_json` (D-8)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/handlers/servicer.py` — modify
@@ -179,7 +179,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_live_loop_evaluates
 
 ### Step 2 — test: parser guard units (D-8)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_live_loop_evaluates.py` — create
@@ -221,7 +221,7 @@ grep -n "from tests.conftest import\|conftest" services/xstockstrat-analysis/tes
 
 ### Step 3 — service: evaluator opt-in per-call deadline (D-17, D-31)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/services/evaluator.py` — modify
@@ -272,7 +272,7 @@ grep -n "call_timeout_s" services/xstockstrat-analysis/app/services/evaluator.py
 
 ### Step 4 — test: evaluator deadline units (D-17, D-22, D-31)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_live_loop_evaluates.py` — modify
@@ -321,7 +321,7 @@ grep -n "from tests.conftest import" services/xstockstrat-analysis/tests/test_li
 
 ### Step 5 — service: budgeted cooldown upserts (D-30)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/repositories/strategy_cooldowns.py` — modify
@@ -361,7 +361,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_strategy_cooldowns_
 
 ### Step 6 — test: budgeted cooldown upsert units (D-30)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_strategy_cooldowns_repo.py` — modify
@@ -403,7 +403,7 @@ grep -n "conftest\|FakePool\|evaluation_pg" services/xstockstrat-analysis/tests/
 
 ### Step 7 — service: the live loop reads decoded rows and checks each row (D-1, D-21, D-13)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/engine/live_loop.py` — modify
@@ -469,7 +469,7 @@ grep -n "list_live_enabled\|_validate_definition\|\"unreadable\"" services/xstoc
 
 ### Step 8 — test: @AC-1..@AC-4, row-check units and the `real_pg` read path (D-12/D-22, D-13)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_live_loop_evaluates.py` — modify
@@ -1020,4 +1020,13 @@ grep -n "fix-live-loop-evaluates" docs/roadmap/features/merge-order.md
 
 ## Deviation Log
 
-_Populated by /sdd-execute as implementation proceeds._
+### DV-1 — Steps 1–8 land in one commit (sequential mode)
+- **Expected**: one commit per step (or per service/test pair).
+- **Actual**: Steps 1–8 committed together.
+- **Reason**: all four test steps append to the one new module `tests/test_live_loop_evaluates.py`, and this harness has no non-interactive partial staging; each pair was still driven red → green in order (context.md § sdd-execute).
+- **Disposition**: accepted by the worker under the operator's sequential-mode approval; no behaviour change.
+
+### DV-2 — Step 6 unit test monkeypatches `bounded_txn` instead of using `FakePool`
+- **Expected**: `FakePool`/`FakeConn` log assertions (`BEGIN; SET LOCAL statement_timeout`, `COMMIT`, `release`).
+- **Actual**: conftest's `FakeConn` models only read transactions — `execute` returns `None`, so `bounded_txn`'s COMMIT check raises `TxnNotCommitted`. The unit test patches `strategy_cooldowns.bounded_txn` with a recording context manager (budget, pool, SQL, args, raw `execute` not used); the `real_pg` test `test_budgeted_upserts_persist` proves the real bounded transaction.
+- **Disposition**: in-scope test-shape change; conftest untouched.
