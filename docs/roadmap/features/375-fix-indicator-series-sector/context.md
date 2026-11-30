@@ -75,3 +75,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 **Stopped at**: all complete — integration PR stage
 - `node scripts/check-config-wiring.mjs --final`: exit 0 (no config key touched).
 - Accountability: out-of-scope changes — none; open questions — none; unaddressed review warnings — none.
+
+## Session 2026-12-01T00:10Z — sdd-execute (integration PR)
+
+- 374's PR #1653 merged into main-dev (2026-11-30T08:09Z, squash). Merged origin/main-dev into this branch (`e456e987`): conflicts resolved by hand — 374's own feature dir and the report sidecar kept main-dev's / this branch's owning side respectively (374 dir ← main-dev, authoritative after merge; `.status` ← this branch's `triaged` ref to 375); `merge-order.md` kept both sides' rows; `docs/sector-overrides.md` § Live surfaces merged both edits (374's "resolved copy carries no overrides" + 375's chart and reclassification caveat). `ledger-guard: clean`. `git diff origin/main-dev` now holds only 375's files.
+- Post-merge readiness: full analysis suite `2432 passed`, coverage 92.87%; `ruff check` / `ruff format --check` clean.
+- C-16 promotion (EXTEND, operator-approved classification D-9): `@feature-375 @AC-1..@AC-6` appended to `services/xstockstrat-analysis/acceptance/sector-classification-strategy-params.feature` (6 → 12 scenarios). The 375 Background is inlined per scenario (the 217 suite has no Background, and adding one would change its existing scenarios). No existing scenario text changed.
+- Defect reports: the 375 report's sidecar stays `triaged` → `feature:375-fix-indicator-series-sector` (it cites this feature; `/sdd-archiver` derives resolution at launch). No other report is resolved by this feature.
