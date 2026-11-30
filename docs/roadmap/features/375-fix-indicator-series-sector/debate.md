@@ -1,12 +1,13 @@
 # Debate Register: fix-indicator-series-sector
 
-**State**: in-debate
+**State**: approved
 **Mode**: full
 **Rounds run**: 2
 
 > Both rounds were run inline by the /sdd-design session acting as proposer and adversary in turn (a
-> worker fork cannot spawn the `design-proposer` / `design-adversary` agents). An independent
-> adversary pass before approval is recommended to the orchestrator.
+> worker fork cannot spawn the `design-proposer` / `design-adversary` agents). The orchestrator then
+> ran an independent `design-adversary` pass: verdict SOUND, approve-with-changes (four changes); the
+> operator approved with all four (AskUserQuestion, 2026-11-30).
 
 ## Rounds
 
@@ -14,6 +15,7 @@
 |---|---|---|---|---|---|---|---|---|
 | 1 | 2026-11-30 | /sdd-design | 1 | 0 | 1 | 5 | 0 | yes |
 | 2 | 2026-11-30 | /sdd-design | 5 | 3 | 4 | 1 | 0 | yes |
+| adversary | 2026-11-30 | independent design-adversary (orchestrator) | 3 | 0 | 2 | 2 | 0 | yes |
 
 ## Settled Decisions
 
@@ -25,6 +27,9 @@
 | D-4 | 2 | FR-4 needs no code: `warmup.first_value_bars` reads `comp.params` of the resolved component. | `warmup.py:136` | settled |
 | D-5 | 2 | FR-5: the resolver call sits before the per-component loop; it does not raise on `grpc.RpcError`, so per-component fault isolation (`:4791-4797`) is unchanged. A non-RPC stub failure is out of scope (the stub is always constructed). | `servicer.py:565`, `:4791-4797` | settled |
 | D-6 | 2 | Merge order: soft dependency on 374 by branch topology only (this branch is stacked on `feature/fix-sector-override-reset`, so it merges after 374); the fix does not use 374's new contract. | `sector_params.py:102-113` | settled |
+| D-7 | adversary | C-15 amendment: the scenario Background stores `rsi.period` 20 with override `default_value` 14 and `TECHNOLOGY` 10, so `@AC-2`/`@AC-3` are RED before the fix; P-06 RED list `@AC-1`, `@AC-2`, `@AC-3`, `@AC-5`, `@AC-6`, characterization `@AC-4`. | acceptance.feature; `sector_params.py:84` (fallback = `default_value`) | settled |
+| D-8 | adversary | Docs edit pinned to `services/xstockstrat-analysis/docs/sector-overrides.md:16` (§ Live surfaces lists "indicator chart (`GetIndicatorSeries`)" + the reclassification caveat); no `CLAUDE.md` edit; the report sidecar is updated at launch. | `docs/sector-overrides.md:16` | settled |
+| D-9 | adversary | At promotion, adding the chart to feature 217's durable suite is a C-16 EXTEND (new `@feature-375` scenarios, no existing text changed). | `acceptance/sector-classification-strategy-params.feature` | settled |
 
 ## Rejected Alternatives (locked)
 
@@ -44,6 +49,8 @@
 | O-4 | 1 | The resolver is called outside the per-component `try`; a raise would fail the whole RPC (FR-5). | no | closed @ round 2 (D-5) |
 | O-5 | 1 | Tests must reach the RPC layer: assert `ComputeIndicator` receives `period` 10 through `GetIndicatorSeries`, `GetCurrentSector.await_count == 0` for a strategy without overrides, a failing lookup → 14 and no component error; AC-6 combines a failing formula with an overridden component. | no | open (carried to /sdd-spec as test requirements) |
 | O-6 | 2 | Historical bars before a reclassification are charted with the current sector's params, so for a reclassified symbol the chart's older bars differ from the backtest's. | no | open (accepted risk; design Open Risks) |
+| O-7 | adversary | With the stored param equal to the override default (14/14), `@AC-2`/`@AC-3` cannot fail before the fix (P-06). | no | closed @ adversary (D-7) |
+| O-8 | adversary | `fetch_current_sector` (`sector_params.py:183-185`) has no deadline: a chart cache miss blocks on `GetCurrentSector`. | no | closed @ adversary (accepted risk, design Open Risks; same exposure as the six other callers) |
 
 ## Reopen Petitions
 

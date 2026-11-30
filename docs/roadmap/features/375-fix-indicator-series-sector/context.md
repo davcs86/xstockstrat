@@ -32,3 +32,13 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Phase 0 Recon: wrote recon.md inline (no `codebase-discovery` / `scenario-recon` agents available to a fork). Key reuse: `AnalysisServicer._sector_definition` (servicer.py:1484-1501), `warmup.first_value_bars` unchanged.
 - Phase 1: 2 rounds, run inline (proposer and adversary roles by one session — not independent). Proposed: resolve the current sector once per RPC via `_sector_definition` at servicer.py:4698 (D-2). Rejected: per-bar as-of sectors (R-1), per-component resolution (R-2), building on 374's contract (R-3). Open: O-5 (RPC-layer tests, to /sdd-spec), O-6 (reclassified-window risk, accepted).
 - design.md written as a DRAFT; status stays spec-ready pending the operator's approval (P-04). Independent adversary pass recommended before approval.
+
+## Session 2026-11-30T23:00Z — sdd-design (approved)
+
+- OPERATOR DECISION (AskUserQuestion, 2026-11-30): design APPROVED WITH ALL FOUR changes of the independent design-adversary pass (verdict SOUND, approve-with-changes). D-2 (one-line resolve via `_sector_definition`) and D-6 (soft, branch-order dependency on 374) stand.
+  1. C-15 amendment: Background = stored `rsi.period` 20, override default 14, TECHNOLOGY 10. P-06 RED list re-derived: `@AC-1`, `@AC-2`, `@AC-3`, `@AC-5`, `@AC-6` (each reads the stored 20 today against an expected 10 or 14); `@AC-4` characterization (20 before and after). → D-7.
+  2. Docs pinned to `services/xstockstrat-analysis/docs/sector-overrides.md:16` + the reclassification caveat; no CLAUDE.md edit; the report sidecar at launch. → D-8.
+  3. Open Risk: `fetch_current_sector` (`sector_params.py:183-185`) has no deadline; accepted, no code change. → O-8.
+  4. Promotion into feature 217's durable suite is a C-16 EXTEND. → D-9.
+- Merged origin/feature/fix-sector-override-reset (374's implementation spec landed there; no conflict). Merge-order row added: 375 after 374 (soft, branch order).
+- Status: spec-ready → design-approved.

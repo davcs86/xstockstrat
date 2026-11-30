@@ -1,9 +1,11 @@
 Feature: fix-indicator-series-sector (bug fix)
   Regression guard for defect report 2026-11-30-analysis-indicator-series-ignores-sector-overrides-defect:
   the strategy chart (GetIndicatorSeries) ignored per-sector param overrides.
+  C-15 amendment (operator, 2026-11-30): the stored param (20) differs from the override's
+  default_value (14), so the fallback scenarios tell the stored value apart from the default.
 
   Background:
-    Given a strategy whose component "rsi" has "period" 14
+    Given a strategy whose component "rsi" has stored "period" 20
     And the strategy overrides "rsi" param "period" with default 14 and sector "TECHNOLOGY" = 10
 
   @AC-1 @FR-1 @regression
@@ -13,7 +15,7 @@ Feature: fix-indicator-series-sector (bug fix)
     Then the "rsi" series is computed with "period" 10
 
   @AC-2 @FR-2 @regression
-  Scenario: A symbol in a sector without an override is charted with the default value
+  Scenario: A symbol in a sector without an override is charted with the override's default value
     Given "OILCO" is classified "ENERGY" for every bar of the requested window
     When GetIndicatorSeries is requested for the strategy on "OILCO"
     Then the "rsi" series is computed with "period" 14
@@ -27,9 +29,9 @@ Feature: fix-indicator-series-sector (bug fix)
 
   @AC-4 @FR-3 @regression
   Scenario: A strategy without overrides is charted unchanged and makes no sector lookup
-    Given a second strategy whose component "rsi" has "period" 14 and no sector_param_overrides
+    Given a second strategy whose component "rsi" has stored "period" 20 and no sector_param_overrides
     When GetIndicatorSeries is requested for the second strategy on "XYZ"
-    Then the "rsi" series is computed with "period" 14
+    Then the "rsi" series is computed with "period" 20
     And no sector classification RPC is issued
 
   @AC-5 @FR-4 @regression
