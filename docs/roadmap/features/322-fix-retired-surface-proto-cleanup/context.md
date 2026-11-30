@@ -698,3 +698,16 @@ Tooling setup (step 12): go1.27 ✓ (`GOWORK=off`). The step runs no lint, so go
 
 ### Open Threads
 - [ ] Step 13: add the SA1019 directives at the `snapshotReq` helper (`trading_offline_test.go:679`) and the table literals (`:1396`, `:1399`, plus any more lint shows after the cap). Trading golangci-lint stays red until then. Target: Step 13.
+
+## Session 2026-11-30 — sdd-execute sequential, Step 13
+
+Tooling setup (step 13): go1.27 ✓ (`GOWORK=off`) · golangci-lint ✓ v2.14.0 (`$HOME/go/bin`, built go1.27.0; host `/usr/local/bin` v2.5.0 bypassed via `PATH`)
+
+### Step 13 — test: trading snapshot characterization and SA1019 directives [done]
+- Added `//nolint:staticcheck // SA1019: body user_id is the in-process carrier until field removal (322)` on the five lines `golangci-lint` flags: the `snapshotReq` helper (`trading_offline_test.go:679`) and the four `TestSnapshotOfflinePositions_ValidationGates` literals (`:1396`, `:1399`, `:1402`, `:1405`). No assertion changed; `trading_ownership_test.go` was not flagged and is untouched. C-13: `snapshotReq` keeps its single declaration site; no new literal.
+- TDD (AC-3): red N/A — no behavior change; characterization tests kept green. Lint red (`.sdd-logs/v-1.log`): `SA1019: (…SnapshotOfflinePositionsRequest).UserId is deprecated` at `:679`, `:1396`, `:1399` (`3 issues`, capped; an uncapped informational run listed the five sites above) → green (`.sdd-logs/v-2.log`, `exit=0`): `0 issues.`, every package `ok` (incl. `internal/service`), `total: (statements) 85.6%` (≥ 40%), one `func snapshotReq` at `:676`. A verbose run shows `TestSnapshotOfflinePositions_RejectsCrossUser` and all four `_ValidationGates` subtests (incl. `empty_user_id`) PASS.
+- Files modified: `services/xstockstrat-trading/internal/service/trading_offline_test.go`
+- Deviations: lint-half RED; pinned linter via `PATH`; `exit=` is the trailing grep's — see Deviation Log.
+
+### Open Threads
+- [x] Step 13 SA1019 directives (from Step 12's thread). Trading golangci-lint is green again; the SA1019 lint-red window from Steps 1–3 is closed for all three Go services.

@@ -676,7 +676,7 @@ func newSnapshotTestService(baseline *fakeBaselineStore, ledger *recordingLedger
 func snapshotReq(accountID, userID, snapshotID string, asOf time.Time, positions ...*tradingv1.PositionBaseline) *tradingv1.SnapshotOfflinePositionsRequest {
 	return &tradingv1.SnapshotOfflinePositionsRequest{
 		AccountId:        accountID,
-		UserId:           userID,
+		UserId:           userID, //nolint:staticcheck // SA1019: body user_id is the in-process carrier until field removal (322)
 		ClientSnapshotId: snapshotID,
 		AsOf:             timestamppb.New(asOf),
 		Positions:        positions,
@@ -1393,16 +1393,16 @@ func TestSnapshotOfflinePositions_ValidationGates(t *testing.T) {
 		code codes.Code
 	}{
 		{"empty account_id", &tradingv1.SnapshotOfflinePositionsRequest{
-			AccountId: "", UserId: "u", ClientSnapshotId: "s", AsOf: timestamppb.Now(),
+			AccountId: "", UserId: "u", ClientSnapshotId: "s", AsOf: timestamppb.Now(), //nolint:staticcheck // SA1019: body user_id is the in-process carrier until field removal (322)
 		}, codes.InvalidArgument},
 		{"empty user_id", &tradingv1.SnapshotOfflinePositionsRequest{
-			AccountId: "a", UserId: "", ClientSnapshotId: "s", AsOf: timestamppb.Now(),
+			AccountId: "a", UserId: "", ClientSnapshotId: "s", AsOf: timestamppb.Now(), //nolint:staticcheck // SA1019: body user_id is the in-process carrier until field removal (322)
 		}, codes.InvalidArgument},
 		{"empty client_snapshot_id", &tradingv1.SnapshotOfflinePositionsRequest{
-			AccountId: "a", UserId: "u", ClientSnapshotId: "", AsOf: timestamppb.Now(),
+			AccountId: "a", UserId: "u", ClientSnapshotId: "", AsOf: timestamppb.Now(), //nolint:staticcheck // SA1019: body user_id is the in-process carrier until field removal (322)
 		}, codes.InvalidArgument},
 		{"nil as_of", &tradingv1.SnapshotOfflinePositionsRequest{
-			AccountId: "a", UserId: "u", ClientSnapshotId: "s", AsOf: nil,
+			AccountId: "a", UserId: "u", ClientSnapshotId: "s", AsOf: nil, //nolint:staticcheck // SA1019: body user_id is the in-process carrier until field removal (322)
 		}, codes.InvalidArgument},
 	}
 	for _, c := range cases {

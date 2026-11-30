@@ -657,7 +657,7 @@ Lint is asserted in Step 13 (the paired test step).
 
 ### Step 13 — test: trading snapshot characterization and SA1019 directives
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/service/trading_offline_test.go` — modify
@@ -1617,3 +1617,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: run as written, except that the fence's closing `)` went on its own line because the last fence line ends in a `#` comment. The block's `exit=` comes from the trailing `grep -c`, so the verdict was read from the `go test` line (`ok …/internal/service`) and the count (`1`). On the pre-change tree the same block printed `ok` and a count of `6`: the five reads plus the ownership comment that Instruction 2 rewrites.
 **Reason**: the shape of the fence. There is no code deviation.
 **Disposition**: verdict read from the log lines; no spec change.
+
+### Deviation: Step 13 — test: trading snapshot characterization and SA1019 directives
+**Spec said**: `**TDD**: red-green required` (record "red N/A — no behavior change; characterization tests kept green"); Verification runs `golangci-lint`, then `go test` with coverage, then a `grep -rn "func snapshotReq"` expecting one declaration site.
+**Actual**: the RED captured is the lint half: on the pre-change tree the Verification's `golangci-lint` printed `SA1019: (…SnapshotOfflinePositionsRequest).UserId is deprecated` at `trading_offline_test.go:679`, `:1396` and `:1399` (`3 issues`, capped by max-same-issues). An informational uncapped run (`--max-same-issues=0 --max-issues-per-linter=0`) listed exactly five sites (`:679`, `:1396`, `:1399`, `:1402`, `:1405`; `5 issues`), so the directive went on those five lines only. `trading_ownership_test.go` was not flagged and is not edited. The Verification was invoked with `$HOME/go/bin` prepended to `PATH` so `golangci-lint` resolves to the pinned v2.14.0 (built with go1.27.0) rather than the host's v2.5.0. The block's `exit=` is the trailing grep's, so the verdict was read from the lint and `go test` lines. The fence's closing `)` was put on its own line because the last fence line ends in a `#` comment.
+**Reason**: the step adds no behaviour (tdd-gate.md escape); host `golangci-lint` is the wrong version.
+**Disposition**: CI-equivalent fallback (pinned linter); verdict read from the log lines; no spec change.
