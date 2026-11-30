@@ -169,7 +169,7 @@ list, `0 rows`, or `not captured — <reason>` plus the named blocked merge.
   - `:1884-1893` is the sole-account fallback, `if len(brokerMap) == 1 { for _, e := range brokerMap { entry = e; ok = true; break } }`.
   - `:1894-1897` is `slog.WarnContext(ctx, "fill poll: no broker for account", "order_id", order.OrderId, "account_id", order.AccountId)` followed by `continue`.
   - `:1899` is `polled++`, `:1909` is `s.applyBrokerOrderStatus`, `:1911` is `s.logTick(ctx, telemetry.LoopFillPoller, start, len(candidates), polled, failed)`, and `:1912` is `s.pollBracketLegFills(ctx, brokerMap)`. All were re-read this session.
-- `StartFillPoller` (`:1826-1846`) calls `s.pollFills(ctx)` at `:1836`. **No hunk here** (feature-294 `@AC-6`).
+- `StartFillPoller` (`:1827-1846`; its doc comment is `:1826`) calls `s.pollFills(ctx)` at `:1836`. **No hunk here** (feature-294 `@AC-6`).
 - `logTick` (`:2193-2205`) writes no record when `reached > 0 && failed == reached`. It writes state
   `skipped` when `reached == 0` and `total > 0`. **No hunk here.**
 - Lookup helper to reuse: `AccountRepository.GetBrokerAccount` (`internal/repository/account_repo.go:45`, implementation `:100-111`).
@@ -335,7 +335,7 @@ function, confirm by reading the diff.
   | `trading_bracket_leg_poll_test.go:557` (`TestLegPoll_AC6_TickRecordUnchangedByLegs`, `:550-556`) | Pool `acc-6`, and the order is on `acc-6` | pooled, does not reach |
   | `trading_order_race_test.go:30` (`notCancelableSvc`, `trading_cancel_not_cancelable_test.go:25-38`) | Pool `acct-1`, and the order is on `acct-1` | pooled, does not reach |
   | `trading_rate_limit_test.go:385` (`newRateLimitHarness` `:157-195`, test `:365-372`) | Pool `acct-1` (`:192-194`), and the orders are on `acct-1` | pooled, does not reach (feature-347 `@AC-34` timing unaffected) |
-  | `trading_reconciliation_test.go:560` (`newTestReconciliationService`, `:184-197`) | `orders` is empty (`:197`) | does not reach |
+  | `trading_reconciliation_test.go:560` (`newTestReconciliationService` `:176`, a 1-line wrapper over `newTestReconciliationServiceWithIntents` `:184`) | `orders` is empty in the `:184` struct literal (`:197`) | does not reach |
   | `trading_telemetry_test.go:612-613` (`runPartialThenFill`) | Pool `acc-45`, and the order is on `acc-45` | pooled, does not reach |
   | `trading_telemetry_test.go:688,690` (`TestPollFills_TickRecordUsesInjectedClock`) | Pool `acc-6`, and the order is on `acc-6` | pooled, does not reach |
   | `trading_telemetry_test.go:744` ("fill_poller idle") | 0-entry pool, no orders | does not reach |
