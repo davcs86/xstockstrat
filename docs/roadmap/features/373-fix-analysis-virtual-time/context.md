@@ -26,3 +26,8 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
   - A pinned fractional start of `1234.5678` (or `3.7`) fails the AC-2 test every run. The AC-1 scenario's example `12345.678901` does not drift at all, so it cannot be a RED. The Step 1 test uses `1234.5678` and checks every 60 s window. Confirmed RED (`{59.99999999999977, 60.0} == {60.0}`) on the pre-fix fixture and GREEN with the integer start.
   - Baseline full suite: 2416 passed, coverage 92.85%; ruff check clean; 182 files formatted.
 - Open threads for /sdd-review impl-spec: (1) the AC-1 scenario text and example value need to match the test (`1234.5678`, any 60 s window). (2) acceptance.feature has no `@FR-N` tags and product-spec has no FR-N list (C-15). (3) the AC-2 RED is probabilistic (15-run loop), and AC-1 is the deterministic RED.
+
+## Session 2026-11-30 (operator gate decision)
+
+- OPERATOR SIGN-OFF 2026-11-30: product-spec review and design skipped (SEV-3, one-line test-harness fix).
+- Doc gaps from /sdd-spec fixed at operator request: `@AC-1` now starts at `1234.5678` (a value that drifts; `12345.678901` does not) and checks every 60 s window; FR-1/FR-2 added to product-spec.md with `@FR-*` tags on the scenarios (C-15).

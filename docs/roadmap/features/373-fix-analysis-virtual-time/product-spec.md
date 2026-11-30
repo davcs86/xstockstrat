@@ -16,6 +16,14 @@ verification and makes CI red at random.
 
 Expected: the test is deterministic; the pass advances on the 17:00:00 tick in every run.
 
+## Functional Requirements
+
+- **FR-1.** The analysis `VirtualTime` test clock keeps whole-second gaps exact: a 60 s span of
+  5-second advances measures exactly 60.0 s whatever fractional value the real loop clock reads at
+  fixture start (`@AC-1`).
+- **FR-2.** The data-stage ensure test `test_a_pending_pass_advances_only_after_the_spacing` is
+  deterministic: the pass advances on the 17:00:00 tick in every run (`@AC-2`).
+
 ## Reproduction Steps
 
 1. `cd services/xstockstrat-analysis && uv sync --extra dev`
