@@ -255,3 +255,22 @@ Effect: `acceptance.feature` @AC-1 Given changed from "the agent container start
 ```sdd-batch-setup
 {"mainDev":"c1d66ca3bcfa641dd974adb257dd0406af21306b","date":"2026-11-30"}
 ```
+
+### Step 1 — test: transport regression tests (red first) [done]
+- Atomic unit Steps 1+2, landed as one commit. `TestMainDispatch` now shares one class-local `recorded` fixture, and the `("banana", "stdio")` row is gone. Added: the AC-2 test (unset → http dispatch); the AC-1 dispatch test over `["htp", ""]` (`RuntimeError` with the full message, and `recorded == []`); the AC-1 `python -m app.main` subprocess test. `TestResolveTransport` now expects unset → `"http"` and `htp` → raise. The file collects 18 tests.
+- TDD (AC-1, AC-2), red: `uv run pytest tests/test_transport_config.py -q` → `6 failed, 12 passed`. The six failures:
+  - unset dispatch: `assert ['stdio'] == ['http']`
+  - AC-1 dispatch, `htp` and `""`: `DID NOT RAISE <class 'RuntimeError'>`
+  - resolve unset: `assert 'stdio' == 'http'`
+  - resolve `htp`: `DID NOT RAISE`
+  - subprocess: `returncode != 0` already held, because the child exited on `ModuleNotFoundError: No module named 'gen'`. The failing assertion was `"expected 'http' or 'stdio'" in proc.stderr`; stderr held `MCP_TRANSPORT='htp' is not recognized; falling back to stdio`. This is the exit path the spec measured, not the 20s timeout.
+- Green: all 18 pass once Step 2 is applied.
+- O-5: the subprocess test ran green within seconds. It was not dropped, so no P-03 deviation applies.
+- Files modified: `services/xstockstrat-agent/tests/test_transport_config.py`
+- Deviations: none
+
+### Step 2 — service: `resolve_transport()` fails closed [done]
+- Atomic unit Steps 1+2. `resolve_transport()` now defaults to `"http"`. Any other value except the `sse` alias raises `RuntimeError(f"MCP_TRANSPORT={raw!r} is not recognized; expected 'http' or 'stdio'")`. The old comment and the fall-through warning are removed. The module docstring marks `http` as the default and says `stdio` must be set explicitly; peer 360's `GRPC_PORT` line is kept. `main()` is untouched.
+- Green, from the union Verification (the same command for both members): `uv sync --frozen --extra dev && uv run pytest --cov=app --cov-fail-under=40 && ruff check . && ruff format --check .`. Output: `1046 passed in 119.67s`, `Required test coverage of 40% reached. Total coverage: 90.04%`, `All checks passed!`, `90 files already formatted`, `exit=0`. `tests/test_transport_config.py` ran 18 tests with none skipped. The config-key wiring gate does not apply: no config key is touched.
+- Files modified: `services/xstockstrat-agent/app/main.py`
+- Deviations: none

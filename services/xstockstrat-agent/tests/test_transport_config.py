@@ -20,31 +20,80 @@ an UNSET variable must `delenv` it. Writing those cases with `setenv` would sile
 """
 
 import logging
+import os
+import pathlib
+import re
+import subprocess
+import sys
 
 import pytest
 
 import app.main as main_mod
 
+SERVICE_DIR = pathlib.Path(__file__).resolve().parent.parent
+
 
 class TestMainDispatch:
     """`main()` must route the resolved transport to the right runner."""
 
-    @pytest.mark.parametrize(
-        ("transport", "expected"),
-        [("sse", "http"), ("http", "http"), ("stdio", "stdio"), ("banana", "stdio")],
-    )
-    def test_main_selects_runner_from_resolved_transport(self, monkeypatch, transport, expected):
-        monkeypatch.setenv("MCP_TRANSPORT", transport)
+    @pytest.fixture
+    def recorded(self, monkeypatch) -> list[str]:
         monkeypatch.setattr("app.telemetry.init_telemetry", lambda: None)
         monkeypatch.setattr(main_mod, "_run_http", lambda: "http")
         monkeypatch.setattr(main_mod, "_run_stdio", lambda: "stdio")
+        calls: list[str] = []
+        monkeypatch.setattr(main_mod.asyncio, "run", calls.append)
+        return calls
 
-        recorded: list[str] = []
-        monkeypatch.setattr(main_mod.asyncio, "run", recorded.append)
+    @pytest.mark.parametrize(
+        ("transport", "expected"),
+        [("sse", "http"), ("http", "http"), ("stdio", "stdio")],
+    )
+    def test_main_selects_runner_from_resolved_transport(
+        self, monkeypatch, recorded, transport, expected
+    ):
+        monkeypatch.setenv("MCP_TRANSPORT", transport)
 
         main_mod.main()
 
         assert recorded == [expected]
+
+    def test_main_starts_http_when_transport_is_unset(self, monkeypatch, recorded):
+        monkeypatch.delenv("MCP_TRANSPORT", raising=False)
+
+        main_mod.main()
+
+        assert recorded == ["http"]
+
+    @pytest.mark.parametrize("value", ["htp", ""])
+    def test_main_fails_closed_on_unrecognized_transport(self, monkeypatch, recorded, value):
+        monkeypatch.setenv("MCP_TRANSPORT", value)
+        expected = f"MCP_TRANSPORT={value!r} is not recognized; expected 'http' or 'stdio'"
+        with pytest.raises(RuntimeError, match=re.escape(expected)):
+            main_mod.main()
+        assert recorded == []
+
+    def test_module_entry_exits_non_zero_on_unrecognized_transport(self):
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-m", "app.main"],
+                cwd=SERVICE_DIR,
+                env={
+                    **os.environ,
+                    "MCP_TRANSPORT": "htp",
+                    "OTEL_ENABLED": "false",
+                    "PYTHONPATH": str(SERVICE_DIR),
+                },
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+        except subprocess.TimeoutExpired:
+            pytest.fail("python -m app.main did not exit within 20s for MCP_TRANSPORT=htp")
+        assert proc.returncode != 0
+        assert "expected 'http' or 'stdio'" in proc.stderr
+        assert "falling back to stdio" not in proc.stderr
 
 
 class TestResolveTransport:
@@ -61,21 +110,17 @@ class TestResolveTransport:
         assert len(caplog.records) == 1
         assert "deprecated" in caplog.records[0].getMessage()
 
-    def test_unset_defaults_to_stdio(self, monkeypatch, caplog):
+    def test_unset_defaults_to_http(self, monkeypatch, caplog):
         # delenv, not setenv -- conftest's autouse fixture already set this to "stdio".
         monkeypatch.delenv("MCP_TRANSPORT", raising=False)
         with caplog.at_level(logging.WARNING, logger="app.main"):
-            assert main_mod.resolve_transport() == "stdio"
+            assert main_mod.resolve_transport() == "http"
         assert caplog.records == []
 
-    def test_unrecognized_value_falls_through_to_stdio_but_warns(self, monkeypatch, caplog):
-        monkeypatch.setenv("MCP_TRANSPORT", "banana")
-        with caplog.at_level(logging.WARNING, logger="app.main"):
-            # Behavior is unchanged (AC-4): the value is returned as-is and, being != "http",
-            # main() runs stdio. Only the diagnostic is new.
-            assert main_mod.resolve_transport() == "banana"
-        assert len(caplog.records) == 1
-        assert "not recognized" in caplog.records[0].getMessage()
+    def test_unrecognized_value_raises(self, monkeypatch):
+        monkeypatch.setenv("MCP_TRANSPORT", "htp")
+        with pytest.raises(RuntimeError):
+            main_mod.resolve_transport()
 
 
 class TestResolveHttpPort:

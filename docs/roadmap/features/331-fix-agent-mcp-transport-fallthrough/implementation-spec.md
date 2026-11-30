@@ -103,7 +103,7 @@ of the old rule are removed by Step 2 (`app/main.py:62-63` comment) and Step 1
 
 ### Step 1 — test: transport regression tests (red first)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/tests/test_transport_config.py` — modify
@@ -266,7 +266,7 @@ cases), coverage ≥ 40%, and `tests/test_transport_config.py` at 18 passed. Con
 
 ### Step 2 — service: `resolve_transport()` fails closed
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/app/main.py` — modify
