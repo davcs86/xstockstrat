@@ -1932,7 +1932,7 @@ grep -n "interval '60 minutes'\|interval '3 hours'" app/jobs/evaluation_symbol.p
 
 ### Step 25 — test: the closing job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_close.py` — create
@@ -1993,7 +1993,7 @@ grep -n "from tests.conftest" tests/test_evaluation_close.py   # C-13: fixtures 
 
 ### Step 26 — service: the closing job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation.py` — modify

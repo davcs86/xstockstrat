@@ -1,9 +1,13 @@
 """Strategy evaluation on the job graph (feature 369): kinds, keys, U(S), the run and shard jobs."""
 
 import math
+import time
 from datetime import date
 
+from app import telemetry
 from app.engine.job_graph import Child, Lane, PermanentJobError, Succeeded, WaitOn
+from app.handlers.servicer import _definition_fingerprint
+from app.repositories.strategies import _to_dict
 
 RUN_KIND = "evaluation.run"
 SHARD_KIND = "evaluation.shard"
@@ -17,6 +21,10 @@ PARITY_KIND = "evaluation.parity"
 PASSES = 3
 SHARD_SIZE = 500
 LIGHT_DB_BUDGET_S = 5
+CLOSE_ROUNDS = 3
+HEAVY_DB_BUDGET_S = 30
+CLOSE_BLOCK_ROWS = 5000
+CLOSE_SELF_STOP_S = 300
 
 UNIVERSE_SQL = """
 SELECT x.symbol, bool_or(x.held AND x.user_id <> 'system') AS held
@@ -42,6 +50,39 @@ SELECT u.symbol, u.held FROM ({UNIVERSE_SQL}) u
                     WHERE m.session_date = $1 AND m.symbol = u.symbol AND m.complete)
  ORDER BY u.symbol
 """
+
+_CLOSE_LOCK_SQL = (
+    "SELECT done_at, closed_at FROM analysis.evaluation_runs WHERE session_date = $1 FOR UPDATE"
+)
+
+_CLOSE_CANDIDATES_SQL = f"""
+WITH users AS (SELECT user_id FROM analysis.data_stage_users
+                WHERE session_date=$1 AND snapshotted AND user_id <> 'system'),
+     pairs AS (SELECT DISTINCT u.user_id, x.symbol FROM users u
+                 JOIN analysis.data_stage_universe x
+                   ON x.session_date=$1 AND x.user_id IN (u.user_id,'system')
+                 JOIN analysis.symbol_bar b ON b.session_date=$1 AND b.symbol=x.symbol)
+SELECT p.user_id, s.strategy_id, p.symbol, s.definition_json
+  FROM pairs p JOIN analysis.strategies s ON s.user_id=p.user_id AND s.active AND s.created_at <= $2
+ WHERE (p.user_id, s.strategy_id, p.symbol) > ($3,$4,$5)
+   AND NOT EXISTS (SELECT 1 FROM analysis.strategy_eval_results r
+                    WHERE r.user_id=p.user_id AND r.strategy_id=s.strategy_id
+                      AND r.symbol=p.symbol AND r.bar_date=$1)
+ ORDER BY 1,2,3 LIMIT {CLOSE_BLOCK_ROWS}
+"""
+
+_CLOSE_INSERT_SQL = """
+INSERT INTO analysis.strategy_eval_results (user_id, strategy_id, symbol, bar_date, fingerprint,
+       def_fingerprint, run_id, failure, defer_reason, computed_at)
+SELECT t.user_id, t.strategy_id, t.symbol, $1, t.fingerprint, t.fingerprint, $2,
+       'deferred', 'unrun', clock_timestamp()
+  FROM unnest($3::text[], $4::text[], $5::text[], $6::text[])
+       AS t(user_id, strategy_id, symbol, fingerprint)
+ON CONFLICT DO NOTHING
+RETURNING strategy_id
+"""
+
+_CLOSE_SET_SQL = "UPDATE analysis.evaluation_runs SET closed_at = now() WHERE session_date = $1"
 
 
 def eval_epoch(session: date, n: int) -> str:
@@ -126,5 +167,44 @@ def make_shard_handler(settings):
                 for r in rows
             )
         )
+
+    return handler
+
+
+def make_close_handler(settings, *, monotonic=time.monotonic):
+    async def handler(job):
+        session, _ = parse_eval_epoch(job.epoch)
+        if not settings.evaluation_enabled():
+            return Succeeded()
+        started = monotonic()
+        cursor = ("", "", "")
+        while True:
+            if monotonic() - started >= CLOSE_SELF_STOP_S:
+                raise RuntimeError(f"evaluation close: self-stop for {session.isoformat()}")
+            async with job.db(HEAVY_DB_BUDGET_S) as conn:
+                run = await conn.fetchrow(_CLOSE_LOCK_SQL, session)
+                if run is None or run["done_at"] is None or run["closed_at"] is not None:
+                    return Succeeded()
+                rows = await conn.fetch(_CLOSE_CANDIDATES_SQL, session, run["done_at"], *cursor)
+                inserted = []
+                if rows:
+                    inserted = await conn.fetch(
+                        _CLOSE_INSERT_SQL,
+                        session,
+                        job.run_id,
+                        [r["user_id"] for r in rows],
+                        [r["strategy_id"] for r in rows],
+                        [r["symbol"] for r in rows],
+                        [_definition_fingerprint(_to_dict(r)["definition_json"]) for r in rows],
+                    )
+                    last = rows[-1]
+                    cursor = (last["user_id"], last["strategy_id"], last["symbol"])
+                closing = len(rows) < CLOSE_BLOCK_ROWS
+                if closing:
+                    await conn.execute(_CLOSE_SET_SQL, session)
+            for _ in inserted:
+                telemetry.record_evaluation_strategy("unrun")
+            if closing:
+                return Succeeded()
 
     return handler
