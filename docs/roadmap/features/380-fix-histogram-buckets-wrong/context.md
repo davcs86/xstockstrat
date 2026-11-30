@@ -94,3 +94,22 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - GREEN: `pnpm test` 227/227 pass; `pnpm run lint` 0 errors (the new export test adds 4 `no-explicit-any` warnings, same style as the neighbouring OTLP-JSON test).
 - Files modified: `services/xstockstrat-identity/src/telemetry.ts`, `services/xstockstrat-identity/src/__tests__/telemetry.export.test.ts`, `services/xstockstrat-identity/src/__tests__/telemetryInstruments.test.ts`
 - Deviations: none
+
+### Step 11 — docs [done]
+- `docs/patterns/observability.md`: the seconds-unit histogram rule and the post-deploy `le` check of `marketdata_vendor_request_duration_seconds_bucket`.
+- 369 `context.md`: O-1 must be re-taken over a window that starts after 380 deploys, before 369 is promoted to production; `formula_call.duration` realigned.
+- `merge-order.md`: row "369 production promotion ← 380 deployed and O-1 re-measured", Resolved `No`.
+- Verification: `check-context-map.py` OK; greps found the three edits.
+- Deviations: none
+
+### Feature end
+- `node scripts/check-config-wiring.mjs --final`: exit 0 (two pre-existing REPORTED `readers-disagree` lines, `fundsignal_loop.py` and `trading.go`; no config key in this feature).
+- C-16 promotion (operator-authorized in the execution brief): AC-1..AC-4 → `services/xstockstrat-indicators/acceptance/fix-histogram-buckets-wrong.feature`; AC-5, AC-6 (cross-service) → `docs/sdd/business-rules/platform.feature`; all tagged `@feature-380`. Existing `signal-map-instrumentation.feature` scenarios PRESERVE (sample counts and labels only). No CHANGE.
+- Defect report: stays `triaged → feature:380-fix-histogram-buckets-wrong` (resolution derived at launch).
+- Status: in-progress → code-completed.
+
+## Session 2026-11-30 — sdd-execute
+**Steps this session**: 1–11
+**Progress**: 11 done / 11 total
+**Stopped at**: all complete
+**Next**: integration PR into main-dev; post-deploy: Grafana `le` check, then re-take 369's O-1.

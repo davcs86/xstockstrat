@@ -1,6 +1,6 @@
 # Implementation Spec: fix-histogram-buckets-wrong
 
-**Status**: `pending`
+**Status**: `complete`
 **Created**: 2026-11-30
 **Feature**: `docs/roadmap/features/380-fix-histogram-buckets-wrong/feature.md`
 **Total Steps**: 11
@@ -355,7 +355,7 @@ cd services/xstockstrat-identity && pnpm test && pnpm run lint
 
 ### Step 11 — docs: the seconds-bucket rule, 369's O-1 re-measure and the post-deploy check
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/`
 **Files**:
 - `docs/patterns/observability.md` — modify

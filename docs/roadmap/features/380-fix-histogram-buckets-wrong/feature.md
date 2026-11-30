@@ -18,6 +18,7 @@
 | 2026-11-30 | `spec-ready` → `design-approved` | /sdd-design | Design approved by the operator with four changes after an independent design-adversary pass (SOUND); recon.md, debate.md, design.md |
 | 2026-11-30 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 11 steps |
 | 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute | First unit (Steps 1+2) done |
+| 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute | All 11 steps done; scenarios promoted (C-16) |
 
 ---
 
