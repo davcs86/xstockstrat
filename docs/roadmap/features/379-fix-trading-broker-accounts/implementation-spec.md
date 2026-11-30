@@ -94,7 +94,7 @@ changes, so no UI or agent step exists.
 
 ### Step 1 — docs: Pre-migration owner-less id capture (D-4 precondition gate)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading` (operator, read-only)
 **Files**:
 - `docs/roadmap/features/379-fix-trading-broker-accounts/context.md` — modify (append the capture block)

@@ -122,3 +122,21 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 ```sdd-batch-setup
 {"mainDev":"7233c52d41ddeede8d961071c628ea6b5591cc26","date":"2026-11-30"}
 ```
+
+### Pre-migration id capture (D-4) — 2026-11-30
+
+Query (read-only, `docs/runbooks/operator-db-access.md`): `SELECT id, display_name, broker_type, is_paper, created_at FROM trading.broker_accounts WHERE user_id = '' AND is_active ORDER BY id;`
+Executor attempt 2026-11-30T20:57Z. The `/sdd-batch-execute` worktree agent ran no query: it is not authorized to use operator credentials against live databases, `doctl` is not installed on its host, and the homelab host is tailnet-only (sops-decrypted `homelab.DB_PASSWORD`). An operator must fill each line below (environment, capture timestamp, ids or `0 rows`) before the named merge.
+
+- DO staging (dev app): not captured — executor has no operator DB access (no `doctl`, no authorization for live-DB credentials). Blocks: the integration PR to `main-dev`. Expected (O-11, feature 312): 1 row, `6c9252af-393a-49a5-8af3-e36845249078`; do not treat that as captured.
+- DO production: not captured — executor has no operator DB access (no `doctl`, no authorization for production credentials). Blocks: the `/promote` PR that carries 013.
+- homelab staging: not captured — tailnet-only host; the executor is not authorized to decrypt `homelab.DB_PASSWORD` from `secrets/staging.enc.yaml`. Blocks: the integration PR to `main-dev`. Expected (O-11): 0 rows.
+- homelab production: not captured — tailnet-only host; the executor is not authorized to decrypt `homelab.DB_PASSWORD` from `secrets/production.enc.yaml`. Blocks: the `/promote` PR that carries 013.
+
+Rollback (013's down is a no-op; this list is the only source): `UPDATE trading.broker_accounts SET is_active = TRUE, updated_at = NOW() WHERE id IN (<captured ids>)`.
+Post-deploy check (if the DO staging capture still shows `6c9252af-…`): after 013 deploys, the next xstockstrat-trading boot on dev logs no `LoadBrokerPool: account has no owner, skipping account` (AC-1, last Then).
+
+### Step 1 — docs: Pre-migration owner-less id capture (D-4 precondition gate) [done]
+- Appended the D-4 capture block above. All four environments read `not captured — <reason>` with the blocked merge named (Instruction 3); TDD: N/A (docs). The D-4 gate stays open: the integration PR to `main-dev` and the `/promote` PR stay blocked until an operator fills the lines.
+- Files modified: `docs/roadmap/features/379-fix-trading-broker-accounts/context.md`
+- Deviations: none
