@@ -3,6 +3,23 @@
 All production promotions from `main-dev` to `main` are recorded here.
 Each entry corresponds to one `main-dev → main` PR merge.
 
+## 2026-11-30
+
+### Features
+- authelia-sso: xstockstrat (prod and staging, web UI and MCP agent) can authenticate through the homelab's Authelia (OIDC) per deployment, while keeping its own password login for every user and its built-in OAuth server in `local`/`both`; `identity.users` and per-environment roles stay authoritative.
+- pipeline-job-graph: A durable Postgres-backed job graph and worker runtime inside `xstockstrat-analysis`: idempotent keyed jobs, fenced leases, classified retries, park-and-wake dependencies and a dead-letter state.
+- fix-sso-review-hardening: Five defense-in-depth fixes from the independent security review of feature 345 (PR #1637): UI middleware identity-header stripping, identity SSO RPCs refusing in `auth.mode` `local`, link transaction bound to the session's refresh-token hash, SSO cookie hygiene, agent JWKS `use` filter.
+- fix-identity-role-enum: Identity maps the proto `Role` enum as numbers, but its grpc-js codec is ts-proto with `stringEnums=true`: every role it sends encodes as `-1` (agent SSO auth answers 503) and every role it receives is dropped (`SetUserRoles` wipes roles, `CreateUser` ignores them).
+- fix-set-auth-mode-untyped-param: `manage-users.py set-auth-mode` fails on a real PostgreSQL with `IndeterminateDatatype` on `$4`, the untyped `environment` argument of `json_build_object` in its `pg_notify` payload; the break-glass `set-auth-mode local` fails the same way.
+
+### Proto Changes
+- identity/v1/identity.proto
+
+### Summary
+16 commits, 2 feature merges since last promotion.
+
+---
+
 ## 2026-11-27
 
 ### Features

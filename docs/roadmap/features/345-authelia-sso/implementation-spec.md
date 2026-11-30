@@ -1,11 +1,11 @@
 # Implementation Spec: authelia-sso
 
-**Status**: `pending`
+**Status**: `complete`
 **Created**: 2026-11-24 (regenerated after the 2026-11-24 re-spec; the 2026-11-16 52-step spec is superseded and stays in git history at `f0ed7dc`)
 **Feature**: `docs/roadmap/features/345-authelia-sso/feature.md`
 **Total Steps**: 58
 **Feature Branch**: `feature/authelia-sso`
-**Tree**: `ccr-589817f0-cyg7gy@f0ed7dc ≡ origin/ccr-589817f0-cyg7gy (⊇ origin/main-dev@0dbc26b)`. The 14 commits over `main-dev` are docs-only (`docs/roadmap/**`), so every code citation below is `main-dev@0dbc26b`.
+**Tree**: `ccr-589817f0-cyg7gy@2c1d154 ≡ origin/ccr-589817f0-cyg7gy (⊇ origin/main-dev@187e9f8)`, re-grounded 2026-11-27 (context.md). The commits over `main-dev` are docs-only (`docs/roadmap/features/345-authelia-sso/**`), so every code citation below is `main-dev@187e9f8`.
 
 ---
 
@@ -20,9 +20,9 @@ modules, then the code that composes them, then routes and pages, so each `servi
 Verification before the next starts. Every step touches at most five hand-written files.
 
 The step bodies cite the debate register (`D-n`); design.md's four approval amendments (D-134..D-137) win over its
-body text. The config seed is **`056_authelia_sso_keys`** on trunk today (`055` is the highest file; `053` is a gap
-that must never be filled, `merge-order.md` row 345 vs 314/317/321). Features 314, 317 and 321 also plan `056`: whoever merges
-first keeps it, and Step 4 takes the next free number above trunk's highest at execute time.
+body text. The config seed is **`060_authelia_sso_keys`** on trunk today (`059` is the highest file; `053` is a gap
+that must never be filled). Features 314, 317 and 321 merged with `057`–`059` (`merge-order.md` row 345 vs 314/317/321,
+resolved), and Step 4 still takes the next free number above trunk's highest at execute time.
 
 **Consumer surfaces (C-14):**
 - **UI** (`xstockstrat-ui`): the login page (Step 44), `/api/auth/sso/{start,callback}` (Step 40), the Link SSO
@@ -59,7 +59,7 @@ Guards are labelled `(guard)` in the covering step's `**Covers**` and Verificati
 | AC-20 | 58 | AC-41 | 5, 53 | AC-59 | 27, 41, 53 | AC-77 | 41, 43 |
 | AC-21 | 24 | AC-42 | 24 (guard), 53 | AC-60 | 31, 41, 53 | AC-78 | 49 |
 | AC-22 | 22, 24 | AC-43 | 24 | AC-61 | 20, 24 | | |
-| | | AC-44 | 8, 16, 24, 53 | AC-62 | 37, 53 | | |
+| | | AC-44 | 8, 16, 24, 53 | AC-62 | 37, 53 | AC-79 | 20, 24 |
 
 Retired IDs (never reused): AC-5, AC-8, AC-9, AC-18, AC-19, AC-26, AC-37, AC-39, AC-40.
 
@@ -72,9 +72,10 @@ Retired IDs (never reused): AC-5, AC-8, AC-9, AC-18, AC-19, AC-26, AC-37, AC-39,
    registration is design § 6 cutover gate 3.
 2. **`_JWKS_FRESH_S = 300`** and the asymmetric allow-list `{RS,PS,ES}{256,384,512}` with EdDSA excluded (Step 19;
    carried from the 2026-11-16 spec, which `/sdd-review impl-spec` accepted; D-2/D-13 name no values). With them,
-   D-37's **`_JWKS_STALE_MAX_S = 86400`**: while the JWKS cannot be fetched, a known `kid` keeps verifying for up to
-   24 h after the last successful fetch, so a retired or revoked key stays accepted that long (product-spec Risks,
-   design Open Risks; owner sign-off due before Step 19; stated in the cutover runbook, Step 54).
+   **`_JWKS_MAX_AGE_S = 3600`** (D-138, owner 2026-11-27; replaces D-37's `_JWKS_STALE_MAX_S = 86400`, whose pending
+   sign-off is superseded): a key is used only from a set fetched within the last 3600 s; past that the token waits
+   for a refetch, and a failed or cooled-down refetch gives 503 `jwks_unavailable`, never a verify with the old keys
+   (AC-79; product-spec Risks; stated in the cutover runbook, Step 54).
 3. **One serial SSO spec file inside a `chromium-sso` Playwright project** (`dependencies: ['chromium']`,
    `workers: 1`, Step 52). D-120 fixes the serial file; the separate project keeps the parallel `chromium` files
    from reading the mock's global mode while the serial file changes it.
@@ -90,7 +91,8 @@ Retired IDs (never reused): AC-5, AC-8, AC-9, AC-18, AC-19, AC-26, AC-37, AC-39,
    `sso_login_failed{reason}`; link destination always records `sso_link_failed{reason}` (D-72 remainder, D-113).
 7. **`prm.expected` includes `scopes_supported`** with the four `xstockstrat.*` scopes (D-10, carried by D-110).
 8. **No migration-assertion file for the config seed.** It sends no notify (D-109), and its idempotence comes from
-   `ON CONFLICT DO NOTHING` replayed by `migration-rerun`.
+   `ON CONFLICT DO NOTHING`. Since feature 318 (#1619) `migration-rerun` applies it once and replays only the
+   feature-224/225 up-files, so no CI job re-applies the seed; the static seed test (Step 5) asserts the clause.
 
 ## Step Dependencies
 
@@ -99,7 +101,7 @@ Retired IDs (never reused): AC-5, AC-8, AC-9, AC-18, AC-19, AC-26, AC-37, AC-39,
   import `identity_pb2`).
 - Steps 9 + 10 land together: Step 9 adds `this.config.getString(...)` to `authenticateUser`, and every identity
   config mock has only `getInt` (`identityServiceImpl.test.ts:58,292,357,1141,1388`,
-  `identityServiceImpl.otlp.test.ts:40`, `identityTelemetry.test.ts:13`; recon R-6), so every existing
+  `identityServiceImpl.otlp.test.ts:40`, `identityTelemetry.test.ts:13`, `revokeToken.test.ts:12`; recon R-6), so every existing
   password-login test throws until Step 10 replaces them with `fakeConfig()`.
 - Step 4 seeds the keys; their readers land in Steps 7 (identity), 17 (agent) and 30 (UI), on three consumer
   surfaces, so they cannot form one §C unit. The bridge is step-time `check-config-wiring.mjs`: a missing leg prints
@@ -122,14 +124,15 @@ Retired IDs (never reused): AC-5, AC-8, AC-9, AC-18, AC-19, AC-26, AC-37, AC-39,
 - Steps 54–57 (docs) precede Step 58. Step 54's first action runs Step 58's Verification on the pre-docs tree to
   record the RED. No `**Lands with**`: a docs-presence grep matches no §C trigger.
 - **Merge order (rollout, not steps):** feature 319 merges first or alongside (D-52; the RevokeToken
-  unverified-decode defect), `merge-order.md` row. Rebase over 324 (`manage-users.py`, `ci.yml`), 331 and 323 (agent
-  `main.py`). At merge, re-check config `056` (conditional row vs 314/317/321) and identity `007`.
+  unverified-decode defect), `merge-order.md` row; satisfied: 319 merged 2026-11-26 (#1610), and `revokeToken` now
+  verifies the signature (`identityServiceImpl.ts:284-293`). Rebase over 324 (`manage-users.py`, `ci.yml`), 331 and 323
+  (agent `main.py`). At merge, re-check config `060` (highest + 1) and identity `007`.
 
 ---
 
 ### Step 1 — proto: Add ResolveExternalIdentity, LinkExternalIdentity, GetExternalIdentityLinks and IssueSessionForUser
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `packages/proto`
 **Files**:
 - `packages/proto/identity/v1/identity.proto` — modify
@@ -172,7 +175,7 @@ cd packages/proto && buf lint && buf breaking --against "../../.git#branch=featu
 
 ### Step 2 — proto-gen: Regenerate stubs for the identity additions
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `packages/proto`
 **Files**:
 - `packages/proto/gen/ts/identity/v1/*` + `packages/proto/gen/ts/dist/identity/v1/*` — modify (generated)
@@ -207,7 +210,7 @@ cd packages/proto && buf lint && buf breaking --against "../../.git#branch=featu
 
 ### Step 3 — migration: identity 007_external_identities
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/migrations/007_external_identities.up.sql` — create
@@ -218,7 +221,7 @@ cd packages/proto && buf lint && buf breaking --against "../../.git#branch=featu
 **Codebase Evidence**:
 - `ls services/xstockstrat-identity/migrations | tail -3` → `005_drop_api_keys.up.sql`, `006_user_metadata.down.sql`, `006_user_metadata.up.sql`; next is `007` (C-07).
 - `identity.users.user_id` is the PK referenced (`001_identity_tables.up.sql:6-14`, recon).
-- `migration-rerun` replays every up-file (`.github/workflows/ci.yml:898`, "every up-file must be idempotent").
+- `migration-rerun` (`.github/workflows/ci.yml:944`) applies every migration once; since feature 318 (#1619) it replays only the feature-224/225 up-files ("Older up-files are not replayed.", `:942-943`).
 
 **TDD**: N/A (migration)
 
@@ -249,13 +252,13 @@ grep -c "CONSTRAINT external_identities_pkey\|CONSTRAINT external_identities_iss
 
 ---
 
-### Step 4 — migration: config 056_authelia_sso_keys and the regenerated stored set
+### Step 4 — migration: config 060_authelia_sso_keys and the regenerated stored set
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
-- `services/xstockstrat-config/migrations/056_authelia_sso_keys.up.sql` — create (number re-checked at execute)
-- `services/xstockstrat-config/migrations/056_authelia_sso_keys.down.sql` — create
+- `services/xstockstrat-config/migrations/060_authelia_sso_keys.up.sql` — create (number re-checked at execute)
+- `services/xstockstrat-config/migrations/060_authelia_sso_keys.down.sql` — create
 - `scripts/config-wiring-stored.json` — modify (regenerated, never hand-written)
 
 **Reviewers**: DBA — migration NNN numbering, up+down pair, run order; `xstockstrat-config` owner — key naming, environment scoping, secret encryption + redaction
@@ -263,18 +266,18 @@ grep -c "CONSTRAINT external_identities_pkey\|CONSTRAINT external_identities_iss
 **§C acknowledgement (seed before readers)**: readers land in Steps 7, 17 and 30 on three surfaces; `check-config-wiring.mjs` reports the missing legs as `PENDING` at step time and `--final` gates the integration PR.
 
 **Codebase Evidence**:
-- `ls services/xstockstrat-config/migrations | tail -6` → `052_*`, `054_*`, `055_*` (no `053`); next free above the highest is `056`. `merge-order.md` row 345 vs 314/317/321: a number below trunk's highest is never used.
+- `ls services/xstockstrat-config/migrations | tail -6` → `057_*`, `058_*`, `059_*` (`053` stays a gap); next free above the highest is `060`. A number below trunk's highest is never used (`merge-order.md` row 345 vs 314/317/321); the CI `migration-order-gate` (`ci.yml:1004-1024`, `scripts/check-migration-order.py`) refuses an added up-file not above the base branch's maximum for its service.
 - Plain seed shape: `054_marketdata_delisting_confirmation_days.up.sql:4-13` (`(namespace, key, value_type, value_data, description, default_value, consuming_service, updated_by, environment, user_id)` + `ON CONFLICT (namespace, key, environment, COALESCE(user_id, '')) DO NOTHING`).
 - Secret seed shape: `049_notify_commsgun_channel_keys.up.sql:57-67` (`is_secret` column, `'[redacted]'`, comment "Ciphertext stays NULL: a migration has no master key").
 - Down guard shape: `049_*.down.sql:5-18` (sentinel `updated_by` + seed value; secret row `is_secret AND value_encrypted IS NULL`, so `value_encrypted` is the ciphertext column) and `054_*.down.sql:4-10`.
-- `scripts/check-config-wiring.mjs` reports `STALE-STORED` when `scripts/config-wiring-stored.json` lags the migrations; the CI `config-wiring-stored` job regenerates and diffs it (`ci.yml:1323`).
+- `scripts/check-config-wiring.mjs` reports `STALE-STORED` when `scripts/config-wiring-stored.json` lags the migrations; the CI `config-wiring-stored` job regenerates and diffs it (`ci.yml:1444`).
 
 **TDD**: N/A (migration)
 
 **Covers**: —
 
 **Instructions**:
-1. **Number.** At execute, `ls services/xstockstrat-config/migrations | tail -2`; use highest + 1 (`056` today). Any other number is recorded in the Deviation Log and every `056` below reads as that number.
+1. **Number.** At execute, `ls services/xstockstrat-config/migrations | tail -2`; use highest + 1 (`060` today). Any other number is recorded in the Deviation Log and every `060` below reads as that number.
 2. **Up**: two statements, both `ON CONFLICT … DO NOTHING`, `user_id NULL`, `updated_by = 'system:config-migration-feature-authelia-sso'`, each key for `staging` and `production` (18 rows, D-109). **No notify**: every seed equals its code default.
    - Statement 1 (the `054` shape), 16 rows:
      - `identity` / `auth.mode`, `string`, value `'local'`, default `'local'`, consuming_service `xstockstrat-identity`. Description: "Login mode for this deployment: local (password; built-in MCP OAuth), both (SSO and password; Link SSO; built-in MCP OAuth) or oidc (SSO only; MCP accepts issuer tokens only). Any other value reads as local. Read globally; set with scripts/manage-users.py set-auth-mode."
@@ -288,19 +291,19 @@ grep -c "CONSTRAINT external_identities_pkey\|CONSTRAINT external_identities_iss
 
 **Verification**:
 ```bash
-ls services/xstockstrat-config/migrations/056_*.up.sql services/xstockstrat-config/migrations/056_*.down.sql
-ls services/xstockstrat-config/migrations | grep -c '^056_'   # 2: no other feature holds 056
-! grep -n "pg_notify" services/xstockstrat-config/migrations/056_authelia_sso_keys.up.sql   # no notify (D-109)
-node scripts/check-config-wiring.mjs --declared-migration services/xstockstrat-config/migrations/056_authelia_sso_keys.up.sql   # exit 0; readers not yet written print PENDING
+ls services/xstockstrat-config/migrations/060_*.up.sql services/xstockstrat-config/migrations/060_*.down.sql
+ls services/xstockstrat-config/migrations | grep -c '^060_'   # 2: no other feature holds 060
+! grep -n "pg_notify" services/xstockstrat-config/migrations/060_authelia_sso_keys.up.sql   # no notify (D-109)
+node scripts/check-config-wiring.mjs --declared-migration services/xstockstrat-config/migrations/060_authelia_sso_keys.up.sql   # exit 0; readers not yet written print PENDING
 git diff --stat scripts/config-wiring-stored.json   # regenerated, non-empty
 ! node scripts/check-config-wiring.mjs --final 2>&1 | grep STALE-STORED
 ```
 
 ---
 
-### Step 5 — test: Static seed test for 056
+### Step 5 — test: Static seed test for 060
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/src/__tests__/autheliaSsoSeedMigration.test.ts` — create
@@ -335,7 +338,7 @@ grep -n "__tests__/fixtures" src/__tests__/autheliaSsoSeedMigration.test.ts || e
 
 ### Step 6 — config: Shared vector file, CI change filters and the config-wiring receivers
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `scripts/` (shared test data, config-wiring registry) and `.github/workflows/ci.yml`
 **Files**:
 - `scripts/testdata/oidc-issuer-vectors.json` — create
@@ -347,7 +350,7 @@ grep -n "__tests__/fixtures" src/__tests__/autheliaSsoSeedMigration.test.ts || e
 **Codebase Evidence**:
 - `scripts/testdata/` holds `rpc-status-vectors.json`, the shared-vector precedent (D-66 basis, carried by D-79/D-88).
 - The approved grammar and its 66 `issuer` and 16 `app_url` rows are verbatim in `git show 7eeab3d:docs/roadmap/features/345-authelia-sso/design.md` lines 769–870 (keys `issuer_pattern`, `app_url_pattern`, `issuer`, `app_url`, `mode`; counted at spec time with `json.load`: 66/16/10). D-110 carries D-79/D-88; D-101 repurposes the `mode` rows; D-130e adds `refusals` and `prm`.
-- Receivers: `attribute()` maps `"<file>:<receiver>"` to one namespace (`check-config-wiring.mjs:547-551`); a TS getter's receiver is `receiverBefore(src, m.index)` and an index read's is `receiverBefore(…, 'values')` (`:471-472`); a Python attribute call's receiver is `ast.unparse(func.value)` (`config-wiring-py-reads.py:142-144`). Existing: `"services/xstockstrat-identity/src/grpc/identityServiceImpl.ts:this.config": "identity"` (`config-wiring.json:105`), `"services/xstockstrat-ui/src/lib/indicatorChart.ts:values": "ui"` (`:141`), forwarder `"services/xstockstrat-agent/app/config/watcher.py:read_config_value"` (`:42`).
+- Receivers: `attribute()` maps `"<file>:<receiver>"` to one namespace (`check-config-wiring.mjs:547-551`); a TS getter's receiver is `receiverBefore(src, m.index)` and an index read's is `receiverBefore(…, 'values')` (`:471-472`); a Python attribute call's receiver is `ast.unparse(func.value)` (`config-wiring-py-reads.py:142-144`). Existing: `"services/xstockstrat-identity/src/grpc/identityServiceImpl.ts:this.config": "identity"` (`config-wiring.json:94`), `"services/xstockstrat-ui/src/lib/indicatorChart.ts:values": "ui"` (`:131`), forwarder `"services/xstockstrat-agent/app/config/watcher.py:read_config_value"` (`:35`).
 - `validateState` never requires the file to exist, so receivers may land before their readers (Step 6 precedes Steps 7, 17, 30).
 - CI `changes` filters: `xstockstrat-agent` `ci.yml:59`, `xstockstrat-identity` `:62`, `xstockstrat-ui` `:64`.
 
@@ -365,7 +368,7 @@ grep -n "__tests__/fixtures" src/__tests__/autheliaSsoSeedMigration.test.ts || e
    - `"services/xstockstrat-identity/src/authMode.ts:config": "identity"`;
    - `"services/xstockstrat-agent/app/sso_mode.py:identity_config": "identity"`, `"services/xstockstrat-agent/app/sso_mode.py:agent_config": "agent"`;
    - `"services/xstockstrat-ui/src/lib/oidcConfig.ts:identity.values": "identity"`, `"…:ui.values": "ui"`, `"…:agent.values": "agent"`.
-   - No `findings` baseline entry (`docs/patterns/config-governance.md` § Baseline).
+   - No `findings` baseline entry (`docs/patterns/config-governance.md` **Baseline.** bullet, `:90`).
 3. **`ci.yml`**: append `'scripts/testdata/oidc-issuer-vectors.json'` to the `xstockstrat-agent` (`:59`), `xstockstrat-identity` (`:62`) and `xstockstrat-ui` (`:64`) filters.
 4. Hand-check the JSON once against both engines (D-88 practice): every `issuer` row through Python `re.fullmatch` and Node `new RegExp(...).test` gives its `valid`; record the output in the step's evidence.
 
@@ -382,7 +385,7 @@ grep -c "scripts/testdata/oidc-issuer-vectors.json" .github/workflows/ci.yml   #
 
 ### Step 7 — service: Identity mode reader (src/authMode.ts) and the watcher hook
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/src/authMode.ts` — create
@@ -420,7 +423,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --keys identity.auth.mode   # e
 
 ### Step 8 — test: authMode parsing, log-once, watcher re-parse and the seeded row
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/src/__tests__/authMode.test.ts` — create
@@ -456,7 +459,7 @@ grep -n "watchAuthMode(configWatcher)" src/index.ts   # (guard) AC-44/AC-71: ind
 
 ### Step 9 — service: verifyPassword, the pure sessionResponse builder and the oidc password gate
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/src/grpc/identityServiceImpl.ts` — modify
@@ -465,8 +468,8 @@ grep -n "watchAuthMode(configWatcher)" src/index.ts   # (guard) AC-44/AC-71: ind
 **Reviewers**: `xstockstrat-identity` owner — JWT expiry and rotation; Security — auth scope correctness
 
 **Codebase Evidence**:
-- `authenticateUser` `identityServiceImpl.ts:150-206`: missing fields → 3 (`:151-155`); `SELECT user_id, password_hash, roles … WHERE email = $1 AND is_active = true` (`:157-160`); none → `recordLoginFailure('unknown_or_inactive')` + 16 (`:161-164`); seed-admin guard with `log.warn` + `blocked_default_admin` + 16 (`:170-177`); `bcrypt.compare` → `bad_password` + 16 (`:179-183`); mint `:185-186`; reply literal `:189-200`.
-- `refreshToken` builds the same reply literal at `:258-269`.
+- `authenticateUser` `identityServiceImpl.ts:151-207`: missing fields → 3 (`:152-156`); `SELECT user_id, password_hash, roles … WHERE email = $1 AND is_active = true` (`:158-161`); none → `recordLoginFailure('unknown_or_inactive')` + 16 (`:162-165`); seed-admin guard with `log.warn` + `blocked_default_admin` + 16 (`:171-178`); `bcrypt.compare` → `bad_password` + 16 (`:180-184`); mint `:186-187`; reply literal `:190-201`.
+- `refreshToken` builds the same reply literal at `:259-270`.
 - `LoginFailureReason` `telemetry.ts:357-362`.
 
 **Lands with**: Step 10
@@ -477,7 +480,7 @@ grep -n "watchAuthMode(configWatcher)" src/index.ts   # (guard) AC-44/AC-71: ind
 
 **Instructions**:
 1. **`verifyPassword(selector, password)`** (D-102), a private method: `selector` is `{ email }` (exact `email = $1`) or `{ userId }`; `SELECT user_id, email, password_hash, roles, is_active FROM identity.users WHERE <column> = $1` (no `is_active` filter). Order: no row → `{ok:false, reason:'unknown'}`; `!is_active` → `'inactive'`; `isBlockedDefaultAdmin(hash, APPLICATION_ENV)` → `'blocked_default_admin'`; `bcrypt.compare` false → `'bad_password'`; else `{ok:true, user}`. It records no metric and logs nothing.
-2. **`sessionResponse({accessToken, issuedAt, expiresAt}, refreshToken, claims: {userId, email, roles})`** (D-122): a pure function returning today's reply object; every argument required. Replace both literals (`:189-200`, `:258-269`) with it.
+2. **`sessionResponse({accessToken, issuedAt, expiresAt}, refreshToken, claims: {userId, email, roles})`** (D-122): a pure function returning today's reply object; every argument required. Replace both literals (`:190-201`, `:259-270`) with it.
 3. **`authenticateUser`**: after the missing-fields check and before any query, `if (readAuthMode(this.config) === 'oidc') { recordLoginFailure('password_login_disabled'); return callback({ code: 7, message: 'password login disabled' }); }` (D-102). Then call `verifyPassword({email}, password)` and map: `unknown`/`inactive` → `unknown_or_inactive` + 16; `blocked_default_admin` → today's `log.warn` + metric + 16; `bad_password` → today's. Mint with the **request** `email` as today. Observable behaviour in `local`/`both` is unchanged (`@AC-2/3/6 @feature-043` PRESERVE there).
 4. **`telemetry.ts`**: add `'password_login_disabled'` to `LoginFailureReason`.
 
@@ -491,19 +494,20 @@ grep -c "sessionResponse(" src/grpc/identityServiceImpl.ts   # definition + 2 ca
 
 ### Step 10 — test: fakeConfig fixture, the mock sites and the oidc gate
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/src/__tests__/fixtures/fakeConfig.ts` — create
 - `services/xstockstrat-identity/src/__tests__/identityServiceImpl.test.ts` — modify
 - `services/xstockstrat-identity/src/__tests__/identityServiceImpl.otlp.test.ts` — modify
 - `services/xstockstrat-identity/src/__tests__/identityTelemetry.test.ts` — modify
+- `services/xstockstrat-identity/src/__tests__/revokeToken.test.ts` — modify
 - `services/xstockstrat-identity/src/__tests__/telemetryAllowlist.test.ts` — modify
 
 **Reviewers**: `xstockstrat-identity` owner — JWT expiry and rotation
 
 **Codebase Evidence**:
-- Config mocks with only `getInt`: `identityServiceImpl.test.ts:58,292,357,1141,1388`, `identityServiceImpl.otlp.test.ts:40`, `identityTelemetry.test.ts:13` (grep `getInt\|getString\|getBool` over `src/__tests__`). Seven consumers → one fixture (C-13, R-6).
+- Config mocks with only `getInt`: `identityServiceImpl.test.ts:58,292,357,1141,1388`, `identityServiceImpl.otlp.test.ts:40`, `identityTelemetry.test.ts:13`, `revokeToken.test.ts:12` (added by 319, #1610) (grep `getInt\|getString\|getBool` over `src/__tests__`). Eight consumers → one fixture (C-13, R-6).
 - Node fixture home exists: `src/__tests__/fixtures/` (`collectingReader.ts`, `otlpReceiver.ts`).
 - `telemetryAllowlist.test.ts` drives the closed label sets.
 
@@ -515,7 +519,7 @@ grep -c "sessionResponse(" src/grpc/identityServiceImpl.ts   # definition + 2 ca
 
 **Instructions**:
 1. `fixtures/fakeConfig.ts`: `export function fakeConfig(overrides: { ints?: Record<string, number>; strings?: Record<string, string> } = {})` returning `{ getInt(k, d), getString(k, d) }` (absent key → default). Header comment: a call-builder fixture, not domain data, so no inventory row (`docs/patterns/test-data-inventory.md`).
-2. Replace all seven mock sites with `fakeConfig(...)` (the `:292` site keeps `jwt.access_ttl_seconds = 1800`).
+2. Replace all eight mock sites with `fakeConfig(...)` (the `:292` site keeps `jwt.access_ttl_seconds = 1800`).
 3. Cases in `identityServiceImpl.test.ts`:
    - **@AC-16:** `strings: {'auth.mode': 'oidc'}` → code 7 "password login disabled", **zero** `pool.query` calls, `password_login_disabled` counted;
    - **@AC-17:** `'both'` → today's token pair;
@@ -535,7 +539,7 @@ grep -n "fixtures/fakeConfig" src/__tests__/identityServiceImpl.test.ts src/__te
 
 ### Step 11 — service: The four SAN-gated external-identity RPCs
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/src/grpc/adminDirectory.ts` — modify
@@ -547,9 +551,9 @@ grep -n "fixtures/fakeConfig" src/__tests__/identityServiceImpl.test.ts src/__te
 
 **Codebase Evidence**:
 - `adminDirectory.ts`: header "No relative imports (loads under strip-types). Header-blind by design" (`:1-2`); `AdminDirectoryCall` (`:8-10`); module-private `peerDnsSans` (`:12-19`) and `hasAdminDirectoryPeer` (`:21-25`); denial before `pool.query` (`:37-40`).
-- Delegation precedent `identityServiceImpl.ts:988` `async listAdminUserIds(call, callback)`.
-- `mintAccessToken` (`:304-324`), `issueRefreshToken(userId, clientId?, db)` (`:330-343`), `stringsToRoles` (`:40-43`), `mapDbError` (`:116-120`), `auditSafe` (`:777-788`).
-- `AUDIT_EVENT_TYPES` `telemetry.ts:381-388` with the doc comment "The audited user.* event types" (`:380`); `recordAuditFailure` `:426-429`; `BoundCounter` used for `identity.login.failures` (`:390`).
+- Delegation precedent `identityServiceImpl.ts:997` `async listAdminUserIds(call, callback)`.
+- `mintAccessToken` (`:304-324`), `issueRefreshToken(userId, clientId?, db)` (`:330-343`), `stringsToRoles` (`:40-43`), `mapDbError` (`:116-120`), `auditSafe` (`:782-791`).
+- `AUDIT_EVENT_TYPES` `telemetry.ts:381-388` with the doc comment "The audited user.* event types" (`:380`); `recordAuditFailure` `:434-437`; `BoundCounter` used for `identity.login.failures` (`:390`).
 - Server wiring binds methods by camelCase name (`src/index.ts:43-46`).
 
 **TDD**: red-green required (paired test: Step 12)
@@ -580,7 +584,7 @@ grep -n "hasPeerSan" src/grpc/adminDirectory.ts src/grpc/identityServiceImpl.ts
 
 ### Step 12 — test: SAN gates, resolve, link, sessions, refusal contract and the audit seam
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/src/__tests__/externalIdentity.test.ts` — create
@@ -594,7 +598,7 @@ grep -n "hasPeerSan" src/grpc/adminDirectory.ts src/grpc/identityServiceImpl.ts
 **Codebase Evidence**:
 - `callWith(san?, md, noAuthContext)` and `fakePool` (records `queries`) at `adminDirectory.test.ts:13-30`; second consumer → `fixtures/sanCall.ts` (C-13, D-135).
 - Real ledger-audit harness: `identityTelemetry.test.ts:76-92` (patch `LedgerServiceClient.prototype.appendEvent` to fail, `mtls.clientCredentials` insecure, `createLedgerAudit('localhost:1')`, then `counterValue(reader, 'identity.audit.failures', 'event_type', …)`); ERROR `ledger audit append failed (best-effort)` at `src/grpc/ledgerAudit.ts:68` (D-128).
-- `rotateRefreshToken` refuses inactive users at `identityServiceImpl.ts:364` (`AND u.is_active = true`); `deactivate flips is_active=false AND revokes refresh tokens` test at `identityServiceImpl.test.ts:1304`.
+- `rotateRefreshToken` refuses inactive users at `identityServiceImpl.ts:373` (`AND u.is_active = true`); `deactivate flips is_active=false AND revokes refresh tokens` test at `identityServiceImpl.test.ts:1304`.
 - Per-deployment databases: `.do/app.yaml` DATABASE_URL `…/production` and `.do/app.dev.yaml` `…/staging` (line 88 in each).
 
 **TDD**: red-green required
@@ -618,7 +622,7 @@ grep -n "hasPeerSan" src/grpc/adminDirectory.ts src/grpc/identityServiceImpl.ts
 ```bash
 cd services/xstockstrat-identity && pnpm run lint && pnpm run test:coverage && pnpm exec c8 check-coverage --lines 40
 grep -n "fixtures/sanCall\|fixtures/fakeConfig" src/__tests__/externalIdentity.test.ts src/__tests__/adminDirectory.test.ts
-# (guard) AC-25: the "exactly one row" property is the Postgres PK, applied for real by CI migration-rerun (ci.yml:898)
+# (guard) AC-25: the "exactly one row" property is the Postgres PK, applied for real by CI migration-rerun (ci.yml:944)
 grep -n "CONSTRAINT external_identities_pkey PRIMARY KEY (issuer, subject)" migrations/007_external_identities.up.sql
 # (guard) AC-33: deactivation ends a web session at the next refresh (PRESERVE)
 grep -n "AND u.is_active = true" src/grpc/identityServiceImpl.ts && grep -n "deactivate flips is_active=false AND revokes refresh tokens" src/__tests__/identityServiceImpl.test.ts && grep -n "@AC-6: expired access + failed refresh" ../xstockstrat-ui/src/middleware.test.ts
@@ -630,7 +634,7 @@ grep -n "25061/production" ../../.do/app.yaml | head -1 && grep -n "25061/stagin
 
 ### Step 13 — service: GetSecret grant for ui/oidc.client_secret
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/src/grpc/authz.ts` — modify
@@ -638,8 +642,8 @@ grep -n "25061/production" ../../.do/app.yaml | head -1 && grep -n "25061/stagin
 **Reviewers**: `xstockstrat-config` owner — secret encryption + redaction; Security — secrets decryptable only via `GetSecret` gated by the `x-internal-caller` allow-list
 
 **Codebase Evidence**:
-- `SECRET_CALLER_ALLOWLIST` at `authz.ts:136-155`; the last grant is `notify` with `peerSan: 'xstockstrat-notify'` (`:150-153`).
-- `hasSecretCallerAuthority` requires `HEADER_INTERNAL_CALLER` (`:74`), the callerID, the key and, for a grant with `peerSan`, that exact DNS SAN (`:175-184`).
+- `SECRET_CALLER_ALLOWLIST` at `authz.ts:143-162`; the last grant is `notify` with `peerSan: 'xstockstrat-notify'` (`:157-160`).
+- `hasSecretCallerAuthority` requires `HEADER_INTERNAL_CALLER` (`:74`), the callerID, the key and, for a grant with `peerSan`, that exact DNS SAN (`:182-202`; `peerDnsSans` `:175-180`).
 
 **TDD**: red-green required (paired test: Step 14)
 
@@ -657,7 +661,7 @@ cd services/xstockstrat-config && pnpm run lint && grep -n "callerID: 'ui'" src/
 
 ### Step 14 — test: The ui secret grant is header- and SAN-bound
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/src/__tests__/secretCallerAuthz.test.ts` — modify
@@ -686,7 +690,7 @@ cd services/xstockstrat-config && pnpm run lint && pnpm run test:coverage && pnp
 
 ### Step 15 — service: manage-users.py set-auth-mode and unlink-sso
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `scripts/manage-users.py`
 **Files**:
 - `scripts/manage-users.py` — modify
@@ -722,7 +726,7 @@ cd scripts && uv run --no-sync ruff check . && uv run --no-sync ruff format --ch
 
 ### Step 16 — test: set-auth-mode and unlink-sso
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `scripts/manage-users.py`
 **Files**:
 - `scripts/tests/test_manage_users.py` — modify
@@ -731,7 +735,7 @@ cd scripts && uv run --no-sync ruff check . && uv run --no-sync ruff format --ch
 
 **Codebase Evidence**:
 - `_mock_conn(execute_returns)` at `test_manage_users.py:47`; `TestUpdateRolesCmd` `:297`; `TestSqlParameterization` `:446`.
-- CI `scripts-python` runs ruff and `uv run --no-sync pytest` in `scripts/` with no `--cov` (`ci.yml:861-894`).
+- CI `scripts-python` runs ruff and `uv run --no-sync pytest` in `scripts/` with no `--cov` (`ci.yml:907-940`).
 
 **TDD**: red-green required
 
@@ -750,14 +754,14 @@ cd scripts && uv run --no-sync ruff check . && uv run --no-sync ruff format --ch
 **Verification**:
 ```bash
 cd scripts && uv run --no-sync ruff check . && uv run --no-sync ruff format --check . && uv run --no-sync pytest tests/test_manage_users.py -q
-# Coverage: no threshold for scripts/ (the scripts-python job runs pytest without --cov, ci.yml:861-894)
+# Coverage: no threshold for scripts/ (the scripts-python job runs pytest without --cov, ci.yml:907-940)
 ```
 
 ---
 
 ### Step 17 — service: Agent mode foundation (PyJWT, sso_mode.py, the identity watcher)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/pyproject.toml` — modify
@@ -769,8 +773,8 @@ cd scripts && uv run --no-sync ruff check . && uv run --no-sync ruff format --ch
 
 **Codebase Evidence**:
 - `pyproject.toml:5-19` has no JWT library; `uv.lock:932` `name = "pyjwt"` 2.15.0, transitive via `mcp` (`:607` `{ name = "pyjwt", extra = ["crypto"] }`).
-- `watcher.py:16` `WATCHED_NAMESPACES = ("agent", "indicators")`; `read_value(namespace, key)` `:68-77` returns `None` for an absent key or unwatched namespace; docstring `:1-4`; `start_watchers` waits for every namespace's snapshot (`:92-97`).
-- Today's readers import `from app.config.watcher import read_value as read_config_value` (`oauth_server.py:28`, `tools.py:79`); the forwarder is registered as `watcher.py:read_config_value` (`config-wiring.json:42`), so an attribute call must use that name.
+- `watcher.py:16` `WATCHED_NAMESPACES = ("agent", "indicators")`; `read_value(namespace, key)` `:73-82` returns `None` for an absent key or unwatched namespace; docstring `:1-4`; `start_watchers` waits for every namespace's snapshot (`:97-102`).
+- Today's readers import `from app.config.watcher import read_value as read_config_value` (`oauth_server.py:29`, `tools.py:80`); the forwarder is registered as `watcher.py:read_config_value` (`config-wiring.json:35`), so an attribute call must use that name.
 
 **TDD**: red-green required (paired test: Step 18)
 
@@ -799,7 +803,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --keys identity.auth.mode,agent
 
 ### Step 18 — test: Agent vectors and mode resolution
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/tests/test_oidc_vectors.py` — create
@@ -836,7 +840,7 @@ grep -n "install_watcher" tests/test_sso_mode.py
 
 ### Step 19 — service: Async JWKS and discovery cache (app/jwks.py)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/app/jwks.py` — create
@@ -852,10 +856,10 @@ grep -n "install_watcher" tests/test_sso_mode.py
 **Covers**: —
 
 **Instructions**:
-1. Fixed invariants, each with the two-line F-07 constraint comment (D-13, D-37): `_JWKS_FRESH_S = 300` (spec-level choice 2), `_JWKS_COOLDOWN_S = 30`, `_JWKS_FETCH_TIMEOUT_S = 5`, `_JWKS_STALE_MAX_S = 86400`, `_JWKS_MAX_BYTES = 65536`, `_DISCOVERY_FRESH_S = 600`, `_ASYMMETRIC_ALGS = frozenset({"RS256","RS384","RS512","PS256","PS384","PS512","ES256","ES384","ES512"})`.
+1. Fixed invariants, each with the two-line F-07 constraint comment (D-13, D-37, D-138): `_JWKS_FRESH_S = 300` (spec-level choice 2), `_JWKS_COOLDOWN_S = 30`, `_JWKS_FETCH_TIMEOUT_S = 5`, `_JWKS_MAX_AGE_S = 3600`, `_JWKS_MAX_BYTES = 65536`, `_DISCOVERY_FRESH_S = 600`, `_ASYMMETRIC_ALGS = frozenset({"RS256","RS384","RS512","PS256","PS384","PS512","ES256","ES384","ES512"})`.
 2. `async def discovery(issuer) -> dict`, cached for `_DISCOVERY_FRESH_S` (D-18, D-27, D-35, D-89): `GET {issuer}/.well-known/openid-configuration` with `httpx.AsyncClient(follow_redirects=False, timeout=_JWKS_FETCH_TIMEOUT_S, headers={'Accept-Encoding':'identity'})`; reject a `Content-Length` above `_JWKS_MAX_BYTES` and cap the streamed body; require `doc['issuer'] == issuer` byte-exact and a same-origin `jwks_uri` on every refetch.
 3. `_IssuerKeys` per issuer (D-31): `keys_by_kid`, `fetched_at`, `last_attempt_at`, `last_fetch_ok`, `task`; a fetch starts only when `task is None` and the cooldown passed (or never attempted); the task owns `asyncio.timeout(_JWKS_FETCH_TIMEOUT_S)`, is the only writer, and its done-callback calls `t.exception()`. Ingest (D-35): skip a JWK with one WARN when `alg` is absent or outside `_ASYMMETRIC_ALGS`, or `PyJWK(jwk)` raises; fail only when zero usable keys remain.
-4. `async def key_for(issuer, kid) -> tuple[PyJWK, str] | Literal['unknown_kid','unavailable']` per D-31: fresh → key; stale ≤ STALE_MAX → key + gated non-awaited refresh; older → unknown; unknown → `await asyncio.shield(task)` (found → key; ok but absent → `'unknown_kid'`; failed → `'unavailable'`); inside the cooldown with no task → `last_fetch_ok` and ≤ STALE_MAX ? `'unknown_kid'` : `'unavailable'`. The caller's deadline bounds the `shield` (D-18).
+4. `async def key_for(issuer, kid) -> tuple[PyJWK, str] | Literal['unknown_kid','unavailable']` per D-31 as amended by D-138, with `age = now - fetched_at`: known `kid` and age ≤ `_JWKS_FRESH_S` → key; known `kid` and age ≤ `_JWKS_MAX_AGE_S` → key + gated non-awaited refresh; age > `_JWKS_MAX_AGE_S` or never fetched → no cached key is returned, known `kid` or not: join or start (cooldown permitting) the task and `await asyncio.shield(task)` (ok and found → the new key; ok but absent → `'unknown_kid'`; failed → `'unavailable'`), and inside the cooldown with no task → `'unavailable'`; unknown `kid` on a set ≤ `_JWKS_MAX_AGE_S` → `await asyncio.shield(task)` as above, and inside the cooldown with no task → `last_fetch_ok` ? `'unknown_kid'` : `'unavailable'`. The caller's deadline bounds the `shield` (D-18).
 5. `_reset_for_tests()`.
 
 **Verification**:
@@ -867,7 +871,7 @@ cd services/xstockstrat-agent && uv run ruff check . && uv run ruff format --che
 
 ### Step 20 — test: JWKS state machine
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/tests/test_jwks.py` — create
@@ -880,11 +884,11 @@ cd services/xstockstrat-agent && uv run ruff check . && uv run ruff format --che
 
 **TDD**: red-green required
 
-**Covers**: AC-61
+**Covers**: AC-61, AC-79
 
 **Instructions**:
 1. `conftest.py` `sso_keys` fixture (C-13; consumers: this file and Step 24's three files): an RSA key pair (`cryptography`), its JWKS (`kid`, `alg=RS256`), and `mint(**claims)` signing RS256 with `kid` and `typ=at+jwt`.
-2. `test_jwks.py` (respx-mocked discovery and JWKS): fresh hit; stale serve + background refresh; beyond STALE_MAX → unknown; **@AC-61** unknown `kid` + JWKS 500 → `'unavailable'`; fetch ok but `kid` absent → `'unknown_kid'`; cooldown keeps the call count at 1 within 30 s; concurrent unknown-`kid` callers share one fetch; discovery issuer with a trailing slash → reject (D-89); cross-origin `jwks_uri` → reject; no redirect followed; oversized `Content-Length` → reject; an unusable or `EdDSA`/`none`/alg-less JWK skipped with a WARN, and a JWKS of only such keys → `'unavailable'`; a failed task with no awaiter leaves no "exception was never retrieved" (`loop.set_exception_handler` + `gc.collect()`).
+2. `test_jwks.py` (respx-mocked discovery and JWKS, fake clock): fresh hit; between `_JWKS_FRESH_S` and `_JWKS_MAX_AGE_S` serve + background refresh; **@AC-79** known `kid` on a set 3601 s past its last successful fetch + JWKS 500 → `'unavailable'` (the cached key is not returned), the same inside the cooldown with no task → `'unavailable'` with no new fetch, and a successful refetch → the new key; **@AC-61** unknown `kid` + JWKS 500 → `'unavailable'`; fetch ok but `kid` absent → `'unknown_kid'`; cooldown keeps the call count at 1 within 30 s; concurrent unknown-`kid` callers share one fetch; discovery issuer with a trailing slash → reject (D-89); cross-origin `jwks_uri` → reject; no redirect followed; oversized `Content-Length` → reject; an unusable or `EdDSA`/`none`/alg-less JWK skipped with a WARN, and a JWKS of only such keys → `'unavailable'`; a failed task with no awaiter leaves no "exception was never retrieved" (`loop.set_exception_handler` + `gc.collect()`).
 3. No key generated inline in `test_jwks.py` (C-13).
 
 **Verification**:
@@ -897,7 +901,7 @@ uv run pytest --cov=app --cov-fail-under=40 -q && uv run ruff check . && uv run 
 
 ### Step 21 — service: Effective scope, the resolve client helper and the new rejection reasons
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/app/scopes.py` — modify
@@ -908,9 +912,9 @@ uv run pytest --cov=app --cov-fail-under=40 -q && uv run ruff check . && uv run 
 **Reviewers**: `xstockstrat-agent` owner — MCP tool contract stability, admin `x-access-scope` forwarded only by management tools; Security — auth scope correctness
 
 **Codebase Evidence**:
-- Scope sites: `tools.py:148` `return roles_to_access_scope(claims.get("roles"))` in `_caller_access_scope` (`:139`), and `tools.py:218` in `CallerPropagationMiddleware` (`:195`); import at `tools.py:80` (recon R-7).
+- Scope sites: `tools.py:149` `return roles_to_access_scope(claims.get("roles"))` in `_caller_access_scope` (`:140`), and `tools.py:219` in `CallerPropagationMiddleware` (`:196`); import at `tools.py:81` (recon R-7).
 - `scopes.py:39` `roles_to_access_scope`.
-- `client.py:45` `_RPC_TIMEOUT_S = 10.0`; `validate_token` at `:1595` opens `mtls.secure_channel(IDENTITY_ENDPOINT, "xstockstrat-identity")`; `_metadata(*extra)` at `:81`.
+- `client.py:45` `_RPC_TIMEOUT_S = 10.0`; `validate_token` at `:1596` opens `mtls.secure_channel(IDENTITY_ENDPOINT, "xstockstrat-identity")`; `_metadata(*extra)` at `:81`.
 - `tool_metrics.py:36-39` `record_auth_rejected` docstring set.
 
 **TDD**: red-green required (paired test: Step 22)
@@ -933,7 +937,7 @@ grep -n "def resolve_external_identity" -A25 app/client.py | grep -E "x-trace-id
 
 ### Step 22 — test: Scope narrowing at both sites, the resolve helper and the telemetry allow-list
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/tests/test_sso_scope.py` — create
@@ -964,7 +968,7 @@ cd services/xstockstrat-agent && uv run pytest --cov=app --cov-fail-under=40 -q 
 
 ### Step 23 — service: oidc token validator, role cache, the status map and mode-gated routes
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/app/sso_auth.py` — create
@@ -974,9 +978,9 @@ cd services/xstockstrat-agent && uv run pytest --cov=app --cov-fail-under=40 -q 
 **Reviewers**: `xstockstrat-agent` owner — OAuth 2.1 edge-auth correctness and statelessness (`instance_count > 1` safe), MCP tool contract stability; Security — JWT claims minimal, auth scope correctness
 
 **Codebase Evidence**:
-- `main.py`: `_authorized` `:140-163` (bearer `:147-152`, `validate_bearer_claims` `:154`, stamp `:159-162`); `_send_unauthorized` `:165-176`; `_send_identity_unavailable` `:178-182` (503 text/plain, no WWW-Authenticate); `handle_mcp` `:195-221` (verdict order `:213-219`); routes `:236-251` with `Mount("/", handle_mcp)` last (an unrouted `/oauth/*` falls to `handle_mcp` → 401, recon R-5).
+- `main.py`: `_authorized` `:142-165` (bearer `:149-154`, `validate_bearer_claims` `:156`, stamp `:161-164`); `_send_unauthorized` `:167-178`; `_send_identity_unavailable` `:180-184` (503 text/plain, no WWW-Authenticate); `handle_mcp` `:197-223` (verdict order `:215-221`); routes `:238-253` with `Mount("/", handle_mcp)` last (an unrouted `/oauth/*` falls to `handle_mcp` → 401, recon R-5).
 - `oauth_metadata.py:16` `AGENT_PUBLIC_URL` read at import (AGENT-8); `protected_resource_metadata` `:19-26`; `authorization_server_metadata` `:29-41`.
-- `_new_trace_id()` `tools.py:178`; `IDENTITY_UNAVAILABLE` sentinel in `app/auth.py` is not reused (FR-8).
+- `_new_trace_id()` `tools.py:179`; `IDENTITY_UNAVAILABLE` sentinel in `app/auth.py` is not reused (FR-8).
 
 **TDD**: red-green required (paired test: Step 24)
 
@@ -1006,7 +1010,7 @@ cd services/xstockstrat-agent && uv run ruff check . && uv run ruff format --che
 
 ### Step 24 — test: Agent oidc auth end to end (status map, deadline, routes, metadata)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/tests/test_sso_auth.py` — create
@@ -1023,11 +1027,11 @@ cd services/xstockstrat-agent && uv run ruff check . && uv run ruff format --che
 
 **TDD**: red-green required
 
-**Covers**: AC-10, AC-11 (agent), AC-14, AC-15, AC-21, AC-22, AC-23, AC-30, AC-32, AC-42 (guard), AC-43, AC-44 (agent leg), AC-49 (agent PRM), AC-55, AC-61, AC-71 (agent leg)
+**Covers**: AC-10, AC-11 (agent), AC-14, AC-15, AC-21, AC-22, AC-23, AC-30, AC-32, AC-42 (guard), AC-43, AC-44 (agent leg), AC-49 (agent PRM), AC-55, AC-61, AC-71 (agent leg), AC-79
 
 **Instructions**:
 1. `conftest.py`: `oidc_mode(monkeypatch)` fixture (three consumers) installing `identity` `auth.mode="oidc"` and `agent` `oidc.issuer` watchers and respx-mocking discovery + JWKS from `sso_keys`; reset `sso_auth`/`jwks` state per test.
-2. `test_sso_auth.py` (`client.resolve_external_identity` mocked): **@AC-10** foreign `aud` → 401 + `wrong_audience`; **@AC-23** one case per row (foreign `iss`, expired, foreign signature, identity HS256) → 401, rows 1 and 4 without awaiting JWKS; D-84 garbage rows; `EdDSA`/`none` header → 401; empty/int `sub`, missing claims, wrong `typ` → 401; `aud` `"X"` and `["X"]` pass; **@AC-21** Resolve 9 `account inactive` → FORBIDDEN body `account inactive`; **@AC-30** `not linked` → body `not linked`; an unknown detail → INTERNAL; `RESOLVE_REFUSALS` equals the vector `refusals.resolve`; **@AC-14** fake monotonic clock: +55 s cached scope, +61 s re-resolves new roles; **@AC-15** expired entry + `UNAVAILABLE` → UNAVAILABLE and no backend RPC; inactive results not cached; **@AC-61** unknown `kid` + JWKS down → UNAVAILABLE + `jwks_unavailable`; caplog never contains the token or a sentinel email.
+2. `test_sso_auth.py` (`client.resolve_external_identity` mocked): **@AC-10** foreign `aud` → 401 + `wrong_audience`; **@AC-23** one case per row (foreign `iss`, expired, foreign signature, identity HS256) → 401, rows 1 and 4 without awaiting JWKS; D-84 garbage rows; `EdDSA`/`none` header → 401; empty/int `sub`, missing claims, wrong `typ` → 401; `aud` `"X"` and `["X"]` pass; **@AC-21** Resolve 9 `account inactive` → FORBIDDEN body `account inactive`; **@AC-30** `not linked` → body `not linked`; an unknown detail → INTERNAL; `RESOLVE_REFUSALS` equals the vector `refusals.resolve`; **@AC-14** fake monotonic clock: +55 s cached scope, +61 s re-resolves new roles; **@AC-15** expired entry + `UNAVAILABLE` → UNAVAILABLE and no backend RPC; inactive results not cached; **@AC-61** unknown `kid` + JWKS down → UNAVAILABLE + `jwks_unavailable`; **@AC-79** a token on a known `kid` whose key set is past `_JWKS_MAX_AGE_S` (advance `jwks`'s clock 3601 s) with the JWKS down → UNAVAILABLE + `jwks_unavailable`, not OK; caplog never contains the token or a sentinel email.
 3. `test_sso_auth_deadline.py`: clone `test_auth_deadline.py:51-99` for `oidc` — a stalled Resolve → 503 without WWW-Authenticate within 10.5 s, same `x-trace-id`; a precheck reject consumes no budget.
 4. `test_sso_routes.py` (`TestClient(build_http_app())`): **@AC-22** a valid token runs `list_strategies` with backend `x-user-id` = the resolved id (never `sub`) and `x-access-scope` 3; **@AC-21/@AC-30** 403 text/plain bodies and no backend stub called; **@AC-11/@AC-49** PRM deep-equals `prm.expected` from the vector file (with `AGENT_PUBLIC_URL` patched to `prm.agent_public_url`); **@AC-43** `/oauth/register` → 404, AS metadata → 404, an identity HS256 token → 401; **@AC-55** invalid `agent/oidc.issuer` → any bearer 503 without WWW-Authenticate, PRM 503 `no-store`; **@AC-32** `both` → `validate_bearer_claims` path, identity token accepted, an issuer RS256 token for a linked subject → 401; **@AC-44/@AC-71** changing the installed `identity` snapshot from `oidc` to `local` between two requests switches the next request back to `validate_bearer_claims` (the 60 s delivery is the config watch, a labelled guard).
 5. **(guard) AC-42**: `tests/test_oauth.py` stays green unchanged in `local`.
@@ -1043,7 +1047,7 @@ uv run pytest tests/test_oauth.py -q   # (guard) AC-42: local MCP keeps the buil
 
 ### Step 25 — service: UI typecheck script and CI step
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/package.json` — modify
@@ -1055,7 +1059,7 @@ uv run pytest tests/test_oauth.py -q   # (guard) AC-42: local MCP keeps the buil
 **Codebase Evidence**:
 - `package.json` scripts (`:6-19`) have no `typecheck`.
 - `tsconfig.json:21` `"include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"]`, `:22` `"exclude": ["node_modules"]`.
-- `node-test` job: matrix entry `xstockstrat-ui` and the `test with coverage` step at `ci.yml:794`.
+- `node-test` job: matrix entry `xstockstrat-ui` and the `test with coverage` step at `ci.yml:818`.
 - Ledger `insights.md:2948`: a bare `tsc --noEmit` can false-RED on `.next/types`; `exclude` removes the trap.
 
 **TDD**: N/A (tooling gate; its RED proof is the D-83 `@ts-expect-error` removal in Step 37)
@@ -1078,7 +1082,7 @@ grep -n "typecheck (xstockstrat-ui)" ../../.github/workflows/ci.yml
 
 ### Step 26 — service: UI leaf modules (issuer grammar, Origin check, deadlines, log-once, compose APP_URL)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/oidcIssuer.ts` — create
@@ -1092,7 +1096,7 @@ grep -n "typecheck (xstockstrat-ui)" ../../.github/workflows/ci.yml
 **Codebase Evidence**:
 - `deadlines.ts:1` "Leaf module (no imports)", `REFRESH_TIMEOUT_MS = 10_000` at `:3`.
 - `serverLog.ts:37` `export const serverLog = { … }`.
-- `APP_URL` is set on every deploy target: `.do/app.yaml:658-659`, `.do/app.dev.yaml:655-656`, `deploy/homelab/compose.yml:285`; **absent** from `docker-compose.yml` (UI block: `AGENT_PUBLIC_URL` at `:522`, `ports` at `:526-527`) and from Playwright (D-67).
+- `APP_URL` is set on every deploy target: `.do/app.yaml:658-659`, `.do/app.dev.yaml:655-656`, `deploy/homelab/compose.yml:307`; **absent** from `docker-compose.yml` (UI block: `AGENT_PUBLIC_URL` at `:522`, `ports` at `:526-527`) and from Playwright (D-67).
 - The grammar literals and the TS round-trip are in `git show 7eeab3d:…/design.md` § (C) 1 (lines 702–766), carried by D-110 (D-79, D-88).
 
 **TDD**: red-green required (paired test: Step 27)
@@ -1117,7 +1121,7 @@ grep -n "APP_URL: http://localhost:3000" ../../docker-compose.yml && docker comp
 
 ### Step 27 — test: UI leaf-module unit tests
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/oidcIssuer.test.ts` — create
@@ -1128,8 +1132,8 @@ grep -n "APP_URL: http://localhost:3000" ../../docker-compose.yml && docker comp
 **Reviewers**: `xstockstrat-ui` owner — Connect-RPC call safety
 
 **Codebase Evidence**:
-- `vitest.config.ts:19-20` node environment, `include: ['src/**/*.test.ts']`; coverage over `src/lib/**` with thresholds 40 (`:25`, `:29-33`); `import.meta.url` path idiom at `:16`.
-- `serverLog.test.ts` exists (50 lines, last changed `d711817`): its "no provider" test must run first, since the OTel logger
+- `vitest.config.ts:19` node environment, `include: ['src/**/*.test.ts']` (`:24`); coverage over `src/lib/**` with thresholds 40 (`:29`, `:33-37`); `import.meta.url` path idiom at `:16`.
+- `serverLog.test.ts` exists (50 lines, last changed `d758013`): its "no provider" test must run first, since the OTel logger
   provider can be set only once.
 
 **TDD**: red-green required
@@ -1146,14 +1150,14 @@ grep -n "APP_URL: http://localhost:3000" ../../docker-compose.yml && docker comp
 
 **Verification**:
 ```bash
-cd services/xstockstrat-ui && pnpm run typecheck && pnpm run lint && pnpm run test:coverage   # vitest thresholds 40% over src/lib/** (vitest.config.ts:29-33)
+cd services/xstockstrat-ui && pnpm run typecheck && pnpm run lint && pnpm run test:coverage   # vitest thresholds 40% over src/lib/** (vitest.config.ts:33-37)
 ```
 
 ---
 
 ### Step 28 — service: safeRedirect extraction and the refusal mirror
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/safeRedirect.ts` — create
@@ -1184,7 +1188,7 @@ grep -n "safeRedirect" src/app/auth/login/page.tsx src/lib/safeRedirect.ts
 
 ### Step 29 — test: safeRedirect and the refusal-mirror contract
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/safeRedirect.test.ts` — create
@@ -1193,7 +1197,7 @@ grep -n "safeRedirect" src/app/auth/login/page.tsx src/lib/safeRedirect.ts
 **Reviewers**: `xstockstrat-ui` owner — Connect-RPC call safety
 
 **Codebase Evidence**:
-- `vitest.config.ts:19-33` (node env, `src/lib/**` coverage, 40%).
+- `vitest.config.ts:19-37` (node env, `src/lib/**` coverage, 40%).
 
 **TDD**: red-green required
 
@@ -1213,7 +1217,7 @@ cd services/xstockstrat-ui && pnpm run typecheck && pnpm run lint && pnpm run te
 
 ### Step 30 — service: Server-side config loaders (oidcConfig.ts)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/oidcConfig.ts` — create
@@ -1250,7 +1254,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --declared-from docs/roadmap/fe
 
 ### Step 31 — test: Loader modes, validity, environment and the secret header
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/oidcConfig.test.ts` — create
@@ -1258,7 +1262,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --declared-from docs/roadmap/fe
 **Reviewers**: `xstockstrat-ui` owner — environment (`production`/`staging`) scope correctness
 
 **Codebase Evidence**:
-- `vi.mock('@/lib/connectClients')` pattern in `src/lib/__tests__/insightsBff.test.ts`.
+- `vi.mock('@/lib/connectClients')` pattern in `src/lib/insightsBff.test.ts:11`.
 
 **TDD**: red-green required
 
@@ -1284,7 +1288,7 @@ cd services/xstockstrat-ui && pnpm run typecheck && pnpm run lint && pnpm run te
 
 ### Step 32 — service: openid-client wiring, the Configuration cache and the logout URL builders
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/package.json` — modify
@@ -1297,7 +1301,7 @@ cd services/xstockstrat-ui && pnpm run typecheck && pnpm run lint && pnpm run te
 **Codebase Evidence**:
 - `package.json` has `"jose": "^5.0.0"` (`:46`) and no OIDC client (recon).
 - openid-client 6.8.9 API (`discovery`, `ClientSecretBasic`, `enableNonRepudiationChecks`, `allowInsecureRequests`, `randomState`/`randomNonce`/`randomPKCECodeVerifier`/`calculatePKCECodeChallenge`, `buildAuthorizationUrl`, `authorizationCodeGrant`, `buildEndSessionUrl`) verified by the orchestrator (D-29, D-34, D-89); `tokens.claims()` returns the validated ID-token claims and `auth_time` is optional without `maxAge` (D-127).
-- Leaf Dockerfiles use the root lockfile (insights.md:2948-2955); `next.config.js` `output: 'standalone'`.
+- Leaf Dockerfiles use the root lockfile (insights.md:2946-2954); `next.config.js` `output: 'standalone'`.
 
 **TDD**: red-green required (paired test: Step 33)
 
@@ -1308,7 +1312,7 @@ cd services/xstockstrat-ui && pnpm run typecheck && pnpm run lint && pnpm run te
 2. **`oidcClient.ts`** (D-34, D-65, D-70, D-87, D-89):
    - `OIDC_SCOPE = 'openid email profile'` (spec-level choice 1; the web client's registration per homelab-edge SSO spec § 4.6 as amended 2026-11-24).
    - `getOidcConfiguration(issuer, clientId, secret)`: one slot keyed `${issuer}\n${clientId}\n${sha256(secret)}`, TTL `OIDC_DISCOVERY_FRESH_S`; `discovery(new URL(issuer), clientId, { id_token_signed_response_alg: OIDC_ID_TOKEN_ALG }, ClientSecretBasic(secret), { timeout: OIDC_TIMEOUT_S, execute: [enableNonRepudiationChecks, ...(issuer.startsWith('http://') ? [allowInsecureRequests] : [])] })` with the imported function references, then `.then(cfg => assertDiscoveredMetadata(cfg, issuer))` (byte-exact `serverMetadata().issuer`, then a same-origin `jwks_uri`); a rejection clears the slot only if it still holds that promise; `__resetOidcConfigurationCache()`.
-   - `buildSsoAuthorizationUrl(cfg, {redirectUri, state, nonce, codeChallenge, link?: boolean})`: `scope: OIDC_SCOPE`, `response_mode: 'query'`, `code_challenge_method: 'S256'`; when `link`, also `prompt: 'login'` and `max_age: '0'` (D-119; `checks.maxAge` is never passed).
+   - `buildSsoAuthorizationUrl(cfg, {redirectUri, state, nonce, codeChallenge, link?: boolean})`: `scope: OIDC_SCOPE`, `response_mode: 'query'`, `code_challenge_method: 'S256'`; when `link`, also `prompt: 'login'` and `max_age: '1'` (D-119, D-139; `checks.maxAge` is never passed).
    - `exchangeCode(cfg, currentUrl, {pkceCodeVerifier, expectedState, expectedNonce})` wrapping `authorizationCodeGrant(…, { …, idTokenExpected: true })`; returns `{ iss, sub, email?, preferred_username?, auth_time? }` from `tokens.claims()` only.
 3. **`ssoLogout.ts`** (D-51, D-65, D-97, D-134): `portalLogoutUrl(issuer, appOrigin)` = `` `${issuer}/logout?rd=${encodeURIComponent(new URL('/auth/login', appOrigin).href)}` ``; `endSessionUrl(cfg, appOrigin, clientId)` via `buildEndSessionUrl` only when `end_session_endpoint` is advertised and same-origin with the issuer, else `null`; `resolveLogoutRedirect({issuer, clientId, appOrigin}, secret: string | null)` under one `raceDeadline(…, AUTH_CONFIG_TIMEOUT_MS)`: `secret === null` (unset or unreadable) → portal URL; else end-session URL if available, else portal; any throw or timeout → portal URL + `serverLog.warn('sso_logout_portal_fallback')`.
 
@@ -1324,7 +1328,7 @@ docker run --rm -d --name ui-smoke -p 3999:3000 -e JWT_SECRET="$(openssl rand -h
 
 ### Step 33 — test: oidcClient through a fetch stub, and the logout URLs
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/oidcClient.test.ts` — create
@@ -1343,7 +1347,7 @@ docker run --rm -d --name ui-smoke -p 3999:3000 -e JWT_SECRET="$(openssl rand -h
 1. `oidcClient.test.ts` (stub discovery, JWKS and token endpoints on `https://auth.example.test`; RS256 ID tokens):
    - correct signature → `{iss, sub, email, preferred_username, auth_time}`;
    - **@AC-24:** a foreign key with the same `kid` rejects (non-repudiation active); nonce mismatch rejects; `aud` mismatch rejects; ES256/`none` reject;
-   - `link: true` URL carries `prompt=login` and `max_age=0`; the login URL carries neither; both carry `scope=openid email profile`, `response_mode=query`, `code_challenge_method=S256`;
+   - `link: true` URL carries `prompt=login` and `max_age=1` (D-139); the login URL carries neither; both carry `scope=openid email profile`, `response_mode=query`, `code_challenge_method=S256`;
    - an ID token without `auth_time` still returns claims (the library does not enforce it; D-127);
    - cache: rotated secret → second discovery; same key within 600 s → one; after 601 s → refetch; rejected discovery not cached; a stale rejection does not clear a newer slot; trailing-slash discovery issuer → reject; a configured `/.well-known/…` issuer → reject; cross-origin `jwks_uri` → reject and rediscover next time.
 2. `ssoLogout.test.ts`: **@AC-53** no `end_session_endpoint` → `https://auth.example.test/logout?rd=https%3A%2F%2Fxstockstrat-staging.example.test%2Fauth%2Flogin`; **@AC-52** an advertised same-origin endpoint → that URL with `post_logout_redirect_uri` and `client_id`; cross-origin endpoint → portal; `secret === null` → portal with no discovery call (D-134); a throw or timeout → portal + one `sso_logout_portal_fallback` WARN.
@@ -1358,7 +1362,7 @@ cd services/xstockstrat-ui && pnpm run typecheck && pnpm run lint && pnpm run te
 
 ### Step 34 — service: The SSO transaction and link cookies (ssoTxn.ts)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/ssoTxn.ts` — create
@@ -1388,7 +1392,7 @@ cd services/xstockstrat-ui && pnpm run typecheck && pnpm run lint
 
 ### Step 35 — test: Transaction and link cookies
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/ssoTxn.test.ts` — create
@@ -1417,7 +1421,7 @@ grep -n "helpers/auth" src/lib/ssoTxn.test.ts
 
 ### Step 36 — service: Typed auth metrics, error codes, logout verify and the logout rewrite
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/bffMetrics.ts` — modify
@@ -1458,7 +1462,7 @@ grep -rn "recordAuthEvent('sso_" src | grep -v "test\|ssoErrors.ts"   # only sso
 
 ### Step 37 — test: Metric typing, error redirects, logout verify and the logout route
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/__tests__/bffAllowlist.test.ts` — modify
@@ -1493,7 +1497,7 @@ grep -n "helpers/auth" src/app/api/auth/logout/route.test.ts src/lib/auth.test.t
 
 ### Step 38 — service: Revoke deadline and the oidc password 403
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/identity.ts` — modify
@@ -1523,7 +1527,7 @@ grep -n "REFRESH_TIMEOUT_MS" src/lib/identity.ts && grep -n "login_disabled" src
 
 ### Step 39 — test: Revoke deadline and the login 403
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/identity.test.ts` — modify
@@ -1532,7 +1536,7 @@ grep -n "REFRESH_TIMEOUT_MS" src/lib/identity.ts && grep -n "login_disabled" src
 **Reviewers**: `xstockstrat-ui` owner — Connect-RPC call safety
 
 **Codebase Evidence**:
-- `src/lib/identity.ts` is excluded from coverage (`vitest.config.ts:28`); the `src/lib/**` thresholds still gate.
+- `src/lib/identity.ts` is excluded from coverage (`vitest.config.ts:32`); the `src/lib/**` thresholds still gate.
 
 **TDD**: red-green required
 
@@ -1552,7 +1556,7 @@ cd services/xstockstrat-ui && pnpm run typecheck && pnpm run lint && pnpm run te
 
 ### Step 40 — service: SSO start and callback routes and the middleware sets
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/app/api/auth/sso/start/route.ts` — create
@@ -1603,7 +1607,7 @@ grep -n "HEADER_TRACE_ID" src/app/api/auth/sso/callback/route.ts
 
 ### Step 41 — test: Start and callback routes and the middleware exemptions
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/app/api/auth/sso/start/route.test.ts` — create
@@ -1646,7 +1650,7 @@ grep -n "fixtures/users\|helpers/auth" src/app/api/auth/sso/callback/route.test.
 
 ### Step 42 — service: Link SSO routes (/accounts/api/sso, /link, /confirm)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/app/accounts/api/sso/route.ts` — create
@@ -1681,7 +1685,7 @@ grep -n "restBackendHeaders" src/app/accounts/api/sso/route.ts src/app/accounts/
 
 ### Step 43 — test: Link SSO route statuses
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/app/accounts/api/sso/route.test.ts` — create
@@ -1700,7 +1704,7 @@ grep -n "restBackendHeaders" src/app/accounts/api/sso/route.ts src/app/accounts/
 **Instructions**:
 1. **@AC-77** rows 2–8, one case per row, at the handler (row 1 is Step 41's middleware case, spec-level choice 5); plus the FR-16.6 handler-level case: a stale session token (`getSessionFromRequest` → null) → 401 on each of the three routes; GetLinks fails → 503 `failed`; config unreadable → 200 `mode:'error'`, `canLink:false`; `/link` with a sibling Origin → 403 `failed`; `client_id ""` → 400 `not_configured`; secret unset + sibling Origin → 403 (Origin before secret); secret unset same-origin → 400 `not_configured`; `/confirm` with config unreadable → 503 `failed`.
 2. GET: `linked` per D-134 (valid issuer in `issuers`; invalid issuer → any link; ui fault → any link); `canLink` true in `both` even when linked (AC-67); `pending` only for a matching `user_id`; **@AC-69** `local`/`oidc` → `canLink:false`, and `/link` → 404.
-3. `/link` happy path: 200 `{url}` with `prompt=login&max_age=0`, the link txn's `user_id` is the session's, never a body value; identity calls carry the session `x-user-id` (D-114).
+3. `/link` happy path: 200 `{url}` with `prompt=login&max_age=1` (D-139), the link txn's `user_id` is the session's, never a body value; identity calls carry the session `x-user-id` (D-114).
 4. `/confirm`: **@AC-65** OK → 200 and the cookie cleared; **@AC-66** `invalid credentials` → 400 `invalid_credentials`, cookie kept; **@AC-4** `account already linked` → 400 `already_linked_other`; **@AC-67** `already linked to this issuer` → 400 `already_linked_self`; `link disabled` → 400 `failed`; **@AC-68** a `sso_link` for another `user_id`, or expired → 400 `failed`, identity not called; empty password → 400, identity not called; `Unavailable` → 503, cookie kept; no response is ever 401 after the session check.
 5. C-12: user ids from `e2e/fixtures/users.ts`; other literals are scenario one-offs.
 
@@ -1713,7 +1717,7 @@ cd services/xstockstrat-ui && pnpm run typecheck && pnpm run lint && pnpm run te
 
 ### Step 44 — service: Login page per mode and the SSO sign-in form
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/app/auth/login/page.tsx` — modify
@@ -1725,7 +1729,7 @@ cd services/xstockstrat-ui && pnpm run typecheck && pnpm run lint && pnpm run te
 **Codebase Evidence**:
 - `login/page.tsx:1-53`: `'use client'`, `LoginForm` (`CredentialsForm submitLabel="Sign in" … showRememberMe`) in `AuthCardShell`, `Suspense` with `LoginSkeleton`.
 - `CardNotice` at `src/components/shared/CardNotice.tsx:5`; `Checkbox` at `src/components/ui/checkbox.tsx`.
-- Ledger `fails.md:4236-4244`: a server component may read config but must not read the signed-in user.
+- Ledger `fails.md:4251-4259`: a server component may read config but must not read the signed-in user.
 
 **TDD**: red-green required (RED/GREEN via the Step 53 e2e; the UI has no jsdom unit layer, `vitest.config.ts:19`)
 
@@ -1747,7 +1751,7 @@ grep -n "'use client'" src/app/auth/login/page.tsx || echo "page is a server com
 
 ### Step 45 — service: /accounts/sso page and its nav registrations
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/app/accounts/sso/page.tsx` — create
@@ -1780,7 +1784,7 @@ grep -n "/accounts/sso" src/components/shared/navGroups.tsx src/components/share
 
 ### Step 46 — service: Sign-out button in the shared header
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/components/shared/SignOutButton.tsx` — create
@@ -1789,7 +1793,7 @@ grep -n "/accounts/sso" src/components/shared/navGroups.tsx src/components/share
 **Reviewers**: `xstockstrat-ui` owner — Trading UI correctness
 
 **Codebase Evidence**:
-- `PlatformHeader.tsx:246-249`: `<div className="flex items-center gap-2 ml-auto">{actions}<AlertStream /><CopilotToggle />`, then the `sm:hidden` sidebar block.
+- `PlatformHeader.tsx:248-251`: `<div className="flex items-center gap-2 ml-auto">{actions}<AlertStream /><CopilotToggle />`, then the `sm:hidden` sidebar block.
 - `Button` in `src/components/ui/button.tsx` (icon size convention, D-63).
 - **Not found**: no logout caller in `src/` (recon).
 
@@ -1810,7 +1814,7 @@ cd services/xstockstrat-ui && pnpm run typecheck && pnpm run lint && pnpm run bu
 
 ### Step 47 — service: Authorized-apps split and the issuer pointer card
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/app/accounts/authorized-apps/page.tsx` — modify
@@ -1821,7 +1825,7 @@ cd services/xstockstrat-ui && pnpm run typecheck && pnpm run lint && pnpm run bu
 **Reviewers**: `xstockstrat-ui` owner — no secret values rendered in UI, environment scope correctness
 
 **Codebase Evidence**:
-- `authorized-apps/page.tsx` (270 lines): `'use client'` (`:1`), `useAgentUrl()` (`:68`), `apiFetch('/accounts/api/authorized-apps')` (`:80`, `:113`), `columns` memo (`:127`), `copyAgentUrl` (`:160`), connector field with `aria-label="MCP connector URL"` (`:209-221`), list `Card` (`:245-264`).
+- `authorized-apps/page.tsx` (270 lines): `'use client'` (`:1`), `useAgentUrl()` (`:68`), `apiFetch('/accounts/api/authorized-apps')` (`:80`, `:113`), `columns` memo (`:127`), `copyAgentUrl` (`:160`), connector field with `aria-label="MCP connector URL"` (`:208-228`), list `Card` (`:245-267`).
 - `accounts/layout.tsx:19` reads `AGENT_PUBLIC_URL` server-side into `AgentUrlProvider`; untouched.
 
 **TDD**: red-green required (RED/GREEN via the Step 53 e2e and the existing `auth.spec.ts` list cases)
@@ -1844,7 +1848,7 @@ grep -n "'use client'" src/app/accounts/authorized-apps/page.tsx || echo "page i
 
 ### Step 48 — service: Mode-aware discovery documents
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/app/api/oauth/protected-resource/route.ts` — modify
@@ -1875,7 +1879,7 @@ cd services/xstockstrat-ui && pnpm run typecheck && pnpm run lint && pnpm run bu
 
 ### Step 49 — test: Discovery routes and the whole-PRM contract
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/app/api/oauth/protected-resource/route.test.ts` — create
@@ -1905,7 +1909,7 @@ cd services/xstockstrat-ui && pnpm run typecheck && pnpm run lint && pnpm run te
 
 ### Step 50 — test: e2e SSO fixtures and the stub IdP
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/e2e/helpers/stubIdp.ts` — create
@@ -1939,7 +1943,7 @@ grep -n "from '../fixtures'\|helpers/auth" e2e/helpers/stubIdp.ts
 
 ### Step 51 — test: Mock-backend SSO handlers and the stub-IdP lifecycle
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/e2e/mock-backend.ts` — modify
@@ -1951,7 +1955,7 @@ grep -n "from '../fixtures'\|helpers/auth" e2e/helpers/stubIdp.ts
 **Codebase Evidence**:
 - `identityHandlers` at `mock-backend.ts:287-325` (`authenticateUser`, `refreshToken`, `revokeToken`, `listAuthorizedApps`, `revokeAuthorizedApp`).
 - `getConfig(req)` at `:1560-1586`: requires an environment, answers `ui` with `performance.*`, and **every other namespace with `platform`** (recon R-9).
-- `playwright.config.ts:91-92` `globalSetup`/`globalTeardown`.
+- `playwright.config.ts:98-99` `globalSetup`/`globalTeardown`.
 
 **TDD**: N/A (harness; the default state is `local` with the mode row absent, so the existing suite is its regression net)
 
@@ -1973,7 +1977,7 @@ pnpm exec playwright test e2e/auth.spec.ts --project=chromium   # default state 
 
 ### Step 52 — test: Serialized chromium-sso project and the APP_URL wiring
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/playwright.config.ts` — modify
@@ -1981,8 +1985,8 @@ pnpm exec playwright test e2e/auth.spec.ts --project=chromium   # default state 
 **Reviewers**: `xstockstrat-ui` owner — Trading UI correctness
 
 **Codebase Evidence**:
-- `playwright.config.ts`: `fullyParallel: true` (`:83`), `workers: isCI ? 2 : undefined` (`:85`), `retries` (`:86`), `use.baseURL: 'http://localhost:3000'` (`:94`), `projects` (`:98-125`: `setup`, `chromium`), `webServer` (`:128`) with `AGENT_PUBLIC_URL: 'http://127.0.0.1:9099'` (`:168`).
-- `@playwright/test` `1.62.1` (`package.json:67`) has a project-level `workers` option, so no separate CI invocation is needed; CI `frontend-e2e` runs every project (`ci.yml:609`).
+- `playwright.config.ts`: `fullyParallel: true` (`:83`), `workers: isCI ? 2 : undefined` (`:85`), `retries` (`:86`), `use.baseURL: 'http://localhost:3000'` (`:101`), `projects` (`:105-134`: `setup`, `chromium`, conditional `firefox` `:120-133`), `webServer` (`:135`) with `AGENT_PUBLIC_URL: 'http://127.0.0.1:9099'` (`:175`).
+- `@playwright/test` `1.62.1` (`package.json:67`) has a project-level `workers` option, so no separate CI invocation is needed; CI `frontend-e2e` runs every project (`ci.yml:611`).
 
 **TDD**: N/A (test configuration; RED→GREEN via Step 53)
 
@@ -2003,7 +2007,7 @@ pnpm exec playwright test --list > /dev/null
 
 ### Step 53 — test: The serial SSO e2e file, the local cases and nav reachability
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/e2e/sso/sso.spec.ts` — create
@@ -2026,7 +2030,7 @@ pnpm exec playwright test --list > /dev/null
    - local/global: **@AC-31** mode row absent → password form only; **@AC-44** `oidc` → set the stub mode to `local` → next render shows the password form only; **@AC-45** `both` with the stub IdP stopped → password login lands on `/trader`; **@AC-46** `getConfigFails` → password form, and `/.well-known/oauth-authorization-server/agent` 200 with `issuer` = `AGENT_PUBLIC_URL` and the PRM's `authorization_servers` = `[AGENT_PUBLIC_URL]`;
    - logout: **@AC-53/@AC-63** (`both`, `oidc`) header Sign out → cookies cleared, navigation to the stub `/logout?rd=…/auth/login` (`page.route`); **@AC-56** invalid issuer → `/auth/login`; **@AC-62** `getConfigFails` → `/auth/login`; **@AC-57** (`both`, `oidc`) cross-origin POST with cookies → 403, cookies unchanged; **@AC-64** expired access + refresh cookie → 200 JSON `ok`; mobile 375 px `/trader`: no horizontal overflow and the button in the viewport (D-63; fallback logged in the Deviation Log);
    - accounts: **@AC-34/@AC-48** `oidc` → issuer link, connector URL with copy, four labelled client IDs, no revoke; **@AC-49** `oidc` → PRM lists the stub issuer, AS 404; `both` → today's documents;
-   - Link SSO (`both`): **@AC-65** Link SSO → stub with `prompt=login&max_age=0` and `authTime:'fresh'` → confirmation "You are linking {email} to {account email}." → correct password → linked; then Sign in with SSO lands on `/trader`; **@AC-66** wrong password → "Incorrect password."; **@AC-67** already linked → `already_linked_self` message; **@AC-4** subject linked to another → `already_linked_other` message; **@AC-74** `authTime:'absent'`/`'stale'` → "Sign-in failed. Try again.", no confirmation; **@AC-76** `access_denied`/`server_error` on the link request (intercept) → `/accounts/sso` with the D-137 message / `failed`; **@AC-69** `local`/`oidc` → status shown, no Link SSO action, `/link` → 404.
+   - Link SSO (`both`): **@AC-65** Link SSO → stub with `prompt=login&max_age=1` and `authTime:'fresh'` → confirmation "You are linking {email} to {account email}." → correct password → linked; then Sign in with SSO lands on `/trader`; **@AC-66** wrong password → "Incorrect password."; **@AC-67** already linked → `already_linked_self` message; **@AC-4** subject linked to another → `already_linked_other` message; **@AC-74** `authTime:'absent'`/`'stale'` → "Sign-in failed. Try again.", no confirmation; **@AC-76** `access_denied`/`server_error` on the link request (intercept) → `/accounts/sso` with the D-137 message / `failed`; **@AC-69** `local`/`oidc` → status shown, no Link SSO action, `/link` → 404.
 2. **`e2e/auth.spec.ts`** (default state only; never calls `/__test/state`): **@AC-41** no SSO button, password login lands on `/trader`; **@AC-42** `/accounts/authorized-apps` lists the grant with revoke; **@AC-57** (`local`) cross-origin POST with cookies → 403; **@AC-63** (`local`) Sign out → `/auth/login`. The existing logout cases stay green.
 3. **`nav-reachability.spec.ts`**: add `{ label: 'Single sign-on', href: '/accounts/sso' }` to the accounts group (C-10a).
 4. C-12: fixtures from `e2e/fixtures/sso.ts` and `users.ts`; helpers from `e2e/helpers/{auth,stubIdp}.ts`.
@@ -2046,7 +2050,7 @@ pnpm exec playwright test --list --shard=1/2 | grep -c 'chromium-sso' ; pnpm exe
 
 ### Step 54 — docs: MCP connector runbook and the SSO cutover runbook
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/runbooks/`
 **Files**:
 - `docs/runbooks/mcp-tools.md` — modify
@@ -2065,20 +2069,20 @@ pnpm exec playwright test --list --shard=1/2 | grep -c 'chromium-sso' ; pnpm exe
 **Instructions**:
 1. **RED capture first**: run Step 58's Verification against the unedited tree and record the non-zero exit in Step 58's evidence.
 2. **`mcp-tools.md`** (FR-13, AC-20): connector setup in `oidc` with client IDs `xstockstrat-mcp-claude`, `xstockstrat-mcp-claude-ro`, `xstockstrat-mcp-claude-code`, `xstockstrat-mcp-claude-code-ro` and the `xstockstrat-staging-` set; redirect URIs `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback` and the Claude Code loopback redirect; the four scopes and the narrowing rule; `local`/`both` keep today's DCR flow; a link to the cutover runbook.
-3. **`authelia-sso-cutover.md`** (design § 6; D-42, D-49 N-9, D-73, D-91, D-97, D-98, D-108, D-119): the mode table; pre-checks (config listener up; issuer and `APP_URL` grammar incl. trailing slash, IP literal, IDN; `ui/oidc.client_secret` set; app VM reaches the issuer); the four cutover gates before `both`, written out as the Authelia prerequisites (the `POST /accounts/api/sso/confirm` rate-limit zone; S17: `prompt=login` + `max_age=0` returns a fresh `auth_time`; the web client registered with scopes `openid profile email` and `claims_policy.id_token` with `email` and `preferred_username`, `auth_time` present by default or via the policy per S17; the seed-row `reset-password`); the lifecycle `local` → `both` → each person links (Link SSO) → every admin linked → `oidc`, each switch by `uv run scripts/manage-users.py set-auth-mode <mode> --environment <env> --reason <text>`, after which the operator checks that the changed row's environment is the deployment's `APPLICATION_ENV` (every database holds both environments' rows and the services read only their own, so a wrong `--environment` changes nothing that runs); the stale-key trade-off (`_JWKS_STALE_MAX_S`: during a JWKS outage a retired or revoked signing key stays accepted for up to 24 h after the agent's last successful fetch); verification signals (`wrong_audience`, `jwks_unavailable`, `account_refused`, `ui.auth.events{sso_login_failed|sso_login_error|sso_link_failed|logout reason=cross_origin}`, `identity.link.failures`, WARN `sso_link_refused`, ERRORs `sso_issuer_invalid`/`app_url_invalid`/`auth_mode_invalid`); rollback and break-glass = `set-auth-mode local`; unlinking with `unlink-sso`; signing algorithms (RS/PS/ES only, EdDSA excluded); offboarding (`SetUserActive false` + `unlink-sso`; group removal blocks new logins only, D-98); local docker-compose SSO unsupported.
+3. **`authelia-sso-cutover.md`** (design § 6; D-42, D-49 N-9, D-73, D-91, D-97, D-98, D-108, D-119, D-138, D-139): the mode table; pre-checks (config listener up; issuer and `APP_URL` grammar incl. trailing slash, IP literal, IDN; `ui/oidc.client_secret` set; app VM reaches the issuer); the four cutover gates before `both`, written out as the Authelia prerequisites (the `POST /accounts/api/sso/confirm` rate-limit zone; S17: `prompt=login` + `max_age=1` returns a fresh `auth_time`, proven on the edge droplet 2026-11-27 (with `max_age=0` Authelia v4.39.28 never issues a code); the web client registered with scopes `openid profile email` and `claims_policy.id_token` with `email` and `preferred_username`, `auth_time` present by default or via the policy per S17; the seed-row `reset-password`); the lifecycle `local` → `both` → each person links (Link SSO) → every admin linked → `oidc`, each switch by `uv run scripts/manage-users.py set-auth-mode <mode> --environment <env> --reason <text>`, after which the operator checks that the changed row's environment is the deployment's `APPLICATION_ENV` (every database holds both environments' rows and the services read only their own, so a wrong `--environment` changes nothing that runs); the signing-key rule (owner, 2026-11-27; SSO spec § 3; D-138): the agent uses keys only from a set fetched within the last 3600 s (`_JWKS_MAX_AGE_S`), with no stale-key grace, so a JWKS outage outlasting 3600 s from its last good fetch makes every `oidc` MCP call 503 `jwks_unavailable` until the JWKS is reachable again; on the homelab, leave the two `ui/oidc.mcp_client_id_claude_code*` keys (`oidc.mcp_client_id_claude_code`, `oidc.mcp_client_id_claude_code_readonly`) empty in both environments, because homelab-edge registers no Claude Code client (SSO spec § 4.6 and decision 21 as amended 2026-11-27), and an empty value hides that line on the authorized-apps card (FR-11); verification signals (`wrong_audience`, `jwks_unavailable`, `account_refused`, `ui.auth.events{sso_login_failed|sso_login_error|sso_link_failed|logout reason=cross_origin}`, `identity.link.failures`, WARN `sso_link_refused`, ERRORs `sso_issuer_invalid`/`app_url_invalid`/`auth_mode_invalid`); rollback and break-glass = `set-auth-mode local`; unlinking with `unlink-sso`; signing algorithms (RS/PS/ES only, EdDSA excluded); offboarding (`SetUserActive false` + `unlink-sso`; group removal blocks new logins only, D-98); local docker-compose SSO unsupported.
 
 **Verification**:
 ```bash
 grep -c "xstockstrat-staging-mcp-claude-code-ro" docs/runbooks/mcp-tools.md
 grep -n "set-auth-mode\|unlink-sso\|EdDSA" docs/runbooks/authelia-sso-cutover.md
-for s in "openid profile email" "preferred_username" "auth_time" "max_age=0" "/accounts/api/sso/confirm" "APPLICATION_ENV" "_JWKS_STALE_MAX_S"; do grep -qF "$s" docs/runbooks/authelia-sso-cutover.md || { echo "missing: $s"; exit 1; }; done
+for s in "openid profile email" "preferred_username" "auth_time" "max_age=1" "/accounts/api/sso/confirm" "APPLICATION_ENV" "_JWKS_MAX_AGE_S" "mcp_client_id_claude_code"; do grep -qF "$s" docs/runbooks/authelia-sso-cutover.md || { echo "missing: $s"; exit 1; }; done
 ```
 
 ---
 
 ### Step 55 — docs: Pattern docs and the root dependency graph
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/patterns/` and root `CLAUDE.md`
 **Files**:
 - `docs/patterns/frontend-auth.md` — modify
@@ -2090,14 +2094,14 @@ for s in "openid profile email" "preferred_username" "auth_time" "max_age=0" "/a
 **Reviewers**: none
 
 **Codebase Evidence**:
-- `docs/patterns/config-governance.md` § Per-Feature Registered Keys and § Baseline; root `CLAUDE.md` § Inter-Service Dependencies (the `xstockstrat-notify → xstockstrat-identity (ListAdminUserIds …)` line).
+- `docs/patterns/config-governance.md` § Per-Feature Registered Keys and the **Baseline.** bullet (`:90`, under § Wiring check); root `CLAUDE.md` § Inter-Service Dependencies (the `xstockstrat-notify → xstockstrat-identity (ListAdminUserIds …)` line).
 
 **TDD**: N/A (docs)
 
 **Covers**: —
 
 **Instructions**:
-1. `frontend-auth.md`: the keys `identity/auth.mode`, `ui/oidc.*` and `agent/oidc.issuer` (AC-36); the mode-driven login page, SSO start/callback, the txn and `sso_link` cookies, Link SSO through `/accounts/api/sso*` with `apiFetch` (ledger `fails.md:4236`), `IssueSessionForUser`, logout (Origin step 0, verify, revoke, redirect), the middleware sets.
+1. `frontend-auth.md`: the keys `identity/auth.mode`, `ui/oidc.*` and `agent/oidc.issuer` (AC-36); the mode-driven login page, SSO start/callback, the txn and `sso_link` cookies, Link SSO through `/accounts/api/sso*` with `apiFetch` (ledger `fails.md:4251`), `IssueSessionForUser`, logout (Origin step 0, verify, revoke, redirect), the middleware sets.
 2. `database.md`: `identity.external_identities` in the schema map; IDENTITY-15 note (new migrations resolve the seed owner by `SEED_USER_ID`, never `admin@localhost`).
 3. `inter-service-mtls.md`: the `ui` `GetSecret` grant and the four SAN-gated identity RPCs.
 4. `config-governance.md`: a row per seeded key (type, default, reader, live mechanism) and the author sentinel `operator:manage-users` (D-109).
@@ -2113,7 +2117,7 @@ grep -n "ResolveExternalIdentity" CLAUDE.md docs/patterns/inter-service-mtls.md 
 
 ### Step 56 — docs: Identity docs
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity` docs
 **Files**:
 - `services/xstockstrat-identity/CLAUDE.md` — modify
@@ -2145,7 +2149,7 @@ grep -n "auth.mode" services/xstockstrat-identity/CLAUDE.md && grep -n "set-auth
 
 ### Step 57 — docs: UI and agent docs
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui` and `xstockstrat-agent` docs
 **Files**:
 - `services/xstockstrat-ui/CLAUDE.md` — modify
@@ -2157,7 +2161,7 @@ grep -n "auth.mode" services/xstockstrat-identity/CLAUDE.md && grep -n "set-auth
 
 **Codebase Evidence**:
 - UI `CLAUDE.md`: Auth + BFF `:156`, Config Keys Consumed `:199`, Environment Variables `:212` (no `APP_URL`), Testing `:247`.
-- Agent `CLAUDE.md`: Config Keys Consumed `:112`; `docs/context-constitution.md:23` AGENT-8, `:24` AGENT-9 (watched namespaces `agent`, `indicators`); AGENT-1 names the lifespan channels.
+- Agent `CLAUDE.md`: Config Keys Consumed `:114`; `docs/context-constitution.md:23` AGENT-8, `:24` AGENT-9 (watched namespaces `agent`, `indicators`); AGENT-1 names the lifespan channels.
 
 **TDD**: N/A (docs; AC-36's AGENT-9 RED/GREEN is Step 58)
 
@@ -2179,7 +2183,7 @@ grep -n "AGENT-9" services/xstockstrat-agent/docs/context-constitution.md | grep
 
 ### Step 58 — test: AC-20 and AC-36 documentation assertions
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/`
 **Files**:
 - (no file changes — verification-only step; run from the repo root)
@@ -2217,3 +2221,58 @@ echo GREEN
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### Steps 1+2 — codegen toolchain and incidental Go reflow
+- **Expected**: `./scripts/buf-gen.sh` via the Docker codegen image; commit every path it changes.
+- **Actual**: the image's `golang:1.27-trixie` pull got Docker Hub `429 Too Many Requests`; ran `buf-gen.sh` host-native with the CI `proto-freshness` pins. That toolchain also reflowed two doc comments in `gen/go/analysis/v1/analysis.pb.go` and `gen/go/trading/v1/trading.pb.go` (no identity change; trunk's committed output, which CI produces, lacks the reflow).
+- **Disposition**: CI-equivalent fallback; the two non-identity files were reverted, not committed (CI `proto-freshness` re-checks the gen tree).
+
+### Step 4 — stored set regenerated on a local scratch Postgres (owner override)
+- **Expected**: regenerate `scripts/config-wiring-stored.json` on a scratch Postgres 16, or block (P-03) and take the CI `config-wiring-stored` artifact; the execute rails forbid starting a database.
+- **Actual**: CI runs only on pull requests, so no artifact existed. The owner chose "Allow scratch Postgres" (2026-11-27, this session) over an early PR or a deferral. Ran one throwaway local Postgres 16 (host binaries, no container) only for `config-wiring-stored.py`; stopped and deleted it right after. No migration was verified against it beyond the generator's own apply.
+- **Disposition**: owner-signed override of the no-database rail for this one regeneration; CI's `config-wiring-stored` job re-checks freshness on the integration PR.
+
+### Step 32 — openid-client wiring, the Configuration cache and the logout URL builders
+- **Expected**: `pnpm-lock.yaml` updated for the new dependency; `docker compose build --no-cache xstockstrat-ui` succeeds and the `docker run` boot smoke returns an HTTP status.
+- **Actual**: `pnpm add` reordered `package.json`, so the line was inserted by hand and `pnpm install --frozen-lockfile` passed against the lockfile pnpm wrote (+21 lines: `openid-client@6.8.9`, `oauth4webapi@3.8.9`); staged as the sanctioned lockfile exception. The compose build failed in the base stage (`corepack prepare pnpm@9.15.9` cannot reach registry.npmjs.org from inside the build container on this host). A scratch copy of the Dockerfile with only the host proxy CA + proxy env added to the base stage, built with `--network host`, completed (exit 0); the repo Dockerfile is unchanged. The boot smoke (`docker run …`) was refused by the session's permission policy and was not run. At this step no route imports `openid-client` yet; the logout route imports it from Step 36, whose `pnpm run build` is the first build that bundles it.
+- **Disposition**: host-environment limitation, not a code change. Re-run the compose build and the boot smoke on a host with registry egress before the integration PR (or rely on CI's image build).
+
+### Step 37 — Metric typing, error redirects, logout verify and the logout route
+- **Expected**: "remove one directive, `pnpm run typecheck` fails with TS2578, restore it".
+- **Actual**: removing a directive makes the guarded call a real error (`TS2345`, line 89). `TS2578: Unused '@ts-expect-error' directive` appears only when the typing the directives guard is absent: with Step 36's generic `recordAuthEvent` swapped back temporarily for an untyped `(event, reason?: string)`, all four directives report TS2578. Both runs were made and restored; the committed tree typechecks clean.
+- **Disposition**: the proof's intent (the `@ts-expect-error` cases fail under a real `tsc` if the typing regresses) holds; the recorded RED is the TS2578 run, with the TS2345 run alongside.
+
+### Step 23 — four branches the spec did not state (owner-accepted 2026-11-27)
+- **Expected**: design § 2 step 4's status map; the step names no branch for a discovery failure, the timeout label split, an inactive Resolve reply, or where the bearer is extracted.
+- **Actual**: (1) a discovery failure (`JwksError`/`httpx.HTTPError`) → 503 `jwks_unavailable`; (2) an overall timeout before the decode → `jwks_unavailable`, during Resolve → `identity_unavailable` (both 503); (3) a Resolve reply with `is_active=false` → the `account inactive` refusal, 403, not cached; (4) the three-line bearer extraction in `main.py` moved to a local `_bearer_token(scope)` shared by `_authorized` and the oidc path (local behaviour unchanged; regression net green).
+- **Disposition**: owner accepted all four as written (this session, 2026-11-27); no code change.
+
+### Steps 25–44 — UI details the spec did not state (owner-accepted 2026-11-27)
+- **Expected**: the step Instructions; several helper shapes and refusal branches were left open.
+- **Actual**: as recorded per step in context.md (Steps 26–44): logOnce keyed on message + key; `originHost` → `'null'`/`'invalid'`; `raceDeadline` rejects `deadline exceeded`; a non-string `auth.mode` reads as absent; config-read timeouts via the transport `timeoutMs` only; `exchangeCode` drops wrongly typed claims; `sealSsoTxn` stamps `exp`/`created_at`, refuse only when `now > exp`; `SSO_ERROR_MESSAGES`/`LINK_ERROR_MESSAGES` with `not_linked` both/oidc variants and the bare `?error=` code; refusal→code maps typed on `SSO_REFUSALS`; logout without a session cookie is `unverified`; the issuer logout redirect also requires `appOrigin()`; the Step 40 fault/failed split, txn-cookie retention and `redirect_uri` construction; the Step 42 `sso_link_failed` scope, unknown-detail 503 and empty-password 400; the Step 44 `LoginForm` `children` slot and the `not_linked` wording in local/error.
+- **Disposition**: owner accepted all (this session, 2026-11-27); no code change. Open pre-merge item: the Step 32 UI compose build + boot smoke needs a host whose build containers reach registry.npmjs.org.
+
+### Step 45 — /accounts/sso page and its nav registrations
+- **Expected**: only Step 45's Files (`accounts/sso/page.tsx`, `navGroups.tsx`, `PlatformHeader.tsx`).
+- **Actual**: `SSO_ERROR_CODES`, `LINK_ERROR_CODES`, `SSO_ERROR_MESSAGES` and `LINK_ERROR_MESSAGES` (and their types) moved verbatim into a new client-safe `src/lib/ssoErrorCodes.ts` and re-exported from `src/lib/ssoErrors.ts`, because a `'use client'` page cannot import `ssoErrors.ts` (it pulls `ssoTxn.ts` → `node:crypto`; the build failed with `UnhandledSchemeError`). No behaviour change; the unit suite is unchanged (1089 passed).
+- **Disposition**: owner chose Option A (2026-11-27).
+
+### Step 46 — Sign-out button: D-63 mobile fallback
+- **Expected**: `<SignOutButton />` after `<CopilotToggle />` in the header row in every viewport, with the Step 53 mobile check passing.
+- **Actual**: at 390 px the extra 44 px button overflows the `/trader` header row (`mobile-overflow.spec.ts` failed 5 routes). Applied D-63's pre-settled fallback: the header icon is `hidden sm:inline-flex`; below `sm` the Sign out action lives in the mobile offcanvas sheet (`SidebarFooter`). The Step 53 mobile case asserts the sheet entry instead of a header icon below `sm`.
+- **Disposition**: D-63 fallback (settled in the debate); no owner decision needed beyond D-63.
+
+### Step 4 — truncated issuer descriptions fixed before merge
+- **Expected**: `ui/oidc.issuer` and `agent/oidc.issuer` descriptions state the FR-14 grammar (Step 4 instruction 2).
+- **Actual**: the seed shipped `'OIDC Iss'` for both keys (an orchestrator generator bug: an implicitly concatenated string indexed as a tuple); found by the Step 54 executor.
+- **Disposition**: `060` has never left this feature branch (not on `main-dev`, never applied), so the four description literals were corrected in place and `scripts/config-wiring-stored.json` regenerated on the same owner-approved throwaway Postgres 16 (stopped and deleted after); `--final` exit 0, config 449/449.
+
+### Steps 45–53 — UI details the spec did not state (owner-accepted 2026-11-27)
+- **Expected**: the step Instructions.
+- **Actual**: as recorded per step in context.md: link-dialog Cancel only closes (the link cookie expires on its own); a non-password confirm refusal reloads the status; `data-testid="sign-out"`; the SSO card keeps "My Authorized Apps" and links "Open your sign-in provider" in a new tab; in `oidc` the AS route reads only the mode; e2e harness: a `down` setting stands for "stub IdP stopped" (AC-45), `GET /__test/state` records authorize params/logout/links, `requireHint` not built (unused); `getConfigFails` fails every config and secret read; the mock Resolve does not check recorded links; the login-side IdP-error cases rewrite `/start`'s `Location`.
+- **Disposition**: owner accepted all (this session, 2026-11-27); no code change.
+
+### Step 46 — header wordmark from lg so the Sign-out icon fits at 640–1023 px (owner-chosen 2026-11-27)
+- **Expected**: the header Sign-out icon from `sm` up with no horizontal overflow (feature 344's `mobile-overflow.spec.ts` 640/768/1024 px checks).
+- **Actual**: CI's Frontend E2E (shard 1/2, run 46073798739) failed "no horizontal overflow at 768px" on `/accounts/notifications` and `/insights/opportunities` (16 px). The top header row was exactly full at 768 px (brand 98 + nav 480 + actions 112) and the Sign-out icon added 40 px; local fonts happened to fit, CI's did not.
+- **Disposition**: owner chose "Wordmark from lg": the `xstockstrat` text beside the logo shows from `lg` (≥1024 px) instead of `sm`; the logo shows at every width and the Sign-out icon is unchanged. Measured at 768 px: 59 px free, 0 overflow (640 px: 185 px free). No test changed.

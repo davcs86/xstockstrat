@@ -35,6 +35,11 @@ Read this before adding, porting, or testing anything under `scripts/`.
 
 `scripts/config-wiring-fixtures/` is excluded from ruff: `config-wiring.test.mjs` asserts line numbers in it.
 
+`scripts/local_pg.py` is a shared pytest fixture module, not a tool. `scripts/tests/conftest.py` and
+`services/xstockstrat-analysis/tests/conftest.py` both load it by path to register the session
+`local_pg` fixture. Rule 1 does not apply to it, and rule 2 holds through
+`scripts/tests/test_local_pg.py`.
+
 ## Tiers — what may be ported
 
 The tier is the script's blast radius, and decides whether a port is allowed.

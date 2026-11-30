@@ -1,0 +1,383 @@
+# Context: strategy-eval-projection
+
+**Feature**: `docs/roadmap/features/369-strategy-eval-projection/feature.md`
+**Product Spec**: `docs/roadmap/features/369-strategy-eval-projection/product-spec.md`
+**Implementation Spec**: `docs/roadmap/features/369-strategy-eval-projection/implementation-spec.md`
+
+---
+
+## Session 2026-11-28T04:30Z — sdd-story
+
+- Created feature.md (status: draft), product-spec.md, acceptance.feature, context.md from user story.
+- Program context: `docs/roadmap/program-job-graph-analysis-pipeline.md`. This is feature 3 of 9.
+  It depends on 368 `symbol-data-stage` (bar record, universe snapshot, coverage record) and on
+  367 `pipeline-job-graph` (on `main-dev`, `bc497728`).
+- Tree: ccr-d10c1761-fxpr1d ≡ origin/main-dev@bc497728 (0 ahead, 0 behind at story time).
+- Operator decisions that bind this feature (program plan): D-2, D-3, D-4, D-5, D-7, D-10, D-12, D-13.
+- **OPERATOR DECISION (read switch): "Legacy reads, switch at cutover"** — FR-8. The projection
+  read path is built behind `analysis.projection.read_source`, default `legacy`. Rejected:
+  switching reads in this feature; building no read path until cutover.
+- **OPERATOR ANSWER (parity report surface), verbatim: "Could be in the logs? Otherwise, Agent MCP
+  tool, user-scoped"** — FR-9. Author reading: logs and telemetry are the surface; the agent tool
+  is the fallback only if `/sdd-design` shows logs cannot carry the report. C-14 box "None".
+- **OPERATOR DECISION (outbox): "Outbox + dry-run dispatcher"** — FR-6, FR-7. Rejected: outbox rows
+  with no dispatcher; delivering real ledger events in shadow.
+- **OPERATOR DECISION (strategy set): "All active, parity on overlap"** — FR-2, FR-9. Rejected:
+  live-enabled only; mirroring the legacy universe.
+- **OPERATOR DECISION (sequencing): "Stories now, then design 2 before 3"** — this feature's design
+  starts only after 368's design is approved.
+- Author inferences, not operator statements:
+  - `analysis.pipeline.evaluation_enabled` defaults to `true` (open question in product-spec.md).
+  - The shadow path keeps its own position state and never touches `analysis.strategy_cooldowns` (FR-4).
+  - `analysis.pipeline.outbox_delivery` is seeded now with the single value `suppress` so that
+    cutover changes a value, not a schema. C-18 may challenge a one-value key at design.
+  - A definition change is picked up at the next bar; targeted re-evaluation is program feature 5.
+- Recon facts recorded for the design (unverified digests, re-ground in Phase 0):
+  - Live-loop state is in memory (`_last_state`, throttle, cursor); `in_position` is rebuilt by replay.
+  - `StrategyEvaluator` is shared and calls indicators per component, per strategy.
+  - Analysis has no outbox; `notify.email_outbox` is the only outbox pattern in the repo.
+  - 367 deferred to this feature: shadow-run measurements, hazards H1/H2, executor-thread handlers.
+- Known traps from the ledger: C-10(b) parity across read paths; 2026-08-01 "a hand-maintained
+  projection must be pinned by an executable parity test"; the feature-100 bool zero-value trap.
+
+## Session 2026-11-28T04:50Z — sdd-review product-spec (FAIL, round 1)
+
+- Tree: ccr-d10c1761-fxpr1d@ad8df6ef = origin/main-dev@bc497728 plus one docs-only commit.
+  Deviation from `docs/sdd/tree-freshness.md`: the tree was not switched to `main-dev`, because
+  the feature directory exists only on the harness branch until its docs PR merges.
+- Overlap: CLEAN. Analysis `033` and config `063` are free and follow 368's `032` and `062`.
+  Recommended merge-order row: 369 after 368.
+- Criteria: FAIL on criterion 6 (`projection.read_source` had no reader symbol) and criterion 9
+  (one unchecked Open Question). No Floor breach.
+- **OPERATOR DECISION (evaluation default): "On by default"** — `analysis.pipeline.evaluation_enabled`
+  defaults to `true`.
+- **OPERATOR DECISION (parity surface reading): "Yes, logs unless design says no"** — confirms the
+  author reading recorded at story time.
+- **OPERATOR DECISION (outbox key): "Drop it, cutover adds it"** — `analysis.pipeline.outbox_delivery`
+  removed from this feature; the dispatcher always suppresses (FR-7).
+- **OPERATOR OVERRIDE: "I override the design rounds cap. Getting a sound high quality design is
+  more important."** — the 5-round hard cap of `/sdd-design` does not apply to this feature. The
+  no-progress detector and the approval gate still apply.
+- Fixed after the review: config readers cited; FR-7, FR-9 and FR-12 tightened; `@AC-6`, `@AC-10`,
+  `@AC-11`, `@AC-14`, `@AC-23` reworded (IDs unchanged); `@AC-24` to `@AC-29` added.
+
+## Session 2026-11-28T05:05Z — sdd-review product-spec (round 2)
+
+- Product spec approved. Status: draft → spec-ready.
+- Warnings: advisory scenario wording and accessor naming, fixed in the spec after the verdict.
+- Overlap findings: none (round-1 scan reused; only this program's two feature directories changed).
+- Recommended design depth: full (DB migration, new effect path and read path, depends on 368).
+- Pending operator confirmation (shared file, not yet written): a `merge-order.md` row
+  `strategy-eval-projection` (369) after `symbol-data-stage` (368).
+
+## Session 2026-11-28T14:30Z — sdd-design (in progress)
+
+- Phase 0 Recon: wrote recon.md (services: analysis, config). Tree:
+  ccr-d10c1761-fxpr1d@cfa6a43f = origin/main-dev@bc497728 + docs-only commits (same recorded
+  deviation from `docs/sdd/tree-freshness.md`: the feature directory exists only on the harness branch).
+- Mode: full; round cap lifted (operator override above).
+- Input contract: feature 368's approved design (`design.md` § 17). It differs from what this
+  feature's story assumed: bar records arrive over up to 4 passes; "run done" is `done_at`; a
+  symbol can end `fetch_failed` or `no_vendor_data` with no bar record; users are strategy owners;
+  a session can have no run.
+- Recon findings that reach the product spec, to be settled in the debate and put to the operator:
+  - The live loop records nothing per evaluated pair and evaluates the forming bar, so parity on
+    transitions is observable only through cooldown rows or ledger events after the close (FR-9).
+  - Legacy opportunities are universe membership for live-enabled strategies, with fields derived
+    from signals, positions and grades; an evaluation row supplies only part of them (FR-8).
+  - "Bars and built-in indicators computed once per job" has no existing mechanism; the evaluator
+    makes one indicators call per component per strategy (FR-2).
+  - Reading a year of bars for the whole universe marks it warm in marketdata (368 D-23, D-57).
+  - The fundamentals guard and the blend-strategy universe restriction vs "every active strategy on
+    every universe symbol" (FR-2).
+
+## Session 2026-11-28T14:45Z — sdd-design, pre-debate gate
+
+- **OPERATOR DECISION (read scope): "Readiness now, opportunities at cutover"** — D-1. Narrows FR-8
+  to the two readiness RPCs. Rejected: both read paths here (R-1); no read path here (R-2).
+- **OPERATOR DECISION (bar reads): "Add a non-warming bars read"** — D-2. Marketdata becomes an
+  affected service with an additive proto change. Rejected: accept the warm set growing (R-3).
+- **OPERATOR DECISION (parity source): "Observe only, no live-loop change"** — D-3. Rejected: a
+  decision log in the live loop (R-4).
+- Standing choice from 368 applies by analogy (author reading, to be confirmed at the first gate):
+  run rounds while they make progress, each with a different lens, and return at the approval gate
+  or when a round needs a product decision.
+
+## Session 2026-11-28T15:40Z — sdd-design round 1
+
+- Round 1 run (lenses: code-claim verification, operator on a bad day). Register: +9 decisions
+  (D-4 to D-12), +4 rejected (R-5 to R-8), 18 objections raised (3 blocking: O-1 silent degradation
+  made permanent, O-2 no recovery of a session after an outage, O-3 snapshot fundamentals read for
+  the whole universe). No Floor breach, no register violation, no C-16 regression under `legacy`.
+- Needs the operator: recovery after an outage (O-2), the result key (O-8, FR-3), point-in-time vs
+  current fundamentals and sector (O-3, FR-5), the job grain (FR-1).
+
+## Session 2026-11-28T16:00Z — sdd-design gate after round 1
+
+- **OPERATOR DECISION (outage): "Retry passes, like 368"** — D-13. Rejected: accept a lost session (R-9).
+- **OPERATOR DECISION (result key): "Keep the fingerprint in the key"** — D-14. Rejected: one row
+  per pair per bar (R-10).
+- **OPERATOR DECISION (fundamentals inputs): "Point-in-time only"** — D-15. Rejected: the current
+  snapshot (R-11).
+- **OPERATOR DECISION (job grain): "Per symbol"** — D-16. Amends FR-1. Rejected: per user and
+  symbol (R-12).
+- Open for round 2: O-1, O-2 (mechanism for D-13), O-4 to O-7, O-9 to O-18.
+
+## Session 2026-11-29T00:30Z — sdd-design round 2
+
+- Round 2 run on the consolidated design (lenses: run state machine, concurrent writers and
+  snapshots, test reachability, numeric sweep). Adversary verdict: approvable with text fixes once
+  the operator rules on three points. Register: +9 decisions (D-17 to D-25), 13 objections closed,
+  3 raised (O-19 to O-21), 2 petitions pending the operator (P-1 on D-8, P-2 on D-10). No Floor
+  breach; no C-16 regression under `legacy`.
+- Open: O-2/O-19 (explicit `deferred` row when the last-pass job never ran), O-9/O-20 (capacity and
+  sandbox share), O-11 (scenario text), O-21 (edited strategy under the projection source).
+- Also for the operator: a `stored_only` flag on marketdata `GetSectorAsOf` (proposer's fork).
+
+## Session 2026-11-29T01:00Z — sdd-design gate after round 2
+
+- **OPERATOR DECISION (deferred rows): "Closing job writes them"** — D-26. Rejected: a waiver (R-13).
+- **OPERATOR DECISION (sandbox share): "Measure first, no cap now"** — D-27. Rejected: a per-kind
+  cap at half the sandbox (R-14).
+- **OPERATOR DECISION (edited strategy): "Serve the old definition's row, documented"** — D-28.
+  Rejected: show it as unknown (R-15).
+- **OPERATOR DECISION (sector flag): "Add the flag"** — D-29. Rejected: no flag (R-17).
+- **OPERATOR DECLINED P-1 (D-8): "keep the kind in the key"** — the outbox key stays as FR-6 says;
+  the one-transition rule is enforced by the writer (D-31, R-16).
+- **OPERATOR REOPEN P-2 (D-10): "allow those reads"** — D-30.
+- Open for round 3: O-11 (scenario and spec text). Next: the final consolidated design, a
+  document audit, design.md, the exact spec amendments, then the approval gate.
+
+## Session 2026-11-29T09:00Z — sdd-design round 3 (document audit)
+
+- Round 3 audited the draft design.md on disk (lenses: register diff, closing and run completion,
+  one-transition rule under concurrency, spec and test pass, tail sections). Adversary verdict:
+  no Floor breach, no register violation, no C-16 regression under `legacy`; ready after text
+  edits, no further design round needed. 18 defects, all applied to design.md:
+  parity was never enqueued once a run was closed (blocking); a crash between a run-row change and
+  its enqueue could stall closing; an unclosable run blocked newer sessions; `list_by_run` does not
+  return `finished_at` (false assumption, now an additive change); no freshness check on benchmark
+  bars; a skipped session older than 7 days was not logged; the reach of the third readiness-parity
+  condition was undisclosed; the evaluation universe had no single definition; ten minor text items.
+- Register: +5 decisions (D-32 to D-36), O-11 closed, O-22 raised (benchmark symbols outside the
+  368 universe), no petition. Scenario IDs now run to @AC-71 (@AC-65 to @AC-69 from the audit,
+  @AC-70 and @AC-71 added by the orchestrator for the parity enqueue and the unclosable run).
+- The five refinements the proposer made in the final text were ruled legitimate (D-35, D-36).
+- Recorded for C-16 (PRESERVE, not a CHANGE): under D-27, interactive formula calls may wait about
+  2 sandbox start-up times during the evaluation drain. The operator's ruling "Measure first, no
+  cap now" was taken with the queueing estimate of design.md §15 in view.
+- For the operator at the approval gate: the fixed invariants of design.md §10 (one sign-off);
+  benchmark symbols outside the 368 universe (O-22); acknowledgement that readiness parity
+  evidence accrues slowly (D-35).
+
+## Session 2026-11-29T10:00Z — sdd-design gate after round 3
+
+- **OPERATOR DECISION (benchmark symbols, O-22): "Amend 368's universe"** — D-37. Feature 368's
+  system-scope universe gains every active strategy's benchmark symbol. This reopens 368's
+  approved design on the operator's instruction; recorded in 368's context.md and debate.md.
+  Rejected: accept the deferral (R-18).
+- **OPERATOR DECISION (readiness parity reach): "Accept, report the count"** — D-38. Rejected: a
+  sample recompute by the parity job (R-19).
+- **OPERATOR SIGN-OFF (F-07): "Sign as fixed invariants"** — D-39, the constants of design.md §10.
+- **OPERATOR (approval): "Run another audit round"** — the design is NOT approved yet. Round 4
+  audits the edited design.md, the amended product spec and scenario file, and the 368 amendment.
+- The product spec (FR-1 to FR-13) and acceptance.feature (@AC-1 to @AC-71) were amended from
+  design.md §17 before this gate; they are proposed text until the design is approved.
+
+## Session 2026-11-29T11:00Z — sdd-design round 4 (operator-requested audit) and gate
+
+- Round 4 audited design.md, product-spec.md and acceptance.feature on disk with new lenses
+  (regression of the round-3 edits, the universe SQL against 368's tables, cross-document
+  consistency, a failure-mode sweep). Verdict: no Floor breach, no register violation, no C-16
+  regression under `legacy`; ready after text edits. 4 major and 10 minor defects, all applied:
+  a lost parity report was silent (now a WARN, D-41); 23 scenarios had no test home in §19;
+  `@AC-35` needed `backtest.fundamentals.enabled` on; §17 restated the spec files and was stale
+  (now a pointer); ten mechanics items (D-42).
+- **OPERATOR DECISION (benchmark storage): "Separate 'benchmark' list"** — D-40, refining D-37;
+  368 amended (368 D-68). **OPERATOR DECISION: "All active, skip unreadable"** (368 D-68).
+- Checks that came back clean: a pruned pass does not loop; enqueue on the service-pool
+  transaction is valid and adds no pool; a run with no snapshotted user completes; lease loss in
+  a write block is safe; per-process caches are safe with two instances; every gate uses database
+  time; retention leaves the rows the prior-state read, the read path and parity need.
+- Parity keeps one round (D-41); retry rounds for parity are rejected (R-20) as an orchestrator
+  design choice under C-18, put to the operator with the approval question.
+
+## Session 2026-11-29T11:30Z — sdd-design approval gate
+
+- **OPERATOR DECISION: "Approve design"** — design.md approved after 4 rounds; status
+  `spec-ready` → `design-approved`. Parity stays single-shot with a WARN (D-41), confirmed with
+  the approval.
+- Register at approval: 42 decisions (D-10 superseded by D-30), 20 locked rejected alternatives,
+  22 objections all closed, P-1 declined, P-2 granted.
+
+### Open Threads
+- The sandbox start-up time is unmeasured; the implementation spec must carry the measurement
+  gate before evaluation is enabled on either host (design.md §15).
+- Feature 368's code does not exist yet; re-ground every 368 symbol at `/sdd-spec` and again at
+  `/sdd-execute` (the `ensures` hook, `SYSTEM_READ_META`, `universe_reads.py`, the snapshot and
+  bar-record tables, the `benchmark` list).
+- Migration numbers (analysis `033`, config `063`) are re-derived at execute time.
+- Ask `/sdd-spec` for test-first atomic units up front (368's first spec failed the advisory
+  review on service steps preceding their tests).
+
+## Session 2026-11-29T05:45Z — sdd-spec
+
+_(Time from the system clock; the earlier entries of this date carry later labels.)_
+
+- Generated implementation-spec.md with 39 steps. Status → implementation-ready.
+- Tree: ccr-d10c1761-fxpr1d@97ebd9b4 = origin/main-dev@bc497728 + docs-only commits;
+  `origin/main-dev` (`a030795d`) is 5 commits ahead, none under analysis, marketdata, config,
+  indicators or `packages/proto`. Same recorded deviation from `docs/sdd/tree-freshness.md` (the
+  feature directory exists only on the harness branch; not switched, not merged). Discovery was
+  run inline; no `codebase-discovery` digest was spawned.
+- Shape: every `service` step is an atomic unit with its `test` step, test numbered first (the
+  request in § Open Threads above). Units: proto 1-2; marketdata 3-4; config and readers 5-7;
+  migration 8; shared seams 9-14; run and shard jobs 15-16; symbol job 17-24; closing, dispatcher,
+  retention 25-30; ensure 31-32; parity 33-34; read path 35-36; wiring 37-38; docs 39.
+- Key codebase findings:
+  - Feature 368's code is still absent. Its symbols (`ensures=`, `DataStageEnsure`,
+    `SYSTEM_READ_META`, `universe_reads.py`, `GLOBAL_SUBJECT`, `data_stage_pg`, `StageJob`,
+    `FakeJobRepo.list_by_run`, `KEY_STATE`/`KEY_RESULT`, the `032` tables) are cited from its
+    implementation spec and marked Not found; each step that uses one is blocked if it landed
+    under another name.
+  - Last migrations on the tree: analysis `031`, config `061`; `033` and `063` hold only after
+    368's `032` and `062`. `scripts/migration-rerun.py:1114` hard-codes the analysis tip.
+  - `default_cooldown_days` lives in `app/handlers/servicer.py:387` and the servicer imports
+    `app.services.cooldown`, so design § 4's `resolve_cooldown_days(definition, cfg)` cannot be a
+    verbatim move. The spec makes it pure, with the two defaults as arguments (S-4).
+  - The handler contract requires `conn=` as a keyword for an await inside `job.db()`, so
+    `list_active_for_owners(user_ids, *, conn)` (S-5).
+  - The Python fixture home is `tests/conftest.py`; design § 19's `tests/fixtures/bars.py` is not
+    created (S-6).
+  - A config read in a new file under `app/jobs/` fails `check-config-wiring.mjs --final`
+    (`unattributed`) until `scripts/config-wiring.json` gains a `receivers` entry. Probed and
+    reverted at spec time; Step 22 adds the entry (S-7). No key is added by it.
+  - `MarketDataService.repo` is a concrete type, so `GetBars` cannot be driven past the timeframe
+    check without a database: `@AC-44` is a source guard in the file's existing style, `@AC-45` is
+    behavioural (S-8).
+  - `projection.read_source` is a `get_str` read and must join `HONOUR_KEYS` in
+    `tests/test_config_read_classification.py`.
+  - Three of the four `@AC-26` measurements already exist (feature 367); only the dead-tuple gauge
+    is new.
+  - design § 14 says "six kinds"; § 1 lists seven. The spec registers seven (S-15).
+- Open points put to the operator in the spec (not decided): O-1 how the sandbox measurement gate
+  is enforced with the key seeded `true` (default: a launch gate before the integration PR, figures
+  recorded here); O-2 the feature branch does not exist yet; O-3 confirm S-4, S-5, S-6 and S-8,
+  each of which replaces a sentence of the approved design with a form the code allows.
+- Not run at spec time: `buf` (absent), `pnpm` in `xstockstrat-config` (`node_modules` absent),
+  `golangci-lint`, the full analysis suite with coverage.
+- Nothing was committed or pushed by this session.
+
+### Open Threads
+- `/sdd-review strategy-eval-projection impl-spec` next.
+- `/sdd-execute` only after feature 368 is on `main-dev`; re-ground every "368 Step N" citation
+  and both migration numbers then.
+- The sandbox start-up measurement on DigitalOcean and the homelab (O-1) before the integration PR.
+
+## Session 2026-11-29T13:00Z — sdd-review impl-spec (advisory)
+
+- Result: 0 failures, 8 warnings (advisory — did not block). No Floor breach. All 71 scenarios map
+  to test steps; every design mechanism has a step. The spec's deviations S-4, S-5, S-6, S-8 and
+  S-15 (seven kinds, not six) were assessed as sound.
+- Tree: `ccr-d10c1761-fxpr1d` (the feature directory exists only on this branch; not switched to
+  `main-dev`, the same recorded deviation as earlier phases).
+- Unresolved ⚠ carried into execution:
+  - Step 1: `buf breaking` targets `feature/strategy-eval-projection`, which `/sdd-execute` creates (C-09) — [x] the verification now compares against `origin/main-dev`
+  - Step 4: the live-fetch block is at `marketdata_service.go:357`, not `:354` — [x] corrected
+  - Step 7: the test step is numbered after its code steps 5 and 6; the RED case is run before Step 6 (C-08/P-06, a stated exception) — [x] the unit is renumbered test-first: Step 5 test, Step 6 config, Step 7 reader
+  - Step 16: `UNIVERSE_SQL` is given by reference to design §3.0; the `x.user_id <> 'benchmark'` predicate must be in the statement (Step 15's test asserts it) — [x] the predicate is spelled out in Step 16
+  - Steps 18/20/22/24: `evaluation_symbol.py` grows over four steps; consider splitting loaders from the handler (C-18) — [x] three modules: `evaluation_inputs.py`, `evaluation_strategy.py`, `evaluation_symbol.py`
+  - Step 22: the complete-marker logic is reworked by Step 24; run units 21+22 and 23+24 adjacently — [x] stated in Step Dependencies
+  - Step 39 / O-1: the sandbox measurement gate (FR-10, design §15) is procedural only while `pipeline.evaluation_enabled` is seeded `true`; — [x] operator decision 2026-11-29: "Leave it on by default"; the measurement stays a launch checklist item
+  - Step 5: a stored-set regeneration or database dependency can block the 5+6+7 unit (environment) — [ ] unaddressed
+  - design.md §14 says "six kinds"; §1 and the spec have seven — correct at the next design amendment — [x] design.md §14 corrected
+- Overlap findings: no migration, proto field or config key collision. 368 is sequenced
+  (merge-order.md). Shared files with in-flight features 322, 330, 337 and 325 (`servicer.py`,
+  `live_loop.py`, `app/telemetry.py`, `marketdata.proto`, the config-wiring JSON files): rebase
+  only, no ordering row needed.
+
+## Session 2026-11-29T14:00Z — operator ruling on the sandbox gate
+
+- **OPERATOR DECISION (impl-spec O-1): "Leave it on by default"** — `analysis.pipeline.evaluation_enabled`
+  stays seeded `true`. The sandbox start-up measurement (FR-10, design.md §15) remains a launch
+  checklist item recorded in this file before the integration PR merges; nothing enforces it.
+
+## Session 2026-11-29T15:00Z — impl-spec review loop, fixes after round 1
+
+- Operator instruction: "run the review loop until all warnings are addressed in both features."
+- implementation-spec.md edited in place: the config unit renumbered test-first (old Step 7 test →
+  Step 5, old Step 5 config → Step 6, old Step 6 reader → Step 7; every reference and the coverage
+  table updated); Step 1 `buf breaking` against `origin/main-dev`; Step 4 line reference; Step 16
+  spells out the universe predicate with the `benchmark` exclusion; the symbol job split into three
+  modules (S-1); units 21+22 and 23+24 back to back; O-1 and O-3 resolved; Step 39 checks the
+  recorded sandbox figures. design.md §14: "seven kinds".
+- Remaining item that is environmental, not a spec defect: the Steps 5+6+7 unit needs a database
+  or CI artifact for the stored set and `pnpm install` — [ ] unaddressed (environment at execute).
+
+## Session 2026-11-29T16:00Z — impl-spec review loop, round 2 (advisory) and fixes
+
+- Round 2 on the edited spec: the renumber, the universe predicate, the line references and the
+  three-module split were confirmed. One failure and nine warnings, all spec text edits, all
+  applied:
+  - Step 39's Verification included a grep for sandbox figures that cannot exist at that commit
+    (F-05); the check is now a launch gate outside the step's gate — [x]
+  - four stale references after the renumber and the module split (Steps 17+18 dependency line,
+    S-16, "Steps 6 and 8 re-derive", the D-34 open-risk line) — [x]
+  - Step 1 `buf breaking` uses `#branch=origin/main-dev`, the form CI uses for a pull request — [x]
+  - Step 22 names its own constants comment; Step 24 writes the two SQL intervals as literals — [x]
+  - Steps 25+26 also require Step 19; Step 37 names the four extra pinned helper imports — [x]
+- Environmental, not fixable in the spec: `buf` absent in the spec session; the Steps 5+6+7 unit
+  needs `pnpm install` and a stored-set route; the hosts' sandbox figures do not exist yet.
+
+## Session 2026-11-29T17:00Z — impl-spec review loop, round 3 (advisory) and fixes
+
+- Round 3 read Steps 8–15 and 25–36 line by line: 0 failures, no Floor breach, 14 text-level
+  findings, all applied — [x]: a contradiction left in Step 24 by the round-2 edit; two stale
+  368 step numbers in Step 7; an index-count check in Step 8; the job-repo double must not record
+  `dead_tuple_ratio` (it would break an existing worker test); the strategies test needs a
+  `created_at` column; `seed_session` seeds the evaluation run row; Steps 22 and 26 do not import
+  `UNIVERSE_SQL`; the `created_at = done_at` boundary; the retention loop shape; four ensure test
+  gaps and the lanes in Step 32; the readiness detail bound with numbers; the read path's clock
+  seam, New York date boundary, `benchmark` exclusion test and jsonb decoding.
+- Two design clarifications made with these fixes (design.md §6, §7), recorded for the operator:
+  - the PENDING rule's 7 days are measured from the New York date of the request time, computed by
+    the servicer and passed to the query (was: the database clock), so the read path is testable;
+  - a success row of a strategy that is not `live_enabled`, and a candidate pair no live coverage
+    rule covers, count as `new_only` in the parity report (FR-9: pairs only the new path covers
+    are reported separately). The design text named only the blend strategy.
+
+## Session 2026-11-29T18:00Z — impl-spec review loop, round 4 (advisory) and fixes
+
+- Round 4: 0 failures, no Floor breach; the round-3 edits were confirmed consistent. Three
+  findings, all applied — [x]:
+  - `seed_session` could not express the run-row states later tests need; it now takes the
+    data-stage pass age and the evaluation run's pass, age, done and closed state, and the cases
+    of Steps 15, 21, 23, 25, 31, 35 and 37 name the state they seed;
+  - the read path's can-arrive check must not reuse the universe statement: design §6 condition 3
+    needs no bar record, so a symbol with no bar stays PENDING until the run is done (test added);
+  - the projection branch in `EvaluateReadiness` takes its own request time, and in
+    `GetWatchlistReadiness` sits after the existing `now` assignment.
+
+## Session 2026-11-29T19:00Z — impl-spec review loop, round 5 (advisory) and fixes
+
+- Round 5: 0 failures, no Floor breach; the round-4 read-path fixes were confirmed. Five findings,
+  all in test seeding, all applied — [x]: `seed_session` now defines its arguments, the data-stage
+  run's `done_at` and the bar record's `created_at`; `seed_strategy`'s default `created_at` is a
+  day old (the closing rule needs `created_at ≤ done_at`); new shared fixtures `seed_result` and
+  `seed_marker` in `tests/conftest.py` (C-13), cited by Steps 21, 25, 29, 33, 35; Step 23 states
+  how a pass is seeded, the yield case and the done-update; Step 22 says where
+  `symbols{complete}` is recorded.
+
+## Session 2026-11-29T19:30Z — impl-spec review loop, round 6 (advisory) — loop closed
+
+- Round 6 checked the fixtures against the table definitions of both features and swept the whole
+  file: 0 failures, no Floor breach, one finding — `seed_session` left NOT NULL columns of the 368
+  run row and the bar record unspecified. Applied — [x]. With that edit the reviewer's verdict is
+  "ZERO fixable findings".
+- Loop result over six rounds: every finding a spec edit can fix is applied. Still open, all
+  environmental and carried into execution:
+  - the Steps 5+6+7 unit needs `pnpm install` and a stored-set route (a database or a CI
+    artifact); `buf` must be available for Steps 1-2 — [ ] unaddressed (environment at execute)
+  - feature 368's code is not on `main-dev`; its symbols are re-grounded at execute — [ ] unaddressed
+  - the sandbox start-up figures for both hosts are recorded before the integration PR merges
+    (launch gate, O-1) — [ ] unaddressed

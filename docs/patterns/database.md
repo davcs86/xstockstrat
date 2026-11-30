@@ -20,6 +20,9 @@ tables (e.g. `marketdata.ohlcv_remediation_003`, a one-shot audit table added by
 the portfolio `backfill-signal-expiry` subcommand reads `ingest.newsletter_signals` read-only (cross-schema).
 The only migration-time cross-schema read is analysis `029_seed_fundamentals_blend_strategy`, which reads
 `identity.users` once to find its owner (feature 335, operator-mandated) — it is why identity must migrate before analysis.
+New migrations resolve the seed owner by `SEED_USER_ID`, never by `admin@localhost` (IDENTITY-15).
+`identity.external_identities` (identity migration `007`, feature 345) is a plain table: the SSO links, PK
+`(issuer, subject)` and `UNIQUE (issuer, user_id)`.
 `notify.webhook_deliveries` (notify migration `004`, feature 334) is a plain table: the outbound webhook delivery queue.
 
 The `marketdata.ohlcv` chunk interval was widened from 1 day to **30 days** by feature 153's
@@ -178,6 +181,11 @@ client→PgBouncer connection count, not backend slots — so it's left at the c
 pooled services is the pool's own `size`, not `DB_POOL_MAX`; raising `DB_POOL_MAX` there is a safe
 concurrency knob that does not consume cluster slots. Only the **direct** services (`config`, `ledger`,
 `identity`, `notify`, `ui`) still set `DB_POOL_MAX`, and theirs are the real backend-slot budget.
+
+**Analysis has a second, fixed client pool** (feature 367): the pipeline job graph's control operations
+use a pool of size 2, behind the same PgBouncer pool, so it adds no backend slot. Its `SKIP LOCKED` row
+locks and `SET LOCAL statement_timeout` are transaction-scoped and so work through transaction pooling;
+`LISTEN`/`NOTIFY` and session advisory locks do not, and the job graph uses neither.
 
 **Both environments are pooled.** Each database has its own transaction-mode pool on the cluster —
 `staging` (db `xstockstrat-staging`, wired in `.do/app.dev.yaml`) and `production` (db
