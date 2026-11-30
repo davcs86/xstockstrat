@@ -377,3 +377,43 @@ Still open:
 - Status `in-progress` → `code-completed`.
 - Files modified: `docs/runbooks/historical-backfill.md`
 - Deviations: none
+
+## Session 2026-11-30 — sdd-batch-execute promotion plan (awaiting operator confirm)
+
+```sdd-batch-promotion-plan
+## Promotion plan — fix-edgar-fundamentals-have (feature 377)
+
+### Verdicts
+| @AC | target suite (path) | CREATE/APPEND | verdict | note |
+|---|---|---|---|---|
+| AC-1 | services/xstockstrat-marketdata/acceptance/fix-edgar-fundamentals-have.feature | CREATE | NEW | Subject is `edgar.Client.FetchHistorical` (marketdata). No existing marketdata scenario asserts substitute-tag (`ProfitLoss`, `StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest`) derivation. |
+
+### Ready-to-write blocks
+--- /home/user/xstockstrat/services/xstockstrat-marketdata/acceptance/fix-edgar-fundamentals-have.feature (CREATE) ---
+# Promoted from docs/roadmap/features/377-fix-edgar-fundamentals-have/acceptance.feature
+# (Constitution C-16). Source-feature provenance is carried on every scenario's `@feature-377` tag.
+# Durable business rules xstockstrat-marketdata already guarantees — a rule enters only by promotion
+# from a reviewed feature acceptance.feature, never by hand-authoring.
+
+Feature: xstockstrat-marketdata — EDGAR fundamentals derive net income and ROE from substitute standard tags
+  Regression guard for defect report docs/reports/2026-11-16-marketdata-edgar-tag-coverage-gaps-defect.md: EDGAR fundamentals have no net income or ROE for filers that report under tags the derivation does not read.
+
+  @AC-1 @regression @feature-377
+  Scenario: A filer reporting net income and equity under substitute standard tags still gets net income, equity and ROE
+    Given the SEC companyfacts for AVGO (CIK0001730168) carry quarterly `ProfitLoss` and `StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` facts after 2019 and no `NetIncomeLoss` / `StockholdersEquity` facts after 2019
+    When `edgar.Client.FetchHistorical` derives the quarterly periods after 2019
+    Then each period carries a `net_income` in `extra_metrics` and a non-nil `roe`, or the EDGAR lane documents the gap as a deliberate limit
+    And no value is fabricated for a period that has no fact under any accepted tag
+
+### Notes / ambiguities / conflicts
+- Service attribution: the Then asserts on `edgar.Client.FetchHistorical` output, which lives in xstockstrat-marketdata. I found no Reviewers table in feature.md (grep for "Reviewers" returned nothing), so attribution rests on the scenario subject.
+- The source scenario carries `@AC-1 @regression` and no `@FR-*` tag. I did not invent one; the block keeps the tags as they are and adds `@feature-377`. If the orchestrator expects an `@FR-n` tag (rule 3), check product-spec.md and add it, because this plan does not guess it.
+- Dedup: grepping for `feature-377` across all *.feature files found nothing, so there is no DUP. Related marketdata suites are fix-edgar-quarterly-roe (222, TTM ROE basis), fix-fundamentals-roe-unit (340, ROE as a fraction), fix-edgar-companyfacts-decode and fix-stored-edgar-periods. None asserts the substitute-tag fallback, so there is no OVERLAP. No CONFLICT: 222 AC-3 says annual ROE is unchanged, and 377 does not touch that.
+- The Then clause is disjunctive ("or the EDGAR lane documents the gap as a deliberate limit"). I kept it verbatim as the source has it, and it is promoted unchanged.
+- docs/sdd/business-rules/platform.feature is not a target. The guarantee is single-service.
+- The acceptance/ directory already exists for marketdata, so no lazy creation is needed.
+- I read the source from the working tree at docs/roadmap/features/377-fix-edgar-fundamentals-have/acceptance.feature. I did not read origin/feature/fix-edgar-fundamentals-have, because I had no git access. The orchestrator should confirm the branch copy matches.
+
+### Coverage check
+- Source scenarios: 1. Planned (NEW+DUP+OVERLAP): 1 (NEW). Every @AC-* is accounted for and none were skipped.
+```
