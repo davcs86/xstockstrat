@@ -711,3 +711,24 @@ Tooling setup (step 13): go1.27 ✓ (`GOWORK=off`) · golangci-lint ✓ v2.14.0 
 
 ### Open Threads
 - [x] Step 13 SA1019 directives (from Step 12's thread). Trading golangci-lint is green again; the SA1019 lint-red window from Steps 1–3 is closed for all three Go services.
+
+## Session 2026-11-30 — sdd-execute sequential, atomic unit Steps 14+15
+
+Tooling setup (steps 14–15): uv ✓ · `uv sync --extra dev` ⬇ (agent `.venv`, pytest 9.0.3, Python 3.13.18) · ruff ✓ 0.16.9 (host; not in the venv)
+
+### Step 14 — service: agent `list_opportunities` projection drops `sparkline` [done]
+- Atomic unit 14+15. `_opportunity_to_dict` no longer emits `sparkline`. Its docstring now states that deprecated proto fields (`sparkline`, 17) are not projected (D-7) and keeps the omit-not-fabricate wording for `live_price` / `change_pct` / `target_price` / `stop_price` (`@AC-15 @feature-095`). Tool count and names are unchanged; no doc or tool description names the key.
+- TDD (AC-2): the red/green is Step 15's (below).
+- Files modified: `services/xstockstrat-agent/app/client.py`
+- Deviations: venv `PATH` prefix; verdict read from the log lines — see Deviation Log.
+
+### Step 15 — test: agent parity guard excludes deprecated fields [done]
+- Atomic unit 14+15. `test_opportunity_projection.py` gains `_non_deprecated_fields` (descriptor fields without `GetOptions().deprecated`; the `gen` import stays in-function per AGENT-2). Both parity tests use it as the expected set, so the guard keeps its teeth. A new `test_deprecated_sparkline_is_never_projected` is added, and the module docstring states the non-deprecated contract. `test_client.py` keeps the two sparkline appends, asserts `"sparkline" not in o0` and rewords the two comments. C-13: no new builder; `_full_opportunity` keeps its sparkline append.
+- TDD (AC-2): red (`.sdd-logs/v-1.log`, pre-Step-14 tree): `3 failed, 88 passed`. The three failures are `test_opportunity_projection_covers_every_proto_field`, `test_deprecated_sparkline_is_never_projected` and `test_projection_omit_not_fabricate_and_caller_scoped` (`assert 'sparkline' not in {…}`). Green: `.sdd-logs/v-3.log` `exit=0`, `All checks passed!`, `90 files already formatted`, `91 passed`, and the grep hits only the docstring at `client.py:897`. `.sdd-logs/v-4.log`: `1044 passed`, `Total coverage: 90.04%` (≥ 40%), and the C-13 grep finds no match (`exit=1`, the expected result).
+- Files modified: `services/xstockstrat-agent/tests/test_opportunity_projection.py`, `services/xstockstrat-agent/tests/test_client.py`
+- Deviations: as Step 14 — see Deviation Log.
+
+### Open Threads
+- [x] The agent projection silently drops deprecated fields: the D-7 docstring now says so and the parity guard pins it (from the 2026-11-20 thread).
+- [ ] `services/xstockstrat-agent/docs/context-constitution-findings.md:37` still lists the `Opportunity.sparkline` projection defect. Per the spec, `/context-constitution` refreshes it; it is not edited here. Target: `/context-constitution` after integration.
+- [ ] `test_client.py` keeps the inline `# gap → null` comment on the second sparkline append, which is outside the two comments the spec names. Target: optional follow-up, not 322 scope.

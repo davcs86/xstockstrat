@@ -696,7 +696,7 @@ New logic is in the excluded `service`/`handler` packages — no coverage thresh
 
 ### Step 14 — service: agent `list_opportunities` projection drops `sparkline`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/app/client.py` — modify
@@ -731,7 +731,7 @@ grep -n "sparkline" app/client.py   # docstring mention only; no d["sparkline"]
 
 ### Step 15 — test: agent parity guard excludes deprecated fields
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/tests/test_opportunity_projection.py` — modify
@@ -1623,3 +1623,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: the RED captured is the lint half: on the pre-change tree the Verification's `golangci-lint` printed `SA1019: (…SnapshotOfflinePositionsRequest).UserId is deprecated` at `trading_offline_test.go:679`, `:1396` and `:1399` (`3 issues`, capped by max-same-issues). An informational uncapped run (`--max-same-issues=0 --max-issues-per-linter=0`) listed exactly five sites (`:679`, `:1396`, `:1399`, `:1402`, `:1405`; `5 issues`), so the directive went on those five lines only. `trading_ownership_test.go` was not flagged and is not edited. The Verification was invoked with `$HOME/go/bin` prepended to `PATH` so `golangci-lint` resolves to the pinned v2.14.0 (built with go1.27.0) rather than the host's v2.5.0. The block's `exit=` is the trailing grep's, so the verdict was read from the lint and `go test` lines. The fence's closing `)` was put on its own line because the last fence line ends in a `#` comment.
 **Reason**: the step adds no behaviour (tdd-gate.md escape); host `golangci-lint` is the wrong version.
 **Disposition**: CI-equivalent fallback (pinned linter); verdict read from the log lines; no spec change.
+
+### Deviation: Steps 14+15 — agent `list_opportunities` projection drops `sparkline` / parity guard excludes deprecated fields
+**Spec said**: Step 14 Verification `cd services/xstockstrat-agent && ruff check . && ruff format --check . && pytest tests/test_opportunity_projection.py tests/test_client.py -q` then `grep -n "sparkline" app/client.py`; Step 15 Verification `… && pytest --cov=app --cov-fail-under=40` then a C-13 `grep` expecting no match.
+**Actual**: both blocks ran unchanged as two separate runs (the second block's relative `cd` cannot follow the first's), with the service's `uv sync --extra dev` `.venv/bin` prepended to `PATH` (`ruff` resolved to the host's 0.16.9). Each fence's closing `)` went on its own line because its last line ends in a `#` comment. The Step 15 block's `exit=1` is the trailing C-13 grep's (no match, the expected result), so the verdict was read from the ruff and pytest lines.
+**Reason**: bare `pytest` otherwise resolves to an interpreter without the service deps; the shape of the fences.
+**Disposition**: CI-equivalent fallback; verdict read from the log lines; no spec change.
