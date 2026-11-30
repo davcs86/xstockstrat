@@ -339,3 +339,18 @@ Still open:
 - Verification (`.sdd-logs/v-1.log`): counts 1,1,0,1,1,0 as expected; `exit=1` is the final `grep -c`'s no-match status for its expected 0. The block's closing `)` was placed on its own line because the fence's last line ends in a comment.
 - Files modified: `docs/roadmap/features/377-fix-edgar-fundamentals-have/acceptance.feature`, `docs/roadmap/features/377-fix-edgar-fundamentals-have/product-spec.md`
 - Deviations: none
+
+### Step 2 — test: fallback-tag tests (`_feature377`) and the golden-fixture extension [done]
+- Atomic unit with Step 3 (one commit). Created `internal/edgar/fallback_tags_test.go` with the 14 `_feature377` tests (fixtures via `deriveSyn`/`opQ3`/`collectFilings`; the NCI-equity tag name declared once as `nciEquityTag`) and extended the feature 223 golden fixture with the two AXP `ProfitLoss` facts (D-11).
+- TDD red (`.sdd-logs/v-2.log`, `exit=1`): FAIL on exactly tests 1, 3, 5, 7, 8, 9, 10, 11 (2026-03-31 side: "roe nil, want 1.2") and 13 ("roe = 0.5, want 0.55"), no build error; pins 2, 4, 6, 12, 14 and the golden guard (v3 hash) passed. The first run (`v-1.log`) passed test 9; see Deviation Log (AC-9 companion added). AC-1 red: "net_income = 0 (present false), want 5e9" → green: passed.
+- Green (`.sdd-logs/v-3.log`, `exit=0`): `_feature377` ok; the union `-v` run shows 47 PASS; `go test ./... -race` all ok, `total: (statements) 87.6%`; golangci-lint v2.14.0 `0 issues.`; NCI-tag grep count `1` (the `nciEquityTag` const only, C-13).
+- Files modified: `services/xstockstrat-marketdata/internal/edgar/fallback_tags_test.go`, `services/xstockstrat-marketdata/internal/edgar/derivation_version_test.go`
+- Deviations: AC-9 test strengthened (spec arithmetic slip: pre-fix roe is 0.5, not 1.0); golangci-lint run from `/root/go/bin`. Full detail in the Deviation Log.
+
+### Step 3 — service: us-gaap-only ranked fallbacks, shared `prefer`, `DerivationVersion` 4 + golden [done]
+- Atomic unit with Step 2. `edgar_client.go`: `ProfitLoss` → net_income and the NCI-inclusive equity tag → stockholders_equity; one `fallbackTags` set drives `tagRank` 2 and the us-gaap-only guard (`usGaapTaxonomy`); `rankFiled`/`prefer` shared by `candSet.add` and both `trailingNetIncome` picks; `niFact.rank` via `toNIFact(d, unitKey, tagRank(tag))`; the derived Q4 carries rank; D-12 comments reworded; `DerivationVersion = 4` with a "4 =" history line.
+- Golden: `derivationGolden[4] = "43cc4c85…"`, which differs from the v3 `52430c20…`, so the fixture exercises the fallback (closes the "v4 golden ≠ v3" open thread).
+- Mutation checks (each reverted; file `cmp`-identical afterwards): (a) tagRank 1 for fallbacks → AC-2, AC-4, cross-filing switch, FY-annual precedence and anchor-identity pin fail; (b) guard dropped → AC-6 fails; (c) TTM picks filed-only → cross-filing switch and FY-annual precedence fail. No survivor.
+- Green (`.sdd-logs/v-4.log`, `exit=0`): `const DerivationVersion = 4` at :834; `4: "43cc4c85…"` at :20; v3 hash count `2`; guard at :460; `go test ./internal/edgar/` ok; `-race` suite `total: (statements) 87.6%`; golangci-lint `0 issues.`. Config-key wiring gate: N/A (no config key).
+- Files modified: `services/xstockstrat-marketdata/internal/edgar/edgar_client.go`, `services/xstockstrat-marketdata/internal/edgar/derivation_version_test.go`
+- Deviations: none beyond the unit's two Deviation Log entries

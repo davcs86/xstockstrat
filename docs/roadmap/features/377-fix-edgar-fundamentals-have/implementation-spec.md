@@ -186,7 +186,7 @@ grep -c "Facts in the \`ifrs-full\` taxonomy are not mapped" product-spec.md  # 
 
 ### Step 2 — test: fallback-tag tests (`_feature377`) and the golden-fixture extension
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/edgar/fallback_tags_test.go` — create
@@ -412,7 +412,7 @@ grep -rn "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest
 
 ### Step 3 — service: us-gaap-only ranked fallbacks, shared `prefer`, `DerivationVersion` 4 + golden
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/edgar/edgar_client.go` — modify
@@ -755,3 +755,13 @@ grep -n "screen_symbols" docs/runbooks/historical-backfill.md
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### Deviation — Steps 2+3: `@AC-9` test was not RED as specced (2026-11-30)
+- **Spec said**: test 9 (`TestFallback_TTMSumsMixedTags_AC9_feature377`) is RED before the fix, roe 1.0 (two quarters, ×4/2).
+- **Actual**: the first RED run (`.sdd-logs/v-1.log`) passed test 9. Before the fix, the TTM sees two NetIncomeLoss quarters of 1e9: 2e9 × 4 / 2 / 8e9 = 0.5, the same as the fixed 4e9 / 8e9. Equal quarters hide the quarter count, so the scenario's own fixture cannot tell the two apart (the spec's "1.0" was an arithmetic slip).
+- **Disposition**: test strengthened per Step 2's own rule ("a test listed as failing that passes is too weak — fix the test"). `@AC-9` keeps its 0.5 assertion on the scenario fixture and adds a companion with ProfitLoss quarters of 3e9 (fixed: 8e9 / 8e9 = 1.0; before the fix: 0.5). The re-run (`.sdd-logs/v-2.log`) fails exactly tests 1, 3, 5, 7, 8, 9, 10, 11 and 13 as specced. acceptance.feature `@AC-9` is unchanged.
+
+### Deviation — Steps 2+3: golangci-lint resolved from the Go bin dir (2026-11-30)
+- **Spec said**: `GOWORK=off golangci-lint run --modules-download-mode=mod`.
+- **Actual**: `/usr/local/bin/golangci-lint` is v2.5.0 (built with go1.25.1). The pinned v2.14.0 was installed with `GOTOOLCHAIN=go1.27.0 go install …@v2.14.0` (tooling-setup.md) into `/root/go/bin`, which is not on PATH. The Verification blocks ran unchanged, with `/root/go/bin` prepended to PATH for the call.
+- **Disposition**: CI-equivalent fallback (same pinned linter version CI runs).
