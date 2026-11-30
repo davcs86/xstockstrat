@@ -12,7 +12,7 @@ deliberately **NOT** registered in the OHLCV `source.Registry` — the Alpaca/OH
 
 **Snapshot serving source is switchable (feature 211).** `GetFundamentals`/`GetFundamentalsMulti`
 dispatch on the **live-read** `marketdata.fundamentals.snapshot_source` axis (`vendor` | `edgar`,
-default `vendor`): under `edgar` the snapshot is derived from the newest as-reported SEC filing (one
+default `edgar` since feature 368; stored values are unchanged): under `edgar` the snapshot is derived from the newest as-reported SEC filing (one
 indexed `LatestHistoricalFundamental` read) + a live price-join, sharing the same read-through
 `marketdata.fundamentals` cache (rows written with `source="edgar"`, TTL `marketdata.edgar.cache_ttl_hours`,
 gated by `marketdata.edgar.enabled`), and falls back to the enabled vendor for a non-SEC filer. So the

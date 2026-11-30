@@ -71,6 +71,11 @@ class MarketDataServiceStub(object):
                 request_serializer=marketdata_dot_v1_dot_marketdata__pb2.GetDataCoverageRequest.SerializeToString,
                 response_deserializer=marketdata_dot_v1_dot_marketdata__pb2.GetDataCoverageResponse.FromString,
                 _registered_method=True)
+        self.GetLastClosedSession = channel.unary_unary(
+                '/xstockstrat.marketdata.v1.MarketDataService/GetLastClosedSession',
+                request_serializer=marketdata_dot_v1_dot_marketdata__pb2.GetLastClosedSessionRequest.SerializeToString,
+                response_deserializer=marketdata_dot_v1_dot_marketdata__pb2.GetLastClosedSessionResponse.FromString,
+                _registered_method=True)
         self.DeleteBackfilledData = channel.unary_unary(
                 '/xstockstrat.marketdata.v1.MarketDataService/DeleteBackfilledData',
                 request_serializer=marketdata_dot_v1_dot_marketdata__pb2.DeleteBackfilledDataRequest.SerializeToString,
@@ -202,6 +207,13 @@ class MarketDataServiceServicer(object):
 
     def GetDataCoverage(self, request, context):
         """Report stored OHLCV coverage (earliest/latest/count + gaps) for a symbol+timeframe
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetLastClosedSession(self, request, context):
+        """The last closed NYSE regular session at as_of (feature 368); early closes are not modelled.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -360,6 +372,11 @@ def add_MarketDataServiceServicer_to_server(servicer, server):
                     servicer.GetDataCoverage,
                     request_deserializer=marketdata_dot_v1_dot_marketdata__pb2.GetDataCoverageRequest.FromString,
                     response_serializer=marketdata_dot_v1_dot_marketdata__pb2.GetDataCoverageResponse.SerializeToString,
+            ),
+            'GetLastClosedSession': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetLastClosedSession,
+                    request_deserializer=marketdata_dot_v1_dot_marketdata__pb2.GetLastClosedSessionRequest.FromString,
+                    response_serializer=marketdata_dot_v1_dot_marketdata__pb2.GetLastClosedSessionResponse.SerializeToString,
             ),
             'DeleteBackfilledData': grpc.unary_unary_rpc_method_handler(
                     servicer.DeleteBackfilledData,
@@ -633,6 +650,33 @@ class MarketDataService(object):
             '/xstockstrat.marketdata.v1.MarketDataService/GetDataCoverage',
             marketdata_dot_v1_dot_marketdata__pb2.GetDataCoverageRequest.SerializeToString,
             marketdata_dot_v1_dot_marketdata__pb2.GetDataCoverageResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetLastClosedSession(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/xstockstrat.marketdata.v1.MarketDataService/GetLastClosedSession',
+            marketdata_dot_v1_dot_marketdata__pb2.GetLastClosedSessionRequest.SerializeToString,
+            marketdata_dot_v1_dot_marketdata__pb2.GetLastClosedSessionResponse.FromString,
             options,
             channel_credentials,
             insecure,

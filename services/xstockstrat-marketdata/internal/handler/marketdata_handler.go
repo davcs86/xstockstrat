@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/grpc/codes"
@@ -116,14 +117,32 @@ func (h *MarketDataHandler) GetLatestPrice(ctx context.Context, req *connect.Req
 	return connect.NewResponse(lp), nil
 }
 
+// returnBarsMaxRange caps a return_bars backfill (D-64): the response carries every written bar.
+const returnBarsMaxRange = 7 * 24 * time.Hour
+
 // BackfillBars triggers a historical backfill from Alpaca.
 func (h *MarketDataHandler) BackfillBars(ctx context.Context, req *connect.Request[marketdatav1.BackfillBarsRequest]) (*connect.Response[marketdatav1.BackfillBarsResponse], error) {
 	if len(req.Msg.Symbols) == 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errorf("symbols required"))
 	}
+	if req.Msg.GetReturnBars() {
+		r := req.Msg.GetRange()
+		if r.GetStart() == nil || r.GetEnd() == nil || r.GetEnd().AsTime().Sub(r.GetStart().AsTime()) > returnBarsMaxRange {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errorf("return_bars needs an explicit range of at most 7 days"))
+		}
+	}
 	resp, err := h.svc.BackfillBars(ctx, req.Msg)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+// GetLastClosedSession reports the last closed NYSE regular session (feature 368).
+func (h *MarketDataHandler) GetLastClosedSession(ctx context.Context, req *connect.Request[marketdatav1.GetLastClosedSessionRequest]) (*connect.Response[marketdatav1.GetLastClosedSessionResponse], error) {
+	resp, err := h.svc.GetLastClosedSession(ctx, req.Msg)
+	if err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(resp), nil
 }
@@ -442,6 +461,14 @@ func (a *grpcMarketDataAdapter) ListAssets(ctx context.Context, req *marketdatav
 
 func (a *grpcMarketDataAdapter) GetDataCoverage(ctx context.Context, req *marketdatav1.GetDataCoverageRequest) (*marketdatav1.GetDataCoverageResponse, error) {
 	resp, err := a.h.GetDataCoverage(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, toGRPCError(ctx, err)
+	}
+	return resp.Msg, nil
+}
+
+func (a *grpcMarketDataAdapter) GetLastClosedSession(ctx context.Context, req *marketdatav1.GetLastClosedSessionRequest) (*marketdatav1.GetLastClosedSessionResponse, error) {
+	resp, err := a.h.GetLastClosedSession(ctx, connect.NewRequest(req))
 	if err != nil {
 		return nil, toGRPCError(ctx, err)
 	}

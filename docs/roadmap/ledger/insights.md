@@ -4568,6 +4568,11 @@ reusing.
 - **Evidence**: `docs/roadmap/features/306-config-keys-alias-removal/acceptance.feature` (@AC-7, amended Then); `docs/roadmap/features/306-config-keys-alias-removal/context.md` (Archive Synthesis, Why).
 - **Rule it implies**: A shim-removal earliest-start gate requires deployed-image ancestry of the consumer fix, in addition to a log zero-count with a positive control.
 
+### 2026-11-20 — fix-mcp-deadline-budget — design
+- **Pattern**: A heal migration that casts a text config value in its WHERE must put the cast inside `CASE WHEN value_data ~ re THEN value_data::numeric > N ELSE false END`. Postgres does not guarantee qual evaluation order, so `value_data ~ re AND value_data::numeric > N` can abort the migration on one non-numeric row.
+- **Evidence**: `docs/roadmap/features/314-fix-mcp-deadline-budget/debate.md` (O-20); `docs/roadmap/features/314-fix-mcp-deadline-budget/design.md` § 4.
+- **Rule it implies**: Guard every cast of `config.config_values.value_data` in a migration predicate with `CASE`, and test a non-numeric row.
+
 ### 2026-11-11 — homelab-otel-host-provider — design
 - **Pattern**: Before freezing a documented query or label design, interrogate the live datasource instead of the docs: three read-only Grafana checks falsified the spec's premise ("resource attributes land on `target_info` only"), showed Go/Node series carry no `instance`, and found per-restart duplicate `target_info` rows that make a bare `group_left` join error for ~5 minutes after any redeploy; the fix (a `group by` wrapper and `deployment_environment` in the join keys) came from those facts.
 - **Evidence**: `docs/roadmap/features/332-homelab-otel-host-provider/recon.md` § Live Grafana Cloud facts; `debate.md` D-3, D-9, D-14, D-20.
@@ -4865,3 +4870,41 @@ reusing.
 
   Why not `errors.Is`: an Internal wrapper hides the context error from a connect-first switch, while an `errors.Is` that sees through the wrapper reclassifies detached `context.WithoutCancel` budget timeouts as the caller's deadline. Fixed text keeps a wrapped vendor URL's `apikey=` out of the status. Pin it with an R-2 row: a live ctx plus `CodeInternal` wrapping `context.DeadlineExceeded` must give INTERNAL. Changing the signature makes the compiler catch every call site.
 - **Evidence**: `docs/roadmap/features/326-fix-grpc-status-mapping/design.md` (Chosen Approach §1; R-1, R-2, R-4); `services/xstockstrat-marketdata/internal/handler/marketdata_handler.go:513-532`; `classification_service.go:171` (Internal wrap).
+
+### 2026-11-27 — fix-agent-bearer-secret-orphan — execute
+- **Pattern**: When a design accepts a redacted orphan instead of a compensating saga (secret-first two-write), pair the acceptance with
+  an operator-run reclaim (a heal SQL with a grace window, an audit row and a `config_changed` notify) so the orphan stays bounded.
+- **Evidence**: feature 328 `scripts/config-heal/mcp-credential-orphan-sweep.sql` reclaims per-user `ingest` / `mcp_credential.*` secrets
+  that no same-owner `signal_sources.credentials_ref` references; the 166 secret-first order is unchanged.
+- **Rule it implies**: record the reclaim path in the writer's docstring and runbook; never rewrite another feature's ledger entry to
+  say so (the ledger guard forbids it) — add your own entry.
+
+### 2026-11-27 — pipeline-job-graph — design
+- **Pattern**: A design debate converges faster when each round gets a different lens than the last: mechanism review, then an audit of the consolidated document, then a full row-lock conflict matrix, then a (phase, event) table for the stateful object, then a sweep of every numeric and "never / at most" claim, then reading the document as the spec author, the test writer and the operator. Each lens found defects the previous ones could not, and the round in which neither side found substance came only after all of them had run. Asking both reviewers to classify every finding as substance or wording made the convergence signal explicit.
+- **Evidence**: `docs/roadmap/features/367-pipeline-job-graph/debate.md` § Rounds (12 rounds; substance in rounds 1–11, none in 12); `docs/roadmap/features/367-pipeline-job-graph/context.md` round entries.
+- **Rule it implies**: For a concurrency-heavy design, plan the lenses up front instead of repeating "attack the proposal"; keep the consolidated design on disk as the thing under review so nothing settled lives only in a round's transcript.
+
+### 2026-11-28 — pipeline-job-graph — reuse
+- **Pattern**: A function-scoped async fixture that replaces the running loop's `time` with a virtual clock and exposes `await advance(seconds)`, which fires each due `loop._scheduled` timer in order, makes `call_later` timers, `asyncio.timeout`, `wait_for` and `asyncio.sleep` deterministic without a custom event loop; pair it with an in-memory repository on the same clock and inject that clock as the code's `monotonic`.
+- **Evidence**: `services/xstockstrat-analysis/tests/conftest.py` (`VirtualTime`, `virtual_time`, `FakeJobRepo`); `tests/test_job_graph_worker.py` runs 70+ virtual seconds of lease takeover, a 300 s give-up and the lane invariants in under 0.2 s.
+- **Rule it implies**: For timer-driven asyncio code, inject `monotonic` and test on a virtual clock instead of sleeping; mutation-check such tests (break the guard, see red) because a fast green run proves nothing by itself.
+
+### 2026-11-28 — symbol-data-stage — design
+- **Pattern**: Recon that reads the callee's code, not only its proto, changed four requirements before the debate started: a "refresh" RPC that never fetches from its source on the selected path, a backfill RPC no background identity may call, a parent job that cannot record the outcome of a child that blocks it, and a "default" whose stored rows make a code-default change inert. Each was put to the operator as a product fork with its costs before round 2, and none had to be reopened later. The four petitions that were granted all came from a later operator decision invalidating the premise of an earlier one (an unconditional fetch made a child job pointless; retry passes made a per-run job count blind).
+- **Evidence**: `docs/roadmap/features/368-symbol-data-stage/recon.md` § Risks; `docs/roadmap/features/368-symbol-data-stage/debate.md` (D-9 to D-15 at the round-1 gate; P-1 to P-4).
+- **Rule it implies**: Before round 1, list every requirement that leans on another service's behaviour and check that behaviour in the callee's code; put the mismatches to the operator as forks first. After each gate decision, re-read the settled decisions it touches and file the petition in the same round instead of letting a proposer "refine" around them.
+
+### 2026-11-29 — strategy-eval-projection — design
+- **Pattern**: After the debate converged, two audit rounds run against the consolidated design.md on disk (not against a round's transcript), each with lenses the earlier rounds had not used, still found real defects: 18, then 14, falling in severity. The first audit caught liveness holes introduced by the final rewrite itself (a job never enqueued once its trigger row left the query window; a row change and its enqueue in separate transactions). The second caught a decision taken at the previous gate that would have silently widened another feature's behaviour (benchmark symbols stored under a scope the consumer evaluates for every user).
+- **Evidence**: `docs/roadmap/features/369-strategy-eval-projection/debate.md` § Rounds (rounds 3 and 4), D-32, D-40; `docs/roadmap/features/368-symbol-data-stage/debate.md` D-68.
+- **Rule it implies**: Treat the consolidated design as new text that needs its own audit: walk every "X is enqueued when Y" claim through a crash and through the query window that selects Y. When a gate decision changes what an upstream feature stores, check every downstream query that reads that store before wording the decision, and prefer a storage shape the consumer must opt into.
+
+### 2026-11-29 — fix-identity-role-enum — design
+- **Pattern**: A cross-language proto golden (Python `identity_pb2` → ts-proto / protobuf-es) is byte-identical only when every repeated field is non-empty and Timestamps are whole seconds: ts-proto always writes an empty packed field (`1a 00`) while Python omits it, and both omit zero `seconds`/`nanos`.
+- **Evidence**: `docs/roadmap/features/371-fix-identity-role-enum/debate.md` D-22; `packages/proto/gen/ts/identity/v1/identity.ts:2789-2793,5200-5204`.
+- **Rule it implies**: Build shared wire goldens from an independent encoder with no empty repeated fields, and record the encoder command next to the hex.
+
+### 2026-11-29 — fix-set-auth-mode-untyped-param — reuse
+- **Pattern**: A psycopg real-PG test on the shared `local_pg` cluster needs its own `CREATE DATABASE … TEMPLATE template0 ENCODING 'UTF8'`: the cluster's initdb runs under the C locale, so it is `SQL_ASCII` and psycopg returns text columns as `bytes` (asyncpg negotiates UTF-8, which is why the analysis suite never saw it). A sentinel `NOTIFY` committed after the statement bounds a listener drain to "exactly N notifications" with no timeout wait, and a fixture `pytest.skip` under `xfail(strict=True, raises=…)` still reports SKIPPED in pytest 9.2 (a fixture `pytest.fail` stays ERROR), so a strict-xfail RED step is safe on hosts without Postgres.
+- **Evidence**: `docs/roadmap/features/372-fix-set-auth-mode-untyped-param/design.md` § Chosen Approach; `debate.md` D-4, D-11, D-7 (orchestrator measurements recorded in `context.md` 2026-11-29).
+- **Rule it implies**: Give every psycopg real-PG test database an explicit UTF8 encoding instead of changing the shared cluster, prove notification counts with a sentinel, and land RED as strict xfail on the exact driver exception.

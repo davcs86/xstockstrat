@@ -109,6 +109,11 @@ export interface BackfillBarsRequest {
     range?: TimeRange | undefined;
     overwriteExisting: boolean;
     timeframeEnum: Timeframe;
+    /**
+     * When set, the response carries the written bars; refused with INVALID_ARGUMENT unless the
+     * range is explicit and at most 7 days.
+     */
+    returnBars: boolean;
 }
 export interface BackfillBarsResponse {
     barsWritten: number;
@@ -116,6 +121,8 @@ export interface BackfillBarsResponse {
     /** estimated total bars across requested symbols/range (FR-6) */
     expectedBars: number;
     symbolResults: BackfillSymbolResult[];
+    /** Set only when the request set return_bars. */
+    bars: Bar[];
 }
 export interface GetDataCoverageRequest {
     symbol: string;
@@ -140,6 +147,19 @@ export interface GetDataCoverageResponse {
     latest?: Date | undefined;
     coveredRanges: CoverageRange[];
     gaps: TimeRange[];
+}
+export interface GetLastClosedSessionRequest {
+    asOf?: Date | undefined;
+}
+export interface GetLastClosedSessionResponse {
+    /** YYYY-MM-DD, America/New_York */
+    sessionDate: string;
+    /** 16:00 NY of session_date */
+    closedAt?: Date | undefined;
+    /** 00:00:00 NY */
+    dayStart?: Date | undefined;
+    /** 23:59:59 NY */
+    dayEnd?: Date | undefined;
 }
 export interface ListAssetsRequest {
     /** optional: "us_equity", "crypto" */
@@ -414,6 +434,8 @@ export declare const BackfillBarsResponse: MessageFns<BackfillBarsResponse>;
 export declare const GetDataCoverageRequest: MessageFns<GetDataCoverageRequest>;
 export declare const CoverageRange: MessageFns<CoverageRange>;
 export declare const GetDataCoverageResponse: MessageFns<GetDataCoverageResponse>;
+export declare const GetLastClosedSessionRequest: MessageFns<GetLastClosedSessionRequest>;
+export declare const GetLastClosedSessionResponse: MessageFns<GetLastClosedSessionResponse>;
 export declare const ListAssetsRequest: MessageFns<ListAssetsRequest>;
 export declare const ListAssetsResponse: MessageFns<ListAssetsResponse>;
 export declare const DeleteBackfilledDataRequest: MessageFns<DeleteBackfilledDataRequest>;
@@ -531,6 +553,16 @@ export declare const MarketDataServiceService: {
         readonly requestDeserialize: (value: Buffer) => GetDataCoverageRequest;
         readonly responseSerialize: (value: GetDataCoverageResponse) => Buffer;
         readonly responseDeserialize: (value: Buffer) => GetDataCoverageResponse;
+    };
+    /** The last closed NYSE regular session at as_of (feature 368); early closes are not modelled. */
+    readonly getLastClosedSession: {
+        readonly path: "/xstockstrat.marketdata.v1.MarketDataService/GetLastClosedSession";
+        readonly requestStream: false;
+        readonly responseStream: false;
+        readonly requestSerialize: (value: GetLastClosedSessionRequest) => Buffer;
+        readonly requestDeserialize: (value: Buffer) => GetLastClosedSessionRequest;
+        readonly responseSerialize: (value: GetLastClosedSessionResponse) => Buffer;
+        readonly responseDeserialize: (value: Buffer) => GetLastClosedSessionResponse;
     };
     /** Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5) */
     readonly deleteBackfilledData: {
@@ -724,6 +756,8 @@ export interface MarketDataServiceServer extends UntypedServiceImplementation {
     backfillBars: handleUnaryCall<BackfillBarsRequest, BackfillBarsResponse>;
     /** Report stored OHLCV coverage (earliest/latest/count + gaps) for a symbol+timeframe */
     getDataCoverage: handleUnaryCall<GetDataCoverageRequest, GetDataCoverageResponse>;
+    /** The last closed NYSE regular session at as_of (feature 368); early closes are not modelled. */
+    getLastClosedSession: handleUnaryCall<GetLastClosedSessionRequest, GetLastClosedSessionResponse>;
     /** Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5) */
     deleteBackfilledData: handleUnaryCall<DeleteBackfilledDataRequest, DeleteBackfilledDataResponse>;
     /** Get available symbols */
@@ -800,6 +834,10 @@ export interface MarketDataServiceClient extends Client {
     getDataCoverage(request: GetDataCoverageRequest, callback: (error: ServiceError | null, response: GetDataCoverageResponse) => void): ClientUnaryCall;
     getDataCoverage(request: GetDataCoverageRequest, metadata: Metadata, callback: (error: ServiceError | null, response: GetDataCoverageResponse) => void): ClientUnaryCall;
     getDataCoverage(request: GetDataCoverageRequest, metadata: Metadata, options: Partial<CallOptions>, callback: (error: ServiceError | null, response: GetDataCoverageResponse) => void): ClientUnaryCall;
+    /** The last closed NYSE regular session at as_of (feature 368); early closes are not modelled. */
+    getLastClosedSession(request: GetLastClosedSessionRequest, callback: (error: ServiceError | null, response: GetLastClosedSessionResponse) => void): ClientUnaryCall;
+    getLastClosedSession(request: GetLastClosedSessionRequest, metadata: Metadata, callback: (error: ServiceError | null, response: GetLastClosedSessionResponse) => void): ClientUnaryCall;
+    getLastClosedSession(request: GetLastClosedSessionRequest, metadata: Metadata, options: Partial<CallOptions>, callback: (error: ServiceError | null, response: GetLastClosedSessionResponse) => void): ClientUnaryCall;
     /** Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5) */
     deleteBackfilledData(request: DeleteBackfilledDataRequest, callback: (error: ServiceError | null, response: DeleteBackfilledDataResponse) => void): ClientUnaryCall;
     deleteBackfilledData(request: DeleteBackfilledDataRequest, metadata: Metadata, callback: (error: ServiceError | null, response: DeleteBackfilledDataResponse) => void): ClientUnaryCall;

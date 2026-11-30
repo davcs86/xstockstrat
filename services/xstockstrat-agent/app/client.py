@@ -17,7 +17,7 @@ from google.protobuf.json_format import MessageToDict, ParseDict
 from google.protobuf.timestamp_pb2 import Timestamp
 from mcp.server.mcpserver.exceptions import ToolError
 
-from app import mtls
+from app import mtls, sso_mode
 from app.scopes import _ADMIN
 
 log = logging.getLogger(__name__)
@@ -44,6 +44,12 @@ _CONFIG_READ_TIMEOUT_S = 3.0
 # Read at call time so tests can monkeypatch them.
 _RPC_TIMEOUT_S = 10.0
 _LONG_RPC_TIMEOUT_S = 45.0
+
+
+def rpc_timeout_s() -> float:
+    return _RPC_TIMEOUT_S
+
+
 # Fixed invariant (F-07): ExecuteFormula round-trip margin over the sandbox timeout + startup grace.
 _FORMULA_DEADLINE_MARGIN_MS = 2000
 # Trailer analysis sets on a successful ScoreStrategy (JSON array of str); the literal is asserted
@@ -255,6 +261,7 @@ async def ingest_signal(
     )
     if conviction is not None:
         signal.conviction = conviction
+        signal.conviction_provided = True
     if valid_until is not None:
         signal.valid_until.CopyFrom(_iso_to_timestamp(valid_until))
     if headline is not None:
@@ -1615,6 +1622,36 @@ async def validate_token(token: str) -> dict[str, Any]:
     }
 
 
+async def resolve_external_identity(
+    issuer: str, subject: str, *, trace_id: str, timeout_s: float
+) -> dict[str, Any]:
+    """Map an SSO (issuer, subject) to the linked user via identity ResolveExternalIdentity.
+
+    Pre-auth: only `x-trace-id` is sent, never caller claims. `AioRpcError` propagates."""
+    from gen.identity.v1 import identity_pb2, identity_pb2_grpc  # noqa: PLC0415
+
+    async with mtls.secure_channel(IDENTITY_ENDPOINT, "xstockstrat-identity") as channel:
+        stub = identity_pb2_grpc.IdentityServiceStub(channel)
+        resp = await stub.ResolveExternalIdentity(
+            identity_pb2.ResolveExternalIdentityRequest(issuer=issuer, subject=subject),
+            metadata=[("x-trace-id", trace_id)],
+            timeout=timeout_s,
+        )
+    roles = []
+    for r in resp.roles:
+        name = _ROLE_ENUM_TO_STRING.get(r)
+        if name is None:
+            sso_mode._log_once(
+                "warning",
+                f"Dropped unknown role number {r} from ResolveExternalIdentity",
+                ("identity_role_unknown", r),
+                {"role": r},
+            )
+        else:
+            roles.append(name)
+    return {"user_id": resp.user_id, "roles": roles, "is_active": resp.is_active}
+
+
 async def exchange_auth_code(
     code: str, code_verifier: str, redirect_uri: str, client_id: str, resource: str
 ) -> dict[str, Any]:
@@ -1732,6 +1769,8 @@ ROLE_STRING_TO_ENUM = {"admin": 1, "trader": 2, "viewer": 3}
 _ROLE_ENUM_TO_STRING = {v: k for k, v in ROLE_STRING_TO_ENUM.items()}
 
 
+# Admin views drop unknown role numbers silently; resolve_external_identity also WARNs
+# once per value because it gates SSO access (feature 371, deliberate divergence).
 def _project_user(u: Any) -> dict:
     """Project a proto User (password-free) to a camelCase dict; roles back to strings."""
     return {
