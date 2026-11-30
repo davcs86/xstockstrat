@@ -821,3 +821,8 @@ text, including every mismatch detail, is the `Approved-record:` line of commit 
 ```sdd-batch-setup
 {"mainDev":"3a6695f0cf5083fed9b1ab936d8d5ede9c773179","date":"2026-11-30"}
 ```
+
+### Step 1 — docs: Sync the feature branch to main-dev and re-stamp recon.md (D-7) [done]
+- `origin/main-dev` had moved to `c1d66ca3b`; merged cleanly as `74d0e8ada` (pushed alone, before the step commit). recon.md line 5 re-stamped and the Codebase Map re-grepped at `74d0e8a`; every re-spec value at `3a6695f0` held. TDD: N/A (docs). Verification exit=0: `synced`, `re-stamped`, 4 `test:coverage` lines, 14 `coverage_threshold` lines, 3 `scripts-python` lines, 2 `pyproject.toml` lines.
+- Files modified: `docs/roadmap/features/324-fix-ci-enforcement-gaps/recon.md`
+- Deviations: DEV-1 (second main-dev merge; line-5 stamp keeps the spec's literal date and notes the 2026-11-30 re-grep) — full detail in Deviation Log

@@ -102,7 +102,7 @@ and O-3 and O-9 stay moot.
 
 ### Step 1 — docs: Sync the feature branch to main-dev and re-stamp recon.md (D-7)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/roadmap/features/324-fix-ci-enforcement-gaps/`
 **Files**:
 - `docs/roadmap/features/324-fix-ci-enforcement-gaps/recon.md` — modify
@@ -611,3 +611,9 @@ Expected: `c4b70c27 chore(scripts): pytest/ruff harness, shell freeze gate and t
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### DEV-1 — Step 1: second main-dev merge; recon.md stamp wording (2026-11-30)
+
+- **Spec said**: the branch already holds `origin/main-dev@3a6695f0`; merge only if main-dev moved. Replace recon.md line 5 with `**Tree**: feature/fix-ci-enforcement-gaps@<sha7> ≡ origin/main-dev@<sha7> merged (re-stamped 2026-11-20, D-7)` and correct the Codebase Map.
+- **Actual**: `origin/main-dev` had moved two commits to `c1d66ca3b` (ea61b793d, #1655; c1d66ca3b, #1652). It merged cleanly as `74d0e8ada`, a separate merge commit pushed before the step commit, because Verification's `--is-ancestor` check needs the merge in HEAD. Neither commit touches `ci.yml`, the four leaf `package.json` files, `scripts/pyproject.toml`, `scripts/uv.lock`, `ci-overview.md` or the root `CLAUDE.md`, so every re-spec value at `3a6695f0` held at the synced tip (14 `coverage_threshold` lines, three `scripts-python` lines, 31 top-level scripts, 19 fixtures, ruff 0.17.4 at `uv.lock:402-403`). Line 5 keeps the spec's literal `re-stamped 2026-11-20, D-7` (Verification greps it) and appends that the map was re-grepped on 2026-11-30 at `74d0e8a`; sections below the Codebase Map keep their design-time `c4fd48b0a` citations, as the instruction scoped the correction to the map.
+- **Disposition**: no value differs; no later step needs re-anchoring.
