@@ -87,5 +87,27 @@
   AC-1, AC-2, AC-4, AC-7, AC-9 revised, AC-13…AC-15 added; design.md rev 2; debate.md round 3; recon
   § 7b. Inline rounds again (not independent).
 - New decision surfaced: P (how the comparator ships before the window).
+## Session 2026-11-30 — design gate round 2 and rework (rev 3)
+
+- Second independent design-adversary on rev 2: NEEDS WORK (approve-with-changes for the direction),
+  no Floor breach; resolved #6, #8, #10; #17 not resolved; the rest partial; new N1–N13.
+- **OPERATOR DECISION P: "precursor feature"** — the comparator (next-morning readiness + opportunity
+  parity) and the projection's opportunity builder ship as a separate small feature merged first;
+  order 382 → deployed → precursor → 10-session window → 381; AC-13 moves to it; not storied yet;
+  named `eval-parity-opportunities`, recorded as a hard merge-order dependency.
+- **OPERATOR DECISION D-5: "retire `projection.read_source`"** — reads from the projection from merge;
+  "off until I flip" lives entirely on the delivery switch; a missing row is not-evaluated (C-16
+  CHANGE). Product spec Q3 and FR-7 fixed.
+- **OPERATOR DECISION D-6: "drop the signal axis"** (composite_score, symbol_score) until program
+  feature 6, retire their keys; **keep `signal_confidence`** via one bounded `QuerySignals` read per
+  `ListOpportunities` call — no sizing regression on `wire-signal-confidence-to-position-sizing`.
+- **OPERATOR DECISION R-4 reopened** — after 382 is deployed, 369's transition comparison is reported
+  alongside the gate as supporting evidence, not a criterion.
+- Still open for the next gate: D-7, D-8, blend (alerts vs reads), D-10, merge order 325/337/333,
+  C-16 groups.
+- Checked for the blend decision: the read-side blend filter is not DB-derivable from the data
+  stage's stored tables (no fundsignal-source membership, no per-symbol fundamentals availability).
+- Rev 3 written: spec FR-1/FR-5/FR-6/FR-7/FR-8/FR-9, proto, keys, DB, Q3; acceptance AC-2, AC-7, AC-9
+  revised, AC-13 moved, AC-16–AC-18 added; design.md rev 3; debate.md rounds 2 (gate) and 4.
 - Author inference recorded as FR-4: only `live_enabled` strategies alert after cutover, so
   `SetStrategyLive` keeps its meaning (369 evaluates every active strategy). The design confirms it.

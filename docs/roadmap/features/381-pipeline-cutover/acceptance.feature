@@ -13,11 +13,13 @@ Feature: pipeline-cutover
 
   @AC-2 @FR-1
   Scenario: The merge gate is met after N clean sessions on both hosts and both aspects
-    Given 10 consecutive closed sessions on homelab and on digitalocean
+    Given 10 consecutive closed sessions on homelab and on digitalocean after 382 and the precursor were deployed
     And every report has 0 unexplained readiness mismatches and 0 unexplained opportunity mismatches
-    And every report compares at least K_readiness readiness pairs and K_opportunity opportunity rows per host
+    And every report compares at least 80% of its eligible pairs per aspect and at least 50 pairs
+    And every active strategy has at least 1 compared pair across the window
     When the parity sign-off is evaluated for N = 10
     Then the sign-off reads "met" and lists the 10 sessions per host
+    And the transition comparison is reported alongside it as supporting evidence
 
   @AC-3 @FR-2
   Scenario: The O-1 measurement window starts after feature 380 is deployed
@@ -56,11 +58,12 @@ Feature: pipeline-cutover
 
   @AC-7 @FR-5
   Scenario: Rows for older bars, replayed rows and rows from before the flip are not sent
-    Given delivery was turned on at 2026-12-16T14:00Z and the latest closed session is 2026-12-16
-    And pending outbox rows for "sma-cross" on "AAPL" for bar 2026-12-15, for "sma-cross" on "MSFT" for bar 2026-12-16 with state_source "replayed", and for "sma-cross" on "DINO" for bar 2026-12-16 created at 2026-12-16T13:00Z
-    When the dispatcher runs at 2026-12-16T22:00Z
+    Given the dispatch job runs for session 2026-12-16 at 2026-12-16T23:30Z and no data stage run has a later session
+    And delivery was turned on at 2026-12-16T23:00Z
+    And pending outbox rows for "sma-cross" on "AAPL" for bar 2026-12-15 created at 2026-12-15T22:40Z, for "sma-cross" on "MSFT" for bar 2026-12-16 created at 2026-12-16T23:10Z with state_source "replayed", and for "sma-cross" on "DINO" for bar 2026-12-16 created at 2026-12-16T22:45Z
+    When the dispatcher runs
     Then notify receives no alert for any of the three rows
-    And each of the three rows' state is "suppressed"
+    And their suppress_reason values are "older_session", "replayed" and "before_enabled"
 
   @AC-8 @FR-6
   Scenario: No alert is sent after the merge until delivery is turned on
@@ -75,6 +78,7 @@ Feature: pipeline-cutover
     When ListOpportunities is called
     Then it returns rows for those 3 symbols
     And no job is enqueued and no GetBars, ComputeIndicator or ExecuteFormula call is made
+    And at most 1 QuerySignals call is made
 
   @AC-10 @FR-8
   Scenario: The retired loops and keys are gone after the deploy
@@ -97,12 +101,8 @@ Feature: pipeline-cutover
     Then its response carries the session date 2026-12-15
     And docs/runbooks/mcp-tools.md describes that field
 
-  @AC-13 @FR-1
-  Scenario: The opportunity aspect counts a mismatch when action differs for the same session
-    Given for session 2026-12-15 the projection has "sma-cross" on "AAPL" with action "ENTER" and conviction 0.80
-    And the legacy opportunity row for the same user, strategy, symbol and session has action "WATCH" and conviction 0.80
-    When the opportunity parity for session 2026-12-15 is computed
-    Then the report counts 1 opportunity mismatch for "sma-cross" on "AAPL"
+  # @AC-13 moved to the precursor feature eval-parity-opportunities (operator decision P, 2026-11-30);
+  # the ID is not reused here.
 
   @AC-14 @FR-4
   Scenario: A transition outside the live loop's coverage is suppressed
@@ -118,3 +118,26 @@ Feature: pipeline-cutover
     Given the projection has 4 opportunity rows for the user in session 2026-12-15, 1 of them for "sma-cross"
     When GetStrategyAnalytics is called for "sma-cross"
     Then queue_share is 0.25
+
+  @AC-16 @FR-7
+  Scenario: A pair with no stored row reads as not evaluated
+    Given strategy "sma-cross" is active and "NVDA" has no result row for the latest session
+    When EvaluateReadiness is called for "sma-cross" on "NVDA"
+    Then the readiness for "NVDA" is marked not evaluated
+    And it is not reported as 0 of 0 conditions passing
+
+  @AC-17 @FR-7
+  Scenario: Signal confidence survives the cutover through one bounded signals read
+    Given an active buy signal on "AAPL" with conviction 0.72 for the user
+    And a stored result row for "sma-cross" on "AAPL" for the latest session
+    When ListOpportunities is called
+    Then the "AAPL" row has signal_confidence 0.72
+    And composite_score and symbol_score are unset
+
+  @AC-18 @FR-8
+  Scenario: The evaluation-run heartbeat replaces the live-loop heartbeat alert
+    Given session 2026-12-15 closed at 2026-12-15T21:00Z
+    And no "evaluation run done" log for session 2026-12-15 by 2026-12-16T03:00Z
+    When the analysis heartbeat alert is evaluated
+    Then it fires naming session 2026-12-15
+    And no alert rule, dashboard panel or produced-signal entry refers to "live_loop: cycle complete"

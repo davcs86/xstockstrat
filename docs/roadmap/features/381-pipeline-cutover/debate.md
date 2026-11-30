@@ -114,3 +114,39 @@ not a criterion; re-present D-5/D-6/D-7/D-8/blend individually. Objections O-11�
   the downs.
 - **D-12 (new)** state machine `pending → sending → delivered | suppressed` with claim/send/mark.
 - **D-13 (new)** `Opportunity.session_date = 26` (additive).
+
+## Gate round 2 — second independent design-adversary (2026-11-30): NEEDS WORK, no Floor breach
+
+Resolved: #6 (nits), #8, #10. Not resolved: #17. Partial: the rest. Operator decisions: **P** precursor
+feature `eval-parity-opportunities` (order 382 → precursor → window → 381; AC-13 moves; not storied
+yet); **D-5** retire `read_source`, not-evaluated marker; **D-6** drop composite/symbol score, keep
+`signal_confidence` via one bounded `QuerySignals` read; **R-4 reopened** — 369's transition
+comparison reported alongside the gate after 382 is deployed.
+
+| # | Objection | Resolution in rev 3 |
+|---|---|---|
+| N1 | Deleting `live_loop.py` breaks 369 imports | `app/engine/live_shared.py` + import-smoke test (§ 5) |
+| N2 | Opportunity aspect unsound | intersection, readiness-driven fields, action as signed CHANGE, buckets signal/marker/healed/membership, before actions filter, bar identity (§ 2.3, § 4.2) |
+| N3 | "Verify one session" cannot pass | independent eligible sets (§ 2.2) |
+| N4 | K circular | ratio ≥ 0.8 + floor 50 + strategy/fn coverage, N = 10 (§ 2.4) |
+| N5 | Delivery recovery | reclaim stale `sending`, return to pending + retryable on failure, own-session epoch, raise on self-stop, duplicate restated (§ 3) |
+| N6 | Failed watchlist drain | fails the job before claiming (§ 3) |
+| N7 | Reasons and "latest" | `suppress_reason` + label; DB-only latest; late-flip documented (§ 3) |
+| N8 | D-8 edge trigger | previous-row check, kind-keyed guard (§ 3) |
+| N9 | C-16 misses | G2, G5b, G6, G9, G12 extended (§ 8) |
+| N10 | Window freeze | 382 before session 1; restart on engine deploys (§ 2.4) |
+| N11 | C-14 misses | agent sector wording, strat-lab `:65-66, :139-140` (§ 7) |
+| N12 | Live-loop heartbeat alert | evaluation-run heartbeat; alert, dashboard, TSV in 381 (§ 7) |
+| N13 | Latest-only flag; AC-7 time | unconditional; AC-7 rewritten |
+| #6 | stamp before early return; wording | § 3 |
+| #11 | wiring gate sees only seeded rows | four inventories (§ 5) |
+| #14 | `drained_at` CHECK for `sending` | rewritten (§ 5) |
+| #17 | keep `live_coverage` | in `live_shared.py`, not deleted with parity (§ 5) |
+
+## Round 4 — rev 3 (inline)
+
+- O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.
+  → kept as the signed G4 CHANGE; the comparator counts it under `changed{action}`.
+- O-31 (inline): blend alerts under `live_coverage` are always suppressed (blend → `not_covered`). →
+  surfaced as the blend-alerts decision with the 368-scope alternative.
+- No other new objection.
