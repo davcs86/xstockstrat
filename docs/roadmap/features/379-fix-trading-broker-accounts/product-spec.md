@@ -126,7 +126,7 @@ made. No consumer-surface implementation step is required.
 - [x] No proto changes anticipated
 - [x] No config key changes anticipated
 - [x] No env var, port or service changes
-- [ ] **Migration:** `services/xstockstrat-trading/migrations/013_<slug>.up.sql` + `.down.sql`
+- [x] Planned change (not an open question) — **Migration:** `services/xstockstrat-trading/migrations/013_<slug>.up.sql` + `.down.sql`
   (the next free number: `012_bracket_legs` is the current tip; re-check the tip at spec time).
   It runs after `012` in the normal per-service NNN order (`scripts/db-migrate.sh`). It touches only
   the `trading` schema and depends on no other schema. The **down migration is a deliberate
@@ -134,7 +134,7 @@ made. No consumer-surface implementation step is required.
   this migration deactivated from rows that were already inactive, and reactivating them would
   restore the defect. Rollback, if ever needed, is an operator `UPDATE` by id, using the
   pre-migration read-only id list recorded in `context.md`. Approval: DBA + service owner.
-- [ ] **Service change:** `services/xstockstrat-trading/internal/service/trading.go` fill-polling
+- [x] Planned change (not an open question) — **Service change:** `services/xstockstrat-trading/internal/service/trading.go` fill-polling
   path for FR-3 (mechanism chosen at design).
 - [x] Resolved (2026-11-30, this spec): deactivate, not re-own (FR-1). In-flight orders keep their
   rows and are not cross-polled (FR-3, FR-4). Size per environment is the table above.
