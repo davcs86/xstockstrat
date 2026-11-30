@@ -779,7 +779,7 @@ Unit Verification = Steps 14 + 15 commands together.
 
 ### Step 16 — docs: durable `@AC-8 @feature-191` drops the `BatchGetBars` sparkline clause
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis` (durable business-rule suite)
 **Files**:
 - `services/xstockstrat-analysis/acceptance/opportunities-latency-fix.feature` — modify
@@ -1629,3 +1629,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: both blocks ran unchanged as two separate runs (the second block's relative `cd` cannot follow the first's), with the service's `uv sync --extra dev` `.venv/bin` prepended to `PATH` (`ruff` resolved to the host's 0.16.9). Each fence's closing `)` went on its own line because its last line ends in a `#` comment. The Step 15 block's `exit=1` is the trailing C-13 grep's (no match, the expected result), so the verdict was read from the ruff and pytest lines.
 **Reason**: bare `pytest` otherwise resolves to an interpreter without the service deps; the shape of the fences.
 **Disposition**: CI-equivalent fallback; verdict read from the log lines; no spec change.
+
+### Deviation: Step 16 — docs: durable `@AC-8 @feature-191` drops the `BatchGetBars` sparkline clause
+**Spec said**: Verification runs `grep -n "BatchGetBars once for all 30 symbols" …` (no match) then `grep -n "@AC-8 @FR-6 @feature-191" -A6 …` (the `BatchGetLatestPrice` and `_bars_fetch_sem` clauses remain).
+**Actual**: run as written, except that the fence's closing `)` went on its own line because the last fence line ends in a `#` comment. The block's `exit=0` is the trailing grep's, so the "no match" half was read from the log (the first grep printed no line).
+**Reason**: the shape of the fence. There is no content deviation.
+**Disposition**: verdict read from the log lines; no spec change.

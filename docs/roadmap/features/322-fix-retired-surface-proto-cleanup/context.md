@@ -732,3 +732,14 @@ Tooling setup (steps 14–15): uv ✓ · `uv sync --extra dev` ⬇ (agent `.venv
 - [x] The agent projection silently drops deprecated fields: the D-7 docstring now says so and the parity guard pins it (from the 2026-11-20 thread).
 - [ ] `services/xstockstrat-agent/docs/context-constitution-findings.md:37` still lists the `Opportunity.sparkline` projection defect. Per the spec, `/context-constitution` refreshes it; it is not edited here. Target: `/context-constitution` after integration.
 - [ ] `test_client.py` keeps the inline `# gap → null` comment on the second sparkline append, which is outside the two comments the spec names. Target: optional follow-up, not 322 scope.
+
+## Session 2026-11-30 — sdd-execute sequential, Step 16
+
+Tooling setup (step 16): none needed (docs step; `grep` only)
+
+### Step 16 — docs: durable `@AC-8 @feature-191` drops the `BatchGetBars` sparkline clause [done]
+- Deleted `And it calls BatchGetBars once for all 30 symbols (sparkline)` from the `@AC-8 @FR-6 @feature-191` scenario, under the 2026-11-10 C-16 operator sign-off. The tags, the title and the `BatchGetLatestPrice` / `_bars_fetch_sem` clauses stay; `@AC-7` and `@AC-9 @feature-191` are untouched (PRESERVE). No script or CI job parses the suite's steps (`grep -rn "\.feature" scripts .github/workflows/ci.yml` hits only `platform.feature`).
+- TDD: N/A (docs). Verification (`.sdd-logs/v-1.log`, `exit=0`): the first grep printed nothing; the `-A6` grep shows `:23 Then it calls BatchGetLatestPrice once for all 30 symbols` and `:24 And it does not acquire _bars_fetch_sem per-symbol for enrichment`. Config-key wiring gate: not applicable (no key touched).
+- Files modified: `services/xstockstrat-analysis/acceptance/opportunities-latency-fix.feature`
+- Deviations: fence-shape only; `exit=` is the trailing grep's — see Deviation Log.
+

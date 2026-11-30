@@ -21,7 +21,6 @@ Feature: opportunities-latency-fix — analysis service guarantees
     Given _enrich_opportunities_live is invoked with 30 unique symbols
     When enrichment executes
     Then it calls BatchGetLatestPrice once for all 30 symbols
-    And it calls BatchGetBars once for all 30 symbols (sparkline)
     And it does not acquire _bars_fetch_sem per-symbol for enrichment
 
   @AC-9 @FR-7 @feature-191
