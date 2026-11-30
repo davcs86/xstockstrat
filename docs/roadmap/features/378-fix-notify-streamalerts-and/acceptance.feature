@@ -38,3 +38,15 @@ Feature: fix-notify-streamalerts-and (bug fix)
     When `AcknowledgeAlert{alert_id: <user-a's alert>, user_id: "user-a"}` is called with no `x-user-id` header
     Then the call fails with gRPC code 3 and message `x-user-id header required`
     And the alert's `acknowledged` is still false and its `acknowledged_by` is unchanged
+
+  @AC-6 @FR-3 @regression
+  Scenario Outline: AcknowledgeAlert on a nonexistent or malformed alert_id is NOT_FOUND and changes nothing
+    Given an unacknowledged alert targeted at `user-a`
+    When `AcknowledgeAlert{alert_id: <alert_id>, user_id: "user-a"}` is called with header `x-user-id: user-a`
+    Then the call fails with gRPC code 5 (`NOT_FOUND`)
+    And no alert row is changed, so the alert targeted at `user-a` is still unacknowledged
+
+    Examples:
+      | alert_id                               | case        |
+      | "00000000-0000-0000-0000-000000000000" | nonexistent |
+      | "not-a-uuid"                           | malformed   |
