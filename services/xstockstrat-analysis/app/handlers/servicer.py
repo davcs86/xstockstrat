@@ -62,6 +62,7 @@ from app.repositories.pnl_positions import PnLPositionsRepository
 from app.repositories.read_budget import budgeted_read, is_transient_db_error
 from app.repositories.readiness_cache import ReadinessCacheRepository
 from app.repositories.strategies import StrategiesRepository
+from app.repositories.strategy_eval_results import StrategyEvalResultsRepository
 from app.repositories.strategy_scores import StrategyScoresRepository
 from app.repositories.strategy_templates import StrategyTemplatesRepository
 from app.repositories.template_intents import TemplateIntentsRepository
@@ -626,6 +627,7 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
         self._opps_repo_factory = OpportunitiesRepository
         # feature 177 FR-1: per-(user,strategy,rule,symbol) readiness cache backing the FAST path.
         self._readiness_cache_repo = ReadinessCacheRepository(db_pool) if db_pool else None
+        self._eval_results_repo = StrategyEvalResultsRepository(db_pool) if db_pool else None
         # feature 180: the readiness materializer's OWN bars-fetch semaphore — SEPARATE from
         # _bars_fetch_sem so the background pre-warm can never starve interactive readiness
         # (feature-176 priority-inversion guard). A stored value ≤ 0 reads as the default.
@@ -712,6 +714,12 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
                 grpc.StatusCode.PERMISSION_DENIED, "the system identity is not granted on analysis"
             )
         return caller
+
+    def _read_source(self) -> str:
+        """``projection`` only for that exact stored value; every other value reads ``legacy``."""
+        if self._cfg.get_str("projection.read_source", "legacy") == "projection":
+            return "projection"
+        return "legacy"
 
     def _admin_owner_selector(self, context, caller_user_id: str, owner_user_id: str) -> str:
         """FR-13: the owner whose rows a read targets — ``owner_user_id`` only for an ADMIN."""
@@ -4131,6 +4139,8 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
         # Trace the exit rule only when explicitly requested (held REDUCE/ADD panel); UNSPECIFIED/
         # ENTRY keep the entry-rule default so watchlist readiness is unchanged.
         rule = "exit" if request.rule == analysis_pb2.READINESS_RULE_EXIT else "entry"
+        if self._read_source() == "projection" and self._eval_results_repo is not None:
+            return await self._projection_readiness(caller_user_id, row, rule, request.symbols)
         # Interactive readiness path: per-component fan-out bounded by the shared component sem.
         evaluator = StrategyEvaluator(
             self._indicators, propagation_meta, component_sem=self._component_series_sem
@@ -4314,6 +4324,10 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
         next_token = _encode_pair_token(page_pairs[-1]) if len(pairs) > page_size else ""
 
         now = datetime.now(UTC)
+        if self._read_source() == "projection" and self._eval_results_repo is not None:
+            return await self._projection_watchlist_readiness(
+                caller_user_id, page_pairs, next_token, now
+            )
 
         # Probe each distinct page symbol's latest 1d-bar epoch ONCE (bar_epoch-aware freshness),
         # bounded/best-effort (a miss → 0 never falsely busts). Mirrors EvaluateReadiness's probe.
@@ -4402,6 +4416,88 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
                 row_msg.readiness.CopyFrom(readiness)
             if computed_at is not None:
                 row_msg.computed_at.FromDatetime(computed_at)
+            rows.append(row_msg)
+        return analysis_pb2.GetWatchlistReadinessResponse(
+            rows=rows,
+            page=common_pb2.PageResponse(next_page_token=next_token),
+        )
+
+    async def _projection_readiness(self, user_id, row, rule, symbols):
+        """EvaluateReadiness from stored result rows (feature 369, design.md § 6): no call."""
+        now = datetime.now(UTC)
+        stored = await self._eval_results_repo.latest(
+            user_id,
+            row["strategy_id"],
+            list(symbols),
+            _definition_fingerprint(row["definition_json"]),
+        )
+        protos, served = [], []
+        for symbol in symbols:
+            r = stored.get(symbol)
+            if r is not None and r["failure"] in (None, "formula_unreadable"):
+                protos.append(_symbol_readiness_from_json(r[f"{rule}_readiness"], symbol))
+                served.append(r["computed_at"])
+            else:
+                protos.append(_symbol_readiness_from_json({}, symbol))
+                served.append(now)
+        resp = analysis_pb2.EvaluateReadinessResponse(readiness=protos)
+        if served:
+            resp.computed_at.FromDatetime(min(served))
+        return resp
+
+    async def _projection_watchlist_readiness(self, user_id, page_pairs, next_token, now):
+        """GetWatchlistReadiness from stored result rows (feature 369, design.md § 6): no call."""
+        by_strategy: dict[str, list[str]] = {}
+        for sym, sid in page_pairs:
+            by_strategy.setdefault(sid, []).append(sym)
+        classified: dict[tuple[str, str], tuple[int, object, datetime]] = {}
+        missing: list[tuple[str, str]] = []
+        for sid, syms in by_strategy.items():
+            srow = await self._strategies_repo.get_by_owner_and_id(user_id, sid)
+            if srow is None:
+                for sym in syms:
+                    classified[(sym, sid)] = (analysis_pb2.READINESS_STATE_UNKNOWN, None, now)
+                continue
+            stored = await self._eval_results_repo.latest(
+                user_id, sid, syms, _definition_fingerprint(srow["definition_json"])
+            )
+            for sym in syms:
+                r = stored.get(sym)
+                if r is None:
+                    if srow["active"]:
+                        missing.append((sym, sid))
+                    else:
+                        classified[(sym, sid)] = (analysis_pb2.READINESS_STATE_UNKNOWN, None, now)
+                elif r["failure"] in (None, "formula_unreadable"):
+                    classified[(sym, sid)] = (
+                        analysis_pb2.READINESS_STATE_RESOLVED,
+                        _symbol_readiness_from_json(r["entry_readiness"], sym),
+                        r["computed_at"],
+                    )
+                else:
+                    classified[(sym, sid)] = (
+                        analysis_pb2.READINESS_STATE_UNKNOWN,
+                        None,
+                        r["computed_at"],
+                    )
+        if missing:
+            arriving = await self._eval_results_repo.can_arrive(
+                user_id, sorted({sym for sym, _ in missing}), now=now
+            )
+            for sym, sid in missing:
+                state = (
+                    analysis_pb2.READINESS_STATE_PENDING
+                    if sym in arriving
+                    else analysis_pb2.READINESS_STATE_UNKNOWN
+                )
+                classified[(sym, sid)] = (state, None, now)
+        rows = []
+        for sym, sid in page_pairs:
+            state, readiness, computed_at = classified[(sym, sid)]
+            row_msg = analysis_pb2.WatchlistReadinessRow(symbol=sym, strategy_id=sid, state=state)
+            if readiness is not None:
+                row_msg.readiness.CopyFrom(readiness)
+            row_msg.computed_at.FromDatetime(computed_at)
             rows.append(row_msg)
         return analysis_pb2.GetWatchlistReadinessResponse(
             rows=rows,
@@ -4678,7 +4774,7 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
         fault isolation: a component that fails to compute populates ``ComponentSeries.error`` and
         never fails the whole RPC. ``None`` points (warm-up head / NaN / gap) round-trip as an unset
         ``DoubleValue``, never a fabricated ``0.0`` (AC-4a / P-03). Owner-scoped like
-        ``EvaluateReadiness`` (feature 133)."""
+        ``EvaluateReadiness`` (feature 133). Overrides use the current sector (feature 375)."""
         propagation_meta = [
             (k, v)
             for k, v in context.invocation_metadata()
@@ -4695,7 +4791,9 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
                 f"strategy '{request.strategy_id}' not found or not owned",
             )
             return
-        definition = _row_to_strategy_definition(row)
+        definition = await self._sector_definition(
+            _row_to_strategy_definition(row), request.symbol, propagation_meta
+        )
         # ScoreStrategy already acquires _component_series_sem at its call site — pass None to
         # avoid a double-acquire (SERIAL assembly inside the already-held bound).
         evaluator = StrategyEvaluator(self._indicators, propagation_meta, component_sem=None)

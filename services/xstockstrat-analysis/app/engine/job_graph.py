@@ -235,6 +235,9 @@ class JobGraphSettings:
         v = int_positive(self._cfg, "pipeline.data_stage_delay_minutes", 30)
         return self._clamped("pipeline.data_stage_delay_minutes", v, 5, 360)
 
+    def evaluation_enabled(self) -> bool:
+        return self._cfg.get_bool("pipeline.evaluation_enabled", default=True)
+
     def on_change(self, callback) -> None:
         self._cfg.on_change(callback)
 
@@ -782,4 +785,6 @@ class JobGraphWorker:
             {Lane(lane).name.lower(): v for lane, v in self.ready_stats.items()},
             at=time.monotonic(),
         )
+        ratio = await self._repo.dead_tuple_ratio()
+        telemetry.set_pipeline_dead_tuple_ratio(ratio, at=time.monotonic())
         return self.ready_stats

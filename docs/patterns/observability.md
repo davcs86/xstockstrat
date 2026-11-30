@@ -21,6 +21,12 @@ metrics to `/v1/metrics`, logs to `/v1/logs`. Each runtime's `OTEL_ENABLED` gate
 | Metric | `http_server_duration_milliseconds_{count,bucket,sum}` with `xstk_segment`, `http_response_status_code`, and `rpc_service` (Connect) or `http_route` (REST) | `xstockstrat-ui` BFF (unary Connect calls and the wrapped REST routes) |
 | Logs | Loki stream `{service_name="<short name>"}`, e.g. `{service_name="analysis"}`; `platform`, `trace_id`, `span_id`, `severity_text`, `detected_level` are structured metadata, not stream labels | all 12 runtimes (Go `slog`, Python `logging`, Node `winston`, UI `serverLog`) |
 
+**Seconds-unit histograms (feature 380).** The SDK default buckets are millisecond-scale, so every
+`unit="s"` histogram passes the service's `DURATION_BUCKETS_S` (Python, Node) or `DurationBucketsS` (Go);
+a per-service test fails on one that does not. After a bucket change, check that the `le` set of
+`marketdata_vendor_request_duration_seconds_bucket` over a window that starts after the deploy is the
+constant plus `+Inf`; a quantile over a window that spans the deploy mixes the old and new edges.
+
 `service_name` is the short name (`trading`, `analysis`, `ui`, …), set from `SERVICE_NAME`. Python writes
 `severity_text` upper-case (`INFO`) and Node lower-case (`info`); `detected_level` is lower-case for both, so
 filter on it (`| detected_level="error"`).

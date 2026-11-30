@@ -33,6 +33,20 @@ def effective_cooldown_days(cooldown_days: int | None, default_cooldown_days: in
     return cooldown_days
 
 
+def resolve_cooldown_days(definition, default_days: int, default_exit_days: int) -> tuple[int, int]:
+    """The (re-entry, exit) cooldown days of a ``StrategyDefinition``; an unset field takes its
+    default, an explicit ``0`` stays ``0``."""
+    cooldown_days = effective_cooldown_days(
+        definition.cooldown_days if definition.HasField("cooldown_days") else None,
+        default_days,
+    )
+    exit_cooldown_days = effective_cooldown_days(
+        definition.exit_cooldown_days if definition.HasField("exit_cooldown_days") else None,
+        default_exit_days,
+    )
+    return cooldown_days, exit_cooldown_days
+
+
 def _require_aware(dt: datetime) -> None:
     """Raise ``ValueError`` if ``dt`` is a naive (tz-unaware) datetime."""
     if dt.tzinfo is None or dt.tzinfo.utcoffset(dt) is None:

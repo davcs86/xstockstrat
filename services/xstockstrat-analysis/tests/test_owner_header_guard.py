@@ -534,3 +534,56 @@ async def test_data_stage_ensure_calendar_ask_headers(virtual_time):
     stage = _Stage(virtual_time, _ny(S, 16, 25))
     await stage.run(5, stage.ensure())
     _assert_stage_marketdata_headers(stage.marketdata)
+
+
+# ── feature 369 evaluation jobs ────────────────────────────────────────────────────────────────
+
+
+def _assert_evaluation_headers(marketdata, owner_stubs, owners):
+    assert marketdata.calls and all(s.calls for s in owner_stubs), "vacuous guard"
+    for method, _req, meta in marketdata.calls:
+        assert [v for k, v in meta if k == "x-user-id"] == ["system"], f"{method}: {meta}"
+        grants = [v for k, v in meta if k == "x-internal-caller"]
+        assert len(grants) == 1 and grants[0] in _SYSTEM_GRANTS, f"{method}: {meta}"
+    for stub in owner_stubs:
+        for method, _req, meta in stub.calls:
+            uids = [v for k, v in meta if k == "x-user-id"]
+            assert len(uids) == 1 and uids[0] in owners, f"{method}: {meta}"
+            assert not [v for k, v in meta if k == "x-internal-caller"], f"{method}: {meta}"
+
+
+@pytest.mark.real_pg
+async def test_evaluation_symbol_job_headers(evaluation_pg):
+    from tests.conftest import seed_strategy
+    from tests.test_evaluation_symbol_job import _handler, _run, _session
+
+    await _session(evaluation_pg, users=("bob",))
+    await seed_strategy(evaluation_pg, "bob", "S1", dict(_DEFINITION_JSON))
+    await seed_strategy(evaluation_pg, "system", "S2", dict(_DEFINITION_JSON))
+    await seed_strategy(evaluation_pg, "", "S3", dict(_DEFINITION_JSON))
+    from tests.conftest import eval_indicators_stub, eval_marketdata_stub
+    from tests.test_evaluation_symbol_job import _entering_bars, _identity
+
+    md = eval_marketdata_stub(bars={"AAPL": _entering_bars()})
+    indicators = eval_indicators_stub(compute=_identity)
+    await _run(evaluation_pg, _handler(md, indicators))
+    _assert_evaluation_headers(md, [indicators], {"bob"})
+
+
+@pytest.mark.real_pg
+async def test_evaluation_parity_job_headers(evaluation_pg):
+    from tests.conftest import seed_result, seed_strategy
+    from tests.test_evaluation_parity import _parity, _portfolio, _session
+
+    await _session(evaluation_pg, ["AAPL"], users=("bob",))
+    await seed_strategy(evaluation_pg, "bob", "S1", {"signal_eligible": False}, live_enabled=True)
+    await seed_result(evaluation_pg, "bob", "S1", "AAPL", S_PARITY)
+    portfolio = _portfolio(["AAPL"])
+    await _parity(evaluation_pg, portfolio=portfolio)
+    assert portfolio.calls, "vacuous guard"
+    for method, _req, meta in portfolio.calls:
+        assert [v for k, v in meta if k == "x-user-id"] == ["bob"], f"{method}: {meta}"
+        assert not [v for k, v in meta if k == "x-internal-caller"], f"{method}: {meta}"
+
+
+S_PARITY = __import__("datetime").date(2026, 11, 27)

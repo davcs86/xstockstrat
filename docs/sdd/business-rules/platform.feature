@@ -2948,3 +2948,15 @@ Feature: Platform-wide guarantees
       | analysis.pipeline.lease_seconds      | 0      | 60        |
       | analysis.pipeline.max_attempts       | 0      | 5         |
       | analysis.pipeline.retention_days     | -3     | 7         |
+
+  @AC-5 @FR-3 @regression @feature-380
+  Scenario: A millisecond-unit histogram keeps its boundaries
+    Given a service records an "rpc.server.duration" observation
+    When the histogram is exported
+    Then its bucket boundaries are 0, 5, 10, 25, 50, 75, 100, 250, 500, 750, 1000, 2500, 5000, 7500 and 10000
+
+  @AC-6 @FR-4 @regression @feature-380
+  Scenario: Every in-scope seconds-unit histogram exports second-scale boundaries
+    Given each seconds-unit histogram the design puts in scope records one observation of 0.3 seconds
+    When the histograms are exported
+    Then each 0.3-second observation is counted in a bucket whose upper edge is at most 1 second
