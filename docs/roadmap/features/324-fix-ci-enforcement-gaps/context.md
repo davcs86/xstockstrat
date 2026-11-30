@@ -914,3 +914,44 @@ Second pass (D-8), with `--check-coverage --lines 40` in every leaf's `test:cove
 | xstockstrat-identity | 0 | 225 / 0 | 85.77 |
 | xstockstrat-ledger | 0 | 168 / 0 | 85.78 |
 | xstockstrat-notify | 0 | 425 / 0 | 90.94 |
+
+## Session 2026-11-30 — sdd-batch-execute promotion plan (awaiting operator confirm)
+
+```sdd-batch-promotion-plan
+## Promotion plan — fix-ci-enforcement-gaps (feature 324)
+
+### Verdicts
+| @AC | target suite (path) | CREATE/APPEND | verdict | note |
+|---|---|---|---|---|
+| AC-1 | docs/sdd/business-rules/platform.feature | APPEND | NEW | Node-leaf c8 40% threshold enforced by the CI node-test job. This is a CI/deploy-surface guarantee spanning Node leaves, so it is cross-cutting. The sibling c8 rule (feature 252 @AC-4) is already in platform.feature. |
+| AC-2 | docs/sdd/business-rules/platform.feature | APPEND | NEW | CI job runs ruff check/format --check over scripts/. No service owns scripts/ or CI workflows (feature.md: registry has no owner row), so it is cross-cutting. |
+
+### Ready-to-write blocks
+--- /home/user/xstockstrat/docs/sdd/business-rules/platform.feature (APPEND) ---
+# Feature 324 (fix-ci-enforcement-gaps): CI enforcement gaps — Node-leaf c8 threshold and scripts/ ruff.
+
+  # guards: docs/reports/2026-10-28-node-leaf-c8-check-coverage-unenforced-defect.md
+  @AC-1 @regression @feature-324
+  Scenario: A Node leaf below 40% line coverage fails its coverage run
+    Given services/xstockstrat-notify on a tree whose line coverage is below 40%
+    When pnpm run test:coverage runs as the CI node-test job does
+    Then the command exits non-zero and the node-test job fails
+
+  # guards: docs/reports/2026-10-29-scripts-ruff-lint-gap-defect.md
+  @AC-2 @regression @feature-324
+  Scenario: scripts/ Python is ruff-clean and CI enforces it
+    Given a pull request that touches a Python file under scripts/
+    When CI runs
+    Then a job runs ruff check scripts/ and ruff format --check scripts/
+    And both exit 0 on the fix commit, and a newly introduced unused import under scripts/ fails the job
+
+### Notes / ambiguities / conflicts
+- No CONFLICT. platform.feature @AC-4 @feature-252 (line ~565) asserts "c8 check-coverage --lines 40" exits 0 for identity and ledger. 324 @AC-1 asserts the inverse (below 40% fails) for notify. They are complementary, not contradictory. It is not an OVERLAP either, since the outcome differs.
+- No existing @feature-324 tags in any suite, and no existing ruff-on-scripts/ rule. Both scenarios are therefore NEW, and a re-run would yield DUP.
+- Source scenarios carry no @FR-* tags (a bug-fix acceptance.feature). They are promoted verbatim with only @feature-324 added. I did not invent @FR tags. The caller may want to add them if the suite convention requires one.
+- AC-1 attribution call: the Given names xstockstrat-notify, but the Then asserts on the CI node-test job, which covers all Node leaves. I routed it to platform.feature. The alternative is services/xstockstrat-notify/acceptance/fix-ci-enforcement-gaps.feature. That is not recommended, because the guarantee would then sit apart from the feature 252 c8 rule.
+- Place the block at the end of platform.feature, after the feature 279 section (comment at line ~1083). The file is Feature: Platform-wide guarantees, so no new Feature header is needed. Verify the final newline before appending.
+
+### Coverage check
+- Source scenarios: 2. Planned (NEW+DUP+OVERLAP): 2 (2 NEW, 0 DUP, 0 OVERLAP). None skipped. No acceptance/ directory needs to be created.
+```
