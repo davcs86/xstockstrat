@@ -551,6 +551,12 @@
 - Files modified: `services/xstockstrat-config/migrations/062_analysis_data_stage_keys.{up,down}.sql`, `services/xstockstrat-config/src/grpc/configServiceImpl.ts`, `services/xstockstrat-config/src/__tests__/analysisDataStageKeysSeedMigration.test.ts`, `services/xstockstrat-config/src/__tests__/setConfigScalarBounds.test.ts`, `scripts/config-wiring-stored.json`, `services/xstockstrat-analysis/CLAUDE.md`, `docs/patterns/config-governance.md`, `services/xstockstrat-analysis/app/engine/job_graph.py`, `services/xstockstrat-analysis/tests/test_job_graph_settings.py`, `services/xstockstrat-analysis/tests/test_config_read_classification.py`, `services/xstockstrat-analysis/tests/test_config_zero_clamps.py`
 - Deviations: the stored-set route record (Deviation Log)
 
+### Step 13 — migration: analysis `032_symbol_data_stage` (eight tables) [done]
+- `032_symbol_data_stage.up.sql` = design.md § 11 DDL verbatim (eight tables, three indexes, no foreign key) under a two-line header; `.down.sql` drops the eight tables in reverse order. `scripts/migration-rerun.py:1114` → `("analysis", 32)`.
+- Offline gate: both files present; `pipeline_job` 0, `CREATE TABLE IF NOT EXISTS analysis.` 8, `REFERENCES` 0; each CREATE TABLE has its DROP; `check-migration-order.py origin/main-dev` ok; `tests/test_migration_rerun.py` 41 passed. TDD: N/A (migration).
+- Files modified: `services/xstockstrat-analysis/migrations/032_symbol_data_stage.{up,down}.sql`, `scripts/migration-rerun.py`
+- Deviations: spec said four indexes; design § 11 has three (Deviation Log)
+
 ## Open Items
 
 - **OI-1 (Step 9, operator decision needed).** Durable `fix-config-keys-drift.feature` `@AC-7 @feature-295` ("Then the next GetFundamentals call is served by the FMP client") has no snapshot-source Given; under the new `edgar` default its test needed a `vendor` pin (Step 7). Per Step 9 instruction 5 it was reported, not edited. Options: add the same `And … is "vendor"` Given (a C-16 CHANGE needing sign-off), or leave it. Earliest place to address: before the 368 integration PR.
