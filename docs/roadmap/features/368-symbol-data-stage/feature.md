@@ -3,6 +3,8 @@
 **Development Branch**: `feature/symbol-data-stage`
 **Created**: 2026-11-28
 **Last Updated**: 2026-11-30
+**Committed to main**: f30804db44454e4960fe34218f3e06cfcd815082
+**Launched date**: 2026-11-30
 
 ---
 
@@ -19,6 +21,7 @@
 | 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute (sequential) | Steps 1+2 (proto unit) done on `feature/symbol-data-stage` |
 | 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute (sequential) | All 40 steps done on `feature/symbol-data-stage`; `check-config-wiring --final` exit 0 |
 
+| 2026-11-30 | `code-completed` → `launched` | CI workflow | Promoted via PR #1651; committed f30804db44454e4960fe34218f3e06cfcd815082 |
 ---
 
 ## Artifacts
