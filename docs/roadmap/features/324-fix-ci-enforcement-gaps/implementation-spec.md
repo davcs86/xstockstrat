@@ -564,7 +564,7 @@ Expected: the first grep prints nothing; each file counts at least 1; the root `
 
 ### Step 9 — docs: Mark the leaf findings rows and both defect-report sidecars resolved
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `services/*/docs/`, `docs/reports/`
 **Files**:
 - `services/xstockstrat-config/docs/context-constitution-findings.md` — modify

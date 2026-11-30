@@ -18,6 +18,7 @@
 | 2026-11-20 | `spec-ready` → `design-approved` | /sdd-design | Design debated (4 rounds, full) and approved; recon.md + debate.md + design.md written |
 | 2026-11-20 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 9 steps |
 | 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute (sdd-batch-execute setup) | → in-progress (sdd-batch-execute setup); main-dev 3a6695f0 merged, steps 1,2,3,5,6,7,8,9 re-spec'd (conditional) |
+| 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute (sequential) | All 9 steps done; `check-config-wiring.mjs --final` exit=0 |
 
 ---
 

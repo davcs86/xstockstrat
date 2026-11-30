@@ -887,6 +887,14 @@ text, including every mismatch detail, is the `Approved-record:` line of commit 
 - Deviations: none
 - Config-key wiring gate: not applicable (no `config` step, no migration, no key).
 
+### Step 9 — docs: Mark the leaf findings rows and both defect-report sidecars resolved [done]
+- Appended ` → fix: feature 324` to the c8 row's second cell in the four leaf findings files (config `:60`, identity `:62`, ledger `:62`, notify `:77`). Set the c8 sidecar to `resolved` / `ref: feature:324-fix-ci-enforcement-gaps`. `git merge-base --is-ancestor c4b70c27 origin/main-dev` exited 0, so the ruff sidecar is now `resolved` / `ref: commit:c4b70c27`. The Step 7 proof and the pre-`c4b70c27` red state stay in this file. Neither report body was edited. TDD: N/A (docs).
+- Verification exit=0: `c4b70c277 chore(scripts): pytest/ruff harness, shell freeze gate and tooling audit (port PR 1 of N) (#1514)` (git prints a 9-char short hash for the same commit). Each findings file printed count `:1`. The sidecars printed `resolved`, `ref: feature:324-fix-ci-enforcement-gaps`, `resolved`, `ref: commit:c4b70c27`. The `--stat` for both report bodies was empty.
+- All steps are done. `node scripts/check-config-wiring.mjs --final` exited 0 and printed two baseline `REPORTED:` lines, neither for a key in this feature: `services/xstockstrat-analysis/app/engine/fundsignal_loop.py:marketdata/fundamentals.provider:readers-disagree` and `services/xstockstrat-trading/internal/service/trading.go:platform/trading_state:readers-disagree`. Status moved from in-progress to code-completed.
+- Files modified: `services/xstockstrat-{config,identity,ledger,notify}/docs/context-constitution-findings.md`, `docs/reports/2026-10-28-node-leaf-c8-check-coverage-unenforced-defect.status`, `docs/reports/2026-10-29-scripts-ruff-lint-gap-defect.status`
+- Deviations: none
+- Ledger: no new insights line. Nothing generalizes beyond what is already recorded.
+
 ## c8 measurement
 
 | Leaf | Git SHA | Node | Tests pass / fail | All files % Lines | `--lines 101` forced-miss aggregate | Impl rows non-zero / total | LH / LF (lcov) | Verdict |
