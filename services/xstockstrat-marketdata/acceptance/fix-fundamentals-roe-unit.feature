@@ -17,6 +17,7 @@ Feature: fix-fundamentals-roe-unit (bug fix)
   @AC-2 @FR-1 @feature-340
   Scenario Outline: each vendor provider path serves ROE as a fraction (unit-level guard)
     Given the <provider> path supplies fundamentals for "LYFT" with <raw input>
+    And "marketdata.fundamentals.snapshot_source" is "vendor"
     When GetFundamentals is called for "LYFT"
     Then the returned roe is 0.0366
     And GetFundamentalsMulti for "LYFT" returns the same roe
@@ -35,6 +36,7 @@ Feature: fix-fundamentals-roe-unit (bug fix)
   @AC-4 @FR-4 @feature-340
   Scenario Outline: an absent or negative ROE is preserved
     Given a fundamentals provider that reports <provider roe> for "LYFT"
+    And "marketdata.fundamentals.snapshot_source" is "vendor"
     When GetFundamentals is called for "LYFT"
     Then the returned roe is <roe>
 

@@ -29,7 +29,6 @@ from gen.common.v1 import common_pb2
 from gen.ingest.v1 import ingest_pb2
 from gen.marketdata.v1 import marketdata_pb2
 from gen.notify.v1 import notify_pb2
-from gen.portfolio.v1 import portfolio_pb2
 from google.protobuf import json_format
 from google.protobuf.struct_pb2 import Struct
 from google.protobuf.timestamp_pb2 import Timestamp
@@ -38,6 +37,13 @@ from opentelemetry import metrics
 from app import telemetry
 from app.config.watcher import int_positive
 from app.engine.fundsignal_loop import fundsignal_source_slug
+from app.engine.universe_reads import (
+    DRAIN_PAGE_SIZE,
+    DRAIN_PAGES,
+    UniverseReadError,
+    drain_signals,
+    drain_watchlist,
+)
 from app.handlers.servicer import (
     _drain_positions_paged,
     _fetch_historical_fundamentals_paged,
@@ -50,10 +56,10 @@ from app.handlers.servicer import (
     blend_strategy_id,
     default_cooldown_days,
 )
-from app.identity import SYSTEM_IDENTITY, owner_metadata
+from app.identity import SYSTEM_READ_META, owner_metadata
 from app.repositories.strategies import LIVE_ENABLED_PREDICATE_SQL
 from app.services import sector_params, warmup
-from app.services.cooldown import effective_cooldown_days, is_cooldown_active
+from app.services.cooldown import is_cooldown_active, resolve_cooldown_days
 from app.services.evaluator import _bar_date
 from app.services.fundamentals_guard import (
     Availability,
@@ -65,17 +71,12 @@ from app.services.fundamentals_guard import (
 log = logging.getLogger(__name__)
 
 _LOOKBACK_DAYS = 365  # window of bars fetched per (strategy, symbol) for warm-up + evaluation
-_DRAIN_PAGES = 50  # max pages when draining owner-scoped positions/watchlists/signals per cycle
-_DRAIN_PAGE_SIZE = 1000
 # symbols per GetFundamentalsMulti chunk
 _FUNDAMENTALS_CHUNK = 50
 
 # Sentinel _eval_pair returns when GetBars came back empty, so _run_cycle can distinguish a
 # genuine data gap (worth a WARN) from an evaluated-but-no-decision pair.
 _EVAL_NO_BARS = "no_bars"
-
-# Platform-wide read of `system`-owned signals; ingest binds the grant to analysis's SAN.
-_SYSTEM_READ_META = (("x-user-id", SYSTEM_IDENTITY), ("x-internal-caller", "analysis-system-read"))
 
 # Live (strategy, symbol) pairs deferred past max_strategies_per_cycle in a cycle.
 _TRUNCATION_COUNTER = metrics.get_meter(__name__).create_counter(
@@ -177,15 +178,15 @@ async def resolve_fundamentals_universe(ingest, marketdata, cfg) -> set:
         window = common_pb2.TimeRange(start=now, end=now)
         signal_symbols: set = set()
         page_token = ""
-        for _ in range(_DRAIN_PAGES):
+        for _ in range(DRAIN_PAGES):
             resp = await ingest.QuerySignals(
                 ingest_pb2.QuerySignalsRequest(
                     source=slug,
                     active_window=window,
-                    page=common_pb2.PageRequest(page_size=_DRAIN_PAGE_SIZE, page_token=page_token),
+                    page=common_pb2.PageRequest(page_size=DRAIN_PAGE_SIZE, page_token=page_token),
                     scope=ingest_pb2.SIGNAL_SCOPE_SYSTEM,
                 ),
-                metadata=_SYSTEM_READ_META,
+                metadata=SYSTEM_READ_META,
             )
             signal_symbols.update(_normalize_symbol(s.symbol) for s in resp.signals)
             page_token = resp.page.next_page_token
@@ -530,7 +531,7 @@ class LiveEvaluationLoop:
 
     async def _drain_system_signals(self) -> set:
         """Active `system`-owned signal symbols (normalized), once per cycle."""
-        return await self._drain_signals_with(_SYSTEM_READ_META, ingest_pb2.SIGNAL_SCOPE_SYSTEM)
+        return await self._drain_signals_with(SYSTEM_READ_META, ingest_pb2.SIGNAL_SCOPE_SYSTEM)
 
     async def _drain_owner_signals(self, owner: str) -> set:
         """Active signal symbols (normalized) the owner ingested themselves."""
@@ -538,35 +539,16 @@ class LiveEvaluationLoop:
 
     async def _drain_signals_with(self, meta, scope) -> set:
         """Active-signal symbols (normalized) for one identity/scope. Best-effort — an ingest
-        failure yields an empty set so signal-eligible strategies simply see no signals."""
+        failure yields the partial set so signal-eligible strategies simply see fewer signals."""
         if self._ingest is None:
             return set()
-        now = Timestamp()
-        now.GetCurrentTime()
-        window = common_pb2.TimeRange(start=now, end=now)
-        out: set = set()
-        page_token = ""
-        for _ in range(_DRAIN_PAGES):
-            try:
-                resp = await self._ingest.QuerySignals(
-                    ingest_pb2.QuerySignalsRequest(
-                        active_window=window,
-                        page=common_pb2.PageRequest(
-                            page_size=_DRAIN_PAGE_SIZE, page_token=page_token
-                        ),
-                        scope=scope,
-                    ),
-                    metadata=meta,
-                )
-            except Exception as e:  # best-effort — no grpc import in the loop
-                log.warning("live_loop: QuerySignals failed: %s", e)
+        try:
+            return await drain_signals(self._ingest, meta, scope)
+        except UniverseReadError as err:
+            if err.reason == "rpc":
+                log.warning("live_loop: QuerySignals failed: %s", err.__cause__)
                 telemetry.record_live_loop_drain_failure("signals")
-                return out
-            out.update(_normalize_symbol(s.symbol) for s in resp.signals)
-            page_token = resp.page.next_page_token
-            if not page_token:
-                break
-        return out
+            return err.partial
 
     async def _resolve_fundamentals_universe(self) -> set:
         """feature 168 — resolve the blend force-run's fundamentals universe once per cycle. Thin
@@ -594,36 +576,13 @@ class LiveEvaluationLoop:
         ``symbols`` mirror for legacy rows. Synthetic ``x-user-id`` metadata (C-03). Best-effort."""
         if self._portfolio is None:
             return set()
-        meta = owner_metadata(owner)
-        out: set = set()
-        page_token = ""
-        for _ in range(_DRAIN_PAGES):
-            try:
-                resp = await self._portfolio.ListWatchlists(
-                    portfolio_pb2.ListWatchlistsRequest(
-                        page=common_pb2.PageRequest(
-                            page_size=_DRAIN_PAGE_SIZE, page_token=page_token
-                        ),
-                    ),
-                    metadata=meta,
-                )
-            except Exception as e:
-                log.warning("live_loop: ListWatchlists(%s) failed: %s", owner, e)
+        try:
+            return await drain_watchlist(self._portfolio, owner_metadata(owner))
+        except UniverseReadError as err:
+            if err.reason == "rpc":
+                log.warning("live_loop: ListWatchlists(%s) failed: %s", owner, err.__cause__)
                 telemetry.record_live_loop_drain_failure("watchlist")
-                return out
-            for wl in resp.watchlists:
-                if wl.bindings:
-                    out.update(
-                        _normalize_symbol(b.symbol)
-                        for b in wl.bindings
-                        if not b.HasField("delisted")
-                    )
-                else:
-                    out.update(_normalize_symbol(s) for s in wl.symbols)
-            page_token = resp.page.next_page_token
-            if not page_token:
-                break
-        return out
+            return err.partial
 
     def _recent_range(self) -> common_pb2.TimeRange:
         end = Timestamp()
@@ -794,13 +753,10 @@ class LiveEvaluationLoop:
         # Cooldown inputs use bar time (bars[-1]) — the SAME time-source the backtest gate feeds
         # the shared helper, so both call sites stay in parity.
         current_bar_dt = bars[-1].time.ToDatetime(tzinfo=UTC)
-        cooldown_days = effective_cooldown_days(
-            definition.cooldown_days if definition.HasField("cooldown_days") else None,
-            default_cooldown_days(self._cfg),
-        )
         # A configured 0 is a legitimate exit-cooldown default (no minimum hold).
-        exit_cooldown_days = effective_cooldown_days(
-            definition.exit_cooldown_days if definition.HasField("exit_cooldown_days") else None,
+        cooldown_days, exit_cooldown_days = resolve_cooldown_days(
+            definition,
+            default_cooldown_days(self._cfg),
             self._cfg.get_int_present("strategy.default_exit_cooldown_days", 0),
         )
 

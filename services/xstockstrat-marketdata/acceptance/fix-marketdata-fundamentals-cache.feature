@@ -11,6 +11,7 @@ Feature: fix-marketdata-fundamentals-cache (bug fix)
   @AC-1 @FR-1 @regression @feature-255
   Scenario: An FMP daily cap of 0 is a zero budget (FMP disabled)
     Given "marketdata.fundamentals.provider" is "fmp" and "marketdata.fmp.daily_request_cap" is 0
+    And "marketdata.fundamentals.snapshot_source" is "vendor"
     And the fundamentals cache has no row for "AAPL"
     When GetFundamentals is called for "AAPL"
     Then the FMP client makes no HTTP call
@@ -20,6 +21,7 @@ Feature: fix-marketdata-fundamentals-cache (bug fix)
   @AC-9 @FR-1 @regression @feature-255
   Scenario: An FMP daily cap of 0 is a zero budget on the multi-symbol path
     Given "marketdata.fundamentals.provider" is "fmp" and "marketdata.fmp.daily_request_cap" is 0
+    And "marketdata.fundamentals.snapshot_source" is "vendor"
     And the cache holds an "AAPL" row with source "fmp" older than "marketdata.fmp.cache_ttl_hours" and no row for "MSFT"
     When GetFundamentalsMulti is called for "AAPL" and "MSFT"
     Then the FMP client makes no HTTP call
@@ -29,6 +31,7 @@ Feature: fix-marketdata-fundamentals-cache (bug fix)
   @AC-2 @FR-2 @regression @feature-255
   Scenario: Edgar snapshot rows do not consume the Finnhub quota
     Given "marketdata.fundamentals.provider" is "finnhub" with "marketdata.finnhub.symbols_per_minute" 20 and "marketdata.finnhub.rate_window_seconds" 60
+    And "marketdata.fundamentals.snapshot_source" is "vendor"
     And 20 fundamentals rows with source "edgar" were fetched in the last 60 seconds
     And no row with source "finnhub" was fetched in the last 60 seconds
     When GetFundamentals is called for uncached symbol "MSFT"
@@ -39,6 +42,7 @@ Feature: fix-marketdata-fundamentals-cache (bug fix)
   @AC-3 @FR-2 @regression @feature-255
   Scenario: The FMP boot budget seed counts only FMP rows
     Given "marketdata.fundamentals.provider" is "fmp" and "marketdata.fmp.daily_request_cap" is 7
+    And "marketdata.fundamentals.snapshot_source" is "vendor"
     And 30 fundamentals rows fetched today with source "edgar" and 5 with source "fmp"
     And marketdata has started
     When GetFundamentals is called for uncached symbol "MSFT"
@@ -56,6 +60,7 @@ Feature: fix-marketdata-fundamentals-cache (bug fix)
   @AC-5 @FR-4 @regression @feature-255
   Scenario: A failed FMP enrichment is not cached as a fresh complete row
     Given "marketdata.fundamentals.provider" is "fmp" and "marketdata.fmp.metrics" is "core,extended"
+    And "marketdata.fundamentals.snapshot_source" is "vendor"
     And the quote fetch for "AAPL" succeeds but the profile fetch returns ErrFMPDailyCapExceeded
     When GetFundamentals is called for "AAPL"
     Then a WARN is logged naming "AAPL" and the profile enrichment
@@ -66,6 +71,7 @@ Feature: fix-marketdata-fundamentals-cache (bug fix)
   @AC-6 @FR-4 @regression @feature-255
   Scenario: An undecodable extra column is logged, not silently dropped
     Given the cache holds an "AAPL" row whose extra column is the jsonb object {"total_debt":"n/a"}, which does not decode as name-to-number metrics
+    And "marketdata.fundamentals.snapshot_source" is "vendor"
     When GetFundamentals is called for "AAPL"
     Then a WARN is logged naming "AAPL" and the extra decode error
 

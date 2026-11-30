@@ -39,6 +39,25 @@ MIN_INSTRUMENTS = {
     "analysis.fundsignal.signals",
     "analysis.opportunity.recompute",
     "template.instantiate",
+    "analysis.pipeline.attempts",
+    "analysis.pipeline.lease_events",
+    "analysis.pipeline.db.duration",
+    "analysis.data_stage.symbols",
+    "analysis.data_stage.fundamentals",
+    "analysis.data_stage.backfills",
+    "analysis.data_stage.filings",
+    "analysis.data_stage.snapshot_users",
+    "analysis.data_stage.holes_confirmed",
+    "analysis.data_stage.fetch_deferred",
+    "analysis.data_stage.finality",
+    "analysis.evaluation.strategies",
+    "analysis.evaluation.symbols",
+    "analysis.evaluation.indicator_calls",
+    "analysis.evaluation.formula_call.duration",
+    "analysis.evaluation.sector_unconfigured",
+    "analysis.evaluation.outbox",
+    "analysis.evaluation.parity",
+    "analysis.evaluation.run_drain",
 }
 RPC_KEYS = {"rpc.system", "rpc.service", "rpc.method", "rpc.grpc.status_code"}
 
@@ -54,6 +73,26 @@ def _drive() -> None:
     telemetry.record_template_instantiate()
     telemetry.record_template_instantiate(grpc.StatusCode.NOT_FOUND)
     telemetry.log_tick_ok(logging.getLogger("allowlist"), telemetry.Loop.FUNDSIGNAL, 1.0)
+    telemetry.record_pipeline_attempt("succeeded")
+    telemetry.record_pipeline_lease_event("report_rejected")
+    telemetry.record_pipeline_db_duration("claim", "total", 0.01, "ok")
+    telemetry.log_tick_ok(logging.getLogger("allowlist"), telemetry.Loop.PIPELINE_WORKER, 1.0)
+    telemetry.record_data_stage_symbol("covered")
+    telemetry.record_data_stage_fundamentals("fresh")
+    telemetry.record_data_stage_backfill("final", "written")
+    telemetry.record_data_stage_filings("written")
+    telemetry.record_data_stage_snapshot_user("ok")
+    telemetry.record_data_stage_hole("short")
+    telemetry.record_data_stage_fetch_deferred("rpc")
+    telemetry.record_data_stage_finality("match")
+    telemetry.record_evaluation_strategy("ok")
+    telemetry.record_evaluation_symbol("complete")
+    telemetry.record_evaluation_indicator_call("builtin")
+    telemetry.record_evaluation_formula_duration(0.2)
+    telemetry.record_evaluation_sector_unconfigured()
+    telemetry.record_evaluation_outbox("pending")
+    telemetry.record_evaluation_parity("transition", "match")
+    telemetry.record_evaluation_run_drain(600.0)
 
 
 def _keys_by_instrument(reader) -> dict[str, set[str]]:

@@ -375,3 +375,88 @@ func TestBackfillOutcome_ResultsComeBackInRequestOrder(t *testing.T) {
 		t.Fatalf("fundamentals results = %v, want KPTI then PSKY", rs)
 	}
 }
+
+func backfillBarsReq(t *testing.T, ctx context.Context, svc *MarketDataService, returnBars bool, symbols ...string) *marketdatav1.BackfillBarsResponse {
+	t.Helper()
+	resp, err := svc.BackfillBars(ctx, &marketdatav1.BackfillBarsRequest{Symbols: symbols, TimeframeEnum: commonv1.Timeframe_TIMEFRAME_1DAY, ReturnBars: returnBars})
+	if err != nil {
+		t.Fatalf("BackfillBars: %v", err)
+	}
+	return resp
+}
+
+// @AC-58: return_bars carries the written bars; without it the response is unchanged.
+func TestBackfillBars_ReturnBars_AC58(t *testing.T) {
+	svc, _ := newOutcomeBarsSvc(&outcomeBarsSource{bars: map[string]int{testdata.Aapl: 1}}, failingBarInserter{})
+	with := backfillBarsReq(t, context.Background(), svc, true, testdata.Aapl)
+	if len(with.GetBars()) != 1 || with.GetBars()[0].GetSymbol() != testdata.Aapl {
+		t.Fatalf("bars = %v, want the source's one AAPL bar", with.GetBars())
+	}
+	without := backfillBarsReq(t, context.Background(), svc, false, testdata.Aapl)
+	if len(without.GetBars()) != 0 {
+		t.Fatalf("bars without return_bars = %v, want empty", without.GetBars())
+	}
+	if with.GetBarsWritten() != without.GetBarsWritten() || with.GetExpectedBars() != without.GetExpectedBars() ||
+		!slices.Equal(with.GetFailedSymbols(), without.GetFailedSymbols()) || len(with.GetSymbolResults()) != len(without.GetSymbolResults()) {
+		t.Errorf("responses differ beyond bars: with=%v without=%v", with, without)
+	}
+}
+
+func TestBackfillBars_ReturnBarsSkipsFailedAndEmptySymbols(t *testing.T) {
+	svc, _ := newOutcomeBarsSvc(&outcomeBarsSource{bars: map[string]int{testdata.Aapl: 2, testdata.Psky: 1}},
+		failingBarInserter{fail: map[string]bool{testdata.Psky: true}})
+	resp := backfillBarsReq(t, context.Background(), svc, true, testdata.Aapl, testdata.Psky, testdata.Nwe)
+	if len(resp.GetBars()) != 2 {
+		t.Fatalf("bars = %d, want 2 (AAPL only)", len(resp.GetBars()))
+	}
+	for _, b := range resp.GetBars() {
+		if b.GetSymbol() != testdata.Aapl {
+			t.Errorf("bar for %s, want only AAPL", b.GetSymbol())
+		}
+	}
+}
+
+// @AC-48: the analysis data stage's grant (header and verified SAN both) suppresses the ledger events.
+func TestBackfillBars_LedgerQuietForDataStage_AC48(t *testing.T) {
+	stage := callerCtx("analysis-data-stage", []string{"xstockstrat-analysis"}, false)
+	cases := []struct {
+		name  string
+		ctx   context.Context
+		quiet bool
+	}{
+		{"grant", stage, true},
+		{"no header", callerCtx("", []string{"xstockstrat-analysis"}, false), false},
+		{"other SAN", callerCtx("analysis-data-stage", []string{"xstockstrat-ingest"}, false), false},
+		{"no grant at all", context.Background(), false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			svc, ledger := newOutcomeBarsSvc(&outcomeBarsSource{bars: map[string]int{testdata.Aapl: 1}}, failingBarInserter{})
+			backfillBarsReq(t, c.ctx, svc, false, testdata.Aapl)
+			want := []string{"marketdata.backfill.started", "marketdata.backfill.completed"}
+			if c.quiet {
+				want = nil
+			}
+			if !slices.Equal(ledger.types, want) {
+				t.Errorf("ledger events = %v, want %v", ledger.types, want)
+			}
+		})
+	}
+	t.Run("failed run under the grant", func(t *testing.T) {
+		svc, ledger := newOutcomeBarsSvc(&outcomeBarsSource{bars: map[string]int{testdata.Psky: 1}},
+			failingBarInserter{fail: map[string]bool{testdata.Psky: true}})
+		backfillBarsReq(t, stage, svc, false, testdata.Psky)
+		if len(ledger.types) != 0 {
+			t.Errorf("ledger events = %v, want none", ledger.types)
+		}
+	})
+}
+
+func TestBackfillBars_LedgerQuietStillCountsOutcomes(t *testing.T) {
+	reader := serviceMetricReader(t)
+	svc, _ := newOutcomeBarsSvc(&outcomeBarsSource{bars: map[string]int{testdata.Aapl: 1}}, failingBarInserter{})
+	backfillBarsReq(t, callerCtx("analysis-data-stage", []string{"xstockstrat-analysis"}, false), svc, false, testdata.Aapl, testdata.Nwe)
+	if counts := backfillSymbolCounts(t, reader); counts["bars/written"] != 1 || counts["bars/empty"] != 1 {
+		t.Errorf("backfill.symbols = %v, want 1 written, 1 empty", counts)
+	}
+}

@@ -55,3 +55,56 @@ Feature: xstockstrat-analysis — per-sector strategy param overrides applied po
     When the strategy is backtested over "AXP" covering that bar
     Then that bar's fscore is computed with de_bad = 12.0, not 2.0
     And the same override applies on the live-snapshot surfaces (readiness, opportunities, live loop)
+
+  # EXTEND (C-16, feature 375 design D-9): the indicator chart (GetIndicatorSeries) is a current-sector
+  # surface. The strategy's two Background lines from 375's acceptance.feature are inlined per scenario.
+
+  @feature-375 @AC-1 @FR-1 @regression
+  Scenario: The chart computes an overridden component with the sector's value
+    Given a strategy whose component "rsi" has stored "period" 20
+    And the strategy overrides "rsi" param "period" with default 14 and sector "TECHNOLOGY" = 10
+    And "XYZ" is classified "TECHNOLOGY" for every bar of the requested window
+    When GetIndicatorSeries is requested for the strategy on "XYZ"
+    Then the "rsi" series is computed with "period" 10
+
+  @feature-375 @AC-2 @FR-2 @regression
+  Scenario: A symbol in a sector without an override is charted with the override's default value
+    Given a strategy whose component "rsi" has stored "period" 20
+    And the strategy overrides "rsi" param "period" with default 14 and sector "TECHNOLOGY" = 10
+    And "OILCO" is classified "ENERGY" for every bar of the requested window
+    When GetIndicatorSeries is requested for the strategy on "OILCO"
+    Then the "rsi" series is computed with "period" 14
+
+  @feature-375 @AC-3 @FR-2 @regression
+  Scenario: A failed classification lookup falls back to the default value without failing the chart
+    Given a strategy whose component "rsi" has stored "period" 20
+    And the strategy overrides "rsi" param "period" with default 14 and sector "TECHNOLOGY" = 10
+    And the sector classification lookup for "XYZ" fails
+    When GetIndicatorSeries is requested for the strategy on "XYZ"
+    Then the "rsi" series is computed with "period" 14
+    And the "rsi" component carries no error
+
+  @feature-375 @AC-4 @FR-3 @regression
+  Scenario: A chart of a strategy without overrides is unchanged and makes no sector lookup
+    Given a strategy whose component "rsi" has stored "period" 20 and no sector_param_overrides
+    When GetIndicatorSeries is requested for the strategy on "XYZ"
+    Then the "rsi" series is computed with "period" 20
+    And no sector classification RPC is issued
+
+  @feature-375 @AC-5 @FR-4 @regression
+  Scenario: The chart's reported warm-up for an overridden component matches the params it was computed with
+    Given a strategy whose component "rsi" has stored "period" 20
+    And the strategy overrides "rsi" param "period" with default 14 and sector "TECHNOLOGY" = 10
+    And "XYZ" is classified "TECHNOLOGY" for every bar of the requested window
+    When GetIndicatorSeries is requested for the strategy on "XYZ"
+    Then the "rsi" component's first_value_bars equals that of an "rsi" component with "period" 10
+
+  @feature-375 @AC-6 @FR-5 @regression
+  Scenario: One failing chart component does not fail the overridden component or the chart
+    Given a strategy whose component "rsi" has stored "period" 20
+    And the strategy overrides "rsi" param "period" with default 14 and sector "TECHNOLOGY" = 10
+    And the strategy also has a custom-formula component "bad" whose formula fails to execute
+    And "XYZ" is classified "TECHNOLOGY" for every bar of the requested window
+    When GetIndicatorSeries is requested for the strategy on "XYZ"
+    Then the "bad" component carries an error
+    And the "rsi" series is computed with "period" 10

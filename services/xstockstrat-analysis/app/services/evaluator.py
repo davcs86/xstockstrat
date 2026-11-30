@@ -111,11 +111,12 @@ class FormulaExecutionError(Exception):
     diagnostic. Mirrors the failure-carrying shape of ``servicer._InsufficientData``.
     ``code`` (a gRPC status name) is set only for an owner-unreadable refusal."""
 
-    def __init__(self, formula_id: str, error: str, code: str = ""):
+    def __init__(self, formula_id: str, error: str, code: str = "", exit_reason: int = 0):
         super().__init__(f"formula {formula_id} failed: {error}")
         self.formula_id = formula_id
         self.error = error
         self.code = code
+        self.exit_reason = exit_reason
 
 
 def _finite_or_none(v) -> float | None:
@@ -138,11 +139,20 @@ def _decode_formula_output(formula_id: str, resp) -> dict:
     path (which then enforces its ``len==n`` + ``"value"``-required policy) and the
     fundamentals-only scalar-broadcast path."""
     if not resp.success:
-        raise FormulaExecutionError(formula_id, resp.error)
+        raise FormulaExecutionError(formula_id, resp.error, exit_reason=resp.exit_reason)
     try:
         return MessageToDict(resp.output)
     except ValueError as e:
         raise FormulaExecutionError(formula_id, resp.error or str(e)) from e
+
+
+def _is_transient_formula_error(exc: BaseException) -> bool:
+    if isinstance(exc, grpc.RpcError):
+        return True
+    return (
+        isinstance(exc, FormulaExecutionError)
+        and exc.exit_reason == indicators_pb2.SANDBOX_EXIT_REASON_TIMEOUT
+    )
 
 
 _SUPPORTED_INDICATORS = {"SMA", "EMA", "RSI", "MACD", "BB", "ATR", "VWAP", "STOCH"}
@@ -473,12 +483,8 @@ class StrategyEvaluator:
                     component_series[f"{ref_name}.{series_name}"] = series
         rule_src = definition.exit_rule if rule == "exit" else definition.entry_rule
         parsed_rule = json.loads(rule_src) if rule_src else None
-        if unreadable and referenced_refs(parsed_rule) & unreadable:
-            return {**_empty_readiness(symbol), "formula_unreadable": True}
         last = len(bars) - 1
-        leaves = list(_iter_leaves(parsed_rule)) if parsed_rule else []
-        evals = [_eval_leaf_traced(leaf, component_series, last) for leaf in leaves]
-        return _readiness_from_evals(symbol, evals)
+        return trace_rule(parsed_rule, component_series, symbol, last, unreadable)
 
     async def _assemble_sector_resolved(
         self, definition, comp, sectors: list[int], closes: list[float], *assemble_args
@@ -981,6 +987,15 @@ def _iter_leaf_terms(node: Any):
         rhs = node.get("rhs")
         if isinstance(rhs, str):
             yield rhs
+
+
+def trace_rule(parsed_rule, series: dict, symbol: str, last: int, unreadable_refs: set) -> dict:
+    """The readiness trace of one parsed rule's leaves at bar index ``last`` over ``series``."""
+    if unreadable_refs and referenced_refs(parsed_rule) & unreadable_refs:
+        return {**_empty_readiness(symbol), "formula_unreadable": True}
+    leaves = list(_iter_leaves(parsed_rule)) if parsed_rule else []
+    evals = [_eval_leaf_traced(leaf, series, last) for leaf in leaves]
+    return _readiness_from_evals(symbol, evals)
 
 
 def referenced_refs(rule: Any) -> set[str]:

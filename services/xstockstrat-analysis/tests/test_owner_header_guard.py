@@ -226,7 +226,9 @@ def _fundsignal_stubs():
     indicators = RecordingStub(
         {
             "GetFormula": SimpleNamespace(author="system"),
-            "ExecuteFormula": SimpleNamespace(success=True, output={"composite": 0.7}),
+            "ExecuteFormula": SimpleNamespace(
+                success=True, output={"composite": 0.7}, exit_reason=0
+            ),
         }
     )
     return ingest, indicators
@@ -446,3 +448,142 @@ async def test_ac17_ownerless_order_event_issues_no_owner_scoped_call():
     assert not ingest.calls and not indicators.calls
     assert len(snaps.rows) == 1
     assert "analysis.snapshot.degraded" in ledger.appended
+
+
+# ── feature 368: the symbol data stage (system identity, two grants on BackfillBars) ─────────────
+
+_STAGE_BACKFILL_GRANTS = ["analysis-system-read", "analysis-data-stage"]
+
+
+def _assert_stage_marketdata_headers(stub):
+    assert stub.calls, "the path issued no marketdata call — the guard would be vacuous"
+    for method, _req, meta in stub.calls:
+        assert [v for k, v in meta if k == "x-user-id"] == ["system"], f"{method}: {meta}"
+        traces = [v for k, v in meta if k == "x-trace-id"]
+        assert len(traces) == 1 and traces[0], f"{method}: {meta}"
+        assert not [k for k, _ in meta if k == "x-access-scope"], f"{method}: {meta}"
+        grants = [v for k, v in meta if k == "x-internal-caller"]
+        expected = _STAGE_BACKFILL_GRANTS if method == "BackfillBars" else ["analysis-system-read"]
+        assert grants == expected, f"{method}: {meta}"
+
+
+@pytest.mark.real_pg
+async def test_data_stage_universe_job_owner_and_system_reads(data_stage_pg):
+    from tests.test_data_stage_universe import _doubles, _run, _strategy
+
+    await _strategy(data_stage_pg, "bob", "s-bob")
+    portfolio, ingest = _doubles(
+        held={"bob": ["AAPL"]}, watch={"bob": ["MSFT"]}, own={"bob": ["NVDA"]}, system=["TSLA"]
+    )
+    await _run(data_stage_pg, portfolio, ingest)
+    _assert_owner_headers(portfolio, ingest)
+    users = {dict(meta)["x-user-id"] for s in (portfolio, ingest) for _, _, meta in s.calls}
+    assert users == {"bob", "system"}
+    assert all(dict(meta).get("x-trace-id") for s in (portfolio, ingest) for _, _, meta in s.calls)
+
+
+@pytest.mark.real_pg
+async def test_data_stage_symbol_job_marketdata_headers(data_stage_pg):
+    from datetime import date
+
+    from tests.test_data_stage_symbol import (
+        EMPTY,
+        S,
+        _backfill,
+        _bar,
+        _bars,
+        _cov,
+        _periods,
+        _run,
+        _seed_run,
+        _seq,
+        _stub,
+    )
+
+    await _seed_run(data_stage_pg)
+    await data_stage_pg.execute(
+        "INSERT INTO analysis.symbol_filings_check (symbol, next_check_on) VALUES ('AAPL', $1)", S
+    )
+    gap = (date(2026, 9, 1), date(2026, 9, 3))
+    stub = _stub(
+        bars=_bars(_backfill("AAPL", bars=[_bar(S)]), _backfill("AAPL", EMPTY)),
+        coverage=_seq(_cov(gaps=[gap]), _cov(gaps=[gap])),
+        fundamentals=_periods(date(2026, 10, 28)),
+    )
+    await _run(data_stage_pg, stub, "AAPL")
+    assert len(stub.of("BackfillBars")) == 2  # the final call and the history call
+    assert stub.of("BackfillFundamentals")
+    _assert_stage_marketdata_headers(stub)
+
+
+@pytest.mark.real_pg
+async def test_data_stage_finality_job_marketdata_headers(data_stage_pg):
+    from tests.conftest import stage_marketdata_stub
+    from tests.test_data_stage_finality import _backfill, _run, _seed_bars, _seed_run
+
+    await _seed_run(data_stage_pg)
+    await _seed_bars(data_stage_pg, ["AAPL", "MSFT"])
+    stub = stage_marketdata_stub(bars=_backfill)
+    await _run(data_stage_pg, stub)
+    _assert_stage_marketdata_headers(stub)
+
+
+async def test_data_stage_ensure_calendar_ask_headers(virtual_time):
+    from tests.test_data_stage_ensure import S, _ny, _Stage
+
+    stage = _Stage(virtual_time, _ny(S, 16, 25))
+    await stage.run(5, stage.ensure())
+    _assert_stage_marketdata_headers(stage.marketdata)
+
+
+# ── feature 369 evaluation jobs ────────────────────────────────────────────────────────────────
+
+
+def _assert_evaluation_headers(marketdata, owner_stubs, owners):
+    assert marketdata.calls and all(s.calls for s in owner_stubs), "vacuous guard"
+    for method, _req, meta in marketdata.calls:
+        assert [v for k, v in meta if k == "x-user-id"] == ["system"], f"{method}: {meta}"
+        grants = [v for k, v in meta if k == "x-internal-caller"]
+        assert len(grants) == 1 and grants[0] in _SYSTEM_GRANTS, f"{method}: {meta}"
+    for stub in owner_stubs:
+        for method, _req, meta in stub.calls:
+            uids = [v for k, v in meta if k == "x-user-id"]
+            assert len(uids) == 1 and uids[0] in owners, f"{method}: {meta}"
+            assert not [v for k, v in meta if k == "x-internal-caller"], f"{method}: {meta}"
+
+
+@pytest.mark.real_pg
+async def test_evaluation_symbol_job_headers(evaluation_pg):
+    from tests.conftest import seed_strategy
+    from tests.test_evaluation_symbol_job import _handler, _run, _session
+
+    await _session(evaluation_pg, users=("bob",))
+    await seed_strategy(evaluation_pg, "bob", "S1", dict(_DEFINITION_JSON))
+    await seed_strategy(evaluation_pg, "system", "S2", dict(_DEFINITION_JSON))
+    await seed_strategy(evaluation_pg, "", "S3", dict(_DEFINITION_JSON))
+    from tests.conftest import eval_indicators_stub, eval_marketdata_stub
+    from tests.test_evaluation_symbol_job import _entering_bars, _identity
+
+    md = eval_marketdata_stub(bars={"AAPL": _entering_bars()})
+    indicators = eval_indicators_stub(compute=_identity)
+    await _run(evaluation_pg, _handler(md, indicators))
+    _assert_evaluation_headers(md, [indicators], {"bob"})
+
+
+@pytest.mark.real_pg
+async def test_evaluation_parity_job_headers(evaluation_pg):
+    from tests.conftest import seed_result, seed_strategy
+    from tests.test_evaluation_parity import _parity, _portfolio, _session
+
+    await _session(evaluation_pg, ["AAPL"], users=("bob",))
+    await seed_strategy(evaluation_pg, "bob", "S1", {"signal_eligible": False}, live_enabled=True)
+    await seed_result(evaluation_pg, "bob", "S1", "AAPL", S_PARITY)
+    portfolio = _portfolio(["AAPL"])
+    await _parity(evaluation_pg, portfolio=portfolio)
+    assert portfolio.calls, "vacuous guard"
+    for method, _req, meta in portfolio.calls:
+        assert [v for k, v in meta if k == "x-user-id"] == ["bob"], f"{method}: {meta}"
+        assert not [v for k, v in meta if k == "x-internal-caller"], f"{method}: {meta}"
+
+
+S_PARITY = __import__("datetime").date(2026, 11, 27)

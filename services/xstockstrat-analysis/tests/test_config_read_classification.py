@@ -59,6 +59,12 @@ FR3_KEYS = frozenset(
         "opportunity.snooze_default_hours",
         "opportunity.read_db_budget_ms",
         "opportunity.live_enrich_timeout_ms",
+        "pipeline.worker_concurrency",
+        "pipeline.poll_interval_ms",
+        "pipeline.lease_seconds",
+        "pipeline.max_attempts",
+        "pipeline.retention_days",
+        "pipeline.data_stage_delay_minutes",
     }
 )
 
@@ -85,6 +91,7 @@ HONOUR_KEYS = frozenset(
         "fundsignal.sell_quantile",
         "fundsignal.min_conviction_to_emit",
         "fundsignal.universe_source",
+        "projection.read_source",
         "fundsignal.explicit_symbols",
         "fundsignal.scoring_formula_id",
         "fundsignal.retry_seconds",

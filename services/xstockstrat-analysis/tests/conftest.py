@@ -4,17 +4,16 @@ pytest conftest: add the shared proto stubs to sys.path so that
 """
 
 import asyncio
+import contextlib
 import contextvars
 import functools
-import glob
-import os
+import importlib.util
+import json
+import math
 import pathlib
-import pwd
-import shutil
-import subprocess
 import sys
-import tempfile
 import types
+import uuid
 from unittest.mock import AsyncMock, MagicMock
 
 import asyncpg
@@ -42,7 +41,7 @@ def _setup_gen_path() -> None:
 
 _setup_gen_path()
 
-from datetime import date  # noqa: E402
+from datetime import UTC, date, datetime, timedelta  # noqa: E402
 
 from gen.marketdata.v1 import marketdata_pb2  # noqa: E402
 
@@ -412,94 +411,802 @@ def read_path(request, monkeypatch):
     return "pool"
 
 
-_PG_HOMEBREW_GLOBS = ("/opt/homebrew/opt/postgresql@*/bin", "/usr/local/opt/postgresql@*/bin")
+_LOCAL_PG = pathlib.Path(__file__).resolve().parents[3] / "scripts" / "local_pg.py"
+_local_pg_spec = importlib.util.spec_from_file_location("local_pg", _LOCAL_PG)
+_local_pg_mod = importlib.util.module_from_spec(_local_pg_spec)
+_local_pg_spec.loader.exec_module(_local_pg_mod)
+local_pg = _local_pg_mod.local_pg
 
 
-def _pg_version_key(bin_dir):
-    digits = "".join(ch for ch in pathlib.Path(bin_dir).parent.name if ch.isdigit())
-    return int(digits) if digits else 0
+_MIGRATIONS_DIR = pathlib.Path(__file__).resolve().parent.parent / "migrations"
+_PIPELINE_FINISHED = ("succeeded", "failed", "dead", "blocked")
 
 
-def _pg_bin_dir():
-    """``$XSTOCKSTRAT_PG_BIN``, else ``pg_ctl`` on PATH, else the newest Debian/Homebrew install."""
-    override = os.environ.get("XSTOCKSTRAT_PG_BIN")
-    if override:
-        return override
-    on_path = shutil.which("pg_ctl")
-    if on_path:
-        return os.path.dirname(on_path)
-    for pattern in ("/usr/lib/postgresql/*/bin", *_PG_HOMEBREW_GLOBS):
-        found = [d for d in glob.glob(pattern) if os.path.exists(os.path.join(d, "initdb"))]
-        if found:
-            return max(found, key=_pg_version_key)
-    return None
+async def pipeline_pool(dsn, size=4):
+    """A pool on ``local_pg`` shaped like the service's PgBouncer pools (no statement cache)."""
+    return await asyncpg.create_pool(dsn, min_size=1, max_size=size, statement_cache_size=0)
 
 
-@pytest.fixture(scope="session")
-def local_pg():
-    """A throwaway PostgreSQL on a Unix socket for the session (``real_pg`` tests); yields its DSN.
-    Skips when it cannot start, except under ``CI=true``, where it fails instead."""
-
-    def _unavailable(reason):
-        if os.environ.get("CI") == "true":
-            pytest.fail(f"local_pg: {reason}")
-        pytest.skip(f"local_pg: {reason}")
-
-    bin_dir = _pg_bin_dir()
-    if bin_dir is None:
-        _unavailable("no PostgreSQL binaries found (set XSTOCKSTRAT_PG_BIN)")
-    # Under /tmp: the Unix-socket path must stay within the ~107-byte sun_path limit.
-    root = tempfile.mkdtemp(dir="/tmp", prefix="xss-pg-")
-    prefix = []
-    if os.geteuid() == 0:  # initdb refuses to run as root
-        try:
-            pwd.getpwnam("postgres")
-        except KeyError:
-            shutil.rmtree(root, ignore_errors=True)
-            _unavailable("running as root without a postgres user")
-        shutil.chown(root, "postgres")
-        prefix = ["runuser", "-u", "postgres", "--"]
-    pgdata = os.path.join(root, "data")
-    pg_ctl = os.path.join(bin_dir, "pg_ctl")
-
-    def _run(*cmd):
-        subprocess.run([*prefix, *cmd], check=True, capture_output=True, timeout=120)
-
+@pytest.fixture
+async def pipeline_pg(local_pg):
+    """Feature 367: a pool over fresh ``analysis.pipeline_jobs`` / ``pipeline_job_deps`` tables,
+    built by running the owning migration file alone (it is self-contained)."""
+    (owner,) = sorted(_MIGRATIONS_DIR.glob("*_pipeline_job_graph.up.sql"))
+    others = [
+        p.name
+        for p in sorted(_MIGRATIONS_DIR.glob("*.up.sql"))
+        if p != owner and "pipeline_job" in p.read_text()
+    ]
+    assert others == [], others
+    pool = await pipeline_pool(local_pg)
     try:
-        _run(
-            os.path.join(bin_dir, "initdb"),
-            "-D",
-            pgdata,
-            "-U",
-            "postgres",
-            "-A",
-            "trust",
-            "--no-sync",
+        await pool.execute(
+            "CREATE SCHEMA IF NOT EXISTS analysis; "
+            "DROP TABLE IF EXISTS analysis.pipeline_job_deps; "
+            "DROP TABLE IF EXISTS analysis.pipeline_jobs;"
         )
-        _run(
-            pg_ctl,
-            "-D",
-            pgdata,
-            "-l",
-            os.path.join(root, "postgres.log"),
-            "-w",
-            "start",
-            "-o",
-            f"-c fsync=off -c listen_addresses='' -k {root}",
-        )
-    except (OSError, subprocess.SubprocessError) as e:
-        stderr = getattr(e, "stderr", b"") or b""
-        shutil.rmtree(root, ignore_errors=True)
-        _unavailable(f"PostgreSQL did not start ({e}): {stderr.decode(errors='replace')[-500:]}")
-    try:
-        yield f"postgresql:///postgres?host={root}&user=postgres"
+        await pool.execute(owner.read_text())
+        yield pool
     finally:
-        subprocess.run(
-            [*prefix, pg_ctl, "-D", pgdata, "-m", "immediate", "stop"],
-            capture_output=True,
-            timeout=60,
+        await pool.close()
+
+
+async def insert_pipeline_job(pool, **overrides):
+    """Insert one job row in any state with consistent defaults; returns its ``job_id``.
+    Time columns default to the database clock; pass a value to set one directly."""
+    row = {
+        "kind": "probe",
+        "subject": "AAPL",
+        "epoch": "2026-11-27",
+        "run_id": "run-2026-11-27",
+        "lane": 10,
+        "state": "ready",
+        "attempts": 0,
+        "wait_round": 0,
+    }
+    row.update(overrides)
+    exprs = {"next_attempt_at": "now()"}
+    if row["state"] == "running":
+        exprs["lease_token"] = "gen_random_uuid()"
+        exprs["lease_expires_at"] = "now() + interval '60 seconds'"
+    if row["state"] in _PIPELINE_FINISHED:
+        exprs["finished_at"] = "now()"
+    if row["state"] == "blocked":
+        row.setdefault("verdict", "no_vendor_data")
+    exprs = {k: v for k, v in exprs.items() if k not in row}
+    columns = [*row, *exprs]
+    values = [f"${i}" for i in range(1, len(row) + 1)] + list(exprs.values())
+    return await pool.fetchval(
+        f"INSERT INTO analysis.pipeline_jobs ({', '.join(columns)}) "
+        f"VALUES ({', '.join(values)}) RETURNING job_id",
+        *row.values(),
+    )
+
+
+@pytest.fixture
+async def data_stage_pg(pipeline_pg):
+    """Feature 368: ``pipeline_pg`` plus fresh stage tables (the owning migration alone) and a
+    minimal ``analysis.strategies``."""
+    (owner,) = sorted(_MIGRATIONS_DIR.glob("*_symbol_data_stage.up.sql"))
+    down = owner.with_name(owner.name.replace(".up.sql", ".down.sql"))
+    await pipeline_pg.execute(down.read_text())
+    await pipeline_pg.execute(owner.read_text())
+    await pipeline_pg.execute(
+        "DROP TABLE IF EXISTS analysis.strategies; "
+        "CREATE TABLE analysis.strategies (user_id text, strategy_id text, display_name text, "
+        "active boolean, definition_json jsonb);"
+    )
+    yield pipeline_pg
+
+
+class StageJob:
+    """A handler-facing job (the fields of ``ClaimedJob``) whose ``db(budget)`` is a bare
+    ``bounded_txn`` on ``pool``; ``blocks`` records each block's budget in order."""
+
+    def __init__(self, pool, *, kind, subject, epoch, run_id="run", lane=10, attempts=1, **kw):
+        self.pool = pool
+        self.job_id = kw.pop("job_id", 1)
+        self.kind, self.subject, self.epoch, self.run_id = kind, subject, epoch, run_id
+        self.lane = lane
+        self.attempts = attempts
+        self.wait_round = kw.pop("wait_round", 0)
+        assert not kw, kw
+        self.blocks: list[float] = []
+
+    @contextlib.asynccontextmanager
+    async def db(self, budget):
+        from app.repositories.read_budget import bounded_txn
+
+        self.blocks.append(budget)
+        async with bounded_txn(self.pool, budget) as tx:
+            yield tx
+        await self.after_block()
+
+    async def after_block(self):
+        """Hook for a test that observes the database between blocks."""
+
+
+def stage_marketdata_stub(*, bars=None, coverage=None, fundamentals=None, filings=None):
+    """Feature 368: a ``RecordingStub`` answering the four marketdata calls of the data job; each
+    value is a response, an exception, or a function of the request."""
+    return RecordingStub(
+        {
+            "BackfillBars": bars,
+            "GetDataCoverage": coverage,
+            "GetHistoricalFundamentals": fundamentals,
+            "BackfillFundamentals": filings,
+        }
+    )
+
+
+@pytest.fixture
+async def evaluation_pg(data_stage_pg):
+    """Feature 369: ``data_stage_pg`` plus fresh evaluation tables (the owning migration alone),
+    the two ``analysis.strategies`` columns the evaluation SQL reads, the cooldown table and the
+    readiness cache."""
+    (owner,) = sorted(_MIGRATIONS_DIR.glob("*_strategy_eval_projection.up.sql"))
+    down = owner.with_name(owner.name.replace(".up.sql", ".down.sql"))
+    await data_stage_pg.execute(down.read_text())
+    await data_stage_pg.execute(owner.read_text())
+    await data_stage_pg.execute(
+        "ALTER TABLE analysis.strategies "
+        "ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(), "
+        "ADD COLUMN IF NOT EXISTS live_enabled boolean NOT NULL DEFAULT false;"
+    )
+    await data_stage_pg.execute("DROP TABLE IF EXISTS analysis.strategy_cooldowns;")
+    for prefix in ("009", "012", "014"):
+        (mig,) = sorted(_MIGRATIONS_DIR.glob(f"{prefix}_*.up.sql"))
+        await data_stage_pg.execute(mig.read_text())
+    (cache,) = sorted(_MIGRATIONS_DIR.glob("022_*.up.sql"))
+    await data_stage_pg.execute("DROP TABLE IF EXISTS analysis.readiness_cache;")
+    await data_stage_pg.execute(cache.read_text())
+    yield data_stage_pg
+
+
+def daily_bars(session, n, *, close=100.0, closes=None):
+    """``n`` daily ``marketdata_pb2.Bar`` on consecutive weekdays ending on ``session``, each at
+    05:00 UTC of its date; ``closes`` (oldest first) overrides the flat ``close``."""
+    days = []
+    day = session
+    while len(days) < n:
+        if day.weekday() < 5:
+            days.append(day)
+        day -= timedelta(days=1)
+    days.reverse()
+    values = list(closes) if closes is not None else [close] * n
+    assert len(values) == n, (len(values), n)
+    bars = []
+    for d, c in zip(days, values, strict=True):
+        b = marketdata_pb2.Bar(open=c, high=c, low=c, close=c, volume=1000)
+        b.time.FromDatetime(datetime(d.year, d.month, d.day, 5, tzinfo=UTC))
+        bars.append(b)
+    return bars
+
+
+def _utc_at(day, hour, minute=0, second=0):
+    return datetime(day.year, day.month, day.day, hour, minute, second, tzinfo=UTC)
+
+
+async def seed_session(
+    pool,
+    session,
+    *,
+    users,
+    universe,
+    bars,
+    done=True,
+    snapshotted=None,
+    stage_pass_age_s=0,
+    eval_pass=1,
+    eval_pass_age_s=0,
+    eval_done_age_s=None,
+    eval_closed=False,
+):
+    """Feature 369: one session's 368 run row, snapshot users, universe and bar records, and the
+    ``analysis.evaluation_runs`` row the handlers read (``eval_pass=None`` writes none)."""
+    if eval_closed:
+        assert eval_done_age_s is not None, "eval_closed needs eval_done_age_s"
+    snap = set(users) if snapshotted is None else set(snapshotted)
+    await pool.execute(
+        "INSERT INTO analysis.data_stage_runs (session_date, closed_at, day_start, day_end, "
+        "delay_minutes, pass, pass_created_at, done_at) VALUES ($1, $2, $3, $4, 30, 1, "
+        "now() - make_interval(secs => $5), "
+        "CASE WHEN $6 THEN now() - make_interval(secs => $5) END)",
+        session,
+        _utc_at(session, 21),
+        _utc_at(session, 5),
+        _utc_at(session + timedelta(days=1), 4, 59, 59),
+        float(stage_pass_age_s),
+        done,
+    )
+    counts = {}
+    for user, _symbol, _held in universe:
+        counts[user] = counts.get(user, 0) + 1
+    rows = [("system", True, None, counts.get("system", 0))]
+    for user in users:
+        ok = user in snap
+        rows.append((user, ok, None if ok else "held", counts.get(user, 0)))
+    await pool.execute(
+        "INSERT INTO analysis.data_stage_users (session_date, user_id, snapshotted, "
+        "failed_source, symbol_count) "
+        "SELECT $1, * FROM unnest($2::text[], $3::boolean[], $4::text[], $5::int[])",
+        session,
+        [r[0] for r in rows],
+        [r[1] for r in rows],
+        [r[2] for r in rows],
+        [r[3] for r in rows],
+    )
+    if universe:
+        await pool.execute(
+            "INSERT INTO analysis.data_stage_universe (session_date, user_id, symbol, held) "
+            "SELECT $1, * FROM unnest($2::text[], $3::text[], $4::boolean[])",
+            session,
+            [u[0] for u in universe],
+            [u[1] for u in universe],
+            [u[2] for u in universe],
         )
-        shutil.rmtree(root, ignore_errors=True)
+    if bars:
+        await pool.execute(
+            "INSERT INTO analysis.symbol_bar (symbol, session_date, run_id, open, high, low, "
+            "close, volume, created_at) "
+            "SELECT s, $1, $2, 100.0, 100.0, 100.0, 100.0, 1000, $3 FROM unnest($4::text[]) s",
+            session,
+            f"data_stage:{session.isoformat()}#1",
+            _utc_at(session, 22),
+            list(bars),
+        )
+    if eval_pass is None:
+        return
+    done_sql = "CASE WHEN $5 THEN now() - make_interval(secs => $4) END"
+    await pool.execute(
+        "INSERT INTO analysis.evaluation_runs (session_date, pass, pass_created_at, done_at, "
+        "unevaluated, closed_at) VALUES ($1, $2, now() - make_interval(secs => $3), "
+        f"{done_sql}, CASE WHEN $5 THEN 0 END, CASE WHEN $6 THEN {done_sql} END)",
+        session,
+        eval_pass,
+        float(eval_pass_age_s),
+        float(eval_done_age_s if eval_done_age_s is not None else 0),
+        eval_done_age_s is not None,
+        eval_closed,
+    )
+
+
+async def seed_strategy(
+    pool, user_id, strategy_id, definition_json, *, active=True, live_enabled=False, created_at=None
+):
+    """Feature 369: one ``analysis.strategies`` row; ``created_at=None`` is one day ago."""
+    await pool.execute(
+        "INSERT INTO analysis.strategies (user_id, strategy_id, display_name, active, "
+        "definition_json, live_enabled, created_at) "
+        "VALUES ($1, $2, $2, $3, $4::jsonb, $5, COALESCE($6, now() - interval '1 day'))",
+        user_id,
+        strategy_id,
+        active,
+        definition_json if isinstance(definition_json, str) else json.dumps(definition_json),
+        live_enabled,
+        created_at,
+    )
+
+
+_RESULT_STATE_COLUMNS = (
+    "decision",
+    "in_position",
+    "state_source",
+    "bar_time",
+    "bar_epoch",
+    "first_bar_time",
+    "entry_readiness",
+    "exit_readiness",
+)
+
+
+async def seed_result(pool, user_id, strategy_id, symbol, bar_date, **fields):
+    """Feature 369: one ``analysis.strategy_eval_results`` row, a success row by default;
+    ``failure=`` clears the decision and state columns (``formula_unreadable`` keeps the traces)."""
+    bar_time = _utc_at(bar_date, 5)
+    row = {
+        "fingerprint": "fp1",
+        "def_fingerprint": "fp1",
+        "run_id": f"evaluation:{bar_date.isoformat()}#1",
+        "failure": None,
+        "defer_reason": None,
+        "decision": "neither",
+        "in_position": False,
+        "entry_at": None,
+        "last_exit_at": None,
+        "state_source": "replayed",
+        "entry_denied": None,
+        "inputs_differ": False,
+        "bar_time": bar_time,
+        "bar_epoch": int(bar_time.timestamp()),
+        "first_bar_time": _utc_at(bar_date - timedelta(days=399), 5),
+        "conviction": None,
+        "entry_readiness": {},
+        "exit_readiness": {},
+    }
+    failure = fields.get("failure")
+    if failure is not None:
+        for col in _RESULT_STATE_COLUMNS:
+            if failure == "formula_unreadable" and col in ("entry_readiness", "exit_readiness"):
+                continue
+            row[col] = None
+    row["computed_at"] = None
+    row.update(fields)
+    for col in ("entry_readiness", "exit_readiness"):
+        if row[col] is not None and not isinstance(row[col], str):
+            row[col] = json.dumps(row[col])
+    columns = ["user_id", "strategy_id", "symbol", "bar_date", *row]
+    values = [user_id, strategy_id, symbol, bar_date, *row.values()]
+    casts = {"entry_readiness": "::jsonb", "exit_readiness": "::jsonb"}
+    placeholders = [
+        f"COALESCE(${i}::timestamptz, now())" if c == "computed_at" else f"${i}{casts.get(c, '')}"
+        for i, c in enumerate(columns, start=1)
+    ]
+    await pool.execute(
+        f"INSERT INTO analysis.strategy_eval_results ({', '.join(columns)}) "
+        f"VALUES ({', '.join(placeholders)})",
+        *values,
+    )
+
+
+async def seed_marker(pool, session, symbol, *, pass_=1, complete=True, deferred=0):
+    """Feature 369: one ``analysis.evaluation_symbols`` row."""
+    await pool.execute(
+        "INSERT INTO analysis.evaluation_symbols (session_date, symbol, pass, complete, deferred) "
+        "VALUES ($1, $2, $3, $4, $5)",
+        session,
+        symbol,
+        pass_,
+        complete,
+        deferred,
+    )
+
+
+def _raise_or(value):
+    if isinstance(value, list):
+        value = value.pop(0) if value else None
+    if isinstance(value, BaseException):
+        raise value
+    return value
+
+
+def eval_marketdata_stub(*, bars=None, filings=None, sector=None, errors=None):
+    """Feature 369: a ``RecordingStub`` answering ``GetBars``, ``GetHistoricalFundamentals`` and
+    ``GetSectorAsOf`` from per-symbol tables; ``errors[(method, symbol)]`` (an exception, or a list
+    consumed one per call) is raised instead."""
+    bars, filings, sector, errors = bars or {}, filings or {}, sector or {}, errors or {}
+
+    def _err(method, symbol):
+        if (method, symbol) in errors:
+            _raise_or(errors[(method, symbol)])
+
+    def _bars(request):
+        _err("GetBars", request.symbol)
+        value = bars.get(request.symbol, [])
+        if isinstance(value, marketdata_pb2.GetBarsResponse):
+            return value
+        return marketdata_pb2.GetBarsResponse(bars=list(value))
+
+    def _filings(request):
+        _err("GetHistoricalFundamentals", request.symbol)
+        value = filings.get(request.symbol, [])
+        if isinstance(value, marketdata_pb2.GetHistoricalFundamentalsResponse):
+            return value
+        return marketdata_pb2.GetHistoricalFundamentalsResponse(periods=list(value))
+
+    def _sector(request):
+        _err("GetSectorAsOf", request.symbol)
+        return marketdata_pb2.GetSectorAsOfResponse(sector=sector.get(request.symbol, 0))
+
+    return RecordingStub(
+        {"GetBars": _bars, "GetHistoricalFundamentals": _filings, "GetSectorAsOf": _sector}
+    )
+
+
+def eval_indicators_stub(*, formulas=None, compute=None, execute=None, errors=None, delay=None):
+    """Feature 369: a ``RecordingStub`` for ``GetFormula`` (``formulas`` by formula id),
+    ``ComputeIndicator`` and ``ExecuteFormula`` (a response or a function of the request);
+    ``errors[method]`` is an exception or a list consumed one per call; ``delay`` is seconds slept
+    per call, or a function ``(method, request) -> seconds``."""
+    from gen.indicators.v1 import indicators_pb2
+
+    formulas, errors = formulas or {}, errors or {}
+
+    def _answer(method, table, request):
+        if method in errors:
+            _raise_or(errors[method])
+        if isinstance(table, types.FunctionType):
+            return table(request)
+        return table
+
+    def _formula(request):
+        if "GetFormula" in errors:
+            _raise_or(errors["GetFormula"])
+        return _raise_or(formulas.get(request.formula_id)) or indicators_pb2.FormulaDefinition(
+            formula_id=request.formula_id
+        )
+
+    stub = RecordingStub(
+        {
+            "GetFormula": _formula,
+            "ComputeIndicator": lambda r: _answer(
+                "ComputeIndicator", compute or indicators_pb2.ComputeIndicatorResponse(), r
+            ),
+            "ExecuteFormula": lambda r: _answer(
+                "ExecuteFormula", execute or indicators_pb2.ExecuteFormulaResponse(success=True), r
+            ),
+        }
+    )
+    if delay is not None:
+        for method in ("GetFormula", "ComputeIndicator", "ExecuteFormula"):
+            inner = getattr(stub, method)
+
+            async def _slow(request, metadata=None, _inner=inner, _method=method, **kw):
+                seconds = delay(_method, request) if callable(delay) else delay
+                if seconds:
+                    await asyncio.sleep(seconds)
+                return await _inner(request, metadata=metadata, **kw)
+
+            setattr(stub, method, AsyncMock(side_effect=_slow))
+    return stub
+
+
+def eval_strategy_row(strategy_id, user_id, *, components, entry_rule, exit_rule=None, **fields):
+    """Feature 369: an ``analysis.strategies`` row as the repository returns it
+    (``definition_json`` a dict); ``entry_rule``/``exit_rule`` are dicts or JSON strings and any
+    extra ``fields`` go into the definition."""
+
+    def _rule(rule):
+        if rule is None or isinstance(rule, str):
+            return rule
+        return json.dumps(rule)
+
+    definition = {"components": list(components), "entry_rule": _rule(entry_rule)}
+    if exit_rule is not None:
+        definition["exit_rule"] = _rule(exit_rule)
+    definition.update(fields)
+    return {
+        "user_id": user_id,
+        "strategy_id": strategy_id,
+        "display_name": strategy_id,
+        "active": True,
+        "live_enabled": False,
+        "created_at": datetime(2026, 1, 1, tzinfo=UTC),
+        "definition_json": definition,
+    }
+
+
+async def shift_pipeline_job(pool, job_id, **columns_to_seconds):
+    """Rewrite time columns to ``now()`` plus the given seconds (negative = past); never sleeps."""
+    sets = ", ".join(
+        f"{col} = now() + make_interval(secs => ${i}::float8)"
+        for i, col in enumerate(columns_to_seconds, start=2)
+    )
+    await pool.execute(
+        f"UPDATE analysis.pipeline_jobs SET {sets} WHERE job_id = $1",
+        job_id,
+        *columns_to_seconds.values(),
+    )
+
+
+async def seed_blocked_parents(pool, n):
+    """Insert ``n`` waiting parents, each with a dead child (lower id) and a failed child."""
+    await pool.execute(
+        """
+INSERT INTO analysis.pipeline_jobs
+       (kind, subject, epoch, run_id, lane, state, next_attempt_at, finished_at, error_class)
+SELECT 'probe', 'dead-' || g, 'e', 'r', 10, 'dead', now(), now(), 'transient'
+  FROM generate_series(1, $1::int) g;
+INSERT INTO analysis.pipeline_jobs
+       (kind, subject, epoch, run_id, lane, state, next_attempt_at, finished_at, error_class)
+SELECT 'probe', 'failed-' || g, 'e', 'r', 10, 'failed', now(), now(), 'permanent'
+  FROM generate_series(1, $1::int) g;
+INSERT INTO analysis.pipeline_jobs (kind, subject, epoch, run_id, lane, state, next_attempt_at)
+SELECT 'probe', 'parent-' || g, 'e', 'r', 10, 'waiting', now() FROM generate_series(1, $1::int) g;
+INSERT INTO analysis.pipeline_job_deps (parent_id, child_id)
+SELECT p.job_id, c.job_id
+  FROM analysis.pipeline_jobs p
+  JOIN analysis.pipeline_jobs c
+    ON c.subject IN ('dead-' || substr(p.subject, 8), 'failed-' || substr(p.subject, 8))
+ WHERE p.subject LIKE 'parent-%';
+""".replace("$1::int", str(int(n)))
+    )
+
+
+class VirtualTime:
+    """Feature 367: the running loop's clock, moved only by ``advance`` (never by real time)."""
+
+    def __init__(self, loop):
+        self._loop = loop
+        # A whole-second start keeps repeated 5 s advances exact (no 59.999... s gaps);
+        # ceil, not round, so the clock never starts behind the loop's scheduled timers.
+        self.now = float(math.ceil(loop.time()))
+
+    async def _drain(self):
+        for _ in range(60):
+            await asyncio.sleep(0)
+
+    async def advance(self, seconds: float) -> None:
+        """Run every timer due within ``seconds`` in order, then stop the clock at the target."""
+        target = self.now + seconds
+        while True:
+            await self._drain()
+            due = [h.when() for h in self._loop._scheduled if not h.cancelled()]
+            nxt = min(due, default=None)
+            if nxt is None or nxt > target:
+                break
+            self.now = max(self.now, nxt)
+        self.now = target
+        await self._drain()
+
+
+@pytest.fixture
+async def virtual_time():
+    loop = asyncio.get_running_loop()
+    vt = VirtualTime(loop)
+    loop.time = lambda: vt.now
+    try:
+        yield vt
+    finally:
+        del loop.time
+
+
+class FakeJobRepo:
+    """Feature 367: an in-memory ``PipelineJobsRepository`` on the virtual clock.
+
+    ``calls`` records every method called; ``fail[method]`` is a list of exceptions raised by the
+    next calls; ``delay[method]`` is virtual seconds each call takes while it holds the lane;
+    ``omit_renewals`` makes a committed heartbeat renew nothing.
+    """
+
+    def __init__(self, clock):
+        self._clock = clock
+        self._lane = asyncio.Lock()
+        self.jobs: dict[int, dict] = {}
+        self.edges: set[tuple[int, int]] = set()
+        self.calls: list[str] = []
+        self.fail: dict[str, list] = {}
+        self.delay: dict[str, float] = {}
+        self.lane_queue_max = 0
+        self.omit_renewals = False
+        self.dead_ratio = None
+        self._next_id = 1
+
+    def add(self, *, kind="probe", subject="AAPL", epoch="2026-11-27", lane=10, **fields):
+        job_id = self._next_id
+        self._next_id += 1
+        self.jobs[job_id] = {
+            "job_id": job_id,
+            "kind": kind,
+            "subject": subject,
+            "epoch": epoch,
+            "run_id": "run-2026-11-27",
+            "lane": lane,
+            "state": "ready",
+            "attempts": 0,
+            "wait_round": 0,
+            "next_at": self._clock(),
+            "lease_token": None,
+            "expires": None,
+            "verdict": None,
+            **fields,
+        }
+        return job_id
+
+    async def _enter(self, name):
+        self.calls.append(name)
+        if self.delay.get(name):
+            await asyncio.sleep(self.delay[name])
+        pending = self.fail.get(name)
+        if pending:
+            raise pending.pop(0)
+
+    def lane(self):
+        repo = self
+
+        class _Lane:
+            async def __aenter__(self):
+                repo.lane_queue_max = max(repo.lane_queue_max, len(repo._lane._waiters or ()) + 1)
+                await repo._lane.acquire()
+
+            async def __aexit__(self, *exc):
+                repo._lane.release()
+
+        return _Lane()
+
+    async def _laned(self, name, lane_held):
+        if lane_held:
+            await self._enter(name)
+            return None
+        await self._lane.acquire()
+        try:
+            await self._enter(name)
+        except BaseException:
+            self._lane.release()
+            raise
+        return self._lane
+
+    def _row(self, j):
+        keys = ("job_id", "kind", "subject", "epoch", "run_id", "lane", "attempts", "wait_round")
+        return {**{k: j[k] for k in keys}, "lease_token": j["lease_token"]}
+
+    async def claim(self, kinds, limit, lease_seconds, *, conn=None, lane_held=False):
+        held = await self._laned("claim", lane_held)
+        try:
+            now = self._clock()
+            ready = sorted(
+                (
+                    j
+                    for j in self.jobs.values()
+                    if j["state"] == "ready" and j["next_at"] <= now and j["kind"] in kinds
+                ),
+                key=lambda j: (-j["lane"], j["next_at"], j["job_id"]),
+            )[:limit]
+            for j in ready:
+                j.update(
+                    state="running",
+                    attempts=j["attempts"] + 1,
+                    lease_token=uuid.uuid4(),
+                    expires=now + lease_seconds,
+                )
+            return [self._row(j) for j in ready], now
+        finally:
+            held and held.release()
+
+    async def reap(self, max_attempts, *, conn=None):
+        held = await self._laned("reap", False)
+        try:
+            now, requeued, dead = self._clock(), 0, 0
+            for j in self.jobs.values():
+                if j["state"] == "running" and j["expires"] < now:
+                    if j["attempts"] >= max_attempts:
+                        j.update(state="dead", last_error="lease_expired")
+                        dead += 1
+                    else:
+                        j.update(state="ready", next_at=now)
+                        requeued += 1
+                    j.update(lease_token=None, expires=None)
+            return requeued, dead
+        finally:
+            held.release()
+
+    async def heartbeat(self, pairs, lease_seconds):
+        await self._enter("heartbeat")
+        now, renewed = self._clock(), set()
+        for job_id, token in [] if self.omit_renewals else pairs:
+            j = self.jobs.get(job_id)
+            if j and j["state"] == "running" and j["lease_token"] == token:
+                j["expires"] = now + lease_seconds
+                renewed.add((job_id, token))
+        return renewed, now
+
+    async def report(
+        self,
+        job_id,
+        lease_token,
+        outcome,
+        *,
+        max_attempts,
+        retry_delay_s=0,
+        verdict=None,
+        error=None,
+        lane_held=False,
+    ):
+        held = await self._laned("report", lane_held)
+        try:
+            j = self.jobs.get(job_id)
+            if not j or j["state"] != "running" or j["lease_token"] != lease_token:
+                return None
+            if outcome == "transient":
+                state = "dead" if j["attempts"] >= max_attempts else "ready"
+            else:
+                state = {"succeeded": "succeeded", "permanent": "failed", "verdict": "blocked"}[
+                    outcome
+                ]
+            j.update(
+                state=state,
+                lease_token=None,
+                expires=None,
+                verdict=verdict,
+                last_error=error,
+                next_at=self._clock() + retry_delay_s,
+            )
+            return state
+        finally:
+            held and held.release()
+
+    async def park(self, job_id, lease_token, children, *, lane_held=False):
+        held = await self._laned("park", lane_held)
+        try:
+            j = self.jobs.get(job_id)
+            if not j or j["state"] != "running" or j["lease_token"] != lease_token:
+                return False
+            for kind, subject, epoch, lane in sorted(children, key=lambda c: c[:3]):
+                found = [
+                    c
+                    for c in self.jobs.values()
+                    if (c["kind"], c["subject"], c["epoch"]) == (kind, subject, epoch)
+                ]
+                child = (
+                    found[0]["job_id"]
+                    if found
+                    else self.add(kind=kind, subject=subject, epoch=epoch, lane=lane or j["lane"])
+                )
+                self.edges.add((job_id, child))
+            j.update(state="waiting", lease_token=None, expires=None, attempts=j["attempts"] - 1)
+            return True
+        finally:
+            held and held.release()
+
+    async def settle_batch(self, *, conn=None):
+        held = await self._laned("settle_batch", False)
+        try:
+            woken = blocked = 0
+            for j in self.jobs.values():
+                if j["state"] != "waiting":
+                    continue
+                kids = [self.jobs[c] for p, c in sorted(self.edges) if p == j["job_id"]]
+                bad = [c for c in kids if c["state"] in ("failed", "dead", "blocked")]
+                if bad:
+                    j.update(state="blocked", verdict=bad[0]["verdict"] or "dependency_failed")
+                    blocked += 1
+                elif all(c["state"] == "succeeded" for c in kids):
+                    j.update(state="ready", wait_round=j["wait_round"] + 1, next_at=self._clock())
+                    woken += 1
+            return woken, blocked, False
+        finally:
+            held.release()
+
+    async def enqueue(self, kind, subject, epoch, *, run_id, lane, conn=None):
+        held = await self._laned("enqueue", False)
+        try:
+            for j in self.jobs.values():
+                if (j["kind"], j["subject"], j["epoch"]) == (kind, subject, epoch):
+                    return j["job_id"], False
+            return self.add(
+                kind=kind, subject=subject, epoch=epoch, lane=int(lane), run_id=run_id
+            ), True
+        finally:
+            held.release()
+
+    async def list_by_run(self, run_id, *, conn=None):
+        held = await self._laned("list_by_run", False)
+        try:
+            return [
+                self._row(j) | {"state": j["state"], "finished_at": j.get("finished_at")}
+                for j in self.jobs.values()
+                if j["run_id"] == run_id
+            ]
+        finally:
+            held.release()
+
+    async def count_by_run(self, run_id, *, conn=None):
+        held = await self._laned("count_by_run", False)
+        try:
+            rows = [j for j in self.jobs.values() if j["run_id"] == run_id]
+            unfinished = [j for j in rows if j["state"] not in _PIPELINE_FINISHED]
+            return len(rows), len(unfinished)
+        finally:
+            held.release()
+
+    async def dead_tuple_ratio(self, *, conn=None):
+        return self.dead_ratio
+
+    async def ready_stats(self, *, conn=None):
+        held = await self._laned("ready_stats", False)
+        try:
+            now, stats = self._clock(), {10: (0, 0.0), 20: (0, 0.0)}
+            for lane in stats:
+                due = [
+                    j["next_at"]
+                    for j in self.jobs.values()
+                    if j["lane"] == lane and j["state"] == "ready" and j["next_at"] <= now
+                ]
+                if due:
+                    stats[lane] = (len(due), now - min(due))
+            return stats
+        finally:
+            held.release()
 
 
 @pytest.fixture
@@ -539,3 +1246,70 @@ def otel_reset(monkeypatch):
     ):
         if hasattr(provider, "shutdown"):
             provider.shutdown()
+
+
+class FakeDataStageRuns:
+    """Feature 368: an in-memory ``DataStageRuns``; ``clock()`` is the database's wall time.
+    ``pending_value`` answers ``pending``; rows are returned as copies, never shared."""
+
+    def __init__(self, clock):
+        self._clock = clock
+        self.rows: dict = {}
+        self.pending_value = True
+        self.calls: list[str] = []
+
+    def seed(self, session, *, closed_at, delay=30, p=1, pass_created_at=None, done_at=None):
+        self.rows[session] = {
+            "session_date": session,
+            "closed_at": closed_at,
+            "day_start": closed_at - timedelta(hours=16),
+            "day_end": closed_at + timedelta(hours=8) - timedelta(seconds=1),
+            "delay_minutes": delay,
+            "pass": p,
+            "pass_created_at": pass_created_at or self._clock(),
+            "done_at": done_at,
+        }
+
+    def _copy(self, session):
+        row = self.rows.get(session)
+        return None if row is None else dict(row)
+
+    async def insert(self, session, closed_at, day_start, day_end, delay):
+        self.calls.append("insert")
+        if session not in self.rows and self._clock() >= closed_at + timedelta(minutes=delay):
+            self.seed(session, closed_at=closed_at, delay=delay)
+            self.rows[session].update(day_start=day_start, day_end=day_end)
+        return self._copy(session)
+
+    async def read(self, session):
+        self.calls.append("read")
+        return self._copy(session)
+
+    async def pending(self, session):
+        self.calls.append("pending")
+        return self.pending_value
+
+    async def mark_done(self, session, p):
+        self.calls.append("mark_done")
+        row = self.rows.get(session)
+        if row is None or row["pass"] != p or row["done_at"] is not None:
+            return False
+        row["done_at"] = self._clock()
+        return True
+
+    async def advance(self, session, p):
+        self.calls.append("advance")
+        row = self.rows.get(session)
+        if (
+            row is None
+            or row["pass"] != p
+            or row["done_at"] is not None
+            or self._clock() < row["pass_created_at"] + timedelta(minutes=30)
+        ):
+            return False
+        row.update({"pass": p + 1, "pass_created_at": self._clock()})
+        return True
+
+    async def finality_due(self, session):
+        self.calls.append("finality_due")
+        return self._clock() >= self.rows[session]["closed_at"] + timedelta(hours=16)

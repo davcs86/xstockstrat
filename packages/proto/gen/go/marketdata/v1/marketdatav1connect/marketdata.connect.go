@@ -54,6 +54,9 @@ const (
 	// MarketDataServiceGetDataCoverageProcedure is the fully-qualified name of the MarketDataService's
 	// GetDataCoverage RPC.
 	MarketDataServiceGetDataCoverageProcedure = "/xstockstrat.marketdata.v1.MarketDataService/GetDataCoverage"
+	// MarketDataServiceGetLastClosedSessionProcedure is the fully-qualified name of the
+	// MarketDataService's GetLastClosedSession RPC.
+	MarketDataServiceGetLastClosedSessionProcedure = "/xstockstrat.marketdata.v1.MarketDataService/GetLastClosedSession"
 	// MarketDataServiceDeleteBackfilledDataProcedure is the fully-qualified name of the
 	// MarketDataService's DeleteBackfilledData RPC.
 	MarketDataServiceDeleteBackfilledDataProcedure = "/xstockstrat.marketdata.v1.MarketDataService/DeleteBackfilledData"
@@ -120,6 +123,8 @@ type MarketDataServiceClient interface {
 	BackfillBars(context.Context, *connect.Request[v1.BackfillBarsRequest]) (*connect.Response[v1.BackfillBarsResponse], error)
 	// Report stored OHLCV coverage (earliest/latest/count + gaps) for a symbol+timeframe
 	GetDataCoverage(context.Context, *connect.Request[v1.GetDataCoverageRequest]) (*connect.Response[v1.GetDataCoverageResponse], error)
+	// The last closed NYSE regular session at as_of (feature 368); early closes are not modelled.
+	GetLastClosedSession(context.Context, *connect.Request[v1.GetLastClosedSessionRequest]) (*connect.Response[v1.GetLastClosedSessionResponse], error)
 	// Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5)
 	DeleteBackfilledData(context.Context, *connect.Request[v1.DeleteBackfilledDataRequest]) (*connect.Response[v1.DeleteBackfilledDataResponse], error)
 	// Get available symbols
@@ -210,6 +215,12 @@ func NewMarketDataServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			httpClient,
 			baseURL+MarketDataServiceGetDataCoverageProcedure,
 			connect.WithSchema(marketDataServiceMethods.ByName("GetDataCoverage")),
+			connect.WithClientOptions(opts...),
+		),
+		getLastClosedSession: connect.NewClient[v1.GetLastClosedSessionRequest, v1.GetLastClosedSessionResponse](
+			httpClient,
+			baseURL+MarketDataServiceGetLastClosedSessionProcedure,
+			connect.WithSchema(marketDataServiceMethods.ByName("GetLastClosedSession")),
 			connect.WithClientOptions(opts...),
 		),
 		deleteBackfilledData: connect.NewClient[v1.DeleteBackfilledDataRequest, v1.DeleteBackfilledDataResponse](
@@ -320,6 +331,7 @@ type marketDataServiceClient struct {
 	getLatestPrice            *connect.Client[v1.GetLatestPriceRequest, v1.LatestPrice]
 	backfillBars              *connect.Client[v1.BackfillBarsRequest, v1.BackfillBarsResponse]
 	getDataCoverage           *connect.Client[v1.GetDataCoverageRequest, v1.GetDataCoverageResponse]
+	getLastClosedSession      *connect.Client[v1.GetLastClosedSessionRequest, v1.GetLastClosedSessionResponse]
 	deleteBackfilledData      *connect.Client[v1.DeleteBackfilledDataRequest, v1.DeleteBackfilledDataResponse]
 	listAssets                *connect.Client[v1.ListAssetsRequest, v1.ListAssetsResponse]
 	getFundamentals           *connect.Client[v1.GetFundamentalsRequest, v1.GetFundamentalsResponse]
@@ -371,6 +383,11 @@ func (c *marketDataServiceClient) BackfillBars(ctx context.Context, req *connect
 // GetDataCoverage calls xstockstrat.marketdata.v1.MarketDataService.GetDataCoverage.
 func (c *marketDataServiceClient) GetDataCoverage(ctx context.Context, req *connect.Request[v1.GetDataCoverageRequest]) (*connect.Response[v1.GetDataCoverageResponse], error) {
 	return c.getDataCoverage.CallUnary(ctx, req)
+}
+
+// GetLastClosedSession calls xstockstrat.marketdata.v1.MarketDataService.GetLastClosedSession.
+func (c *marketDataServiceClient) GetLastClosedSession(ctx context.Context, req *connect.Request[v1.GetLastClosedSessionRequest]) (*connect.Response[v1.GetLastClosedSessionResponse], error) {
+	return c.getLastClosedSession.CallUnary(ctx, req)
 }
 
 // DeleteBackfilledData calls xstockstrat.marketdata.v1.MarketDataService.DeleteBackfilledData.
@@ -472,6 +489,8 @@ type MarketDataServiceHandler interface {
 	BackfillBars(context.Context, *connect.Request[v1.BackfillBarsRequest]) (*connect.Response[v1.BackfillBarsResponse], error)
 	// Report stored OHLCV coverage (earliest/latest/count + gaps) for a symbol+timeframe
 	GetDataCoverage(context.Context, *connect.Request[v1.GetDataCoverageRequest]) (*connect.Response[v1.GetDataCoverageResponse], error)
+	// The last closed NYSE regular session at as_of (feature 368); early closes are not modelled.
+	GetLastClosedSession(context.Context, *connect.Request[v1.GetLastClosedSessionRequest]) (*connect.Response[v1.GetLastClosedSessionResponse], error)
 	// Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5)
 	DeleteBackfilledData(context.Context, *connect.Request[v1.DeleteBackfilledDataRequest]) (*connect.Response[v1.DeleteBackfilledDataResponse], error)
 	// Get available symbols
@@ -557,6 +576,12 @@ func NewMarketDataServiceHandler(svc MarketDataServiceHandler, opts ...connect.H
 		MarketDataServiceGetDataCoverageProcedure,
 		svc.GetDataCoverage,
 		connect.WithSchema(marketDataServiceMethods.ByName("GetDataCoverage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	marketDataServiceGetLastClosedSessionHandler := connect.NewUnaryHandler(
+		MarketDataServiceGetLastClosedSessionProcedure,
+		svc.GetLastClosedSession,
+		connect.WithSchema(marketDataServiceMethods.ByName("GetLastClosedSession")),
 		connect.WithHandlerOptions(opts...),
 	)
 	marketDataServiceDeleteBackfilledDataHandler := connect.NewUnaryHandler(
@@ -671,6 +696,8 @@ func NewMarketDataServiceHandler(svc MarketDataServiceHandler, opts ...connect.H
 			marketDataServiceBackfillBarsHandler.ServeHTTP(w, r)
 		case MarketDataServiceGetDataCoverageProcedure:
 			marketDataServiceGetDataCoverageHandler.ServeHTTP(w, r)
+		case MarketDataServiceGetLastClosedSessionProcedure:
+			marketDataServiceGetLastClosedSessionHandler.ServeHTTP(w, r)
 		case MarketDataServiceDeleteBackfilledDataProcedure:
 			marketDataServiceDeleteBackfilledDataHandler.ServeHTTP(w, r)
 		case MarketDataServiceListAssetsProcedure:
@@ -738,6 +765,10 @@ func (UnimplementedMarketDataServiceHandler) BackfillBars(context.Context, *conn
 
 func (UnimplementedMarketDataServiceHandler) GetDataCoverage(context.Context, *connect.Request[v1.GetDataCoverageRequest]) (*connect.Response[v1.GetDataCoverageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("xstockstrat.marketdata.v1.MarketDataService.GetDataCoverage is not implemented"))
+}
+
+func (UnimplementedMarketDataServiceHandler) GetLastClosedSession(context.Context, *connect.Request[v1.GetLastClosedSessionRequest]) (*connect.Response[v1.GetLastClosedSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("xstockstrat.marketdata.v1.MarketDataService.GetLastClosedSession is not implemented"))
 }
 
 func (UnimplementedMarketDataServiceHandler) DeleteBackfilledData(context.Context, *connect.Request[v1.DeleteBackfilledDataRequest]) (*connect.Response[v1.DeleteBackfilledDataResponse], error) {
