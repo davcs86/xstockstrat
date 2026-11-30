@@ -301,9 +301,9 @@ Header propagation (§B): no new outbound gRPC call. `GetBrokerAccount` is a DB 
 
 **Verification**:
 ```bash
-cd services/xstockstrat-trading && GOWORK=off go build ./... && GOWORK=off go vet ./internal/service/ \
+( cd services/xstockstrat-trading && GOWORK=off go build ./... && GOWORK=off go vet ./internal/service/ \
   && GOWORK=off go test ./internal/service/ -race -count=1 \
-  && GOWORK=off golangci-lint run --modules-download-mode=mod
+  && GOWORK=off golangci-lint run --modules-download-mode=mod )
 git diff -U0 origin/main-dev -- services/xstockstrat-trading/internal/service/trading.go | grep -nE "^@@.*func \(s \*TradingService\) (StartFillPoller|logTick)" ; test $? -eq 1
 grep -n "fallbackLookups\|pgx.ErrNoRows" services/xstockstrat-trading/internal/service/trading.go
 ```
