@@ -573,7 +573,7 @@ Existing Playwright coverage of the OHLC strip (`e2e/insights/opportunities.spec
 
 ### Step 11 — test: vitest payload test for `useOhlcBars`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/hooks/useOhlcBars.test.ts` — create
@@ -1605,3 +1605,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: the RED/GREEN assertion is Step 11's vitest payload test. I wrote it in the working tree before Step 11 and it failed on the pre-change tree (the request had `timeframe: '1d'` and no `timeframeEnum`). It passed after the change and was removed before the commit so that Step 11 commits it. The verbatim Verification then failed `tsc` with `TS2561: … 'timeframeEnum' does not exist in type 'MessageInit<BatchGetBarsRequest>'`, because the worktree's linked `services/xstockstrat-ui/node_modules/@xstockstrat/proto` resolves to the main checkout's stubs (`main-dev`, without Step 2's regen). I re-ran `tsc` with an untracked `.sdd-logs/tsconfig.verify.json` that extends the UI `tsconfig.json` and maps `@xstockstrat/proto/*` to this branch's `packages/proto/gen/ts/dist/*`, and it passed. The block's `exit=` comes from the trailing `grep`, so the verdict was read from the lint and `tsc` lines.
 **Reason**: Step 10's Files hold no test file (F-08), and after this commit the payload assertion can no longer go red for Step 11. CI resolves `@xstockstrat/proto` to the workspace's own regenerated stubs, which the overlay reproduces.
 **Disposition**: CI-equivalent fallback (`tsc` against this branch's stubs). Step 11 owns the committed test, and its RED is the one recorded for this step (context.md).
+
+### Deviation: Step 11 — test: vitest payload test for `useOhlcBars`
+**Spec said**: `**TDD**: red-green required` — on the pre-Step-10 tree the payload has no `timeframeEnum`; Verification `cd services/xstockstrat-ui && pnpm run lint && pnpm exec vitest run src/hooks/useOhlcBars.test.ts && pnpm run test:unit` then a C-12 `grep` expecting no match.
+**Actual**: Step 10 is already on the branch, so the RED was captured by temporarily writing the pre-Step-10 `useOhlcBars.ts` (`git show f882bfe3d^:…`) into the worktree, running the Verification (`Tests  1 failed (1)`, received payload had `"timeframe": "1d"` and no `timeframeEnum`), then restoring it with `git checkout HEAD --` before the GREEN run; `useOhlcBars.ts` is not in this commit. The block's `exit=` is the trailing grep's (1 = no fixture import, the expected result), so the verdict was read from the lint and vitest lines. The fence's closing `)` was put on its own line because the last fence line ends in a `#` comment.
+**Reason**: Step 10 landed first (Deviation: Step 10).
+**Disposition**: RED reproduced in this session against the pre-Step-10 hook.

@@ -671,3 +671,16 @@ Tooling setup (step 10): pnpm ✓ 9.15.9 · Node v22 (pinned 24; noted) · UI `n
 ### Open Threads
 - [ ] Step 11: commit the `useOhlcBars.test.ts` payload test. It no longer goes red after Step 10, so cite Step 10's RED above. Target: Step 11.
 - [ ] The sdd-batch-execute worktree links `services/xstockstrat-ui/node_modules` to the main checkout, so `@xstockstrat/proto` resolves to `main-dev` stubs, not the branch's regenerated ones. Any UI `tsc` that depends on Step 2's new fields needs the stub overlay. Target: the batch-execute git protocol (same root cause as the Step 2 `gen/ts/node_modules` thread).
+
+## Session 2026-11-30 — sdd-execute sequential, Step 11
+
+Tooling setup (step 11): pnpm ✓ 9.15.9 · Node v22 (pinned 24; noted) · UI `node_modules` linked from the main checkout (no install) · `next lint` / `vitest` 5.0.3 ✓
+
+### Step 11 — test: vitest payload test for `useOhlcBars` [done]
+- Added `src/hooks/useOhlcBars.test.ts` on the `useFormulas.test.ts` pattern: mocked `useQuery` captures `queryFn`, mocked `insightsMarketDataClient.batchGetBars` resolves `{ results: [] }`; `useOhlcBars(['MSFT', 'AAPL'])` must issue one call with `symbols: ['AAPL', 'MSFT']`, `timeframe: '1d'` and `timeframeEnum: Timeframe.TIMEFRAME_1DAY`. C-12: no domain object, no fixture import (exempt one-off; `INVENTORY.md` unchanged).
+- TDD (AC-3): red (pre-Step-10 `useOhlcBars.ts` written into the worktree for the run, then restored): `× sends the deprecated string and the Timeframe enum in one sorted batch`, `AssertionError: expected "vi.fn()" to be called with arguments`, received payload had `"timeframe": "1d"` and no `timeframeEnum` (`Tests  1 failed (1)`) → green: `✓ src/hooks/useOhlcBars.test.ts (1 test)`, `Tests  1 passed (1)`; full `test:unit` `Test Files  108 passed (108)`, `Tests  1148 passed | 2 skipped (1150)`; lint printed only pre-existing warnings. No coverage threshold applies (coverage scoped to `src/lib/**`).
+- Files modified: `services/xstockstrat-ui/src/hooks/useOhlcBars.test.ts`
+- Deviations: RED via a temporary pre-Step-10 hook (restored, not committed); `exit=` is the trailing C-12 grep's (no match, expected) — see Deviation Log.
+
+### Open Threads
+- [x] Step 11 commit of the `useOhlcBars.test.ts` payload test (from Step 10's thread).
