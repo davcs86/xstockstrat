@@ -3,6 +3,8 @@
 **Development Branch**: `feature/strategy-eval-projection`
 **Created**: 2026-11-28
 **Last Updated**: 2026-11-30
+**Committed to main**: 9ac340dc863dfac94df6e956f0390c1046dfcdf0
+**Launched date**: 2026-11-30
 
 ---
 
@@ -17,6 +19,7 @@
 | 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute (sequential) | First step done (Steps 1+2); feature 368 merged to `main-dev` (#1649) before the branch was cut |
 | 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute (sequential) | All 39 steps done; `check-config-wiring --final` exit 0. Integration PR waits on feature 374 (hard merge-before-369, operator decision 2026-11-30) and the O-1 launch gate |
 
+| 2026-11-30 | `code-completed` → `launched` | CI workflow | Promoted via PR #1657; committed 9ac340dc863dfac94df6e956f0390c1046dfcdf0 |
 ---
 
 ## Artifacts

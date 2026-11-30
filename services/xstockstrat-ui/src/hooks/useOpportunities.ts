@@ -13,6 +13,13 @@ import type { OpportunityAction, ReadinessRule } from '@xstockstrat/proto/analys
 
 type EvaluateReadinessResult = Awaited<ReturnType<typeof analysisClient.evaluateReadiness>>;
 
+export const QUEUE_DEFAULT_FILTERS = {
+  minConviction: 0,
+  sources: [],
+  actionFilter: OpportunityActionTag.UNSPECIFIED,
+  sort: OpportunitySort.CONVICTION,
+} as const;
+
 /**
  * Ranked opportunity queue with infinite pagination, polled every 15s (feature 187).
  * Returns `useInfiniteQuery` — consumers flatten via `data?.pages.flatMap(p => p.opportunities)`.
@@ -23,10 +30,10 @@ type EvaluateReadinessResult = Awaited<ReturnType<typeof analysisClient.evaluate
  * default keeps the shared page-1 cache key that CopilotRail relies on.
  */
 export function useOpportunities(
-  minConviction = 0,
-  sources: string[] = [],
-  actionFilter: OpportunityActionTag = OpportunityActionTag.UNSPECIFIED,
-  sort: OpportunitySort = OpportunitySort.CONVICTION,
+  minConviction: number = QUEUE_DEFAULT_FILTERS.minConviction,
+  sources: string[] = [...QUEUE_DEFAULT_FILTERS.sources],
+  actionFilter: OpportunityActionTag = QUEUE_DEFAULT_FILTERS.actionFilter,
+  sort: OpportunitySort = QUEUE_DEFAULT_FILTERS.sort,
   symbol = '',
 ) {
   return useInfiniteQuery({
@@ -46,6 +53,41 @@ export function useOpportunities(
       if (lastPage.computing || lastPage.computeFailed) return undefined;
       return lastPage.page?.nextPageToken || undefined;
     },
+    refetchInterval: 15_000,
+  });
+}
+
+const MEMBERSHIP_PAGE_SIZE = 1000;
+// Past MEMBERSHIP_PAGE_SIZE × MAX_MEMBERSHIP_PAGES (3,000) queue rows the in-queue badge is silently
+// absent: the badge is a cue, not an authority.
+const MAX_MEMBERSHIP_PAGES = 3;
+
+/**
+ * Upper-cased, unique, sorted symbols of the default (unfiltered) queue, drained page by page. A
+ * `computing`/`computeFailed` page throws so the previous membership is kept (`retry: false`).
+ */
+export function useQueueMembership(enabled: boolean) {
+  return useQuery<string[], Error>({
+    queryKey: ['opportunities', 'membership'],
+    queryFn: async () => {
+      const symbols = new Set<string>();
+      let pageToken = '';
+      for (let n = 0; n < MAX_MEMBERSHIP_PAGES; n++) {
+        const res = await analysisClient.listOpportunities({
+          ...QUEUE_DEFAULT_FILTERS,
+          sources: [...QUEUE_DEFAULT_FILTERS.sources],
+          symbol: '',
+          page: { pageSize: MEMBERSHIP_PAGE_SIZE, pageToken },
+        });
+        if (res.computing || res.computeFailed) throw new Error('opportunity queue not ready');
+        for (const o of res.opportunities) symbols.add(o.symbol.toUpperCase());
+        pageToken = res.page?.nextPageToken ?? '';
+        if (!pageToken) break;
+      }
+      return [...symbols].sort();
+    },
+    enabled,
+    retry: false,
     refetchInterval: 15_000,
   });
 }

@@ -5,7 +5,7 @@
 **GitHub Issue**: none (Issues disabled) — reports: docs/reports/2026-10-28-node-leaf-c8-check-coverage-unenforced-defect.md, docs/reports/2026-10-29-scripts-ruff-lint-gap-defect.md
 **Severity**: SEV-2
 **Created**: 2026-11-10
-**Last Updated**: 2026-11-20
+**Last Updated**: 2026-11-30
 
 ---
 
@@ -17,6 +17,8 @@
 | 2026-11-10 | `draft` → `spec-ready` | /sdd-review | Product spec approved (3 warnings) |
 | 2026-11-20 | `spec-ready` → `design-approved` | /sdd-design | Design debated (4 rounds, full) and approved; recon.md + debate.md + design.md written |
 | 2026-11-20 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 9 steps |
+| 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute (sdd-batch-execute setup) | → in-progress (sdd-batch-execute setup); main-dev 3a6695f0 merged, steps 1,2,3,5,6,7,8,9 re-spec'd (conditional) |
+| 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute (sequential) | All 9 steps done; `check-config-wiring.mjs --final` exit=0 |
 
 ---
 

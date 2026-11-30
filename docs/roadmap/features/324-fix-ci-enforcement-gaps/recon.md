@@ -2,7 +2,7 @@
 
 **Created**: 2026-11-11
 **From**: product-spec.md
-**Tree**: detached@c4fd48b0a ≡ origin/main-dev (no `feature/fix-ci-enforcement-gaps` branch on origin yet; scout digests were UNSTAMPED, citations below re-grepped at c4fd48b0a)
+**Tree**: feature/fix-ci-enforcement-gaps@74d0e8a ≡ origin/main-dev@c1d66ca merged (re-stamped 2026-11-20, D-7; Codebase Map re-grepped 2026-11-30 at that tip. Sections below the map keep their 2026-11-11 `c4fd48b0a` citations as the design-time record.)
 **Affected services**: xstockstrat-config, xstockstrat-ledger, xstockstrat-identity, xstockstrat-notify (`package.json` coverage scripts); `scripts/` Python operator tooling; `.github/workflows/ci.yml`
 
 ---
@@ -14,44 +14,45 @@ Close two CI gates that are declared but never enforced. First, the four Node le
 ## Codebase Map
 
 - **`xstockstrat-config`** (Node.js)
-  - Coverage script: `services/xstockstrat-config/package.json:13`
+  - Coverage script: `services/xstockstrat-config/package.json:12`
     `"test:coverage": "tsc && c8 --reporter=text --reporter=lcov --lines 40 node --test dist/__tests__/*.test.js"`
-  - c8 devDependency `^10.1.2`: `services/xstockstrat-config/package.json:54`
+  - c8 devDependency `^10.1.2`: `services/xstockstrat-config/package.json:52`
   - Last migration: n/a (not touched)
   - Config-read pattern: n/a (no runtime config read)
 - **`xstockstrat-identity`** (Node.js)
-  - Coverage script: `services/xstockstrat-identity/package.json:13` (same string)
-  - c8 `^10.1.2`: `services/xstockstrat-identity/package.json:50`
+  - Coverage script: `services/xstockstrat-identity/package.json:12` (same string)
+  - c8 `^10.1.2`: `services/xstockstrat-identity/package.json:49`
 - **`xstockstrat-notify`** (Node.js)
-  - Coverage script: `services/xstockstrat-notify/package.json:13` (same string)
-  - c8 `^10.1.2`: `services/xstockstrat-notify/package.json:47`
+  - Coverage script: `services/xstockstrat-notify/package.json:12` (same string)
+  - c8 `^10.1.2`: `services/xstockstrat-notify/package.json:44`
 - **`xstockstrat-ledger`** (Node.js)
-  - Coverage script: `services/xstockstrat-ledger/package.json:14` (same string)
-  - c8 `^10.1.2`: `services/xstockstrat-ledger/package.json:47`
+  - Coverage script: `services/xstockstrat-ledger/package.json:13` (same string)
+  - c8 `^10.1.2`: `services/xstockstrat-ledger/package.json:46`
 - None of the four leaves has a c8 config file (`.c8rc*`, `.nycrc*` or `c8.config*`), and none sets coverage `include` or `exclude` in `package.json`.
-- **`xstockstrat-ui`** (Next.js). This leaf is out of scope. Its `test:coverage` is `vitest run --coverage` (`services/xstockstrat-ui/package.json:19`), and its gate is vitest's own threshold (comment at `.github/workflows/ci.yml:635-636`).
+- **`xstockstrat-ui`** (Next.js). This leaf is out of scope. Its `test:coverage` is `vitest run --coverage` (`services/xstockstrat-ui/package.json:20`), and its gate is vitest's own threshold (comment at `.github/workflows/ci.yml:796-797`).
 - **CI, `.github/workflows/ci.yml`**
-  - `changes` path filter `scripts:` matches `'scripts/**'` and `'.claude/hooks/**'` (`ci.yml:68-70`). A narrower `'scripts/ledger-guard.py'` entry for another filter is at `:104`.
-  - `node-test` job (`ci.yml:610-667`):
-    - Its matrix carries `coverage_threshold: 40` for config, ledger, identity, notify and ui (`:627-638`). No step reads that value.
-    - The coverage step is `pnpm run test:coverage` with `working-directory: services/${{ matrix.service }}` (`:658-660`).
-    - The lcov artifact upload is at `:662-667`.
-  - Two other jobs do consume `coverage_threshold`: Go at `ci.yml:342` (`THRESHOLD=${{ matrix.coverage_threshold }}`) and Python at `ci.yml:477` (`--cov-fail-under=${{ matrix.coverage_threshold }}`). Neither is in scope.
-  - `python-lint` (`ci.yml:363`) runs a per-service ruff pass: `pip install ruff uv` (`:394-395`), `ruff check .` (`:397-398`) and `ruff format --check .` (`:400-401`).
-  - `shell-lint` (`ci.yml:685-705`) is gated by `needs: changes` plus `if: contains(… 'scripts') || contains(… 'ci')` (`:688-690`). It runs shellcheck and shfmt on `scripts/*.sh` and `.claude/hooks/*.sh`, then the bash structural tests. It does no Python checks.
-  - `sops-secrets` (`ci.yml:1006-1030`) is gated on the `sops`, `homelab` and `ci` filters (`:1009-1012`). It runs on `ubuntu-24.04` with `actions/setup-python@v7` at 3.13. Its step `ruff (the two SOPS scripts)` (`:1023-1027`) runs `pip install ruff`, then `ruff check` and `ruff format --check` on `scripts/sops_secrets.py` and `scripts/do-render-app-spec.py` only.
-  - `ledger-guard` (`ci.yml:923`) already executes `python3 scripts/ledger-guard.py` at `:941`.
-  - `ci-gate` (`ci.yml:1114`) has a `needs:` list (`:1117-1140`) and an `echo` line per job (`:1145-1167`). Any new job must be added to both.
+  - `changes` path filter `scripts:` starts at `ci.yml:68`; `'scripts/**'` is at `:69` (followed by the seed-migration, config-migration and `'.claude/hooks/**'` entries). A narrower `'scripts/ledger-guard.py'` entry for the `ledger` filter is at `:145`.
+  - `node-test` job (`ci.yml:771`):
+    - Its matrix carries `coverage_threshold: 40` for config, ledger, identity, notify and ui (`:789,791,793,795,799`). No step reads that value.
+    - The coverage step is `pnpm run test:coverage` with `working-directory: services/${{ matrix.service }}` (`:824-826`).
+    - The lcov artifact upload is at `:828-833`.
+  - Two other jobs do consume `coverage_threshold`: Go at `ci.yml:387` (`THRESHOLD=${{ matrix.coverage_threshold }}`, values `:334,336,338`) and Python at `ci.yml:522` (`--cov-fail-under=${{ matrix.coverage_threshold }}`, values `:471,474,477,480`). Neither is in scope. The file holds 14 `coverage_threshold` lines in total.
+  - `python-lint` (`ci.yml:408`) runs a per-service ruff pass: `pip install ruff uv` (`:439-440`), `ruff check .` (`:442-443`) and `ruff format --check .` (`:445-446`).
+  - `shell-lint` (`ci.yml:873`) is gated on the `scripts` and `ci` filters. It does no Python checks.
+  - `scripts-python` (`ci.yml:913-951`, from c4b70c27, #1514) is gated by `needs: changes` plus the `scripts` or `ci` filter, runs with `working-directory: scripts`, and runs `uv run --no-sync ruff check .` (`:939-940`), `uv run --no-sync ruff format --check .` (`:942-943`) and `uv run --no-sync pytest` (`:950-951`).
+  - `sops-secrets` (`ci.yml:1385`) is gated on the `sops`, `homelab` and `ci` filters and runs `bash scripts/sops-secrets.test.sh`. Its former `ruff (the two SOPS scripts)` step no longer exists.
+  - `ledger-guard` (`ci.yml:1302`) executes `python3 scripts/ledger-guard.py` at `:1320`.
+  - `ci-gate` (`ci.yml:1509`) has a `needs:` list (from `:1512`) and an `echo` line per job (`:1548-1578`). `scripts-python` is in both, at `:1524` and `:1559`.
 - **`scripts/` Python** (top level):
-  - `build-launch-pdfs.py`, `config-wiring-py-reads.py`, `do-render-app-spec.py`, `homelab-mtls-env.py`, `ledger-guard.py`, `manage-users.py`, `measure-insertbars-cost.py`, `sops_secrets.py`
-  - Test: `scripts/tests/test_manage_users.py`. Its line 15 documents `uv run pytest scripts/tests/test_manage_users.py -v`, and its PEP 723 header at :9 declares `pytest>=8`. It imports `bcrypt` and `typer`. No CI step runs it.
-  - `scripts/config-wiring-fixtures/**` holds 19 `.py` fixture files used as data by the config-wiring tests. A bare `ruff check scripts/` would lint them as well.
-  - No ruff config exists: there is no `ruff.toml`, `.ruff.toml`, root `pyproject.toml` or `scripts/pyproject.toml`. `ruff … scripts/` therefore runs with ruff defaults and no excludes.
+  - 31 top-level `.py` files (operator tooling and CI checkers, e.g. `ledger-guard.py`, `manage-users.py`, `sops_secrets.py`, `do-render-app-spec.py`).
+  - Tests: a `scripts/tests/` pytest suite (including `test_manage_users.py`), run in CI by `scripts-python`.
+  - `scripts/config-wiring-fixtures/**` holds 19 `.py` fixture files used as data by the config-wiring tests.
+  - Ruff config exists: `scripts/pyproject.toml:26` (`[tool.ruff]`) with `extend-exclude = ["config-wiring-fixtures"]` at `:28`, and `requires-python = ">=3.12"` at `:5`. Ruff is locked at 0.17.4 (`scripts/uv.lock:402-403`).
 - **Docs that state the enforcement gap**:
-  - `docs/patterns/ci-overview.md:23` (the `node-test` row reads "40% declared, not enforced").
-  - `docs/patterns/ci-overview.md:82` (verify by hand with `pnpm exec c8 check-coverage --lines 40`).
-  - Root `CLAUDE.md` § CI/CD Overview ("the Node.js leaves declare 40% but CI does not enforce it").
-  - All three go stale once the fix lands.
+  - `docs/patterns/ci-overview.md:25` (the `node-test` row reads "40% declared, not enforced").
+  - `docs/patterns/ci-overview.md:91` (`--lines 40` is unenforced without `--check-coverage`; verify by hand with `pnpm exec c8 check-coverage --lines 40`).
+  - The root `CLAUDE.md` holds no "not enforced" claim.
+  - Both `ci-overview.md` lines go stale once the fix lands.
 
 ## Patterns to REUSE
 
