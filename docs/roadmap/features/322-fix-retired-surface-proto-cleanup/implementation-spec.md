@@ -438,7 +438,7 @@ Lint is asserted in Step 7 (the paired test step).
 
 ### Step 7 — test: portfolio bars-request shape asserts both fields
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-portfolio`
 **Files**:
 - `services/xstockstrat-portfolio/internal/service/offline_valuation_test.go` — modify
@@ -1581,3 +1581,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: the RED/GREEN assertion is Step 7's (`|| req.TimeframeEnum != commonv1.Timeframe_TIMEFRAME_1DAY` on the `:358` condition, "1d (string + enum)" message). It was written in the working tree before Step 7, failed on the pre-change tree (both subtests: request printed with `timeframe:"1d"` and no `timeframe_enum`), passed after the change, and was reverted before the commit so that Step 7 commits it. The Verification's exit status comes from the trailing `grep`, so a test failure still exits 0. The RED/GREEN verdict was therefore read from the `go test` lines in the log, not from `exit=`. The fence's closing `)` was put on its own line because the last fence line ends in a `#` comment.
 **Reason**: Step 6's Files hold no test file (F-08), and once this commit lands the enum condition can no longer go red for Step 7.
 **Disposition**: Step 7 owns the committed assertion. Its RED is the one recorded for this step (context.md).
+
+### Deviation: Step 7 — test: portfolio bars-request shape asserts both fields
+**Spec said**: `**TDD**: red-green required` — on the pre-Step-6 tree the new `TimeframeEnum` condition fails; Verification runs `golangci-lint`, then `go test` with coverage.
+**Actual**: Step 6 is already on the branch, so the enum condition cannot fail now; its behavioural RED is Step 6's recorded RED (context.md, Step 6). The RED captured in this step is the lint half: with the new condition and no directive, `golangci-lint` failed with `SA1019: (…BatchGetBarsRequest).Timeframe is deprecated` at `offline_valuation_test.go:358:28` (`1 issues`), so the D-6 directive went on that line. The Verification was invoked with `$HOME/go/bin` prepended to `PATH` so `golangci-lint` resolves to the pinned v2.14.0 (built with go1.27.0) rather than the host's v2.5.0.
+**Reason**: Step 6 landed first (Deviation: Step 6); host `golangci-lint` is the wrong version.
+**Disposition**: CI-equivalent fallback (pinned linter); behavioural RED cited from Step 6.

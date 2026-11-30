@@ -617,3 +617,16 @@ Tooling setup (step 6): go1.27 ✓ (`GOWORK=off`; this step runs no lint, so gol
 
 ### Open Threads
 - [ ] Step 7: commit the `req.TimeframeEnum != commonv1.Timeframe_TIMEFRAME_1DAY` assertion. It no longer goes red after Step 6, so cite Step 6's RED above. Portfolio golangci-lint SA1019 stays red until Step 7. Target: Step 7.
+
+## Session 2026-11-30 — sdd-execute sequential, Step 7
+
+Tooling setup (step 7): go1.27 ✓ (`GOWORK=off`) · golangci-lint ✓ v2.14.0 (`$HOME/go/bin`, built go1.27.0; host `/usr/local/bin` v2.5.0 bypassed via `PATH`)
+
+### Step 7 — test: portfolio bars-request shape asserts both fields [done]
+- `TestListPositions_BarsRequestShape` now also requires `req.TimeframeEnum == commonv1.Timeframe_TIMEFRAME_1DAY`, and its message says "1d (string + enum)". `golangci-lint` flagged the `req.Timeframe` read, so one scoped `//nolint:staticcheck // SA1019` went on that line (D-6). C-13: reuses the existing stub and `testdata.Session`, no new domain literal.
+- TDD (AC-3): behavioural red is Step 6's (both subtests failed at `offline_valuation_test.go:359`, request had no `timeframe_enum`). Lint red in this step: `offline_valuation_test.go:358:28: SA1019: (…BatchGetBarsRequest).Timeframe is deprecated` (`1 issues`) → green: `0 issues.`, every package `ok` (incl. `internal/service`), `total: (statements) 79.1%` (≥ 40%); a verbose run shows `default_lookback_21` and `lookback_5` PASS.
+- Files modified: `services/xstockstrat-portfolio/internal/service/offline_valuation_test.go`
+- Deviations: behavioural RED cited from Step 6; pinned linter via `PATH` — see Deviation Log.
+
+### Open Threads
+- [x] Step 7 commit of the `TimeframeEnum` assertion (from Step 6's thread). Portfolio golangci-lint is green again; the SA1019 lint-red window stays open for trading until Step 13.

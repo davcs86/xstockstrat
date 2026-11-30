@@ -355,8 +355,8 @@ func TestListPositions_BarsRequestShape(t *testing.T) {
 			}
 			req := stub.barsReqs[0]
 			wantStart := testdata.Session(10, 19).AddDate(0, 0, -tc.wantDays)
-			if !req.AllowPartial || req.Timeframe != "1d" || req.MaxBarsPerSymbol != tc.wantMax || !req.Start.AsTime().Equal(wantStart) {
-				t.Errorf("BatchGetBars request = %+v, want allow_partial 1d max %d from %v", req, tc.wantMax, wantStart)
+			if !req.AllowPartial || req.Timeframe != "1d" || req.TimeframeEnum != commonv1.Timeframe_TIMEFRAME_1DAY || req.MaxBarsPerSymbol != tc.wantMax || !req.Start.AsTime().Equal(wantStart) { //nolint:staticcheck // SA1019: string timeframe still sent during the deprecation window (322)
+				t.Errorf("BatchGetBars request = %+v, want allow_partial 1d (string + enum) max %d from %v", req, tc.wantMax, wantStart)
 			}
 		})
 	}
