@@ -1,0 +1,231 @@
+"""The daily symbol data stage (feature 368): the universe, shard and data job handlers."""
+
+import asyncio
+import logging
+import math
+import re
+import uuid
+from datetime import date
+
+from gen.ingest.v1 import ingest_pb2
+from google.protobuf import json_format
+
+from app import telemetry
+from app.engine.job_graph import Child, PermanentJobError, Succeeded, WaitOn
+from app.engine.universe_reads import UniverseReadError, drain_signals, drain_watchlist
+from app.handlers.servicer import (
+    _drain_positions_paged,
+    _normalize_symbol,
+    _PositionsPageError,
+    _row_to_strategy_definition,
+)
+from app.identity import SYSTEM_IDENTITY, SYSTEM_READ_META, is_real_owner, owner_metadata
+from app.repositories.strategies import _to_dict
+
+log = logging.getLogger(__name__)
+
+UNIVERSE_KIND = "data_stage.universe"
+SHARD_KIND = "data_stage.shard"
+SYMBOL_KIND = "data_stage.symbol"
+FINALITY_KIND = "data_stage.finality"
+GLOBAL_SUBJECT = "global"
+# A snapshot list name, never an identity: it is never passed to owner_metadata.
+BENCHMARK_LIST = "benchmark"
+
+# Fixed invariants (design.md § 12), not config keys.
+PASSES = 4
+SHARD_SIZE = 500
+SNAPSHOT_BLOCK_ROWS = 5000
+READ_BUDGET_S = 300
+READ_PAGE_TIMEOUT_S = 10
+
+_EPOCH_RE = re.compile(r"(\d{4}-\d{2}-\d{2})#(\d+)")
+
+
+def stage_epoch(session: date, p: int) -> str:
+    return f"{session.isoformat()}#{p}"
+
+
+def parse_stage_epoch(epoch: str) -> tuple[date, int]:
+    m = _EPOCH_RE.fullmatch(epoch or "")
+    if m is None or not 1 <= int(m.group(2)) <= PASSES:
+        raise PermanentJobError(f"data stage: malformed epoch {epoch!r}")
+    try:
+        return date.fromisoformat(m.group(1)), int(m.group(2))
+    except ValueError as e:
+        raise PermanentJobError(f"data stage: malformed epoch {epoch!r}") from e
+
+
+def stage_run_id(session: date, p: int) -> str:
+    return f"data_stage:{session.isoformat()}#{p}"
+
+
+def finality_run_id(session: date) -> str:
+    return f"data_stage_finality:{session.isoformat()}"
+
+
+def _benchmarks(rows) -> set:
+    out: set = set()
+    for row in rows:
+        d = _to_dict(row)
+        try:
+            definition = _row_to_strategy_definition(d)
+        except json_format.ParseError as e:
+            log.warning(
+                "data stage: unreadable strategy definition %s/%s (%s)",
+                d.get("user_id"),
+                d.get("strategy_id"),
+                e,
+            )
+            continue
+        out.update(_normalize_symbol(c.source_symbol) for c in definition.components)
+    return out - {""}
+
+
+async def _read_owner(portfolio, ingest, owner, trace):
+    """(held, other) symbol sets for one owner; raises (source, error) as ``_OwnerReadError``."""
+    meta = [*owner_metadata(owner), trace]
+    source = "held"
+    try:
+        rows = await _drain_positions_paged(portfolio, owner, meta, timeout=READ_PAGE_TIMEOUT_S)
+        held = {_normalize_symbol(p.symbol) for p in rows}
+        source = "watchlist"
+        watch = await drain_watchlist(portfolio, meta, timeout=READ_PAGE_TIMEOUT_S)
+        source = "signals"
+        own = await drain_signals(
+            ingest, meta, ingest_pb2.SIGNAL_SCOPE_OWN, timeout=READ_PAGE_TIMEOUT_S
+        )
+    except (_PositionsPageError, UniverseReadError) as e:
+        raise _OwnerReadError(source) from e
+    return held, watch | own
+
+
+class _OwnerReadError(Exception):
+    def __init__(self, source: str):
+        super().__init__(source)
+        self.source = source
+
+
+async def _read_universe(portfolio, ingest, owners, *, last: bool):
+    """→ (per-user ``{symbol: held}``, ``{user: failed_source}``, system symbols)."""
+    trace = ("x-trace-id", uuid.uuid4().hex)
+    snapshot: dict[str, dict[str, bool]] = {}
+    failed: dict[str, str] = {}
+    system: set = set()
+    try:
+        async with asyncio.timeout(READ_BUDGET_S):
+            try:
+                system = await drain_signals(
+                    ingest,
+                    [*SYSTEM_READ_META, trace],
+                    ingest_pb2.SIGNAL_SCOPE_SYSTEM,
+                    timeout=READ_PAGE_TIMEOUT_S,
+                )
+            except UniverseReadError:
+                if not last:
+                    raise
+                failed[SYSTEM_IDENTITY] = "system_signals"
+            for owner in owners:
+                try:
+                    held, other = await _read_owner(portfolio, ingest, owner, trace)
+                except _OwnerReadError as e:
+                    if not last:
+                        raise
+                    failed[owner] = e.source
+                    continue
+                syms = dict.fromkeys(other, False)
+                syms.update(dict.fromkeys(held, True))
+                snapshot[owner] = syms
+    except TimeoutError:
+        if not last:
+            raise
+        for user in (SYSTEM_IDENTITY, *owners):
+            if user not in snapshot and user not in failed:
+                failed[user] = "budget"
+        if failed.get(SYSTEM_IDENTITY) == "budget":
+            system = set()
+    return snapshot, failed, system
+
+
+def make_universe_handler(settings, *, portfolio, ingest):
+    async def handler(job):
+        if job.wait_round > 0:
+            return Succeeded()
+        session, p = parse_stage_epoch(job.epoch)
+        if not settings.data_stage_enabled():
+            log.info("data stage disabled; session %s pass %d skipped", session, p)
+            return Succeeded()
+        async with job.db(5) as conn:
+            marked = await conn.fetchval(
+                "SELECT EXISTS (SELECT 1 FROM analysis.data_stage_users WHERE session_date = $1)",
+                session,
+            )
+        if not marked:
+            await _snapshot(job, session)
+        async with job.db(5) as conn:
+            n = await conn.fetchval(
+                "SELECT count(DISTINCT symbol) FROM analysis.data_stage_universe "
+                "WHERE session_date = $1",
+                session,
+            )
+        if n == 0:
+            return Succeeded()
+        return WaitOn(
+            tuple(Child(SHARD_KIND, str(k), job.epoch) for k in range(math.ceil(n / SHARD_SIZE)))
+        )
+
+    async def _snapshot(job, session):
+        async with job.db(5) as conn:
+            owner_rows = await conn.fetch("SELECT DISTINCT user_id FROM analysis.strategies")
+            strategy_rows = await conn.fetch(
+                "SELECT * FROM analysis.strategies WHERE active AND user_id <> $1",
+                SYSTEM_IDENTITY,
+            )
+        owners = sorted(r["user_id"] for r in owner_rows if is_real_owner(r["user_id"]))
+        benchmarks = _benchmarks(strategy_rows)
+        last = job.attempts >= settings.max_attempts()
+        snapshot, failed, system = await _read_universe(portfolio, ingest, owners, last=last)
+
+        rows = [(u, s, h) for u, syms in snapshot.items() for s, h in sorted(syms.items())]
+        rows += [(SYSTEM_IDENTITY, s, False) for s in sorted(system)]
+        rows += [(BENCHMARK_LIST, s, False) for s in sorted(benchmarks)]
+        users = [(u, True, None, len(syms)) for u, syms in snapshot.items()]
+        users += [(u, False, src, 0) for u, src in failed.items()]
+        if SYSTEM_IDENTITY not in failed:
+            users.append((SYSTEM_IDENTITY, True, None, len(system)))
+
+        chunks = [
+            rows[i : i + SNAPSHOT_BLOCK_ROWS] for i in range(0, len(rows), SNAPSHOT_BLOCK_ROWS)
+        ] or [[]]
+        for i, chunk in enumerate(chunks):
+            async with job.db(30) as conn:
+                if i == 0:
+                    await conn.execute(
+                        "DELETE FROM analysis.data_stage_universe WHERE session_date = $1",
+                        session,
+                    )
+                if chunk:
+                    await conn.execute(
+                        "INSERT INTO analysis.data_stage_universe "
+                        "(session_date, user_id, symbol, held) "
+                        "SELECT $1, * FROM unnest($2::text[], $3::text[], $4::boolean[])",
+                        session,
+                        [r[0] for r in chunk],
+                        [r[1] for r in chunk],
+                        [r[2] for r in chunk],
+                    )
+        async with job.db(30) as conn:
+            await conn.execute(
+                "INSERT INTO analysis.data_stage_users "
+                "(session_date, user_id, snapshotted, failed_source, symbol_count) "
+                "SELECT $1, * FROM unnest($2::text[], $3::boolean[], $4::text[], $5::integer[])",
+                session,
+                [u[0] for u in users],
+                [u[1] for u in users],
+                [u[2] for u in users],
+                [u[3] for u in users],
+            )
+        for _, ok, _, _ in users:
+            telemetry.record_data_stage_snapshot_user("ok" if ok else "failed")
+
+    return handler

@@ -581,6 +581,18 @@
 - Files modified: `services/xstockstrat-analysis/app/telemetry.py`
 - Deviations: none
 
+### Step 18 — test: the universe snapshot, and the stage fixtures [done] (unit 18+19)
+- `tests/conftest.py`: `data_stage_pg` (on `pipeline_pg`; runs `032`'s down then up, then a minimal `analysis.strategies`) and `StageJob` (the `ClaimedJob` handler fields; `db(budget)` = `bounded_txn`; `blocks` records each budget, `after_block` hook). `tests/test_data_stage_universe.py` (`real_pg`): AC-1, AC-3 (+ `snapshot_users` ok/failed counts), AC-29, AC-30, AC-31, AC-40, AC-41 (both halves), AC-44, AC-62, AC-67, AC-68, the system-read failure, crashed-attempt replacement, the 1,200-symbol park, malformed epochs, the 100,000-row write (marker last; block budgets `[5, 5, 30×20, 30, 5]`), the woken job, and per-call identity + one trace id. A local `_Routed(RecordingStub)` routes responses by `x-user-id` (a scenario one-off; the base double is imported, C-13).
+- TDD red: collection `ImportError: cannot import name 'data_stage' from 'app.jobs'` (the module and its handler do not exist) → green: `41 passed` (`test_data_stage_universe.py` + `test_job_handler_contract.py`).
+- Files modified: `services/xstockstrat-analysis/tests/conftest.py`, `services/xstockstrat-analysis/tests/test_data_stage_universe.py`
+- Deviations: none
+
+### Step 19 — service: the stage module, its key helpers and the universe job [done] (unit 18+19)
+- New `app/jobs/data_stage.py`: kinds, `GLOBAL_SUBJECT`, `BENCHMARK_LIST`, the § 12 constants (`PASSES`, `SHARD_SIZE`, `SNAPSHOT_BLOCK_ROWS`, `READ_BUDGET_S`, `READ_PAGE_TIMEOUT_S`), `stage_epoch`/`parse_stage_epoch`/`stage_run_id`/`finality_run_id`, and `make_universe_handler` in the design § 4 order (woken → kill switch → marker → owners + benchmarks → reads under `asyncio.timeout(READ_BUDGET_S)` with no `.db(` inside → chunked write with the `data_stage_users` marker last → park). Author choice within the spec: when the budget expires on the last attempt before the system-scope read finishes, the `system` row gets `failed_source='budget'` (the "not fully read" rule applied to the system user row).
+- Unit gate: `test_job_handler_contract.py` + `test_pipeline_boot.py` `26 passed`; full suite `2216 passed`, coverage 92.38%; ruff check + format clean; C-13 greps one home each. The `metadata=` grep finds no literal in the module: every read passes `owner_metadata(...)`/`SYSTEM_READ_META` plus the trace to the shared drains, which send it as `metadata=`.
+- Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
+- Deviations: none
+
 ## Open Items
 
 - **OI-1 (Step 9, operator decision needed).** Durable `fix-config-keys-drift.feature` `@AC-7 @feature-295` ("Then the next GetFundamentals call is served by the FMP client") has no snapshot-source Given; under the new `edgar` default its test needed a `vendor` pin (Step 7). Per Step 9 instruction 5 it was reported, not edited. Options: add the same `And … is "vendor"` Given (a C-16 CHANGE needing sign-off), or leave it. Earliest place to address: before the 368 integration PR.

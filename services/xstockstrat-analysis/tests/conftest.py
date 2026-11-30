@@ -4,6 +4,7 @@ pytest conftest: add the shared proto stubs to sys.path so that
 """
 
 import asyncio
+import contextlib
 import contextvars
 import functools
 import importlib.util
@@ -478,6 +479,49 @@ async def insert_pipeline_job(pool, **overrides):
         f"VALUES ({', '.join(values)}) RETURNING job_id",
         *row.values(),
     )
+
+
+@pytest.fixture
+async def data_stage_pg(pipeline_pg):
+    """Feature 368: ``pipeline_pg`` plus fresh stage tables (the owning migration alone) and a
+    minimal ``analysis.strategies``."""
+    (owner,) = sorted(_MIGRATIONS_DIR.glob("*_symbol_data_stage.up.sql"))
+    down = owner.with_name(owner.name.replace(".up.sql", ".down.sql"))
+    await pipeline_pg.execute(down.read_text())
+    await pipeline_pg.execute(owner.read_text())
+    await pipeline_pg.execute(
+        "DROP TABLE IF EXISTS analysis.strategies; "
+        "CREATE TABLE analysis.strategies (user_id text, strategy_id text, display_name text, "
+        "active boolean, definition_json jsonb);"
+    )
+    yield pipeline_pg
+
+
+class StageJob:
+    """A handler-facing job (the fields of ``ClaimedJob``) whose ``db(budget)`` is a bare
+    ``bounded_txn`` on ``pool``; ``blocks`` records each block's budget in order."""
+
+    def __init__(self, pool, *, kind, subject, epoch, run_id="run", lane=10, attempts=1, **kw):
+        self.pool = pool
+        self.job_id = kw.pop("job_id", 1)
+        self.kind, self.subject, self.epoch, self.run_id = kind, subject, epoch, run_id
+        self.lane = lane
+        self.attempts = attempts
+        self.wait_round = kw.pop("wait_round", 0)
+        assert not kw, kw
+        self.blocks: list[float] = []
+
+    @contextlib.asynccontextmanager
+    async def db(self, budget):
+        from app.repositories.read_budget import bounded_txn
+
+        self.blocks.append(budget)
+        async with bounded_txn(self.pool, budget) as tx:
+            yield tx
+        await self.after_block()
+
+    async def after_block(self):
+        """Hook for a test that observes the database between blocks."""
 
 
 async def shift_pipeline_job(pool, job_id, **columns_to_seconds):

@@ -1368,7 +1368,7 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest tests/test_telemet
 
 ### Step 18 — test: the universe snapshot, and the stage fixtures
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify
@@ -1467,7 +1467,7 @@ grep -n "from tests.conftest" tests/test_data_stage_universe.py
 
 ### Step 19 — service: the stage module, its key helpers and the universe job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — create
