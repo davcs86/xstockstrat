@@ -202,9 +202,10 @@ grep -c "Facts in the \`ifrs-full\` taxonomy are not mapped" product-spec.md  # 
 - `synFact` / `synFiling` / `synCF` / `deriveSyn` at `internal/edgar/period_identity_test.go:236,241,254,280`
   give one accession per filing, any taxonomy, unit and form. They are the only helpers that can place
   an `ifrs-full` fact (recon.md). `periodEnding(t, periods, ptype, end)` is at `:59` and
-  `identityList` at `:117`. `loadFixture` is at `:29`, with `fixtureORCL`/`fixtureLYFT` at `:24-25`.
+  `identityList` at `:117`. `loadFixture` is at `:29`, with `fixtureORCL` at `:24` and `fixtureLYFT` at `:26`.
 - `axpFacts` / `periodByFP` / `fetchAXP` are at `internal/edgar/ttm_roe_test.go:15,51,62`. `axpFacts`
-  has only `NetIncomeLoss` + `StockholdersEquity` (`:33-35`) and no standalone Q4-2025 fact (`:21-27`).
+  has only `NetIncomeLoss` + `StockholdersEquity` (map entries `:36-37`) and no standalone Q4-2025 fact
+  (`niUnits` `:22-30`; Q4 is derived from the FY 7200e6 fact at `:26`).
   Its accession and form come from `axpAccn`/`axpForm` (`:42-48`).
 - Golden guard: `TestDerivationVersion_GoldenDriftGuard_feature223` (`internal/edgar/derivation_version_test.go:22`)
   extends `axpFacts()` in place through `gaap[...]` assignments (`:24-30`) and looks up
@@ -681,12 +682,13 @@ grep -n "telescopes" docs/fundamentals.md
 **Codebase Evidence**:
 - `docs/runbooks/historical-backfill.md:148` has the section "#### Re-deriving stored periods after a
   period-builder change (features 223, 348)".
-- `:199-250` has "**Repair after the version-3 deploy (feature 348), one pass per lane.**", with:
-  - Lane A steps 1-10, including the canary `trigger_backfill(...)` at `:220-224`;
-  - the pass condition `derivation_version < 3` at `:229`;
-  - Lane B at `:247-250`.
+- `:199-251` has "**Repair after the version-3 deploy (feature 348), one pass per lane.**", with:
+  - Lane A steps 1-10, including the canary `trigger_backfill(...)` at `:221-225`;
+  - the pass condition `derivation_version < 3` at `:230`;
+  - Lane B at `:247-251`.
 - The audit CLI takes `-stored-version`, `-from` and `-post-repair-failed`
-  (`services/xstockstrat-marketdata/cmd/fundamentals-audit/main.go:29,62`).
+  (`services/xstockstrat-marketdata/cmd/fundamentals-audit/main.go`: usage line naming all three at
+  `:29`, `-from` defined at `:66`, `-post-repair-failed` at `:68`).
 - `PostRepairVerdict` fails a symbol only on a guard trip, a derive error or a planned delete/insert,
   never on version alone (`services/xstockstrat-marketdata/internal/fundaudit/audit.go:226-249`). A
   version-3 row whose identity the v4 derivation reproduces is `Identical` and is re-derived in place
@@ -699,7 +701,7 @@ grep -n "telescopes" docs/fundamentals.md
 
 **Covers**: —
 
-**Instructions**: After the Lane B paragraph (`:247-250`), add a subsection
+**Instructions**: After the Lane B paragraph (`:247-251`), add a subsection
 **"Re-derive after the version-4 deploy (feature 377)."** It reuses the version-3 procedure's tags
 ([RO]/[CFG]/[OP-W]/[MCP]) and states the following. Do not repeat steps that are the same as the
 version-3 pass; point to them.
