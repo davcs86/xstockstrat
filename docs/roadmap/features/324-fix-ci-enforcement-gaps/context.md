@@ -850,6 +850,11 @@ text, including every mismatch detail, is the `Approved-record:` line of commit 
 - Deviations: none
 - Config-key wiring gate: not applicable (no `config` step, no migration, no key in the product spec).
 
+### Step 6 — config: Delete the dead `coverage_threshold` values from the `node-test` matrix (D-1, R-8) [done]
+- Deleted the five `coverage_threshold: 40` lines from the `node-test` matrix (`ci.yml:789,791,793,795,799`, as re-spec'd) and replaced the ui comment with the spec's two lines; Go and Python jobs untouched. TDD: N/A (config). Pre-change run: `AssertionError` (every entry carried `coverage_threshold`), count `14`. Verification exit=0: `matrix ok`, count `9`, consumers only `387: THRESHOLD=` and `522: --cov-fail-under=`. Config-key wiring gate (`--declared-from product-spec.md`, step-time): exit=0, no findings.
+- Files modified: `.github/workflows/ci.yml`
+- Deviations: none
+
 ## c8 measurement
 
 | Leaf | Git SHA | Node | Tests pass / fail | All files % Lines | `--lines 101` forced-miss aggregate | Impl rows non-zero / total | LH / LF (lcov) | Verdict |

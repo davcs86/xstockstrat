@@ -379,7 +379,7 @@ Expected: a count of 1 per file; `ok` four times (coverage at or above the 40% l
 
 ### Step 6 — config: Delete the dead `coverage_threshold` values from the `node-test` matrix (D-1, R-8)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `.github/workflows/ci.yml` (`node-test` job)
 **Files**:
 - `.github/workflows/ci.yml` — modify
