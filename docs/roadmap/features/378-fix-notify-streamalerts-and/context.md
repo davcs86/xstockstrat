@@ -158,3 +158,13 @@ Tooling setup (steps 3+4): node ✓ v24 (/opt/node24/bin) · pnpm ✓ 9.15.9 · 
 - O-3 (Step 4 (j)): acknowledge visibility and no-change are proven only at SQL-shape and rowCount level against a stub pool. The Open Thread stays open.
 - Files modified: `services/xstockstrat-notify/src/__tests__/notifyServiceImpl.test.ts`, `services/xstockstrat-notify/src/__tests__/webhookWorker.test.ts`
 - Deviations: none
+
+## Session 2026-11-30 — sdd-execute sequential (step 5)
+
+Tooling setup (step 5): node ✓ v24 (/opt/node24/bin) · pnpm ✓ 9.15.9 · xstockstrat-ui node_modules ✓ (linked from the main checkout; no install)
+
+### Step 5 — test: pin that the /trader BFF StreamAlerts forwards x-user-id [done]
+- Added a `streamAlerts` mock to the `notifyClient` stub and one vitest case. It POSTs a connect+json `{}` envelope to `/trader/api/xstockstrat.notify.v1.NotifyService/StreamAlerts` via `dispatchConnect`, drains the body, and asserts that `streamAlerts` was called once with `x-user-id` `'u-a'`. No UI source change (D-5).
+- TDD: red N/A — no behavior change; characterization test added (step `**TDD**: N/A`, AC-1 consumer half). Green: vitest `Tests  10 passed (10)` (9 existing + 1 new), `next lint` warnings only (none in the changed file), `tsc --noEmit` clean, and the C-12 fixtures grep found no matches (as expected).
+- Files modified: `services/xstockstrat-ui/src/lib/__tests__/traderBff.test.ts`
+- Deviations: none

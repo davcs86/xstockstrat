@@ -405,7 +405,7 @@ reasons above. The GREEN run must pass every test, including the feature-316/294
 
 ### Step 5 — test: pin that the /trader BFF StreamAlerts forwards x-user-id
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/__tests__/traderBff.test.ts` — modify
