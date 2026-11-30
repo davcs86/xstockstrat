@@ -785,4 +785,6 @@ class JobGraphWorker:
             {Lane(lane).name.lower(): v for lane, v in self.ready_stats.items()},
             at=time.monotonic(),
         )
+        ratio = await self._repo.dead_tuple_ratio()
+        telemetry.set_pipeline_dead_tuple_ratio(ratio, at=time.monotonic())
         return self.ready_stats

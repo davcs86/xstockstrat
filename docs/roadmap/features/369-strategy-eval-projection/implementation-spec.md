@@ -1015,7 +1015,7 @@ git diff -U0 app/repositories/pipeline_jobs.py | grep -c "CLAIM_SQL"   # 0: the 
 
 ### Step 13 — test: evaluation telemetry and the dead-tuple gauge
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_telemetry.py` — create
@@ -1072,7 +1072,7 @@ grep -n "metric_reader\|otel_reset\|from tests" tests/test_evaluation_telemetry.
 
 ### Step 14 — service: the evaluation instruments and the dead-tuple gauge
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/telemetry.py` — modify

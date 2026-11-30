@@ -50,6 +50,14 @@ MIN_INSTRUMENTS = {
     "analysis.data_stage.holes_confirmed",
     "analysis.data_stage.fetch_deferred",
     "analysis.data_stage.finality",
+    "analysis.evaluation.strategies",
+    "analysis.evaluation.symbols",
+    "analysis.evaluation.indicator_calls",
+    "analysis.evaluation.formula_call.duration",
+    "analysis.evaluation.sector_unconfigured",
+    "analysis.evaluation.outbox",
+    "analysis.evaluation.parity",
+    "analysis.evaluation.run_drain",
 }
 RPC_KEYS = {"rpc.system", "rpc.service", "rpc.method", "rpc.grpc.status_code"}
 
@@ -77,6 +85,14 @@ def _drive() -> None:
     telemetry.record_data_stage_hole("short")
     telemetry.record_data_stage_fetch_deferred("rpc")
     telemetry.record_data_stage_finality("match")
+    telemetry.record_evaluation_strategy("ok")
+    telemetry.record_evaluation_symbol("complete")
+    telemetry.record_evaluation_indicator_call("builtin")
+    telemetry.record_evaluation_formula_duration(0.2)
+    telemetry.record_evaluation_sector_unconfigured()
+    telemetry.record_evaluation_outbox("pending")
+    telemetry.record_evaluation_parity("transition", "match")
+    telemetry.record_evaluation_run_drain(600.0)
 
 
 def _keys_by_instrument(reader) -> dict[str, set[str]]:
