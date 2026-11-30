@@ -82,3 +82,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Post-merge readiness: full analysis suite `2432 passed`, coverage 92.87%; `ruff check` / `ruff format --check` clean.
 - C-16 promotion (EXTEND, operator-approved classification D-9): `@feature-375 @AC-1..@AC-6` appended to `services/xstockstrat-analysis/acceptance/sector-classification-strategy-params.feature` (6 → 12 scenarios). The 375 Background is inlined per scenario (the 217 suite has no Background, and adding one would change its existing scenarios). No existing scenario text changed.
 - Defect reports: the 375 report's sidecar stays `triaged` → `feature:375-fix-indicator-series-sector` (it cites this feature; `/sdd-archiver` derives resolution at launch). No other report is resolved by this feature.
+
+## Session 2026-11-30 (CI: feature status automation)
+
+- Promotion PR #1657 merged to main
+- Feature promoted and committed: 9ac340dc863dfac94df6e956f0390c1046dfcdf0
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-11-30
