@@ -1799,7 +1799,7 @@ cd ../.. && node scripts/check-config-wiring.mjs --final && grep -n "evaluation_
 
 ### Step 23 — test: superseded jobs, the switch, the pass budget and the deferral policy
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_symbol_exits.py` — create
@@ -1870,7 +1870,7 @@ ruff check . && ruff format --check .
 
 ### Step 24 — service: the symbol job's early exits, pass budget and deferral policy
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation_symbol.py` — modify
