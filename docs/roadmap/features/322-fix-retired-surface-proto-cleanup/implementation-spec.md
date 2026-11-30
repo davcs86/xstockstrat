@@ -361,7 +361,7 @@ Lint for this file is asserted in Step 5 (the paired test step).
 
 ### Step 5 — test: `BatchGetBars` enum-first tests and SA1019 directives
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/marketdata_service_test.go` — modify
@@ -1569,3 +1569,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: the RED/GREEN test is Step 5's (`TestBatchGetBars_PrefersTimeframeEnum`, cases enum-only and enum + `"1h"`). It was authored in the working tree ahead of Step 5, failed on the pre-change tree (`timeframe "" not supported` / `timeframe "1h" not supported`), passed after the change, and was reverted before the commit, so Step 5 writes it for real. The Verification's exit status is the trailing `grep`'s, so a test failure still exits 0; the RED/GREEN verdict was read from the `go test` lines of the log, not from `exit=`. The fence's closing `)` was put on its own line because the last fence line ends in a `#` comment.
 **Reason**: Step 4's Files hold no test file (F-08), and after this commit the enum cases can no longer go red for Step 5.
 **Disposition**: Step 5 owns the committed test; its RED is this step's recorded RED (context.md).
+
+### Deviation: Step 5 — test: `BatchGetBars` enum-first tests and SA1019 directives
+**Spec said**: `**TDD**: red-green required` (the two enum cases fail on the pre-Step-4 tree); Verification runs `golangci-lint`, then `go test` with coverage, then `grep -rn "func batchReq"` expecting one declaration site; Instruction 3 expected directives at seven literals plus any new one.
+**Actual**: Step 4 is already on the branch, so the enum cases cannot fail now; their behavioural RED is Step 4's recorded RED (context.md, Step 4). The RED captured in this step is the lint half: with the new tests and no directives, `golangci-lint` failed with SA1019 on the `BatchGetBarsRequest.Timeframe` literals. Directives went on all eight string-setting request literals (the seven listed plus the new `enum_wins_over_1h` case; the `string_1h` case is the moved `:1685` literal). `golangci-lint` printed only 3 of them (its default `max-same-issues` is 3), so lint was re-run clean rather than counting flags. The Verification was invoked with `$HOME/go/bin` prepended to `PATH` so `golangci-lint` resolves to the pinned v2.14.0 (built with go1.27.0) rather than the host's v2.5.0. The `func batchReq` grep matches `batchReq` (one declaration) and its existing wrapper `batchReqFor`, which the step's Codebase Evidence already names. The block's `exit=` is the trailing grep's, so the verdict was read from the lint and `go test` lines.
+**Reason**: Step 4 landed first (Deviation: Step 4); host `golangci-lint` is the wrong version.
+**Disposition**: CI-equivalent fallback (pinned linter); behavioural RED cited from Step 4.

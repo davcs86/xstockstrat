@@ -591,3 +591,16 @@ Tooling setup (step 4): go1.27 ✓ (`GOWORK=off`; no lint in this step, so no go
 
 ### Open Threads
 - [ ] Step 5: commit `TestBatchGetBars_PrefersTimeframeEnum` (cases: enum only; enum + `"1h"`); it no longer goes red after Step 4, so cite the Step 4 RED above. golangci-lint SA1019 for marketdata stays red until Step 5 (test-file literals). Target: Step 5.
+
+## Session 2026-11-30 — sdd-execute sequential, Step 5
+
+Tooling setup (step 5): go1.27 ✓ (`GOWORK=off`) · golangci-lint ⬇ v2.14.0 (`GOTOOLCHAIN=go1.27.0 go install`, built go1.27.0; host `/usr/local/bin` v2.5.0 bypassed via `PATH`)
+
+### Step 5 — test: `BatchGetBars` enum-first tests and SA1019 directives [done]
+- Added `TestBatchGetBars_PrefersTimeframeEnum` (`enum_only`, `enum_wins_over_1h`) and turned `TestBatchGetBars_RejectsNonDailyTimeframe` into two cases (`string_1h`, `no_enum_no_string` → `InvalidArgument`). Added scoped `//nolint:staticcheck // SA1019` on all eight `BatchGetBarsRequest` string-`Timeframe` literals (C-13: inline one-offs, no fixture entry).
+- TDD (AC-3): behavioural red is Step 4's (`enum_only` → `timeframe "" not supported`, `enum_wins_over_1h` → `timeframe "1h" not supported`). Lint red in this step: `golangci-lint` → `SA1019: (…BatchGetBarsRequest).Timeframe is deprecated` at `marketdata_service_test.go:1617/1656/1758` (`3 issues`, capped by max-same-issues) → green: `0 issues.`, every package `ok` (incl. `internal/service`), `total: (statements) 87.5%` (≥ 40%); a verbose run shows the four new subtests PASS.
+- Files modified: `services/xstockstrat-marketdata/internal/service/marketdata_service_test.go`
+- Deviations: behavioural RED cited from Step 4; pinned linter via `PATH`; the `func batchReq` grep also matches the existing `batchReqFor` wrapper — see Deviation Log.
+
+### Open Threads
+- [x] Step 5 commit of `TestBatchGetBars_PrefersTimeframeEnum` (from Step 4's thread). Marketdata golangci-lint is green again; the SA1019 lint-red window stays open for portfolio and trading until Steps 7 and 13.

@@ -1614,7 +1614,7 @@ func TestBatchGetBars_MultipleSymbols(t *testing.T) {
 
 	resp, err := svc.BatchGetBars(context.Background(), &marketdatav1.BatchGetBarsRequest{
 		Symbols:   []string{"AAPL", "MSFT", "GOOG"},
-		Timeframe: "1d",
+		Timeframe: "1d", //nolint:staticcheck // SA1019: request still sets the deprecated string timeframe (322 deprecation window)
 		Start:     timestamppb.New(time.Unix(0, 0)),
 		End:       timestamppb.New(time.Unix(10000, 0)),
 	})
@@ -1653,7 +1653,7 @@ func TestBatchGetBars_OmitMissingSymbols(t *testing.T) {
 
 	resp, err := svc.BatchGetBars(context.Background(), &marketdatav1.BatchGetBarsRequest{
 		Symbols:   []string{"AAPL", "ZZZZ"},
-		Timeframe: "1d",
+		Timeframe: "1d", //nolint:staticcheck // SA1019: request still sets the deprecated string timeframe (322 deprecation window)
 		Start:     timestamppb.New(time.Unix(0, 0)),
 		End:       timestamppb.New(time.Unix(10000, 0)),
 	})
@@ -1680,12 +1680,60 @@ func TestBatchGetBars_RejectsNonDailyTimeframe(t *testing.T) {
 	reg := source.NewRegistry()
 	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}
 
-	_, err := svc.BatchGetBars(context.Background(), &marketdatav1.BatchGetBarsRequest{
-		Symbols:   []string{"AAPL"},
-		Timeframe: "1h",
-	})
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("want InvalidArgument for non-daily timeframe, got %v (err=%v)", connect.CodeOf(err), err)
+	cases := map[string]*marketdatav1.BatchGetBarsRequest{
+		"string_1h": {
+			Symbols:   []string{"AAPL"},
+			Timeframe: "1h", //nolint:staticcheck // SA1019: deliberately sends the deprecated string to prove it is still rejected (322)
+		},
+		"no_enum_no_string": {Symbols: []string{"AAPL"}},
+	}
+	for name, req := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := svc.BatchGetBars(context.Background(), req)
+			if connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("want InvalidArgument for non-daily timeframe, got %v (err=%v)", connect.CodeOf(err), err)
+			}
+		})
+	}
+}
+
+// TestBatchGetBars_PrefersTimeframeEnum — @AC-3: BatchGetBarsRequest accepts timeframe_enum, which
+// wins over the deprecated string.
+func TestBatchGetBars_PrefersTimeframeEnum(t *testing.T) {
+	barsSrc := &fakeBatchBarsSource{
+		bars: map[string][]*marketdatav1.Bar{
+			"AAPL": {{Symbol: "AAPL", Time: timestamppb.New(time.Unix(1000, 0)), Close: 150}},
+		},
+	}
+	reg := source.NewRegistry()
+	reg.Register("alpaca", barsSrc)
+	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}
+
+	cases := map[string]*marketdatav1.BatchGetBarsRequest{
+		"enum_only": {
+			Symbols:       []string{"AAPL"},
+			TimeframeEnum: commonv1.Timeframe_TIMEFRAME_1DAY,
+			Start:         timestamppb.New(time.Unix(0, 0)),
+			End:           timestamppb.New(time.Unix(10000, 0)),
+		},
+		"enum_wins_over_1h": {
+			Symbols:       []string{"AAPL"},
+			TimeframeEnum: commonv1.Timeframe_TIMEFRAME_1DAY,
+			Timeframe:     "1h", //nolint:staticcheck // SA1019: deliberately sends the deprecated string to prove the enum wins (322)
+			Start:         timestamppb.New(time.Unix(0, 0)),
+			End:           timestamppb.New(time.Unix(10000, 0)),
+		},
+	}
+	for name, req := range cases {
+		t.Run(name, func(t *testing.T) {
+			resp, err := svc.BatchGetBars(context.Background(), req)
+			if err != nil {
+				t.Fatalf("BatchGetBars: %v", err)
+			}
+			if len(resp.Results) != 1 || len(resp.Results[0].Bars) != 1 {
+				t.Fatalf("expected 1 symbol with 1 bar, got %v", resp.Results)
+			}
+		})
 	}
 }
 
@@ -1707,7 +1755,7 @@ func TestBatchGetBars_ClampsMaxBarsPerSymbol(t *testing.T) {
 
 	resp, err := svc.BatchGetBars(context.Background(), &marketdatav1.BatchGetBarsRequest{
 		Symbols:          []string{"AAPL"},
-		Timeframe:        "1d",
+		Timeframe:        "1d", //nolint:staticcheck // SA1019: request still sets the deprecated string timeframe (322 deprecation window)
 		Start:            timestamppb.New(time.Unix(0, 0)),
 		End:              timestamppb.New(time.Unix(int64(300*86400), 0)),
 		MaxBarsPerSymbol: 50,
@@ -1738,7 +1786,7 @@ func TestBatchGetBars_DefaultMaxBars(t *testing.T) {
 
 	resp, err := svc.BatchGetBars(context.Background(), &marketdatav1.BatchGetBarsRequest{
 		Symbols:   []string{"AAPL"},
-		Timeframe: "1d",
+		Timeframe: "1d", //nolint:staticcheck // SA1019: request still sets the deprecated string timeframe (322 deprecation window)
 		Start:     timestamppb.New(time.Unix(0, 0)),
 		End:       timestamppb.New(time.Unix(int64(700*86400), 0)),
 		// MaxBarsPerSymbol deliberately unset (0 → default 500)
@@ -3799,7 +3847,7 @@ func TestBatchGetBars_ColdPathOmitsDeprecatedTimeframe(t *testing.T) {
 	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}
 
 	resp, err := svc.BatchGetBars(context.Background(), &marketdatav1.BatchGetBarsRequest{
-		Symbols: []string{"AAPL"}, Timeframe: "1d",
+		Symbols: []string{"AAPL"}, Timeframe: "1d", //nolint:staticcheck // SA1019: request still sets the deprecated string timeframe (322 deprecation window)
 		Start: timestamppb.New(time.Unix(0, 0)), End: timestamppb.New(time.Unix(10000, 0)),
 	})
 	if err != nil {
@@ -4721,7 +4769,7 @@ func partialSvc(fn func(ctx context.Context) (map[string][]*marketdatav1.Bar, er
 
 func batchReq(allowPartial bool) *marketdatav1.BatchGetBarsRequest {
 	return &marketdatav1.BatchGetBarsRequest{
-		Symbols: []string{"AAPL", "MSFT"}, Timeframe: "1d", AllowPartial: allowPartial,
+		Symbols: []string{"AAPL", "MSFT"}, Timeframe: "1d", AllowPartial: allowPartial, //nolint:staticcheck // SA1019: request still sets the deprecated string timeframe (322 deprecation window)
 		Start: timestamppb.New(time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)),
 		End:   timestamppb.New(time.Date(2026, 10, 17, 0, 0, 0, 0, time.UTC)),
 	}
