@@ -1178,10 +1178,11 @@ func (s *TradingService) offlineSnapshotCarry(ctx context.Context, accountID str
 // for an OFFLINE account (broker accounts are rejected). Per-row validation is fault-tolerant: invalid
 // rows are rejected individually, valid rows commit, and the response lists both.
 func (s *TradingService) SnapshotOfflinePositions(ctx context.Context, req *tradingv1.SnapshotOfflinePositionsRequest) (*tradingv1.SnapshotOfflinePositionsResponse, error) {
+	userID := req.UserId //nolint:staticcheck // SA1019: handler-injected from x-user-id; body value overwritten
 	if req.AccountId == "" {
 		return nil, grpcstatus.Errorf(codes.InvalidArgument, "account_id is required")
 	}
-	if req.UserId == "" {
+	if userID == "" {
 		return nil, grpcstatus.Errorf(codes.InvalidArgument, "user_id is required")
 	}
 	if req.ClientSnapshotId == "" {
@@ -1196,10 +1197,10 @@ func (s *TradingService) SnapshotOfflinePositions(ctx context.Context, req *trad
 	if err != nil {
 		return nil, grpcstatus.Errorf(codes.NotFound, "account %q not found: %v", req.AccountId, err)
 	}
-	// Ownership gate: req.UserId is the handler-injected caller (from the trusted x-user-id header,
-	// which overwrites any client-supplied value), so only the account's owner may snapshot it.
+	// Ownership gate: userID is the handler-injected caller (trusted x-user-id header, which overwrites
+	// any client-supplied body value), so only the account's owner may snapshot it.
 	// Checked before the offline-type gate so a non-owner cannot probe account existence or type.
-	if rec.UserID != req.UserId {
+	if rec.UserID != userID {
 		return nil, grpcstatus.Errorf(codes.PermissionDenied, "account %q does not belong to caller", req.AccountId)
 	}
 	if rec.BrokerType != int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE) {
@@ -1277,9 +1278,9 @@ func (s *TradingService) SnapshotOfflinePositions(ctx context.Context, req *trad
 			"avg_cost_per_share": r.AvgCostPerShare,
 		})
 	}
-	s.emitLedgerEvent(ctx, "account.positions.baseline_set", fmt.Sprintf("account:%s", req.AccountId), req.UserId, map[string]interface{}{
+	s.emitLedgerEvent(ctx, "account.positions.baseline_set", fmt.Sprintf("account:%s", req.AccountId), userID, map[string]interface{}{
 		"account_id":         req.AccountId,
-		"user_id":            req.UserId,
+		"user_id":            userID,
 		"client_snapshot_id": req.ClientSnapshotId,
 		"as_of":              asOf.Format(time.RFC3339Nano),
 		"positions":          baselinePayload,
@@ -1287,7 +1288,7 @@ func (s *TradingService) SnapshotOfflinePositions(ctx context.Context, req *trad
 
 	recomputeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), offlineRecomputeTimeout)
 	defer cancel()
-	if err := s.recomputeAndEmitOfflinePositions(recomputeCtx, req.AccountId, req.UserId); err != nil {
+	if err := s.recomputeAndEmitOfflinePositions(recomputeCtx, req.AccountId, userID); err != nil {
 		slog.WarnContext(ctx, "SnapshotOfflinePositions: recompute failed after baseline persist",
 			"account_id", req.AccountId, "error", err)
 		warnings = append(warnings, "positions not published; re-snapshot to retry")

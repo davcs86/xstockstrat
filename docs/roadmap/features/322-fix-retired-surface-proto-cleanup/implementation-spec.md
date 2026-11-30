@@ -611,7 +611,7 @@ No coverage threshold applies (`vitest.config.ts` scopes coverage to `src/lib/**
 
 ### Step 12 — service: trading `SnapshotOfflinePositions` hoists one `userID` carrier
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/service/trading.go` — modify
@@ -1611,3 +1611,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: Step 10 is already on the branch, so the RED was captured by temporarily writing the pre-Step-10 `useOhlcBars.ts` (`git show f882bfe3d^:…`) into the worktree, running the Verification (`Tests  1 failed (1)`, received payload had `"timeframe": "1d"` and no `timeframeEnum`), then restoring it with `git checkout HEAD --` before the GREEN run; `useOhlcBars.ts` is not in this commit. The block's `exit=` is the trailing grep's (1 = no fixture import, the expected result), so the verdict was read from the lint and vitest lines. The fence's closing `)` was put on its own line because the last fence line ends in a `#` comment.
 **Reason**: Step 10 landed first (Deviation: Step 10).
 **Disposition**: RED reproduced in this session against the pre-Step-10 hook.
+
+### Deviation: Step 12 — service: trading `SnapshotOfflinePositions` hoists one `userID` carrier
+**Spec said**: Verification runs `go build`/`go vet`/`go test -run 'Snapshot|Ownership'`, then `grep -c "req.UserId"` over the method body expecting `1`.
+**Actual**: run as written, except that the fence's closing `)` went on its own line because the last fence line ends in a `#` comment. The block's `exit=` comes from the trailing `grep -c`, so the verdict was read from the `go test` line (`ok …/internal/service`) and the count (`1`). On the pre-change tree the same block printed `ok` and a count of `6`: the five reads plus the ownership comment that Instruction 2 rewrites.
+**Reason**: the shape of the fence. There is no code deviation.
+**Disposition**: verdict read from the log lines; no spec change.

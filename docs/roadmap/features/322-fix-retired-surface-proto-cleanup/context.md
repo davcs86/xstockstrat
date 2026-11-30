@@ -684,3 +684,17 @@ Tooling setup (step 11): pnpm ✓ 9.15.9 · Node v22 (pinned 24; noted) · UI `n
 
 ### Open Threads
 - [x] Step 11 commit of the `useOhlcBars.test.ts` payload test (from Step 10's thread).
+
+## Session 2026-11-30 — sdd-execute sequential, Step 12
+
+Tooling setup (step 12): go1.27 ✓ (`GOWORK=off`). The step runs no lint, so golangci-lint is not needed; the pinned v2.14.0 in `$HOME/go/bin` was used for one informational run.
+
+### Step 12 — service: trading `SnapshotOfflinePositions` hoists one `userID` carrier [done]
+- `SnapshotOfflinePositions` now begins with one `userID := req.UserId //nolint:staticcheck // SA1019: …`. The five reads (empty check, ownership compare, ledger event arg and payload, recompute call) use `userID`. The ownership comment names `userID` and keeps the header-overwrites-body invariant, and the "Checked before the offline-type gate" line is kept. The handler write `req.Msg.UserId = extractUserID(ctx)` carries `//nolint:staticcheck // SA1019: carrier for the header-derived caller (322)`. The signature is unchanged (D-9). No order placement, broker dispatch or fill handling is touched, and identity still comes from `x-user-id` (PLAT-4).
+- TDD: red N/A — no behavior change; characterization tests kept green. Pre-change baseline (`.sdd-logs/v-1.log`): `ok github.com/xstockstrat/trading/internal/service`, `req.UserId` count `6`. GREEN (`.sdd-logs/v-2.log`, `exit=0`): `ok github.com/xstockstrat/trading/internal/service`, count `1`. A verbose run of the same `-run 'Snapshot|Ownership'` filter shows 29 tests PASS, including `TestSnapshotOfflinePositions_RejectsCrossUser` and `_ValidationGates`.
+- Informational lint (not this step's gate): the pinned `golangci-lint` reports SA1019 only on Step 13's test literals (`trading_offline_test.go:679`, `:1396`, `:1399`; `3 issues`, capped by max-same-issues). It flags neither file edited here.
+- Files modified: `services/xstockstrat-trading/internal/service/trading.go`, `services/xstockstrat-trading/internal/handler/trading.go`
+- Deviations: the Verification's `exit=` comes from the trailing grep, so the verdict was read from the `go test` line and the count. See Deviation Log.
+
+### Open Threads
+- [ ] Step 13: add the SA1019 directives at the `snapshotReq` helper (`trading_offline_test.go:679`) and the table literals (`:1396`, `:1399`, plus any more lint shows after the cap). Trading golangci-lint stays red until then. Target: Step 13.
