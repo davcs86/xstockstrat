@@ -657,3 +657,17 @@ Tooling setup (step 9): uv ✓ · `uv sync --extra dev` ⬇ (service `.venv`, py
 ### Open Threads
 - [x] Step 9 commit of the `req.timeframe` / `req.timeframe_enum` assertions (from Step 8's thread).
 
+
+## Session 2026-11-30 — sdd-execute sequential, Step 10
+
+Tooling setup (step 10): pnpm ✓ 9.15.9 · Node v22 (pinned 24; noted) · UI `node_modules` linked from the main checkout (no install) · `next lint` / `tsc` / `vitest` 5.0.3 ✓
+
+### Step 10 — service: UI `useOhlcBars` sends both timeframe fields [done]
+- `useOhlcBars` now imports `Timeframe` from `@xstockstrat/proto/common/v1/common_pb` and sends `timeframeEnum: Timeframe.TIMEFRAME_1DAY` alongside `timeframe: '1d'` in its single `batchGetBars` call (D-1, R-1). There is no rendering, component or token change, and `e2e/mock-backend.ts` is not edited. The generated TS name `timeframeEnum` on `BatchGetBarsRequest` is confirmed by `tsc` against this branch's stubs, which closes the design Open Risk.
+- TDD (AC-3): I wrote Step 11's vitest payload test ahead and removed it before this commit. RED: `× sends the deprecated string and the Timeframe enum in one sorted batch`, `AssertionError: expected "vi.fn()" to be called with arguments`. The received payload had `"timeframe": "1d"` and no `timeframeEnum` (`Tests 1 failed (1)`). GREEN: `✓ src/hooks/useOhlcBars.test.ts (1 test)`, `Tests 1 passed (1)`. Lint printed only pre-existing warnings, `tsc` printed `TSC_OK`, and grep matched `useOhlcBars.ts:27`. Step 11 commits that test.
+- Files modified: `services/xstockstrat-ui/src/hooks/useOhlcBars.ts`
+- Deviations: RED/GREEN came from Step 11's test, written ahead and removed. `tsc` ran against this branch's stubs through an untracked `.sdd-logs` tsconfig overlay, because the linked `@xstockstrat/proto` points at the main checkout's pre-regen stubs. See Deviation Log.
+
+### Open Threads
+- [ ] Step 11: commit the `useOhlcBars.test.ts` payload test. It no longer goes red after Step 10, so cite Step 10's RED above. Target: Step 11.
+- [ ] The sdd-batch-execute worktree links `services/xstockstrat-ui/node_modules` to the main checkout, so `@xstockstrat/proto` resolves to `main-dev` stubs, not the branch's regenerated ones. Any UI `tsc` that depends on Step 2's new fields needs the stub overlay. Target: the batch-execute git protocol (same root cause as the Step 2 `gen/ts/node_modules` thread).

@@ -536,7 +536,7 @@ cd services/xstockstrat-analysis && ruff check . && ruff format --check . \
 
 ### Step 10 — service: UI `useOhlcBars` sends both timeframe fields
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/hooks/useOhlcBars.ts` — modify
@@ -1599,3 +1599,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: Step 8 is already on the branch, so the RED was captured by temporarily writing the pre-Step-8 `servicer.py` (`git show a3f840d6c^:…`) into the worktree, running the Verification (1 failed: `assert 0 == 4` at `test_analysis_servicer.py:5730`), then restoring it with `git checkout HEAD --` before the GREEN run; `servicer.py` is not in this commit. Both runs had the service's `uv sync --extra dev` `.venv/bin` prepended to `PATH` (`ruff` resolved to the host's 0.16.9; the venv interpreter is Python 3.12.3, not the pinned 3.13).
 **Reason**: Step 8 landed first (Deviation: Step 8); bare `pytest` otherwise resolves to an interpreter without the service deps.
 **Disposition**: CI-equivalent fallback; RED reproduced in this session against the pre-Step-8 servicer.
+
+### Deviation: Step 10 — service: UI `useOhlcBars` sends both timeframe fields
+**Spec said**: `**TDD**: red-green required`; Verification `cd services/xstockstrat-ui && pnpm run lint && pnpm exec tsc --noEmit` then `grep -n "timeframeEnum: Timeframe.TIMEFRAME_1DAY" src/hooks/useOhlcBars.ts`.
+**Actual**: the RED/GREEN assertion is Step 11's vitest payload test. I wrote it in the working tree before Step 11 and it failed on the pre-change tree (the request had `timeframe: '1d'` and no `timeframeEnum`). It passed after the change and was removed before the commit so that Step 11 commits it. The verbatim Verification then failed `tsc` with `TS2561: … 'timeframeEnum' does not exist in type 'MessageInit<BatchGetBarsRequest>'`, because the worktree's linked `services/xstockstrat-ui/node_modules/@xstockstrat/proto` resolves to the main checkout's stubs (`main-dev`, without Step 2's regen). I re-ran `tsc` with an untracked `.sdd-logs/tsconfig.verify.json` that extends the UI `tsconfig.json` and maps `@xstockstrat/proto/*` to this branch's `packages/proto/gen/ts/dist/*`, and it passed. The block's `exit=` comes from the trailing `grep`, so the verdict was read from the lint and `tsc` lines.
+**Reason**: Step 10's Files hold no test file (F-08), and after this commit the payload assertion can no longer go red for Step 11. CI resolves `@xstockstrat/proto` to the workspace's own regenerated stubs, which the overlay reproduces.
+**Disposition**: CI-equivalent fallback (`tsc` against this branch's stubs). Step 11 owns the committed test, and its RED is the one recorded for this step (context.md).
