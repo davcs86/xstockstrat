@@ -1275,7 +1275,7 @@ grep -rn "_SYSTEM_READ_META" app tests   # no output
 
 ### Step 16 — test: data-stage telemetry
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_telemetry.py` — create
@@ -1319,7 +1319,7 @@ grep -n "metric_reader\|otel_reset\|from tests" tests/test_data_stage_telemetry.
 
 ### Step 17 — service: data-stage telemetry
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/telemetry.py` — modify

@@ -569,6 +569,18 @@
 - Files modified: `services/xstockstrat-analysis/app/identity.py`, `services/xstockstrat-analysis/app/engine/universe_reads.py`, `services/xstockstrat-analysis/app/engine/live_loop.py`, `services/xstockstrat-analysis/app/handlers/servicer.py`
 - Deviations: none
 
+### Step 16 — test: data-stage telemetry [done] (unit 16+17)
+- `tests/test_data_stage_telemetry.py`: per helper, every closed value (and both-key product for `backfills`) adds exactly 1 with exactly its label keys; no `FORBIDDEN_KEYS`/`symbol`/`user_id`/`run_id` key; every `analysis.data_stage.*` OTLP data point carries `host.provider` (mirrors `test_pipeline_telemetry.py` feature-337 check). `test_telemetry_allowlist.py`: eight names in `MIN_INSTRUMENTS`, one call each in `_drive()`. Fixtures/helpers imported (C-13).
+- TDD red: `13 failed, 3 passed` (`AttributeError: module 'app.telemetry' has no attribute 'record_data_stage_symbol'` …) → green: `32 passed` (data-stage, allowlist, pipeline and instruments tests).
+- Files modified: `services/xstockstrat-analysis/tests/test_data_stage_telemetry.py`, `services/xstockstrat-analysis/tests/test_telemetry_allowlist.py`
+- Deviations: none
+
+### Step 17 — service: data-stage telemetry [done] (unit 16+17)
+- `KEY_VERDICT`, `KEY_STATE`, `KEY_REASON`, `KEY_RESULT`; eight `analysis.data_stage.*` `Counter`s with one `record_data_stage_*` helper each (docstrings list the closed values). No `passes` counter, no gauge, no `Loop` member.
+- Unit gate: full suite `2193 passed`, coverage 92.33%; ruff check + format clean.
+- Files modified: `services/xstockstrat-analysis/app/telemetry.py`
+- Deviations: none
+
 ## Open Items
 
 - **OI-1 (Step 9, operator decision needed).** Durable `fix-config-keys-drift.feature` `@AC-7 @feature-295` ("Then the next GetFundamentals call is served by the FMP client") has no snapshot-source Given; under the new `edgar` default its test needed a `vendor` pin (Step 7). Per Step 9 instruction 5 it was reported, not edited. Options: add the same `And … is "vendor"` Given (a C-16 CHANGE needing sign-off), or leave it. Earliest place to address: before the 368 integration PR.
