@@ -43,3 +43,12 @@ def test_identity_imports_nothing_from_app():
             assert node.module and not node.module.startswith("app"), node.module
         elif isinstance(node, ast.Import):
             assert not any(a.name.startswith("app") for a in node.names), node.names
+
+
+def test_system_read_meta_is_the_platform_wide_signals_read():
+    from app.identity import SYSTEM_READ_META
+
+    assert SYSTEM_READ_META == (
+        ("x-user-id", "system"),
+        ("x-internal-caller", "analysis-system-read"),
+    )

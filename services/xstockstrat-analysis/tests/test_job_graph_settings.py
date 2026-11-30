@@ -122,3 +122,65 @@ def test_seed_values_are_what_the_reader_returns(environment):
     assert s.worker_enabled() is seeded["pipeline.worker_enabled"]
     for key, (getter, default) in _INT_GETTERS.items():
         assert getattr(s, getter)() == seeded[key] == default
+
+
+def test_data_stage_keys_unset_read_the_code_defaults():
+    s = _settings()
+    assert s.data_stage_enabled() is True
+    assert s.data_stage_delay_minutes() == 30
+
+
+def test_data_stage_enabled_stored_false_reads_false():
+    assert _settings(**{"pipeline.data_stage_enabled": False}).data_stage_enabled() is False
+
+
+@pytest.mark.parametrize("stored", [0, -5])
+def test_data_stage_delay_zero_or_negative_reads_as_30(stored):
+    assert (
+        _settings(**{"pipeline.data_stage_delay_minutes": stored}).data_stage_delay_minutes() == 30
+    )
+
+
+def test_data_stage_delay_is_clamped_with_one_warn_per_distinct_value(caplog):
+    w = snapshot_watcher(**{"pipeline.data_stage_delay_minutes": 2})
+    s = JobGraphSettings(w)
+    name = "analysis.pipeline.data_stage_delay_minutes"
+    with caplog.at_level(logging.WARNING, logger="app.engine.job_graph"):
+        assert s.data_stage_delay_minutes() == 5
+        assert s.data_stage_delay_minutes() == 5
+        assert len([r for r in caplog.records if name in r.getMessage()]) == 1
+        w._snapshot.values["pipeline.data_stage_delay_minutes"].int_val = 1000
+        assert s.data_stage_delay_minutes() == 360
+        assert len([r for r in caplog.records if name in r.getMessage()]) == 2
+
+
+def test_data_stage_reads_are_fresh_per_call():
+    w = snapshot_watcher(
+        **{"pipeline.data_stage_enabled": True, "pipeline.data_stage_delay_minutes": 30}
+    )
+    s = JobGraphSettings(w)
+    assert s.data_stage_enabled() is True and s.data_stage_delay_minutes() == 30
+    w._snapshot.values["pipeline.data_stage_enabled"].bool_val = False
+    w._snapshot.values["pipeline.data_stage_delay_minutes"].int_val = 45
+    assert s.data_stage_enabled() is False and s.data_stage_delay_minutes() == 45
+
+
+def _data_stage_seeded_rows():
+    files = sorted(_SEED_DIR.glob("*_analysis_data_stage_keys.up.sql"))
+    assert len(files) == 1, files
+    rows = _SEED_ROW.findall(files[0].read_text())
+    assert len(rows) == 4
+    return rows
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_data_stage_seed_values_are_what_the_reader_returns(environment):
+    seeded = {
+        key: (value == "true") if typ == "bool" else int(value)
+        for key, typ, value, env in _data_stage_seeded_rows()
+        if env == environment
+    }
+    assert seeded == {"pipeline.data_stage_enabled": True, "pipeline.data_stage_delay_minutes": 30}
+    s = _settings(**seeded)
+    assert s.data_stage_enabled() is seeded["pipeline.data_stage_enabled"]
+    assert s.data_stage_delay_minutes() == seeded["pipeline.data_stage_delay_minutes"]

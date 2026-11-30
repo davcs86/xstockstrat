@@ -189,7 +189,7 @@ def validate_verdict(label: str) -> str:
 
 
 class JobGraphSettings:
-    """Reads the six `analysis.pipeline.*` keys fresh at each use (PLAT-6)."""
+    """Reads the `analysis.pipeline.*` keys fresh at each use (PLAT-6)."""
 
     def __init__(self, config_watcher):
         self._cfg = config_watcher
@@ -227,6 +227,13 @@ class JobGraphSettings:
     def retention_days(self) -> int:
         v = int_positive(self._cfg, "pipeline.retention_days", 7)
         return self._clamped("pipeline.retention_days", v, 1, 90)
+
+    def data_stage_enabled(self) -> bool:
+        return self._cfg.get_bool("pipeline.data_stage_enabled", default=True)
+
+    def data_stage_delay_minutes(self) -> int:
+        v = int_positive(self._cfg, "pipeline.data_stage_delay_minutes", 30)
+        return self._clamped("pipeline.data_stage_delay_minutes", v, 5, 360)
 
     def on_change(self, callback) -> None:
         self._cfg.on_change(callback)
@@ -377,6 +384,7 @@ class JobGraphWorker:
         monotonic=time.monotonic,
         utc_today=_utc_today,
         rand=random.random,
+        ensures=(),
     ):
         registry.validate()
         self._repo = repo
@@ -386,6 +394,7 @@ class JobGraphWorker:
         self._monotonic = monotonic
         self._utc_today = utc_today
         self._rand = rand
+        self._ensures = tuple(ensures)
         self._limiter = ResizableLimiter(settings.worker_concurrency)
         self._gate = asyncio.Lock()
         self._attempts: dict[tuple, _Attempt] = {}
@@ -723,6 +732,9 @@ class JobGraphWorker:
             await self._settle()
         if enabled():
             await self._guarded("ensure", self._ensure_prune)
+        for fn in self._ensures:
+            if enabled():
+                await self._guarded("ensure", fn)
         if tick % STATS_EVERY_TICKS == 0 and enabled():
             await self._guarded("stats", self.stats_step)
         return max(MAINTENANCE_PERIOD_S - (self._monotonic() - start), 0.0)

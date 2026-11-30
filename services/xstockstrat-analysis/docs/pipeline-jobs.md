@@ -82,6 +82,11 @@ read the job as `blocked` before the commit has finished. A recovered `failed` o
 its `wait_round` and edges and re-runs its current stage, as a transient retry does; a recovered
 `blocked` job restarts at round 0.
 
+**Data-stage jobs (feature 368).** Once a data-stage run is done, a requeued `data_stage.*` job of
+that session is superseded and writes nothing for it; the next session's run repairs the stored bars
+only, and the done session keeps no bar record for a symbol that failed. Detail →
+[`data-stage.md`](data-stage.md).
+
 ## What to watch
 
 - `loop tick ok loop=pipeline_worker`: absent for over 60 s while enabled means every slot is held

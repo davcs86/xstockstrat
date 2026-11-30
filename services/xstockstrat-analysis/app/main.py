@@ -241,16 +241,27 @@ async def serve():
         log.info("template intent sweep started")
 
         # ── Pipeline job graph (feature 367) ──
+        from app.engine.data_stage_ensure import DataStageEnsure, DataStageRuns
         from app.engine.job_graph import JobGraphSettings, JobGraphWorker
         from app.jobs import build_registry
         from app.repositories.pipeline_jobs import PipelineJobsRepository
 
         pipeline_settings = JobGraphSettings(cfg_watcher)
+        pipeline_repo = PipelineJobsRepository(control_pool)
+        data_stage_ensure = DataStageEnsure(
+            pipeline_repo, DataStageRuns(db_pool), servicer._marketdata, pipeline_settings
+        )
         pipeline_worker = JobGraphWorker(
-            PipelineJobsRepository(control_pool),
+            pipeline_repo,
             db_pool,
             pipeline_settings,
-            build_registry(pipeline_settings),
+            build_registry(
+                pipeline_settings,
+                marketdata=servicer._marketdata,
+                portfolio=servicer._portfolio,
+                ingest=servicer._ingest,
+            ),
+            ensures=(data_stage_ensure.tick,),
         )
         pipeline_worker.start_listening()
         spawn(pipeline_worker.run_claim_forever(), "pipeline-claim", forever=True)

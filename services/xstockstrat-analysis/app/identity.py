@@ -13,3 +13,7 @@ def owner_metadata(owner: str) -> list[tuple[str, str]]:
     if not is_real_owner(owner):
         raise ValueError(f"owner-scoped call needs a real owner, got {owner!r}")
     return [("x-user-id", owner)]
+
+
+# Platform-wide read of `system`-owned signals; ingest binds the grant to analysis's SAN.
+SYSTEM_READ_META = (("x-user-id", SYSTEM_IDENTITY), ("x-internal-caller", "analysis-system-read"))

@@ -26,6 +26,7 @@ const (
 	MarketDataService_GetLatestPrice_FullMethodName            = "/xstockstrat.marketdata.v1.MarketDataService/GetLatestPrice"
 	MarketDataService_BackfillBars_FullMethodName              = "/xstockstrat.marketdata.v1.MarketDataService/BackfillBars"
 	MarketDataService_GetDataCoverage_FullMethodName           = "/xstockstrat.marketdata.v1.MarketDataService/GetDataCoverage"
+	MarketDataService_GetLastClosedSession_FullMethodName      = "/xstockstrat.marketdata.v1.MarketDataService/GetLastClosedSession"
 	MarketDataService_DeleteBackfilledData_FullMethodName      = "/xstockstrat.marketdata.v1.MarketDataService/DeleteBackfilledData"
 	MarketDataService_ListAssets_FullMethodName                = "/xstockstrat.marketdata.v1.MarketDataService/ListAssets"
 	MarketDataService_GetFundamentals_FullMethodName           = "/xstockstrat.marketdata.v1.MarketDataService/GetFundamentals"
@@ -65,6 +66,8 @@ type MarketDataServiceClient interface {
 	BackfillBars(ctx context.Context, in *BackfillBarsRequest, opts ...grpc.CallOption) (*BackfillBarsResponse, error)
 	// Report stored OHLCV coverage (earliest/latest/count + gaps) for a symbol+timeframe
 	GetDataCoverage(ctx context.Context, in *GetDataCoverageRequest, opts ...grpc.CallOption) (*GetDataCoverageResponse, error)
+	// The last closed NYSE regular session at as_of (feature 368); early closes are not modelled.
+	GetLastClosedSession(ctx context.Context, in *GetLastClosedSessionRequest, opts ...grpc.CallOption) (*GetLastClosedSessionResponse, error)
 	// Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5)
 	DeleteBackfilledData(ctx context.Context, in *DeleteBackfilledDataRequest, opts ...grpc.CallOption) (*DeleteBackfilledDataResponse, error)
 	// Get available symbols
@@ -193,6 +196,16 @@ func (c *marketDataServiceClient) GetDataCoverage(ctx context.Context, in *GetDa
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetDataCoverageResponse)
 	err := c.cc.Invoke(ctx, MarketDataService_GetDataCoverage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *marketDataServiceClient) GetLastClosedSession(ctx context.Context, in *GetLastClosedSessionRequest, opts ...grpc.CallOption) (*GetLastClosedSessionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetLastClosedSessionResponse)
+	err := c.cc.Invoke(ctx, MarketDataService_GetLastClosedSession_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -380,6 +393,8 @@ type MarketDataServiceServer interface {
 	BackfillBars(context.Context, *BackfillBarsRequest) (*BackfillBarsResponse, error)
 	// Report stored OHLCV coverage (earliest/latest/count + gaps) for a symbol+timeframe
 	GetDataCoverage(context.Context, *GetDataCoverageRequest) (*GetDataCoverageResponse, error)
+	// The last closed NYSE regular session at as_of (feature 368); early closes are not modelled.
+	GetLastClosedSession(context.Context, *GetLastClosedSessionRequest) (*GetLastClosedSessionResponse, error)
 	// Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5)
 	DeleteBackfilledData(context.Context, *DeleteBackfilledDataRequest) (*DeleteBackfilledDataResponse, error)
 	// Get available symbols
@@ -445,6 +460,9 @@ func (UnimplementedMarketDataServiceServer) BackfillBars(context.Context, *Backf
 }
 func (UnimplementedMarketDataServiceServer) GetDataCoverage(context.Context, *GetDataCoverageRequest) (*GetDataCoverageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetDataCoverage not implemented")
+}
+func (UnimplementedMarketDataServiceServer) GetLastClosedSession(context.Context, *GetLastClosedSessionRequest) (*GetLastClosedSessionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetLastClosedSession not implemented")
 }
 func (UnimplementedMarketDataServiceServer) DeleteBackfilledData(context.Context, *DeleteBackfilledDataRequest) (*DeleteBackfilledDataResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteBackfilledData not implemented")
@@ -622,6 +640,24 @@ func _MarketDataService_GetDataCoverage_Handler(srv interface{}, ctx context.Con
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(MarketDataServiceServer).GetDataCoverage(ctx, req.(*GetDataCoverageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MarketDataService_GetLastClosedSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetLastClosedSessionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MarketDataServiceServer).GetLastClosedSession(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MarketDataService_GetLastClosedSession_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MarketDataServiceServer).GetLastClosedSession(ctx, req.(*GetLastClosedSessionRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -940,6 +976,10 @@ var MarketDataService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetDataCoverage",
 			Handler:    _MarketDataService_GetDataCoverage_Handler,
+		},
+		{
+			MethodName: "GetLastClosedSession",
+			Handler:    _MarketDataService_GetLastClosedSession_Handler,
 		},
 		{
 			MethodName: "DeleteBackfilledData",

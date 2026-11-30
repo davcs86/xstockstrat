@@ -1,6 +1,6 @@
 # Implementation Spec: symbol-data-stage
 
-**Status**: `pending`
+**Status**: `complete`
 **Created**: 2026-11-28
 **Feature**: `docs/roadmap/features/368-symbol-data-stage/feature.md`
 **Total Steps**: 40
@@ -399,7 +399,7 @@ Not decided by this spec. Each has a default that follows design.md as written.
 
 ### Step 1 — proto: `GetLastClosedSession`, `BackfillBarsRequest.return_bars`, `BackfillBarsResponse.bars`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `packages/proto`
 **Files**:
 - `packages/proto/marketdata/v1/marketdata.proto` — modify
@@ -449,7 +449,7 @@ Then Step 2's gate (the unit commits once).
 
 ### Step 2 — proto-gen: regenerate the marketdata stubs
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `packages/proto`
 **Files**:
 - `packages/proto/gen/go/marketdata/v1/marketdata.pb.go` — modify (generated)
@@ -498,7 +498,7 @@ cd services/xstockstrat-analysis && PYTHONPATH=../../packages/proto/gen/python u
 
 ### Step 3 — test: the calendar RPC table
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/last_closed_session_test.go` — create
@@ -556,7 +556,7 @@ GOWORK=off golangci-lint run --modules-download-mode=mod
 
 ### Step 4 — service: the calendar RPC and the exported close helper
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `packages/proto/marketsession/marketsession.go` — modify
@@ -607,7 +607,7 @@ for s in xstockstrat-portfolio xstockstrat-trading; do (cd ../$s && GOWORK=off g
 
 ### Step 5 — test: `return_bars`, the range cap and ledger suppression
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/backfill_outcome_test.go` — modify
@@ -663,7 +663,7 @@ grep -rn "type recordingLedger" --include="*_test.go" .   # C-13: one declaratio
 
 ### Step 6 — service: `BackfillBars` returns the written bars on request and is ledger-quiet for the stage
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/authz.go` — modify
@@ -718,7 +718,7 @@ GOWORK=off golangci-lint run --modules-download-mode=mod
 
 ### Step 7 — test: pin the vendor-default tests and cover the new default
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/marketdata_service_test.go` — modify
@@ -780,7 +780,7 @@ grep -n 'GetString("fundamentals.snapshot_source"' internal/service/marketdata_s
 
 ### Step 8 — service: EDGAR becomes the code default of the snapshot source
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/marketdata_service.go` — modify
@@ -813,7 +813,7 @@ grep -n 'GetString("fundamentals.snapshot_source"' internal/service/marketdata_s
 
 ### Step 9 — docs: the changed default in the docs, the catalog and the twelve durable scenarios
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/` and `services/xstockstrat-marketdata/` (documentation only)
 **Files**:
 - `services/xstockstrat-marketdata/CLAUDE.md` — modify (the `fundamentals.snapshot_source` row only)
@@ -870,7 +870,7 @@ node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring
 
 ### Step 10 — config: config `062` (two `analysis.pipeline.*` keys, the changed seeded default), the bounds, the stored set and the docs rows
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/migrations/062_analysis_data_stage_keys.up.sql` — create
@@ -995,7 +995,7 @@ node scripts/check-config-wiring.mjs --final && node scripts/check-config-wiring
 
 ### Step 11 — test: the settings accessors, the read classification and the unit gate
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_job_graph_settings.py` — modify
@@ -1061,7 +1061,7 @@ grep -n "analysis.pipeline.data_stage_delay_minutes" services/xstockstrat-config
 
 ### Step 12 — service: the two `JobGraphSettings` accessors
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/engine/job_graph.py` — modify
@@ -1102,7 +1102,7 @@ grep -n "analysis.pipeline.data_stage_delay_minutes" services/xstockstrat-config
 
 ### Step 13 — migration: analysis `032_symbol_data_stage` (eight tables)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/migrations/032_symbol_data_stage.up.sql` — create
@@ -1152,7 +1152,7 @@ cd scripts && uv run --extra dev --frozen pytest tests/test_migration_rerun.py -
 
 ### Step 14 — test: the shared drains and the unchanged legacy behaviour
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_universe_reads.py` — create
@@ -1208,7 +1208,7 @@ grep -n "from tests.conftest\|from tests.test_live_loop_telemetry\|metric_reader
 
 ### Step 15 — service: the system-read identity and the shared universe drains
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/identity.py` — modify
@@ -1275,7 +1275,7 @@ grep -rn "_SYSTEM_READ_META" app tests   # no output
 
 ### Step 16 — test: data-stage telemetry
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_telemetry.py` — create
@@ -1319,7 +1319,7 @@ grep -n "metric_reader\|otel_reset\|from tests" tests/test_data_stage_telemetry.
 
 ### Step 17 — service: data-stage telemetry
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/telemetry.py` — modify
@@ -1368,7 +1368,7 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest tests/test_telemet
 
 ### Step 18 — test: the universe snapshot, and the stage fixtures
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify
@@ -1467,7 +1467,7 @@ grep -n "from tests.conftest" tests/test_data_stage_universe.py
 
 ### Step 19 — service: the stage module, its key helpers and the universe job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — create
@@ -1564,7 +1564,7 @@ grep -n "metadata=\|owner_metadata\|SYSTEM_READ_META\|x-trace-id" app/jobs/data_
 
 ### Step 20 — test: pass-1 retention
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_universe.py` — modify
@@ -1614,7 +1614,7 @@ grep -n "from tests.conftest" tests/test_data_stage_universe.py   # C-13: double
 
 ### Step 21 — service: pass-1 retention in the universe job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify
@@ -1663,7 +1663,7 @@ grep -n "RETENTION_BATCH\|RETENTION_SELF_STOP_S" app/jobs/data_stage.py
 
 ### Step 22 — test: the shard job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_shard.py` — create
@@ -1720,7 +1720,7 @@ grep -n "from tests.conftest" tests/test_data_stage_shard.py   # C-13: doubles i
 
 ### Step 23 — service: the shard job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify
@@ -1765,7 +1765,7 @@ grep -n "def make_shard_handler" app/jobs/data_stage.py
 
 ### Step 24 — test: the data job's rules
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_rules.py` — create
@@ -1833,7 +1833,7 @@ grep -n "conftest\|def .*fixture" tests/test_data_stage_rules.py   # C-13: no fi
 
 ### Step 25 — service: the data job's rules (pure functions)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify
@@ -1899,7 +1899,7 @@ cd services/xstockstrat-analysis && uv run --extra dev pytest tests/test_job_han
 
 ### Step 26 — test: the bars fetch
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify
@@ -1974,7 +1974,7 @@ grep -n "from tests.conftest" tests/test_data_stage_fetch.py
 
 ### Step 27 — service: the bars fetch
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify
@@ -2040,7 +2040,7 @@ grep -n "GetBars\|BatchGetBars\|GetLatestQuote\|GetLatestPrice\|GetFundamentals(
 
 ### Step 28 — test: the fundamentals check
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_fetch.py` — modify
@@ -2106,7 +2106,7 @@ grep -n "from tests.conftest" tests/test_data_stage_fetch.py   # C-13: doubles i
 
 ### Step 29 — service: the fundamentals check
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify
@@ -2167,7 +2167,7 @@ grep -n "GetFundamentals(\|GetFundamentalsMulti" app/jobs/data_stage.py   # no o
 
 ### Step 30 — test: the data job's records
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_symbol.py` — create
@@ -2257,7 +2257,7 @@ grep -n "from tests.conftest" tests/test_data_stage_symbol.py   # C-13: doubles 
 
 ### Step 31 — service: the data job handler
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify
@@ -2324,7 +2324,7 @@ grep -n "FOR SHARE" app/jobs/data_stage.py   # the locked re-read of the run row
 
 ### Step 32 — test: replays, superseded jobs, the pass budget and fetch failures
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_symbol.py` — modify
@@ -2392,7 +2392,7 @@ grep -n "from tests.conftest" tests/test_data_stage_symbol.py   # C-13: doubles 
 
 ### Step 33 — service: the data job's early exits, pass budget and fetch-failure rule
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify
@@ -2455,7 +2455,7 @@ grep -n "GetBars\|BatchGetBars\|GetLatestQuote\|GetLatestPrice\|GetFundamentals(
 
 ### Step 34 — test: the finality classifier and job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_finality.py` — create
@@ -2519,7 +2519,7 @@ grep -n "from tests.conftest" tests/test_data_stage_finality.py   # C-13: double
 
 ### Step 35 — service: the finality classifier and the finality job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify
@@ -2582,7 +2582,7 @@ grep -n "notify\|EmitAlert" app/jobs/data_stage.py   # no output
 
 ### Step 36 — test: the ensure
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify
@@ -2676,7 +2676,7 @@ grep -n "class FakeDataStageRuns\|async def list_by_run" tests/conftest.py   # C
 
 ### Step 37 — service: `DataStageEnsure` and the worker's `ensures` hook
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/engine/data_stage_ensure.py` — create
@@ -2769,7 +2769,7 @@ grep -n "metadata=" app/engine/data_stage_ensure.py
 
 ### Step 38 — test: boot wiring, the end-to-end run and the unchanged responses
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_e2e.py` — create
@@ -2863,7 +2863,7 @@ grep -c "_assert_stage_marketdata_headers" tests/test_owner_header_guard.py   # 
 
 ### Step 39 — service: registry and startup wiring
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/__init__.py` — modify
@@ -2918,7 +2918,7 @@ grep -n "DataStageEnsure\|ensures=" app/main.py
 
 ### Step 40 — docs: the data-stage page, the requeue note, the service docs and the program plan
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/`, `services/xstockstrat-analysis/` and `services/xstockstrat-marketdata/` (documentation only)
 **Files**:
 - `services/xstockstrat-analysis/docs/data-stage.md` — create
@@ -3011,3 +3011,33 @@ grep -c "backfill child" docs/roadmap/program-job-graph-analysis-pipeline.md   #
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### Record: Step 7 — tests pinned to `vendor` outside `enabledCfg` (instruction 3)
+**Spec said**: "Record in the Deviation Log the list of test functions pinned outside `enabledCfg`, so the Step 9 scenario edits can be checked against it."
+**Actual**: pinned (all in `internal/service/marketdata_service_test.go`): `TestFundamentals_ProviderFollowsLiveConfig_AC7` (snapshot `StringVal` `vendor`), `TestGetFundamentals_DisabledFailedPrecondition`, `TestGetFundamentals_LiveToggle_NoRestart`, `TestGetFundamentals_Finnhub_DisabledFailedPrecondition` (each a literal `&fakeCfg{…}` gaining the `strings` pin). `enabledCfg` pins both branches; `vendorAxisCfg` reduces to `enabledCfg(finnhub.SourceName)`. No failure outside the file; no `edgar`-pinning test changed.
+**Reason**: required record, not a divergence from the plan.
+
+### Deviation: Step 9 — the changed default in the docs
+**Spec said**: "`config-governance.md:619`: `(string, `edgar`)`, with one clause: default changed from `vendor` by feature 368; stored values unchanged."
+**Actual**: as specified, and in the same bullet the stale "Unrecognized ⇒ WARN + fail-safe to `vendor`" (`:621-622`) now reads `edgar`.
+**Reason**: the bullet would otherwise contradict Step 8's code (the unknown-value fallback is `edgar`). Same bullet, same fact; no other line touched.
+
+### Step 10 — stored-set regeneration route
+**Spec said**: regenerate `scripts/config-wiring-stored.json` by one of three routes, named at the Phase-2 confirmation (Step 10 item 8).
+**Actual**: the operator chose the throwaway local PostgreSQL 16 route (2026-11-30). The cluster ran from `/usr/lib/postgresql/16/bin` under `/tmp` as the `postgres` user, on TCP `127.0.0.1:55432` rather than a Unix socket, because `migrate` ignores a socket `host=` query parameter. It was stopped and removed right after generation. `scripts/config-heal-dryrun.py --fresh` was also run on it (the CI job's second check); `scripts/config-heal/dryrun-fresh.tsv` came out unchanged.
+**Disposition**: operator-chosen route; artifact generation only. Migrations 062 up/down were verified offline (static seed test + inspection), never by a live apply.
+
+### Deviation: Step 13 — index count
+**Spec said**: "The eight `CREATE TABLE IF NOT EXISTS` statements and four `CREATE INDEX IF NOT EXISTS` statements of design.md § 11, unchanged".
+**Actual**: three `CREATE INDEX IF NOT EXISTS` statements — the three the same item names (`idx_data_stage_universe_session_symbol`, `idx_symbol_coverage_session`, `idx_symbol_bar_session`), which are all design.md § 11 contains.
+**Reason**: design.md § 11 is the authority and holds three; "four" is a count slip in the spec text. The DDL is § 11 verbatim.
+
+### Deviation: Step 38 — the healthy run's shard count
+**Spec said**: "the healthy run: 2,000 symbols over 5 shards, one pass".
+**Actual**: 2,000 symbols over 4 shards (the test asserts 4 shard jobs, 2,000 data jobs and 2,000 `covered` rows).
+**Reason**: the operator-signed shard size is 500 (D-29, design § 12), so 2,000 symbols make exactly 4 slices; design § 22 says "2,000 symbols" and names no shard count. "5" is a count slip in the spec text, like Step 13's index count.
+
+### Deviation: Step 38 — `@AC-19` doubles
+**Spec said**: "record `ListOpportunities` for `u1` … and `GetWatchlistReadiness` for `u1` (state `READY` for `AAPL`); run one full stage pass against the same marketdata, portfolio and ingest doubles".
+**Actual**: the two RPCs run on the repo's existing in-memory servicer harnesses (`_materialized_svc` from `tests/test_analysis_servicer.py`, `_wl_svc` from `tests/test_watchlist_readiness.py`); the stage pass between the two reads runs on its own scripted stage doubles against the same database. The readiness state asserted is `READINESS_STATE_RESOLVED` (the enum has no `READY`).
+**Reason**: those harnesses' marketdata, portfolio and ingest doubles are `MagicMock`/`SimpleNamespace` objects that do not answer the stage RPCs with protobuf messages, so the stage cannot run on them. The guarantee is kept by the before/after equality and by the SQL-literal scan of both stage modules (only the eight stage tables and `analysis.strategies`).

@@ -7058,7 +7058,7 @@ async def _fetch_historical_fundamentals_paged(stub, symbol, metadata) -> list[F
     )
 
 
-async def _drain_positions_paged(stub, user_id, metadata) -> list:
+async def _drain_positions_paged(stub, user_id, metadata, timeout=None) -> list:
     """Drain every ``ListPositions`` page for ``user_id``; raises ``_PositionsPageError`` on a
     page error, a repeated page token or the page cap, never returning partial rows."""
     rows: list = []
@@ -7071,6 +7071,7 @@ async def _drain_positions_paged(stub, user_id, metadata) -> list:
                     page=common_pb2.PageRequest(page_size=_BAR_PAGE_SIZE, page_token=token),
                 ),
                 metadata=metadata,
+                **({} if timeout is None else {"timeout": timeout}),
             )
             page = list(resp.positions)
             nxt = resp.page.next_page_token

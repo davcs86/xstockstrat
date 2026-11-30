@@ -433,6 +433,10 @@ KEY_SERVICE = "service"
 KEY_LANE = "lane"
 KEY_STEP = "step"
 KEY_PHASE = "phase"
+KEY_VERDICT = "verdict"
+KEY_STATE = "state"
+KEY_REASON = "reason"
+KEY_RESULT = "result"
 
 _LIVE_LOOP_PAIRS = Counter(
     "analysis.live_loop.pairs", description="Live (strategy, symbol) evaluations by outcome"
@@ -470,6 +474,30 @@ _PIPELINE_DB_DURATION = Histogram(
     unit="s",
     description="Pipeline job-graph database steps: wait for a connection, and total",
     buckets=[0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30],
+)
+_DATA_STAGE_SYMBOLS = Counter(
+    "analysis.data_stage.symbols", description="Data-stage coverage rows by bar verdict"
+)
+_DATA_STAGE_FUNDAMENTALS = Counter(
+    "analysis.data_stage.fundamentals", description="Data-stage coverage rows by fundamentals state"
+)
+_DATA_STAGE_BACKFILLS = Counter(
+    "analysis.data_stage.backfills", description="Data-stage bar backfills by kind and outcome"
+)
+_DATA_STAGE_FILINGS = Counter(
+    "analysis.data_stage.filings", description="Data-stage filings refreshes by outcome"
+)
+_DATA_STAGE_SNAPSHOT_USERS = Counter(
+    "analysis.data_stage.snapshot_users", description="Data-stage universe snapshots per user"
+)
+_DATA_STAGE_HOLES_CONFIRMED = Counter(
+    "analysis.data_stage.holes_confirmed", description="Data-stage confirmed bar holes by kind"
+)
+_DATA_STAGE_FETCH_DEFERRED = Counter(
+    "analysis.data_stage.fetch_deferred", description="Data-stage fetches deferred to a retry pass"
+)
+_DATA_STAGE_FINALITY = Counter(
+    "analysis.data_stage.finality", description="Data-stage vendor-finality checks by result"
 )
 
 # A ready-stats snapshot older than this reports nothing (stats run every 15 s).
@@ -572,6 +600,46 @@ def record_pipeline_lease_event(outcome: str) -> None:
     """outcome: lost_heartbeat | lost_self_fence | report_rejected | report_abandoned |
     handler_abandoned."""
     _PIPELINE_LEASE_EVENTS.add(1, {KEY_OUTCOME: outcome})
+
+
+def record_data_stage_symbol(verdict: str) -> None:
+    """verdict: covered | no_vendor_data | fetch_failed."""
+    _DATA_STAGE_SYMBOLS.add(1, {KEY_VERDICT: verdict})
+
+
+def record_data_stage_fundamentals(state: str) -> None:
+    """state: fresh | stale | unavailable."""
+    _DATA_STAGE_FUNDAMENTALS.add(1, {KEY_STATE: state})
+
+
+def record_data_stage_backfill(kind: str, outcome: str) -> None:
+    """kind: history | final; outcome: written | empty | skipped | failed."""
+    _DATA_STAGE_BACKFILLS.add(1, {KEY_KIND: kind, KEY_OUTCOME: outcome})
+
+
+def record_data_stage_filings(outcome: str) -> None:
+    """outcome: written | empty | skipped | failed | disabled | error."""
+    _DATA_STAGE_FILINGS.add(1, {KEY_OUTCOME: outcome})
+
+
+def record_data_stage_snapshot_user(outcome: str) -> None:
+    """outcome: ok | failed."""
+    _DATA_STAGE_SNAPSHOT_USERS.add(1, {KEY_OUTCOME: outcome})
+
+
+def record_data_stage_hole(kind: str) -> None:
+    """kind: short | long."""
+    _DATA_STAGE_HOLES_CONFIRMED.add(1, {KEY_KIND: kind})
+
+
+def record_data_stage_fetch_deferred(reason: str) -> None:
+    """reason: rpc | symbol | budget."""
+    _DATA_STAGE_FETCH_DEFERRED.add(1, {KEY_REASON: reason})
+
+
+def record_data_stage_finality(result: str) -> None:
+    """result: match | drift | adjusted | unavailable."""
+    _DATA_STAGE_FINALITY.add(1, {KEY_RESULT: result})
 
 
 def record_pipeline_db_duration(
