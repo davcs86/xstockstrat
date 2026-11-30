@@ -88,19 +88,19 @@ decision, not an omission.
 - Legacy rows. Confirmed via `services/xstockstrat-marketdata/migrations/003_canonicalize_ohlcv_timeframe.up.sql`:
   - The header comment says `timeframe=''` and `timeframe='1m'` rows are "counted below, never rewritten".
 - FR-2 target. Confirmed via `grep -n 'Timeframe vocabulary' services/xstockstrat-marketdata/CLAUDE.md`:
-  - It is line 17, one paragraph of 1407 bytes.
+  - It is line 17, one paragraph of 1406 bytes (excluding the newline).
   - The paragraph ends with `` — they are just no longer requestable/fetchable. ``
   - It has 0 hits for `superseded`, `001_marketdata_hypertables` and, case-insensitively, `removed|not stored`.
 - FR-3 row. Confirmed via `grep -n '^## \|^Last refreshed' services/xstockstrat-marketdata/docs/context-constitution-findings.md`:
-  - The headings are `:8` `## Documentation that lies (docs claim behavior the code lacks)`, `:20` `## Latent bugs (looks broken, not merely non-obvious)`, `:47` `## Resolved` and `:60` `## Filed as defect reports (2026-10-19)`.
+  - The headings are `:8` `## Documentation that lies (docs claim behavior the code lacks)`, `:20` `## Latent bugs (looks broken, not merely non-obvious)`, `:48` `## Resolved` and `:61` `## Filed as defect reports (2026-10-19)` (after merging `origin/main-dev@7233c52`).
   - The row to delete is `:12`, which begins `| Migration 001 column comment `timeframe TEXT -- '1m','5m','1h','1d'` |`. Its suggested action is `Fix the comment`.
   - `:6` is `Last refreshed 2026-11-15 (`main-dev` @ `d5de836`).`
-- § Resolved convention (findings `:49-57`):
-  - The bullet form is `- **RESOLVED <YYYY-MM-DD> — <what the doc said>**: <current state> (<evidence>)`. An example is `:52`, `- **RESOLVED 2026-11-10 — `handler.go` doc comment claimed …**`.
-  - The last bullet is `:57` (feature 323).
-  - `:49` is the 2026-08-27 re-check note, which says the migration-001 sibling row "remain[s] valid".
+- § Resolved convention (findings `:50-58`):
+  - The bullet form is `- **RESOLVED <YYYY-MM-DD> — <what the doc said>**: <current state> (<evidence>)`. An example is `:53`, `- **RESOLVED 2026-11-10 — `handler.go` doc comment claimed …**`.
+  - The last bullet is `:58` (feature 323).
+  - `:50` is the 2026-08-27 re-check note, which says the migration-001 sibling row "remain[s] valid".
 - Report row and sidecar, both left untouched (D-9):
-  - Findings `:68` is the `[`2026-10-19-marketdata-claude-md-drift-defect`]` row.
+  - Findings `:69` is the `[`2026-10-19-marketdata-claude-md-drift-defect`]` row.
   - `docs/reports/2026-10-19-marketdata-claude-md-drift-defect.status` reads `triaged` / `ref: feature:376-fix-marketdata-doc-drift`.
 - FR-4 guard, met at HEAD. In `services/xstockstrat-marketdata/internal/handler/marketdata_handler.go:20-21`:
   - The comment is `// MarketDataHandler keeps the Connect handler signatures but is served only over native gRPC,` / `// through the GRPCHandler adapter (the HTTP Connect server was removed).`
@@ -166,7 +166,7 @@ and get all PASS.
 6. **Do NOT touch** any of the following:
    - The `Last refreshed` line `:6` (R-5).
    - The refresh-history sentence `:4`.
-   - The 2026-08-27 § Resolved note `:49`.
+   - The 2026-08-27 § Resolved note `:50`.
    - The `## Filed as defect reports` table, including the report row (D-9, R-6).
    - `docs/reports/2026-10-19-marketdata-claude-md-drift-defect.status` (D-9).
    - Anything under `services/xstockstrat-marketdata/migrations/` (F-01, R-1, R-2).
