@@ -429,3 +429,9 @@ _(Time from the system clock; the earlier entries of this date carry later label
 - Paused on a pre-existing 368 flake; operator chose a separate bug fix — feature 373 (#1650, merged `a2d478d4`); merged into this branch at `04a4cac6` (Deviation Log DEV-2).
 - Files modified: `services/xstockstrat-config/migrations/063_analysis_evaluation_keys.up.sql`, `…/063_analysis_evaluation_keys.down.sql`, `services/xstockstrat-config/src/__tests__/analysisEvaluationKeysSeedMigration.test.ts`, `scripts/config-wiring-stored.json`, `services/xstockstrat-analysis/CLAUDE.md`, `docs/patterns/config-governance.md`, `services/xstockstrat-analysis/app/engine/job_graph.py`, `services/xstockstrat-analysis/app/handlers/servicer.py`, `services/xstockstrat-analysis/tests/test_job_graph_settings.py`, `services/xstockstrat-analysis/tests/test_config_read_classification.py`, `services/xstockstrat-analysis/tests/test_projection_read_source.py`
 - Deviations: DEV-1 (CLAUDE.md row names `evaluation.md` without a path until Step 39), DEV-2 (paused on the 368 flake)
+
+### Step 8 — migration: analysis `033_strategy_eval_projection` (five tables) [done]
+- `033` (highest on `origin/main-dev` is `032`). The up is design.md § 9's DDL verbatim under a two-line header: five `CREATE TABLE IF NOT EXISTS` and three `CREATE INDEX IF NOT EXISTS`; the down drops the five tables. `scripts/migration-rerun.py:1114` analysis tip `32` → `33`.
+- Verified offline (no database): `pipeline_job` 0, `CREATE TABLE` 5, `REFERENCES` 0, `CREATE INDEX` 3; up/down table-set parity ok; `check-migration-order` ok (1 new migration); `test_migration_rerun.py` 41 passed; the analysis `real_pg` harness tests (throwaway `local_pg`) 200 passed. TDD: N/A (migration).
+- Files modified: `services/xstockstrat-analysis/migrations/033_strategy_eval_projection.up.sql`, `services/xstockstrat-analysis/migrations/033_strategy_eval_projection.down.sql`, `scripts/migration-rerun.py`
+- Deviations: none

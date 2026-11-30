@@ -755,7 +755,7 @@ grep -c '"file": "063_analysis_evaluation_keys.up.sql"' scripts/config-wiring-st
 
 ### Step 8 — migration: analysis `033_strategy_eval_projection` (five tables)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/migrations/033_strategy_eval_projection.up.sql` — create
