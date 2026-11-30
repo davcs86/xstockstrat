@@ -381,3 +381,31 @@ _(Time from the system clock; the earlier entries of this date carry later label
   - feature 368's code is not on `main-dev`; its symbols are re-grounded at execute — [ ] unaddressed
   - the sandbox start-up figures for both hosts are recorded before the integration PR merges
     (launch gate, O-1) — [ ] unaddressed
+
+## Session 2026-11-30 — sdd-execute (sequential)
+
+- Tree: `feature/strategy-eval-projection`@`97de2f07` (= `origin/main-dev`, includes feature 368 merged as #1649).
+- Re-spec gate (directive: conditional): **none needed.** Every **Files** path and cited symbol resolves; the
+  "**Not found** on this tree" evidence lines for 368 symbols are stale (all exist with the cited signatures:
+  `DataStageEnsure`, `DataStageRuns`, `build_registry`, `GLOBAL_SUBJECT`, `SYSTEM_READ_META`, `data_stage_pg`,
+  `StageJob`, migration `032` columns) and the rest is line drift (`job_graph.py` `maintenance_tick` `:724`,
+  `app/jobs/__init__.py` `build_registry` `:17`, `main.py` `:244-264`). Migrations: analysis `033`, config `063`
+  are next. 368's shipped divergences (4 shards, `RESOLVED`, three indexes, `failed_source='budget'`, outcome
+  mapping) are not read by 369.
+- Tooling setup (steps 1–39): go1.27 ✓ · golangci-lint ✓ v2.14.0 · uv ✓ · node 24/pnpm 9.15.9 ✓ · buf ✓ (docker
+  codegen image) · migrate ✓ 4.17.1 · PG16 binaries ✓
+- **OPERATOR DECISIONS (this session):** branches `feature/*` (integration PR into `main-dev`); sequential
+  checkpoints = blockers + feature end only; stored-set route = throwaway local PG16 (artifact generation only;
+  migrations still verified offline); O-1 sandbox measurements are collected by the orchestrator via the Grafana
+  MCP before the integration PR.
+
+### Step 1 — proto: `GetBarsRequest.stored_only` and `GetSectorAsOfRequest.stored_only` [done] (unit 1+2)
+- After 368 merged, 6 and 3 were still the next free numbers. Added `bool stored_only = 6` and `bool stored_only = 3` with the comments of the step.
+- `buf lint` + `buf breaking --against "../../.git#branch=origin/main-dev,subdir=packages/proto"` inside the `xstockstrat-codegen` image → exit 0. TDD: N/A (proto).
+- Files modified: `packages/proto/marketdata/v1/marketdata.proto`
+- Deviations: none
+
+### Step 2 — proto-gen: regenerate the marketdata stubs [done] (unit 1+2)
+- Baseline regen reproduced the committed stubs (clean diff) before the edit; after it, `buf-gen.sh` (docker image) changed exactly the eight listed files; the service stubs stayed byte-identical. marketdata/trading/portfolio `go build` + `go vet` ok; analysis descriptor check ok. TDD: N/A (proto-gen).
+- Files modified: the eight `packages/proto/gen/**/marketdata/v1/*` stubs listed in the step
+- Deviations: none

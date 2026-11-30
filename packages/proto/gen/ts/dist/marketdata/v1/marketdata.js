@@ -875,6 +875,7 @@ function createBaseGetBarsRequest() {
         range: undefined,
         page: undefined,
         timeframeEnum: common_1.Timeframe.TIMEFRAME_UNSPECIFIED,
+        storedOnly: false,
     };
 }
 exports.GetBarsRequest = {
@@ -893,6 +894,9 @@ exports.GetBarsRequest = {
         }
         if (message.timeframeEnum !== common_1.Timeframe.TIMEFRAME_UNSPECIFIED) {
             writer.uint32(40).int32((0, common_1.timeframeToNumber)(message.timeframeEnum));
+        }
+        if (message.storedOnly !== false) {
+            writer.uint32(48).bool(message.storedOnly);
         }
         return writer;
     },
@@ -938,6 +942,13 @@ exports.GetBarsRequest = {
                     message.timeframeEnum = (0, common_1.timeframeFromJSON)(reader.int32());
                     continue;
                 }
+                case 6: {
+                    if (tag !== 48) {
+                        break;
+                    }
+                    message.storedOnly = reader.bool();
+                    continue;
+                }
             }
             if ((tag & 7) === 4 || tag === 0) {
                 break;
@@ -957,6 +968,11 @@ exports.GetBarsRequest = {
                 : isSet(object.timeframe_enum)
                     ? (0, common_1.timeframeFromJSON)(object.timeframe_enum)
                     : common_1.Timeframe.TIMEFRAME_UNSPECIFIED,
+            storedOnly: isSet(object.storedOnly)
+                ? globalThis.Boolean(object.storedOnly)
+                : isSet(object.stored_only)
+                    ? globalThis.Boolean(object.stored_only)
+                    : false,
         };
     },
     toJSON(message) {
@@ -976,6 +992,9 @@ exports.GetBarsRequest = {
         if (message.timeframeEnum !== common_1.Timeframe.TIMEFRAME_UNSPECIFIED) {
             obj.timeframeEnum = (0, common_1.timeframeToJSON)(message.timeframeEnum);
         }
+        if (message.storedOnly !== false) {
+            obj.storedOnly = message.storedOnly;
+        }
         return obj;
     },
     create(base) {
@@ -992,6 +1011,7 @@ exports.GetBarsRequest = {
             ? common_1.PageRequest.fromPartial(object.page)
             : undefined;
         message.timeframeEnum = object.timeframeEnum ?? common_1.Timeframe.TIMEFRAME_UNSPECIFIED;
+        message.storedOnly = object.storedOnly ?? false;
         return message;
     },
 };
@@ -4422,7 +4442,7 @@ exports.GetCurrentSectorResponse = {
     },
 };
 function createBaseGetSectorAsOfRequest() {
-    return { symbol: "", asOf: undefined };
+    return { symbol: "", asOf: undefined, storedOnly: false };
 }
 exports.GetSectorAsOfRequest = {
     encode(message, writer = new wire_1.BinaryWriter()) {
@@ -4431,6 +4451,9 @@ exports.GetSectorAsOfRequest = {
         }
         if (message.asOf !== undefined) {
             timestamp_1.Timestamp.encode(toTimestamp(message.asOf), writer.uint32(18).fork()).join();
+        }
+        if (message.storedOnly !== false) {
+            writer.uint32(24).bool(message.storedOnly);
         }
         return writer;
     },
@@ -4455,6 +4478,13 @@ exports.GetSectorAsOfRequest = {
                     message.asOf = fromTimestamp(timestamp_1.Timestamp.decode(reader, reader.uint32()));
                     continue;
                 }
+                case 3: {
+                    if (tag !== 24) {
+                        break;
+                    }
+                    message.storedOnly = reader.bool();
+                    continue;
+                }
             }
             if ((tag & 7) === 4 || tag === 0) {
                 break;
@@ -4471,6 +4501,11 @@ exports.GetSectorAsOfRequest = {
                 : isSet(object.as_of)
                     ? fromJsonTimestamp(object.as_of)
                     : undefined,
+            storedOnly: isSet(object.storedOnly)
+                ? globalThis.Boolean(object.storedOnly)
+                : isSet(object.stored_only)
+                    ? globalThis.Boolean(object.stored_only)
+                    : false,
         };
     },
     toJSON(message) {
@@ -4481,6 +4516,9 @@ exports.GetSectorAsOfRequest = {
         if (message.asOf !== undefined) {
             obj.asOf = message.asOf.toISOString();
         }
+        if (message.storedOnly !== false) {
+            obj.storedOnly = message.storedOnly;
+        }
         return obj;
     },
     create(base) {
@@ -4490,6 +4528,7 @@ exports.GetSectorAsOfRequest = {
         const message = createBaseGetSectorAsOfRequest();
         message.symbol = object.symbol ?? "";
         message.asOf = object.asOf ?? undefined;
+        message.storedOnly = object.storedOnly ?? false;
         return message;
     },
 };

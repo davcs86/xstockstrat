@@ -2,7 +2,7 @@
 
 **Development Branch**: `feature/strategy-eval-projection`
 **Created**: 2026-11-28
-**Last Updated**: 2026-11-29
+**Last Updated**: 2026-11-30
 
 ---
 
@@ -14,6 +14,7 @@
 | 2026-11-28 | `draft` → `spec-ready` | /sdd-review | Product spec approved (round 1 failed on criteria 6 and 8/9; round 2 passed with advisory warnings, fixed in the spec). Overlap clean |
 | 2026-11-29 | `spec-ready` → `design-approved` | /sdd-design | Design debated (4 rounds, full; round cap lifted by the operator) and approved; recon.md + debate.md + design.md written. Product spec and scenarios amended during the debate with operator sign-off (FR-13 and `@AC-31` to `@AC-71` added; marketdata added to the affected services; two additive proto fields). Feature 368 amended for benchmark symbols (368 D-68) |
 | 2026-11-29 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 39 steps (test-first atomic units). Feature 368's code is not on the tree yet: its symbols are cited from its implementation spec and re-grounded at `/sdd-execute` |
+| 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute (sequential) | First step done (Steps 1+2); feature 368 merged to `main-dev` (#1649) before the branch was cut |
 
 ---
 
