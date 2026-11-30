@@ -593,7 +593,7 @@ Then read both files. The down has no inverse statement by design, which is the 
 
 ### Step 5 — test: CI replay assertion `scripts/migration-assertions/trading-013.sql`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading` (`scripts/migration-assertions/`)
 **Files**:
 - `scripts/migration-assertions/trading-013.sql` — create (confirmed absent: `ls scripts/migration-assertions/` lists no `trading-*`)
@@ -766,3 +766,8 @@ _Populated by /sdd-execute as implementation proceeds._
 - **Spec said**: the last Verification line runs `python3 scripts/check-migration-order.py origin/main-dev` before the step commit.
 - **Actual**: the gate diffs `origin/main-dev...HEAD`, so before the commit it saw neither new file. The specced run (`.sdd-logs/v-1.log`, exit=0) printed `order-gate: ok — 0 new migration(s)`, which proves nothing about 013. The same script was then run unchanged in a throwaway detached worktree, at an unreferenced `git commit-tree` object holding the staged files (`aa5299304`, no ref moved, worktree removed). It printed `A services/xstockstrat-trading/migrations/013_deactivate_ownerless_broker_accounts.up.sql` and `order-gate: ok — 1 new migration(s), each above the base maximum` (`v-2.log`, exit=0). No database was started.
 - **Disposition**: CI-equivalent fallback. The same script and base ref were used, and CI's PR run repeats the check on the real commit.
+
+### Step 5 — Silent `test` lines checked per line; no local SQL run (2026-11-30)
+- **Spec said**: the six Verification lines are structural checks, and the live proof is CI `migration-rerun`.
+- **Actual**: the block's exit status is that of its last line (`v-2.log`, exit=0), and its three `test` lines print nothing whether they pass or fail. A separate per-line run (`v-3.log`) confirmed them: `up-rc=0`, `down-rc=0`, `balance-rc=0` (2 `BEGIN;` / 2 `ROLLBACK;`), and no `${`. The SQL was neither parsed nor executed locally, because no database is started, so a syntax error would show up first in CI.
+- **Disposition**: supplementary offline check. AC-1 and AC-4 stay unverified until CI `migration-rerun` passes on the integration PR.

@@ -164,3 +164,15 @@ Post-deploy check (if the DO staging capture still shows `6c9252af-…`): after 
 - Verification (`.sdd-logs/v-1.log`, exit=0): both files listed, `013_` count `2`, `4:SET is_active = FALSE, updated_at = NOW()`, `5:WHERE user_id = '' AND is_active;`, `user_id =` count `1`, down non-comment lines `0`, no `${`. The order gate saw `0 new migration(s)` because it diffs committed HEAD. Re-run on an unreferenced probe commit (`v-2.log`, exit=0): `order-gate: ok — 1 new migration(s), each above the base maximum`. Both files were read: the down has no inverse by design (design D-5).
 - Files modified: `services/xstockstrat-trading/migrations/013_deactivate_ownerless_broker_accounts.up.sql`, `services/xstockstrat-trading/migrations/013_deactivate_ownerless_broker_accounts.down.sql`
 - Deviations: the order gate was run on a probe commit (CI-equivalent fallback). See Deviation Log.
+
+### Step 5 — test: CI replay assertion `scripts/migration-assertions/trading-013.sql` [done]
+- Created `trading-013.sql` with three parts:
+  - A post-state block: no active `user_id = ''` row remains.
+  - An AC-1 `BEGIN … ROLLBACK`: 3 fixtures, a whole-row `to_jsonb` snapshot diff, a replay of the up, and the no-op down.
+  - An AC-4 `BEGIN … ROLLBACK`: 2 non-matching fixtures, with the up applied twice.
+- Every `RAISE` starts `trading 013: AC-1` or `AC-4`. The glob in `migration-rerun.py` (`:576`) picks the file up with no script edit. Tooling: none (offline structural checks, no DB started). Config-key wiring gate: N/A (no key touched).
+- TDD, red (structural only): before authoring, `.sdd-logs/v-1.log` printed `ls: cannot access 'scripts/migration-assertions/trading-013.sql'`. Its exit=0 comes from the trailing grep.
+- TDD, green (`v-2.log`, exit=0): `scripts/migration-assertions/trading-013.sql`, AC-message count `7`, and the glob line at `:576`. A per-line check of the silent `test` lines (`v-3.log`) printed `up-rc=0`, `down-rc=0` and `balance-rc=0`.
+- AC-1 and AC-4 are not proven locally. The Open Thread for the CI `migration-rerun` run link at integration stays open. No coverage threshold applies.
+- Files modified: `scripts/migration-assertions/trading-013.sql`
+- Deviations: a supplementary per-line check of the silent `test` lines. See Deviation Log.
