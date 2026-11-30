@@ -718,3 +718,10 @@ Carried from design.md § Open Risks; each needs an owner at `/sdd-spec` or late
   passed, coverage 92.28%; ruff clean.
 - The earlier red `Secret scan` was a superseded run on `2983c38`: gitleaks listed PR commits up to
   `43bb05e`, absent from that checkout; TruffleHog found 0 secrets.
+
+## Session 2026-11-30 (CI: feature status automation)
+
+- Promotion PR #1648 merged to main
+- Feature promoted and committed: f2ec333aa1bb6888af655faf03c1dee359627234
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-11-30

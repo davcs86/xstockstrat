@@ -180,3 +180,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 **Progress**: 3 done / 3 total
 **Stopped at**: all complete — integration PR https://github.com/davcs86/xstockstrat/pull/1646 (feature/fix-set-auth-mode-untyped-param → main-dev), CI watch on
 **Next**: merge #1646 when CI and reviewers pass; fix rides the next /promote
+
+## Session 2026-11-30 (CI: feature status automation)
+
+- Promotion PR #1648 merged to main
+- Feature promoted and committed: f2ec333aa1bb6888af655faf03c1dee359627234
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-11-30
