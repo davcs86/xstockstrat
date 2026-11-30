@@ -147,10 +147,10 @@ migration here (R-3).
 
 **Codebase Evidence**:
 - `grep -n "sparkline" packages/proto/analysis/v1/analysis.proto` → `:626` `repeated SparklinePoint sparkline = 17;`; the block comment at `:616-621` says "13/14/17 are READ-TIME live-market fields".
-- `packages/proto/marketdata/v1/marketdata.proto:331-338` `message BatchGetBarsRequest` — fields 1–6 used (`allow_partial = 6`), `:333` `string timeframe = 2;`. Field **7** is free (also free on `origin/main-dev`).
-- Wording precedent `marketdata.proto:89-92`: `// DEPRECATED: use timeframe_enum. Removed in a future release once all callers migrate.` / `string timeframe = 10 [deprecated = true];` / `xstockstrat.common.v1.Timeframe timeframe_enum = 12;`.
-- `packages/proto/indicators/v1/indicators.proto:54-61` `message ComputeIndicatorRequest` — fields 1–6 used, `:60` `string timeframe = 6;`. Field **7** is free (also free on `origin/main-dev`).
-- `packages/proto/trading/v1/trading.proto:334-340` — `:336` `string user_id = 2;              // caller identity (ownership + reconciliation payload)`. Wording precedent `:144` `string user_id = 2 [deprecated = true]; // DEPRECATED: caller identity resolved from the x-user-id header; body value ignored.`
+- `packages/proto/marketdata/v1/marketdata.proto:357-364` `message BatchGetBarsRequest` — fields 1–6 used (`allow_partial = 6`), `string timeframe = 2;`. Field **7** is free (also free on `origin/main-dev` @ `3a6695f0`).
+- Wording precedent `marketdata.proto:97-100`: `// DEPRECATED: use timeframe_enum. Removed in a future release once all callers migrate.` / `string timeframe = 10 [deprecated = true];` / `xstockstrat.common.v1.Timeframe timeframe_enum = 12;`.
+- `packages/proto/indicators/v1/indicators.proto` `message ComputeIndicatorRequest` — fields 1–6 used, `string timeframe = 6;`. Field **7** is free (re-checked on the merged tree; feature 310 is merged into `main-dev` as `901c62970`).
+- `packages/proto/trading/v1/trading.proto:334-336` — `string user_id = 2;              // caller identity (ownership + reconciliation payload)`, not yet deprecated (feature 312 is merged into `main-dev` as `d5bfdefce`). Wording precedent `:144` `string user_id = 2 [deprecated = true]; // DEPRECATED: caller identity resolved from the x-user-id header; body value ignored.`
 - `packages/proto/common/v1/common.proto:21` `message Error`, `:28` `message Decimal`; `enum Timeframe` at `:85-92`. No message-level `option deprecated = true;` exists anywhere in `packages/proto` today (`grep -rn "deprecated = true;" --include=*.proto packages/proto` → no match), so this is the first use.
 - `packages/proto/buf.yaml` sets no `breaking:` block (buf defaults apply) and lints with `STANDARD`.
 
@@ -161,19 +161,21 @@ migration here (R-3).
 **Covers**: —
 
 **Instructions**:
-1. Collision re-check first (design Open Risk). Run
-   `git fetch origin && git show origin/feature/fix-sandbox-result-contract:packages/proto/indicators/v1/indicators.proto | grep -n "message ComputeIndicatorRequest" -A10`
-   and `git show origin/main-dev:packages/proto/marketdata/v1/marketdata.proto | grep -n "message BatchGetBarsRequest" -A9`.
-   If either shows a field numbered 7 in the message, stop and escalate (P-03); do not pick another number.
+1. Collision re-check first (design Open Risk). Features 310 and 312 are merged into `main-dev`, so
+   their branches no longer exist; check the merged tree instead. Run
+   `git fetch origin && git show origin/main-dev:packages/proto/indicators/v1/indicators.proto | grep -n "message ComputeIndicatorRequest" -A10`
+   and `git show origin/main-dev:packages/proto/marketdata/v1/marketdata.proto | grep -n "message BatchGetBarsRequest" -A9`,
+   and the same two `grep`s on the working tree.
+   If any shows a field numbered 7 in the message, stop and escalate (P-03); do not pick another number.
 2. `analysis.proto`: change `:626` to `repeated SparklinePoint sparkline = 17 [deprecated = true];` with
    a one-line comment `// DEPRECATED: never populated — the sparkline is fetched client-side.` In the
    block comment above, change "13/14/17 are READ-TIME" to "13/14 are READ-TIME". Keep the field
    number; add no `reserved`.
-3. `marketdata.proto`, `BatchGetBarsRequest`: change `:333` to
+3. `marketdata.proto`, `BatchGetBarsRequest`: change its `string timeframe = 2;` line to
    `string timeframe = 2 [deprecated = true];` under the comment
    `// DEPRECATED: use timeframe_enum. Removed in a future release once all callers migrate.`, and add
    `xstockstrat.common.v1.Timeframe timeframe_enum = 7;` as the last field.
-4. `indicators.proto`, `ComputeIndicatorRequest`: change `:60` to
+4. `indicators.proto`, `ComputeIndicatorRequest`: change its `string timeframe = 6;` line to
    `string timeframe = 6 [deprecated = true]; // DEPRECATED: ignored by the server.` and add
    `xstockstrat.common.v1.Timeframe timeframe_enum = 7; // accepted but ignored by the server; carried for contract parity with BatchGetBarsRequest`.
    Do **not** copy the marketdata "once all callers migrate" wording here (D-13, R-9).
@@ -249,7 +251,7 @@ file). `subdir=` is mandatory (PLAT-10). If the local branch does not exist, use
 **Reviewers**: Proto Reviewer — field number uniqueness per message, no breaking change without a deprecation comment, `buf lint` / `buf breaking` pass; `xstockstrat-analysis`, `xstockstrat-marketdata`, `xstockstrat-indicators`, `xstockstrat-trading`, `xstockstrat-portfolio`, `xstockstrat-agent`, `xstockstrat-ui` owners — consumers of the touched messages (inherited from Step 1)
 
 **Codebase Evidence**:
-- `ls scripts/buf-gen.sh` → present; CI job `proto-freshness` (`.github/workflows/ci.yml:213`) fails when `packages/proto/gen/` differs from a fresh run.
+- `ls scripts/buf-gen.sh` → present; CI job `proto-freshness` (`.github/workflows/ci.yml:258`) fails when `packages/proto/gen/` differs from a fresh run.
 - `packages/proto/buf.gen.yaml` — Go (`protoc-gen-go`, `-go-grpc`, `-connect-go`), TypeScript (`ts_proto` with `useOptionals=messages`, `stringEnums=true`; `protoc-gen-es`; `connect-es`); Python is generated by `buf-gen.sh` via `grpc_tools.protoc`.
 - Generated files are never read or hand-edited (root `CLAUDE.md` § Key File Paths).
 
@@ -330,17 +332,17 @@ Unit Verification = Steps 1 + 2 + 3 commands together.
 **Reviewers**: `xstockstrat-marketdata` owner — OHLCV ingestion integrity, Alpaca feed idempotency
 
 **Codebase Evidence**:
-- `grep -n "func (s \*MarketDataService) BatchGetBars" internal/service/marketdata_service.go` → `:782`. `:787-788`: `canonicalTf := req.Timeframe` / `if resolved, rErr := timeframe.Resolve(commonv1.Timeframe_TIMEFRAME_UNSPECIFIED, req.Timeframe); rErr == nil {`. `:791-794` rejects anything but `"1d"` with `connect.CodeInvalidArgument`.
-- Reuse precedent `GetBars` `:267-271`: `legacyTf := req.Timeframe //nolint:staticcheck // SA1019: string timeframe read during one-release deprecation window (053)` then `timeframe.Resolve(req.GetTimeframeEnum(), legacyTf)`. Same shape at `:1499-1501`.
-- `internal/timeframe/timeframe.go:64` `func Resolve(enum commonv1.Timeframe, legacyStr string) (string, error)` — prefers the enum, falls back to the string.
-- Handlers pass the request through unchanged: `internal/handler/marketdata_handler.go:270-274` and the gRPC adapter `:489-490`.
+- `grep -n "func (s \*MarketDataService) BatchGetBars" internal/service/marketdata_service.go` → `:821`. `:826-827`: `canonicalTf := req.Timeframe` / `if resolved, rErr := timeframe.Resolve(commonv1.Timeframe_TIMEFRAME_UNSPECIFIED, req.Timeframe); rErr == nil {`. The lines right after reject anything but `"1d"` with `connect.CodeInvalidArgument`.
+- Reuse precedent `GetBars` `:287-289`: `legacyTf := req.Timeframe //nolint:staticcheck // SA1019: string timeframe read during one-release deprecation window (053)` then `timeframe.Resolve(req.GetTimeframeEnum(), legacyTf)`. Same shape at `:1565-1567`.
+- `internal/timeframe/timeframe.go:65` `func Resolve(enum commonv1.Timeframe, legacyStr string) (string, error)` — prefers the enum, falls back to the string.
+- Handlers pass the request through unchanged: `internal/handler/marketdata_handler.go:307-311` and the gRPC adapter `:550-551`.
 
 **TDD**: `red-green required`
 
 **Covers**: —
 
 **Instructions**:
-In `BatchGetBars`, replace `:787-788` with the `GetBars` shape: hoist
+In `BatchGetBars`, replace `:826-827` with the `GetBars` shape: hoist
 `legacyTf := req.Timeframe //nolint:staticcheck // SA1019: …` (one directive), set
 `canonicalTf := legacyTf`, and call `timeframe.Resolve(req.GetTimeframeEnum(), legacyTf)`. Leave the
 `"1d"`-only rejection and everything after it unchanged. No new helper — reuse `timeframe.Resolve`.
@@ -351,7 +353,7 @@ are unaffected by this step.
 ```bash
 cd services/xstockstrat-marketdata && GOWORK=off go build ./... && GOWORK=off go vet ./... \
   && GOWORK=off go test ./internal/service/ -run 'TestBatchGetBars' -count=1
-grep -n "req.GetTimeframeEnum()" internal/service/marketdata_service.go   # three hits (GetBars, BatchGetBars, the :1499 site)
+grep -n "req.GetTimeframeEnum()" internal/service/marketdata_service.go   # three hits (GetBars, BatchGetBars, the :1565 site)
 ```
 Lint for this file is asserted in Step 5 (the paired test step).
 
@@ -367,10 +369,10 @@ Lint for this file is asserted in Step 5 (the paired test step).
 **Reviewers**: `xstockstrat-marketdata` owner — OHLCV ingestion integrity
 
 **Codebase Evidence**:
-- Existing `BatchGetBars` tests in the file: `TestBatchGetBars_MultipleSymbols` (`:1590`), `TestBatchGetBars_RejectsNonDailyTimeframe` (`:1670`, sends `Timeframe: "1h"`), `TestBatchGetBars_ColdPathOmitsDeprecatedTimeframe` (`:3322`), and the helper `batchReq` (`:4251-4257`, `Timeframe: "1d"`).
-- Request literals setting the string: `:1606, :1645, :1674, :1699, :1730, :3330, :4252`.
-- Directive precedent in the same file `:3324`: `//nolint:staticcheck // SA1019: source bars carry the deprecated string (feature 196 EXCLUDE edge)`.
-- `commonv1` is already imported (`:29`).
+- Existing `BatchGetBars` tests in the file: `TestBatchGetBars_MultipleSymbols` (`:1599`), `TestBatchGetBars_RejectsNonDailyTimeframe` (`:1679`, sends `Timeframe: "1h"`), `TestBatchGetBars_ColdPathOmitsDeprecatedTimeframe` (`:3793`), and the helper `batchReq` (`:4722`, `Timeframe: "1d"`). The newer helper `batchReqFor` (`:5170`) wraps `batchReq` and sets no `Timeframe:` literal of its own.
+- Request literals setting the string: `:1617, :1656, :1685, :1710, :1741, :3802, :4724`.
+- Directive precedent in `TestBatchGetBars_ColdPathOmitsDeprecatedTimeframe`: `//nolint:staticcheck // SA1019: source bars carry the deprecated string (feature 196 EXCLUDE edge)`.
+- `commonv1` is already imported (`:30`).
 
 **TDD**: `red-green required` — the two new enum cases fail on the pre-Step-4 tree (an enum-only request resolves the empty string and is rejected; `TIMEFRAME_1DAY` + `"1h"` is rejected instead of served).
 
@@ -479,8 +481,8 @@ New logic is in the excluded `service` package — no coverage threshold applies
 **Reviewers**: `xstockstrat-analysis` owner — strategy scoring determinism, no look-ahead bias
 
 **Codebase Evidence**:
-- `grep -n "BatchGetBarsRequest(" app/handlers/servicer.py` → `:5675`, inside `async def _compute_opportunities(self, user_id: str, propagation_meta)` (`:5331`): `symbols=unique_symbols, timeframe="1d", start=range_msg.start, end=range_msg.end, max_bars_per_symbol=_READINESS_LOOKBACK_DAYS`, sent with `metadata=propagation_meta` (`:5682`).
-- `common_pb2` is imported (`:30`); enum spelling precedent `:1024` `common_pb2.Timeframe.TIMEFRAME_1DAY`.
+- `grep -n "BatchGetBarsRequest(" app/handlers/servicer.py` → `:6009`, inside `async def _compute_opportunities(self, user_id: str, propagation_meta)` (`:5604`): `symbols=unique_symbols, timeframe="1d", start=range_msg.start, end=range_msg.end, max_bars_per_symbol=_READINESS_LOOKBACK_DAYS`, sent with `metadata=propagation_meta`.
+- `common_pb2` is imported (`:32`); enum spelling precedent `:1024` `common_pb2.Timeframe.TIMEFRAME_1DAY`.
 - This is the only analysis `BatchGetBarsRequest` construction (`grep -rn "BatchGetBarsRequest" services/xstockstrat-analysis/app` → this site).
 
 **TDD**: `red-green required`
@@ -489,7 +491,7 @@ New logic is in the excluded `service` package — no coverage threshold applies
 
 **Instructions**:
 Add `timeframe_enum=common_pb2.Timeframe.TIMEFRAME_1DAY,` directly after `timeframe="1d",` in the
-`:5675` request. Keep the string (D-1, R-1). The call keeps `metadata=propagation_meta`, so
+`:6009` request. Keep the string (D-1, R-1). The call keeps `metadata=propagation_meta`, so
 `x-user-id` / `x-access-scope` / `x-trace-id` forwarding is unchanged. Do not touch the six
 `ComputeIndicatorRequest(timeframe=…)` writes (D-2, R-8).
 
@@ -512,15 +514,15 @@ grep -n "timeframe_enum=common_pb2.Timeframe.TIMEFRAME_1DAY" app/handlers/servic
 **Reviewers**: `xstockstrat-analysis` owner — strategy scoring determinism
 
 **Codebase Evidence**:
-- `test_compute_fanout_uses_batch_and_background_sem_not_interactive` (`:5681`) already captures the request: `req = svc._marketdata.BatchGetBars.await_args.args[0]` (`:5697`) and asserts `set(req.symbols) == {"AAPL", "MSFT"}` (`:5698`).
-- Assertion precedent in the same file `:256-257`: `assert called_req.timeframe == "1d"` / `assert called_req.timeframe_enum == common_pb2.Timeframe.TIMEFRAME_1DAY`.
+- `test_compute_fanout_uses_batch_and_background_sem_not_interactive` (`:5711`) already captures the request: `req = svc._marketdata.BatchGetBars.await_args.args[0]` (`:5727`) and asserts `set(req.symbols) == {"AAPL", "MSFT"}` (`:5728`).
+- Assertion precedent in the same file `:260`: `assert called_req.timeframe == "1d"` / `assert called_req.timeframe_enum == common_pb2.Timeframe.TIMEFRAME_1DAY`.
 
 **TDD**: `red-green required` — on the pre-Step-8 tree `req.timeframe_enum` is `TIMEFRAME_UNSPECIFIED`, so the new assertion fails.
 
 **Covers**: `AC-3`
 
 **Instructions**:
-After `:5698` add `assert req.timeframe == "1d"` and
+After `:5728` add `assert req.timeframe == "1d"` and
 `assert req.timeframe_enum == common_pb2.Timeframe.TIMEFRAME_1DAY`. C-13: no new domain literal — the
 test reuses the existing `_materialized_svc`, `_wl` and `_FIRING_BARS` helpers.
 
@@ -545,7 +547,7 @@ cd services/xstockstrat-analysis && ruff check . && ruff format --check . \
 - `services/xstockstrat-ui/src/hooks/useOhlcBars.ts:23-30`: `insightsMarketDataClient.batchGetBars({ symbols: sorted, timeframe: '1d', start: …, end: …, maxBarsPerSymbol: OHLC_MAX_BARS, allowPartial: true })`.
 - The insights BFF forwards the request object unchanged: `src/lib/insightsBff.ts:110` `batchGetBars: forward((req, opts) => marketDataClient.batchGetBars(req, opts))`.
 - Enum import precedent: `src/app/insights/backfills/page.tsx:38` `import { Timeframe } from '@xstockstrat/proto/common/v1/common_pb';`.
-- Generated camelCase name precedent for the sibling field: `e2e/mock-backend.ts:153-154` (`timeframe: '1d'`, `timeframeEnum: Timeframe.TIMEFRAME_1DAY` on `Bar`). The request field name `timeframeEnum` is confirmed by `tsc` in this step's Verification (design Open Risk).
+- Generated camelCase name precedent for the sibling field: `e2e/mock-backend.ts` ~`:168` (`timeframe: '1d'`, `timeframeEnum: Timeframe.TIMEFRAME_1DAY` on `Bar`). The request field name `timeframeEnum` is confirmed by `tsc` in this step's Verification (design Open Risk).
 - No TS deprecation lint rule exists in `xstockstrat-ui` (design round 3), so keeping the deprecated string causes no lint fallout.
 
 **TDD**: `red-green required`
@@ -556,7 +558,7 @@ cd services/xstockstrat-analysis && ruff check . && ruff format --check . \
 Import `Timeframe` from `@xstockstrat/proto/common/v1/common_pb` and add
 `timeframeEnum: Timeframe.TIMEFRAME_1DAY,` directly after `timeframe: '1d',` in the `batchGetBars`
 call. Keep the string (D-1, R-1). No rendering change, no new component, no colour or token change
-(C-17 not engaged). `e2e/mock-backend.ts` is **not** edited: its `batchGetBars` handler (`:715`)
+(C-17 not engaged). `e2e/mock-backend.ts` is **not** edited: its `batchGetBars` handler (`:781`)
 ignores the timeframe, so the existing OHLC e2e coverage keeps passing.
 
 **Verification**:
@@ -618,11 +620,11 @@ No coverage threshold applies (`vitest.config.ts` scopes coverage to `src/lib/**
 **Reviewers**: `xstockstrat-trading` owner — order execution correctness, paper-only dev invariant; ownership gate on offline snapshots
 
 **Codebase Evidence**:
-- `grep -n "func (s \*TradingService) SnapshotOfflinePositions" internal/service/trading.go` → `:1174`. `req.UserId` reads inside it: `:1178` (empty check), `:1196` (`if rec.UserID != req.UserId {`), `:1274` and `:1276` (ledger event `account.positions.baseline_set`), `:1284` (`recomputeAndEmitOfflinePositions`).
-- Ownership comment `:1193-1195`: "Ownership gate: req.UserId is the handler-injected caller (from the trusted x-user-id header, which overwrites any client-supplied value), so only the account's owner may snapshot it." / "Checked before the offline-type gate …".
+- `grep -n "func (s \*TradingService) SnapshotOfflinePositions" internal/service/trading.go` → `:1180`. `req.UserId` reads inside it: `:1184` (empty check), `:1202` (`if rec.UserID != req.UserId {`), `:1280` and `:1282` (ledger event `account.positions.baseline_set`), `:1290` (`recomputeAndEmitOfflinePositions`). These five are the only `req.UserId` reads in `trading.go`.
+- Ownership comment `:1199-1201`: "Ownership gate: req.UserId is the handler-injected caller (from the trusted x-user-id header, which overwrites any client-supplied value), so only the account's owner may snapshot it." / "Checked before the offline-type gate …".
 - Handler write `internal/handler/trading.go:89-90`: `// Caller identity from the trusted x-user-id header the edge injects.` / `req.Msg.UserId = extractUserID(ctx)`.
-- Do not touch: `ListOrders`/`GetOrder` reads at `:1646, :1652, :1730` (different, non-deprecated request fields) and the handler's `req.Msg.UserId` uses at `:118-119` (`SubscribeOrderUpdates`).
-- Directive precedent: `services/xstockstrat-marketdata/internal/service/marketdata_service.go:267`.
+- Do not touch: the `order.UserId` / owner reads in `ListOrders`/`GetOrder` and elsewhere (different, non-deprecated fields), and any other handler `UserId` use outside `SnapshotOfflinePositions`.
+- Directive precedent: `services/xstockstrat-marketdata/internal/service/marketdata_service.go:287`.
 
 **TDD**: `red-green required` — expected record: "red N/A — no behavior change; characterization tests kept green" (tdd-gate.md escape); the paired Step 13 adds no new behavior.
 
@@ -631,9 +633,9 @@ No coverage threshold applies (`vitest.config.ts` scopes coverage to `src/lib/**
 **Instructions**:
 1. `internal/service/trading.go`, `SnapshotOfflinePositions`: as the first statement add exactly one
    `userID := req.UserId //nolint:staticcheck // SA1019: handler-injected from x-user-id; body value overwritten`.
-   Replace the five reads at `:1178, :1196, :1274, :1276, :1284` with `userID`. The method signature does
+   Replace the five reads at `:1184, :1202, :1280, :1282, :1290` with `userID`. The method signature does
    not change (D-9).
-2. Rewrite the `:1193-1194` comment to name the local and keep the invariant, in ≤2 lines, for example:
+2. Rewrite the `:1199-1200` comment to name the local and keep the invariant, in ≤2 lines, for example:
    "Ownership gate: userID is the handler-injected caller (trusted x-user-id header, which overwrites any
    client-supplied body value), so only the account's owner may snapshot it." Keep the following
    "Checked before the offline-type gate …" line.
@@ -829,14 +831,14 @@ grep -n "@AC-8 @FR-6 @feature-191" -A6 services/xstockstrat-analysis/acceptance/
 **Instructions**:
 Delete `resolve_trading_mode` (`:28-32`), the `self._trading_mode = …` assignment (`:47`) and the
 `trading_mode=self._trading_mode,` argument (`:63`). Do not touch `app/config/watch_core.py` (a
-CI-checked shared copy, `scripts/check-watcher-copies.sh`).
+CI-checked shared copy, `scripts/check-watcher-copies.py`).
 
 **Verification**:
 ```bash
 cd services/xstockstrat-analysis && ruff check . && ruff format --check . \
   && pytest tests/test_config_watcher.py tests/test_analysis_servicer.py -q -k "watch or Watcher or resolve"
 grep -n "trading_mode\|TRADING_MODE" app/config/watcher.py   # no match
-bash ../../scripts/check-watcher-copies.sh
+python3 ../../scripts/check-watcher-copies.py
 ```
 
 ---
@@ -853,7 +855,7 @@ bash ../../scripts/check-watcher-copies.sh
 
 **Codebase Evidence**:
 - `tests/test_config_watcher.py:21` `from app.config.watcher import ConfigWatcher, resolve_environment, resolve_trading_mode`; `:41-50` three `test_resolve_trading_mode_*` tests; `import app.config.watcher as watcher_mod` at `:19`.
-- `tests/test_analysis_servicer.py:494-499` `class _StubWatcher(ConfigWatcher)` (bypasses `__init__`); `:503-514` `test_build_watch_request_client_id_and_scope` sets `w._trading_mode = common_pb2.TRADING_MODE_PAPER` (`:508`) and asserts `req.trading_mode == common_pb2.TRADING_MODE_PAPER` (`:513`).
+- `tests/test_analysis_servicer.py:497` `class _StubWatcher(ConfigWatcher)` (bypasses `__init__`); `:506` `test_build_watch_request_client_id_and_scope` (comment `:508`) sets `w._trading_mode = common_pb2.TRADING_MODE_PAPER` (`:511`) and asserts `req.trading_mode == common_pb2.TRADING_MODE_PAPER` (`:516`).
 - `trading_mode` is a non-optional proto3 enum, so `HasField` raises `ValueError` — compare to the zero value instead (D-5, R-4).
 
 **Lands with**: `Step 17`
@@ -873,8 +875,8 @@ bash ../../scripts/check-watcher-copies.sh
    `w._build_watch_request().trading_mode == common_pb2.TRADING_MODE_UNSPECIFIED` and
    `not hasattr(watcher_mod, "resolve_trading_mode")`. Do not use `HasField`.
 2. `test_analysis_servicer.py`, `test_build_watch_request_client_id_and_scope`: delete the
-   `w._trading_mode = …` line (`:508`), change `:513` to
-   `assert req.trading_mode == common_pb2.TRADING_MODE_UNSPECIFIED`, and reword the `:505` comment to
+   `w._trading_mode = …` line (`:511`), change `:516` to
+   `assert req.trading_mode == common_pb2.TRADING_MODE_UNSPECIFIED`, and reword the `:508` comment to
    "keeping environment on the wire".
 3. C-13: no domain literal — the tests reuse `ConfigWatcher.__new__` and the existing `_StubWatcher`.
 
@@ -918,7 +920,7 @@ Delete `resolve_trading_mode` (`:30-34`), the `self._trading_mode = …` assignm
 cd services/xstockstrat-indicators && ruff check . && ruff format --check . \
   && pytest tests/test_config_watcher.py -q
 grep -n "trading_mode\|TRADING_MODE" app/config/watcher.py   # no match
-bash ../../scripts/check-watcher-copies.sh
+python3 ../../scripts/check-watcher-copies.py
 ```
 
 ---
@@ -933,9 +935,9 @@ bash ../../scripts/check-watcher-copies.sh
 **Reviewers**: `xstockstrat-indicators` owner — config subscription scope
 
 **Codebase Evidence**:
-- `tests/test_config_watcher.py:23` `from app.config.watcher import ConfigWatcher, resolve_environment, resolve_trading_mode`; `:48-57` three `test_resolve_trading_mode_*` tests; the module docstring (`:1-7`) names `APPLICATION_ENV/TRADING_MODE`; `import app.config.watcher as watcher_mod` at `:19`.
+- `tests/test_config_watcher.py:23` `from app.config.watcher import ConfigWatcher, resolve_environment, resolve_trading_mode`; `:48-57` three `test_resolve_trading_mode_*` tests; the module docstring (`:1-7`) names `APPLICATION_ENV/TRADING_MODE`; `import app.config.watcher as watcher_mod` at `:20`.
 - No existing test calls `_build_watch_request` in this service (`grep -rn "_build_watch_request" tests` → no match); the no-network pattern is `ConfigWatcher.__new__` as used by `snapshot_watcher` (`tests/conftest.py:164-171`).
-- Negative OTel tests that set `TRADING_MODE` (`tests/test_telemetry.py:10-15,186`) stay untouched (`@AC-1 @feature-171`).
+- Negative OTel tests that set `TRADING_MODE` (`tests/test_telemetry.py`, `setenv` at `:23`) stay untouched (`@AC-1 @feature-171`).
 
 **Lands with**: `Step 19`
 
@@ -989,7 +991,7 @@ Delete `resolve_trading_mode` (`:40-44`), the `self._trading_mode = …` assignm
 cd services/xstockstrat-ingest && ruff check . && ruff format --check . \
   && pytest tests/test_config_watcher.py tests/test_ingest_servicer.py -q -k "watch or Watcher or resolve"
 grep -n "trading_mode\|TRADING_MODE" app/config/watcher.py   # no match
-bash ../../scripts/check-watcher-copies.sh
+python3 ../../scripts/check-watcher-copies.py
 ```
 
 ---
@@ -1006,7 +1008,7 @@ bash ../../scripts/check-watcher-copies.sh
 
 **Codebase Evidence**:
 - `tests/test_config_watcher.py:21` imports `resolve_trading_mode`; `:41-50` three `test_resolve_trading_mode_*` tests.
-- `tests/test_ingest_servicer.py:1266-1274` `class _StubWatcher(ConfigWatcher)`; `:1278-1289` `test_build_watch_request_client_id_and_scope` sets `w._trading_mode = common_pb2.TRADING_MODE_PAPER` (`:1283`) and asserts `req.trading_mode == common_pb2.TRADING_MODE_PAPER` (`:1288`).
+- `tests/test_ingest_servicer.py:2020` `class _StubWatcher(ConfigWatcher)`; `:2032` `test_build_watch_request_client_id_and_scope` (comment `:2034`) sets `w._trading_mode = common_pb2.TRADING_MODE_PAPER` (`:2037`) and asserts `req.trading_mode == common_pb2.TRADING_MODE_PAPER` (`:2042`).
 - Negative OTel tests (`tests/test_telemetry.py:10-15,186`) stay untouched.
 
 **Lands with**: `Step 21`
@@ -1020,8 +1022,8 @@ bash ../../scripts/check-watcher-copies.sh
    `test_resolve_trading_mode_*` tests, and add `test_watch_request_never_carries_trading_mode(monkeypatch)`
    as specified in Step 18 item 1, with `w.namespace = "ingest"`.
 2. `test_ingest_servicer.py`, `test_build_watch_request_client_id_and_scope`: delete the
-   `w._trading_mode = …` line (`:1283`), change `:1288` to
-   `assert req.trading_mode == common_pb2.TRADING_MODE_UNSPECIFIED`, and reword the `:1280` comment to
+   `w._trading_mode = …` line (`:2037`), change `:2042` to
+   `assert req.trading_mode == common_pb2.TRADING_MODE_UNSPECIFIED`, and reword the `:2034` comment to
    "keeping environment on the wire".
 3. C-13: no domain literal.
 
@@ -1048,7 +1050,8 @@ Unit Verification = Steps 21 + 22 commands together.
 **Codebase Evidence**:
 - `internal/config/config.go`: `Watcher` field `tradingMode commonv1.TradingMode` (`:64`); doc comment `:68` "applicationEnv/tradingMode scope every WatchConfig request…"; `func NewWatcher(endpoint, applicationEnv, tradingMode string, namespaces ...string) (*Watcher, error)` (`:69`); `w.tradingMode = resolveTradingMode(tradingMode)` (`:79`); `resolveTradingMode` (`:107-114`). The request built in `newWatcher` (`:87-93`) already omits `trading_mode`.
 - Callers: `cmd/server/main.go:70` `config.NewWatcher(cfg.ConfigEndpoint, cfg.ApplicationEnv, cfg.TradingMode, "trading")` and `:75` (same with `"platform"`) — exactly two call sites in the service (re-confirmed at the impl-spec review, and unchanged on `origin/main-dev`). No `_test.go` calls `NewWatcher` (`grep -rn "NewWatcher(" --include=*_test.go services/xstockstrat-trading` → no match).
-- **Keep** (live consumer, D-3, feature 321): `Config.TradingMode` (`:30`, `:46` `getEnv("TRADING_MODE", "paper")`), read by `func (s *TradingService) environmentIsPaper()` (`internal/service/trading.go:2729-2730`) and `func (s *TradingService) resolveTradingMode(…)` (`:3739-3743`) as `s.cfgW.GetBool("broker.paper", s.cfg.TradingMode == "paper")`; test fixtures `config.Config{TradingMode: "paper"}` and `internal/config/config_test.go:522-541`.
+- **D-3 revised (operator decision 2026-11-30, recorded in context.md):** `Config.TradingMode` (`:30`, `:46` `getEnv("TRADING_MODE", "paper")`) has **no live consumer** since feature 321/#1630. `func (s *TradingService) environmentIsPaper()` (`internal/service/trading.go:3158-3159`) now reads `s.cfgW.GetBool("broker.paper", s.cfg.ApplicationEnv != "production")`, and `func (s *TradingService) resolveTradingMode(…)` (`:4222`) calls `environmentIsPaper`. `grep -rn "cfg\.TradingMode" --include=*.go services/xstockstrat-trading` → only the two `main.go` `NewWatcher` calls (non-test) plus the `config_test.go` assertions. After item 1 the field and its `TRADING_MODE` env read are an orphan this step creates, so they are removed here, as Step 25 does for portfolio.
+- Test fixtures that set the field (fixed in Step 24): `config.Config{TradingMode: "paper"}` in `internal/service/trading_broker_owner_gate_test.go:39`, `internal/service/trading_offline_test.go:313, :590, :659, :1152, :1481`, `internal/service/trading_ibkr_auth_test.go:312`, and `config.Config{ApplicationEnv: appEnv, TradingMode: tradingMode}` in `internal/service/trading_paper_env_test.go:18` (`paperEnvService`).
 
 **Lands with**: `Step 24`
 
@@ -1060,7 +1063,9 @@ Unit Verification = Steps 21 + 22 commands together.
 1. `config.go`: delete the `tradingMode` field, the `w.tradingMode = …` assignment and the
    package-level `resolveTradingMode` function; change the signature to
    `NewWatcher(endpoint, applicationEnv string, namespaces ...string)`; reword the `:68` comment to name
-   `applicationEnv` only. `commonv1` stays imported (`resolveEnvironment`).
+   `applicationEnv` only. `commonv1` stays imported (`resolveEnvironment`). Also delete the
+   `Config.TradingMode` field (`:30`) and its `TradingMode: getEnv("TRADING_MODE", "paper"),` read
+   (`:46`) — nothing reads them after item 2 (D-3 revised).
 2. `cmd/server/main.go:70,75`: remove the `cfg.TradingMode` argument from **both** calls.
    **Trap**: because `namespaces` is variadic, a call left as
    `NewWatcher(endpoint, env, cfg.TradingMode, "trading")` still compiles and would subscribe to a
@@ -1068,8 +1073,10 @@ Unit Verification = Steps 21 + 22 commands together.
    so the exit-code guards in Verification are the check. Before committing, also read both
    `NewWatcher` lines in `main.go` and confirm the third argument is the namespace string literal.
 3. Trading-mode gate: order placement is not touched; the existing gate (`environmentIsPaper`,
-   `TradingService.resolveTradingMode`) and `Config.TradingMode` are reused unchanged, so paper mode
-   still never submits live orders. Deployment values stay `TRADING_MODE: paper` in
+   `TradingService.resolveTradingMode`, both driven by `trading.broker.paper` with the
+   `APPLICATION_ENV != "production"` fallback) is unchanged and never read `Config.TradingMode`, so
+   paper mode still never submits live orders. The test package `internal/service` stops compiling
+   until Step 24 drops its `TradingMode:` fixture fields (same unit). Deployment values stay `TRADING_MODE: paper` in
    `docker-compose.yml` and `.do/app.dev.yaml`, `live` in `.do/app.yaml` (no edit). Both brokers
    (ALPACA, IBKR), order type handling and fill handling are unaffected by this step.
 
@@ -1079,11 +1086,14 @@ cd services/xstockstrat-trading && GOWORK=off go build ./... && GOWORK=off go ve
 grep -rn "NewWatcher(" --include="*.go" . | grep -v "func NewWatcher"   # exactly the two main.go calls; any other caller must be fixed too
 ! grep -rnE "NewWatcher\([^)]*TradingMode" --include="*.go" .           # must exit 0: no caller passes a trading mode
 test "$(grep -cE 'NewWatcher\(cfg\.ConfigEndpoint, cfg\.ApplicationEnv, "(trading|platform)"\)' cmd/server/main.go)" = 2   # must exit 0: both calls have the new shape
-grep -n "tradingMode\|func resolveTradingMode" internal/config/config.go   # no match
-grep -n "TradingMode" internal/config/config.go               # Config.TradingMode field + TRADING_MODE env read remain
+grep -n "tradingMode\|func resolveTradingMode\|TRADING_MODE" internal/config/config.go   # no match
+grep -n "TradingMode" internal/config/config.go               # no match: Config.TradingMode and its env read are gone (D-3 revised)
+grep -rn "cfg\.TradingMode" --include="*.go" . | grep -v "_test.go"   # no match
 grep -n "TRADING_MODE" ../../docker-compose.yml ../../.do/app.dev.yaml ../../.do/app.yaml   # paper / paper / live, unchanged
-grep -n 'GetBool("broker.paper"' internal/service/trading.go   # two hits: the fallback gate is present and unchanged
+grep -n 'GetBool("broker.paper"' internal/service/trading.go   # one hit (environmentIsPaper): the gate is present and unchanged
 ```
+`go build` covers non-test code only. `go vet ./...` also compiles the test packages, so it is green
+only with Step 24's edits applied: run this block as part of the unit Verification (Steps 23 + 24).
 
 ---
 
@@ -1093,25 +1103,42 @@ grep -n 'GetBool("broker.paper"' internal/service/trading.go   # two hits: the f
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/config/config_test.go` — modify
+- `services/xstockstrat-trading/internal/service/trading_broker_owner_gate_test.go` — modify (fixture field only)
+- `services/xstockstrat-trading/internal/service/trading_offline_test.go` — modify (fixture field only)
+- `services/xstockstrat-trading/internal/service/trading_ibkr_auth_test.go` — modify (fixture field only)
+- `services/xstockstrat-trading/internal/service/trading_paper_env_test.go` — modify
 
 **Reviewers**: `xstockstrat-trading` owner — paper-only dev invariant
 
 **Codebase Evidence**:
 - `internal/config/config_test.go:627-629` comment "TestResolveEnvironment / TestResolveTradingMode guard the WatchConfig scope-omission fix: NewWatcher must resolve this deployment's own APPLICATION_ENV/TRADING_MODE…"; `:647-661` `func TestResolveTradingMode` (the only reference to `resolveTradingMode` in tests).
-- `:522-523, :540-541` assert `cfg.TradingMode` default/override — **keep** (the live fallback input).
+- `:522-523` and `:540-541` assert the `cfg.TradingMode` default/override, and `:532` `t.Setenv("TRADING_MODE", "live")` feeds the override — **delete** (D-3 revised, operator decision 2026-11-30: the field is removed in Step 23).
+- `config.Config{… TradingMode: …}` fixtures that stop compiling once Step 23 removes the field: `internal/service/trading_broker_owner_gate_test.go:39`, `internal/service/trading_offline_test.go:313, :590, :659, :1152, :1481`, `internal/service/trading_ibkr_auth_test.go:312` (all `TradingMode: "paper"`), and `internal/service/trading_paper_env_test.go:18` in `paperEnvService(appEnv, tradingMode string, stored *bool)`, whose `TestEnvironmentIsPaper_F321_AC4` table (`:29-45`) carries a `tradingMode` column and "TRADING_MODE …" case names that already prove the value is ignored.
+- Keep: `internal/telemetry/otel_test.go:51` `t.Setenv("TRADING_MODE", "paper")` — a negative OTel test (`@AC-1 @feature-171`).
 - Design premise check (P-03): D-10 expects `config_test.go` call sites of `NewWatcher` to update first. The tree has none; the only test tie is `TestResolveTradingMode`.
 
 **Lands with**: `Step 23`
 
-**TDD**: `red-green required` — compile-only RED per D-10: with Step 23's `config.go` edit applied and this file untouched, `go vet ./internal/config/` fails to compile the test package (`undefined: resolveTradingMode`); capture that, then apply this step for GREEN. Record it as "compile-only RED; no assertion-level RED because trading_mode is already omitted". If the tdd-gate rejects a compile RED, record a P-06 deviation with that text in `## Deviation Log` and in `context.md`. Never record "no RED possible". Note this RED is captured after the implementation edit, not test-first: no test call site of `NewWatcher` exists to change first (D-10 premise corrected).
+**TDD**: `red-green required` — compile-only RED per D-10: with Step 23's `config.go` edit applied and these files untouched, `go vet ./internal/config/ ./internal/service/` fails to compile the test packages (`undefined: resolveTradingMode`, unknown field `TradingMode` in `config.Config`); capture that, then apply this step for GREEN. Record it as "compile-only RED; no assertion-level RED because trading_mode is already omitted". If the tdd-gate rejects a compile RED, record a P-06 deviation with that text in `## Deviation Log` and in `context.md`. Never record "no RED possible". Note this RED is captured after the implementation edit, not test-first: no test call site of `NewWatcher` exists to change first (D-10 premise corrected).
 
 **Covers**: `AC-1`
 
 **Instructions**:
-Delete `TestResolveTradingMode` (`:647-661`) and reword the `:627-629` comment to name
-`TestResolveEnvironment` / `APPLICATION_ENV` only. Keep `TestResolveEnvironment` and the
-`cfg.TradingMode` default/override assertions. `commonv1` stays imported. C-13: no domain literal.
-The partial-fill / full-fill test-case requirement does not apply (no fill code is touched).
+1. `internal/config/config_test.go`: delete `TestResolveTradingMode` (`:647-661`), the two
+   `cfg.TradingMode` default/override assertions (`:522-523`, `:540-541`) and the
+   `t.Setenv("TRADING_MODE", "live")` line (`:532`); reword the `:627-629` comment to name
+   `TestResolveEnvironment` / `APPLICATION_ENV` only. Keep `TestResolveEnvironment`. `commonv1` stays
+   imported.
+2. In the seven `TradingMode: "paper"` fixtures (owner-gate `:39`, offline `:313, :590, :659, :1152,
+   :1481`, ibkr-auth `:312`) delete only the `TradingMode: "paper"` field; where it was the only field,
+   leave `&config.Config{}`. Change nothing else in those tests.
+3. `trading_paper_env_test.go`: drop the `tradingMode` parameter from `paperEnvService` and the
+   `TradingMode:` field from its literal, drop the `tradingMode` column from the table and the
+   argument from both `paperEnvService` calls, and remove the "TRADING_MODE paper/live, " clause from
+   the four case names. Keep every case and every assertion (the `@AC-4 @feature-321` rule is
+   unchanged; the cases still differ by `appEnv` and stored row).
+4. C-13: no domain literal is added. The partial-fill / full-fill test-case requirement does not
+   apply (no fill code is touched).
 
 **Verification**:
 ```bash
@@ -1121,6 +1148,8 @@ cd services/xstockstrat-trading && GOWORK=off golangci-lint run --modules-downlo
   && go tool cover -func=coverage.out | grep "^total:"   # confirm ≥ 40%
 grep -rn "resolveTradingMode(" internal/config   # no match (the TradingService method lives in internal/service)
 ! grep -rnE "NewWatcher\([^)]*TradingMode" --include="*.go" .   # must exit 0: re-run of the Step 23 variadic-trap guard
+! grep -rn "cfg\.TradingMode\|config\.Config{[^}]*TradingMode" --include="*.go" .   # must exit 0: no reader or fixture of the removed field
+grep -rn 'Setenv("TRADING_MODE"' --include="*_test.go" .   # one hit: internal/telemetry/otel_test.go (negative OTel test, kept)
 ```
 Unit Verification = Steps 23 + 24 commands together.
 
@@ -1215,9 +1244,9 @@ Unit Verification = Steps 25 + 26 commands together.
 
 **Codebase Evidence**:
 - `internal/config/config.go`: `Config.TradingMode string` (`:32`), `TradingMode: getEnv("TRADING_MODE", "paper")` (`:48`), `Watcher.tradingMode` (`:59`), doc comment `:62-63`, `func NewWatcher(endpoint, namespace, applicationEnv, tradingMode string)` (`:64`), assignment `:74`, `resolveTradingMode` (`:102-108`).
-- `cmd/server/main.go:64` `config.NewWatcher(cfg.ConfigEndpoint, "marketdata", cfg.ApplicationEnv, cfg.TradingMode)`; `:82-99` `alpaca.NewLiveClient(func() alpaca.Settings { … }, cfg.TradingMode == "paper")`. These are the only non-test readers of `cfg.TradingMode` (`grep -rn "cfg\.TradingMode" --include=*.go services/xstockstrat-marketdata`).
-- `internal/alpaca/client.go`: `ClientConfig.Paper bool` (`:50`); comment `:94-95` "…paper is fixed for the client's lifetime."; `func NewLiveClient(settings func() Settings, paper bool) *Client` (`:96`); `cfg: ClientConfig{Paper: paper},` (`:98`); `conf()` copies `Paper: c.cfg.Paper` (`:113`). Nothing reads `Paper` (`grep -rn "Paper\b" --include=*.go services/xstockstrat-marketdata/internal/alpaca` → these lines only).
-- Test caller: `internal/alpaca/client_test.go:759-763` `alpaca.NewLiveClient(func() alpaca.Settings { … }, true)`.
+- `cmd/server/main.go:64` `config.NewWatcher(cfg.ConfigEndpoint, "marketdata", cfg.ApplicationEnv, cfg.TradingMode)`; `:82-100` `alpaca.NewLiveClient(func() alpaca.Settings { … }, cfg.TradingMode == "paper")` (the paper argument is at `:100`). These are the only non-test readers of `cfg.TradingMode` (`grep -rn "cfg\.TradingMode" --include=*.go services/xstockstrat-marketdata`).
+- `internal/alpaca/client.go`: `ClientConfig.Paper bool` (`:62`); comment `:111-112` "…paper is fixed for the client's lifetime."; `func NewLiveClient(settings func() Settings, paper bool) *Client` (`:113`) whose body is `return newClient(ClientConfig{Paper: paper}, settings)` (`:114`); `conf()` copies `Paper: c.cfg.Paper` (`:149`). Nothing reads `Paper` (`grep -rn "Paper\b" --include=*.go services/xstockstrat-marketdata/internal/alpaca` → these lines only).
+- Test callers (fixed in Step 28): `internal/alpaca/client_test.go:764-768` `alpaca.NewLiveClient(func() alpaca.Settings { … }, true)` and `:890` `alpaca.NewLiveClient(func() alpaca.Settings { return s }, true)` (inside the feature-347 helper `f347Client`, `:882`).
 - Signature precedent: `internal/edgar/edgar_client.go:56` `func NewLiveClient(settings func() Settings) *Client`.
 
 **Lands with**: `Step 28`
@@ -1228,15 +1257,14 @@ Unit Verification = Steps 25 + 26 commands together.
 
 **Instructions**:
 1. `internal/alpaca/client.go`: delete `ClientConfig.Paper`; change the constructor to
-   `NewLiveClient(settings func() Settings) *Client` with `cfg: ClientConfig{}` removed or left as the
-   zero value; drop `Paper: c.cfg.Paper` from `conf()`; drop the "paper is fixed…" sentence from the
+   `NewLiveClient(settings func() Settings) *Client` returning `newClient(ClientConfig{}, settings)`; drop `Paper: c.cfg.Paper` from `conf()`; drop the "paper is fixed…" sentence from the
    doc comment.
 2. `internal/config/config.go`: delete the `Watcher.tradingMode` field, the assignment and
    `resolveTradingMode`; change the signature to `NewWatcher(endpoint, namespace, applicationEnv string)`;
    reword the `:62-63` comment to name `applicationEnv` only; delete `Config.TradingMode` and its env
    read (nothing reads it after items 1 and 3).
 3. `cmd/server/main.go`: drop `cfg.TradingMode` from the `NewWatcher` call (`:64`) and the trailing
-   `, cfg.TradingMode == "paper"` argument from `alpaca.NewLiveClient` (`:99`).
+   `, cfg.TradingMode == "paper"` argument from `alpaca.NewLiveClient` (`:100`).
 4. Broker coverage: this is Alpaca **market-data** client construction only — the trading broker
    clients (ALPACA=1, IBKR=2) are unaffected. No order placement, order type or fill handling is
    touched. `TRADING_MODE` deployment values are unchanged (no `docker-compose.yml` / `.do/app*.yaml` edit).
@@ -1262,19 +1290,21 @@ grep -n "TRADING_MODE" ../../docker-compose.yml ../../.do/app.dev.yaml ../../.do
 **Reviewers**: `xstockstrat-marketdata` owner — Alpaca feed idempotency
 
 **Codebase Evidence**:
-- `internal/alpaca/client_test.go:750` `TestLiveClient_RateLimitFollowsSettings_AC32`; `:759-763` passes `, true` as the second `NewLiveClient` argument (external test package `alpaca_test`).
+- `internal/alpaca/client_test.go:755` `TestLiveClient_RateLimitFollowsSettings_AC32`; `:764-768` passes `, true` as the second `NewLiveClient` argument (external test package `alpaca_test`).
+- Second caller: `internal/alpaca/client_test.go:890` `c := alpaca.NewLiveClient(func() alpaca.Settings { return s }, true)` in `func f347Client` (`:882`, feature 347). It stops compiling once Step 27 changes the signature.
 - `internal/config/config_test.go:108-109` and `:126-127` (`cfg.TradingMode` assertions), `:116` `t.Setenv("TRADING_MODE", "live")`, `:270-272` comment, `:291-304` `func TestResolveTradingMode`.
 - Keep: `internal/telemetry/otel_test.go:47` `Setenv("TRADING_MODE", …)` — a negative OTel test (`@AC-1 @feature-171`).
 
 **Lands with**: `Step 27`
 
-**TDD**: `red-green required` — D-10 RED: first change `client_test.go:763` to the one-argument call; `go vet ./internal/alpaca/` then fails to compile against the old `NewLiveClient(settings, paper)` (too few arguments) — capture that as the RED, then apply Step 27 and the `config_test.go` edits for GREEN. This is the only true test-first compile RED of the three Go units. Record "compile-only RED; no assertion-level RED because trading_mode is already omitted", or a P-06 deviation (in `## Deviation Log` and `context.md`) if the tdd-gate rejects a compile RED.
+**TDD**: `red-green required` — D-10 RED: first change both `client_test.go` callers (`:768`, `:890`) to the one-argument call; `go vet ./internal/alpaca/` then fails to compile against the old `NewLiveClient(settings, paper)` (too few arguments) — capture that as the RED, then apply Step 27 and the `config_test.go` edits for GREEN. This is the only true test-first compile RED of the three Go units. Record "compile-only RED; no assertion-level RED because trading_mode is already omitted", or a P-06 deviation (in `## Deviation Log` and `context.md`) if the tdd-gate rejects a compile RED.
 
 **Covers**: `AC-1`
 
 **Instructions**:
-1. `client_test.go:759-763`: call `alpaca.NewLiveClient(func() alpaca.Settings { … })` with no second
-   argument. Change nothing else in `TestLiveClient_RateLimitFollowsSettings_AC32`.
+1. `client_test.go`: in both callers — `TestLiveClient_RateLimitFollowsSettings_AC32` (`:764-768`)
+   and `f347Client` (`:890`) — call `alpaca.NewLiveClient(func() alpaca.Settings { … })` with no second
+   argument. Change nothing else in either function.
 2. `config_test.go`: delete the two `cfg.TradingMode` assertions (`:108-109`, `:126-127`), the
    `t.Setenv("TRADING_MODE", "live")` line (`:116`) and `TestResolveTradingMode` (`:291-304`); reword the
    `:270-272` comment to name `TestResolveEnvironment` / `APPLICATION_ENV` only.
@@ -1287,6 +1317,7 @@ cd services/xstockstrat-marketdata && GOWORK=off golangci-lint run --modules-dow
   && go test ./... -race -count=1 -coverprofile=coverage.out -covermode=atomic -coverpkg="${COVERPKGS}" \
   && go tool cover -func=coverage.out | grep "^total:"   # confirm ≥ 40%
 grep -rn "resolveTradingMode\|TRADING_MODE" internal/config internal/alpaca   # no match
+grep -rnE "NewLiveClient\(.*\}, (true|false)\)" --include="*_test.go" internal/alpaca   # no match (single-line caller; the multi-line :764 caller is proven by the compile)
 ```
 Unit Verification = Steps 27 + 28 commands together.
 
@@ -1297,34 +1328,27 @@ Unit Verification = Steps 27 + 28 commands together.
 **Status**: `pending`
 **Service**: `xstockstrat-config`
 **Files**:
-- `services/xstockstrat-config/src/services/configWatcher.ts` — modify
+- none — moot (the target file no longer exists)
 
 **Reviewers**: `xstockstrat-config` owner — WatchConfig stream stability, environment scoping
 
 **Codebase Evidence**:
-- `services/xstockstrat-config/src/services/configWatcher.ts:7-8`: `import { ConfigServiceClient, ConfigSnapshot, ConfigValue } from '@xstockstrat/proto/config/v1/config';` / `import { Environment, TradingMode } from '@xstockstrat/proto/common/v1/common';`.
-- `:40-53` `startWatch()`: comment `:41-42` "…paper/live is derived from environment; trading_mode is deprecated and ignored by the server."; `this.stub.watchConfig({ namespace: this.namespace, clientId: …, version: '', environment, tradingMode: TradingMode.TRADING_MODE_UNSPECIFIED, userId: '' })` (`:46-53`).
-- The literal spells out `version: ''` and `userId: ''`, and `packages/proto/buf.gen.yaml:30` generates ts-proto with `useOptionals=messages` (only message-typed fields optional), so a bare literal without `tradingMode` should not satisfy the request type. **Assumption — inferred from the generator option, not compiled**; this step's `pnpm run build` is its first proof. `fromPartial` is available on the same generated module (precedent `services/xstockstrat-identity/src/__tests__/configWatcher.test.ts:86-87`, `configProto.ConfigSnapshot.fromPartial(…)`).
-- This copy is **not** in `scripts/check-watcher-copies.sh` (its `node` group lists ledger, identity, notify only).
+- `ls services/xstockstrat-config/src/services/` → `logger.ts` only. `services/xstockstrat-config/src/services/configWatcher.ts` was deleted as orphaned code by feature 323 (`eb3839d91`); no `ConfigWatcher` remains in the config service, so there is no `tradingMode` write to remove.
 
-**TDD**: `red-green required` — expected record: "red N/A — no behavior change; characterization test added" (tdd-gate.md escape). The request is byte-identical on the wire: `TRADING_MODE_UNSPECIFIED` is the proto3 default.
+**TDD**: `N/A (moot)` — no code change.
 
 **Covers**: —
 
 **Instructions**:
-Add `WatchConfigRequest` to the `:7` import, remove `TradingMode` from the `:8` import, and build the
-request as `this.stub.watchConfig(WatchConfigRequest.fromPartial({ namespace: this.namespace, clientId: …, version: '', environment, userId: '' }))`
-— the `tradingMode:` property is deleted. Reword the `:41-42` comment to drop the `trading_mode`
-clause (keep the environment scoping sentence, ≤2 lines). No outbound call is added.
-If the build rejects `WatchConfigRequest.fromPartial` (not exported, or a type error), stop: do not
-guess another shape. Record a deviation in `## Deviation Log`, choose the shape the compiler accepts
-(a bare literal without `tradingMode` if the generated type allows it), and carry the same shape into
-Step 31.
+Moot. Re-run the Codebase Evidence `ls`; if `configWatcher.ts` is still absent, mark this step `done`
+with the record "moot — file deleted by feature 323 (eb3839d91); no change", touching no code. If the
+file has reappeared, stop and raise a blocker (P-03) rather than guessing an edit. The first compile
+proof of the `WatchConfigRequest.fromPartial` request shape moves to Step 31 (identity build first).
 
 **Verification**:
 ```bash
-cd services/xstockstrat-config && pnpm run build && pnpm run lint
-grep -n "tradingMode\|TradingMode\|trading_mode" src/services/configWatcher.ts   # no match
+test ! -e services/xstockstrat-config/src/services/configWatcher.ts   # must exit 0
+grep -rn "tradingMode\|TradingMode" services/xstockstrat-config/src   # no match
 ```
 
 ---
@@ -1334,30 +1358,25 @@ grep -n "tradingMode\|TradingMode\|trading_mode" src/services/configWatcher.ts  
 **Status**: `pending`
 **Service**: `xstockstrat-config`
 **Files**:
-- `services/xstockstrat-config/src/__tests__/configWatcher.test.ts` — modify
+- none — moot (the target file no longer exists)
 
 **Reviewers**: `xstockstrat-config` owner — WatchConfig stream stability
 
 **Codebase Evidence**:
-- `src/__tests__/configWatcher.test.ts:120-136` `describe('ConfigWatcher reconnect', …)` → `fakeStubWatcher()` replaces `(w as any).stub` with `{ watchConfig: () => { … } }` and drives `(w as any).startWatch()` (`:141`). The stub ignores its argument today.
-- Design premise check (P-03): design.md lists Node as "RED-first". The Node watchers already send `TRADING_MODE_UNSPECIFIED`, so no assertion can fail first; this is recorded as the tdd-gate "no behavior change" escape instead.
+- `services/xstockstrat-config/src/__tests__/configWatcher.test.ts` does not exist: it was removed with the watcher by feature 323 (`eb3839d91`). There is no config-service watcher request to characterise.
 
-**TDD**: `red-green required` — record "red N/A — no behavior change; characterization test added"; the test passes before and after Step 29.
+**TDD**: `N/A (moot)` — no code change.
 
-**Covers**: `AC-1`
+**Covers**: —
 
 **Instructions**:
-Add one `it(...)` in the `ConfigWatcher reconnect` block (or a sibling `describe`) that installs a stub
-whose `watchConfig(req)` records `req`, calls `(w as any).startWatch()`, and asserts
-`req.namespace === 'test'`, `req.environment` is the staging member, and
-`req.tradingMode === TradingMode.TRADING_MODE_UNSPECIFIED` (import `Environment` and `TradingMode` from
-`@xstockstrat/proto/common/v1/common` in the test). C-13: no domain literal — the request fields are
-this test's one-offs.
+Moot. Re-run the Verification; if the file is still absent, mark this step `done` with the record
+"moot — test file deleted by feature 323 (eb3839d91); no change", touching no code. `@AC-1` stays
+covered by Step 32 for the three remaining Node watchers.
 
 **Verification**:
 ```bash
-cd services/xstockstrat-config && pnpm run lint && pnpm run test:coverage && pnpm exec c8 check-coverage --lines 40
-grep -n "__tests__/fixtures" src/__tests__/configWatcher.test.ts   # none: single-consumer inline (C-13 verdict)
+test ! -e services/xstockstrat-config/src/__tests__/configWatcher.test.ts   # must exit 0
 ```
 
 ---
@@ -1374,25 +1393,28 @@ grep -n "__tests__/fixtures" src/__tests__/configWatcher.test.ts   # none: singl
 **Reviewers**: `xstockstrat-identity` owner — config subscription only, no auth path change; `xstockstrat-ledger` owner — append-only invariant unaffected; `xstockstrat-notify` owner — stream delivery unaffected
 
 **Codebase Evidence**:
-- The three files are byte-identical and CI-enforced: header comment `:1-4` ("byte-identical in xstockstrat-{ledger,identity,notify}; edit all three together"), `scripts/check-watcher-copies.sh:24-26`, CI step `.github/workflows/ci.yml:1056`.
+- The three files are byte-identical and CI-enforced: header comment `:1-4` ("byte-identical in xstockstrat-{ledger,identity,notify}; edit all three together"), the `node` group in `scripts/check-watcher-copies.py` (`:30-32`), CI step `.github/workflows/ci.yml:1451` (`python3 scripts/check-watcher-copies.py`).
 - In each: `:7` config-module import; `:8` `import { Environment, TradingMode } from '@xstockstrat/proto/common/v1/common';`; `:79-91` `startWatch()` with comment `:80` "Config is scoped by environment; trading_mode is deprecated (server ignores it)." and `tradingMode: TradingMode.TRADING_MODE_UNSPECIFIED,` at `:89`.
-- Same ts-proto typing constraint and `fromPartial` precedent as Step 29.
+- The literal spells out `version: ''` and `userId: ''`, and `packages/proto/buf.gen.yaml:30` generates ts-proto with `useOptionals=messages` (only message-typed fields optional), so a bare literal without `tradingMode` should not satisfy the request type. **Assumption — inferred from the generator option, not compiled**; this step's identity `pnpm run build` is its first proof (Step 29 is moot: the config-service watcher was deleted by feature 323). `fromPartial` is available on the generated config module (precedent `services/xstockstrat-identity/src/__tests__/configWatcher.test.ts:86-87`, `configProto.ConfigSnapshot.fromPartial(…)`).
 
 **TDD**: `red-green required` — expected record: "red N/A — no behavior change; characterization test added" (tdd-gate.md escape).
 
 **Covers**: —
 
 **Instructions**:
-Apply the Step 29 edit **identically** to all three files: add `WatchConfigRequest` to the `:7` import,
+Apply one edit **identically** to all three files: add `WatchConfigRequest` to the `:7` import,
 remove `TradingMode` from the `:8` import, wrap the request in `WatchConfigRequest.fromPartial({ … })`
 without the `tradingMode:` property, and reword the `:80` comment to "Config is scoped by environment."
-Use the request shape that Step 29's build accepted (including any deviation recorded there). Edit
-`xstockstrat-identity`'s file first and run its `pnpm run build`; only when that is green copy it over
-the other two so they stay byte-identical. No outbound call is added.
+Edit `xstockstrat-identity`'s file first and run its `pnpm run build`; that build is the first compile
+proof of the `fromPartial` shape. If it rejects `WatchConfigRequest.fromPartial` (not exported, or a
+type error), stop: do not guess another shape. Record a deviation in `## Deviation Log` and use the
+shape the compiler accepts (a bare literal without `tradingMode` if the generated type allows it).
+Only when the identity build is green, copy the file over the other two so they stay byte-identical.
+No outbound call is added.
 
 **Verification**:
 ```bash
-bash scripts/check-watcher-copies.sh
+python3 scripts/check-watcher-copies.py
 for s in identity ledger notify; do (cd services/xstockstrat-$s && pnpm run build && pnpm run lint) || exit 1; done
 grep -n "tradingMode\|TradingMode\|trading_mode" services/xstockstrat-{identity,ledger,notify}/src/services/configWatcher.ts   # no match
 ```
@@ -1411,7 +1433,7 @@ grep -n "tradingMode\|TradingMode\|trading_mode" services/xstockstrat-{identity,
 **Reviewers**: `xstockstrat-identity`, `xstockstrat-ledger`, `xstockstrat-notify` owners — config subscription only
 
 **Codebase Evidence**:
-- `services/xstockstrat-identity/src/__tests__/configWatcher.test.ts:48-58` `class FakeConfigServiceClient` with `watchConfig(): FakeStream` that pushes to `opens` and takes no argument; the ledger and notify test files carry the same seam (they are not byte-identical to each other and are not in the copies check: `cmp` differs at line 1).
+- `class FakeConfigServiceClient` at `services/xstockstrat-identity/src/__tests__/configWatcher.test.ts:48`, `services/xstockstrat-ledger/src/__tests__/configWatcher.test.ts:44` and `services/xstockstrat-notify/src/__tests__/configWatcher.test.ts:46`; the identity one with `watchConfig(): FakeStream` that pushes to `opens` and takes no argument; the ledger and notify test files carry the same seam (they are not byte-identical to each other and are not in the copies check: `cmp` differs at line 1).
 - None of the three files asserts on the request today (`grep -n "TradingMode" services/xstockstrat-*/src/__tests__/configWatcher*.ts` → no match).
 
 **TDD**: `red-green required` — record "red N/A — no behavior change; characterization test added"; the tests pass before and after Step 31.
@@ -1434,7 +1456,7 @@ grep -n "__tests__/fixtures" services/xstockstrat-{identity,ledger,notify}/src/_
 
 ---
 
-### Step 33 — docs: service `CLAUDE.md` env blocks stop listing `TRADING_MODE=paper`
+### Step 33 — docs: service `CLAUDE.md` env blocks stop listing `TRADING_MODE`
 
 **Status**: `pending`
 **Service**: service docs (`xstockstrat-analysis`, `-identity`, `-indicators`, `-ingest`, `-ledger`, `-notify`, `-portfolio`, `-trading`)
@@ -1451,26 +1473,32 @@ grep -n "__tests__/fixtures" services/xstockstrat-{identity,ledger,notify}/src/_
 **Reviewers**: none
 
 **Codebase Evidence**:
-- `grep -n "TRADING_MODE" services/*/CLAUDE.md` → env-block lines `TRADING_MODE=paper                     # paper | live` at analysis `:679`, identity `:106`, indicators `:250`, ingest `:176`, ledger `:138`, notify `:127`, portfolio `:214`, trading `:298`.
-- Already correct, no edit: config `:134` and marketdata `:277` ("TRADING_MODE is no longer used for config scope…"); agent and ui list no `TRADING_MODE`.
-- Trading's consumer: `services/xstockstrat-trading/CLAUDE.md:13` ("…falling back to the `TRADING_MODE` env var") and `:21` already describe the fallback in prose; the code readers are `environmentIsPaper` and `TradingService.resolveTradingMode` in `internal/service/trading.go`, via `Config.TradingMode` in `internal/config/config.go`.
-- Portfolio `:165` (`trading_mode` as `mode.String()`, the per-position dimension) is not residue — leave it.
+- `grep -n "TRADING_MODE" services/*/CLAUDE.md` → env-block line `TRADING_MODE=paper                     # paper | live` in six files: analysis `:376`, identity `:98`, indicators `:214`, ingest `:220`, ledger `:121`, notify `:138`.
+- Portfolio has no such line; `services/xstockstrat-portfolio/CLAUDE.md:148` reads `# GRPC_PORT, *_ENDPOINT, APPLICATION_ENV, TRADING_MODE: see docker-compose.yml / internal/config/config.go`, which is stale once Step 25 removes portfolio's `TRADING_MODE` read.
+- Trading `services/xstockstrat-trading/CLAUDE.md:238` was rewritten by feature 321 to `TRADING_MODE=paper                     # no longer read for trading's paper/live (APPLICATION_ENV + trading.broker.paper); cleanup: feature 322`. After Steps 23–24 (D-3 revised) trading reads no `TRADING_MODE` at all, so the line has no consumer left.
+- Already correct, no edit: trading `:13` ("`TRADING_MODE` no longer affects trading's paper/live (feature 321)…"), marketdata `:230` ("TRADING_MODE is no longer used for config scope…"), and the config `CLAUDE.md`, which no longer mentions `TRADING_MODE`; agent and ui list no `TRADING_MODE`.
+- Portfolio's per-position `trading_mode` dimension (`mode.String()`) is not residue — leave it.
+- Deployment values are unchanged and stay injected: `docker-compose.yml:17` and `.do/app.dev.yaml:30` `paper`, `.do/app.yaml:30` `live`.
 
 **TDD**: `N/A (docs)`
 
 **Covers**: `AC-1`
 
 **Instructions**:
-1. In the seven non-trading files, delete the `TRADING_MODE=paper   # paper | live` env-block line.
-2. In `services/xstockstrat-trading/CLAUDE.md:298`, keep the variable and replace the trailing comment
-   so the line names its consumer, for example:
-   `TRADING_MODE=paper   # paper | live — read only as the fallback for trading.broker.paper (Config.TradingMode → environmentIsPaper / resolveTradingMode)`.
-3. Do not edit `docker-compose.yml` or `.do/app*.yaml` (the env stays injected; values `paper` /
+1. In the six files analysis, identity, indicators, ingest, ledger and notify, delete the
+   `TRADING_MODE=paper   # paper | live` env-block line.
+2. `services/xstockstrat-trading/CLAUDE.md:238`: delete the `TRADING_MODE=paper … cleanup: feature 322`
+   env-block line (nothing in trading reads it after Steps 23–24). Leave `:13` as is.
+3. `services/xstockstrat-portfolio/CLAUDE.md:148`: drop `TRADING_MODE` from the list, giving
+   `# GRPC_PORT, *_ENDPOINT, APPLICATION_ENV: see docker-compose.yml / internal/config/config.go`.
+4. Do not edit `docker-compose.yml` or `.do/app*.yaml` (the env stays injected; values `paper` /
    `paper` / `live`), and do not edit the root `CLAUDE.md`.
 
 **Verification**:
 ```bash
-grep -n "TRADING_MODE=paper" services/*/CLAUDE.md   # exactly one hit: services/xstockstrat-trading/CLAUDE.md, naming trading.broker.paper
+grep -n "TRADING_MODE=" services/*/CLAUDE.md   # no match
+grep -n "TRADING_MODE" services/xstockstrat-portfolio/CLAUDE.md   # no match
+grep -n "TRADING_MODE" services/*/CLAUDE.md   # only trading :13 and marketdata :230 prose remain
 grep -n "TRADING_MODE" docker-compose.yml .do/app.dev.yaml .do/app.yaml   # unchanged: paper / paper / live
 ```
 
@@ -1486,8 +1514,8 @@ grep -n "TRADING_MODE" docker-compose.yml .do/app.dev.yaml .do/app.yaml   # unch
 **Reviewers**: none
 
 **Codebase Evidence**:
-- `grep -n "sparkline\|alpaca\.paper" docs/patterns/config-governance.md` → `:153-154` (feature 305 entry: both keys deleted, "no service reads"), `:311` ("`analysis.opportunity.sparkline_bars` is **inert** (no reader …)"), `:416` (feature-184 table row `| analysis.opportunity.sparkline_bars | int | 20 | [1,500] | Daily bar closes fetched per opportunity for the sparkline. get_int. |`), `:549-550` (feature 095 entry: "**Registers** `analysis.opportunity.sparkline_bars` … Read **live** at read-time enrichment via `get_int`").
-- Out of bounds (feature 330, D-8): the `live_enrich_ttl_seconds` rows at `:422` and `:473`, and `scripts/config-wiring-stored.json`.
+- `grep -n "sparkline\|alpaca\.paper" docs/patterns/config-governance.md` → `:435-436` (feature 305 entry: both keys deleted, "no service reads"), `:593-594` ("`analysis.opportunity.sparkline_bars` is **inert** (no reader …)"), `:700` (feature-184 table row `| analysis.opportunity.sparkline_bars | int | 20 | [1,500] | Daily bar closes fetched per opportunity for the sparkline. get_int. |`), `:835-836` (feature 095 entry: "**Registers** `analysis.opportunity.sparkline_bars` … Read **live** at read-time enrichment via `get_int`").
+- Out of bounds (feature 330, D-8): the `live_enrich_ttl_seconds` rows at `:321`, `:707` and `:758`, and `scripts/config-wiring-stored.json`.
 - Deleting migration: `services/xstockstrat-config/migrations/046_config_dead_rows_prune.up.sql:11-14`.
 
 **TDD**: `N/A (docs)`
@@ -1496,20 +1524,20 @@ grep -n "TRADING_MODE" docker-compose.yml .do/app.dev.yaml .do/app.yaml   # unch
 
 **Instructions**:
 Edit only the four cited places (D-8):
-1. `:416` — replace the row's description with "**Retired** — no reader; rows deleted by config
+1. `:700` — replace the row's description with "**Retired** — no reader; rows deleted by config
    migration `046` (feature 305)." and its bounds cell with `—`.
-2. `:549-550` — prefix the feature 095 entry with "**Retired** (no reader since feature 227; rows
+2. `:835-836` — prefix the feature 095 entry with "**Retired** (no reader since feature 227; rows
    deleted by config migration `046`, feature 305):" and put its "Read live…" sentence in the past tense.
-3. `:311` — append "; its rows are deleted by config migration `046` (feature 305)" to the
+3. `:593-594` — append "; its rows are deleted by config migration `046` (feature 305)" to the
    `sparkline_bars` clause, leaving the `live_enrich_ttl_seconds` half of the sentence untouched.
-4. `:153-154` — re-read; it already says both keys are unread and deleted. Change it only if it names
+4. `:435-436` — re-read; it already says both keys are unread and deleted. Change it only if it names
    a remaining code reader that Steps 14 and 27 removed; otherwise leave it as is.
-Do not touch `:422`, `:473` or any other row.
+Do not touch `:321`, `:707`, `:758` or any other row.
 
 **Verification**:
 ```bash
 grep -n "sparkline_bars" docs/patterns/config-governance.md   # every hit says inert / Retired / deleted; none says "Read live" or "get_int" in the present tense
-git diff --stat -- docs/patterns/config-governance.md           # one file; the :422 and :473 rows are not in the diff
+git diff --stat -- docs/patterns/config-governance.md           # one file; the :321, :707 and :758 live_enrich_ttl_seconds rows are not in the diff
 ```
 
 ---
