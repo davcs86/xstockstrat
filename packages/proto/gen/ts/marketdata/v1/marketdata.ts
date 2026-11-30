@@ -477,12 +477,18 @@ export interface GetLatestQuotesResponse {
 
 export interface BatchGetBarsRequest {
   symbols: string[];
+  /**
+   * DEPRECATED: use timeframe_enum. Removed in a future release once all callers migrate.
+   *
+   * @deprecated
+   */
   timeframe: string;
   start?: Date | undefined;
   end?: Date | undefined;
   maxBarsPerSymbol: number;
   /** opt-in: a failed/over-budget cold fetch returns the stored subset */
   allowPartial: boolean;
+  timeframeEnum: Timeframe;
 }
 
 export interface SymbolBars {
@@ -4811,7 +4817,15 @@ export const GetLatestQuotesResponse: MessageFns<GetLatestQuotesResponse> = {
 };
 
 function createBaseBatchGetBarsRequest(): BatchGetBarsRequest {
-  return { symbols: [], timeframe: "", start: undefined, end: undefined, maxBarsPerSymbol: 0, allowPartial: false };
+  return {
+    symbols: [],
+    timeframe: "",
+    start: undefined,
+    end: undefined,
+    maxBarsPerSymbol: 0,
+    allowPartial: false,
+    timeframeEnum: Timeframe.TIMEFRAME_UNSPECIFIED,
+  };
 }
 
 export const BatchGetBarsRequest: MessageFns<BatchGetBarsRequest> = {
@@ -4833,6 +4847,9 @@ export const BatchGetBarsRequest: MessageFns<BatchGetBarsRequest> = {
     }
     if (message.allowPartial !== false) {
       writer.uint32(48).bool(message.allowPartial);
+    }
+    if (message.timeframeEnum !== Timeframe.TIMEFRAME_UNSPECIFIED) {
+      writer.uint32(56).int32(timeframeToNumber(message.timeframeEnum));
     }
     return writer;
   },
@@ -4892,6 +4909,14 @@ export const BatchGetBarsRequest: MessageFns<BatchGetBarsRequest> = {
           message.allowPartial = reader.bool();
           continue;
         }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.timeframeEnum = timeframeFromJSON(reader.int32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -4917,6 +4942,11 @@ export const BatchGetBarsRequest: MessageFns<BatchGetBarsRequest> = {
         : isSet(object.allow_partial)
         ? globalThis.Boolean(object.allow_partial)
         : false,
+      timeframeEnum: isSet(object.timeframeEnum)
+        ? timeframeFromJSON(object.timeframeEnum)
+        : isSet(object.timeframe_enum)
+        ? timeframeFromJSON(object.timeframe_enum)
+        : Timeframe.TIMEFRAME_UNSPECIFIED,
     };
   },
 
@@ -4940,6 +4970,9 @@ export const BatchGetBarsRequest: MessageFns<BatchGetBarsRequest> = {
     if (message.allowPartial !== false) {
       obj.allowPartial = message.allowPartial;
     }
+    if (message.timeframeEnum !== Timeframe.TIMEFRAME_UNSPECIFIED) {
+      obj.timeframeEnum = timeframeToJSON(message.timeframeEnum);
+    }
     return obj;
   },
 
@@ -4954,6 +4987,7 @@ export const BatchGetBarsRequest: MessageFns<BatchGetBarsRequest> = {
     message.end = object.end ?? undefined;
     message.maxBarsPerSymbol = object.maxBarsPerSymbol ?? 0;
     message.allowPartial = object.allowPartial ?? false;
+    message.timeframeEnum = object.timeframeEnum ?? Timeframe.TIMEFRAME_UNSPECIFIED;
     return message;
   },
 };

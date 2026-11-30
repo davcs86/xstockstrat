@@ -61,7 +61,7 @@ func main() {
 	cfg := config.LoadFromEnv()
 
 	// WatchConfig subscription — required before accepting traffic
-	cfgWatcher, err := config.NewWatcher(cfg.ConfigEndpoint, "marketdata", cfg.ApplicationEnv, cfg.TradingMode)
+	cfgWatcher, err := config.NewWatcher(cfg.ConfigEndpoint, "marketdata", cfg.ApplicationEnv)
 	if err != nil {
 		slog.Error("config watcher failed", "error", err)
 		os.Exit(1)
@@ -97,7 +97,7 @@ func main() {
 			ReconnectDelayMs: int(cfgWatcher.GetInt("stream.reconnect_delay_ms", 2000)),
 			MaxReconnects:    int(cfgWatcher.GetInt("stream.max_reconnects", 10)),
 		}
-	}, cfg.TradingMode == "paper")
+	})
 	telemetry.RegisterStreamLastMessageAge(alpacaClient.StreamLastFrame, time.Now)
 
 	// Fail loud on empty/placeholder Alpaca creds: they 401 every call with only an opaque

@@ -36,7 +36,7 @@ func (f *ownerGateAccountRepo) ListBrokerAccounts(_ context.Context, userID stri
 
 func ownerGateService(repo repository.AccountRepository) *TradingService {
 	return &TradingService{
-		cfg: &config.Config{TradingMode: "paper"}, cfgW: &config.Watcher{}, platformCfgW: &config.Watcher{}, encKey: testEncKeyHex,
+		cfg: &config.Config{}, cfgW: &config.Watcher{}, platformCfgW: &config.Watcher{}, encKey: testEncKeyHex,
 		accountRepo: repo, brokers: map[string]brokerPoolEntry{}, credStatus: map[string]int32{},
 	}
 }

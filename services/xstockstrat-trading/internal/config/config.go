@@ -27,7 +27,6 @@ type Config struct {
 	DBConnStr                   string
 	RequireApprovalAbove        float64 // order qty threshold requiring manual approval
 	BrokerAccountsEncryptionKey string  // hex-encoded 32-byte key; required when broker_accounts table is in use
-	TradingMode                 string  // "paper" | "live"
 	ApplicationEnv              string  // "development" | "production"
 }
 
@@ -43,7 +42,6 @@ func LoadFromEnv() *Config {
 		DBConnStr:                   getEnv("DATABASE_URL", ""),
 		RequireApprovalAbove:        0, // loaded from config service at runtime
 		BrokerAccountsEncryptionKey: os.Getenv("BROKER_ACCOUNTS_ENCRYPTION_KEY"),
-		TradingMode:                 getEnv("TRADING_MODE", "paper"),
 		ApplicationEnv:              getEnv("APPLICATION_ENV", "development"),
 	}
 }
@@ -61,12 +59,11 @@ type Watcher struct {
 	watchCore
 	client      configv1.ConfigServiceClient
 	environment commonv1.Environment
-	tradingMode commonv1.TradingMode
 }
 
 // NewWatcher dials the config service and starts one background watch loop per namespace.
-// applicationEnv/tradingMode scope every WatchConfig request to this deployment's own config rows.
-func NewWatcher(endpoint, applicationEnv, tradingMode string, namespaces ...string) (*Watcher, error) {
+// applicationEnv scopes every WatchConfig request to this deployment's own config rows.
+func NewWatcher(endpoint, applicationEnv string, namespaces ...string) (*Watcher, error) {
 	creds, err := mtls.ClientConfig("xstockstrat-config")
 	if err != nil {
 		return nil, fmt.Errorf("mtls config: %w", err)
@@ -75,9 +72,7 @@ func NewWatcher(endpoint, applicationEnv, tradingMode string, namespaces ...stri
 	if err != nil {
 		return nil, fmt.Errorf("dial config service: %w", err)
 	}
-	w := newWatcher(configv1.NewConfigServiceClient(conn), resolveEnvironment(applicationEnv), namespaces)
-	w.tradingMode = resolveTradingMode(tradingMode)
-	return w, nil
+	return newWatcher(configv1.NewConfigServiceClient(conn), resolveEnvironment(applicationEnv), namespaces), nil
 }
 
 // newWatcher starts the watch loops on an already-built client (no dial).
@@ -102,15 +97,6 @@ func resolveEnvironment(applicationEnv string) commonv1.Environment {
 		return commonv1.Environment_ENVIRONMENT_PRODUCTION
 	}
 	return commonv1.Environment_ENVIRONMENT_STAGING // non-production => staging
-}
-
-// resolveTradingMode maps Config.TradingMode to the proto TradingMode enum;
-// anything other than "live" resolves to paper.
-func resolveTradingMode(tradingMode string) commonv1.TradingMode {
-	if tradingMode == "live" {
-		return commonv1.TradingMode_TRADING_MODE_LIVE
-	}
-	return commonv1.TradingMode_TRADING_MODE_PAPER
 }
 
 // MustSnapshotWatcher builds a Watcher around a fixed, already-delivered snapshot of namespace ns with

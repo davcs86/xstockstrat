@@ -4,6 +4,7 @@ import { describe, it, before, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import * as grpc from '@grpc/grpc-js';
+import { TradingMode } from '@xstockstrat/proto/common/v1/common';
 import configProto = require('@xstockstrat/proto/config/v1/config');
 import mtlsModule = require('../mtls');
 import loggerModule = require('../services/logger');
@@ -41,7 +42,7 @@ class FakeStream extends EventEmitter {
   }
 }
 
-const opens: { at: number; stream: FakeStream }[] = [];
+const opens: { at: number; stream: FakeStream; request: configProto.WatchConfigRequest }[] = [];
 const dials: { endpoint: string; options: grpc.ChannelOptions }[] = [];
 let onOpen: (stream: FakeStream) => void = () => {};
 
@@ -49,9 +50,9 @@ class FakeConfigServiceClient {
   constructor(endpoint: string, _creds: unknown, options: grpc.ChannelOptions = {}) {
     dials.push({ endpoint, options });
   }
-  watchConfig(): FakeStream {
+  watchConfig(request: configProto.WatchConfigRequest): FakeStream {
     const stream = new FakeStream();
-    opens.push({ at: Date.now(), stream });
+    opens.push({ at: Date.now(), stream, request });
     onOpen(stream);
     return stream;
   }
@@ -158,5 +159,13 @@ describe('ConfigWatcher channel options', () => {
     assert.equal(opts['grpc.keepalive_timeout_ms'], 10_000);
     assert.equal(opts['grpc.keepalive_permit_without_calls'], 1);
     assert.equal(opts['grpc.ssl_target_name_override'], 'xstockstrat-config');
+  });
+});
+
+describe('ConfigWatcher watch request (@AC-1)', () => {
+  it('subscribes to its namespace with trading_mode left at UNSPECIFIED', async () => {
+    await seeded({});
+    assert.equal(opens[0].request.namespace, NS);
+    assert.equal(opens[0].request.tradingMode, TradingMode.TRADING_MODE_UNSPECIFIED);
   });
 });

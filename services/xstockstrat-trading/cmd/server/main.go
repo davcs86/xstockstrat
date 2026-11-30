@@ -67,12 +67,12 @@ func main() {
 
 	// Block until config snapshot received — required before accepting traffic.
 	slog.Info("connecting to config service", "endpoint", cfg.ConfigEndpoint)
-	tradingCfgW, err := config.NewWatcher(cfg.ConfigEndpoint, cfg.ApplicationEnv, cfg.TradingMode, "trading")
+	tradingCfgW, err := config.NewWatcher(cfg.ConfigEndpoint, cfg.ApplicationEnv, "trading")
 	if err != nil {
 		slog.Error("config watcher init failed", "namespace", "trading", "error", err)
 		os.Exit(1)
 	}
-	platformCfgW, err := config.NewWatcher(cfg.ConfigEndpoint, cfg.ApplicationEnv, cfg.TradingMode, "platform")
+	platformCfgW, err := config.NewWatcher(cfg.ConfigEndpoint, cfg.ApplicationEnv, "platform")
 	if err != nil {
 		slog.Error("config watcher init failed", "namespace", "platform", "error", err)
 		os.Exit(1)

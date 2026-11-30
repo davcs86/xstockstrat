@@ -4,8 +4,8 @@
  */
 import * as mtls from '../mtls';
 import { EventEmitter } from 'events';
-import { ConfigServiceClient, ConfigSnapshot, ConfigValue } from '@xstockstrat/proto/config/v1/config';
-import { Environment, TradingMode } from '@xstockstrat/proto/common/v1/common';
+import { ConfigServiceClient, ConfigSnapshot, ConfigValue, WatchConfigRequest } from '@xstockstrat/proto/config/v1/config';
+import { Environment } from '@xstockstrat/proto/common/v1/common';
 import { getLogger } from './logger';
 
 const log = getLogger('config:watcher');
@@ -77,18 +77,19 @@ export class ConfigWatcher extends EventEmitter {
   }
 
   private startWatch() {
-    // Config is scoped by environment; trading_mode is deprecated (server ignores it).
+    // Config is scoped by environment.
     const appEnv = process.env.APPLICATION_ENV ?? 'development';
     const environment = appEnv === 'production' ? Environment.ENVIRONMENT_PRODUCTION : Environment.ENVIRONMENT_STAGING;
 
-    const stream = this.stub.watchConfig({
-      namespace: this.namespace,
-      clientId: `node-${this.namespace}-${process.pid}`,
-      version: '',
-      environment,
-      tradingMode: TradingMode.TRADING_MODE_UNSPECIFIED,
-      userId: '',
-    });
+    const stream = this.stub.watchConfig(
+      WatchConfigRequest.fromPartial({
+        namespace: this.namespace,
+        clientId: `node-${this.namespace}-${process.pid}`,
+        version: '',
+        environment,
+        userId: '',
+      }),
+    );
     this.call = stream;
     this.streamOpenedAt = Date.now();
     this.lastMessageAt = this.streamOpenedAt;

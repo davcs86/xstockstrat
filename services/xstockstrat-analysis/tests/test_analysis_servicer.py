@@ -505,15 +505,14 @@ class _StubWatcher(ConfigWatcher):
 class TestConfigWatcherGetters:
     def test_build_watch_request_client_id_and_scope(self):
         # Feature 174 — the analysis watcher must identify as analysis-<id>, not the
-        # copy-pasted indicators- prefix, while keeping environment + trading_mode on the wire.
+        # copy-pasted indicators- prefix, while keeping environment on the wire.
         w = _StubWatcher()
         w._environment = common_pb2.ENVIRONMENT_STAGING
-        w._trading_mode = common_pb2.TRADING_MODE_PAPER
         req = w._build_watch_request()
         assert req.client_id.startswith("analysis-")
         assert not req.client_id.startswith("indicators-")
         assert req.environment == common_pb2.ENVIRONMENT_STAGING
-        assert req.trading_mode == common_pb2.TRADING_MODE_PAPER
+        assert req.trading_mode == common_pb2.TRADING_MODE_UNSPECIFIED
         assert req.namespace == "analysis"
 
     def test_get_str_no_snapshot(self):
@@ -5726,6 +5725,8 @@ class TestOpportunitySemaphoreIsolation:
         assert svc._marketdata.BatchGetBars.await_count == 1
         req = svc._marketdata.BatchGetBars.await_args.args[0]
         assert set(req.symbols) == {"AAPL", "MSFT"}
+        assert req.timeframe == "1d"
+        assert req.timeframe_enum == common_pb2.Timeframe.TIMEFRAME_1DAY
         # No benchmark symbols in _GT_100 strategy → bg sem acquires == 0. With benchmarks, bg > 0.
         assert fg.acquires == 0  # the interactive sem is untouched by the compute (isolation)
 

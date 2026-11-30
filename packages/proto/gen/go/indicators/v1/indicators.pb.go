@@ -219,13 +219,15 @@ func (FundamentalMetric) EnumDescriptor() ([]byte, []int) {
 }
 
 type ComputeIndicatorRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Indicator     string                 `protobuf:"bytes,1,opt,name=indicator,proto3" json:"indicator,omitempty"`                                                                       // "SMA", "EMA", "RSI", "MACD", "BB", "ATR", "VWAP"
-	Values        []float64              `protobuf:"fixed64,2,rep,packed,name=values,proto3" json:"values,omitempty"`                                                                    // input time-series values
-	Params        map[string]float64     `protobuf:"bytes,3,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"fixed64,2,opt,name=value"` // e.g. {"period": 14}
-	Range         *v1.TimeRange          `protobuf:"bytes,4,opt,name=range,proto3" json:"range,omitempty"`
-	Symbol        string                 `protobuf:"bytes,5,opt,name=symbol,proto3" json:"symbol,omitempty"`
-	Timeframe     string                 `protobuf:"bytes,6,opt,name=timeframe,proto3" json:"timeframe,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Indicator string                 `protobuf:"bytes,1,opt,name=indicator,proto3" json:"indicator,omitempty"`                                                                       // "SMA", "EMA", "RSI", "MACD", "BB", "ATR", "VWAP"
+	Values    []float64              `protobuf:"fixed64,2,rep,packed,name=values,proto3" json:"values,omitempty"`                                                                    // input time-series values
+	Params    map[string]float64     `protobuf:"bytes,3,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"fixed64,2,opt,name=value"` // e.g. {"period": 14}
+	Range     *v1.TimeRange          `protobuf:"bytes,4,opt,name=range,proto3" json:"range,omitempty"`
+	Symbol    string                 `protobuf:"bytes,5,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	// Deprecated: Marked as deprecated in indicators/v1/indicators.proto.
+	Timeframe     string       `protobuf:"bytes,6,opt,name=timeframe,proto3" json:"timeframe,omitempty"`                                                                    // DEPRECATED: ignored by the server.
+	TimeframeEnum v1.Timeframe `protobuf:"varint,7,opt,name=timeframe_enum,json=timeframeEnum,proto3,enum=xstockstrat.common.v1.Timeframe" json:"timeframe_enum,omitempty"` // accepted but ignored by the server; carried for contract parity with BatchGetBarsRequest
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -295,11 +297,19 @@ func (x *ComputeIndicatorRequest) GetSymbol() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in indicators/v1/indicators.proto.
 func (x *ComputeIndicatorRequest) GetTimeframe() string {
 	if x != nil {
 		return x.Timeframe
 	}
 	return ""
+}
+
+func (x *ComputeIndicatorRequest) GetTimeframeEnum() v1.Timeframe {
+	if x != nil {
+		return x.TimeframeEnum
+	}
+	return v1.Timeframe(0)
 }
 
 type ComputeIndicatorResponse struct {
@@ -2289,14 +2299,15 @@ var File_indicators_v1_indicators_proto protoreflect.FileDescriptor
 
 const file_indicators_v1_indicators_proto_rawDesc = "" +
 	"\n" +
-	"\x1eindicators/v1/indicators.proto\x12\x19xstockstrat.indicators.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a google/protobuf/field_mask.proto\x1a\x16common/v1/common.proto\"\xd0\x02\n" +
+	"\x1eindicators/v1/indicators.proto\x12\x19xstockstrat.indicators.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a google/protobuf/field_mask.proto\x1a\x16common/v1/common.proto\"\x9d\x03\n" +
 	"\x17ComputeIndicatorRequest\x12\x1c\n" +
 	"\tindicator\x18\x01 \x01(\tR\tindicator\x12\x16\n" +
 	"\x06values\x18\x02 \x03(\x01R\x06values\x12V\n" +
 	"\x06params\x18\x03 \x03(\v2>.xstockstrat.indicators.v1.ComputeIndicatorRequest.ParamsEntryR\x06params\x126\n" +
 	"\x05range\x18\x04 \x01(\v2 .xstockstrat.common.v1.TimeRangeR\x05range\x12\x16\n" +
-	"\x06symbol\x18\x05 \x01(\tR\x06symbol\x12\x1c\n" +
-	"\ttimeframe\x18\x06 \x01(\tR\ttimeframe\x1a9\n" +
+	"\x06symbol\x18\x05 \x01(\tR\x06symbol\x12 \n" +
+	"\ttimeframe\x18\x06 \x01(\tB\x02\x18\x01R\ttimeframe\x12G\n" +
+	"\x0etimeframe_enum\x18\a \x01(\x0e2 .xstockstrat.common.v1.TimeframeR\rtimeframeEnum\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\"\xa0\x02\n" +
@@ -2585,88 +2596,90 @@ var file_indicators_v1_indicators_proto_goTypes = []any{
 	nil,                                    // 40: xstockstrat.indicators.v1.RegisterFormulaRequest.InputSchemaEntry
 	nil,                                    // 41: xstockstrat.indicators.v1.InstantiateTemplateResponse.FormulaIdsByTemplateEntry
 	(*v1.TimeRange)(nil),                   // 42: xstockstrat.common.v1.TimeRange
-	(*timestamppb.Timestamp)(nil),          // 43: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),                // 44: google.protobuf.Struct
-	(*structpb.Value)(nil),                 // 45: google.protobuf.Value
-	(*v1.TemplateOrigin)(nil),              // 46: xstockstrat.common.v1.TemplateOrigin
-	(*fieldmaskpb.FieldMask)(nil),          // 47: google.protobuf.FieldMask
-	(*v1.TemplateMeta)(nil),                // 48: xstockstrat.common.v1.TemplateMeta
-	(v1.TemplateOperation)(0),              // 49: xstockstrat.common.v1.TemplateOperation
+	(v1.Timeframe)(0),                      // 43: xstockstrat.common.v1.Timeframe
+	(*timestamppb.Timestamp)(nil),          // 44: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                // 45: google.protobuf.Struct
+	(*structpb.Value)(nil),                 // 46: google.protobuf.Value
+	(*v1.TemplateOrigin)(nil),              // 47: xstockstrat.common.v1.TemplateOrigin
+	(*fieldmaskpb.FieldMask)(nil),          // 48: google.protobuf.FieldMask
+	(*v1.TemplateMeta)(nil),                // 49: xstockstrat.common.v1.TemplateMeta
+	(v1.TemplateOperation)(0),              // 50: xstockstrat.common.v1.TemplateOperation
 }
 var file_indicators_v1_indicators_proto_depIdxs = []int32{
 	35, // 0: xstockstrat.indicators.v1.ComputeIndicatorRequest.params:type_name -> xstockstrat.indicators.v1.ComputeIndicatorRequest.ParamsEntry
 	42, // 1: xstockstrat.indicators.v1.ComputeIndicatorRequest.range:type_name -> xstockstrat.common.v1.TimeRange
-	5,  // 2: xstockstrat.indicators.v1.ComputeIndicatorResponse.result:type_name -> xstockstrat.indicators.v1.IndicatorPoint
-	36, // 3: xstockstrat.indicators.v1.ComputeIndicatorResponse.params_used:type_name -> xstockstrat.indicators.v1.ComputeIndicatorResponse.ParamsUsedEntry
-	43, // 4: xstockstrat.indicators.v1.IndicatorPoint.time:type_name -> google.protobuf.Timestamp
-	37, // 5: xstockstrat.indicators.v1.IndicatorPoint.extra:type_name -> xstockstrat.indicators.v1.IndicatorPoint.ExtraEntry
-	44, // 6: xstockstrat.indicators.v1.ExecuteFormulaRequest.input_data:type_name -> google.protobuf.Struct
-	38, // 7: xstockstrat.indicators.v1.ExecuteFormulaRequest.env:type_name -> xstockstrat.indicators.v1.ExecuteFormulaRequest.EnvEntry
-	44, // 8: xstockstrat.indicators.v1.ExecuteFormulaRequest.input_params:type_name -> google.protobuf.Struct
-	8,  // 9: xstockstrat.indicators.v1.ExecuteFormulaRequest.parameters:type_name -> xstockstrat.indicators.v1.FormulaParameter
-	44, // 10: xstockstrat.indicators.v1.ExecuteFormulaResponse.output:type_name -> google.protobuf.Struct
-	0,  // 11: xstockstrat.indicators.v1.ExecuteFormulaResponse.exit_reason:type_name -> xstockstrat.indicators.v1.SandboxExitReason
-	10, // 12: xstockstrat.indicators.v1.ExecuteFormulaResponse.parameter_errors:type_name -> xstockstrat.indicators.v1.ParameterValidationError
-	1,  // 13: xstockstrat.indicators.v1.FormulaParameter.type:type_name -> xstockstrat.indicators.v1.ParameterType
-	45, // 14: xstockstrat.indicators.v1.FormulaParameter.default_value:type_name -> google.protobuf.Value
-	43, // 15: xstockstrat.indicators.v1.FormulaDefinition.created_at:type_name -> google.protobuf.Timestamp
-	43, // 16: xstockstrat.indicators.v1.FormulaDefinition.updated_at:type_name -> google.protobuf.Timestamp
-	39, // 17: xstockstrat.indicators.v1.FormulaDefinition.input_schema:type_name -> xstockstrat.indicators.v1.FormulaDefinition.InputSchemaEntry
-	8,  // 18: xstockstrat.indicators.v1.FormulaDefinition.parameters:type_name -> xstockstrat.indicators.v1.FormulaParameter
-	9,  // 19: xstockstrat.indicators.v1.FormulaDefinition.outputs:type_name -> xstockstrat.indicators.v1.FormulaOutput
-	2,  // 20: xstockstrat.indicators.v1.FormulaDefinition.fundamental_inputs:type_name -> xstockstrat.indicators.v1.FundamentalMetric
-	46, // 21: xstockstrat.indicators.v1.FormulaDefinition.origin:type_name -> xstockstrat.common.v1.TemplateOrigin
-	14, // 22: xstockstrat.indicators.v1.ListIndicatorsResponse.indicators:type_name -> xstockstrat.indicators.v1.IndicatorMeta
-	40, // 23: xstockstrat.indicators.v1.RegisterFormulaRequest.input_schema:type_name -> xstockstrat.indicators.v1.RegisterFormulaRequest.InputSchemaEntry
-	8,  // 24: xstockstrat.indicators.v1.RegisterFormulaRequest.parameters:type_name -> xstockstrat.indicators.v1.FormulaParameter
-	9,  // 25: xstockstrat.indicators.v1.RegisterFormulaRequest.outputs:type_name -> xstockstrat.indicators.v1.FormulaOutput
-	2,  // 26: xstockstrat.indicators.v1.RegisterFormulaRequest.fundamental_inputs:type_name -> xstockstrat.indicators.v1.FundamentalMetric
-	11, // 27: xstockstrat.indicators.v1.ListFormulasResponse.formulas:type_name -> xstockstrat.indicators.v1.FormulaDefinition
-	8,  // 28: xstockstrat.indicators.v1.UpdateFormulaRequest.parameters:type_name -> xstockstrat.indicators.v1.FormulaParameter
-	9,  // 29: xstockstrat.indicators.v1.UpdateFormulaRequest.outputs:type_name -> xstockstrat.indicators.v1.FormulaOutput
-	47, // 30: xstockstrat.indicators.v1.UpdateFormulaRequest.update_mask:type_name -> google.protobuf.FieldMask
-	2,  // 31: xstockstrat.indicators.v1.UpdateFormulaRequest.fundamental_inputs:type_name -> xstockstrat.indicators.v1.FundamentalMetric
-	11, // 32: xstockstrat.indicators.v1.UpdateFormulaResponse.formula:type_name -> xstockstrat.indicators.v1.FormulaDefinition
-	2,  // 33: xstockstrat.indicators.v1.FundamentalMetricInfo.metric:type_name -> xstockstrat.indicators.v1.FundamentalMetric
-	25, // 34: xstockstrat.indicators.v1.ListFundamentalMetricsResponse.metrics:type_name -> xstockstrat.indicators.v1.FundamentalMetricInfo
-	48, // 35: xstockstrat.indicators.v1.FormulaTemplate.meta:type_name -> xstockstrat.common.v1.TemplateMeta
-	15, // 36: xstockstrat.indicators.v1.FormulaTemplate.payload:type_name -> xstockstrat.indicators.v1.RegisterFormulaRequest
-	27, // 37: xstockstrat.indicators.v1.ListTemplatesResponse.templates:type_name -> xstockstrat.indicators.v1.FormulaTemplate
-	49, // 38: xstockstrat.indicators.v1.ManageTemplateRequest.operation:type_name -> xstockstrat.common.v1.TemplateOperation
-	27, // 39: xstockstrat.indicators.v1.ManageTemplateRequest.template:type_name -> xstockstrat.indicators.v1.FormulaTemplate
-	11, // 40: xstockstrat.indicators.v1.InstantiateTemplateResponse.formula:type_name -> xstockstrat.indicators.v1.FormulaDefinition
-	41, // 41: xstockstrat.indicators.v1.InstantiateTemplateResponse.formula_ids_by_template:type_name -> xstockstrat.indicators.v1.InstantiateTemplateResponse.FormulaIdsByTemplateEntry
-	3,  // 42: xstockstrat.indicators.v1.IndicatorsService.ComputeIndicator:input_type -> xstockstrat.indicators.v1.ComputeIndicatorRequest
-	6,  // 43: xstockstrat.indicators.v1.IndicatorsService.ExecuteFormula:input_type -> xstockstrat.indicators.v1.ExecuteFormulaRequest
-	12, // 44: xstockstrat.indicators.v1.IndicatorsService.ListIndicators:input_type -> xstockstrat.indicators.v1.ListIndicatorsRequest
-	15, // 45: xstockstrat.indicators.v1.IndicatorsService.RegisterFormula:input_type -> xstockstrat.indicators.v1.RegisterFormulaRequest
-	17, // 46: xstockstrat.indicators.v1.IndicatorsService.GetFormula:input_type -> xstockstrat.indicators.v1.GetFormulaRequest
-	18, // 47: xstockstrat.indicators.v1.IndicatorsService.ListFormulas:input_type -> xstockstrat.indicators.v1.ListFormulasRequest
-	20, // 48: xstockstrat.indicators.v1.IndicatorsService.UpdateFormula:input_type -> xstockstrat.indicators.v1.UpdateFormulaRequest
-	22, // 49: xstockstrat.indicators.v1.IndicatorsService.DeleteFormula:input_type -> xstockstrat.indicators.v1.DeleteFormulaRequest
-	24, // 50: xstockstrat.indicators.v1.IndicatorsService.ListFundamentalMetrics:input_type -> xstockstrat.indicators.v1.ListFundamentalMetricsRequest
-	28, // 51: xstockstrat.indicators.v1.IndicatorsService.ListTemplates:input_type -> xstockstrat.indicators.v1.ListTemplatesRequest
-	30, // 52: xstockstrat.indicators.v1.IndicatorsService.ManageTemplate:input_type -> xstockstrat.indicators.v1.ManageTemplateRequest
-	31, // 53: xstockstrat.indicators.v1.IndicatorsService.InstantiateTemplate:input_type -> xstockstrat.indicators.v1.InstantiateTemplateRequest
-	33, // 54: xstockstrat.indicators.v1.IndicatorsService.ResolveTemplateIntent:input_type -> xstockstrat.indicators.v1.ResolveTemplateIntentRequest
-	4,  // 55: xstockstrat.indicators.v1.IndicatorsService.ComputeIndicator:output_type -> xstockstrat.indicators.v1.ComputeIndicatorResponse
-	7,  // 56: xstockstrat.indicators.v1.IndicatorsService.ExecuteFormula:output_type -> xstockstrat.indicators.v1.ExecuteFormulaResponse
-	13, // 57: xstockstrat.indicators.v1.IndicatorsService.ListIndicators:output_type -> xstockstrat.indicators.v1.ListIndicatorsResponse
-	16, // 58: xstockstrat.indicators.v1.IndicatorsService.RegisterFormula:output_type -> xstockstrat.indicators.v1.RegisterFormulaResponse
-	11, // 59: xstockstrat.indicators.v1.IndicatorsService.GetFormula:output_type -> xstockstrat.indicators.v1.FormulaDefinition
-	19, // 60: xstockstrat.indicators.v1.IndicatorsService.ListFormulas:output_type -> xstockstrat.indicators.v1.ListFormulasResponse
-	21, // 61: xstockstrat.indicators.v1.IndicatorsService.UpdateFormula:output_type -> xstockstrat.indicators.v1.UpdateFormulaResponse
-	23, // 62: xstockstrat.indicators.v1.IndicatorsService.DeleteFormula:output_type -> xstockstrat.indicators.v1.DeleteFormulaResponse
-	26, // 63: xstockstrat.indicators.v1.IndicatorsService.ListFundamentalMetrics:output_type -> xstockstrat.indicators.v1.ListFundamentalMetricsResponse
-	29, // 64: xstockstrat.indicators.v1.IndicatorsService.ListTemplates:output_type -> xstockstrat.indicators.v1.ListTemplatesResponse
-	27, // 65: xstockstrat.indicators.v1.IndicatorsService.ManageTemplate:output_type -> xstockstrat.indicators.v1.FormulaTemplate
-	32, // 66: xstockstrat.indicators.v1.IndicatorsService.InstantiateTemplate:output_type -> xstockstrat.indicators.v1.InstantiateTemplateResponse
-	34, // 67: xstockstrat.indicators.v1.IndicatorsService.ResolveTemplateIntent:output_type -> xstockstrat.indicators.v1.ResolveTemplateIntentResponse
-	55, // [55:68] is the sub-list for method output_type
-	42, // [42:55] is the sub-list for method input_type
-	42, // [42:42] is the sub-list for extension type_name
-	42, // [42:42] is the sub-list for extension extendee
-	0,  // [0:42] is the sub-list for field type_name
+	43, // 2: xstockstrat.indicators.v1.ComputeIndicatorRequest.timeframe_enum:type_name -> xstockstrat.common.v1.Timeframe
+	5,  // 3: xstockstrat.indicators.v1.ComputeIndicatorResponse.result:type_name -> xstockstrat.indicators.v1.IndicatorPoint
+	36, // 4: xstockstrat.indicators.v1.ComputeIndicatorResponse.params_used:type_name -> xstockstrat.indicators.v1.ComputeIndicatorResponse.ParamsUsedEntry
+	44, // 5: xstockstrat.indicators.v1.IndicatorPoint.time:type_name -> google.protobuf.Timestamp
+	37, // 6: xstockstrat.indicators.v1.IndicatorPoint.extra:type_name -> xstockstrat.indicators.v1.IndicatorPoint.ExtraEntry
+	45, // 7: xstockstrat.indicators.v1.ExecuteFormulaRequest.input_data:type_name -> google.protobuf.Struct
+	38, // 8: xstockstrat.indicators.v1.ExecuteFormulaRequest.env:type_name -> xstockstrat.indicators.v1.ExecuteFormulaRequest.EnvEntry
+	45, // 9: xstockstrat.indicators.v1.ExecuteFormulaRequest.input_params:type_name -> google.protobuf.Struct
+	8,  // 10: xstockstrat.indicators.v1.ExecuteFormulaRequest.parameters:type_name -> xstockstrat.indicators.v1.FormulaParameter
+	45, // 11: xstockstrat.indicators.v1.ExecuteFormulaResponse.output:type_name -> google.protobuf.Struct
+	0,  // 12: xstockstrat.indicators.v1.ExecuteFormulaResponse.exit_reason:type_name -> xstockstrat.indicators.v1.SandboxExitReason
+	10, // 13: xstockstrat.indicators.v1.ExecuteFormulaResponse.parameter_errors:type_name -> xstockstrat.indicators.v1.ParameterValidationError
+	1,  // 14: xstockstrat.indicators.v1.FormulaParameter.type:type_name -> xstockstrat.indicators.v1.ParameterType
+	46, // 15: xstockstrat.indicators.v1.FormulaParameter.default_value:type_name -> google.protobuf.Value
+	44, // 16: xstockstrat.indicators.v1.FormulaDefinition.created_at:type_name -> google.protobuf.Timestamp
+	44, // 17: xstockstrat.indicators.v1.FormulaDefinition.updated_at:type_name -> google.protobuf.Timestamp
+	39, // 18: xstockstrat.indicators.v1.FormulaDefinition.input_schema:type_name -> xstockstrat.indicators.v1.FormulaDefinition.InputSchemaEntry
+	8,  // 19: xstockstrat.indicators.v1.FormulaDefinition.parameters:type_name -> xstockstrat.indicators.v1.FormulaParameter
+	9,  // 20: xstockstrat.indicators.v1.FormulaDefinition.outputs:type_name -> xstockstrat.indicators.v1.FormulaOutput
+	2,  // 21: xstockstrat.indicators.v1.FormulaDefinition.fundamental_inputs:type_name -> xstockstrat.indicators.v1.FundamentalMetric
+	47, // 22: xstockstrat.indicators.v1.FormulaDefinition.origin:type_name -> xstockstrat.common.v1.TemplateOrigin
+	14, // 23: xstockstrat.indicators.v1.ListIndicatorsResponse.indicators:type_name -> xstockstrat.indicators.v1.IndicatorMeta
+	40, // 24: xstockstrat.indicators.v1.RegisterFormulaRequest.input_schema:type_name -> xstockstrat.indicators.v1.RegisterFormulaRequest.InputSchemaEntry
+	8,  // 25: xstockstrat.indicators.v1.RegisterFormulaRequest.parameters:type_name -> xstockstrat.indicators.v1.FormulaParameter
+	9,  // 26: xstockstrat.indicators.v1.RegisterFormulaRequest.outputs:type_name -> xstockstrat.indicators.v1.FormulaOutput
+	2,  // 27: xstockstrat.indicators.v1.RegisterFormulaRequest.fundamental_inputs:type_name -> xstockstrat.indicators.v1.FundamentalMetric
+	11, // 28: xstockstrat.indicators.v1.ListFormulasResponse.formulas:type_name -> xstockstrat.indicators.v1.FormulaDefinition
+	8,  // 29: xstockstrat.indicators.v1.UpdateFormulaRequest.parameters:type_name -> xstockstrat.indicators.v1.FormulaParameter
+	9,  // 30: xstockstrat.indicators.v1.UpdateFormulaRequest.outputs:type_name -> xstockstrat.indicators.v1.FormulaOutput
+	48, // 31: xstockstrat.indicators.v1.UpdateFormulaRequest.update_mask:type_name -> google.protobuf.FieldMask
+	2,  // 32: xstockstrat.indicators.v1.UpdateFormulaRequest.fundamental_inputs:type_name -> xstockstrat.indicators.v1.FundamentalMetric
+	11, // 33: xstockstrat.indicators.v1.UpdateFormulaResponse.formula:type_name -> xstockstrat.indicators.v1.FormulaDefinition
+	2,  // 34: xstockstrat.indicators.v1.FundamentalMetricInfo.metric:type_name -> xstockstrat.indicators.v1.FundamentalMetric
+	25, // 35: xstockstrat.indicators.v1.ListFundamentalMetricsResponse.metrics:type_name -> xstockstrat.indicators.v1.FundamentalMetricInfo
+	49, // 36: xstockstrat.indicators.v1.FormulaTemplate.meta:type_name -> xstockstrat.common.v1.TemplateMeta
+	15, // 37: xstockstrat.indicators.v1.FormulaTemplate.payload:type_name -> xstockstrat.indicators.v1.RegisterFormulaRequest
+	27, // 38: xstockstrat.indicators.v1.ListTemplatesResponse.templates:type_name -> xstockstrat.indicators.v1.FormulaTemplate
+	50, // 39: xstockstrat.indicators.v1.ManageTemplateRequest.operation:type_name -> xstockstrat.common.v1.TemplateOperation
+	27, // 40: xstockstrat.indicators.v1.ManageTemplateRequest.template:type_name -> xstockstrat.indicators.v1.FormulaTemplate
+	11, // 41: xstockstrat.indicators.v1.InstantiateTemplateResponse.formula:type_name -> xstockstrat.indicators.v1.FormulaDefinition
+	41, // 42: xstockstrat.indicators.v1.InstantiateTemplateResponse.formula_ids_by_template:type_name -> xstockstrat.indicators.v1.InstantiateTemplateResponse.FormulaIdsByTemplateEntry
+	3,  // 43: xstockstrat.indicators.v1.IndicatorsService.ComputeIndicator:input_type -> xstockstrat.indicators.v1.ComputeIndicatorRequest
+	6,  // 44: xstockstrat.indicators.v1.IndicatorsService.ExecuteFormula:input_type -> xstockstrat.indicators.v1.ExecuteFormulaRequest
+	12, // 45: xstockstrat.indicators.v1.IndicatorsService.ListIndicators:input_type -> xstockstrat.indicators.v1.ListIndicatorsRequest
+	15, // 46: xstockstrat.indicators.v1.IndicatorsService.RegisterFormula:input_type -> xstockstrat.indicators.v1.RegisterFormulaRequest
+	17, // 47: xstockstrat.indicators.v1.IndicatorsService.GetFormula:input_type -> xstockstrat.indicators.v1.GetFormulaRequest
+	18, // 48: xstockstrat.indicators.v1.IndicatorsService.ListFormulas:input_type -> xstockstrat.indicators.v1.ListFormulasRequest
+	20, // 49: xstockstrat.indicators.v1.IndicatorsService.UpdateFormula:input_type -> xstockstrat.indicators.v1.UpdateFormulaRequest
+	22, // 50: xstockstrat.indicators.v1.IndicatorsService.DeleteFormula:input_type -> xstockstrat.indicators.v1.DeleteFormulaRequest
+	24, // 51: xstockstrat.indicators.v1.IndicatorsService.ListFundamentalMetrics:input_type -> xstockstrat.indicators.v1.ListFundamentalMetricsRequest
+	28, // 52: xstockstrat.indicators.v1.IndicatorsService.ListTemplates:input_type -> xstockstrat.indicators.v1.ListTemplatesRequest
+	30, // 53: xstockstrat.indicators.v1.IndicatorsService.ManageTemplate:input_type -> xstockstrat.indicators.v1.ManageTemplateRequest
+	31, // 54: xstockstrat.indicators.v1.IndicatorsService.InstantiateTemplate:input_type -> xstockstrat.indicators.v1.InstantiateTemplateRequest
+	33, // 55: xstockstrat.indicators.v1.IndicatorsService.ResolveTemplateIntent:input_type -> xstockstrat.indicators.v1.ResolveTemplateIntentRequest
+	4,  // 56: xstockstrat.indicators.v1.IndicatorsService.ComputeIndicator:output_type -> xstockstrat.indicators.v1.ComputeIndicatorResponse
+	7,  // 57: xstockstrat.indicators.v1.IndicatorsService.ExecuteFormula:output_type -> xstockstrat.indicators.v1.ExecuteFormulaResponse
+	13, // 58: xstockstrat.indicators.v1.IndicatorsService.ListIndicators:output_type -> xstockstrat.indicators.v1.ListIndicatorsResponse
+	16, // 59: xstockstrat.indicators.v1.IndicatorsService.RegisterFormula:output_type -> xstockstrat.indicators.v1.RegisterFormulaResponse
+	11, // 60: xstockstrat.indicators.v1.IndicatorsService.GetFormula:output_type -> xstockstrat.indicators.v1.FormulaDefinition
+	19, // 61: xstockstrat.indicators.v1.IndicatorsService.ListFormulas:output_type -> xstockstrat.indicators.v1.ListFormulasResponse
+	21, // 62: xstockstrat.indicators.v1.IndicatorsService.UpdateFormula:output_type -> xstockstrat.indicators.v1.UpdateFormulaResponse
+	23, // 63: xstockstrat.indicators.v1.IndicatorsService.DeleteFormula:output_type -> xstockstrat.indicators.v1.DeleteFormulaResponse
+	26, // 64: xstockstrat.indicators.v1.IndicatorsService.ListFundamentalMetrics:output_type -> xstockstrat.indicators.v1.ListFundamentalMetricsResponse
+	29, // 65: xstockstrat.indicators.v1.IndicatorsService.ListTemplates:output_type -> xstockstrat.indicators.v1.ListTemplatesResponse
+	27, // 66: xstockstrat.indicators.v1.IndicatorsService.ManageTemplate:output_type -> xstockstrat.indicators.v1.FormulaTemplate
+	32, // 67: xstockstrat.indicators.v1.IndicatorsService.InstantiateTemplate:output_type -> xstockstrat.indicators.v1.InstantiateTemplateResponse
+	34, // 68: xstockstrat.indicators.v1.IndicatorsService.ResolveTemplateIntent:output_type -> xstockstrat.indicators.v1.ResolveTemplateIntentResponse
+	56, // [56:69] is the sub-list for method output_type
+	43, // [43:56] is the sub-list for method input_type
+	43, // [43:43] is the sub-list for extension type_name
+	43, // [43:43] is the sub-list for extension extendee
+	0,  // [0:43] is the sub-list for field type_name
 }
 
 func init() { file_indicators_v1_indicators_proto_init() }
