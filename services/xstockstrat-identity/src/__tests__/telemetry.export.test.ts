@@ -362,3 +362,27 @@ test('a real gRPC NOT_FOUND records rpc.server.duration with status 5 and the sh
   assert.equal(attr(notFound, 'rpc.method')?.stringValue, 'Get');
   assert.deepEqual(notFound.explicitBounds, BUCKETS);
 });
+
+// Feature 380 @AC-6: the seconds-unit audit histogram exports the seconds buckets over real OTLP.
+test('identity.audit.append.duration exports the seconds buckets', async () => {
+  const { recordAuditAppendDuration, DURATION_BUCKETS_S } = await import(TELEMETRY);
+  recordAuditAppendDuration(0.3);
+  const points = () =>
+    at('/v1/metrics').flatMap((r) =>
+      JSON.parse(r.body).resourceMetrics.flatMap((rm: any) =>
+        rm.scopeMetrics.flatMap((sm: any) =>
+          sm.metrics
+            .filter((m: any) => m.name === 'identity.audit.append.duration')
+            .flatMap((m: any) => m.histogram.dataPoints),
+        ),
+      ),
+    );
+  assert.ok(
+    await waitFor(() => points().length > 0),
+    'identity.audit.append.duration was not exported',
+  );
+  const point = points()[0];
+  assert.deepEqual(point.explicitBounds, DURATION_BUCKETS_S);
+  const idx = point.bucketCounts.findIndex((c: unknown) => Number(c) > 0);
+  assert.ok(idx >= 0 && idx < DURATION_BUCKETS_S.length && DURATION_BUCKETS_S[idx] <= 1);
+});

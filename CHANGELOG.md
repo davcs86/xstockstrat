@@ -6,6 +6,21 @@ Each entry corresponds to one `main-dev → main` PR merge.
 ## 2026-11-30
 
 ### Features
+- strategy-eval-projection: Evaluation jobs on the analysis job graph, one per symbol and closed daily bar, that evaluate every snapshotted user's active strategies in isolation, write one result row per strategy and send state transitions through an outbox with a dry-run dispatcher.
+- fix-indicator-series-sector: `GetIndicatorSeries` (the strategy chart) computes every component with its stored params and never resolves feature-217 per-sector overrides, so the chart can disagree with what the backtest, readiness and (after feature 374) the live loop compute for the same symbol.
+- fix-histogram-buckets-wrong: Six seconds-unit histograms across five services are exported on the OTel SDK default bucket boundaries, which are millisecond-scale, so their p50/p95 are interpolations inside one bucket.
+
+### Proto Changes
+- marketdata/v1/marketdata.proto
+
+### Summary
+6 commits, 2 feature merges since last promotion.
+
+---
+
+## 2026-11-30
+
+### Features
 - symbol-data-stage: A daily stage on the analysis job graph that snapshots the symbol universe after the close and runs one data job per symbol: a post-close fetch of the session's daily bar and of unconfirmed history from marketdata, filings refreshed on a schedule, retry passes after an outage, an automated vendor-finality check, and a durable coverage verdict and bar record per symbol that program feature 3 evaluates from.
 - fix-analysis-virtual-time: The analysis test fixture `VirtualTime` starts on the real, fractional `loop.time()`, so the 5-second virtual steps accumulate float error and the feature-368 ensure test `test_a_pending_pass_advances_only_after_the_spacing` fails about 1 run in 4.
 
