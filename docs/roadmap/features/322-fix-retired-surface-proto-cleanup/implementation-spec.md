@@ -1423,7 +1423,7 @@ grep -n "tradingMode\|TradingMode\|trading_mode" services/xstockstrat-{identity,
 
 ### Step 32 — test: shared Node watcher request characterization
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`, `xstockstrat-ledger`, `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-identity/src/__tests__/configWatcher.test.ts` — modify
@@ -1688,4 +1688,10 @@ _Populated by /sdd-execute as implementation proceeds._
 **Spec said**: `**TDD**: red-green required` with the expected record "red N/A — no behavior change; characterization test added"; Verification runs `python3 scripts/check-watcher-copies.py`, then `pnpm run build && pnpm run lint` per service, then a `grep` expecting no match.
 **Actual**: run as written, except that the fence's closing `)` went on its own line because the last fence line ends in a `#` comment. The block's `exit=1` is the trailing grep's (no match, the expected result), so the verdict was read from the log lines. The characterization test is Step 32's (its Files hold the three test files, F-08); this step's pre-change baseline run printed the nine `tradingMode`/`TradingMode`/`trading_mode` grep hits. `WatchConfigRequest.fromPartial({…})` compiled on the first identity `pnpm run build`, so no alternative request shape was needed.
 **Reason**: the shape of the fence; the step adds no wire-visible behaviour (the request still encodes `trading_mode` as its zero value).
+**Disposition**: verdict read from the log lines; no spec change.
+
+### Deviation: Step 32 — test: shared Node watcher request characterization
+**Spec said**: Instructions "add one test that constructs the watcher through the file's existing setup helper"; `**TDD**` "red N/A — no behavior change; characterization test added"; Verification runs `pnpm run lint && pnpm run test:coverage && pnpm exec c8 check-coverage --lines 40` per service, then a C-13 `grep` expecting no match.
+**Actual**: identity and notify use their `seeded()` helper. `xstockstrat-ledger`'s test file has no setup helper, so its test constructs the watcher inline (`new ConfigWatcher('xstockstrat-config:50060', NS)`), as that file's channel-options test does, and also asserts `opens.length === 1`. For the red-N/A evidence the Verification also ran once against the pre-Step-31 watchers (`git show 4d424cb43^:…`, written into the worktree and restored with `git checkout HEAD --` before the GREEN run; not committed): the new tests passed there too. The fence's closing `)` was put on its own line because the last fence line ends in a `#` comment. Both runs printed `exit=1`, which is the trailing grep's no-match (re-checked alone: `rc=1`); the verdict was read from the lint, test and coverage lines.
+**Reason**: the ledger file has no helper to reuse (the Instructions also say to keep each file's structure); the shape of the fence.
 **Disposition**: verdict read from the log lines; no spec change.

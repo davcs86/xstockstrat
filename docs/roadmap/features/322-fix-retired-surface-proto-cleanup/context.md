@@ -900,3 +900,16 @@ Tooling setup (step 31): pnpm ✓ 9.15.9 · Node v22 (pinned 24; noted) · ident
 - [x] `WatchConfigRequest.fromPartial` shape is unproven (from the 2026-11-20 review and Step 29 threads): it compiles in all three services.
 - [ ] Step 32: the three watcher tests characterise the request (`NS` namespace, `tradingMode === TradingMode.TRADING_MODE_UNSPECIFIED`). Target: Step 32.
 - [ ] `services/xstockstrat-{identity,ledger,notify}/CLAUDE.md` still list `TRADING_MODE=paper` in their env blocks. Target: Step 33.
+
+## Session 2026-11-30 — sdd-execute sequential, Step 32
+
+Tooling setup (step 32): pnpm ✓ 9.15.9 · Node v22 (pinned 24; noted) · identity/ledger/notify `node_modules` linked from the main checkout (no install) · `eslint` / `tsc` / `c8` ✓. `TradingMode` and `WatchConfigRequest` resolve from the main checkout's stubs (`common.proto`'s `TradingMode` and `config.proto` are unchanged for this use), so no stub overlay is needed.
+
+### Step 32 — test: shared Node watcher request characterization [done]
+- In each of the three `configWatcher.test.ts` files: `FakeConfigServiceClient.watchConfig(request: configProto.WatchConfigRequest)` records the request in `opens` (type gains `request`), `TradingMode` is imported from `@xstockstrat/proto/common/v1/common`, and a new `ConfigWatcher watch request (@AC-1)` test asserts `opens[0].request.namespace === NS` and `opens[0].request.tradingMode === TradingMode.TRADING_MODE_UNSPECIFIED`. Identity and notify build the watcher through `seeded({})`; ledger (no helper) constructs it inline. C-13: no domain literal, no fixture import. Config-key wiring gate: not applicable (no key touched).
+- TDD (AC-1): red N/A — no behavior change; characterization test added. Pre-Step-31 run (`.sdd-logs/v-1.log`, the old watchers written in temporarily, then restored): the new test passed in all three services (`ok 1 - subscribes to its namespace with trading_mode left at UNSPECIFIED`), so it characterises the request both ways. GREEN (`.sdd-logs/v-2.log`, `exit=1` = the trailing C-13 grep's expected no-match, re-checked `rc=1`): lint `0 errors` (319 / 292 / 421 warnings, unchanged, none in the test files); identity `# tests 226` / `# pass 226` / `# fail 0`, `All files | 85.77`; ledger `# tests 169` / `# pass 169` / `# fail 0`, `All files | 85.77`; notify `# tests 426` / `# pass 426` / `# fail 0`, `All files | 90.93` (all ≥ 40%; `c8 check-coverage` printed no error).
+- Files modified: `services/xstockstrat-identity/src/__tests__/configWatcher.test.ts`, `services/xstockstrat-ledger/src/__tests__/configWatcher.test.ts`, `services/xstockstrat-notify/src/__tests__/configWatcher.test.ts`
+- Deviations: ledger has no setup helper, so its test constructs the watcher inline; fence shape; `exit=` is the trailing grep's — see Deviation Log.
+
+### Open Threads
+- [x] Step 32: the three watcher tests characterise the request (from Step 31's thread).
