@@ -6,7 +6,7 @@
 **Total Steps**: 6
 **Feature Branch**: `feature/fix-notify-streamalerts-and`
 **Severity**: SEV-3
-**Grounded in**: `design.md` (Chosen Approach, D-1..D-9, R-1..R-7), `recon.md` (Codebase Map, Patterns to REUSE). Every `path:line` below was re-grepped at `origin/feature/fix-notify-streamalerts-and@e6169817e`.
+**Grounded in**: `design.md` (Chosen Approach, D-1..D-9, R-1..R-7), `recon.md` (Codebase Map, Patterns to REUSE). Every `path:line` below was re-grepped at `origin/feature/fix-notify-streamalerts-and@e6169817e` and re-confirmed at `@c6ff3594e` (`git diff e6169817e c6ff3594e -- services packages docs/context-constitution.md` is empty; only SDD docs changed between the two).
 
 ---
 
@@ -122,8 +122,9 @@ PRESERVE rows (design.md § Business Rules Touched) are guarded by the existing 
 
 **Verification**:
 ```bash
-cd packages/proto && buf lint && buf breaking --against '<repo-root>/.git#branch=feature/fix-notify-streamalerts-and,subdir=packages/proto'
-grep -c 'user_id = [12] \[deprecated = true\]; // DEPRECATED: ignored; the owner is resolved from the x-user-id header.' packages/proto/notify/v1/notify.proto   # run from repo root → 3 (:91, :99, existing :107)
+# all commands run from the repo (worktree) root; the buf call uses a subshell so the cwd does not change
+(cd packages/proto && buf lint && buf breaking --against '<repo-root>/.git#branch=feature/fix-notify-streamalerts-and,subdir=packages/proto')
+grep -c 'user_id = [12] \[deprecated = true\]; // DEPRECATED: ignored; the owner is resolved from the x-user-id header.' packages/proto/notify/v1/notify.proto   # → 3 (:91, :99, existing :107)
 grep -c 'empty = all' packages/proto/notify/v1/notify.proto   # → 2 (only the categories/severities comments remain)
 ```
 (`<repo-root>` is the absolute path of the worktree root; `subdir=` is mandatory, PLAT-10.)
@@ -140,7 +141,10 @@ grep -c 'empty = all' packages/proto/notify/v1/notify.proto   # → 2 (only the 
 - `packages/proto/gen/ts/notify/v1/notify.ts` — modify (regenerated)
 - `packages/proto/gen/ts/notify/v1/notify_pb.ts` — modify (regenerated)
 - `packages/proto/gen/ts/dist/notify/v1/notify.d.ts`, `notify.js`, `notify_pb.d.ts`, `notify_pb.js` — modify (regenerated; tracked in git)
-- Any other `packages/proto/gen/**/notify/v1/*` file that `buf-gen.sh` rewrites (e.g. `notify_grpc.pb.go`, `notify_connect.ts`, `notify.connect.go`, `notify_pb2_grpc.py`). Stage it only if it is in the diff.
+- `packages/proto/gen/go/notify/v1/notify_grpc.pb.go`, `packages/proto/gen/go/notify/v1/notifyv1connect/notify.connect.go`, `packages/proto/gen/python/notify/v1/notify_pb2_grpc.py`, `packages/proto/gen/ts/notify/v1/notify_connect.ts` — not expected to change (they carry no field descriptors); stage each only if `buf-gen.sh` rewrites it.
+- `packages/proto/gen/python/notify/v1/__init__.py` — no change expected.
+
+This is the complete set of tracked `notify/v1` stubs (`git ls-files packages/proto/gen | grep notify/v1` returns exactly these 13 files).
 
 **Reviewers**: Proto Reviewer — field number uniqueness, no breaking change without deprecation comment, `buf lint`/`buf breaking` pass; xstockstrat-notify owner — stream delivery guarantees, backpressure handling, alert deduplication (inherited from Step 1)
 
@@ -165,7 +169,7 @@ grep -c 'empty = all' packages/proto/notify/v1/notify.proto   # → 2 (only the 
 **Verification**:
 ```bash
 ./scripts/buf-gen.sh
-git status --porcelain packages/proto/gen | grep -v 'notify/v1/' ; test -z "$(git status --porcelain packages/proto/gen | grep -v 'notify/v1/')"   # only notify/v1 stubs changed
+test -z "$(git status --porcelain packages/proto/gen | grep -v 'notify/v1/')"   # exit 0 ⇔ only notify/v1 stubs changed
 git diff packages/proto/gen/ts/notify/v1/notify.ts | grep -c '@deprecated'   # → ≥ 2
 cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck
 cd ../xstockstrat-notify && pnpm run build
@@ -217,6 +221,7 @@ cd ../xstockstrat-notify && pnpm run build
    - Use `details` (the grpc-js status field), with no `message`, no deferral and no try/catch (D-1, D-9).
    - Because no `call.on('error')` listener is attached yet, the emit counts no `stream_error` eviction.
 3. Build `subscriber.userId` from the header `userId`. Remove `req.userId ?? ''`. `req.userId` must not be read anywhere in the handler (FR-1).
+   Keep `const req = call.request;` (`:170`): `req.categories`, `req.severities` and `req.includeAcknowledged` still read it.
 4. Leave `categories`, `severities`, `includeAcknowledged`, the log line and the `cancelled`/`error` listeners unchanged.
 5. Fallback, only if Step 4's wire test (h) does not observe `grpc-status: 3`: use the deferred emit (`setImmediate(() => call.emit('error', …))`, still before `subscribers.set`, still `return`). This is the single R-5 exception. Record it in the Deviation Log and in context.md with the observed status.
 
@@ -238,12 +243,12 @@ cd ../xstockstrat-notify && pnpm run build
 
 (e) Do not add an inline comment beyond the 2-line constraint cap. If one is needed, the only candidate is "reject before subscribers.set: no subscriber, no gauge change".
 
-**Verification** (union with Step 4; run after Step 4's edits):
+**Verification** (union with Step 4; run only after Step 4's GREEN run — the RED-first run is ordered explicitly in Step 4):
 ```bash
 grep -rn "streamAlerts\|acknowledgeAlert\|StreamAlerts\|AcknowledgeAlert" services scripts --include=*.ts --include=*.tsx --include=*.py --include=*.go | grep -v "node_modules\|/dist/\|/gen/"
 # expect only callers: xstockstrat-ui traderBff.ts (header-bearing), the UI e2e mock/specs, and notify's own src + tests; no caller of acknowledgeAlert outside notifyServiceImpl.ts and its tests (design Open Risk 4)
 grep -n "req.userId\|call.request.userId" services/xstockstrat-notify/src/grpc/notifyServiceImpl.ts
-# expect only the markAlertRead line (NOTIFY-7) — none in streamAlerts/acknowledgeAlert
+# expect exactly one hit, `:215` markAlertRead (NOTIFY-7) — none in streamAlerts/acknowledgeAlert (`const req = call.request;` does not match and stays)
 cd services/xstockstrat-notify && pnpm run lint && pnpm run test:coverage && pnpm exec c8 check-coverage --lines 40
 ```
 
@@ -292,6 +297,13 @@ cd services/xstockstrat-notify && pnpm run lint && pnpm run test:coverage && pnp
 
 **Instructions**:
 
+**Execution order (red first, Lands-with Step 3).**
+1. Write the fixture migration (a)-(d) and the new tests (e)-(i) on the pre-Step-3 tree.
+2. RED run: `cd services/xstockstrat-notify && pnpm run test` — the new `@AC-1..@AC-6` cases must fail for the behavioral reasons below (capture the output for the step record). The wire test (h) must fail via its 5 s reject timer, not hang.
+3. Apply Step 3's handler edits.
+4. GREEN run: Step 4's Verification block, then Step 3's Verification block.
+5. Record the wire status from (h) in context.md. This is the main execution risk: it alone decides whether Step 3 (a)5's deferred-emit fallback is needed (`grpc-status` other than `'3'` on the wire).
+
 **RED signature (O-7).** On the pre-Step-3 tree the new tests fail on behavior:
 - The `@AC-1` foreign-body subscriber receives `user-b`'s alert.
 - The no-header stream is registered (`subscribers.size === 1`).
@@ -336,8 +348,8 @@ Once Step 3 is applied but before the fixture migration below, the un-migrated f
   2. Assert that `emitted` deep-equals `[['error', { code: 3, details: 'x-user-id header required' }]]` and that `subscribers.size === 0`.
   3. Then `emitAndFlush(impl, REQ({ targetUserId: 'user-a' }))` and assert that the call recorded no write.
 
-  Reuse `stalledCall` by giving it an optional `metadata: false` opt only if that is simpler than an inline one-off.
-  Either way there is no new named helper (R-7).
+  Build this call object inline inside the `it` (a one-off, not a named helper). Do NOT add a `metadata` option to
+  `stalledCall`: its hardcoded `request` and backpressure opts do not fit, and a new opt would be a speculative parameter (R-7, C-18).
 - (g) Keep the existing cancel test at `:753` green: with the header, `subscribers.size` goes 0 → 1 → 0.
 - (h) **`@AC-2` wire (O-1, O-2).** A new `it` in the "over real grpc-js" describe (`:934`), modelled on `:937-975`:
   1. `install()` a reader.
@@ -427,7 +439,10 @@ red against, because Step 3 makes the header load-bearing but changes no UI code
    2. POST a connect+json envelope of `{}` to the StreamAlerts path via `dispatchConnect`, with `cookie: 'access_token=t'` (the `bffMetrics.test.ts:121-131` shape).
    3. Read the body to completion.
    4. Assert that `streamAlerts` was called once and that `(streamAlerts.mock.calls[0][1] as CallOpts).headers.get(HEADER_USER_ID)` is `'u-a'`.
-3. C-12: the only data is the existing mocked session (`'u-a'`) and a one-off alert stub (`{ alertId: 'a-1' }`, a
+3. E2E (B3): no Playwright change is needed. The existing `e2e/trader/alert-stream.spec.ts` and `e2e/trader/stream-reconnect.spec.ts`
+   already drive the /trader stream through the BFF to `e2e/mock-backend.ts:714` `streamAlerts`, which ignores the request
+   and does no user filtering. No UI source changes (D-5), so that coverage applies unchanged and must stay green.
+4. C-12: the only data is the existing mocked session (`'u-a'`) and a one-off alert stub (`{ alertId: 'a-1' }`, a
    scenario one-off). No inventory fixture is needed. Do not touch `traderBff.ts`, `AlertStream.tsx` or `e2e/mock-backend.ts` (D-5).
 
 **Verification**:
