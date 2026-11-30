@@ -37,16 +37,17 @@ directly on port 9000.
 | `/` (GET/POST) | **Streamable HTTP** MCP endpoint — the connector URL itself |
 | `GET /sse`, `POST /messages` | **Removed** (feature 079) — return `404 text/plain` naming the replacement URL, *before* the auth gate, so a stale client gets an immediate answer instead of a pointless OAuth round-trip |
 | `GET /.well-known/oauth-protected-resource` | RFC 9728 discovery |
-| `GET /.well-known/oauth-authorization-server` | RFC 8414 discovery |
-| `POST /oauth/register`, `GET /oauth/authorize`, `GET /oauth/callback`, `POST /oauth/token` | OAuth 2.1 endpoints |
+| `GET /.well-known/oauth-authorization-server` | RFC 8414 discovery (`404` in `auth.mode` `oidc`) |
+| `POST /oauth/register`, `GET /oauth/authorize`, `GET /oauth/callback`, `POST /oauth/token` | OAuth 2.1 endpoints (`404` in `auth.mode` `oidc`) |
 
 **Direct (local):** `http://localhost:9000`
 
-**Tool catalog (UI display).** `GET /api/tools` returns the same forty-five tools' `name`,
-`description`, and `inputSchema` as JSON — **unauthenticated**, since it only describes
-capabilities (the same data documented below), never user data or credentials. It powers the
-`xstockstrat-ui` `/accounts/mcp-tools` page (via the `/accounts/api/mcp-tools` BFF route) so users
-can see what the agent can do without connecting a client first.
+**Tool catalog (UI display).** The agent serves the same forty-five tools' `name`, `description`
+and `inputSchema` through the internal `AgentService.ListTools` gRPC RPC (port 50061, mutual TLS,
+`xstockstrat-ui` certificate only). The UI's `/accounts/api/mcp-tools` BFF route reads it via
+`AGENT_ENDPOINT` for the `/accounts/mcp-tools` page, so users can see what the agent can do without
+connecting a client first. The public `GET /api/tools` route was removed (feature 360); that path
+now answers 401 like any other unauthenticated request.
 
 ---
 
@@ -56,6 +57,7 @@ can see what the agent can do without connecting a client first.
 No authentication required — the process is launched by the MCP client with the correct environment.
 
 ### Streamable HTTP — OAuth 2.1 (recommended, feature 049 Part B)
+This is the flow in `identity` / `auth.mode` `local` (the default) and `both`. In `oidc` see the next section.
 The **recommended** production method for Claude.ai. The agent is the OAuth 2.1 Resource Server +
 Authorization-Server HTTP facade; `xstockstrat-identity` is the durable client/code store + token mint.
 The end-to-end connect flow:
@@ -81,6 +83,46 @@ The end-to-end connect flow:
    presented as `Authorization: Bearer <jwt>` on the root MCP endpoint; the agent rejects tokens whose `aud` does
    not match.
 
+### Streamable HTTP — issuer tokens (`auth.mode` `oidc`, feature 345)
+In `oidc` the agent accepts only access tokens from the OIDC issuer in `agent` / `oidc.issuer`, and the built-in
+server above is off: its AS metadata and the four `/oauth/*` routes answer `404 text/plain`, and an identity-minted
+token gets `401`. There is no DCR: each connector uses a client pre-registered at the issuer. Mode lifecycle,
+cutover and rollback → `docs/runbooks/authelia-sso-cutover.md`.
+
+**Connector setup.** Use `AGENT_PUBLIC_URL` as the connector URL and paste the client ID into the connector's OAuth
+settings. `/accounts/authorized-apps` shows the deployment's IDs (from `ui` / `oidc.mcp_client_id`,
+`oidc.mcp_client_id_readonly`, `oidc.mcp_client_id_claude_code`, `oidc.mcp_client_id_claude_code_readonly`; an
+empty key hides its line).
+
+| Client | Production | Staging | Redirect URIs |
+|---|---|---|---|
+| Claude.ai, full | `xstockstrat-mcp-claude` | `xstockstrat-staging-mcp-claude` | `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback` |
+| Claude.ai, read-only | `xstockstrat-mcp-claude-ro` | `xstockstrat-staging-mcp-claude-ro` | same as above |
+| Claude Code, full | `xstockstrat-mcp-claude-code` | `xstockstrat-staging-mcp-claude-code` | the Claude Code loopback redirect: `http` to `localhost` on a port chosen per login (observed 2026-11-28; the path was not logged) |
+| Claude Code, read-only | `xstockstrat-mcp-claude-code-ro` | `xstockstrat-staging-mcp-claude-code-ro` | same as above |
+
+The homelab registers no Claude Code client and leaves the two `oidc.mcp_client_id_claude_code*` keys empty; the
+Claude Code rows are for other self-hosted deployments that register them. Claude Code cannot connect to the homelab agent in
+any mode: in `local` and `both` the agent's own DCR refuses its `http` redirect (`400 invalid_redirect_uri`, "redirect_uris
+must be https"), and in `oidc` the issuer has no Claude Code client. Use the Claude.ai connectors.
+
+**Scopes.** The protected-resource document lists `scopes_supported`: `xstockstrat.read` (READ `0x01`),
+`xstockstrat.write` (WRITE `0x02`), `xstockstrat.admin` (ADMIN `0x04`), `xstockstrat.trade` (TRADING `0x08`). The
+granted scopes are the token's `scp` list, else its space-separated `scope`. The forwarded `x-access-scope` is
+`roles_to_access_scope(roles) & scopes_to_mask(granted)`: roles stay in xstockstrat (resolved by
+`ResolveExternalIdentity`, cached 60 s per issuer and subject), so a token can only narrow them, never widen them,
+and a token with none of the four scopes has scope `0`.
+
+**Responses.**
+- `GET /.well-known/oauth-protected-resource` → `{resource, authorization_servers: [<issuer>], scopes_supported}`;
+  `503 no-store` while `agent` / `oidc.issuer` is invalid or empty (every MCP call is then `503` too).
+- `401` with the `WWW-Authenticate` pointer: missing or invalid token (RS/PS/ES algorithms only, `typ` `at+jwt`,
+  `iss` = the issuer, `aud` = `AGENT_PUBLIC_URL`, unexpired, non-empty `sub`).
+- `403 text/plain` `not linked` or `account inactive`: the issuer account is not linked to an xstockstrat user, or
+  that user is inactive.
+- `503` without `WWW-Authenticate`: the issuer's keys cannot be fetched (`jwks_unavailable`) or identity cannot be
+  reached (`identity_unavailable`).
+
 ---
 
 ### Backend deadlines
@@ -104,7 +146,8 @@ Every anticipated refusal reaches the caller as `isError=true` text `Error execu
 - **Passed through:** `FAILED_PRECONDITION`, `PERMISSION_DENIED`, `INVALID_ARGUMENT`, `ALREADY_EXISTS`,
   `OUT_OF_RANGE`, `UNAUTHENTICATED`, `RESOURCE_EXHAUSTED`, `ABORTED`, and a server-set `DEADLINE_EXCEEDED`.
 - **`NOT_FOUND`:** the tool's own literal followed by the server's hint.
-- **`UNAVAILABLE`:** only `fundamentals availability unknown — grade unchanged` (`manage_strategy` score) and
+- **`UNAVAILABLE`:** only `fundamentals availability unknown — grade unchanged` and
+  `formula version unavailable — grade unchanged` (`manage_strategy` score) and
   `positions not published; re-confirm to retry` (`manage_offline_account`) pass through.
 - **Everything else** (other `UNAVAILABLE`, `CANCELLED`, `INTERNAL`, `UNKNOWN`, unlisted codes) collapses to a fixed hint:
   `upstream unavailable; retry shortly`, `upstream call cancelled; …` or `upstream error, details withheld; report it`.
@@ -117,7 +160,7 @@ the implicit numeric casts in the client (`float()` / `int()` of caller input).
 
 ### `list_signal_sources`
 
-Lists active signal sources registered in `xstockstrat-ingest`. Enriches each source with an `extractor_tool` field derived from the source type.
+Lists active signal sources registered in `xstockstrat-ingest`. Enriches each source with an `extractor_tool` field derived from the source type and, for a `mediated_*` source, with its `extraction_instructions`.
 
 **Parameters**
 
@@ -134,17 +177,34 @@ Lists active signal sources registered in `xstockstrat-ingest`. Enriches each so
       "slug": "unusual_whales",
       "display_name": "Unusual Whales",
       "source_type": "mediated_simple_email",
-      "config_json": {},
+      "config_json": { "sender_patterns": ["alerts@example.com"], "subject_patterns": ["*"] },
       "extractor_tool": null,
-      "active": true,
-      "health": "SOURCE_HEALTH_STATUS_HEALTHY",
-      "last_seen_at": "2026-08-02T12:00:00+00:00",
-      "last_error": "",
-      "signals_fed": 42
+      "has_credentials": false,
+      "reliability_weight": 1.0,
+      "extraction_instructions": "Each bolded ticker with a call sweep over $1M is a buy signal.",
+      "extraction_instructions_is_default": false,
+      "origin": null
     }
   ]
 }
 ```
+
+A `mediated_*` entry carries three keys beyond the first seven (feature 355); every other source
+type carries the first seven keys only:
+
+- `extraction_instructions` — prose saying what to extract from the source's content and how to
+  call `ingest_signal`. It is **always non-empty**: the source's stored text, or the platform's
+  generic procedure when the source stores none. The agent follows it.
+- `extraction_instructions_is_default` — `true` when the generic procedure was substituted. Tell
+  the operator, who can add instructions with `manage_signal_source` (`update`).
+- `origin` — the template the source was instantiated from (`template_id`, `template_version`,
+  `latest_version`, `update_available`), or `null`. When a source shows the generic procedure and
+  has an `origin`, the template's curated prose is `payload.extractionInstructions` in
+  `list_templates`.
+
+`extractor_tool: null` means there is no extraction tool to call — the agent reads the content
+itself (the email body) and follows `extraction_instructions`. It never means there is nothing to
+extract.
 
 Source-health fields (feature 083, surfaced by feature 087): `active` (bool), `health`
 (`SourceHealthStatus` enum **name**), `last_seen_at` (RFC3339, or `null` for a source that has never
@@ -195,6 +255,24 @@ Extracts raw text from email attachments (PDF or plain text) or gated URLs for a
 
 All attachments and URLs are concatenated with double newlines.
 
+The URL fetches share one whole-call budget, `agent` / `extract.call_budget_seconds` (default `35` s,
+bounds `[5,35]`, feature 314), which starts after the source lookup and the attachments. A URL that times out,
+fails in transport, or is not reached before the budget expires is skipped, and the call returns a partial
+result instead of the plain shape above:
+
+```json
+{
+  "raw_text": "<every text gathered, attachments included>",
+  "error": "PARTIAL: N of M URLs not fetched (deadline: a, transport: b)",
+  "unfetched_urls": ["<the given URLs that were not fetched, in input order>"]
+}
+```
+
+`deadline` counts per-request timeouts plus the URLs cut off by the budget; `transport` counts the other
+transport failures. The 35 s budget is a new cap: a fetch that used to finish slowly after 35 s (a per-request
+connect 10 s + read 30 s allowed up to 40 s) is now cut off. An egress refusal or an HTTP error status still
+fails the whole call (rows below).
+
 **Errors**
 
 | Condition | Error |
@@ -209,7 +287,7 @@ All attachments and URLs are concatenated with double newlines.
 
 ### `extract_website_content`
 
-Fetches and returns raw text from a registered website source. The URL is read from the source's `config_json.url` — Claude never constructs URLs. **Call only when the source's `extractor_tool` is `"extract_website_content"`.**
+Fetches a registered website source and returns the **whole response body** as `raw_text` (HTML, XML/Atom, JSON, …). The URL is read from the source's `config_json.url` — Claude never constructs URLs. `config_json.scrape_selector` is **not applied**: it is only a hint naming the elements of `raw_text` that hold the content; the agent reads those and follows the source's `extraction_instructions`. **Call only when the source's `extractor_tool` is `"extract_website_content"`.**
 
 > **Credentials (feature 093):** as with `extract_email_content`, a source with `has_credentials=true` **raises `ToolError`** — secure per-source credential resolution is a deferred follow-up (AC-3). Only `has_credentials=false` sources are extractable today.
 
@@ -233,6 +311,8 @@ Fetches and returns raw text from a registered website source. The URL is read f
 | Source has no `url` in `config_json` | `ToolError: Source '<slug>' has no url in config_json` |
 | Source requires credentials (`has_credentials=true`) | `ToolError: secure per-source credential resolution is not supported yet …` (feature 093) |
 | The `config_json.url` (or a redirect from it) targets a non-public address, a DNS-rebinding host, or a non-http(s) scheme, or the response exceeds the configured size/redirect limits | `ToolError: content fetch refused by egress policy` (SSRF hardening, feature 207 — deliberately generic; no internal host/IP/port is leaked back to the model) |
+| The fetch does not finish within the whole-call budget `agent` / `extract.call_budget_seconds` (default `35` s, feature 314) | `ToolError: DEADLINE_EXCEEDED: content fetch did not complete within Ns` (the URL is never echoed) |
+| A transport failure, a per-request connect/read timeout included | `ToolError: FETCH_FAILED: <ExceptionClass>` (feature 314 — names only the exception class, never the URL) |
 
 ---
 
@@ -248,7 +328,7 @@ Ingests a trading signal into `xstockstrat-ingest`. If `conviction` meets or exc
 | `symbol` | `string` | Yes | Ticker symbol, e.g. `"NVDA"` |
 | `direction` | `string` | Yes | One of `"buy"`, `"sell"`, `"hold"`, `"watchlist"` |
 | `valid_from` | `string` | Yes | ISO 8601 datetime, e.g. `"2026-05-01T00:00:00Z"` |
-| `conviction` | `float` | No | Signal confidence, `0.0`–`1.0`. Omit if unknown — ingest stores an absent (or `0.0`) value as unset (NULL) and reads it back as `0.0` meaning "unknown confidence" (invariant INGEST-4). **No source default is applied.** An out-of-range value (`< 0.0` or `> 1.0`) or NaN is rejected `INVALID_ARGUMENT` at the ingest boundary (not `INTERNAL`). |
+| `conviction` | `float` | No | Signal confidence, `0.0`–`1.0`. Omit if unknown — ingest stores an omitted value as NULL ("not given"; invariant INGEST-4). An explicit `0.0` is stored as `0` and scored as zero confidence. **No source default is applied.** An out-of-range value (`< 0.0` or `> 1.0`) or NaN is rejected `INVALID_ARGUMENT` at the ingest boundary (not `INTERNAL`). |
 | `valid_until` | `string` | No | ISO 8601 datetime — signal expiry |
 | `headline` | `string` | No | Short summary for display |
 | `raw_url` | `string` | No | Source URL for attribution |
@@ -598,7 +678,9 @@ gate.
 | `score` on a strategy that is missing or not yours | `strategy not found or not owned` (PERMISSION_DENIED); no grade is written |
 | `score` with no eligible evidence | `no eligible evidence — run a backtest` (NOT_FOUND); the stale grade is cleared |
 | `score` where every evidence symbol was excluded by the fundamentals guard | `no eligible evidence — all evidence symbols excluded (fundamentals unavailable: …)` (NOT_FOUND); the stale grade is cleared |
+| `score` when a referenced formula is not readable and no evidence exists for a readable version | `no eligible evidence — formula <ids> is not readable and no evidence was recorded for a readable version; …` (NOT_FOUND); the stale grade is cleared |
 | `score` while fundamentals availability is unknown | `UNAVAILABLE: fundamentals availability unknown — grade unchanged` (passed through verbatim) |
+| `score` while a referenced formula's version cannot be read (fundamentals gate off) | `UNAVAILABLE: formula version unavailable — grade unchanged` (passed through verbatim) |
 | `score` while an analysis store is down | `UNAVAILABLE: upstream unavailable; outcome unknown, verify before retrying` (the store-down detail is logged on the agent) |
 | `score` exceeds the 45 s budget | `DEADLINE_EXCEEDED: upstream did not respond within 45s (deadline exceeded); outcome unknown, verify before retrying` |
 
@@ -799,7 +881,15 @@ starting point: copy one with `instantiate_template`. Retired templates are excl
 | `kind` | `string` | Yes | `"formula"`, `"strategy"`, or `"signal_source"` |
 
 **Return** — `{"templates": [{"meta": {templateId, kind, name, description, version, retired,
-createdAt, updatedAt}, "payload": <formula / strategy / source definition>}, …]}` (camelCase).
+createdAt, updatedAt, readOnly}, "payload": <formula / strategy / source definition>}, …]}` (camelCase).
+
+`readOnly` is present (`true`) only for platform-seeded system templates (`tpl-*`, seeded by
+migration since feature 335), which admins cannot edit or retire; copy them with
+`instantiate_template`. The blend template `tpl-fundamentals_macd_blend` instantiates under the id
+`fundamentals_macd_blend_copy` by default.
+
+For a `signal_source` template, `payload.extractionInstructions` is the curated prose a `mediated_*`
+instance inherits; `payload.extractorModule` has no meaning for a mediated source.
 
 ---
 
@@ -820,8 +910,11 @@ reports `template_version`, `latest_version`, and `update_available`.
 | `bearer_token` | `string` | No | (`signal_source`) credential for a credential-requiring type such as `mcp_client`. Written FIRST to the caller's own encrypted per-user config secret under an opaque key (`ingest.mcp_credential.<uuid>`, `is_secret=true`), then passed as the new source's `credentials_ref`. **Never returned** |
 
 **Return** — `formula` → the formula in camelCase; `strategy` → the strategy definition in
-camelCase; `signal_source` → `{"slug", "display_name", "source_type", "extractor_module", "active",
-"has_credentials", "reliability_weight", "user_id", "origin"}` (never a credential).
+camelCase; `signal_source` → the `manage_signal_source` shape (never a credential). A `mediated_*`
+source returns `{"slug", "display_name", "source_type", "extraction_instructions",
+"extraction_instructions_is_default", "active", "has_credentials", "reliability_weight", "user_id",
+"origin"}` and inherits the template's `extraction_instructions`; a non-mediated source returns
+`"extractor_module"` in place of the two instruction keys.
 
 **Errors**
 
@@ -830,6 +923,7 @@ camelCase; `signal_source` → `{"slug", "display_name", "source_type", "extract
 | Unknown or retired `template_id` | `template not found` (NOT_FOUND) |
 | `signal_source` slug already used by the caller | `ALREADY_EXISTS` |
 | `signal_source` without a `slug` | `INVALID_ARGUMENT` |
+| A `mediated_*` template whose payload has no `extraction_instructions` | `INVALID_ARGUMENT` (an admin must add the prose to the template first) |
 | Unknown `kind` | `ToolError` client-side, before any RPC |
 
 ---
@@ -861,9 +955,10 @@ rejected `PERMISSION_DENIED`.
 | `display_name` | `string` | No | Human-readable name (on `update`, changed only if supplied) |
 | `source_type` | `string` | No | Source type (on `update`, changed only if supplied) |
 | `config_json` | `object` | No | Source configuration (on `update`, changed only if supplied) |
-| `extractor_module` | `string` | No | Extractor module name (on `update`, changed only if supplied) |
-| `credentials_ref` | `string` | No | Reference to stored credentials — forwarded, **never echoed**. On `update`, omit to preserve the stored ref; pass `""` to clear it |
-| `bearer_token` | `string` | No | The MCP bearer for a `mcp_client` source (feature 166). Supplied on `register`; written FIRST to the caller's own encrypted per-user config secret under an opaque key (`ingest.mcp_credential.<uuid>`, `is_secret=true`), then the source is registered with `credentials_ref` pointing at it. Stored encrypted at rest and **never returned** |
+| `extractor_module` | `string` | No | Extractor module name, for a non-mediated source only (on `update`, changed only if supplied). A `mediated_*` source takes none: ingest stores `app.extractors.noop` itself, whatever is sent |
+| `extraction_instructions` | `string` | No | (`mediated_*` only) prose telling the consuming agent what to extract from the source and how to map it to `ingest_signal`; at most 16,000 characters. **Required non-empty** when registering a `mediated_*` source, and on an `update` that changes `source_type` to a mediated type. On `update` it is applied only when supplied — omit it to preserve the stored text; `""` or whitespace is rejected on a mediated source |
+| `credentials_ref` | `string` | No | Reference to stored credentials — forwarded, **never echoed**. On `update`, omit to preserve the stored ref; pass `""` to clear it. A `mcp_credential.*` secret that no source of yours references for longer than the sweep's grace window (24h by default) is deleted by the operator orphan sweep, so attach a staged credential within that window |
+| `bearer_token` | `string` | No | The MCP bearer for a `mcp_client` source (feature 166). Supplied on `register`; written FIRST to the caller's own encrypted per-user config secret under an opaque key (`ingest.mcp_credential.<uuid>`, `is_secret=true`), then the source is registered with `credentials_ref` pointing at it. Stored encrypted at rest and **never returned**. A bearer left behind by a failed `register` is reclaimed by the orphan sweep ([config-rollout.md](config-rollout.md#operator-sweep-orphaned-mcp_credential-secrets-feature-328)) |
 
 > **`mcp_client` source type (feature 166).** A server-side MCP query source. Its `config_json`
 > carries `mcp_endpoint` (the Streamable-HTTP MCP URL) and `mcp_tool` (the tool name), plus optional
@@ -876,8 +971,18 @@ rejected `PERMISSION_DENIED`.
 
 **Return**
 
+A `mediated_*` source:
+
 ```json
-{ "slug": "unusual_whales", "display_name": "Unusual Whales", "source_type": "newsletter", "active": true, "has_credentials": true, "user_id": "u-1", "origin": null }
+{ "slug": "unusual_whales", "display_name": "Unusual Whales", "source_type": "mediated_simple_email", "active": true, "has_credentials": false, "reliability_weight": 1.0, "user_id": "u-1", "origin": null, "extraction_instructions": "Each bolded ticker with a call sweep over $1M is a buy signal.", "extraction_instructions_is_default": false }
+```
+
+`extraction_instructions_is_default: true` means no instructions are stored and the text is the
+platform's generic procedure (a source registered before feature 355). A non-mediated source returns
+`"extractor_module"` in place of the two instruction keys:
+
+```json
+{ "slug": "acme-mcp", "display_name": "Acme MCP", "source_type": "mcp_client", "extractor_module": "", "active": true, "has_credentials": true, "reliability_weight": 1.0, "user_id": "u-1", "origin": null }
 ```
 
 **Errors**
@@ -888,6 +993,9 @@ rejected `PERMISSION_DENIED`.
 | `update`/`reactivate`/`deactivate` on unknown source | `signal source not found` (NOT_FOUND) |
 | `update` masking `active`/`slug`, or update with no fields | `invalid argument` (INVALID_ARGUMENT) |
 | `authenticated_website` / `mediated_authenticated_website` with no (merged) credential | `invalid argument` (INVALID_ARGUMENT) |
+| `register` of a `mediated_*` source with empty `extraction_instructions`, or an `update` that sets them to `""` / whitespace on one | `… source requires non-empty extraction_instructions` (INVALID_ARGUMENT) |
+| Non-empty `extraction_instructions` on any other source type | `extraction_instructions is only allowed on mediated_* sources …` (INVALID_ARGUMENT) |
+| `extraction_instructions` longer than 16,000 characters | `extraction_instructions must be at most 16000 characters` (INVALID_ARGUMENT) |
 | `credentials_ref` exposure | **Never** — `credentials_ref` is intentionally omitted from the return and never exposed to Claude (FR-12) |
 
 ---
@@ -959,9 +1067,35 @@ manual trigger share the same `run_once` path, and this call never touches the d
 ### `trigger_backfill`
 
 Triggers a historical backfill via `xstockstrat-ingest` `TriggerBackfill` (feature 066).
-**Admin-scoped write** — forwards the **caller's real derived** `x-access-scope` (feature 092;
-was a hardcoded admin scope). `TriggerBackfill` is now admin-gated server-side, so a non-admin
-caller is rejected `PERMISSION_DENIED` ("admin scope required") rather than queuing a paid job.
+**Write** — forwards the **caller's real derived** `x-access-scope` (feature 092; was a hardcoded
+admin scope). Since feature 343 `TriggerBackfill` admits an admin with any request, and any other
+signed-in caller only inside the self-serve envelope below; a request outside it is refused
+synchronously and queues no paid job.
+
+**Non-admin callers (self-serve envelope)** — every rule must hold:
+
+- exactly one symbol in `symbols`;
+- `data_kind="bars"`;
+- `fill_mode="gaps_only"`;
+- `overwrite=false`;
+- both `start` and `end` given, with `start` before `end`;
+- a range no longer than the operator limit `backfill.self_serve_max_range_days` (namespace
+  `ingest`, default 730 days);
+- no `callback_url`.
+
+A refusal names the first rule that failed: `PERMISSION_DENIED: self-serve backfill denied: <token>`,
+where `<token>` is one of `multi_symbol`, `data_kind`, `fill_mode`, `overwrite`, `range_unset`,
+`range_too_long` (detail ends ` (max <N> days)`), `callback_url`, `no_user`. A non-admin request for a
+symbol that already has a `QUEUED` or `RUNNING` backfill is refused `ALREADY_EXISTS`; the other job's
+id is not returned.
+
+A symbol flagged delisted that the data source cannot serve ends `skipped`, not `failed`: it is
+listed in the job's `symbol_results` (see `get_backfill_status`), stays out of `failed_symbols` and
+does not make the job `PARTIAL` (feature 352).
+
+A `gaps_only` bars job fills interior holes too, not only the head and tail of the stored range: gaps
+are computed per trading session, and sessions still missing after the fetch are reported as
+`incomplete` (feature 364).
 
 **Parameters**
 
@@ -972,7 +1106,7 @@ caller is rejected `PERMISSION_DENIED` ("admin scope required") rather than queu
 | `timeframe` | `string` | No | `"1d"` default; `"1Day"` also accepted (canonicalized) — only daily bars are supported; ignored when `data_kind="fundamentals"` |
 | `start` / `end` | `string` (ISO 8601) | No | Optional range bounds; one-sided allowed; both omitted = service default range |
 | `overwrite` | `bool` | No | `false` default; `true` re-fetches bars that already exist |
-| `fill_mode` | `string` | No | `"full"` \| `"gaps_only"`; omitted → server default FULL (`gaps_only` fetches only missing ranges) |
+| `fill_mode` | `string` | No | `"full"` \| `"gaps_only"`; omitted → server default FULL (`gaps_only` fetches only missing ranges); a non-admin must pass `"gaps_only"` |
 | `callback_url` | `string` | No | Webhook for the job's terminal event. Must be `https` and its origin must be on the operator allowlist `notify.webhook.allowed_origins` (empty by default — every URL is rejected until an operator lists the origin). Validated **before** the job is queued. Not returned by this tool or by `get_backfill_status` |
 
 **Return**
@@ -1019,7 +1153,9 @@ callback.
 | `callback_url` not `https`, malformed, or its origin not on the allowlist | `INVALID_ARGUMENT: callback_url rejected: <reason>` (`too_long` \| `bad_characters` \| `unparseable` \| `scheme` \| `userinfo` \| `trailing_dot` \| `origin_not_allowed`) — **no job was created**; retry without `callback_url` and poll |
 | `callback_url` given but the validation service is down | `UNAVAILABLE: callback_url could not be validated; no job was created` — **no job was created**; retry later, or without `callback_url` and poll |
 | `callback_url` given but notify refuses ingest as a caller (platform misconfiguration) | `FAILED_PRECONDITION: callback_url could not be validated: … no job was created` — report it; retry without `callback_url` and poll |
-| Bad symbols / provider failures | **No synchronous error** — apart from `callback_url`, ingest queues unconditionally; surfaces as a terminal `FAILED`/`PARTIAL` job via `get_backfill_status` |
+| Non-admin request outside the self-serve envelope | `PERMISSION_DENIED: self-serve backfill denied: <token>` (first failed rule; `range_too_long` ends ` (max <N> days)`) — **no job was created**; fix the request (e.g. shorten the range) or ask an operator |
+| Non-admin request for a symbol with a `QUEUED`/`RUNNING` backfill | `ALREADY_EXISTS` — **no job was created**; poll `get_backfill_status` and retry after that job finishes |
+| Bad symbols / provider failures | **No synchronous error** — the self-serve refusals and the `callback_url` check are the only synchronous ingest refusals; other bad input surfaces as a terminal `FAILED`/`PARTIAL` job via `get_backfill_status` |
 | Ingest unreachable | gRPC error propagated |
 
 ---
@@ -1042,12 +1178,22 @@ Checks one backfill job or lists recent jobs via ingest `GetBackfillStatus` / `L
 **Return**
 
 ```json
-{ "job": { "status": "…", "bars_processed": "…", "bars_total": "…", "chunks_completed": 0, "chunks_total": 0, "failed_symbols": [], "error": "" } }
+{ "job": { "status": "…", "bars_processed": "…", "bars_total": "…", "chunks_completed": 0, "chunks_total": 0, "failed_symbols": [], "symbol_results": [ { "symbol": "PSKY", "outcome": "skipped", "reason": "…" } ], "error": "" } }
 ```
 or, in list mode:
 ```json
 { "jobs": [ … ], "next_page_token": "…" }
 ```
+
+`symbol_results` (both modes, always present, possibly empty) lists the symbols that wrote nothing,
+as `{"symbol", "outcome", "reason"}`; `reason` is omitted when empty. `outcome` is:
+
+| `outcome` | Meaning |
+|---|---|
+| `empty` | Nothing to write for the symbol in the requested range |
+| `skipped` | The symbol is flagged delisted and the data source could not serve it — not a failure: it is not in `failed_symbols` and does not make the job `PARTIAL` |
+| `failed` | A real failure; the symbol is also in `failed_symbols` |
+| `incomplete` | `gaps_only` bars jobs only: sessions in the range are still missing after the fetch. `reason` names the ranges (`missing sessions YYYY-MM-DD..YYYY-MM-DD[; …]`); the job ends `PARTIAL`, but the symbol is not in `failed_symbols` and no alert is sent. A head gap with no stored bar in the 730 days before it is exempt (treated as pre-listing) |
 
 **Errors**
 
@@ -1061,7 +1207,8 @@ or, in list mode:
 ### `cancel_backfill`
 
 Cancels a queued/running backfill job via ingest `CancelBackfill`. **Admin-scoped** (forwards
-`x-access-scope`) — unlike `trigger_backfill`, this RPC is checked server-side (feature 087).
+`x-access-scope`) and admin-only server-side (feature 087) — unlike `trigger_backfill`, it has no
+self-serve envelope.
 
 **Parameters**
 
@@ -1093,7 +1240,10 @@ Use before `manage_formula(operation="register", …)` to validate behavior.
 
 **Return** — the full sandbox result: `success`, `output` (the result dict; **non-finite values such
 as `NaN`/`Infinity` are returned as `null`** so the projection never fails), `stdout`, `stderr`,
-`error`, `exit_reason`, `parameter_errors`, `execution_ms` (int64 as a JSON string).
+`error`, `exit_reason`, `parameter_errors`, `execution_ms` and `memory_used_bytes` (int64 as JSON
+strings). `memory_used_bytes` is the peak resident memory of the sandbox process in bytes, including
+the interpreter and the imported modules, so it is not usage of the memory cap; `"0"` means not
+measured (timeout, kill, abort or `os._exit`; most `memory_exceeded` runs report `"0"`).
 
 ---
 
@@ -1157,6 +1307,9 @@ Every opportunity also carries `formula_unreadable` (feature 289):
   `ListOpportunities` `available_sources` facet).
 - It is mutually exclusive with `data_unavailable` and `fundamentals_unavailable`.
 
+An `"evaluation_failed"` provenance marker (feature 308) means the strategy's evaluation failed for
+that symbol; `data_unavailable` stays false.
+
 The live-market enrichment is **omit-not-fabricate**:
 
 - `live_price`, `change_pct`, `target_price`, `stop_price` — present **only** when the backend has a
@@ -1193,7 +1346,7 @@ client-side, carried on no wire field.
 
 **Errors** — a backend `AioRpcError` surfaces as a `ToolError` `<CODE>: <message>`.
 A hung analysis read fails after the `agent.opportunities.read_timeout_seconds` deadline (default
-`40`s, bounds `[30,55]`) with `DEADLINE_EXCEEDED: upstream did not respond within Ns (deadline exceeded); retry shortly`.
+`40`s, bounds `[30,44]` so the worst case stays under the MCP client's 60 s timeout — feature 314) with `DEADLINE_EXCEEDED: upstream did not respond within Ns (deadline exceeded); retry shortly`.
 A saturated opportunities store returns `UNAVAILABLE: upstream unavailable; retry shortly` (the backend's own text is withheld and logged).
 
 ---
@@ -1353,9 +1506,10 @@ caller claims on the request.
 
 ### `list_watchlists`
 
-List the calling user's **own** watchlists from `xstockstrat-portfolio` (read-only, paginated). Wraps
+List the calling user's **own** watchlists from `xstockstrat-portfolio` (paginated). Wraps
 `PortfolioService.ListWatchlists`. Ownership is taken from the caller's forwarded `x-user-id`; only
-the caller's own lists are ever returned.
+the caller's own lists are ever returned. A first-page call (empty `page_token`) idempotently ensures
+the caller's system-managed "Signals" list, so it is returned even for a user who never ingested a signal.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -1366,6 +1520,14 @@ Returns `{"watchlists": [<watchlist>, …], "next_page_token": <str>}`. Each `<w
 `watchlist_id`, `user_id`, `name`, `description`, `bindings[]` (each `symbol` / `strategy_id` — `""` =
 unbound — / `source`), the deprecated flat `symbols[]` mirror, `system_managed`, `created_at`,
 `updated_at`. An empty `next_page_token` means no more pages.
+
+Each binding also carries `delisted` (bool, always present). A binding flagged delisted adds
+`delisted_reason` (`"UNSERVABLE_REASON_OTC"` | `"UNSERVABLE_REASON_NOT_TRADABLE"`) and
+`first_unservable_date` (`YYYY-MM-DD`, the first NYSE session the symbol was unservable):
+
+```json
+{ "symbol": "ROKU", "delisted": true, "delisted_reason": "UNSERVABLE_REASON_NOT_TRADABLE", "first_unservable_date": "2026-11-09" }
+```
 
 **Errors:** `ToolError` → no verified caller claims on the request.
 
@@ -1381,7 +1543,8 @@ Wraps `PortfolioService.GetWatchlist`.
 | `watchlist_id` | string | yes | The list identifier (from `list_watchlists`) |
 
 Returns `{"watchlist": <watchlist>}` (snake_case, same shape as `list_watchlists` entries) with the
-full `bindings` array.
+full `bindings` array, each binding with `delisted` and, when true, `delisted_reason` and
+`first_unservable_date`.
 
 The result reflects the pruned set: a `SIGNAL` entry expires once every agent-recorded
 `direction="watchlist"` signal for its symbol has passed `valid_until`, and the portfolio prune then
@@ -1434,7 +1597,9 @@ Returns `{"watchlist": <watchlist>, "refused": [{"symbol": <ticker>, "reason": <
 `{"deleted": true, "watchlist_id": <id>}` for `delete`. `reason` is `"UNSERVABLE_REASON_OTC"` or
 `"UNSERVABLE_REASON_NOT_TRADABLE"`; a refused symbol was **not newly added** (OTC, or not an active
 tradable US equity). A mistyped or newly listed ticker is refused until the next asset-set refresh
-(default 6h, max 24h).
+(default 6h, max 24h). Each binding of the returned `<watchlist>` carries `delisted` and, when true,
+`delisted_reason` and `first_unservable_date` (as `list_watchlists`). A replace-all `update` still
+drops a symbol flagged delisted and reports it in `refused`.
 
 **Errors:** `unknown operation '<op>' (expected create/update/delete)`; `manage_watchlist(...) requires
 a name`/`a watchlist_id`; `watchlist not found`; `permission denied` (non-owner); `invalid argument`
@@ -1470,7 +1635,8 @@ Returns `{"watchlist": <watchlist>}` — the updated list. `add` also returns
 `"refused": [{"symbol": <ticker>, "reason": "UNSERVABLE_REASON_OTC" | "UNSERVABLE_REASON_NOT_TRADABLE"}]`
 (always present, possibly empty): a refused symbol (OTC, or not an active tradable US equity) was
 **not newly added** (feature 282). A mistyped or newly listed ticker is refused until the next
-asset-set refresh (default 6h, max 24h).
+asset-set refresh (default 6h, max 24h). Each binding of the returned `<watchlist>` carries
+`delisted` and, when true, `delisted_reason` and `first_unservable_date` (as `list_watchlists`).
 
 **Errors:** `unknown operation '<op>' (expected add/remove/assign)`;
 `manage_watchlist_symbols requires a watchlist_id`; `manage_watchlist_symbols(operation='assign')
@@ -1764,16 +1930,31 @@ Returns the updated profile (same shape as `admin_get_user_metadata`). **Errors:
 
 ## Usage Patterns
 
+A source's `extraction_instructions` override this generic guidance in both ingestion patterns
+below: the steps show the tool sequence, the instructions say what counts as a signal and which
+values to send.
+
+- **Clock.** The seeded and generic instructions ingest only content from the last 24 hours, so the
+  agent must know the current date **and time of day**. A host that knows only the date, with no
+  clock tool, ingests nothing from mediated sources until the operator supplies the time.
+- **Watchlist expiry.** A `watchlist` signal's `valid_until` expires the watchlist entry it creates,
+  but not an entry that was already on the list without an expiry or was added manually — see
+  `docs/runbooks/signal-watchlist-expiry-backfill.md`.
+
 ### Email newsletter ingestion
+
+A source's `extraction_instructions` override this generic guidance.
 
 ```
 1. list_signal_sources(source_type=["mediated_email_attachment", "mediated_linked_email"])
    → confirm extractor_tool == "extract_email_content" for each source
+   → read each source's extraction_instructions
 
 2. extract_email_content(source_slug="<slug>", attachments_b64=["<base64-pdf>"])
    → raw_text: newsletter content
 
-3. Parse raw_text to extract signal fields (symbol, direction, conviction, dates)
+3. Follow the source's extraction_instructions to extract signal fields from raw_text
+   (symbol, direction, conviction, dates)
 
 4. ingest_signal(source="<slug>", symbol="NVDA", direction="buy",
                  valid_from="2026-05-01T00:00:00Z", conviction=0.85)
@@ -1782,14 +1963,17 @@ Returns the updated profile (same shape as `admin_get_user_metadata`). **Errors:
 
 ### Website signal ingestion
 
+A source's `extraction_instructions` override this generic guidance.
+
 ```
 1. list_signal_sources(source_type=["mediated_simple_website", "mediated_authenticated_website"])
    → confirm extractor_tool == "extract_website_content" for each source
+   → read each source's extraction_instructions
 
 2. extract_website_content(source_slug="<slug>")
-   → raw_text: page content from config_json.url
+   → raw_text: the whole body fetched from config_json.url (scrape_selector is only a hint)
 
-3. Parse raw_text to extract signal fields
+3. Follow the source's extraction_instructions to extract signal fields from raw_text
 
 4. ingest_signal(source="<slug>", symbol="AAPL", direction="buy",
                  valid_from="2026-05-01T00:00:00Z", conviction=0.7)

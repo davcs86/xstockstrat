@@ -23,7 +23,8 @@ All runtime configuration is served by **xstockstrat-config** via `WatchConfig` 
    and hands the value to an **allow-listed internal service caller** (the `x-internal-caller`
    metadata channel, mirroring feature 102). A grant may additionally require the caller's mTLS peer
    certificate to carry an exact DNS SAN (`peerSan`; the `ingest` grant requires
-   `xstockstrat-ingest`, feature 224, and the `marketdata` grant `xstockstrat-marketdata`, feature 254). `GetSecret` resolves the **exact** scope named by
+   `xstockstrat-ingest`, feature 224, the `marketdata` grant `xstockstrat-marketdata`, feature 254, and the
+   `notify` grant — the exact key `commsgun.app_key` — `xstockstrat-notify`, feature 338). `GetSecret` resolves the **exact** scope named by
    `GetSecretRequest.user_id` (empty = the global row only; a `user_id` = only that user's row — never
    a cross-scope fallback, feature 224). `is_secret` is **row-authoritative on write** (read
    from the stored row, never trusted from the request), so an admin update can never land
@@ -140,12 +141,276 @@ automated process wrote this" (fails.md 2026-07-01). A write with neither is rej
 | `system` | `xstockstrat-indicators` | Not a config write: the `Formula.author` ownership sentinel on the seeded fundamentals-scoring formula, set from the module's `AUTHOR` constant (`app/formulas/fundamentals_value_quality.py`), never from a request body |
 | `system:config-migration-<NNN>` | `xstockstrat-config` (SQL migration) | A config migration's raw-SQL data write sets `updated_by` to this sentinel and `caller_identity` to NULL (not a SetConfig write); first used by 031 (feature 243) |
 | `system:config-migration-feature-<slug>` | `xstockstrat-config` (SQL migration) | A number-free actor sentinel for a config migration whose content must not carry its number, so a merge-time renumber renames files only; first used by feature 305 |
+| `system:config-migration-feature-330` | `xstockstrat-config` (SQL migration) | Feature 330's guarded reseed of `analysis` / `opportunity.live_enrich_ttl_seconds` (`*_analysis_live_enrich_ttl_reseed`): set only on the global rows whose value it moved `10 → 20`, with `caller_identity` NULL. Its down reverts only rows still carrying it, so an operator `SetConfig` (which rewrites `updated_by`) is never reverted |
+| `system:config-heal-mcp-credential-sweep` | operator SQL (`scripts/config-heal/mcp-credential-orphan-sweep.sql`) | Not a SetConfig write: the operator orphan sweep's `config_audit.changed_by` for each deleted per-user `ingest` / `mcp_credential.*` secret (`new_value` NULL, `old_value` the `[redacted]` sentinel, `caller_identity` NULL); feature 328 |
+| `operator:manage-users` | operator CLI (`scripts/manage-users.py set-auth-mode`) | Not a SetConfig write: the raw-SQL update of the global `identity` / `auth.mode` row for one environment sets `updated_by` to this sentinel, `update_reason` to `--reason` and `caller_identity` to NULL, then always sends `pg_notify('config_changed', …)`; feature 345 |
+| `system:config-migration-feature-fix-mcp-deadline-budget` | `xstockstrat-config` (SQL migration) | Feature 314's `*_mcp_deadline_budget`: the seed rows of `agent` / `extract.call_budget_seconds`, and the global `agent` / `opportunities.read_timeout_seconds` rows it clamped to `44`, with `caller_identity` NULL. Its down deletes only seed rows still carrying it and still holding `35`; the clamp is forward-only |
 
 ## Per-Feature Registered Keys
 
 Append-only log — one entry per feature that registered new keys. Newest first. Don't edit past entries; superseding a key's behavior gets a new entry, not a rewrite of the old one.
 
 Stored keys are namespace-relative from migration `044` (feature 296): the key names in the entries below are the stored (relative) key under the entry's namespace unless an entry says otherwise; older entries that print the prefixed spelling describe the reader's string at the time.
+
+### feature 368 — symbol-data-stage (`xstockstrat-config` / `xstockstrat-analysis` / `xstockstrat-marketdata`)
+
+The two tunables of the daily data stage on the analysis job graph. Both keys are **seeded** at their code
+default (staging + production, global, insert-if-absent) by config migration `analysis_data_stage_keys`,
+with the number-free actor sentinel `system:config-migration-feature-symbol-data-stage`; the down deletes
+only a global row that still carries that sentinel and still holds its seeded value, so a value an operator
+has changed survives a rollback. The int key has a full-dotted `SCALAR_BOUNDS_REGISTRY` entry in
+`xstockstrat-config` (`configServiceImpl.ts`), is read via `int_positive` and is then clamped to the same
+bounds on read, with one WARN per distinct clamped value. The existing `registry.receivers` entries for
+`job_graph.py` attribute the reads; no `findings` entry.
+
+The same migration changes the seeded default of `marketdata.fundamentals.snapshot_source` from `vendor` to
+`edgar` (FR-7): it updates `default_value` and rewrites the description (guarded on the exact old text, so
+an operator-edited description survives) and writes one `config.config_audit` row per updated row. No
+stored `value_data` changes and no notify fires, so an environment storing `vendor` keeps serving vendor
+until an operator sets `edgar`. The down restores `vendor` and the old description.
+Approval: owner + config team.
+
+| Namespace | Key | Type | Default | Reader | Bounds | Notes |
+|---|---|---|---|---|---|---|
+| `analysis` | `pipeline.data_stage_enabled` | bool | `true` | `app/engine/job_graph.py:JobGraphSettings.data_stage_enabled` | — | Kill switch: when `false` no run, pass or job is created; jobs already created run to completion. |
+| `analysis` | `pipeline.data_stage_delay_minutes` | int | `30` | `app/engine/job_graph.py:JobGraphSettings.data_stage_delay_minutes` | `[5,360]` | Minutes after the 16:00 New York close before the run of a session starts; read only by the data-stage ensure and frozen on the run row. |
+| `marketdata` | `fundamentals.snapshot_source` | string | `edgar` (was `vendor`) | `internal/service/marketdata_service.go:snapshotSource` | — | Seeded default and description changed; stored values untouched. |
+
+### feature 367 — pipeline-job-graph (`xstockstrat-config` / `xstockstrat-analysis`)
+
+The tunables of the pipeline job graph in analysis (a Postgres-backed job table with fenced leases,
+classified retries, park-and-wake dependencies and a daily retention prune). Six keys, each **seeded** at
+its code default (staging + production, global, insert-if-absent) by config migration
+`analysis_pipeline_keys`, with the number-free actor sentinel
+`system:config-migration-feature-pipeline-job-graph`; the down deletes only a global row that still carries
+that sentinel and still holds its seeded value, so a value an operator has changed survives a rollback. The
+five int keys have full-dotted `SCALAR_BOUNDS_REGISTRY` entries in `xstockstrat-config`
+(`configServiceImpl.ts`), are read via `int_positive` and are then clamped to the same bounds on read, with
+one WARN per distinct clamped value. Every key is read fresh at each use. Two `registry.receivers` entries
+(`job_graph.py:int_positive`, `job_graph.py:self._cfg`) attribute the reads; no `findings` entry.
+Approval: owner + config team.
+
+| Namespace | Key | Type | Default | Reader | Bounds | Notes |
+|---|---|---|---|---|---|---|
+| `analysis` | `pipeline.worker_enabled` | bool | `true` | `app/engine/job_graph.py:JobGraphSettings.worker_enabled` | — | Kill switch: when `false` no job is claimed, the daily prune job is not enqueued and expired leases are not reaped; running jobs finish. |
+| `analysis` | `pipeline.worker_concurrency` | int | `4` | `app/engine/job_graph.py:JobGraphSettings.worker_concurrency` | `[1,16]` | Jobs one instance runs at once. |
+| `analysis` | `pipeline.poll_interval_ms` | int | `1000` | `app/engine/job_graph.py:JobGraphSettings.poll_interval_ms` | `[200,5000]` | Delay between claim polls while work flows; idle polling backs off to `max(poll_interval_ms, 5000)` ms. |
+| `analysis` | `pipeline.lease_seconds` | int | `60` | `app/engine/job_graph.py:JobGraphSettings.lease_seconds` | `[45,600]` | Lease length without a heartbeat (heartbeat period fixed at 7.5 s). |
+| `analysis` | `pipeline.max_attempts` | int | `5` | `app/engine/job_graph.py:JobGraphSettings.max_attempts` | `[2,20]` | Attempts before a job ends `dead`. |
+| `analysis` | `pipeline.retention_days` | int | `7` | `app/engine/job_graph.py:JobGraphSettings.retention_days` | `[1,90]` | Age at which `succeeded` jobs are pruned; `failed`, `dead` and `blocked` jobs are kept `max(30, retention_days)` days. |
+
+### feature 345 — authelia-sso (`xstockstrat-config` / `xstockstrat-identity` / `xstockstrat-ui` / `xstockstrat-agent`)
+
+OIDC single sign-on for the web UI and the MCP agent, switched per deployment by `identity` / `auth.mode`. Config
+migration `*_authelia_sso_keys` seeds 18 global rows (staging + production; insert-if-absent, no notify because each
+seed equals the code default), actor sentinel `system:config-migration-feature-authelia-sso`; the down deletes only
+rows still carrying it and the seed value (the secret row only while its ciphertext is NULL). `auth.mode` is written by
+`manage-users.py set-auth-mode` (sentinel `operator:manage-users`, above). New `SECRET_CALLER_ALLOWLIST` grant: `ui` →
+`ui` / `oidc.client_secret`, peer SAN `xstockstrat-ui`. Every read is global (no `user_id`). Lifecycle →
+`docs/runbooks/authelia-sso-cutover.md`. Approval: owner + config team; DBA + config owner for the migration.
+
+| Namespace | Key | Type | Default | Reader | Live mechanism |
+|---|---|---|---|---|---|
+| `identity` | `auth.mode` | string | `local` | identity `src/authMode.ts` `readAuthMode`; UI `src/lib/oidcConfig.ts` `loadAuthMode`; agent `app/sso_mode.py` `current_auth_mode` | identity and agent: `WatchConfig` (identity re-parses on every update); UI: `GetConfig` per request. Not `local`/`both`/`oidc` → `local` + WARN `auth_mode_invalid` once per value |
+| `ui` | `oidc.issuer` | string | `""` | UI `loadOidcConfig` | `GetConfig` per request |
+| `ui` | `oidc.client_id` | string | `""` | UI `loadOidcConfig` | `GetConfig` per request |
+| `ui` | `oidc.client_secret` | secret (`is_secret`, NULL ciphertext) | unset (`found=false`) | UI `loadOidcClientSecret` (`GetSecret`, `x-internal-caller: ui`) | `GetSecret` per request |
+| `ui` | `oidc.mcp_client_id`, `oidc.mcp_client_id_readonly`, `oidc.mcp_client_id_claude_code`, `oidc.mcp_client_id_claude_code_readonly` | string | `""` | UI `loadOidcConfig` (`/accounts/authorized-apps` in `oidc`; empty hides the line) | `GetConfig` per request |
+| `agent` | `oidc.issuer` | string | `""` | agent `app/sso_mode.py` `agent_issuer`; UI `loadAgentIssuer` | agent: `WatchConfig`; UI: `GetConfig` per request |
+
+### feature 314 — fix-mcp-deadline-budget (`xstockstrat-config` / `xstockstrat-agent`)
+
+Keeps every agent tool call under the MCP client's 60 s timeout and enforces the PLAT-13 cross-hop deadline
+ordering at the write edge. Approval: owner + config team; DBA + config owner for the migration.
+
+- **New key** `agent` / `extract.call_budget_seconds` (table below): the whole-call budget for the URL fetches of
+  one `extract_email_content` / `extract_website_content` call, entered after `_get_source` and the
+  attachments. auth 10 + source lookup 10 + budget ≤ 55 s. Read live from the config snapshot on every call, so
+  a change applies without a restart. Seeded `35` (staging + production, global, `float`,
+  `ON CONFLICT DO NOTHING`) by the config migration `*_mcp_deadline_budget`.
+- **Ceiling change**: `agent` / `opportunities.read_timeout_seconds` is SetConfig-bounded `[30,44]` (ceiling
+  lowered from 55), so auth 10 + policy read 3 + value ≤ 57 s. The feature-227 row below carries the new bounds.
+- **`CROSS_KEY_ORDERING`** (`configServiceImpl.ts`) — two rows, strict `>` (prevents inversion only, no margin):
+  - `portfolio.marketdata.quote_timeout_ms` > max(`marketdata.quotes.batch_timeout_ms`, `marketdata.quotes.mark_timeout_ms`);
+  - `analysis.opportunity.live_enrich_timeout_ms` > `marketdata.price.batch_timeout_ms`.
+
+  Global writes only, compared with the global siblings in the same environment; per-user writes skip it
+  (every reader watches global config). It runs after authz and the per-key bounds, before the existence gate.
+  An absent or non-numeric sibling skips that comparison with a key-only WARN. A violation is code 3 with no
+  write; the message names both keys and the stored value, and its remedy leads with "raise the greater key"
+  (it offers "lower the lesser key" only when exactly one lesser key violates). The rule is not visible in
+  `ListKeys` / config-ui. Write order → `docs/runbooks/config-rollout.md` § Step 3.
+- **Migration `*_mcp_deadline_budget`**: one statement — the seed above; a clamp of global, non-secret
+  `opportunities.read_timeout_seconds` rows whose value is a plain decimal above `44` down to `44`
+  (`CASE`-guarded cast; non-matching spellings and per-user rows are left as stored); and a `pg_notify`
+  over the distinct touched (namespace, environment) pairs. Actor sentinel
+  `system:config-migration-feature-fix-mcp-deadline-budget`, `caller_identity` NULL. The down deletes only the
+  sentinel seed rows still holding `35` and notifies; it never reverses the clamp.
+
+| Namespace | Key | Type | Default | Reader | Bounds | Notes |
+|---|---|---|---|---|---|---|
+| `agent` | `extract.call_budget_seconds` | float | `35` | `app/tools.py:_extract_call_budget_s` (via `_agent_policy`) | `[5,35]` | Non-finite or `≤ 0` → `35`. On expiry `extract_email_content` returns a `PARTIAL` result and `extract_website_content` raises `DEADLINE_EXCEEDED` (`docs/runbooks/mcp-tools.md`). |
+
+### feature 317 — fix-marketdata-miss-path-noise (`xstockstrat-marketdata` / `xstockstrat-config`)
+
+The window of marketdata's `GetBars` miss back-off: after an implicit first-page miss whose live fetch came
+back empty (no error, ctx live), that `(symbol,timeframe)` is not live-fetched again for this many ms, and
+later empty refetches log at Debug instead of WARN. The key has a full-dotted `SCALAR_BOUNDS_REGISTRY` entry
+in `xstockstrat-config` (`configServiceImpl.ts`) and is **seeded** `1800000` (staging + production, global,
+stored as `int`, insert-if-absent) by config migration `marketdata_bars_miss_backoff`, with the number-free
+actor sentinel `system:config-migration-feature-fix-marketdata-miss-path-noise`; the down deletes only a
+global row that still carries that sentinel and still holds `1800000`, so a value an operator has changed
+survives a rollback. No `scripts/config-wiring.json` baseline entry; one `registry.receivers` entry
+`bars_miss.go:cfg` attributes the reader. Approval: owner + config team.
+
+| Key | Type | Default | Bounds | Notes |
+|---|---|---|---|---|
+| `marketdata.bars.miss_backoff_ms` | int | `1800000` | `[0,21600000]`; never clamped on read | Reader `resolveBarsMissBackoff` (`bars_miss.go`), read live on each implicit first-page miss; `<= 0` disables the back-off and clears its state. |
+
+### feature 321 — fix-trading-config-plumbing (`xstockstrat-trading` / `xstockstrat-config`)
+
+No new key name; two existing `trading` keys change meaning. `broker.timeout_ms` now also bounds every
+signed IBKR request, read live (the IBKR handshake keeps its own `ibkr.handshake_timeout_ms` bound). The
+order-intent stale-threshold floor is the 10 s `IBKRDefaultHandshakeTimeout`; this supersedes the
+`IBKRRequestTimeout` wording of the feature-249 and feature-101 entries, which stay unedited.
+`broker.paper` is **seeded** per environment (staging `true`, production `false`, global, stored as
+`bool`, insert-if-absent) by config migration `trading_broker_paper_per_environment`, with the
+number-free actor sentinel `system:config-migration-feature-321`; its sole reader is
+`environmentIsPaper`, which falls back to `APPLICATION_ENV` (paper unless `production`) when no row
+exists, so `TRADING_MODE` no longer decides trading's paper/live. The `scripts/config-wiring.json`
+baseline is empty. Approval: DBA + config owner + trading owner.
+
+| Namespace | Key | Type | Default | Reader | Notes |
+|---|---|---|---|---|---|
+| `trading` | `broker.timeout_ms` | int | `5000` | `internal/service/trading.go:brokerCallTimeout` | Seeded by `041` (unchanged). Deadline of each Alpaca request and each signed IBKR request; re-read before every request. |
+| `trading` | `broker.paper` | bool | staging `true`, production `false` (no row: paper unless `APPLICATION_ENV=production`) | `internal/service/trading.go:environmentIsPaper` | Seeded per environment. Changing it does not re-route already-registered broker accounts. |
+
+### feature 366 — opportunity-live-only-rotation (`xstockstrat-config` / `xstockstrat-analysis`)
+
+The cycle bound of the live-only opportunity rotation: each compute evaluates the next
+`opportunity.max_live_only_symbols_per_compute` symbols of the non-held live-only pool after a persisted
+cursor, and a full rotation should finish within this many days. When it cannot at the configured chunk
+limit, the chunk limit wins and the shortfall is logged. Fresh live-only rows are stamped
+`valid_until = computed_at + this many days` (no 168h cap), and a carried live-only row aged `>=` this many
+days is dropped. The key has a full-dotted `SCALAR_BOUNDS_REGISTRY` entry in `xstockstrat-config`
+(`configServiceImpl.ts`) and is **seeded** `3` (staging + production, global, stored as `int`,
+insert-if-absent) by config migration `analysis_live_only_cycle_max_days`, with the number-free actor
+sentinel `system:config-migration-feature-opportunity-live-only-rotation`; the down deletes only a global
+row that still carries that sentinel and still holds `3`, so a value an operator has changed survives a
+rollback. This entry also supersedes the meaning of `opportunity.max_live_only_symbols_per_compute` in the
+feature-131 and feature-184 entries: it is now the per-compute chunk limit of the rotation, not a
+conviction-ranked truncation (C-16 CHANGE of 131 @AC-8, operator-signed 2026-11-26). Approval: owner +
+config team.
+
+| Namespace | Key | Type | Default | Reader | Bounds | Notes |
+|---|---|---|---|---|---|---|
+| `analysis` | `opportunity.live_only_cycle_max_days` | int | `3` | `app/handlers/servicer.py:_live_only_cycle_days` | `[1,30]` | Seeded `056`. Read via `int_positive`, so a stored `≤ 0` reads as `3`. Re-read at each compute and heal, so a change applies on the next compute without a restart. |
+
+### feature 330 — fix-live-enrich-ttl-seed (`xstockstrat-config` / `xstockstrat-analysis`)
+
+No key is added. Config migration `*_analysis_live_enrich_ttl_reseed` moves the stored value of the global
+staging/production rows from the 028 seed `10` to `20`, and only where the row still holds `10`: operator
+values are kept, and per-user rows are untouched. It rewrites the stale "live-quote/sparkline memo"
+description and writes no `default_value` (already `20` via `041`). It notifies `config_changed`, so
+analysis picks the value up without a restart. This entry supersedes the feature-184 row (default `10`), the
+feature-177 row ("seeded `10`") and the feature-227 note ("migration `028` seeds `10`"). Approval: DBA +
+config owner.
+
+| Namespace | Key | Type | Default | Reader | Notes |
+|---|---|---|---|---|---|
+| `analysis` | `opportunity.live_enrich_ttl_seconds` | int | `20` | `app/handlers/servicer.py:_enrich_opportunities_live` | Seeded `20` (was `10`). Keep above the 15s `ListOpportunities` UI poll. `0` disables the memo. Unbounded. |
+
+### feature 352 — delisted-symbol-handling (`xstockstrat-marketdata` / `xstockstrat-config`)
+
+The confirmation window of marketdata's delisted-symbol detection: the number of trading days a watchlist
+symbol must stay unservable in every successful asset-set load before it is flagged delisted (the first
+unservable day counts as day 1). The key has a full-dotted `SCALAR_BOUNDS_REGISTRY` entry in
+`xstockstrat-config` (`configServiceImpl.ts`) and is **seeded** `5` (staging + production, global, stored as
+`int`, insert-if-absent) by config migration `marketdata_delisting_confirmation_days`, with the number-free
+actor sentinel `system:config-migration-feature-delisted-symbol-handling`; the down deletes only a global row
+that still carries that sentinel and still holds `5`, so a value an operator has changed survives a rollback.
+No `scripts/config-wiring.json` baseline entry. Approval: owner + config team.
+
+| Key | Type | Default | Bounds | Notes |
+|---|---|---|---|---|
+| `marketdata.assets.delisting_confirmation_trading_days` | int | `5` | `[1,30]`; read clamp unset or `≤ 0` → `5`, `> 30` → `30` | Reader `resolveDelistingConfirmationDays` (`asset_servability.go`); re-read at each successful asset-set load, so a change applies on the next load without a restart. |
+
+### feature 347 — alpaca-adaptive-rate-limit (`xstockstrat-marketdata` / `xstockstrat-trading` / `xstockstrat-config`)
+
+Two kill switches for adaptive Alpaca pacing: each service's Alpaca REST client paces itself from the
+`X-RateLimit-Limit` / `Remaining` / `Reset` response headers and retries an HTTP 429; `false` restores the
+pre-feature single attempt. Both keys are **seeded** `true` (staging + production, global, non-secret,
+insert-if-absent) by config migration `052_alpaca_adaptive_rate_limit_keys`, with the number-free actor
+sentinel `system:config-migration-feature-alpaca-adaptive-rate-limit`; the down deletes only a global row
+that still carries that sentinel and still holds `true`, so a switch an operator has turned off survives a
+rollback. The same migration rewords the description of `marketdata` / `backfill.rate_limit_rps` (now a
+ceiling over the adaptive rate), guarded on the exact old text so an operator-edited description is left
+alone; the down swaps it back under the mirror guard. No `SCALAR_BOUNDS_REGISTRY` entry (both are bool). No
+`scripts/config-wiring.json` baseline entry remains (the two temporary `read-unseeded` entries were removed
+with the seed). The pacing constants are fixed invariants in code, not keys (each service's `CLAUDE.md`).
+Approval: owner + config team.
+
+| Namespace | Key | Type | Default | Reader | Notes |
+|---|---|---|---|---|---|
+| `marketdata` | `alpaca.adaptive_rate_limit_enabled` | bool | `true` | `cmd/server/main.go:alpacaAdaptiveRateLimit` | Explicit-true code default. Read live on every Alpaca request. Off = static `backfill.rate_limit_rps` limiter only; a 429 goes to the caller. |
+| `trading` | `broker.adaptive_rate_limit_enabled` | bool | `true` | `internal/service/trading.go:(*TradingService).alpacaRateLimitBudget` | Explicit-true code default. Read live on every Alpaca request. Off = one unpaced attempt per broker call. Alpaca only; the loop bounds and the cancel reorder do not depend on it. |
+
+### feature 343 — backtest-inline-backfill (`xstockstrat-ingest`)
+
+Caps the range a non-admin may request through ingest's self-serve `TriggerBackfill` envelope. The key is
+**seeded** (staging + production, global, non-secret, insert-if-absent) by config migration
+`051_ingest_backfill_self_serve_keys`; its down deletes only the global rows the migration wrote that still
+hold the seeded value. No `SCALAR_BOUNDS_REGISTRY` entries were added — the bound below is reader-side only.
+No `scripts/config-wiring.json` baseline entry. `backfill.max_concurrent_jobs` keeps its default and seed of
+3; the homelab alone sets 8 through `SetConfig` (see `docs/runbooks/config-rollout.md`). Approval: owner +
+config team.
+
+| Namespace | Key | Type | Default | Reader | Notes |
+|---|---|---|---|---|---|
+| `ingest` | `backfill.self_serve_max_range_days` | int | `730` | `app/config/watcher.py:backfill_self_serve_max_range_days` | `≤ 0` → `730`. Read on every non-admin `TriggerBackfill`. |
+
+### feature 341 — fix-indicator-pane-warmup (`xstockstrat-ui` / `xstockstrat-config`)
+
+Sets how many bars of history the `/trader` symbol page fetches for its indicator panes (it draws the
+latest 200). The key is **seeded** (staging + production, global, non-secret, insert-if-absent) at `200`
+by config migration `050_ui_chart_history_bars`, with the number-free actor sentinel
+`system:config-migration-feature-fix-indicator-pane-warmup`; the down deletes only a global row that still
+carries that sentinel and still holds `200`, so a row an admin has set survives a rollback. Write bound
+`SCALAR_BOUNDS_REGISTRY['ui.chart.indicator_history_bars']` = [200, 1000]. Read one-shot (no
+`WatchConfig`) through `/trader/api` (`traderConfigClient.getConfig({ namespace: 'ui' })`, `traderBff.ts`
+forward). Per deployment: `200` on DigitalOcean (staging and production share one database); `1000` on the
+homelab `staging` row only, set by `set_config` after the gate in `docs/runbooks/ohlcv-lock-budget-tuning.md`
+§ Homelab deep indicator history passes. No `scripts/config-wiring.json` baseline entry remains. Approval:
+owner + config team.
+
+| Namespace | Key | Type | Default | Reader | Notes |
+|---|---|---|---|---|---|
+| `ui` | `chart.indicator_history_bars` | int | `200` | `src/lib/indicatorChart.ts:readHistoryBars` | `intVal` only, clamped to [200, 1000]; absent, wrong type, error or timeout → `200`. Read once per page load (`staleTime: Infinity`), so an open tab keeps the depth it read. |
+
+### feature 338 — notify-commsgun-channel (`xstockstrat-notify` / `xstockstrat-config`)
+
+Selects the provider of notify's alert email (SendGrid or the homelab commsgun hub) and bounds commsgun
+delivery. The eight plain keys are **seeded** (staging + production, global, insert-if-absent) by config
+migration `049_notify_commsgun_channel_keys`; the ninth, `commsgun.app_key`, is seeded by the same migration
+as a **value-less secret row** (`is_secret`, NULL ciphertext) so config-ui lists it and an admin can set it
+per environment. The down deletes only global rows the migration wrote that still hold the seeded value, and
+the secret row only while its ciphertext is still NULL — a key that has been set is never deleted.
+`commsgun.app_id` is seeded per environment, not at its code default (one subscriber app per environment).
+`GetSecret` grant: caller `notify`, exact key, peer SAN `xstockstrat-notify`. No `SCALAR_BOUNDS_REGISTRY`
+entries were added — the bounds below are reader-side only. No `scripts/config-wiring.json` baseline entry
+remains. Approval: owner + config team; Security for the secret row and the grant.
+
+| Namespace | Key | Type | Default | Reader | Notes |
+|---|---|---|---|---|---|
+| `notify` | `fanout.email_provider` | string | `auto` | `src/fanout/emailProvider.ts:emailMode` | `auto` \| `commsgun` \| `sendgrid`; any other value reads as `auto`. Read at dispatch and on every worker tick. |
+| `notify` | `commsgun.enqueue_url` | string | `''` | `src/fanout/emailProvider.ts:commsgunSettings` | Full HTTPS URL. Empty = commsgun not addressable. |
+| `notify` | `commsgun.app_id` | string | `''` | `src/fanout/emailProvider.ts:commsgunSettings` | Seeded `xstockstrat` (production) / `xstockstrat-staging` (staging). Read per attempt. |
+| `notify` | `commsgun.to_email` | string | `''` | `src/fanout/emailProvider.ts:commsgunSettings` | Recipient; a queued row keeps the one it was queued with. |
+| `notify` | `commsgun.app_key` | string (secret) | — | `src/services/commsgunSecret.ts:resolveCommsgunAppKey` | Resolved through `GetSecret` at boot and when the snapshot `version` changes; never read from the snapshot. Unset = not ready. |
+| `notify` | `commsgun.max_attempts` | int | `8` | `src/fanout/commsgunWorker.ts:CommsgunWorker` | `≤ 0` → `8`. Read per attempt. |
+| `notify` | `commsgun.backoff_base_seconds` | int | `30` | `src/fanout/commsgunWorker.ts:CommsgunWorker` | `≤ 0` → `30`. Wait after failed attempt *n* is `min(max(base·2^(n−1), Retry-After), max)`. |
+| `notify` | `commsgun.backoff_max_seconds` | int | `3600` | `src/fanout/commsgunWorker.ts:CommsgunWorker` | `≤ 0` → `3600`. Also caps `Retry-After`. |
+| `notify` | `commsgun.request_timeout_seconds` | int | `10` | `src/fanout/commsgunClient.ts:CommsgunClient` | `≤ 0` → `10`; clamped to `[1,60]`. |
 
 ### feature 334 — webhook-fanout-callback (`xstockstrat-notify` / `xstockstrat-ingest` / `xstockstrat-config`)
 
@@ -323,7 +588,7 @@ as the default; the three `int` keys must be stored as `int` (another `value_typ
 | `analysis.opportunity.read_db_budget_ms` | int | `20000` | `[1000,20000]` | Request-scoped budget for the read DB phase (acquire timeout + per-statement `SET LOCAL statement_timeout`). |
 | `analysis.opportunity.live_enrich_timeout_ms` | int | `3000` | `[500,4000]` | Deadline on the read-time `BatchGetLatestPrice` enrichment; on expiry rows are served unenriched. |
 | `marketdata.price.batch_timeout_ms` | int | `2500` | `[500,2500]` | Budget for the detached `BatchGetLatestPrice` singleflight closure. |
-| `agent.opportunities.read_timeout_seconds` (stored ns `agent`, key `opportunities.read_timeout_seconds`) | float (int accepted) | `40` | `[30,55]` | `list_opportunities` tool deadline on analysis `ListOpportunities`; its policy read is capped by the fixed 3s `_POLICY_READ_TIMEOUT_S`. |
+| `agent.opportunities.read_timeout_seconds` (stored ns `agent`, key `opportunities.read_timeout_seconds`) | float (int accepted) | `40` | `[30,44]` (feature 314) | `list_opportunities` tool deadline on analysis `ListOpportunities`; its policy read is capped by the fixed 3s `_POLICY_READ_TIMEOUT_S`. |
 
 Supersedes two feature-184 rows below: `analysis.opportunity.sparkline_bars` is **inert** (no reader —
 the server-side enrichment fetches no bars), and `analysis.opportunity.live_enrich_ttl_seconds`' code
@@ -336,7 +601,9 @@ is now a **per-user** secret row at an opaque key `ingest.mcp_credential.<uuid>`
 `user_id` = the source owner; never the slug, so it cannot collide across owners or leak the source
 name), written secret-first by the owner via `SetConfig(is_secret=true, create_key=true,
 user_id=<owner>)`. Ingest resolves it with `GetSecret(user_id=<source owner>)` — exact scope — under
-the `ingest` grant, now also bound to the mTLS peer SAN `xstockstrat-ingest`.
+the `ingest` grant, now also bound to the mTLS peer SAN `xstockstrat-ingest`. A secret left
+unreferenced by a failed register is reclaimed by the operator orphan sweep (runbook
+`docs/runbooks/config-rollout.md`).
 
 ### feature 217 — sector-classification-strategy-params (`xstockstrat-marketdata`)
 
@@ -373,10 +640,10 @@ Registers **5** non-secret `marketdata.*` keys via **seed migration `030_marketd
 (global rows, both environments, `ON CONFLICT … DO NOTHING`), each seeded at its **current code
 default** so applying 030 is a **no-runtime-behavior change**:
 
-- `marketdata.fundamentals.snapshot_source` (string, `vendor`) — **live-read** serving-source axis for
+- `marketdata.fundamentals.snapshot_source` (string, `edgar`) — default changed from `vendor` by feature 368, stored values unchanged; **live-read** serving-source axis for
   the latest-snapshot RPCs: `edgar` derives the snapshot from the newest as-reported SEC filing + a
   live price-join; `vendor` is the unchanged FMP/Finnhub path. Unrecognized ⇒ WARN + fail-safe to
-  `vendor`. Distinct from the boot-frozen `marketdata.fundamentals.provider` (which selects only the
+  `edgar`. Distinct from the boot-frozen `marketdata.fundamentals.provider` (which selects only the
   vendor client). Live-flip to `edgar` is a rollout step, not the migration.
 - `marketdata.edgar.enabled` (bool, `true`) — EDGAR snapshot kill switch, read under
   `snapshot_source=edgar`. **Explicit `true` default** (feature-100 `GetBool` zero-value trap).
@@ -427,11 +694,12 @@ seed `description`).
 | `analysis.opportunity.signal_rank_weight` | float | `0.3` | `[0,1]` | Signal-axis weight in the queue ORDER BY. `0` is honoured (feature 244). |
 | `analysis.opportunity.max_universe_size` | int | `100` | `[1,1000]` | Max candidates traced per compute. `get_int`. |
 | `analysis.opportunity.max_live_strategies_per_symbol` | int | `5` | `[1,50]` | Per-symbol live-attribution cap. `get_int`. |
-| `analysis.opportunity.max_live_only_symbols_per_compute` | int | `20` | `[1,500]` | Non-held live-covered symbol cap per compute. `get_int`. |
+| `analysis.opportunity.max_live_only_symbols_per_compute` | int | `20` | `[1,500]` | Per-compute chunk limit of the live-only rotation (feature 366). `int_positive`. |
 | `analysis.opportunity.max_live_held_symbols_per_compute` | int | `20` | `[1,500]` | Held-symbol live-attribution cap per compute. `get_int`. |
 | `analysis.opportunity.max_concurrent_candidates` | int | `4` | `[1,50]` | Per-candidate evaluate fan-out (priority-inversion guard). `get_int`, `__init__` — restart to apply. |
 | `analysis.opportunity.sparkline_bars` | int | `20` | `[1,500]` | Daily bar closes fetched per opportunity for the sparkline. `get_int`. |
 | `analysis.opportunity.valid_window_hours` | int | `24` | `[1,168]` | `valid_until` window from the compute session date. `get_int`. |
+| `analysis.opportunity.live_only_cycle_max_days` | int | `3` | `[1,30]` | Live-only rotation cycle bound in days; live-only rows are stamped `computed_at` + this many days (feature 366, seeded by config `056`, not `028`). `int_positive`. |
 | `analysis.opportunity.snooze_default_hours` | int | `24` | — | Default snooze when a SNOOZE carries no timestamp. `get_int`. |
 | `analysis.opportunity.startup_jitter_seconds` | int | `30` | — | One-shot loop-entry jitter; `get_int_present` (`0` disables). |
 | `analysis.opportunity.retry_seconds` | int | `300` | — | Retry cadence on enumeration error; `get_int_present`. Shared with the feature-180 materializer loop. |
@@ -542,7 +810,8 @@ settable 0; the `SCALAR_BOUNDS_REGISTRY` hardening was declined in favor of the 
 **Also introduces a dynamic secret key family** `ingest.mcp_credential.<slug>` (`is_secret=true`, one
 per registered `mcp_client` source) — **not seeded**; written at registration via
 `SetConfig(is_secret=true, create_key=true)` and resolvable only by ingest via `GetSecret` under the
-new `SECRET_CALLER_ALLOWLIST` `keyPrefixes: ['mcp_credential.']` grant (`authz.ts`). Superseded by
+new `SECRET_CALLER_ALLOWLIST` `keyPrefixes: ['mcp_credential.']` grant (`authz.ts`) + reclaimed by
+the orphan sweep (runbook). Superseded by
 feature 224 (below): the key is now an opaque per-user `ingest.mcp_credential.<uuid>`.
 
 ### feature 031 — strategy-performance-dashboard (`xstockstrat-ui`)

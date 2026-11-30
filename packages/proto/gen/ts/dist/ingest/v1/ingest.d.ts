@@ -1,6 +1,6 @@
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import { type CallOptions, type ChannelCredentials, Client, type ClientOptions, type ClientUnaryCall, type handleUnaryCall, type Metadata, type ServiceError, type UntypedServiceImplementation } from "@grpc/grpc-js";
-import { PageRequest, PageResponse, TemplateMeta, TemplateOperation, TemplateOrigin, Timeframe, TimeRange } from "../../common/v1/common";
+import { BackfillSymbolResult, PageRequest, PageResponse, TemplateMeta, TemplateOperation, TemplateOrigin, Timeframe, TimeRange } from "../../common/v1/common";
 export declare const protobufPackage = "xstockstrat.ingest.v1";
 export declare enum BackfillStatus {
     BACKFILL_STATUS_UNSPECIFIED = "BACKFILL_STATUS_UNSPECIFIED",
@@ -112,6 +112,7 @@ export interface BackfillJob {
     chunksCompleted: number;
     /** what the job backfills; UNSPECIFIED == BARS (feature 198) */
     dataKind: BackfillDataKind;
+    symbolResults: BackfillSymbolResult[];
 }
 export interface TriggerBackfillRequest {
     symbols: string[];
@@ -169,7 +170,7 @@ export interface ExternalSignal {
     symbol: string;
     /** "buy" | "sell" | "hold" | "watchlist" */
     direction: string;
-    /** 0.0 – 1.0 confidence (0.0 if not provided by source) */
+    /** 0.0 – 1.0 confidence; a 0.0 with conviction_provided unset means "not given" */
     conviction: number;
     validFrom?: Date | undefined;
     /** omit for open-ended */
@@ -181,6 +182,11 @@ export interface ExternalSignal {
     ingestedAt?: Date | undefined;
     /** owner of the signal (feature 224); server-stamped, ignored on write */
     userId: string;
+    /**
+     * True when the sender set conviction, including an explicit 0.0. Readers treat
+     * `conviction_provided || conviction != 0.0` as "given".
+     */
+    convictionProvided: boolean;
 }
 export interface IngestSignalRequest {
     signal?: ExternalSignal | undefined;
@@ -191,6 +197,7 @@ export interface IngestSignalResponse {
      * True when this submission matched an existing signal within the dedup window
      * (ingest.signals.dedup_window_hours) on (source, symbol, direction, conviction,
      * valid_until); signal_id is then the EXISTING signal's id, not a newly-inserted one.
+     * An explicit 0.0 conviction and an omitted conviction are different dedup values.
      */
     deduplicated: boolean;
 }
@@ -245,6 +252,11 @@ export interface SignalSource {
     userId: string;
     /** set when instantiated from a template */
     origin?: TemplateOrigin | undefined;
+    /**
+     * Prose an LLM agent follows to extract signals from a mediated_* source.
+     * Empty on every other source type.
+     */
+    extractionInstructions: string;
 }
 export interface ListSignalSourcesRequest {
     includeInactive: boolean;

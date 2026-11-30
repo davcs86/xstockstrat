@@ -54,6 +54,9 @@ const (
 	// MarketDataServiceGetDataCoverageProcedure is the fully-qualified name of the MarketDataService's
 	// GetDataCoverage RPC.
 	MarketDataServiceGetDataCoverageProcedure = "/xstockstrat.marketdata.v1.MarketDataService/GetDataCoverage"
+	// MarketDataServiceGetLastClosedSessionProcedure is the fully-qualified name of the
+	// MarketDataService's GetLastClosedSession RPC.
+	MarketDataServiceGetLastClosedSessionProcedure = "/xstockstrat.marketdata.v1.MarketDataService/GetLastClosedSession"
 	// MarketDataServiceDeleteBackfilledDataProcedure is the fully-qualified name of the
 	// MarketDataService's DeleteBackfilledData RPC.
 	MarketDataServiceDeleteBackfilledDataProcedure = "/xstockstrat.marketdata.v1.MarketDataService/DeleteBackfilledData"
@@ -96,6 +99,12 @@ const (
 	// MarketDataServiceGetSymbolServabilityProcedure is the fully-qualified name of the
 	// MarketDataService's GetSymbolServability RPC.
 	MarketDataServiceGetSymbolServabilityProcedure = "/xstockstrat.marketdata.v1.MarketDataService/GetSymbolServability"
+	// MarketDataServiceSyncWatchlistDelistingsProcedure is the fully-qualified name of the
+	// MarketDataService's SyncWatchlistDelistings RPC.
+	MarketDataServiceSyncWatchlistDelistingsProcedure = "/xstockstrat.marketdata.v1.MarketDataService/SyncWatchlistDelistings"
+	// MarketDataServiceAckDelistingAlertsProcedure is the fully-qualified name of the
+	// MarketDataService's AckDelistingAlerts RPC.
+	MarketDataServiceAckDelistingAlertsProcedure = "/xstockstrat.marketdata.v1.MarketDataService/AckDelistingAlerts"
 )
 
 // MarketDataServiceClient is a client for the xstockstrat.marketdata.v1.MarketDataService service.
@@ -114,6 +123,8 @@ type MarketDataServiceClient interface {
 	BackfillBars(context.Context, *connect.Request[v1.BackfillBarsRequest]) (*connect.Response[v1.BackfillBarsResponse], error)
 	// Report stored OHLCV coverage (earliest/latest/count + gaps) for a symbol+timeframe
 	GetDataCoverage(context.Context, *connect.Request[v1.GetDataCoverageRequest]) (*connect.Response[v1.GetDataCoverageResponse], error)
+	// The last closed NYSE regular session at as_of (feature 368); early closes are not modelled.
+	GetLastClosedSession(context.Context, *connect.Request[v1.GetLastClosedSessionRequest]) (*connect.Response[v1.GetLastClosedSessionResponse], error)
 	// Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5)
 	DeleteBackfilledData(context.Context, *connect.Request[v1.DeleteBackfilledDataRequest]) (*connect.Response[v1.DeleteBackfilledDataResponse], error)
 	// Get available symbols
@@ -146,6 +157,10 @@ type MarketDataServiceClient interface {
 	// feature 282 — reads the in-memory asset set only, never calls Alpaca on the request path.
 	// >1000 symbols is InvalidArgument; an unloaded set answers asset_set_loaded=false, all servable.
 	GetSymbolServability(context.Context, *connect.Request[v1.GetSymbolServabilityRequest]) (*connect.Response[v1.GetSymbolServabilityResponse], error)
+	// internal: xstockstrat-portfolio only
+	SyncWatchlistDelistings(context.Context, *connect.Request[v1.SyncWatchlistDelistingsRequest]) (*connect.Response[v1.SyncWatchlistDelistingsResponse], error)
+	// internal: xstockstrat-portfolio only
+	AckDelistingAlerts(context.Context, *connect.Request[v1.AckDelistingAlertsRequest]) (*connect.Response[v1.AckDelistingAlertsResponse], error)
 }
 
 // NewMarketDataServiceClient constructs a client for the
@@ -200,6 +215,12 @@ func NewMarketDataServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			httpClient,
 			baseURL+MarketDataServiceGetDataCoverageProcedure,
 			connect.WithSchema(marketDataServiceMethods.ByName("GetDataCoverage")),
+			connect.WithClientOptions(opts...),
+		),
+		getLastClosedSession: connect.NewClient[v1.GetLastClosedSessionRequest, v1.GetLastClosedSessionResponse](
+			httpClient,
+			baseURL+MarketDataServiceGetLastClosedSessionProcedure,
+			connect.WithSchema(marketDataServiceMethods.ByName("GetLastClosedSession")),
 			connect.WithClientOptions(opts...),
 		),
 		deleteBackfilledData: connect.NewClient[v1.DeleteBackfilledDataRequest, v1.DeleteBackfilledDataResponse](
@@ -286,6 +307,18 @@ func NewMarketDataServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(marketDataServiceMethods.ByName("GetSymbolServability")),
 			connect.WithClientOptions(opts...),
 		),
+		syncWatchlistDelistings: connect.NewClient[v1.SyncWatchlistDelistingsRequest, v1.SyncWatchlistDelistingsResponse](
+			httpClient,
+			baseURL+MarketDataServiceSyncWatchlistDelistingsProcedure,
+			connect.WithSchema(marketDataServiceMethods.ByName("SyncWatchlistDelistings")),
+			connect.WithClientOptions(opts...),
+		),
+		ackDelistingAlerts: connect.NewClient[v1.AckDelistingAlertsRequest, v1.AckDelistingAlertsResponse](
+			httpClient,
+			baseURL+MarketDataServiceAckDelistingAlertsProcedure,
+			connect.WithSchema(marketDataServiceMethods.ByName("AckDelistingAlerts")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -298,6 +331,7 @@ type marketDataServiceClient struct {
 	getLatestPrice            *connect.Client[v1.GetLatestPriceRequest, v1.LatestPrice]
 	backfillBars              *connect.Client[v1.BackfillBarsRequest, v1.BackfillBarsResponse]
 	getDataCoverage           *connect.Client[v1.GetDataCoverageRequest, v1.GetDataCoverageResponse]
+	getLastClosedSession      *connect.Client[v1.GetLastClosedSessionRequest, v1.GetLastClosedSessionResponse]
 	deleteBackfilledData      *connect.Client[v1.DeleteBackfilledDataRequest, v1.DeleteBackfilledDataResponse]
 	listAssets                *connect.Client[v1.ListAssetsRequest, v1.ListAssetsResponse]
 	getFundamentals           *connect.Client[v1.GetFundamentalsRequest, v1.GetFundamentalsResponse]
@@ -312,6 +346,8 @@ type marketDataServiceClient struct {
 	getSectorHistory          *connect.Client[v1.GetSectorHistoryRequest, v1.GetSectorHistoryResponse]
 	getEtfFlags               *connect.Client[v1.GetEtfFlagsRequest, v1.GetEtfFlagsResponse]
 	getSymbolServability      *connect.Client[v1.GetSymbolServabilityRequest, v1.GetSymbolServabilityResponse]
+	syncWatchlistDelistings   *connect.Client[v1.SyncWatchlistDelistingsRequest, v1.SyncWatchlistDelistingsResponse]
+	ackDelistingAlerts        *connect.Client[v1.AckDelistingAlertsRequest, v1.AckDelistingAlertsResponse]
 }
 
 // StreamBars calls xstockstrat.marketdata.v1.MarketDataService.StreamBars.
@@ -347,6 +383,11 @@ func (c *marketDataServiceClient) BackfillBars(ctx context.Context, req *connect
 // GetDataCoverage calls xstockstrat.marketdata.v1.MarketDataService.GetDataCoverage.
 func (c *marketDataServiceClient) GetDataCoverage(ctx context.Context, req *connect.Request[v1.GetDataCoverageRequest]) (*connect.Response[v1.GetDataCoverageResponse], error) {
 	return c.getDataCoverage.CallUnary(ctx, req)
+}
+
+// GetLastClosedSession calls xstockstrat.marketdata.v1.MarketDataService.GetLastClosedSession.
+func (c *marketDataServiceClient) GetLastClosedSession(ctx context.Context, req *connect.Request[v1.GetLastClosedSessionRequest]) (*connect.Response[v1.GetLastClosedSessionResponse], error) {
+	return c.getLastClosedSession.CallUnary(ctx, req)
 }
 
 // DeleteBackfilledData calls xstockstrat.marketdata.v1.MarketDataService.DeleteBackfilledData.
@@ -420,6 +461,17 @@ func (c *marketDataServiceClient) GetSymbolServability(ctx context.Context, req 
 	return c.getSymbolServability.CallUnary(ctx, req)
 }
 
+// SyncWatchlistDelistings calls
+// xstockstrat.marketdata.v1.MarketDataService.SyncWatchlistDelistings.
+func (c *marketDataServiceClient) SyncWatchlistDelistings(ctx context.Context, req *connect.Request[v1.SyncWatchlistDelistingsRequest]) (*connect.Response[v1.SyncWatchlistDelistingsResponse], error) {
+	return c.syncWatchlistDelistings.CallUnary(ctx, req)
+}
+
+// AckDelistingAlerts calls xstockstrat.marketdata.v1.MarketDataService.AckDelistingAlerts.
+func (c *marketDataServiceClient) AckDelistingAlerts(ctx context.Context, req *connect.Request[v1.AckDelistingAlertsRequest]) (*connect.Response[v1.AckDelistingAlertsResponse], error) {
+	return c.ackDelistingAlerts.CallUnary(ctx, req)
+}
+
 // MarketDataServiceHandler is an implementation of the xstockstrat.marketdata.v1.MarketDataService
 // service.
 type MarketDataServiceHandler interface {
@@ -437,6 +489,8 @@ type MarketDataServiceHandler interface {
 	BackfillBars(context.Context, *connect.Request[v1.BackfillBarsRequest]) (*connect.Response[v1.BackfillBarsResponse], error)
 	// Report stored OHLCV coverage (earliest/latest/count + gaps) for a symbol+timeframe
 	GetDataCoverage(context.Context, *connect.Request[v1.GetDataCoverageRequest]) (*connect.Response[v1.GetDataCoverageResponse], error)
+	// The last closed NYSE regular session at as_of (feature 368); early closes are not modelled.
+	GetLastClosedSession(context.Context, *connect.Request[v1.GetLastClosedSessionRequest]) (*connect.Response[v1.GetLastClosedSessionResponse], error)
 	// Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5)
 	DeleteBackfilledData(context.Context, *connect.Request[v1.DeleteBackfilledDataRequest]) (*connect.Response[v1.DeleteBackfilledDataResponse], error)
 	// Get available symbols
@@ -469,6 +523,10 @@ type MarketDataServiceHandler interface {
 	// feature 282 — reads the in-memory asset set only, never calls Alpaca on the request path.
 	// >1000 symbols is InvalidArgument; an unloaded set answers asset_set_loaded=false, all servable.
 	GetSymbolServability(context.Context, *connect.Request[v1.GetSymbolServabilityRequest]) (*connect.Response[v1.GetSymbolServabilityResponse], error)
+	// internal: xstockstrat-portfolio only
+	SyncWatchlistDelistings(context.Context, *connect.Request[v1.SyncWatchlistDelistingsRequest]) (*connect.Response[v1.SyncWatchlistDelistingsResponse], error)
+	// internal: xstockstrat-portfolio only
+	AckDelistingAlerts(context.Context, *connect.Request[v1.AckDelistingAlertsRequest]) (*connect.Response[v1.AckDelistingAlertsResponse], error)
 }
 
 // NewMarketDataServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -518,6 +576,12 @@ func NewMarketDataServiceHandler(svc MarketDataServiceHandler, opts ...connect.H
 		MarketDataServiceGetDataCoverageProcedure,
 		svc.GetDataCoverage,
 		connect.WithSchema(marketDataServiceMethods.ByName("GetDataCoverage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	marketDataServiceGetLastClosedSessionHandler := connect.NewUnaryHandler(
+		MarketDataServiceGetLastClosedSessionProcedure,
+		svc.GetLastClosedSession,
+		connect.WithSchema(marketDataServiceMethods.ByName("GetLastClosedSession")),
 		connect.WithHandlerOptions(opts...),
 	)
 	marketDataServiceDeleteBackfilledDataHandler := connect.NewUnaryHandler(
@@ -604,6 +668,18 @@ func NewMarketDataServiceHandler(svc MarketDataServiceHandler, opts ...connect.H
 		connect.WithSchema(marketDataServiceMethods.ByName("GetSymbolServability")),
 		connect.WithHandlerOptions(opts...),
 	)
+	marketDataServiceSyncWatchlistDelistingsHandler := connect.NewUnaryHandler(
+		MarketDataServiceSyncWatchlistDelistingsProcedure,
+		svc.SyncWatchlistDelistings,
+		connect.WithSchema(marketDataServiceMethods.ByName("SyncWatchlistDelistings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	marketDataServiceAckDelistingAlertsHandler := connect.NewUnaryHandler(
+		MarketDataServiceAckDelistingAlertsProcedure,
+		svc.AckDelistingAlerts,
+		connect.WithSchema(marketDataServiceMethods.ByName("AckDelistingAlerts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/xstockstrat.marketdata.v1.MarketDataService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MarketDataServiceStreamBarsProcedure:
@@ -620,6 +696,8 @@ func NewMarketDataServiceHandler(svc MarketDataServiceHandler, opts ...connect.H
 			marketDataServiceBackfillBarsHandler.ServeHTTP(w, r)
 		case MarketDataServiceGetDataCoverageProcedure:
 			marketDataServiceGetDataCoverageHandler.ServeHTTP(w, r)
+		case MarketDataServiceGetLastClosedSessionProcedure:
+			marketDataServiceGetLastClosedSessionHandler.ServeHTTP(w, r)
 		case MarketDataServiceDeleteBackfilledDataProcedure:
 			marketDataServiceDeleteBackfilledDataHandler.ServeHTTP(w, r)
 		case MarketDataServiceListAssetsProcedure:
@@ -648,6 +726,10 @@ func NewMarketDataServiceHandler(svc MarketDataServiceHandler, opts ...connect.H
 			marketDataServiceGetEtfFlagsHandler.ServeHTTP(w, r)
 		case MarketDataServiceGetSymbolServabilityProcedure:
 			marketDataServiceGetSymbolServabilityHandler.ServeHTTP(w, r)
+		case MarketDataServiceSyncWatchlistDelistingsProcedure:
+			marketDataServiceSyncWatchlistDelistingsHandler.ServeHTTP(w, r)
+		case MarketDataServiceAckDelistingAlertsProcedure:
+			marketDataServiceAckDelistingAlertsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -683,6 +765,10 @@ func (UnimplementedMarketDataServiceHandler) BackfillBars(context.Context, *conn
 
 func (UnimplementedMarketDataServiceHandler) GetDataCoverage(context.Context, *connect.Request[v1.GetDataCoverageRequest]) (*connect.Response[v1.GetDataCoverageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("xstockstrat.marketdata.v1.MarketDataService.GetDataCoverage is not implemented"))
+}
+
+func (UnimplementedMarketDataServiceHandler) GetLastClosedSession(context.Context, *connect.Request[v1.GetLastClosedSessionRequest]) (*connect.Response[v1.GetLastClosedSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("xstockstrat.marketdata.v1.MarketDataService.GetLastClosedSession is not implemented"))
 }
 
 func (UnimplementedMarketDataServiceHandler) DeleteBackfilledData(context.Context, *connect.Request[v1.DeleteBackfilledDataRequest]) (*connect.Response[v1.DeleteBackfilledDataResponse], error) {
@@ -739,4 +825,12 @@ func (UnimplementedMarketDataServiceHandler) GetEtfFlags(context.Context, *conne
 
 func (UnimplementedMarketDataServiceHandler) GetSymbolServability(context.Context, *connect.Request[v1.GetSymbolServabilityRequest]) (*connect.Response[v1.GetSymbolServabilityResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("xstockstrat.marketdata.v1.MarketDataService.GetSymbolServability is not implemented"))
+}
+
+func (UnimplementedMarketDataServiceHandler) SyncWatchlistDelistings(context.Context, *connect.Request[v1.SyncWatchlistDelistingsRequest]) (*connect.Response[v1.SyncWatchlistDelistingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("xstockstrat.marketdata.v1.MarketDataService.SyncWatchlistDelistings is not implemented"))
+}
+
+func (UnimplementedMarketDataServiceHandler) AckDelistingAlerts(context.Context, *connect.Request[v1.AckDelistingAlertsRequest]) (*connect.Response[v1.AckDelistingAlertsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("xstockstrat.marketdata.v1.MarketDataService.AckDelistingAlerts is not implemented"))
 }

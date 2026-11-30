@@ -1,7 +1,18 @@
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import { type CallOptions, type ChannelCredentials, Client, type ClientOptions, type ClientReadableStream, type ClientUnaryCall, type handleServerStreamingCall, type handleUnaryCall, type Metadata, type ServiceError, type UntypedServiceImplementation } from "@grpc/grpc-js";
-import { Asset, PageRequest, PageResponse, Sector, Timeframe, TimeRange, UnservableReason } from "../../common/v1/common";
+import { Asset, BackfillSymbolResult, DelistedState, PageRequest, PageResponse, Sector, Timeframe, TimeRange, UnservableReason } from "../../common/v1/common";
 export declare const protobufPackage = "xstockstrat.marketdata.v1";
+export declare enum DelistingAlertState {
+    DELISTING_ALERT_STATE_UNSPECIFIED = "DELISTING_ALERT_STATE_UNSPECIFIED",
+    DELISTING_ALERT_STATE_PENDING = "DELISTING_ALERT_STATE_PENDING",
+    DELISTING_ALERT_STATE_CLAIMED = "DELISTING_ALERT_STATE_CLAIMED",
+    DELISTING_ALERT_STATE_REDELIVERY = "DELISTING_ALERT_STATE_REDELIVERY",
+    DELISTING_ALERT_STATE_REPORTED = "DELISTING_ALERT_STATE_REPORTED",
+    UNRECOGNIZED = "UNRECOGNIZED"
+}
+export declare function delistingAlertStateFromJSON(object: any): DelistingAlertState;
+export declare function delistingAlertStateToJSON(object: DelistingAlertState): string;
+export declare function delistingAlertStateToNumber(object: DelistingAlertState): number;
 export interface Bar {
     symbol: string;
     time?: Date | undefined;
@@ -98,12 +109,20 @@ export interface BackfillBarsRequest {
     range?: TimeRange | undefined;
     overwriteExisting: boolean;
     timeframeEnum: Timeframe;
+    /**
+     * When set, the response carries the written bars; refused with INVALID_ARGUMENT unless the
+     * range is explicit and at most 7 days.
+     */
+    returnBars: boolean;
 }
 export interface BackfillBarsResponse {
     barsWritten: number;
     failedSymbols: string[];
     /** estimated total bars across requested symbols/range (FR-6) */
     expectedBars: number;
+    symbolResults: BackfillSymbolResult[];
+    /** Set only when the request set return_bars. */
+    bars: Bar[];
 }
 export interface GetDataCoverageRequest {
     symbol: string;
@@ -128,6 +147,19 @@ export interface GetDataCoverageResponse {
     latest?: Date | undefined;
     coveredRanges: CoverageRange[];
     gaps: TimeRange[];
+}
+export interface GetLastClosedSessionRequest {
+    asOf?: Date | undefined;
+}
+export interface GetLastClosedSessionResponse {
+    /** YYYY-MM-DD, America/New_York */
+    sessionDate: string;
+    /** 16:00 NY of session_date */
+    closedAt?: Date | undefined;
+    /** 00:00:00 NY */
+    dayStart?: Date | undefined;
+    /** 23:59:59 NY */
+    dayEnd?: Date | undefined;
 }
 export interface ListAssetsRequest {
     /** optional: "us_equity", "crypto" */
@@ -172,6 +204,7 @@ export interface Fundamentals {
     dividendYield: number;
     eps: number;
     beta: number;
+    /** a fraction: net income / shareholders' equity (0.25 = 25%), not percentage points */
     roe: number;
     debtToEquity: number;
     price: number;
@@ -229,6 +262,7 @@ export interface HistoricalFundamentalsPeriod {
     dividendYield: number;
     eps: number;
     beta: number;
+    /** a fraction: net income / shareholders' equity (0.25 = 25%), not percentage points; a quarterly period uses trailing-twelve-month net income */
     roe: number;
     debtToEquity: number;
     price: number;
@@ -277,6 +311,7 @@ export interface BackfillFundamentalsRequest {
 export interface BackfillFundamentalsResponse {
     periodsWritten: number;
     failedSymbols: string[];
+    symbolResults: BackfillSymbolResult[];
 }
 export interface GetLatestQuotesRequest {
     symbols: string[];
@@ -367,6 +402,24 @@ export interface GetSymbolServabilityResponse {
     symbols: SymbolServability[];
     assetSetLoaded: boolean;
 }
+export interface FlaggedSymbol {
+    symbol: string;
+    state?: DelistedState | undefined;
+    alertState: DelistingAlertState;
+    /** false means "do not remove" */
+    unservableInCurrentSet: boolean;
+}
+export interface SyncWatchlistDelistingsRequest {
+    symbols: string[];
+}
+export interface SyncWatchlistDelistingsResponse {
+    flagged: FlaggedSymbol[];
+}
+export interface AckDelistingAlertsRequest {
+    symbols: string[];
+}
+export interface AckDelistingAlertsResponse {
+}
 export declare const Bar: MessageFns<Bar>;
 export declare const Quote: MessageFns<Quote>;
 export declare const GetLatestPriceRequest: MessageFns<GetLatestPriceRequest>;
@@ -381,6 +434,8 @@ export declare const BackfillBarsResponse: MessageFns<BackfillBarsResponse>;
 export declare const GetDataCoverageRequest: MessageFns<GetDataCoverageRequest>;
 export declare const CoverageRange: MessageFns<CoverageRange>;
 export declare const GetDataCoverageResponse: MessageFns<GetDataCoverageResponse>;
+export declare const GetLastClosedSessionRequest: MessageFns<GetLastClosedSessionRequest>;
+export declare const GetLastClosedSessionResponse: MessageFns<GetLastClosedSessionResponse>;
 export declare const ListAssetsRequest: MessageFns<ListAssetsRequest>;
 export declare const ListAssetsResponse: MessageFns<ListAssetsResponse>;
 export declare const DeleteBackfilledDataRequest: MessageFns<DeleteBackfilledDataRequest>;
@@ -418,6 +473,11 @@ export declare const GetEtfFlagsResponse: MessageFns<GetEtfFlagsResponse>;
 export declare const GetSymbolServabilityRequest: MessageFns<GetSymbolServabilityRequest>;
 export declare const SymbolServability: MessageFns<SymbolServability>;
 export declare const GetSymbolServabilityResponse: MessageFns<GetSymbolServabilityResponse>;
+export declare const FlaggedSymbol: MessageFns<FlaggedSymbol>;
+export declare const SyncWatchlistDelistingsRequest: MessageFns<SyncWatchlistDelistingsRequest>;
+export declare const SyncWatchlistDelistingsResponse: MessageFns<SyncWatchlistDelistingsResponse>;
+export declare const AckDelistingAlertsRequest: MessageFns<AckDelistingAlertsRequest>;
+export declare const AckDelistingAlertsResponse: MessageFns<AckDelistingAlertsResponse>;
 /**
  * MarketDataService — sole Alpaca integration point.
  * Stores OHLCV and quote data in TimescaleDB hypertables.
@@ -493,6 +553,16 @@ export declare const MarketDataServiceService: {
         readonly requestDeserialize: (value: Buffer) => GetDataCoverageRequest;
         readonly responseSerialize: (value: GetDataCoverageResponse) => Buffer;
         readonly responseDeserialize: (value: Buffer) => GetDataCoverageResponse;
+    };
+    /** The last closed NYSE regular session at as_of (feature 368); early closes are not modelled. */
+    readonly getLastClosedSession: {
+        readonly path: "/xstockstrat.marketdata.v1.MarketDataService/GetLastClosedSession";
+        readonly requestStream: false;
+        readonly responseStream: false;
+        readonly requestSerialize: (value: GetLastClosedSessionRequest) => Buffer;
+        readonly requestDeserialize: (value: Buffer) => GetLastClosedSessionRequest;
+        readonly responseSerialize: (value: GetLastClosedSessionResponse) => Buffer;
+        readonly responseDeserialize: (value: Buffer) => GetLastClosedSessionResponse;
     };
     /** Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5) */
     readonly deleteBackfilledData: {
@@ -650,6 +720,26 @@ export declare const MarketDataServiceService: {
         readonly responseSerialize: (value: GetSymbolServabilityResponse) => Buffer;
         readonly responseDeserialize: (value: Buffer) => GetSymbolServabilityResponse;
     };
+    /** internal: xstockstrat-portfolio only */
+    readonly syncWatchlistDelistings: {
+        readonly path: "/xstockstrat.marketdata.v1.MarketDataService/SyncWatchlistDelistings";
+        readonly requestStream: false;
+        readonly responseStream: false;
+        readonly requestSerialize: (value: SyncWatchlistDelistingsRequest) => Buffer;
+        readonly requestDeserialize: (value: Buffer) => SyncWatchlistDelistingsRequest;
+        readonly responseSerialize: (value: SyncWatchlistDelistingsResponse) => Buffer;
+        readonly responseDeserialize: (value: Buffer) => SyncWatchlistDelistingsResponse;
+    };
+    /** internal: xstockstrat-portfolio only */
+    readonly ackDelistingAlerts: {
+        readonly path: "/xstockstrat.marketdata.v1.MarketDataService/AckDelistingAlerts";
+        readonly requestStream: false;
+        readonly responseStream: false;
+        readonly requestSerialize: (value: AckDelistingAlertsRequest) => Buffer;
+        readonly requestDeserialize: (value: Buffer) => AckDelistingAlertsRequest;
+        readonly responseSerialize: (value: AckDelistingAlertsResponse) => Buffer;
+        readonly responseDeserialize: (value: Buffer) => AckDelistingAlertsResponse;
+    };
 };
 export interface MarketDataServiceServer extends UntypedServiceImplementation {
     /** Stream live bar data for symbols */
@@ -666,6 +756,8 @@ export interface MarketDataServiceServer extends UntypedServiceImplementation {
     backfillBars: handleUnaryCall<BackfillBarsRequest, BackfillBarsResponse>;
     /** Report stored OHLCV coverage (earliest/latest/count + gaps) for a symbol+timeframe */
     getDataCoverage: handleUnaryCall<GetDataCoverageRequest, GetDataCoverageResponse>;
+    /** The last closed NYSE regular session at as_of (feature 368); early closes are not modelled. */
+    getLastClosedSession: handleUnaryCall<GetLastClosedSessionRequest, GetLastClosedSessionResponse>;
     /** Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5) */
     deleteBackfilledData: handleUnaryCall<DeleteBackfilledDataRequest, DeleteBackfilledDataResponse>;
     /** Get available symbols */
@@ -710,6 +802,10 @@ export interface MarketDataServiceServer extends UntypedServiceImplementation {
      * >1000 symbols is InvalidArgument; an unloaded set answers asset_set_loaded=false, all servable.
      */
     getSymbolServability: handleUnaryCall<GetSymbolServabilityRequest, GetSymbolServabilityResponse>;
+    /** internal: xstockstrat-portfolio only */
+    syncWatchlistDelistings: handleUnaryCall<SyncWatchlistDelistingsRequest, SyncWatchlistDelistingsResponse>;
+    /** internal: xstockstrat-portfolio only */
+    ackDelistingAlerts: handleUnaryCall<AckDelistingAlertsRequest, AckDelistingAlertsResponse>;
 }
 export interface MarketDataServiceClient extends Client {
     /** Stream live bar data for symbols */
@@ -738,6 +834,10 @@ export interface MarketDataServiceClient extends Client {
     getDataCoverage(request: GetDataCoverageRequest, callback: (error: ServiceError | null, response: GetDataCoverageResponse) => void): ClientUnaryCall;
     getDataCoverage(request: GetDataCoverageRequest, metadata: Metadata, callback: (error: ServiceError | null, response: GetDataCoverageResponse) => void): ClientUnaryCall;
     getDataCoverage(request: GetDataCoverageRequest, metadata: Metadata, options: Partial<CallOptions>, callback: (error: ServiceError | null, response: GetDataCoverageResponse) => void): ClientUnaryCall;
+    /** The last closed NYSE regular session at as_of (feature 368); early closes are not modelled. */
+    getLastClosedSession(request: GetLastClosedSessionRequest, callback: (error: ServiceError | null, response: GetLastClosedSessionResponse) => void): ClientUnaryCall;
+    getLastClosedSession(request: GetLastClosedSessionRequest, metadata: Metadata, callback: (error: ServiceError | null, response: GetLastClosedSessionResponse) => void): ClientUnaryCall;
+    getLastClosedSession(request: GetLastClosedSessionRequest, metadata: Metadata, options: Partial<CallOptions>, callback: (error: ServiceError | null, response: GetLastClosedSessionResponse) => void): ClientUnaryCall;
     /** Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5) */
     deleteBackfilledData(request: DeleteBackfilledDataRequest, callback: (error: ServiceError | null, response: DeleteBackfilledDataResponse) => void): ClientUnaryCall;
     deleteBackfilledData(request: DeleteBackfilledDataRequest, metadata: Metadata, callback: (error: ServiceError | null, response: DeleteBackfilledDataResponse) => void): ClientUnaryCall;
@@ -810,6 +910,14 @@ export interface MarketDataServiceClient extends Client {
     getSymbolServability(request: GetSymbolServabilityRequest, callback: (error: ServiceError | null, response: GetSymbolServabilityResponse) => void): ClientUnaryCall;
     getSymbolServability(request: GetSymbolServabilityRequest, metadata: Metadata, callback: (error: ServiceError | null, response: GetSymbolServabilityResponse) => void): ClientUnaryCall;
     getSymbolServability(request: GetSymbolServabilityRequest, metadata: Metadata, options: Partial<CallOptions>, callback: (error: ServiceError | null, response: GetSymbolServabilityResponse) => void): ClientUnaryCall;
+    /** internal: xstockstrat-portfolio only */
+    syncWatchlistDelistings(request: SyncWatchlistDelistingsRequest, callback: (error: ServiceError | null, response: SyncWatchlistDelistingsResponse) => void): ClientUnaryCall;
+    syncWatchlistDelistings(request: SyncWatchlistDelistingsRequest, metadata: Metadata, callback: (error: ServiceError | null, response: SyncWatchlistDelistingsResponse) => void): ClientUnaryCall;
+    syncWatchlistDelistings(request: SyncWatchlistDelistingsRequest, metadata: Metadata, options: Partial<CallOptions>, callback: (error: ServiceError | null, response: SyncWatchlistDelistingsResponse) => void): ClientUnaryCall;
+    /** internal: xstockstrat-portfolio only */
+    ackDelistingAlerts(request: AckDelistingAlertsRequest, callback: (error: ServiceError | null, response: AckDelistingAlertsResponse) => void): ClientUnaryCall;
+    ackDelistingAlerts(request: AckDelistingAlertsRequest, metadata: Metadata, callback: (error: ServiceError | null, response: AckDelistingAlertsResponse) => void): ClientUnaryCall;
+    ackDelistingAlerts(request: AckDelistingAlertsRequest, metadata: Metadata, options: Partial<CallOptions>, callback: (error: ServiceError | null, response: AckDelistingAlertsResponse) => void): ClientUnaryCall;
 }
 export declare const MarketDataServiceClient: {
     new (address: string, credentials: ChannelCredentials, options?: Partial<ClientOptions>): MarketDataServiceClient;

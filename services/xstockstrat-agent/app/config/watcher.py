@@ -1,6 +1,7 @@
 """
 Config watchers for xstockstrat-agent (feature 295).
-The lifespan subscribes to the `agent` and `indicators` WatchConfig streams before serving.
+The lifespan subscribes to the `agent`, `indicators` and `identity` WatchConfig streams before
+serving.
 """
 
 import asyncio
@@ -13,7 +14,7 @@ from app import mtls
 from app.config.watch_core import KEEPALIVE_OPTIONS, SNAPSHOT_WAIT_TIMEOUT_S, WatchCore
 from app.scopes import resolve_scope
 
-WATCHED_NAMESPACES = ("agent", "indicators")
+WATCHED_NAMESPACES = ("agent", "indicators", "identity")
 
 # Process-wide registry keyed by namespace; readers go through get_watcher().
 _WATCHERS: dict = {}
@@ -65,6 +66,11 @@ def get_watcher(namespace: str):
     return _WATCHERS.get(namespace)
 
 
+def has_snapshot(namespace: str) -> bool:
+    w = get_watcher(namespace)
+    return w is not None and w.has_snapshot()
+
+
 def read_value(namespace: str, key: str) -> str | None:
     """The key's active oneof stringified (client.get_config_value's projection); None if absent."""
     w = get_watcher(namespace)
@@ -75,6 +81,9 @@ def read_value(namespace: str, key: str) -> str | None:
         return None
     which = value.WhichOneof("value")
     return str(getattr(value, which)) if which else None
+
+
+read_config_value = read_value
 
 
 def int_positive(cfg, key: str, default: int) -> int:

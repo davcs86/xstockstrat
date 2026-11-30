@@ -100,8 +100,8 @@ def component_with_params(comp, params: dict[str, float]):
 
 
 def apply_sector(definition, sector: int):
-    """Live-snapshot resolution: a copy of the definition with every override applied for one
-    sector. A definition without overrides is returned unchanged (same object)."""
+    """Apply to the stored definition only: the resolved copy carries no overrides, so the evaluator
+    computes its params as written. No overrides → the same object."""
     if not has_overrides(definition):
         return definition
     params = resolved_params(definition, sector)
@@ -110,6 +110,7 @@ def apply_sector(definition, sector: int):
     for comp in out.components:
         for name, value in params.get(comp.ref_name, {}).items():
             comp.params[name] = value
+    del out.sector_param_overrides[:]
     return out
 
 

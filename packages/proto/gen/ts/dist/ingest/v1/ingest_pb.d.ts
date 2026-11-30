@@ -1,6 +1,6 @@
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import type { FieldMask, Timestamp } from "@bufbuild/protobuf/wkt";
-import type { PageRequest, PageResponse, TemplateMeta, TemplateOperation, TemplateOrigin, Timeframe, TimeRange } from "../../common/v1/common_pb";
+import type { BackfillSymbolResult, PageRequest, PageResponse, TemplateMeta, TemplateOperation, TemplateOrigin, Timeframe, TimeRange } from "../../common/v1/common_pb";
 import type { JsonObject, Message } from "@bufbuild/protobuf";
 /**
  * Describes the file ingest/v1/ingest.proto.
@@ -81,6 +81,10 @@ export type BackfillJob = Message<"xstockstrat.ingest.v1.BackfillJob"> & {
      * @generated from field: xstockstrat.ingest.v1.BackfillDataKind data_kind = 15;
      */
     dataKind: BackfillDataKind;
+    /**
+     * @generated from field: repeated xstockstrat.common.v1.BackfillSymbolResult symbol_results = 16;
+     */
+    symbolResults: BackfillSymbolResult[];
 };
 /**
  * Describes the message xstockstrat.ingest.v1.BackfillJob.
@@ -293,7 +297,7 @@ export type ExternalSignal = Message<"xstockstrat.ingest.v1.ExternalSignal"> & {
      */
     direction: string;
     /**
-     * 0.0 – 1.0 confidence (0.0 if not provided by source)
+     * 0.0 – 1.0 confidence; a 0.0 with conviction_provided unset means "not given"
      *
      * @generated from field: double conviction = 4;
      */
@@ -332,6 +336,13 @@ export type ExternalSignal = Message<"xstockstrat.ingest.v1.ExternalSignal"> & {
      * @generated from field: string user_id = 11;
      */
     userId: string;
+    /**
+     * True when the sender set conviction, including an explicit 0.0. Readers treat
+     * `conviction_provided || conviction != 0.0` as "given".
+     *
+     * @generated from field: bool conviction_provided = 12;
+     */
+    convictionProvided: boolean;
 };
 /**
  * Describes the message xstockstrat.ingest.v1.ExternalSignal.
@@ -364,6 +375,7 @@ export type IngestSignalResponse = Message<"xstockstrat.ingest.v1.IngestSignalRe
      * True when this submission matched an existing signal within the dedup window
      * (ingest.signals.dedup_window_hours) on (source, symbol, direction, conviction,
      * valid_until); signal_id is then the EXISTING signal's id, not a newly-inserted one.
+     * An explicit 0.0 conviction and an omitted conviction are different dedup values.
      *
      * @generated from field: bool deduplicated = 2;
      */
@@ -516,6 +528,13 @@ export type SignalSource = Message<"xstockstrat.ingest.v1.SignalSource"> & {
      * @generated from field: xstockstrat.common.v1.TemplateOrigin origin = 14;
      */
     origin?: TemplateOrigin | undefined;
+    /**
+     * Prose an LLM agent follows to extract signals from a mediated_* source.
+     * Empty on every other source type.
+     *
+     * @generated from field: string extraction_instructions = 15;
+     */
+    extractionInstructions: string;
 };
 /**
  * Describes the message xstockstrat.ingest.v1.SignalSource.

@@ -24,16 +24,25 @@ from google.protobuf.struct_pb2 import Struct
 from app.services import sector_params
 from app.services.evaluator import FundamentalPeriod, StrategyEvaluator, _validate_definition
 
+from .conftest import real_live_loop, snapshot_watcher
 from .test_analysis_servicer import (
     _DAY,
     _EOF_PAGE,
+    _HEADERS,
     _W_START,
     _bar,
+    _ctx,
+    _materialized_svc,
     _owned_ctx,
     _points,
     _windowed_req,
+    _wl,
     make_servicer,
 )
+from .test_opportunities_fundamentals_guard import _META
+from .test_opportunities_fundamentals_guard import _row as _strategy_row
+from .test_readiness_cache import _cache_svc
+from .test_readiness_opportunities_source_symbol import _real_bars
 
 TECH = common_pb2.Sector.SECTOR_TECHNOLOGY
 COMM = common_pb2.Sector.SECTOR_COMMUNICATION_SERVICES
@@ -180,7 +189,7 @@ async def test_k_distinct_variants_computed_once_each():
 def _scalar_resp(**scalars):
     out = Struct()
     out.update(scalars)
-    return SimpleNamespace(success=True, output=out, error="")
+    return SimpleNamespace(success=True, output=out, error="", exit_reason=0)
 
 
 @pytest.mark.asyncio
@@ -222,7 +231,7 @@ async def test_ac14_override_reaches_fundamentals_formula_params():
     live = sector_params.apply_sector(d, FIN)
     assert live.components[0].params["de_bad"] == 12.0
     assert d.components[0].params["de_bad"] == 2.0  # original never mutated
-    assert sector_params.apply_sector(live, common_pb2.Sector.SECTOR_ENERGY) is not live
+    assert not sector_params.has_overrides(live)  # resolved copy carries no overrides
 
 
 def test_apply_sector_without_overrides_returns_same_object():
@@ -355,6 +364,148 @@ async def test_sector_definition_caches_and_degrades():
     svc._marketdata.GetCurrentSector = AsyncMock(side_effect=_Unavailable())
     r3 = await svc._sector_definition(d, "NEWCO", ())
     assert r3.components[0].params["period"] == 14.0  # outage → default bucket, never an error
+
+
+# ── Current-sector evaluation (feature 374) ──────────────────────────────────────────────────────
+
+
+def _current_sector(sector, symbol="XYZ"):
+    return marketdata_pb2.GetCurrentSectorResponse(
+        sectors=[marketdata_pb2.SymbolSector(symbol=symbol, sector=sector)]
+    )
+
+
+def _periods(indicators):
+    return {c.args[0].params["period"] for c in indicators.ComputeIndicator.await_args_list}
+
+
+def _live_definition(by_sector):
+    d = _rsi_definition(by_sector)
+    d.user_id = "u1"
+    return d
+
+
+def _sector_live_loop(*, sector=None, sector_exc=None):
+    md = MagicMock()
+    md.GetBars = AsyncMock(
+        return_value=SimpleNamespace(bars=_day_bars(date(2026, 1, 2), date(2026, 3, 31)))
+    )
+    if sector_exc is not None:
+        md.GetCurrentSector = AsyncMock(side_effect=sector_exc)
+    else:
+        md.GetCurrentSector = AsyncMock(return_value=_current_sector(sector))
+    indicators = _echo_stub()
+    loop = real_live_loop(
+        MagicMock(), indicators, [], config_watcher=snapshot_watcher(), marketdata_stub=md
+    )
+    return loop, indicators, md
+
+
+def test_apply_sector_returns_resolved_copy_without_overrides():
+    d = _rsi_definition({TECH: 10.0, FIN: 12.0})
+    live = sector_params.apply_sector(d, TECH)
+    assert live.components[0].params["period"] == 10.0
+    assert not sector_params.has_overrides(live)
+    assert len(d.sector_param_overrides) == 1
+    assert d.components[0].params["period"] == 5.0  # the stored definition is never mutated
+    assert sector_params.apply_sector(d, FIN).components[0].params["period"] == 12.0
+    unspecified = sector_params.apply_sector(d, sector_params.UNSPECIFIED)
+    assert unspecified.components[0].params["period"] == 14.0
+
+
+@pytest.mark.asyncio
+async def test_ac1_evaluate_after_apply_sector_uses_sector_value():
+    """@AC-1 root cause: evaluate() after apply_sector keeps the sector's value."""
+    live = sector_params.apply_sector(_rsi_definition({TECH: 10.0}), TECH)
+    stub = _echo_stub()
+    await StrategyEvaluator(stub, ()).evaluate(live, _day_bars(date(2026, 1, 2), date(2026, 1, 31)))
+    assert _periods(stub) == {10.0}
+
+
+@pytest.mark.asyncio
+async def test_ac1_live_loop_uses_current_sector_override():
+    """@AC-1: the live loop computes the current sector's override value."""
+    loop, ind, _ = _sector_live_loop(sector=TECH)
+    await loop._eval_pair(_live_definition({TECH: 10.0}), "XYZ", throttle=0)
+    assert _periods(ind) == {10.0}
+
+
+@pytest.mark.asyncio
+async def test_ac2_live_loop_sector_without_entry_uses_default():
+    """@AC-2: a current sector with no override entry uses the default value."""
+    loop, ind, _ = _sector_live_loop(sector=common_pb2.Sector.SECTOR_ENERGY)
+    await loop._eval_pair(_live_definition({TECH: 10.0}), "XYZ", throttle=0)
+    assert _periods(ind) == {14.0}
+
+
+@pytest.mark.asyncio
+async def test_ac3_live_loop_sector_lookup_failure_uses_default():
+    """@AC-3: a classification lookup failure falls back to the default without failing."""
+    loop, ind, md = _sector_live_loop(sector_exc=_Unavailable())
+    await loop._eval_pair(_live_definition({TECH: 10.0}), "XYZ", throttle=0)
+    assert _periods(ind) == {14.0}
+    assert md.GetCurrentSector.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_ac7_live_loop_without_overrides_skips_sector_lookup():
+    """@AC-7: a strategy without overrides is unchanged and makes no sector lookup."""
+    d = _live_definition({})
+    del d.sector_param_overrides[:]
+    d.components[0].params["period"] = 14.0
+    loop, ind, md = _sector_live_loop(sector=TECH)
+    await loop._eval_pair(d, "XYZ", throttle=0)
+    assert _periods(ind) == {14.0}
+    assert md.GetCurrentSector.await_count == 0
+
+
+@pytest.mark.asyncio
+async def test_ac4_evaluate_readiness_uses_current_sector_override():
+    """@AC-4 (characterization, FR-2 guard): EvaluateReadiness uses the current sector's value."""
+    svc = _cache_svc(
+        {"XYZ": _real_bars("XYZ", [100.0] * 30)},
+        strategy_row=_strategy_row(_rsi_definition({TECH: 10.0})),
+    )
+    svc._indicators = _echo_stub()
+    svc._marketdata.GetCurrentSector = AsyncMock(return_value=_current_sector(TECH))
+    await svc.EvaluateReadiness(
+        analysis_pb2.EvaluateReadinessRequest(strategy_id="s", symbols=["XYZ"]), _ctx(_HEADERS)
+    )
+    assert _periods(svc._indicators) == {10.0}
+
+
+@pytest.mark.asyncio
+async def test_ac5_opportunity_compute_uses_current_sector_override():
+    """@AC-5 (characterization, FR-2 guard): the opportunity compute uses the sector's value."""
+    svc = _materialized_svc(
+        watchlists=[_wl(bindings=[("XYZ", "s")])],
+        strategies={"s": _strategy_row(_rsi_definition({TECH: 10.0}))},
+        bars={"XYZ": [100.0] * 30},
+    )
+    svc._indicators = _echo_stub()
+    svc._marketdata.GetCurrentSector = AsyncMock(return_value=_current_sector(TECH))
+    rows, _ = await svc._compute_opportunities("u1", _META)
+    assert any(r["symbol"] == "XYZ" for r in rows)
+    assert _periods(svc._indicators) == {10.0}
+
+
+@pytest.mark.asyncio
+async def test_ac6_live_and_backtest_use_same_sector_params():
+    """@AC-6 (FR-3): the live loop and a backtest use the same params for one sector."""
+    bars = [_bar(_W_START + i * _DAY, 100.0 + i) for i in range(-40, 20)]
+    for b in bars:
+        b.symbol = "XYZ"
+    resp = marketdata_pb2.GetSectorHistoryResponse(
+        rows=[_row(TECH, datetime(2015, 1, 1, tzinfo=UTC))]
+    )
+    svc = _wire(make_servicer(), bars, sector_resp=resp)
+    await svc.RunBacktest(
+        _windowed_req(_rsi_definition({TECH: 10.0}), symbols=("XYZ",)), _owned_ctx()
+    )
+    backtest = _periods(svc._indicators)
+    loop, ind, _ = _sector_live_loop(sector=TECH)
+    await loop._eval_pair(_live_definition({TECH: 10.0}), "XYZ", throttle=0)
+    assert _periods(ind) == backtest == {10.0}
 
 
 def test_warmup_sizes_for_hungriest_sector_variant():

@@ -267,6 +267,8 @@ Feature: Platform-wide guarantees
     Then ExecuteFormula for system formula "d1ff5e6b-6d9c-589d-b95e-defd862c702b" succeeds
     And indicators receives the ExecuteFormula call with x-user-id "system" and x-internal-caller "analysis-fundsignal"
 
+  # Superseded by @feature-335 (operator-signed C-16 CHANGE): migrations now seed 9 formula, 14 strategy and 4 source
+  # system templates, so the catalog is not empty after migration. Read this scenario as superseded by 335 @AC-22.
   @AC-15 @FR-7 @feature-224
   Scenario: Catalog starts empty after migration
     Given a database migrated from the pre-feature schema with 8 public formulas
@@ -381,11 +383,21 @@ Feature: Platform-wide guarantees
     And after "migrate force 25" for the analysis schema, "scripts/db-migrate.sh up" exits 0
     And the analysis migration state is clean at version 27 and "analysis.backtest_runs.user_id" is NOT NULL
 
+  # Changed by @feature-318 (fix-migration-tooling-safety), operator-signed 2026-11-20 (C-16 CHANGE, 318 context.md O-3):
+  # the guard no longer allows a force-0 recovery for any dirty state.
   @AC-19 @FR-8 @feature-225
-  Scenario: Dirty recovery below the contract floor is unchanged
-    Given a migrations directory whose only contract file "027_x.up.sql" declares "-- contract-of: services/xstockstrat-x/migrations/026_y.up.sql"
-    When the dirty guard evaluates "20 (dirty)", and separately a directory with no contract file evaluates "27 (dirty)"
-    Then both evaluations allow the automatic force-0 recovery
+  Scenario Outline: The dirty guard refuses every dirty state and names a recovery it can compute
+    Given a migrations directory for schema "x" holding up-files <files>
+    When the dirty guard evaluates "<version>"
+    Then it exits <exit> and its output names "<names>"
+
+    Examples:
+      | files                                             | version    | exit | names                               |
+      | 001, 002, 003, 005, 006                           | 5 (dirty)  | 3    | force 3                             |
+      | 001, 002, 003, 005, 006                           | 1 (dirty)  | 3    | TRUNCATE public.x_schema_migrations |
+      | 001, 002, 003, 005, 006                           | 4 (dirty)  | 2    | cannot compute recovery             |
+      | (none)                                            | 5 (dirty)  | 2    | cannot compute recovery             |
+      | 019, 020, 026, 027 (027 declares contract-of 026) | 20 (dirty) | 3    | force 19                            |
 
   @AC-1 @FR-1 @regression @feature-226
   Scenario Outline: A backend service exports traces over OTLP/HTTP to a path-prefixed gateway URL
@@ -493,6 +505,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-ingest     | ingest.backfill.max_concurrent_chunks            | int    | 0      | the backfill chunk semaphore capacity | 3                         |
       | xstockstrat-ingest     | ingest.backfill.chunk_max_bars                   | int    | 0      | the chunk planner's bar cap           | 200000                    |
       | xstockstrat-ingest     | ingest.backfill.chunk_window_days                | int    | 0      | the chunk planner's window in days    | 90                        |
+      | xstockstrat-ingest     | ingest.backfill.self_serve_max_range_days        | int    | 0      | the self-serve backfill range cap in days | 730                   |
       | xstockstrat-ingest     | ingest.mcp_client.poll_interval_seconds          | int    | 0      | the mcp_client poll loop              | 300                       |
       | xstockstrat-indicators | indicators.sandbox.timeout_ms                    | int    | 0      | ExecuteFormula                        | 5000                      |
       | xstockstrat-indicators | indicators.sandbox.memory_bytes                  | int    | 0      | ExecuteFormula                        | 134217728                 |
@@ -529,6 +542,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-analysis   | analysis.opportunity.max_live_strategies_per_symbol | int | 0      | the per-symbol live attribution cap   | 5                         |
       | xstockstrat-analysis   | analysis.opportunity.max_live_only_symbols_per_compute | int | 0   | the live-only symbol cap per compute  | 20                        |
       | xstockstrat-analysis   | analysis.opportunity.max_live_held_symbols_per_compute | int | 0   | the held-symbol live cap per compute  | 20                        |
+      | xstockstrat-analysis   | analysis.opportunity.live_only_cycle_max_days    | int    | 0      | the live-only rotation cycle bound    | 3                         |
       | xstockstrat-analysis   | analysis.opportunity.valid_window_hours          | int    | 0      | the opportunity validity window hours | 24                        |
       | xstockstrat-analysis   | analysis.opportunity.snooze_default_hours        | int    | 0      | the default snooze hours              | 24                        |
       | xstockstrat-analysis   | analysis.opportunity.read_db_budget_ms           | int    | 0      | the ListOpportunities DB read budget  | 20000                     |
@@ -791,7 +805,7 @@ Feature: Platform-wide guarantees
 
   @AC-6 @FR-4 @feature-283
   Scenario: The tool count is unchanged and its surfaces agree
-    When the tool-count statements (tools.py, CLAUDE.md, mcp-tools.md, copilot.ts, remove-agent-postgres-mcp.feature and the /api/tools catalog) are read
+    When the tool-count statements (tools.py, CLAUDE.md, mcp-tools.md, copilot.ts, remove-agent-postgres-mcp.feature and the AgentService.ListTools catalog) are read
     Then every statement states the count 45 (in words or digits) and the registered tool count is 45
 
   @AC-10 @FR-4 @feature-283
@@ -1308,12 +1322,12 @@ Feature: Platform-wide guarantees
     And marketdata makes 0 live Alpaca fetches for DNB
     And GetBars does not add DNB to the warm set
 
-  @AC-17 @FR-3 @feature-282
+  @AC-17 @FR-3 @feature-282 @feature-352
   Scenario: A held offline unservable symbol stays valued and warm across later refreshes
     Given an offline account holds FORL, which is unservable and has a stored 1d close
     When portfolio values the account and a later asset-set refresh runs
     Then portfolio requests FORL through GetLatestQuotes and values it from the quote or stored close
-    And FORL stays in the warm set after the later refresh
+    And FORL stays in the warm set after the later refresh, or, once FORL is flagged delisted (feature 352), leaves it at each load and is re-warmed by the next quote read
 
   @AC-22 @FR-1 @FR-5 @feature-282
   Scenario: An oversized servability request is rejected and portfolio lets the write through
@@ -2089,6 +2103,7 @@ Feature: Platform-wide guarantees
     Then the registered keys are "fmp.cache_ttl_hours" and "finnhub.cache_ttl_hours"
     And the gate exits 0 and reports no prefixed-read finding for them
 
+  # Superseded by @feature-321 @AC-4 (user sign-off 2026-11-20, feature 321 design.md § Business Rules Touched); text intentionally not rewritten.
   @AC-14 @FR-4 @feature-304
   Scenario: The broker.paper defect entry is respelled and stays owned by its defect
     Given scripts/config-wiring.json holds a read-unseeded entry for namespace "trading" and key "trading.broker.paper" owned by defect 2026-11-06-trading-broker-paper-env-derived-default-unseedable
@@ -2133,10 +2148,11 @@ Feature: Platform-wide guarantees
 
   # Promoted from docs/roadmap/features/300-fix-sandbox-memory-cap/acceptance.feature (C-16); backed by
   # scripts/homelab-render.test.sh (the mem-limit mutations next to the other render-oracle cases).
+  # Value changed 2147483648 -> 805306368 with operator sign-off 2026-11-25 (C-16; 300 context.md).
   @AC-9 @FR-3 @regression @feature-300
   Scenario: The homelab render oracle asserts the indicators memory limit
     Given the rendered homelab compose configuration
-    When mem_limit and memswap_limit of xstockstrat-indicators are both 2147483648
+    When mem_limit and memswap_limit of xstockstrat-indicators are both 805306368
     Then the render oracle passes
     When either is deleted or set to a different value
     Then the render oracle reports the label "mem-limit:xstockstrat-indicators" and prints no value
@@ -2615,3 +2631,320 @@ Feature: Platform-wide guarantees
       | xstockstrat-ingest     |
       | xstockstrat-indicators |
       | xstockstrat-agent      |
+
+  # ─── Seeded curated template catalog (feature 335) ────────────────────────
+  # Cross-service guarantees of the migration-seeded system templates (indicators 008, analysis 028/029,
+  # ingest 016). Supersedes 224 @AC-15 (the empty catalog). Single-service rules live in each service's
+  # acceptance/seed-curated-templates.feature. Provenance: @feature-335.
+
+  @AC-4 @FR-3 @feature-335
+  Scenario: Every seeded strategy template resolves its formula references inside the seeded catalog
+    Given the seeded strategy templates and the seeded formula templates
+    When each strategy template's COMPONENT_KIND_CUSTOM_FORMULA components are inspected
+    Then every formula_id equals the template_id of a seeded, non-retired formula template
+
+  @AC-5 @FR-3 @FR-4 @feature-335
+  Scenario: Instantiating a seeded strategy deep-copies its formulas and stays non-live
+    Given the seeded strategy template for "squeeze_breakout_trend"
+    When "bob" instantiates it
+    Then "bob" owns a new strategy with active false and live_enabled false
+    And "bob" owns 2 new private formulas copied from the "Bollinger Squeeze Percentile" and "Volatility Trailing Stop Direction" templates
+    And the strategy's "sqz" and "vts" components point to "bob"'s copies
+
+  @AC-19 @FR-10 @feature-335
+  Scenario: Seeded templates carry the system author and tpl- ids
+    Given a database with all three seed migrations applied
+    When the template tables are queried
+    Then every seeded row has created_by "system" and a template_id starting with "tpl-"
+    And the strategy template for "dip_buyer_vol_stop" has template_id "tpl-dip_buyer_vol_stop"
+
+  @AC-22 @FR-1 @FR-2 @FR-5 @FR-7 @feature-335
+  Scenario: The catalog holds the seeded set after migration
+    Given a database with all migrations applied and no admin-authored templates
+    When "bob" calls ListTemplates on indicators, analysis and ingest
+    Then the responses contain 9, 14 and 4 templates respectively
+    And every one has a template_id starting with "tpl-" and read_only true
+
+  @AC-24 @FR-6 @feature-335
+  Scenario Outline: Replaying a seed migration does not un-retire a row
+    Given the <service> seed has been applied and one seeded row was then given a retired_at by SQL
+    When the <service> seed migration's up SQL is executed a second time
+    Then <table> still holds <count> rows
+    And that row still has a non-null retired_at
+
+    Examples:
+      | service    | table                       | count |
+      | indicators | indicators.formula_templates | 9     |
+      | analysis   | analysis.strategy_templates | 14    |
+      | ingest     | ingest.source_templates     | 4     |
+
+  @AC-26 @FR-12 @feature-335
+  Scenario Outline: An admin cannot update or retire a system template
+    Given the seeded <kind> template "<template_id>"
+    When an admin calls ManageTemplate <operation> on it
+    Then the call fails with PERMISSION_DENIED "system template '<template_id>' is read-only"
+    And the row's version, payload and retired_at are unchanged
+
+    Examples:
+      | kind     | template_id                  | operation |
+      | formula  | tpl-kaufman_efficiency_ratio | UPDATE    |
+      | formula  | tpl-kaufman_efficiency_ratio | RETIRE    |
+      | strategy | tpl-quality_dip_buyer        | UPDATE    |
+      | strategy | tpl-quality_dip_buyer        | RETIRE    |
+      | source   | tpl-prnewswire_releases      | UPDATE    |
+      | source   | tpl-prnewswire_releases      | RETIRE    |
+
+  @AC-37 @FR-14 @feature-335
+  Scenario: A non-admin can instantiate the blend template without choosing an id
+    Given the seeded template "tpl-fundamentals_macd_blend" and non-admin "bob" who owns no strategy
+    When "bob" instantiates it with no strategy_id
+    Then "bob" owns strategy "fundamentals_macd_blend_copy" with active false and live_enabled false
+    And its "fscore" component points to "bob"'s private copy of "Fundamentals Value+Quality Composite (template)", not to "d1ff5e6b-6d9c-589d-b95e-defd862c702b"
+
+  @AC-38 @FR-3 @feature-335
+  Scenario: Every seeded strategy template instantiates into a valid definition
+    Given the 14 seeded strategy templates and the 9 seeded formula templates
+    When non-admin "bob" instantiates each one
+    Then all 14 calls succeed and each resulting definition passes strategy validation with every custom-formula component pointing to one of "bob"'s formula copies
+
+  # ─── Delisted symbol handling (feature 352) ────────────────────────────────
+  # Cross-service guarantees of delisted-symbol handling (marketdata state, portfolio watchlists, analysis scans).
+  # Single-service rules live in each service's acceptance/delisted-symbol-handling.feature. Provenance: @feature-352.
+  # "AC-n" inside these scenarios means 352 @AC-n. Source Background: portfolio's delisting refresh runs after every
+  # watchlist change and after every asset-set load; an asset-set load that names no date runs on a trading day.
+  # Amends 282 @AC-17 above for flagged symbols only (the symbol leaves the warm set at each load, stays valued).
+
+  @AC-8 @FR-5 @feature-352
+  Scenario: Watchlist-driven work stops requesting a flagged symbol without a restart
+    Given the user-created watchlist "Tech" holds "AAPL" and "ROKU"
+    And both symbols are warm in marketdata
+    And no quote or price read names "ROKU" after it is flagged
+    When "ROKU" becomes flagged delisted
+    Then "ROKU" is no longer in the warm set, with no service restart
+    And the bars stored by the next bar-ingest cycle include "AAPL" and no new bar for "ROKU"
+    And the opportunities listed after the next scan of "Tech" that follows xstockstrat-portfolio's next delisting refresh include "AAPL" and none for "ROKU"
+
+  @AC-19 @FR-13 @feature-352
+  Scenario: The delisted state is one record per symbol, shared by every watchlist
+    Given "ROKU" is on the watchlist "Tech" owned by user A and the watchlist "Media" owned by user B
+    When "ROKU" becomes flagged delisted with first-unservable date 2026-11-09
+    Then the "ROKU" entries on "Tech" and on "Media" both carry delisted true and first-unservable date 2026-11-09
+    And after xstockstrat-marketdata restarts, the "ROKU" entries on "Tech" and "Media" still carry delisted true and first-unservable date 2026-11-09
+
+  # ─── telemetry startup log names the effective OTLP endpoint (feature 329) ──
+  # Cross-cutting: the Node and Python telemetry modules across services. Source defect:
+  # docs/reports/2026-10-19-telemetry-startup-log-raw-endpoint-defect.md
+
+  @AC-1 @regression @feature-329
+  Scenario Outline: the startup log names the effective export endpoint when the env var is unset
+    Given OTEL_ENABLED is "true" and OTEL_EXPORTER_OTLP_ENDPOINT is unset
+    When the <runtime> service <service> starts
+    Then its telemetry startup log names the SDK default endpoint (or "SDK default")
+    And the log contains neither "undefined" nor "None" as the endpoint
+
+    Examples:
+      | runtime | service                |
+      | Node    | xstockstrat-ui         |
+      | Node    | xstockstrat-config     |
+      | Python  | xstockstrat-analysis   |
+      | Python  | xstockstrat-agent      |
+
+  # ─── migration tooling safety: refuse-all dirty recovery + ordering gate (feature 318) ──
+  # Platform tooling: scripts/db-migrate.sh, scripts/migration-dirty-guard.sh and the CI migration-ordering check.
+  # Source defects: docs/reports/2026-10-07-db-migrate-dirty-recovery-replay-unsafe-defect.md,
+  # docs/reports/2026-10-19-config-seed-migration-late-lower-nnn-defect.md
+  # Operator decision O-1 (2026-11-20, 318 context.md): db-migrate.sh up never recovers a dirty service by itself.
+  # 318 changed 225 @AC-19 and the last clause of config 295 @AC-28 in place (operator-signed C-16 CHANGE O-3); these scenarios extend them.
+
+  @AC-1 @regression @feature-318
+  Scenario: dirty recovery for a service without a contract floor does not replay from 001
+    Given services/xstockstrat-indicators/migrations has no "-- contract-of:" migration
+    And the indicators schema_migrations row is "5 (dirty)"
+    And indicators 001_formulas.up.sql contains a bare "CREATE TABLE indicators.formulas ("
+    When scripts/db-migrate.sh up runs
+    Then no "migrate ... force" command is executed for any service
+    And the run exits 1 and no service after indicators is migrated
+    And its output carries the line 'Recover: migrate -path services/xstockstrat-indicators/migrations -database "$DATABASE_URL&x-migrations-table=indicators_schema_migrations" force 4'
+
+  @AC-2 @regression @feature-318
+  Scenario: CI rejects a new migration numbered below the target branch maximum
+    Given main-dev's services/xstockstrat-config/migrations maximum is 025
+    When a PR adds services/xstockstrat-config/migrations/024_late_seed.up.sql
+    Then the CI migration-ordering check fails naming 024 and the current maximum 025
+
+  @AC-3 @regression @feature-318
+  Scenario: the recovery names the previous existing version across a numbering gap
+    Given a migrations directory for schema "x" holding up-files 001, 002, 003, 005 and 006
+    When the dirty guard evaluates "5 (dirty)"
+    Then it exits 3 with the line 'Recover: migrate -path services/xstockstrat-x/migrations -database "$DATABASE_URL&x-migrations-table=x_schema_migrations" force 3'
+    And its output names "force 6" only as an escalation after "already exists" in version 6
+    And its output contains the literal "$DATABASE_URL" and no "postgres://" URL
+
+  @AC-4 @regression @feature-318
+  Scenario: a service dirty at its first migration is told to empty the tracking table
+    Given a migrations directory for schema "x" holding up-files 001, 002, 003, 005 and 006
+    When the dirty guard evaluates "1 (dirty)"
+    Then it exits 3 with the line "Recover: psql "$DATABASE_URL" -c 'TRUNCATE public.x_schema_migrations'"
+    And its output contains no "force -1"
+
+  @AC-5 @regression @feature-318
+  Scenario Outline: the dirty guard fails closed when it cannot compute a recovery
+    Given a migrations directory for schema "x" holding up-files <files>
+    When the dirty guard evaluates "<version>"
+    Then it exits 2 naming "cannot compute recovery" and prints no "Recover:" line
+
+    Examples:
+      | files                   | version   |
+      | (none)                  | 5 (dirty) |
+      | 001, 002, 003, 005, 006 | 4 (dirty) |
+      | 001, 002, 003, 005, 006 | 7 (dirty) |
+
+  # ─── orphaned modules, scripts and dependencies removed (feature 323) ──
+  # Cross-cutting: spans config, ledger, identity, notify, marketdata, ingest and agent. Source defect:
+  # docs/reports/2026-10-19-orphaned-code-defect.md
+
+  # guards: docs/reports/2026-10-19-orphaned-code-defect.md
+  # Then amended 2026-11-26 (operator ruling): noop.py and signal_extraction.md are kept, not deleted.
+  @AC-2 @regression @feature-323
+  Scenario: Orphaned modules, scripts and dependencies are gone
+    Given the orphaned items listed in the report (config configWatcher.ts, the ledger, config, identity and notify node-pg-migrate migrate script and devDependency, notify jsonwebtoken and bcrypt, marketdata AlpacaAsset, ingest example_simple_email.py and noop.py, agent signal_extraction.md)
+    When each touched leaf's package.json and the root pnpm-lock.yaml importers are inspected, and git ls-files is searched for the deleted paths
+    Then none of the deleted items exists (config configWatcher.ts and its test, the ledger, config, identity and notify migrate script and node-pg-migrate devDependency, notify jsonwebtoken and bcrypt, marketdata AlpacaAsset, ingest example_simple_email.py and tests/test_extractor.py)
+    And ingest noop.py and agent signal_extraction.md still exist
+    And every affected service still builds and passes its tests
+
+  # guards: docs/reports/2026-11-06-trading-broker-paper-env-derived-default-unseedable-defect.md
+  # Supersedes @feature-304 @AC-14 (the broker.paper baseline entry is removed, not respelled).
+  @AC-4 @regression @feature-321
+  Scenario: trading.broker.paper is seeded per environment and falls back to the application environment
+    Given the config catalog row for trading.broker.paper has an environment-derived default
+    When the config seed migrations run for staging and production
+    Then trading.broker.paper is stored true in staging and false in production, never one literal for both
+    And a row that already exists is left unchanged
+    And with no stored row trading resolves paper unless APPLICATION_ENV is production, whatever TRADING_MODE says
+    And staging resolves to paper and production resolves to live
+    And scripts/config-wiring.json holds no entry for trading.broker.paper and "node scripts/check-config-wiring.mjs --final" exits 0 with no read-unseeded or STALE line for it
+
+  # ─── broker-account identity is never filed under a placeholder owner (feature 312) ──
+  # Cross-service: trading's RegisterBrokerAccount rejection and portfolio's event consumption are
+  # one guarantee. Source defect: docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md
+
+  # guards: docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md
+  @AC-2 @regression @feature-312
+  Scenario: Broker-account identity is never filed under a placeholder owner
+    Given a RegisterBrokerAccount call with no x-user-id metadata
+    When trading handles the call
+    Then the call is rejected and no broker account is persisted
+    And when portfolio consumes an account.positions.synced, account.balance.synced or account.deregistered event with user_id ""
+    Then the event is acked, logged and skipped
+    And no portfolio row is written or purged under user_id "default"
+
+  # Promoted from feature 311 (fix-position-fold-correctness). Cross-service: trading emits the bracket-leg fill
+  # to the ledger and portfolio folds it into positions and GetPnL realized.
+  # guards: docs/reports/2026-10-21-trading-bracket-leg-fills-missing-from-realized-pnl-defect.md
+  @AC-4 @regression @feature-311
+  Scenario: A bracket take-profit leg fill reaches the ledger and realized P&L
+    Given trading.risk.bracket_orders_enabled is true
+    And an auto-sized market buy of 10 "AAPL" at 100 with a stop price filled and recorded its legs in trading.order_brackets
+    When the take-profit leg fills at the broker for 10 "AAPL" at 110
+    Then the ledger holds a fill event for that leg with symbol "AAPL", side sell, qty 10, price 110, and the order's account, trading mode and user
+    And GetPnL realized for the round trip is 100
+
+  # guards: docs/reports/2026-10-21-trading-bracket-leg-fills-missing-from-realized-pnl-defect.md
+  # amended 2026-11-20 (C-15, ID kept; C-16 CHANGE signed off by the operator, design.md D-38): the full-fill
+  # event carries the leg total (qty 10) at the cumulative average price, not the remaining 6, so it agrees
+  # with feature 251 @AC-17 (an order.filled qty is the order total). "qty 4" is the partial's cumulative filled_qty.
+  @AC-5 @regression @feature-311
+  Scenario: A bracket leg that fills in two parts reaches the ledger as a partial then a full fill
+    Given trading.risk.bracket_orders_enabled is true
+    And an auto-sized market buy of 10 "AAPL" at 100 with a stop price filled and recorded its legs in trading.order_brackets
+    When the take-profit leg reports ORDER_STATUS_PARTIALLY_FILLED for 4 "AAPL" at 110, then ORDER_STATUS_FILLED for the remaining 6 at 110
+    Then the ledger holds an order.partially_filled event with qty 4 and an order.filled event with qty 10 at average fill price 110 for that leg
+    And the "AAPL" position quantity is 0
+    And GetPnL realized for the round trip is 100
+
+
+  # Promoted from docs/roadmap/features/345-authelia-sso/acceptance.feature (C-16); staging-only, no Background.
+  @AC-20 @FR-13 @feature-345
+  Scenario: MCP connector setup is documented
+    When an operator reads docs/runbooks/mcp-tools.md
+    Then it lists client IDs "xstockstrat-mcp-claude", "xstockstrat-mcp-claude-ro", "xstockstrat-mcp-claude-code" and "xstockstrat-mcp-claude-code-ro", and the same four with the "xstockstrat-staging-" prefix
+    And it gives the redirect URIs "https://claude.ai/api/mcp/auth_callback" and "https://claude.com/api/mcp/auth_callback" and the Claude Code loopback redirect
+    And the runbook it links describes cutover (local, both, link, oidc), rollback and break-glass with the FR-17 command, Link SSO and unlink-sso
+
+  @AC-36 @FR-13 @feature-345
+  Scenario: The seed-owner rule and the agent's namespaces are documented
+    When an engineer reads IDENTITY-15 in services/xstockstrat-identity/docs/context-constitution.md
+    Then it states that new migrations resolve the seed owner by SEED_USER_ID, never by admin@localhost
+    And AGENT-9 in services/xstockstrat-agent/docs/context-constitution.md lists "agent", "identity" and "indicators" as the watched namespaces
+    And the identity, ui and agent CLAUDE.md files and docs/patterns/frontend-auth.md name identity/auth.mode, the ui/oidc.* and agent/oidc.issuer keys, and the Link SSO flow
+
+  @AC-44 @FR-14 @FR-17 @feature-345
+  Scenario: Setting the mode back to local rolls a deployment back
+    Given staging identity/auth.mode is "oidc"
+    When an operator sets it to "local" with the FR-17 command, without signing in
+    Then the next login page render shows the password form and no "Sign in with SSO" button
+    And within 60 seconds MCP accepts identity-minted tokens again
+
+  @AC-50 @FR-12 @FR-16 @feature-345
+  Scenario: unlink-sso refuses the old subject and lets the user link again
+    Given staging user "alice@example.test" is linked to subject "a1b2"
+    When an admin runs "uv run scripts/manage-users.py unlink-sso alice@example.test"
+    Then identity.external_identities has no row for that user
+    And a login for subject "a1b2" is refused as not linked
+    And with staging in "both", alice can link subject "n3w0" through Link SSO
+
+  @AC-71 @FR-17 @feature-345
+  Scenario Outline: The mode command sets the mode without a login
+    Given an operator on a tailnet host with access to the staging config database
+    When they run the FR-17 command with "<value>" for staging
+    Then <outcome>
+
+    # "oidcc" is a deliberate misspelling: an invalid value.
+    Examples:
+      | value | outcome                                                                                           |
+      | both  | identity/auth.mode is "both" and the running UI, identity and agent use it within 60 seconds, without a restart |
+      | oidcc | the command exits non-zero, names the allowed values and changes nothing                           |
+
+  @AC-1 @FR-1 @FR-2 @regression @feature-372
+  Scenario Outline: set-auth-mode changes only the target environment and notifies readers
+    Given a real PostgreSQL with the config migrations applied and identity/auth.mode "local" for production and staging
+    When the operator runs set-auth-mode "both" for environment "<env>"
+    Then it reports 1 row updated and 1 notification sent
+    And <env>'s identity/auth.mode is "both" and <other>'s is still "local"
+    And a config_changed notification is received whose payload has namespace "identity", key "auth.mode" and environment "<env>"
+
+    Examples:
+      | env        | other      |
+      | staging    | production |
+      | production | staging    |
+
+  @AC-2 @FR-3 @regression @feature-372
+  Scenario: set-auth-mode with no seeded row updates nothing and still notifies
+    Given a real PostgreSQL with the config migrations applied and no identity/auth.mode row for staging
+    When the operator runs set-auth-mode "local" for environment "staging"
+    Then it reports 0 rows updated and 1 notification sent
+    And a config_changed notification is received whose payload has environment "staging"
+
+  @AC-72 @FR-9 @feature-345
+  Scenario: An invalid stored mode reads as local and is logged
+    Given the staging identity/auth.mode row holds "sso"
+    When a user opens the login page and the agent receives an MCP call
+    Then both behave as in "local"
+    And the UI, identity and the agent each log "auth_mode_invalid" once
+
+
+  # Feature 367 EXTEND of @AC-6 @FR-3 @feature-244 (above): the pipeline int keys clamp a stored zero.
+  @FR-9 @regression @feature-367
+  Scenario Outline: A stored zero or negative pipeline key reads as its coded default
+    Given "<key>" is stored as the int value <stored>
+    When xstockstrat-analysis reads it through int_positive in JobGraphSettings
+    Then the effective value is <effective>
+
+    Examples:
+      | key                                  | stored | effective |
+      | analysis.pipeline.worker_concurrency | 0      | 4         |
+      | analysis.pipeline.poll_interval_ms   | -3     | 1000      |
+      | analysis.pipeline.lease_seconds      | 0      | 60        |
+      | analysis.pipeline.max_attempts       | 0      | 5         |
+      | analysis.pipeline.retention_days     | -3     | 7         |

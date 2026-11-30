@@ -3,6 +3,179 @@
 All production promotions from `main-dev` to `main` are recorded here.
 Each entry corresponds to one `main-dev → main` PR merge.
 
+## 2026-11-30
+
+### Features
+- symbol-data-stage: A daily stage on the analysis job graph that snapshots the symbol universe after the close and runs one data job per symbol: a post-close fetch of the session's daily bar and of unconfirmed history from marketdata, filings refreshed on a schedule, retry passes after an outage, an automated vendor-finality check, and a durable coverage verdict and bar record per symbol that program feature 3 evaluates from.
+- fix-analysis-virtual-time: The analysis test fixture `VirtualTime` starts on the real, fractional `loop.time()`, so the 5-second virtual steps accumulate float error and the feature-368 ensure test `test_a_pending_pass_advances_only_after_the_spacing` fails about 1 run in 4.
+
+### Proto Changes
+- marketdata/v1/marketdata.proto
+
+### Summary
+4 commits, 2 feature merges since last promotion.
+
+---
+
+## 2026-11-30
+
+### Features
+- authelia-sso: xstockstrat (prod and staging, web UI and MCP agent) can authenticate through the homelab's Authelia (OIDC) per deployment, while keeping its own password login for every user and its built-in OAuth server in `local`/`both`; `identity.users` and per-environment roles stay authoritative.
+- pipeline-job-graph: A durable Postgres-backed job graph and worker runtime inside `xstockstrat-analysis`: idempotent keyed jobs, fenced leases, classified retries, park-and-wake dependencies and a dead-letter state.
+- fix-sso-review-hardening: Five defense-in-depth fixes from the independent security review of feature 345 (PR #1637): UI middleware identity-header stripping, identity SSO RPCs refusing in `auth.mode` `local`, link transaction bound to the session's refresh-token hash, SSO cookie hygiene, agent JWKS `use` filter.
+- fix-identity-role-enum: Identity maps the proto `Role` enum as numbers, but its grpc-js codec is ts-proto with `stringEnums=true`: every role it sends encodes as `-1` (agent SSO auth answers 503) and every role it receives is dropped (`SetUserRoles` wipes roles, `CreateUser` ignores them).
+- fix-set-auth-mode-untyped-param: `manage-users.py set-auth-mode` fails on a real PostgreSQL with `IndeterminateDatatype` on `$4`, the untyped `environment` argument of `json_build_object` in its `pg_notify` payload; the break-glass `set-auth-mode local` fails the same way.
+
+### Proto Changes
+- identity/v1/identity.proto
+
+### Summary
+16 commits, 2 feature merges since last promotion.
+
+---
+
+## 2026-11-27
+
+### Features
+- fix-analysis-per-symbol-isolation: One failing symbol or candidate aborts a whole xstockstrat-analysis per-symbol fan-out (opportunities compute, `EvaluateReadiness`, readiness kick / materializer / opportunity heal), losing every healthy sibling's rows instead of degrading only the failing one.
+- fix-fundsignal-scoring-correctness: The fundamentals signal producer and its consumers mis-score signals: absent metrics score as wire zeros on the formula path, a lone scored symbol is always `buy`, an explicit conviction 0.0 is read back as 0.5, and fabricated 0.5 signals stored before feature 246 stay active.
+- fix-sandbox-result-contract: The indicators sandbox's result contract is unreliable: `exit_reason` is inferred from forgeable stderr substrings, `memory_used_bytes` is always 0, and a formula that never assigns `result` reports success with `{}`.
+- fix-position-fold-correctness: The portfolio live position fold is wrong three ways: it re-applies the whole `order.filled` history on every restart (and double-applies across overlapping processes), it folds every sell as a buy, and it never sees bracket-leg exit fills because trading emits no ledger event for them.
+- fix-read-path-owner-trust: Read and consume paths take ownership from somewhere other than the trusted `x-user-id` header (PLAT-11): trading `ListOrders`/`StreamOrderUpdates` and notify `ListAlerts` trust a body user id (empty = all users), and portfolio files identity-less events under placeholder owners that trading's `RegisterBrokerAccount` can produce.
+- fix-system-identity-paths: Server-initiated and system-owned paths lose owner attribution: ingest's `mcp_client` poll loop writes `ingest.signal.ingested` ledger events with a NULL owner, and analysis's P&L snapshot `_compose` raises for a `system` owner instead of degrading.
+- fix-mcp-deadline-budget: Deadline budgets are not enforced end to end: `extract_*` tools and `list_opportunities` can outrun the MCP client's 60 s timeout, and `SetConfig` bounds each timeout key independently so cross-hop ordering (PLAT-13) can be inverted by two individually valid writes.
+- fix-alert-event-targeting: Per-account risk signals lose their owner: trading's per-account halt and reconciliation CRITICAL alerts carry no `TargetUserId` (owner gets no Web Push after feature 242), and portfolio records concentration breaches as `portfolio.risk.drawdown_breach` ledger events with no user/account/symbol attribution.
+- fix-notify-stream-contract: notify's `StreamAlerts` fan-out has two contract gaps: the subscriber severity filter is typed `number[]` while string enums arrive at runtime (tested only with numbers), and `call.write()` backpressure is ignored, so a stalled client buffers every alert in notify's memory without bound.
+- fix-marketdata-miss-path-noise: Repeated WARN noise masks real failures: cancel-caused WARN sites feature 290 left in marketdata and portfolio, and `GetBars` live-refetching (plus a WARN) on every call for symbols that have no stored bars and return none.
+- fix-migration-tooling-safety: Migration tooling has two unguarded hazards: `db-migrate.sh` dirty-state recovery (`force 0` + `up`) replays non-idempotent up-files below the feature-225 contract floor, and a late-merging lower-numbered migration is silently skipped by golang-migrate on persistent databases with no CI ordering gate.
+- fix-auth-trust-hardening: Three auth edges trust input they should verify: config's `SetConfig` internal-caller grant trusts the `x-internal-caller` header with no mTLS peer SAN, identity's `RevokeToken` acts on an unverified JWT decode, and the agent's OAuth DCR fails open (registration enabled, empty redirect allowlist) when config stalls.
+- fix-trading-config-plumbing: Four xstockstrat-trading config/persistence plumbing gaps: IBKR ignores `trading.broker.timeout_ms`, int-documented keys are read with `GetFloat` (silently zeroed), `requires_approval` is always persisted `false`, and `trading.broker.paper` has an environment-derived default no catalog seed can express.
+- fix-orphaned-code: Ten orphaned modules, scripts, dependencies and code paths across nine services were reported as having no runtime caller; one (portfolio `r.pool` stragglers) nil-panics under pgxmock and blocks unit testing.
+- fix-analysis-evidence-dry: Two analysis single-source-of-truth gaps: the evidence-eligibility fingerprint ignores the content of referenced custom formulas (stale evidence keeps feeding the grade), and the boot entry-backfill re-types the live-enabled gate SQL instead of using `LIVE_ENABLED_PREDICATE_SQL`.
+- fix-agent-bearer-secret-orphan: A signal-source bearer token is written as a per-user encrypted config secret before the ingest register call; when that call fails, nothing deletes the secret, so every failed retry leaves another unreferenced `mcp_credential.<uuid>` ciphertext row (agent `manage_signal_source` / `instantiate_template`, and the config-ui hook).
+- fix-gapsonly-backfill-is: GAPS_ONLY backfill derives gaps only from a symbol's earliest/latest bar, so an interior hole (e.g.
+- fix-a-filtered-listopportunities: A ListOpportunities read whose filters match no rows takes the no-rows branch and kicks a full background recompute even though the user's queue holds unexpired rows.
+- opportunity-live-only-rotation: Replace the opportunity compute's live-only truncation (only the top `opportunity.max_live_only_symbols_per_compute` non-held signal symbols get live-strategy rows) with a rotation across compute passes, so every live-covered signal symbol gets its strategy rows within a bounded number of passes while per-compute cost stays capped.
+
+### Proto Changes
+- common/v1/common.proto
+- ingest/v1/ingest.proto
+- notify/v1/notify.proto
+- trading/v1/trading.proto
+
+### Summary
+27 commits, 1 feature merges since last promotion.
+
+---
+
+## 2026-11-25
+
+### Summary
+3 commits, 1 feature merges since last promotion.
+
+---
+
+## 2026-11-23
+
+### Summary
+4 commits, 2 feature merges since last promotion.
+
+---
+
+## 2026-11-23
+
+### Features
+- fix-grpc-status-mapping: Two Go services collapse distinct error classes into gRPC `INTERNAL`: marketdata's `toGRPCError` maps only six connect codes (and several RPCs return raw errors), and portfolio's `CreateWatchlist` reports a duplicate-name unique violation as `INTERNAL` instead of `ALREADY_EXISTS`.
+- fix-telemetry-startup-log: The Node and Python telemetry startup log prints the raw `OTEL_EXPORTER_OTLP_ENDPOINT` env var (`→ undefined` / `endpoint: None` when unset) while the SDK actually exports to its default; the UI env docs also omit that the var is required when `OTEL_ENABLED=true`.
+- fix-mcp-tools-page: `/accounts/mcp-tools` is empty on homelab because the UI BFF fetches the agent's tool catalog through the public URL.
+
+### Proto Changes
+- agent/v1/agent.proto
+
+### Summary
+17 commits, 2 feature merges since last promotion.
+
+---
+
+## 2026-11-18
+
+### Features
+- fix-analysis-held-position-drains: Harden the two analysis consumers that page portfolio `ListPositions` (`live_loop._drain_held`, `servicer._drain_held_symbols`): reject a repeated token, make a page-cap hit visible, and stop returning a partial or duplicated held set as success.
+- fix-trading-reconcile-reads: `reconcileTick` reads one 500-row `ListPositions` page per broker account and drops the token; a held symbol past row 500 reads as platform qty 0 and can raise a false quantity-discrepancy finding that halts the account.
+
+### Summary
+5 commits, 2 feature merges since last promotion.
+
+---
+
+## 2026-11-17
+
+### Features
+- delisted-symbol-handling: Detect a watchlist symbol that stops being servable after it was added (delisted, acquired, moved to OTC), remove it from system-managed "Signals" watchlists and mark it on user watchlists, stop watchlist-driven work from requesting it, and make backfill jobs report it as `skipped` with a per-symbol reason instead of ending `PARTIAL`.
+- mediated-source-extraction-instructions: A mediated signal source's extraction logic is prose an LLM agent follows, so it gets a first-class `extraction_instructions` field, and the dead `extractor_module` (`app.extractors.noop`) stops being shown or asked for on `mediated_*` sources — the value a consuming agent reads as "no work to do".
+
+### Proto Changes
+- common/v1/common.proto
+- ingest/v1/ingest.proto
+- marketdata/v1/marketdata.proto
+- portfolio/v1/portfolio.proto
+
+### Summary
+6 commits, 2 feature merges since last promotion.
+
+---
+
+## 2026-11-17
+
+### Features
+- fix-symbol-page-alerts-ui: Four trader-segment display defects: the Fundamentals card overflows at mobile width, a strategy-less opportunity chip is labelled with the ticker, the header Alerts drawer never shows stored unread alerts, and a checked switch renders unchecked.
+- fix-fundamentals-roe-unit: Staging serves `roe ≈ 3.66` for LYFT (rendered `+366.34%`) because the EDGAR quarterly ROE divides a genuine TTM net income (2,809,866,000) by a comparative-column equity (767,016,000, dated 2024-12-31) instead of the `Q3-2026` quarter-end equity (2,980,873,000); the corrected LYFT value is `0.942632`.
+- fix-indicator-pane-warmup: On the symbol page indicator chart, a 200-period average over a ~190-bar window renders one dot because the series is computed without a warm-up prefix.
+- chart-series-palette: Give indicator chart series distinguishable colors: a dedicated 12-color categorical series palette in both themes, assigned uniquely across the whole chart, with matching legend swatches.
+- backtest-inline-backfill: Let a user fix an insufficient-data backtest in place: an inline action on the symbol page Backtests card backfills from the start of the missing range through the end of the backtest window (missing bars only), shows progress, then offers a re-run.
+- alert-detail-page: A dedicated, linkable page per alert showing everything the alert carries, reachable from the Notifications list, the header drawer and push notifications — plus readable backfill-failure alert text.
+- alpaca-adaptive-rate-limit: Make outbound Alpaca REST calls adapt to the vendor's own rate-limit signals (`X-RateLimit-*` response headers and HTTP 429) instead of relying only on a static requests-per-second guess.
+- fix-edgar-historical-fundamentals: EDGAR historical fundamentals rows are keyed by the filing's `fy`/`fp` pair, which filers repeat across years, so two fiscal periods a year apart can share one row: it carries the earlier filing's date and the later period's values (look-ahead for point-in-time reads), and one period is missing.
+- fix-replace-tif-before-intent: `ReplaceOrder` claims its dedup intent and marks the order PENDING before it validates the requested time-in-force, so a TIF the broker does not allow strands a PENDING intent for a request that never reached the broker.
+- fix-row-menu-stays-open: A row action that asks for confirmation (cancel an order, resume an account, and every other `confirm` action on the shared row menu) leaves the row's three-dots menu open and modal after the dialog is confirmed or cancelled, so the user's next click only closes the menu.
+- ensure-signals-watchlist-on-read: The per-user system-managed "Signals" watchlist (feature 127) exists only after an agent `ingest_signal(direction="watchlist")` side effect, so users who never ingested one (Homelab staging) have none.
+- fix-listpositions-nextpagetoken-skips: `PortfolioRepo.ListPositions` returns the look-ahead row's symbol as `next_page_token` (boundary row skipped) and keysets on `symbol` alone although the table is unique on (user_id, symbol, trading_mode, account_id), so multi-account symbols lose rows across page boundaries.
+- fix-listwatchlists-page-token: `ListWatchlists` returns the look-ahead row's id as `next_page_token`, and the exclusive keyset filter then skips that row, so every page boundary silently drops one watchlist.
+
+### Proto Changes
+- analysis/v1/analysis.proto
+- marketdata/v1/marketdata.proto
+- notify/v1/notify.proto
+
+### Summary
+79 commits, 6 feature merges since last promotion.
+
+---
+
+## 2026-11-15
+
+### Features
+- notify-commsgun-channel: Adds the homelab `commsgun` email hub (tailnet-only, Resend-backed) as a second email provider for `xstockstrat-notify`'s external fanout, beside SendGrid.
+- fix-commsgun-email-channel: Five feature-338 commsgun email defects in xstockstrat-notify: no `https:` check on `commsgun.enqueue_url`, unsanitised subjects (commsgun 422 `invalid_subject`), no standing key incident in pinned `commsgun` mode, 408 treated as permanent, three CLAUDE.md lines that say all email needs SendGrid, and (found in review) uncapped email text against commsgun's 256 KiB request limit.
+
+### Summary
+8 commits, 3 feature merges since last promotion.
+
+---
+
+## 2026-11-13
+
+### Features
+- seed-curated-templates: Seed the template catalog (feature 224) with 9 formula, 14 strategy and 4 signal-source templates taken from the operator's staging instances, make system templates read-only through `ManageTemplate` (with a config-ui "System" badge), seed the `fundamentals_macd_blend` strategy for `admin@localhost` and the system `fundamentals` source, and prove template-vs-staging parity from an operator-run export.
+
+### Proto Changes
+- common/v1/common.proto
+
+### Summary
+3 commits, 2 feature merges since last promotion.
+
+---
+
 ## 2026-11-12
 
 ### Features

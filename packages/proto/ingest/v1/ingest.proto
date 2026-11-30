@@ -47,6 +47,7 @@ message BackfillJob {
   int32 chunks_total = 13;      // planned chunk count (FR-5)
   int32 chunks_completed = 14;  // chunks in COMPLETED state (FR-5)
   BackfillDataKind data_kind = 15;  // what the job backfills; UNSPECIFIED == BARS (feature 198)
+  repeated xstockstrat.common.v1.BackfillSymbolResult symbol_results = 16;
 }
 
 enum BackfillStatus {
@@ -126,7 +127,7 @@ message ExternalSignal {
   string source     = 1;  // "unusual_whales" | "marketwatch" | "dividendology" | "pure_power_picks" | "simply_wall_st"
   string symbol     = 2;  // ticker (e.g. "AAPL")
   string direction  = 3;  // "buy" | "sell" | "hold" | "watchlist"
-  double conviction = 4;  // 0.0 – 1.0 confidence (0.0 if not provided by source)
+  double conviction = 4;  // 0.0 – 1.0 confidence; a 0.0 with conviction_provided unset means "not given"
   google.protobuf.Timestamp valid_from  = 5;
   google.protobuf.Timestamp valid_until = 6;  // omit for open-ended
   string headline   = 7;
@@ -134,6 +135,9 @@ message ExternalSignal {
   repeated string tags = 9;
   google.protobuf.Timestamp ingested_at = 10;  // platform ingestion time (server-set, immune to source timestamp manipulation) — feature 022
   string user_id = 11;  // owner of the signal (feature 224); server-stamped, ignored on write
+  // True when the sender set conviction, including an explicit 0.0. Readers treat
+  // `conviction_provided || conviction != 0.0` as "given".
+  bool conviction_provided = 12;
 }
 
 message IngestSignalRequest  { ExternalSignal signal = 1; }
@@ -142,6 +146,7 @@ message IngestSignalResponse {
   // True when this submission matched an existing signal within the dedup window
   // (ingest.signals.dedup_window_hours) on (source, symbol, direction, conviction,
   // valid_until); signal_id is then the EXISTING signal's id, not a newly-inserted one.
+  // An explicit 0.0 conviction and an omitted conviction are different dedup values.
   bool deduplicated = 2;
 }
 
@@ -190,6 +195,9 @@ message SignalSource {
   // Owner of the source (feature 224). "system" = platform-owned, read-only to every user.
   string user_id = 13;
   xstockstrat.common.v1.TemplateOrigin origin = 14;  // set when instantiated from a template
+  // Prose an LLM agent follows to extract signals from a mediated_* source.
+  // Empty on every other source type.
+  string extraction_instructions = 15;
 }
 
 // Health of a registered signal source (feature 083). Closed set → enum (C-04).

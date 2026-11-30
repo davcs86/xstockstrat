@@ -11,7 +11,7 @@
 - Created feature.md (status: draft), product-spec.md, acceptance.feature, context.md from user story.
 - Number 337 reserved on origin via `scripts/sdd-allocate-feature-number.py`. Branch `feature/metrics-host-provider-label` from `origin/main-dev` (cee3bae).
 - Operator constraints (pre-decided): no `service.namespace` or standard-attribute reuse; logs filter unchanged; metrics-only; alerts/dashboards out of scope; must not depend on or touch feature 336 (PR #1527).
-- Prior art: feature 332 `debate.md` locked R-1 (Grafana-side promotion as sole mechanism: "unversioned stack setting, untestable from the repo") and R-2 (per-datapoint attribute via views: "touches every instrument in 12 runtimes; Go views can only drop attributes and `serverMetricViews` must stay unchanged (`@AC-56 @feature-294`)"). This feature reopens both at the operator's request; design must address those reasons, not ignore them.
+- Prior art: feature 332 `debate.md` (pruned; summarized in 332's context.md; `git show cd28026a:docs/roadmap/features/332-homelab-otel-host-provider/debate.md`) locked R-1 (Grafana-side promotion as sole mechanism: "unversioned stack setting, untestable from the repo") and R-2 (per-datapoint attribute via views: "touches every instrument in 12 runtimes; Go views can only drop attributes and `serverMetricViews` must stay unchanged (`@AC-56 @feature-294`)"). This feature reopens both at the operator's request; design must address those reasons, not ignore them.
 - C-16: AC-10/AC-11 of 332 in `docs/sdd/business-rules/platform.feature` document the join; expected EXTEND (simple form added), recon to classify.
 
 ## Session 2026-11-12 — sdd-review product-spec
@@ -193,7 +193,7 @@
 - Deviations: none beyond the Step 1 a/b split already in the Deviation Log.
 
 ### Open Items
-- [ ] Keep or remove `services/xstockstrat-indicators/app/maintenance/otlp_label_probe.py` after the feature lands (harmless, documents the check; removal would be a later cleanup change).
+- [x] Probe `services/xstockstrat-indicators/app/maintenance/otlp_label_probe.py` and its test removed after the feature landed (operator decision, 2026-11-12); Step 14 verifies against the live stack instead.
 
 ### Session: Steps 2+3 (Go wrapper, sequential mode)
 - RED (stub pass-through): `TestHostLabel*` x4 failed with "did not wrap the inner exporter"; wire tests failed on datapoint `host.provider` (`""` vs `homelab`) and, in trading, the `rpc.server.duration` key set (@AC-18).

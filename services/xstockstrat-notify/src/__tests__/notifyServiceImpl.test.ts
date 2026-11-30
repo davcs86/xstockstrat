@@ -16,14 +16,21 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import * as http2 from 'node:http2';
+import * as grpc from '@grpc/grpc-js';
 
 import { NotifyServiceImpl, rowToAlert } from '../grpc/notifyServiceImpl.js';
+import { createNotifyServiceDefinition } from '../grpc/serviceDefinition.js';
 import { FanoutDispatcher } from '../fanout/fanout.js';
+import { SendgridSender } from '../fanout/sendgridSender.js';
+import { fakeCommsgun } from './fixtures/fakeCommsgun.js';
+import { fakeConfig } from './fixtures/fakeConfig.js';
 import { Alert } from '@xstockstrat/proto/notify/v1/notify';
 import { trace } from '@opentelemetry/api';
 import { node as sdkNode } from '@opentelemetry/sdk-node';
 import { counterValue, install, values } from './fixtures/collectingReader.js';
 import { stubFetch } from './fixtures/stubFetch.js';
+import { withLogs } from './fixtures/withLogs.js';
 
 // ---------------------------------------------------------------------------
 // Harness — the import must succeed, never silently skip (074 guard)
@@ -114,7 +121,7 @@ function fanoutCfg(over: { minSev?: number; minConf?: number; dedup?: number; fr
 function makeAlert(overrides: any = {}) {
   return {
     alertId: 'a1',
-    severity: 2,
+    severity: 'ALERT_SEVERITY_WARNING',
     category: 'trading',
     targetUserId: '',
     acknowledged: false,
@@ -342,7 +349,7 @@ async function emitAndFlush(impl: any, request: any): Promise<void> {
 function realSlackFanout(cfg: any): FanoutDispatcher {
   const prev = process.env.SLACK_WEBHOOK_URL;
   process.env.SLACK_WEBHOOK_URL = 'https://hooks.slack.test/x';
-  const f = new FanoutDispatcher(cfg);
+  const f = new FanoutDispatcher(cfg, new SendgridSender(cfg), fakeCommsgun());
   if (prev === undefined) delete process.env.SLACK_WEBHOOK_URL; else process.env.SLACK_WEBHOOK_URL = prev;
   return f;
 }
@@ -393,7 +400,8 @@ describe('emitAlert fanout wiring', () => {
     const f = stubFetch();
     // Mutable config to prove the gate is read live (no restart): flip min_severity between emits.
     const cfg = { minSev: 2 };
-    const dispatcher = new FanoutDispatcher(fanoutCfg(cfg)); // no SLACK/SENDGRID env → disabled
+    const liveCfg = fanoutCfg(cfg);
+    const dispatcher = new FanoutDispatcher(liveCfg, new SendgridSender(liveCfg), fakeCommsgun()); // no SLACK/SENDGRID env → disabled
     const impl = new NotifyServiceImpl(makePool() as any, {} as any, dispatcher, noopWebPush());
     const sub = registerSubscriber(impl);
     await emitAndFlush(impl, REQ({ severity: 'ALERT_SEVERITY_INFO', context: {} }));
@@ -433,6 +441,76 @@ describe('emitAlert fanout wiring', () => {
     await emitAndFlush(impl, REQ({ context: { symbol: 'AAPL', conviction: 0.82 } }));
     await emitAndFlush(impl, REQ({ title: 'other', body: 'z', context: { symbol: 'MSFT', conviction: 0.55 } }));
     assert.equal(f.calls.length, 1, 'only the >= threshold conviction fanned out');
+    f.restore();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// commsgun email provider through EmitAlert (feature 338)
+// ---------------------------------------------------------------------------
+
+/** A real dispatcher in auto mode with commsgun ready and SendGrid enabled. */
+function commsgunReadyFanout(commsgun: ReturnType<typeof fakeCommsgun>): FanoutDispatcher {
+  const cfg = fakeConfig({
+    int: { 'fanout.min_severity': 2 },
+    str: {
+      'fanout.email_provider': 'auto',
+      'fanout.sendgrid_from_email': 'alerts@example.com',
+      'fanout.sendgrid_to_email': 'ops@example.com',
+      'commsgun.enqueue_url': 'https://comms.ts.example.net/v1/messages',
+      'commsgun.app_id': 'xstockstrat-staging',
+      'commsgun.to_email': 'ops@example.com',
+    },
+  });
+  const prev = process.env.SENDGRID_API_KEY;
+  process.env.SENDGRID_API_KEY = 'SG.key';
+  const dispatcher = new FanoutDispatcher(cfg, new SendgridSender(cfg), commsgun);
+  if (prev === undefined) delete process.env.SENDGRID_API_KEY; else process.env.SENDGRID_API_KEY = prev;
+  return dispatcher;
+}
+
+describe('emitAlert with the commsgun email provider (feature 338)', () => {
+  it('@AC-5: an enqueue that never settles neither delays the callback nor the subscriber', async () => {
+    const f = stubFetch();
+    const commsgun = fakeCommsgun({ enqueue: 'hang' });
+    const impl = new NotifyServiceImpl(makePool() as any, {} as any, commsgunReadyFanout(commsgun), noopWebPush());
+    const sub = registerSubscriber(impl);
+    let ok = false;
+    await new Promise<void>((resolve, reject) =>
+      impl.emitAlert({ request: REQ() }, (err: any) => {
+        if (err) return reject(err);
+        ok = true;
+        resolve();
+      }),
+    );
+    assert.equal(ok, true);
+    assert.equal(sub.received.length, 1, 'the subscriber has the alert before the enqueue settles');
+    assert.equal(commsgun.enqueued.length, 0, 'the enqueue is deferred past the callback');
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(commsgun.enqueued.length, 1, 'the enqueue was started and is still pending');
+    assert.equal(f.calls.length, 0);
+    f.restore();
+  });
+
+  it('@AC-13: an in-process commsgun-category alert is persisted and streamed, and never emailed', async () => {
+    const f = stubFetch();
+    const commsgun = fakeCommsgun();
+    const pool = makePool();
+    const impl = new NotifyServiceImpl(pool as any, {} as any, commsgunReadyFanout(commsgun), noopWebPush());
+    const sub = registerSubscriber(impl);
+    await impl.emitInternalAlert({
+      severity: 'ALERT_SEVERITY_WARNING',
+      category: 'commsgun',
+      title: 'Email undelivered via commsgun: alert a-1',
+      body: 'The email for alert a-1 was given up after 1 attempt (last error: 5xx).',
+      sourceService: 'xstockstrat-notify',
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(sub.received.length, 1);
+    assert.equal(sub.received[0].category, 'commsgun');
+    assert.equal(commsgun.enqueued.length, 0, 'no outbox row for the escalation alert');
+    assert.equal(f.calls.length, 0, 'no SendGrid email for the escalation alert');
     f.restore();
   });
 });
@@ -621,8 +699,8 @@ describe('matchesSubscriber', () => {
 
   it('filters by severity when severities array is set', () => {
     const impl = makeImpl();
-    const alert = makeAlert({ severity: 3 });
-    const sub = { userId: '', categories: [], severities: [1, 2], includeAcknowledged: false, call: {} };
+    const alert = makeAlert({ severity: 'ALERT_SEVERITY_ERROR' });
+    const sub = { userId: '', categories: [], severities: ['ALERT_SEVERITY_INFO', 'ALERT_SEVERITY_WARNING'], includeAcknowledged: false, call: {} };
     assert.strictEqual((impl as any).matchesSubscriber(alert, sub), false);
   });
 
@@ -646,6 +724,28 @@ describe('matchesSubscriber', () => {
 // ---------------------------------------------------------------------------
 
 describe('streamAlerts', () => {
+  it('@AC-1: a subscriber filtered to WARNING and CRITICAL receives a CRITICAL alert and not an INFO alert', async () => {
+    const impl = makeImpl();
+    const received: any[] = [];
+    impl.streamAlerts({
+      request: {
+        userId: '',
+        categories: [],
+        severities: ['ALERT_SEVERITY_WARNING', 'ALERT_SEVERITY_CRITICAL'],
+        includeAcknowledged: false,
+      },
+      on() {},
+      write(alert: any) { received.push(alert); },
+    });
+
+    await emitAndFlush(impl, REQ({ severity: 'ALERT_SEVERITY_CRITICAL' }));
+    assert.strictEqual(received.length, 1);
+    assert.strictEqual(received[0].severity, 'ALERT_SEVERITY_CRITICAL');
+
+    await emitAndFlush(impl, REQ({ severity: 'ALERT_SEVERITY_INFO' }));
+    assert.strictEqual(received.length, 1);
+  });
+
   it('registers subscriber and deregisters on cancelled', () => {
     const impl = makeImpl();
 
@@ -697,6 +797,241 @@ describe('StreamAlerts eviction telemetry (feature 294)', () => {
     assert.equal(received['sub-3'].length, 1);
     assert.equal((impl as any).subscribers.size, 2);
   });
+});
+
+// ---------------------------------------------------------------------------
+// StreamAlerts backpressure eviction (feature 316)
+// ---------------------------------------------------------------------------
+
+function emitOnce(impl: any, request: any): Promise<any> {
+  return new Promise((resolve, reject) =>
+    impl.emitAlert({ request }, (err: any, res: any) => (err ? reject(err) : resolve(res))),
+  );
+}
+
+// A StreamAlerts call whose client never drains: write() returns false; emit() dispatches synchronously.
+function stalledCall(impl: any, opts: { grow?: boolean; writableLength?: number; emitThrows?: boolean } = {}) {
+  const listeners: Record<string, Array<(arg?: any) => void>> = {};
+  const emitted: Array<[string, any]> = [];
+  const sizeAtEmit: number[] = [];
+  const call = {
+    request: { userId: 'u-slow', categories: [], severities: [], includeAcknowledged: false },
+    writableLength: opts.writableLength ?? 0,
+    writes: 0,
+    on(event: string, handler: (arg?: any) => void) {
+      (listeners[event] = listeners[event] ?? []).push(handler);
+    },
+    write() {
+      call.writes++;
+      if (opts.grow !== false) call.writableLength++;
+      return false;
+    },
+    emit(event: string, arg: any) {
+      emitted.push([event, arg]);
+      sizeAtEmit.push(impl.subscribers.size);
+      if (opts.emitThrows) throw new Error('teardown failed');
+      for (const handler of listeners[event] ?? []) handler(arg);
+    },
+  };
+  impl.streamAlerts(call);
+  return { call, listeners, emitted, sizeAtEmit };
+}
+
+const isLevel = (level: string) => (r: Record<string | symbol, unknown>) => r[Symbol.for('level')] === level;
+
+describe('StreamAlerts backpressure eviction (feature 316)', () => {
+  it('@AC-2: a subscriber with 1024 queued alerts is evicted on the next matching alert', async () => {
+    const reader = install();
+    const impl = makeImpl();
+    const { call, listeners, emitted, sizeAtEmit } = stalledCall(impl);
+    const evictions = (reason: string) => counterValue(reader, 'notify.stream.evictions', 'reason', reason);
+
+    await withLogs(async () => {
+      for (let i = 0; i < 1024; i++) await emitOnce(impl, REQ());
+    });
+    assert.equal(call.writes, 1024);
+    assert.equal((impl as any).subscribers.size, 1);
+    assert.equal(emitted.length, 0);
+
+    const logs = await withLogs(async () => {
+      await emitOnce(impl, REQ());
+    });
+    assert.equal(call.writes, 1024, 'the evicting alert is not written');
+    assert.equal((impl as any).subscribers.size, 0);
+    assert.equal(await evictions('backpressure'), 1);
+    assert.equal(await evictions('stream_error'), 0);
+    assert.deepEqual(emitted, [['error', { code: 8, details: 'slow consumer evicted' }]]);
+    assert.ok(Number.isInteger(emitted[0][1].code));
+    assert.equal(typeof emitted[0][1].details, 'string');
+    assert.deepEqual(sizeAtEmit, [0], 'the map delete precedes the emit');
+    const warns = logs.filter(isLevel('warn'));
+    assert.equal(warns.length, 1);
+    assert.equal(warns[0].message, 'StreamAlerts subscriber evicted');
+    assert.equal(warns[0].reason, 'backpressure');
+    const emittedRecords = logs.filter((r) => r.message === 'Alert emitted');
+    assert.equal(emittedRecords.length, 1);
+    assert.equal(emittedRecords[0].delivered, 0);
+
+    await withLogs(async () => {
+      await emitOnce(impl, REQ());
+    });
+    assert.equal(call.writes, 1024);
+
+    const cancelLogs = await withLogs(async () => {
+      for (const handler of listeners['cancelled'] ?? []) handler();
+    });
+    assert.equal((impl as any).subscribers.size, 0);
+    assert.equal(await evictions('backpressure'), 1);
+    assert.equal(await evictions('stream_error'), 0);
+    assert.equal(cancelLogs.filter((r) => r.message === 'StreamAlerts subscriber disconnected').length, 0);
+  });
+
+  it('a subscriber whose write returns false but whose queue stays empty is never evicted', async () => {
+    const reader = install();
+    const impl = makeImpl();
+    const { call } = stalledCall(impl, { grow: false });
+    await withLogs(async () => {
+      for (let i = 0; i < 1026; i++) await emitOnce(impl, REQ());
+    });
+    assert.equal(call.writes, 1026);
+    assert.equal((impl as any).subscribers.size, 1);
+    assert.equal(await counterValue(reader, 'notify.stream.evictions', 'reason', 'backpressure'), 0);
+  });
+
+  it('@AC-5: a throwing teardown never fails EmitAlert', async () => {
+    const reader = install();
+    const impl = makeImpl();
+    stalledCall(impl, { writableLength: 1024, emitThrows: true });
+    let res: any;
+    const logs = await withLogs(async () => {
+      res = await emitOnce(impl, REQ());
+    });
+    assert.ok(res.alertId, 'EmitAlert answered with an alertId');
+    assert.equal((impl as any).subscribers.size, 0);
+    assert.equal(await counterValue(reader, 'notify.stream.evictions', 'reason', 'backpressure'), 1);
+    const teardownWarns = logs.filter(isLevel('warn')).filter((r) => r.message === 'StreamAlerts eviction teardown failed');
+    assert.equal(teardownWarns.length, 1);
+  });
+
+  it('a repeated stream error on one subscriber counts stream_error once', async () => {
+    const reader = install();
+    const impl = makeImpl();
+    const { listeners } = stalledCall(impl);
+    for (let i = 0; i < 2; i++) for (const handler of listeners['error'] ?? []) handler(new Error('boom'));
+    assert.equal(await counterValue(reader, 'notify.stream.evictions', 'reason', 'stream_error'), 1);
+    assert.equal((impl as any).subscribers.size, 0);
+  });
+});
+
+async function until(cond: () => boolean, ms: number, what: string): Promise<void> {
+  const deadline = Date.now() + ms;
+  while (!cond()) {
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
+
+describe('StreamAlerts backpressure over real grpc-js (feature 316)', () => {
+  it(
+    '@AC-2: a paused http2 client is evicted at 1024 queued alerts and gets grpc-status 8 after it resumes',
+    { timeout: 20000 },
+    async () => {
+      const reader = install();
+      const impl = makeImpl();
+      const def = createNotifyServiceDefinition();
+      const server = new grpc.Server();
+      server.addService(def, impl as unknown as grpc.UntypedServiceImplementation);
+      let session: http2.ClientHttp2Session | undefined;
+      try {
+        const port = await new Promise<number>((resolve, reject) =>
+          server.bindAsync('127.0.0.1:0', grpc.ServerCredentials.createInsecure(), (err, p) =>
+            err ? reject(err) : resolve(p),
+          ),
+        );
+        session = http2.connect('http://127.0.0.1:' + port);
+        const stream = session.request({
+          ':method': 'POST',
+          ':path': def.streamAlerts.path,
+          'content-type': 'application/grpc',
+          te: 'trailers',
+        });
+        let trailers: http2.IncomingHttpHeaders | undefined;
+        stream.on('trailers', (t) => {
+          trailers = t;
+        });
+        const body: Buffer = def.streamAlerts.requestSerialize({
+          userId: '',
+          categories: [],
+          severities: [],
+          includeAcknowledged: false,
+        });
+        const frame = Buffer.alloc(5 + body.length);
+        frame.writeUInt8(0, 0);
+        frame.writeUInt32BE(body.length, 1);
+        body.copy(frame, 5);
+        // No 'data' listener yet: the client is paused and the h2 window fills.
+        stream.end(frame);
+
+        await until(() => (impl as any).subscribers.size === 1, 5000, 'the subscriber');
+        const [sub] = (impl as any).subscribers.values();
+        const call = sub.call;
+        let writes = 0;
+        let maxQueued = 0;
+        const realWrite = call.write.bind(call);
+        call.write = (msg: any) => {
+          writes++;
+          const ok = realWrite(msg);
+          maxQueued = Math.max(maxQueued, call.writableLength);
+          return ok;
+        };
+
+        await withLogs(async () => {
+          for (let i = 0; i < 3000 && (impl as any).subscribers.size > 0; i++) {
+            await emitOnce(impl, REQ({ body: 'x'.repeat(1024) }));
+            await new Promise((r) => setImmediate(r));
+          }
+        });
+        assert.equal((impl as any).subscribers.size, 0, 'the stalled subscriber was evicted');
+        const writesAtEviction = writes;
+
+        // (f) the queue stays capped while the client is paused
+        assert.ok(maxQueued <= 1024, `highest writableLength ${maxQueued} <= 1024`);
+        assert.ok(call.writableLength <= 1024, `writableLength ${call.writableLength} <= 1024`);
+        await withLogs(async () => {
+          for (let i = 0; i < 10; i++) await emitOnce(impl, REQ());
+        });
+        assert.equal(writes, writesAtEviction, 'no write after eviction');
+        await new Promise((r) => setTimeout(r, 100));
+        assert.equal(trailers, undefined, 'the status is queued behind the window');
+
+        // (g) after resume: every queued alert, then grpc-status 8
+        let frames = 0;
+        let pending = Buffer.alloc(0);
+        stream.on('data', (chunk: Buffer) => {
+          pending = Buffer.concat([pending, chunk]);
+          while (pending.length >= 5 && pending.length >= 5 + pending.readUInt32BE(1)) {
+            pending = pending.subarray(5 + pending.readUInt32BE(1));
+            frames++;
+          }
+        });
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('no end within 5 s')), 5000);
+          stream.on('end', () => {
+            clearTimeout(timer);
+            resolve();
+          });
+        });
+        assert.equal(frames, writesAtEviction);
+        assert.equal(trailers?.['grpc-status'], '8');
+        assert.equal(trailers?.['grpc-message'], 'slow%20consumer%20evicted');
+        assert.equal(await counterValue(reader, 'notify.stream.evictions', 'reason', 'backpressure'), 1);
+        assert.equal(await counterValue(reader, 'notify.stream.evictions', 'reason', 'stream_error'), 0);
+      } finally {
+        session?.destroy();
+        server.forceShutdown();
+      }
+    },
+  );
 });
 
 describe('fanout span propagation (feature 294, design.md Open Risk)', () => {
@@ -866,6 +1201,143 @@ describe('listAlerts — read state (feature 203)', () => {
     );
     // The main query's params include the limit; assert 50 is present (not 0).
     assert.ok(pool.calls[0].params.includes(50), 'limit must default to 50 when req.limit is 0');
+  });
+});
+
+describe('listAlerts — owner scope (feature 312)', () => {
+  it('AC-3 rejects with code 3 when the x-user-id header is missing (no query)', async () => {
+    const pool = seqPool([[], [{ count: '0' }]]);
+    const impl = new NotifyServiceImpl(pool.obj as any, {} as any, noopFanout(), noopWebPush());
+    const err = await new Promise<any>((resolve) => impl.listAlerts(metaCall(null, {}), (e: any) => resolve(e)));
+    assert.equal(err?.code, 3);
+    assert.equal(pool.calls.length, 0);
+  });
+
+  it('AC-3 ignores the body userId: both queries bind the header owner (fake pool, proven at parameter level)', async () => {
+    const pool = seqPool([[], [{ count: '0' }]]);
+    const impl = new NotifyServiceImpl(pool.obj as any, {} as any, noopFanout(), noopWebPush());
+    await new Promise<any>((resolve, reject) =>
+      impl.listAlerts(metaCall('user-a', { userId: 'user-b' }), (e: any, r: any) => (e ? reject(e) : resolve(r))),
+    );
+    assert.equal(pool.calls.length, 2);
+    for (const call of pool.calls) {
+      assert.equal(call.params[0], 'user-a');
+      assert.ok(!call.params.includes('user-b'), 'the body userId must not reach any query');
+    }
+  });
+
+  it('AC-3 has no unscoped branch: both predicates scope to the owner and keep untargeted alerts (fake pool, proven at predicate level)', async () => {
+    const pool = seqPool([[], [{ count: '0' }]]);
+    const impl = new NotifyServiceImpl(pool.obj as any, {} as any, noopFanout(), noopWebPush());
+    await new Promise<any>((resolve, reject) =>
+      impl.listAlerts(metaCall('user-a', {}), (e: any, r: any) => (e ? reject(e) : resolve(r))),
+    );
+    assert.equal(pool.calls.length, 2);
+    for (const call of pool.calls) {
+      const sql = call.sql.replace(/\s+/g, ' ');
+      assert.doesNotMatch(sql, /\$1::text IS NULL/);
+      assert.match(sql, /a\.target_user_id = \$1 OR a\.target_user_id IS NULL/);
+    }
+  });
+});
+
+describe('getAlert (feature 344)', () => {
+  const ALERT_ID = 'a1f3c0de-0000-4000-8000-000000000001';
+
+  function alertRow(over: any = {}): any {
+    return {
+      alert_id: ALERT_ID,
+      severity: 3,
+      category: 'backfill',
+      title: 'Backfill failed',
+      body: 'Backfill job 67276d1f failed',
+      source_service: 'xstockstrat-ingest',
+      target_user_id: 'u1',
+      created_at: new Date('2026-11-15T10:00:00Z'),
+      acknowledged: false,
+      correlation_id: 'c-77',
+      tags: [],
+      context: { job_id: '67276d1f' },
+      read_at: null,
+      ...over,
+    };
+  }
+
+  function callGetAlert(pool: any, call: any): Promise<{ err: any; res: any }> {
+    const impl = new NotifyServiceImpl(pool.obj as any, {} as any, noopFanout(), noopWebPush());
+    return new Promise((resolve) => impl.getAlert(call, (err: any, res: any) => resolve({ err, res })));
+  }
+
+  it('@AC-9 returns a targeted alert with source, correlation id, context and read state', async () => {
+    const pool = capturingPool([alertRow()]);
+    const { err, res } = await callGetAlert(pool, metaCall('u1', { alertId: ALERT_ID }));
+    assert.equal(err, null);
+    assert.equal(res.alertId, ALERT_ID);
+    assert.equal(res.sourceService, 'xstockstrat-ingest');
+    assert.equal(res.correlationId, 'c-77');
+    assert.equal(res.context.job_id, '67276d1f');
+    assert.equal(res.read, false);
+  });
+
+  it('@AC-3 returns a broadcast alert with an empty targetUserId', async () => {
+    const pool = capturingPool([alertRow({ target_user_id: null })]);
+    const { err, res } = await callGetAlert(pool, metaCall('u1', { alertId: ALERT_ID }));
+    assert.equal(err, null);
+    assert.equal(res.targetUserId, '');
+  });
+
+  it("@AC-2 another user's alert is code 5, through the caller-scoped predicate", async () => {
+    const pool = capturingPool([]);
+    const { err } = await callGetAlert(pool, metaCall('u1', { alertId: ALERT_ID }));
+    assert.equal(err?.code, 5);
+    assert.equal(pool.calls.length, 1);
+    const sql = pool.calls[0].sql.replace(/\s+/g, ' ');
+    assert.match(sql, /a\.target_user_id = \$1 OR a\.target_user_id IS NULL/);
+    assert.match(sql, /a\.alert_id = \$2/);
+    assert.doesNotMatch(sql, /\$1::text IS NULL/);
+    assert.deepEqual(pool.calls[0].params, ['u1', ALERT_ID]);
+  });
+
+  it('a malformed id is the same code 5 and message as a missing alert, with no query', async () => {
+    const missing = await callGetAlert(capturingPool([]), metaCall('u1', { alertId: ALERT_ID }));
+    const pool = capturingPool([alertRow()]);
+    const { err } = await callGetAlert(pool, metaCall('u1', { alertId: 'a1f3' }));
+    assert.equal(err?.code, 5);
+    assert.equal(err.message, missing.err?.message);
+    assert.equal(pool.calls.length, 0);
+  });
+
+  it('a missing x-user-id header is code 3 with no query; the body userId is ignored', async () => {
+    const pool = capturingPool([alertRow()]);
+    const { err } = await callGetAlert(pool, metaCall(null, { alertId: ALERT_ID, userId: 'u1' }));
+    assert.equal(err?.code, 3);
+    assert.equal(pool.calls.length, 0);
+  });
+
+  it("@AC-1 returns the caller's read state from the per-user join", async () => {
+    const pool = capturingPool([alertRow({ read_at: new Date('2026-11-15T11:00:00Z') })]);
+    const { err, res } = await callGetAlert(pool, metaCall('u1', { alertId: ALERT_ID }));
+    assert.equal(err, null);
+    assert.equal(res.read, true);
+    assert.ok(res.readAt instanceof Date);
+    assert.match(
+      pool.calls[0].sql.replace(/\s+/g, ' '),
+      /LEFT JOIN notify\.alert_reads ar ON ar\.alert_id = a\.alert_id AND ar\.user_id = \$1/,
+    );
+  });
+
+  it('@AC-1 context survives an Alert encode/decode round-trip', async () => {
+    for (const context of [{ job_id: '67276d1f', failed_symbols: ['AAPL', 'TSLA'], attempts: 3, extra: {} }, {}]) {
+      const { err, res } = await callGetAlert(capturingPool([alertRow({ context })]), metaCall('u1', { alertId: ALERT_ID }));
+      assert.equal(err, null);
+      const decoded = Alert.decode(Alert.encode(res).finish());
+      assert.deepEqual(decoded.context, context);
+    }
+  });
+
+  it('ListAlerts is unchanged: rowToAlert does not map context', () => {
+    const a = rowToAlert(alertRow({ context: { a: 1 } }));
+    assert.equal('context' in a, false);
   });
 });
 

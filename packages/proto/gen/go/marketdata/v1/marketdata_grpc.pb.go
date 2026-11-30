@@ -26,6 +26,7 @@ const (
 	MarketDataService_GetLatestPrice_FullMethodName            = "/xstockstrat.marketdata.v1.MarketDataService/GetLatestPrice"
 	MarketDataService_BackfillBars_FullMethodName              = "/xstockstrat.marketdata.v1.MarketDataService/BackfillBars"
 	MarketDataService_GetDataCoverage_FullMethodName           = "/xstockstrat.marketdata.v1.MarketDataService/GetDataCoverage"
+	MarketDataService_GetLastClosedSession_FullMethodName      = "/xstockstrat.marketdata.v1.MarketDataService/GetLastClosedSession"
 	MarketDataService_DeleteBackfilledData_FullMethodName      = "/xstockstrat.marketdata.v1.MarketDataService/DeleteBackfilledData"
 	MarketDataService_ListAssets_FullMethodName                = "/xstockstrat.marketdata.v1.MarketDataService/ListAssets"
 	MarketDataService_GetFundamentals_FullMethodName           = "/xstockstrat.marketdata.v1.MarketDataService/GetFundamentals"
@@ -40,6 +41,8 @@ const (
 	MarketDataService_GetSectorHistory_FullMethodName          = "/xstockstrat.marketdata.v1.MarketDataService/GetSectorHistory"
 	MarketDataService_GetEtfFlags_FullMethodName               = "/xstockstrat.marketdata.v1.MarketDataService/GetEtfFlags"
 	MarketDataService_GetSymbolServability_FullMethodName      = "/xstockstrat.marketdata.v1.MarketDataService/GetSymbolServability"
+	MarketDataService_SyncWatchlistDelistings_FullMethodName   = "/xstockstrat.marketdata.v1.MarketDataService/SyncWatchlistDelistings"
+	MarketDataService_AckDelistingAlerts_FullMethodName        = "/xstockstrat.marketdata.v1.MarketDataService/AckDelistingAlerts"
 )
 
 // MarketDataServiceClient is the client API for MarketDataService service.
@@ -63,6 +66,8 @@ type MarketDataServiceClient interface {
 	BackfillBars(ctx context.Context, in *BackfillBarsRequest, opts ...grpc.CallOption) (*BackfillBarsResponse, error)
 	// Report stored OHLCV coverage (earliest/latest/count + gaps) for a symbol+timeframe
 	GetDataCoverage(ctx context.Context, in *GetDataCoverageRequest, opts ...grpc.CallOption) (*GetDataCoverageResponse, error)
+	// The last closed NYSE regular session at as_of (feature 368); early closes are not modelled.
+	GetLastClosedSession(ctx context.Context, in *GetLastClosedSessionRequest, opts ...grpc.CallOption) (*GetLastClosedSessionResponse, error)
 	// Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5)
 	DeleteBackfilledData(ctx context.Context, in *DeleteBackfilledDataRequest, opts ...grpc.CallOption) (*DeleteBackfilledDataResponse, error)
 	// Get available symbols
@@ -95,6 +100,10 @@ type MarketDataServiceClient interface {
 	// feature 282 — reads the in-memory asset set only, never calls Alpaca on the request path.
 	// >1000 symbols is InvalidArgument; an unloaded set answers asset_set_loaded=false, all servable.
 	GetSymbolServability(ctx context.Context, in *GetSymbolServabilityRequest, opts ...grpc.CallOption) (*GetSymbolServabilityResponse, error)
+	// internal: xstockstrat-portfolio only
+	SyncWatchlistDelistings(ctx context.Context, in *SyncWatchlistDelistingsRequest, opts ...grpc.CallOption) (*SyncWatchlistDelistingsResponse, error)
+	// internal: xstockstrat-portfolio only
+	AckDelistingAlerts(ctx context.Context, in *AckDelistingAlertsRequest, opts ...grpc.CallOption) (*AckDelistingAlertsResponse, error)
 }
 
 type marketDataServiceClient struct {
@@ -187,6 +196,16 @@ func (c *marketDataServiceClient) GetDataCoverage(ctx context.Context, in *GetDa
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetDataCoverageResponse)
 	err := c.cc.Invoke(ctx, MarketDataService_GetDataCoverage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *marketDataServiceClient) GetLastClosedSession(ctx context.Context, in *GetLastClosedSessionRequest, opts ...grpc.CallOption) (*GetLastClosedSessionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetLastClosedSessionResponse)
+	err := c.cc.Invoke(ctx, MarketDataService_GetLastClosedSession_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -333,6 +352,26 @@ func (c *marketDataServiceClient) GetSymbolServability(ctx context.Context, in *
 	return out, nil
 }
 
+func (c *marketDataServiceClient) SyncWatchlistDelistings(ctx context.Context, in *SyncWatchlistDelistingsRequest, opts ...grpc.CallOption) (*SyncWatchlistDelistingsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SyncWatchlistDelistingsResponse)
+	err := c.cc.Invoke(ctx, MarketDataService_SyncWatchlistDelistings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *marketDataServiceClient) AckDelistingAlerts(ctx context.Context, in *AckDelistingAlertsRequest, opts ...grpc.CallOption) (*AckDelistingAlertsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AckDelistingAlertsResponse)
+	err := c.cc.Invoke(ctx, MarketDataService_AckDelistingAlerts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MarketDataServiceServer is the server API for MarketDataService service.
 // All implementations should embed UnimplementedMarketDataServiceServer
 // for forward compatibility.
@@ -354,6 +393,8 @@ type MarketDataServiceServer interface {
 	BackfillBars(context.Context, *BackfillBarsRequest) (*BackfillBarsResponse, error)
 	// Report stored OHLCV coverage (earliest/latest/count + gaps) for a symbol+timeframe
 	GetDataCoverage(context.Context, *GetDataCoverageRequest) (*GetDataCoverageResponse, error)
+	// The last closed NYSE regular session at as_of (feature 368); early closes are not modelled.
+	GetLastClosedSession(context.Context, *GetLastClosedSessionRequest) (*GetLastClosedSessionResponse, error)
 	// Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5)
 	DeleteBackfilledData(context.Context, *DeleteBackfilledDataRequest) (*DeleteBackfilledDataResponse, error)
 	// Get available symbols
@@ -386,6 +427,10 @@ type MarketDataServiceServer interface {
 	// feature 282 — reads the in-memory asset set only, never calls Alpaca on the request path.
 	// >1000 symbols is InvalidArgument; an unloaded set answers asset_set_loaded=false, all servable.
 	GetSymbolServability(context.Context, *GetSymbolServabilityRequest) (*GetSymbolServabilityResponse, error)
+	// internal: xstockstrat-portfolio only
+	SyncWatchlistDelistings(context.Context, *SyncWatchlistDelistingsRequest) (*SyncWatchlistDelistingsResponse, error)
+	// internal: xstockstrat-portfolio only
+	AckDelistingAlerts(context.Context, *AckDelistingAlertsRequest) (*AckDelistingAlertsResponse, error)
 }
 
 // UnimplementedMarketDataServiceServer should be embedded to have
@@ -415,6 +460,9 @@ func (UnimplementedMarketDataServiceServer) BackfillBars(context.Context, *Backf
 }
 func (UnimplementedMarketDataServiceServer) GetDataCoverage(context.Context, *GetDataCoverageRequest) (*GetDataCoverageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetDataCoverage not implemented")
+}
+func (UnimplementedMarketDataServiceServer) GetLastClosedSession(context.Context, *GetLastClosedSessionRequest) (*GetLastClosedSessionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetLastClosedSession not implemented")
 }
 func (UnimplementedMarketDataServiceServer) DeleteBackfilledData(context.Context, *DeleteBackfilledDataRequest) (*DeleteBackfilledDataResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteBackfilledData not implemented")
@@ -457,6 +505,12 @@ func (UnimplementedMarketDataServiceServer) GetEtfFlags(context.Context, *GetEtf
 }
 func (UnimplementedMarketDataServiceServer) GetSymbolServability(context.Context, *GetSymbolServabilityRequest) (*GetSymbolServabilityResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetSymbolServability not implemented")
+}
+func (UnimplementedMarketDataServiceServer) SyncWatchlistDelistings(context.Context, *SyncWatchlistDelistingsRequest) (*SyncWatchlistDelistingsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SyncWatchlistDelistings not implemented")
+}
+func (UnimplementedMarketDataServiceServer) AckDelistingAlerts(context.Context, *AckDelistingAlertsRequest) (*AckDelistingAlertsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AckDelistingAlerts not implemented")
 }
 func (UnimplementedMarketDataServiceServer) testEmbeddedByValue() {}
 
@@ -586,6 +640,24 @@ func _MarketDataService_GetDataCoverage_Handler(srv interface{}, ctx context.Con
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(MarketDataServiceServer).GetDataCoverage(ctx, req.(*GetDataCoverageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MarketDataService_GetLastClosedSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetLastClosedSessionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MarketDataServiceServer).GetLastClosedSession(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MarketDataService_GetLastClosedSession_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MarketDataServiceServer).GetLastClosedSession(ctx, req.(*GetLastClosedSessionRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -842,6 +914,42 @@ func _MarketDataService_GetSymbolServability_Handler(srv interface{}, ctx contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _MarketDataService_SyncWatchlistDelistings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SyncWatchlistDelistingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MarketDataServiceServer).SyncWatchlistDelistings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MarketDataService_SyncWatchlistDelistings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MarketDataServiceServer).SyncWatchlistDelistings(ctx, req.(*SyncWatchlistDelistingsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MarketDataService_AckDelistingAlerts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AckDelistingAlertsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MarketDataServiceServer).AckDelistingAlerts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MarketDataService_AckDelistingAlerts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MarketDataServiceServer).AckDelistingAlerts(ctx, req.(*AckDelistingAlertsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // MarketDataService_ServiceDesc is the grpc.ServiceDesc for MarketDataService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -868,6 +976,10 @@ var MarketDataService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetDataCoverage",
 			Handler:    _MarketDataService_GetDataCoverage_Handler,
+		},
+		{
+			MethodName: "GetLastClosedSession",
+			Handler:    _MarketDataService_GetLastClosedSession_Handler,
 		},
 		{
 			MethodName: "DeleteBackfilledData",
@@ -924,6 +1036,14 @@ var MarketDataService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetSymbolServability",
 			Handler:    _MarketDataService_GetSymbolServability_Handler,
+		},
+		{
+			MethodName: "SyncWatchlistDelistings",
+			Handler:    _MarketDataService_SyncWatchlistDelistings_Handler,
+		},
+		{
+			MethodName: "AckDelistingAlerts",
+			Handler:    _MarketDataService_AckDelistingAlerts_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

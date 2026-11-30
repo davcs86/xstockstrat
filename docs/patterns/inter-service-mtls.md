@@ -57,16 +57,37 @@ A server may also authorize a caller by the **verified peer certificate's DNS SA
 
 - config `GetSecret` ← `xstockstrat-ingest`, for the `ingest` caller's `mcp_credential.*` keys
   (`peerSan` in `services/xstockstrat-config/src/grpc/authz.ts`, `SECRET_CALLER_ALLOWLIST`). The
-  `x-internal-caller` header is still required as well.
+  `x-internal-caller` header is still required as well. Unreferenced `mcp_credential.*` rows are
+  reclaimed by the operator orphan sweep (runbook `docs/runbooks/config-rollout.md`), which changes
+  no grant.
+- config `GetSecret` ← `xstockstrat-notify`, for the `notify` caller's exact key `commsgun.app_key`
+  (feature 338, the same `SECRET_CALLER_ALLOWLIST`). The `x-internal-caller` header is still required as well.
+- config `GetSecret` ← `xstockstrat-ui`, for the `ui` caller's exact key `oidc.client_secret` (feature 345,
+  the same `SECRET_CALLER_ALLOWLIST`). The `x-internal-caller: ui` header is still required as well.
+- identity `ResolveExternalIdentity` ← `xstockstrat-ui`, `xstockstrat-agent`; `IssueSessionForUser`,
+  `LinkExternalIdentity`, `GetExternalIdentityLinks` ← `xstockstrat-ui` only (feature 345,
+  `EXTERNAL_IDENTITY_PEER_SANS` in `services/xstockstrat-identity/src/grpc/externalIdentity.ts`). The SAN is the
+  **only** check (header-blind); `LinkExternalIdentity` takes the user id from its request, which the UI fills from
+  the verified session.
 - identity `ListAdminUserIds` ← `xstockstrat-notify` (feature 242,
   `services/xstockstrat-identity/src/grpc/adminDirectory.ts`). The SAN is the **only** check: the RPC
   ignores every header, so a forwarded `x-access-scope` or `x-user-id` confers nothing.
 - notify `FanoutWebhook` ← `xstockstrat-ingest` (feature 334, `FANOUT_WEBHOOK_PEER_SANS` in
   `services/xstockstrat-notify/src/grpc/notifyServiceImpl.ts`). The SAN is the **only** check: no header
   is read, and the matched SAN is recorded as the delivery's source service.
+- marketdata `SyncWatchlistDelistings` / `AckDelistingAlerts` ← `xstockstrat-portfolio` (feature 352,
+  `internalCallerAllowlist` in `services/xstockstrat-marketdata/internal/service/authz.go`). The
+  `x-internal-caller` header is still required as well.
+- marketdata `BackfillBars` ledger suppression (`BackfillBars.ledger_quiet`) ← `xstockstrat-analysis`
+  (feature 368, the same `internalCallerAllowlist`). The `x-internal-caller: analysis-data-stage` header
+  is still required as well; the grant only suppresses the three backfill ledger events, and
+  `BackfillBars` itself stays ungated.
 - ingest and indicators honour `x-user-id: system` grants only from `xstockstrat-analysis` (feature 224,
   `_SYSTEM_GRANT_SAN` / `_ANALYSIS_SAN` in each `app/handlers/servicer.py`), together with an
   allow-listed `x-internal-caller`.
+- agent `ListTools` ← `xstockstrat-ui` (feature 360, `UI_PEER_SAN` in
+  `services/xstockstrat-agent/app/catalog_service.py`). The SAN is the **only** check: the RPC reads
+  no header.
 
 ## connect-node client-cert spike (resolved, Step 1)
 

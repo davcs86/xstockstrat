@@ -5,6 +5,7 @@ import {
   SCHD_FUNDAMENTALS_UNAVAILABLE_OPPORTUNITY,
   MYSZ_FORMULA_UNREADABLE_OPPORTUNITY,
   MYSZ_FORMULA_UNREADABLE_HELD_OPPORTUNITY,
+  MYSZ_EVALUATION_FAILED_OPPORTUNITY,
 } from '../fixtures/opportunities';
 
 /**
@@ -182,6 +183,18 @@ test.describe('Opportunities queue', () => {
     await selectSource(page, 'marketwatch');
     await expect(card(page, 'MSFT')).toBeVisible();
     await expect(card(page, 'AAPL')).toBeHidden();
+  });
+
+  test.describe('Row menu confirm flow (feature 350)', () => {
+    test('@AC-7 ticking a source keeps the filter menu open', async ({ page }) => {
+      await page.getByRole('button', { name: 'source filter' }).click();
+      const source = page.getByRole('menuitemcheckbox', { name: 'marketwatch', exact: true });
+      await source.click();
+
+      await expect(page.getByRole('menu')).toBeVisible();
+      await expect(source).toBeChecked();
+      await page.keyboard.press('Escape');
+    });
   });
 
   test('feature 132: a muted row renders muted, has no Snooze/Dismiss, and links to the deny editor', async ({
@@ -768,6 +781,40 @@ test.describe('Opportunities — formula not readable (feature 289)', () => {
     await expect(card(page).getByRole('img', { name: 'formula not readable' })).toHaveCount(2);
     await expect(page.getByTestId('opportunity-formula-unreadable-MYSZ')).toBeVisible();
     await expect(page.getByTestId('opportunity-unavailable-MYSZ')).toHaveCount(0);
+  });
+});
+
+test.describe('Opportunities — evaluation failed (feature 308)', () => {
+  test('a non-held evaluation_failed row shows its cue and no act controls', async ({ page }) => {
+    await addAuthCookie(page);
+    await routeWithUnreadableRow(page, MYSZ_EVALUATION_FAILED_OPPORTUNITY);
+    await page.goto('/insights/opportunities');
+
+    const cue = page.getByTestId('opportunity-evaluation-failed-MYSZ');
+    await expect(cue).toBeVisible({ timeout: 15000 });
+    await expect(cue).toContainText('evaluation failed');
+    await expect(page.getByTestId('snooze-MYSZ')).toHaveCount(0);
+    await expect(page.getByTestId('opportunity-unavailable-MYSZ')).toHaveCount(0);
+    await expect(page.getByTestId('opportunity-formula-unreadable-MYSZ')).toHaveCount(0);
+  });
+});
+
+test.describe('Opportunities — evaluation failed, mobile (feature 308)', () => {
+  test.use({ viewport: { width: 375, height: 800 } });
+
+  test('the mobile row shows the evaluation-failed cue, not unreadable or unavailable', async ({
+    page,
+  }) => {
+    await addAuthCookie(page);
+    await routeWithUnreadableRow(page, MYSZ_EVALUATION_FAILED_OPPORTUNITY);
+    await page.goto('/insights/opportunities');
+
+    const cue = page.getByTestId('opportunity-evaluation-failed-mobile-MYSZ');
+    await expect(cue).toBeVisible({ timeout: 15000 });
+    await expect(cue).toContainText('evaluation failed');
+    await expect(cue).toHaveAttribute('aria-label', 'Evaluation failed for MYSZ');
+    await expect(page.getByTestId('opportunity-formula-unreadable-mobile-MYSZ')).toHaveCount(0);
+    await expect(page.getByTestId('opportunity-unavailable-mobile-MYSZ')).toHaveCount(0);
   });
 });
 
