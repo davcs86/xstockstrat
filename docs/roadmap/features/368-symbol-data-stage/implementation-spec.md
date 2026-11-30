@@ -1564,7 +1564,7 @@ grep -n "metadata=\|owner_metadata\|SYSTEM_READ_META\|x-trace-id" app/jobs/data_
 
 ### Step 20 — test: pass-1 retention
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_universe.py` — modify
@@ -1614,7 +1614,7 @@ grep -n "from tests.conftest" tests/test_data_stage_universe.py   # C-13: double
 
 ### Step 21 — service: pass-1 retention in the universe job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify

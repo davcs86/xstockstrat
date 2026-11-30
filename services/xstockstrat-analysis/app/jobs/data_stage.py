@@ -4,8 +4,9 @@ import asyncio
 import logging
 import math
 import re
+import time
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 from gen.ingest.v1 import ingest_pb2
 from google.protobuf import json_format
@@ -38,6 +39,20 @@ SHARD_SIZE = 500
 SNAPSHOT_BLOCK_ROWS = 5000
 READ_BUDGET_S = 300
 READ_PAGE_TIMEOUT_S = 10
+RETENTION_BATCH = 5000
+RETENTION_SELF_STOP_S = 120
+SESSION_KEEP_MIN_DAYS = 30
+HOLE_KEEP_DAYS = 730
+FILINGS_KEEP_DAYS = 365
+
+_SESSION_TABLES = (
+    "symbol_coverage",
+    "symbol_bar",
+    "data_stage_finality",
+    "data_stage_universe",
+    "data_stage_users",
+    "data_stage_runs",
+)
 
 _EPOCH_RE = re.compile(r"(\d{4}-\d{2}-\d{2})#(\d+)")
 
@@ -147,14 +162,28 @@ async def _read_universe(portfolio, ingest, owners, *, last: bool):
     return snapshot, failed, system
 
 
-def make_universe_handler(settings, *, portfolio, ingest):
+def _retention_plan(settings, session):
+    """(table, date column, cutoff) per pruned table; rows strictly below the cutoff go."""
+    keep = timedelta(days=max(SESSION_KEEP_MIN_DAYS, settings.retention_days()))
+    plan = [(t, "session_date", session - keep) for t in _SESSION_TABLES]
+    plan.append(("symbol_bar_hole", "last_session", session - timedelta(days=HOLE_KEEP_DAYS)))
+    plan.append(
+        ("symbol_filings_check", "next_check_on", session - timedelta(days=FILINGS_KEEP_DAYS))
+    )
+    return plan
+
+
+def make_universe_handler(settings, *, portfolio, ingest, monotonic=time.monotonic):
     async def handler(job):
+        started = monotonic()
         if job.wait_round > 0:
             return Succeeded()
         session, p = parse_stage_epoch(job.epoch)
         if not settings.data_stage_enabled():
             log.info("data stage disabled; session %s pass %d skipped", session, p)
             return Succeeded()
+        if p == 1:
+            await _retention(job, session, started)
         async with job.db(5) as conn:
             marked = await conn.fetchval(
                 "SELECT EXISTS (SELECT 1 FROM analysis.data_stage_users WHERE session_date = $1)",
@@ -173,6 +202,22 @@ def make_universe_handler(settings, *, portfolio, ingest):
         return WaitOn(
             tuple(Child(SHARD_KIND, str(k), job.epoch) for k in range(math.ceil(n / SHARD_SIZE)))
         )
+
+    async def _retention(job, session, started):
+        for table, column, cutoff in _retention_plan(settings, session):
+            full = True
+            while full:
+                async with job.db(30) as conn:
+                    deleted = await conn.fetchval(
+                        f"WITH gone AS (DELETE FROM analysis.{table} WHERE ctid IN ("
+                        f"SELECT ctid FROM analysis.{table} WHERE {column} < $1 LIMIT $2) "
+                        "RETURNING 1) SELECT count(*) FROM gone",
+                        cutoff,
+                        RETENTION_BATCH,
+                    )
+                full = deleted == RETENTION_BATCH
+                if monotonic() - started >= RETENTION_SELF_STOP_S:
+                    return
 
     async def _snapshot(job, session):
         async with job.db(5) as conn:

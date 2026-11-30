@@ -593,6 +593,18 @@
 - Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
 - Deviations: none
 
+### Step 20 — test: pass-1 retention [done] (unit 20+21)
+- `tests/test_data_stage_universe.py`: `@AC-36` (retention 7: the 2026-10-20 rows of the six session tables go, the 2026-10-29 rows stay), pass 2 prunes nothing, retention 60 keeps 2026-10-20 (`max(30, retention_days)`), hole (S − 730) and filings (S − 365) horizons, kill switch prunes nothing, self-stop (`RETENTION_SELF_STOP_S` 0, `RETENTION_BATCH` 2: one batch of the first table, then the snapshot and park still run), batches (`RETENTION_BATCH` 2, five rows → all deleted). The Step-18 scale case's expected block budgets gain the eight pass-1 retention blocks (`[30×8, 5, 5, 30×20, 30, 5]`).
+- TDD red: `4 failed, 25 passed` — AC-36 `AssertionError: symbol_coverage assert 1 == 0`, holes/filings `['OLD', 'NEW'] == ['NEW']`, `AttributeError: … has no attribute 'RETENTION_BATCH'`/`'RETENTION_SELF_STOP_S'` → green: `48 passed` (`test_data_stage_universe.py` + `test_job_handler_contract.py`).
+- Files modified: `services/xstockstrat-analysis/tests/test_data_stage_universe.py`
+- Deviations: none
+
+### Step 21 — service: pass-1 retention in the universe job [done] (unit 20+21)
+- `RETENTION_BATCH`, `RETENTION_SELF_STOP_S`, `SESSION_KEEP_MIN_DAYS`, `HOLE_KEEP_DAYS`, `FILINGS_KEEP_DAYS` under the § 12 comment; `make_universe_handler(…, monotonic=time.monotonic)`; between the kill switch and the marker check, on pass 1 only: per table, `DELETE … WHERE ctid IN (SELECT ctid … WHERE <col> < cutoff LIMIT RETENTION_BATCH)` in one `job.db(30)` per batch, until a short batch; the whole prune stops after the first batch that ends `RETENTION_SELF_STOP_S` after the handler began, then the marker check runs.
+- Unit gate: full suite `2223 passed`, coverage 92.41%; ruff check + format clean; contract test passes.
+- Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
+- Deviations: none
+
 ## Open Items
 
 - **OI-1 (Step 9, operator decision needed).** Durable `fix-config-keys-drift.feature` `@AC-7 @feature-295` ("Then the next GetFundamentals call is served by the FMP client") has no snapshot-source Given; under the new `edgar` default its test needed a `vendor` pin (Step 7). Per Step 9 instruction 5 it was reported, not edited. Options: add the same `And … is "vendor"` Given (a C-16 CHANGE needing sign-off), or leave it. Earliest place to address: before the 368 integration PR.

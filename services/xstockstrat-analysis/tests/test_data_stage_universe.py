@@ -384,8 +384,8 @@ async def test_the_snapshot_write_at_scale_ends_with_the_marker(data_stage_pg):
     handler = make_universe_handler(_settings(), portfolio=portfolio, ingest=ingest)
     out = await handler(job)
     assert await pool.fetchval("SELECT count(*) FROM analysis.data_stage_universe") == 100_000
-    # blocks: marker check, owners, 20 snapshot chunks, the marker, the park read
-    assert job.blocks == [5, 5, *[30] * 20, 30, 5]
+    # blocks: 8 retention, marker check, owners, 20 snapshot chunks, the marker, the park read
+    assert job.blocks == [*[30] * 8, 5, 5, *[30] * 20, 30, 5]
     assert seen[:-2] == [0] * (len(seen) - 2) and seen[-2] == 101
     assert isinstance(out, WaitOn) and len(out.children) == 2
 
@@ -414,3 +414,151 @@ async def test_every_read_carries_one_identity_and_the_attempts_trace(data_stage
     assert len(traces) == 1
     system = [md for _, r, md in ingest.calls if r.scope == ingest_pb2.SIGNAL_SCOPE_SYSTEM]
     assert dict(system[0])["x-user-id"] == "system"
+
+
+# --- pass-1 retention (Steps 20+21, design.md § 4, D-20, D-35) --------------------------------
+
+OLD = date(2026, 10, 20)  # S − 38 d
+KEPT = date(2026, 10, 29)  # S − 29 d
+_SESSION_TABLES = (
+    "symbol_coverage",
+    "symbol_bar",
+    "data_stage_finality",
+    "data_stage_universe",
+    "data_stage_users",
+    "data_stage_runs",
+)
+
+
+async def _seed_session(pool, day):
+    await pool.execute(
+        "INSERT INTO analysis.symbol_coverage (symbol, session_date, run_id, pass, bar_verdict, "
+        "fail_reason, fundamentals_state) VALUES ('AAPL', $1, 'r', 1, 'fetch_failed', 'rpc', "
+        "'fresh')",
+        day,
+    )
+    await pool.execute(
+        "INSERT INTO analysis.symbol_bar (symbol, session_date, run_id) VALUES ('AAPL', $1, 'r')",
+        day,
+    )
+    await pool.execute(
+        "INSERT INTO analysis.data_stage_finality (session_date, symbol, result) "
+        "VALUES ($1, 'AAPL', 'unavailable')",
+        day,
+    )
+    await pool.execute(
+        "INSERT INTO analysis.data_stage_universe VALUES ($1, 'old', 'AAPL', false)", day
+    )
+    await pool.execute(
+        "INSERT INTO analysis.data_stage_users VALUES ($1, 'system', true, NULL, 0)", day
+    )
+    await pool.execute(
+        "INSERT INTO analysis.data_stage_runs (session_date, closed_at, day_start, day_end, "
+        "delay_minutes, pass, pass_created_at) VALUES ($1::date, "
+        "$1::date::timestamptz + interval '21 hours', $1::date::timestamptz, "
+        "$1::date::timestamptz + interval '1 day', 30, 1, now())",
+        day,
+    )
+
+
+async def _count(pool, table, day):
+    return await pool.fetchval(
+        f"SELECT count(*) FROM analysis.{table} WHERE session_date = $1", day
+    )
+
+
+async def test_ac36_pass1_prunes_session_rows_below_the_horizon(data_stage_pg):
+    pool = data_stage_pg
+    await _seed_session(pool, OLD)
+    await _seed_session(pool, KEPT)
+    portfolio, ingest = _doubles()
+    await _run(pool, portfolio, ingest, settings=_settings(**{"pipeline.retention_days": 7}))
+    for table in _SESSION_TABLES:
+        assert await _count(pool, table, OLD) == 0, table
+        assert await _count(pool, table, KEPT) == 1, table
+
+
+async def test_a_pass2_job_prunes_nothing(data_stage_pg):
+    pool = data_stage_pg
+    await _seed_session(pool, OLD)
+    portfolio, ingest = _doubles()
+    await _run(pool, portfolio, ingest, epoch=EPOCH2)
+    for table in _SESSION_TABLES:
+        assert await _count(pool, table, OLD) == 1, table
+
+
+async def test_the_session_horizon_is_max_30_and_retention_days(data_stage_pg):
+    pool = data_stage_pg
+    await _seed_session(pool, OLD)
+    portfolio, ingest = _doubles()
+    await _run(pool, portfolio, ingest, settings=_settings(**{"pipeline.retention_days": 60}))
+    for table in _SESSION_TABLES:
+        assert await _count(pool, table, OLD) == 1, table
+
+
+async def test_holes_and_filings_have_their_own_horizons(data_stage_pg):
+    pool = data_stage_pg
+    await pool.execute(
+        "INSERT INTO analysis.symbol_bar_hole VALUES "
+        "('OLD', '2024-01-02', '2024-11-26', '2024-12-01'), "
+        "('NEW', '2024-01-02', '2024-11-28', '2024-12-01')"
+    )
+    await pool.execute(
+        "INSERT INTO analysis.symbol_filings_check (symbol, next_check_on) VALUES "
+        "('OLD', '2025-11-26'), ('NEW', '2025-11-28')"
+    )
+    portfolio, ingest = _doubles()
+    await _run(pool, portfolio, ingest)
+    holes = await pool.fetch("SELECT symbol FROM analysis.symbol_bar_hole")
+    filings = await pool.fetch("SELECT symbol FROM analysis.symbol_filings_check")
+    assert [r["symbol"] for r in holes] == ["NEW"]
+    assert [r["symbol"] for r in filings] == ["NEW"]
+
+
+async def test_the_kill_switch_prunes_nothing(data_stage_pg):
+    pool = data_stage_pg
+    await _seed_session(pool, OLD)
+    portfolio, ingest = _doubles()
+    await _run(
+        pool, portfolio, ingest, settings=_settings(**{"pipeline.data_stage_enabled": False})
+    )
+    for table in _SESSION_TABLES:
+        assert await _count(pool, table, OLD) == 1, table
+
+
+async def _old_universe_rows(pool, n):
+    await pool.execute(
+        "INSERT INTO analysis.data_stage_universe "
+        "SELECT $1, 'old', 'S' || g, false FROM generate_series(1, $2::int) g",
+        OLD,
+        n,
+    )
+
+
+async def test_retention_self_stops_after_one_batch_then_snapshots(data_stage_pg, monkeypatch):
+    pool = data_stage_pg
+    monkeypatch.setattr(data_stage, "RETENTION_SELF_STOP_S", 0)
+    monkeypatch.setattr(data_stage, "RETENTION_BATCH", 2)
+    await pool.execute(
+        "INSERT INTO analysis.symbol_coverage (symbol, session_date, run_id, pass, bar_verdict, "
+        "fail_reason, fundamentals_state) SELECT 'S' || g, $1, 'r', 1, 'fetch_failed', 'rpc', "
+        "'fresh' FROM generate_series(1, 5) g",
+        OLD,
+    )
+    await _old_universe_rows(pool, 5)
+    await _strategy(pool, "u1", "s1")
+    portfolio, ingest = _doubles(watch={"u1": ["MSFT"]})
+    out, _ = await _run(pool, portfolio, ingest)
+    assert await _count(pool, "symbol_coverage", OLD) == 3  # one batch of 2
+    assert await _count(pool, "data_stage_universe", OLD) == 5  # stopped before this table
+    assert await _universe(pool) == {("u1", "MSFT", False)}
+    assert isinstance(out, WaitOn)
+
+
+async def test_retention_deletes_every_batch(data_stage_pg, monkeypatch):
+    pool = data_stage_pg
+    monkeypatch.setattr(data_stage, "RETENTION_BATCH", 2)
+    await _old_universe_rows(pool, 5)
+    portfolio, ingest = _doubles()
+    await _run(pool, portfolio, ingest)
+    assert await _count(pool, "data_stage_universe", OLD) == 0
