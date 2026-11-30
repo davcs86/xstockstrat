@@ -1,6 +1,6 @@
 # Implementation Spec: fix-sector-override-reset
 
-**Status**: `in-progress`
+**Status**: `complete`
 **Created**: 2026-11-30
 **Feature**: `docs/roadmap/features/374-fix-sector-override-reset/feature.md`
 **Total Steps**: 3
@@ -265,7 +265,7 @@ error.
 
 ### Step 3 — docs: record the resolved-copy contract and upgrade effects
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `services/xstockstrat-analysis/docs/`
 **Files**:
 - `services/xstockstrat-analysis/docs/sector-overrides.md` — modify

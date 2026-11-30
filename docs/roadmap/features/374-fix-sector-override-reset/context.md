@@ -80,3 +80,20 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - GREEN: `tests/test_sector_params.py` 30 passed; full suite `2426 passed`, coverage 92.87% (≥ 40); `ruff check .` and `ruff format --check .` clean.
 - Files modified: `services/xstockstrat-analysis/app/services/sector_params.py`, `services/xstockstrat-analysis/tests/test_sector_params.py`
 - Deviations: none
+
+### Step 3 — docs: record the resolved-copy contract and upgrade effects [done]
+- `services/xstockstrat-analysis/docs/sector-overrides.md`: one sentence on the resolved copy (O-10) and the feature-374 upgrade note (leftover cooldown blocks, orphaned exit alerts). Verification greps match (`:18`, `:23`); `scripts/check-context-map.py` OK. TDD: N/A (docs).
+- Files modified: `services/xstockstrat-analysis/docs/sector-overrides.md`
+- Deviations: none
+
+### Feature end
+- `node scripts/check-config-wiring.mjs --final` → exit 0 (prints the two pre-existing `readers-disagree` REPORTED lines: `fundsignal_loop.py` `marketdata/fundamentals.provider`, `trading.go` `platform/trading_state` — not this feature).
+- C-16: `@AC-1`…`@AC-7` promoted with `@feature-374` to `services/xstockstrat-analysis/acceptance/fix-sector-override-reset.feature` (dedup: no existing scenario carries `@feature-374`; `@feature-217 @AC-14` PRESERVED unreworded).
+- Defect reports: this feature's own report stays `triaged` → `feature:374-fix-sector-override-reset` (Track C needs no further stamp; `/sdd-archiver` derives resolution at launch). No other report is resolved by it; the `GetIndicatorSeries` report stays `open`.
+- Open threads: [x] release note → integration PR body + `docs/sector-overrides.md`; [ ] 369 merges `main-dev` forward after 374 lands (merge-order D-9).
+
+## Session 2026-11-30T10:45Z — sdd-execute
+**Steps this session**: 1, 2, 3
+**Progress**: 3 done / 3 total
+**Stopped at**: all complete
+**Next**: integration PR → main-dev
