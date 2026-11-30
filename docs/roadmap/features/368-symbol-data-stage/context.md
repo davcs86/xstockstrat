@@ -522,3 +522,15 @@
 - Union gate: `go test ./...` -race exit 0, coverage `total: 87.5%`, golangci-lint `0 issues`, one `recordingLedger` declaration.
 - Files modified: `services/xstockstrat-marketdata/internal/service/authz.go`, `services/xstockstrat-marketdata/internal/service/marketdata_service.go`, `services/xstockstrat-marketdata/internal/handler/marketdata_handler.go`
 - Deviations: none
+
+### Step 7 — test: pin the vendor-default tests and cover the new default [done] (unit 7+8)
+- New tests: AC-13 (no row → `edgar`), AC-14 (TSM non-filer → `finnhub`), AC-21 (stored `vendor` → `finnhub`), direct `snapshotSource()` table. Then pinned `enabledCfg` (both branches), reduced `vendorAxisCfg`, and pinned four tests (list in the Deviation Log record), found by running each test of the package in isolation.
+- TDD (AC-13) red: `GetFundamentals: failed_precondition: finnhub fundamentals source disabled` (the vendor default took the request); `snapshotSource() = "vendor", want "edgar"` for unset/unrecognized → green: `go test ./internal/service/` ok.
+- Files modified: `services/xstockstrat-marketdata/internal/service/marketdata_service_test.go`
+- Deviations: none (pinned-test list recorded in the Deviation Log as instructed)
+
+### Step 8 — service: EDGAR becomes the code default of the snapshot source [done] (unit 7+8)
+- `snapshotSource()` default and unknown-value fallback → `snapshotSourceEdgar` (`falling back to edgar`); both comments rewritten (≤2 lines).
+- Unit gate: `go test ./...` -race exit 0, coverage `total: 87.5%`, golangci-lint `0 issues`, `GetString("fundamentals.snapshot_source", snapshotSourceEdgar)` at `:2054`.
+- Files modified: `services/xstockstrat-marketdata/internal/service/marketdata_service.go`
+- Deviations: none

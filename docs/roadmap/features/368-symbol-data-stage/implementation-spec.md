@@ -718,7 +718,7 @@ GOWORK=off golangci-lint run --modules-download-mode=mod
 
 ### Step 7 — test: pin the vendor-default tests and cover the new default
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/marketdata_service_test.go` — modify
@@ -780,7 +780,7 @@ grep -n 'GetString("fundamentals.snapshot_source"' internal/service/marketdata_s
 
 ### Step 8 — service: EDGAR becomes the code default of the snapshot source
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/marketdata_service.go` — modify
@@ -3011,3 +3011,8 @@ grep -c "backfill child" docs/roadmap/program-job-graph-analysis-pipeline.md   #
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### Record: Step 7 — tests pinned to `vendor` outside `enabledCfg` (instruction 3)
+**Spec said**: "Record in the Deviation Log the list of test functions pinned outside `enabledCfg`, so the Step 9 scenario edits can be checked against it."
+**Actual**: pinned (all in `internal/service/marketdata_service_test.go`): `TestFundamentals_ProviderFollowsLiveConfig_AC7` (snapshot `StringVal` `vendor`), `TestGetFundamentals_DisabledFailedPrecondition`, `TestGetFundamentals_LiveToggle_NoRestart`, `TestGetFundamentals_Finnhub_DisabledFailedPrecondition` (each a literal `&fakeCfg{…}` gaining the `strings` pin). `enabledCfg` pins both branches; `vendorAxisCfg` reduces to `enabledCfg(finnhub.SourceName)`. No failure outside the file; no `edgar`-pinning test changed.
+**Reason**: required record, not a divergence from the plan.

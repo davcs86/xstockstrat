@@ -2041,26 +2041,25 @@ func (s *MarketDataService) fundamentalsEnabled(provider string) error {
 	return nil
 }
 
-// snapshot_source axis values (feature 211). "vendor" is the safe default and the current production
-// behavior; only an exact "edgar" switches to the EDGAR-canonical builder.
+// snapshot_source axis values (feature 211). "edgar" is the default (feature 368); only an exact
+// "vendor" selects the FMP/Finnhub path, and the vendor stays the fallback for a non-filer.
 const (
 	snapshotSourceEdgar  = "edgar"
 	snapshotSourceVendor = "vendor"
 )
 
-// snapshotSource resolves the live-read marketdata.fundamentals.snapshot_source axis. It recognizes
-// only "edgar"/"vendor"; any other value logs a WARN (loud, per F-07) and fails safe to "vendor"
-// rather than failing the RPC — a live config typo must never take fundamentals serving down.
+// snapshotSource resolves the live-read marketdata.fundamentals.snapshot_source axis; any value but
+// "edgar"/"vendor" logs a WARN (F-07) and fails safe to "edgar" rather than failing the RPC.
 func (s *MarketDataService) snapshotSource() string {
-	v := s.fundCfg.GetString("fundamentals.snapshot_source", snapshotSourceVendor)
+	v := s.fundCfg.GetString("fundamentals.snapshot_source", snapshotSourceEdgar)
 	switch v {
 	case snapshotSourceEdgar:
 		return snapshotSourceEdgar
 	case snapshotSourceVendor:
 		return snapshotSourceVendor
 	default:
-		slog.Warn("unrecognized marketdata.fundamentals.snapshot_source — falling back to vendor", "value", v)
-		return snapshotSourceVendor
+		slog.Warn("unrecognized marketdata.fundamentals.snapshot_source — falling back to edgar", "value", v)
+		return snapshotSourceEdgar
 	}
 }
 
