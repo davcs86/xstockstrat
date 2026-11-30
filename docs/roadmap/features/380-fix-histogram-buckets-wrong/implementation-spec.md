@@ -42,7 +42,7 @@ evidence line below was grepped on `feature/fix-histogram-buckets-wrong@f9819b31
 
 ### Step 1 — test: indicators sandbox histogram bounds and the recurrence guard
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-indicators`
 **Files**:
 - `services/xstockstrat-indicators/tests/test_telemetry_duration_buckets.py` — create
@@ -79,7 +79,7 @@ cd services/xstockstrat-indicators && uv run --extra dev pytest -q tests/test_te
 
 ### Step 2 — service: indicators `DURATION_BUCKETS_S` on the sandbox histograms
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-indicators`
 **Files**:
 - `services/xstockstrat-indicators/app/telemetry.py` — modify
