@@ -2130,7 +2130,7 @@ grep -in "EmitAlert\|AppendEvent\|notify_pb2\|ledger_pb2" app/jobs/evaluation.py
 
 ### Step 29 — test: retention
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_retention.py` — create
@@ -2178,7 +2178,7 @@ ruff check . && ruff format --check .
 
 ### Step 30 — service: retention
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation.py` — modify

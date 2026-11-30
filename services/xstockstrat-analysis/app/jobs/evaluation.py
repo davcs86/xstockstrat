@@ -2,7 +2,7 @@
 
 import math
 import time
-from datetime import date
+from datetime import date, timedelta
 
 from app import telemetry
 from app.engine.job_graph import Child, Lane, PermanentJobError, Succeeded, WaitOn
@@ -28,6 +28,11 @@ CLOSE_SELF_STOP_S = 300
 DISPATCH_DB_BUDGET_S = 10
 DISPATCH_BATCH = 1000
 DISPATCH_SELF_STOP_S = 120
+RESULT_KEEP_DAYS = 7
+OUTBOX_KEEP_DAYS = 7
+MARKER_KEEP_DAYS = 30
+RETENTION_BATCH = 5000
+RETENTION_SELF_STOP_S = 120
 
 UNIVERSE_SQL = """
 SELECT x.symbol, bool_or(x.held AND x.user_id <> 'system') AS held
@@ -93,6 +98,48 @@ UPDATE analysis.strategy_eval_outbox SET state = 'suppressed', drained_at = now(
        SELECT user_id, strategy_id, symbol, bar_date, kind FROM analysis.strategy_eval_outbox
         WHERE state = 'pending' ORDER BY created_at LIMIT {DISPATCH_BATCH}
           FOR UPDATE SKIP LOCKED)
+"""
+
+# A bar's canonical row is its earliest computed_at, then its smallest fingerprint (design § 4).
+_RESULT_PRUNE_SQL = f"""
+WITH c AS (
+  SELECT DISTINCT ON (bar_date, user_id, strategy_id, symbol)
+         user_id, strategy_id, symbol, bar_date, failure, decision
+    FROM analysis.strategy_eval_results
+   WHERE bar_date < $1 AND bar_date >= $2
+   ORDER BY bar_date, user_id, strategy_id, symbol, computed_at, fingerprint),
+v AS (
+  SELECT c.user_id, c.strategy_id, c.symbol, c.bar_date FROM c
+   WHERE c.decision IS DISTINCT FROM 'entry' AND c.decision IS DISTINCT FROM 'exit'
+     AND EXISTS (SELECT 1 FROM analysis.strategy_eval_results l
+                  WHERE (l.user_id, l.strategy_id, l.symbol) = (c.user_id, c.strategy_id, c.symbol)
+                    AND l.bar_date > c.bar_date)
+     AND (c.failure IS NOT NULL OR EXISTS (
+          SELECT 1 FROM analysis.strategy_eval_results l
+           WHERE (l.user_id, l.strategy_id, l.symbol) = (c.user_id, c.strategy_id, c.symbol)
+             AND l.bar_date > c.bar_date AND l.failure IS NULL
+             AND NOT EXISTS (SELECT 1 FROM analysis.strategy_eval_results e
+                              WHERE (e.user_id, e.strategy_id, e.symbol, e.bar_date)
+                                  = (l.user_id, l.strategy_id, l.symbol, l.bar_date)
+                                AND (e.computed_at, e.fingerprint)
+                                  < (l.computed_at, l.fingerprint))))
+   ORDER BY c.bar_date LIMIT {RETENTION_BATCH})
+DELETE FROM analysis.strategy_eval_results r USING v
+ WHERE (r.user_id, r.strategy_id, r.symbol, r.bar_date)
+     = (v.user_id, v.strategy_id, v.symbol, v.bar_date)
+RETURNING r.bar_date
+"""
+
+_OUTBOX_PRUNE_SQL = f"""
+DELETE FROM analysis.strategy_eval_outbox WHERE ctid IN (
+  SELECT ctid FROM analysis.strategy_eval_outbox
+   WHERE state = 'suppressed' AND drained_at < now() - interval '{OUTBOX_KEEP_DAYS} days'
+   LIMIT {RETENTION_BATCH})
+"""
+
+_MARKER_PRUNE_SQL = f"""
+DELETE FROM analysis.evaluation_symbols WHERE ctid IN (
+  SELECT ctid FROM analysis.evaluation_symbols WHERE session_date < $1 LIMIT {RETENTION_BATCH})
 """
 
 
@@ -235,5 +282,39 @@ def make_dispatch_handler(settings, *, monotonic=time.monotonic):
                 telemetry.record_evaluation_outbox("suppressed", n)
             if n < DISPATCH_BATCH or monotonic() - started >= DISPATCH_SELF_STOP_S:
                 return Succeeded()
+
+    return handler
+
+
+def make_retention_handler(settings, *, monotonic=time.monotonic):
+    async def handler(job):
+        session = parse_session_epoch(job.epoch)
+        if not settings.evaluation_enabled():
+            return Succeeded()
+        started = monotonic()
+
+        def stopped():
+            return monotonic() - started >= RETENTION_SELF_STOP_S
+
+        cutoff, cursor = session - timedelta(days=RESULT_KEEP_DAYS), date.min
+        while True:
+            if stopped():
+                return Succeeded()
+            async with job.db(HEAVY_DB_BUDGET_S) as conn:
+                deleted = await conn.fetch(_RESULT_PRUNE_SQL, cutoff, cursor)
+            if deleted:
+                cursor = max(r["bar_date"] for r in deleted)
+            if len(deleted) < RETENTION_BATCH:
+                break
+        marker_cutoff = session - timedelta(days=MARKER_KEEP_DAYS)
+        for sql, args in ((_OUTBOX_PRUNE_SQL, ()), (_MARKER_PRUNE_SQL, (marker_cutoff,))):
+            while True:
+                if stopped():
+                    return Succeeded()
+                async with job.db(HEAVY_DB_BUDGET_S) as conn:
+                    tag = await conn.execute(sql, *args)
+                if int(tag.split()[-1]) < RETENTION_BATCH:
+                    break
+        return Succeeded()
 
     return handler
