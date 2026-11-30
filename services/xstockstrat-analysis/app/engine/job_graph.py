@@ -384,6 +384,7 @@ class JobGraphWorker:
         monotonic=time.monotonic,
         utc_today=_utc_today,
         rand=random.random,
+        ensures=(),
     ):
         registry.validate()
         self._repo = repo
@@ -393,6 +394,7 @@ class JobGraphWorker:
         self._monotonic = monotonic
         self._utc_today = utc_today
         self._rand = rand
+        self._ensures = tuple(ensures)
         self._limiter = ResizableLimiter(settings.worker_concurrency)
         self._gate = asyncio.Lock()
         self._attempts: dict[tuple, _Attempt] = {}
@@ -730,6 +732,9 @@ class JobGraphWorker:
             await self._settle()
         if enabled():
             await self._guarded("ensure", self._ensure_prune)
+        for fn in self._ensures:
+            if enabled():
+                await self._guarded("ensure", fn)
         if tick % STATS_EVERY_TICKS == 0 and enabled():
             await self._guarded("stats", self.stats_step)
         return max(MAINTENANCE_PERIOD_S - (self._monotonic() - start), 0.0)

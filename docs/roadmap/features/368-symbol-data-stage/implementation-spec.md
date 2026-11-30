@@ -2582,7 +2582,7 @@ grep -n "notify\|EmitAlert" app/jobs/data_stage.py   # no output
 
 ### Step 36 — test: the ensure
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify
@@ -2676,7 +2676,7 @@ grep -n "class FakeDataStageRuns\|async def list_by_run" tests/conftest.py   # C
 
 ### Step 37 — service: `DataStageEnsure` and the worker's `ensures` hook
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/engine/data_stage_ensure.py` — create

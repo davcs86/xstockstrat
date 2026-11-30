@@ -39,7 +39,7 @@ def _setup_gen_path() -> None:
 
 _setup_gen_path()
 
-from datetime import date  # noqa: E402
+from datetime import date, timedelta  # noqa: E402
 
 from gen.marketdata.v1 import marketdata_pb2  # noqa: E402
 
@@ -827,6 +827,17 @@ class FakeJobRepo:
         finally:
             held.release()
 
+    async def list_by_run(self, run_id, *, conn=None):
+        held = await self._laned("list_by_run", False)
+        try:
+            return [
+                self._row(j) | {"state": j["state"]}
+                for j in self.jobs.values()
+                if j["run_id"] == run_id
+            ]
+        finally:
+            held.release()
+
     async def ready_stats(self, *, conn=None):
         held = await self._laned("ready_stats", False)
         try:
@@ -881,3 +892,70 @@ def otel_reset(monkeypatch):
     ):
         if hasattr(provider, "shutdown"):
             provider.shutdown()
+
+
+class FakeDataStageRuns:
+    """Feature 368: an in-memory ``DataStageRuns``; ``clock()`` is the database's wall time.
+    ``pending_value`` answers ``pending``; rows are returned as copies, never shared."""
+
+    def __init__(self, clock):
+        self._clock = clock
+        self.rows: dict = {}
+        self.pending_value = True
+        self.calls: list[str] = []
+
+    def seed(self, session, *, closed_at, delay=30, p=1, pass_created_at=None, done_at=None):
+        self.rows[session] = {
+            "session_date": session,
+            "closed_at": closed_at,
+            "day_start": closed_at - timedelta(hours=16),
+            "day_end": closed_at + timedelta(hours=8) - timedelta(seconds=1),
+            "delay_minutes": delay,
+            "pass": p,
+            "pass_created_at": pass_created_at or self._clock(),
+            "done_at": done_at,
+        }
+
+    def _copy(self, session):
+        row = self.rows.get(session)
+        return None if row is None else dict(row)
+
+    async def insert(self, session, closed_at, day_start, day_end, delay):
+        self.calls.append("insert")
+        if session not in self.rows and self._clock() >= closed_at + timedelta(minutes=delay):
+            self.seed(session, closed_at=closed_at, delay=delay)
+            self.rows[session].update(day_start=day_start, day_end=day_end)
+        return self._copy(session)
+
+    async def read(self, session):
+        self.calls.append("read")
+        return self._copy(session)
+
+    async def pending(self, session):
+        self.calls.append("pending")
+        return self.pending_value
+
+    async def mark_done(self, session, p):
+        self.calls.append("mark_done")
+        row = self.rows.get(session)
+        if row is None or row["pass"] != p or row["done_at"] is not None:
+            return False
+        row["done_at"] = self._clock()
+        return True
+
+    async def advance(self, session, p):
+        self.calls.append("advance")
+        row = self.rows.get(session)
+        if (
+            row is None
+            or row["pass"] != p
+            or row["done_at"] is not None
+            or self._clock() < row["pass_created_at"] + timedelta(minutes=30)
+        ):
+            return False
+        row.update({"pass": p + 1, "pass_created_at": self._clock()})
+        return True
+
+    async def finality_due(self, session):
+        self.calls.append("finality_due")
+        return self._clock() >= self.rows[session]["closed_at"] + timedelta(hours=16)
