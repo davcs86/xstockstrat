@@ -17,6 +17,11 @@ log = logging.getLogger(__name__)
 
 # Matches scripts/testdata/rpc-status-vectors.json bucket bounds (shared by all runtimes).
 RPC_DURATION_BUCKETS_MS = [0, 5, 10, 25, 50, 75, 100, 250, 500, 750, 1000, 2500, 5000, 7500, 10000]
+# Every unit="s" histogram passes this: the SDK default buckets are ms-scale (feature 380).
+DURATION_BUCKETS_S = [
+    0.0005, 0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5,
+    10, 15, 30, 60, 120, 300, 600, 1200, 1800,
+]  # fmt: skip
 
 
 def _enabled() -> bool:
@@ -449,7 +454,10 @@ _LIVE_LOOP_TRIGGERS = Counter(
     "analysis.live_loop.triggers", description="Live-loop entry/exit transitions by alert outcome"
 )
 _LIVE_LOOP_CYCLE_DURATION = Histogram(
-    "analysis.live_loop.cycle.duration", unit="s", description="Live-loop cycle duration"
+    "analysis.live_loop.cycle.duration",
+    unit="s",
+    description="Live-loop cycle duration",
+    buckets=DURATION_BUCKETS_S,
 )
 _FUNDSIGNAL_SIGNALS = Counter(
     "analysis.fundsignal.signals", description="Fundamentals signal emits by outcome"
@@ -514,7 +522,7 @@ _EVALUATION_FORMULA_DURATION = Histogram(
     "analysis.evaluation.formula_call.duration",
     unit="s",
     description="Evaluation custom-formula call duration",
-    buckets=[0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30],
+    buckets=DURATION_BUCKETS_S,
 )
 _EVALUATION_SECTOR_UNCONFIGURED = Counter(
     "analysis.evaluation.sector_unconfigured",
