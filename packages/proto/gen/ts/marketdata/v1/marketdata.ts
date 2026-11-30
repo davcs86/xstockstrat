@@ -222,6 +222,11 @@ export interface BackfillBarsRequest {
   range?: TimeRange | undefined;
   overwriteExisting: boolean;
   timeframeEnum: Timeframe;
+  /**
+   * When set, the response carries the written bars; refused with INVALID_ARGUMENT unless the
+   * range is explicit and at most 7 days.
+   */
+  returnBars: boolean;
 }
 
 export interface BackfillBarsResponse {
@@ -230,6 +235,8 @@ export interface BackfillBarsResponse {
   /** estimated total bars across requested symbols/range (FR-6) */
   expectedBars: number;
   symbolResults: BackfillSymbolResult[];
+  /** Set only when the request set return_bars. */
+  bars: Bar[];
 }
 
 export interface GetDataCoverageRequest {
@@ -257,6 +264,25 @@ export interface GetDataCoverageResponse {
   latest?: Date | undefined;
   coveredRanges: CoverageRange[];
   gaps: TimeRange[];
+}
+
+export interface GetLastClosedSessionRequest {
+  asOf?: Date | undefined;
+}
+
+export interface GetLastClosedSessionResponse {
+  /** YYYY-MM-DD, America/New_York */
+  sessionDate: string;
+  /** 16:00 NY of session_date */
+  closedAt?:
+    | Date
+    | undefined;
+  /** 00:00:00 NY */
+  dayStart?:
+    | Date
+    | undefined;
+  /** 23:59:59 NY */
+  dayEnd?: Date | undefined;
 }
 
 export interface ListAssetsRequest {
@@ -1711,6 +1737,7 @@ function createBaseBackfillBarsRequest(): BackfillBarsRequest {
     range: undefined,
     overwriteExisting: false,
     timeframeEnum: Timeframe.TIMEFRAME_UNSPECIFIED,
+    returnBars: false,
   };
 }
 
@@ -1730,6 +1757,9 @@ export const BackfillBarsRequest: MessageFns<BackfillBarsRequest> = {
     }
     if (message.timeframeEnum !== Timeframe.TIMEFRAME_UNSPECIFIED) {
       writer.uint32(40).int32(timeframeToNumber(message.timeframeEnum));
+    }
+    if (message.returnBars !== false) {
+      writer.uint32(48).bool(message.returnBars);
     }
     return writer;
   },
@@ -1781,6 +1811,14 @@ export const BackfillBarsRequest: MessageFns<BackfillBarsRequest> = {
           message.timeframeEnum = timeframeFromJSON(reader.int32());
           continue;
         }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.returnBars = reader.bool();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -1805,6 +1843,11 @@ export const BackfillBarsRequest: MessageFns<BackfillBarsRequest> = {
         : isSet(object.timeframe_enum)
         ? timeframeFromJSON(object.timeframe_enum)
         : Timeframe.TIMEFRAME_UNSPECIFIED,
+      returnBars: isSet(object.returnBars)
+        ? globalThis.Boolean(object.returnBars)
+        : isSet(object.return_bars)
+        ? globalThis.Boolean(object.return_bars)
+        : false,
     };
   },
 
@@ -1825,6 +1868,9 @@ export const BackfillBarsRequest: MessageFns<BackfillBarsRequest> = {
     if (message.timeframeEnum !== Timeframe.TIMEFRAME_UNSPECIFIED) {
       obj.timeframeEnum = timeframeToJSON(message.timeframeEnum);
     }
+    if (message.returnBars !== false) {
+      obj.returnBars = message.returnBars;
+    }
     return obj;
   },
 
@@ -1840,12 +1886,13 @@ export const BackfillBarsRequest: MessageFns<BackfillBarsRequest> = {
       : undefined;
     message.overwriteExisting = object.overwriteExisting ?? false;
     message.timeframeEnum = object.timeframeEnum ?? Timeframe.TIMEFRAME_UNSPECIFIED;
+    message.returnBars = object.returnBars ?? false;
     return message;
   },
 };
 
 function createBaseBackfillBarsResponse(): BackfillBarsResponse {
-  return { barsWritten: 0, failedSymbols: [], expectedBars: 0, symbolResults: [] };
+  return { barsWritten: 0, failedSymbols: [], expectedBars: 0, symbolResults: [], bars: [] };
 }
 
 export const BackfillBarsResponse: MessageFns<BackfillBarsResponse> = {
@@ -1861,6 +1908,9 @@ export const BackfillBarsResponse: MessageFns<BackfillBarsResponse> = {
     }
     for (const v of message.symbolResults) {
       BackfillSymbolResult.encode(v!, writer.uint32(34).fork()).join();
+    }
+    for (const v of message.bars) {
+      Bar.encode(v!, writer.uint32(42).fork()).join();
     }
     return writer;
   },
@@ -1904,6 +1954,14 @@ export const BackfillBarsResponse: MessageFns<BackfillBarsResponse> = {
           message.symbolResults.push(BackfillSymbolResult.decode(reader, reader.uint32()));
           continue;
         }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.bars.push(Bar.decode(reader, reader.uint32()));
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -1935,6 +1993,9 @@ export const BackfillBarsResponse: MessageFns<BackfillBarsResponse> = {
         : globalThis.Array.isArray(object?.symbol_results)
         ? object.symbol_results.map((e: any) => BackfillSymbolResult.fromJSON(e))
         : [],
+      bars: globalThis.Array.isArray(object?.bars)
+        ? object.bars.map((e: any) => Bar.fromJSON(e))
+        : [],
     };
   },
 
@@ -1952,6 +2013,9 @@ export const BackfillBarsResponse: MessageFns<BackfillBarsResponse> = {
     if (message.symbolResults?.length) {
       obj.symbolResults = message.symbolResults.map((e) => BackfillSymbolResult.toJSON(e));
     }
+    if (message.bars?.length) {
+      obj.bars = message.bars.map((e) => Bar.toJSON(e));
+    }
     return obj;
   },
 
@@ -1964,6 +2028,7 @@ export const BackfillBarsResponse: MessageFns<BackfillBarsResponse> = {
     message.failedSymbols = object.failedSymbols?.map((e) => e) || [];
     message.expectedBars = object.expectedBars ?? 0;
     message.symbolResults = object.symbolResults?.map((e) => BackfillSymbolResult.fromPartial(e)) || [];
+    message.bars = object.bars?.map((e) => Bar.fromPartial(e)) || [];
     return message;
   },
 };
@@ -2326,6 +2391,194 @@ export const GetDataCoverageResponse: MessageFns<GetDataCoverageResponse> = {
     message.latest = object.latest ?? undefined;
     message.coveredRanges = object.coveredRanges?.map((e) => CoverageRange.fromPartial(e)) || [];
     message.gaps = object.gaps?.map((e) => TimeRange.fromPartial(e)) || [];
+    return message;
+  },
+};
+
+function createBaseGetLastClosedSessionRequest(): GetLastClosedSessionRequest {
+  return { asOf: undefined };
+}
+
+export const GetLastClosedSessionRequest: MessageFns<GetLastClosedSessionRequest> = {
+  encode(message: GetLastClosedSessionRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.asOf !== undefined) {
+      Timestamp.encode(toTimestamp(message.asOf), writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): GetLastClosedSessionRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseGetLastClosedSessionRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.asOf = fromTimestamp(Timestamp.decode(reader, reader.uint32()));
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): GetLastClosedSessionRequest {
+    return {
+      asOf: isSet(object.asOf)
+        ? fromJsonTimestamp(object.asOf)
+        : isSet(object.as_of)
+        ? fromJsonTimestamp(object.as_of)
+        : undefined,
+    };
+  },
+
+  toJSON(message: GetLastClosedSessionRequest): unknown {
+    const obj: any = {};
+    if (message.asOf !== undefined) {
+      obj.asOf = message.asOf.toISOString();
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<GetLastClosedSessionRequest>, I>>(base?: I): GetLastClosedSessionRequest {
+    return GetLastClosedSessionRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<GetLastClosedSessionRequest>, I>>(object: I): GetLastClosedSessionRequest {
+    const message = createBaseGetLastClosedSessionRequest();
+    message.asOf = object.asOf ?? undefined;
+    return message;
+  },
+};
+
+function createBaseGetLastClosedSessionResponse(): GetLastClosedSessionResponse {
+  return { sessionDate: "", closedAt: undefined, dayStart: undefined, dayEnd: undefined };
+}
+
+export const GetLastClosedSessionResponse: MessageFns<GetLastClosedSessionResponse> = {
+  encode(message: GetLastClosedSessionResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.sessionDate !== "") {
+      writer.uint32(10).string(message.sessionDate);
+    }
+    if (message.closedAt !== undefined) {
+      Timestamp.encode(toTimestamp(message.closedAt), writer.uint32(18).fork()).join();
+    }
+    if (message.dayStart !== undefined) {
+      Timestamp.encode(toTimestamp(message.dayStart), writer.uint32(26).fork()).join();
+    }
+    if (message.dayEnd !== undefined) {
+      Timestamp.encode(toTimestamp(message.dayEnd), writer.uint32(34).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): GetLastClosedSessionResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseGetLastClosedSessionResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.sessionDate = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.closedAt = fromTimestamp(Timestamp.decode(reader, reader.uint32()));
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.dayStart = fromTimestamp(Timestamp.decode(reader, reader.uint32()));
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.dayEnd = fromTimestamp(Timestamp.decode(reader, reader.uint32()));
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): GetLastClosedSessionResponse {
+    return {
+      sessionDate: isSet(object.sessionDate)
+        ? globalThis.String(object.sessionDate)
+        : isSet(object.session_date)
+        ? globalThis.String(object.session_date)
+        : "",
+      closedAt: isSet(object.closedAt)
+        ? fromJsonTimestamp(object.closedAt)
+        : isSet(object.closed_at)
+        ? fromJsonTimestamp(object.closed_at)
+        : undefined,
+      dayStart: isSet(object.dayStart)
+        ? fromJsonTimestamp(object.dayStart)
+        : isSet(object.day_start)
+        ? fromJsonTimestamp(object.day_start)
+        : undefined,
+      dayEnd: isSet(object.dayEnd)
+        ? fromJsonTimestamp(object.dayEnd)
+        : isSet(object.day_end)
+        ? fromJsonTimestamp(object.day_end)
+        : undefined,
+    };
+  },
+
+  toJSON(message: GetLastClosedSessionResponse): unknown {
+    const obj: any = {};
+    if (message.sessionDate !== "") {
+      obj.sessionDate = message.sessionDate;
+    }
+    if (message.closedAt !== undefined) {
+      obj.closedAt = message.closedAt.toISOString();
+    }
+    if (message.dayStart !== undefined) {
+      obj.dayStart = message.dayStart.toISOString();
+    }
+    if (message.dayEnd !== undefined) {
+      obj.dayEnd = message.dayEnd.toISOString();
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<GetLastClosedSessionResponse>, I>>(base?: I): GetLastClosedSessionResponse {
+    return GetLastClosedSessionResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<GetLastClosedSessionResponse>, I>>(object: I): GetLastClosedSessionResponse {
+    const message = createBaseGetLastClosedSessionResponse();
+    message.sessionDate = object.sessionDate ?? "";
+    message.closedAt = object.closedAt ?? undefined;
+    message.dayStart = object.dayStart ?? undefined;
+    message.dayEnd = object.dayEnd ?? undefined;
     return message;
   },
 };
@@ -6421,6 +6674,18 @@ export const MarketDataServiceService = {
       Buffer.from(GetDataCoverageResponse.encode(value).finish()),
     responseDeserialize: (value: Buffer): GetDataCoverageResponse => GetDataCoverageResponse.decode(value),
   },
+  /** The last closed NYSE regular session at as_of (feature 368); early closes are not modelled. */
+  getLastClosedSession: {
+    path: "/xstockstrat.marketdata.v1.MarketDataService/GetLastClosedSession" as const,
+    requestStream: false as const,
+    responseStream: false as const,
+    requestSerialize: (value: GetLastClosedSessionRequest): Buffer =>
+      Buffer.from(GetLastClosedSessionRequest.encode(value).finish()),
+    requestDeserialize: (value: Buffer): GetLastClosedSessionRequest => GetLastClosedSessionRequest.decode(value),
+    responseSerialize: (value: GetLastClosedSessionResponse): Buffer =>
+      Buffer.from(GetLastClosedSessionResponse.encode(value).finish()),
+    responseDeserialize: (value: Buffer): GetLastClosedSessionResponse => GetLastClosedSessionResponse.decode(value),
+  },
   /** Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5) */
   deleteBackfilledData: {
     path: "/xstockstrat.marketdata.v1.MarketDataService/DeleteBackfilledData" as const,
@@ -6643,6 +6908,8 @@ export interface MarketDataServiceServer extends UntypedServiceImplementation {
   backfillBars: handleUnaryCall<BackfillBarsRequest, BackfillBarsResponse>;
   /** Report stored OHLCV coverage (earliest/latest/count + gaps) for a symbol+timeframe */
   getDataCoverage: handleUnaryCall<GetDataCoverageRequest, GetDataCoverageResponse>;
+  /** The last closed NYSE regular session at as_of (feature 368); early closes are not modelled. */
+  getLastClosedSession: handleUnaryCall<GetLastClosedSessionRequest, GetLastClosedSessionResponse>;
   /** Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5) */
   deleteBackfilledData: handleUnaryCall<DeleteBackfilledDataRequest, DeleteBackfilledDataResponse>;
   /** Get available symbols */
@@ -6787,6 +7054,22 @@ export interface MarketDataServiceClient extends Client {
     metadata: Metadata,
     options: Partial<CallOptions>,
     callback: (error: ServiceError | null, response: GetDataCoverageResponse) => void,
+  ): ClientUnaryCall;
+  /** The last closed NYSE regular session at as_of (feature 368); early closes are not modelled. */
+  getLastClosedSession(
+    request: GetLastClosedSessionRequest,
+    callback: (error: ServiceError | null, response: GetLastClosedSessionResponse) => void,
+  ): ClientUnaryCall;
+  getLastClosedSession(
+    request: GetLastClosedSessionRequest,
+    metadata: Metadata,
+    callback: (error: ServiceError | null, response: GetLastClosedSessionResponse) => void,
+  ): ClientUnaryCall;
+  getLastClosedSession(
+    request: GetLastClosedSessionRequest,
+    metadata: Metadata,
+    options: Partial<CallOptions>,
+    callback: (error: ServiceError | null, response: GetLastClosedSessionResponse) => void,
   ): ClientUnaryCall;
   /** Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5) */
   deleteBackfilledData(

@@ -38,7 +38,8 @@ func Open(d time.Time) time.Time {
 	return time.Date(n.Year(), n.Month(), n.Day(), 9, 30, 0, 0, ny)
 }
 
-func closeAt(d time.Time) time.Time {
+// Close is the 16:00 America/New_York regular-session close of d's date.
+func Close(d time.Time) time.Time {
 	n := d.In(ny)
 	return time.Date(n.Year(), n.Month(), n.Day(), 16, 0, 0, 0, ny)
 }
@@ -68,7 +69,7 @@ func Reference(now time.Time) (ref time.Time, live bool) {
 	if !IsTradingDay(day) || now.Before(Open(day)) {
 		return PrevTradingDay(day), false
 	}
-	return day, now.Before(closeAt(day))
+	return day, now.Before(Close(day))
 }
 
 type ymd struct {

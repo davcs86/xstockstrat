@@ -8,6 +8,7 @@ Feature: xstockstrat-marketdata - live vendor config
   @AC-7 @FR-7 @regression @feature-295
   Scenario: The fundamentals provider switches without a restart
     Given marketdata is running with "marketdata.fundamentals.provider" = "finnhub"
+    And "marketdata.fundamentals.snapshot_source" is "vendor"
     When an operator sets it to "fmp"
     Then the next GetFundamentals call is served by the FMP client
 

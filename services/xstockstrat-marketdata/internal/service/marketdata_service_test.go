@@ -347,11 +347,13 @@ func enabledCfg(provider string) *fakeCfg {
 				"finnhub.symbols_per_minute":  20,
 				"finnhub.rate_window_seconds": 60,
 			},
+			strings: map[string]string{"fundamentals.snapshot_source": snapshotSourceVendor},
 		}
 	default:
 		return &fakeCfg{
-			bools: map[string]bool{"fmp.enabled": true},
-			ints:  map[string]int64{"fmp.cache_ttl_hours": 24, "fmp.daily_request_cap": 250},
+			bools:   map[string]bool{"fmp.enabled": true},
+			ints:    map[string]int64{"fmp.cache_ttl_hours": 24, "fmp.daily_request_cap": 250},
+			strings: map[string]string{"fundamentals.snapshot_source": snapshotSourceVendor},
 		}
 	}
 }
@@ -367,10 +369,11 @@ func staticProvider(p string) func() string { return func() string { return p } 
 func TestFundamentals_ProviderFollowsLiveConfig_AC7(t *testing.T) {
 	ctx := context.Background()
 	w := config.MustSnapshotWatcher("marketdata", map[string]*configv1.ConfigValue{
-		"fundamentals.provider": {Value: &configv1.ConfigValue_StringVal{StringVal: "finnhub"}},
-		"finnhub.enabled":       {Value: &configv1.ConfigValue_BoolVal{BoolVal: false}},
-		"fmp.enabled":           {Value: &configv1.ConfigValue_BoolVal{BoolVal: true}},
-		"fmp.cache_ttl_hours":   {Value: &configv1.ConfigValue_IntVal{IntVal: 24}},
+		"fundamentals.provider":        {Value: &configv1.ConfigValue_StringVal{StringVal: "finnhub"}},
+		"fundamentals.snapshot_source": {Value: &configv1.ConfigValue_StringVal{StringVal: snapshotSourceVendor}},
+		"finnhub.enabled":              {Value: &configv1.ConfigValue_BoolVal{BoolVal: false}},
+		"fmp.enabled":                  {Value: &configv1.ConfigValue_BoolVal{BoolVal: true}},
+		"fmp.cache_ttl_hours":          {Value: &configv1.ConfigValue_IntVal{IntVal: 24}},
 	})
 	repo := newFakeFundRepo()
 	repo.rows["AAPL"] = &source.Fundamentals{Symbol: "AAPL", Price: f64p(100), Source: fmp.SourceName}
@@ -574,7 +577,7 @@ func TestGetFundamentalsMulti_CapZeroIsZeroBudget_AC9(t *testing.T) {
 func TestGetFundamentals_DisabledFailedPrecondition(t *testing.T) {
 	repo := newFakeFundRepo()
 	src := &fakeFundSource{resp: &source.Fundamentals{Price: f64p(200)}}
-	cfg := &fakeCfg{bools: map[string]bool{"fmp.enabled": false}}
+	cfg := &fakeCfg{bools: map[string]bool{"fmp.enabled": false}, strings: map[string]string{"fundamentals.snapshot_source": snapshotSourceVendor}}
 	svc := newFundSvc(cfg, repo, src, &fakeNotify{}, "fmp")
 
 	_, err := svc.GetFundamentals(context.Background(), "AAPL")
@@ -653,7 +656,7 @@ func TestMarketdataDoubles_304_AC17_RejectPrefixedKey(t *testing.T) {
 func TestGetFundamentals_LiveToggle_NoRestart(t *testing.T) {
 	repo := newFakeFundRepo()
 	src := &fakeFundSource{resp: &source.Fundamentals{Price: f64p(200)}}
-	cfg := &fakeCfg{bools: map[string]bool{"fmp.enabled": false}}
+	cfg := &fakeCfg{bools: map[string]bool{"fmp.enabled": false}, strings: map[string]string{"fundamentals.snapshot_source": snapshotSourceVendor}}
 	svc := newFundSvc(cfg, repo, src, &fakeNotify{}, "fmp")
 
 	// starts disabled: FailedPrecondition, zero FMP calls
@@ -841,9 +844,7 @@ func TestGetFundamentals_FMPRepoFallback_CountsOnlyFMPRows(t *testing.T) {
 
 // vendorAxisCfg is the Finnhub vendor path with snapshot_source pinned to "vendor" (feature 255, AC-4).
 func vendorAxisCfg() *fakeCfg {
-	cfg := enabledCfg(finnhub.SourceName)
-	cfg.strings = map[string]string{"fundamentals.snapshot_source": snapshotSourceVendor}
-	return cfg
+	return enabledCfg(finnhub.SourceName)
 }
 
 // AC-4 (feature 255): a fresh edgar cache row is not served as vendor data on the vendor path.
@@ -917,7 +918,7 @@ func TestGetFundamentals_VendorPathRefusesEdgarRow_AtCapServesStale(t *testing.T
 func TestGetFundamentals_Finnhub_DisabledFailedPrecondition(t *testing.T) {
 	repo := newFakeFundRepo()
 	src := &fakeFundSource{resp: &source.Fundamentals{Price: f64p(200)}}
-	cfg := &fakeCfg{bools: map[string]bool{"finnhub.enabled": false}}
+	cfg := &fakeCfg{bools: map[string]bool{"finnhub.enabled": false}, strings: map[string]string{"fundamentals.snapshot_source": snapshotSourceVendor}}
 	svc := newFundSvc(cfg, repo, src, &fakeNotify{}, "finnhub")
 
 	_, err := svc.GetFundamentals(context.Background(), "AAPL")
@@ -1270,15 +1271,22 @@ func TestGetBarsMarksSymbolWarm(t *testing.T) {
 
 // TestGetBarsWarnsWhenMissAndLiveFetchEmpty is structural for the same reason as
 // TestGetBarsMarksSymbolWarm (GetBars needs a live DB pool): the DB-miss + empty-live-fetch branch
-// must stay a WARN, or a symbol the feed never serves is silent in the logs.
+// must stay a WARN on a live ctx, or a symbol the feed never serves is silent in the logs.
 func TestGetBarsWarnsWhenMissAndLiveFetchEmpty(t *testing.T) {
+	missSrc, err := os.ReadFile("bars_miss.go")
+	if err != nil {
+		t.Fatalf("read source: %v", err)
+	}
+	body := funcBody(t, string(missSrc), "func (s *MarketDataService) liveRefetch(")
+	if !strings.Contains(body, `warnUnlessDone(ctx, "GetBars: no bars stored and live fetch returned none"`) {
+		t.Error("liveRefetch must WARN (unless ctx is done) when no bars are stored and the live fetch returns none")
+	}
 	src, err := os.ReadFile("marketdata_service.go")
 	if err != nil {
 		t.Fatalf("read source: %v", err)
 	}
-	body := funcBody(t, string(src), "func (s *MarketDataService) GetBars(")
-	if !strings.Contains(body, `slog.WarnContext(ctx, "GetBars: no bars stored and live fetch returned none"`) {
-		t.Error("GetBars must WARN when no bars are stored and the live fetch returns none")
+	if !strings.Contains(funcBody(t, string(src), "func (s *MarketDataService) GetBars("), "s.liveRefetch(") {
+		t.Error("GetBars' live-fetch fallback must go through s.liveRefetch")
 	}
 }
 
@@ -5840,11 +5848,17 @@ type barsCancelSource struct {
 	*fakeBackfillSource
 	newBars func() []*marketdatav1.Bar
 	cancel  context.CancelFunc
+	err     error
+	calls   int
 }
 
 func (f *barsCancelSource) GetBars(context.Context, string, string, time.Time, time.Time) ([]*marketdatav1.Bar, error) {
+	f.calls++
 	if f.cancel != nil {
 		f.cancel()
+	}
+	if f.err != nil {
+		return nil, f.err
 	}
 	return f.newBars(), nil
 }
@@ -5916,9 +5930,9 @@ type cachedBarsResult struct {
 }
 
 func fetchAAPLDaily(ctx context.Context, svc *MarketDataService) cachedBarsResult {
-	bars, token := svc.fetchAndCacheBars(ctx, "AAPL", "1d",
+	f := svc.fetchAndCacheBars(ctx, "AAPL", "1d",
 		time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 10, 16, 0, 0, 0, 0, time.UTC), 500, true)
-	return cachedBarsResult{bars: bars, token: token}
+	return cachedBarsResult{bars: f.bars, token: f.token}
 }
 
 func goFetchAAPLDaily(ctx context.Context, svc *MarketDataService) <-chan cachedBarsResult {
@@ -6258,5 +6272,76 @@ func TestStartWarmQuotePoller_FetchBoundedWritesOnLoopContext_F347_AC32(t *testi
 	want := f347LoopIntervalMs * time.Millisecond
 	if got := deadline.Sub(src.multiAt[0]); got < want-50*time.Millisecond || got > want+50*time.Millisecond {
 		t.Fatalf("fetch deadline = %v after the cycle began, want %v within 50 ms", got, want)
+	}
+}
+
+// ── feature 368: EDGAR is the code default of snapshot_source (@AC-13, @AC-14, @AC-21) ──────────
+
+func aaplEdgarPeriod() *source.HistoricalFundamentalsPeriod {
+	p := babaEdgarPeriod()
+	p.Symbol = "AAPL"
+	return p
+}
+
+// @AC-13: with no snapshot_source row the snapshot comes from EDGAR.
+func TestGetFundamentals_DefaultSnapshotSourceIsEdgar_AC13_feature368(t *testing.T) {
+	cfg := &fakeCfg{bools: map[string]bool{"edgar.enabled": true}, ints: map[string]int64{"edgar.cache_ttl_hours": 24}}
+	svc, _ := edgarSnapshotSvc(aaplEdgarPeriod(), &marketdatav1.Quote{Symbol: "AAPL", AskPrice: 101, BidPrice: 99}, cfg, nil, "finnhub")
+	f, err := svc.GetFundamentals(context.Background(), "AAPL")
+	if err != nil {
+		t.Fatalf("GetFundamentals: %v", err)
+	}
+	if f.Source != "edgar" {
+		t.Errorf("Source = %q, want \"edgar\" (the code default)", f.Source)
+	}
+}
+
+// @AC-14: edgar with no producible EDGAR snapshot falls back to the configured vendor.
+func TestGetFundamentals_EdgarNonFilerFallsBackToVendor_AC14_feature368(t *testing.T) {
+	cfg := enabledCfg("finnhub")
+	cfg.strings = map[string]string{"fundamentals.snapshot_source": "edgar"}
+	cfg.bools["edgar.enabled"] = true
+	cfg.bools["fmp.enabled"] = false
+	vendor := &fakeFundSource{resp: &source.Fundamentals{Price: f64p(50)}}
+	svc, _ := edgarSnapshotSvc(nil, nil, cfg, vendor, "finnhub")
+	f, err := svc.GetFundamentals(context.Background(), "TSM")
+	if err != nil {
+		t.Fatalf("GetFundamentals: %v", err)
+	}
+	if f.Source != "finnhub" {
+		t.Errorf("Source = %q, want the configured vendor \"finnhub\"", f.Source)
+	}
+}
+
+// @AC-21: a stored "vendor" value keeps serving the vendor although the default changed.
+func TestGetFundamentals_StoredVendorStillServesVendor_AC21_feature368(t *testing.T) {
+	cfg := enabledCfg("finnhub")
+	cfg.strings = map[string]string{"fundamentals.snapshot_source": snapshotSourceVendor}
+	vendor := &fakeFundSource{resp: &source.Fundamentals{Price: f64p(50)}}
+	svc, _ := edgarSnapshotSvc(aaplEdgarPeriod(), &marketdatav1.Quote{Symbol: "AAPL", AskPrice: 101, BidPrice: 99}, cfg, vendor, "finnhub")
+	f, err := svc.GetFundamentals(context.Background(), "AAPL")
+	if err != nil {
+		t.Fatalf("GetFundamentals: %v", err)
+	}
+	if f.Source != "finnhub" {
+		t.Errorf("Source = %q, want \"finnhub\" (stored vendor)", f.Source)
+	}
+}
+
+func TestSnapshotSource_DefaultAndFallbackAreEdgar_feature368(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		stored map[string]string
+		want   string
+	}{
+		{"unset", nil, snapshotSourceEdgar},
+		{"edgar", map[string]string{"fundamentals.snapshot_source": "edgar"}, snapshotSourceEdgar},
+		{"vendor", map[string]string{"fundamentals.snapshot_source": "vendor"}, snapshotSourceVendor},
+		{"unrecognized", map[string]string{"fundamentals.snapshot_source": "edgr"}, snapshotSourceEdgar},
+	} {
+		svc := &MarketDataService{fundCfg: &fakeCfg{strings: c.stored}}
+		if got := svc.snapshotSource(); got != c.want {
+			t.Errorf("%s: snapshotSource() = %q, want %q", c.name, got, c.want)
+		}
 	}
 }

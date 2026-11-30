@@ -1,9 +1,13 @@
 // Unit tests for IdentityServiceImpl and authz — pool and config are inline mocks; no real DB.
-import { describe, it, before } from 'node:test';
+import { describe, it, before, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import * as jwt from 'jsonwebtoken';
 import * as crypto from 'crypto';
 import { CollectingReader, counterValue, install } from './fixtures/collectingReader';
+import { fakeConfig } from './fixtures/fakeConfig';
+import { adminCall, makeAdminImpl, routePool, runRpc } from './fixtures/adminRpc';
+import { USER_ROW } from './fixtures/users';
+import { Role } from '@xstockstrat/proto/identity/v1/identity';
 
 let IdentityServiceImpl: any;
 let userIdFrom: any;
@@ -55,7 +59,7 @@ function makePool(rows: any[] = [], throws?: Error) {
 
 function makeImpl(rows: any[] = [], throws?: Error) {
   const pool = makePool(rows, throws);
-  const config = { getInt: (_key: string, def: number) => def } as any;
+  const config = fakeConfig();
   return new IdentityServiceImpl(pool, config);
 }
 
@@ -135,7 +139,7 @@ describe('authenticateUser', () => {
     try {
       await withAppEnvUnset(async () => {
         const known = makeImpl([
-          { user_id: 'u-a', password_hash: SEED_ADMIN_PASSWORD_HASH, roles: ['trader'] },
+          { user_id: 'u-a', password_hash: SEED_ADMIN_PASSWORD_HASH, roles: ['trader'], is_active: true },
         ]);
         errs.push(await login(known, 'a@example.com', 'wrong-password'));
         errs.push(await login(makeImpl([]), 'nobody@example.com', 'admin'));
@@ -174,7 +178,7 @@ describe('default seed-admin lockout', () => {
 
   it('feature 274 AC-20: the refusal log line carries user_id and never the email', async () => {
     const impl = makeImpl([
-      { user_id: 'u-admin', password_hash: SEED_ADMIN_PASSWORD_HASH, roles: ['admin', 'trader'] },
+      { user_id: 'u-admin', password_hash: SEED_ADMIN_PASSWORD_HASH, roles: ['admin', 'trader'], is_active: true },
     ]);
     const prev = process.env.APPLICATION_ENV;
     process.env.APPLICATION_ENV = 'production';
@@ -203,7 +207,7 @@ describe('default seed-admin lockout', () => {
 
   it('authenticateUser refuses the default seed-admin credential in production (code 16)', async () => {
     const impl = makeImpl([
-      { user_id: 'u-admin', password_hash: SEED_ADMIN_PASSWORD_HASH, roles: ['admin', 'trader'] },
+      { user_id: 'u-admin', password_hash: SEED_ADMIN_PASSWORD_HASH, roles: ['admin', 'trader'], is_active: true },
     ]);
     const prev = process.env.APPLICATION_ENV;
     process.env.APPLICATION_ENV = 'production';
@@ -288,9 +292,7 @@ describe('revokeToken', () => {
 describe('AC-2 identity: relative jwt.access_ttl_seconds with the alias off', () => {
   it('mints an access token whose TTL is the stored 1800, not the default 900', () => {
     process.env.JWT_SECRET = 'ac2-identity-test-secret';
-    const config = {
-      getInt: (k: string, d: number) => (k === 'jwt.access_ttl_seconds' ? 1800 : d),
-    } as any;
+    const config = fakeConfig({ ints: { 'jwt.access_ttl_seconds': 1800 } });
     const impl = new IdentityServiceImpl(makePool(), config);
     const minted = impl.mintAccessToken('u1', 'u@example.com', ['trader']);
     assert.strictEqual(minted.expiresIn, 1800);
@@ -354,7 +356,7 @@ function makeSpyPool(rows: any[] = []) {
 }
 
 function implWithPool(pool: any) {
-  const config = { getInt: (_key: string, def: number) => def } as any;
+  const config = fakeConfig();
   return new IdentityServiceImpl(pool, config);
 }
 
@@ -851,7 +853,7 @@ describe('token claim-shape parity (AC-4)', () => {
     process.env.JWT_SECRET = 'ac4-secret';
     await withAppEnvUnset(async () => {
       const pool = makeSpyPool([
-        { user_id: 'u1', password_hash: SEED_ADMIN_PASSWORD_HASH, roles: ['trader'] },
+        { user_id: 'u1', password_hash: SEED_ADMIN_PASSWORD_HASH, roles: ['trader'], is_active: true },
       ]);
       const res: any = await new Promise((resolve, reject) => {
         implWithPool(pool).authenticateUser(
@@ -1122,35 +1124,6 @@ describe('authz: userIdFrom / first', () => {
 // User management (admin-gated, feature 043)
 // ---------------------------------------------------------------------------
 
-// A pool that routes by SQL regex and records every call (sql + params), so tests can assert
-// which queries fired, in order, and with what params — without a real DB.
-function routePool(routes: Array<{ re: RegExp; resp: any }>) {
-  const calls: Array<{ sql: string; params?: any[] }> = [];
-  const pool = {
-    calls,
-    async query(sql: string, params?: any[]) {
-      calls.push({ sql, params });
-      for (const r of routes) if (r.re.test(sql)) return r.resp;
-      return { rows: [], rowCount: 0 };
-    },
-  };
-  return pool;
-}
-
-function makeAdminImpl(pool: any) {
-  const config = { getInt: (_k: string, d: number) => d } as any;
-  return new IdentityServiceImpl(pool, config);
-}
-
-function adminCall(req: any, userId = 'admin-1') {
-  return {
-    request: req,
-    metadata: {
-      get: (k: string) => (k === 'x-user-id' ? [userId] : k === 'x-access-scope' ? ['4'] : []),
-    },
-  };
-}
-
 function nonAdminCall(req: any) {
   return {
     request: req,
@@ -1158,20 +1131,6 @@ function nonAdminCall(req: any) {
       get: (k: string) => (k === 'x-user-id' ? ['u9'] : k === 'x-access-scope' ? ['2'] : []),
     },
   };
-}
-
-const USER_ROW = {
-  user_id: 'u-1',
-  email: 'alice@example.com',
-  roles: ['trader'],
-  is_active: true,
-  created_at: new Date('2026-01-01T00:00:00Z'),
-};
-
-function runRpc(impl: any, method: string, call: any): Promise<{ err: any; resp: any }> {
-  return new Promise((resolve) => {
-    impl[method](call, (err: any, resp: any) => resolve({ err, resp }));
-  });
 }
 
 describe('user management admin gate (AC-7)', () => {
@@ -1209,8 +1168,8 @@ describe('listUsers (AC-1/AC-10)', () => {
     assert.equal(err, null);
     assert.equal(resp.users.length, 1);
     const u = resp.users[0];
-    assert.equal(u.email, 'alice@example.com');
-    assert.deepEqual(u.roles, [2]); // trader
+    assert.equal(u.email, 'u@example.com');
+    assert.deepEqual(u.roles, [Role.ROLE_TRADER]);
     assert.equal(u.isActive, true);
     assert.ok(!('passwordHash' in u) && !('password' in u), 'no password/hash on the view');
   });
@@ -1225,13 +1184,13 @@ describe('createUser (AC-2/AC-10)', () => {
     const { err, resp } = await runRpc(
       impl,
       'createUser',
-      adminCall({ email: 'alice@example.com', password: 'plaintext-pw', roles: [2] }),
+      adminCall({ email: 'alice@example.com', password: 'plaintext-pw', roles: [Role.ROLE_TRADER] }),
     );
     assert.equal(err, null);
     const insert = pool.calls.find((c) => /INSERT INTO identity\.users/.test(c.sql))!;
     assert.notEqual(insert.params![1], 'plaintext-pw', 'must not store the plaintext');
     assert.ok(String(insert.params![1]).startsWith('$2'), 'stored value is a bcrypt hash');
-    assert.deepEqual(insert.params![2], ['trader']); // role enum 2 → 'trader'
+    assert.deepEqual(insert.params![2], ['trader']); // Role.ROLE_TRADER → 'trader'
     assert.equal(resp.user.isActive, true);
     assert.ok(!('password' in resp.user));
   });
@@ -1290,13 +1249,13 @@ describe('setUserRoles (AC-4)', () => {
     const { err, resp } = await runRpc(
       impl,
       'setUserRoles',
-      adminCall({ userId: 'u-1', roles: [2, 1] }),
+      adminCall({ userId: 'u-1', roles: [Role.ROLE_TRADER, Role.ROLE_ADMIN] }),
     );
     assert.equal(err, null);
     const upd = pool.calls.find((c) => /SET roles/.test(c.sql))!;
     assert.deepEqual(upd.params![1], ['trader', 'admin']);
     assert.equal(upd.params![2], true); // new roles include admin
-    assert.deepEqual(resp.user.roles.sort(), [1, 2]);
+    assert.deepEqual(resp.user.roles.sort(), [Role.ROLE_ADMIN, Role.ROLE_TRADER]);
   });
 });
 
@@ -1363,7 +1322,7 @@ describe('last-admin guard (AC-11)', () => {
     const { err } = await runRpc(
       impl,
       'setUserRoles',
-      adminCall({ userId: 'admin-only', roles: [2] }),
+      adminCall({ userId: 'admin-only', roles: [Role.ROLE_TRADER] }),
     );
     assert.equal(err.code, 9);
     assert.equal(err.message, 'cannot remove last admin');
@@ -1385,7 +1344,7 @@ function makeFakeAudit() {
 }
 
 function makeAuditImpl(pool: any, audit: any) {
-  const config = { getInt: (_k: string, d: number) => d } as any;
+  const config = fakeConfig();
   return new IdentityServiceImpl(pool, config, audit);
 }
 
@@ -1404,12 +1363,12 @@ describe('ledger audit emits (AC-8/AC-10)', () => {
     await runRpc(
       impl,
       'createUser',
-      adminCall({ email: 'alice@example.com', password: 'secret-pw', roles: [2] }, 'admin-42'),
+      adminCall({ email: 'alice@example.com', password: 'secret-pw', roles: [Role.ROLE_TRADER] }, 'admin-42'),
     );
     assert.equal(audit.calls.length, 1);
     assert.equal(audit.calls[0].eventType, 'identity.user.created');
     assert.equal(audit.calls[0].payload.acting_admin_user_id, 'admin-42');
-    assert.equal(audit.calls[0].payload.target_user_id, 'u-1');
+    assert.equal(audit.calls[0].payload.target_user_id, 'u1');
     assertNoSecret(audit.calls[0].payload);
   });
 
@@ -1437,7 +1396,7 @@ describe('ledger audit emits (AC-8/AC-10)', () => {
       ]),
       rolesAudit,
     );
-    await runRpc(rolesImpl, 'setUserRoles', adminCall({ userId: 'u-1', roles: [2] }));
+    await runRpc(rolesImpl, 'setUserRoles', adminCall({ userId: 'u-1', roles: [Role.ROLE_TRADER] }));
     assert.equal(rolesAudit.calls[0].eventType, 'identity.user.roles_updated');
 
     const activeAudit = makeFakeAudit();
@@ -1664,5 +1623,105 @@ describe('admin metadata handler registration (smoke)', () => {
   it('adminGetUserMetadata / adminUpdateUserMetadata are callable prototype methods', () => {
     assert.equal(typeof IdentityServiceImpl.prototype.adminGetUserMetadata, 'function');
     assert.equal(typeof IdentityServiceImpl.prototype.adminUpdateUserMetadata, 'function');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// authenticateUser — auth.mode password gate (feature 345, D-102/D-122)
+// ---------------------------------------------------------------------------
+
+describe('authenticateUser auth.mode gate (feature 345)', () => {
+  const USER = {
+    user_id: 'u1',
+    email: 'u@example.com',
+    password_hash: '',
+    roles: ['trader'],
+    is_active: true,
+  };
+  const login = (impl: any, email = 'u@example.com', password = 'admin') =>
+    new Promise<{ err: any; res: any }>((resolve) =>
+      impl.authenticateUser(makeCall({ email, password }), (err: any, res: any) =>
+        resolve({ err, res }),
+      ),
+    );
+  const withMode = (pool: any, mode?: string) =>
+    new IdentityServiceImpl(pool, fakeConfig(mode === undefined ? {} : { strings: { 'auth.mode': mode } }));
+  const failures = (reason: string) =>
+    counterValue(reader, 'identity.login.failures', 'reason', reason);
+
+  it('@AC-16 oidc refuses password login with code 7 before any query', async () => {
+    const pool = makeSpyPool([{ ...USER, password_hash: SEED_ADMIN_PASSWORD_HASH }]);
+    const before = await failures('password_login_disabled');
+    const { err, res } = await login(withMode(pool, 'oidc'));
+    assert.deepEqual(err, { code: 7, message: 'password login disabled' });
+    assert.equal(res, undefined);
+    assert.equal(pool.queries.length, 0, 'no pool.query in oidc');
+    assert.equal(await failures('password_login_disabled'), before + 1);
+  });
+
+  for (const [label, mode] of [
+    ['@AC-17 both', 'both'],
+    ['@AC-31 absent auth.mode', undefined],
+  ] as const) {
+    it(`${label} returns today's token pair`, async () => {
+      process.env.JWT_SECRET = 'ac17-secret';
+      await withAppEnvUnset(async () => {
+        const pool = makeSpyPool([{ ...USER, password_hash: SEED_ADMIN_PASSWORD_HASH }]);
+        const { err, res } = await login(withMode(pool, mode));
+        assert.equal(err, null);
+        assertSharedClaims(res.accessToken);
+        assert.ok(res.refreshToken);
+      });
+    });
+  }
+
+  it('an inactive user selected by email gets 16 unknown_or_inactive and no bcrypt', async () => {
+    // An unparseable hash would make bcrypt.compare throw (→ 13), so a 16 proves it never ran.
+    const pool = makeSpyPool([{ ...USER, password_hash: 'not-a-bcrypt-hash', is_active: false }]);
+    const before = await failures('unknown_or_inactive');
+    const { err } = await login(withMode(pool, 'both'));
+    assert.deepEqual(err, { code: 16, message: 'invalid credentials' });
+    assert.equal(await failures('unknown_or_inactive'), before + 1);
+    assert.match(pool.queries[0], /WHERE email = \$1$/);
+    assert.deepEqual(pool.params[0], ['u@example.com']);
+  });
+
+  it('with a frozen clock, login and refresh replies keep their pre-refactor shape', async () => {
+    process.env.JWT_SECRET = 'd122-secret';
+    mock.timers.enable({ apis: ['Date'], now: 1_700_000_000_000 });
+    try {
+      const iat = 1_700_000_000;
+      const shape = (res: any, userId: string, email: string) => ({
+        accessToken: res.accessToken,
+        refreshToken: res.refreshToken,
+        expiresAt: new Date((iat + 900) * 1000),
+        claims: {
+          userId,
+          email,
+          roles: ['trader'],
+          issuedAt: new Date(iat * 1000),
+          expiresAt: new Date((iat + 900) * 1000),
+        },
+      });
+      await withAppEnvUnset(async () => {
+        const pool = makeSpyPool([{ ...USER, password_hash: SEED_ADMIN_PASSWORD_HASH }]);
+        const { res } = await login(withMode(pool));
+        assert.deepStrictEqual(res, shape(res, 'u1', 'u@example.com'));
+        const refreshPool = makeSpyPool([
+          { token_id: 't1', user_id: 'u2', client_id: null, email: 'v@example.com', roles: ['trader'] },
+        ]);
+        const refreshed: any = await new Promise((resolve, reject) =>
+          implWithPool(refreshPool).refreshToken(makeCall({ refreshToken: 'r1' }), (e: any, r: any) =>
+            e ? reject(e) : resolve(r),
+          ),
+        );
+        assert.deepStrictEqual(refreshed, shape(refreshed, 'u2', 'v@example.com'));
+        for (const token of [res.accessToken, refreshed.accessToken]) {
+          assert.ok(!('aud' in (jwt as any).decode(token)), 'claims have no aud');
+        }
+      });
+    } finally {
+      mock.timers.reset();
+    }
   });
 });
