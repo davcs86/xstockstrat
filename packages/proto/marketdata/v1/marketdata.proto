@@ -31,6 +31,9 @@ service MarketDataService {
   // Report stored OHLCV coverage (earliest/latest/count + gaps) for a symbol+timeframe
   rpc GetDataCoverage(GetDataCoverageRequest) returns (GetDataCoverageResponse);
 
+  // The last closed NYSE regular session at as_of (feature 368); early closes are not modelled.
+  rpc GetLastClosedSession(GetLastClosedSessionRequest) returns (GetLastClosedSessionResponse);
+
   // Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5)
   rpc DeleteBackfilledData(DeleteBackfilledDataRequest) returns (DeleteBackfilledDataResponse);
 
@@ -161,6 +164,9 @@ message BackfillBarsRequest {
   xstockstrat.common.v1.TimeRange range = 3;
   bool overwrite_existing = 4;
   xstockstrat.common.v1.Timeframe timeframe_enum = 5;
+  // When set, the response carries the written bars; refused with INVALID_ARGUMENT unless the
+  // range is explicit and at most 7 days.
+  bool return_bars = 6;
 }
 
 message BackfillBarsResponse {
@@ -168,6 +174,8 @@ message BackfillBarsResponse {
   repeated string failed_symbols = 2;
   int64 expected_bars = 3; // estimated total bars across requested symbols/range (FR-6)
   repeated xstockstrat.common.v1.BackfillSymbolResult symbol_results = 4;
+  // Set only when the request set return_bars.
+  repeated Bar bars = 5;
 }
 
 message GetDataCoverageRequest {
@@ -193,6 +201,17 @@ message GetDataCoverageResponse {
   google.protobuf.Timestamp latest = 5;
   repeated CoverageRange covered_ranges = 6;
   repeated xstockstrat.common.v1.TimeRange gaps = 7;
+}
+
+message GetLastClosedSessionRequest {
+  google.protobuf.Timestamp as_of = 1;
+}
+
+message GetLastClosedSessionResponse {
+  string session_date = 1;                 // YYYY-MM-DD, America/New_York
+  google.protobuf.Timestamp closed_at = 2; // 16:00 NY of session_date
+  google.protobuf.Timestamp day_start = 3; // 00:00:00 NY
+  google.protobuf.Timestamp day_end = 4;   // 23:59:59 NY
 }
 
 message ListAssetsRequest {

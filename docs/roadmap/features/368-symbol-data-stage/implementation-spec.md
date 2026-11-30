@@ -399,7 +399,7 @@ Not decided by this spec. Each has a default that follows design.md as written.
 
 ### Step 1 — proto: `GetLastClosedSession`, `BackfillBarsRequest.return_bars`, `BackfillBarsResponse.bars`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `packages/proto`
 **Files**:
 - `packages/proto/marketdata/v1/marketdata.proto` — modify
@@ -449,7 +449,7 @@ Then Step 2's gate (the unit commits once).
 
 ### Step 2 — proto-gen: regenerate the marketdata stubs
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `packages/proto`
 **Files**:
 - `packages/proto/gen/go/marketdata/v1/marketdata.pb.go` — modify (generated)

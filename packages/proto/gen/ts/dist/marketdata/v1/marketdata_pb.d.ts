@@ -310,6 +310,13 @@ export type BackfillBarsRequest = Message<"xstockstrat.marketdata.v1.BackfillBar
      * @generated from field: xstockstrat.common.v1.Timeframe timeframe_enum = 5;
      */
     timeframeEnum: Timeframe;
+    /**
+     * When set, the response carries the written bars; refused with INVALID_ARGUMENT unless the
+     * range is explicit and at most 7 days.
+     *
+     * @generated from field: bool return_bars = 6;
+     */
+    returnBars: boolean;
 };
 /**
  * Describes the message xstockstrat.marketdata.v1.BackfillBarsRequest.
@@ -338,6 +345,12 @@ export type BackfillBarsResponse = Message<"xstockstrat.marketdata.v1.BackfillBa
      * @generated from field: repeated xstockstrat.common.v1.BackfillSymbolResult symbol_results = 4;
      */
     symbolResults: BackfillSymbolResult[];
+    /**
+     * Set only when the request set return_bars.
+     *
+     * @generated from field: repeated xstockstrat.marketdata.v1.Bar bars = 5;
+     */
+    bars: Bar[];
 };
 /**
  * Describes the message xstockstrat.marketdata.v1.BackfillBarsResponse.
@@ -431,6 +444,54 @@ export type GetDataCoverageResponse = Message<"xstockstrat.marketdata.v1.GetData
  * Use `create(GetDataCoverageResponseSchema)` to create a new message.
  */
 export declare const GetDataCoverageResponseSchema: GenMessage<GetDataCoverageResponse>;
+/**
+ * @generated from message xstockstrat.marketdata.v1.GetLastClosedSessionRequest
+ */
+export type GetLastClosedSessionRequest = Message<"xstockstrat.marketdata.v1.GetLastClosedSessionRequest"> & {
+    /**
+     * @generated from field: google.protobuf.Timestamp as_of = 1;
+     */
+    asOf?: Timestamp | undefined;
+};
+/**
+ * Describes the message xstockstrat.marketdata.v1.GetLastClosedSessionRequest.
+ * Use `create(GetLastClosedSessionRequestSchema)` to create a new message.
+ */
+export declare const GetLastClosedSessionRequestSchema: GenMessage<GetLastClosedSessionRequest>;
+/**
+ * @generated from message xstockstrat.marketdata.v1.GetLastClosedSessionResponse
+ */
+export type GetLastClosedSessionResponse = Message<"xstockstrat.marketdata.v1.GetLastClosedSessionResponse"> & {
+    /**
+     * YYYY-MM-DD, America/New_York
+     *
+     * @generated from field: string session_date = 1;
+     */
+    sessionDate: string;
+    /**
+     * 16:00 NY of session_date
+     *
+     * @generated from field: google.protobuf.Timestamp closed_at = 2;
+     */
+    closedAt?: Timestamp | undefined;
+    /**
+     * 00:00:00 NY
+     *
+     * @generated from field: google.protobuf.Timestamp day_start = 3;
+     */
+    dayStart?: Timestamp | undefined;
+    /**
+     * 23:59:59 NY
+     *
+     * @generated from field: google.protobuf.Timestamp day_end = 4;
+     */
+    dayEnd?: Timestamp | undefined;
+};
+/**
+ * Describes the message xstockstrat.marketdata.v1.GetLastClosedSessionResponse.
+ * Use `create(GetLastClosedSessionResponseSchema)` to create a new message.
+ */
+export declare const GetLastClosedSessionResponseSchema: GenMessage<GetLastClosedSessionResponse>;
 /**
  * @generated from message xstockstrat.marketdata.v1.ListAssetsRequest
  */
@@ -1472,6 +1533,16 @@ export declare const MarketDataService: GenService<{
         methodKind: "unary";
         input: typeof GetDataCoverageRequestSchema;
         output: typeof GetDataCoverageResponseSchema;
+    };
+    /**
+     * The last closed NYSE regular session at as_of (feature 368); early closes are not modelled.
+     *
+     * @generated from rpc xstockstrat.marketdata.v1.MarketDataService.GetLastClosedSession
+     */
+    getLastClosedSession: {
+        methodKind: "unary";
+        input: typeof GetLastClosedSessionRequestSchema;
+        output: typeof GetLastClosedSessionResponseSchema;
     };
     /**
      * Scoped delete of backfilled OHLCV bars (admin-only, symbol-bounded — FR-5)

@@ -475,3 +475,26 @@
   Corrected and checked against the file (`:29`, `:35`, `:89-99`) — [x].
 - Between rounds 2 and 3 every step has been read line by line. No fixable finding is open.
   Inherent items stay as listed in the round-2 entry.
+
+## Session 2026-11-30 — sdd-execute (sequential)
+
+- Tree: `feature/symbol-data-stage@104fb60f` (created from `origin/main-dev@104fb60f`, pushed).
+- Re-spec gate: none needed. Every cited path and symbol resolves; the only drift is line hints in
+  `services/xstockstrat-analysis/tests/conftest.py` (−83..−94 lines after `:410`; `local_pg` moved to
+  `scripts/local_pg.py`, still exposed as the `local_pg` fixture). Analysis `032` and config `062` free.
+- Tooling setup (steps 1–40): go1.27 ✓ · golangci-lint ⬇ v2.14.0 · uv ✓ · node ⬇24/pnpm 9.15.9 · buf ✓ (docker codegen image) · migrate ⬇ 4.17.1 · PG16 binaries ✓
+- **OPERATOR DECISIONS (this session):** branches `feature/*` (integration PR per feature into
+  `main-dev`); sequential checkpoints = blockers + feature end only; Step 10 stored-set route =
+  throwaway local PG16 (artifact generation only; migrations still verified offline). Sequence:
+  368 → 369 (369 re-spec if needed).
+
+### Step 1 — proto: `GetLastClosedSession`, `return_bars`, `bars` [done] (unit 1+2)
+- Added the RPC after `GetDataCoverage`, the two messages after `GetDataCoverageResponse`, `return_bars = 6`, `bars = 5`.
+- `buf lint` + `buf breaking --against "../../.git#branch=origin/main-dev,subdir=packages/proto"` run inside the `xstockstrat-codegen` image → exit 0. TDD: N/A (proto).
+- Files modified: `packages/proto/marketdata/v1/marketdata.proto`
+- Deviations: none
+
+### Step 2 — proto-gen: regenerate the marketdata stubs [done] (unit 1+2)
+- Baseline regen reproduced the committed stubs (clean diff) before the edit; after it, `buf-gen.sh` (docker image) changed exactly the twelve listed files (1465+/482−). marketdata/trading/portfolio `go build` + `go vet` ok; analysis Python descriptor check ok. TDD: N/A (proto-gen).
+- Files modified: the twelve `packages/proto/gen/**/marketdata/v1/*` stubs listed in the step
+- Deviations: none
