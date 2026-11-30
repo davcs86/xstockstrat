@@ -11,7 +11,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
+	commonv1 "github.com/xstockstrat/contracts/gen/go/common/v1"
 	marketdatav1 "github.com/xstockstrat/contracts/gen/go/marketdata/v1"
 	"github.com/xstockstrat/marketdata/internal/classification"
 	"github.com/xstockstrat/marketdata/internal/repository"
@@ -185,5 +187,42 @@ func TestGetLastClosedSession_AdapterImplemented(t *testing.T) {
 	}
 	if resp.GetSessionDate() == "" {
 		t.Fatal("GetLastClosedSession returned an empty session_date")
+	}
+}
+
+// @AC-58: return_bars needs an explicit range of at most 7 days.
+func TestBackfillBars_ReturnBarsRangeCap_AC58(t *testing.T) {
+	adapter := NewMarketDataHandler(&service.MarketDataService{}).GRPCHandler()
+	end := time.Date(2026, time.November, 27, 21, 0, 0, 0, time.UTC)
+	rng := func(start, end *time.Time) *commonv1.TimeRange {
+		r := &commonv1.TimeRange{}
+		if start != nil {
+			r.Start = timestamppb.New(*start)
+		}
+		if end != nil {
+			r.End = timestamppb.New(*end)
+		}
+		return r
+	}
+	tenDays, sevenDays := end.Add(-10*24*time.Hour), end.Add(-7*24*time.Hour)
+	for _, c := range []struct {
+		name string
+		rng  *commonv1.TimeRange
+	}{
+		{"10-day range", rng(&tenDays, &end)},
+		{"no range", nil},
+		{"no start", rng(nil, &end)},
+		{"no end", rng(&sevenDays, nil)},
+	} {
+		_, err := adapter.BackfillBars(context.Background(), &marketdatav1.BackfillBarsRequest{Symbols: []string{"AAPL"}, Range: c.rng, ReturnBars: true})
+		if status.Code(err) != codes.InvalidArgument {
+			t.Errorf("%s: code = %v, want InvalidArgument", c.name, status.Code(err))
+		}
+	}
+	// No timeframe: the service's own rejection surfaces as Internal (S-6), so InvalidArgument here
+	// would mean the handler refused the 7-day range.
+	_, err := adapter.BackfillBars(context.Background(), &marketdatav1.BackfillBarsRequest{Symbols: []string{"AAPL"}, Range: rng(&sevenDays, &end), ReturnBars: true})
+	if status.Code(err) == codes.InvalidArgument {
+		t.Errorf("7-day range: handler rejected it (%v)", err)
 	}
 }

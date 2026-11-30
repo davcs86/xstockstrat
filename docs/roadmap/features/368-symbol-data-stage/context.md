@@ -510,3 +510,15 @@
 - Union gate: `go test ./...` -race exit 0, coverage `total: 87.7%` (≥ 40%), golangci-lint `0 issues`, portfolio/trading build ok.
 - Files modified: `packages/proto/marketsession/marketsession.go`, `services/xstockstrat-marketdata/internal/service/last_closed_session.go`, `services/xstockstrat-marketdata/internal/handler/marketdata_handler.go`
 - Deviations: none
+
+### Step 5 — test: `return_bars`, the range cap and ledger suppression [done] (unit 5+6)
+- Service tests: AC-58 (bars returned / unchanged without the flag), failed+empty symbols contribute no bar, AC-48 grant table (grant quiet; no header / other SAN / none emit started+completed; failed run under grant quiet), quiet call still counts outcomes. Handler test: 10-day / no range / no start / no end → InvalidArgument; 7 days not refused by the handler.
+- TDD (AC-58, AC-48) red: `bars = [], want the source's one AAPL bar`; `ledger events = [marketdata.backfill.started marketdata.backfill.completed], want []`; handler `10-day range: code = Internal, want InvalidArgument` → green: all `Backfill|ReturnBars|InternalCaller` tests ok.
+- Files modified: `services/xstockstrat-marketdata/internal/service/backfill_outcome_test.go`, `services/xstockstrat-marketdata/internal/handler/marketdata_handler_test.go`
+- Deviations: none
+
+### Step 6 — service: `BackfillBars` returns bars on request, ledger-quiet for the stage [done] (unit 5+6)
+- `rpcBackfillBarsLedgerQuiet` + `analysis-data-stage`/`xstockstrat-analysis` grant; `quiet` computed after the timeframe rejection gates the three `emitEvent` calls; written bars collected only under `return_bars`; handler range cap `returnBarsMaxRange = 7 * 24 * time.Hour`.
+- Union gate: `go test ./...` -race exit 0, coverage `total: 87.5%`, golangci-lint `0 issues`, one `recordingLedger` declaration.
+- Files modified: `services/xstockstrat-marketdata/internal/service/authz.go`, `services/xstockstrat-marketdata/internal/service/marketdata_service.go`, `services/xstockstrat-marketdata/internal/handler/marketdata_handler.go`
+- Deviations: none

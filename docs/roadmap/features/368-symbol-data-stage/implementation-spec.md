@@ -607,7 +607,7 @@ for s in xstockstrat-portfolio xstockstrat-trading; do (cd ../$s && GOWORK=off g
 
 ### Step 5 — test: `return_bars`, the range cap and ledger suppression
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/backfill_outcome_test.go` — modify
@@ -663,7 +663,7 @@ grep -rn "type recordingLedger" --include="*_test.go" .   # C-13: one declaratio
 
 ### Step 6 — service: `BackfillBars` returns the written bars on request and is ledger-quiet for the stage
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/authz.go` — modify

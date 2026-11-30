@@ -1575,14 +1575,18 @@ func (s *MarketDataService) BackfillBars(ctx context.Context, req *marketdatav1.
 			fmt.Errorf("timeframe %q not supported; only \"1d\" is servable", canonicalTf))
 	}
 
-	s.emitEvent(ctx, "marketdata.backfill.started", "marketdata:backfill", map[string]interface{}{
-		"symbols":   req.Symbols,
-		"timeframe": canonicalTf,
-	})
+	quiet := hasInternalCallerAuthority(ctx, rpcBackfillBarsLedgerQuiet)
+	if !quiet {
+		s.emitEvent(ctx, "marketdata.backfill.started", "marketdata:backfill", map[string]interface{}{
+			"symbols":   req.Symbols,
+			"timeframe": canonicalTf,
+		})
+	}
 
 	var totalWritten int64
 	var failedSymbols []string
 	var results []*commonv1.BackfillSymbolResult
+	var written []*marketdatav1.Bar
 
 	src, err := s.registry.Get("")
 	if err != nil {
@@ -1619,14 +1623,19 @@ func (s *MarketDataService) BackfillBars(ctx context.Context, req *marketdatav1.
 		}
 		telemetry.RecordBackfillSymbol(ctx, telemetry.BackfillBars, telemetry.BackfillWritten)
 		totalWritten += int64(len(bars))
+		if req.GetReturnBars() {
+			written = append(written, bars...)
+		}
 		slog.InfoContext(ctx, "backfill progress", "symbol", sym, "bars", len(bars))
 	}
 
-	if len(failedSymbols) > 0 {
+	switch {
+	case quiet:
+	case len(failedSymbols) > 0:
 		s.emitEvent(ctx, "marketdata.backfill.failed", "marketdata:backfill", map[string]interface{}{
 			"failed_symbols": failedSymbols,
 		})
-	} else {
+	default:
 		s.emitEvent(ctx, "marketdata.backfill.completed", "marketdata:backfill", map[string]interface{}{
 			"bars_written": totalWritten,
 		})
@@ -1637,6 +1646,7 @@ func (s *MarketDataService) BackfillBars(ctx context.Context, req *marketdatav1.
 		FailedSymbols: failedSymbols,
 		ExpectedBars:  estimateExpectedBars(req.Symbols, canonicalTf, start, end),
 		SymbolResults: results,
+		Bars:          written,
 	}, nil
 }
 
