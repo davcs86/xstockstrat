@@ -802,3 +802,23 @@ Tooling setup (steps 21–22): uv ✓ · `uv sync --extra dev` ⬇ (ingest `.ven
 - [ ] `services/xstockstrat-ingest/CLAUDE.md` still lists `TRADING_MODE=paper` in its env block. Target: Step 33.
 - [ ] `services/xstockstrat-ingest/docs/context-constitution-findings.md:13` still records `TRADING_MODE` as resolved in `watcher.py`. Target: `/context-constitution` after integration (the spec leaves findings logs unedited).
 
+## Session 2026-11-30 — sdd-execute sequential, atomic unit Steps 23+24
+
+Tooling setup (steps 23–24): go1.27 ✓ (`GOWORK=off`) · golangci-lint ✓ v2.14.0 (`$HOME/go/bin`, built go1.27.0; host `/usr/local/bin` v2.5.0 bypassed via `PATH`)
+
+### Step 23 — service: trading `NewWatcher` drops the `tradingMode` parameter [done]
+- Atomic unit 23+24. `config.go`: deleted the `Watcher.tradingMode` field, its assignment and the package-level `resolveTradingMode`; `NewWatcher(endpoint, applicationEnv string, namespaces ...string)`; the doc comment names `applicationEnv` only; `commonv1` stays (`resolveEnvironment`). Per D-3 revised, `Config.TradingMode` and its `getEnv("TRADING_MODE", "paper")` read are removed too. `cmd/server/main.go:70,75` now pass `"trading"` / `"platform"` as the third argument (variadic trap checked by reading both lines and by the guards). `environmentIsPaper` (`trading.go:3160`, `ApplicationEnv != "production"` fallback) is untouched; deployment `TRADING_MODE` values unchanged (`paper`/`paper`/`live`). No order placement, broker dispatch or fill handling touched. Config-key wiring gate: not applicable (no key touched).
+- TDD (AC-1): compile-only RED; no assertion-level RED because trading_mode is already omitted (D-10). RED (`.sdd-logs/v-1.log`, Step 23 applied, Step 24 not; block `exit=0` is the trailing grep's): `vet: internal/config/config_test.go:522:9: cfg.TradingMode undefined`, and the `internal/service` test package `unknown field TradingMode in struct literal of type config.Config` at owner-gate `:39`, ibkr-auth `:312`, offline `:313/:590/:659/:1152/:1481`, paper-env `:18`. GREEN (`.sdd-logs/v-2.log`, `exit=0`): build + vet silent; `NewWatcher(` callers only `main.go:70` and `:75` with the namespace literal; `GetBool("broker.paper"` one hit `trading.go:3160`; guards `guard1 rc=0`, `guard2 rc=0`.
+- Files modified: `services/xstockstrat-trading/internal/config/config.go`, `services/xstockstrat-trading/cmd/server/main.go`
+- Deviations: fence shape; guard status re-checked separately — see Deviation Log.
+
+### Step 24 — test: trading config tests drop the dead resolver [done]
+- Atomic unit 23+24. `config_test.go`: deleted `TestResolveTradingMode`, the two `cfg.TradingMode` assertions and `t.Setenv("TRADING_MODE", "live")`; the comment names `TestResolveEnvironment` / `APPLICATION_ENV` only. The seven `TradingMode: "paper"` fixtures are now `&config.Config{}`. `trading_paper_env_test.go`: `paperEnvService(appEnv string, stored *bool)`, the `tradingMode` column and the "TRADING_MODE …," name clauses are gone; all seven cases and every assertion kept (`@AC-4 @feature-321` unchanged). C-13: no domain literal added. `internal/telemetry/otel_test.go:51` kept.
+- TDD (AC-1): RED is Step 23's compile failure above. GREEN (`.sdd-logs/v-3.log`, `exit=0`): `0 issues.`, every package `ok` (incl. `internal/config` and `internal/service`), `total: (statements) 85.7%` (≥ 40%); the `resolveTradingMode(` grep in `internal/config` printed nothing; `Setenv("TRADING_MODE"` one hit `./internal/telemetry/otel_test.go:51`; `guard3 rc=0`.
+- Files modified: `services/xstockstrat-trading/internal/config/config_test.go`, `services/xstockstrat-trading/internal/service/trading_broker_owner_gate_test.go`, `services/xstockstrat-trading/internal/service/trading_offline_test.go`, `services/xstockstrat-trading/internal/service/trading_ibkr_auth_test.go`, `services/xstockstrat-trading/internal/service/trading_paper_env_test.go`
+- Deviations: pinned linter via `PATH`; fence shape — see Deviation Log.
+
+### Open Threads
+- [x] Trading `NewWatcher` variadic trap (from the 2026-11-20 sdd-spec thread): both `main.go` calls pass the namespace literal; guards green.
+- [x] Compile-only Go RED (D-10) for trading: recorded as compile-only RED in the step's own terms; no P-06 rejection.
+- [ ] `services/xstockstrat-trading/CLAUDE.md` still lists `TRADING_MODE` in its env block. Target: Step 33.

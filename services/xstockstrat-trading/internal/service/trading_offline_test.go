@@ -310,7 +310,7 @@ var _ offlineBaselineStore = (*fakeBaselineStore)(nil)
 func TestRegisterBrokerAccount_Offline(t *testing.T) {
 	repo := &offlineAccountRepo{}
 	svc := &TradingService{
-		cfg:          &config.Config{TradingMode: "paper"},
+		cfg:          &config.Config{},
 		cfgW:         &config.Watcher{},
 		platformCfgW: &config.Watcher{},
 		accountRepo:  repo,
@@ -587,7 +587,7 @@ func TestPlaceOrder_RoutesAuthoritativeOfflineToRecord(t *testing.T) {
 		ID: "acct-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE),
 	}}
 	svc := &TradingService{
-		cfg:             &config.Config{TradingMode: "paper"},
+		cfg:             &config.Config{},
 		cfgW:            &config.Watcher{},
 		platformCfgW:    &config.Watcher{},
 		accountRepo:     repo,
@@ -656,7 +656,7 @@ func TestConfirmOrder_Validation(t *testing.T) {
 // baseline store, a recording ledger, an offline account repo, and the per-account confirm lock.
 func newSnapshotTestService(baseline *fakeBaselineStore, ledger *recordingLedger) *TradingService {
 	return &TradingService{
-		cfg:          &config.Config{TradingMode: "paper"},
+		cfg:          &config.Config{},
 		cfgW:         &config.Watcher{},
 		platformCfgW: &config.Watcher{},
 		accountRepo: &offlineAccountRepo{getRec: &repository.BrokerAccountRecord{
@@ -1149,7 +1149,7 @@ func TestSnapshotOfflinePositions_AC9_BrokerAccountRejected(t *testing.T) {
 	baseline := &fakeBaselineStore{}
 	ledger := &recordingLedger{}
 	svc := &TradingService{
-		cfg:          &config.Config{TradingMode: "paper"},
+		cfg:          &config.Config{},
 		cfgW:         &config.Watcher{},
 		platformCfgW: &config.Watcher{},
 		accountRepo: &offlineAccountRepo{getRec: &repository.BrokerAccountRecord{
@@ -1478,7 +1478,7 @@ func TestSnapshotOfflinePositions_NoBaselineFallback(t *testing.T) {
 	}
 	ledger := &recordingLedger{}
 	svc := &TradingService{
-		cfg:          &config.Config{TradingMode: "paper"},
+		cfg:          &config.Config{},
 		cfgW:         &config.Watcher{},
 		platformCfgW: &config.Watcher{},
 		accountRepo: &offlineAccountRepo{getRec: &repository.BrokerAccountRecord{

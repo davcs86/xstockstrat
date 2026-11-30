@@ -309,7 +309,7 @@ func TestRegisterAndUpdate_IBKRIncompleteBlob_InvalidArgument(t *testing.T) {
 		t.Run("register_omits_"+omit, func(t *testing.T) {
 			repo := &offlineAccountRepo{}
 			svc := &TradingService{
-				cfg: &config.Config{TradingMode: "paper"}, cfgW: &config.Watcher{}, platformCfgW: &config.Watcher{}, encKey: testEncKeyHex,
+				cfg: &config.Config{}, cfgW: &config.Watcher{}, platformCfgW: &config.Watcher{}, encKey: testEncKeyHex,
 				accountRepo: repo, brokers: map[string]brokerPoolEntry{}, credStatus: map[string]int32{},
 			}
 			_, err := svc.RegisterBrokerAccount(context.Background(), &tradingv1.RegisterBrokerAccountRequest{

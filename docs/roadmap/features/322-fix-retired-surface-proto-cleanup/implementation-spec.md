@@ -1039,7 +1039,7 @@ Unit Verification = Steps 21 + 22 commands together.
 
 ### Step 23 — service: trading `NewWatcher` drops the `tradingMode` parameter
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/config/config.go` — modify
@@ -1099,7 +1099,7 @@ only with Step 24's edits applied: run this block as part of the unit Verificati
 
 ### Step 24 — test: trading config tests drop the dead resolver
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/config/config_test.go` — modify
@@ -1653,3 +1653,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: both blocks ran unchanged as two separate runs (the second block's relative `cd` cannot follow the first's), with the service's `uv sync --extra dev` `.venv/bin` prepended to `PATH` (`ruff` resolved to the host's 0.16.9; the venv interpreter is Python 3.12.3). Each fence's closing `)` went on its own line because its last line ends in a `#` comment. The Step 22 block's `exit=` is the trailing grep's, so the RED/GREEN verdict was read from the pytest lines; its grep printed the one expected source hit (`tests/test_config_watcher.py:48`, the `hasattr` assertion) plus a `binary file matches` line for the untracked `tests/__pycache__` bytecode. The `test_config_watcher.py` module docstring's "APPLICATION_ENV/TRADING_MODE" became "APPLICATION_ENV", as Step 20 did for indicators, because the watcher no longer resolves `TRADING_MODE`.
 **Reason**: bare `pytest` otherwise resolves to an interpreter without the service deps; the shape of the fences; the docstring would otherwise misstate the watcher's scope.
 **Disposition**: CI-equivalent fallback; verdict read from the log lines; docstring edit inside a listed file; no spec change.
+
+### Deviation: Steps 23+24 — trading `NewWatcher` drops the `tradingMode` parameter / trading config tests drop the dead resolver
+**Spec said**: Step 23 Verification runs `go build`/`go vet ./...` then a chain of greps and two exit-code guards (`! grep … NewWatcher(…TradingMode`, `test "$(grep -cE …)" = 2`); Step 24 Verification runs `golangci-lint`, `go test` with coverage, then three greps; `**TDD**` records a compile-only RED.
+**Actual**: both blocks ran unchanged as two separate runs (the second block's relative `cd` cannot follow the first's); each fence's closing `)` went on its own line because its last line ends in a `#` comment. Step 24's block ran with `$HOME/go/bin` prepended to `PATH` so `golangci-lint` resolves to the pinned v2.14.0 (built go1.27.0), not the host's v2.5.0. Each block's `exit=` is its trailing grep's, so the verdict was read from the log lines; the mid-block guards print nothing, so their status was re-checked with `echo rc` (`guard1 rc=0`, `guard2 rc=0`, `guard3 rc=0`). The RED is compile-only (D-10): with Step 23 applied and Step 24 not, `go vet` failed to compile both test packages; `go vet` stops at the first error in `internal/config`, so the log names `cfg.TradingMode undefined` rather than `undefined: resolveTradingMode`.
+**Reason**: the shape of the fences; host `golangci-lint` is the wrong version; no assertion-level RED exists because the Go watch request already omits `trading_mode`.
+**Disposition**: CI-equivalent fallback (pinned linter); compile-only RED accepted as recorded in the step's `**TDD**` line; verdict read from the log lines; no spec change.
