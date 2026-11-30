@@ -6,9 +6,10 @@ Feature: fix-marketdata-doc-drift (bug fix)
   Scenario: The stale migration 001 timeframe comment is recorded as superseded without editing the applied migration
     Given the canonical stored timeframe set is `15m`, `1h`, `1d` (`internal/timeframe#ToCanonical`)
     And `migrations/001_marketdata_hypertables.up.sql` is applied and carries the inline comment `'1m','5m','1h','1d'` on the `marketdata.ohlcv` `timeframe` column
-    When an agent reads the marketdata timeframe documentation (the service `CLAUDE.md` § Timeframe vocabulary and `docs/context-constitution.md`)
-    Then one of those docs states that the migration 001 inline comment is historical and superseded and that the canonical stored set is `15m`, `1h`, `1d`
-    And the migration 001 row in `docs/context-constitution-findings.md` § Documentation that lies is marked resolved with disposition leave-and-record (F-01)
+    When an agent reads the § Timeframe vocabulary paragraph of `services/xstockstrat-marketdata/CLAUDE.md`
+    Then that paragraph states that the migration `001_marketdata_hypertables` inline comment is historical and superseded, alongside the canonical stored set `15m`, `1h`, `1d`
+    And the migration 001 row is absent from § Documentation that lies in `docs/context-constitution-findings.md`
+    And one § Resolved bullet in that file, dated the day the fix lands, carries `leave-and-record (F-01)` and `(feature 376)`
     And `migrations/001_marketdata_hypertables.up.sql` is byte-identical to `main-dev` and no file under `services/xstockstrat-marketdata/migrations/` is added, modified or deleted
 
   @AC-2 @FR-4 @regression
