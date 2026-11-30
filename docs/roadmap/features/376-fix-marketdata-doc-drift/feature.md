@@ -18,6 +18,7 @@
 | 2026-11-30 | `spec-ready` → `design-approved` | /sdd-design | Design debated (4 rounds, full) and approved; recon.md + debate.md + design.md written |
 | 2026-11-30 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 1 step; @AC-1 narrowed to CLAUDE.md § Timeframe vocabulary (EXTEND, D-6/D-10) |
 | 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute | → in-progress (sdd-batch-execute setup); merged `origin/main-dev@7233c52`, step 1 line hints re-spec'd (conditional) |
+| 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute | Step 1 (docs) done: superseded note in CLAUDE.md § Timeframe vocabulary; findings row → § Resolved bullet; close-out checks pass |
 
 ---
 

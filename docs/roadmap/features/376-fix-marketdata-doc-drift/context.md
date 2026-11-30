@@ -398,3 +398,17 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 ```sdd-batch-setup
 {"mainDev":"7233c52d41ddeede8d961071c628ea6b5591cc26","date":"2026-11-30"}
 ```
+
+## Session 2026-11-30 — sdd-execute sequential (step 1)
+
+- Tooling setup (steps 1): docs step, none needed (git/awk/grep/node present ✓).
+- Discovery re-anchored by text on `origin/feature/fix-marketdata-doc-drift@084b6b7`: every Codebase Evidence anchor confirmed (migration 001 `:11` comment, `ToCanonical` at `timeframe.go:16`, migration 003 "never rewritten", Timeframe vocabulary at `CLAUDE.md:17`, findings row `:12`, `## Resolved` `:48`, last bullet `:58`, report row `:69`, sidecar `triaged`, handler comment `:20-21`, `fmp.enabled` row `:66`, `fundamentalsEnabled` at `marketdata_service.go:2041`).
+
+### Step 1 — docs: Record the migration 001 timeframe comment as superseded and resolve the findings row [done]
+- Appended the superseded note to the § Timeframe vocabulary paragraph of the marketdata `CLAUDE.md`; deleted the `Migration 001 column comment` row from § Documentation that lies and appended one § Resolved bullet dated `date -u +%Y-%m-%d` = `2026-11-30`. Migrations, sidecar, `Last refreshed` line, the 2026-08-27 note and the report row are untouched.
+- Files modified: `services/xstockstrat-marketdata/CLAUDE.md`, `services/xstockstrat-marketdata/docs/context-constitution-findings.md`
+- TDD: N/A (docs). AC-1 red: 9 starred checks FAIL / 7 unstarred PASS, exit=1 (`.sdd-logs/v-1.log`) → green: 16/16 PASS, exit=0 (`.sdd-logs/v-2.log`). AC-2/AC-3 guards (3(ii), 3(iii)) PASS before and after, so no close-out regression and no narrowed-report Open Thread.
+- Pass condition: `git diff --name-only HEAD -- services/ docs/reports/` lists only the two Files; the findings diff is exactly one `-` row and one `+` bullet.
+- `node scripts/check-config-wiring.mjs --final`: exit=0 (2 `REPORTED:` lines, both outside this feature: analysis `fundamentals.provider` and trading `trading_state` readers-disagree).
+- Status: in-progress → code-completed. No insights ledger entry (nothing generalizes beyond existing conventions).
+- Deviations: none

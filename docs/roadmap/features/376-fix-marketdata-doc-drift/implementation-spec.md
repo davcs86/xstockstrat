@@ -71,7 +71,7 @@ decision, not an omission.
 
 ### Step 1 — docs: Record the migration 001 timeframe comment as superseded and resolve the findings row
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/CLAUDE.md` — modify (append to the § Timeframe vocabulary paragraph only)
