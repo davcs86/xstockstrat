@@ -158,3 +158,9 @@ Post-deploy check (if the DO staging capture still shows `6c9252af-…`): after 
 - GREEN on the committed tree (`.sdd-logs/v-2.log`, exit=0): all 6 tests and their subtests PASS (`ok …/internal/service 1.048s`); CI-parity `total: 85.6%` (≥40); `0 issues.`; `type fallbackLookupRepo` count `1`.
 - Files modified: `services/xstockstrat-trading/internal/service/trading_fill_poll_fallback_test.go`
 - Deviations: Verification re-spec (operator A, extended to lines 2-3); guard (a) on IBKR plus single-consumer helpers. See Deviation Log.
+
+### Step 4 — migration: `013_deactivate_ownerless_broker_accounts` [done]
+- Created the 013 pair as specced. The up runs `UPDATE trading.broker_accounts SET is_active = FALSE, updated_at = NOW() WHERE user_id = '' AND is_active;`, which leaves `user_id`, the halt columns and every other table untouched. The down is comment-only: a deliberate no-op whose rollback runs from the D-4 id capture above. TDD: N/A (migration). Config-key wiring gate: N/A (no config insert, no `## Config Key Changes`). Tooling: none (offline migration check, no DB started).
+- Verification (`.sdd-logs/v-1.log`, exit=0): both files listed, `013_` count `2`, `4:SET is_active = FALSE, updated_at = NOW()`, `5:WHERE user_id = '' AND is_active;`, `user_id =` count `1`, down non-comment lines `0`, no `${`. The order gate saw `0 new migration(s)` because it diffs committed HEAD. Re-run on an unreferenced probe commit (`v-2.log`, exit=0): `order-gate: ok — 1 new migration(s), each above the base maximum`. Both files were read: the down has no inverse by design (design D-5).
+- Files modified: `services/xstockstrat-trading/migrations/013_deactivate_ownerless_broker_accounts.up.sql`, `services/xstockstrat-trading/migrations/013_deactivate_ownerless_broker_accounts.down.sql`
+- Deviations: the order gate was run on a probe commit (CI-equivalent fallback). See Deviation Log.
