@@ -186,6 +186,7 @@ and `sed -nE`, so it works with both BSD and GNU tools. It exits 0 only when eve
 
 ```bash
 M=services/xstockstrat-marketdata; C=$M/CLAUDE.md; F=$M/docs/context-constitution-findings.md; H=$M/internal/handler/marketdata_handler.go
+B=$(git merge-base HEAD origin/main-dev)
 sec() { awk -v s="$2" -v e="$3" 'index($0,s)==1{f=1;next} index($0,e)==1{f=0} f' "$1"; }
 hdoc() { awk '/^\/\/ MarketDataHandler /{f=1} f&&!/^\/\//{exit} f' "$H"; }
 TV=$(grep -E '^\*\*Timeframe vocabulary\*\*' "$C")
@@ -194,7 +195,7 @@ D=$(printf '%s\n' "$BUL" | sed -nE 's/^- \*\*RESOLVED ([0-9]{4}-[0-9]{2}-[0-9]{2
 ROW=$(grep -E '^\| `fmp\.enabled` ' "$C")
 REP=$(git show origin/main-dev:$M/docs/context-constitution-findings.md | grep -F '[`2026-10-19-marketdata-claude-md-drift-defect`]')
 r=0; ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; r=1; fi; }
-ok 'FR-1 migrations unchanged vs main-dev'  'git diff --quiet origin/main-dev -- $M/migrations/ && [ -z "$(git status --porcelain -- $M/migrations/)" ]'
+ok 'FR-1 migrations unchanged vs fork point'  '[ -n "$B" ] && git diff --quiet "$B" -- $M/migrations/ && [ -z "$(git status --porcelain -- $M/migrations/)" ]'
 ok '*3(i) Timeframe vocabulary: superseded + 001_marketdata_hypertables' 'printf "%s" "$TV" | grep -qF superseded && printf "%s" "$TV" | grep -qF 001_marketdata_hypertables'
 ok '*row gone from Documentation that lies' '[ "$(sec "$F" "## Documentation that lies" "## Latent bugs" | grep -cF "Migration 001 column comment")" = 0 ]'
 ok '*exactly 1 feature-376 RESOLVED bullet'  '[ "$(printf "%s" "$BUL" | grep -c .)" = 1 ]'
@@ -209,7 +210,7 @@ ok '3(iii) fmp.enabled row: symbol + file, no line number' 'printf "%s" "$ROW" |
 ok 'Last refreshed line unchanged'  'grep -qxF "Last refreshed 2026-11-15 (\`main-dev\` @ \`d5de836\`)." "$F"'
 ok '2026-08-27 Resolved note unchanged vs main-dev' 'N=$(git show origin/main-dev:$M/docs/context-constitution-findings.md | grep -F -- "- **CLAUDE.md claimed a continuous aggregate"); [ -n "$N" ] && grep -qxF -- "$N" "$F"'
 ok 'report row text unchanged vs main-dev'  '[ -n "$REP" ] && grep -qxF "$REP" "$F"'
-ok 'report sidecar unchanged vs main-dev'  'git diff --quiet origin/main-dev -- docs/reports/2026-10-19-marketdata-claude-md-drift-defect.status'
+ok 'report sidecar unchanged vs fork point'  '[ -n "$B" ] && git diff --quiet "$B" -- docs/reports/2026-10-19-marketdata-claude-md-drift-defect.status'
 exit $r
 ```
 
@@ -220,6 +221,14 @@ Results recorded by `/sdd-spec` on 2026-11-30:
   - All 7 unstarred checks PASS.
 - **Simulated post-step tree (GREEN).** Scratch copies of the two files, with the Step 1 text applied,
   were checked and all 16 checks PASS.
+- **Re-runs outside the execute step.** `*bullet date = today (UTC)` reads the wall clock (D-13).
+  A later re-run (for example by the execute reviewer, or on another UTC day) FAILs that one check
+  with no regression. Treat that single FAIL as expected; `*bullet date >= 2026-11-30` is the
+  durable date check.
+- **Moving `origin/main-dev`.** The FR-1 and sidecar checks diff against the fork point
+  `git merge-base HEAD origin/main-dev`, not `origin/main-dev` itself. A marketdata migration or
+  sidecar change landing on `main-dev` before execute therefore does not fail them spuriously.
+  Verified 2026-11-30: the fork point is `c1d66ca`, and both diffs are empty.
 - **Pass condition.** The block exits 0 after the edit.
   - The diff is limited to the two **Files** above. Confirm with
     `git diff --name-only HEAD -- services/ docs/reports/`, which must list only those two paths.
