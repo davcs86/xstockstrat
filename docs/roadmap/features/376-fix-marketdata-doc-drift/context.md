@@ -451,3 +451,63 @@ Feature: xstockstrat-marketdata - documentation matches the current surface
 ### Coverage check
 - Source scenarios: 1. Planned (NEW+DUP+OVERLAP): 1 (NEW 1). Nothing skipped.
 ```
+
+## Session 2026-11-30 (main session — corrected C-16 promotion plan, operator-approved)
+
+- The earlier `sdd-batch-promotion-plan` block was planned from the stale main-dev copy of acceptance.feature (1 scenario). Operator approved replacing it with the plan below, built from the branch's 3 scenarios. The LAST block is authoritative.
+
+```sdd-batch-promotion-plan
+## Promotion plan - fix-marketdata-doc-drift (feature 376) — CORRECTED 2026-11-30 (main session, operator-approved)
+
+Supersedes the earlier block above: that plan was built from the stale main-dev copy of acceptance.feature
+(1 scenario, triage-era wording). This plan is built from acceptance.feature on origin/feature/fix-marketdata-doc-drift.
+
+### Verdicts
+| @AC | target suite (path) | CREATE/APPEND | verdict | note |
+|---|---|---|---|---|
+| AC-1 | services/xstockstrat-marketdata/acceptance/fix-marketdata-doc-drift.feature | CREATE | NEW | CLAUDE.md § Timeframe vocabulary records migration 001's comment as superseded; migrations untouched (F-01) |
+| AC-2 | same file | CREATE | NEW | MarketDataHandler doc comment names only native gRPC |
+| AC-3 | same file | CREATE | NEW | fmp.enabled row cites fundamentalsEnabled by symbol, no line number |
+
+### Ready-to-write blocks
+--- services/xstockstrat-marketdata/acceptance/fix-marketdata-doc-drift.feature (CREATE) ---
+# Promoted from docs/roadmap/features/376-fix-marketdata-doc-drift/acceptance.feature at integration
+# (Constitution C-16). Source-feature provenance is carried on every scenario's `@feature-376` tag.
+# Durable business rules xstockstrat-marketdata already guarantees — a rule enters only by promotion
+# from a reviewed feature acceptance.feature, never by hand-authoring.
+
+Feature: fix-marketdata-doc-drift (bug fix)
+  Regression guard: marketdata docs record the superseded migration 001 timeframe comment without editing the
+  applied migration, describe the handler as native gRPC only, and cite fundamentalsEnabled by symbol.
+
+  @AC-1 @FR-1 @FR-2 @FR-3 @regression @feature-376
+  Scenario: The stale migration 001 timeframe comment is recorded as superseded without editing the applied migration
+    Given the canonical stored timeframe set is `15m`, `1h`, `1d` (`internal/timeframe#ToCanonical`)
+    And `migrations/001_marketdata_hypertables.up.sql` is applied and carries the inline comment `'1m','5m','1h','1d'` on the `marketdata.ohlcv` `timeframe` column
+    When an agent reads the § Timeframe vocabulary paragraph of `services/xstockstrat-marketdata/CLAUDE.md`
+    Then that paragraph states that the migration `001_marketdata_hypertables` inline comment is historical and superseded, alongside the canonical stored set `15m`, `1h`, `1d`
+    And the migration 001 row is absent from § Documentation that lies in `docs/context-constitution-findings.md`
+    And one § Resolved bullet in that file, dated the day the fix lands, carries `leave-and-record (F-01)` and `(feature 376)`
+    And `migrations/001_marketdata_hypertables.up.sql` is byte-identical to `main-dev` and no file under `services/xstockstrat-marketdata/migrations/` is added, modified or deleted
+
+  @AC-2 @FR-4 @regression @feature-376
+  Scenario: The MarketDataHandler doc comment names only the native gRPC surface
+    Given the marketdata service exposes gRPC only (the HTTP/Connect server was removed)
+    When an agent reads the `MarketDataHandler` doc comment in `internal/handler/marketdata_handler.go`
+    Then the comment says the handler is served only over native gRPC
+    And the comment does not claim the handler implements a Connect-RPC (HTTP) service
+
+  @AC-3 @FR-5 @regression @feature-376
+  Scenario: The CLAUDE.md fmp.enabled row cites fundamentalsEnabled by symbol, not by line number
+    Given `fundamentalsEnabled` is defined in `internal/service/marketdata_service.go`
+    When an agent reads the `fmp.enabled` row of the Config Keys table in `services/xstockstrat-marketdata/CLAUDE.md`
+    Then the row names `fundamentalsEnabled` and `internal/service/marketdata_service.go`
+    And the row carries no `:<line>` or `L<line>` line number for that citation
+
+### Notes
+- Dedup: grep of services/xstockstrat-marketdata/acceptance/*.feature and docs/sdd/business-rules/platform.feature for Connect-RPC, MarketDataHandler, fundamentalsEnabled, Timeframe vocabulary, 001_marketdata_hypertables → 0 hits. No overlap, no CHANGE to an existing rule.
+- Scenario text is copied verbatim from the branch acceptance.feature; only `@feature-376` is appended to each tag line.
+
+### Coverage check
+- Source scenarios: 3. Planned: 3 (NEW 3). Nothing skipped.
+```
