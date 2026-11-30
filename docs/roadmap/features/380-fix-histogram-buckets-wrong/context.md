@@ -87,3 +87,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - GREEN: `GOWORK=off go test ./...` all packages ok; golangci-lint 0 issues; gofmt clean.
 - Files modified: `services/xstockstrat-marketdata/internal/telemetry/otel.go`, `services/xstockstrat-marketdata/internal/telemetry/otel_test.go`
 - Deviations: none
+
+### Steps 9+10 — identity audit histogram [done]
+- `DURATION_BUCKETS_S` exported from `src/telemetry.ts`; `BoundHistogram` records each `(name, options)` in a module registry exposed as `boundHistograms()`; `identity.audit.append.duration` passes `buckets: DURATION_BUCKETS_S`. Tests: real OTLP export in `src/__tests__/telemetry.export.test.ts` and the guard in `src/__tests__/telemetryInstruments.test.ts`.
+- RED (constant and registry in place, buckets not yet passed): ✖ `identity.audit.append.duration exports the seconds buckets` (bounds deep-equal failure) and ✖ `every seconds-unit histogram has explicit buckets` (actual `[ 'identity.audit.append.duration' ]`).
+- GREEN: `pnpm test` 227/227 pass; `pnpm run lint` 0 errors (the new export test adds 4 `no-explicit-any` warnings, same style as the neighbouring OTLP-JSON test).
+- Files modified: `services/xstockstrat-identity/src/telemetry.ts`, `services/xstockstrat-identity/src/__tests__/telemetry.export.test.ts`, `services/xstockstrat-identity/src/__tests__/telemetryInstruments.test.ts`
+- Deviations: none

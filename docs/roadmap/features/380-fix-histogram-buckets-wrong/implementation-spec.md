@@ -292,7 +292,7 @@ cd services/xstockstrat-marketdata && GOWORK=off go test ./... -count=1 && GOWOR
 
 ### Step 9 — test: identity audit histogram through the real export path, and the guard
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/src/__tests__/telemetry.export.test.ts` — modify
@@ -325,7 +325,7 @@ cd services/xstockstrat-identity && pnpm test && pnpm run lint
 
 ### Step 10 — service: identity `DURATION_BUCKETS_S` and the histogram registry
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/src/telemetry.ts` — modify
