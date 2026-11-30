@@ -1304,7 +1304,7 @@ grep -n "Verdict\|run_in_executor\|to_thread" app/jobs/evaluation.py   # no outp
 
 ### Step 17 — test: the job-local indicators wrapper and the symbol-level loaders
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify
@@ -1383,7 +1383,7 @@ grep -n "def eval_marketdata_stub\|def eval_indicators_stub" tests/conftest.py  
 
 ### Step 18 — service: `JobIndicators`, the loaders and the benchmark cache
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation_inputs.py` — create

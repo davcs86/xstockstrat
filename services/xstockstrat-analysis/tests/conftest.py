@@ -760,6 +760,95 @@ async def seed_marker(pool, session, symbol, *, pass_=1, complete=True, deferred
     )
 
 
+def _raise_or(value):
+    if isinstance(value, list):
+        value = value.pop(0) if value else None
+    if isinstance(value, BaseException):
+        raise value
+    return value
+
+
+def eval_marketdata_stub(*, bars=None, filings=None, sector=None, errors=None):
+    """Feature 369: a ``RecordingStub`` answering ``GetBars``, ``GetHistoricalFundamentals`` and
+    ``GetSectorAsOf`` from per-symbol tables; ``errors[(method, symbol)]`` (an exception, or a list
+    consumed one per call) is raised instead."""
+    bars, filings, sector, errors = bars or {}, filings or {}, sector or {}, errors or {}
+
+    def _err(method, symbol):
+        if (method, symbol) in errors:
+            _raise_or(errors[(method, symbol)])
+
+    def _bars(request):
+        _err("GetBars", request.symbol)
+        value = bars.get(request.symbol, [])
+        if isinstance(value, marketdata_pb2.GetBarsResponse):
+            return value
+        return marketdata_pb2.GetBarsResponse(bars=list(value))
+
+    def _filings(request):
+        _err("GetHistoricalFundamentals", request.symbol)
+        value = filings.get(request.symbol, [])
+        if isinstance(value, marketdata_pb2.GetHistoricalFundamentalsResponse):
+            return value
+        return marketdata_pb2.GetHistoricalFundamentalsResponse(periods=list(value))
+
+    def _sector(request):
+        _err("GetSectorAsOf", request.symbol)
+        return marketdata_pb2.GetSectorAsOfResponse(sector=sector.get(request.symbol, 0))
+
+    return RecordingStub(
+        {"GetBars": _bars, "GetHistoricalFundamentals": _filings, "GetSectorAsOf": _sector}
+    )
+
+
+def eval_indicators_stub(*, formulas=None, compute=None, execute=None, errors=None, delay=None):
+    """Feature 369: a ``RecordingStub`` for ``GetFormula`` (``formulas`` by formula id),
+    ``ComputeIndicator`` and ``ExecuteFormula`` (a response or a function of the request);
+    ``errors[method]`` is an exception or a list consumed one per call; ``delay`` is seconds slept
+    per call, or a function ``(method, request) -> seconds``."""
+    from gen.indicators.v1 import indicators_pb2
+
+    formulas, errors = formulas or {}, errors or {}
+
+    def _answer(method, table, request):
+        if method in errors:
+            _raise_or(errors[method])
+        if isinstance(table, types.FunctionType):
+            return table(request)
+        return table
+
+    def _formula(request):
+        if "GetFormula" in errors:
+            _raise_or(errors["GetFormula"])
+        return _raise_or(formulas.get(request.formula_id)) or indicators_pb2.FormulaDefinition(
+            formula_id=request.formula_id
+        )
+
+    stub = RecordingStub(
+        {
+            "GetFormula": _formula,
+            "ComputeIndicator": lambda r: _answer(
+                "ComputeIndicator", compute or indicators_pb2.ComputeIndicatorResponse(), r
+            ),
+            "ExecuteFormula": lambda r: _answer(
+                "ExecuteFormula", execute or indicators_pb2.ExecuteFormulaResponse(success=True), r
+            ),
+        }
+    )
+    if delay is not None:
+        for method in ("GetFormula", "ComputeIndicator", "ExecuteFormula"):
+            inner = getattr(stub, method)
+
+            async def _slow(request, metadata=None, _inner=inner, _method=method, **kw):
+                seconds = delay(_method, request) if callable(delay) else delay
+                if seconds:
+                    await asyncio.sleep(seconds)
+                return await _inner(request, metadata=metadata, **kw)
+
+            setattr(stub, method, AsyncMock(side_effect=_slow))
+    return stub
+
+
 async def shift_pipeline_job(pool, job_id, **columns_to_seconds):
     """Rewrite time columns to ``now()`` plus the given seconds (negative = past); never sleeps."""
     sets = ", ".join(
