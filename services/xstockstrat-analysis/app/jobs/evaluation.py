@@ -25,6 +25,9 @@ CLOSE_ROUNDS = 3
 HEAVY_DB_BUDGET_S = 30
 CLOSE_BLOCK_ROWS = 5000
 CLOSE_SELF_STOP_S = 300
+DISPATCH_DB_BUDGET_S = 10
+DISPATCH_BATCH = 1000
+DISPATCH_SELF_STOP_S = 120
 
 UNIVERSE_SQL = """
 SELECT x.symbol, bool_or(x.held AND x.user_id <> 'system') AS held
@@ -83,6 +86,14 @@ RETURNING strategy_id
 """
 
 _CLOSE_SET_SQL = "UPDATE analysis.evaluation_runs SET closed_at = now() WHERE session_date = $1"
+
+_DISPATCH_SQL = f"""
+UPDATE analysis.strategy_eval_outbox SET state = 'suppressed', drained_at = now()
+ WHERE (user_id, strategy_id, symbol, bar_date, kind) IN (
+       SELECT user_id, strategy_id, symbol, bar_date, kind FROM analysis.strategy_eval_outbox
+        WHERE state = 'pending' ORDER BY created_at LIMIT {DISPATCH_BATCH}
+          FOR UPDATE SKIP LOCKED)
+"""
 
 
 def eval_epoch(session: date, n: int) -> str:
@@ -205,6 +216,24 @@ def make_close_handler(settings, *, monotonic=time.monotonic):
             for _ in inserted:
                 telemetry.record_evaluation_strategy("unrun")
             if closing:
+                return Succeeded()
+
+    return handler
+
+
+def make_dispatch_handler(settings, *, monotonic=time.monotonic):
+    async def handler(job):
+        parse_session_epoch(job.epoch)
+        if not settings.evaluation_enabled():
+            return Succeeded()
+        started = monotonic()
+        while True:
+            async with job.db(DISPATCH_DB_BUDGET_S) as conn:
+                tag = await conn.execute(_DISPATCH_SQL)
+            n = int(tag.split()[-1])
+            if n:
+                telemetry.record_evaluation_outbox("suppressed", n)
+            if n < DISPATCH_BATCH or monotonic() - started >= DISPATCH_SELF_STOP_S:
                 return Succeeded()
 
     return handler

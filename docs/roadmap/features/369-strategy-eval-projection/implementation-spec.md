@@ -2042,7 +2042,7 @@ grep -n "FOR UPDATE" app/jobs/evaluation.py
 
 ### Step 27 — test: the dry-run dispatcher
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_dispatch.py` — create
@@ -2087,7 +2087,7 @@ ruff check . && ruff format --check .
 
 ### Step 28 — service: the dry-run dispatcher
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation.py` — modify
