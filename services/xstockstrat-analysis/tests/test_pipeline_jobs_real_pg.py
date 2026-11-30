@@ -690,3 +690,26 @@ async def test_check_constraints_reject_inconsistent_rows(pipeline_pg):
         await insert_pipeline_job(pipeline_pg, state="running", lease_token=None)
     with pytest.raises(apg.CheckViolationError):
         await insert_pipeline_job(pipeline_pg, subject="B", state="blocked", verdict=None)
+
+
+async def test_count_by_run_counts_total_and_unfinished(pipeline_pg):
+    repo = PipelineJobsRepository(pipeline_pg)
+    for i, state in enumerate(("succeeded", "ready", "running")):
+        await insert_pipeline_job(pipeline_pg, subject=f"S{i}", run_id="r1", state=state)
+    assert await repo.count_by_run("r1") == (3, 2)
+    assert await repo.count_by_run("unknown") == (0, 0)
+
+
+async def test_list_by_run_carries_finished_at(pipeline_pg):
+    repo = PipelineJobsRepository(pipeline_pg)
+    done = await insert_pipeline_job(pipeline_pg, subject="A", run_id="r1", state="succeeded")
+    await insert_pipeline_job(pipeline_pg, subject="B", run_id="r1")
+    rows = {r["job_id"]: r for r in await repo.list_by_run("r1")}
+    assert set(next(iter(rows.values()))) >= {"job_id", "kind", "subject", "epoch", "lane", "state"}
+    assert rows[done]["finished_at"] is not None
+    assert [r["finished_at"] for j, r in rows.items() if j != done] == [None]
+
+
+async def test_dead_tuple_ratio_is_none_or_a_non_negative_float(pipeline_pg):
+    ratio = await PipelineJobsRepository(pipeline_pg).dead_tuple_ratio()
+    assert ratio is None or (isinstance(ratio, float) and ratio >= 0)

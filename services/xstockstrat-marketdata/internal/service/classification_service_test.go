@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	commonv1 "github.com/xstockstrat/contracts/gen/go/common/v1"
@@ -142,6 +143,33 @@ func TestGetSectorAsOfAndHistory(t *testing.T) {
 	h, err := svc.GetSectorHistory(context.Background(), &marketdatav1.GetSectorHistoryRequest{Symbols: []string{"XYZ"}})
 	if err != nil || len(h.GetRows()) != 2 || h.GetRows()[0].GetValidTo() == nil || h.GetRows()[1].GetValidTo() != nil || h.GetRows()[0].GetSource() != "seed" {
 		t.Fatalf("history = %v, %v", h, err)
+	}
+}
+
+// TestGetSectorAsOf_StoredOnlyRecordsNoDemand pins feature 369 @AC-45: a stored-only lookup
+// serves the stored sector without recording classification demand.
+func TestGetSectorAsOf_StoredOnlyRecordsNoDemand(t *testing.T) {
+	ts := timestamppb.New(time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC))
+	store := &fakeClassStore{asOfHits: map[string]string{"AAPL": "TECHNOLOGY"}}
+	svc := &MarketDataService{}
+	svc.SetClassification(store, nil, nil)
+	got, err := svc.GetSectorAsOf(context.Background(), &marketdatav1.GetSectorAsOfRequest{Symbol: "AAPL", AsOf: ts, StoredOnly: true})
+	if err != nil || got.GetSector() != commonv1.Sector_SECTOR_TECHNOLOGY {
+		t.Fatalf("stored-only as-of = %v, %v", got, err)
+	}
+	if u := svc.classificationUniverse(); len(u) != 0 {
+		t.Fatalf("stored-only lookup recorded demand: %v", u)
+	}
+	if _, err := svc.GetSectorAsOf(context.Background(), &marketdatav1.GetSectorAsOfRequest{Symbol: "AAPL", AsOf: ts}); err != nil {
+		t.Fatalf("unset as-of: %v", err)
+	}
+	if u := svc.classificationUniverse(); len(u) != 1 || u[0] != "AAPL" {
+		t.Fatalf("unset lookup must record demand as today: %v", u)
+	}
+	bare := &MarketDataService{}
+	_, err = bare.GetSectorAsOf(context.Background(), &marketdatav1.GetSectorAsOfRequest{Symbol: "AAPL", AsOf: ts, StoredOnly: true})
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("no store + stored_only: code = %v, want FailedPrecondition", connect.CodeOf(err))
 	}
 }
 

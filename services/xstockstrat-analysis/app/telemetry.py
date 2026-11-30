@@ -437,6 +437,7 @@ KEY_VERDICT = "verdict"
 KEY_STATE = "state"
 KEY_REASON = "reason"
 KEY_RESULT = "result"
+KEY_ASPECT = "aspect"
 
 _LIVE_LOOP_PAIRS = Counter(
     "analysis.live_loop.pairs", description="Live (strategy, symbol) evaluations by outcome"
@@ -500,6 +501,38 @@ _DATA_STAGE_FINALITY = Counter(
     "analysis.data_stage.finality", description="Data-stage vendor-finality checks by result"
 )
 
+_EVALUATION_STRATEGIES = Counter(
+    "analysis.evaluation.strategies", description="Evaluated (strategy, symbol) results by outcome"
+)
+_EVALUATION_SYMBOLS = Counter(
+    "analysis.evaluation.symbols", description="Evaluation symbol jobs by how they ended"
+)
+_EVALUATION_INDICATOR_CALLS = Counter(
+    "analysis.evaluation.indicator_calls", description="Evaluation indicator calls and memo hits"
+)
+_EVALUATION_FORMULA_DURATION = Histogram(
+    "analysis.evaluation.formula_call.duration",
+    unit="s",
+    description="Evaluation custom-formula call duration",
+    buckets=[0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30],
+)
+_EVALUATION_SECTOR_UNCONFIGURED = Counter(
+    "analysis.evaluation.sector_unconfigured",
+    description="Evaluation sector lookups with no configured sector",
+)
+_EVALUATION_OUTBOX = Counter(
+    "analysis.evaluation.outbox", description="Evaluation transition outbox rows by state"
+)
+_EVALUATION_PARITY = Counter(
+    "analysis.evaluation.parity", description="Evaluation parity comparisons by aspect and result"
+)
+_EVALUATION_RUN_DRAIN = Histogram(
+    "analysis.evaluation.run_drain",
+    unit="s",
+    description="Time from an evaluation run's start to its last finished job",
+    buckets=[60, 300, 600, 1800, 3600, 7200, 14400],
+)
+
 # A ready-stats snapshot older than this reports nothing (stats run every 15 s).
 PIPELINE_STATS_STALE_S = 45
 _PIPELINE_READY: dict = {"stats": None, "at": 0.0}
@@ -531,9 +564,33 @@ _PIPELINE_OLDEST_READY_AGE = Gauge(
 )
 
 
+_PIPELINE_DEAD_TUPLES: dict = {"ratio": None, "at": 0.0}
+
+
+def set_pipeline_dead_tuple_ratio(ratio, *, at: float) -> None:
+    """ratio: dead over live tuples of the job table, or None; `at` is a time.monotonic()."""
+    _PIPELINE_DEAD_TUPLES["ratio"] = ratio
+    _PIPELINE_DEAD_TUPLES["at"] = at
+
+
+def _pipeline_dead_tuple_ratio():
+    ratio = _PIPELINE_DEAD_TUPLES["ratio"]
+    if ratio is None or time.monotonic() - _PIPELINE_DEAD_TUPLES["at"] > PIPELINE_STATS_STALE_S:
+        return None
+    return [(ratio, {})]
+
+
+_PIPELINE_DEAD_TUPLE_RATIO = Gauge(
+    "analysis.pipeline.dead_tuple_ratio",
+    _pipeline_dead_tuple_ratio,
+    description="Dead over live tuples of analysis.pipeline_jobs",
+)
+
+
 def register_pipeline_gauges() -> None:
     _PIPELINE_READY_DEPTH.register()
     _PIPELINE_OLDEST_READY_AGE.register()
+    _PIPELINE_DEAD_TUPLE_RATIO.register()
 
 
 _TEMPLATE_ABORT_CODES = frozenset(
@@ -651,3 +708,45 @@ def record_pipeline_db_duration(
     if outcome is not None:
         attrs[KEY_OUTCOME] = outcome
     _PIPELINE_DB_DURATION.record(seconds, attrs)
+
+
+def record_evaluation_strategy(outcome: str) -> None:
+    """outcome: ok | formula_unreadable | evaluation_failed | defect | data_unavailable | deferred
+    | unrun."""
+    _EVALUATION_STRATEGIES.add(1, {KEY_OUTCOME: outcome})
+
+
+def record_evaluation_symbol(outcome: str) -> None:
+    """outcome: complete | incomplete | superseded | over_budget | yielded | disabled."""
+    _EVALUATION_SYMBOLS.add(1, {KEY_OUTCOME: outcome})
+
+
+def record_evaluation_indicator_call(kind: str) -> None:
+    """kind: builtin | builtin_memo_hit | formula | formula_memo_hit | get_formula."""
+    _EVALUATION_INDICATOR_CALLS.add(1, {KEY_KIND: kind})
+
+
+def record_evaluation_formula_duration(seconds: float) -> None:
+    """No labels."""
+    _EVALUATION_FORMULA_DURATION.record(seconds)
+
+
+def record_evaluation_sector_unconfigured() -> None:
+    """No labels."""
+    _EVALUATION_SECTOR_UNCONFIGURED.add(1)
+
+
+def record_evaluation_outbox(state: str, n: int = 1) -> None:
+    """state: pending | suppressed."""
+    _EVALUATION_OUTBOX.add(n, {KEY_STATE: state})
+
+
+def record_evaluation_parity(aspect: str, result: str, n: int = 1) -> None:
+    """aspect: transition | readiness; result: match | mismatch | carried | reconverged |
+    new_only | not_comparable."""
+    _EVALUATION_PARITY.add(n, {KEY_ASPECT: aspect, KEY_RESULT: result})
+
+
+def record_evaluation_run_drain(seconds: float) -> None:
+    """No labels."""
+    _EVALUATION_RUN_DRAIN.record(seconds)

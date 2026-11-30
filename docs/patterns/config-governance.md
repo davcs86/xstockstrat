@@ -152,6 +152,22 @@ Append-only log — one entry per feature that registered new keys. Newest first
 
 Stored keys are namespace-relative from migration `044` (feature 296): the key names in the entries below are the stored (relative) key under the entry's namespace unless an entry says otherwise; older entries that print the prefixed spelling describe the reader's string at the time.
 
+### feature 369 — strategy-eval-projection (`xstockstrat-config` / `xstockstrat-analysis`)
+
+The kill switch of strategy evaluation on the analysis job graph and the source of the two readiness
+RPCs. Both keys are **seeded** at their code default (staging + production, global, insert-if-absent) by
+config migration `analysis_evaluation_keys`, with the number-free actor sentinel
+`system:config-migration-feature-strategy-eval-projection`; the down deletes only a global row that still
+carries that sentinel and still holds its seeded value, so a value an operator has changed survives a
+rollback. Neither key is numeric, so there is no `SCALAR_BOUNDS_REGISTRY` entry. The existing
+`registry.receivers` entries for `job_graph.py` and `servicer.py` attribute the reads; no `findings` entry.
+Approval: owner + config team.
+
+| Namespace | Key | Type | Default | Reader | Bounds | Notes |
+|---|---|---|---|---|---|---|
+| `analysis` | `pipeline.evaluation_enabled` | bool | `true` | `app/engine/job_graph.py:JobGraphSettings.evaluation_enabled` | — | Kill switch: when `false` no evaluation run, job, result, outbox, closing row or parity report is created; a missing row reads `true`. |
+| `analysis` | `projection.read_source` | string | `legacy` | `app/handlers/servicer.py:AnalysisServicer._read_source` | — | `legacy` or `projection`; any other value reads `legacy`. Read by `EvaluateReadiness` and `GetWatchlistReadiness` only, never `ListOpportunities`. |
+
 ### feature 368 — symbol-data-stage (`xstockstrat-config` / `xstockstrat-analysis` / `xstockstrat-marketdata`)
 
 The two tunables of the daily data stage on the analysis job graph. Both keys are **seeded** at their code
