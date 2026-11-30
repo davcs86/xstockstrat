@@ -515,7 +515,7 @@ Expected: `scripts-python gate wired`; `root check rc=0`, `root format rc=0`, `j
 
 ### Step 8 — docs: Flip the c8 enforcement claims in the CI overview and the two skill references (C-10)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/patterns/`, `.claude/skills/`
 **Files**:
 - `docs/patterns/ci-overview.md` — modify

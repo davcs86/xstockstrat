@@ -881,6 +881,12 @@ text, including every mismatch detail, is the `Approved-record:` line of commit 
 - Files modified: `docs/roadmap/features/324-fix-ci-enforcement-gaps/context.md`
 - Deviations: DEV-3 (ci.yml anchors moved +8 after Steps 3 and 6; 67 files and 552 tests vs the spec-time 60 and 491; the F401 is at `:19:8`, not the spec-time `:20:8`). Full detail in Deviation Log.
 
+### Step 8 — docs: Flip the c8 enforcement claims in the CI overview and the two skill references (C-10) [done]
+- Replaced the "declared, not enforced" c8 claims with the enforced wording from Instructions 1–4 (`ci-overview.md:25`, `:91`; `spec-template.md:163`; `lang-node.md:9`, `:47`, `:48`, `:52-54`). TDD: N/A (docs). Verification printed nothing for the stale-claim grep, then `--check-coverage` counts `ci-overview.md:2`, `spec-template.md:1`, `lang-node.md:3`, and nothing for the root `CLAUDE.md` grep. The block's `exit=1` is the last `grep` finding no match, which is the expected empty result.
+- Files modified: `docs/patterns/ci-overview.md`, `.claude/skills/sdd-spec/reference/spec-template.md`, `.claude/skills/sdd-qa/reference/lang-node.md`
+- Deviations: none
+- Config-key wiring gate: not applicable (no `config` step, no migration, no key).
+
 ## c8 measurement
 
 | Leaf | Git SHA | Node | Tests pass / fail | All files % Lines | `--lines 101` forced-miss aggregate | Impl rows non-zero / total | LH / LF (lcov) | Verdict |
