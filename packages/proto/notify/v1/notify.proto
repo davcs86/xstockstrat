@@ -88,7 +88,7 @@ message EmitAlertResponse {
 }
 
 message StreamAlertsRequest {
-  string user_id = 1;               // filter by user; empty = all
+  string user_id = 1 [deprecated = true]; // DEPRECATED: ignored; the owner is resolved from the x-user-id header.
   repeated string categories = 2;   // filter by category; empty = all
   repeated AlertSeverity severities = 3; // filter by severity; empty = all
   bool include_acknowledged = 4;
@@ -96,7 +96,7 @@ message StreamAlertsRequest {
 
 message AcknowledgeAlertRequest {
   string alert_id = 1;
-  string user_id = 2;
+  string user_id = 2 [deprecated = true]; // DEPRECATED: ignored; the owner is resolved from the x-user-id header.
 }
 
 message AcknowledgeAlertResponse {

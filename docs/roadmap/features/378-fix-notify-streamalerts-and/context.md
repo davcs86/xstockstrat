@@ -111,3 +111,21 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 ```sdd-batch-setup
 {"mainDev":"7233c52d41ddeede8d961071c628ea6b5591cc26","date":"2026-11-30"}
 ```
+
+## Session 2026-11-30 — sdd-execute sequential (steps 1+2)
+
+Tooling setup (steps 1+2): go1.27 ✓ · buf ⬇ 1.72.0 · protoc-gen-go/-go-grpc/-connect-go ⬇ (pinned, built with go1.27.0) · grpcio-tools ⬇ 1.80.0 (scratch venv) · TS plugins ✓ (main-checkout gen/ts .bin) · Docker ✗ (daemon not running → host-native fallback) · pnpm ✓ 9.15.9 · node ✓ v24 (/opt/node24/bin)
+
+### Step 1 — proto: deprecate the body `user_id` on StreamAlertsRequest and AcknowledgeAlertRequest [done]
+- Atomic unit steps 1+2. Added `[deprecated = true]` and the feature-312 DEPRECATED comment to `StreamAlertsRequest.user_id = 1` and `AcknowledgeAlertRequest.user_id = 2`. The stale `empty = all` comment on the first field is gone. `buf lint` and `buf breaking` pass. TDD: N/A (proto).
+- Files modified: `packages/proto/notify/v1/notify.proto`
+- Deviations: `buf breaking` ran with `ref=refs/remotes/origin/feature/fix-notify-streamalerts-and` instead of `branch=`, because a detached worktree has no local branch (see the Deviation Log).
+
+### Step 2 — proto-gen: regenerate stubs and check the consumers compile against `@deprecated` [done]
+- Atomic unit steps 1+2. Regenerated the notify/v1 stubs. The diff is confined to notify/v1. The TS stubs carry 2 new `@deprecated` tags, and Go has `// Deprecated:`. xstockstrat-ui `lint` (no finding on `traderBff.ts:100`, so the D-5 open thread did not trigger), xstockstrat-ui `typecheck` and notify `build` pass. TDD: N/A (generated code).
+- Files modified: `packages/proto/gen/go/notify/v1/notify.pb.go`, `packages/proto/gen/python/notify/v1/notify_pb2.py`, `packages/proto/gen/ts/notify/v1/notify.ts`, `packages/proto/gen/ts/notify/v1/notify_pb.ts`, `packages/proto/gen/ts/dist/notify/v1/notify.d.ts`, `packages/proto/gen/ts/dist/notify/v1/notify_pb.d.ts`, `packages/proto/gen/ts/dist/notify/v1/notify_pb.js` (the other 6 tracked notify/v1 stubs were not rewritten)
+- Deviations:
+  - Host-native codegen (Docker daemon not running).
+  - `buf-gen.sh`'s `tsc` stage exits 2 in the worktree because there is no `gen/ts/node_modules`. A clean `tsc -p` typecheck against the main checkout's deps replaces it.
+  - The consumer checks resolved the main checkout's stubs through the linked `node_modules`.
+  - Full detail is in the Deviation Log. CI `proto-freshness` is the authoritative gate.

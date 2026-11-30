@@ -149,9 +149,10 @@ export declare const EmitAlertResponseSchema: GenMessage<EmitAlertResponse>;
  */
 export type StreamAlertsRequest = Message<"xstockstrat.notify.v1.StreamAlertsRequest"> & {
     /**
-     * filter by user; empty = all
+     * DEPRECATED: ignored; the owner is resolved from the x-user-id header.
      *
-     * @generated from field: string user_id = 1;
+     * @generated from field: string user_id = 1 [deprecated = true];
+     * @deprecated
      */
     userId: string;
     /**
@@ -185,7 +186,10 @@ export type AcknowledgeAlertRequest = Message<"xstockstrat.notify.v1.Acknowledge
      */
     alertId: string;
     /**
-     * @generated from field: string user_id = 2;
+     * DEPRECATED: ignored; the owner is resolved from the x-user-id header.
+     *
+     * @generated from field: string user_id = 2 [deprecated = true];
+     * @deprecated
      */
     userId: string;
 };

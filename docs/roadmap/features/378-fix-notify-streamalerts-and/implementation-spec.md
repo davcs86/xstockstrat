@@ -93,7 +93,7 @@ PRESERVE rows (design.md § Business Rules Touched) are guarded by the existing 
 
 ### Step 1 — proto: deprecate the body `user_id` on StreamAlertsRequest and AcknowledgeAlertRequest
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `packages/proto`
 **Files**:
 - `packages/proto/notify/v1/notify.proto` — modify
@@ -133,7 +133,7 @@ grep -c 'empty = all' packages/proto/notify/v1/notify.proto   # → 2 (only the 
 
 ### Step 2 — proto-gen: regenerate stubs and check the consumers compile against `@deprecated`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `packages/proto` (consumers checked: `xstockstrat-notify`, `xstockstrat-ui`)
 **Files**:
 - `packages/proto/gen/go/notify/v1/notify.pb.go` — modify (regenerated)
@@ -505,3 +505,22 @@ grep -c "notify \`StreamAlerts/Acknowledge\`" docs/context-constitution.md   # �
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### Deviation: Step 1 — proto: deprecate the body `user_id` on StreamAlertsRequest and AcknowledgeAlertRequest
+**Spec said**: `buf breaking --against '<repo-root>/.git#branch=feature/fix-notify-streamalerts-and,subdir=packages/proto'`
+**Actual**: Ran `buf breaking --against '<worktree-root>/.git#ref=refs/remotes/origin/feature/fix-notify-streamalerts-and,subdir=packages/proto'` (buf 1.72.0). It passed with no findings, and `buf lint` passed. Both greps matched their expected counts (3 and 2).
+**Reason**: The batch worktree is a detached checkout and has no local `feature/fix-notify-streamalerts-and` branch. With `branch=`, buf fails with `couldn't find remote ref feature/fix-notify-streamalerts-and`. `ref=` points at the same commit through the remote-tracking ref.
+**Disposition**: CI-equivalent fallback. CI `proto-freshness` runs `buf breaking` against `main-dev` independently.
+
+### Deviation: Step 2 — proto-gen: regenerate stubs and check the consumers compile against `@deprecated`
+**Spec said**: `./scripts/buf-gen.sh` … `cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck` / `cd ../xstockstrat-notify && pnpm run build`
+**Actual**:
+- The Docker daemon was not running, so I used the host-native toolchain per `docs/runbooks/codegen-toolchain-host-setup.md`, pinned to `Dockerfile.codegen`: buf 1.72.0; protoc-gen-go v1.36.11, protoc-gen-go-grpc v1.6.2 and protoc-gen-connect-go v1.19.2, all built with `GOTOOLCHAIN=go1.27.0`; grpcio-tools 1.80.0 in a scratch venv; the TS plugins from the main checkout's `packages/proto/gen/ts/node_modules/.bin`. Before the proto edit, the baseline regen was byte-identical to the committed stubs.
+- `buf-gen.sh`'s last stage (`pnpm --filter @xstockstrat/proto run build`, i.e. `tsc`) exited 2. It reported 11 × TS2307 (`@grpc/grpc-js` not found) and 913 × TS2580 (`Buffer` not found), and printed the same count before and after the edit. `tsc` still emitted `dist/`: the baseline run left `dist/` byte-identical, and the post-edit run changed only `dist/notify/v1/*`.
+- Instead of that stage, a `tsc -p` typecheck of the regenerated `gen/ts`, with `@grpc/grpc-js` and `@bufbuild/protobuf` mapped to the main checkout's installed deps, came back clean.
+- `git status --porcelain packages/proto/gen` lists only `notify/v1` stubs. The `@deprecated` count in the `notify.ts` diff is 2.
+- The xstockstrat-ui `lint` (warnings only, none on `traderBff.ts`), the xstockstrat-ui `typecheck`, and the notify `build` all passed.
+**Reason**:
+- A batch worktree may not run a Node package install, so `packages/proto/gen/ts/node_modules` is absent and `tsc` cannot resolve the package's dependencies there. The errors are dependency resolution only.
+- The consumer checks resolve `@xstockstrat/proto` through the linked main-checkout `node_modules`, so they typechecked the main checkout's stubs, not the regenerated ones. The regenerated delta is the JSDoc `@deprecated` plus the descriptor bytes. `tsc` never errors on `@deprecated`, and neither `services/xstockstrat-ui/.eslintrc.json` nor `services/xstockstrat-notify/.eslintrc.json` enables a deprecation rule, so the result would be the same.
+**Disposition**: CI-equivalent fallback. CI `proto-freshness` and the ui/notify jobs re-run these checks against the regenerated stubs.
