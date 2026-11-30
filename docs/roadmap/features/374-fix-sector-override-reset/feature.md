@@ -14,6 +14,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-11-30-analysis-sector-override-reset-to-default-defect.md` |
+| 2026-11-30 | `draft` → `spec-ready` | /sdd-review | Product spec approved (1 warning: overlap with 369 on the shared evaluation path) |
 
 ---
 
@@ -34,4 +35,4 @@ overrides on its copy and the evaluator re-resolves them to the default bucket.
 
 ## Next Action
 
-`/sdd-design fix-sector-override-reset quick` — recommended design depth (quick) from triage; see context.md
+`/sdd-design fix-sector-override-reset` — full design (operator decision 2026-11-30)

@@ -15,3 +15,14 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Found during feature 369 Steps 21+22; operator chose to keep 369 in parity with the live loop and fix the shared path here.
 - Recommended design depth: quick → `/sdd-design fix-sector-override-reset quick` (rationale: SEV-3, single service, but production behaviour changes for live strategies and there are two fix options — clear overrides in `apply_sector` vs pass `sector_by_bar` at each caller)
 - Development branch: feature/fix-sector-override-reset
+
+## Session 2026-11-30T07:00Z — sdd-review product-spec
+
+- Tree: feature/fix-sector-override-reset@159bf95f (= origin, contains origin/main-dev@a2d478d4).
+- Run inline (the orchestrator was a fork and could not spawn `spec-reviewer` / `feature-overlap`); criteria read from `.claude/skills/sdd-review/reference/product-spec-criteria.md`.
+- Spec rewritten before review: trader persona, FR-1..FR-4, `## Consumer Surface(s)` (UI/Agent/Notify, no code change), `## Open Questions` none; acceptance.feature rewritten to 7 `@AC`/`@FR`-tagged scenarios (sector names checked against `common.proto` `Sector`).
+- Product spec approved. Status: draft → spec-ready.
+- Warnings: overlap with 369 `strategy-eval-projection` (implementation-ready, in progress): its `app/jobs/evaluation_strategy.py` calls `sector_params.apply_sector` for parity with the live loop; it inherits the fix through the shared path. Merge order to be settled at design.
+- Durable guarantee touched: `@feature-217 @AC-14` ("the same override applies on the live-snapshot surfaces") is violated today; the fix restores it (PRESERVE, not CHANGE) — to be confirmed by recon.
+- `tests/test_sector_params.py:225` asserts `apply_sector(live, ENERGY) is not live` (re-applying keeps overrides) — any design that clears overrides on the copy changes that pinned behaviour.
+- Recommended design depth: full (operator decision 2026-11-30: "Start 374 now with full design").
