@@ -99,6 +99,8 @@ xstockstrat-marketdata
   share, and having no value at all is worse for ROE screens. Primary parent-only tags always win.
   `NetIncomeLossAvailableToCommonStockholdersBasic` (JEF) is not added, because `ProfitLoss` already
   covers JEF and one fallback per quantity keeps precedence simple.
+  Stored rows do not record which tag supplied a value, so `fundamentals.md` documents the two
+  fallbacks and their NCI approximation next to the FR-4 limit.
 - [x] **Resolved — IFRS:** out of scope (FR-4). The C-18 "us-gaap only" note at
   `edgar_client.go:201-202` (feature 211 FR-2 debt tags) is unchanged.
 
