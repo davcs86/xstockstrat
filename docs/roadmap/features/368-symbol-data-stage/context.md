@@ -657,6 +657,20 @@
 - Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
 - Deviations: none
 
+### Step 30 — test: the data job's records [done] (unit 30+31)
+- New `tests/test_data_stage_symbol.py` (`real_pg`; local `_seed_run` helper, doubles imported from `tests/conftest.py`): bar records (`@AC-6` covered row with `run_id` `data_stage:2026-11-27#1`, pass 1, NULL history, latest S and one bar with close 190.00; `@AC-7`; `@AC-8`/`@AC-17`/`@AC-24` covered; `@AC-9` no bar, no hole containing S; `@AC-23`/`@AC-25` no bar; a covered verdict with nothing captured → five NULLs; `@AC-42` WARN + `holes_confirmed{kind=long}` + hole row confirmed S + `confirmed_gaps` 1; the D-37 replace keeps runs outside `[history start, S − 1]`; an upsert keeps the greater `last_session`/`confirmed_on`), the write block (`@AC-66` a concurrent writer holding an uncommitted coverage row on a second pool wins — the loser blocks on it, then writes nothing; the D-62 supersede with `done_at` set or `pass` advanced between the blocks; missing run row / malformed epoch → `PermanentJobError`), fundamentals as stored (`@AC-11`, `@AC-12`, `@AC-22`, `@AC-27`, `@AC-28`, a not-due row untouched) and telemetry (`@AC-20` 3 covered / 1 no_vendor_data, 2 history and 4 final backfills; one fundamentals state per row and one filings outcome per call). An autouse fixture checks `@AC-56` over every stub the file builds.
+- TDD red: collection `ImportError: cannot import name 'make_symbol_handler' from 'app.jobs.data_stage'` → green: `24 passed`.
+- Files modified: `services/xstockstrat-analysis/tests/test_data_stage_symbol.py`
+- Deviations: none
+
+### Step 31 — service: the data job handler [done] (unit 30+31)
+- `make_symbol_handler(*, marketdata)`: epoch → (S, p); one trace per attempt on `SYSTEM_READ_META`; block 1 `job.db(10)` reads the run row (none → `PermanentJobError`), the stored hole runs and the filings row; `fetch_bars` and `check_fundamentals` run outside every block; block 2 `job.db(10)`: `FOR SHARE` re-read (superseded → INFO, nothing written), coverage `INSERT … ON CONFLICT DO NOTHING RETURNING 1` (no row → leave), the D-37 hole replace (`DELETE` runs with `first_session >= history_start AND last_session <= S − 1`, upsert with `GREATEST`), the filings upsert when a `next_check_on` came back, the bar row on `covered` (captured values or NULLs). Telemetry and the long-hole WARN only after the commit and only when the coverage row was inserted. `confirmed_gaps` counts the runs after the replace that overlap `[window start, S − 1]`.
+- One defensive addition, recorded: a run row missing at the locked re-read is treated as superseded (the spec names only `pass ≠ p` and `done_at`; a row can only vanish through retention).
+- Contract: the write helpers take `conn=` as a keyword (`tests/test_job_handler_contract.py` requires awaits inside a block to be on, or pass, `conn`).
+- Unit gate: symbol + contract + fetch `77 passed`; full suite `2329 passed`, coverage 92.65%; ruff check + format clean; the C-13 grep, `def make_symbol_handler` and `FOR SHARE` greps hit.
+- Files modified: `services/xstockstrat-analysis/app/jobs/data_stage.py`
+- Deviations: none
+
 ## Open Items
 
 - **OI-1 (Step 9, operator decision needed).** Durable `fix-config-keys-drift.feature` `@AC-7 @feature-295` ("Then the next GetFundamentals call is served by the FMP client") has no snapshot-source Given; under the new `edgar` default its test needed a `vendor` pin (Step 7). Per Step 9 instruction 5 it was reported, not edited. Options: add the same `And … is "vendor"` Given (a C-16 CHANGE needing sign-off), or leave it. Earliest place to address: before the 368 integration PR.

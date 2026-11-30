@@ -2167,7 +2167,7 @@ grep -n "GetFundamentals(\|GetFundamentalsMulti" app/jobs/data_stage.py   # no o
 
 ### Step 30 — test: the data job's records
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_symbol.py` — create
@@ -2257,7 +2257,7 @@ grep -n "from tests.conftest" tests/test_data_stage_symbol.py   # C-13: doubles 
 
 ### Step 31 — service: the data job handler
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify

@@ -608,3 +608,176 @@ async def check_fundamentals(marketdata, meta, symbol, session, row) -> Fundamen
         log.warning("data stage: fundamentals step cut for %s: %r", symbol, e)
         result.outcome = result.next_check_on = None
     return result
+
+
+def _date_of(coverage, field):
+    return (
+        getattr(coverage, field).ToDatetime(tzinfo=UTC).date() if coverage.HasField(field) else None
+    )
+
+
+def _runs_after_write(stored_runs, out, session):
+    """The symbol's hole runs once § 6 step 9.3 has run (D-37), keyed by first session."""
+    last_allowed = session - timedelta(days=1)
+    runs = dict(stored_runs)
+    if out.history_outcome in ("written", "empty"):
+        runs = {
+            first: last
+            for first, last in runs.items()
+            if not (first >= out.history_start and last <= last_allowed)
+        }
+        for first, last in out.holes:
+            runs[first] = max(runs.get(first, last), last)
+    return runs
+
+
+async def _write_hole_runs(*, conn, symbol, out, session):
+    await conn.execute(
+        "DELETE FROM analysis.symbol_bar_hole WHERE symbol = $1 "
+        "AND first_session >= $2 AND last_session <= $3",
+        symbol,
+        out.history_start,
+        session - timedelta(days=1),
+    )
+    for first, last in out.holes:
+        await conn.execute(
+            "INSERT INTO analysis.symbol_bar_hole (symbol, first_session, last_session, "
+            "confirmed_on) VALUES ($1, $2, $3, $4) ON CONFLICT (symbol, first_session) DO UPDATE "
+            "SET last_session = GREATEST(analysis.symbol_bar_hole.last_session, "
+            "EXCLUDED.last_session), confirmed_on = GREATEST(analysis.symbol_bar_hole.confirmed_on,"
+            " EXCLUDED.confirmed_on)",
+            symbol,
+            first,
+            last,
+            session,
+        )
+
+
+async def _write_filings(*, conn, symbol, check, session):
+    if check.outcome is None:
+        await conn.execute(
+            "INSERT INTO analysis.symbol_filings_check (symbol, next_check_on) VALUES ($1, $2) "
+            "ON CONFLICT (symbol) DO UPDATE SET next_check_on = EXCLUDED.next_check_on",
+            symbol,
+            check.next_check_on,
+        )
+        return
+    await conn.execute(
+        "INSERT INTO analysis.symbol_filings_check (symbol, next_check_on, last_checked_on, "
+        "last_outcome) VALUES ($1, $2, $3, $4) ON CONFLICT (symbol) DO UPDATE SET "
+        "next_check_on = EXCLUDED.next_check_on, last_checked_on = EXCLUDED.last_checked_on, "
+        "last_outcome = EXCLUDED.last_outcome",
+        symbol,
+        check.next_check_on,
+        session,
+        check.outcome,
+    )
+
+
+def _superseded(row, p) -> bool:
+    return row["pass"] != p or row["done_at"] is not None
+
+
+def make_symbol_handler(*, marketdata):
+    async def handler(job):
+        session, p = parse_stage_epoch(job.epoch)
+        symbol = job.subject
+        meta = [*SYSTEM_READ_META, ("x-trace-id", uuid.uuid4().hex)]
+        async with job.db(10) as conn:
+            run = await conn.fetchrow(
+                "SELECT pass, done_at, day_start, day_end FROM analysis.data_stage_runs "
+                "WHERE session_date = $1",
+                session,
+            )
+            if run is None:
+                raise PermanentJobError(f"data stage: no run row for session {session}")
+            stored = await conn.fetch(
+                "SELECT first_session, last_session FROM analysis.symbol_bar_hole "
+                "WHERE symbol = $1",
+                symbol,
+            )
+            filings_row = await conn.fetchrow(
+                "SELECT next_check_on, last_checked_on, last_outcome "
+                "FROM analysis.symbol_filings_check WHERE symbol = $1",
+                symbol,
+            )
+        stored_runs = [(r["first_session"], r["last_session"]) for r in stored]
+        out = BarFetch()
+        await fetch_bars(
+            marketdata, meta, symbol, session, run["day_start"], run["day_end"], stored_runs, out
+        )
+        check = await check_fundamentals(marketdata, meta, symbol, session, filings_row)
+        runs = _runs_after_write(stored_runs, out, session)
+        window_start = coverage_window(session)[0].date()
+        last_allowed = session - timedelta(days=1)
+        confirmed = sum(
+            1 for first, last in runs.items() if last >= window_start and first <= last_allowed
+        )
+        async with job.db(10) as conn:
+            locked = await conn.fetchrow(
+                "SELECT pass, done_at FROM analysis.data_stage_runs WHERE session_date = $1 "
+                "FOR SHARE",
+                session,
+            )
+            if locked is None or _superseded(locked, p):
+                log.info("data stage job superseded: %s %s#%d", symbol, session, p)
+                return Succeeded()
+            inserted = await conn.fetchval(
+                "INSERT INTO analysis.symbol_coverage (symbol, session_date, run_id, pass, "
+                "bar_verdict, earliest_bar, latest_bar, bars_in_window, confirmed_gaps, "
+                "history_outcome, final_outcome, fundamentals_state) "
+                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) "
+                "ON CONFLICT DO NOTHING RETURNING 1",
+                symbol,
+                session,
+                stage_run_id(session, p),
+                p,
+                out.verdict,
+                _date_of(out.coverage, "earliest"),
+                _date_of(out.coverage, "latest"),
+                out.coverage.bars_total,
+                confirmed,
+                out.history_outcome,
+                out.final_outcome,
+                check.state,
+            )
+            if inserted is None:
+                return Succeeded()
+            if out.history_outcome in ("written", "empty"):
+                await _write_hole_runs(conn=conn, symbol=symbol, out=out, session=session)
+            if check.next_check_on is not None:
+                await _write_filings(conn=conn, symbol=symbol, check=check, session=session)
+            if out.verdict == "covered":
+                bar = out.captured
+                await conn.execute(
+                    "INSERT INTO analysis.symbol_bar (symbol, session_date, run_id, open, high, "
+                    "low, close, volume) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) "
+                    "ON CONFLICT DO NOTHING",
+                    symbol,
+                    session,
+                    stage_run_id(session, p),
+                    *(
+                        (bar.open, bar.high, bar.low, bar.close, bar.volume)
+                        if bar is not None
+                        else (None,) * 5
+                    ),
+                )
+        _record_symbol(symbol, out, check)
+        return Succeeded()
+
+    return handler
+
+
+def _record_symbol(symbol, out, check):
+    telemetry.record_data_stage_symbol(out.verdict)
+    telemetry.record_data_stage_fundamentals(check.state)
+    telemetry.record_data_stage_backfill("final", out.final_outcome)
+    if out.history_outcome is not None:
+        telemetry.record_data_stage_backfill("history", out.history_outcome)
+    if check.outcome is not None:
+        telemetry.record_data_stage_filings(check.outcome)
+    for first, last in out.holes or ():
+        long = is_long_hole(first, last)
+        telemetry.record_data_stage_hole("long" if long else "short")
+        if long:
+            log.warning("data stage: long hole confirmed: %s %s..%s", symbol, first, last)
