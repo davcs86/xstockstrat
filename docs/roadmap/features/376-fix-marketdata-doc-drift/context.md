@@ -412,3 +412,42 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - `node scripts/check-config-wiring.mjs --final`: exit=0 (2 `REPORTED:` lines, both outside this feature: analysis `fundamentals.provider` and trading `trading_state` readers-disagree).
 - Status: in-progress → code-completed. No insights ledger entry (nothing generalizes beyond existing conventions).
 - Deviations: none
+
+## Session 2026-11-30 — sdd-batch-execute promotion plan (awaiting operator confirm)
+
+```sdd-batch-promotion-plan
+## Promotion plan - fix-marketdata-doc-drift (feature 376)
+
+### Verdicts
+| @AC | target suite (path) | CREATE/APPEND | verdict | note |
+|---|---|---|---|---|
+| AC-1 | services/xstockstrat-marketdata/acceptance/fix-marketdata-doc-drift.feature | CREATE | NEW | Single-service guarantee (marketdata docs: ohlcv.timeframe documentation, MarketDataHandler comment, CLAUDE.md fmp.enabled row). No existing suite asserts it. |
+
+### Ready-to-write blocks
+--- /home/user/xstockstrat/services/xstockstrat-marketdata/acceptance/fix-marketdata-doc-drift.feature (CREATE) ---
+# Promoted from docs/roadmap/features/376-fix-marketdata-doc-drift/acceptance.feature at integration
+# (Constitution C-16). Source-feature provenance is carried on every scenario's `@feature-376` tag.
+# Durable business rules xstockstrat-marketdata guarantees for its own documentation accuracy.
+
+Feature: xstockstrat-marketdata - documentation matches the current surface
+  What xstockstrat-marketdata guarantees: its docs describe the current timeframe vocabulary, the gRPC-only surface and symbol-anchored citations.
+
+  @AC-1 @regression @feature-376
+  Scenario: The marketdata docs describe the current timeframe vocabulary, the gRPC-only surface and a symbol-anchored citation
+    Given the canonical stored timeframe set is `15m`, `1h`, `1d` (`internal/timeframe`)
+    And the service exposes gRPC only (no HTTP/Connect server)
+    When an agent reads the `ohlcv.timeframe` documentation, the `MarketDataHandler` doc comment and the CLAUDE.md `marketdata.fmp.enabled` row
+    Then no read surface lists `1m` or `5m` as a stored timeframe or omits `15m`
+    And the `MarketDataHandler` comment names only the gRPC service interface
+    And the CLAUDE.md row cites `internal/service/marketdata_service.go#fundamentalsEnabled` with no bare line number
+
+### Notes / ambiguities / conflicts
+- Source scenario carries only @AC-1 @regression (no @FR-n tag); none was invented, so the promoted block keeps @AC-1 @regression and adds @feature-376. If the caller wants an @FR tag it must come from the reviewed source.
+- Attribution: the observable subject is marketdata's own docs/comments, so it goes to the marketdata suite, not platform.feature.
+- Dedup: grepped services/xstockstrat-marketdata/acceptance/*.feature and docs/sdd/business-rules/platform.feature for timeframe, Connect-RPC and fundamentalsEnabled, and for feature-376. There was no overlap and no conflict. proto-deprecated-field-removal-program.feature (Bar.timeframe wire omission) and platform.feature:340-342 (deprecated TIMEFRAME_* enum members stay defined) concern wire behavior, not documentation. They do not contradict this scenario.
+- The acceptance/ directory already exists. Only the CREATE of the new file is needed.
+- I read acceptance.feature from the local working tree, not via git show on origin/feature/fix-marketdata-doc-drift. The caller should confirm the branch copy matches.
+
+### Coverage check
+- Source scenarios: 1. Planned (NEW+DUP+OVERLAP): 1 (NEW 1). Nothing skipped.
+```
