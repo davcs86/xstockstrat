@@ -2999,3 +2999,36 @@ Feature: Platform-wide guarantees
     And SnapshotOfflinePositionsRequest.user_id is marked deprecated as resolved from x-user-id
     And common.v1.Decimal and common.v1.Error are marked deprecated with a comment naming them unused
     And buf breaking against main-dev reports no breaking change
+
+  # ─── Feature 337 measured post-deploy scenarios (staging-only, operator-accepted 2026-11-30) ─────
+  # Appended by /sdd-execute Step 15 after Step 14's operator-confirmed measurements; production not running.
+
+  @AC-1 @FR-1 @feature-337
+  Scenario: An RPC duration series is selectable by provider with no join
+    Given trading runs in staging with HOST_PROVIDER=digitalocean on DO dev and HOST_PROVIDER=homelab on homelab staging, and homelab staging exports at least 11 jobs
+    When sum by (host_provider) (rate(rpc_server_duration_milliseconds_count{deployment_environment="staging", service_name="trading", rpc_method!~"ExportEvents|StreamAlerts|StreamBars|StreamEvents|StreamOrderUpdates|StreamPortfolioUpdates|StreamQuotes|WatchConfig"}[5m])) runs after one RPC to trading on each stack
+    Then it returns exactly the host_provider values "digitalocean" and "homelab", and no series has an empty host_provider
+
+  @AC-6 @FR-5 @feature-337
+  Scenario: Series count stays under the free-tier cap and no series is left unlabeled
+    Given DO dev and homelab staging both export with the host_provider label
+    When max_over_time(grafanacloud_instance_active_series[1h]) runs on datasource grafanacloud-usage
+    Then the 1-hour peak is below 10000, count by (service_name) ({deployment_environment="staging", host_provider=""}) returns no series, and count({deployment_environment="staging"}) equals count({deployment_environment="staging", host_provider!=""}) at one instant
+
+  @AC-7 @FR-6 @feature-337
+  Scenario: The logs filter and the resource attribute are unchanged
+    Given the change is deployed
+    When the LogQL {service_name="analysis"} | host_provider="homelab" and the query target_info{host_provider="homelab"} run
+    Then both still return results
+
+  @AC-10 @FR-7 @feature-337
+  Scenario: Both documented queries return the same services
+    Given the otel-guard:host-provider-label block and the otel-guard:host-provider join block, homelab staging running the change, and one RPC to each of trading, portfolio, marketdata, ledger, identity, notify, config, analysis, ingest and indicators
+    When count by (service_name) (<block>) is evaluated for each block 10 minutes later, count(http_server_duration_milliseconds_count{deployment_environment="staging", host_provider="homelab", service_name="ui"}) is evaluated, and the join is evaluated over a range spanning the rollout
+    Then both blocks return the same 10 service_name values, the UI count is at least 1, and the range query returns no error
+
+  @AC-11 @FR-8 @feature-337
+  Scenario: Dashboards and alerts are untouched
+    Given the feature's merged pull request
+    When it is checked for changed paths matching packages/otel/dashboards/*.json and packages/otel/alerts/*.yaml
+    Then no such path is changed
