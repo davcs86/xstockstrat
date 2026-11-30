@@ -826,3 +826,19 @@ text, including every mismatch detail, is the `Approved-record:` line of commit 
 - `origin/main-dev` had moved to `c1d66ca3b`; merged cleanly as `74d0e8ada` (pushed alone, before the step commit). recon.md line 5 re-stamped and the Codebase Map re-grepped at `74d0e8a`; every re-spec value at `3a6695f0` held. TDD: N/A (docs). Verification exit=0: `synced`, `re-stamped`, 4 `test:coverage` lines, 14 `coverage_threshold` lines, 3 `scripts-python` lines, 2 `pyproject.toml` lines.
 - Files modified: `docs/roadmap/features/324-fix-ci-enforcement-gaps/recon.md`
 - Deviations: DEV-1 (second main-dev merge; line-5 stamp keeps the spec's literal date and notes the 2026-11-30 re-grep) — full detail in Deviation Log
+
+### Step 2 — test: Per-leaf c8 baseline records (D-8) [done]
+- Measured the four leaves at `cd161b1ec` (node v22.23.5, c8 10.1.3): `pnpm run test:coverage` (exit 0 each), then at once `pnpm exec c8 check-coverage --lines 101` (no `--all`/`--src`/`--allowExternal`). No leaf is below 40, so D-4 adds no test step. TDD: red = Verification run before the section existed (`grep -c` printed `0`, exit=1); green = the same block after (four rows, count `1`, exit=0).
+- Files modified: `docs/roadmap/features/324-fix-ci-enforcement-gaps/context.md`
+- Deviations: DEV-2 (Instruction 1's `pnpm install` and proto build not run; the worktree links the main checkout's `node_modules`) — full detail in Deviation Log
+
+## c8 measurement
+
+| Leaf | Git SHA | Node | Tests pass / fail | All files % Lines | `--lines 101` forced-miss aggregate | Impl rows non-zero / total | LH / LF (lcov) | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| xstockstrat-config | `cd161b1ec` | v22.23.5 | 478 / 0 | 94.37 | 94.37% | 9 / 9 | 1711 / 1813 | >= 40 |
+| xstockstrat-identity | `cd161b1ec` | v22.23.5 | 225 / 0 | 85.77 | 85.77% | 12 / 12 | 1942 / 2264 | >= 40 |
+| xstockstrat-ledger | `cd161b1ec` | v22.23.5 | 168 / 0 | 85.78 | 85.78% | 10 / 10 | 1352 / 1576 | >= 40 |
+| xstockstrat-notify | `cd161b1ec` | v22.23.5 | 425 / 0 | 90.94 | 90.94% | 20 / 20 | 2540 / 2793 | >= 40 |
+
+Step 4 sizes its proof module from notify's row: T = 2793, covered = 2540 (spec-time 2776 / 2518).

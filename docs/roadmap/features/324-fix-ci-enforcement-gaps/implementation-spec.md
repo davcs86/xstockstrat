@@ -148,7 +148,7 @@ Expected: `synced`, `re-stamped`, four script lines, 14 `coverage_threshold` lin
 
 ### Step 2 — test: Per-leaf c8 baseline records (D-8)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`, `xstockstrat-identity`, `xstockstrat-ledger`, `xstockstrat-notify`
 **Files**:
 - `docs/roadmap/features/324-fix-ci-enforcement-gaps/context.md` — modify (append a `## c8 measurement` table)
@@ -617,3 +617,9 @@ _Populated by /sdd-execute as implementation proceeds._
 - **Spec said**: the branch already holds `origin/main-dev@3a6695f0`; merge only if main-dev moved. Replace recon.md line 5 with `**Tree**: feature/fix-ci-enforcement-gaps@<sha7> ≡ origin/main-dev@<sha7> merged (re-stamped 2026-11-20, D-7)` and correct the Codebase Map.
 - **Actual**: `origin/main-dev` had moved two commits to `c1d66ca3b` (ea61b793d, #1655; c1d66ca3b, #1652). It merged cleanly as `74d0e8ada`, a separate merge commit pushed before the step commit, because Verification's `--is-ancestor` check needs the merge in HEAD. Neither commit touches `ci.yml`, the four leaf `package.json` files, `scripts/pyproject.toml`, `scripts/uv.lock`, `ci-overview.md` or the root `CLAUDE.md`, so every re-spec value at `3a6695f0` held at the synced tip (14 `coverage_threshold` lines, three `scripts-python` lines, 31 top-level scripts, 19 fixtures, ruff 0.17.4 at `uv.lock:402-403`). Line 5 keeps the spec's literal `re-stamped 2026-11-20, D-7` (Verification greps it) and appends that the map was re-grepped on 2026-11-30 at `74d0e8a`; sections below the Codebase Map keep their design-time `c4fd48b0a` citations, as the instruction scoped the correction to the map.
 - **Disposition**: no value differs; no later step needs re-anchoring.
+
+### DEV-2 — Step 2: no `pnpm install` or proto build; measured values moved (2026-11-30)
+
+- **Spec said**: Instruction 1 runs `pnpm install --no-frozen-lockfile` and `pnpm --filter @xstockstrat/proto run build` from the repo root before measuring.
+- **Actual**: neither ran. This step ran under `/sdd-batch-execute`, whose worktree links the main checkout's `node_modules` and forbids any Node package install there. The leaves resolve `@xstockstrat/proto` through that link to the main checkout's committed `packages/proto/gen/ts` (its `dist/` is tracked), so a worktree build would not be read. c8 is 10.1.3 and node is v22.23.5 (CI uses 24). At `cd161b1ec` the values differ from the spec-time records: config 94.37% (478 tests, 9 rows), identity 85.77% (225 tests, 12 rows), ledger 85.78%, notify 90.94% (LH/LF 2540/2793).
+- **Disposition**: every leaf is at or above 40 with all impl rows non-zero; Verification exit=0. Step 4 must size its module from notify's 2540/2793, not the spec-time 2518/2776.
