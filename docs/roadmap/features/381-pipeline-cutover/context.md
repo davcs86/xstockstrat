@@ -59,5 +59,12 @@
   325, 330, 333, 337 (product spec Open Questions); proposed `merge-order.md` rows await operator
   confirmation. Demoted-duplicate check: no match. Tree: feature/pipeline-cutover@570ae8ba + this
   session's edits, origin/main-dev@c5ebf026.
+- **sdd-design (full) — Phase 0 + rounds 1–2, stopped at the approval gate.** recon.md, debate.md
+  and a draft design.md written. Not independent: the proposer/adversary/scenario-recon agents could
+  not be spawned from this run. Recon added `strategy.max_concurrent_entry_backfill` to the retired
+  keys and found 369's parity job depends on two tables 381 drops (D-9). Operator decisions pending:
+  D-5 (read_source after retirement), D-6 (signal axis), D-7 (fields without a source), D-8 (215
+  fundamentals-unavailable alert), D-10 (N, K), blend universe, merge-order rows, and the grouped
+  C-16 rows in design.md § 7. Status stays `spec-ready` until approval.
 - Author inference recorded as FR-4: only `live_enabled` strategies alert after cutover, so
   `SetStrategyLive` keeps its meaning (369 evaluates every active strategy). The design confirms it.
