@@ -79,8 +79,9 @@ Evidence (path:line as recorded in the report): see `docs/reports/2026-11-20-not
   BFF `src/lib/traderBff.ts` `streamAlerts`). Verified on `main-dev`: the BFF already calls
   `requireSession` and forwards `backendHeaders(claims, ctx)` (which carries `x-user-id`), so the
   signed-in trader's stream keeps working with no UI change; the only user-visible effect is that
-  another user's targeted alerts no longer appear. The e2e mock-backend `StreamAlerts` handler may
-  need to mirror the header-only filter.
+  another user's targeted alerts no longer appear. Whether the e2e mock-backend `StreamAlerts`
+  handler (`services/xstockstrat-ui/e2e/mock-backend.ts`) must mirror the header-only filter is an
+  open question settled at `/sdd-design` (recon) and recorded in `design.md`.
 - **`AcknowledgeAlert`** — no consumer surface. `grep` over `services/` (excluding generated stubs)
   finds no UI BFF route and no agent MCP tool calling it; the fix is provider-side only.
 - **Agent MCP tools** — none; no agent tool calls `StreamAlerts` or `AcknowledgeAlert`.
@@ -105,7 +106,7 @@ xstockstrat-notify (provider); xstockstrat-ui (consumer — `src/components/shar
 
 ## Acceptance Criteria
 
-See `acceptance.feature` (`@AC-1`…`@AC-5`, each tagged with the FR it covers) — the regression scenario(s) that must fail on the buggy behavior and pass
+See `acceptance.feature` (`@AC-1`…`@AC-6`, each tagged with the FR it covers) — the regression scenario(s) that must fail on the buggy behavior and pass
 after the fix (Constitution **C-15**). Plus: existing tests pass; affected service(s) smoke-tested on
 dev.
 
