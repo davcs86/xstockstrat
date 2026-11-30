@@ -563,3 +563,36 @@ _(Time from the system clock; the earlier entries of this date carry later label
 - TDD: N/A (docs)
 - Files modified: `services/xstockstrat-analysis/docs/evaluation.md`, `services/xstockstrat-analysis/docs/pipeline-jobs.md`, `services/xstockstrat-analysis/CLAUDE.md`, `services/xstockstrat-marketdata/CLAUDE.md`, `docs/roadmap/program-job-graph-analysis-pipeline.md`
 - Deviations: the program-plan edit at the feature 3 row lands on line 83 of the table as specced; the line-55 bullet now reads "per symbol and closed bar" (the spec's `grep -n "per symbol"` matches it).
+
+## O-1 record — sandbox measurement (orchestrator via Grafana Cloud MCP, 2026-11-30)
+
+### O-1 sandbox measurements (Grafana Cloud `grafanacloud-prom`, 7d window ending 2026-11-30T04:00Z, staging)
+
+Source: `indicators_sandbox_duration_seconds_*` and `indicators_sandbox_queue_wait_seconds_*`, `sum by (host_provider)`, `increase(...[7d])`.
+
+| Host | Runs (7d) | duration p50 | duration p95 | queue_wait p50 | queue_wait p95 | duration mean | queue_wait mean |
+|---|---|---|---|---|---|---|---|
+| digitalocean | 10,310 | 4.66 s | 9.46 s | 2.59 s | 4.91 s | 3.95 s | 0.367 s |
+| homelab | 12,656 | 2.50 s | 4.75 s | 2.50 s | 4.75 s | 0.650 s | 0.0003 s |
+
+Resolution caveat: both histograms use the OTel default boundaries (0, 5, 10, 25, ... read as seconds), so p50/p95 are
+linear interpolations inside one bucket, not observed values. Observed bucket facts: homelab 100% of runs and of
+waits ≤ 5 s; digitalocean 53.7% of runs ≤ 5 s and 100% ≤ 10 s, 96.6% of waits ≤ 5 s. The means (sum ÷ count)
+are exact.
+
+- sandbox measurement — DigitalOcean: 10,310 runs (7 d, staging); indicators.sandbox.duration p50 4.66 s, p95 9.46 s; indicators.sandbox.queue_wait p50 2.59 s, p95 4.91 s; exact means 3.95 s / 0.367 s. Percentiles are in-bucket interpolations (OTel default boundaries 0, 5, 10, …): 53.7% of runs ≤ 5 s, 100% ≤ 10 s; 96.6% of waits ≤ 5 s.
+- sandbox measurement — homelab: 12,656 runs (7 d, staging); indicators.sandbox.duration p50 2.50 s, p95 4.75 s; indicators.sandbox.queue_wait p50 2.50 s, p95 4.75 s; exact means 0.650 s / 0.0003 s. Percentiles are in-bucket interpolations (OTel default boundaries 0, 5, 10, …): 100% of runs and of waits ≤ 5 s.
+
+## Finalisation 2026-11-30
+
+- `node scripts/check-config-wiring.mjs --final`: exit 0; output ends with the two pre-existing REPORTED lines (`fundsignal_loop.py:marketdata/fundamentals.provider:readers-disagree`, `trading.go:platform/trading_state:readers-disagree`), not caused by this feature.
+- `status.md` → `code-completed`; `feature.md` status-history row added; implementation-spec header `**Status**` → `complete`.
+- Final readiness: analysis `pytest --cov=app --cov-fail-under=40` 2720 passed, 93.50%; `ruff check` + `ruff format --check` clean; marketdata `GOWORK=off go test ./...` exit 0 (18 packages ok), `golangci-lint run ./...` 0 issues; config `pnpm test` (tsc + node --test) 478/478 pass.
+- O-1 launch-gate grep (Step 39's documented `grep -c` over this file): 2 — one line per host, above.
+- Not done here by instruction: the integration PR, the C-16 promotion, defect-report closing (the orchestrator does those with the operator after 374 merges).
+
+## Session 2026-11-30T — sdd-execute (sequential, Steps 33–39)
+**Steps this session**: 33+34, 35+36, 37+38, 39
+**Progress**: 39 done / 39 total
+**Stopped at**: all complete (integration PR deferred: hard dependency on 374, O-1 gate)
+**Next**: after 374 merges — merge `main-dev` into `feature/strategy-eval-projection`, C-16 promotion, defect closing, then the integration PR (`/sdd-execute strategy-eval-projection` ALL-DONE path)

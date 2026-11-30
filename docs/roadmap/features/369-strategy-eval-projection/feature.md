@@ -15,6 +15,7 @@
 | 2026-11-29 | `spec-ready` → `design-approved` | /sdd-design | Design debated (4 rounds, full; round cap lifted by the operator) and approved; recon.md + debate.md + design.md written. Product spec and scenarios amended during the debate with operator sign-off (FR-13 and `@AC-31` to `@AC-71` added; marketdata added to the affected services; two additive proto fields). Feature 368 amended for benchmark symbols (368 D-68) |
 | 2026-11-29 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 39 steps (test-first atomic units). Feature 368's code is not on the tree yet: its symbols are cited from its implementation spec and re-grounded at `/sdd-execute` |
 | 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute (sequential) | First step done (Steps 1+2); feature 368 merged to `main-dev` (#1649) before the branch was cut |
+| 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute (sequential) | All 39 steps done; `check-config-wiring --final` exit 0. Integration PR waits on feature 374 (hard merge-before-369, operator decision 2026-11-30) and the O-1 launch gate |
 
 ---
 

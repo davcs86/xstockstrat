@@ -1,6 +1,6 @@
 # Implementation Spec: strategy-eval-projection
 
-**Status**: `pending`
+**Status**: `complete`
 **Created**: 2026-11-29
 **Feature**: `docs/roadmap/features/369-strategy-eval-projection/feature.md`
 **Total Steps**: 39
