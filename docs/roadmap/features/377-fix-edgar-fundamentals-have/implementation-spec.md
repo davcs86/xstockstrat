@@ -99,6 +99,18 @@ Step 6 writes the post-deploy checks for both surfaces into the rollout procedur
   2026-11-30 operator decision (context.md § Session 2026-11-30 — sdd-design, OPERATOR DECISIONS).
 - Step 5 requires Step 3: it documents the behaviour Step 3 adds, with version 4.
 - Step 6 requires Step 5: the runbook points to the fundamentals.md notes.
+- **Lands-with enforcement:** Step 2 and Step 3 both declare **Lands with**. `/sdd-execute` makes one
+  commit for the pair, after Step 3's verification. A tree holding only Step 2 is never committed.
+- **C-14 consumer surfaces are deferred to post-deploy checks.** The UI ROE tile and the Agent tools
+  get no code step, because the product spec says "no code change" (§ Consumer Surfaces (C-14)).
+  Their checks are in Step 6, instruction 6, and run after the version-4 re-derive.
+- Peer feature 320 `fix-vendor-key-in-url` (in-progress) also edits
+  `services/xstockstrat-marketdata/docs/fundamentals.md`. Its Step 6 adds one sentence after `:72`,
+  the end of the vendor-secret paragraph (`:66-72`). Step 5 here edits `:78`, `:86` and the EDGAR
+  paragraphs further down. The regions differ, and no key or number clashes, so there is no
+  merge-order constraint. Whichever feature merges second rebases `fundamentals.md` first. Its line
+  numbers shift by the other's added lines, so re-grep the anchors in Step 5's Codebase Evidence
+  instead of trusting the line numbers.
 - Peer feature 376 `fix-marketdata-doc-drift` is in the same batch and also edits marketdata docs. Its
   product spec touches the service `CLAUDE.md`, `docs/context-constitution.md` and
   `docs/context-constitution-findings.md` only. None of those is a file this spec edits, so there is
@@ -196,7 +208,9 @@ grep -c "Facts in the \`ifrs-full\` taxonomy are not mapped" product-spec.md  # 
   Its accession and form come from `axpAccn`/`axpForm` (`:42-48`).
 - Golden guard: `TestDerivationVersion_GoldenDriftGuard_feature223` (`internal/edgar/derivation_version_test.go:22`)
   extends `axpFacts()` in place through `gaap[...]` assignments (`:24-30`) and looks up
-  `derivationGolden[DerivationVersion]` (`:55`). The v2/v3 hash is `52430c20…` (`:18-19`).
+  `derivationGolden[DerivationVersion]` (`:55`). The v2/v3 hash `52430c20…` appears only as the map
+  values of entries 2 and 3 (`:18-19`), never in a comment: `grep -c` on the file returns 2
+  (re-checked 2026-11-30). Do not add a comment that quotes the hash; Step 3's count check relies on it.
 - `collectFilings(cf companyFacts)` is at `edgar_client.go:434`. `companyFacts` is at `:137`
   (`Facts map[string]map[string]factEntry`, `:139`) and decodes from JSON.
 - No `ProfitLoss` / `StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest`
@@ -206,7 +220,8 @@ grep -c "Facts in the \`ifrs-full\` taxonomy are not mapped" product-spec.md  # 
   `Assets, …, NetIncomeLoss, StockholdersEquity` (checked by listing `testdata/*_companyfacts.json`
   keys), so the anchor-identity pin must inject the tag.
 
-**Lands with**: `Step 3`
+**Lands with**: `Step 3`. Commit Steps 2 and 3 together, once Step 3's verification passes. Never
+commit the Step 2 tree alone: its RED tests fail `go test ./...` (F-05).
 
 **TDD**: `red-green required`
 
@@ -375,6 +390,11 @@ are all reused helpers.
 - These pass as pins: tests 2, 4, 6, 12, 14 and the golden guard.
 - The package compiles.
 
+This split comes from reading the code. Nobody has run it yet. Before Step 3, the executor runs the
+RED command below and compares its failing set with the list above. If they differ, record the real
+split in the Deviation Log and in context.md. Then fix the test or the expectation before going on: a
+test listed as failing that passes is too weak, and a pin that fails was wrong about the pre-fix tree.
+
 **Verification**:
 ```bash
 cd services/xstockstrat-marketdata
@@ -502,15 +522,16 @@ Break radius:
      - derived Q4 (`:763`): `q{a.val - sum, a.filed, a.rank}`.
    - Both picks stay after the unit/PIT filter (`:731`). The standalone-Q4 skip (`:752-753`) is
      unchanged (D-13, R-8).
-5. **Comments (D-12).** Reword five comments; each must be no longer than 2 lines:
+5. **Comments (D-12).** Reword four more comments. The fifth D-12 comment is `tagRank`'s (`:244`),
+   which instruction 3 already rewords. Each comment must be no longer than 2 lines:
    - `:433` (`collectFilings`): "returns every ranked `net_income` flow fact (primary or us-gaap
      fallback)".
    - `:697` (`niFact`): "one ranked `net_income` flow fact (primary or us-gaap fallback)", keeping the
      own-period clause.
    - `:720-722` (`trailingNetIncome`): each quarter keeps "its best-ranked, then earliest-filed fact".
    - `:744`: "Best-ranked, then earliest-filed annual per fiscal-year end".
-   - The last two are the same D-12 staleness. Without the rewording, those comments become false
-     once rank decides first.
+   - The `:720-722` and `:744` comments say "earliest filing" and "Earliest-filed" today. Once rank
+     decides first, both would be false, so reword them too (the same D-12 staleness).
 6. **Version (F-05, D-11).** Make two changes:
    - Set `const DerivationVersion = 4` (`:811`).
    - Add one line under `:810`:
@@ -536,7 +557,7 @@ Break radius:
 cd services/xstockstrat-marketdata
 grep -n "const DerivationVersion = 4" internal/edgar/edgar_client.go
 grep -n '^	4: "' internal/edgar/derivation_version_test.go
-grep -c "52430c204b3a5d1dc23beb628e7fdcb95266cfaa53867868e2e5c4120ad09d94" internal/edgar/derivation_version_test.go   # 2 (entries 2 and 3 only; v4 differs)
+grep -c "52430c204b3a5d1dc23beb628e7fdcb95266cfaa53867868e2e5c4120ad09d94" internal/edgar/derivation_version_test.go   # 2: entries 2 and 3 (no comment quotes it; v4 differs)
 grep -n "taxonomy != usGaapTaxonomy" internal/edgar/edgar_client.go
 GOWORK=off go test ./internal/edgar/ -count=1
 GOWORK=off COVERPKGS=$(go list ./... | grep -Ev '/(cmd|handler|repository|telemetry|service)(/|$)' | tr '\n' ',' | sed 's/,$//') && go test ./... -race -count=1 -coverprofile=coverage.out -covermode=atomic -coverpkg="${COVERPKGS}" && go tool cover -func=coverage.out | grep "^total:"   # ≥ 40%
@@ -590,7 +611,8 @@ git diff --stat -- acceptance/fix-edgar-historical-fundamentals.feature         
 **Reviewers**: none
 
 **Codebase Evidence** (recon.md:62-64, re-grepped):
-- `:78` reads "The current value is **version 3**."
+- `:78` reads "The current value is **version 3**." (Peer 320 appends a sentence at `:72`. If it
+  merges first, re-grep these anchors by text; see Step Dependencies.)
 - `:86` reads "**EDGAR period identity (derivation version 3, feature 348).**"
 - `:94-95` names the anchors (`StockholdersEquity`, `Assets`, `Liabilities`).
 - `:136-141` is the "**EDGAR period ratio bases (features 211/222).**" paragraph, including "Q4 derived
