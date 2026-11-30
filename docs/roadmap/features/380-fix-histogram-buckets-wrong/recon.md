@@ -10,7 +10,7 @@ could be started); every claim below cites a path or a live query.
 |---|---|---|---|---|
 | `indicators.sandbox.duration` | s | `services/xstockstrat-indicators/app/telemetry.py:402` | SDK default | `Histogram(..., buckets=)` → `explicit_bucket_boundaries_advisory` (`:335-345`) |
 | `indicators.sandbox.queue_wait` | s | `services/xstockstrat-indicators/app/telemetry.py:405` | SDK default | same |
-| `analysis.live_loop.cycle.duration` | s | `services/xstockstrat-analysis/app/telemetry.py:446` | SDK default | same (`:342-355`) |
+| `analysis.live_loop.cycle.duration` | s | `services/xstockstrat-analysis/app/telemetry.py:450` | SDK default | same (`:342-355`) |
 | `ingest.source.poll.duration` | s | `services/xstockstrat-ingest/app/telemetry.py:422` | SDK default | same (`:336-349`) |
 | `marketdata.vendor.request.duration` | s | `services/xstockstrat-marketdata/internal/telemetry/otel.go:380` | SDK default | `NewHistogram(name, ...metric.Float64HistogramOption)` (`:213`) |
 | `identity.audit.append.duration` | s | `services/xstockstrat-identity/src/telemetry.ts:421` | SDK default | `BoundHistogram(name, {buckets})` → `advice.explicitBucketBoundaries` (`:301-315`) |
@@ -82,3 +82,13 @@ No scenario asserts bucket edges of these instruments. No CHANGE.
 
 All six seconds-unit histograms on default buckets; leave `analysis.pipeline.db.duration` (already
 correct) and the ms histograms unchanged.
+
+## Addendum after merging main-dev (feature 369 merged as #1655)
+
+- `analysis.evaluation.formula_call.duration` (`services/xstockstrat-analysis/app/telemetry.py:513-518`,
+  `buckets=[0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30]`) — realigned to `DURATION_BUCKETS_S` (D-8).
+- `analysis.evaluation.run_drain` (`:529-534`, `buckets=[60, 300, 600, 1800, 3600, 7200, 14400]`) —
+  unchanged (D-9).
+- Every other `unit="s"` instrument is a gauge: `indicators.config.snapshot_age`,
+  `analysis.pipeline.oldest_ready_age`, `config.last_reload_timestamp`, marketdata stream-age and
+  `db.pool.empty_acquire_wait`.

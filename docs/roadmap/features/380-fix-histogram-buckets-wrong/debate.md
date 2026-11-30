@@ -58,3 +58,24 @@ No open objection remains.
 - R-4. Exponential (base-2) histograms: would replace the classic `_bucket`/`le` series that every
   existing query (`histogram_quantile` over `le`, including 369's O-1 record) reads, and its support on
   this Grafana Cloud OTLP path was not verified; out of proportion for a SEV-3 fix.
+
+## Independent adversary pass and operator decision (2026-11-30 ~10:10 UTC)
+
+Independent `design-adversary`: SOUND / approve-with-changes, no Floor breach; SDK support per language
+and the six-histogram scope verified. Operator: approve with all four changes.
+
+- D-1 amended: edges `0.0005, 0.001` (homelab queue_wait mean 0.0003 s), `0.75`, and `1200, 1800` (the
+  live loop's `engine.eval_interval_seconds` is a sleep cadence, not a cycle limit) added — 23 edges.
+- D-5 REOPENED and REVERSED: no cross-language JSON pin; each service tests against its own constant
+  (recorded as R-5).
+- D-6. Recurrence guard: in each affected service's tests, fail when a seconds-unit histogram has no
+  explicit buckets.
+- D-7. Go (marketdata) and Node (identity) bounds asserted through the real telemetry init/export path;
+  post-deploy Grafana `le` verification note.
+- D-8. Feature 369 (merged to main-dev as #1655): `analysis.evaluation.formula_call.duration` realigned
+  to `DURATION_BUCKETS_S` so the shadow comparison shares edges; 369's O-1 is re-taken after 380 deploys.
+- D-9. `analysis.evaluation.run_drain` (369) keeps its explicit hour-scale buckets `[60 … 14400]`:
+  `DURATION_BUCKETS_S` stops at 1800 s. Orchestrator-level choice recorded for operator visibility.
+- Adversary text fixes applied: recon line for `analysis.live_loop.cycle.duration` is
+  `app/telemetry.py:450`; Risks gain the transient union of bucket series and timeouts in (10, 15].
+- R-5. Cross-language JSON pin (reversed D-5).

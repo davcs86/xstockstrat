@@ -32,3 +32,12 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Live evidence (Grafana Cloud, 7 d): advisory honoured in production (`analysis_pipeline_db_duration_seconds_bucket` exports the custom edges); vendor 100% ≤ 5 s, mean 42 ms; live loop mean 6.45 s, 52.9% ≤ 5 s; poll and audit histograms have no samples.
 - Proposal: one second-scale list `DURATION_BUCKETS_S` (0.005 … 600, 18 edges) per service, applied to all six seconds-unit histograms on default buckets, pinned by `bucket_boundaries_s` in `scripts/testdata/rpc-status-vectors.json`. Pipeline-db and ms histograms unchanged. No C-16 CHANGE.
 - Awaiting operator decision: approve / steer / another round.
+
+## Session 2026-11-30 — design approved
+
+- Merged origin/main-dev (369, 374, 375 merged there); ledger-guard clean.
+- Independent `design-adversary` (run by the orchestrator): SOUND / approve-with-changes, no Floor breach.
+- **OPERATOR DECISION (2026-11-30 ~10:10 UTC): "approve with all four changes"** — (1) edges 0.0005, 0.001, 0.75, 1200, 1800 added (23 edges); (2) a recurrence guard test per affected service; (3) Go and Node bounds asserted through the real init/export path, plus a post-deploy Grafana `le` note; (4) no cross-language JSON pin (D-5 reversed).
+- **OPERATOR DECISION (369 O-1): "re-measure after 380 deploys"** — 380 records it in 369's context.md and merge-order.md, and realigns 369's `analysis.evaluation.formula_call.duration` to `DURATION_BUCKETS_S`.
+- Orchestrator-level choice (D-9), flagged for the operator: `analysis.evaluation.run_drain` keeps its hour-scale buckets because the new list stops at 1800 s.
+- Status: spec-ready → design-approved.
