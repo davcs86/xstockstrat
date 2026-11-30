@@ -14,6 +14,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-11-16-marketdata-edgar-tag-coverage-gaps-defect.md` |
+| 2026-11-30 | `draft` → `spec-ready` | /sdd-review | Product spec approved (8 warnings) |
 
 ---
 
@@ -32,4 +33,4 @@ The EDGAR derivation maps one tag per quantity (`NetIncomeLoss`, `StockholdersEq
 
 ## Next Action
 
-`/sdd-design fix-edgar-fundamentals-have quick` — recommended design depth (quick) from triage; see context.md
+`/sdd-design fix-edgar-fundamentals-have` — quick design recommended (single service, no proto, no migration, no overlap finding)
