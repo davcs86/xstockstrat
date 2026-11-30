@@ -2769,7 +2769,7 @@ grep -n "metadata=" app/engine/data_stage_ensure.py
 
 ### Step 38 — test: boot wiring, the end-to-end run and the unchanged responses
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_e2e.py` — create
@@ -2863,7 +2863,7 @@ grep -c "_assert_stage_marketdata_headers" tests/test_owner_header_guard.py   # 
 
 ### Step 39 — service: registry and startup wiring
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/__init__.py` — modify
@@ -3031,3 +3031,13 @@ _Populated by /sdd-execute as implementation proceeds._
 **Spec said**: "The eight `CREATE TABLE IF NOT EXISTS` statements and four `CREATE INDEX IF NOT EXISTS` statements of design.md § 11, unchanged".
 **Actual**: three `CREATE INDEX IF NOT EXISTS` statements — the three the same item names (`idx_data_stage_universe_session_symbol`, `idx_symbol_coverage_session`, `idx_symbol_bar_session`), which are all design.md § 11 contains.
 **Reason**: design.md § 11 is the authority and holds three; "four" is a count slip in the spec text. The DDL is § 11 verbatim.
+
+### Deviation: Step 38 — the healthy run's shard count
+**Spec said**: "the healthy run: 2,000 symbols over 5 shards, one pass".
+**Actual**: 2,000 symbols over 4 shards (the test asserts 4 shard jobs, 2,000 data jobs and 2,000 `covered` rows).
+**Reason**: the operator-signed shard size is 500 (D-29, design § 12), so 2,000 symbols make exactly 4 slices; design § 22 says "2,000 symbols" and names no shard count. "5" is a count slip in the spec text, like Step 13's index count.
+
+### Deviation: Step 38 — `@AC-19` doubles
+**Spec said**: "record `ListOpportunities` for `u1` … and `GetWatchlistReadiness` for `u1` (state `READY` for `AAPL`); run one full stage pass against the same marketdata, portfolio and ingest doubles".
+**Actual**: the two RPCs run on the repo's existing in-memory servicer harnesses (`_materialized_svc` from `tests/test_analysis_servicer.py`, `_wl_svc` from `tests/test_watchlist_readiness.py`); the stage pass between the two reads runs on its own scripted stage doubles against the same database. The readiness state asserted is `READINESS_STATE_RESOLVED` (the enum has no `READY`).
+**Reason**: those harnesses' marketdata, portfolio and ingest doubles are `MagicMock`/`SimpleNamespace` objects that do not answer the stage RPCs with protobuf messages, so the stage cannot run on them. The guarantee is kept by the before/after equality and by the SQL-literal scan of both stage modules (only the eight stage tables and `analysis.strategies`).
