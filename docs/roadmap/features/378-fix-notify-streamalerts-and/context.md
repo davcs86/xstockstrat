@@ -129,3 +129,32 @@ Tooling setup (steps 1+2): go1.27 ✓ · buf ⬇ 1.72.0 · protoc-gen-go/-go-grp
   - `buf-gen.sh`'s `tsc` stage exits 2 in the worktree because there is no `gen/ts/node_modules`. A clean `tsc -p` typecheck against the main checkout's deps replaces it.
   - The consumer checks resolved the main checkout's stubs through the linked `node_modules`.
   - Full detail is in the Deviation Log. CI `proto-freshness` is the authoritative gate.
+
+## Session 2026-11-30 — sdd-execute sequential (steps 3+4)
+
+Tooling setup (steps 3+4): node ✓ v24 (/opt/node24/bin) · pnpm ✓ 9.15.9 · notify node_modules ✓ (linked from the main checkout; no install)
+
+### Step 3 — service: header-only StreamAlerts and AcknowledgeAlert in notify [done]
+- Atomic unit steps 3+4. `streamAlerts` reads `x-user-id` from metadata and, when it is missing, rejects with a synchronous `call.emit('error', { code: 3, details })` before `subscribers.set`. The subscriber's `userId` now comes from the header. `acknowledgeAlert` is header-only (code 3), uses the `ALERT_ID_RE` guard (code 5, no query) and runs one predicate UPDATE; `(rowCount ?? 0) === 0` answers code 5. `matchesSubscriber` fails closed on an empty `sub.userId`.
+- Wire status (design Open Risk 1, Step 4 (h)): the synchronous emit is answered trailers-only, as `grpc-status: 3` and `grpc-message: x-user-id%20header%20required` in the **response headers**. A scratch raw-http2 probe against the compiled handler confirmed it. The Step 3 (a)5 deferred-emit fallback was not needed.
+- Repo-wide grep (Open Risk 4): `acknowledgeAlert` has no caller outside `notifyServiceImpl.ts` and its tests. The UI `streamAlerts` callers are `traderBff.ts` (header-bearing), `AlertStream.tsx`, and the UI unit/e2e mocks. `req.userId|call.request.userId` now has exactly one hit, markAlertRead (NOTIFY-7). It sits at `:232` now, not `:215`, because the new handler lines shifted it.
+- Files modified: `services/xstockstrat-notify/src/grpc/notifyServiceImpl.ts`
+- Deviations: none
+
+### Step 4 — test: migrate the streamAlerts fixtures and add the @AC-1..@AC-6 regression tests [done]
+- Atomic unit steps 3+4. I migrated every `streamAlerts` fixture:
+  - `registerSubscriber(impl, userId = 'u-sub')` spreads `metaCall`.
+  - `:730`, `:753`, `:784` and `stalledCall` spread `...metaCall(...)`.
+  - `webhookWorker.test.ts:770` has inline `metadata`.
+  - The raw-http2 backpressure test sends `x-user-id: u-wire`.
+- New tests: `@AC-1` (provider stream plus the `matchesSubscriber` fail-closed invariant), `@AC-2` unit (emit-dispatching mock) and wire (raw http2), and a `describe('acknowledgeAlert (feature 378)')` covering `@AC-3`..`@AC-6`, no-rowCount → 5 and DB error → 13. There is no new helper module, and `metaCall(` count is 22 → 35.
+- TDD: AC-1..AC-6 red: 10 new cases failed on the pre-Step-3 tree (436 tests, 426 pass, 10 fail). The failures were behavioral:
+  - `true !== false` on the fail-closed invariant;
+  - the empty-body stream received `['user-b','user-a','']`;
+  - `emitted` was `[]`;
+  - the wire test hit `no end within 5 s`;
+  - the acknowledge cases saw `undefined !== 5/3`.
+  The DB-error case passed, since it is existing behavior. → green: 436 tests, 436 pass, 0 fail. Coverage `All files 91.28 % lines`, and c8 check-coverage `--lines 40` passed. lint reported 0 errors and 441 warnings, the same count as the RED run.
+- O-3 (Step 4 (j)): acknowledge visibility and no-change are proven only at SQL-shape and rowCount level against a stub pool. The Open Thread stays open.
+- Files modified: `services/xstockstrat-notify/src/__tests__/notifyServiceImpl.test.ts`, `services/xstockstrat-notify/src/__tests__/webhookWorker.test.ts`
+- Deviations: none

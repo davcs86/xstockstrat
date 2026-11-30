@@ -179,7 +179,7 @@ cd ../xstockstrat-notify && pnpm run build
 
 ### Step 3 — service: header-only StreamAlerts and AcknowledgeAlert in notify
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-notify/src/grpc/notifyServiceImpl.ts` — modify
@@ -256,7 +256,7 @@ cd services/xstockstrat-notify && pnpm run lint && pnpm run test:coverage && pnp
 
 ### Step 4 — test: migrate the streamAlerts fixtures and add the @AC-1..@AC-6 regression tests
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-notify/src/__tests__/notifyServiceImpl.test.ts` — modify
