@@ -193,7 +193,7 @@ Expected: four `rows=… nonzero=… lines=…%` lines, each at or above the 40%
 
 ### Step 3 — test: `node-test` guard step for the coverage flag (D-5)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `.github/workflows/ci.yml` (`node-test` job)
 **Files**:
 - `.github/workflows/ci.yml` — modify
@@ -263,7 +263,7 @@ Coverage threshold: this step's guard carries none by design (D-5, C-18) and ass
 
 ### Step 4 — test: @AC-1 below-40 proof in notify
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `docs/roadmap/features/324-fix-ci-enforcement-gaps/context.md` — modify (proof record)
@@ -327,7 +327,7 @@ Expected at the unit's commit (flag applied): `test:coverage rc=1`, an `All file
 
 ### Step 5 — service: `--check-coverage` in the four leaf `test:coverage` scripts (D-1)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`, `xstockstrat-identity`, `xstockstrat-ledger`, `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-config/package.json` — modify

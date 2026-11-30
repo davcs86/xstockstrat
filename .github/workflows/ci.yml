@@ -821,6 +821,19 @@ jobs:
         working-directory: services/xstockstrat-ui
         run: pnpm run typecheck
 
+      - name: coverage flag guard
+        if: matrix.service != 'xstockstrat-ui'
+        working-directory: services/${{ matrix.service }}
+        run: |
+          node -e '
+          const t = require("./package.json").scripts["test:coverage"].split(/\s+/);
+          const c8 = t.indexOf("c8"), flag = t.indexOf("--check-coverage"), node = t.indexOf("node");
+          if (!(c8 >= 0 && flag > c8 && node > flag)) {
+            console.error("test:coverage must pass --check-coverage to c8 before node: " + t.join(" "));
+            process.exit(1);
+          }
+          '
+
       - name: test with coverage
         working-directory: services/${{ matrix.service }}
         run: pnpm run test:coverage

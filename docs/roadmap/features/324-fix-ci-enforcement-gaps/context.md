@@ -832,6 +832,24 @@ text, including every mismatch detail, is the `Approved-record:` line of commit 
 - Files modified: `docs/roadmap/features/324-fix-ci-enforcement-gaps/context.md`
 - Deviations: DEV-2 (Instruction 1's `pnpm install` and proto build not run; the worktree links the main checkout's `node_modules`) — full detail in Deviation Log
 
+### Step 3 — test: `node-test` guard step for the coverage flag (D-5) [done]
+- Atomic unit steps 3+4+5, one commit. Added the `coverage flag guard` step to `node-test`, right after `typecheck (xstockstrat-ui)` and right before `test with coverage` (operator decision 2026-11-30). AC-1 guard red: Verification with the guard in place but the scripts unflagged printed `config/identity/ledger/notify guard=1` (each `test:coverage must pass --check-coverage to c8 before node: …`), exit=0. Green after Step 5: `guard=0` four times, all YAML asserts passed, exit=0.
+- Files modified: `.github/workflows/ci.yml`
+- Deviations: none
+
+### Step 4 — test: @AC-1 below-40 proof in notify [done]
+- Atomic unit steps 3+4+5. Sizing from Step 2's notify row: T = 2793, covered = 2540, c = 42, so U > (2540 + 42) / 0.4 − 2793 − 42 = 3620; +300 margin = 3920. The spec's 40 functions × 101 lines (4040 generated lines) clear it, so the count stayed at 40. The `acProof.js` row read 1.02% Lines, uncovered 43-4082 (LF ≈ 4082, LH ≈ 42 derived from the row). Total after: 2582 / 6875 = 37.55%.
+- AC-1 red (unflagged): `test:coverage rc=0` at `All files | 37.55`; `forced-miss rc=1` (`(37.55%) … (101%)`). A second unflagged run then ran `pnpm exec c8 check-coverage --lines 40` with the module still present: `(37.55%) does not meet global threshold (40%)`, `check-coverage-40 rc=1`. An earlier `--lines 40` run made after the block had deleted the module exited 0, because c8 drops a deleted source from the report. That run is not recorded as evidence.
+- AC-1 green (flagged): `test:coverage rc=1`, `ERROR: Coverage for lines (37.55%) does not meet global threshold (40%)`, a non-empty `acProof.js` row, and `forced-miss rc=1` at 37.55%. Notify ran 425 tests, 0 failed. `acProof.ts`, `dist/acProof.js` and the `fanout.test.ts` import were reverted and never staged. `git status --porcelain services/xstockstrat-notify/src` printed nothing.
+- Files modified: `docs/roadmap/features/324-fix-ci-enforcement-gaps/context.md`
+- Deviations: none
+
+### Step 5 — service: `--check-coverage` in the four leaf `test:coverage` scripts (D-1) [done]
+- Atomic unit steps 3+4+5. Inserted `--check-coverage ` before `--lines 40` in the four leaf `test:coverage` scripts and changed nothing else. Verification exit=0: `grep -c` printed 1 per file; `config ok`, `identity ok`, `ledger ok`, `notify ok` (coverage ≥ 40 and lint clean); `git status` listed only `ci.yml` and the four `package.json` files. The D-8 second pass is in `## c8 measurement` below.
+- Files modified: `services/xstockstrat-config/package.json`, `services/xstockstrat-identity/package.json`, `services/xstockstrat-ledger/package.json`, `services/xstockstrat-notify/package.json`
+- Deviations: none
+- Config-key wiring gate: not applicable (no `config` step, no migration, no key in the product spec).
+
 ## c8 measurement
 
 | Leaf | Git SHA | Node | Tests pass / fail | All files % Lines | `--lines 101` forced-miss aggregate | Impl rows non-zero / total | LH / LF (lcov) | Verdict |
@@ -842,3 +860,12 @@ text, including every mismatch detail, is the `Approved-record:` line of commit 
 | xstockstrat-notify | `cd161b1ec` | v22.23.5 | 425 / 0 | 90.94 | 90.94% | 20 / 20 | 2540 / 2793 | >= 40 |
 
 Step 4 sizes its proof module from notify's row: T = 2793, covered = 2540 (spec-time 2776 / 2518).
+
+Second pass (D-8), with `--check-coverage --lines 40` in every leaf's `test:coverage` (Steps 3+4+5 tree, node v22.23.5):
+
+| Leaf | Exit code after flag | Tests pass / fail | All files % Lines |
+|---|---|---|---|
+| xstockstrat-config | 0 | 478 / 0 | 94.37 |
+| xstockstrat-identity | 0 | 225 / 0 | 85.77 |
+| xstockstrat-ledger | 0 | 168 / 0 | 85.78 |
+| xstockstrat-notify | 0 | 425 / 0 | 90.94 |
