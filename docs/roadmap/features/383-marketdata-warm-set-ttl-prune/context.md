@@ -220,3 +220,122 @@
   "floor_breaches": []
 }
 ```
+
+## Session 2026-12-01 — sdd-batch design gate (round 3)
+
+`/sdd-design marketdata-warm-set-ttl-prune` (full) halted at its approval gate after round 3. `design.md` is NOT written and `status.md` is unchanged. Debate register: `debate.md`.
+
+### Open Threads
+
+- **Approach (D-1..D-10 unchanged).** `warmSymbols` becomes `map[string]time.Time`, stamped by `markWarm` and `markWarmIfServable`; `pruneAndSnapshotWarm(now)` (TTL `stream.warm_ttl_ms`, default 86400000, `<=0` off, migration 064) is called by the warm poller, bar ingester and `classificationUniverse`; pure `warmSnapshot()` stays; `barHold` is never touched. Round 3 changed only the business-rule label and one citation.
+- **Strongest open objection (blocking): operator C-16 sign-off.** O-2 (platform `@AC-17`, 282/352) and O-3 (marketdata `@AC-6`, 291) are now recorded as CHANGE, not EXTEND, per the 352 precedent (352 context.md:28,:77; platform.feature:2715). The mechanism is unchanged (D-6): new 383 scenarios promoted by scenario-promoter, no hand-edit of promoted suites. Approval stays blocked until the operator records the sign-off for both here; neither the design nor the orchestrator can supply it or rule the label alone. P-1 (relabel D-6's EXTEND to CHANGE) is pending user.
+- **Floor status.** No floor breaches.
+- **Uncovered @AC changes (covered_by_operator_decision false for all).** platform `@AC-17` CHANGE; marketdata `@AC-6` CHANGE; marketdata `@AC-12` PRESERVE-with-composition; marketdata `@AC-7` PRESERVE.
+- **Citation fix (O-12, non-blocking).** `GetLatestQuotes` re-marks via ungated `markWarm` (marketdata_service.go:684-686), not `markWarmIfServable` (callers GetBars :304, :859, BatchGetLatestPrice :976). The cross-service scenario rests on `markWarm`; conclusion unaffected.
+- **Operator choices on the same gate.** C-16 sign-off for both CHANGEs, and 24h vs 93600000 TTL default (if 93600000, the seed, code default and CLAUDE.md row change together).
+- **Other open risks.** Wide test migration (grep exit check is the only backstop); migration 064 and config-wiring baseline unverified until gate steps run; nothing prunes if poller, ingester and classification are all paused (harmless, document); promoter must route the 282 scenario to platform.feature.
+
+```sdd-batch-design-state
+{
+  "round": 3,
+  "synth": {
+    "approach": "Mechanism unchanged from round 2 (D-1 to D-10); round 3 changes only the business-rule classification and one citation. (1) State: warmSymbols becomes map[string]time.Time (marketdata_service.go:54, init :256); markWarm (:1213) and markWarmIfServable (asset_servability.go:101) store time.Now() on every mark; delete sites unchanged (asset_servability.go:150-157, delisting.go:63-67). (2) Prune: pruneAndSnapshotWarm(now) returns snapshot plus pruned count; resolveWarmTTL(s.budgetCfg) runs before warmMu is taken, <=0 means off. Callers: warm poller (replaces inline copy :1255-1259), bar ingester (:1420), classificationUniverse (classification_service.go:82). Pure warmSnapshot() (:1219) stays for observers/tests. Prune never touches barHold (bar_hold.go:58-62 drops holds only for unlisted symbols). Callers log via slog.InfoContext only when pruned > 0. (3) Config: migration 064_marketdata_warm_ttl seeds relative key stream.warm_ttl_ms (int, 86400000), bounds [0, 604800000] at configServiceImpl.ts:168, bounds-test row, seed test, catalog row, CLAUDE.md row; D-10 named test and gate steps apply. (4) Business rules, corrected this round: platform @AC-17 (platform.feature:1325-1330) and marketdata @AC-6 (fix-marketdata-dead-symbol-ingest.feature:51-55) are recorded as CHANGE, not EXTEND. Reason: feature 352 added the only existing exit from 282 @AC-17's 'stays in the warm set' (flagged symbols) as a C-16 CHANGE with operator sign-off (352 context.md:28, :77; platform.feature:2715). 383 adds a second exit (age) of the same shape. 291 @AC-6 is an unconditional '@characterization' title, and 383 AC-10 itself carries '# Amends 291 @AC-6'. The mechanism for writing the amendments is unchanged (D-6): new 383 scenarios promoted by scenario-promoter, no hand-edit of any promoted suite. Design approval stays blocked until the operator records the C-16 sign-off for both in context.md; the design cannot supply it and the orchestrator must not rule the label alone. The sign-off goes on the same operator gate as the 93600000 TTL-default offer (D-10). (5) Citation fix for design.md: GetLatestQuotes re-marks through ungated markWarm (marketdata_service.go:684-686); markWarmIfServable callers are GetBars :304, :859 and BatchGetLatestPrice :976. The 383 cross-service scenario ('FORL re-warmed by the next GetLatestQuotes read') rests on markWarm at :685; D-2 timestamps both writers so the conclusion holds. (6) 291 @AC-12 stays PRESERVE-with-composition, pinned by the D-7 test; 291 @AC-7 stays PRESERVE.",
+    "open_objections": [
+      {
+        "text": "O-2 (C-16, blocking): platform @AC-17 @FR-3 @feature-282 @feature-352 gains an age-based exit from the warm set. Recorded as CHANGE per the 352 precedent (352 context.md:28,:77; platform.feature:2715). Needs the operator's explicit sign-off in context.md. Not closable by classification, and the sign-off cannot be non-gating.",
+        "blocking": true
+      },
+      {
+        "text": "O-3 (C-16, blocking): marketdata @AC-6 @FR-5 @characterization @feature-291 ('A held symbol stays in the warm set') gains an age-based exit, declared by 383 AC-10's '# Amends 291 @AC-6'. Recorded as CHANGE and folded into the same operator sign-off as O-2. 291 file text stays unmodified (D-6).",
+        "blocking": true
+      },
+      {
+        "text": "O-12 (C-11 assumption accuracy, non-blocking): the round-3 assumption that GetLatestQuotes reaches markWarmIfServable is false; it re-marks via ungated markWarm (marketdata_service.go:684-686). Correct the citation in design.md and anchor the 383 cross-service scenario on markWarm. Conclusion unaffected.",
+        "blocking": false
+      }
+    ],
+    "floor_breaches": [],
+    "business_rule_changes": [
+      {
+        "ac_id": "platform @AC-17 @FR-3 @feature-282 @feature-352",
+        "kind": "CHANGE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "marketdata @AC-6 @FR-5 @characterization @feature-291",
+        "kind": "CHANGE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "marketdata @AC-12 @feature-291",
+        "kind": "PRESERVE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "marketdata @AC-7 @feature-291",
+        "kind": "PRESERVE",
+        "covered_by_operator_decision": false
+      }
+    ],
+    "rejected_alternatives": [
+      "Close O-2/O-3 as EXTEND with a non-gating 'courtesy' operator acknowledgement: contradicts the 352 sign-off record for the same rule (352 context.md:28,:77) and treats a CHANGE as silent; C-16 (constitution.md:47) makes sign-off a recorded gate that neither orchestrator nor proposer can waive.",
+      "Have the asset-set refresh re-stamp held or valued symbols so 282 @AC-17 holds literally: this is the held-symbol exemption under another name (R-3 locked), needs portfolio holdings knowledge in marketdata, and defeats the O-5 bound from feature 325.",
+      "Let the orchestrator alone rule the label EXTEND: relabels a rule change the operator previously treated as a CHANGE.",
+      "Round 1-2 rejections R-1 to R-8 remain locked and are not revisited."
+    ],
+    "open_risks": [
+      "Operator may decline the C-16 sign-off for 282 @AC-17 or 291 @AC-6, or insist held symbols stay warm; R-3 is locked, so the design cannot satisfy both that and the feature-325 O-5 bound and approval stays blocked.",
+      "24h TTL sits on the boundary for the once-daily refresh (pruned minutes before its read, cold fetch, possible loss of the dead-symbol hold); 93600000 offered to the operator on the same gate, and if chosen the seed, code default and CLAUDE.md row change together.",
+      "Test migration is wide (36 warmSymbols uses in marketdata_service_test.go plus three other test files); jscpd skips tests, so the grep exit check is the only backstop.",
+      "Migration number 064 and the config-wiring baseline are unverified until the named gate steps run; config-wiring-stored.json may need an entry.",
+      "If the warm poller, bar ingester and classification are all paused, nothing prunes (harmless); must be documented.",
+      "Promotion routing: the cross-service 282 scenario must be routed to platform.feature by scenario-promoter or the amend comment lands in the wrong suite."
+    ],
+    "constitution_rules_touched": [
+      "C-01",
+      "C-05",
+      "C-08",
+      "C-11",
+      "C-15",
+      "C-16",
+      "C-18",
+      "P-03",
+      "P-06",
+      "F-01 (no marketdata schema migration)",
+      "F-06 (no pool change)",
+      "F-07 (checked, no breach)",
+      "PLAT-N1"
+    ],
+    "rationale": "The adversary's C-16 objection is correct. C-16 requires sign-off for a CHANGE, and feature 352 already treated an added exit from 282 @AC-17's 'stays in the warm set' as a signed CHANGE (352 context.md:28,:77; platform.feature:2715). 383's age exit has the same shape, and 291 @AC-6 is an unconditional characterization that 383 AC-10 itself marks as amended. Labelling these EXTEND would silently relabel a rule change, so both are recorded as CHANGE and O-2 and O-3 stay open and blocking on the operator's sign-off, which this step cannot supply. The promotion-only mechanism (D-6, R-6) and D-1 to D-10 are unaffected: nothing settled is contradicted and no locked R-n is reintroduced. The D-6 'recorded as EXTEND' wording is the one thing the new evidence contradicts, so a REOPEN petition is filed for that label only. The operator decides it, and the approach already carries the CHANGE label. The false GetLatestQuotes-to-markWarmIfServable citation is corrected (markWarm, :684-686) and logged as a non-blocking objection.",
+    "register_delta": {
+      "new_decisions": [],
+      "new_rejected": [
+        {
+          "text": "Close O-2/O-3 as EXTEND with a non-gating courtesy operator acknowledgement, or let the orchestrator rule the label alone",
+          "why": "Feature 352 recorded the same kind of edit to 282 @AC-17 as a signed C-16 CHANGE (352 context.md:28,:77; platform.feature:2715); C-16 sign-off is a recorded gate that no agent can make non-gating."
+        },
+        {
+          "text": "Have the asset-set refresh re-stamp held or valued symbols to keep 282 @AC-17 literally true",
+          "why": "It is the held-symbol exemption under another name (R-3 locked), needs portfolio holdings knowledge in marketdata, and defeats the feature-325 O-5 bound."
+        }
+      ],
+      "new_objections": [
+        {
+          "text": "O-12 (C-11 assumption accuracy, non-blocking): GetLatestQuotes re-marks via ungated markWarm (marketdata_service.go:684-686), not markWarmIfServable; correct the design.md citation and anchor the 383 cross-service scenario on markWarm.",
+          "blocking": false
+        }
+      ],
+      "closed_objections": [],
+      "reopen_petitions": [
+        {
+          "target": "D-6",
+          "evidence": "The 'recorded as EXTEND' label is contradicted by the 352 precedent: 352-delisted-symbol-handling/context.md:28 and :77 record the same exit-path edit to 282 @AC-17 as a C-16 CHANGE with operator sign-off, and platform.feature:2715 reads 'Amends 282 @AC-17 above for flagged symbols only'. 291 @AC-6 is an unconditional characterization that 383 AC-10 itself marks amended. Petition: relabel both CHANGE. The promotion-only mechanism in D-6 is not contested.",
+          "is_new": true
+        }
+      ],
+      "reopened": []
+    }
+  },
+  "floor_breaches": []
+}
+```
