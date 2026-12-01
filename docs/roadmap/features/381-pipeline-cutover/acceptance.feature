@@ -215,9 +215,10 @@ Feature: pipeline-cutover
   @AC-28 @FR-3
   Scenario: A dead dispatch is continued with backoff and pages once per session
     Given session 2026-12-15 is the latest closed session and notify is unavailable
-    When three consecutive continuation dispatch jobs for 2026-12-15 end dead
+    When the dispatch job for epoch "2026-12-15" and then continuation jobs "2026-12-15~c1" and "2026-12-15~c2" each end dead
     Then the next continuation is enqueued no sooner than 5, 10 and 20 minutes after each dead job finished
     And analysis.evaluation.dispatch_dead is counted once for session 2026-12-15
+    And the ERROR "evaluation dispatch dead" is logged exactly once for session 2026-12-15
 
   @AC-29 @FR-4
   Scenario: A covered allowlist transition without a signal is delivered
@@ -302,9 +303,11 @@ Feature: pipeline-cutover
 
   @AC-37 @FR-8
   Scenario: A user left out of the data stage snapshot pages the operator
-    Given the data stage leaves one user out of the snapshot for session 2026-12-16
-    When analysis.data_stage.snapshot_users counts outcome "failed"
-    Then the data-stage snapshot alert fires
+    Given the data stage leaves users "u1" and "u2" out of the snapshot for session 2026-12-16
+    When the universe job writes the session's data_stage_users rows
+    Then the WARN "data stage: user left out of snapshot" is logged exactly once per left-out user
+    And each user id appears only in the message body, never as a log attribute or label
+    And the data-stage snapshot alert fires
 
   @AC-38 @FR-7
   Scenario: Readiness serves a deferred pair's newest good row with its own as-of session

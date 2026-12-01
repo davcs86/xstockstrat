@@ -1,10 +1,9 @@
-# Design: pipeline-cutover (381) — DRAFT rev 24, awaiting operator approval
+# Design: pipeline-cutover (381) — DRAFT rev 25, awaiting operator approval
 
 **Status**: draft at the design approval gate (round 21). Revs 1–20 were each reviewed by an
 independent design-adversary (rev 20: twentieth pass). § 8 is user-signed (rev 16; the two G9 rows added
-at rev 20 signed 2026-12-01). Rev 24 applies the user's rulings D-60 (keep the grouped stall form, with a
-pre-approved fallback), D-61 (freeze `main-dev` merges around the 381 merge) and D-62 (page on log
-lines) and the twenty-third pass's spec fixes, on top of D-22…D-59 (debate.md). This
+at rev 20 signed 2026-12-01). Rev 25 applies the user's ruling D-63 (freeze migrations from soak start)
+and the twenty-fourth pass's spec fixes, on top of D-22…D-62 (debate.md). This
 document is self-contained. Paths are under `services/xstockstrat-analysis/` unless stated.
 
 ## 1. Approach and order
@@ -273,7 +272,11 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
   also used by retention at `:291`) is unchanged. `analysis.evaluation.dispatch_dead` (a dashboard counter; the
   generic `analysis.pipeline.attempts` has only `outcome`, `app/telemetry.py:659-661`) is counted
   **once per session** (first dead dispatch of S), with ERROR `evaluation dispatch dead` logged at the
-  same point; the alert pages on that log line, once per session (D-62). When S stops
+  same point; the alert pages on that log line, once per session (D-62). **Marker** (reviewer fix 5):
+  the evaluation ensure (`app/engine/evaluation_ensure.py`) claims it with `UPDATE analysis.evaluation_runs
+  SET dispatch_dead_at = now() WHERE session_date = S AND dispatch_dead_at IS NULL RETURNING 1`, and
+  counts and logs only when a row returns — once per session across instances (the reaper is
+  kind-agnostic). When S stops
   being latest and no dispatch job for S is `ready`/`running`, the ensure marks S's rows `WHERE state IN
   ('pending','sending')` as `suppressed{older_session}` (an exit row so swept also deletes the pair's
   `evaluation_delivered_position` row in that `UPDATE`'s transaction, D-46) — run only when no dispatch
@@ -561,7 +564,8 @@ fallback (denominator change, G4);
 - **Analysis `034`** (one list; § 9 S1): outbox `state` CHECK → `('pending','sending','delivered',
   'suppressed')`; kind CHECK gains `fundamentals_unavailable`; `CHECK ((state = 'pending') = (drained_at
   IS NULL))` (`033 up.sql:44`) → `CHECK ((state IN ('pending','sending')) = (drained_at IS NULL))`;
-  outbox columns `claimed_lease text NULL`, `suppress_reason text NULL CHECK (… incl. orphan_exit)`,
+  `analysis.evaluation_runs.dispatch_dead_at timestamptz NULL` (the once-per-session dead-dispatch
+  marker, § 3; reviewer fix 5); outbox columns `claimed_lease text NULL`, `suppress_reason text NULL CHECK (… incl. orphan_exit)`,
   `caught_up boolean NOT NULL DEFAULT false`, `eval_session date` (added nullable, backfilled, then
   `NOT NULL`), `state_source text NULL CHECK (state_source IN ('chained','caught_up','replayed'))` (mirrors `033
   up.sql:23`; set at write time from the outcome, D-42; down drops it — NULL on pre-034 rows is not
@@ -598,7 +602,7 @@ fallback (denominator change, G4);
   strategy_eval_outbox_state_check` (`:42`) and `CONSTRAINT strategy_eval_outbox_check` (`:44`) — the
   names Postgres generated in 033 (confirmed with `\d` at `/sdd-spec`), so up → down → up is
   deterministic;
-  (8) drop the new columns; (9) drop `evaluation_delivery`, `evaluation_orphan_exit` and
+  (8) drop the new columns (incl. `evaluation_runs.dispatch_dead_at`); (9) drop `evaluation_delivery`, `evaluation_orphan_exit` and
   `evaluation_delivered_position`; (10) rename the four `_retired_381_*` tables back; (11) recreate
   `idx_strategy_eval_outbox_pending`. Renaming the tables back gives a rolled-back old build its state, a few hours stale
   (the old loop hydrates cooldowns at boot, `app/engine/live_loop.py:406-422`, `:249, 263-265`;
@@ -625,8 +629,17 @@ fallback (denominator change, G4);
 - Before the soak: Grafana step (a) (import the new rules, below).
 - After the window: soak the 381 build on homelab only, ≥ 1 session with delivery off. **Mechanics
   (D-61)**: turn `HOMELAB_STAGING_ENABLED` off (so `main-dev` pushes skip homelab, `deploy-dev.yml:42,
-  54-62`); dispatch `homelab-images.yml` on the feature ref (`:1-2`; it builds the migrator, `:33`);
-  dispatch `deploy-homelab.yml` with the tag it prints. **Rehearsal = exactly the recovery steps**
+  54-62`) — first **record the last homelab-deployed pre-381 tag** (the rehearsal's old-build tag; its
+  migrator image was built while the var was on, `deploy-dev.yml:42`); dispatch `homelab-images.yml` on
+  the feature ref with `ui_theme: staging` (`:8-12`; it builds the migrator, `:1-2, 33`); dispatch
+  `deploy-homelab.yml` with the tag it prints. **Migration freeze (D-63)**: from soak start until the 381
+  merge, no PR that adds an analysis, config or notify migration merges into `main-dev` — the soak
+  applies `034`/`064`/`006` to homelab before `main-dev` reserves those numbers, so a competing `064`
+  would force 381 to renumber and homelab would skip the other feature's `064` for ever
+  (`docs/patterns/database.md:96-98` covers only the duplicate-number race); other PRs may merge until
+  D-61's full freeze. **Re-soak**: if 381's own `034`/`064`/`006` content changes after the soak deploy,
+  run `034`-down (and `064`/`006` down) on homelab, rebuild with `homelab-images.yml`, and redeploy —
+  homelab otherwise keeps the old content under the same version numbers. **Rehearsal = exactly the recovery steps**
   (reviewer fix 9): `034`-down + redeploy of the old build, with `064` and `006` left applied as the real
   recovery leaves them; then redeploy the 381 build. The soak deploy, the rehearsal redeploys and the
   final redeploy are 381 deploys: each runs only inside the D-50 window and after the precondition
@@ -637,7 +650,12 @@ fallback (denominator change, G4);
 - **Freeze (D-61)**: turn `HOMELAB_STAGING_ENABLED` back on and confirm it (`deploy-dev.yml:42, 57`)
   just before the 381 merge, and merge **no other PR** into `main-dev` between re-enabling it and the
   381 merge — any such push would deploy pre-381 images onto homelab's `034` schema
-  (`deploy-dev.yml:54-62`).
+  (`deploy-dev.yml:54-62`). **Checklist** (reviewer fix 3): (i) the pre-381 tag is recorded before the
+  var goes off (soak step); (ii) re-enable the var only when no `deploy-dev` run is queued or in progress
+  (its homelab job's start condition reads the var, `deploy-dev.yml:57`, and the `deploy-homelab` group
+  does not cancel in progress, `deploy-homelab.yml:54-56`); (iii) after the merge, confirm homelab runs
+  the merge SHA; (iv) on a freeze breach, immediately dispatch `deploy-homelab.yml` with the soak tag or
+  the merge SHA. Optional: a temporary branch-protection lock on `main-dev`.
 - **DO staging must be up at the merge** (reviewer fix 8): a merge while it is torn down fails its DO
   deploy. If `staging-up.yml` later recreates it with `latest-dev`, that is the first 381 deploy to DO's
   database — run the D-50 window + precondition before that `staging-up` (ledger `fails.md:2821`).
@@ -686,12 +704,16 @@ fallback (denominator change, G4);
   rollback (`docs/patterns/database.md:124-134`: a rollback restores images, not schema; the ahead rule
   skips the newer schema), or homelab's self-rollback (`docs/patterns/ci-overview.md:85`) — then before
   the next close + `pipeline.data_stage_delay_minutes` either redeploy successfully or run analysis
-  `034`-down and redeploy the old build — on DO staging by a revert PR on `main-dev` (`deploy.yml` is
-  `workflow_call` only, and `staging-up.yml` does not redeploy an existing app) or a DO console rollback
-  before the flip; on homelab by `deploy-homelab.yml` with the old `image_tag`. A revert PR on
-  `main-dev` **also redeploys homelab** while `HOMELAB_STAGING_ENABLED` is on (`deploy-dev.yml:54-62`):
-  either run `034`-down on **both** databases, or turn the var off first and keep homelab on 381
-  (reviewer fix 3). The ahead rule keeps
+  `034`-down and redeploy the old build (reviewer fix 1). **DO staging**: `034`-down, then a **DO
+  console rollback** to the pre-381 deployment (`deploy.yml` is `workflow_call` only, and `staging-up.yml`
+  does not redeploy an existing app). The next `main-dev` push redeploys 381 and its migrator re-applies
+  `034`, so `main-dev` stays frozen until the forward fix merges. **Homelab**: `034`-down, then
+  `deploy-homelab.yml` dispatched with the recorded pre-381 tag. **No revert PR**: CI blocks it — the
+  migration-order gate refuses a deleted up-file (`scripts/check-migration-order.py:54-66`, F-01;
+  `ci.yml:1023-1043`) and `buf breaking` (default rules, no `breaking` block in
+  `packages/proto/buf.yaml`; `ci.yml:239-256`) refuses deleting `EmitAlertRequest.idempotency_key = 10`,
+  `SymbolReadiness` 7/8 and `Opportunity` 27. Once the database is dirty, PRE_DEPLOY and DO's automated
+  rollback stop until it is cleared (`database.md:124-125`). Ledger `fails.md:2821`. The ahead rule keeps
   config `064` and notify `006` safe for the old build (`docs/patterns/database.md:126-134`). After the
   old build is live, **re-import `xstk-analysis-no-scoring` scoped to every stack running the old
   build** (its live loop is back)
@@ -774,7 +796,9 @@ fallback (denominator change, G4);
     - dead-dispatch page: ERROR `evaluation dispatch dead` (new literal, logged once per session where
       `analysis.evaluation.dispatch_dead` is counted, § 3);
     - kill-switch page (§ 3, D-21): ERROR `alert delivery on while evaluation is off`;
-    all three `noDataState: OK`;
+    all three `noDataState: OK`. **Binding (reviewer fix 7)**: each is
+    `count_over_time({service_name="analysis"} |= "<literal>" [10m]) > 0`, `for: 0m`, `noDataState: OK`,
+    no host scope; `/sdd-spec` pins these exprs;
   - the TSV/dashboard/alert sweep removes every `analysis.live_loop.*` series, including
     `analysis.live_loop.truncated_pairs`;
   - new instruments `analysis.data_stage.signal_snapshot{outcome}` and
@@ -821,8 +845,13 @@ fallback (denominator change, G4);
     `packages/otel/alerts/mute-timings.yaml` and its README entries (`packages/otel/alerts/README.md:10,
     60-66`) are removed. `produced-signals.tsv` registers `loop
     tick ok` with producer path `services/xstockstrat-analysis/app/telemetry.py` (the literal is present
-    at `:410`; the checker matches by substring, `:194-195`) and the two new log lines against the watch
-    module `services/xstockstrat-analysis/app/engine/evaluation_watch.py`;
+    at `:410`; the checker matches by substring, `:194-195`) the watch module
+    `services/xstockstrat-analysis/app/engine/evaluation_watch.py` registers only `evaluation run late` and
+    `alert delivery on while evaluation is off`; `data stage: user left out of snapshot` is registered
+    against `services/xstockstrat-analysis/app/jobs/data_stage.py` (near `:303-304`) and `evaluation
+    dispatch dead` against `services/xstockstrat-analysis/app/engine/evaluation_ensure.py` (its producer:
+    the ensure, since the reaper is kind-agnostic) — the checker requires the literal in the registered
+    path (`scripts/check-otel-produced-signals.py:191, 194-195`) (reviewer fix 4);
   - replaces `xstk-analysis-no-scoring` (`packages/otel/alerts/alert-rules.yaml:127-147`); updates
     `packages/otel/dashboards/signal-pipeline-throughput.json:107`, `packages/otel/produced-signals.tsv:23,27`,
     `packages/otel/alerts/README.md:19,30`, `packages/otel/docs/context-constitution.md:17`,
@@ -1065,7 +1094,12 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
   production environment); the boot-time parity-job
   delete (§ 5); the `real_pg` test covers `evaluation_delivered_position`; a migration re-run /
   `real_pg` case runs a **failing** `034` down and asserts the documented `force 34` → fix → `goto 33`
-  recovery (reviewer fix 1).
+  recovery (reviewer fix 1): it injects a view on `strategy_eval_outbox.eval_session` that blocks the
+  column drop, runs `goto 33` (fails, dirty at 33), drops the view, runs `force 34` and `goto 33` again,
+  and asserts the guard's printed `force 32` is never used (precedent `scripts/migration-rerun.py:1054-1063`);
+  the `real_pg` up → down → up test covers `evaluation_runs.dispatch_dead_at` (reviewer fix 5); the 033
+  CHECK-name `\d` confirmation runs on both live databases (DO staging and homelab staging, reviewer
+  fix 9).
 - **Spec-level (sixteenth pass)**: `telemetry.record_evaluation_outbox` gains a `reason` label
   (`evaluation_symbol.py:335`, `evaluation.py:282`; values are the § 3 step 3 reasons and
   `orphan_exit`); `services/xstockstrat-analysis/CLAUDE.md`'s Observability line (`:377`) lists
@@ -1119,7 +1153,7 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
 
 ## 10. Operator decisions
 
-All design-gate decisions are recorded (debate.md D-14…D-62, D-33, D-38, D-45, D-47, D-52 and D-56 amended). The operator still approves or rejects
+All design-gate decisions are recorded (debate.md D-14…D-63, D-33, D-38, D-45, D-47, D-52, D-56 and D-61 amended). The operator still approves or rejects
 the design as a whole and signs § 8 at approval.
 
 ## 11. Open risks
@@ -1131,6 +1165,12 @@ the design as a whole and signs § 8 at approval.
   so a dead DO staging pipeline (worker or evaluation stall) is not paged; DO staging is still covered by
   the event-driven kill-switch, dead-dispatch, data-stage and evaluation-late pages, none of which pages
   during a teardown.
+- **Soak migration-number skew (D-63)**: from soak start homelab holds `034`/`064`/`006` before
+  `main-dev` does; a migration PR merged in that window would collide (renumber) or be skipped on
+  homelab — hence the migration freeze; a change to 381's own migrations after the soak needs a re-soak.
+- **Freeze breach before the merge** (reviewer fix 3): a `main-dev` push after the var is re-enabled
+  deploys pre-381 images onto homelab's `034` schema; recovery is the immediate `deploy-homelab.yml`
+  dispatch with the soak tag or merge SHA (§ 6).
 - **Pre-381 build after a pre-flip recovery**: `xstk-analysis-no-scoring` is re-imported scoped to that
   stack while it runs (§ 6).
 - Rollback after merge exists only before the delivery flip: while

@@ -369,3 +369,12 @@
   row changed. Open (carried to `/sdd-spec`): the stall-rule form (grouped vs D-60 fallback) is chosen
   by the live Loki check; 033's generated CHECK names confirmed with `\d`. Status unchanged: at the
   design gate, not approved.
+
+## Session 2026-12-01 — design gate round 24 and rework (rev 25)
+
+- HEAD confirmed equal to `origin/feature/pipeline-cutover` at `b24f7931` (rev 24) before editing.
+- **USER RULING**, verbatim: D-63 "Freeze migrations from soak start (Recommended)" (extends D-61).
+- Rev 25: twenty-fourth-pass reviewer spec fixes 1, 3–9 applied (attributed in debate.md); the revert-PR
+  recovery route is removed. No § 8 row changed. Open (carried to `/sdd-spec`): stall-rule form (D-60),
+  the event-rule exprs, 033's CHECK names on both live databases. Status unchanged: at the design gate,
+  not approved.

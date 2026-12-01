@@ -813,6 +813,33 @@ These are the reviewer's objections, relayed by the coordinator; none is a user 
 | 9 | rehearsal / alerts / old rule | rehearsal = exact recovery steps (`064` stays applied); homelab alerts stop at the soak; hold DO staging teardowns during the soak |
 | 10 | job states | `ready`, `running`, `waiting` |
 
+## Gate round 24 — twenty-fourth independent design-adversary (2026-12-01)
+
+§ 8 is fully signed; no item below changes a § 8 row.
+
+### User ruling recorded
+
+- **D-63 — user-ruled, extends D-61**, verbatim: "Freeze migrations from soak start (Recommended)". From
+  soak start until the 381 merge, no PR adding analysis, config or notify migrations merges into
+  `main-dev` (the soak applies `034`/`064`/`006` to homelab before `main-dev` reserves those numbers);
+  other PRs may merge until D-61's full freeze; a change to 381's own migrations after the soak means a
+  re-soak. → design § 6, § 11; `merge-order.md:140`.
+
+### Reviewer spec fixes (twenty-fourth pass) — resolutions
+
+These are the reviewer's objections, relayed by the coordinator; none is a user ruling.
+
+| # | Reviewer item | Resolution |
+|---|---|---|
+| 1 | revert PR blocked by CI | removed; DO staging: `034`-down then console rollback (main-dev frozen until the forward fix); homelab: `034`-down then the recorded pre-381 tag; dirty DB stops PRE_DEPLOY and auto-rollback |
+| 3 | freeze breach | checklist (i)–(iv) in § 6; § 11 line |
+| 4 | TSV producer paths | data-stage line → `data_stage.py`; dead-dispatch line → `evaluation_ensure.py`; watch keeps two |
+| 5 | dead-dispatch marker | `evaluation_runs.dispatch_dead_at`, claimed with `UPDATE … RETURNING`; 034 lists and `real_pg` test |
+| 6 | AC-37 / AC-28 | log literals asserted once; AC-28's first dead job is epoch `S` |
+| 7 | event-driven rule shape | `count_over_time(… [10m]) > 0`, `for: 0m`, `noDataState: OK`, no host scope (binding) |
+| 8 | failing-down injection | a view blocking the `eval_session` drop; `force 34` → `goto 33`; `force 32` never used |
+| 9 | soak build theme; `\d` scope | `ui_theme: staging`; `\d` on both live databases |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.
