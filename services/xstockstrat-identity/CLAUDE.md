@@ -95,7 +95,6 @@ GRPC_PORT=50058
 CONFIG_ENDPOINT=xstockstrat-config:50060
 JWT_SECRET=<secret>                    # .env — generate: openssl rand -hex 32
 APPLICATION_ENV=development            # .env.local
-TRADING_MODE=paper                     # paper | live
 DATABASE_CA_CERT=<PEM>                 # required unless sslmode=disable — docs/patterns/database.md; the service needs the DB to boot (SELECT 1 probe)
 ```
 

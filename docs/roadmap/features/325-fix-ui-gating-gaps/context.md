@@ -980,7 +980,7 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - [ ] Follow-up feature `marketdata-warm-set-ttl-prune` has no number. This run could not run the allocator (it pushes `sdd/feature-cursor`). Target: `/sdd-story marketdata-warm-set-ttl-prune`.
 - [ ] Out of scope, proposed only: `NamespaceEditor.tsx:345-353` tells a per-user-scope viewer they are "Editing your own per-user overrides … self-service", while `SetConfig` is admin-only at the BFF. After Step 2 a non-admin sees that text beside "Admin only: read-only view". Target: a defect report via `/sdd-qa defect`.
 - [ ] Bar upserts land on `marketdata.ohlcv` (lock-table risk); the watch signals only detect saturation. Target: § Post-Deploy Verification item 4.
-- [ ] Two live-tunable keys can break the bound (`marketdata.classification.enabled`, `opportunity.max_universe_size`). Target: Step 5 findings row and § Post-Deploy Verification item 5.
+- [x] Two live-tunable keys can break the bound (`marketdata.classification.enabled`, `opportunity.max_universe_size`). Target: Step 5 findings row and § Post-Deploy Verification item 5. Verified on DO dev 2026-12-01, see the last session.
 - [x] O-18, O-19, O-20: carried in implementation-spec.md § Accepted Cost (d) and (f).
 - [x] The about-330 threshold and the O-9 lines: re-cited in § Accepted Cost (e).
 - [x] C-16 sign-off for `@AC-1` and `@AC-2`: restated by the operator ruling of 2026-11-20.
@@ -1035,3 +1035,184 @@ Operator's answer (option selected): "Leave it, note it".
 Option text as offered: "No action; the warm set clears on the next marketdata restart. 325's B_row measurement must then account for the inflated warm set (I note that in 325's context.md)."
 
 Effect: no restart. Any staging B_row measurement taken before the next staging marketdata restart can include up to 396 symbols warmed by that read, so the measurement must either wait for a restart or subtract that set; record which in the measurement entry.
+
+## Session 2026-11-30 — sdd-execute sequential (sdd-batch-execute)
+
+Setup run for `/sdd-execute fix-ui-gating-gaps sequential`, launched by `/sdd-batch-execute`. No step was executed in this run.
+
+- Up-front confirmation: the operator approved the plan with this record (verbatim, binding):
+  `{"mainDev":"3a6695f0cf5083fed9b1ab936d8d5ede9c773179","dev":"ae040baa5785d0f2868c7827561a021e176f8199","specHash":"e1d8e3a186554050988a56760e2a7b9bbe1cc196","directive":"Honour all prior operator rulings recorded in context.md (P-1/D-2 cadence, O-5); halt if any is still unruled.","pending":[1,2,3,4,5],"mismatches":[{"n":1,"detail":"Files: e2e/config-ui/namespace-editor-admin-gate.spec.ts is absent, which is expected because the step creates it. Line drift: the spec cites e2e/helpers/auth.ts:83 for addAuthCookie and :88 for addAdminCookie. After the merge they are at :100 (`export async function addAuthCookie`) and :105 (`addAdminCookie`); :83 is now TEST_REFRESH_TOKEN and :88 is inside addSessionCookies. Every other cite checks out: namespace-editor-rows.spec.ts imports at :3,5, stubListKeys at :10-14, goto at :47-53 (stub at :51), Edit selectors at :98-103, addAdminCookie at :94,130,163; sources.spec.ts 'a non-admin sees the admin-only notice' at :137; src/app/api/auth/me/route.ts:6-15; the only `api/auth/me` hits in e2e are the two comments in backfills.spec.ts (:11,:34); bffShared.ts:64-68 says 'Admin scope required'; NamespaceEditor.tsx:357-359 renders `Save error:`; api-smoke.spec.ts:194. Break radius re-grepped: every spec that clicks the namespace-editor Edit menu item uses addAdminCookie (templates.spec.ts also clicks an Edit menuitem, as admin only). The addAuthCookie uses in namespace-nav and namespace-editor-rows only check that values display read-only. OPERATOR DECISION (2026-11-30, AskUserQuestion, session_01NpS3HSgoRnq9uq8U2ArdZT, binding; record in context.md Decisions): the operator WAIVES the required staging B_row measurement gate before Step 1 and confirms the O-5 ruling stands at staging scale (P-1 stays declined); proceed with Step 1."},{"n":3,"detail":"Files: opportunities.ts and INVENTORY.md exist. watchlist-queue-membership.spec.ts is absent, which is expected because the step creates it. Line drift: (a) e2e/mock-backend.ts `listOpportunities` is now at :1008 (symbol filter about :1024-1030, return about :1074-1081), not :964-1037. (b) e2e/fixtures/opportunities.ts LYFT_SOURCE_LABEL_OPPORTUNITIES is now at :108-133, not :95-122. (c) e2e/fixtures/INVENTORY.md opportunity rows are now at :44-48 and the LYFT_SOURCE_LABEL_OPPORTUNITIES row is at :48, not :45. The spec says to place the new row by symbol if lines moved, so this is not blocking. (d) The INVENTORY.md reserved-sentinel table now starts at :75 (heading), with rows at about :81-93, not :72-91. (e) e2e/trader/position-detail.spec.ts postDataJSON is now at :887/:1016/:1034, not :1139-1143. (f) servicer.py ListOpportunities moved +147 lines (def at :4806): no page_size clamp at :4835, integer-offset token at :4837, slice and next_token at :4891-4892. The cited :4687-4691/:4744-4745 no longer point at it, but the behaviour is unchanged. Small drift: opportunities.spec.ts mockOpportunitiesPaged is at :113-137 (cited :112-136) and its single-page comment is at :110-112 (cited :107-111). Confirmed unchanged: toJson at :28 (in :22-30), mockWatchlists at watchlistMock.ts:62, GetWatchlistReadiness route at :270, watchlist-readiness-list.spec.ts seed/STRAT at :14-31, transport.ts:56-58 (JSON default), watchlists.spec.ts clock install :710 and fastForward(10_000) :747, WatchlistReadiness.tsx in-queue at :337/:377, watchlists.spec.ts:457-461, users.ts:9 TEST_USER_ID, fixtures/index.ts:22."},{"n":4,"detail":"Files: all 3 exist. Caller line drift: src/app/trader/positions/[symbol]/page.tsx is now :205 (cited :201) and src/app/insights/opportunities/page.tsx is now :131 (cited :126). Signatures are unchanged, and SignalReadiness.tsx:33 and CopilotRail.tsx:38 match. Server cites drifted (ListOpportunities def is now :4806): no clamp at :4835, full read then slice at :4890-4892, kicks at :4869-4872, not :4688/:4743-4745/:4792. The behaviour the drain relies on still holds. Confirmed: useOpportunities.ts:25-51 (defaults :26-29, key :33, pageSize 50 at :41, stop rule :44-48, refetchInterval :49, ['opportunities'] invalidation :68, useQuery imported at :1); WatchlistDetail.tsx :32/:53/:72/:91-93/:364/:367; WatchlistReadiness.tsx :2, :191, :201, :241-242, :249, :254, :273, :329, :377; a single <WatchlistReadiness caller; inQueue only in those two files; queryClient.ts:5-11 and :22; setQueryData only at useWatchlists.ts:140,180; insightsBff.ts:63; CopilotRail.tsx:101."},{"n":5,"detail":"Files: both findings files exist. Small drift: in services/xstockstrat-marketdata/docs/context-constitution-findings.md the only `warm` hit (unrelated BatchGetBars open question) is at :43, not :44. Confirmed: the `## Latent bugs` table is at :20-29 with columns Issue/Impact/Evidence. In the UI findings, the namespace-editor row is at :25, the watchlist in-queue row is at :27, and the RESOLVED strike-through form is at :22/:23/:26."}]}`
+
+### Decisions
+
+- Operator decision 2026-11-30, as relayed in the approved record above (AskUserQuestion, session_01NpS3HSgoRnq9uq8U2ArdZT): the staging B_row measurement gate before Step 1 (ruling of 2026-11-21) is **waived**; the O-5 ruling stands at staging scale; P-1 stays declined, so D-2's 15 s cadence stands. With this, no prior ruling (P-1/D-2, O-5, B_row gate) is unruled. The 2026-11-26 note on the inflated staging warm set no longer gates anything, because no pre-Step-1 measurement is taken. O-11 stays open for § Post-Deploy Verification item 3.
+
+### Run log
+
+- BRANCH SYNC: merged `origin/main-dev@3a6695f0` into the branch (`905be6b0f`); `merge-train-resolve.mjs` resolved nothing and found nothing unresolvable; `ledger-guard.py` clean.
+- Re-spec (§5.3), commits on `git log --first-parent origin/main-dev..HEAD`:
+  - `b49db6cfc` respec(fix-ui-gating-gaps): align steps 1,3,4,5 with current codebase — line anchors only; no instruction, file list or verification change. Step 3's position-detail cite keeps the `req.postDataJSON()` matcher form (now `:1164-1168`) and lists the capture sites `:887`, `:1016`, `:1034`.
+- Tooling setup (steps 1-5): node ✓ v24.22.3 (`/opt/node24`; PATH default is v22) · pnpm ✓ 9.15.9 · Playwright Chromium ✓ (`/opt/pw-browsers`) · docker ✓ · step 5 needs none. Node deps come from the main checkout's linked `node_modules`; no install run.
+- Status: implementation-ready → in-progress.
+
+```sdd-batch-setup
+{"mainDev":"3a6695f0cf5083fed9b1ab936d8d5ede9c773179","date":"2026-11-30"}
+```
+
+## Session 2026-11-30 — sdd-execute sequential, Steps 1+2 (atomic unit)
+
+### Step 1 — test: Namespace editor admin gate (AC-1 e2e) [done]
+- Added the 4-case e2e spec, in the unit with Step 2:
+  - 1a `@AC-1`: a settled non-admin sees no Actions button and one "Admin only: read-only view" notice.
+  - 1b: the trigger stays disabled while `/api/auth/me` is held.
+  - 1c: an admin whose `/me` returns 500 can still edit and save (fail-open).
+  - 1d: a non-admin whose `/me` returns 500 sees `Save error: Admin scope required` from the real BFF.
+- Rows and stub bodies come from `e2e/fixtures` and auth from `e2e/helpers/auth`, so INVENTORY.md is unchanged.
+- TDD: AC-1 red: 1a `getByText('Admin only: read-only view')` expected 1, received 0. 1b `toBeDisabled()` received enabled. Neither recovered on retry (`.sdd-logs/v-3.log`, `CI=1`). 1c and 1d passed: red N/A, characterization. Green: 4 passed with no retry (`.sdd-logs/v-4.log`).
+- Files modified: `services/xstockstrat-ui/e2e/config-ui/namespace-editor-admin-gate.spec.ts`
+- Deviations: CI-equivalent fallback (`CI=1`, Node 24 on PATH). The local `pnpm dev` warmup timed out twice. Details are in the Deviation Log.
+
+### Step 2 — service: Gate the namespace editor's Edit action on the admin bit [done]
+- `NamespaceEditor` derives `editGate` from `useIsAdmin()` and `useCurrentUserId()` over the shared `['auth-me']` query:
+  - `loading` while that query is loading;
+  - `readonly` for a settled user id without the admin bit;
+  - `edit` otherwise, which fails open when `/me` fails.
+- `editGate` is threaded through `EditState` beside `isNativeEnv`. `ActionsCell` hides the trigger for `readonly` and passes `disabled` to `DropdownMenuTrigger` for `loading`.
+- One `CardNotice` "Admin only: read-only view" sits above the table card.
+- `COLUMNS` stays at module scope. `configUiBff.ts` is unchanged, with `requireAdminScope` still at `:39`.
+- TDD: green is the Step 1 cases passing. The unit's union Verification also passed:
+  - lint (only pre-existing warnings in other files) and `tsc --noEmit`;
+  - `e2e/config-ui`: 81 passed;
+  - vitest: 1147 passed, 2 skipped, statements 84.7%.
+- Files modified: `services/xstockstrat-ui/src/app/config-ui/[namespace]/NamespaceEditor.tsx`
+- Deviations: the same CI-equivalent fallback as Step 1.
+- Not done: `status.md` and the feature.md history row were already set to `in-progress` by the setup run, so this commit does not touch them.
+- Still open, and out of scope here: the per-user "self-service" text at `NamespaceEditor.tsx` now sits beside the read-only notice for a non-admin. Target: `/sdd-qa defect`.
+
+## Session 2026-11-30 — sdd-execute sequential, Steps 3+4 (atomic unit)
+
+### Step 3 — test: Watchlist queue-membership drain (AC-2 e2e) and its queue fixture [done]
+- Part of the Steps 3+4 unit. Added `membershipQueueRows(count, placed)` to `e2e/fixtures/opportunities.ts`, with its INVENTORY.md row after `LYFT_SOURCE_LABEL_OPPORTUNITIES`.
+- Added the 3-case spec, which uses a per-test ListOpportunities route that pages by `pageSize` and an integer-offset token:
+  - Case A `@AC-2`: RANKX is at index 60 of 70 rows. The badge shows, 1 `pageSize` 1000 request, then a second after `fastForward(15_000)`.
+  - Case B: TAILA at 2,400 is badged and TAILB at 3,200 is not, after exactly 3 requests with tokens `''`, `1000`, `2000`.
+  - Case C: after a `computing: true` refetch the badge and the row stay.
+- Target symbols RANKX/TAILA/TAILB are in no fixture or sentinel.
+- TDD: AC-2 red: `getByTestId('readiness-row-RANKX').getByTestId('in-queue')` not found, and the same for Cases B and C. No retry recovered them (`.sdd-logs/v-1.log`, `CI=1`). Green: 3 passed on the first attempt (`.sdd-logs/v-2.log`).
+- Files modified: `services/xstockstrat-ui/e2e/insights/watchlist-queue-membership.spec.ts`, `services/xstockstrat-ui/e2e/fixtures/opportunities.ts`, `services/xstockstrat-ui/e2e/fixtures/INVENTORY.md`
+- Deviations: CI-equivalent fallback (`CI=1`, Node 24 on PATH), as for Steps 1+2. See the Deviation Log.
+
+### Step 4 — service: Derive watchlist in-queue from a bounded queue-membership drain [done]
+- Part of the Steps 3+4 unit. `useOpportunities.ts` exports `QUEUE_DEFAULT_FILTERS` (`as const`), and `useOpportunities` takes its defaults from it, so the query key is unchanged.
+- Added `useQueueMembership(enabled)` on `['opportunities','membership']`:
+  - it sends `pageSize` 1000 (`MEMBERSHIP_PAGE_SIZE`) and follows the token up to `MAX_MEMBERSHIP_PAGES` = 3;
+  - it throws on `computing`/`computeFailed` and returns a sorted, unique, upper-cased `string[]`;
+  - it sets `retry: false` and a 15 s `refetchInterval`.
+- `WatchlistReadiness` calls the hook with `bound.length > 0` above the early return and memoizes a Set from it. Its `inQueue` prop is gone.
+- `WatchlistDetail` no longer has the `useOpportunities` import or call, the Set, the prop, or the orphaned docstring sentence.
+- TDD: green is the Step 3 cases. The union Verification also passed (`.sdd-logs/v-3.log`, exit=0):
+  - lint (pre-existing warnings only) and `tsc`;
+  - vitest: 1147 passed, statements 84.7%;
+  - the sibling e2e set: 150 passed, including setup;
+  - `--repeat-each=10`: 31 passed, including setup, with no retry;
+  - the `WatchlistDetail` grep: no output;
+  - `setQueryData`: only `useWatchlists.ts:140,180`.
+- The `QUEUE_DEFAULT_FILTERS` hoist is red N/A (no behavior change). Its characterization is `e2e/insights/opportunities.spec.ts`, which passed in that run.
+- Config-key wiring gate: N/A, because no config key is touched.
+- Files modified: `services/xstockstrat-ui/src/hooks/useOpportunities.ts`, `services/xstockstrat-ui/src/components/insights/WatchlistReadiness.tsx`, `services/xstockstrat-ui/src/components/insights/WatchlistDetail.tsx`
+- Deviations: the same CI-equivalent fallback as Step 3.
+- Not done: `status.md` and the feature.md history are already `in-progress`, so this commit does not touch them.
+
+## Session 2026-11-30 — sdd-execute sequential, Step 5
+
+### Step 5 — docs: Record the accepted warm-set cost and close the two UI findings [done]
+- Added one `## Latent bugs` row to the marketdata findings for the warm set that only grows between restarts. It gives the per-symbol daily cost (2,880 quote upserts, 288 bar transactions), the FMP and `opportunity.max_universe_size` tripwires, the 2026-11-20 operator ruling and the proposed follow-up `marketdata-warm-set-ttl-prune`. Evidence is cited by symbol: `markWarm`, `markWarmIfServable`, `warmQuotesOnce`, `ingestRecentBars`, `InsertBars`.
+- Marked the UI findings rows for the namespace-editor affordance and the watchlist in-queue flag `RESOLVED 2026-11-30 (feature 325)` in the strike-through form; the in-queue row names `useQueueMembership`.
+- TDD: N/A (docs). Verification passed (`.sdd-logs/v-1.log`, exit=0): two `feature 325` rows (UI `:25`, `:27`), one `warm set`/`max_universe_size` hit (marketdata `:30`), and `git diff --stat -- services/` lists only the two findings files.
+- Config-key wiring gate: step-time N/A (no key touched). `node scripts/check-config-wiring.mjs --final`: exit=0 (`.sdd-logs/v-2.log`); its two `REPORTED:` lines (`analysis fundsignal_loop.py marketdata/fundamentals.provider`, `trading trading.go platform/trading_state`, both `readers-disagree`) are baseline and outside this feature.
+- Feature 317 overlap re-check (open thread from impl-spec review): 317 is `launched`, so its marketdata findings edits are already in this branch; no conflict.
+- Status: in-progress → code-completed.
+- Files modified: `services/xstockstrat-marketdata/docs/context-constitution-findings.md`, `services/xstockstrat-ui/docs/context-constitution-findings.md`
+- Deviations: the Verification block's last line ends with a `#` comment, so its run script put the wrapper's closing `)` on its own line; the block's commands ran unchanged. Not a spec deviation.
+
+## Session 2026-11-30 — sdd-batch-execute promotion plan (awaiting operator confirm)
+
+```sdd-batch-promotion-plan
+## Promotion plan — fix-ui-gating-gaps (feature 325)
+
+### Verdicts
+| @AC | target suite (path) | CREATE/APPEND | verdict | note |
+|---|---|---|---|---|
+| AC-1 | services/xstockstrat-ui/acceptance/fix-ui-gating-gaps.feature | CREATE | NEW | Subject is the config-ui namespace editor Actions menu, which lives in xstockstrat-ui. Grep of the ui suites for "Admin only" and "Admin scope required" found nothing. |
+| AC-2 | services/xstockstrat-ui/acceptance/fix-ui-gating-gaps.feature | CREATE (same file) | NEW | Subject is the WatchlistReadiness in-queue marker in xstockstrat-ui. The only "in queue" hit is watchlist-opportunity-signal-cues.feature:26, which asserts badge icon and colour, not queue membership past row 50. That is not the same outcome, so it is not an OVERLAP. |
+
+### Ready-to-write blocks
+--- /home/user/xstockstrat/services/xstockstrat-ui/acceptance/fix-ui-gating-gaps.feature (CREATE) ---
+# Promoted from docs/roadmap/features/325-fix-ui-gating-gaps/acceptance.feature (Constitution C-16).
+# Provenance: @feature-325.
+
+Feature: fix-ui-gating-gaps (bug fix)
+  Regression guard for two xstockstrat-ui defect reports (namespace editor admin gate, watchlist in-queue flag).
+
+  # guards: docs/reports/2026-10-19-ui-namespace-editor-non-admin-edit-defect.md
+  @AC-1 @regression @feature-325
+  Scenario: A non-admin sees no working Edit affordance in the config-ui namespace editor
+    Given a logged-in viewer user without admin scope
+    When they open /config-ui/<namespace> and a row's Actions menu
+    Then no Edit action is offered, or an "Admin only" notice is shown as on config-ui/sources
+    And they never reach a "Save error: Admin scope required" message
+
+  # guards: docs/reports/2026-10-19-ui-watchlist-inqueue-first-page-only-defect.md
+  @AC-2 @regression @feature-325
+  Scenario: A watchlisted symbol ranked below the first opportunity page shows as in queue
+    Given a user's opportunity queue holds more than 50 rows
+    And a watchlist contains a symbol whose opportunity ranks below row 50
+    When the user opens that watchlist's detail
+    Then WatchlistReadiness marks that symbol as in queue
+
+### Notes / ambiguities / conflicts
+- Both scenarios go to xstockstrat-ui. This is the only service in the feature.md Reviewers table, and both `Then` outcomes are UI-rendered. Neither guarantee spans services, so nothing goes to docs/sdd/business-rules/platform.feature.
+- The source scenarios carry no @FR-* tags, only @AC-n and @regression. I did not invent @FR tags, to keep the scenarios verbatim. The blocks add only @feature-325. If the caller wants @FR tags, they must come from product-spec.md.
+- The `# guards:` comment lines are kept from the source as provenance.
+- The target file does not exist yet, and the acceptance/ directory already exists for the ui service. The orchestrator creates only the file.
+- Existing neighbours with related subjects: config-ui-usability.feature, watchlist-readiness-list-ux.feature and opportunities-pagination-drain.feature. None asserts the same outcome and none contradicts these scenarios, so there is no CONFLICT.
+- I read acceptance.feature from the local working tree path `docs/roadmap/features/325-fix-ui-gating-gaps/`, not from origin/feature/fix-ui-gating-gaps. I did not run `git show` against that branch, so the caller should confirm the two copies match.
+- Grep for `@feature-325` across all .feature files found no matches. This is a first run, so there are no DUPs.
+
+### Coverage check
+- Source scenarios: 2 (AC-1, AC-2). Planned (NEW+DUP+OVERLAP): 2 (2 NEW, 0 DUP, 0 OVERLAP). Nothing skipped.
+```
+
+## Session 2026-12-01 — post-deploy verification on DO dev (orchestrator)
+
+Merged as #1660 (`0670866`); on DO dev since deploy `83d2d4677` (finished 2026-11-30T19:58Z).
+
+| # | Check (§ Post-Deploy Verification) | Result |
+|---|---|---|
+| 1 | Non-admin: no Actions menu, one "Admin only: read-only view" notice; admin: Edit and Save work | PASS (operator-confirmed, 2026-12-01) |
+| 2 | Watchlist symbol ranked below row 50 shows "in queue" | PASS (operator-confirmed, 2026-12-01) |
+| 3 | O-11 `ListOpportunities` BFF body at `pageSize` 1000 | Operator-confirmed; transferred/uncompressed size and row count **not yet recorded**, so the § Payload estimate stands and the O-11 threads stay open |
+| 4 | `marketdata.db.pool.*` and `marketdata.ohlcv.out_of_memory_errors{op=insert_bars}`, before and 24 h after | Partial, see below; 24 h reading due ~2026-12-01T20:00Z |
+| 5 | Tripwire keys unchanged | PASS: `marketdata.classification.enabled = false`, `analysis` `opportunity.max_universe_size = 100` (get_config, DO dev, 00:51Z) |
+
+Item 4 (Grafana `grafanacloud-prom`, `deployment_environment="staging"`, DO dev):
+- `increase(marketdata_db_pool_acquired[5h])`: 44.0 before (14:58–19:58Z) vs 48.0 after (19:51–00:51Z). Flat.
+- `increase(marketdata_db_pool_empty_acquire_wait_seconds[5h])`: 44.5 s before vs 613.9 s after. Not attributable to 325: in 30-minute buckets the wait comes in short spikes on both sides of the deploy (~11,670 s at 04:30–05:30Z on 2026-11-30, **before** the deploy; 440 s at 21:30–22:00Z and 67 s at 23:00–23:30Z after; other buckets mostly < 10 s).
+- `marketdata.ohlcv.out_of_memory_errors`: no series exists in Grafana (most likely the counter has never been incremented; absence cannot distinguish that from not being exported).
+
+### Pending operator actions (operator will run 2026-12-01/02)
+
+**A. O-11 payload measurement (§ Post-Deploy Verification item 3).**
+1. Log in to DO dev as a user with a full opportunity queue (the staging account used for the O-5 figures, ~437 rows).
+2. Open the watchlist detail page with the browser network panel open; select one `ListOpportunities` BFF request whose body has `page.pageSize` 1000 (the queue-membership drain).
+3. Record three numbers: **transferred size** (compressed, over the wire), **uncompressed size** (resource size), and **row count** in the response.
+4. Derive B_row = uncompressed ÷ rows, and bytes per 15 s poll per viewer = transferred size.
+5. Close-out: replace the estimate (~448 KB per poll, ~10× today, from agent JSON) in `implementation-spec.md` § Payload with the measured figures, and tick the three O-11 threads (B_row from a BFF body; § Post-Deploy item 3; dev BFF measurement).
+
+**B. 24-hour pool-signal reading (§ Post-Deploy Verification item 4).** Due at or after 2026-12-01T20:00Z (24 h after deploy `83d2d4677`, 19:58Z). Grafana Cloud, datasource `grafanacloud-prom`, instant queries, `endTime` = now:
+- `sum(increase(marketdata_db_pool_acquired{deployment_environment="staging", host_provider="digitalocean"}[24h]))`
+- `sum(increase(marketdata_db_pool_empty_acquire_wait_seconds{deployment_environment="staging", host_provider="digitalocean"}[24h]))`, plus the same with `[30m]` as a range query (step 1800 s) over the 24 h, to see whether waits are steady or spikes
+- `count({__name__=~"marketdata_ohlcv.*out_of_memory.*", deployment_environment="staging"})` (expect no series or 0)
+
+Compare against the pre-deploy 24 h (`endTime` 2026-11-30T19:58Z): the wait total includes the ~11,670 s spike at 04:30–05:30Z on 2026-11-30, so judge by the 30-minute buckets, not the totals. Pass: no sustained rise in acquire wait after the deploy and no `insert_bars` out-of-memory errors. Close-out: tick the two pool-signal threads (`marketdata.ohlcv` lock-table risk; § Post-Deploy item 4).
+

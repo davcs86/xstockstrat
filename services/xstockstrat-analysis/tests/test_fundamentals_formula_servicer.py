@@ -28,7 +28,7 @@ from google.protobuf.struct_pb2 import Struct
 from app.engine.live_loop import LiveEvaluationLoop
 from app.handlers.servicer import AnalysisServicer
 from app.services.evaluator import StrategyEvaluator
-from tests.conftest import fundamentals_row
+from tests.conftest import admit_all_cutoff, fundamentals_row
 
 _PE = indicators_pb2.FUNDAMENTAL_METRIC_PE_RATIO
 _ROE = indicators_pb2.FUNDAMENTAL_METRIC_ROE
@@ -85,6 +85,7 @@ def _make_live_loop(evaluator, *, gate=True):
         notify_stub=AsyncMock(),
         ledger_stub=AsyncMock(),
         evaluator=evaluator,
+        cutoff=admit_all_cutoff(),
     )
     loop._notify.EmitAlert = AsyncMock(return_value=MagicMock())
     loop._ledger.AppendEvent = AsyncMock(return_value=MagicMock())

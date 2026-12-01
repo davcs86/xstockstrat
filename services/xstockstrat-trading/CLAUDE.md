@@ -47,6 +47,8 @@ delivers each order update **only** to the subscriber whose resolved owner match
 `ListBrokerAccounts` and `DeregisterBrokerAccount` return `PermissionDenied` for a missing caller before
 any read or write. `LoadBrokerPool` skips an owner-less (`user_id = ''`) account with a WARN, so it never
 enters the broker pool.
+Trading migration `013` (feature 379) deactivated the pre-feature-312 active owner-less rows and never
+re-owns them; the `LoadBrokerPool` skip stays as the guard for any future owner-less row.
 
 ## Docker Build Pattern
 
@@ -83,7 +85,7 @@ namespace-relative; logs and errors may print the FQN (`platform.trading_state`)
 | `risk.max_concentration_pct` | float | `0.10` | Max fraction of equity in any single auto-sized position — enforcing, unlike the warn-only `max_position_pct` above |
 | `risk.sizing_enabled` | bool | `true` | Master gate for `ComputePositionSize`; `false` rejects any order submitted without an explicit `qty` |
 | `broker.paper` | bool | environment-derived: paper unless `APPLICATION_ENV=production`; seeded staging `true`, production `false` | Route orders to paper API when true; live API when false. Also the source of truth for the mode new broker accounts are registered in. Changing it does not re-route already-registered accounts (they keep their persisted `is_paper`). |
-| `broker.timeout_ms` | int | `5000` | Timeout of each Alpaca request and each signed IBKR request. Read live before every request (`brokerCallTimeout`) and applied as the deadline of each attempt. |
+| `broker.timeout_ms` | int | `5000` | Timeout of each Alpaca request and each signed IBKR request. Read live before every request (`brokerCallTimeout`) and applied as the deadline of each attempt. Also bounds the batch of `GetBrokerAccount` lookups the fill poller makes for its sole-account fallback (one deadline per tick), so raising it also raises the worst-case DB wait per tick while the DB is degraded. |
 | `broker.adaptive_rate_limit_enabled` | bool | `true` | Feature 347 — kill switch for adaptive Alpaca broker pacing (Alpaca only; IBKR is not affected). **Explicit `true` default** (a missing key must not read as disabled). `true`: the Alpaca client paces from `X-RateLimit-Limit`/`Remaining`/`Reset` and retries an HTTP 429 inside a budget (§ Adaptive rate limit); `false`: every broker call is one unpaced attempt, as before. Read live on every Alpaca request (`alpacaRateLimitBudget`). Seeded by the `alpaca_adaptive_rate_limit_keys` config migration. |
 | `ibkr.lst_refresh_margin_ms` | int | `60000` | Refresh an IBKR account's cached live session token (LST) this long before its `live_session_token_expiration`. Read live per handshake; `<= 0` reads as the default. |
 | `ibkr.handshake_timeout_ms` | int | `10000` | Detached bound on one IBKR LST + `ssodh/init` handshake. Read live per handshake; `<= 0` reads as the default. Independent of `broker.timeout_ms` (the handshake keeps its own bound). |
@@ -235,7 +237,6 @@ Position-sync heartbeat/watchdog, `loop tick ok` loops, instruments (incl. the f
 
 ```text
 # GRPC_PORT and the *_ENDPOINT vars: see docker-compose.yml / internal/config/config.go
-TRADING_MODE=paper                     # no longer read for trading's paper/live (APPLICATION_ENV + trading.broker.paper); cleanup: feature 322
 BROKER_ACCOUNTS_ENCRYPTION_KEY=<hex>  # hex-encoded 32-byte AES-256 key; required when broker_accounts table is in use. Generate: openssl rand -hex 32
 ```
 

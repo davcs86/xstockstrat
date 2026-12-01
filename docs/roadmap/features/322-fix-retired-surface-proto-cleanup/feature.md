@@ -5,7 +5,7 @@
 **GitHub Issue**: none (Issues disabled) — reports: docs/reports/2026-10-19-trading-mode-axis-retained-defect.md, docs/reports/2026-10-19-opportunity-sparkline-removal-residue-defect.md, docs/reports/2026-10-19-proto-contract-hygiene-defect.md
 **Severity**: SEV-3
 **Created**: 2026-11-10
-**Last Updated**: 2026-11-20
+**Last Updated**: 2026-11-30
 
 ---
 
@@ -18,6 +18,8 @@
 | 2026-11-13 | `spec-ready` (unchanged) | /sdd-design | Design debated (3 rounds, full) and approved by the operator; recon.md + debate.md + design.md written. The flip to `design-approved` is held under settled D-11 because no O-1 answer ((A) keep ComputeIndicatorRequest field 7 / (B) deprecation-only) was recorded |
 | 2026-11-20 | `spec-ready` → `design-approved` | /sdd-design | Design debated (3 rounds, full) and approved; recon.md + debate.md + design.md written. The operator answered O-1 with option (A), keep `ComputeIndicatorRequest.timeframe_enum = 7`, which satisfies D-11; D-14 adds `xstockstrat-ui` to scope and reviewers |
 | 2026-11-20 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 34 steps |
+| 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute sequential (sdd-batch-execute setup) | → in-progress (sdd-batch-execute setup); main-dev `3a6695f0` merged, steps 1,2,4,5,8,9,10,12,17–24,28–34 re-specced (D-3 revised by operator; Steps 29/30 moot) |
+| 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute sequential (sdd-batch-execute) | Step 34 complete: all 34 steps done; `check-config-wiring.mjs --final` exit 0 |
 
 ---
 

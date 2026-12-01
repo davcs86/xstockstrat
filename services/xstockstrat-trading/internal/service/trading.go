@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/keepalive"
@@ -1178,10 +1179,11 @@ func (s *TradingService) offlineSnapshotCarry(ctx context.Context, accountID str
 // for an OFFLINE account (broker accounts are rejected). Per-row validation is fault-tolerant: invalid
 // rows are rejected individually, valid rows commit, and the response lists both.
 func (s *TradingService) SnapshotOfflinePositions(ctx context.Context, req *tradingv1.SnapshotOfflinePositionsRequest) (*tradingv1.SnapshotOfflinePositionsResponse, error) {
+	userID := req.UserId //nolint:staticcheck // SA1019: handler-injected from x-user-id; body value overwritten
 	if req.AccountId == "" {
 		return nil, grpcstatus.Errorf(codes.InvalidArgument, "account_id is required")
 	}
-	if req.UserId == "" {
+	if userID == "" {
 		return nil, grpcstatus.Errorf(codes.InvalidArgument, "user_id is required")
 	}
 	if req.ClientSnapshotId == "" {
@@ -1196,10 +1198,10 @@ func (s *TradingService) SnapshotOfflinePositions(ctx context.Context, req *trad
 	if err != nil {
 		return nil, grpcstatus.Errorf(codes.NotFound, "account %q not found: %v", req.AccountId, err)
 	}
-	// Ownership gate: req.UserId is the handler-injected caller (from the trusted x-user-id header,
-	// which overwrites any client-supplied value), so only the account's owner may snapshot it.
+	// Ownership gate: userID is the handler-injected caller (trusted x-user-id header, which overwrites
+	// any client-supplied body value), so only the account's owner may snapshot it.
 	// Checked before the offline-type gate so a non-owner cannot probe account existence or type.
-	if rec.UserID != req.UserId {
+	if rec.UserID != userID {
 		return nil, grpcstatus.Errorf(codes.PermissionDenied, "account %q does not belong to caller", req.AccountId)
 	}
 	if rec.BrokerType != int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE) {
@@ -1277,9 +1279,9 @@ func (s *TradingService) SnapshotOfflinePositions(ctx context.Context, req *trad
 			"avg_cost_per_share": r.AvgCostPerShare,
 		})
 	}
-	s.emitLedgerEvent(ctx, "account.positions.baseline_set", fmt.Sprintf("account:%s", req.AccountId), req.UserId, map[string]interface{}{
+	s.emitLedgerEvent(ctx, "account.positions.baseline_set", fmt.Sprintf("account:%s", req.AccountId), userID, map[string]interface{}{
 		"account_id":         req.AccountId,
-		"user_id":            req.UserId,
+		"user_id":            userID,
 		"client_snapshot_id": req.ClientSnapshotId,
 		"as_of":              asOf.Format(time.RFC3339Nano),
 		"positions":          baselinePayload,
@@ -1287,7 +1289,7 @@ func (s *TradingService) SnapshotOfflinePositions(ctx context.Context, req *trad
 
 	recomputeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), offlineRecomputeTimeout)
 	defer cancel()
-	if err := s.recomputeAndEmitOfflinePositions(recomputeCtx, req.AccountId, req.UserId); err != nil {
+	if err := s.recomputeAndEmitOfflinePositions(recomputeCtx, req.AccountId, userID); err != nil {
 		slog.WarnContext(ctx, "SnapshotOfflinePositions: recompute failed after baseline persist",
 			"account_id", req.AccountId, "error", err)
 		warnings = append(warnings, "positions not published; re-snapshot to retry")
@@ -1876,18 +1878,23 @@ func (s *TradingService) pollFills(ctx context.Context) {
 		candidates = append(candidates, o)
 	}
 	s.mu.Unlock()
+	lookups := s.fallbackLookups(ctx, brokerMap, candidates)
 
 	polled, failed := 0, 0
 	for _, order := range candidates {
 		// Resolve the broker for this order's account.
 		entry, ok := brokerMap[order.AccountId]
 		if !ok {
-			// Fallback: use sole account if pool has exactly one.
-			if len(brokerMap) == 1 {
-				for _, e := range brokerMap {
-					entry = e
-					ok = true
-					break
+			if err, looked := lookups[order.AccountId]; looked {
+				if errors.Is(err, pgx.ErrNoRows) {
+					for _, e := range brokerMap {
+						entry = e
+						ok = true
+						break
+					}
+				} else if err != nil {
+					slog.WarnContext(ctx, "fill poll: no broker for account", "order_id", order.OrderId, "account_id", order.AccountId, "error", err)
+					continue
 				}
 			}
 		}
@@ -1910,6 +1917,33 @@ func (s *TradingService) pollFills(ctx context.Context) {
 	}
 	s.logTick(ctx, telemetry.LoopFillPoller, start, len(candidates), polled, failed)
 	s.pollBracketLegFills(ctx, brokerMap)
+}
+
+// fallbackLookups resolves, outside every lock, whether each unpooled account of a 1-entry pool has a
+// broker_accounts row; only an ErrNoRows verdict may adopt the sole entry (FR-3/FR-5).
+func (s *TradingService) fallbackLookups(ctx context.Context, brokerMap map[string]brokerPoolEntry, candidates []*tradingv1.Order) map[string]error {
+	if len(brokerMap) != 1 {
+		return nil
+	}
+	var lookups map[string]error
+	var lookupCtx context.Context
+	for _, o := range candidates {
+		if _, pooled := brokerMap[o.AccountId]; pooled {
+			continue
+		}
+		if _, seen := lookups[o.AccountId]; seen {
+			continue
+		}
+		if lookupCtx == nil {
+			var cancel context.CancelFunc
+			lookupCtx, cancel = context.WithTimeout(ctx, s.brokerTimeout())
+			defer cancel()
+			lookups = map[string]error{}
+		}
+		_, err := s.accountRepo.GetBrokerAccount(lookupCtx, o.AccountId)
+		lookups[o.AccountId] = err
+	}
+	return lookups
 }
 
 const (

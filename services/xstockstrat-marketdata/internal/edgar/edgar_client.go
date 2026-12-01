@@ -186,6 +186,7 @@ var (
 	// flow (duration) tags → the accumulator key used to build a period
 	flowTags = map[string]string{
 		"NetIncomeLoss": "net_income",
+		"ProfitLoss":    "net_income",
 		"Revenues":      "revenue",
 		"RevenueFromContractWithCustomerExcludingAssessedTax": "revenue",
 		"EarningsPerShareDiluted":                             "eps",
@@ -193,7 +194,8 @@ var (
 	}
 	// instant tags → key
 	instantTags = map[string]string{
-		"StockholdersEquity":                 "stockholders_equity",
+		"StockholdersEquity": "stockholders_equity",
+		"StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest": "stockholders_equity",
 		"Liabilities":                        "liabilities",
 		"Assets":                             "assets",
 		"CommonStockSharesOutstanding":       "shares",
@@ -208,6 +210,8 @@ var (
 		"CommercialPaper":           "commercial_paper",
 		"ConvertibleDebtNoncurrent": "convertible_debt_noncurrent",
 	}
+	// fallbackTags are read from us-gaap only and lose to the primary tag of their metric at the same end.
+	fallbackTags = map[string]bool{"ProfitLoss": true, "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest": true}
 )
 
 const (
@@ -241,12 +245,26 @@ type candSet map[string]map[string]map[time.Time]candidate
 // anchorKeys are the balance-sheet instants that date a bucket; share-count and dei facts never do.
 var anchorKeys = []string{"stockholders_equity", "assets", "liabilities"}
 
-// tagRank orders same-end candidates of one metric: Revenues beats the contract-revenue tag (D-15).
+// tagRank orders same-end candidates of one metric: Revenues ranks 0 (D-15), a fallback tag ranks 2
+// (the primary tag wins) and every other tag ranks 1.
 func tagRank(tag string) int {
 	if tag == "Revenues" {
 		return 0
 	}
+	if fallbackTags[tag] {
+		return 2
+	}
 	return 1
+}
+
+type rankFiled struct {
+	rank  int
+	filed time.Time
+}
+
+// prefer reports whether cand beats cur: lower rank first, then the earlier filing.
+func prefer(cand, cur rankFiled) bool {
+	return cand.rank < cur.rank || (cand.rank == cur.rank && cand.filed.Before(cur.filed))
 }
 
 func (s candSet) add(metric, unit, tag string, end, filed time.Time, val float64) {
@@ -257,8 +275,7 @@ func (s candSet) add(metric, unit, tag string, end, filed time.Time, val float64
 		s[metric][unit] = map[time.Time]candidate{}
 	}
 	cur, ok := s[metric][unit][end]
-	r, cr := tagRank(tag), tagRank(cur.tag)
-	if !ok || r < cr || (r == cr && filed.Before(cur.filed)) {
+	if !ok || prefer(rankFiled{tagRank(tag), filed}, rankFiled{tagRank(cur.tag), cur.filed}) {
 		s[metric][unit][end] = candidate{val: val, filed: filed, tag: tag}
 	}
 }
@@ -372,6 +389,7 @@ const (
 	periodAnnual    = source.PeriodAnnual
 	sharesKey       = "shares"
 	deiTaxonomy     = "dei"
+	usGaapTaxonomy  = "us-gaap"
 )
 
 // formClass maps a periodic-report form to its period type; a form not listed yields no period.
@@ -430,7 +448,8 @@ func inClassDuration(class string, start, end time.Time) bool {
 	return days >= quarterMinDays && days <= quarterMaxDays
 }
 
-// collectFilings groups the read facts by accession and returns every NetIncomeLoss flow fact.
+// collectFilings groups the read facts by accession and returns every ranked net_income flow fact
+// (primary or us-gaap fallback).
 func collectFilings(cf companyFacts) (map[string]*filing, []niFact) {
 	filings := map[string]*filing{}
 	var niFacts []niFact
@@ -438,13 +457,13 @@ func collectFilings(cf companyFacts) (map[string]*filing, []niFact) {
 		for tag, entry := range tags {
 			flowKey, isFlow := flowTags[tag]
 			instKey, isInstant := instantTags[tag]
-			if !isFlow && !isInstant {
+			if (!isFlow && !isInstant) || (fallbackTags[tag] && taxonomy != usGaapTaxonomy) {
 				continue
 			}
 			for unitKey, unit := range entry.Units {
 				for _, d := range unit {
 					if flowKey == "net_income" && isFlow {
-						if nf, ok := toNIFact(d, unitKey); ok {
+						if nf, ok := toNIFact(d, unitKey, tagRank(tag)); ok {
 							niFacts = append(niFacts, nf)
 						}
 					}
@@ -694,22 +713,23 @@ func (c *Client) FetchHistorical(ctx context.Context, symbol string, from, to ti
 	return out, nil
 }
 
-// niFact is one NetIncomeLoss flow fact keyed by its own period (not the filing's fy/fp, which a
-// comparative column shares with the current one).
+// niFact is one ranked net_income flow fact (primary or us-gaap fallback) keyed by its own period (not
+// the filing's fy/fp, which a comparative column shares with the current one).
 type niFact struct {
 	start, end, filed time.Time
 	unit              string
 	val               float64
+	rank              int
 }
 
-func toNIFact(d unitDatum, unit string) (niFact, bool) {
+func toNIFact(d unitDatum, unit string, rank int) (niFact, bool) {
 	start, ok1 := parseDate(d.Start)
 	end, ok2 := parseDate(d.End)
 	filed, ok3 := parseDate(d.Filed)
 	if !ok1 || !ok2 || !ok3 {
 		return niFact{}, false
 	}
-	return niFact{start: start, end: end, filed: filed, unit: unit, val: d.Val}, true
+	return niFact{start: start, end: end, filed: filed, unit: unit, val: d.Val, rank: rank}, true
 }
 
 func spanDays(f niFact) int { return int(f.end.Sub(f.start).Hours()/24) + 1 }
@@ -718,12 +738,14 @@ func spanDays(f niFact) int { return int(f.end.Sub(f.start).Hours()/24) + 1 }
 const ttmWindowDays = 350
 
 // trailingNetIncome sums the quarterly net income for up to four quarters ending at periodEnd, using
-// only facts filed on/before cutoff (PIT) in the given unit; each quarter keeps its earliest filing.
+// only facts filed on/before cutoff (PIT) in the given unit; each quarter keeps its best-ranked, then
+// earliest-filed fact.
 // A missing standalone Q4 is derived as FY − the three in-year quarters. Returns (sum, quarters).
 func trailingNetIncome(facts []niFact, unit string, periodEnd, cutoff time.Time) (float64, int) {
 	type q struct {
 		val   float64
 		filed time.Time
+		rank  int
 	}
 	quarters := map[time.Time]q{}
 	var annuals []niFact
@@ -734,17 +756,17 @@ func trailingNetIncome(facts []niFact, unit string, periodEnd, cutoff time.Time)
 		days := spanDays(f)
 		switch {
 		case days >= quarterMinDays && days <= quarterMaxDays:
-			if cur, ok := quarters[f.end]; !ok || f.filed.Before(cur.filed) {
-				quarters[f.end] = q{f.val, f.filed}
+			if cur, ok := quarters[f.end]; !ok || prefer(rankFiled{f.rank, f.filed}, rankFiled{cur.rank, cur.filed}) {
+				quarters[f.end] = q{f.val, f.filed, f.rank}
 			}
 		case days >= annualMinDays && days <= annualMaxDays:
 			annuals = append(annuals, f)
 		}
 	}
-	// Earliest-filed annual per fiscal-year end, then derive the missing Q4s.
+	// Best-ranked, then earliest-filed annual per fiscal-year end, then derive the missing Q4s.
 	fy := map[time.Time]niFact{}
 	for _, a := range annuals {
-		if cur, ok := fy[a.end]; !ok || a.filed.Before(cur.filed) {
+		if cur, ok := fy[a.end]; !ok || prefer(rankFiled{a.rank, a.filed}, rankFiled{cur.rank, cur.filed}) {
 			fy[a.end] = a
 		}
 	}
@@ -760,7 +782,7 @@ func trailingNetIncome(facts []niFact, unit string, periodEnd, cutoff time.Time)
 			}
 		}
 		if n == 3 {
-			quarters[end] = q{a.val - sum, a.filed}
+			quarters[end] = q{a.val - sum, a.filed, a.rank}
 		}
 	}
 	windowStart := periodEnd.AddDate(0, 0, -ttmWindowDays)
@@ -808,7 +830,8 @@ func annualizeQuarterlyROE(p *source.HistoricalFundamentalsPeriod, a *periodAgg,
 // column's semantics — stored rows re-derive only when their version is lower (feature 223).
 // 1 = feature 211 financial-debt D/E + feature 222 TTM quarterly ROE.
 // 2 = feature 340 own-period instants and flows (balance-sheet anchor, no first-seen comparatives).
-const DerivationVersion = 3
+// 4 = feature 377 us-gaap ProfitLoss / equity-including-NCI fallbacks (rank 2; primary wins).
+const DerivationVersion = 4
 
 func buildPeriod(symbol string, a *periodAgg) source.HistoricalFundamentalsPeriod {
 	p := source.HistoricalFundamentalsPeriod{

@@ -68,7 +68,7 @@ const WAIT = {
 const MERGE = { type: 'object', properties: { merged: { type: 'boolean' }, sha: STR, error: STR }, required: ['merged', 'sha', 'error'] }
 const RETARGET = { type: 'object', properties: { ok: { type: 'boolean' }, error: STR }, required: ['ok', 'error'] }
 
-const GH = `Repository ${A.repo}. Use the GitHub MCP tools (load them with ToolSearch, e.g. "select:mcp__github__pull_request_read,mcp__github__merge_pull_request,mcp__github__update_pull_request"); never the gh CLI.`
+const GH = `Repository ${A.repo}. Use the GitHub MCP tools (load them with ToolSearch, e.g. "select:mcp__github__pull_request_read,mcp__github__merge_pull_request,mcp__github__update_pull_request"). If ToolSearch cannot select them (no GitHub MCP in this session), use the equivalent gh api REST call via Bash, never gh porcelain (gh pr …): read a PR = \`gh api repos/${A.repo}/pulls/<n>\` (state, mergeable_state, base.ref, head.ref, head.sha); check runs = \`gh api "repos/${A.repo}/commits/<sha>/check-runs?per_page=100"\`; retarget = \`gh api -X PATCH repos/${A.repo}/pulls/<n> -f base=<base>\`; merge = \`gh api -X PUT repos/${A.repo}/pulls/<n>/merge -f merge_method=<method> -f sha=<expectedHeadSha> -f commit_title=<title>\`.`
 const CI_RULE = 'Classify the check runs on a head SHA: red if any completed run concluded failure, cancelled, timed_out or action_required; pending if any run is queued or in_progress; none if there are zero runs; otherwise green (success, skipped and neutral all count). The "Claude Approvals" check run is reported separately as approvals and excluded from ci.'
 
 // Squash into main-dev; merge commit into main, and only from hotfix/* or main-dev (root CLAUDE.md § Merge Strategy).

@@ -769,6 +769,7 @@ describe('dead-letter alert through NotifyServiceImpl (feature 334)', () => {
     const streamed: any[] = [];
     impl.streamAlerts({
       request: { userId: 'u-sub', categories: [], severities: [], includeAcknowledged: false },
+      metadata: { get: (k: string) => (k === 'x-user-id' ? ['u-sub'] : []) },
       on() {},
       write(alert: any) {
         streamed.push(alert);

@@ -2960,3 +2960,75 @@ Feature: Platform-wide guarantees
     Given each seconds-unit histogram the design puts in scope records one observation of 0.3 seconds
     When the histograms are exported
     Then each 0.3-second observation is counted in a bucket whose upper edge is at most 1 second
+
+# Feature 324 (fix-ci-enforcement-gaps): CI enforcement gaps — Node-leaf c8 threshold and scripts/ ruff.
+
+  # guards: docs/reports/2026-10-28-node-leaf-c8-check-coverage-unenforced-defect.md
+  @AC-1 @regression @feature-324
+  Scenario: A Node leaf below 40% line coverage fails its coverage run
+    Given services/xstockstrat-notify on a tree whose line coverage is below 40%
+    When pnpm run test:coverage runs as the CI node-test job does
+    Then the command exits non-zero and the node-test job fails
+
+  # guards: docs/reports/2026-10-29-scripts-ruff-lint-gap-defect.md
+  @AC-2 @regression @feature-324
+  Scenario: scripts/ Python is ruff-clean and CI enforces it
+    Given a pull request that touches a Python file under scripts/
+    When CI runs
+    Then a job runs ruff check scripts/ and ruff format --check scripts/
+    And both exit 0 on the fix commit, and a newly introduced unused import under scripts/ fails the job
+
+  # ─── Retired-surface and proto contract cleanup (feature 322) ──────────────
+  # Promoted from docs/roadmap/features/322-fix-retired-surface-proto-cleanup/acceptance.feature. Provenance: @feature-322.
+
+  # guards: docs/reports/2026-10-19-trading-mode-axis-retained-defect.md
+  @AC-1 @regression @feature-322
+  Scenario: No service sends or documents the retired trading_mode axis except the recorded trading fallback
+    Given feature 147 retired the trading_mode config axis
+    When the Python, Go and Node config watchers build a WatchConfigRequest
+    Then none of them sets trading_mode or keeps a resolveTradingMode resolver
+    And marketdata has no Paper field derived from TRADING_MODE and no unread marketdata.alpaca.paper key
+    And no service CLAUDE.md lists TRADING_MODE=paper unless it names the consumer that still reads it
+
+  # guards: docs/reports/2026-10-19-proto-contract-hygiene-defect.md
+  @AC-3 @regression @feature-322
+  Scenario: Proto contracts carry no stalled migrations or mislabelled caller identity
+    Given the packages/proto contracts at the fix commit
+    When buf lint runs and the contracts are read
+    Then ComputeIndicatorRequest and BatchGetBarsRequest accept the Timeframe enum with the string field deprecated
+    And SnapshotOfflinePositionsRequest.user_id is marked deprecated as resolved from x-user-id
+    And common.v1.Decimal and common.v1.Error are marked deprecated with a comment naming them unused
+    And buf breaking against main-dev reports no breaking change
+
+  # ─── Feature 337 measured post-deploy scenarios (staging-only, operator-accepted 2026-11-30) ─────
+  # Appended by /sdd-execute Step 15 after Step 14's operator-confirmed measurements; production not running.
+
+  @AC-1 @FR-1 @feature-337
+  Scenario: An RPC duration series is selectable by provider with no join
+    Given trading runs in staging with HOST_PROVIDER=digitalocean on DO dev and HOST_PROVIDER=homelab on homelab staging, and homelab staging exports at least 11 jobs
+    When sum by (host_provider) (rate(rpc_server_duration_milliseconds_count{deployment_environment="staging", service_name="trading", rpc_method!~"ExportEvents|StreamAlerts|StreamBars|StreamEvents|StreamOrderUpdates|StreamPortfolioUpdates|StreamQuotes|WatchConfig"}[5m])) runs after one RPC to trading on each stack
+    Then it returns exactly the host_provider values "digitalocean" and "homelab", and no series has an empty host_provider
+
+  @AC-6 @FR-5 @feature-337
+  Scenario: Series count stays under the free-tier cap and no series is left unlabeled
+    Given DO dev and homelab staging both export with the host_provider label
+    When max_over_time(grafanacloud_instance_active_series[1h]) runs on datasource grafanacloud-usage
+    Then the 1-hour peak is below 10000, count by (service_name) ({deployment_environment="staging", host_provider=""}) returns no series, and count({deployment_environment="staging"}) equals count({deployment_environment="staging", host_provider!=""}) at one instant
+
+  @AC-7 @FR-6 @feature-337
+  Scenario: The logs filter and the resource attribute are unchanged
+    Given the change is deployed
+    When the LogQL {service_name="analysis"} | host_provider="homelab" and the query target_info{host_provider="homelab"} run
+    Then both still return results
+
+  @AC-10 @FR-7 @feature-337
+  Scenario: Both documented queries return the same services
+    Given the otel-guard:host-provider-label block and the otel-guard:host-provider join block, homelab staging running the change, and one RPC to each of trading, portfolio, marketdata, ledger, identity, notify, config, analysis, ingest and indicators
+    When count by (service_name) (<block>) is evaluated for each block 10 minutes later, count(http_server_duration_milliseconds_count{deployment_environment="staging", host_provider="homelab", service_name="ui"}) is evaluated, and the join is evaluated over a range spanning the rollout
+    Then both blocks return the same 10 service_name values, the UI count is at least 1, and the range query returns no error
+
+  @AC-11 @FR-8 @feature-337
+  Scenario: Dashboards and alerts are untouched
+    Given the feature's merged pull request
+    When it is checked for changed paths matching packages/otel/dashboards/*.json and packages/otel/alerts/*.yaml
+    Then no such path is changed

@@ -1422,7 +1422,7 @@ export type Opportunity = Message<"xstockstrat.analysis.v1.Opportunity"> & {
      */
     muted: boolean;
     /**
-     * Live-market enrichment (feature 095). 13/14/17 are READ-TIME live-market fields (set in
+     * Live-market enrichment (feature 095). 13/14 are READ-TIME live-market fields (set in
      * ListOpportunities after ranking — never in the ranking hot path, FR-8/AC-14); 15/16/18 are
      * COMPUTE-TIME strategy-derived fields (persisted in the row JSONB, carried by _row_to_opportunity).
      * 15/16 stay unset until the named `strategy-target-stop-authoring` follow-up populates
@@ -1445,7 +1445,10 @@ export type Opportunity = Message<"xstockstrat.analysis.v1.Opportunity"> & {
      */
     stopPrice?: number | undefined;
     /**
-     * @generated from field: repeated xstockstrat.analysis.v1.SparklinePoint sparkline = 17;
+     * DEPRECATED: never populated — the sparkline is fetched client-side.
+     *
+     * @generated from field: repeated xstockstrat.analysis.v1.SparklinePoint sparkline = 17 [deprecated = true];
+     * @deprecated
      */
     sparkline: SparklinePoint[];
     /**

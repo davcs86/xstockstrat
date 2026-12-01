@@ -170,7 +170,11 @@ export interface PageResponse {
     nextPageToken: string;
     totalCount: number;
 }
-/** Standard error envelope */
+/**
+ * Standard error envelope. DEPRECATED: unused — no message or service references it.
+ *
+ * @deprecated
+ */
 export interface Error {
     code: string;
     message: string;
@@ -182,7 +186,11 @@ export interface Error_DetailsEntry {
     key: string;
     value: string;
 }
-/** Money / decimal representation */
+/**
+ * Money / decimal representation. DEPRECATED: unused — no message or service references it.
+ *
+ * @deprecated
+ */
 export interface Decimal {
     /** integer part */
     units: number;

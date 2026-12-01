@@ -193,7 +193,7 @@ async def test_ac7_failed_owner_skipped_once_per_cycle(metric_reader, caplog):
     )
     seen = []
 
-    async def fake_eval(defn, symbol, throttle, deny_entry=False):
+    async def fake_eval(defn, symbol, throttle, deny_entry=False, **_kw):
         seen.append((defn.user_id, symbol))
 
     loop._eval_pair = fake_eval

@@ -18,13 +18,14 @@ vi.mock('@/lib/auth', () => ({
 
 const listBrokerAccounts = vi.fn();
 const queryEvents = vi.fn();
+const streamAlerts = vi.fn();
 
 vi.mock('@/lib/connectClients', () => ({
   tradingClient: { listBrokerAccounts: (...a: unknown[]) => listBrokerAccounts(...a) },
   ledgerClient: { queryEvents: (...a: unknown[]) => queryEvents(...a) },
   portfolioClient: {},
   marketDataClient: {},
-  notifyClient: {},
+  notifyClient: { streamAlerts: (...a: unknown[]) => streamAlerts(...a) },
   analysisClient: {},
   configClient: {},
 }));
@@ -122,5 +123,30 @@ describe('trader BFF queryEvents — owner scoping (feature 263)', () => {
       expect(h.get(HEADER_USER_ID)).toBe('u-a');
       expect(h.get(HEADER_TRACE_ID)).toBe('trace-test');
     }
+  });
+});
+
+describe('trader BFF streamAlerts — identity header (feature 378)', () => {
+  it('AC-1: the /trader stream forwards the session user as x-user-id', async () => {
+    streamAlerts.mockReset().mockImplementation(async function* () {
+      yield { alertId: 'a-1' };
+    });
+    const json = new TextEncoder().encode('{}');
+    const envelope = new Uint8Array(5 + json.length);
+    new DataView(envelope.buffer).setUint32(1, json.length);
+    envelope.set(json, 5);
+    const res = await dispatchConnect(
+      new Request('http://localhost/trader/api/xstockstrat.notify.v1.NotifyService/StreamAlerts', {
+        method: 'POST',
+        headers: { 'content-type': 'application/connect+json', cookie: 'access_token=t' },
+        body: envelope,
+      }),
+    );
+    const reader = res.body!.getReader();
+    while (!(await reader.read()).done) {
+      // drain the stream so the handler runs to completion
+    }
+    expect(streamAlerts).toHaveBeenCalledOnce();
+    expect((streamAlerts.mock.calls[0][1] as CallOpts).headers.get(HEADER_USER_ID)).toBe('u-a');
   });
 });

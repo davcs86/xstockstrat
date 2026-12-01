@@ -57,7 +57,8 @@ message ComputeIndicatorRequest {
   map<string, double> params = 3; // e.g. {"period": 14}
   xstockstrat.common.v1.TimeRange range = 4;
   string symbol = 5;
-  string timeframe = 6;
+  string timeframe = 6 [deprecated = true]; // DEPRECATED: ignored by the server.
+  xstockstrat.common.v1.Timeframe timeframe_enum = 7; // accepted but ignored by the server; carried for contract parity with BatchGetBarsRequest
 }
 
 message ComputeIndicatorResponse {

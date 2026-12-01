@@ -217,5 +217,4 @@ uv run pytest --cov=app --cov-fail-under=40  # with coverage
 
 ```text
 APPLICATION_ENV=development         # development | production
-TRADING_MODE=paper                     # paper | live
 ```

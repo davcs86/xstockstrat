@@ -827,8 +827,9 @@ func (s *MarketDataService) BatchGetBars(ctx context.Context, req *marketdatav1.
 		return &marketdatav1.BatchGetBarsResponse{}, nil
 	}
 	// Normalize timeframe; reject non-daily (design decision: combinatorial lock-budget risk).
-	canonicalTf := req.Timeframe
-	if resolved, rErr := timeframe.Resolve(commonv1.Timeframe_TIMEFRAME_UNSPECIFIED, req.Timeframe); rErr == nil {
+	legacyTf := req.Timeframe //nolint:staticcheck // SA1019: string timeframe read during one-release deprecation window (322)
+	canonicalTf := legacyTf
+	if resolved, rErr := timeframe.Resolve(req.GetTimeframeEnum(), legacyTf); rErr == nil {
 		canonicalTf = resolved
 	}
 	if canonicalTf != "1d" {

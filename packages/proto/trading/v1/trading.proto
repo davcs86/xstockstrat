@@ -333,7 +333,7 @@ message PositionBaseline {
 // replaces the prior snapshot's rows atomically.
 message SnapshotOfflinePositionsRequest {
   string account_id = 1;
-  string user_id = 2;              // caller identity (ownership + reconciliation payload)
+  string user_id = 2 [deprecated = true]; // DEPRECATED: caller identity resolved from the x-user-id header; body value ignored.
   google.protobuf.Timestamp as_of = 3;   // T0
   string client_snapshot_id = 4;   // idempotency / replace key (UUID)
   repeated PositionBaseline positions = 5;

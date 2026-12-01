@@ -757,9 +757,10 @@ export type SnapshotOfflinePositionsRequest = Message<"xstockstrat.trading.v1.Sn
      */
     accountId: string;
     /**
-     * caller identity (ownership + reconciliation payload)
+     * DEPRECATED: caller identity resolved from the x-user-id header; body value ignored.
      *
-     * @generated from field: string user_id = 2;
+     * @generated from field: string user_id = 2 [deprecated = true];
+     * @deprecated
      */
     userId: string;
     /**

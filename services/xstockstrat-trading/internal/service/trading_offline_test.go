@@ -310,7 +310,7 @@ var _ offlineBaselineStore = (*fakeBaselineStore)(nil)
 func TestRegisterBrokerAccount_Offline(t *testing.T) {
 	repo := &offlineAccountRepo{}
 	svc := &TradingService{
-		cfg:          &config.Config{TradingMode: "paper"},
+		cfg:          &config.Config{},
 		cfgW:         &config.Watcher{},
 		platformCfgW: &config.Watcher{},
 		accountRepo:  repo,
@@ -587,7 +587,7 @@ func TestPlaceOrder_RoutesAuthoritativeOfflineToRecord(t *testing.T) {
 		ID: "acct-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE),
 	}}
 	svc := &TradingService{
-		cfg:             &config.Config{TradingMode: "paper"},
+		cfg:             &config.Config{},
 		cfgW:            &config.Watcher{},
 		platformCfgW:    &config.Watcher{},
 		accountRepo:     repo,
@@ -656,7 +656,7 @@ func TestConfirmOrder_Validation(t *testing.T) {
 // baseline store, a recording ledger, an offline account repo, and the per-account confirm lock.
 func newSnapshotTestService(baseline *fakeBaselineStore, ledger *recordingLedger) *TradingService {
 	return &TradingService{
-		cfg:          &config.Config{TradingMode: "paper"},
+		cfg:          &config.Config{},
 		cfgW:         &config.Watcher{},
 		platformCfgW: &config.Watcher{},
 		accountRepo: &offlineAccountRepo{getRec: &repository.BrokerAccountRecord{
@@ -676,7 +676,7 @@ func newSnapshotTestService(baseline *fakeBaselineStore, ledger *recordingLedger
 func snapshotReq(accountID, userID, snapshotID string, asOf time.Time, positions ...*tradingv1.PositionBaseline) *tradingv1.SnapshotOfflinePositionsRequest {
 	return &tradingv1.SnapshotOfflinePositionsRequest{
 		AccountId:        accountID,
-		UserId:           userID,
+		UserId:           userID, //nolint:staticcheck // SA1019: body user_id is the in-process carrier until field removal (322)
 		ClientSnapshotId: snapshotID,
 		AsOf:             timestamppb.New(asOf),
 		Positions:        positions,
@@ -1149,7 +1149,7 @@ func TestSnapshotOfflinePositions_AC9_BrokerAccountRejected(t *testing.T) {
 	baseline := &fakeBaselineStore{}
 	ledger := &recordingLedger{}
 	svc := &TradingService{
-		cfg:          &config.Config{TradingMode: "paper"},
+		cfg:          &config.Config{},
 		cfgW:         &config.Watcher{},
 		platformCfgW: &config.Watcher{},
 		accountRepo: &offlineAccountRepo{getRec: &repository.BrokerAccountRecord{
@@ -1393,16 +1393,16 @@ func TestSnapshotOfflinePositions_ValidationGates(t *testing.T) {
 		code codes.Code
 	}{
 		{"empty account_id", &tradingv1.SnapshotOfflinePositionsRequest{
-			AccountId: "", UserId: "u", ClientSnapshotId: "s", AsOf: timestamppb.Now(),
+			AccountId: "", UserId: "u", ClientSnapshotId: "s", AsOf: timestamppb.Now(), //nolint:staticcheck // SA1019: body user_id is the in-process carrier until field removal (322)
 		}, codes.InvalidArgument},
 		{"empty user_id", &tradingv1.SnapshotOfflinePositionsRequest{
-			AccountId: "a", UserId: "", ClientSnapshotId: "s", AsOf: timestamppb.Now(),
+			AccountId: "a", UserId: "", ClientSnapshotId: "s", AsOf: timestamppb.Now(), //nolint:staticcheck // SA1019: body user_id is the in-process carrier until field removal (322)
 		}, codes.InvalidArgument},
 		{"empty client_snapshot_id", &tradingv1.SnapshotOfflinePositionsRequest{
-			AccountId: "a", UserId: "u", ClientSnapshotId: "", AsOf: timestamppb.Now(),
+			AccountId: "a", UserId: "u", ClientSnapshotId: "", AsOf: timestamppb.Now(), //nolint:staticcheck // SA1019: body user_id is the in-process carrier until field removal (322)
 		}, codes.InvalidArgument},
 		{"nil as_of", &tradingv1.SnapshotOfflinePositionsRequest{
-			AccountId: "a", UserId: "u", ClientSnapshotId: "s", AsOf: nil,
+			AccountId: "a", UserId: "u", ClientSnapshotId: "s", AsOf: nil, //nolint:staticcheck // SA1019: body user_id is the in-process carrier until field removal (322)
 		}, codes.InvalidArgument},
 	}
 	for _, c := range cases {
@@ -1478,7 +1478,7 @@ func TestSnapshotOfflinePositions_NoBaselineFallback(t *testing.T) {
 	}
 	ledger := &recordingLedger{}
 	svc := &TradingService{
-		cfg:          &config.Config{TradingMode: "paper"},
+		cfg:          &config.Config{},
 		cfgW:         &config.Watcher{},
 		platformCfgW: &config.Watcher{},
 		accountRepo: &offlineAccountRepo{getRec: &repository.BrokerAccountRecord{

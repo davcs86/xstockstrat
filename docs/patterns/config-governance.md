@@ -607,8 +607,8 @@ as the default; the three `int` keys must be stored as `int` (another `value_typ
 | `agent.opportunities.read_timeout_seconds` (stored ns `agent`, key `opportunities.read_timeout_seconds`) | float (int accepted) | `40` | `[30,44]` (feature 314) | `list_opportunities` tool deadline on analysis `ListOpportunities`; its policy read is capped by the fixed 3s `_POLICY_READ_TIMEOUT_S`. |
 
 Supersedes two feature-184 rows below: `analysis.opportunity.sparkline_bars` is **inert** (no reader —
-the server-side enrichment fetches no bars), and `analysis.opportunity.live_enrich_ttl_seconds`' code
-default is `20` (migration `028` seeds `10`).
+the server-side enrichment fetches no bars); its rows are deleted by config migration `046` (feature 305),
+and `analysis.opportunity.live_enrich_ttl_seconds`' code default is `20` (migration `028` seeds `10`).
 
 ### feature 224 — private-by-default-templates (`xstockstrat-config` / `xstockstrat-ingest`)
 
@@ -713,7 +713,7 @@ seed `description`).
 | `analysis.opportunity.max_live_only_symbols_per_compute` | int | `20` | `[1,500]` | Per-compute chunk limit of the live-only rotation (feature 366). `int_positive`. |
 | `analysis.opportunity.max_live_held_symbols_per_compute` | int | `20` | `[1,500]` | Held-symbol live-attribution cap per compute. `get_int`. |
 | `analysis.opportunity.max_concurrent_candidates` | int | `4` | `[1,50]` | Per-candidate evaluate fan-out (priority-inversion guard). `get_int`, `__init__` — restart to apply. |
-| `analysis.opportunity.sparkline_bars` | int | `20` | `[1,500]` | Daily bar closes fetched per opportunity for the sparkline. `get_int`. |
+| `analysis.opportunity.sparkline_bars` | int | `20` | — | **Retired** — no reader; rows deleted by config migration `046` (feature 305). |
 | `analysis.opportunity.valid_window_hours` | int | `24` | `[1,168]` | `valid_until` window from the compute session date. `get_int`. |
 | `analysis.opportunity.live_only_cycle_max_days` | int | `3` | `[1,30]` | Live-only rotation cycle bound in days; live-only rows are stamped `computed_at` + this many days (feature 366, seeded by config `056`, not `028`). `int_positive`. |
 | `analysis.opportunity.snooze_default_hours` | int | `24` | — | Default snooze when a SNOOZE carries no timestamp. `get_int`. |
@@ -848,9 +848,10 @@ precedent). Declared in `services/xstockstrat-ui/CLAUDE.md` § Config Keys Consu
 
 ### feature 095 — opportunity-live-market-enrichment (`xstockstrat-analysis`)
 
+**Retired** (no reader since feature 227; rows deleted by config migration `046`, feature 305):
 **Registers** `analysis.opportunity.sparkline_bars` (int, default `20`) — the number of most-recent
-daily bar closes fetched per opportunity for the Decide-surface sparkline (AC-3). Read **live** at
-read-time enrichment via `get_int` with a `max(1, …)` clamp. **No config-service seed migration** —
+daily bar closes fetched per opportunity for the Decide-surface sparkline (AC-3). It was read **live**
+at read-time enrichment via `get_int` with a `max(1, …)` clamp. **No config-service seed migration** —
 this follows the `analysis.opportunity.*` no-seed pattern (features 131/141): the key resolves to the
 code default until an operator `SetConfig`s it, and is env-overridable per F-07. Declared in
 `services/xstockstrat-analysis/CLAUDE.md` § Config Keys Consumed. No other new keys.

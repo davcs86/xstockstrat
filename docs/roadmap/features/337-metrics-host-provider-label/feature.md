@@ -2,7 +2,7 @@
 
 **Development Branch**: `feature/metrics-host-provider-label`
 **Created**: 2026-11-12
-**Last Updated**: 2026-11-12
+**Last Updated**: 2026-11-30
 
 ---
 
@@ -15,6 +15,7 @@
 | 2026-11-12 | `spec-ready` → `design-approved` | /sdd-design | Design debated (3 rounds, full) and approved; recon.md + debate.md + design.md written |
 | 2026-11-12 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 15 steps |
 | 2026-11-12 | `implementation-ready` → `in-progress` | /sdd-execute | Step 1 done: gating smoke test GREEN (`@AC-17`, `@AC-22`) |
+| 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute (orchestrator) | Steps 14-15 done: post-deploy verification on staging (operator-accepted staging-only evidence; production not running), measured cost recorded |
 
 ---
 
