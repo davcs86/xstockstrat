@@ -1,10 +1,11 @@
-# Design: pipeline-cutover (381) — DRAFT rev 21, awaiting operator approval
+# Design: pipeline-cutover (381) — DRAFT rev 22, awaiting operator approval
 
 **Status**: draft at the design approval gate (round 21). Revs 1–20 were each reviewed by an
 independent design-adversary (rev 20: twentieth pass). § 8 is user-signed (rev 16; the two G9 rows added
-at rev 20 signed 2026-12-01). Rev 21 applies the user's rulings D-53 (`first_enabled_at`, reopens D-52's
-predicate) and D-54 (381 scopes the stall rule per stack) and the twentieth pass's spec fixes, on top of
-D-22…D-52 (debate.md). This
+at rev 20 signed 2026-12-01). Rev 22 applies the user's rulings D-55 (only the existing environments: DO
+staging and homelab staging), D-56 (one stall-rule uid, zero-filled per stack) and D-57 (the
+suppress-reason CHECK stays NOT VALID) and the twenty-first pass's spec fixes, on top of D-22…D-54
+(debate.md). This
 document is self-contained. Paths are under `services/xstockstrat-analysis/` unless stated.
 
 ## 1. Approach and order
@@ -566,8 +567,10 @@ fallback (denominator change, G4);
   up.sql:23`; set at write time from the outcome, D-42; down drops it — NULL on pre-034 rows is not
   `replayed`, which is safe because `evaluation_delivery` is created empty, so `enabled_since` is after
   every pre-034 row and they are suppressed `before_enabled` first; the down → up rehearsal resets the
-  same way); index on `(eval_session) WHERE state IN ('pending','sending')`; `CHECK (state <> 'suppressed' OR suppress_reason IS NOT NULL) NOT VALID` (pre-034 shadow rows keep a
-  NULL reason; every new write is checked — so the old image's shadow `_DISPATCH_SQL`,
+  same way); index on `(eval_session) WHERE state IN ('pending','sending')`; `CHECK (state <> 'suppressed' OR suppress_reason IS NOT NULL) NOT VALID` — **permanently NOT VALID**
+  (D-57: a `034` down → up re-creates NULL-reason rows); added as the **last** outbox statement of the up,
+  after the `eval_session` backfill and `SET NOT NULL` (reviewer fix 1; ledger `fails.md:3684-3689`)
+  (pre-034 shadow rows keep a NULL reason; every new write is checked — so the old image's shadow `_DISPATCH_SQL`,
   `app/jobs/evaluation.py:95-101`, which sets `state = 'suppressed'` without a reason, **fails closed**);
   tables `evaluation_delivery` (with `first_enabled_at timestamptz NULL`, D-53) and `evaluation_orphan_exit` (FK to `analysis.strategies
   (user_id, strategy_id)` `ON DELETE CASCADE`); **renames, not drops (D-48)**, `strategy_cooldowns`,
@@ -575,8 +578,11 @@ fallback (denominator change, G4);
   TABLE … RENAME`; **tables only** — index and constraint names are unchanged: no FK, view or sequence
   references them, nothing re-creates them, and `analysis.strategies`' `ON DELETE CASCADE` touches only
   `evaluation_orphan_exit`).
-  Down: rows `sending`/`delivered` → `suppressed`, rows of the new kind deleted, then the CHECKs
-  restored; the four tables renamed back, so a rolled-back old build gets its state, a few hours stale
+  Down, in order (reviewer fix 1): **first** `DROP CONSTRAINT` the suppress-reason CHECK by name; then
+  rows `sending`/`delivered` → `suppressed`; `drained_at = coalesce(drained_at, now()) WHERE drained_at IS
+  NULL AND state <> 'pending'`; rows of the new kind deleted; non-finished `evaluation.dispatch` jobs whose
+  epoch contains `~c` deleted (the old `parse_session_epoch` would raise `PermanentJobError` on them,
+  `app/jobs/evaluation.py:164-168, 273`; reviewer fix 6); then the CHECKs restored; the four tables renamed back, so a rolled-back old build gets its state, a few hours stale
   (the old loop hydrates cooldowns at boot, `app/engine/live_loop.py:406-422`, `:249, 263-265`;
   `migrations/009_strategy_cooldowns.up.sql:2-4`; 030's `live_only_cursor` survives). The `real_pg`
   up → down → up test asserts rows in the four tables survive. **Follow-up** (named, owner: the
@@ -605,10 +611,11 @@ fallback (denominator change, G4);
   (`docs/patterns/database.md:40`) runs `034` while the old image still serves: the old `_OUTBOX_SQL`
   (`evaluation_symbol.py:114-125`) does not write `eval_session` → its transaction aborts; the dropped
   `opportunities`, `strategy_cooldowns` and `readiness_cache` break the old live loop and
-  `ListOpportunities`. So deploy only when the pipeline is idle. **Enforcement (D-50, with reviewer
-  fix 3)** — both conditions, before the merge to `main-dev` (which auto-deploys DO dev and homelab
-  staging) and again before promotion (which deploys prod):
-  1. **window**: the merge or promotion starts ≥ 60 min before the next close +
+  `ListOpportunities`. So deploy only when the pipeline is idle. **Scope (D-55)**: 381's rollout covers
+  only the environments that exist — DO staging (`staging/digitalocean`, the DO dev app) and homelab
+  staging (`staging/homelab`); there is no DO or homelab production. **Enforcement (D-50)** — both
+  conditions, before the merge to `main-dev` (which auto-deploys both):
+  1. **window**: the merge starts ≥ 60 min before the next close +
      `pipeline.data_stage_delay_minutes`, or on a weekend (a DO deployment can take ~15 min to reach
      `ACTIVE`, `docs/patterns/ci-overview.md:70`);
   2. **bounded precondition query**, `_WINDOW_SQL`'s shape without the parity clause
@@ -617,14 +624,14 @@ fallback (denominator change, G4);
      (e.session_date IS NULL OR e.done_at IS NULL OR e.closed_at IS NULL)` (`:46`); no
      `analysis.data_stage_runs` row with `done_at IS NULL AND pass_created_at > now() − 3 h`
      (`_RUNNING_SQL`, `:85-88`); no `ready`/`running` `evaluation.*` job. Older stuck rows are **listed
-     as items to resolve**, not blockers. It runs against **every** database the merge or promotion
-     deploys to: DO dev and homelab staging (merge), DO prod and homelab prod (promotion). **Waiver
+     as items to resolve**, not blockers. It runs against both databases the merge deploys to: DO
+     staging and homelab staging (D-55). **Waiver
      (reviewer fix 9)**: where `pipeline.evaluation_enabled = false` the evaluation-run clause is never
      empty, so it is waived there (with evaluation off the old image writes no outbox rows).
-  3. **re-run at each production gate (reviewer fix 3)**: the window check and the query are re-run when
-     approving each production environment's deploy gate — DO prod and homelab prod separately
-     (`docs/patterns/ci-overview.md:66, 68`).
-  The gate is a `merge-order.md` row and a promotion-checklist item (§ 9). Leftover parity jobs: § 5.
+  The gate is a `merge-order.md` row and a merge-checklist item (§ 9). **Follow-up (not a 381
+  obligation, D-55)**: a future production environment (homelab production after the homelab move) is
+  out of 381's scope and must adopt this § 6 checklist — precondition, window, delivery-on and Grafana
+  steps — before its own delivery flip. Leftover parity jobs: § 5.
   Ledger `fails.md:3609-3611` (every reader of a changed table).
 - **Homelab (rollout check, D-49)**: `deploy/homelab/compose.yml:41-46` runs `db-migrator` as a
   one-shot service that every service `depends_on` with `service_completed_successfully` (e.g.
@@ -656,21 +663,24 @@ fallback (denominator change, G4);
 - **Grafana operator steps** (D-51, reviewer fixes 2 and 7): (a) **before the merge**, import
   `xstk-analysis-pipeline-stalled`, `xstk-analysis-evaluation-late` and the kill-switch, dead-dispatch
   and data-stage pages (manual import, `packages/otel/alerts/README.md:56-58`) — safe early, because
-  `loop tick ok` with `loop="pipeline_worker"` is already produced by 367; (b) **when the prod promotion
-  deploy starts**, delete `xstk-analysis-no-scoring` (`packages/otel/alerts/alert-rules.yaml:127-147`:
+  `loop tick ok` with `loop="pipeline_worker"` is already produced by 367; (b) **when the 381 merge's
+  deploys start** (DO staging and homelab staging — the live loop that rule watches is gone on every
+  existing environment once they are live, D-55), delete `xstk-analysis-no-scoring` (`packages/otel/alerts/alert-rules.yaml:127-147`:
   `for: 0m`, `noDataState: Alerting` at `:130-131` on an unscoped query, so it would page as soon as its
   series stops); (c) **detach** the `outside-us-market-hours` mute timing from the notification policy,
   then delete it (D-51).
 - **Delivery-on checklist**: notify migration `006` applied and the new notify image live before
   `alert_delivery_enabled` is turned on — the old notify drops field 10 (`idempotency_key`); and flip
-  only after the 381 release is `ACTIVE` and healthy on **every** target that shares the database
-  (reviewer fix 2).
+  only after the 381 release is `ACTIVE` and healthy on **every** target that shares the database —
+  per environment, DO staging and homelab staging (D-55).
 - **After the flip — no pre-381 image (reviewer fix 2)**: no manual rollback, no older `image_tag`
   dispatch of `deploy-homelab.yml` (`docs/patterns/ci-overview.md:78`; ledger `fails.md:3461`) and no DO
   console rollback to a pre-381 image. Automatic rollbacks after 381 is `ACTIVE` land on 381-era images
   (`ci-overview.md:70, 85`). If a pre-381 image runs anyway: its shadow dispatcher fails closed on `034`'s
   CHECK (§ 5); its `hydrate_cooldowns` only warns on failure (`app/main.py:181-185`). Forward path:
-  redeploy 381+ at once, then audit `suppressed` rows with a NULL `suppress_reason` written after `034`.
+  redeploy 381+ at once, then audit analysis-sourced `notify.alerts` rows with an empty
+  `idempotency_key` after the flip, and `strategy_triggered` ledger events without a key (reviewer
+  fix 1) — both mark a pre-381 sender.
 
 ## 7. Surfaces (FR-9, C-14) and observability
 
@@ -719,10 +729,16 @@ fallback (denominator change, G4);
     `analysis.evaluation.orphan_exit_delivered` are **not** registered: no 381 alert or dashboard queries
     them (decision; they are listed in the service `CLAUDE.md`);
   - **alert rules and checker (reviewer fix 5)**: liveness rule uid `xstk-analysis-pipeline-stalled`
-    (`noDataState: Alerting`, 24/7), **one check per stack** (D-54): scoped by the `deployment_environment`
-    stream label and `host_provider` structured metadata, as 333 planned for the heartbeat
-    (`docs/roadmap/features/333-otel-env-provider-scoped-alerts/context.md:14`), each `noDataState:
-    Alerting`; 381 owns this rule, and 333's narrowed scope (`merge-order.md:137`; scope note `:136`) does not re-scope it.
+    (`noDataState: Alerting`, pages 24/7) — **one rule uid with each stack zero-filled** (D-54, D-56): per stack — `staging/digitalocean`
+    and `staging/homelab` (D-55) — the expr filters `| deployment_environment=… | host_provider=…` (the
+    `deployment_environment` stream label and `host_provider` structured metadata, as 333 planned,
+    `docs/roadmap/features/333-otel-env-provider-scoped-alerts/context.md:14`) and adds
+    `label_replace(vector(0), …)` for that stack, so each stack yields its own alert instance named by
+    its labels; `noDataState: Alerting` then covers only a total Loki outage. The checker asserts each
+    listed stack's filter is in the rule expr, with a pinning test (`scripts/check-otel-produced-signals.py:32,
+    443-451, 528-532`). Grouping by structured metadata is verified against the live Loki datasource at
+    `/sdd-spec` (333 `product-spec.md:77` left it unverified). 381 owns this rule; 333's narrowed scope
+    and the scope note are in `merge-order.md` (§ "Alert scope note: 381 ↔ 333").
     Staleness rule uid `xstk-analysis-evaluation-late` (`noDataState: OK`). The kill-switch,
     dead-dispatch (`analysis_evaluation_dispatch_dead_total`) and data-stage snapshot-failed rules carry
     `noDataState: OK` (the checker requires one on every rule, `scripts/check-otel-produced-signals.py:437-438`). `scripts/check-otel-produced-signals.py:32` `STALL_RULE` becomes
@@ -743,7 +759,13 @@ fallback (denominator change, G4);
     53-54`, `packages/otel/dashboards/signal-pipeline-throughput.json:87, 89, 107`,
     `packages/otel/alerts/README.md:28-30, 57-58`, `packages/otel/docs/context-constitution-findings.md:14`,
     `scripts/testdata/otel-produced-signals/alert-rules.prefix.yaml:114-123`. `platform.feature:676` stays
-    PRESERVE (its "if still present" clause covers the removed rule).
+    PRESERVE (its "if still present" clause covers the removed rule); and (reviewer fix 4)
+    `services/xstockstrat-analysis/tests/test_telemetry_allowlist.py:35-40, 66-72, 133-135`; the
+    `analysis.opportunity.recompute` / `analysis.opportunity.read_reissue` instruments and recorders
+    (`app/telemetry.py:466-470, 639-645`) removed with `_compute_opportunities`, with
+    `tests/test_analysis_tick_telemetry.py` (`:185-191`) and `tests/test_list_opportunities_deadlines.py`;
+    `docs/patterns/config-governance.md:512`; `docs/repo-surveyor/signal-map-findings.md:21, 106, 312`;
+    `services/xstockstrat-config/src/grpc/configServiceImpl.ts:147`.
 
 ## 8. Business rules (C-16) — full inventory for sign-off
 
@@ -965,9 +987,9 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
 | 18 | T | T | T | any | none | - | - | T | F | F | n/a | T |
 | 19 | T | T | T | any | exit | - | - | F | F | F | T | F |
 
-- **Spec-level (seventeenth pass)**: the 381 promotion PR carries the § 6 precondition query result
-  (add the item to `.claude/skills/promote/SKILL.md`'s checklist in the 381 PR), re-run at each
-  production environment's gate (DO prod and homelab prod separately, § 6 step 3); the boot-time parity-job
+- **Spec-level (seventeenth pass)**: the 381 integration PR to `main-dev` carries the § 6
+  precondition query result for DO staging and homelab staging (D-55; no promotion gate — there is no
+  production environment); the boot-time parity-job
   delete (§ 5); the `real_pg` test covers `evaluation_delivered_position`.
 - **Spec-level (sixteenth pass)**: `telemetry.record_evaluation_outbox` gains a `reason` label
   (`evaluation_symbol.py:335`, `evaluation.py:282`; values are the § 3 step 3 reasons and
@@ -980,10 +1002,13 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
   `evaluation_symbol.py:158-160`); the D-38 mark/clear decisions read the inserted rows' `RETURNING`.
 - **Spec-level (twelfth pass)**: S1 one 034 content list in § 5 (`caught_up`, `eval_session`,
   `evaluation_orphan_exit`, `orphan_exit` in the `suppress_reason` CHECK, `claimed_lease`,
-  `suppress_reason`, `evaluation_delivery`); S2 (and the `real_pg` test asserts `first_enabled_at` survives an off → on, D-53) 034 down sets `drained_at = coalesce(drained_at, now())`
+  `suppress_reason`, `evaluation_delivery`); S2 034 down sets `drained_at = coalesce(drained_at, now()) WHERE drained_at IS NULL AND state <> 'pending'`
   before restoring `CHECK ((state = 'pending') = (drained_at IS NULL))` (`033 up.sql:44`), drops
   `evaluation_orphan_exit`, `evaluation_delivery` and the new columns; the `real_pg` up → down → up test
-  covers `sending`, `orphan_exit` and `state_source` rows (D-42); S3 AC-38 covers three symbols and the failed-row wire
+  covers `sending`, `orphan_exit` and `state_source` rows (D-42) and seeds, under the `033` schema, an
+  old `suppressed` row with a NULL reason plus a `delivered` and a `sending` row, then up → down → up
+  (reviewer fix 1); the **watch** tests assert `first_enabled_at` survives an off → on (D-53, moved from
+  the migration test, reviewer fix 7); S3 AC-38 covers three symbols and the failed-row wire
   representation is `not_evaluated = false`, `as_of_session` set, empty readiness — matching Watchlist
   UNKNOWN (today `servicer.py:4441-4443` fabricates 0/0, which AC-16 forbids); S4 the one-transition
   guard considers only kind `entry`/`exit` rows (a `fundamentals_unavailable` row must not block D's own
@@ -1019,11 +1044,13 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
 
 ## 10. Operator decisions
 
-All design-gate decisions are recorded (debate.md D-14…D-54, D-33, D-38, D-45, D-47 and D-52 amended). The operator still approves or rejects
+All design-gate decisions are recorded (debate.md D-14…D-57, D-33, D-38, D-45, D-47 and D-52 amended). The operator still approves or rejects
 the design as a whole and signs § 8 at approval.
 
 ## 11. Open risks
 
+- Scope (D-55): only DO staging and homelab staging exist; a future production environment adopts
+  § 6's checklist on its own (follow-up, not a 381 obligation).
 - Rollback after merge exists only before the delivery flip: while
   `analysis.evaluation_delivery.first_enabled_at IS NULL` (D-53), `034`-down + the old build is the
   recovery (D-47, D-49); after the flip, no pre-381 image may run (§ 6); after the flip, forward fixes only

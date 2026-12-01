@@ -722,6 +722,36 @@ These are the reviewer's objections, relayed by the coordinator; none is a user 
 | 9 | evaluation off | evaluation-run clause waived where `pipeline.evaluation_enabled = false` |
 | 10 | continuation run_id | reuse `aux_run_id(DISPATCH_KIND, S)` for `idx_pipeline_jobs_run_id` |
 
+## Gate round 21 — twenty-first independent design-adversary (2026-12-01)
+
+§ 8 is fully signed; no item below changes a § 8 row (P:723/P:769 wording unchanged).
+
+### User rulings recorded
+
+- **D-55 — user-ruled**, verbatim: "There's no DO or Homelab production. Leave it out." 381's rollout,
+  gates, flips, precondition targets and alert stacks cover only DO staging (`staging/digitalocean`) and
+  homelab staging (`staging/homelab`); a future production environment (homelab production after the
+  homelab move) is a follow-up that adopts § 6's checklist, not a 381 obligation. → design § 6, § 7,
+  § 9, § 11; `merge-order.md`.
+- **D-56 — user-ruled**, verbatim: "One uid, zero-filled stacks (Recommended)". One rule uid; each stack
+  zero-filled with `label_replace(vector(0), …)` so each yields its own instance; `noDataState:
+  Alerting` covers only a total Loki outage; the checker asserts each stack's filter with a pinning
+  test; structured-metadata grouping verified against live Loki at `/sdd-spec`. → design § 7.
+- **D-57 — user-ruled**, verbatim: "Never (Recommended)". The outbox suppress-reason CHECK stays NOT
+  VALID permanently. → design § 5.
+
+### Reviewer spec fixes (twenty-first pass) — resolutions
+
+These are the reviewer's objections, relayed by the coordinator; none is a user ruling.
+
+| # | Reviewer item | Resolution |
+|---|---|---|
+| 1 | `034` statement order | up: CHECK last; down: drop it first, `drained_at` coalesce with a `WHERE`; `real_pg` seeds 033-schema rows; § 6 audit restated (empty-key alerts, keyless ledger events) |
+| 4 | sweep list | seven paths added, each verified by grep |
+| 5 | 333 note | moved to a non-blocking § "Alert scope note: 381 ↔ 333" with row 137's 333 sentence; design citation updated |
+| 6 | continuation jobs on down | `034` down deletes non-finished `evaluation.dispatch` jobs with `~c` epochs |
+| 7 | AC-7 / watch test | AC-7 pins the switch and `enabled_since`; `first_enabled_at` test moved to the watch tests |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.

@@ -341,3 +341,12 @@
 - Rev 21: twentieth-pass reviewer spec fixes 2, 3, 5–10 applied (attributed in debate.md);
   `merge-order.md` gains the 333 scope note and the per-gate re-run. Status unchanged: at the design
   gate, not approved.
+
+## Session 2026-12-01 — design gate round 21 and rework (rev 22)
+
+- HEAD confirmed equal to `origin/feature/pipeline-cutover` at `54324c5e` (rev 21) before editing.
+- **USER RULINGS**, verbatim: D-55 "There's no DO or Homelab production. Leave it out."; D-56 "One uid,
+  zero-filled stacks (Recommended)"; D-57 "Never (Recommended)".
+- Rev 22: production removed from § 6/§ 9/§ 11 and `merge-order.md` (follow-up recorded for a future
+  production environment); twenty-first-pass reviewer spec fixes 1, 4–7 applied (attributed in
+  debate.md). No § 8 row changed. Status unchanged: at the design gate, not approved.
