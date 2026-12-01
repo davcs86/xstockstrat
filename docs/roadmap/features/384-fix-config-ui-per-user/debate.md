@@ -2,13 +2,14 @@
 
 **State**: in-debate
 **Mode**: quick
-**Rounds run**: 1 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
+**Rounds run**: 2 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
 
 ## Rounds
 
 | Round | Date | Run by | +D | +R | O closed | +O | Petitions | Progress |
 |---|---|---|---|---|---|---|---|---|
 | 1 | 2026-12-01 | /sdd-design | 5 | 4 | 6 | 8 | 0 | yes |
+| 2 | 2026-12-01 | /sdd-design | 3 | 3 | 0 | 4 | 0 | yes |
 
 ## Settled Decisions
 
@@ -19,6 +20,9 @@
 | D-3 | 1 | `editGate` fail-open (`/me` failure → `'edit'`) stays untouched; recorded as Open Risk | `NamespaceEditor.tsx:249-255`; product-spec Out of Scope | settled |
 | D-4 | 1 | Every per-user test asserts a positive scope anchor (badge `user:${TEST_USER_ID}` `NamespaceEditor.tsx:354` or "my overrides" `aria-pressed`) before any count-0 assertion; one shared `SELF_SERVICE` regex constant used by all three cases; @AC-1 order: scope anchor → notice visible → paragraph count 0; @AC-3 anchors on the disabled Actions trigger while `/me` is held | adversary O-1/O-4/O-5 | settled |
 | D-5 | 1 | `openPlatformNamespace(page, { user }: { user?: string } = {})` builds the query (env literal stays in one place); acceptance.feature Given text reconciled to the test fixtures (`/config-ui/platform`, `TEST_USER_ID`); `/me` mechanism recorded as the real Next route deriving `isAdmin` from JWT roles (`src/app/api/auth/me/route.ts:6-15`, `auth.ts:106`) | adversary O-3/O-6/O-7 | settled |
+| D-6 | 2 | Resolve O-2 inside this fix: gate becomes `{user && editGate === 'edit' && isNativeEnv && (` (`isNativeEnv` `NamespaceEditor.tsx:246`, `nativeEnv` `ConfigNamespaceView.tsx:26`); FR-1, Problem Statement, Expected and Consumer Surface amended together; append `@AC-4 @FR-1 @regression` with Given "the deployment's native environment is staging". **Pending user scope sign-off (O-10).** | `NamespaceEditor.tsx:187,246,359-366`; `env-gate.spec.ts:10-21` | proposed — pending user |
+| D-7 | 2 | Amends D-4: every case also asserts `Actions` trigger `toBeEnabled()` (gate settled to 'edit') before the count-0 assertion on edit-gated cases; order = scope badge → banner/notice → Actions enabled → count 0 | `NamespaceEditor.tsx:162,164`; adversary O-9 | settled |
+| D-8 | 2 | Amends D-5: `openPlatformNamespace(page, { user, env = 'staging' }: { user?: string; env?: 'staging'\|'production' } = {})`; reuse the existing env union (`src/lib/deploymentEnv.ts:7`) | adversary O-12 | settled |
 
 ## Rejected Alternatives (locked)
 
@@ -28,19 +32,26 @@
 | R-2 | 1 | Reword/branch the paragraph per gate | More copy and branching, no user value (read-only notice already says it); YAGNI (C-18) | locked |
 | R-3 | 1 | Treat `/me` failure as readonly (fix fail-open) | Breaks deliberate 325 test `namespace-editor-admin-gate.spec.ts:73-85`; out of scope | locked |
 | R-4 | 1 | Vitest component test | Vitest is node-env, scoped to `src/lib/**`; cannot render components | locked |
+| R-5 | 2 | Defer the non-native-env case (narrow FR-1, file follow-up defect) | Leaves a known contradiction on the same line for a second triage cycle; fix is one `&&` term (C-10) | locked |
+| R-6 | 2 | Fold the per-user note into the non-native banner | Reword/branch copy — R-2 | locked |
+| R-7 | 2 | Shared `canEdit = editGate==='edit' && isNativeEnv` const for Actions cell and paragraph | Actions cell deliberately still opens the editor on non-native env (only Save disabled, `:187`); one const would encode two meanings (C-18 false DRY) | locked |
 
 ## Objections
 
 | ID | Round | Objection | Blocking | Status |
 |---|---|---|---|---|
 | O-1 | 1 | Absence tests could pass vacuously if `user` resolved to '' (P-06/C-15) | yes | closed @ round 1 (D-4) |
-| O-2 | 1 | Non-native env (`!isNativeEnv`, `:359-366`) still shows "Editing your own…" under "edits are rejected" — even for admins (P-03/C-11; fails.md:316 pattern) | yes | open — user scope decision at gate |
+| O-2 | 1 | Non-native env (`!isNativeEnv`, `:359-366`) still shows "Editing your own…" under "edits are rejected" — even for admins (P-03/C-11; fails.md:316 pattern) | yes | open — resolved by D-6 pending user sign-off (O-10) |
 | O-3 | 1 | acceptance.feature Givens (alice/root, `/config-ui/ui`) don't match test fixtures (C-15) | no | closed @ round 1 (D-5) |
 | O-4 | 1 | Text-count-0 assertions go silent if copy changes | no | closed @ round 1 (D-4) |
 | O-5 | 1 | Assertion ordering in @AC-1/@AC-3 | no | closed @ round 1 (D-4) |
 | O-6 | 1 | Mis-stated `/me` mock assumption | no | closed @ round 1 (D-5) |
 | O-7 | 1 | Raw query-string helper param duplicates the env literal (C-18) | no | closed @ round 1 (D-5) |
 | O-8 | 1 | Fail-open residual + "self-service" wording vs admin-only BFF | no | closed @ round 1 (D-3; Open Risk) |
+| O-9 | 2 | @AC-4 test could pass vacuously during `/me` loading (P-06/C-15) | yes | closed @ round 2 (D-7) |
+| O-10 | 2 | Scope growth beyond triaged report: spec amendments + user sign-off recorded in context.md (P-03/P-04) | no | open — user sign-off at gate |
+| O-11 | 2 | @AC-4 Given embeds harness fact "e2e env = staging"; must be a business-rule Given, tagged @regression | no | closed @ round 2 (D-6) |
+| O-12 | 2 | Helper signature change must be a new D-n, not a silent edit | no | closed @ round 2 (D-8) |
 
 ## Reopen Petitions
 
