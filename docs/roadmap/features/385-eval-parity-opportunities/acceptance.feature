@@ -100,7 +100,7 @@ Feature: eval-parity-opportunities
     And unheld symbol "TSLA" with a snapshot "buy" signal and a "sma-cross" row
     When _projection_opportunities("u1", 2026-12-16) runs
     Then the "AAPL" row's action is REDUCE and its provenance is "position"
-    And the "TSLA" row's action is the legacy action for direction "buy" and not held
+    And the "TSLA" row's action is ENTER
 
   @AC-15 @FR-6
   Scenario: A blend row fails open when the system snapshot is truncated
@@ -166,5 +166,6 @@ Feature: eval-parity-opportunities
   Scenario: Snapshot outcomes are counted without identifier labels
     Given the universe job snapshots u1 fully, u2 truncated and u3 failed on held for session 2026-12-16
     When the job ends
-    Then analysis.data_stage.signal_snapshot counts outcome ok 1, truncated 1 and failed 0 for signals
+    Then analysis.data_stage.signal_snapshot counts outcome "ok" for u1 and outcome "truncated" for u2
+    And u3, left out on a held read, adds no "truncated" count
     And none of the emitted instruments carries a user, symbol or strategy label

@@ -11,6 +11,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-12-01 | `idea` → `draft` | /sdd-story | Product spec generated |
+| 2026-12-01 | `draft` → `spec-ready` | /sdd-review | Product spec approved (3 warnings) |
 
 ---
 
@@ -44,4 +45,4 @@ re-run /sdd-spec if the registry changes.)_
 
 ## Next Action
 
-`/sdd-review eval-parity-opportunities product-spec` — AI review of product spec before running /sdd-design
+`/sdd-design eval-parity-opportunities` — full design recommended (proto + schema migration + binding 381 §§ 2, 4.2 contract)

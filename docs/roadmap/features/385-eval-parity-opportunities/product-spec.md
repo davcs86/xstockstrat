@@ -177,6 +177,10 @@ One analysis migration, the next free number on `origin/main-dev` (currently `03
 - `analysis.evaluation_legacy_parity(session_date, aspect, …, PK(session_date, aspect))`;
 - down drops all four.
 
+Migration strategy: `NNN_<description>.up.sql` + `.down.sql` in `services/xstockstrat-analysis/migrations/`,
+run by `scripts/db-migrate.sh` in the documented analysis position of the run order
+(`docs/patterns/database.md`); the down is a full reverse (drops the two tables, the column and the report table).
+
 381's own analysis migration takes the number after this one (381 context S-4).
 
 ## Feature Workflow Notes
@@ -199,24 +203,28 @@ See `acceptance.feature` (scenarios `@AC-*`) — the single source of acceptance
 
 ## Open Questions
 
-- [ ] **C-16 sign-offs taken at this feature's design gate** (381 § 2.1, § 8 precursor-gated rows):
+Every item below is DEFERRED to `/sdd-design` (user instruction 2026-12-01, "Go all the SDD pipeline to
+implement 385"; context.md): the design gate takes each ruling, and the known traps are binding
+inputs to recon and the debate.
+
+- [x] **C-16 sign-offs taken at this feature's design gate** (381 § 2.1, § 8 precursor-gated rows):
   - 368 `A/symbol-data-stage.feature:37` (`@AC-3`) CHANGE (soft truncation);
   - `:325` (`@AC-44`) CHANGE for a signals page cap;
   - `:439` EXTEND plus a "kept system set" scenario;
   - `:304` (`@AC-41`) PRESERVE.
-- [ ] **Kill switch:** gate the snapshot and comparator on `analysis.pipeline.evaluation_enabled` /
+- [x] **Kill switch:** gate the snapshot and comparator on `analysis.pipeline.evaluation_enabled` /
   `data_stage_enabled`, or seed a dedicated key (C-05)?
-- [ ] **Type of `Opportunity.session_date`** (field 26): a string or `google.type.Date`? It must match
+- [x] **Type of `Opportunity.session_date`** (field 26): a string or `google.type.Date`? It must match
   381's AC-12 (`session date 2026-12-15`).
-- [ ] **Where the parity window is counted:** does the report compute the 10-session count itself,
+- [x] **Where the parity window is counted:** does the report compute the 10-session count itself,
   or is it read by SQL at sign-off? 381 § 2.4 records start and end in `context.md`.
-- [ ] **Known trap (`fails.md:4067`):** migration numbers claimed by in-flight branches shift at
+- [x] **Known trap (`fails.md:4067`):** migration numbers claimed by in-flight branches shift at
   execute time. Re-derive this feature's number and 381's at `/sdd-spec` and again before merge.
-- [ ] **Known trap (`fails.md:4114`):** parity work starts from the raw database form, not
+- [x] **Known trap (`fails.md:4114`):** parity work starts from the raw database form, not
   tool/API-normalized output. The comparator reads stored legacy rows (`analysis.opportunities`), not
   `ListOpportunities` responses.
-- [ ] **Known trap (`fails.md:4271-4273`):** state the comparator's time and size bounds as testable
+- [x] **Known trap (`fails.md:4271-4273`):** state the comparator's time and size bounds as testable
   invariants, not closed-form worst-case sums.
-- [ ] **Legacy-side window:** legacy rows recomputed by a kick after New York midnight are bucketed
+- [x] **Legacy-side window:** legacy rows recomputed by a kick after New York midnight are bucketed
   `not_comparable{window}`. Confirm `computed_at` is the right discriminator against
   `opportunity_compute_state`.
