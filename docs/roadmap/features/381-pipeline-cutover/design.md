@@ -1,10 +1,9 @@
-# Design: pipeline-cutover (381) — DRAFT rev 18, awaiting operator approval
+# Design: pipeline-cutover (381) — DRAFT rev 19, awaiting operator approval
 
-**Status**: draft at the design approval gate (round 18). Revs 1–17 were each reviewed by an
-independent design-adversary (rev 17: seventeenth pass; § 8 user-signed at rev 16). Rev 18 applies the
-user's rulings D-46 (delivered-position table for the orphan-exit counter, amends D-45) and D-47 (§ 6
-recovery step) and the seventeenth pass's spec fixes, on top of D-22…D-45 (debate.md). No § 8
-classification changes. This
+**Status**: draft at the design approval gate (round 19). Revs 1–18 were each reviewed by an
+independent design-adversary (rev 18: eighteenth pass; § 8 user-signed at rev 16). Rev 19 applies the
+user's rulings D-48 (rename, not drop), D-49 (widen D-47) and D-50 (window + bounded query) and the
+eighteenth pass's spec fixes, on top of D-22…D-47 (debate.md). No § 8 classification changes. This
 document is self-contained. Paths are under `services/xstockstrat-analysis/` unless stated.
 
 ## 1. Approach and order
@@ -204,8 +203,10 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
      transaction);
   3. decide (no transaction); the **first** matching reason in this fixed order is recorded:
      1. `switch_off` — delivery switch off;
-     2. `older_session` — the row's `eval_session` ≠ the job's session (a caught-up row's older
-        `bar_date` is not a reason, D-32), or the job's session is no longer **latest** (defined below);
+     2. `older_session` — the job's session is no longer **latest** (defined below), or the row's
+        `eval_session` ≠ the job's session (a **defensive** check: step 2 claims only rows of the job's
+        `eval_session`, so it fires only on a bug; a caught-up row's older `bar_date` is not a reason,
+        D-32). Rows of an older `eval_session` are suppressed `older_session` by the abandonment sweep;
      3. `before_enabled` — `created_at < enabled_since`;
      4. `replayed` — `kind = 'entry'` **and** `state_source = 'replayed'` (D-44: entries only; read from
         the outbox's own `state_source` column, D-42 — no join to `strategy_eval_results`; replayed exits
@@ -216,13 +217,17 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
      7. `not_covered` — `live_coverage(...) != 'covered'`, **unchanged, no signal conjunct** (FR-4, D-4
         amended): `live_coverage` covers allowlist symbols (`evaluation_parity.py:137-139`) and watchlist
         symbols (`:147-148`) without a signal, as the live loop alerted.
-     `orphan_exit` is written only by the writer (§ 3 orphan exit), never by the dispatcher. On delivery
-     **Delivered position (D-46, amends D-45)**: in the same transaction that marks a row `delivered`,
-     a delivered entry (own or caught-up) upserts `analysis.evaluation_delivered_position(user_id,
-     strategy_id, symbol, entry_bar_date, PRIMARY KEY (user_id, strategy_id, symbol))`, and a delivered
-     exit deletes it; `analysis.evaluation.orphan_exit_delivered` (no labels) increments when a delivered
-     exit finds no row. It is a **counter only** — it suppresses nothing; D-38's decision state stays at
-     the writer. The table is not pruned by retention (the outbox prunes delivered rows at `drained_at +
+     `orphan_exit` is written only by the writer (§ 3 orphan exit), never by the dispatcher.
+     **Delivered position (D-46, amends D-45)**: rows of a batch are decided and sent **sequentially**,
+     in claim order (`bar_date, created_at`). In the transaction of step 5's `UPDATE … WHERE
+     claimed_lease = job.lease_token AND state = 'sending'` — and **only if** that update returns a row
+     (no mutation on lease loss; no double count on redelivery) — a delivered entry (own or caught-up)
+     upserts `analysis.evaluation_delivered_position(user_id, strategy_id, symbol, entry_bar_date,
+     PRIMARY KEY (user_id, strategy_id, symbol))`; **any** dispatcher-decided exit (delivered or
+     suppressed) deletes it; `analysis.evaluation.orphan_exit_delivered` (no labels) increments only when
+     a **delivered** exit finds no row, and logs WARN `evaluation orphan exit delivered` with the pair
+     (cheap: one line per increment; this is what makes D-41 hits identifiable). It is a **counter
+     only** — it suppresses nothing; D-38's decision state stays at the writer. The table is not pruned by retention (the outbox prunes delivered rows at `drained_at +
      7 days`, `app/jobs/evaluation.py:32, 133-138`, so a 7-day outbox lookup would count every longer hold
      as an orphan); strategies are never hard-deleted, so it holds ≤ 1 row per pair;
   4. send via `app/engine/strategy_alerts.py` (payloads of `live_loop.py:1040-1070` after the 382 merge) with
@@ -230,7 +235,9 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
      keeps `"strategy_triggered:" + <same key>`. **Any** error — including one whose outcome is
      unknown — is retried in-attempt with bounded backoff (3 tries: 2 s, 8 s, 30 s) because notify
      dedups on the key; after that the row returns to `pending` and the job raises retryable;
-  5. mark `delivered` with `WHERE claimed_lease = job.lease_token AND state = 'sending'` (N6);
+  5. mark `delivered` (or, for a step-3 decision, `suppressed`) with `WHERE claimed_lease =
+     job.lease_token AND state = 'sending'` (N6), returning the row; the delivered-position change above
+     runs in the same transaction only when a row is returned;
   6. never `Succeeded` while the session has `pending` or `sending` rows; self-stop with rows left
      raises retryable — except as in recovery below.
   Sends run as ordinary awaits: no `asyncio.shield`, no `except BaseException`; a cancellation leaves
@@ -545,11 +552,16 @@ fallback (denominator change, G4);
   `replayed`, which is safe because `evaluation_delivery` is created empty, so `enabled_since` is after
   every pre-034 row and they are suppressed `before_enabled` first; the down → up rehearsal resets the
   same way); index on `(eval_session) WHERE state IN ('pending','sending')`; tables `evaluation_delivery` and `evaluation_orphan_exit` (FK to `analysis.strategies
-  (user_id, strategy_id)` `ON DELETE CASCADE`); drops
-  `opportunities`, `opportunity_compute_state`, `readiness_cache`, `strategy_cooldowns`. Down: rows
-  `sending`/`delivered` → `suppressed`, rows of the new kind deleted, then the CHECKs restored; dropped
-  tables recreated empty with their cumulative DDL (incl. 030's `live_only_cursor`). A `real_pg`
-  up → down → up test proves it.
+  (user_id, strategy_id)` `ON DELETE CASCADE`); **renames, not drops (D-48)**, `strategy_cooldowns`,
+  `opportunities`, `opportunity_compute_state` and `readiness_cache` to `_retired_381_<name>` (`ALTER
+  TABLE … RENAME`, and their indexes/constraints where the old names would collide on a re-create).
+  Down: rows `sending`/`delivered` → `suppressed`, rows of the new kind deleted, then the CHECKs
+  restored; the four tables renamed back, so a rolled-back old build gets its state, a few hours stale
+  (the old loop hydrates cooldowns at boot, `app/engine/live_loop.py:406-422`, `:249, 263-265`;
+  `migrations/009_strategy_cooldowns.up.sql:2-4`; 030's `live_only_cursor` survives). The `real_pg`
+  up → down → up test asserts rows in the four tables survive. **Follow-up** (named, owner: the
+  analysis service owner, after the soak): a later analysis migration drops the `_retired_381_*`
+  tables. Still one `034` (D-43).
   `034` deletes **every** non-`succeeded` `evaluation.parity` / `evaluation.legacy_parity` job; the
   new image deletes them once more **at boot** (not per tick), independent of `evaluation_enabled` (the
   ensure returns early when it is off, `evaluation_ensure.py:270-271`), since `CLAIM_SQL` claims only
@@ -573,24 +585,37 @@ fallback (denominator change, G4);
   (`docs/patterns/database.md:40`) runs `034` while the old image still serves: the old `_OUTBOX_SQL`
   (`evaluation_symbol.py:114-125`) does not write `eval_session` → its transaction aborts; the dropped
   `opportunities`, `strategy_cooldowns` and `readiness_cache` break the old live loop and
-  `ListOpportunities`. So deploy only when the pipeline is idle. **Enforcement (reviewer fix 3)**: in
-  place of a wall-clock rule, run this precondition query just before the merge to `main-dev` (which
-  auto-deploys DO dev and homelab staging) and again before promotion (which deploys prod):
-  no `analysis.evaluation_runs` row with `closed_at IS NULL`, no `analysis.data_stage_runs` row with
-  `done_at IS NULL`, and no `ready`/`running` `evaluation.*` job in `analysis.pipeline_jobs` — this also
-  catches a run that never closes (`_NOT_CLOSED_SQL`, `evaluation_ensure.py:73-83`). A weekend is the
-  simplest time. The gate is a `merge-order.md` row and a promotion-checklist item (§ 9). **Homelab**:
-  `deploy/homelab/compose.yml:41-46` runs `db-migrator` as a one-shot service that every service
-  `depends_on` with `service_completed_successfully` (e.g. `:64-66`), so `034` runs before the new
-  containers start; whether the old containers keep serving while it runs is decided by homelab-edge's
-  deploy gate (`docs/patterns/ci-overview.md:75-85` points to homelab-edge `docs/runbooks/deploy-compose-app.md`
-  § 4.1, not in this repo) — **open item**: confirm there, and apply the same precondition query
-  before a homelab deploy. Leftover parity jobs: § 5. Ledger `fails.md:3609-3611` (every reader of a
-  changed table).
-- **Recovery step (D-47)**: if a DO deployment does not go live after the PRE_DEPLOY `034` ran (any
-  component failing health), then before the next close + `pipeline.data_stage_delay_minutes` either
-  redeploy successfully or run analysis `034`-down (the rehearsed path) and redeploy the old build. No
-  compatibility trigger. Evaluation recovers on its own: aborted symbol jobs retry; dead ones are
+  `ListOpportunities`. So deploy only when the pipeline is idle. **Enforcement (D-50, with reviewer
+  fix 3)** — both conditions, before the merge to `main-dev` (which auto-deploys DO dev and homelab
+  staging) and again before promotion (which deploys prod):
+  1. **window**: the merge or promotion starts ≥ 60 min before the next close +
+     `pipeline.data_stage_delay_minutes`, or on a weekend (a DO deployment can take ~15 min to reach
+     `ACTIVE`, `docs/patterns/ci-overview.md:70`);
+  2. **bounded precondition query**, bounded like the code: no `analysis.evaluation_runs` row with
+     `closed_at IS NULL` whose data-stage run has `done_at >= now() − 7 days` (as `_WINDOW_SQL` /
+     `_NOT_CLOSED_SQL`, `evaluation_ensure.py:38-50, 73-83`); no `analysis.data_stage_runs` row with
+     `done_at IS NULL AND pass_created_at > now() − 3 h` (`_RUNNING_SQL`, `:85-88`); no `ready`/`running`
+     `evaluation.*` job. Older stuck rows are **listed as items to resolve**, not blockers.
+  The gate is a `merge-order.md` row and a promotion-checklist item (§ 9). Leftover parity jobs: § 5.
+  Ledger `fails.md:3609-3611` (every reader of a changed table).
+- **Homelab (rollout check, D-49)**: `deploy/homelab/compose.yml:41-46` runs `db-migrator` as a
+  one-shot service that every service `depends_on` with `service_completed_successfully` (e.g.
+  `:64-66`), so the old containers run until they are recreated after `db-migrator`. Confirm the
+  overlap in homelab-edge `docs/runbooks/deploy-compose-app.md` § 4.1 (`docs/patterns/ci-overview.md:85`);
+  the precondition applies either way.
+- **Snapshot before deploy (D-49)**: record operator-set values of the keys `064` retires — its down
+  re-seeds **code defaults**, not operator values.
+- **Recovery step (D-47, widened by D-49)**: after **any** failed or rolled-back deploy, DO or
+  homelab — a DO deployment that does not go live after the PRE_DEPLOY `034` ran, DO's automated
+  rollback (`docs/patterns/database.md:124-134`: a rollback restores images, not schema; the ahead rule
+  skips the newer schema), or homelab's self-rollback (`docs/patterns/ci-overview.md:85`) — then before
+  the next close + `pipeline.data_stage_delay_minutes` either redeploy successfully or run analysis
+  `034`-down and redeploy the old build. `db-migrate.sh` has no `down` (`database.md:117-119`), so the
+  down is a raw `migrate -path services/xstockstrat-analysis/migrations -database
+  "$DATABASE_URL&x-migrations-table=analysis_schema_migrations" goto 33` over the direct `:25060` port,
+  run by the DBA + the analysis service owner (approval flow). Config `064` and notify `006` stay
+  applied (the old code reads code defaults; `006` is additive); restore the snapshotted operator values
+  if needed. No compatibility trigger. Evaluation recovers on its own: aborted symbol jobs retry; dead ones are
   re-enqueued by a later pass (`_SHARD_SQL`, `app/jobs/evaluation.py:54-60`); after the final pass,
   close writes `deferred`/`unrun` (`:82-91`); the next session catches the transitions up as an
   evaluation gap (D-39) — no manual re-run.
@@ -643,10 +668,20 @@ fallback (denominator change, G4);
     attribute; literal `LOOP_TICK_OK`, `app/telemetry.py:410`). `analysis.evaluation.outbox` and
     `analysis.evaluation.orphan_exit_delivered` are **not** registered: no 381 alert or dashboard queries
     them (decision; they are listed in the service `CLAUDE.md`);
+  - **alert rules and checker (reviewer fix 5)**: liveness rule uid `xstk-analysis-pipeline-stalled`
+    (`noDataState: Alerting`, 24/7) and staleness rule uid `xstk-analysis-evaluation-late`
+    (`noDataState: OK`). `scripts/check-otel-produced-signals.py:32` `STALL_RULE` becomes
+    `xstk-analysis-pipeline-stalled`, and `check_rules` (`:443-463`) drops the
+    `mute_outside_market_hours` requirement for it (24/7), with its pinning tests in
+    `scripts/tests/test_check_otel_produced_signals.py` updated. `produced-signals.tsv` registers `loop
+    tick ok` with producer path `services/xstockstrat-analysis/app/telemetry.py` (the literal is present
+    at `:410`; the checker matches by substring, `:194-195`) and the two new log lines against the watch
+    module `services/xstockstrat-analysis/app/engine/evaluation_watch.py`;
   - replaces `xstk-analysis-no-scoring` (`packages/otel/alerts/alert-rules.yaml:127-147`); updates
     `packages/otel/dashboards/signal-pipeline-throughput.json:107`, `packages/otel/produced-signals.tsv:23,27`,
     `packages/otel/alerts/README.md:19,30`, `packages/otel/docs/context-constitution.md:17`,
-    `scripts/tests/test_check_otel_produced_signals.py:193`.
+    `scripts/tests/test_check_otel_produced_signals.py:193`, `scripts/check-otel-produced-signals.py:32,
+    443-463`, `packages/otel/alerts/mute-timings.yaml` (if the mute is no longer referenced).
 
 ## 8. Business rules (C-16) — full inventory for sign-off
 
@@ -844,11 +879,11 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
 | # | mark_before | P_in | s_pre_in | fold | own D | cu entry withheld | own entry replayed | r_in | entered | withheld | exit rows suppressed | mark_after |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | F | F | F | any | none | - | - | F | F | F | n/a | F |
-| 2 | F | F | F | any | entry | - | F | T | T | F | n/a | F |
-| 3 | F | F | F | any | entry | - | T | T | T | T | n/a | T |
-| 4 | F | F | T | any | none | F | - | T | T | F | n/a | F |
+| 2 | F | F | F | chained/caught_up | entry | - | F | T | T | F | n/a | F |
+| 3 | F | F | F | replayed | entry | - | T | T | T | T | n/a | T |
+| 4 | F | F | T | chained/caught_up | none | F | - | T | T | F | n/a | F |
 | 5 | F | F | T | any | none | T | - | T | T | T | n/a | T |
-| 6 | F | F | T | any | exit | F | - | F | T | F | F | F |
+| 6 | F | F | T | chained/caught_up | exit | F | - | F | T | F | F | F |
 | 7 | F | F | T | any | exit | T | - | F | T | T | T | F |
 | 8 | F | T | F | chained/caught_up | none | - | - | F | F | F | F | F |
 | 9 | F | T | F | replayed | none | - | - | F | F | F | n/a | F |
@@ -916,7 +951,7 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
 
 ## 10. Operator decisions
 
-All design-gate decisions are recorded (debate.md D-14…D-47, D-33, D-38 and D-45 amended). The operator still approves or rejects
+All design-gate decisions are recorded (debate.md D-14…D-50, D-33, D-38, D-45 and D-47 amended). The operator still approves or rejects
 the design as a whole and signs § 8 at approval.
 
 ## 11. Open risks
@@ -945,12 +980,16 @@ the design as a whole and signs § 8 at approval.
   and can come out of position while P says in position (truth-table rows 9 and 11): the position
   closes silently with no exit alert, and under D-40 (row 11) a same-session own entry is withheld and its
   next exit is suppressed too.
+- **034 is not backward-compatible (D-43)**: a recorded exception to `docs/patterns/database.md`'s
+  "stay backward-compatible with the previous release" rule (`:133-134`); mitigated by the renames
+  (D-48), the deploy window and precondition (D-50) and the recovery step (D-47, D-49).
+- **Retired tables linger (D-48)**: `_retired_381_*` stay until the follow-up drop migration.
 - **Deploy-window errors (D-43)**: a deploy inside the evaluation window can abort the old image's
   outbox writes and break `ListOpportunities` until the new image serves.
 - **Orphan exits are counted (D-45, D-46)**: `analysis.evaluation.orphan_exit_delivered` counts a
   delivered exit with no delivered entry recorded in `analysis.evaluation_delivered_position` — orphans
-  as defined, independent of hold length. D-41 hits are identifiable (no row was ever written for the
-  pair). The homelab `034` down → up rehearsal resets the table, so each pair in position then counts
+  as defined, independent of hold length; each increment logs WARN `evaluation orphan exit delivered`
+  with the pair, which makes D-41 hits identifiable. The homelab `034` down → up rehearsal resets the table, so each pair in position then counts
   once (with D-41).
 - **Residual (objection 2)**: the orphan invariant holds at **writer** time only. An entry suppressed
   at **dispatch** time — `older_session`, `switch_off`, `before_enabled`, `not_live`, `not_covered` —

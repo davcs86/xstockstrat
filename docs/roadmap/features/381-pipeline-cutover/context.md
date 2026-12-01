@@ -309,3 +309,13 @@
   `merge-order.md` deploy-precondition row added. **Open item**: homelab old-container overlap during
   `db-migrator` is governed by homelab-edge's deploy runbook (not in this repo) — confirm there. No § 8
   classification changed. Status unchanged: at the design gate, not approved.
+
+## Session 2026-12-01 — design gate round 18 and rework (rev 19)
+
+- HEAD confirmed equal to `origin/feature/pipeline-cutover` at `e46faa2f` (rev 18) before editing.
+- **USER RULINGS**, verbatim: D-48 "Rename, not drop (Recommended)"; D-49 "Widen D-47 (Recommended)";
+  D-50 "Window + bounded query (Recommended)".
+- Rev 19: eighteenth-pass reviewer spec fixes 4–8 and the dangling fragment applied (attributed in
+  debate.md); `docs/patterns/database.md` gains a pointer to the recorded `034` exception. The rev 18
+  homelab open item is folded into § 6 as a rollout check (D-49). No § 8 classification changed. Status
+  unchanged: at the design gate, not approved.

@@ -131,7 +131,9 @@ the recovery and exits 1 (§ Contract migration recovery).
   (the older image cannot see the newer file's contract header); recover with the newer release's files
   (the printed `force <n-1>` — `n-1` assumes the newer release has no gap below `n`), then fix forward. An unparsable version, an unparsable filename, or a
   numeric version with no up-files fails closed. Migrations must therefore stay backward-compatible with
-  the previous release: a rollback restores images, not schema.
+  the previous release: a rollback restores images, not schema. Recorded exception: analysis `034`
+  (feature 381, pipeline cutover) — its deploy window, precondition and recovery live in 381
+  `design.md` § 6.
 - **Adjacency convention.** A contract migration directly follows its expand file (analysis `027`
   contracts `026`, ingest `014` contracts `013`). Otherwise a refused down lands dirty at a
   non-expand version, and `force <n-1>` replays a file nobody has proven replay-safe.

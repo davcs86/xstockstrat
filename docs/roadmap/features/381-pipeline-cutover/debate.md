@@ -625,6 +625,38 @@ These are the reviewer's objections, relayed by the coordinator; none is a user 
 | 7 | produced-signals.tsv | metrics `analysis_evaluation_dispatch_dead_total`, `analysis_data_stage_snapshot_users_total`; loki literals `evaluation run late`, `alert delivery on while evaluation is off`, `loop tick ok`; outbox/orphan counters not registered (no query) |
 | 8 | pending index | `034` drops `idx_strategy_eval_outbox_pending` (only user: shadow `_DISPATCH_SQL`); down recreates it |
 
+## Gate round 18 — eighteenth independent design-adversary (2026-12-01)
+
+§ 8 was user-signed at rev 16; no item below changes a § 8 classification.
+
+### User rulings recorded
+
+- **D-48 — user-ruled**, verbatim: "Rename, not drop (Recommended)". `034` renames `strategy_cooldowns`,
+  `opportunities`, `opportunity_compute_state`, `readiness_cache` to `_retired_381_<name>` instead of
+  dropping them; down renames them back; a follow-up migration (owner: analysis service owner, after the
+  soak) drops them; still one `034`. → design § 5, § 11.
+- **D-49 — user-ruled**, verbatim: "Widen D-47 (Recommended)". D-47 applies after any failed or
+  rolled-back deploy, DO or homelab; the down is a raw `migrate … goto 33` over `:25060` by the DBA +
+  service owner; `064` and `006` stay applied; snapshot operator-set config before deploy; the homelab
+  open item becomes a rollout check. → design § 6.
+- **D-50 — user-ruled**, verbatim: "Window + bounded query (Recommended)". Restores D-43's time
+  condition (≥ 60 min before the next close + `pipeline.data_stage_delay_minutes`, or a weekend) **and**
+  a precondition query bounded like the code; older stuck rows are items to resolve, not blockers. →
+  design § 6.
+
+### Reviewer spec fixes (eighteenth pass) — resolutions
+
+These are the reviewer's objections, relayed by the coordinator; none is a user ruling.
+
+| # | Reviewer item | Resolution |
+|---|---|---|
+| 4 | D-46 counter | delete on any decided exit; increment only on a delivered exit with no row; gated on step 5's returning `UPDATE`; sequential within a batch; WARN line with the pair (chosen: cheap) instead of dropping the "identifiable" claim |
+| 5 | checker | uids `xstk-analysis-pipeline-stalled` (Alerting, 24/7) and `xstk-analysis-evaluation-late` (OK); `STALL_RULE`, mute requirement and pinning tests updated; `loop tick ok` and the two watch log lines registered with real producer paths |
+| 6 | truth table | rows 2, 4, 6 relabelled `chained/caught_up`; row 3 also relabelled `replayed` (author: it has `own entry replayed = T`) |
+| 7 | AC-7 AAPL | AAPL has `eval_session 2026-12-15` and is suppressed `older_session` by the abandonment sweep; step 3's `eval_session` branch stated as defensive; reasons unchanged |
+| 8 | backward-compat rule | § 11 line; pointer in `docs/patterns/database.md` |
+| also | dangling "On delivery" fragment | removed |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.
