@@ -59,3 +59,9 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - `NamespaceEditor.tsx:368` now `{user && editGate === 'edit' && isNativeEnv && (`; typecheck clean, lint warnings only (pre-existing, untouched file).
 - Files modified: `services/xstockstrat-ui/src/app/config-ui/[namespace]/NamespaceEditor.tsx`
 - Deviations: none
+
+### Step 2 — test: per-user paragraph gating e2e cases [done]
+- Four cases (`@AC-1..4`) + `{ user, env }` helper param + shared `SELF_SERVICE` regex added to the 325 spec; each asserts scope badge → notice/banner → Actions state → paragraph. RED before Step 1 (3 failed: AC-1/3/4), GREEN after (10 passed with `env-gate.spec.ts`).
+- Verification: `pnpm run typecheck` clean; `pnpm run lint` warnings only (pre-existing `telemetry.hostProvider.test.ts`); Playwright 10/10 via the logged fallback (Deviation Log D-1). `check-config-wiring.mjs --final` exit 0.
+- Files modified: `services/xstockstrat-ui/e2e/config-ui/namespace-editor-admin-gate.spec.ts`
+- Deviations: Playwright harness fallback (D-1); host Node 22.

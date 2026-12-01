@@ -18,6 +18,7 @@
 | 2026-12-01 | `spec-ready` → `design-approved` | /sdd-design | Design debated (4 rounds, quick) and approved; scope widened to non-native env by user sign-off; recon.md + debate.md + design.md written |
 | 2026-12-01 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 2 steps |
 | 2026-12-01 | `implementation-ready` → `in-progress` | /sdd-execute | Step 1 done (sequential) |
+| 2026-12-01 | `in-progress` → `code-completed` | /sdd-execute | Steps 1-2 done; red→green captured; integration PR pending |
 
 ---
 
@@ -45,4 +46,4 @@ _(Snapshot finalized by /sdd-spec on 2026-12-01: the distinct `**Reviewers**` ac
 
 ## Next Action
 
-`/sdd-review fix-config-ui-per-user impl-spec` — validate implementation spec, then `/sdd-execute fix-config-ui-per-user`
+Integration PR `feature/fix-config-ui-per-user` → `main-dev` (promote scenarios + close defect report first), then CI watch

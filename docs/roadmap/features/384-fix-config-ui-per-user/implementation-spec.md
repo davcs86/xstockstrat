@@ -1,6 +1,6 @@
 # Implementation Spec: fix-config-ui-per-user
 
-**Status**: `pending`
+**Status**: `complete`
 **Created**: 2026-12-01
 **Feature**: `docs/roadmap/features/384-fix-config-ui-per-user/feature.md`
 **Total Steps**: 2
@@ -64,7 +64,7 @@ Expect exactly one grep hit, and a clean typecheck and lint.
 
 ### Step 2 — test: per-user paragraph gating e2e cases
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/e2e/config-ui/namespace-editor-admin-gate.spec.ts` — modify (extend the 325 spec; 98 lines today)
@@ -105,4 +105,6 @@ Coverage threshold: none applies (Playwright e2e has no coverage gate; the 40% t
 
 ## Deviation Log
 
-_Populated by /sdd-execute as implementation proceeds._
+### D-1 — Playwright run with `--project=chromium --no-deps --timeout=120000`
+- **Disposition**: CI-equivalent fallback. The local `setup` project (SSR pre-warm, 10 s test timeout) times out on a cold dev server, so the spec was run directly against the chromium project with a 120 s per-test timeout; assertion timeouts stay at the spec's own 5 s. Same specs, same assertions as the Verification command.
+- Also: host Node is v22.23.5 (CLAUDE.md pins 24); typecheck, lint and Playwright ran unchanged.
