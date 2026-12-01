@@ -9,9 +9,19 @@
 
 ## Problem Statement
 
-On `/config-ui/<namespace>` scoped to a user, a non-admin viewer sees "Editing your own per-user overrides … Per-user config is self-service — you can only edit your own account's overrides" and, directly below, "Admin only: read-only view". The editor is read-only for them, so the first message is false.
+On `/config-ui/<namespace>` scoped to a user, a non-admin config-ui user sees "Editing your own per-user overrides … Per-user config is self-service — you can only edit your own account's overrides" and, directly below, "Admin only: read-only view". The editor is read-only for them, so the first message is false.
 
 Expected: a non-admin sees only "Admin only: read-only view"; the self-service paragraph appears only when the viewer can edit.
+
+## Functional Requirements
+
+- **FR-1**: The per-user "self-service" paragraph renders only when the viewer can edit (`editGate === 'edit'`); it is hidden for `readonly` and while `loading`.
+- **FR-2**: The "Admin only: read-only view" notice behavior is unchanged (shown only for `editGate === 'readonly'`).
+
+## Consumer Surface(s)
+
+- **Config UI** (`/config-ui/<namespace>`, per-user scope, `xstockstrat-ui`): the self-service paragraph is hidden for non-admin viewers.
+- **Agent tools**: none — presentation-only text change; no backend or tool behavior changes.
 
 ## Reproduction Steps
 
@@ -41,3 +51,4 @@ See `acceptance.feature` — the regression scenario that must fail on the buggy
 
 - Refactoring unrelated to the bug
 - Changing BFF admin-scope requirement for per-user writes
+- `editGate` fail-open when `/me` fails or returns no user id (paragraph still renders; BFF rejects the write)

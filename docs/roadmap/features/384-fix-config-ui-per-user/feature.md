@@ -14,6 +14,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-12-01 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report |
+| 2026-12-01 | `draft` → `spec-ready` | /sdd-review | Product spec approved (round 2; 0 warnings) |
 
 ---
 
@@ -32,4 +33,4 @@ config-ui per-user view shows the "per-user config is self-service" paragraph to
 
 ## Next Action
 
-`/sdd-spec fix-config-ui-per-user` — design depth recommended: skip (see context.md)
+`/sdd-spec fix-config-ui-per-user` — design depth: skip (SEV-3, single service, no proto/migration/config; overlap with 325 is textual only)
