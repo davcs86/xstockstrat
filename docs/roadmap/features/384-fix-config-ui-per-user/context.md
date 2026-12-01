@@ -65,3 +65,6 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Verification: `pnpm run typecheck` clean; `pnpm run lint` warnings only (pre-existing `telemetry.hostProvider.test.ts`); Playwright 10/10 via the logged fallback (Deviation Log D-1). `check-config-wiring.mjs --final` exit 0.
 - Files modified: `services/xstockstrat-ui/e2e/config-ui/namespace-editor-admin-gate.spec.ts`
 - Deviations: Playwright harness fallback (D-1); host Node 22.
+
+### Promotion (C-16)
+- Promoted `@AC-1..4` to `services/xstockstrat-ui/acceptance/fix-config-ui-per-user.feature` with `@feature-384` tags. Defect-report closure: none to stamp (report already `triaged`, ref feature:384).
