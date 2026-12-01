@@ -319,3 +319,14 @@
   debate.md); `docs/patterns/database.md` gains a pointer to the recorded `034` exception. The rev 18
   homelab open item is folded into § 6 as a rollout check (D-49). No § 8 classification changed. Status
   unchanged: at the design gate, not approved.
+
+## Session 2026-12-01 — design gate round 19 and rework (rev 20)
+
+- HEAD confirmed equal to `origin/feature/pipeline-cutover` at `5fdd1431` (rev 19) before editing.
+- **USER RULINGS**, verbatim: D-51 "Add rows, retire mute (Recommended)"; D-52 "Pre-flip only
+  (Recommended)".
+- **§ 8 amendment**: two G9 rows added (`P:769`, `P:723`, both CHANGE) — **pending operator sign-off**
+  (the coordinator collects it). No existing § 8 row changed.
+- Rev 20: nineteenth-pass reviewer spec fixes 2, 3, 4, 6–11 applied (attributed in debate.md);
+  `merge-order.md` precondition row rewritten to D-50. Status unchanged: at the design gate, not
+  approved.

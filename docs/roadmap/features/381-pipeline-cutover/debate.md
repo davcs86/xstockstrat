@@ -657,6 +657,39 @@ These are the reviewer's objections, relayed by the coordinator; none is a user 
 | 8 | backward-compat rule | § 11 line; pointer in `docs/patterns/database.md` |
 | also | dangling "On delivery" fragment | removed |
 
+## Gate round 19 — nineteenth independent design-adversary (2026-12-01)
+
+§ 8 was user-signed at rev 16. Existing rows are unchanged; D-51 adds two G9 rows, marked pending
+operator sign-off.
+
+### User rulings recorded
+
+- **D-51 — user-ruled**, verbatim: "Add rows, retire mute (Recommended)". § 8 G9 gains `P:769`
+  (`@AC-14 @feature-274`) CHANGE — the analysis stall rule is `xstk-analysis-pipeline-stalled`, pages
+  24/7, the mute timing `outside-us-market-hours` is retired — and `P:723` (`@AC-8 @feature-274`) CHANGE —
+  restated rule uid; `mute-timings.yaml` and its README section are removed; the checker drops the mute
+  tie; § 6 removes the mute timing in Grafana. → design § 6, § 7, § 8 G9.
+- **D-52 — user-ruled**, verbatim: "Pre-flip only (Recommended)". The `034`-down path (D-47/D-49)
+  applies only while `analysis.evaluation_delivery` is empty; after the flip, recovery is forward-only
+  (the old loop's replay + frozen `strategy_cooldowns` + keyless emits would send duplicates, against
+  D-23). → design § 6, § 11.
+
+### Reviewer spec fixes (nineteenth pass) — resolutions
+
+These are the reviewer's objections, relayed by the coordinator; none is a user ruling.
+
+| # | Reviewer item | Resolution |
+|---|---|---|
+| 2 | Grafana operator steps | import new rules before merge; delete `xstk-analysis-no-scoring` after prod promotion; remove the mute timing |
+| 3 | merge-order row | rewritten to D-50 (window + bounded query, all target databases, stuck rows listed) |
+| 4 | precondition query | `_WINDOW_SQL` shape without parity; 3 h stage bound; jobs clause; DO dev, homelab staging, DO prod, homelab prod |
+| 6 | delivered-position cleanup | writer's `orphan_exit` insert and the sweep's exit `UPDATE` delete the row; pair only in the WARN body |
+| 7 | suppress wording | "… iff …, else `pending`" satisfying `034`'s CHECK |
+| 8 | AC-7 / sweep | Givens added; sweep iterates every non-latest session with `pending`/`sending` rows |
+| 9 | residual wording | "any `034` down (rehearsal or D-49 recovery)" |
+| 10 | D-49 command | 381 release's migrations dir; `?` form; old migrator is a clean no-op after `goto 33` |
+| 11 | D-48 scope | tables only; index/constraint names unchanged |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.

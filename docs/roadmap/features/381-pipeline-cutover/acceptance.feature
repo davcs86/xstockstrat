@@ -58,7 +58,8 @@ Feature: pipeline-cutover
 
   @AC-7 @FR-5
   Scenario: Rows for older bars, replayed rows and rows from before the flip are not sent
-    Given the dispatch job runs for session 2026-12-16 at 2026-12-16T23:30Z, no evaluation run exists for a later session, and no dispatch job for 2026-12-15 is ready or running
+    Given "pipeline.evaluation_enabled" is true and an evaluation run for 2026-12-16 exists
+    And the dispatch job runs for session 2026-12-16 at 2026-12-16T23:30Z, no evaluation run exists for a later session, and no dispatch job for 2026-12-15 is ready or running
     And delivery was turned on at 2026-12-16T23:00Z
     And pending outbox rows for "sma-cross" on "AAPL" for bar 2026-12-15 with eval_session 2026-12-15 created at 2026-12-15T22:40Z, for "sma-cross" on "MSFT" for bar 2026-12-16, kind entry, created at 2026-12-16T23:10Z with state_source "replayed", and for "sma-cross" on "DINO" for bar 2026-12-16 created at 2026-12-16T22:45Z
     When the dispatcher runs and the abandonment sweep for 2026-12-15 runs
