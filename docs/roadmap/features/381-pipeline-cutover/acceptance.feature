@@ -255,7 +255,7 @@ Feature: pipeline-cutover
     And there is no row for "MSFT"
 
   @AC-32 @FR-7
-  Scenario: A user missed by the latest snapshot sees their latest snapshotted session
+  Scenario: A user missed by the latest snapshot reads their newest done, snapshotted session
     Given the user is snapshotted for session 2026-12-15 and left out of the snapshot for 2026-12-16
     And stored result rows for the user exist for 2026-12-15
     When ListOpportunities is called after 2026-12-16 is evaluated
@@ -269,3 +269,31 @@ Feature: pipeline-cutover
     When the dispatcher runs
     Then notify receives 1 alert for "sma-cross" on "DINO"
     And no portfolio call is made
+
+  @AC-34 @FR-7
+  Scenario: A pair unevaluated in the read session is filled from its newest done row
+    Given session 2026-12-16 is done and snapshotted for the user
+    And "sma-cross" on "AAPL" has a row for 2026-12-16 and "sma-cross" on "MSFT" was deferred in 2026-12-16 with a done row for 2026-12-15
+    When ListOpportunities is called
+    Then the "AAPL" row has session_date 2026-12-16 and the "MSFT" row has session_date 2026-12-15
+    And there is exactly one row per strategy and symbol
+
+  @AC-35 @FR-5
+  Scenario: A transition missed while the user was not evaluated is alerted once as caught up
+    Given "analysis.pipeline.alert_delivery_enabled" is true and "sma-cross" is live-enabled and covers "AAPL"
+    And the user was left out of the snapshot for 2026-12-15, when "sma-cross" would have entered "AAPL"
+    When session 2026-12-16 is evaluated for the user with fold state_source "caught_up" and the dispatcher runs twice
+    Then notify receives exactly 1 alert titled "Caught up:" for "sma-cross" entering "AAPL" on 2026-12-15
+    And its idempotency_key is "<user>|sma-cross|AAPL|2026-12-15|entry"
+
+  @AC-36 @FR-5
+  Scenario: A replayed fold emits no caught-up alert
+    Given the prior row for "sma-cross" on "AAPL" is outside the fetched bars, so the fold is "replayed"
+    When session 2026-12-16 is evaluated
+    Then no outbox row with caught_up true is written for "sma-cross" on "AAPL"
+
+  @AC-37 @FR-8
+  Scenario: A user left out of the data stage snapshot pages the operator
+    Given the data stage leaves one user out of the snapshot for session 2026-12-16
+    When analysis.data_stage.snapshot_users counts outcome "failed"
+    Then the data-stage snapshot alert fires

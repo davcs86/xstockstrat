@@ -200,3 +200,16 @@
 - Rev 9: bindings dedupe binding on the precursor; one "latest" boundary in FR-5/AC-7; § 8 rows for the
   382 suite and `symbol-data-stage`; orphaned-`sending` sweep; author decision to keep a completed
   system drain on budget timeout; AC-31…AC-33 added.
+
+## Session 2026-12-01 — design gate round 9 and rework (rev 10)
+
+- Container restarted; worktree re-checked at `bba75db3`, deps present.
+- Ninth independent design-adversary on rev 9: NEEDS WORK (narrow), no Floor breach; budget-timeout
+  decision endorsed.
+- **OPERATOR DECISION: "APPLY + 10TH ADVERSARY PASS"** — stop at the gate, not approved.
+- **OPERATOR DECISIONS D-31 (read session = done session, per-pair fallback) and D-32 (re-alert
+  caught-up transitions; reopens 369's insert rule and FR-5's older-bar suppression)** — both differ
+  from the reviewer's recommendation; the reviewer's alternatives were not quoted in the relay and are
+  recorded in debate.md as the author's reading.
+- Rev 10: text fixes 1–7; D-32 writer change scoped to 381; AC-32 restated, AC-34…AC-37 added;
+  merge-order.md row for 381←382 repointed at design § 5.

@@ -348,6 +348,50 @@ source") was proposed PRESERVE by the third pass; under D-20 it is CHANGE (G4b).
 | budget timeout | decision: keep a completed system drain; only an unfinished one is `budget` (§ 2.1) |
 | telemetry | `record_live_loop_*` + instruments at `app/telemetry.py:448-460, 615-634` retired (§ 5) |
 
+## Gate round 9 — ninth independent design-adversary (2026-12-01): NEEDS WORK (narrow), no Floor breach
+
+Eighth-pass items and D-27…D-30 folded in; D-28/D-29 clean; the budget-timeout decision endorsed.
+
+### Operator decisions recorded (both differ from the reviewer's recommendation)
+
+- **D-31 (READ SESSION = DONE SESSION, WITH PER-PAIR FALLBACK)** — operator, relayed: "Every user reads
+  the newest session S whose `evaluation_runs.done_at` is set and where the user's `data_stage_users` row
+  is snapshotted (D-30 becomes the general case); within S, a pair left unevaluated/deferred is FILLED
+  FROM ITS NEWEST DONE ROW (same `latest` ordering as readiness, strategy_eval_results.py:10-16), and
+  each row carries its own as-of session (field 26 per row) — the page can mix sessions; the UI shows
+  per-row 'as of' … Use the same rule for queue_share (§4.3) and define the comparator's handling
+  (fallback rows are `not_comparable{fallback}` for that session). State the retention bound." →
+  § 2.3, § 4.2, § 4.3, § 7, § 8 G4, § 11; AC-32 restated, AC-34.
+  - *Reviewer's alternative* (not quoted in the relay; author's reading of it): serve one
+    session per page — the latest done session, with D-30's per-user fallback only — and show
+    unevaluated pairs as absent/not-evaluated. Trade-off: a single, uniform "as of" and simpler
+    comparator buckets, against pairs disappearing from Decide on any session where they were deferred;
+    the operator chose completeness of the page over a uniform date.
+- **D-32 (RE-ALERT CAUGHT-UP TRANSITIONS)** — operator, relayed: "When 369 folds missed bars as
+  `caught_up` … the transition that happened on the missed session is NOT silently lost: on the next
+  evaluated session it is emitted as an outbox row of kind entry/exit marked `caught_up` with its
+  original bar_date, and delivered by the next dispatch (exempt from latest-session-only suppression for
+  that one row; the EmitAlert idempotency key … makes it exactly-once). This REOPENS 369's settled 'only
+  D's own transition' insert rule (369 design.md:315) and adjusts FR-5's older-bar suppression … Also add
+  a page when `analysis.data_stage.snapshot_users{outcome=failed}` > 0." → § 3, § 7, § 8, § 11; FR-5;
+  AC-35…AC-37. Scope decided: 381 (no consumer before the dispatcher; keeps the precursor's hold short).
+  - *Reviewer's alternative* (not quoted in the relay; author's reading of it): keep 369's
+    "only D's own transition" rule and sign a CHANGE that a transition missed during a skipped
+    evaluation is not alerted, mitigated by the snapshot-failure page. Trade-off: no reopening of 369 and
+    no late alerts, against silently lost entry/exit alerts; the operator chose not to lose transitions.
+
+### Text fixes (rev 10)
+
+| # | Item | Resolution |
+|---|---|---|
+| 1 | § 2.3 sums | `changed{binding_not_live}` in both sums; `changed{action}` inside `compared`; `not_comparable{not_snapshotted}`, `not_comparable{fallback}` |
+| 2 | "edit blanks readiness" false | restated in § 4.1, § 7 (agent, strat-lab), § 8 G3: last evaluated row under the old definition until the next close; one row per (user, strategy, symbol) by `latest` order |
+| 3 | `symbol-data-stage:245` | RETIRE (G10 corrected) |
+| 4 | bindings ⊆ universe | same normalized pass + assertion test (§ 2.1, binding) |
+| 5 | budget flag | explicit completion flag; `:439` EXTEND + "kept system set" scenario |
+| 6 | merge-order.md:27 | points at § 5 |
+| 7 | D-31 retention | stated (§ 4.2) |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.

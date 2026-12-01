@@ -72,6 +72,9 @@ FR-5. **No alert storm.** Only outbox rows that were not seeded by replay (`stat
 `replayed`) and whose bar is the dispatch job's own session, when that session is the latest one (no
 `analysis.evaluation_runs` row exists for a later session — the one "latest" boundary of design § 3), are delivered; every other row — older
 bars, rows created before delivery was turned on — is marked `suppressed` with a `suppress_reason`.
+Operator-ruled exception (D-32): a transition 369 folds as `caught_up` (missed because the user or
+symbol was not evaluated) is emitted once with its original bar date, marked "Caught up", and
+delivered by the next dispatch.
 Turning delivery on after a session's dispatch has run (about 17:00–18:00 New York) delivers nothing
 for that session.
 
@@ -90,7 +93,9 @@ taken by the data stage (operator decision D-22, "SIGNAL READ: SNAPSHOT AT EVALU
 one-page and 50-page read-path reads); a truncated snapshot keeps blend rows, marked unverified and
 counted, never silently dropped; `thesis` comes from the snapshot's best headline (D-25). Held and
 watchlist-bound state also come from the session snapshot, so reads make no portfolio call either; a
-position bought or a symbol bound intraday shows after the next close (D-26). It keeps the
+position bought or a symbol bound intraday shows after the next close (D-26). Each user reads their
+newest done, snapshotted session; a pair not evaluated in it is filled from its newest done row, and
+each row carries its own "as of" session, so a page can mix sessions (D-31). It keeps the
 live-quote overlay (D-7).
 It returns only the pairs legacy would produce (bound through a watchlist or covered by the live
 loop's coverage rule, held symbols included only on that basis), with deny-listed pairs shown muted.
