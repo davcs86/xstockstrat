@@ -30,7 +30,7 @@
   - The live loop has no sink: `NOT_FOUND` skips the component and `PERMISSION_DENIED` isolates the
     pair. On an OR rule it may therefore fire while the queue shows "formula not readable"
     (recorded Open Risk, `@AC-5 @feature-224`). Outage batch loss in the kick / materializer / heal
-    is the open defect `docs/reports/2026-11-05-analysis-readiness-batch-loss-on-indicator-outage-defect.md`.
+    is the open defect `docs/reports/2026-11-05-analysis-readiness-batch-loss-on-indicator-outage-defect.md` (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-11-05-analysis-readiness-batch-loss-on-indicator-outage-defect.md`).
 - **Blend-id guard.** `_require_admin_for_blend_id` refuses a non-admin REGISTER or
   `InstantiateTemplate` of the configured blend id (`FAILED_PRECONDITION`, checked on the final id);
   `blend_strategy_id(cfg)` is the sole reader of `analysis.engine.fundamentals_blend_strategy_id`.

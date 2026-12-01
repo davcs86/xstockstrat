@@ -8,7 +8,7 @@ Feature: fix-fundsignal-scoring-correctness (bug fix)
   Regression guard for clustered defect reports: fundamentals signals are scored from present data
   only, directions reflect the score, and explicit zero conviction stays zero.
 
-  # guards: docs/reports/2026-10-21-analysis-fundsignal-formula-partial-row-wire-zero-defect.md
+  # guards: docs/reports/2026-10-21-analysis-fundsignal-formula-partial-row-wire-zero-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-21-analysis-fundsignal-formula-partial-row-wire-zero-defect.md`)
   @AC-1 @regression @feature-309
   Scenario: The formula-path producer omits absent metrics from the formula input
     Given analysis.fundsignal.scoring_formula_id is the system "value_quality" formula
@@ -18,7 +18,7 @@ Feature: fix-fundsignal-scoring-correctness (bug fix)
     Then the ExecuteFormula input contains only "dividend_yield" with value 0.013
     And no pb or debt_to_equity sub-score of 1.0 contributes to the composite
 
-  # guards: docs/reports/2026-10-21-analysis-fundsignal-small-cross-section-quantile-defect.md
+  # guards: docs/reports/2026-10-21-analysis-fundsignal-small-cross-section-quantile-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-21-analysis-fundsignal-small-cross-section-quantile-defect.md`)
   @AC-2 @regression @feature-309
   Scenario: A lone low-scoring symbol is not labelled buy
     Given analysis.fundsignal.universe_source is "explicit" with one symbol
@@ -27,7 +27,7 @@ Feature: fix-fundsignal-scoring-correctness (bug fix)
     When a non-dry-run producer cycle runs
     Then the emitted signal for that symbol does not carry direction "buy"
 
-  # guards: docs/reports/2026-10-21-analysis-zero-conviction-read-as-neutral-defect.md
+  # guards: docs/reports/2026-10-21-analysis-zero-conviction-read-as-neutral-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-21-analysis-zero-conviction-read-as-neutral-defect.md`)
   @AC-3 @regression @feature-309
   Scenario: An explicit conviction of 0.0 is scored as 0.0
     Given an ExternalSignal with direction "buy" and conviction 0.0 is ingested for a weighted source

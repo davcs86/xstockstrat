@@ -6,7 +6,7 @@
 Feature: fix-fundsignal-scoring-correctness (bug fix)
   Regression guard: explicit zero conviction stays zero on ingest.
 
-  # guards: docs/reports/2026-10-21-analysis-zero-conviction-read-as-neutral-defect.md
+  # guards: docs/reports/2026-10-21-analysis-zero-conviction-read-as-neutral-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-21-analysis-zero-conviction-read-as-neutral-defect.md`)
   # extends: services/xstockstrat-ingest/acceptance/mcp-client-signal-source.feature @AC-4 @feature-166 (design.md § Business Rules Touched)
   @AC-5 @regression @feature-309
   Scenario: An mcp_client item with an explicit conviction of 0.0 is ingested as 0.0
