@@ -534,3 +534,18 @@
   - Path (a) cost beyond the design text: every first read of any symbol after a restart is also cold, so four existing GetLatestQuotes cache-hit tests (marketdata_service_test.go ~:4114, :4232, :4532, :4596) must seed warm entries (Step 5). The singular GetLatestQuote has no singleflight; "cold" there means the existing live-fetch fallback.
   - Surfaced for impl-review: design mandates a bool return on markWarmIfServable, but no caller (GetBars, GetBarsBatch, BatchGetLatestPrice) consumes it.
   - O-16: scenario-promoter routes cross-service contracts to platform.feature (agents/scenario-promoter.md:31,40-41); routing is done by /sdd-execute at integration, no spec step.
+
+## Session 2026-12-01 — sdd-review impl-spec (advisory)
+
+- Result: 0 failures, 8 warnings (advisory, lifecycle unchanged; overlap WARN at file level only, no FAIL).
+- Addressed in implementation-spec.md:
+  - Steps 3 and 5: explicit CI coverage gate added to Verification (`awk` check for marketdata `coverage_threshold: 40` from the `ci.yml` matrix); prose "trivially met" replaced with the stated value.
+  - Step 3: added `TestResolveWarmTTL_SeededValue` pinning that the seeded value (86400000) and the code default resolve identically; the seed itself is pinned by Step 7 `SEEDED`. No Go test reads the migration file.
+- Still open (carried into /sdd-execute):
+  - [ ] Step 10: `scripts/config-wiring-stored.json` regeneration needs `migrate` plus a scratch Postgres; until then `STALE-STORED` fails on the branch. Operator checkpoint; CI `config-wiring-stored` is the authority.
+  - [ ] Step 10: migration 064 free on main-dev only; other open branches re-checked at the gate before merge.
+  - [ ] Step 8: catalog row conditional on Step 10 findings (no rows exist for newer marketdata keys).
+  - [ ] Step 4/5: path (a) makes every first read after a restart cold (one extra vendor fetch per symbol); operator-approved, documented in Step 9.
+  - [ ] C-18: the bool return of `markWarmIfServable` has no consumer (follows design Chosen Approach 3); recorded trade-off.
+  - [ ] Overlap: `marketdata_service_test.go` is also edited by 320-fix-vendor-key-in-url (disjoint regions); expect a textual rebase at merge, no merge-order entry needed.
+  - [ ] Steps 2 and 3 touch 5 and 6 files; tolerated as atomic units.
