@@ -60,7 +60,7 @@ Feature: pipeline-cutover
   Scenario: Rows for older bars, replayed rows and rows from before the flip are not sent
     Given the dispatch job runs for session 2026-12-16 at 2026-12-16T23:30Z and no evaluation run exists for a later session
     And delivery was turned on at 2026-12-16T23:00Z
-    And pending outbox rows for "sma-cross" on "AAPL" for bar 2026-12-15 created at 2026-12-15T22:40Z, for "sma-cross" on "MSFT" for bar 2026-12-16 created at 2026-12-16T23:10Z with state_source "replayed", and for "sma-cross" on "DINO" for bar 2026-12-16 created at 2026-12-16T22:45Z
+    And pending outbox rows for "sma-cross" on "AAPL" for bar 2026-12-15 created at 2026-12-15T22:40Z, for "sma-cross" on "MSFT" for bar 2026-12-16, kind entry, created at 2026-12-16T23:10Z with state_source "replayed", and for "sma-cross" on "DINO" for bar 2026-12-16 created at 2026-12-16T22:45Z
     When the dispatcher runs
     Then notify receives no alert for any of the three rows
     And their suppress_reason values are "older_session", "replayed" and "before_enabled"
@@ -397,6 +397,7 @@ Feature: pipeline-cutover
   Scenario: A new pair whose first evaluated bar is an entry is withheld and marked
     Given "analysis.pipeline.alert_delivery_enabled" is true and "sma-cross" is live-enabled and covers "PLTR"
     And session 2026-12-16 is the latest session
+    And delivery was turned on before session 2026-12-16 was evaluated
     And "sma-cross" on "PLTR" has no prior result row, so session 2026-12-16's fold is "replayed"
     And session 2026-12-16's own bar is an entry for "sma-cross" on "PLTR"
     When session 2026-12-16 is evaluated and the dispatcher runs

@@ -1,9 +1,10 @@
-# Design: pipeline-cutover (381) — DRAFT rev 16, awaiting operator approval
+# Design: pipeline-cutover (381) — DRAFT rev 17, awaiting operator approval
 
-**Status**: draft at the design approval gate (round 16). Revs 1–15 were each reviewed by an
-independent design-adversary (rev 15: fifteenth pass). Rev 16 applies the user's rulings D-41 (pre-034
-state is unmarked, residual) and D-42 (`state_source` on the outbox) and the fifteenth pass's spec
-fixes S-1…S-8, on top of D-22…D-40 (debate.md). This
+**Status**: draft at the design approval gate (round 17). Revs 1–16 were each reviewed by an
+independent design-adversary (rev 16: sixteenth pass; § 8 user-signed at rev 16). Rev 17 applies the
+user's rulings D-43 (deploy-timing rule), D-44 (`replayed` applies to entries only) and D-45 (orphan-exit
+counter) and the sixteenth pass's spec fixes, on top of D-22…D-42 (debate.md). No § 8 classification
+changes. This
 document is self-contained. Paths are under `services/xstockstrat-analysis/` unless stated.
 
 ## 1. Approach and order
@@ -201,15 +202,24 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
   2. claim up to 50 `pending` rows, ordered `bar_date, created_at` (a caught-up entry precedes D's own
      exit) → `sending`, `claimed_lease = job.lease_token` (short `job.db()`
      transaction);
-  3. decide (no transaction): `suppressed` with a reason for switch off, `created_at < enabled_since`,
-     an `eval_session` other than the job's own session (a caught-up row's older `bar_date` is not a
-     reason, D-32), the job's session no longer **latest** (defined below),
-     `state_source =
-     'replayed'` (read from the outbox's own `state_source` column, D-42 — no join to
-     `strategy_eval_results`), not `live_enabled`, `live_coverage(...) != 'covered'` — **unchanged, no signal
-     conjunct** (FR-4, D-4 amended): `live_coverage` covers allowlist symbols
-     (`evaluation_parity.py:137-139`) and watchlist symbols (`:147-148`) without a signal, as the live
-     loop alerted — blend strategy (D-16);
+  3. decide (no transaction); the **first** matching reason in this fixed order is recorded:
+     1. `switch_off` — delivery switch off;
+     2. `older_session` — the row's `eval_session` ≠ the job's session (a caught-up row's older
+        `bar_date` is not a reason, D-32), or the job's session is no longer **latest** (defined below);
+     3. `before_enabled` — `created_at < enabled_since`;
+     4. `replayed` — `kind = 'entry'` **and** `state_source = 'replayed'` (D-44: entries only; read from
+        the outbox's own `state_source` column, D-42 — no join to `strategy_eval_results`; replayed exits
+        are governed by the writer's orphan mark, and `fundamentals_unavailable` is not a position
+        transition — `evaluation_strategy.py:117, 140, 257`, ledger `fails.md:1540-1548`);
+     5. `not_live` — not `live_enabled`;
+     6. `blend` — blend strategy (D-16);
+     7. `not_covered` — `live_coverage(...) != 'covered'`, **unchanged, no signal conjunct** (FR-4, D-4
+        amended): `live_coverage` covers allowlist symbols (`evaluation_parity.py:137-139`) and watchlist
+        symbols (`:147-148`) without a signal, as the live loop alerted.
+     `orphan_exit` is written only by the writer (§ 3 orphan exit), never by the dispatcher. On delivery
+     of an exit, the dispatcher counts `analysis.evaluation.orphan_exit_delivered` (no labels, like the
+     other evaluation instruments) when the outbox has no `delivered` entry row for the pair within
+     `OUTBOX_KEEP_DAYS` (D-45);
   4. send via `app/engine/strategy_alerts.py` (payloads of `live_loop.py:1040-1070` after the 382 merge) with
      `EmitAlertRequest.idempotency_key = user|strategy|symbol|bar_date|kind` (D-23); the ledger write
      keeps `"strategy_triggered:" + <same key>`. **Any** error — including one whose outcome is
@@ -339,7 +349,13 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
     write block runs, the mark is untouched, and P stays the last good row before the gap; at the next
     evaluated session the gap is a skipped session (D-39) and the function above applies.
   The row has kind `entry`/`exit` (the net transition), the `bar_date` of the latest missed transition
-  of that kind, `caught_up = true`, `eval_session = D`. **One transition per bar** (spec detail, § 9):
+  of that kind (X), `caught_up = true`, `eval_session = D`, `state_source = 'caught_up'` (always: a
+  `chained` fold has no bars between P and D, `evaluation_strategy.py:130`), `fingerprint` = D's result
+  fingerprint (the definition that evaluated X's bar in the same series), `bar_time` = X's bar time from
+  the fold's bars, and `conviction` = X's (`decisions[i].conviction` at X, the value the live loop would
+  have sent at the transition; D's conviction describes a different bar). The `Caught up:` payload
+  carries the strategy, symbol, kind, X, D and X's conviction, with tags `caught_up` and
+  `bar_date:<X>`. **One transition per bar** (spec detail, § 9):
   for `entry`/`exit` the insert guard ignores kind and `caught_up`; it stays kind-keyed only for
   `fundamentals_unavailable` (D-15), so a late run for session X cannot add X's own row after D's
   caught-up row for bar X. **Parameter split (objection 4)**: today `_OUTBOX_SQL`
@@ -358,7 +374,8 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
 - **D-15**: kind `fundamentals_unavailable`, written only when the previous canonical row for the pair
   was not `entry_denied = 'fundamentals_unavailable'` (`app/jobs/evaluation_strategy.py:257`); writer
   guard keyed on kind (`app/jobs/evaluation_symbol.py:120-122`); kind CHECK extended. A pair evaluated
-  after a gap re-alerts once (accepted).
+  after a gap re-alerts once (accepted). It is not a position transition, so the dispatcher's
+  `replayed` reason never applies to it (D-44).
 
 ## 4. Read path (FR-7)
 
@@ -518,7 +535,11 @@ fallback (denominator change, G4);
   IS NULL))` (`033 up.sql:44`) → `CHECK ((state IN ('pending','sending')) = (drained_at IS NULL))`;
   outbox columns `claimed_lease text NULL`, `suppress_reason text NULL CHECK (… incl. orphan_exit)`,
   `caught_up boolean NOT NULL DEFAULT false`, `eval_session date` (added nullable, backfilled, then
-  `NOT NULL`), `state_source text NULL` (set at write time from the outcome, D-42; down drops it); tables `evaluation_delivery` and `evaluation_orphan_exit` (FK to `analysis.strategies
+  `NOT NULL`), `state_source text NULL CHECK (state_source IN ('chained','caught_up','replayed'))` (mirrors `033
+  up.sql:23`; set at write time from the outcome, D-42; down drops it — NULL on pre-034 rows is not
+  `replayed`, which is safe because `evaluation_delivery` is created empty, so `enabled_since` is after
+  every pre-034 row and they are suppressed `before_enabled` first; the down → up rehearsal resets the
+  same way); index on `(eval_session) WHERE state IN ('pending','sending')`; tables `evaluation_delivery` and `evaluation_orphan_exit` (FK to `analysis.strategies
   (user_id, strategy_id)` `ON DELETE CASCADE`); drops
   `opportunities`, `opportunity_compute_state`, `readiness_cache`, `strategy_cooldowns`. Down: rows
   `sending`/`delivered` → `suppressed`, rows of the new kind deleted, then the CHECKs restored; dropped
@@ -535,6 +556,17 @@ fallback (denominator change, G4);
 - After the window: soak the 381 build on homelab only with `main-dev` deploys paused there, ≥ 1 session
   with delivery off; rehearse `034`-down + `064`-down + redeploy on homelab.
 - Merge with § 2.4 sign-off, O-1 (FR-2) and the soak result in `context.md`.
+- **Deploy timing (D-43)**: one `034`, no expand/contract split. The `db-migrator` PRE_DEPLOY job
+  (`docs/patterns/database.md:40`) runs `034` while the old image still serves: the old `_OUTBOX_SQL`
+  (`evaluation_symbol.py:114-125`) does not write `eval_session` → its transaction aborts; the dropped
+  `opportunities`, `strategy_cooldowns` and `readiness_cache` break the old live loop and
+  `ListOpportunities`. So deploy only **outside** `[close + pipeline.data_stage_delay_minutes, that
+  session's evaluation run closed_at]` — a weekend is simplest. The new image's ensure deletes leftover
+  `evaluation.parity` / `evaluation.legacy_parity` jobs idempotently (`CLAIM_SQL` claims only registered
+  kinds, `app/repositories/pipeline_jobs.py:29`). Ledger `fails.md:3609-3611` (every reader of a changed
+  table).
+- **Delivery-on checklist**: notify migration `006` applied and the new notify image live before
+  `alert_delivery_enabled` is turned on — the old notify drops field 10 (`idempotency_key`).
 
 ## 7. Surfaces (FR-9, C-14) and observability
 
@@ -790,6 +822,12 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
 | 16 | T | T | T | none | - | - | T | F | F | n/a | T |
 | 17 | T | T | T | exit | - | - | F | F | F | T | F |
 
+- **Spec-level (sixteenth pass)**: `telemetry.record_evaluation_outbox` gains a `reason` label
+  (`evaluation_symbol.py:335`, `evaluation.py:282`; values are the § 3 step 3 reasons and
+  `orphan_exit`); `packages/otel/produced-signals.tsv` gains rows for `analysis.evaluation.outbox`
+  (`{state, reason}`) and `analysis.evaluation.orphan_exit_delivered`, and
+  `services/xstockstrat-analysis/CLAUDE.md`'s Observability line (`:377`) lists both; read `mark_before`
+  after `_MARKER_LOCK_SQL` (`evaluation_symbol.py:161`).
 - **Spec-level (thirteenth pass)**: pin with a test that only one session's job writes a pair at a
   time (oldest open run only, `evaluation_ensure.py:281-286`; `_write_user` refuses once a run is done,
   `evaluation_symbol.py:158-160`); the D-38 mark/clear decisions read the inserted rows' `RETURNING`.
@@ -834,7 +872,7 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
 
 ## 10. Operator decisions
 
-All design-gate decisions are recorded (debate.md D-14…D-42, D-33 and D-38 amended). The operator still approves or rejects
+All design-gate decisions are recorded (debate.md D-14…D-45, D-33 and D-38 amended). The operator still approves or rejects
 the design as a whole and signs § 8 at approval.
 
 ## 11. Open risks
@@ -863,6 +901,10 @@ the design as a whole and signs § 8 at approval.
   and can come out of position while P says in position (truth-table rows 8-10): the position closes
   silently with no exit alert, and under D-40 (row 10) a same-session own entry is withheld and its
   next exit is suppressed too.
+- **Deploy-window errors (D-43)**: a deploy inside the evaluation window can abort the old image's
+  outbox writes and break `ListOpportunities` until the new image serves.
+- **Orphan exits are counted (D-45)**: `analysis.evaluation.orphan_exit_delivered` measures the
+  residuals below and D-41.
 - **Residual (objection 2)**: the orphan invariant holds at **writer** time only. An entry suppressed
   at **dispatch** time — `older_session`, `switch_off`, `before_enabled`, `not_live`, `not_covered` —
   or sent nowhere during the merge-to-delivery-flip window leaves no mark, so its exit can be delivered

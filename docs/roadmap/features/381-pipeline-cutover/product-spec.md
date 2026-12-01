@@ -68,8 +68,8 @@ daily bar instead of on the forming bar every 60 s (program D-2); the fundamenta
 sends no alert until program feature 6 (operator decision, 2026-11-30); a fundamentals-unavailable
 alert is a new edge-triggered outbox kind and a pair evaluated after a gap re-alerts once (D-8).
 
-FR-5. **No alert storm.** Only outbox rows that were not seeded by replay (`state_source` other than
-`replayed`) and whose bar is the dispatch job's own session, when that session is the latest one (no
+FR-5. **No alert storm.** Only outbox rows that were not seeded by replay (an **entry** row with
+`state_source = 'replayed'` is suppressed; replayed exits are handled by the orphan mark, D-44) and whose bar is the dispatch job's own session, when that session is the latest one (no
 `analysis.evaluation_runs` row exists for a later session — the one "latest" boundary of design § 3), are delivered; every other row — older
 bars, rows created before delivery was turned on — is marked `suppressed` with a `suppress_reason`.
 Operator-ruled exception (D-32): a transition 369 folds as `caught_up` is emitted once with its

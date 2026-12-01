@@ -561,6 +561,39 @@ These are the reviewer's objections, relayed by the coordinator; none is a user 
 | S-7 | dangling entry | § 11 residual (rows 8-10) |
 | S-8 | citations | `app/main.py:266`; `DataStageEnsure` `:255-257`; `_SESSION_TABLES` defined `data_stage.py:78`, used at `:198` |
 
+## Gate round 16 — sixteenth independent design-adversary (2026-12-01)
+
+§ 8 was user-signed at rev 16; no item below changes a § 8 classification.
+
+### User rulings recorded
+
+- **D-43 — user-ruled**, verbatim: "Deploy-timing rule (Recommended)". Single `034`, no expand/contract
+  split; deploy only outside `[close + pipeline.data_stage_delay_minutes, that session's evaluation run
+  closed_at]` (weekend simplest), because the `db-migrator` PRE_DEPLOY job runs `034` while the old image
+  serves; the new image deletes leftover parity jobs idempotently; § 11 deploy-window line. → design
+  § 6, § 11.
+- **D-44 — user-ruled**, verbatim: "Entries only (Recommended)". The dispatcher's `replayed` reason
+  applies to `kind = 'entry'` only; replayed exits are handled by the writer's orphan mark;
+  `fundamentals_unavailable` is not a position transition. → design § 3 step 3, D-15 text; FR-5; AC-7
+  (MSFT row now states kind entry).
+- **D-45 — user-ruled**, verbatim: "Add a counter (Recommended)". The dispatcher counts each delivered
+  exit with no delivered entry row for the pair within `OUTBOX_KEEP_DAYS`:
+  `analysis.evaluation.orphan_exit_delivered`, no labels. → design § 3 step 3, § 9, § 11.
+
+### Reviewer spec fixes (sixteenth pass) — resolutions
+
+These are the reviewer's objections, relayed by the coordinator; none is a user ruling.
+
+| # | Reviewer item | Resolution |
+|---|---|---|
+| 1 | suppress-reason precedence | fixed order in § 3 step 3; AC-48 Given "delivery was turned on before session 2026-12-16 was evaluated"; AC-7 and AC-21 verified against the order |
+| 4 | `state_source` CHECK, NULL semantics | CHECK mirrors `033 up.sql:23`; NULL is not `replayed`, safe via `enabled_since`; caught-up rows always `caught_up` |
+| 5 | caught-up row columns | `fingerprint` = D's, `bar_time` = X's, `conviction` = X's (justified); payload contents |
+| 6 | outbox telemetry | `reason` label; produced-signals.tsv plan |
+| 8 | delivery-on checklist | notify `006` + new notify image before the flip |
+| 9 | 034 index | `(eval_session) WHERE state IN ('pending','sending')` |
+| note | `mark_before` read | after `_MARKER_LOCK_SQL` (`evaluation_symbol.py:161`) |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.

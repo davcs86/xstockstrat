@@ -289,3 +289,13 @@
   down → up rehearsal dropping all marks, and dispatch-time / merge-to-flip orphan exits (§ 11).
 - **USER RULING on approval**, verbatim: "16th full pass first" — design approval deferred until a
   sixteenth independent adversary pass on rev 16. Status unchanged: at the design gate.
+
+## Session 2026-12-01 — design gate round 16 and rework (rev 17)
+
+- HEAD confirmed equal to `origin/feature/pipeline-cutover` at `efe284c1` (rev 16 + the coordinator's
+  § 8 sign-off note) before editing.
+- **USER RULINGS**, verbatim: D-43 "Deploy-timing rule (Recommended)"; D-44 "Entries only
+  (Recommended)"; D-45 "Add a counter (Recommended)".
+- Rev 17: sixteenth-pass reviewer spec fixes 1, 4, 5, 6, 8, 9 and the `mark_before` note applied
+  (attributed in debate.md). No § 8 classification changed. Status unchanged: at the design gate, not
+  approved.
