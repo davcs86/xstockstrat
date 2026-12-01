@@ -299,3 +299,13 @@
 - Rev 17: sixteenth-pass reviewer spec fixes 1, 4, 5, 6, 8, 9 and the `mark_before` note applied
   (attributed in debate.md). No § 8 classification changed. Status unchanged: at the design gate, not
   approved.
+
+## Session 2026-12-01 — design gate round 17 and rework (rev 18)
+
+- HEAD confirmed equal to `origin/feature/pipeline-cutover` at `78a7ba58` (rev 17) before editing.
+- **USER RULINGS**, verbatim: D-46 "Delivered-position table (Recommended)" (amends D-45; reopen
+  accepted on new evidence); D-47 "§6 recovery step (Recommended)".
+- Rev 18: seventeenth-pass reviewer spec fixes 3, 5, 6, 7, 8 applied (attributed in debate.md);
+  `merge-order.md` deploy-precondition row added. **Open item**: homelab old-container overlap during
+  `db-migrator` is governed by homelab-edge's deploy runbook (not in this repo) — confirm there. No § 8
+  classification changed. Status unchanged: at the design gate, not approved.

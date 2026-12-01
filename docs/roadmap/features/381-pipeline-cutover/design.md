@@ -1,10 +1,10 @@
-# Design: pipeline-cutover (381) — DRAFT rev 17, awaiting operator approval
+# Design: pipeline-cutover (381) — DRAFT rev 18, awaiting operator approval
 
-**Status**: draft at the design approval gate (round 17). Revs 1–16 were each reviewed by an
-independent design-adversary (rev 16: sixteenth pass; § 8 user-signed at rev 16). Rev 17 applies the
-user's rulings D-43 (deploy-timing rule), D-44 (`replayed` applies to entries only) and D-45 (orphan-exit
-counter) and the sixteenth pass's spec fixes, on top of D-22…D-42 (debate.md). No § 8 classification
-changes. This
+**Status**: draft at the design approval gate (round 18). Revs 1–17 were each reviewed by an
+independent design-adversary (rev 17: seventeenth pass; § 8 user-signed at rev 16). Rev 18 applies the
+user's rulings D-46 (delivered-position table for the orphan-exit counter, amends D-45) and D-47 (§ 6
+recovery step) and the seventeenth pass's spec fixes, on top of D-22…D-45 (debate.md). No § 8
+classification changes. This
 document is self-contained. Paths are under `services/xstockstrat-analysis/` unless stated.
 
 ## 1. Approach and order
@@ -217,9 +217,14 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
         amended): `live_coverage` covers allowlist symbols (`evaluation_parity.py:137-139`) and watchlist
         symbols (`:147-148`) without a signal, as the live loop alerted.
      `orphan_exit` is written only by the writer (§ 3 orphan exit), never by the dispatcher. On delivery
-     of an exit, the dispatcher counts `analysis.evaluation.orphan_exit_delivered` (no labels, like the
-     other evaluation instruments) when the outbox has no `delivered` entry row for the pair within
-     `OUTBOX_KEEP_DAYS` (D-45);
+     **Delivered position (D-46, amends D-45)**: in the same transaction that marks a row `delivered`,
+     a delivered entry (own or caught-up) upserts `analysis.evaluation_delivered_position(user_id,
+     strategy_id, symbol, entry_bar_date, PRIMARY KEY (user_id, strategy_id, symbol))`, and a delivered
+     exit deletes it; `analysis.evaluation.orphan_exit_delivered` (no labels) increments when a delivered
+     exit finds no row. It is a **counter only** — it suppresses nothing; D-38's decision state stays at
+     the writer. The table is not pruned by retention (the outbox prunes delivered rows at `drained_at +
+     7 days`, `app/jobs/evaluation.py:32, 133-138`, so a 7-day outbox lookup would count every longer hold
+     as an orphan); strategies are never hard-deleted, so it holds ≤ 1 row per pair;
   4. send via `app/engine/strategy_alerts.py` (payloads of `live_loop.py:1040-1070` after the 382 merge) with
      `EmitAlertRequest.idempotency_key = user|strategy|symbol|bar_date|kind` (D-23); the ledger write
      keeps `"strategy_triggered:" + <same key>`. **Any** error — including one whose outcome is
@@ -319,7 +324,7 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
     The own replayed entry itself is suppressed `replayed` by the dispatcher (§ 3 step 3), as today.
     Only good rows (`failure IS NULL`) evaluate the function; the closing pass's `deferred`/`unrun` rows
     (`evaluation.py:82-91`) leave the mark unchanged. An entry-then-exit inside a gap with no net change
-    (D-34) keeps the mark (row 16 of the § 9 truth table). **Invariant (writer time only)**: after the
+    (D-34) keeps the mark (row 18 of the § 9 truth table). **Invariant (writer time only)**: after the
     block, the mark exists exactly when stored state is in position and the entry that put it there was
     withheld **by the writer**; dispatch-time suppression is not covered (§ 11).
     **Inputs to the writer (objection 3)**: `StrategyOutcome` (`app/jobs/evaluation_strategy.py:80-103`)
@@ -331,7 +336,7 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
     same transaction, so no schema churn and no backfill.
     **Writer restructure (S-4)**: `_write_user` (`app/jobs/evaluation_symbol.py:155-189`) runs the mark
     function for **every** inserted good row, including `decision = 'neither'` — before, and no longer
-    behind, the early return at `:175-177` (truth-table rows 11, 13, 16; row 13 clears); `_OUTBOX_SQL`'s
+    behind, the early return at `:175-177` (truth-table rows 12, 14, 15, 18; rows 14 and 15 clear); `_OUTBOX_SQL`'s
     `RETURNING` becomes `(strategy_id, bar_date, kind)`, because one strategy can yield a caught-up and an
     own row; `telemetry.record_evaluation_outbox` (`:335`) records `pending` and
     `suppressed{orphan_exit}` separately. Ledger `fails.md:1540-1543`: enumerate every caller of a
@@ -545,7 +550,15 @@ fallback (denominator change, G4);
   `sending`/`delivered` → `suppressed`, rows of the new kind deleted, then the CHECKs restored; dropped
   tables recreated empty with their cumulative DDL (incl. 030's `live_only_cursor`). A `real_pg`
   up → down → up test proves it.
-  `034` also deletes `evaluation.parity` / `evaluation.legacy_parity` jobs (§ 3 window query).
+  `034` deletes **every** non-`succeeded` `evaluation.parity` / `evaluation.legacy_parity` job; the
+  new image deletes them once more **at boot** (not per tick), independent of `evaluation_enabled` (the
+  ensure returns early when it is off, `evaluation_ensure.py:270-271`), since `CLAIM_SQL` claims only
+  registered kinds (`app/repositories/pipeline_jobs.py:29`).
+- `034` adds `analysis.evaluation_delivered_position` (D-46) and drops
+  `idx_strategy_eval_outbox_pending` (`033 up.sql:46`, `(created_at) WHERE state = 'pending'`) — its only
+  user, the shadow `_DISPATCH_SQL` (`app/jobs/evaluation.py:94-100`), is replaced by the claim ordered
+  `bar_date, created_at` on `eval_session`; down recreates it and drops the new table. The `real_pg`
+  up → down → up test covers `evaluation_delivered_position` rows.
 - Retention (`app/jobs/evaluation.py:133-138`) prunes `delivered` like `suppressed`.
 - **Notify `006_alert_idempotency`** (D-23): column + unique partial index (§ 3); down drops both. A
   `real_pg` test proves a repeated key returns the first `alert_id` and broadcasts nothing.
@@ -560,11 +573,27 @@ fallback (denominator change, G4);
   (`docs/patterns/database.md:40`) runs `034` while the old image still serves: the old `_OUTBOX_SQL`
   (`evaluation_symbol.py:114-125`) does not write `eval_session` → its transaction aborts; the dropped
   `opportunities`, `strategy_cooldowns` and `readiness_cache` break the old live loop and
-  `ListOpportunities`. So deploy only **outside** `[close + pipeline.data_stage_delay_minutes, that
-  session's evaluation run closed_at]` — a weekend is simplest. The new image's ensure deletes leftover
-  `evaluation.parity` / `evaluation.legacy_parity` jobs idempotently (`CLAIM_SQL` claims only registered
-  kinds, `app/repositories/pipeline_jobs.py:29`). Ledger `fails.md:3609-3611` (every reader of a changed
-  table).
+  `ListOpportunities`. So deploy only when the pipeline is idle. **Enforcement (reviewer fix 3)**: in
+  place of a wall-clock rule, run this precondition query just before the merge to `main-dev` (which
+  auto-deploys DO dev and homelab staging) and again before promotion (which deploys prod):
+  no `analysis.evaluation_runs` row with `closed_at IS NULL`, no `analysis.data_stage_runs` row with
+  `done_at IS NULL`, and no `ready`/`running` `evaluation.*` job in `analysis.pipeline_jobs` — this also
+  catches a run that never closes (`_NOT_CLOSED_SQL`, `evaluation_ensure.py:73-83`). A weekend is the
+  simplest time. The gate is a `merge-order.md` row and a promotion-checklist item (§ 9). **Homelab**:
+  `deploy/homelab/compose.yml:41-46` runs `db-migrator` as a one-shot service that every service
+  `depends_on` with `service_completed_successfully` (e.g. `:64-66`), so `034` runs before the new
+  containers start; whether the old containers keep serving while it runs is decided by homelab-edge's
+  deploy gate (`docs/patterns/ci-overview.md:75-85` points to homelab-edge `docs/runbooks/deploy-compose-app.md`
+  § 4.1, not in this repo) — **open item**: confirm there, and apply the same precondition query
+  before a homelab deploy. Leftover parity jobs: § 5. Ledger `fails.md:3609-3611` (every reader of a
+  changed table).
+- **Recovery step (D-47)**: if a DO deployment does not go live after the PRE_DEPLOY `034` ran (any
+  component failing health), then before the next close + `pipeline.data_stage_delay_minutes` either
+  redeploy successfully or run analysis `034`-down (the rehearsed path) and redeploy the old build. No
+  compatibility trigger. Evaluation recovers on its own: aborted symbol jobs retry; dead ones are
+  re-enqueued by a later pass (`_SHARD_SQL`, `app/jobs/evaluation.py:54-60`); after the final pass,
+  close writes `deferred`/`unrun` (`:82-91`); the next session catches the transitions up as an
+  evaluation gap (D-39) — no manual re-run.
 - **Delivery-on checklist**: notify migration `006` applied and the new notify image live before
   `alert_delivery_enabled` is turned on — the old notify drops field 10 (`idempotency_key`).
 
@@ -606,6 +635,14 @@ fallback (denominator change, G4);
     `analysis.live_loop.truncated_pairs`;
   - new instruments `analysis.data_stage.signal_snapshot{outcome}` and
     `analysis.opportunity.blend_unverified` (D-22), and notify `notify.alerts.deduplicated` (D-23);
+  - `packages/otel/produced-signals.tsv` lists every identifier a § 7 alert or dashboard queries
+    (reviewer fix 7; the `otel-signals` check, `scripts/check-otel-produced-signals.py`, rejects queries
+    naming unlisted signals): metrics `analysis_evaluation_dispatch_dead_total` and
+    `analysis_data_stage_snapshot_users_total` (`outcome="failed"`); loki literals `evaluation run late`,
+    `alert delivery on while evaluation is off` and `loop tick ok` (the `loop="pipeline_worker"`
+    attribute; literal `LOOP_TICK_OK`, `app/telemetry.py:410`). `analysis.evaluation.outbox` and
+    `analysis.evaluation.orphan_exit_delivered` are **not** registered: no 381 alert or dashboard queries
+    them (decision; they are listed in the service `CLAUDE.md`);
   - replaces `xstk-analysis-no-scoring` (`packages/otel/alerts/alert-rules.yaml:127-147`); updates
     `packages/otel/dashboards/signal-pipeline-throughput.json:107`, `packages/otel/produced-signals.tsv:23,27`,
     `packages/otel/alerts/README.md:19,30`, `packages/otel/docs/context-constitution.md:17`,
@@ -799,34 +836,41 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
 - **BINDING (D-32 session key)**: a test where D−1's abandonment sweep runs after D wrote a caught-up
   row proves the row survives (sweeps key on `eval_session`).
 - **D-38/D-40 test plan (BINDING)**: one test per row of this truth table (the invariant
-  `mark_before ⇒ P_in` removes impossible rows; "n/a" = no exit row inserted; ledger
+  `mark_before ⇒ P_in` removes impossible rows; "n/a" = no exit row inserted; the `fold` column splits
+  the `P_in ∧ ¬s_pre` rows — a `replayed` fold writes no caught-up exit, and an own entry is `replayed`
+  exactly when the fold is; a `replayed` fold also forces `cu entry withheld = T` in rows 4-7 (D-37); ledger
   `docs/roadmap/ledger/fails.md:1543` — enumerate every caller of a transition-state flag):
 
-| # | mark_before | P_in | s_pre_in | own D | cu entry withheld | own entry replayed | r_in | entered | withheld | exit rows suppressed | mark_after |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | F | F | F | none | - | - | F | F | F | n/a | F |
-| 2 | F | F | F | entry | - | F | T | T | F | n/a | F |
-| 3 | F | F | F | entry | - | T | T | T | T | n/a | T |
-| 4 | F | F | T | none | F | - | T | T | F | n/a | F |
-| 5 | F | F | T | none | T | - | T | T | T | n/a | T |
-| 6 | F | F | T | exit | F | - | F | T | F | F | F |
-| 7 | F | F | T | exit | T | - | F | T | T | T | F |
-| 8 | F | T | F | none | - | - | F | F | F | F | F |
-| 9 | F | T | F | entry | - | F | T | T | F | F | F |
-| 10 | F | T | F | entry | - | T | T | T | T | F | T |
-| 11 | F | T | T | none | - | - | T | F | F | n/a | F |
-| 12 | F | T | T | exit | - | - | F | F | F | F | F |
-| 13 | T | T | F | none | - | - | F | F | F | T | F |
-| 14 | T | T | F | entry | - | F | T | T | F | T | F |
-| 15 | T | T | F | entry | - | T | T | T | T | T | T |
-| 16 | T | T | T | none | - | - | T | F | F | n/a | T |
-| 17 | T | T | T | exit | - | - | F | F | F | T | F |
+| # | mark_before | P_in | s_pre_in | fold | own D | cu entry withheld | own entry replayed | r_in | entered | withheld | exit rows suppressed | mark_after |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | F | F | F | any | none | - | - | F | F | F | n/a | F |
+| 2 | F | F | F | any | entry | - | F | T | T | F | n/a | F |
+| 3 | F | F | F | any | entry | - | T | T | T | T | n/a | T |
+| 4 | F | F | T | any | none | F | - | T | T | F | n/a | F |
+| 5 | F | F | T | any | none | T | - | T | T | T | n/a | T |
+| 6 | F | F | T | any | exit | F | - | F | T | F | F | F |
+| 7 | F | F | T | any | exit | T | - | F | T | T | T | F |
+| 8 | F | T | F | chained/caught_up | none | - | - | F | F | F | F | F |
+| 9 | F | T | F | replayed | none | - | - | F | F | F | n/a | F |
+| 10 | F | T | F | chained/caught_up | entry | - | F | T | T | F | F | F |
+| 11 | F | T | F | replayed | entry | - | T | T | T | T | n/a | T |
+| 12 | F | T | T | any | none | - | - | T | F | F | n/a | F |
+| 13 | F | T | T | any | exit | - | - | F | F | F | F | F |
+| 14 | T | T | F | chained/caught_up | none | - | - | F | F | F | T | F |
+| 15 | T | T | F | replayed | none | - | - | F | F | F | n/a | F |
+| 16 | T | T | F | chained/caught_up | entry | - | F | T | T | F | T | F |
+| 17 | T | T | F | replayed | entry | - | T | T | T | T | n/a | T |
+| 18 | T | T | T | any | none | - | - | T | F | F | n/a | T |
+| 19 | T | T | T | any | exit | - | - | F | F | F | T | F |
 
+- **Spec-level (seventeenth pass)**: the 381 promotion PR carries the § 6 precondition query result
+  (add the item to `.claude/skills/promote/SKILL.md`'s checklist in the 381 PR); the boot-time parity-job
+  delete (§ 5); the `real_pg` test covers `evaluation_delivered_position`.
 - **Spec-level (sixteenth pass)**: `telemetry.record_evaluation_outbox` gains a `reason` label
   (`evaluation_symbol.py:335`, `evaluation.py:282`; values are the § 3 step 3 reasons and
-  `orphan_exit`); `packages/otel/produced-signals.tsv` gains rows for `analysis.evaluation.outbox`
-  (`{state, reason}`) and `analysis.evaluation.orphan_exit_delivered`, and
-  `services/xstockstrat-analysis/CLAUDE.md`'s Observability line (`:377`) lists both; read `mark_before`
+  `orphan_exit`); `services/xstockstrat-analysis/CLAUDE.md`'s Observability line (`:377`) lists
+  `analysis.evaluation.outbox{state, reason}` and `analysis.evaluation.orphan_exit_delivered` (not in
+  `produced-signals.tsv`, § 7); read `mark_before`
   after `_MARKER_LOCK_SQL` (`evaluation_symbol.py:161`).
 - **Spec-level (thirteenth pass)**: pin with a test that only one session's job writes a pair at a
   time (oldest open run only, `evaluation_ensure.py:281-286`; `_write_user` refuses once a run is done,
@@ -872,7 +916,7 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
 
 ## 10. Operator decisions
 
-All design-gate decisions are recorded (debate.md D-14…D-45, D-33 and D-38 amended). The operator still approves or rejects
+All design-gate decisions are recorded (debate.md D-14…D-47, D-33, D-38 and D-45 amended). The operator still approves or rejects
 the design as a whole and signs § 8 at approval.
 
 ## 11. Open risks
@@ -898,13 +942,16 @@ the design as a whole and signs § 8 at approval.
   did alert, which is worse. No backfill code. The § 6 homelab `034` down → up rehearsal drops all
   marks — the same residual.
 - **Dangling entry (S-7)**: when P exists but its bar is outside the fetched bars, the fold replays
-  and can come out of position while P says in position (truth-table rows 8-10): the position closes
-  silently with no exit alert, and under D-40 (row 10) a same-session own entry is withheld and its
+  and can come out of position while P says in position (truth-table rows 9 and 11): the position
+  closes silently with no exit alert, and under D-40 (row 11) a same-session own entry is withheld and its
   next exit is suppressed too.
 - **Deploy-window errors (D-43)**: a deploy inside the evaluation window can abort the old image's
   outbox writes and break `ListOpportunities` until the new image serves.
-- **Orphan exits are counted (D-45)**: `analysis.evaluation.orphan_exit_delivered` measures the
-  residuals below and D-41.
+- **Orphan exits are counted (D-45, D-46)**: `analysis.evaluation.orphan_exit_delivered` counts a
+  delivered exit with no delivered entry recorded in `analysis.evaluation_delivered_position` — orphans
+  as defined, independent of hold length. D-41 hits are identifiable (no row was ever written for the
+  pair). The homelab `034` down → up rehearsal resets the table, so each pair in position then counts
+  once (with D-41).
 - **Residual (objection 2)**: the orphan invariant holds at **writer** time only. An entry suppressed
   at **dispatch** time — `older_session`, `switch_off`, `before_enabled`, `not_live`, `not_covered` —
   or sent nowhere during the merge-to-delivery-flip window leaves no mark, so its exit can be delivered

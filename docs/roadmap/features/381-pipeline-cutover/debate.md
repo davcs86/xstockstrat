@@ -594,6 +594,37 @@ These are the reviewer's objections, relayed by the coordinator; none is a user 
 | 9 | 034 index | `(eval_session) WHERE state IN ('pending','sending')` |
 | note | `mark_before` read | after `_MARKER_LOCK_SQL` (`evaluation_symbol.py:161`) |
 
+## Gate round 17 — seventeenth independent design-adversary (2026-12-01)
+
+§ 8 was user-signed at rev 16; no item below changes a § 8 classification.
+
+### User rulings recorded
+
+- **D-46 — user-ruled, amends D-45 (REOPEN accepted on new evidence)**, verbatim: "Delivered-position
+  table (Recommended)". Evidence (as relayed): `evaluation.py:32, 133-138` and design § 5 prune delivered
+  rows at `drained_at + 7d`, so the 7-day outbox lookup counts every > 7-day hold as an orphan and an
+  earlier round trip masks real orphans. New `034` table `analysis.evaluation_delivered_position`;
+  delivered entry → upsert, delivered exit → delete, in the delivered transaction; the counter
+  increments when a delivered exit finds no row. Counter only — suppresses nothing. Not pruned; ≤ 1 row
+  per pair; down drops it; the homelab down → up resets it. → design § 3, § 5, § 9, § 11.
+- **D-47 — user-ruled**, verbatim: "§6 recovery step (Recommended)". If a DO deployment does not go
+  live after the PRE_DEPLOY `034` ran, before the next close + `pipeline.data_stage_delay_minutes` either
+  redeploy successfully or run analysis `034`-down and redeploy the old build; evaluation recovers on its
+  own (retries, later passes, close's `deferred`/`unrun`, D-39 catch-up); no compatibility trigger. →
+  design § 6.
+
+### Reviewer spec fixes (seventeenth pass) — resolutions
+
+These are the reviewer's objections, relayed by the coordinator; none is a user ruling.
+
+| # | Reviewer item | Resolution |
+|---|---|---|
+| 3 | D-43 enforcement | precondition query before merge and before promotion; `merge-order.md` row; promotion-checklist item (§ 9); homelab: `db-migrator` one-shot before services (`deploy/homelab/compose.yml:41-46, 64-66`); old-container overlap is decided in homelab-edge (not in this repo) — **open item** |
+| 5 | parity-job cleanup | `034` deletes all non-`succeeded` parity jobs; one delete at boot, independent of `evaluation_enabled` |
+| 6 | truth table | `fold` column; rows with `P_in ∧ ¬s_pre` split; impossible combinations removed (19 rows) |
+| 7 | produced-signals.tsv | metrics `analysis_evaluation_dispatch_dead_total`, `analysis_data_stage_snapshot_users_total`; loki literals `evaluation run late`, `alert delivery on while evaluation is off`, `loop tick ok`; outbox/orphan counters not registered (no query) |
+| 8 | pending index | `034` drops `idx_strategy_eval_outbox_pending` (only user: shadow `_DISPATCH_SQL`); down recreates it |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.
