@@ -43,3 +43,9 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
   - Fix site re-verified on main-dev b2e28e31: `NamespaceEditor.tsx:368` `{user && (`; `isNativeEnv` `:246`, `editGate` `:251-255` both in scope; single-line change, no signature change, so no atomic unit (no `**Lands with**`).
   - e2e extends `e2e/config-ui/namespace-editor-admin-gate.spec.ts`; `TEST_USER_ID` is re-exported by `e2e/fixtures/index.ts:16`; harness native env is staging (`playwright.config.ts:186`), so `env=production` is the non-native case. No new fixtures or INVENTORY edit.
   - Red-before-green: `@AC-1/3/4` fail pre-fix after positive anchors; `@AC-2` is a positive guard green on both trees.
+
+## Session 2026-12-01 - sdd-review impl-spec
+
+- Verdict: PASS WITH WARNINGS (advisory, lifecycle unchanged: implementation-ready). Overlap: WARN only (325 landed on trunk; no migration/proto/config collision).
+- Addressed: Step 2 Verification now states no coverage threshold applies (e2e; the 40% threshold is vitest on `src/lib/**` only). Stale cite corrected (`helpers/auth.ts:53` is the expired-JWT signer; the live claim is the `signTestJwt` default user at `:30-35`). `scope.ts` re-verified (`resolveConfigScope`, `:11-20`: per-user scope only when `?user=` equals the JWT `user_id`). Badge text `NamespaceEditor.tsx:354`, `TEST_USER_ID` and the `:368` paragraph render were confirmed by the reviewer.
+- Still open (Open Threads, surface at /sdd-execute checkpoint): (1) implementation-spec.md lives only on `feature/fix-config-ui-per-user` until /sdd-sync, so main-dev status.md still reads design-approved (expected); (2) peer-batch collision check was not possible (no peer directory found); (3) carried design risks: fail-open `/me` (D-3), secret-row Edit in per-user scope, production default-landing redirect defect untriaged.
