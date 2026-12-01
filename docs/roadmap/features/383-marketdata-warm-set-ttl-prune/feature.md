@@ -11,6 +11,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-12-01 | `idea` → `draft` | /sdd-story | Product spec generated (follow-up from feature 325, O-5) |
+| 2026-12-01 | `draft` → `spec-ready` | /sdd-review | Product spec approved (5 warnings) |
 
 ---
 
@@ -40,4 +41,4 @@ re-run /sdd-spec if the registry changes.)_
 
 ## Next Action
 
-`/sdd-review marketdata-warm-set-ttl-prune product-spec` — AI review of product spec before running /sdd-spec
+`/sdd-design marketdata-warm-set-ttl-prune quick` — quick design recommended (single-service internal change, no proto/DB change, consumer surface None, clean overlap scan)
