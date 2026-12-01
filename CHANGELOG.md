@@ -3,6 +3,30 @@
 All production promotions from `main-dev` to `main` are recorded here.
 Each entry corresponds to one `main-dev → main` PR merge.
 
+## 2026-12-01
+
+### Features
+- fix-retired-surface-proto-cleanup: Residue of retired surfaces (the `trading_mode` axis, the server-side opportunity sparkline) and proto contract hygiene drift (stalled timeframe migration, orphaned common types, closed-set strings, a mislabelled `user_id`) still mislead agents copying patterns from code, docs and contracts.
+- fix-ci-enforcement-gaps: Two CI gates are declared but not enforced: the Node leaves' 40% c8 line threshold (no `--check-coverage`) and ruff lint/format over `scripts/` Python (no CI job; 9 findings, 4 files unformatted).
+- fix-ui-gating-gaps: Two xstockstrat-ui display gaps: the config-ui namespace editor shows Edit/Save to non-admins, and the watchlist "in queue" flag only sees the first loaded opportunity page.
+- fix-agent-mcp-transport-fallthrough: With `MCP_TRANSPORT` unset or mistyped (e.g.
+- metrics-host-provider-label: Make `host_provider` (`homelab` | `digitalocean` | `unknown`) a first-class label on every OTel metric series, so provider-scoped queries need no `target_info` join.
+- fix-marketdata-doc-drift: Three marketdata doc/comment drifts: migration 001's `ohlcv.timeframe` comment lists the deprecated `1m`/`5m` set, `MarketDataHandler`'s comment still claims a Connect-RPC surface, and the CLAUDE.md `marketdata.fmp.enabled` row cites a drifted line number for `fundamentalsEnabled`.
+- fix-edgar-fundamentals-have: The EDGAR derivation maps one tag per quantity (`NetIncomeLoss`, `StockholdersEquity`), so filers that report under `ProfitLoss`, equity-including-NCI, or the `ifrs-full` taxonomy get no `net_income` / `stockholders_equity` / `roe` (24 symbols in the feature 340 homelab audit).
+- fix-live-loop-evaluates: The analysis live loop reads `analysis.strategies` with a raw `fetch`, so `definition_json` arrives as a JSONB string; `_row_to_strategy_definition` silently parses it into an empty definition.
+
+### Proto Changes
+- analysis/v1/analysis.proto
+- common/v1/common.proto
+- indicators/v1/indicators.proto
+- marketdata/v1/marketdata.proto
+- trading/v1/trading.proto
+
+### Summary
+15 commits, 1 feature merges since last promotion.
+
+---
+
 ## 2026-11-30
 
 ### Features
