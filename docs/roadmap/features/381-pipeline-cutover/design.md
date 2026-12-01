@@ -1,10 +1,10 @@
-# Design: pipeline-cutover (381) — DRAFT rev 12, awaiting operator approval
+# Design: pipeline-cutover (381) — DRAFT rev 13, awaiting operator approval
 
-**Status**: draft at the design approval gate (round 12). Revs 1–11 were each reviewed by an
-independent design-adversary (rev 11: needs work, narrow, no Floor breach). Rev 12 fixes the D-32 gap
-predicate, the D-33 readiness base and the § 8 inventory of 369's suite, and applies the operator's
-round-11 rulings D-35 (deactivation windows count as gaps) and D-36 (suppress the orphan exit), on top
-of D-22…D-34 (debate.md). A full twelfth independent pass precedes approval. This
+**Status**: draft at the design approval gate (round 13). Revs 1–12 were each reviewed by an
+independent design-adversary (rev 12: needs work, very narrow, no Floor breach; § 8 ready for sign-off
+excluding precursor-gated rows). Rev 13 makes the orphan mark state-based (binding), records D-33
+(amended) and D-37 (mark every withheld net entry), and restates FR-5/FR-7, on top of D-22…D-36
+(debate.md). A full thirteenth independent pass precedes approval. This
 document is self-contained. Paths are under `services/xstockstrat-analysis/` unless stated.
 
 ## 1. Approach and order
@@ -287,13 +287,22 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
     `fails.md:1540-1548`); caught-up **exits** stay allowed;
   - not a `replayed` fold or a seed bar; **bar-date bound**: `bar_date >= D − OUTBOX_KEEP_DAYS` (7 days,
     `app/jobs/evaluation.py:32`) — a net transition older than that is not alerted.
-  - **Orphan exit (D-36)**: when the deny rule withholds a caught-up **entry**, stored state stays
-    `in_position = true` (the fold ignores deny, `evaluation_strategy.py:121-129`; ledger
-    `fails.md:1540`). The writer then inserts `analysis.evaluation_orphan_exit(user_id, strategy_id,
-    symbol, set_session, PRIMARY KEY (user_id, strategy_id, symbol))` (migration `034`). The pair's
-    **first subsequent exit** is written to the outbox as `suppressed{orphan_exit}` (not `pending`) and the
-    mark is deleted in the same write block; a later entry clears nothing (state is already in
-    position). `suppress_reason` gains `orphan_exit`.
+  - **Orphan exit (D-36, D-37), state-based (BINDING)**: whenever a caught-up net **entry** is
+    withheld — denied (`deny_list`/`fundamentals_unavailable`), a skipped session outside the universe,
+    `bar_date < D − OUTBOX_KEEP_DAYS`, unknown retention, or a `replayed` fold — stored state stays
+    `in_position = true` with no alert (the fold ignores deny, `evaluation_strategy.py:121-129`; ledger
+    `fails.md:1540`). The writer then upserts `analysis.evaluation_orphan_exit(user_id, strategy_id,
+    symbol, set_session, PRIMARY KEY (user_id, strategy_id, symbol))` (`ON CONFLICT` re-mark; migration
+    `034`; rows deleted with the strategy and by the data-stage retention cutoff). All in the same
+    `_write_user` block (`app/jobs/evaluation_symbol.py:155-189`), in this order:
+    1. write the mark if this evaluation withholds a caught-up entry;
+    2. insert D's own exit row, if any: `suppressed{orphan_exit}` (with `drained_at` set) **iff** the
+       mark exists at that moment, else `pending`;
+    3. delete the mark whenever the good result row written for the pair has `in_position = false` —
+       whether or not an outbox row was written (e.g. the exit fell inside a later withheld gap).
+    So when D both withholds a caught-up entry and decides its own exit, D's exit sees the mark; and a
+    mark cleared by state never suppresses a later, genuinely alerted entry's exit. `suppress_reason`
+    gains `orphan_exit`.
   The row has kind `entry`/`exit` (the net transition), the `bar_date` of the latest missed transition
   of that kind, `caught_up = true`, `eval_session = D`. **One transition per bar** (spec detail, § 9):
   for `entry`/`exit` the insert guard ignores kind and `caught_up`; it stays kind-keyed only for
@@ -464,6 +473,9 @@ fallback (denominator change, G4);
 - **Config `064`**: up deletes the retired keys' rows (both environments, global and per-user) and seeds
   `pipeline.alert_delivery_enabled = false`; the bounds entries are removed in the same PR; down
   re-seeds the retired keys at their **code defaults** (not operator-set values) and deletes the switch.
+- **Analysis `034`** (full list; § 9 S1): outbox columns `claimed_lease`, `suppress_reason` (CHECK incl.
+  `orphan_exit`), `caught_up`, `eval_session`; tables `evaluation_delivery`, `evaluation_orphan_exit`;
+  the items below.
 - **Analysis `034`**: outbox `state` CHECK → `('pending','sending','delivered','suppressed')`; kind CHECK
   gains `fundamentals_unavailable`; `CHECK ((state = 'pending') = (drained_at IS NULL))`
   (`033 up.sql:44`) → `CHECK ((state IN ('pending','sending')) = (drained_at IS NULL))`; columns
@@ -588,8 +600,10 @@ feature-tag count (~190).
   while a user or pair was not evaluated is still alerted; CHANGE in form: it arrives late, marked
   `Caught up:` with its original date. Bounds: every skipped session must be a gap on retained data
   (§ 3; a skipped session older than `max(30, retention_days)` → no alert); `bar_date >= D − 7 days`;
-  no caught-up entry when D denies entry, and then the pair's first subsequent exit is suppressed
-  (D-36). Deactivation windows count as gaps (D-35). A pair that was outside the universe gets none.
+  no caught-up entry when D denies entry. Any withheld net entry (denied, outside, older than 7 days,
+  unknown retention, replayed) marks the pair, and its next exit is suppressed only while the mark
+  exists; the mark is cleared by state (`in_position = false` written), not by an outbox row (D-36,
+  D-37). Deactivation windows count as gaps (D-35). A pair that was outside the universe gets none.
 - `A/strategy-eval-projection.feature` (369): full inventory in G10.
 
 **G4b — unattributed rows (D-20)**
@@ -656,11 +670,14 @@ feature-tag count (~190).
 grepping the suite:
 - PRESERVE: 18, 26, 34, 42, 49, 57, 64, 71, 84, 91, 97, 154, 173, 199, 209, 215, 230, 237, 244, 250,
   257, 271, 285, 292, 301, 307, 315, 327, 335, 342, 350, 359, 365, 372, 443, 450, 457, 463, 470, 476,
-  482, 496, 524 (173 and 482: caught-up rows follow outbox retention; 457: the entry/exit guard ignores
-  kind and `caught_up`).
+  482, 496, 524 (173 and 482 concern **result** retention, which caught-up outbox rows do not touch;
+  457 (`@AC-61`) PRESERVE conditional on the § 9 S4 guard: the entry/exit guard considers only rows of
+  kind entry/exit and ignores `caught_up`).
+- PRESERVE + EXTEND: 103 (`@AC-13`, a bar with no transition writes no row for that bar; EXTEND: a
+  caught-up row from D's evaluation carries an earlier `bar_date`).
 - PRESERVE with the `Given analysis.projection.read_source "projection"` step dropped (key retired, D-5;
   behaviour unchanged): 181, 189, 379, 386, 393, 510.
-- CHANGE: 103 (D's evaluation may write a caught-up row for an earlier bar, D-32); 109 (the dispatcher
+- CHANGE: 109 (the dispatcher
   delivers when the switch is on); 123 (`@AC-16`, "Opportunities never read the projection" → they read
   only the projection); 131 (a pair with no row reads `not_evaluated`, with the `read_source` Given
   dropped); 161 (`@AC-21`, the kill switch: evaluation off stops evaluation, delivery has its own
@@ -703,6 +720,22 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
   a test covers a run that closes (`closed_at` set) before its dispatch dies.
 - **BINDING (D-32 session key)**: a test where D−1's abandonment sweep runs after D wrote a caught-up
   row proves the row survives (sweeps key on `eval_session`).
+- **Spec-level (twelfth pass)**: S1 one 034 content list in § 5 (`caught_up`, `eval_session`,
+  `evaluation_orphan_exit`, `orphan_exit` in the `suppress_reason` CHECK, `claimed_lease`,
+  `suppress_reason`, `evaluation_delivery`); S2 034 down sets `drained_at = coalesce(drained_at, now())`
+  before restoring `CHECK ((state = 'pending') = (drained_at IS NULL))` (`033 up.sql:44`), drops
+  `evaluation_orphan_exit`, `evaluation_delivery` and the new columns; the `real_pg` up → down → up test
+  covers `sending` and `orphan_exit` rows; S3 AC-38 covers three symbols and the failed-row wire
+  representation is `not_evaluated = false`, `as_of_session` set, empty readiness — matching Watchlist
+  UNKNOWN (today `servicer.py:4441-4443` fabricates 0/0, which AC-16 forbids); S4 the one-transition
+  guard considers only kind `entry`/`exit` rows (a `fundamentals_unavailable` row must not block D's own
+  exit; the PK allows both, `033 up.sql:45`); suppressed orphan rows set `drained_at` and count in
+  `analysis.evaluation.outbox{state=suppressed, reason=orphan_exit}`; S5 a skipped session is a bar date
+  in the fold's bars strictly between P and D; the "with a bar" clause makes an in-universe
+  `data_unavailable` session count as outside (kept: no evidence the pair was evaluable); the retention
+  cutoff uses `_retention_plan`'s expression; gap reads run inside the symbol job's `job.db` budget; the
+  readiness fallback anchor is the newest row's `bar_date`; S6 `mcp-tools.md` and strat-lab cover D-35
+  and D-36/D-37 (same-PR strat-lab rule); S8 mark-table write semantics as in § 3.
 - **Spec-level (eleventh pass)**: (a) compute the state before D inside `evaluate_strategy` (pure, no
   I/O): prior out → entry at X → exit at D leaves `entry_at` NULL, so X (the caught-up `bar_date` and
   key) cannot be read back (`live_loop.py:266`); (b) the bar-date bound `bar_date >= D −
@@ -729,7 +762,7 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
 
 ## 10. Operator decisions
 
-All design-gate decisions are recorded (debate.md D-14…D-36). The operator still approves or rejects
+All design-gate decisions are recorded (debate.md D-14…D-37, D-33 amended). The operator still approves or rejects
 the design as a whole and signs § 8 at approval.
 
 ## 11. Open risks

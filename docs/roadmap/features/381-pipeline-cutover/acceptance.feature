@@ -337,6 +337,28 @@ Feature: pipeline-cutover
     Then that exit row is suppressed with reason "orphan_exit" and the mark is deleted
     And the next exit after that is delivered normally
 
+  @AC-43 @FR-5
+  Scenario Outline: An orphan mark cleared by state never suppresses a genuine exit
+    Given "sma-cross" on "XOM" is marked in analysis.evaluation_orphan_exit after a withheld caught-up entry
+    And <clearing> leaves the stored state for "sma-cross" on "XOM" out of position with no exit outbox row
+    Then the mark is deleted
+    When a later session writes a genuine entry for "sma-cross" on "XOM" that is delivered
+    And a session after that writes its exit
+    Then that exit is delivered, not suppressed
+
+    Examples:
+      | clearing                                                                  |
+      | a later gap containing a session where "XOM" was outside the universe     |
+      | a caught-up exit older than 7 days before the detecting session           |
+
+  @AC-44 @FR-5
+  Scenario: A session that withholds a caught-up entry and decides its own exit suppresses that exit
+    Given session 2026-12-16 withholds a caught-up entry for "sma-cross" on "XOM" because it denies entry
+    And session 2026-12-16's own bar is an exit for "sma-cross" on "XOM"
+    When session 2026-12-16 is evaluated
+    Then the exit row for 2026-12-16 is suppressed with reason "orphan_exit" and drained_at set
+    And no mark remains for "sma-cross" on "XOM"
+
   @AC-42 @FR-5
   Scenario: No caught-up alert when a skipped session was outside the universe or is beyond retention
     Given "sma-cross" on "MSFT" was not in the user's snapshotted universe for closed session 2026-12-12

@@ -234,3 +234,17 @@
 - Rev 12: D-32 gap predicate on retained data with an unknown → no-alert bound; readiness keeps the
   newest-row base (fallback only from `deferred`); full 369 suite inventory in § 8 G10; § 9 (a)–(f);
   `SymbolReadiness.as_of_session` field 8; AC-38 extended; AC-41, AC-42 added.
+
+## Session 2026-12-01 — design gate round 12 and rework (rev 13)
+
+- Container restarted; worktree re-checked at `8d8e4e9d`, deps present.
+- Twelfth (full) independent design-adversary on rev 12: NEEDS WORK (very narrow), no Floor breach;
+  § 8 ready for sign-off excluding precursor-gated rows.
+- **OPERATOR DECISION: "REV 13 + 13TH FULL PASS FIRST"** — stop at the gate, not approved.
+- **OPERATOR ACKNOWLEDGMENT D-33 (amended)**: "readiness keeps 369's newest-row base with no S cap and
+  falls back only when that newest row is `deferred` (anchor: the newest row's bar_date, bound max(30,
+  retention_days)); Decide also falls back when the S row is absent; Decide and Watchlist can differ by
+  one session in the evening; @AC-54 the only CHANGE, @AC-25/51/52/53/69 PRESERVE."
+- **OPERATOR DECISION D-37: "MARK EVERY WITHHELD NET ENTRY"** (generalises D-36).
+- Rev 13: state-based orphan mark (binding); FR-5/FR-7 restated; § 8 S7 nits; § 9 S1–S6, S8; AC-41
+  extended.

@@ -72,9 +72,13 @@ FR-5. **No alert storm.** Only outbox rows that were not seeded by replay (`stat
 `replayed`) and whose bar is the dispatch job's own session, when that session is the latest one (no
 `analysis.evaluation_runs` row exists for a later session — the one "latest" boundary of design § 3), are delivered; every other row — older
 bars, rows created before delivery was turned on — is marked `suppressed` with a `suppress_reason`.
-Operator-ruled exception (D-32): a transition 369 folds as `caught_up` (missed because the user or
-symbol was not evaluated) is emitted once with its original bar date, marked "Caught up", and
-delivered by the next dispatch.
+Operator-ruled exception (D-32): a transition 369 folds as `caught_up` is emitted once with its
+original bar date, marked "Caught up", and delivered by the next dispatch — only when every skipped
+session was an evaluation gap (a session where the pair was outside the universe excludes it), only on
+a net state change (D-34), with deactivation windows counting as gaps (D-35), only for a bar date within
+7 days of the detecting session and skipped sessions within `max(30, retention_days)`. A withheld net
+entry (denied, outside, too old, unknown, replayed) marks the pair, and its next exit is suppressed
+while the mark exists; the mark clears when the pair is stored out of position (D-36, D-37).
 Turning delivery on after a session's dispatch has run (about 17:00–18:00 New York) delivers nothing
 for that session.
 
@@ -86,7 +90,10 @@ any kind is sent between the merge and the moment the operator turns delivery on
 FR-7. **Reads come from the projection from merge.** `analysis.projection.read_source` is retired
 (operator decision D-5): `EvaluateReadiness` and `GetWatchlistReadiness` always answer from 369's
 stored rows, and a pair with no row is marked **not evaluated** (new additive field) instead of being
-served as an empty readiness stamped now (C-16 CHANGE). `ListOpportunities` answers from stored rows
+served as an empty readiness stamped now (C-16 CHANGE). Readiness keeps 369's newest-row base with no
+session cap and falls back only when that newest row is `deferred`, serving the newest good row within
+`max(30, retention_days)` of it; each symbol carries `as_of_session` (D-33 amended). Decide can differ
+from Watchlist by one session in the evening. `ListOpportunities` answers from stored rows
 with no recompute, no read kick, no materializer, no bars or indicators call and **no ingest call**:
 `signal_confidence`, the signal direction and the blend read filter read a per-session signal snapshot
 taken by the data stage (operator decision D-22, "SIGNAL READ: SNAPSHOT AT EVALUATION"; supersedes the

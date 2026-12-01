@@ -443,6 +443,31 @@ Eighth-pass items and D-27…D-30 folded in; D-28/D-29 clean; the budget-timeout
 | 3 | § 8 369 suite | all 69 scenarios classified in G10; `read_source` Givens dropped on PRESERVE rows |
 | spec | (a)–(g) | § 9 |
 
+## Gate round 12 — twelfth (full) independent design-adversary (2026-12-01): NEEDS WORK (very narrow), no Floor breach
+
+§ 8 ready for sign-off excluding precursor-gated rows (G10 covers all 69 scenarios exactly once); proto
+fields SymbolReadiness 7/8, Opportunity 26/27, EmitAlertRequest 10 and notify 006 verified free.
+
+### Operator decisions recorded
+
+- **D-33 (amended)** — operator-acknowledged, relayed: "readiness keeps 369's newest-row base with no S
+  cap and falls back only when that newest row is `deferred` (anchor: the newest row's bar_date, bound
+  max(30, retention_days)); Decide also falls back when the S row is absent; Decide and Watchlist can
+  differ by one session in the evening; @AC-54 the only CHANGE, @AC-25/51/52/53/69 PRESERVE."
+- **D-37 (MARK EVERY WITHHELD NET ENTRY, generalises D-36)** — operator, relayed: "any caught-up net
+  entry that is withheld — denied (deny_list/fundamentals_unavailable), a skipped session outside the
+  universe, older than D − OUTBOX_KEEP_DAYS, unknown retention, or a replayed fold — marks the pair in
+  analysis.evaluation_orphan_exit, so its first exit is suppressed `suppressed{orphan_exit}`."
+
+### Fixes (rev 13)
+
+| # | Item | Resolution |
+|---|---|---|
+| Obj 1 (binding) | mark cleared by an outbox write | cleared by state in `_write_user`: delete on any good row with `in_position = false`; suppress an exit only if the mark exists at insert; same-block order mark → own exit → clear; `ON CONFLICT` re-mark; AC-41 extended |
+| FR-5/FR-7 | stale wording | restated (gaps, D-34, D-35, D-36/D-37, bounds; D-33 amended, `as_of_session`) |
+| S7 | § 8 nits | 103 PRESERVE + EXTEND; 173/482 notes on result retention; 457 conditional on S4; D-32 row matches the state rule |
+| S1–S6, S8 | spec-level | § 9 |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.
