@@ -74,6 +74,11 @@ g = gh({ 1: {}, 2: { base: 'feature/f1' } })
 t = await run(F, Object.assign({}, base, { prs: [2, 1] }), g.replies)
 assert.deepEqual(t.result.merged.map((m) => m.number), [1, 2])
 assert.ok(t.calls.find((c) => c.label === 'retarget:#2').prompt.includes('base "main-dev"'))
+for (const pre of ['inspect:', 'retarget:', 'merge:']) {
+  const c = t.calls.find((x) => x.label.startsWith(pre))
+  for (const s of ['mcp__github__', 'If ToolSearch cannot select them', 'gh api repos/o/r/pulls/<n>', 'gh api -X PUT repos/o/r/pulls/<n>/merge', 'gh api -X PATCH repos/o/r/pulls/<n>', 'check-runs']) assert.ok(c.prompt.includes(s), pre + ' prompt names the gh api fallback: ' + s)
+  assert.ok(!c.prompt.includes('never the gh CLI'), pre + ' prompt no longer forbids gh')
+}
 assert.ok(labels(t, 'update:#2').length === 1)
 console.log('3 stacked retarget ok')
 
