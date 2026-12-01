@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Timeframe } from '@xstockstrat/proto/common/v1/common_pb';
 import { insightsMarketDataClient } from '@/lib/browserClients/insightsMarketDataClient';
 import { selectOhlcBar, type OhlcData } from '@/lib/protoTime';
 export type { OhlcData } from '@/lib/protoTime';
@@ -23,6 +24,7 @@ export function useOhlcBars(symbols: string[]): Map<string, OhlcData | undefined
       const res = await insightsMarketDataClient.batchGetBars({
         symbols: sorted,
         timeframe: '1d',
+        timeframeEnum: Timeframe.TIMEFRAME_1DAY,
         start: { seconds: BigInt(Math.floor((end.getTime() - OHLC_WINDOW_MS) / 1000)), nanos: 0 },
         end: { seconds: BigInt(Math.floor(end.getTime() / 1000)), nanos: 0 },
         maxBarsPerSymbol: OHLC_MAX_BARS,

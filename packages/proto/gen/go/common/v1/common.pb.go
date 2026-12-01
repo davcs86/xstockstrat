@@ -650,7 +650,9 @@ func (x *PageResponse) GetTotalCount() int32 {
 	return 0
 }
 
-// Standard error envelope
+// Standard error envelope. DEPRECATED: unused — no message or service references it.
+//
+// Deprecated: Marked as deprecated in common/v1/common.proto.
 type Error struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
@@ -711,7 +713,9 @@ func (x *Error) GetDetails() map[string]string {
 	return nil
 }
 
-// Money / decimal representation
+// Money / decimal representation. DEPRECATED: unused — no message or service references it.
+//
+// Deprecated: Marked as deprecated in common/v1/common.proto.
 type Decimal struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Units         int64                  `protobuf:"varint,1,opt,name=units,proto3" json:"units,omitempty"`      // integer part
@@ -1192,18 +1196,18 @@ const file_common_v1_common_proto_rawDesc = "" +
 	"\fPageResponse\x12&\n" +
 	"\x0fnext_page_token\x18\x01 \x01(\tR\rnextPageToken\x12\x1f\n" +
 	"\vtotal_count\x18\x02 \x01(\x05R\n" +
-	"totalCount\"\xb6\x01\n" +
+	"totalCount\"\xba\x01\n" +
 	"\x05Error\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12C\n" +
 	"\adetails\x18\x03 \x03(\v2).xstockstrat.common.v1.Error.DetailsEntryR\adetails\x1a:\n" +
 	"\fDetailsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"Q\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\x02\x18\x01\"U\n" +
 	"\aDecimal\x12\x14\n" +
 	"\x05units\x18\x01 \x01(\x03R\x05units\x12\x14\n" +
 	"\x05nanos\x18\x02 \x01(\x05R\x05nanos\x12\x1a\n" +
-	"\bcurrency\x18\x03 \x01(\tR\bcurrency\"\\\n" +
+	"\bcurrency\x18\x03 \x01(\tR\bcurrency:\x02\x18\x01\"\\\n" +
 	"\x05Asset\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x1a\n" +
 	"\bexchange\x18\x02 \x01(\tR\bexchange\x12\x1f\n" +

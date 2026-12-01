@@ -11,6 +11,7 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	commonv1 "github.com/xstockstrat/contracts/gen/go/common/v1"
 	marketdatav1 "github.com/xstockstrat/contracts/gen/go/marketdata/v1"
 	portfoliov1 "github.com/xstockstrat/contracts/gen/go/portfolio/v1"
 	"github.com/xstockstrat/contracts/marketsession"
@@ -169,7 +170,8 @@ func (s *PortfolioService) fetchMarks(ctx context.Context, now time.Time, quoteS
 		bctx, cancel := context.WithTimeout(ctx, s.quoteTimeout())
 		resp, err := s.marketdata.BatchGetBars(bctx, &marketdatav1.BatchGetBarsRequest{
 			Symbols:          barSyms,
-			Timeframe:        "1d",
+			Timeframe:        "1d", //nolint:staticcheck // SA1019: string timeframe sent during the deprecation window (322)
+			TimeframeEnum:    commonv1.Timeframe_TIMEFRAME_1DAY,
 			Start:            timestamppb.New(marketsession.DayStart(now).AddDate(0, 0, -days)),
 			End:              timestamppb.New(now.Truncate(time.Minute)),
 			MaxBarsPerSymbol: int32(days + 1),

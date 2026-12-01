@@ -45,7 +45,10 @@ filter on it (`| detected_level="error"`).
   `os.Exit(1)` paths and Node's cancelled streams can lose the last points.
 - **Cost (dev, 2026-10-31):** about 1,200 active series across the three duration families (marketdata 270,
   ui 198, identity 126, analysis 126, agent 90, ingest 90, portfolio 90, indicators 72, trading 54, ledger 36,
-  config 36, notify 18). Loki bytes per day has not been measured yet.
+  config 36, notify 18). Loki bytes per day has not been measured yet. Measured after feature 337 (2026-11-30, DO dev
+  and homelab staging exporting, production not running): 1-hour peak `grafanacloud_instance_active_series` 2,104
+  against T0 = 2,671 (2026-11-12, DO dev only). A constant `host_provider` label on a single-sender series adds no
+  series; the only delta is the one-time fork of old unlabelled series, which go stale after about 5 minutes.
 - **Idle processes:** on dev, a process that recorded nothing for a few minutes (an idle agent or UI) dropped out of an instant query
   while its history was still queryable with `last_over_time(…[6h])`; write alerts and panels on `rate()` and treat a missing
   series as "no traffic", not as an outage.
@@ -137,7 +140,7 @@ proxy in the path.
   also share one `service.instance.id`. Homelab `compose up` stops before it starts.
 - Homelab staging and DO dev share the staging OTLP token, so rotating or revoking it hits both stacks.
 - The first deploy of the `host_provider` datapoint label forks each series once (the old unlabelled series go stale after about 5 minutes) on DO dev, homelab staging and homelab production.
-- Series budget: three exporting stacks at roughly 1,200 series each come to about 3,600 active series.
+- Series budget: three exporting stacks at roughly 1,200 series each come to about 3,600 active series. Measured 2026-11-30 with two stacks exporting: 2,104 (1-hour peak, feature 337).
 - The first deploy with a fixed instance id relabels each runtime's series once: Go, Node and UI on DO dev (the old instance-less series go stale), Python on DO dev and homelab (the old per-process UUID series go stale).
 - Alerts are not provider-scoped yet: homelab errors page the same alerts as DO dev, and a live homelab analysis
   loop can mask a dead DO dev loop. The follow-up feature `otel-env-provider-scoped-alerts` scopes them.

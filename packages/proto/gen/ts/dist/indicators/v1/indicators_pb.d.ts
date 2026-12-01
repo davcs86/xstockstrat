@@ -1,6 +1,6 @@
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import type { FieldMask, Timestamp, Value } from "@bufbuild/protobuf/wkt";
-import type { TemplateMeta, TemplateOperation, TemplateOrigin, TimeRange } from "../../common/v1/common_pb";
+import type { TemplateMeta, TemplateOperation, TemplateOrigin, Timeframe, TimeRange } from "../../common/v1/common_pb";
 import type { JsonObject, Message } from "@bufbuild/protobuf";
 /**
  * Describes the file indicators/v1/indicators.proto.
@@ -39,9 +39,18 @@ export type ComputeIndicatorRequest = Message<"xstockstrat.indicators.v1.Compute
      */
     symbol: string;
     /**
-     * @generated from field: string timeframe = 6;
+     * DEPRECATED: ignored by the server.
+     *
+     * @generated from field: string timeframe = 6 [deprecated = true];
+     * @deprecated
      */
     timeframe: string;
+    /**
+     * accepted but ignored by the server; carried for contract parity with BatchGetBarsRequest
+     *
+     * @generated from field: xstockstrat.common.v1.Timeframe timeframe_enum = 7;
+     */
+    timeframeEnum: Timeframe;
 };
 /**
  * Describes the message xstockstrat.indicators.v1.ComputeIndicatorRequest.

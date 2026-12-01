@@ -25,6 +25,10 @@ import {
   templateOperationToJSON,
   templateOperationToNumber,
   TemplateOrigin,
+  Timeframe,
+  timeframeFromJSON,
+  timeframeToJSON,
+  timeframeToNumber,
   TimeRange,
 } from "../../common/v1/common";
 import { FieldMask } from "../../google/protobuf/field_mask";
@@ -319,7 +323,14 @@ export interface ComputeIndicatorRequest {
   params: { [key: string]: number };
   range?: TimeRange | undefined;
   symbol: string;
+  /**
+   * DEPRECATED: ignored by the server.
+   *
+   * @deprecated
+   */
   timeframe: string;
+  /** accepted but ignored by the server; carried for contract parity with BatchGetBarsRequest */
+  timeframeEnum: Timeframe;
 }
 
 export interface ComputeIndicatorRequest_ParamsEntry {
@@ -669,7 +680,15 @@ export interface ResolveTemplateIntentResponse {
 }
 
 function createBaseComputeIndicatorRequest(): ComputeIndicatorRequest {
-  return { indicator: "", values: [], params: {}, range: undefined, symbol: "", timeframe: "" };
+  return {
+    indicator: "",
+    values: [],
+    params: {},
+    range: undefined,
+    symbol: "",
+    timeframe: "",
+    timeframeEnum: Timeframe.TIMEFRAME_UNSPECIFIED,
+  };
 }
 
 export const ComputeIndicatorRequest: MessageFns<ComputeIndicatorRequest> = {
@@ -693,6 +712,9 @@ export const ComputeIndicatorRequest: MessageFns<ComputeIndicatorRequest> = {
     }
     if (message.timeframe !== "") {
       writer.uint32(50).string(message.timeframe);
+    }
+    if (message.timeframeEnum !== Timeframe.TIMEFRAME_UNSPECIFIED) {
+      writer.uint32(56).int32(timeframeToNumber(message.timeframeEnum));
     }
     return writer;
   },
@@ -765,6 +787,14 @@ export const ComputeIndicatorRequest: MessageFns<ComputeIndicatorRequest> = {
           message.timeframe = reader.string();
           continue;
         }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.timeframeEnum = timeframeFromJSON(reader.int32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -790,6 +820,11 @@ export const ComputeIndicatorRequest: MessageFns<ComputeIndicatorRequest> = {
       range: isSet(object.range) ? TimeRange.fromJSON(object.range) : undefined,
       symbol: isSet(object.symbol) ? globalThis.String(object.symbol) : "",
       timeframe: isSet(object.timeframe) ? globalThis.String(object.timeframe) : "",
+      timeframeEnum: isSet(object.timeframeEnum)
+        ? timeframeFromJSON(object.timeframeEnum)
+        : isSet(object.timeframe_enum)
+        ? timeframeFromJSON(object.timeframe_enum)
+        : Timeframe.TIMEFRAME_UNSPECIFIED,
     };
   },
 
@@ -819,6 +854,9 @@ export const ComputeIndicatorRequest: MessageFns<ComputeIndicatorRequest> = {
     if (message.timeframe !== "") {
       obj.timeframe = message.timeframe;
     }
+    if (message.timeframeEnum !== Timeframe.TIMEFRAME_UNSPECIFIED) {
+      obj.timeframeEnum = timeframeToJSON(message.timeframeEnum);
+    }
     return obj;
   },
 
@@ -843,6 +881,7 @@ export const ComputeIndicatorRequest: MessageFns<ComputeIndicatorRequest> = {
       : undefined;
     message.symbol = object.symbol ?? "";
     message.timeframe = object.timeframe ?? "";
+    message.timeframeEnum = object.timeframeEnum ?? Timeframe.TIMEFRAME_UNSPECIFIED;
     return message;
   },
 };

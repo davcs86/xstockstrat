@@ -367,7 +367,11 @@ export interface PositionBaseline {
  */
 export interface SnapshotOfflinePositionsRequest {
     accountId: string;
-    /** caller identity (ownership + reconciliation payload) */
+    /**
+     * DEPRECATED: caller identity resolved from the x-user-id header; body value ignored.
+     *
+     * @deprecated
+     */
     userId: string;
     /** T0 */
     asOf?: Date | undefined;

@@ -59,7 +59,6 @@ type ClientConfig struct {
 	// (marketdata.stream.reconnect_delay_ms / marketdata.stream.max_reconnects).
 	ReconnectDelayMs int
 	MaxReconnects    int
-	Paper            bool
 }
 
 // Settings are the live-tunable Alpaca fields of ClientConfig, re-read on every request.
@@ -109,9 +108,9 @@ func NewClient(cfg ClientConfig) *Client {
 }
 
 // NewLiveClient returns an Alpaca client that re-reads settings on every request; the limiter
-// is resized in place when RateLimitRPS changes. paper is fixed for the client's lifetime.
-func NewLiveClient(settings func() Settings, paper bool) *Client {
-	return newClient(ClientConfig{Paper: paper}, settings)
+// is resized in place when RateLimitRPS changes.
+func NewLiveClient(settings func() Settings) *Client {
+	return newClient(ClientConfig{}, settings)
 }
 
 func newClient(cfg ClientConfig, live func() Settings) *Client {
@@ -146,7 +145,7 @@ func (c *Client) conf() ClientConfig {
 	return ClientConfig{
 		APIKey: s.APIKey, APISecret: s.APISecret, BaseURL: s.BaseURL, DataURL: s.DataURL,
 		Feed: s.Feed, Adjustment: s.Adjustment, BatchSize: s.BatchSize, RateLimitRPS: s.RateLimitRPS,
-		ReconnectDelayMs: s.ReconnectDelayMs, MaxReconnects: s.MaxReconnects, Paper: c.cfg.Paper,
+		ReconnectDelayMs: s.ReconnectDelayMs, MaxReconnects: s.MaxReconnects,
 		AdaptiveRateLimit: s.AdaptiveRateLimit,
 	}
 }

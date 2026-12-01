@@ -292,7 +292,15 @@ function fundamentalMetricToNumber(object) {
     }
 }
 function createBaseComputeIndicatorRequest() {
-    return { indicator: "", values: [], params: {}, range: undefined, symbol: "", timeframe: "" };
+    return {
+        indicator: "",
+        values: [],
+        params: {},
+        range: undefined,
+        symbol: "",
+        timeframe: "",
+        timeframeEnum: common_1.Timeframe.TIMEFRAME_UNSPECIFIED,
+    };
 }
 exports.ComputeIndicatorRequest = {
     encode(message, writer = new wire_1.BinaryWriter()) {
@@ -315,6 +323,9 @@ exports.ComputeIndicatorRequest = {
         }
         if (message.timeframe !== "") {
             writer.uint32(50).string(message.timeframe);
+        }
+        if (message.timeframeEnum !== common_1.Timeframe.TIMEFRAME_UNSPECIFIED) {
+            writer.uint32(56).int32((0, common_1.timeframeToNumber)(message.timeframeEnum));
         }
         return writer;
     },
@@ -377,6 +388,13 @@ exports.ComputeIndicatorRequest = {
                     message.timeframe = reader.string();
                     continue;
                 }
+                case 7: {
+                    if (tag !== 56) {
+                        break;
+                    }
+                    message.timeframeEnum = (0, common_1.timeframeFromJSON)(reader.int32());
+                    continue;
+                }
             }
             if ((tag & 7) === 4 || tag === 0) {
                 break;
@@ -398,6 +416,11 @@ exports.ComputeIndicatorRequest = {
             range: isSet(object.range) ? common_1.TimeRange.fromJSON(object.range) : undefined,
             symbol: isSet(object.symbol) ? globalThis.String(object.symbol) : "",
             timeframe: isSet(object.timeframe) ? globalThis.String(object.timeframe) : "",
+            timeframeEnum: isSet(object.timeframeEnum)
+                ? (0, common_1.timeframeFromJSON)(object.timeframeEnum)
+                : isSet(object.timeframe_enum)
+                    ? (0, common_1.timeframeFromJSON)(object.timeframe_enum)
+                    : common_1.Timeframe.TIMEFRAME_UNSPECIFIED,
         };
     },
     toJSON(message) {
@@ -426,6 +449,9 @@ exports.ComputeIndicatorRequest = {
         if (message.timeframe !== "") {
             obj.timeframe = message.timeframe;
         }
+        if (message.timeframeEnum !== common_1.Timeframe.TIMEFRAME_UNSPECIFIED) {
+            obj.timeframeEnum = (0, common_1.timeframeToJSON)(message.timeframeEnum);
+        }
         return obj;
     },
     create(base) {
@@ -446,6 +472,7 @@ exports.ComputeIndicatorRequest = {
             : undefined;
         message.symbol = object.symbol ?? "";
         message.timeframe = object.timeframe ?? "";
+        message.timeframeEnum = object.timeframeEnum ?? common_1.Timeframe.TIMEFRAME_UNSPECIFIED;
         return message;
     },
 };

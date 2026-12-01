@@ -9,13 +9,13 @@ import (
 	"github.com/xstockstrat/trading/internal/config"
 )
 
-func paperEnvService(appEnv, tradingMode string, stored *bool) *TradingService {
+func paperEnvService(appEnv string, stored *bool) *TradingService {
 	values := map[string]*configv1.ConfigValue{}
 	if stored != nil {
 		values["broker.paper"] = &configv1.ConfigValue{Value: &configv1.ConfigValue_BoolVal{BoolVal: *stored}}
 	}
 	return &TradingService{
-		cfg:  &config.Config{ApplicationEnv: appEnv, TradingMode: tradingMode},
+		cfg:  &config.Config{ApplicationEnv: appEnv},
 		cfgW: config.MustSnapshotWatcher("trading", values),
 	}
 }
@@ -27,23 +27,22 @@ func TestEnvironmentIsPaper_F321_AC4(t *testing.T) {
 		live  = commonv1.TradingMode_TRADING_MODE_LIVE
 	)
 	for _, tc := range []struct {
-		name        string
-		appEnv      string
-		tradingMode string
-		stored      *bool
-		wantPaper   bool
-		wantMode    commonv1.TradingMode
+		name      string
+		appEnv    string
+		stored    *bool
+		wantPaper bool
+		wantMode  commonv1.TradingMode
 	}{
-		{"production, TRADING_MODE paper, no row", "production", "paper", nil, false, live},
-		{"development, TRADING_MODE live, no row", "development", "live", nil, true, paper},
-		{"staging, TRADING_MODE live, no row", "staging", "live", nil, true, paper},
-		{"APPLICATION_ENV unset, TRADING_MODE live, no row", "", "live", nil, true, paper},
-		{"production seed false", "production", "", &no, false, live},
-		{"staging seed true", "development", "", &yes, true, paper},
-		{"stored true wins over production", "production", "paper", &yes, true, paper},
+		{"production, no row", "production", nil, false, live},
+		{"development, no row", "development", nil, true, paper},
+		{"staging, no row", "staging", nil, true, paper},
+		{"APPLICATION_ENV unset, no row", "", nil, true, paper},
+		{"production seed false", "production", &no, false, live},
+		{"staging seed true", "development", &yes, true, paper},
+		{"stored true wins over production", "production", &yes, true, paper},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := paperEnvService(tc.appEnv, tc.tradingMode, tc.stored)
+			s := paperEnvService(tc.appEnv, tc.stored)
 			if got := s.environmentIsPaper(); got != tc.wantPaper {
 				t.Errorf("environmentIsPaper() = %v, want %v", got, tc.wantPaper)
 			}
@@ -57,7 +56,7 @@ func TestEnvironmentIsPaper_F321_AC4(t *testing.T) {
 	}
 
 	t.Run("explicit request mode wins", func(t *testing.T) {
-		s := paperEnvService("development", "", nil)
+		s := paperEnvService("development", nil)
 		if got := s.resolveTradingMode(live); got != live {
 			t.Errorf("resolveTradingMode(LIVE) = %v, want %v", got, live)
 		}

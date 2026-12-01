@@ -784,7 +784,7 @@ export interface Opportunity {
     /** feature 132 — the (symbol, strategy) pair is on the strategy's deny list; surfaced as an explicit muted row (never conviction=0) */
     muted: boolean;
     /**
-     * Live-market enrichment (feature 095). 13/14/17 are READ-TIME live-market fields (set in
+     * Live-market enrichment (feature 095). 13/14 are READ-TIME live-market fields (set in
      * ListOpportunities after ranking — never in the ranking hot path, FR-8/AC-14); 15/16/18 are
      * COMPUTE-TIME strategy-derived fields (persisted in the row JSONB, carried by _row_to_opportunity).
      * 15/16 stay unset until the named `strategy-target-stop-authoring` follow-up populates
@@ -795,6 +795,11 @@ export interface Opportunity {
     changePct?: number | undefined;
     targetPrice?: number | undefined;
     stopPrice?: number | undefined;
+    /**
+     * DEPRECATED: never populated — the sparkline is fetched client-side.
+     *
+     * @deprecated
+     */
     sparkline: SparklinePoint[];
     conditions: ConditionEval[];
     /**

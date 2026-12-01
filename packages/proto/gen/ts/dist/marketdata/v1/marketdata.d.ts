@@ -323,12 +323,18 @@ export interface GetLatestQuotesResponse {
 }
 export interface BatchGetBarsRequest {
     symbols: string[];
+    /**
+     * DEPRECATED: use timeframe_enum. Removed in a future release once all callers migrate.
+     *
+     * @deprecated
+     */
     timeframe: string;
     start?: Date | undefined;
     end?: Date | undefined;
     maxBarsPerSymbol: number;
     /** opt-in: a failed/over-budget cold fetch returns the stored subset */
     allowPartial: boolean;
+    timeframeEnum: Timeframe;
 }
 export interface SymbolBars {
     symbol: string;
