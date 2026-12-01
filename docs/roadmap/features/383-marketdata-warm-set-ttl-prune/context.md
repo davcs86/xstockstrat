@@ -495,3 +495,27 @@
   "floor_breaches": []
 }
 ```
+
+## Session 2026-12-01 — sdd-design
+
+- Phase 0 Recon: recon.md (services: xstockstrat-marketdata, xstockstrat-config; key reuse patterns: `resolveBarIngestBackoff` live `<= 0` = off reader, seed migration 054 template).
+- Phase 1 Grilling: 4 rounds (full). Chosen approach: `warmSymbols` as `map[string]time.Time` stamped by `markWarm`/`markWarmIfServable` from one clock; `pruneAndSnapshotWarm(now)` called by the warm poller, bar ingester and classification universe; `stream.warm_ttl_ms` seeded by migration 064 (86400000, bounds [0, 604800000]); a newly inserted symbol is read as cold by the quote paths (path (a)). Rejected: R-1 to R-12 (prune ticker, poller-only prune, held-symbol exemption, parallel map, hand-edited promoted suites, tolerance via stale quotes).
+- Constitution rules touched: C-01, C-05, C-08, C-11, C-15, C-16, C-18, P-03, P-06, F-01, F-06, F-07, PLAT-N1. Floor breaches: none.
+- OPERATOR DECISIONS (explicit, given by the user at the design gate, 2026-12-01):
+  - (A) C-16 sign-off: CHANGE to platform `@AC-17` (282/352): a held symbol stays warm only while a read re-marks it within `stream.warm_ttl_ms`. Signed off.
+  - (B) C-16 sign-off: CHANGE to marketdata `@AC-6` (291); the 291 file text stays unmodified, the amendment lives in 383's acceptance.feature and is promoted by scenario-promoter. Signed off.
+  - (C) Staleness path (a): `markWarm`/`markWarmIfServable` return whether they inserted a new entry and `GetLatestQuote`/`GetLatestQuotes` treat a newly inserted symbol as cold via the existing cold-fetch plus singleflight path. Path (b) rejected.
+  - (D) TTL default 86400000 (24h); bounds [0, 604800000]; `<= 0` turns pruning off. Seed, code const and CLAUDE.md row all use 86400000; 93600000 declined.
+  - AC-10 (`# Amends 291 @AC-6`) and AC-11 (`# Amends 282 @AC-17`, Then limited to marketdata-observable assertions) added to acceptance.feature.
+- Status: spec-ready → design-approved.
+
+### Open Threads
+
+- Test migration breadth: `warmSetAt` helper across four test files with a grep exit check; zero-time guard test; presence-before-prune assertions (target: /sdd-spec test steps).
+- Migration 064 and config-wiring baseline unverified until the final gate step (`check-config-wiring.mjs --final --json` on branch vs merge-base, `git ls-tree` recheck of 064, dry-reviewer).
+- O-16: confirm scenario-promoter routes cross-service AC-11 to platform.feature; else an explicit integration step, never a hand-edit (target: /sdd-spec integration step).
+- O-17: name the single clock source for the two writers, `pruneAndSnapshotWarm(now)` and `warmSetAt` (target: /sdd-spec state-change step).
+- Path (a) adds one cold vendor fetch per re-warm and changes two writer signatures; needs a cold-path-on-reinsert test (target: /sdd-spec read-path step).
+- 24h TTL on the once-daily-refresh boundary: accepted by the operator.
+- Nothing prunes if poller, bar ingester and classification refresh are all paused (harmless); document in the marketdata CLAUDE.md row.
+- Follow-up outside this diff: fold the three off-when-non-positive resolvers onto one helper.
