@@ -511,3 +511,10 @@ Feature: fix-marketdata-doc-drift (bug fix)
 ### Coverage check
 - Source scenarios: 3. Planned: 3 (NEW 3). Nothing skipped.
 ```
+
+## Session 2026-12-01 (CI: feature status automation)
+
+- Promotion PR #1674 merged to main
+- Feature promoted and committed: 095a942406b4f1011fb4f490b34be692cb669c7b
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-01
