@@ -294,8 +294,8 @@ describe('signal_decay_half_life_hours write-time scalar bounds', () => {
     assert.ok(insertQuery());
   });
 
-  // features 227/229/231/282/291/293: read-path timeout, quote-window/retention, mark, asset-refresh, servability,
-  // symbols-per-list, bar-ingest back-off and live-loop keys must be bounded on the relative key (G8).
+  // features 227/229/231/282/291/293/383: read-path timeout, quote-window/retention, mark, asset-refresh, servability,
+  // symbols-per-list, bar-ingest back-off, warm-set TTL and live-loop keys must be bounded on the relative key (G8).
   const TIMEOUT_KEY_FORMS: { ns: string; key: string; field: 'intVal' | 'floatVal'; min: number; max: number }[] = [
     { ns: 'analysis', key: 'opportunity.read_db_budget_ms', field: 'intVal', min: 1000, max: 20000 },
     { ns: 'analysis', key: 'opportunity.live_enrich_timeout_ms', field: 'intVal', min: 500, max: 4000 },
@@ -311,6 +311,7 @@ describe('signal_decay_half_life_hours write-time scalar bounds', () => {
     { ns: 'marketdata', key: 'quotes.mark_timeout_ms', field: 'intVal', min: 100, max: 2500 },
     { ns: 'marketdata', key: 'quotes.mark_close_max_age_hours', field: 'intVal', min: 120, max: 720 },
     { ns: 'marketdata', key: 'stream.bar_ingest_backoff_ms', field: 'intVal', min: 0, max: 86400000 },
+    { ns: 'marketdata', key: 'stream.warm_ttl_ms', field: 'intVal', min: 0, max: 604800000 },
     { ns: 'marketdata', key: 'bars.miss_backoff_ms', field: 'intVal', min: 0, max: 21600000 },
     { ns: 'portfolio', key: 'marketdata.last_close_lookback_days', field: 'intVal', min: 5, max: 60 },
     { ns: 'portfolio', key: 'watchlist.signal_prune_interval_seconds', field: 'intVal', min: 60, max: 86400 },
@@ -345,6 +346,12 @@ describe('signal_decay_half_life_hours write-time scalar bounds', () => {
       }
     });
   }
+
+  it('accepts a warm TTL shorter than the poll interval (1000 ms)', async () => {
+    queries = [];
+    assert.equal((await setConfig({ intVal: 1000 }, 'stream.warm_ttl_ms', 'marketdata')).err, null);
+    assert.ok(insertQuery(), 'a 1000 ms warm TTL must reach the INSERT');
+  });
 
   it('refuses every former prefixed form of a bounded key before the bounds lookup (feature 296)', async () => {
     for (const { ns, key, field, min } of TIMEOUT_KEY_FORMS) {

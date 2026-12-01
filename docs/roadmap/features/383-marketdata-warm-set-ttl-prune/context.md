@@ -589,3 +589,9 @@
 - TDD (P-06/C-08, with Step 7): RED on the unbounded registry — `rejects marketdata/stream.warm_ttl_ms just outside [0, 604800000] and writes nothing` failed (1 of 92 in `setConfigScalarBounds.test.ts`; log `/tmp/red383c.log`); GREEN after: `pnpm run test:coverage` 486/486 pass, coverage 94.38% lines (gate 40).
 - Files modified: `services/xstockstrat-config/src/grpc/configServiceImpl.ts`
 - Deviations: none
+
+### Step 7 — test: bounds row, AC-9 short-TTL write, and seed-migration test [done]
+- Bounds row + feature-number comment added to `setConfigScalarBounds.test.ts` (the loop gives AC-8: accept at 0/604800000, reject -1/604800001, plus the prefixed-form refusal); new `accepts a warm TTL shorter than the poll interval (1000 ms)` (AC-9). New `warmTtlSeedMigration.test.ts` (5 tests, modelled on the bars-miss seed test, `SEEDED = 86400000`) is green on its own against Step 1's migration.
+- Note: the AC-9 write and the at-bounds accepts pass with or without Step 6 (an unbounded key accepts them), so only the reject cases carry the RED; AC-9 is a guard.
+- Files modified: `services/xstockstrat-config/src/__tests__/setConfigScalarBounds.test.ts`, `services/xstockstrat-config/src/__tests__/warmTtlSeedMigration.test.ts`
+- Deviations: none

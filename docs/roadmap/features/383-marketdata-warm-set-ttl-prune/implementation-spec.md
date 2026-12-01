@@ -290,7 +290,7 @@ grep -n "marketdata.stream.warm_ttl_ms" services/xstockstrat-config/src/grpc/con
 
 ### Step 7 — test: bounds row, AC-9 short-TTL write, and seed-migration test
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/src/__tests__/setConfigScalarBounds.test.ts` — modify
