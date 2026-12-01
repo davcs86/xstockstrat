@@ -2,7 +2,7 @@
 
 **State**: in-debate
 **Mode**: full
-**Rounds run**: 3 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
+**Rounds run**: 4 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
 
 ## Rounds
 
@@ -11,6 +11,7 @@
 | 1 | 2026-12-01 | /sdd-batch | 5 | 5 | 0 | 6 | 0 | yes |
 | 2 | 2026-12-01 | /sdd-batch | 5 | 3 | 9 | 5 | 0 | yes |
 | 3 | 2026-12-01 | /sdd-batch | 0 | 2 | 0 | 1 | 1 | yes |
+| 4 | 2026-12-01 | /sdd-batch | 0 | 2 | 1 | 5 | 0 | yes |
 
 ## Settled Decisions
 
@@ -43,6 +44,8 @@
 | R-8 | 2 | Fold all three resolvers onto one helper in this diff | Out of scope for this task (behaviour 3) and no gate requires it; logged as a follow-up. | locked |
 | R-9 | 3 | Close O-2/O-3 as EXTEND with a non-gating courtesy operator acknowledgement, or let the orchestrator rule the label alone | Feature 352 recorded the same kind of edit to 282 @AC-17 as a signed C-16 CHANGE (352 context.md:28,:77; platform.feature:2715); C-16 sign-off is a recorded gate that no agent can make non-gating. | locked |
 | R-10 | 3 | Have the asset-set refresh re-stamp held or valued symbols to keep 282 @AC-17 literally true | It is the held-symbol exemption under another name (R-3 locked), needs portfolio holdings knowledge in marketdata, and defeats the feature-325 O-5 bound. | locked |
+| R-11 | 4 | Tighten `since` for re-warmed symbols (per-symbol lookback) instead of the cold-on-reinsert path | GetLatestQuotesBatch has no per-symbol since, so the change is larger than path (a) for the same effect. | locked |
+| R-12 | 4 | Treat FR-3 'no error' or AC-3 'carries a quote' as covering quote staleness after a prune | Both assert presence only, not age; the staleness needs an explicit path (a) or an operator-signed path (b). | locked |
 
 ## Objections
 
@@ -60,7 +63,12 @@
 | O-9 | 2 | O-9 (C-15, non-blocking): AC-10 holds only when stream.bar_ingest_backoff_ms > 0, so its Given must state the backoff. | no | closed @ round 2 (AC-10's Given states stream.bar_ingest_backoff_ms=3600000.) |
 | O-10 | 2 | O-10 (observability, non-blocking): the unconditional prune INFO log is about 2,880 mostly pruned=0 lines a day per instance. | no | closed @ round 2 (Callers log only when pruned > 0 (D-7 refinement of D-5).) |
 | O-11 | 2 | O-11 (C-16 hygiene, non-blocking): 291 @AC-12 says the warm set is add-only today; the promoted 383 block must note that it is the prune AC-12 anticipates. | no | closed @ round 2 (Promoted 383 block carries the AC-12 note; AC-12 recorded as PRESERVE-with-composition with a pinning test.) |
-| O-12 | 3 | O-12 (C-11 assumption accuracy, non-blocking): GetLatestQuotes re-marks via ungated markWarm (marketdata_service.go:684-686), not markWarmIfServable; correct the design.md citation and anchor the 383 cross-service scenario on markWarm. | no | open |
+| O-12 | 3 | O-12 (C-11 assumption accuracy, non-blocking): GetLatestQuotes re-marks via ungated markWarm (marketdata_service.go:684-686), not markWarmIfServable; correct the design.md citation and anchor the 383 cross-service scenario on markWarm. | no | closed @ round 4 (Citation corrected: GetLatestQuote :655 and GetLatestQuotes :685 re-mark via ungated markWarm; markWarmIfServable callers are GetBars :304/:859 and BatchGetLatestPrice :976. The cross-service scenario is anchored on markWarm.) |
+| O-13 | 4 | O-13 (C-11/P-03/C-16, blocking): after a prune the first quote read (GetLatestQuote :655-660, GetLatestQuotes :684-697) serves a cached quote as old as the time since the prune (quoteSince :1194-1195, 168h default), contradicting 'users see no change'. Fix by path (a) cold-on-reinsert or path (b) documented staleness with operator sign-off. | yes | open |
+| O-14 | 4 | O-14 (C-15, non-blocking): AC-11 'still valued' is a portfolio outcome and cannot be tested in marketdata; limit its Then to marketdata-observable assertions and name the covering test step. | no | open |
+| O-15 | 4 | O-15 (C-16 process, non-blocking): the TTL default must be a separate operator gate line from the C-16 CHANGE sign-off. | no | open |
+| O-16 | 4 | O-16 (C-11, non-blocking): confirm that scenario-promoter routes a cross-service 383 scenario to platform.feature before the gate; otherwise record an explicit integration step, never a hand-edit. | no | open |
+| O-17 | 4 | O-17 (C-18, non-blocking): name one clock source for markWarm, markWarmIfServable, pruneAndSnapshotWarm(now) and warmSetAt. | no | open |
 
 ## Reopen Petitions
 
