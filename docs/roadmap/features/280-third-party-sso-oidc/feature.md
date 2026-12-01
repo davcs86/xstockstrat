@@ -3,6 +3,7 @@
 **Development Branch**: `feature/third-party-sso-oidc`
 **Created**: 2026-10-30
 **Last Updated**: 2026-11-24
+**Archived**: 2026-12-01
 
 ---
 
@@ -12,12 +13,13 @@
 |---|---|---|---|
 | 2026-10-30 | `idea` → `draft` | /sdd-story | Product spec generated |
 | 2026-11-24 | `draft` → `demoted/canceled` | owner | Superseded by `345-authelia-sso` (owner decision 2026-11-24); see context.md |
+| 2026-12-01 | `demoted/canceled` | /sdd-archiver | Archived: synthesis → context.md + Ledger insights(0)/fails(1); pruned 1 spec(s) |
 
 ---
 
 ## Artifacts
 
-- [Product Spec](product-spec.md) — requirements and governance
+- Product Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Acceptance Scenarios](acceptance.feature) — Gherkin `@AC-*` scenarios (single source of acceptance truth, C-15)
 - [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec third-party-sso-oidc`_
 - [Context Log](context.md) — session history, decisions, deviations

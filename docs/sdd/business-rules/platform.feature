@@ -2841,7 +2841,7 @@ Feature: Platform-wide guarantees
 
   # Promoted from feature 311 (fix-position-fold-correctness). Cross-service: trading emits the bracket-leg fill
   # to the ledger and portfolio folds it into positions and GetPnL realized.
-  # guards: docs/reports/2026-10-21-trading-bracket-leg-fills-missing-from-realized-pnl-defect.md
+  # guards: docs/reports/2026-10-21-trading-bracket-leg-fills-missing-from-realized-pnl-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-21-trading-bracket-leg-fills-missing-from-realized-pnl-defect.md`)
   @AC-4 @regression @feature-311
   Scenario: A bracket take-profit leg fill reaches the ledger and realized P&L
     Given trading.risk.bracket_orders_enabled is true
@@ -2850,7 +2850,7 @@ Feature: Platform-wide guarantees
     Then the ledger holds a fill event for that leg with symbol "AAPL", side sell, qty 10, price 110, and the order's account, trading mode and user
     And GetPnL realized for the round trip is 100
 
-  # guards: docs/reports/2026-10-21-trading-bracket-leg-fills-missing-from-realized-pnl-defect.md
+  # guards: docs/reports/2026-10-21-trading-bracket-leg-fills-missing-from-realized-pnl-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-21-trading-bracket-leg-fills-missing-from-realized-pnl-defect.md`)
   # amended 2026-11-20 (C-15, ID kept; C-16 CHANGE signed off by the operator, design.md D-38): the full-fill
   # event carries the leg total (qty 10) at the cumulative average price, not the remaining 6, so it agrees
   # with feature 251 @AC-17 (an order.filled qty is the order total). "qty 4" is the partial's cumulative filled_qty.

@@ -2,7 +2,7 @@ Feature: fix-analysis-per-symbol-isolation (bug fix)
   Regression guard for clustered defect reports: one failing symbol or candidate must degrade only
   itself in xstockstrat-analysis per-symbol fan-outs.
 
-  # guards: docs/reports/2026-10-21-analysis-opportunities-row-gather-no-per-symbol-isolation-defect.md
+  # guards: docs/reports/2026-10-21-analysis-opportunities-row-gather-no-per-symbol-isolation-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-21-analysis-opportunities-row-gather-no-per-symbol-isolation-defect.md`)
   @AC-1 @regression
   Scenario: A candidate whose evaluation raises degrades to its own row and healthy candidates are materialized
     Given a user whose opportunity candidates are "AAPL", "MSFT" and "NVDA"
@@ -12,7 +12,7 @@ Feature: fix-analysis-per-symbol-isolation (bug fix)
     And opportunity rows are written for "AAPL" and "MSFT"
     And the "NVDA" row is degraded with a fault marker instead of aborting the compute
 
-  # guards: docs/reports/2026-10-21-analysis-readiness-gather-no-per-symbol-isolation-defect.md
+  # guards: docs/reports/2026-10-21-analysis-readiness-gather-no-per-symbol-isolation-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-21-analysis-readiness-gather-no-per-symbol-isolation-defect.md`)
   # wording amended 2026-11-20 (C-16 operator sign-off, design gate option A; design.md § 2)
   @AC-2 @regression
   Scenario: EvaluateReadiness returns and caches healthy symbols when one symbol's compute raises
@@ -24,7 +24,7 @@ Feature: fix-analysis-per-symbol-isolation (bug fix)
     And the "AAPL" and "MSFT" SLOW rows are persisted to readiness_cache
     And no readiness_cache row is staged for "NVDA"
 
-  # guards: docs/reports/2026-11-05-analysis-readiness-batch-loss-on-indicator-outage-defect.md
+  # guards: docs/reports/2026-11-05-analysis-readiness-batch-loss-on-indicator-outage-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-11-05-analysis-readiness-batch-loss-on-indicator-outage-defect.md`)
   # outcome split by site, amended 2026-11-20 (C-16 operator sign-off, design gate option A; design.md § 2)
   @AC-3 @regression
   Scenario: An indicators outage on one strategy component does not discard the user's readiness batch

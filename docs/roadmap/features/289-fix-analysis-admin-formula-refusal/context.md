@@ -92,7 +92,7 @@ Launched 2026-11-07 via PR #1472.
   - gate-ON FR-5 for backtest/ScoreStrategy.
 
 **Deferred follow-ons**:
-- `docs/reports/2026-11-05-analysis-readiness-batch-loss-on-indicator-outage-defect.md` (open): genuine-outage batch loss in the kick, materializer and heal, plus the `fetch_failed` symbol-wide bleed for the other markers.
+- `docs/reports/2026-11-05-analysis-readiness-batch-loss-on-indicator-outage-defect.md` (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-11-05-analysis-readiness-batch-loss-on-indicator-outage-defect.md`) (open): genuine-outage batch loss in the kick, materializer and heal, plus the `fetch_failed` symbol-wide bleed for the other markers.
 - **Pre-rollout blast-radius measurement.** It measures how many existing quiet partial rows will flip to the marker at rollout: every owner of a deleted, legacy-author or hidden formula. It was owed in the integration PR body, and nothing records that it ran. Logs cannot size it, because the refusal line carries no user id and is deduped per evaluator. The SQL is preserved here:
   `SELECT s.user_id, s.strategy_id, c->>'formula_id', f.author FROM analysis.strategies s CROSS JOIN LATERAL jsonb_array_elements(s.definition_json::jsonb->'components') c LEFT JOIN indicators.formulas f ON f.formula_id::text = c->>'formula_id' WHERE coalesce(c->>'formula_id','') <> '' AND (f.formula_id IS NULL OR f.pending_intent_id IS NOT NULL OR (f.author <> s.user_id AND f.author <> 'system'));`
   - Do not add a `deleted_at` filter: soft-deleted formulas still execute.

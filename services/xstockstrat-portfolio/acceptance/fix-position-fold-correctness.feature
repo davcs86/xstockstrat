@@ -8,7 +8,7 @@ Feature: xstockstrat-portfolio — the live position fold applies each fill exac
   Regression guard for clustered defect reports: the portfolio live position fold applies each fill
   exactly once, with the correct sign, including bracket-leg exits.
 
-  # guards: docs/reports/2026-10-06-portfolio-fill-fold-not-exactly-once-defect.md
+  # guards: docs/reports/2026-10-06-portfolio-fill-fold-not-exactly-once-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-06-portfolio-fill-fold-not-exactly-once-defect.md`)
   @AC-1 @regression @feature-311
   Scenario: A portfolio restart does not re-apply already-folded fills
     Given a broker-account position for "AAPL" with qty 10, cost_basis 1000 and realized_accum 250
@@ -16,7 +16,7 @@ Feature: xstockstrat-portfolio — the live position fold applies each fill exac
     When xstockstrat-portfolio restarts and its order.filled consumer resumes
     Then the "AAPL" row still has qty 10, cost_basis 1000 and realized_accum 250
 
-  # guards: docs/reports/2026-10-06-portfolio-fill-fold-not-exactly-once-defect.md
+  # guards: docs/reports/2026-10-06-portfolio-fill-fold-not-exactly-once-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-06-portfolio-fill-fold-not-exactly-once-defect.md`)
   @AC-2 @regression @feature-311
   Scenario: Two concurrently running portfolio processes apply one fill once
     Given two xstockstrat-portfolio processes consume the same ledger against the same database
@@ -24,7 +24,7 @@ Feature: xstockstrat-portfolio — the live position fold applies each fill exac
     When one order.filled event for a buy of 5 "AAPL" is appended
     Then the "AAPL" row has qty 15
 
-  # guards: docs/reports/2026-10-21-portfolio-live-fold-sell-sign-loss-defect.md
+  # guards: docs/reports/2026-10-21-portfolio-live-fold-sell-sign-loss-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-21-portfolio-live-fold-sell-sign-loss-defect.md`)
   @AC-3 @regression @feature-311
   Scenario: A sell fill closes the position and seals realized P&L
     Given a broker account that bought 10 "AAPL" at 100 via order.filled

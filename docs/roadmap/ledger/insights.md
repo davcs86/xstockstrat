@@ -4908,3 +4908,68 @@ reusing.
 - **Pattern**: A psycopg real-PG test on the shared `local_pg` cluster needs its own `CREATE DATABASE … TEMPLATE template0 ENCODING 'UTF8'`: the cluster's initdb runs under the C locale, so it is `SQL_ASCII` and psycopg returns text columns as `bytes` (asyncpg negotiates UTF-8, which is why the analysis suite never saw it). A sentinel `NOTIFY` committed after the statement bounds a listener drain to "exactly N notifications" with no timeout wait, and a fixture `pytest.skip` under `xfail(strict=True, raises=…)` still reports SKIPPED in pytest 9.2 (a fixture `pytest.fail` stays ERROR), so a strict-xfail RED step is safe on hosts without Postgres.
 - **Evidence**: `docs/roadmap/features/372-fix-set-auth-mode-untyped-param/design.md` § Chosen Approach; `debate.md` D-4, D-11, D-7 (orchestrator measurements recorded in `context.md` 2026-11-29).
 - **Rule it implies**: Give every psycopg real-PG test database an explicit UTF8 encoding instead of changing the shared cluster, prove notification counts with a sentinel, and land RED as strict xfail on the exact driver exception.
+
+### 2026-12-01 — fix-analysis-per-symbol-isolation — design
+- **Pattern**: When a fix turns a hard failure into a degraded response, check what every downstream surface used to show for the old error path. 308 made `EvaluateReadiness` return an empty 0-of-0 row for a failing symbol. The Signal-detail card had said "Failed to evaluate readiness" and would now have said "no entry conditions to evaluate". The fix keys the UI arm on the fault marker AND an empty payload (`evalFailed && noConditions`), so a stale marker cannot hide real conditions.
+- **Evidence**: `services/xstockstrat-ui/src/components/insights/SignalReadiness.tsx` (the `readiness-evaluation-failed` arm); `docs/roadmap/features/308-fix-analysis-per-symbol-isolation/context.md` Archive Synthesis (operator rulings of 2026-11-26 and 2026-11-27).
+- **Rule it implies**: A degrade-instead-of-raise design lists every consumer of the old error path and states what each one shows for the new degraded payload. Do this at design time, not after execute.
+
+### 2026-12-01 — fix-analysis-per-symbol-isolation — design
+- **Pattern**: Classify faults as transient or terminal on a typed proto enum carried on the exception (`FormulaExecutionError.exit_reason`), and tag every load-driven producer at its source (the indicators deadline refusal sets `TIMEOUT`). Do not infer from error text or from an UNSPECIFIED value. Text never matched in production (`str(e)` is prefixed). It missed the second producer, and analysis CI cannot catch an indicators reword. UNSPECIFIED also covers the sandbox `other` arm, so treating it as transient over-heals.
+- **Evidence**: `services/xstockstrat-analysis/app/services/evaluator.py` (`_is_transient_formula_error`); `services/xstockstrat-indicators/app/handlers/servicer.py:354` (refusal `exit_reason=SANDBOX_EXIT_REASON_TIMEOUT`); `docs/roadmap/features/308-fix-analysis-per-symbol-isolation/debate.md@a47de0e9` R-6, R-7.
+- **Rule it implies**: A cross-service fault classifier keys only on enum values, and every producer of the transient class must set that enum. This reinforces C-04; no new ID.
+
+### 2026-12-01 — fix-fundsignal-scoring-correctness — ordering
+- **Pattern**: Before debating a data-remediation or cutover mechanism, run the read-only candidate query in every in-scope environment and check the environment list against what is actually live. 309 spent three debate rounds, three spec steps, a cross-schema exception, a guard fixture and post-deploy checks on a retraction whose candidate set was empty everywhere. The report's "dev and production" premise was also false. 311 spent design rounds 6-7 on a trigger/`application_name` write fence that collapsed to a one-time stop-then-start once "production never launched" surfaced.
+- **Evidence**: `docs/roadmap/features/309-fix-fundsignal-scoring-correctness/context.md` Archive Synthesis (operator Gate 1, "Drop 16-18"); `309-…/implementation-spec.md@a47de0e9:671-692`; `docs/roadmap/features/311-fix-position-fold-correctness/context.md@a47de0e9:1535-1541,2136-2143`; `311-…/debate.md@a47de0e9` R-23, R-24.
+- **Rule it implies**: The triage/recon of any data-remediation or cutover feature records a deployed-environment census (which environments are live, plus the candidate-row count per environment) before `/sdd-design` debates mechanisms. This is a candidate Constitution rule, adjacent to C-01.
+
+### 2026-12-01 — fix-fundsignal-scoring-correctness — design
+- **Pattern**: Calibrate a minimum-sample constant with a property test over a range: for every n in 5..50 the labels have a hold band and ≤40% buy, and n−1 violates it. Do not use a test that the constant is "distinct" at n. Nearest-rank quantile properties are non-monotone at small n (n=3 has a hold band, n=4 does not), so a distinct-cut-ranks test cannot tell 5 from 4.
+- **Evidence**: `services/xstockstrat-analysis/docs/fundsignal.md` (`_MIN_CROSS_SECTION`); `docs/roadmap/features/309-fix-fundsignal-scoring-correctness/design.md@a47de0e9:55-61`; `debate.md@a47de0e9:46` (R-7).
+- **Rule it implies**: A test that justifies a threshold constant must fail at threshold − 1.
+
+### 2026-12-01 — fix-fundsignal-scoring-correctness — design
+- **Pattern** (unproven: designed, then dropped before build because the candidate set was empty): a one-off cross-schema remediation migration needs three things.
+  - A `to_regclass` guard can no-op silently while golang-migrate still records the version as applied. Pair it with a per-environment post-deploy check that compares the RAISE NOTICE count to the scoping SELECT.
+  - The migration-assertions fixture must INSERT into the other schema's table, not CREATE it, because the harness migrates marketdata before ingest. A RENAME-then-apply scenario proves the guard branch is not vacuous.
+  - Match retracted rows on business identity (`user_id, source, symbol, valid_from::date`), not `signal_id`, because a force rerun leaves orphans with new ids.
+- **Evidence**: `docs/roadmap/features/309-fix-fundsignal-scoring-correctness/design.md@a47de0e9:104-131,194-195`; `debate.md@a47de0e9:32,71` (D-13, O-18).
+- **Rule it implies**: Any guarded cross-schema data migration ships with a post-deploy count check and a non-vacuity fixture scenario, and keys on business identity.
+
+### 2026-12-01 — fix-sandbox-result-contract — design
+- **Pattern**: To have an untrusted child report its outcome, print one status line on stdout tagged with a per-run `secrets.token_hex(16)` nonce.
+  - Emit it from a handler chain around exec and serialization ordered by exception type (`_ImportBlocked` → `MemoryError` → `BaseException`), each handler ending in a bare re-raise.
+  - The emitter is total (`try/except BaseException: pass`).
+  - The parent strips the line and the one injected newline.
+  - Kernel evidence (`-SIGKILL` plus a rise in the oom counter) ranks above any non-specific child status. Old stderr markers survive only as the no-status fallback.
+  - A second post-exec pipe is no harder to forge, and exit codes collide with `SystemExit`/`os._exit`.
+- **Evidence**: `services/xstockstrat-indicators/app/services/sandbox.py` (`_split_status`); `docs/roadmap/features/310-fix-sandbox-result-contract/design.md@a47de0e9:21-74`; `debate.md@a47de0e9:20-26,42-45`.
+- **Rule it implies**: An untrusted runner classifies outcomes from an unguessable per-run in-band tag plus kernel evidence, never from free-text stderr, and documents the self-forgery residual it accepts.
+
+### 2026-12-01 — fix-sandbox-result-contract — design
+- **Pattern**: Measure a sandboxed child's peak memory from the leader's `VmHWM`, read through a `/proc/self/status` fd opened before seccomp loads.
+  - `getrusage(RUSAGE_SELF).ru_maxrss` is wrong after vfork/exec: rusage survives `execve` and folds in the spawner's peak.
+  - Parent `RUSAGE_CHILDREN` is process-wide and races under concurrency.
+  - Test with a two-run comparison against a control (touched `numpy.ones`, the same `allowed_imports` in both runs), not an absolute `> 0`. Calloc'd zero pages are never touched, and the import baseline is about 50 MB.
+- **Evidence**: `docs/roadmap/features/310-fix-sandbox-result-contract/debate.md@a47de0e9:40,44`; `recon.md@a47de0e9:69,126`; `services/xstockstrat-indicators/CLAUDE.md` (memory_used_bytes definition).
+- **Rule it implies**: A per-process memory metric names the inheritance semantics of its source, and its test discriminates against a control run with the same baseline.
+
+### 2026-12-01 — fix-position-fold-correctness — design
+- **Pattern**: Make an event-sourced fold exactly-once with an applied-row table keyed on business identity `(consumer, user, account, order)`. Write it in the same transaction as the fold (INSERT ON CONFLICT, `pg_advisory_xact_lock`, `FOR UPDATE`), and handle history with a floor stamped at boot. Each alternative fails:
+  - A sequence cursor: sequences gap, and late commits fall below it.
+  - An `event_id` key: producer duplicates get fresh uuids.
+  - A migration-stamped floor: the old binary is still folding.
+  - Seeded historical applied rows: needs a completion marker.
+- **Evidence**: `services/xstockstrat-portfolio/internal/repository/fill_apply_repo.go`; `docs/roadmap/features/311-fix-position-fold-correctness/debate.md@a47de0e9:28,84,85,91,111`.
+- **Rule it implies**: An idempotent consumer dedups on a stable business key inside the fold's own transaction, and its cutover floor is stamped by the new binary at boot, never by the migration.
+
+### 2026-12-01 — fix-position-fold-correctness — design
+- **Pattern**: A broker list cannot prove an order is absent. Retire or tombstone only on a definitive single-order not-found sentinel (Alpaca 404 → `ErrOrderNotFound`, for 3 consecutive ticks) or on absence from a list that is provably complete (non-empty, and below the page limit for Alpaca). An IBKR `GetOrder` must match the requested id rather than return `Orders[0]`.
+- **Evidence**: `services/xstockstrat-trading/internal/broker/{broker,alpaca,ibkr}.go`; `docs/roadmap/features/311-fix-position-fold-correctness/debate.md@a47de0e9:93-94,120` (R-10, R-11, R-37).
+- **Rule it implies**: An absence-driven state transition needs a definitive not-found signal or a completeness proof. An empty, truncated or erroring response proves nothing.
+
+### 2026-12-01 — fix-position-fold-correctness — design
+- **Pattern**: Keep the emit cursor (`filled_qty`, advanced only after a nil keyed ledger append) separate from the observed quantity (`observed_filled_qty`, written on every sighting), and have reconciliation read the observed quantity. A ledger outage then delays events without making reconciliation diverge from broker truth and halting the account. The same clear-only-on-nil-emit outbox (`pending_closed`) protects `position.closed`.
+- **Evidence**: `services/xstockstrat-trading/migrations/012_bracket_legs.up.sql`; `docs/roadmap/features/311-fix-position-fold-correctness/debate.md@a47de0e9:110` (R-27); `design.md@a47de0e9:27` (D-21).
+- **Rule it implies**: When one quantity both drives event emission and feeds a safety check, store the emission cursor and the observed value separately.
