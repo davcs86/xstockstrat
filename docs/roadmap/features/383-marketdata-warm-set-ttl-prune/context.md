@@ -600,3 +600,9 @@
 - Appended the `marketdata.stream.warm_ttl_ms` row after `warm_interval_ms` in `scripts/config-heal/catalog.tsv` (10 tab fields, default 86400000, reader `warm_ttl.go:resolveWarmTTL`). `--final --json` result lines are identical with and without the row: the row adds no finding.
 - Files modified: `scripts/config-heal/catalog.tsv`
 - Deviations: Verification line 3 cannot pass until the stored baseline is regenerated (needs a DB) — see Deviation Log, operator-approved follow-up. **Open thread:** operator regenerates `scripts/config-wiring-stored.json` before merge (target: pre-merge, owner: operator).
+
+### Step 9 — docs: marketdata CLAUDE.md row, config-governance log, findings row [done]
+- Added the `stream.warm_ttl_ms` row (after `stream.bar_ingest_backoff_ms`) to `services/xstockstrat-marketdata/CLAUDE.md` including the path (a) cold-read cost and the all-loops-paused note; a `### feature 383` section before feature 293 in `docs/patterns/config-governance.md`; marked the "warm set only grows" findings row resolved by feature 383 (row kept, cost figures kept). The findings row is at line 29, not 30 as the spec cited. `markdownlint-cli2` (CI config) 0 errors on the touched CLAUDE.md.
+- Files modified: `services/xstockstrat-marketdata/CLAUDE.md`, `docs/patterns/config-governance.md`, `services/xstockstrat-marketdata/docs/context-constitution-findings.md`
+- Deviations: none (TDD: N/A)
+- Follow-up recorded (R-8, not this diff): fold `resolveWarmTTL`, `resolveBarIngestBackoff` and `resolveBarsMissBackoff` onto one helper.

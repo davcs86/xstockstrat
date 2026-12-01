@@ -498,6 +498,19 @@ the vendor request except one probe per period). Full-dotted `SCALAR_BOUNDS_REGI
 |---|---|---|---|---|
 | `marketdata.stream.bar_ingest_backoff_ms` | int | `21600000` | `[0,86400000]`; never clamped on read | Read live each ingest cycle. `<= 0` **disables** the hold and clears its state (not "use the default", unlike `resolvePositiveInt` readers). A false-positive hold lags that symbol's stored daily bar by up to this value. |
 
+### feature 383 — marketdata-warm-set-ttl-prune (`xstockstrat-marketdata` / `xstockstrat-config`)
+
+Bounds the warm set's lifetime: a warm symbol no request has marked within `stream.warm_ttl_ms` is pruned by the
+warm poller, the bar ingester and the classification refresh. Full-dotted `SCALAR_BOUNDS_REGISTRY` entry in
+`xstockstrat-config` (`configServiceImpl.ts`). **Seeded** (staging + production, global, stored as `int` `86400000`,
+relative key) by config migration `064_marketdata_warm_ttl`, `ON CONFLICT … DO NOTHING`; its down deletes only the
+seeded row. No `scripts/config-wiring.json` baseline entry; the reader's receiver entry
+(`warm_ttl.go:cfg` → `marketdata`) is the only wiring change, plus a `scripts/config-heal/catalog.tsv` row.
+
+| Key | Type | Default | Bounds | Notes |
+|---|---|---|---|---|
+| `marketdata.stream.warm_ttl_ms` | int | `86400000` | `[0,604800000]`; never clamped on read | Read live on each prune pass. `<= 0` **disables** pruning (not "use the default"). A pruned symbol is re-warmed by its next read at the cost of one cold quote fetch. |
+
 ### feature 293 — fix-analysis-live-loop-budget-seed (`xstockstrat-config` / `xstockstrat-analysis`)
 
 Registers the two live-loop keys the analysis `LiveEvaluationLoop` already read unseeded. Full-dotted

@@ -355,7 +355,7 @@ node scripts/check-config-wiring.mjs --final --json | grep -c "warm_ttl_ms"   # 
 
 ### Step 9 — docs: marketdata CLAUDE.md row, config-governance log, findings row
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/`
 **Files**:
 - `services/xstockstrat-marketdata/CLAUDE.md` — modify (§ Config Keys Consumed row)
