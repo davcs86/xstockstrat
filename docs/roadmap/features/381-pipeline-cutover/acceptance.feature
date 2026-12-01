@@ -273,15 +273,19 @@ Feature: pipeline-cutover
   @AC-34 @FR-7
   Scenario: A pair unevaluated in the read session is filled from its newest done row
     Given session 2026-12-16 is done and snapshotted for the user
-    And "sma-cross" on "AAPL" has a row for 2026-12-16 and "sma-cross" on "MSFT" was deferred in 2026-12-16 with a done row for 2026-12-15
+    And active strategy "sma-cross" on "AAPL" has a 2026-12-16 row with no failure
+    And "sma-cross" on "MSFT" has a 2026-12-16 row with failure "deferred" and a 2026-12-15 row with no failure
+    And "sma-cross" on "TSLA" has a 2026-12-16 row with failure "evaluation_failed" and a 2026-12-15 row with no failure
     When ListOpportunities is called
     Then the "AAPL" row has session_date 2026-12-16 and the "MSFT" row has session_date 2026-12-15
+    And the "TSLA" row has session_date 2026-12-16 and failure "evaluation_failed"
     And there is exactly one row per strategy and symbol
 
   @AC-35 @FR-5
   Scenario: A transition missed while the user was not evaluated is alerted once as caught up
     Given "analysis.pipeline.alert_delivery_enabled" is true and "sma-cross" is live-enabled and covers "AAPL"
     And the user was left out of the snapshot for 2026-12-15, when "sma-cross" would have entered "AAPL"
+    And the prior row for "sma-cross" on "AAPL" is 2026-12-14 with in_position false, and 2026-12-16 does not deny entry
     When session 2026-12-16 is evaluated for the user with fold state_source "caught_up" and the dispatcher runs twice
     Then notify receives exactly 1 alert titled "Caught up:" for "sma-cross" entering "AAPL" on 2026-12-15
     And its idempotency_key is "<user>|sma-cross|AAPL|2026-12-15|entry"
@@ -297,3 +301,25 @@ Feature: pipeline-cutover
     Given the data stage leaves one user out of the snapshot for session 2026-12-16
     When analysis.data_stage.snapshot_users counts outcome "failed"
     Then the data-stage snapshot alert fires
+
+  @AC-38 @FR-7
+  Scenario: Readiness serves a deferred pair's newest good row, as Decide does
+    Given "sma-cross" on "MSFT" has a 2026-12-16 row with failure "deferred" and a 2026-12-15 row with 2 of 3 conditions passing
+    When EvaluateReadiness is called for "sma-cross" on "MSFT"
+    Then it reports 2 of 3 conditions passing as of 2026-12-15
+    And GetWatchlistReadiness reports the same row
+
+  @AC-39 @FR-5
+  Scenario: No caught-up alert without a net change, an evaluation gap, or an allowed entry
+    Given "analysis.pipeline.alert_delivery_enabled" is true
+    And "sma-cross" on "AAPL" entered and exited inside a gap left by failed snapshots
+    And "sma-cross" on "MSFT" would have entered while "MSFT" was outside the user's universe
+    And "sma-cross" on "XOM" would have entered inside an evaluation gap but 2026-12-16 denies entry for "XOM"
+    When session 2026-12-16 is evaluated and the dispatcher runs
+    Then no caught-up outbox row is written for "AAPL", "MSFT" or "XOM"
+
+  @AC-40 @FR-5
+  Scenario: The previous session's abandonment sweep keeps a fresh caught-up row
+    Given session 2026-12-16's evaluation wrote a caught-up row for bar 2026-12-15 with eval_session 2026-12-16
+    When the abandonment sweep for session 2026-12-15 runs
+    Then the caught-up row is still pending

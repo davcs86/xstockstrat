@@ -63,6 +63,10 @@ P2 = P1 + D-2…D-11 below, with D-5, D-6, D-7, D-8 and D-10 left as operator de
 - **R-2** Process-local "delivery enabled at" timestamp. Wrong across restarts and instances (O-3).
 - **R-3** Keep legacy compute-on-read for `EvaluateReadiness` only. Re-introduces program root cause 5
   (read paths trigger compute) and keeps the retired cache's keys alive.
+- **R-5** One session per Decide page, with D-30's per-user fallback only (the ninth reviewer's
+  recommendation). Rejected by the operator (D-31): deferred pairs would vanish from Decide.
+- **R-6** Sign R2 (missed transitions are not alerted) as a CHANGE plus a snapshot-failure page only
+  (the ninth reviewer's recommendation). Rejected by the operator (D-32): transitions must not be lost.
 - **R-4** Live-loop transition parity as a sign-off criterion. The live loop is not a valid baseline
   (context.md finding).
 
@@ -352,7 +356,7 @@ source") was proposed PRESERVE by the third pass; under D-20 it is CHANGE (G4b).
 
 Eighth-pass items and D-27…D-30 folded in; D-28/D-29 clean; the budget-timeout decision endorsed.
 
-### Operator decisions recorded (both differ from the reviewer's recommendation)
+### Operator decisions recorded (the operator chose the reviewer's alternative both times)
 
 - **D-31 (READ SESSION = DONE SESSION, WITH PER-PAIR FALLBACK)** — operator, relayed: "Every user reads
   the newest session S whose `evaluation_runs.done_at` is set and where the user's `data_stage_users` row
@@ -362,11 +366,11 @@ Eighth-pass items and D-27…D-30 folded in; D-28/D-29 clean; the budget-timeout
   per-row 'as of' … Use the same rule for queue_share (§4.3) and define the comparator's handling
   (fallback rows are `not_comparable{fallback}` for that session). State the retention bound." →
   § 2.3, § 4.2, § 4.3, § 7, § 8 G4, § 11; AC-32 restated, AC-34.
-  - *Reviewer's alternative* (not quoted in the relay; author's reading of it): serve one
-    session per page — the latest done session, with D-30's per-user fallback only — and show
-    unevaluated pairs as absent/not-evaluated. Trade-off: a single, uniform "as of" and simpler
-    comparator buckets, against pairs disappearing from Decide on any session where they were deferred;
-    the operator chose completeness of the page over a uniform date.
+  - The reviewer **recommended** one session per page with D-30's per-user fallback only. The operator
+    chose the reviewer's **alternative**, which the reviewer recommended against, quoted: "Per-pair
+    fallback for Decide (show each pair's newest done row, as readiness does). Trade-off: it keeps
+    Decide populated through deferrals, but mixes sessions on one page and breaks the single 'as of'
+    date. I recommend against it."
 - **D-32 (RE-ALERT CAUGHT-UP TRANSITIONS)** — operator, relayed: "When 369 folds missed bars as
   `caught_up` … the transition that happened on the missed session is NOT silently lost: on the next
   evaluated session it is emitted as an outbox row of kind entry/exit marked `caught_up` with its
@@ -375,10 +379,10 @@ Eighth-pass items and D-27…D-30 folded in; D-28/D-29 clean; the budget-timeout
   D's own transition' insert rule (369 design.md:315) and adjusts FR-5's older-bar suppression … Also add
   a page when `analysis.data_stage.snapshot_users{outcome=failed}` > 0." → § 3, § 7, § 8, § 11; FR-5;
   AC-35…AC-37. Scope decided: 381 (no consumer before the dispatcher; keeps the precursor's hold short).
-  - *Reviewer's alternative* (not quoted in the relay; author's reading of it): keep 369's
-    "only D's own transition" rule and sign a CHANGE that a transition missed during a skipped
-    evaluation is not alerted, mitigated by the snapshot-failure page. Trade-off: no reopening of 369 and
-    no late alerts, against silently lost entry/exit alerts; the operator chose not to lose transitions.
+  - The reviewer **recommended** signing R2 as a CHANGE plus a page. The operator chose the reviewer's
+    **alternative**, which the reviewer recommended against, quoted: "Re-alert caught-up transitions at
+    S+1 instead of signing R2. Trade-off: it recovers lost alerts, but reopens 369's settled insert rule
+    and FR-5's older-bar suppression. Signing the CHANGE and adding a page is cheaper."
 
 ### Text fixes (rev 10)
 
@@ -391,6 +395,31 @@ Eighth-pass items and D-27…D-30 folded in; D-28/D-29 clean; the budget-timeout
 | 5 | budget flag | explicit completion flag; `:439` EXTEND + "kept system set" scenario |
 | 6 | merge-order.md:27 | points at § 5 |
 | 7 | D-31 retention | stated (§ 4.2) |
+
+## Gate round 10 — tenth independent design-adversary (2026-12-01): NEEDS WORK (narrow), no Floor breach
+
+### Operator decisions recorded
+
+- **D-33 (SAME FALLBACK FOR READINESS)** — operator, relayed: "EvaluateReadiness / GetWatchlistReadiness
+  also serve a deferred pair's newest good row with its own as-of date (same predicate as Decide), so
+  Decide and Watchlist agree. 369 @AC-54 (A/strategy-eval-projection.feature:406-410, 'deferred row
+  served as UNKNOWN') becomes a signed CHANGE (G3)." → § 4.1, § 8 G3/G4; AC-38.
+- **D-34 (CAUGHT-UP ONLY ON NET STATE CHANGE)** — operator, relayed: "a caught-up alert is written only
+  when the fold's end state ≠ prior.in_position; an entry-then-exit inside a gap sends nothing. No 369
+  fold_state signature change needed (the net change is recoverable from stored state)." → § 3; AC-39.
+
+### Fixes (rev 11)
+
+| # | Item | Resolution |
+|---|---|---|
+| attribution | D-31/D-32 | reviewer's alternatives quoted verbatim; operator chose them against the recommendation; R-5, R-6 locked |
+| 1 | fallback never fires | new predicate: S row absent or `deferred` → newest `failure IS NULL`, `bar_date <= S`, `>= S − max(30, retention_days)`, active strategies only; failures stay failures; readiness too (D-33) |
+| 2 | caught-up scope | only when every skipped session was an evaluation gap; D-34 net change |
+| 3 | deny | no caught-up entry when D has `entry_denied`; exits allowed |
+| 4 | session key | `eval_session NOT NULL` (backfilled); every session-scoped dispatch predicate uses it; D−1 sweep test |
+| 5 | legacy sum | `not_comparable{fallback}` on both sides; stays in the 0.8 denominator |
+| 6 | § 8 | 369 outbox rows 91, 97, 457, 173, 482 PRESERVE; 103 CHANGE; 406 (`@AC-54`) CHANGE |
+| spec | queue_share date, per-row as-of on symbol page/CopilotRail, tags + ledger fields, payload cite, claim order, one transition per bar, merge-order nit | § 9 |
 
 ## Round 4 — rev 3 (inline)
 

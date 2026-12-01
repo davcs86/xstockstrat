@@ -1,10 +1,10 @@
-# Design: pipeline-cutover (381) — DRAFT rev 10, awaiting operator approval
+# Design: pipeline-cutover (381) — DRAFT rev 11, awaiting operator approval
 
-**Status**: draft at the design approval gate (round 10). Revs 1–9 were each reviewed by an independent
-design-adversary (rev 9: needs work, narrow, no Floor breach). Rev 10 applies the ninth pass's text
-fixes and the operator's round-9 rulings D-31 (read session = done session, per-pair fallback) and D-32
-(re-alert caught-up transitions), on top of D-22…D-30 (debate.md). A tenth independent pass precedes
-approval. This
+**Status**: draft at the design approval gate (round 11). Revs 1–10 were each reviewed by an
+independent design-adversary (rev 10: needs work, narrow, no Floor breach). Rev 11 fixes the D-31/D-32
+mechanics and applies the operator's round-10 rulings D-33 (same fallback for readiness) and D-34
+(caught-up only on net state change), on top of D-22…D-32 (debate.md). An eleventh independent pass
+precedes approval. This
 document is self-contained. Paths are under `services/xstockstrat-analysis/` unless stated.
 
 ## 1. Approach and order
@@ -145,11 +145,14 @@ both report tables (`evaluation_parity`, `evaluation_legacy_parity`) are **kept*
 - `not_comparable{window}`: legacy row recomputed by a kick after New York midnight following S.
 - `not_comparable{not_snapshotted}`: legacy rows of a user missing from S's snapshot (not `legacy_only`;
   they do not count against the 0.8 ratio).
-- `not_comparable{fallback}` (D-31): projection rows filled from a session older than S.
+- `not_comparable{fallback}` (D-31): pairs whose projection row is a fallback from a session older
+  than S, on both sides. They **stay in the 0.8 denominator** — a deferred pair is a real coverage gap
+  the user sees as a stale row.
 - `membership`: legacy-only rows count against the ratio; projection-only rows are reported outside
   it, broken down `projection_only{reason = uncapped_live | rotation_not_due | signal_snapshot_diff}`.
 - **Buckets add up**: legacy rows = `unattributed` + markers/sentinels + `compared` +
-  `not_comparable{healed|window|not_snapshotted}` + `changed{binding_not_live}` + `legacy_only{…}`;
+  `not_comparable{healed|window|not_snapshotted|fallback}` + `changed{binding_not_live}` +
+  `legacy_only{…}`;
   projection rows = `compared` + `not_comparable{…}` + `changed{binding_not_live}` +
   `projection_only{…}` (`changed{action}` sits inside `compared`). The report fails (and the session does not count) if either sum is off.
 
@@ -192,19 +195,22 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
   0. *(deleted, D-28)*: no portfolio drain. `in_watchlist` for `live_coverage`
      (`evaluation_parity.py:147-148`) is derived from `data_stage_bindings` for session S (any
      `strategy_id`, including the `""` flat-mirror rows); the drain's retry/abandon failure mode goes;
+  A row's **session** is its `eval_session` in every session-scoped predicate below (steps 1, 2, 3, 6,
+  the continuation query and the abandonment sweep), never its `bar_date`.
   1. reclaim every `sending` row of the session whose `claimed_lease <> job.lease_token`
      (`ClaimedJob.lease_token`, `app/engine/job_graph.py:309`) → `pending`;
-  2. claim up to 50 `pending` rows → `sending`, `claimed_lease = job.lease_token` (short `job.db()`
+  2. claim up to 50 `pending` rows, ordered `bar_date, created_at` (a caught-up entry precedes D's own
+     exit) → `sending`, `claimed_lease = job.lease_token` (short `job.db()`
      transaction);
   3. decide (no transaction): `suppressed` with a reason for switch off, `created_at < enabled_since`,
-     a bar other than the job's own session — **except** a `caught_up` row whose `eval_session` is the
-     job's session (D-32) — the job's session no longer **latest** (defined below),
+     an `eval_session` other than the job's own session (a caught-up row's older `bar_date` is not a
+     reason, D-32), the job's session no longer **latest** (defined below),
      `state_source =
      'replayed'`, not `live_enabled`, `live_coverage(...) != 'covered'` — **unchanged, no signal
      conjunct** (FR-4, D-4 amended): `live_coverage` covers allowlist symbols
      (`evaluation_parity.py:137-139`) and watchlist symbols (`:147-148`) without a signal, as the live
      loop alerted — blend strategy (D-16);
-  4. send via `app/engine/strategy_alerts.py` (payloads of `live_loop.py:839-897`) with
+  4. send via `app/engine/strategy_alerts.py` (payloads of `live_loop.py:1040-1070` after the 382 merge) with
      `EmitAlertRequest.idempotency_key = user|strategy|symbol|bar_date|kind` (D-23); the ledger write
      keeps `"strategy_triggered:" + <same key>`. **Any** error — including one whose outcome is
      unknown — is retried in-attempt with bounded backoff (3 tries: 2 s, 8 s, 30 s) because notify
@@ -255,21 +261,37 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
   across sessions.
 - Latest-session-only holds except for D-32's `caught_up` rows. A flip after a session's dispatch
   delivers nothing for it.
-- **Caught-up transitions (D-32)** — operator-ruled exceptions to 369's "only D's own transition"
-  insert rule (369 `design.md:315`) and to FR-5's older-bar suppression. When 369 folds missed bars as
-  `caught_up` (369 `design.md:303`: a user left out of an earlier snapshot, or a symbol unevaluated in an
-  earlier session) and the fold crosses an entry or exit, the evaluation of the current session D also
-  inserts **one** outbox row for that pair: the **latest** missed transition, kind `entry`/`exit`, its
-  original `bar_date`, `caught_up = true`, `eval_session = D`. Bounds: one per pair per fold; never for
-  a `replayed` fold or a seed bar; never for a `bar_date` older than the outbox retention
-  (`app/jobs/evaluation.py:133-138`). 369's insert `NOT EXISTS` keys on the original `bar_date`, so a
-  row already written for that bar blocks it. The dispatcher judges it by `eval_session` for the latest
+- **Caught-up transitions (D-32, D-34)** — operator-ruled exceptions to 369's "only D's own
+  transition" insert rule (369 `design.md:315`) and to FR-5's older-bar suppression. 369's `fold_state`
+  labels a fold `caught_up` whenever the prior row's bar is in the 400-day window and is not D−1
+  (`app/jobs/evaluation_strategy.py:117-130`; prior = newest `failure IS NULL` row,
+  `app/jobs/evaluation_symbol.py:58-68`), which also covers pairs that were merely outside the universe.
+  The evaluation of session D inserts **one** caught-up outbox row for a pair only if all hold:
+  - **evaluation gap**: *every* skipped session in `(P.bar_date, D)` was an evaluation gap — a canonical
+    `failure`/`deferred` row exists for the pair in that session, or the user has no `snapshotted`
+    `data_stage_users` row for it (both checkable within the 30-day `_SESSION_TABLES` retention); a
+    pair that was outside the universe for any skipped session gets none;
+  - **net state change (D-34)**: the fold's end state before D's own bar ≠ `P.in_position`; an
+    entry-then-exit inside the gap sends nothing (recoverable from stored state, no `fold_state`
+    signature change);
+  - **deny**: no caught-up **entry** when D's outcome has `entry_denied` set (`deny_list` or
+    `fundamentals_unavailable`) — the fold applies `_apply_transition` without deny (369
+    `design.md:303`, `evaluation_strategy.py:121-129`, `live_loop.py:252-255`; ledger
+    `fails.md:1540-1548`); caught-up **exits** stay allowed;
+  - not a `replayed` fold or a seed bar; `bar_date` not older than the outbox retention
+    (`app/jobs/evaluation.py:133-138`).
+  The row has kind `entry`/`exit` (the net transition), the `bar_date` of the latest missed transition
+  of that kind, `caught_up = true`, `eval_session = D`. **One transition per bar** (spec detail, § 9):
+  for `entry`/`exit` the insert guard ignores kind and `caught_up`; it stays kind-keyed only for
+  `fundamentals_unavailable` (D-15), so a late run for session X cannot add X's own row after D's
+  caught-up row for bar X. The dispatcher judges it by `eval_session` for the latest
   check; the idempotency key `user|strategy|symbol|bar_date|kind` keeps it exactly-once. Alert text:
   title prefix `Caught up:`, body "`<strategy>` entered `<symbol>` on `<bar_date>` (detected `<D>`)"
   (exit: "exited"). Scope: **381**, not the precursor — before 381 the outbox is never delivered, so the
   rows would have no consumer and would only lengthen the precursor's deploy hold; the writer change
   merges with the dispatcher that reads it. Migration `034` adds `caught_up boolean NOT NULL DEFAULT
-  false` and `eval_session date NULL` to the outbox; its down deletes `caught_up` rows first.
+  false` and `eval_session date NOT NULL` (backfilled to `bar_date`; the writer sets `D` for caught-up
+  rows, `bar_date` otherwise) to the outbox; its down deletes `caught_up` rows first.
 - **D-15**: kind `fundamentals_unavailable`, written only when the previous canonical row for the pair
   was not `entry_denied = 'fundamentals_unavailable'` (`app/jobs/evaluation_strategy.py:257`); writer
   guard keyed on kind (`app/jobs/evaluation_symbol.py:120-122`); kind CHECK extended. A pair evaluated
@@ -283,7 +305,9 @@ Projection only; a pair with no row gets `not_evaluated = true` (additive field 
 An edited strategy is served its last evaluated row, under the old definition, until the next close:
 `latest` orders by `bar_date DESC, (def_fingerprint = current) DESC`
 (`app/repositories/strategy_eval_results.py:10-16`, `servicer.py:4426-4434`, 369 `design.md:360, 391`) —
-the fingerprint is a preference, not a filter.
+the fingerprint is a preference, not a filter. **D-33**: `EvaluateReadiness` / `GetWatchlistReadiness`
+apply the § 4.2 fallback predicate, so a deferred pair is served its newest good row with its own as-of
+date and Decide and Watchlist agree (369 `@AC-54` CHANGE, G3).
 
 ### 4.2 Opportunities (binding input to the precursor)
 
@@ -303,13 +327,25 @@ ingest calls; the rev-5 read-path drain is withdrawn.
 
 **Read session (D-31, generalising D-30)**: every user reads the newest session S whose
 `evaluation_runs.done_at` is set **and** whose `data_stage_users` row for the user is `snapshotted`.
-Within S, a pair (user, strategy, symbol) with no S row (unevaluated or deferred) is **filled from its
-newest done row**, in the same `latest` order as readiness (`bar_date DESC, (def_fingerprint = current)
-DESC, …`, `strategy_eval_results.py:10-16`), so each (user, strategy, symbol) yields exactly one row even
-when several fingerprints exist. Each row carries its own as-of session (`session_date`, field 26, per
-row); a page can mix sessions. Signals, bindings and held come from S. Retention bound: a pair whose
-newest done row is older than `_SESSION_TABLES` retention is omitted; a user missed for longer than
-retention sees an empty page.
+Signals, bindings and held come from S.
+
+**Fallback predicate (D-31, D-33; a new query, not `_LATEST_SQL`)**: every unevaluated pair already has
+an S row with `failure = 'deferred'` (pass 3 keeps deferred, `app/jobs/evaluation_symbol.py:316-317`;
+closing inserts `'deferred'`/`'unrun'`, `app/jobs/evaluation.py:82-91`), and `_LATEST_SQL` has no
+failure filter (`strategy_eval_results.py:10-16`). So, per (user, strategy, symbol) for the user's
+currently **active** strategies (else D-27(b) breaks):
+- the S row is served when it exists and `failure` is NULL, `evaluation_failed` or `data_unavailable`
+  (failures stay failures);
+- only when the S row is absent or `failure = 'deferred'`, the newest row with `failure IS NULL AND
+  bar_date <= S AND bar_date >= S − max(30, retention_days)` is served (the `<= S` bound stops an
+  in-flight S+1 row leaking during the evening run; `data_stage.py:52, 197`), ordered `bar_date DESC,
+  (def_fingerprint = current) DESC, computed_at, def_fingerprint` — exactly one row per pair; results
+  retention never prunes a pair's newest row (`evaluation.py:104-131`, `RESULT_KEEP_DAYS = 7` removes
+  only superseded rows);
+- otherwise the S row (deferred) is served as today.
+Each row carries its own as-of session (`session_date`, field 26, per row); a page can mix sessions. A
+pair with no good row in the bound is served deferred; a user missed for longer than the bound sees an
+empty page.
 
 `_projection_opportunities(user_id, session)`:
 1. **Pair filter** (fifth-pass #2): keep a `strategy_eval_results` row iff `bound ∨ covered`, where
@@ -510,6 +546,8 @@ feature-tag count (~190).
   (`opportunity.signal_rank_weight`) CHANGE (replaced by a kept analysis float key).
 - **New CHANGE row**: an edited strategy is served its last evaluated row, under the old definition,
   until the next close (§ 4.1).
+- **New CHANGE row (D-33)**: readiness serves a deferred pair's newest good row with its own as-of date;
+  `A/strategy-eval-projection.feature:406` (`@AC-54`) CHANGE.
 
 **G4 — opportunity reads**
 - `A/opportunities-server-side-filters.feature`: 18, 26, 32, 45, 60, 66, 73, 79, 86, 93, 106, 113 PRESERVE (26 = muted rule); 52, 99 CHANGE (sources reduced to `position`/`denied`).
@@ -527,10 +565,17 @@ feature-tag count (~190).
 - **New CHANGE rows (D-31)**: each user reads their newest done, snapshotted session; unevaluated pairs
   are filled from their newest done row; each row shows its own "as of" date and a page can mix
   sessions; pairs beyond retention are omitted.
-- **D-32 PRESERVE (legacy kept)**: a transition that happened while a user or symbol was not evaluated
-  is still alerted (the live loop alerted every transition it saw); new CHANGE row for its form: it
-  arrives late, marked `Caught up:` with its original date. 369's outbox scenarios asserting "only D's
-  own transition" in `A/strategy-eval-projection.feature` CHANGE (G10, lines listed at `/sdd-spec`).
+- **D-32 PRESERVE (legacy kept) — evaluation gaps only**: a net position change that happened while a
+  user or pair was not evaluated (failure/deferred/unsnapshotted sessions) is still alerted; new CHANGE
+  row for its form: it arrives late, marked `Caught up:` with its original date, net change only (D-34),
+  no caught-up entry when D denies entry. A pair that was outside the universe gets no caught-up alert.
+- `A/strategy-eval-projection.feature` (369) outbox rows: 91 PRESERVE (D's own transition, one row);
+  97 PRESERVE (retry idempotent); 103 CHANGE (a bar with no transition writes no row **for that bar**,
+  but D's evaluation may write a caught-up row for an earlier bar); 457 PRESERVE (one transition per
+  bar — the entry/exit guard ignores kind and `caught_up`; `fundamentals_unavailable` stays kind-keyed,
+  D-15); 173 and 482 PRESERVE (retention keeps the window, the latest and every transition; caught-up
+  rows follow outbox retention); 406 (`@AC-54`, "a deferred row is served as unknown") **CHANGE**
+  (D-33, G3).
 
 **G4b — unattributed rows (D-20)**
 - **New CHANGE row**: held-but-unbound and signal-only `(symbol, "")` rows are no longer produced (legacy `servicer.py:5863-5874, 5956-5962, 6038-6041`; docstring `:5709-5711`).
@@ -625,6 +670,14 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
   grows with history (stated in notify `CLAUDE.md`); `emitInternalAlert` stays keyless.
 - **BINDING (N2)**: continuation/abandonment use their own query (§ 3), independent of `_WINDOW_SQL`;
   a test covers a run that closes (`closed_at` set) before its dispatch dies.
+- **BINDING (D-32 session key)**: a test where D−1's abandonment sweep runs after D wrote a caught-up
+  row proves the row survives (sweeps key on `eval_session`).
+- **Spec-level (tenth pass)**: `queue_share` over mixed sessions returns the oldest `session_date` used
+  (or mcp-tools/strat-lab state it); the trader symbol page and `CopilotRail` render `useOpportunities`
+  rows and need per-row "as of"; caught-up alerts carry tags `caught_up` and `bar_date:<X>` plus the
+  `Caught up:` title, and the `analysis.strategy.triggered` ledger event carries `bar_date` and
+  `eval_session`; the one-transition-per-bar guard detail (§ 3); merge-order rows 27 and 140 duplicate
+  the 382 dependency (nit).
 - **BINDING (N3)**: the snapshot tables are written before the `data_stage_users` commit point (§ 2.1);
   a crash test between the two proves the session is redone, not marked complete.
 - **Dispatch details**: count `dispatch_dead` once per session across instances (the reaper is
@@ -635,7 +688,7 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
 
 ## 10. Operator decisions
 
-All design-gate decisions are recorded (debate.md D-14…D-32). The operator still approves or rejects
+All design-gate decisions are recorded (debate.md D-14…D-34). The operator still approves or rejects
 the design as a whole and signs § 8 at approval.
 
 ## 11. Open risks

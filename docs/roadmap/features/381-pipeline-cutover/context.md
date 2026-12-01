@@ -208,8 +208,19 @@
   decision endorsed.
 - **OPERATOR DECISION: "APPLY + 10TH ADVERSARY PASS"** — stop at the gate, not approved.
 - **OPERATOR DECISIONS D-31 (read session = done session, per-pair fallback) and D-32 (re-alert
-  caught-up transitions; reopens 369's insert rule and FR-5's older-bar suppression)** — both differ
-  from the reviewer's recommendation; the reviewer's alternatives were not quoted in the relay and are
-  recorded in debate.md as the author's reading.
+  caught-up transitions; reopens 369's insert rule and FR-5's older-bar suppression)** — in both the
+  operator chose the reviewer's alternative, which the reviewer recommended against (quoted verbatim in
+  debate.md; R-5 and R-6 locked).
 - Rev 10: text fixes 1–7; D-32 writer change scoped to 381; AC-32 restated, AC-34…AC-37 added;
   merge-order.md row for 381←382 repointed at design § 5.
+
+## Session 2026-12-01 — design gate round 10 and rework (rev 11)
+
+- Container restarted; worktree re-checked at `b6744474`, deps present.
+- Tenth independent design-adversary on rev 10: NEEDS WORK (narrow), no Floor breach.
+- **OPERATOR DECISION: "REV 11 + 11TH PASS"** — stop at the gate, not approved.
+- **OPERATOR DECISIONS D-33 (same fallback for readiness) and D-34 (caught-up only on net state
+  change).**
+- Rev 11: debate attribution corrected (R-5, R-6); fallback predicate rewritten; caught-up limited to
+  evaluation gaps, net change and no denied entry; `eval_session NOT NULL` as the dispatch session key;
+  comparator fallback bucket on both sides; § 8 369 outbox rows; AC-34 restated; AC-38, AC-39 added.
