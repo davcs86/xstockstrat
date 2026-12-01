@@ -77,9 +77,13 @@ func (s *MarketDataService) markClassDemand(symbols ...string) {
 	}
 }
 
-func (s *MarketDataService) classificationUniverse() []string {
+func (s *MarketDataService) classificationUniverse(ctx context.Context) []string {
 	set := map[string]struct{}{}
-	for _, sym := range s.warmSnapshot() {
+	warm, pruned := s.pruneAndSnapshotWarm(time.Now())
+	if pruned > 0 {
+		slog.InfoContext(ctx, "warm set pruned", "caller", "classification", "pruned", pruned)
+	}
+	for _, sym := range warm {
 		set[sym] = struct{}{}
 	}
 	s.class.demandMu.Lock()
@@ -243,7 +247,7 @@ func (s *MarketDataService) StartClassificationRefreshPoller(ctx context.Context
 				interval = next
 				ticker.Reset(interval)
 			}
-			n := s.RefreshClassifications(ctx, s.classificationUniverse())
+			n := s.RefreshClassifications(ctx, s.classificationUniverse(ctx))
 			slog.InfoContext(ctx, "classification refresh cycle complete", "applied", n)
 		}
 	}

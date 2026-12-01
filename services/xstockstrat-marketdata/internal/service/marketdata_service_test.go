@@ -287,6 +287,15 @@ func (s *fakeFundSource) GetFundamentalsMulti(_ context.Context, symbols []strin
 	return out, nil
 }
 
+// warmSetAt builds a warm set with every listed symbol last marked at now.
+func warmSetAt(now time.Time, syms ...string) map[string]time.Time {
+	m := make(map[string]time.Time, len(syms))
+	for _, sym := range syms {
+		m[sym] = now
+	}
+	return m
+}
+
 type fakeCfg struct {
 	bools   map[string]bool
 	ints    map[string]int64
@@ -1228,7 +1237,7 @@ func barsSeconds(bars []*marketdatav1.Bar) []int64 {
 // If these ever diverge, a symbol could be queried yet never get its bars refreshed by the ingester
 // — the failure mode the user asked to be protected against.
 func TestMarkWarmFeedsIngestSet(t *testing.T) {
-	s := &MarketDataService{warmSymbols: make(map[string]struct{})}
+	s := &MarketDataService{warmSymbols: warmSetAt(time.Now())}
 	if got := s.warmSnapshot(); len(got) != 0 {
 		t.Fatalf("fresh service should have no warm symbols, got %v", got)
 	}
@@ -1569,7 +1578,7 @@ func TestGetLatestQuotes_SingleFlightCoalescesColdFetch(t *testing.T) {
 	}
 	reg := source.NewRegistry()
 	reg.Register("alpaca", fake)
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}
 
 	const n = 5
 	results := make([]*marketdatav1.Quote, n)
@@ -1614,7 +1623,7 @@ func TestGetLatestQuotes_OmitsMissingSymbol(t *testing.T) {
 	}
 	reg := source.NewRegistry()
 	reg.Register("alpaca", fake)
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}
 
 	out, err := svc.GetLatestQuotes(context.Background(), []string{"AAPL", "NOQUOTE"})
 	if err != nil {
@@ -1653,7 +1662,7 @@ func TestBatchGetBars_MultipleSymbols(t *testing.T) {
 	reg := source.NewRegistry()
 	reg.Register("alpaca", barsSrc)
 	// nil repo forces all symbols cold → hits GetBarsMulti
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}
 
 	resp, err := svc.BatchGetBars(context.Background(), &marketdatav1.BatchGetBarsRequest{
 		Symbols:   []string{"AAPL", "MSFT", "GOOG"},
@@ -1692,7 +1701,7 @@ func TestBatchGetBars_OmitMissingSymbols(t *testing.T) {
 	}
 	reg := source.NewRegistry()
 	reg.Register("alpaca", barsSrc)
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}
 
 	resp, err := svc.BatchGetBars(context.Background(), &marketdatav1.BatchGetBarsRequest{
 		Symbols:   []string{"AAPL", "ZZZZ"},
@@ -1721,7 +1730,7 @@ func TestBatchGetBars_OmitMissingSymbols(t *testing.T) {
 // TestBatchGetBars_RejectsNonDailyTimeframe — non-daily timeframe must return InvalidArgument.
 func TestBatchGetBars_RejectsNonDailyTimeframe(t *testing.T) {
 	reg := source.NewRegistry()
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}
 
 	cases := map[string]*marketdatav1.BatchGetBarsRequest{
 		"string_1h": {
@@ -1750,7 +1759,7 @@ func TestBatchGetBars_PrefersTimeframeEnum(t *testing.T) {
 	}
 	reg := source.NewRegistry()
 	reg.Register("alpaca", barsSrc)
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}
 
 	cases := map[string]*marketdatav1.BatchGetBarsRequest{
 		"enum_only": {
@@ -1794,7 +1803,7 @@ func TestBatchGetBars_ClampsMaxBarsPerSymbol(t *testing.T) {
 	}
 	reg := source.NewRegistry()
 	reg.Register("alpaca", barsSrc)
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}
 
 	resp, err := svc.BatchGetBars(context.Background(), &marketdatav1.BatchGetBarsRequest{
 		Symbols:          []string{"AAPL"},
@@ -1825,7 +1834,7 @@ func TestBatchGetBars_DefaultMaxBars(t *testing.T) {
 	}
 	reg := source.NewRegistry()
 	reg.Register("alpaca", barsSrc)
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}
 
 	resp, err := svc.BatchGetBars(context.Background(), &marketdatav1.BatchGetBarsRequest{
 		Symbols:   []string{"AAPL"},
@@ -1996,7 +2005,7 @@ func TestBatchGetLatestPrice_MultipleSymbols(t *testing.T) {
 	reg := source.NewRegistry()
 	reg.Register("alpaca", priceSrc)
 	// nil repo → no prev close data, so only trades appear
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}
 
 	resp, err := svc.BatchGetLatestPrice(context.Background(), &marketdatav1.BatchGetLatestPriceRequest{
 		Symbols: []string{"AAPL", "MSFT"},
@@ -2034,7 +2043,7 @@ func TestBatchGetLatestPrice_OmitMissingSymbols(t *testing.T) {
 	}
 	reg := source.NewRegistry()
 	reg.Register("alpaca", priceSrc)
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}
 
 	resp, err := svc.BatchGetLatestPrice(context.Background(), &marketdatav1.BatchGetLatestPriceRequest{
 		Symbols: []string{"AAPL", "ZZZZ"},
@@ -2069,7 +2078,7 @@ func TestBatchGetLatestPrice_FallbackWhenNotMultiSymbolSource(t *testing.T) {
 	}
 	reg := source.NewRegistry()
 	reg.Register("alpaca", tradeOnly)
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}
 
 	resp, err := svc.BatchGetLatestPrice(context.Background(), &marketdatav1.BatchGetLatestPriceRequest{
 		Symbols: []string{"AAPL", "GOOG"},
@@ -2229,7 +2238,7 @@ func newBatchPriceSvc(src source.DataSourceClient) *MarketDataService {
 	if src != nil {
 		reg.Register("alpaca", src)
 	}
-	return &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}
+	return &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}
 }
 
 // TestBatchGetLatestPrice_AC3_LogsMultiFetchErrorAndFallsBack — @AC-3: the vendor error behind the
@@ -2882,7 +2891,7 @@ func edgarSnapshotSvc(latest *source.HistoricalFundamentalsPeriod, quote *market
 	reg.Register("alpaca", &fakeMultiSource{quotes: q})
 	svc := &MarketDataService{
 		registry:     reg,
-		warmSymbols:  map[string]struct{}{},
+		warmSymbols:  warmSetAt(time.Now()),
 		fundRepo:     fundRepo,
 		histRepo:     &fakeHistRepo{latest: latest},
 		fundCfg:      cfg,
@@ -3887,7 +3896,7 @@ func TestBatchGetBars_ColdPathOmitsDeprecatedTimeframe(t *testing.T) {
 	}}
 	reg := source.NewRegistry()
 	reg.Register("alpaca", barsSrc)
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}
 
 	resp, err := svc.BatchGetBars(context.Background(), &marketdatav1.BatchGetBarsRequest{
 		Symbols: []string{"AAPL"}, Timeframe: "1d", //nolint:staticcheck // SA1019: request still sets the deprecated string timeframe (322 deprecation window)
@@ -4073,7 +4082,7 @@ func (f *fakeQuoteStore) InsertQuote(_ context.Context, q *marketdatav1.Quote) e
 func newQuoteSvc(fake *fakeMultiSource, store *fakeQuoteStore, cfg fakeIntGetter) *MarketDataService {
 	reg := source.NewRegistry()
 	reg.Register("alpaca", fake)
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}, budgetCfg: cfg}
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now()), budgetCfg: cfg}
 	if store != nil {
 		svc.quoteStore = store
 	}
@@ -4697,7 +4706,7 @@ func TestGetFundamentalsMulti_AC10_OnePrefetchForPending(t *testing.T) {
 	reg := source.NewRegistry()
 	reg.Register("alpaca", multi)
 	svc := &MarketDataService{
-		registry: reg, warmSymbols: map[string]struct{}{}, fundRepo: newFakeFundRepo(),
+		registry: reg, warmSymbols: warmSetAt(time.Now()), fundRepo: newFakeFundRepo(),
 		histRepo: &fakeHistRepo{latestBy: map[string]*source.HistoricalFundamentalsPeriod{
 			testdata.Lyft: markEdgarPeriod(testdata.Lyft), testdata.Msft: markEdgarPeriod(testdata.Msft)}},
 		fundCfg: markEdgarCfg(true), fundProvider: staticProvider("finnhub"), notify: &fakeNotify{},
@@ -4731,7 +4740,7 @@ func TestGetFundamentalsMulti_EdgarAllCacheHitsSkipPrefetch(t *testing.T) {
 		fundRepo.rows[sym] = &source.Fundamentals{Symbol: sym, Price: f64p(testdata.LyftDailyClose), Source: "edgar"}
 		fundRepo.fetchedAt[sym] = time.Now()
 	}
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}, fundRepo: fundRepo,
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now()), fundRepo: fundRepo,
 		histRepo: &fakeHistRepo{}, fundCfg: markEdgarCfg(true), fundProvider: staticProvider("finnhub"), notify: &fakeNotify{}}
 	out, err := svc.GetFundamentalsMulti(context.Background(), []string{testdata.Lyft, testdata.Msft})
 	if err != nil || len(out) != 2 {
@@ -4747,7 +4756,7 @@ func TestGetFundamentalsMulti_EdgarKillSwitchAbortsBeforePrefetch(t *testing.T) 
 	multi := &fakeMultiSource{}
 	reg := source.NewRegistry()
 	reg.Register("alpaca", multi)
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}, fundRepo: newFakeFundRepo(),
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now()), fundRepo: newFakeFundRepo(),
 		histRepo: &fakeHistRepo{latest: markEdgarPeriod(testdata.Lyft)}, fundCfg: markEdgarCfg(false), fundProvider: staticProvider("finnhub"), notify: &fakeNotify{}}
 	if _, err := svc.GetFundamentalsMulti(context.Background(), []string{testdata.Lyft}); err == nil {
 		t.Fatal("expected the edgar kill switch to abort the Multi call")
@@ -4807,7 +4816,7 @@ func partialSvc(fn func(ctx context.Context) (map[string][]*marketdatav1.Bar, er
 	src := &scriptedBarsSource{fakeBatchBarsSource: &fakeBatchBarsSource{}, fn: fn}
 	reg := source.NewRegistry()
 	reg.Register("alpaca", src)
-	return &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}, barsStore: fakeBarsStore{}}, src
+	return &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now()), barsStore: fakeBarsStore{}}, src
 }
 
 func batchReq(allowPartial bool) *marketdatav1.BatchGetBarsRequest {
@@ -5212,11 +5221,11 @@ func warmCount(svc *MarketDataService) int {
 
 // @AC-4 / @AC-7 / @AC-23 (warm half): a loaded set warms only servable symbols and returns that snapshot.
 func TestMarkWarmIfServable_LoadedSetWarmsOnlyServable(t *testing.T) {
-	svc := &MarketDataService{warmSymbols: map[string]struct{}{}}
+	svc := &MarketDataService{warmSymbols: warmSetAt(time.Now())}
 	want := loadServableAssets(svc)
 	raw := " " + strings.ToLower(testdata.Bossy) + " "
 
-	if got := svc.markWarmIfServable(testdata.Bossy, testdata.Aapl, testdata.Dnb, raw); got != want {
+	if got, _ := svc.markWarmIfServable(testdata.Bossy, testdata.Aapl, testdata.Dnb, raw); got != want {
 		t.Fatalf("returned snapshot = %p, want the loaded snapshot %p", got, want)
 	}
 	if !isWarm(svc, testdata.Aapl) || warmCount(svc) != 1 {
@@ -5226,8 +5235,8 @@ func TestMarkWarmIfServable_LoadedSetWarmsOnlyServable(t *testing.T) {
 
 // @AC-9 (warm half): an unloaded set fails open and warms every symbol.
 func TestMarkWarmIfServable_UnloadedWarmsAll(t *testing.T) {
-	svc := &MarketDataService{warmSymbols: map[string]struct{}{}}
-	if got := svc.markWarmIfServable(testdata.Bossy, testdata.Aapl); got != nil {
+	svc := &MarketDataService{warmSymbols: warmSetAt(time.Now())}
+	if got, _ := svc.markWarmIfServable(testdata.Bossy, testdata.Aapl); got != nil {
 		t.Fatalf("returned snapshot = %p, want nil while unloaded", got)
 	}
 	if !isWarm(svc, testdata.Bossy) || !isWarm(svc, testdata.Aapl) {
@@ -5253,7 +5262,7 @@ func gatedBarsSvc(fn func(ctx context.Context) (map[string][]*marketdatav1.Bar, 
 	src := &symbolRecordingBarsSource{scriptedBarsSource: &scriptedBarsSource{fakeBatchBarsSource: &fakeBatchBarsSource{}, fn: fn}}
 	reg := source.NewRegistry()
 	reg.Register("alpaca", src)
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}, barsStore: fakeBarsStore{}}
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now()), barsStore: fakeBarsStore{}}
 	loadServableAssets(svc)
 	return svc, src
 }
@@ -5478,7 +5487,7 @@ func newAssetQuoteSvc() (*MarketDataService, *fakeMultiSource) {
 	fake := &fakeMultiSource{quotes: map[string]*marketdatav1.Quote{testdata.Forl: {Symbol: testdata.Forl, AskPrice: 2.2, BidPrice: 2.1}}}
 	reg := source.NewRegistry()
 	reg.Register("alpaca", &assetQuoteSource{fakeMultiSource: fake, assets: testdata.ServableAssets()})
-	return &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}, fake
+	return &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}, fake
 }
 
 // @AC-17 (marketdata half): an OTC symbol warmed by GetLatestQuotes after the first load stays warm across later refreshes.
@@ -5642,7 +5651,7 @@ func TestWarmQuotesOnce_PerSymbolFallbackCacheInsertFailureContinues(t *testing.
 	}
 	reg := source.NewRegistry()
 	reg.Register("alpaca", src)
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}, quoteStore: store}
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now()), quoteStore: store}
 
 	svc.warmQuotesOnce(context.Background(), context.Background(), []string{"AAA", "BBB", "CCC"})
 
@@ -5668,7 +5677,7 @@ func TestWarmQuotesOnce_RegistryErrorEndsCycle(t *testing.T) {
 	}
 	reg := source.NewRegistry()
 	reg.Register("not-alpaca", src) // the default "" lookup resolves to "alpaca" and errors
-	svc := &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}, quoteStore: store}
+	svc := &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now()), quoteStore: store}
 
 	svc.warmQuotesOnce(context.Background(), context.Background(), []string{"AAA"})
 
@@ -5874,7 +5883,7 @@ func TestWarmQuotesOnce_NoTickWithoutProgress_AC7(t *testing.T) {
 		rec := installWarmLogRecorder(t)
 		reg := source.NewRegistry()
 		reg.Register("not-alpaca", &fakeMultiSource{})
-		(&MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}).warmQuotesOnce(context.Background(), context.Background(), []string{"AAA"})
+		(&MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}).warmQuotesOnce(context.Background(), context.Background(), []string{"AAA"})
 		if ticks := tickRecords(t, rec, telemetry.LoopWarmQuote); len(ticks) != 0 {
 			t.Fatalf("tick records = %+v, want none", ticks)
 		}
@@ -5884,7 +5893,7 @@ func TestWarmQuotesOnce_NoTickWithoutProgress_AC7(t *testing.T) {
 		src := &perSymbolQuoteSource{fakeMultiSource: &fakeMultiSource{err: errors.New("multi down")}}
 		reg := source.NewRegistry()
 		reg.Register("alpaca", src)
-		(&MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}).warmQuotesOnce(context.Background(), context.Background(), []string{"AAA"})
+		(&MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}).warmQuotesOnce(context.Background(), context.Background(), []string{"AAA"})
 		if ticks := tickRecords(t, rec, telemetry.LoopWarmQuote); len(ticks) != 0 {
 			t.Fatalf("tick records = %+v, want none", ticks)
 		}
@@ -6329,7 +6338,7 @@ func TestStartWarmQuotePoller_FetchBoundedWritesOnLoopContext_F347_AC32(t *testi
 	reg.Register("alpaca", src)
 	svc := &MarketDataService{
 		registry: reg, quoteStore: store, cfg: f347IntervalWatcher("stream.warm_interval_ms"),
-		warmSymbols: map[string]struct{}{"AAA": {}, "BBB": {}, "CCC": {}},
+		warmSymbols: warmSetAt(time.Now(), "AAA", "BBB", "CCC"),
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())

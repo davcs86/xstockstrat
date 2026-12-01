@@ -51,7 +51,7 @@ func newAssetSvc(replies ...assetReply) (*MarketDataService, *fakeAssetSource) {
 	fake := &fakeAssetSource{replies: replies}
 	reg := source.NewRegistry()
 	reg.Register("alpaca", fake)
-	return &MarketDataService{registry: reg, warmSymbols: map[string]struct{}{}}, fake
+	return &MarketDataService{registry: reg, warmSymbols: warmSetAt(time.Now())}, fake
 }
 
 func withoutSymbol(assets []*commonv1.Asset, sym string) []*commonv1.Asset {
@@ -192,7 +192,7 @@ func TestAssetSet_UnloadedFailsOpenAndWarnsOnce(t *testing.T) {
 			t.Errorf("%s servable = false while unloaded, want true", sym)
 		}
 	}
-	if snap := svc.markWarmIfServable(testdata.Bossy); snap != nil {
+	if snap, _ := svc.markWarmIfServable(testdata.Bossy); snap != nil {
 		t.Errorf("markWarmIfServable snapshot = %v, want nil", snap)
 	}
 	if !isWarm(svc, testdata.Bossy) {

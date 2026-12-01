@@ -549,3 +549,25 @@
   - [ ] C-18: the bool return of `markWarmIfServable` has no consumer (follows design Chosen Approach 3); recorded trade-off.
   - [ ] Overlap: `marketdata_service_test.go` is also edited by 320-fix-vendor-key-in-url (disjoint regions); expect a textual rebase at merge, no merge-order entry needed.
   - [ ] Steps 2 and 3 touch 5 and 6 files; tolerated as atomic units.
+
+## Session 2026-12-01 — sdd-execute (sequential)
+
+- Branch sync: merged `origin/main-dev` into `feature/marketdata-warm-set-ttl-prune`; the five add/add conflicts were all in 383's own directory (the sync-PR draft copies) and kept the branch side; `ledger-guard` clean.
+- Tooling setup (steps 1-10): Go 1.27.0 ✓ (toolchain download) · golangci-lint ⬇ v2.14.0 into `/root/go/bin` (the host's v2.5.0 was built with go1.25 and refuses go1.27 modules; `PATH` puts v2.14.0 first) · pnpm 9.15.9 ✓ + `pnpm install --frozen-lockfile --filter xstockstrat-config...` ⬇ · no database.
+- TDD (P-06/C-08), Unit A (Steps 1-3): RED = the new/migrated tests fail to build on the pre-implementation tree (`marketdata_service_test.go` seeds `map[string]time.Time` into a `map[string]struct{}` field; `markWarmIfServable` returns 1 value; `classificationUniverse` takes no ctx; log `/tmp/red383.log`). GREEN = `go test ./... -race -count=1` all packages ok, total coverage 87.6% (CI gate 40), `golangci-lint run` 0 issues, 13 new tests pass (`TestPruneWarm_AC1..AC10`, log pin, writers, resolver table, seeded-value pin), no `struct{}` warm-set seed remains, `warmSetAt` declared once.
+- Config-wiring gate (step-time): `PENDING: .../warm_ttl.go:stream.warm_ttl_ms:read-unseeded` — expected until Step 10 regenerates the stored baseline; non-blocking at step time.
+
+### Step 1 — migration: seed `marketdata` `stream.warm_ttl_ms` (config 064) [done]
+- Offline check only: both files exist, two rows (staging, production), relative key only (grep for the prefixed key = 0), down restricts by namespace, key, environment, `user_id IS NULL`, `updated_by` and `value_data`.
+- Files modified: `services/xstockstrat-config/migrations/064_marketdata_warm_ttl.{up,down}.sql`
+- Deviations: none (TDD: N/A)
+
+### Step 2 — service: warm-set TTL core in `xstockstrat-marketdata` [done]
+- `warmSymbols` is now `map[string]time.Time`; `markWarm`/`markWarmIfServable` stamp `time.Now()` and report new insertions; `pruneAndSnapshotWarm(now)` + `resolveWarmTTL`; the poller, bar ingester and `classificationUniverse(ctx)` prune and log only when `pruned > 0`. `scripts/config-wiring.json` receiver entry added.
+- Files modified: `services/xstockstrat-marketdata/internal/service/{warm_ttl,marketdata_service,asset_servability,classification_service}.go`, `scripts/config-wiring.json`
+- Deviations: none
+
+### Step 3 — test: warm-set TTL core, `warmSetAt` migration, log and 291 composition pins [done]
+- `delisting_test.go` needed no change (its `markWarm` calls are statements). AC-10 composes the 291 `@AC-12` pin: a hold survives a prune and a list holding only the held symbol.
+- Files modified: `services/xstockstrat-marketdata/internal/service/{warm_ttl_test,marketdata_service_test,bar_hold_test,asset_servability_test,classification_service_test}.go`
+- Deviations: none

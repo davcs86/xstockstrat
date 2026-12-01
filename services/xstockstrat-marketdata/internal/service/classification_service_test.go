@@ -112,7 +112,7 @@ func TestGetCurrentSector_ServesStoreDuringOutage_AC4(t *testing.T) {
 	if src.calls != calls {
 		t.Fatal("read path called FMP")
 	}
-	if u := svc.classificationUniverse(); len(u) != 2 {
+	if u := svc.classificationUniverse(context.Background()); len(u) != 2 {
 		t.Fatalf("read symbols not recorded as refresh demand: %v", u)
 	}
 }
@@ -157,13 +157,13 @@ func TestGetSectorAsOf_StoredOnlyRecordsNoDemand(t *testing.T) {
 	if err != nil || got.GetSector() != commonv1.Sector_SECTOR_TECHNOLOGY {
 		t.Fatalf("stored-only as-of = %v, %v", got, err)
 	}
-	if u := svc.classificationUniverse(); len(u) != 0 {
+	if u := svc.classificationUniverse(context.Background()); len(u) != 0 {
 		t.Fatalf("stored-only lookup recorded demand: %v", u)
 	}
 	if _, err := svc.GetSectorAsOf(context.Background(), &marketdatav1.GetSectorAsOfRequest{Symbol: "AAPL", AsOf: ts}); err != nil {
 		t.Fatalf("unset as-of: %v", err)
 	}
-	if u := svc.classificationUniverse(); len(u) != 1 || u[0] != "AAPL" {
+	if u := svc.classificationUniverse(context.Background()); len(u) != 1 || u[0] != "AAPL" {
 		t.Fatalf("unset lookup must record demand as today: %v", u)
 	}
 	bare := &MarketDataService{}

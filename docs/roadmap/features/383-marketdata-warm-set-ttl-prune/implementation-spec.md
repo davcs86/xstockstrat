@@ -38,7 +38,7 @@ Design binding: Chosen Approach 1-6 of `design.md` is followed as written; R-1 t
 
 ### Step 1 — migration: seed `marketdata` `stream.warm_ttl_ms` (config 064)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/migrations/064_marketdata_warm_ttl.up.sql` — create
@@ -76,7 +76,7 @@ Offline only; the real apply/rollback runs in CI.
 
 ### Step 2 — service: warm-set TTL core in `xstockstrat-marketdata`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/warm_ttl.go` — create (`warmTTLKey`, `defaultWarmTTLMs`, `resolveWarmTTL`)
@@ -129,7 +129,7 @@ grep -n "struct{}" services/xstockstrat-marketdata/internal/service/marketdata_s
 
 ### Step 3 — test: warm-set TTL core, `warmSetAt` migration, log and 291 composition pins
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/warm_ttl_test.go` — create

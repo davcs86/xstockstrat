@@ -449,7 +449,7 @@ func TestBarHold_ZeroValueServiceReachesHoldAndRecovery(t *testing.T) {
 // @AC-6 — characterization (not RED): the hold never evicts from the warm set.
 func TestBarHold_HeldSymbolStaysWarm(t *testing.T) {
 	s, _, _ := newBarHoldService(bhDMs)
-	s.warmSymbols = map[string]struct{}{}
+	s.warmSymbols = warmSetAt(time.Now())
 	for _, sym := range bhSymbols {
 		s.markWarm(sym)
 	}
@@ -720,10 +720,7 @@ func TestStartBarIngestPoller_NoFetchAfterCycleDeadline_F347_AC33(t *testing.T) 
 	reg.Register("alpaca", src)
 	svc.registry = reg
 	svc.cfg = f347IntervalWatcher("stream.bar_ingest_interval_ms")
-	svc.warmSymbols = map[string]struct{}{}
-	for _, sym := range symbols {
-		svc.warmSymbols[sym] = struct{}{}
-	}
+	svc.warmSymbols = warmSetAt(time.Now(), symbols...)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})

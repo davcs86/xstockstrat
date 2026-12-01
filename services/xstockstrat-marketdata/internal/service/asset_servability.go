@@ -88,19 +88,24 @@ func (a *assetServabilityState) clock() time.Time {
 	return time.Now()
 }
 
-// markWarmIfServable warms symbols unless the loaded snapshot marks them unservable, and returns that snapshot.
-// gate applies at warm-add sites only; warm-set readers are never filtered
-func (s *MarketDataService) markWarmIfServable(symbols ...string) *assetSet {
+// markWarmIfServable warms symbols unless the loaded snapshot marks them unservable, and returns that snapshot
+// plus whether any symbol was newly inserted. gate applies at warm-add sites only; warm-set readers are never filtered
+func (s *MarketDataService) markWarmIfServable(symbols ...string) (*assetSet, bool) {
 	s.warmMu.Lock()
 	defer s.warmMu.Unlock()
 	snap := s.assets.snap.Load()
+	now := time.Now()
+	inserted := false
 	for _, sym := range symbols {
 		if sym == "" || (snap != nil && !snap.servable(sym)) {
 			continue
 		}
-		s.warmSymbols[sym] = struct{}{}
+		if _, had := s.warmSymbols[sym]; !had {
+			inserted = true
+		}
+		s.warmSymbols[sym] = now
 	}
-	return snap
+	return snap, inserted
 }
 
 // GetSymbolServability classifies symbols against the in-memory asset set only (no DB, no Alpaca call).

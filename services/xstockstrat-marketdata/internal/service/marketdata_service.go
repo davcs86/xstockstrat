@@ -51,7 +51,7 @@ type MarketDataService struct {
 	// warmSymbols is the demand-driven set GetLatestQuote/GetBars mark; the warm poller and bar
 	// ingester keep their data fresh so later reads hit the cache, not a live Alpaca call.
 	warmMu      sync.Mutex
-	warmSymbols map[string]struct{}
+	warmSymbols map[string]time.Time
 	barHold     map[string]map[string]*barHoldEntry // symbol → tf; guarded by warmMu, never held across a vendor call
 
 	// lastStaleCheck rate-limits the stale-bar refetch to one live fetch per (symbol|timeframe)
@@ -253,7 +253,7 @@ func NewMarketDataService(
 		notify:           notifyv1.NewNotifyServiceClient(notifyConn),
 		barSubs:          make(map[string]chan *marketdatav1.Bar),
 		quoteSubs:        make(map[string]chan *marketdatav1.Quote),
-		warmSymbols:      make(map[string]struct{}),
+		warmSymbols:      make(map[string]time.Time),
 		lastStaleCheck:   make(map[string]time.Time),
 		lastEmptyFetch:   make(map[string]time.Time),
 		fundamentals:     fundamentals,
@@ -301,7 +301,7 @@ func (s *MarketDataService) GetBars(ctx context.Context, req *marketdatav1.GetBa
 	// A stored-only read never warms, fetches or records demand.
 	var snap *assetSet
 	if !req.GetStoredOnly() {
-		snap = s.markWarmIfServable(req.Symbol)
+		snap, _ = s.markWarmIfServable(req.Symbol)
 	}
 
 	pageSize := 500
@@ -856,7 +856,7 @@ func (s *MarketDataService) BatchGetBars(ctx context.Context, req *marketdatav1.
 		maxBars = 500
 	}
 
-	snap := s.markWarmIfServable(req.Symbols...)
+	snap, _ := s.markWarmIfServable(req.Symbols...)
 
 	// Warm path: batch LATERAL JOIN from DB.
 	warm := map[string][]*marketdatav1.Bar{}
@@ -973,7 +973,7 @@ func (s *MarketDataService) BatchGetLatestPrice(ctx context.Context, req *market
 	if len(req.Symbols) == 0 {
 		return &marketdatav1.BatchGetLatestPriceResponse{}, nil
 	}
-	snap := s.markWarmIfServable(req.Symbols...)
+	snap, _ := s.markWarmIfServable(req.Symbols...)
 
 	// Singleflight keyed on sorted symbols.
 	sorted := append([]string(nil), req.Symbols...)
@@ -1204,14 +1204,16 @@ func (s *MarketDataService) cacheQuote(ctx context.Context, q *marketdatav1.Quot
 	return s.quoteStore.InsertQuote(ctx, q)
 }
 
-// markWarm adds a symbol to the warm set polled by StartWarmQuotePoller.
-func (s *MarketDataService) markWarm(symbol string) {
+// markWarm stamps a symbol in the warm set polled by StartWarmQuotePoller; it reports whether the symbol was newly inserted.
+func (s *MarketDataService) markWarm(symbol string) bool {
 	if symbol == "" {
-		return
+		return false
 	}
 	s.warmMu.Lock()
-	s.warmSymbols[symbol] = struct{}{}
-	s.warmMu.Unlock()
+	defer s.warmMu.Unlock()
+	_, had := s.warmSymbols[symbol]
+	s.warmSymbols[symbol] = time.Now()
+	return !had
 }
 
 // warmSnapshot returns the warm-symbol set (marked by GetBars/GetLatestQuote) that the bar
@@ -1224,6 +1226,24 @@ func (s *MarketDataService) warmSnapshot() []string {
 		symbols = append(symbols, sym)
 	}
 	return symbols
+}
+
+// pruneAndSnapshotWarm drops symbols not marked within the live TTL (<= 0 keeps all) and returns the survivors and the dropped count.
+func (s *MarketDataService) pruneAndSnapshotWarm(now time.Time) ([]string, int) {
+	ttl := resolveWarmTTL(s.budgetCfg)
+	s.warmMu.Lock()
+	defer s.warmMu.Unlock()
+	symbols := make([]string, 0, len(s.warmSymbols))
+	pruned := 0
+	for sym, at := range s.warmSymbols {
+		if ttl > 0 && now.Sub(at) > ttl {
+			delete(s.warmSymbols, sym)
+			pruned++
+			continue
+		}
+		symbols = append(symbols, sym)
+	}
+	return symbols, pruned
 }
 
 // StartWarmQuotePoller periodically refreshes every queried symbol's latest quote into the DB
@@ -1251,12 +1271,10 @@ func (s *MarketDataService) StartWarmQuotePoller(ctx context.Context) {
 				interval = newInterval
 				ticker.Reset(interval)
 			}
-			s.warmMu.Lock()
-			symbols := make([]string, 0, len(s.warmSymbols))
-			for sym := range s.warmSymbols {
-				symbols = append(symbols, sym)
+			symbols, pruned := s.pruneAndSnapshotWarm(time.Now())
+			if pruned > 0 {
+				slog.InfoContext(ctx, "warm set pruned", "caller", "warm_poller", "pruned", pruned)
 			}
-			s.warmMu.Unlock()
 			if len(symbols) == 0 {
 				telemetry.LogTickOK(ctx, telemetry.LoopWarmQuote, time.Since(tickStart), "idle")
 				continue
@@ -1417,7 +1435,10 @@ func minIngestLookback(canonicalTf string) time.Duration {
 // ingestRecentBars upserts the recent bar window for every warm symbol × configured timeframe.
 // Overlap is harmless (InsertBars upserts); each window is at least minIngestLookback(tf).
 func (s *MarketDataService) ingestRecentBars(ctx, fetchCtx context.Context) {
-	symbols := s.warmSnapshot()
+	symbols, pruned := s.pruneAndSnapshotWarm(time.Now())
+	if pruned > 0 {
+		slog.InfoContext(ctx, "warm set pruned", "caller", "bar_ingester", "pruned", pruned)
+	}
 	if len(symbols) == 0 {
 		return
 	}
