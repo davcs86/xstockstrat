@@ -2,7 +2,7 @@
 
 **State**: in-debate
 **Mode**: quick
-**Rounds run**: 3 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
+**Rounds run**: 4 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
 
 ## Rounds
 
@@ -11,6 +11,7 @@
 | 1 | 2026-12-01 | /sdd-design | 5 | 4 | 6 | 8 | 0 | yes |
 | 2 | 2026-12-01 | /sdd-design | 3 | 3 | 0 | 4 | 0 | yes |
 | 3 | 2026-12-01 | /sdd-design | 0 | 0 | 0 | 0 | 0 | no (user-requested; proposer-only, no adversary pass; new reachability evidence recorded under O-10) |
+| 4 | 2026-12-01 | /sdd-design | 0 | 0 | 1 | 4 | 0 | yes |
 
 ## Settled Decisions
 
@@ -53,6 +54,10 @@
 | O-10 | 2 | Scope growth beyond triaged report: spec amendments + user sign-off recorded in context.md (P-03/P-04). Round 3 evidence: on a production deployment `/config-ui` redirects to `env=staging` (`config-ui/page.tsx:9`), non-native (`deploymentEnv.ts:8`), so the contradiction is on the default prod path, not deep-link only | no | open — user sign-off at gate |
 | O-11 | 2 | @AC-4 Given embeds harness fact "e2e env = staging"; must be a business-rule Given, tagged @regression | no | closed @ round 2 (D-6) |
 | O-12 | 2 | Helper signature change must be a new D-n, not a silent edit | no | closed @ round 2 (D-8) |
+| O-13 | 4 | Is `&& isNativeEnv` a symptom-fix that a later redirect fix makes dead (C-18)? No — non-native view stays reachable via deep link/bookmark, `NamespaceSelect`, and the e2e harness (`env-gate.spec.ts:6-7,14`); banner `:359` exists for that state | no | closed @ round 4 (adversary verified; do not re-raise) |
+| O-14 | 4 | @AC-1..3 Givens must name "the deployment's native environment"; alice/root + `/config-ui/ui` still to reconcile (C-15/C-16 promotion trap) | no | open — apply with spec amendment |
+| O-15 | 4 | FR-1 wording: state `editGate === 'edit'` AND native env literally (not "can edit"; R-7) | no | open — apply with spec amendment |
+| O-16 | 4 | Prod default-landing redirect defect (`config-ui/page.tsx:9`, `ConfigNamespaceView.tsx:23` also `[namespace]/page.tsx`, `navGroups.tsx:95`, `PlatformHeader.tsx:90`, `audit/page.tsx:101`) needs an owned defect report in `docs/reports/` (P-03), regression test needs a harness with `APPLICATION_ENV=production` | no | open — file report on user sign-off |
 
 ## Reopen Petitions
 
