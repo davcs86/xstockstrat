@@ -323,7 +323,7 @@ The script enforces the 40% line threshold (`c8 --check-coverage --lines 40`).
 
 ### Step 8 — config: reader-catalog row for `marketdata.stream.warm_ttl_ms`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `scripts/config-heal/catalog.tsv` — modify (one appended tab-separated row)
@@ -431,4 +431,9 @@ grep -nE "warmSymbols(:|\[| =).*struct\{\}" services/xstockstrat-marketdata/inte
 
 ## Deviation Log
 
-_Populated by /sdd-execute as implementation proceeds._
+### Deviation: Step 8 — config: reader-catalog row for `marketdata.stream.warm_ttl_ms`
+**Spec said**: Verification line 3 — `node scripts/check-config-wiring.mjs --final --json | grep -c "warm_ttl_ms"   # expect 0 findings naming the key (STALE-STORED is cleared in Step 10)`.
+**Actual**: the catalog row was added as specified and checks 1-2 pass (10 fields, `86400000`, reader path). Check 3 cannot pass yet: `--final` reports `read-unseeded` for `warm_ttl.go:stream.warm_ttl_ms` and `STALE-STORED`, both of which exist identically without the catalog row (diff of the two `--json` result lists is empty) and both clear only when `scripts/config-wiring-stored.json` is regenerated.
+**Reason**: regenerating the baseline needs a scratch Postgres and `migrate`; sdd-execute never starts a database. Operator decision 2026-12-01 (blocker answer "Commit Step 8; you regenerate the baseline"): commit Step 8 now; the baseline regeneration (spec Step 10 instruction 3) is deferred to the operator, named follow-up: run `DATABASE_URL=<scratch pg> python3 scripts/config-wiring-stored.py scripts/config-wiring-stored.json` on a machine with Postgres, commit the file to `feature/marketdata-warm-set-ttl-prune` before merge. Until then CI's config-wiring checks (`--final`, `config-wiring-stored`) stay red on the integration PR.
+**Disposition**: CI-equivalent fallback not available; operator-owned follow-up.
+

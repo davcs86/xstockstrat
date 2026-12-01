@@ -595,3 +595,8 @@
 - Note: the AC-9 write and the at-bounds accepts pass with or without Step 6 (an unbounded key accepts them), so only the reject cases carry the RED; AC-9 is a guard.
 - Files modified: `services/xstockstrat-config/src/__tests__/setConfigScalarBounds.test.ts`, `services/xstockstrat-config/src/__tests__/warmTtlSeedMigration.test.ts`
 - Deviations: none
+
+### Step 8 — config: reader-catalog row for `marketdata.stream.warm_ttl_ms` [done]
+- Appended the `marketdata.stream.warm_ttl_ms` row after `warm_interval_ms` in `scripts/config-heal/catalog.tsv` (10 tab fields, default 86400000, reader `warm_ttl.go:resolveWarmTTL`). `--final --json` result lines are identical with and without the row: the row adds no finding.
+- Files modified: `scripts/config-heal/catalog.tsv`
+- Deviations: Verification line 3 cannot pass until the stored baseline is regenerated (needs a DB) — see Deviation Log, operator-approved follow-up. **Open thread:** operator regenerates `scripts/config-wiring-stored.json` before merge (target: pre-merge, owner: operator).
