@@ -1,6 +1,6 @@
 # Debate Register: fix-config-ui-per-user
 
-**State**: in-debate
+**State**: approved
 **Mode**: quick
 **Rounds run**: 4 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
 
@@ -22,7 +22,7 @@
 | D-3 | 1 | `editGate` fail-open (`/me` failure → `'edit'`) stays untouched; recorded as Open Risk | `NamespaceEditor.tsx:249-255`; product-spec Out of Scope | settled |
 | D-4 | 1 | Every per-user test asserts a positive scope anchor (badge `user:${TEST_USER_ID}` `NamespaceEditor.tsx:354` or "my overrides" `aria-pressed`) before any count-0 assertion; one shared `SELF_SERVICE` regex constant used by all three cases; @AC-1 order: scope anchor → notice visible → paragraph count 0; @AC-3 anchors on the disabled Actions trigger while `/me` is held | adversary O-1/O-4/O-5 | settled |
 | D-5 | 1 | `openPlatformNamespace(page, { user }: { user?: string } = {})` builds the query (env literal stays in one place); acceptance.feature Given text reconciled to the test fixtures (`/config-ui/platform`, `TEST_USER_ID`); `/me` mechanism recorded as the real Next route deriving `isAdmin` from JWT roles (`src/app/api/auth/me/route.ts:6-15`, `auth.ts:106`) | adversary O-3/O-6/O-7 | settled |
-| D-6 | 2 | Resolve O-2 inside this fix: gate becomes `{user && editGate === 'edit' && isNativeEnv && (` (`isNativeEnv` `NamespaceEditor.tsx:246`, `nativeEnv` `ConfigNamespaceView.tsx:26`); FR-1, Problem Statement, Expected and Consumer Surface amended together; append `@AC-4 @FR-1 @regression` with Given "the deployment's native environment is staging". **Pending user scope sign-off (O-10).** | `NamespaceEditor.tsx:187,246,359-366`; `env-gate.spec.ts:10-21` | proposed — pending user |
+| D-6 | 2 | Resolve O-2 inside this fix: gate becomes `{user && editGate === 'edit' && isNativeEnv && (` (`isNativeEnv` `NamespaceEditor.tsx:246`, `nativeEnv` `ConfigNamespaceView.tsx:26`); FR-1, Problem Statement, Expected and Consumer Surface amended together; append `@AC-4 @FR-1 @regression` with Given "the deployment's native environment is staging". **Pending user scope sign-off (O-10).** | `NamespaceEditor.tsx:187,246,359-366`; `env-gate.spec.ts:10-21` | settled (user sign-off 2026-12-01, context.md) |
 | D-7 | 2 | Amends D-4: every case also asserts `Actions` trigger `toBeEnabled()` (gate settled to 'edit') before the count-0 assertion on edit-gated cases; order = scope badge → banner/notice → Actions enabled → count 0 | `NamespaceEditor.tsx:162,164`; adversary O-9 | settled |
 | D-8 | 2 | Amends D-5: `openPlatformNamespace(page, { user, env = 'staging' }: { user?: string; env?: 'staging'\|'production' } = {})`; reuse the existing env union (`src/lib/deploymentEnv.ts:7`) | adversary O-12 | settled |
 
@@ -51,13 +51,13 @@
 | O-7 | 1 | Raw query-string helper param duplicates the env literal (C-18) | no | closed @ round 1 (D-5) |
 | O-8 | 1 | Fail-open residual + "self-service" wording vs admin-only BFF | no | closed @ round 1 (D-3; Open Risk) |
 | O-9 | 2 | @AC-4 test could pass vacuously during `/me` loading (P-06/C-15) | yes | closed @ round 2 (D-7) |
-| O-10 | 2 | Scope growth beyond triaged report: spec amendments + user sign-off recorded in context.md (P-03/P-04). Round 3 evidence: on a production deployment `/config-ui` redirects to `env=staging` (`config-ui/page.tsx:9`), non-native (`deploymentEnv.ts:8`), so the contradiction is on the default prod path, not deep-link only | no | open — user sign-off at gate |
+| O-10 | 2 | Scope growth beyond triaged report: spec amendments + user sign-off recorded in context.md (P-03/P-04). Round 3 evidence: on a production deployment `/config-ui` redirects to `env=staging` (`config-ui/page.tsx:9`), non-native (`deploymentEnv.ts:8`), so the contradiction is on the default prod path, not deep-link only | no | closed @ round 4 (user signed off widened scope; context.md) |
 | O-11 | 2 | @AC-4 Given embeds harness fact "e2e env = staging"; must be a business-rule Given, tagged @regression | no | closed @ round 2 (D-6) |
 | O-12 | 2 | Helper signature change must be a new D-n, not a silent edit | no | closed @ round 2 (D-8) |
 | O-13 | 4 | Is `&& isNativeEnv` a symptom-fix that a later redirect fix makes dead (C-18)? No — non-native view stays reachable via deep link/bookmark, `NamespaceSelect`, and the e2e harness (`env-gate.spec.ts:6-7,14`); banner `:359` exists for that state | no | closed @ round 4 (adversary verified; do not re-raise) |
-| O-14 | 4 | @AC-1..3 Givens must name "the deployment's native environment"; alice/root + `/config-ui/ui` still to reconcile (C-15/C-16 promotion trap) | no | open — apply with spec amendment |
-| O-15 | 4 | FR-1 wording: state `editGate === 'edit'` AND native env literally (not "can edit"; R-7) | no | open — apply with spec amendment |
-| O-16 | 4 | Prod default-landing redirect defect (`config-ui/page.tsx:9`, `ConfigNamespaceView.tsx:23` also `[namespace]/page.tsx`, `navGroups.tsx:95`, `PlatformHeader.tsx:90`, `audit/page.tsx:101`) needs an owned defect report in `docs/reports/` (P-03), regression test needs a harness with `APPLICATION_ENV=production` | no | open — file report on user sign-off |
+| O-14 | 4 | @AC-1..3 Givens must name "the deployment's native environment"; alice/root + `/config-ui/ui` still to reconcile (C-15/C-16 promotion trap) | no | closed @ round 4 (applied to product-spec.md / acceptance.feature) |
+| O-15 | 4 | FR-1 wording: state `editGate === 'edit'` AND native env literally (not "can edit"; R-7) | no | closed @ round 4 (applied to product-spec.md / acceptance.feature) |
+| O-16 | 4 | Prod default-landing redirect defect (`config-ui/page.tsx:9`, `ConfigNamespaceView.tsx:23` also `[namespace]/page.tsx`, `navGroups.tsx:95`, `PlatformHeader.tsx:90`, `audit/page.tsx:101`) needs an owned defect report in `docs/reports/` (P-03), regression test needs a harness with `APPLICATION_ENV=production` | no | closed @ round 4 (filed docs/reports/2026-12-01-config-ui-default-landing-env-hardcoded-staging-defect.md) |
 
 ## Reopen Petitions
 

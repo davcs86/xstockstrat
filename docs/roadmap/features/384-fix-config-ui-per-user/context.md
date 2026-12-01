@@ -26,3 +26,12 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Product spec approved. Status: draft → spec-ready. Warnings: none.
 - Overlap findings: soft textual overlap with 325 (code-completed, already on trunk) in NamespaceEditor.tsx and e2e/config-ui/namespace-editor-admin-gate.spec.ts — no merge-order row needed; /sdd-spec must re-anchor line numbers (paragraph now at :371) and extend the 325 e2e spec rather than duplicate it.
 - Recommended design depth: skip (SEV-3, single service, clear root cause).
+
+## Session 2026-12-01 — sdd-design
+
+- Phase 0 Recon: wrote recon.md (xstockstrat-ui; reuse: `editGate`, the 325 admin-gate e2e spec + fixtures).
+- Phase 1 Grilling: 4 rounds (quick, extended at the user's request). Chosen approach: inline gate `user && editGate === 'edit' && isNativeEnv` + 4 e2e cases. Rejected: R-1..R-7 (see debate.md).
+- **User sign-off (O-10, P-04), 2026-12-01**: user approved widening scope beyond the triaged non-admin case to the non-native environment, and the filing of the production default-landing redirect as a separate defect (`docs/reports/2026-12-01-config-ui-default-landing-env-hardcoded-staging-defect.md`).
+- Constitution rules touched: C-10, C-11, C-14, C-15, C-16, C-18, P-03, P-04. Floor breaches: none.
+- Status: spec-ready → design-approved.
+- Open Threads: fail-open `/me` (D-3); secret-row Edit quirk (pre-existing); redirect defect untriaged.

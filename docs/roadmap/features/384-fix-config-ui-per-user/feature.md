@@ -15,6 +15,7 @@
 |---|---|---|---|
 | 2026-12-01 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report |
 | 2026-12-01 | `draft` → `spec-ready` | /sdd-review | Product spec approved (round 2; 0 warnings) |
+| 2026-12-01 | `spec-ready` → `design-approved` | /sdd-design | Design debated (4 rounds, quick) and approved; scope widened to non-native env by user sign-off; recon.md + debate.md + design.md written |
 
 ---
 
@@ -22,6 +23,7 @@
 
 - [Product Spec](product-spec.md) — bug description and fix scope
 - [Acceptance Scenarios](acceptance.feature) — regression scenario(s) (`@AC-*`, C-15)
+- [Recon](recon.md) · [Debate register](debate.md) · [Design](design.md)
 - [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec fix-config-ui-per-user`_
 - [Context Log](context.md) — session history, decisions, deviations
 
@@ -33,4 +35,4 @@ config-ui per-user view shows the "per-user config is self-service" paragraph to
 
 ## Next Action
 
-`/sdd-spec fix-config-ui-per-user` — design depth: skip (SEV-3, single service, no proto/migration/config; overlap with 325 is textual only)
+`/sdd-spec fix-config-ui-per-user` — generate implementation spec from the approved design
