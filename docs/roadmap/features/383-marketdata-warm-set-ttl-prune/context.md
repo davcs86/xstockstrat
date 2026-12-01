@@ -613,3 +613,9 @@
 - `dry-reviewer` advisories (carried, nothing edited because the files are outside Step 10's `**Files**`, F-08): (a) `inWarmSet` in `warm_ttl_test.go:25-30` duplicates `isWarm` (`asset_servability_test.go:87-92`) — delete and use `isWarm`; (b) the literal `86400000` repeats in `warm_ttl_test.go` where `defaultWarmTTLMs`/`warmTTL24h` exist (the seed-pin test at `:302` must keep the literal); (c) low-confidence: `warmSnapshot()` now has no non-test caller. Open Threads: (a)-(c) have no target step until the operator chooses to fold them into a follow-up commit.
 - Files modified: none (gate step)
 - Deviations: baseline regeneration (Deviation Log, Step 10)
+
+## Session 2026-12-01 — sdd-execute (sequential)
+**Steps this session**: 1-9 done, 10 blocked (gate run; baseline regeneration pending the operator)
+**Progress**: 9 done / 10 total
+**Stopped at**: Step 10 (blocker: `scripts/config-wiring-stored.json` needs regenerating with a scratch Postgres; blocks the `code-completed` flip and the integration PR, F-09)
+**Next**: operator regenerates and commits the baseline to `feature/marketdata-warm-set-ttl-prune`, then `/sdd-execute marketdata-warm-set-ttl-prune sequential` (re-runs Step 10's gate, flips `code-completed`, promotes AC-10/AC-11, opens the integration PR)

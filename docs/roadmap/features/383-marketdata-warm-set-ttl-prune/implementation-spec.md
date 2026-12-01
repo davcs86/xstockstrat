@@ -1,6 +1,6 @@
 # Implementation Spec: marketdata-warm-set-ttl-prune
 
-**Status**: `pending`
+**Status**: `in-progress`
 **Created**: 2026-12-01
 **Feature**: `docs/roadmap/features/383-marketdata-warm-set-ttl-prune/feature.md`
 **Total Steps**: 10
