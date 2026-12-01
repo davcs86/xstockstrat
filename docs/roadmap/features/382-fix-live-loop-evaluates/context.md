@@ -170,3 +170,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Root cause (pre-existing on main-dev, `live_loop.py:821` there): the alert throttle compared `time.monotonic()` with a `0.0` default for a never-alerted pair. `monotonic()` counts from host boot, so within `engine.alert_throttle_seconds` (300 s) of a boot every first alert was throttled (state recorded, alert dropped). CI runners and freshly restarted hosts hit it; in production it would swallow first alerts for 5 min after any host restart.
 - Fix: an absent `_last_alert_ts` entry means "never alerted" (no throttle). Regression test `test_first_alert_is_not_throttled_near_host_boot` pins `monotonic()` at 1.0: RED without the fix (1 failed), GREEN with it (53/53 in the file; full suite 2794 passed; ruff clean).
 - Deviation: outside the 382 steps' file scope by one line in `live_loop.py` (same file 382 already changes); recorded here.
+
+## Session 2026-12-01 (CI: feature status automation)
+
+- Promotion PR #1674 merged to main
+- Feature promoted and committed: 095a942406b4f1011fb4f490b34be692cb669c7b
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-01

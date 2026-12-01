@@ -6,6 +6,8 @@
 **Severity**: SEV-3
 **Created**: 2026-11-30
 **Last Updated**: 2026-11-30
+**Committed to main**: 095a942406b4f1011fb4f490b34be692cb669c7b
+**Launched date**: 2026-12-01
 
 ---
 
@@ -20,6 +22,7 @@
 | 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute | → in-progress (sdd-batch-execute setup); merged `origin/main-dev@7233c52`, step 1 line hints re-spec'd (conditional) |
 | 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute | Step 1 (docs) done: superseded note in CLAUDE.md § Timeframe vocabulary; findings row → § Resolved bullet; close-out checks pass |
 
+| 2026-12-01 | `code-completed` → `launched` | CI workflow | Promoted via PR #1674; committed 095a942406b4f1011fb4f490b34be692cb669c7b |
 ---
 
 ## Artifacts

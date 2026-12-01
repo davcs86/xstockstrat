@@ -955,3 +955,10 @@ Second pass (D-8), with `--check-coverage --lines 40` in every leaf's `test:cove
 ### Coverage check
 - Source scenarios: 2. Planned (NEW+DUP+OVERLAP): 2 (2 NEW, 0 DUP, 0 OVERLAP). None skipped. No acceptance/ directory needs to be created.
 ```
+
+## Session 2026-12-01 (CI: feature status automation)
+
+- Promotion PR #1674 merged to main
+- Feature promoted and committed: 095a942406b4f1011fb4f490b34be692cb669c7b
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-01

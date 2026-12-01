@@ -1021,3 +1021,10 @@ Independent check via the agent's `list_config_keys` (registered keys, environme
 
 No keep-and-report rows remain from migration 046. D-4 launch gate: PASS.
 
+
+## Session 2026-12-01 (CI: feature status automation)
+
+- Promotion PR #1674 merged to main
+- Feature promoted and committed: 095a942406b4f1011fb4f490b34be692cb669c7b
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-01

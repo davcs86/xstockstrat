@@ -1216,3 +1216,10 @@ Item 4 (Grafana `grafanacloud-prom`, `deployment_environment="staging"`, DO dev)
 
 Compare against the pre-deploy 24 h (`endTime` 2026-11-30T19:58Z): the wait total includes the ~11,670 s spike at 04:30–05:30Z on 2026-11-30, so judge by the 30-minute buckets, not the totals. Pass: no sustained rise in acquire wait after the deploy and no `insert_bars` out-of-memory errors. Close-out: tick the two pool-signal threads (`marketdata.ohlcv` lock-table risk; § Post-Deploy item 4).
 
+
+## Session 2026-12-01 (CI: feature status automation)
+
+- Promotion PR #1674 merged to main
+- Feature promoted and committed: 095a942406b4f1011fb4f490b34be692cb669c7b
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-01

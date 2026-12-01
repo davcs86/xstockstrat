@@ -3,6 +3,8 @@
 **Development Branch**: `feature/metrics-host-provider-label`
 **Created**: 2026-11-12
 **Last Updated**: 2026-11-30
+**Committed to main**: 095a942406b4f1011fb4f490b34be692cb669c7b
+**Launched date**: 2026-12-01
 
 ---
 
@@ -17,6 +19,7 @@
 | 2026-11-12 | `implementation-ready` → `in-progress` | /sdd-execute | Step 1 done: gating smoke test GREEN (`@AC-17`, `@AC-22`) |
 | 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute (orchestrator) | Steps 14-15 done: post-deploy verification on staging (operator-accepted staging-only evidence; production not running), measured cost recorded |
 
+| 2026-12-01 | `code-completed` → `launched` | CI workflow | Promoted via PR #1674; committed 095a942406b4f1011fb4f490b34be692cb669c7b |
 ---
 
 ## Artifacts

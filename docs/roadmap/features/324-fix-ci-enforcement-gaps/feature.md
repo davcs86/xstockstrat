@@ -6,6 +6,8 @@
 **Severity**: SEV-2
 **Created**: 2026-11-10
 **Last Updated**: 2026-11-30
+**Committed to main**: 095a942406b4f1011fb4f490b34be692cb669c7b
+**Launched date**: 2026-12-01
 
 ---
 
@@ -20,6 +22,7 @@
 | 2026-11-30 | `implementation-ready` → `in-progress` | /sdd-execute (sdd-batch-execute setup) | → in-progress (sdd-batch-execute setup); main-dev 3a6695f0 merged, steps 1,2,3,5,6,7,8,9 re-spec'd (conditional) |
 | 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute (sequential) | All 9 steps done; `check-config-wiring.mjs --final` exit=0 |
 
+| 2026-12-01 | `code-completed` → `launched` | CI workflow | Promoted via PR #1674; committed 095a942406b4f1011fb4f490b34be692cb669c7b |
 ---
 
 ## Artifacts
