@@ -1,0 +1,35 @@
+# Feature: fix-config-ui-per-user
+
+**Type**: bug
+**Development Branch**: `feature/fix-config-ui-per-user`
+**Defect Report**: `docs/reports/2026-12-01-config-ui-per-user-self-service-text-contradicts-readonly-defect.md`
+**Severity**: SEV-3
+**Created**: 2026-12-01
+**Last Updated**: 2026-12-01
+
+---
+
+## Status History
+
+| Date | Status | Updated by | Note |
+|---|---|---|---|
+| 2026-12-01 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report |
+
+---
+
+## Artifacts
+
+- [Product Spec](product-spec.md) — bug description and fix scope
+- [Acceptance Scenarios](acceptance.feature) — regression scenario(s) (`@AC-*`, C-15)
+- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec fix-config-ui-per-user`_
+- [Context Log](context.md) — session history, decisions, deviations
+
+---
+
+## Summary
+
+config-ui per-user view shows the "per-user config is self-service" paragraph to non-admins alongside "Admin only: read-only view"; the paragraph must render only when the viewer can edit.
+
+## Next Action
+
+`/sdd-spec fix-config-ui-per-user` — design depth recommended: skip (see context.md)
