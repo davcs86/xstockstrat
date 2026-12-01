@@ -2,7 +2,7 @@
 
 **State**: in-debate
 **Mode**: quick
-**Rounds run**: 2 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
+**Rounds run**: 3 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
 
 ## Rounds
 
@@ -10,6 +10,7 @@
 |---|---|---|---|---|---|---|---|---|
 | 1 | 2026-12-01 | /sdd-design | 5 | 4 | 6 | 8 | 0 | yes |
 | 2 | 2026-12-01 | /sdd-design | 3 | 3 | 0 | 4 | 0 | yes |
+| 3 | 2026-12-01 | /sdd-design | 0 | 0 | 0 | 0 | 0 | no (user-requested; proposer-only, no adversary pass; new reachability evidence recorded under O-10) |
 
 ## Settled Decisions
 
@@ -49,7 +50,7 @@
 | O-7 | 1 | Raw query-string helper param duplicates the env literal (C-18) | no | closed @ round 1 (D-5) |
 | O-8 | 1 | Fail-open residual + "self-service" wording vs admin-only BFF | no | closed @ round 1 (D-3; Open Risk) |
 | O-9 | 2 | @AC-4 test could pass vacuously during `/me` loading (P-06/C-15) | yes | closed @ round 2 (D-7) |
-| O-10 | 2 | Scope growth beyond triaged report: spec amendments + user sign-off recorded in context.md (P-03/P-04) | no | open — user sign-off at gate |
+| O-10 | 2 | Scope growth beyond triaged report: spec amendments + user sign-off recorded in context.md (P-03/P-04). Round 3 evidence: on a production deployment `/config-ui` redirects to `env=staging` (`config-ui/page.tsx:9`), non-native (`deploymentEnv.ts:8`), so the contradiction is on the default prod path, not deep-link only | no | open — user sign-off at gate |
 | O-11 | 2 | @AC-4 Given embeds harness fact "e2e env = staging"; must be a business-rule Given, tagged @regression | no | closed @ round 2 (D-6) |
 | O-12 | 2 | Helper signature change must be a new D-n, not a silent edit | no | closed @ round 2 (D-8) |
 
