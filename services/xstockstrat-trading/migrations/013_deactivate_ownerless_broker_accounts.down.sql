@@ -1,0 +1,3 @@
+-- Migration: 013_deactivate_ownerless_broker_accounts.down.sql
+-- Service: xstockstrat-trading — feature 379: deliberate no-op; a predicate cannot tell the rows 013 deactivated from rows already inactive, and reactivating them restores the defect.
+-- Rollback: an operator UPDATE by the ids captured before apply (feature 379 context.md, "Pre-migration id capture (D-4)").
