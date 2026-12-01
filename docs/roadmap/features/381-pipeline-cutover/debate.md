@@ -690,6 +690,38 @@ These are the reviewer's objections, relayed by the coordinator; none is a user 
 | 10 | D-49 command | 381 release's migrations dir; `?` form; old migrator is a clean no-op after `goto 33` |
 | 11 | D-48 scope | tables only; index/constraint names unchanged |
 
+## Gate round 20 — twentieth independent design-adversary (2026-12-01)
+
+### User rulings and sign-off recorded
+
+- **D-53 — user-ruled, reopens D-52's predicate only (intent kept)**, verbatim: "first_enabled_at
+  column (Recommended)". Evidence (as relayed): design § 3 watch duty 1 and D-3 delete the
+  `evaluation_delivery` row on false, so "empty" ≠ "never flipped". `034` gives the table
+  `first_enabled_at timestamptz`, set on the first true and never cleared; "off" clears only
+  `enabled_since`, keeping the row; the recovery predicate is `first_enabled_at IS NULL` (or no row). →
+  design § 3, § 5, § 6, § 9, § 11.
+- **D-54 — user-ruled**, verbatim: "381 scopes it (Recommended)". `xstk-analysis-pipeline-stalled` is one
+  check per stack (`deployment_environment` stream label + `host_provider` structured metadata), each
+  `noDataState: Alerting`; 381 owns the rule; a `merge-order.md` note stops 333 re-scoping it. → design
+  § 7; `merge-order.md`.
+- **§ 8 sign-off (C-16)**, verbatim: "Sign both (Recommended)". G9 rows `P:769` and `P:723` (added rev
+  20, D-51) signed 2026-12-01.
+
+### Reviewer spec fixes (twentieth pass) — resolutions
+
+These are the reviewer's objections, relayed by the coordinator; none is a user ruling.
+
+| # | Reviewer item | Resolution |
+|---|---|---|
+| 2 | post-flip old image | flip only after 381 is `ACTIVE` everywhere; no manual/tag/console rollback to pre-381 after the flip; `034` adds `CHECK (state <> 'suppressed' OR suppress_reason IS NOT NULL) NOT VALID` so the old shadow dispatcher fails closed; forward path stated |
+| 3 | D-50 per gate | re-run at each production environment gate; § 9 promote item and `merge-order.md` |
+| 5 | noDataState | `OK` on kill-switch, dead-dispatch and data-stage rules |
+| 6 | sweep list | eight paths added; `platform.feature:676` PRESERVE |
+| 7 | Grafana steps | detach the mute timing before deleting it; delete the old rule when the prod deploy starts; early import is safe |
+| 8 | missing row | missing row or NULL `enabled_since` → `switch_off` |
+| 9 | evaluation off | evaluation-run clause waived where `pipeline.evaluation_enabled = false` |
+| 10 | continuation run_id | reuse `aux_run_id(DISPATCH_KIND, S)` for `idx_pipeline_jobs_run_id` |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.

@@ -330,3 +330,14 @@
 - Rev 20: nineteenth-pass reviewer spec fixes 2, 3, 4, 6–11 applied (attributed in debate.md);
   `merge-order.md` precondition row rewritten to D-50. Status unchanged: at the design gate, not
   approved.
+
+## Session 2026-12-01 — design gate round 20 and rework (rev 21)
+
+- HEAD confirmed equal to `origin/feature/pipeline-cutover` at `bbb5ecee` (rev 20) before editing.
+- **USER RULINGS**, verbatim: D-53 "first_enabled_at column (Recommended)" (reopens D-52's predicate
+  only); D-54 "381 scopes it (Recommended)".
+- **USER § 8 SIGN-OFF (C-16)**, verbatim: "Sign both (Recommended)" — G9 rows `P:769` and `P:723`
+  (added rev 20, D-51) signed 2026-12-01. § 8 is fully signed; no other row changed.
+- Rev 21: twentieth-pass reviewer spec fixes 2, 3, 5–10 applied (attributed in debate.md);
+  `merge-order.md` gains the 333 scope note and the per-gate re-run. Status unchanged: at the design
+  gate, not approved.
