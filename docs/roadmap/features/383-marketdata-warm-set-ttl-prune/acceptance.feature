@@ -36,3 +36,10 @@ Feature: marketdata-warm-set-ttl-prune
     Given marketdata.stream.warm_ttl_ms is 0 and "AAPL" was last marked warm 2 hours ago
     When an operator sets marketdata.stream.warm_ttl_ms to 3600000
     Then the next prune pass removes "AAPL" from the warm set without restarting marketdata
+
+  @AC-6 @FR-1
+  Scenario: A symbol re-marked through the servability path stays warm
+    Given marketdata.stream.warm_ttl_ms is 86400000
+    And "NVDA" was first marked warm 30 hours ago and marked again by the servability path 1 hour ago
+    When the prune pass runs
+    Then "NVDA" is still in the warm set
