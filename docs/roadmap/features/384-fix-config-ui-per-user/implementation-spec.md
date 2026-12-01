@@ -33,7 +33,7 @@ Step order is service then test so each step passes its own Verification on a tr
 
 ### Step 1 — service: gate the per-user self-service paragraph
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/app/config-ui/[namespace]/NamespaceEditor.tsx` — modify (one condition at `:368`)

@@ -17,6 +17,7 @@
 | 2026-12-01 | `draft` → `spec-ready` | /sdd-review | Product spec approved (round 2; 0 warnings) |
 | 2026-12-01 | `spec-ready` → `design-approved` | /sdd-design | Design debated (4 rounds, quick) and approved; scope widened to non-native env by user sign-off; recon.md + debate.md + design.md written |
 | 2026-12-01 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 2 steps |
+| 2026-12-01 | `implementation-ready` → `in-progress` | /sdd-execute | Step 1 done (sequential) |
 
 ---
 

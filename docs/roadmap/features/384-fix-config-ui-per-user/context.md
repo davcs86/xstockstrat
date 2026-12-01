@@ -49,3 +49,13 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Verdict: PASS WITH WARNINGS (advisory, lifecycle unchanged: implementation-ready). Overlap: WARN only (325 landed on trunk; no migration/proto/config collision).
 - Addressed: Step 2 Verification now states no coverage threshold applies (e2e; the 40% threshold is vitest on `src/lib/**` only). Stale cite corrected (`helpers/auth.ts:53` is the expired-JWT signer; the live claim is the `signTestJwt` default user at `:30-35`). `scope.ts` re-verified (`resolveConfigScope`, `:11-20`: per-user scope only when `?user=` equals the JWT `user_id`). Badge text `NamespaceEditor.tsx:354`, `TEST_USER_ID` and the `:368` paragraph render were confirmed by the reviewer.
 - Still open (Open Threads, surface at /sdd-execute checkpoint): (1) implementation-spec.md lives only on `feature/fix-config-ui-per-user` until /sdd-sync, so main-dev status.md still reads design-approved (expected); (2) peer-batch collision check was not possible (no peer directory found); (3) carried design risks: fail-open `/me` (D-3), secret-row Edit in per-user scope, production default-landing redirect defect untriaged.
+
+## Session 2026-12-01 — sdd-execute (sequential)
+
+- Tooling setup (steps 1-2): node v22.23.5 (spec pins 24 — host has 22, typecheck/lint/Playwright all ran) · pnpm 9.15.9 ✓ · `pnpm install --frozen-lockfile --filter xstockstrat-ui...` ⬇ · Playwright chromium pre-provisioned ✓.
+- TDD (P-06/C-08): RED run of the Step 2 spec on the unpatched component — `@AC-1`, `@AC-3`, `@AC-4` failed at `expect(getByText(SELF_SERVICE)).toHaveCount(0)` ("Received: 1") after their positive anchors passed; `@AC-2` + the four 325 cases passed (5 passed, 3 failed). GREEN after Step 1: `namespace-editor-admin-gate.spec.ts` + `env-gate.spec.ts` 10 passed.
+
+### Step 1 — service: gate the per-user self-service paragraph [done]
+- `NamespaceEditor.tsx:368` now `{user && editGate === 'edit' && isNativeEnv && (`; typecheck clean, lint warnings only (pre-existing, untouched file).
+- Files modified: `services/xstockstrat-ui/src/app/config-ui/[namespace]/NamespaceEditor.tsx`
+- Deviations: none
