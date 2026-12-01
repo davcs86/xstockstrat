@@ -389,3 +389,27 @@
 - Rev 26: obligations 1–8 and the truth-table nit applied (attributed in debate.md); ledger entries
   appended (`fails.md`, `insights.md`). `status.md` / `feature.md` untouched pending the coordinator's
   diff verification and completion step.
+
+## Session 2026-12-01 — sdd-design completion
+
+- Phase 0 Recon: wrote recon.md (services: analysis, config, notify, ui, agent, packages/otel,
+  packages/proto; key reuse: 369's projection tables and job graph, 368's data-stage snapshot).
+- Phase 1 Grilling: full mode, 25 independent adversary gate passes over revs 1–26.
+- Chosen approach: one change switches alerts and reads to the 369 projection (dispatcher with lease
+  fencing, `EmitAlert` idempotency key, session snapshot reads, caught-up alerts with an orphan-exit
+  mark) and retires the live loop and compute loops, gated by the precursor's parity window and a
+  pre-flip-only `034`-down recovery.
+- Rejected: two-phase switch-then-retire (R-1), process-local enable timestamp (R-2), legacy
+  compute-on-read for readiness (R-3), live-loop transition parity as the criterion (R-4), one session
+  per page (R-5), signing lost caught-up transitions (R-6), the "with a bar" gap clause (R-7).
+- Constitution rules touched: C-05, C-07, C-09, C-10(b), C-11, C-14, C-15, C-16, C-18, F-01, F-08,
+  P-03, P-05, P-06. Floor breaches: none.
+- § 8 fully signed (rev 16, plus the two G9 rows signed at rev 21).
+- Open `/sdd-spec` obligations: the D-64 list (design § 9: DO staging recovery routes and DO
+  pin/commit/PRE_DEPLOY behaviour; pre-merge `BEGIN … ROLLBACK` dry run; `sync-main-to-maindev.yml`
+  back door; soak baseline version check; duplicate-entry residual; backoff counter `d`; AC-37
+  at-least-once logging; re-soak ordering and keeping the feature branch); the live Loki check that
+  picks the stall-rule form (D-60); 033's CHECK names on both live databases; re-derivation of every
+  migration number (`034`/`33`/`34`/`064`/`006`, S-4).
+- Status: spec-ready → design-approved.
+

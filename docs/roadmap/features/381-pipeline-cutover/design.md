@@ -1,11 +1,10 @@
-# Design: pipeline-cutover (381) — rev 26 (approved by the user with rev 26, D-64), awaiting operator approval
+# Design: pipeline-cutover (381) — rev 26 — APPROVED (D-64), design-approved 2026-12-01
 
-**Status**: draft at the design approval gate (round 21). Revs 1–20 were each reviewed by an
-independent design-adversary (rev 20: twentieth pass). § 8 is user-signed (rev 16; the two G9 rows added
-at rev 20 signed 2026-12-01). Rev 26 applies the user's approval ruling D-64 (the twenty-fifth pass's
-findings become binding `/sdd-spec` obligations; the review converged — passes 21–25 raised no
-design-level finding) and D-65 (at-least-once snapshot-left-out logging, system row skipped), on top of
-D-22…D-63 (debate.md). This
+**Status**: approved. Revs 1–26 went through 25 independent design-adversary gate passes; the review
+converged (passes 21–25 raised no design-level finding) and the user approved the design with rev 26
+(D-64), making the twenty-fifth pass's findings binding `/sdd-spec` obligations (§ 9). § 8 is
+user-signed (rev 16; the two G9 rows added at rev 20 signed 2026-12-01). Decisions D-1…D-65 are in
+debate.md. This
 document is self-contained. Paths are under `services/xstockstrat-analysis/` unless stated.
 
 ## 1. Approach and order
