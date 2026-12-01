@@ -238,7 +238,12 @@ class StrategyEvaluator:
     """
 
     def __init__(
-        self, indicators_stub, propagation_meta=(), component_sem=None, raise_unreadable=False
+        self,
+        indicators_stub,
+        propagation_meta=(),
+        component_sem=None,
+        raise_unreadable=False,
+        call_timeout_s: float | None = None,
     ):
         """
         indicators_stub: IndicatorsServiceStub — used to compute built-in indicators
@@ -251,11 +256,13 @@ class StrategyEvaluator:
                        path is byte-identical to the serial one regardless of gather order.
         raise_unreadable: a formula the owner cannot read (indicators NOT_FOUND) raises
                        FormulaExecutionError (backtest) instead of skipping the component.
+        call_timeout_s: gRPC deadline on every indicators call; None (the default) sends none.
         """
         self._indicators = indicators_stub
         self._meta = propagation_meta
         self._component_sem = component_sem
         self._raise_unreadable = raise_unreadable
+        self._call_timeout_s = call_timeout_s
         self.unreadable_formulas: set[str] = set()
 
     def for_owner(self, owner: str) -> "StrategyEvaluator":
@@ -266,13 +273,19 @@ class StrategyEvaluator:
             owner_metadata(owner),
             self._component_sem,
             self._raise_unreadable,
+            self._call_timeout_s,
         )
+
+    def _call_kw(self) -> dict:
+        return {} if self._call_timeout_s is None else {"timeout": self._call_timeout_s}
 
     async def _execute_formula(self, comp, request, unreadable_sink=None):
         """``ExecuteFormula``, or ``None`` when the owner cannot read ``comp.formula_id`` (the
         component is skipped). Never surfaces as the feature-185 ``"unavailable"`` RpcError."""
         try:
-            return await self._indicators.ExecuteFormula(request, metadata=self._meta)
+            return await self._indicators.ExecuteFormula(
+                request, metadata=self._meta, **self._call_kw()
+            )
         except grpc.aio.AioRpcError as e:
             if self._raise_unreadable and e.code() in UNREADABLE_FORMULA_CODES:
                 # Never e.details(): the PERMISSION_DENIED detail names the foreign author.
@@ -526,6 +539,7 @@ class StrategyEvaluator:
                     params=dict(comp.params),
                 ),
                 metadata=self._meta,
+                **self._call_kw(),
             )
             return align_indicator_points(resp.result, n)
         elif comp.kind == analysis_pb2.COMPONENT_KIND_CUSTOM_FORMULA:
@@ -671,6 +685,7 @@ class StrategyEvaluator:
                     formula = await self._indicators.GetFormula(
                         indicators_pb2.GetFormulaRequest(formula_id=comp.formula_id),
                         metadata=self._meta,
+                        **self._call_kw(),
                     )
                     cache[comp.formula_id] = int(getattr(formula, "warmup_period", 0) or 0)
                 except grpc.RpcError:
@@ -698,11 +713,17 @@ class StrategyEvaluator:
                 formula = await self._indicators.GetFormula(
                     indicators_pb2.GetFormulaRequest(formula_id=comp.formula_id),
                     metadata=self._meta,
+                    **self._call_kw(),
                 )
                 metrics = [int(m) for m in getattr(formula, "fundamental_inputs", [])]
             # Do not merge with servicer._formula_fundamentals: a refusal must still record UNKNOWN
             # here — live behaviour pinned by test.
-            except grpc.RpcError:
+            except grpc.RpcError as e:
+                if (
+                    self._call_timeout_s is not None
+                    and getattr(e, "code", lambda: None)() == grpc.StatusCode.DEADLINE_EXCEEDED
+                ):
+                    raise
                 metrics = []
                 if failures is not None:
                     # Lazy import: fundamentals_guard imports this module.

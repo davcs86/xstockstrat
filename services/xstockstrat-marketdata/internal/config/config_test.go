@@ -105,15 +105,11 @@ func TestLoadFromEnv_Defaults(t *testing.T) {
 	if cfg.ApplicationEnv != "development" {
 		t.Errorf("ApplicationEnv default: got %q, want development", cfg.ApplicationEnv)
 	}
-	if cfg.TradingMode != "paper" {
-		t.Errorf("TradingMode default: got %q, want paper", cfg.TradingMode)
-	}
 }
 
 func TestLoadFromEnv_Overrides(t *testing.T) {
 	t.Setenv("GRPC_PORT", "50099")
 	t.Setenv("APPLICATION_ENV", "production")
-	t.Setenv("TRADING_MODE", "live")
 
 	cfg := LoadFromEnv()
 
@@ -122,9 +118,6 @@ func TestLoadFromEnv_Overrides(t *testing.T) {
 	}
 	if cfg.ApplicationEnv != "production" {
 		t.Errorf("ApplicationEnv override: got %q", cfg.ApplicationEnv)
-	}
-	if cfg.TradingMode != "live" {
-		t.Errorf("TradingMode override: got %q", cfg.TradingMode)
 	}
 }
 
@@ -267,9 +260,8 @@ func TestLoadFromEnv_IgnoresVendorEnvVars(t *testing.T) {
 	}
 }
 
-// TestResolveEnvironment / TestResolveTradingMode guard the WatchConfig scope-omission fix:
-// NewWatcher must resolve this deployment's own APPLICATION_ENV/TRADING_MODE into the proto
-// scope it subscribes with, instead of leaving the request at its zero-value (dev/unspecified).
+// TestResolveEnvironment guards the WatchConfig scope-omission fix: NewWatcher must resolve this
+// deployment's own APPLICATION_ENV into the proto scope, not the zero-value (dev/unspecified).
 func TestResolveEnvironment(t *testing.T) {
 	tests := []struct {
 		in   string
@@ -284,22 +276,6 @@ func TestResolveEnvironment(t *testing.T) {
 	for _, tt := range tests {
 		if got := resolveEnvironment(tt.in); got != tt.want {
 			t.Errorf("resolveEnvironment(%q) = %v, want %v", tt.in, got, tt.want)
-		}
-	}
-}
-
-func TestResolveTradingMode(t *testing.T) {
-	tests := []struct {
-		in   string
-		want commonv1.TradingMode
-	}{
-		{"live", commonv1.TradingMode_TRADING_MODE_LIVE},
-		{"paper", commonv1.TradingMode_TRADING_MODE_PAPER},
-		{"", commonv1.TradingMode_TRADING_MODE_PAPER},
-	}
-	for _, tt := range tests {
-		if got := resolveTradingMode(tt.in); got != tt.want {
-			t.Errorf("resolveTradingMode(%q) = %v, want %v", tt.in, got, tt.want)
 		}
 	}
 }

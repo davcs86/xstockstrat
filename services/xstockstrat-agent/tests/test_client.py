@@ -1466,8 +1466,8 @@ class TestListOpportunitiesClient:
     async def test_projection_omit_not_fabricate_and_caller_scoped(self):
         from gen.analysis.v1 import analysis_pb2, analysis_pb2_grpc  # type: ignore
 
-        # An enriched row: live_price set, NO target/stop (AC-15/AC-8), a sparkline with a gap
-        # (AC-4), and traced conditions (AC-5).
+        # An enriched row: live_price set, NO target/stop (AC-15/AC-8), a populated deprecated
+        # sparkline that must not be projected (feature 322), and traced conditions (AC-5).
         enriched = analysis_pb2.Opportunity(
             symbol="CAPR",
             action=analysis_pb2.OPPORTUNITY_ACTION_TAG_ENTER,
@@ -1512,11 +1512,11 @@ class TestListOpportunitiesClient:
         opps = result["opportunities"]
         o0, o1 = opps[0], opps[1]
 
-        # Enriched row: live_price present; target/stop OMITTED (never a fabricated 0); a sparkline
-        # gap → JSON null; conditions carry the emitted leaves with the enum NAME.
+        # Enriched row: live_price present; target/stop OMITTED (never a fabricated 0); no sparkline
+        # key (deprecated field 17); conditions carry the emitted leaves with the enum NAME.
         assert o0["live_price"] == pytest.approx(12.34)
         assert "target_price" not in o0 and "stop_price" not in o0
-        assert o0["sparkline"] == [pytest.approx(12.0), None]
+        assert "sparkline" not in o0
         assert o0["conditions"][0]["ref_name"] == "close"
         assert o0["conditions"][0]["state"] == "CONDITION_STATE_PASS"
         assert o0["action"] == "OPPORTUNITY_ACTION_TAG_ENTER"

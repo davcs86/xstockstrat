@@ -205,7 +205,7 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 
 - [ ] O-2 (open, non-blocking): AC-1's Given still says "the agent container starts"; the reword needs the operator's confirmation. No step edits `acceptance.feature`.
 - [ ] O-5 (open, non-blocking): a dropped subprocess test must be recorded as a P-03 deviation.
-- [ ] Post-merge dev smoke test: agent serves :9000 with `MCP_TRANSPORT=http`; watch for a supervisord restart loop.
+- [x] Post-merge dev smoke test: agent serves :9000 with `MCP_TRANSPORT=http`; watch for a supervisord restart loop. Done 2026-11-30, see the last session.
 - Next: `/sdd-review fix-agent-mcp-transport-fallthrough impl-spec`, then `/sdd-execute fix-agent-mcp-transport-fallthrough`.
 
 ## Session 2026-11-20 — sdd-review impl-spec (advisory)
@@ -225,7 +225,7 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - [ ] O-2 (open, non-blocking, unaddressed by this review): AC-1's Given says "the agent container starts" but the proof is process-level. The reword to "the agent process starts" needs the operator's confirmation; `acceptance.feature` is unchanged and no step edits it. `/sdd-execute` must raise this at the Step 1 checkpoint.
 - [ ] O-5 (open, non-blocking): the subprocess test may flake; the fallback is in Step 1. Announce at the Steps 1+2 checkpoint whether it ran green or was dropped as a P-03 deviation.
 - [ ] Peer landing order: if 360 or 345 reaches `main-dev` before Steps 1+2 run, re-anchor the cited lines and re-measure the 825/828 and 15/18 counts before capturing RED. Not measured for 345 (not yet executed).
-- [ ] Post-merge dev smoke test: agent serves :9000 with `MCP_TRANSPORT=http`; watch for a supervisord restart loop.
+- [x] Post-merge dev smoke test: agent serves :9000 with `MCP_TRANSPORT=http`; watch for a supervisord restart loop. Done 2026-11-30, see the last session.
 - Next: `/sdd-execute fix-agent-mcp-transport-fallthrough`.
 
 ## Session 2026-11-21 — operator ruling on AC-1's Given, recorded by the orchestrator (verbatim)
@@ -350,3 +350,14 @@ Feature: xstockstrat-agent - MCP transport selection never silently falls throug
 ### Coverage check
 - Source scenarios: 3 (AC-1, AC-2, AC-3; AC-3 is a Scenario Outline with 2 example rows). Planned: 3 NEW, 0 DUP, 0 OVERLAP, 0 CONFLICT. None were skipped, and every @AC-* is accounted for.
 ```
+
+## Session 2026-11-30 — post-merge dev smoke test (orchestrator)
+
+Merged as #1661 (`b758e2e`). Checked on DO dev `xstockstrat-staging` at 23:04 UTC:
+
+- Deployment `1e98a4a9` ACTIVE since 22:54:13Z; agent image tag `45889bb` (#1664 merge, which includes #1661); App Platform health `HEALTHY`, 1/1 replicas ready.
+- Spec: `MCP_TRANSPORT=http`, `MCP_HTTP_PORT=9000`, `http_port: 9000`.
+- Loki (`{service_name="agent", deployment_environment="staging"} | host_provider="digitalocean"`, from 22:45Z): `xstockstrat-agent starting (transport=http, port=9000, catalog grpc port=50061)` then `StreamableHTTP session manager started`, both 22:53:45Z. One start only, no respawn: no supervisord restart loop.
+- Live: `list_strategies` over the DO dev agent's Streamable HTTP endpoint returned 3 strategies.
+- Scope note: this exercises the deploy-spec `http` path; the unset/invalid fall-through is covered by the unit tests in #1661. DO `health_check` stays out of scope (D-5).
+

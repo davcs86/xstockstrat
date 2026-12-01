@@ -237,7 +237,6 @@ Position-sync heartbeat/watchdog, `loop tick ok` loops, instruments (incl. the f
 
 ```text
 # GRPC_PORT and the *_ENDPOINT vars: see docker-compose.yml / internal/config/config.go
-TRADING_MODE=paper                     # no longer read for trading's paper/live (APPLICATION_ENV + trading.broker.paper); cleanup: feature 322
 BROKER_ACCOUNTS_ENCRYPTION_KEY=<hex>  # hex-encoded 32-byte AES-256 key; required when broker_accounts table is in use. Generate: openssl rand -hex 32
 ```
 

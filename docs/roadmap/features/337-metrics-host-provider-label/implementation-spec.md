@@ -578,7 +578,7 @@ python3 scripts/check-otel-produced-signals.py
 
 ### Step 14 — test: Post-deploy verification on DO dev and homelab (operator-confirmed)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: none (live Grafana Cloud checks; results recorded in `context.md`)
 **Files**:
 - `docs/roadmap/features/337-metrics-host-provider-label/context.md` — modify (results only)
@@ -622,7 +622,7 @@ Observed: each query's raw result is pasted into `context.md` with its timestamp
 
 ### Step 15 — docs: Record the measured series delta in the cost line
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/patterns/observability.md`
 **Files**:
 - `docs/patterns/observability.md` — modify

@@ -211,7 +211,6 @@ reference a formula series as `<ref_name>.<series>` and lets the sandbox enforce
 
 ```text
 APPLICATION_ENV=development         # development | production
-TRADING_MODE=paper                     # paper | live
 ```
 
 ## Running Tests

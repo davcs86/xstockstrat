@@ -29,8 +29,8 @@ gRPC-only on `50059`; the trader UI bridges `StreamAlerts` to browser SSE.
 - `StreamAlerts` holds long-lived gRPC server streams per subscriber
 - Fan-out is synchronous in `EmitAlert` — alerts are delivered to matching subscribers before the RPC returns
 - Alerts are also persisted to `notify.alerts` for history and replay
-- Per-user read state (`notify.alert_reads`, feature 203): `ListAlerts` is header-only (a missing `x-user-id` is rejected with code 3); only `MarkAlertRead` keeps the body `userId` fallback (NOTIFY-7).
-- Alert matching: by `user_id`, `categories[]`, `severities[]`
+- Per-user read state (`notify.alert_reads`, feature 203): `ListAlerts`, `GetAlert`, `StreamAlerts` and `AcknowledgeAlert` are header-only (missing `x-user-id` → code 3); only `MarkAlertRead` keeps the body `userId` fallback (NOTIFY-7).
+- Alert matching: target equals the `x-user-id` header caller or untargeted, plus `categories[]`/`severities[]`.
 
 ## Authorization — EmitAlert is an internal-service-caller contract (feature 092)
 
@@ -135,7 +135,6 @@ GRPC_PORT=50059
 CONFIG_ENDPOINT=xstockstrat-config:50060
 IDENTITY_ENDPOINT=xstockstrat-identity:50058  # feature 242; unset ⇒ startup ERROR, untargeted push disabled
 APPLICATION_ENV=development         # development | production
-TRADING_MODE=paper                     # paper | live
 DATABASE_CA_CERT=<PEM>                 # required unless sslmode=disable — docs/patterns/database.md; the service needs the DB to boot (SELECT 1 probe)
 SLACK_WEBHOOK_URL=                  # type: SECRET (feature 020) — Slack incoming webhook; empty ⇒ Slack fanout disabled; rotation requires redeploy, not a live config push
 SENDGRID_API_KEY=                   # type: SECRET (feature 020) — SendGrid v3 API key; empty ⇒ SendGrid email disabled; rotation requires redeploy
