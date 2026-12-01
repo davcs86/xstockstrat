@@ -1200,3 +1200,19 @@ Item 4 (Grafana `grafanacloud-prom`, `deployment_environment="staging"`, DO dev)
 - `increase(marketdata_db_pool_empty_acquire_wait_seconds[5h])`: 44.5 s before vs 613.9 s after. Not attributable to 325: in 30-minute buckets the wait comes in short spikes on both sides of the deploy (~11,670 s at 04:30–05:30Z on 2026-11-30, **before** the deploy; 440 s at 21:30–22:00Z and 67 s at 23:00–23:30Z after; other buckets mostly < 10 s).
 - `marketdata.ohlcv.out_of_memory_errors`: no series exists in Grafana (most likely the counter has never been incremented; absence cannot distinguish that from not being exported).
 
+### Pending operator actions (operator will run 2026-12-01/02)
+
+**A. O-11 payload measurement (§ Post-Deploy Verification item 3).**
+1. Log in to DO dev as a user with a full opportunity queue (the staging account used for the O-5 figures, ~437 rows).
+2. Open the watchlist detail page with the browser network panel open; select one `ListOpportunities` BFF request whose body has `page.pageSize` 1000 (the queue-membership drain).
+3. Record three numbers: **transferred size** (compressed, over the wire), **uncompressed size** (resource size), and **row count** in the response.
+4. Derive B_row = uncompressed ÷ rows, and bytes per 15 s poll per viewer = transferred size.
+5. Close-out: replace the estimate (~448 KB per poll, ~10× today, from agent JSON) in `implementation-spec.md` § Payload with the measured figures, and tick the three O-11 threads (B_row from a BFF body; § Post-Deploy item 3; dev BFF measurement).
+
+**B. 24-hour pool-signal reading (§ Post-Deploy Verification item 4).** Due at or after 2026-12-01T20:00Z (24 h after deploy `83d2d4677`, 19:58Z). Grafana Cloud, datasource `grafanacloud-prom`, instant queries, `endTime` = now:
+- `sum(increase(marketdata_db_pool_acquired{deployment_environment="staging", host_provider="digitalocean"}[24h]))`
+- `sum(increase(marketdata_db_pool_empty_acquire_wait_seconds{deployment_environment="staging", host_provider="digitalocean"}[24h]))`, plus the same with `[30m]` as a range query (step 1800 s) over the 24 h, to see whether waits are steady or spikes
+- `count({__name__=~"marketdata_ohlcv.*out_of_memory.*", deployment_environment="staging"})` (expect no series or 0)
+
+Compare against the pre-deploy 24 h (`endTime` 2026-11-30T19:58Z): the wait total includes the ~11,670 s spike at 04:30–05:30Z on 2026-11-30, so judge by the 30-minute buckets, not the totals. Pass: no sustained rise in acquire wait after the deploy and no `insert_bars` out-of-memory errors. Close-out: tick the two pool-signal threads (`marketdata.ohlcv` lock-table risk; § Post-Deploy item 4).
+
