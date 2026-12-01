@@ -279,3 +279,13 @@
   the dispatcher's `replayed` check reads only the outbox.
 - Rev 16: fifteenth-pass reviewer spec fixes S-1…S-8 applied (attributed to the reviewer in
   debate.md). Status unchanged: at the design gate, not approved.
+
+## Session 2026-12-01 — § 8 sign-off (C-16) and design-gate hold
+
+- **USER SIGN-OFF (C-16)**, verbatim: "Sign §8 as written (Recommended)" — § 8 groups G1–G10 signed as
+  written at rev 16 (`406b4380`), excluding the precursor-gated rows (open until
+  `eval-parity-opportunities` is designed). Includes the G4 D-32 row and its accepted residuals: D-41
+  (pre-034 in-position pairs' first exit after the flip is delivered), the § 6 homelab `034`
+  down → up rehearsal dropping all marks, and dispatch-time / merge-to-flip orphan exits (§ 11).
+- **USER RULING on approval**, verbatim: "16th full pass first" — design approval deferred until a
+  sixteenth independent adversary pass on rev 16. Status unchanged: at the design gate.
