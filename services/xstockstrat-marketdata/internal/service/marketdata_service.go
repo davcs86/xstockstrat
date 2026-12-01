@@ -1224,8 +1224,7 @@ func (s *MarketDataService) markWarm(symbol string) bool {
 	return !had
 }
 
-// warmSnapshot returns the warm-symbol set (marked by GetBars/GetLatestQuote) that the bar
-// ingester consumes — the autonomous-freshness contract: querying a symbol keeps its bars fresh.
+// warmSnapshot is a pure read that never prunes; a consumer that must honour stream.warm_ttl_ms calls pruneAndSnapshotWarm.
 func (s *MarketDataService) warmSnapshot() []string {
 	s.warmMu.Lock()
 	defer s.warmMu.Unlock()

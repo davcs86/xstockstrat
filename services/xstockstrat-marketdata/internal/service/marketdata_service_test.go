@@ -1233,12 +1233,12 @@ func barsSeconds(bars []*marketdatav1.Bar) []int64 {
 }
 
 // TestMarkWarmFeedsIngestSet is a feature-140 regression guard on the autonomous-freshness contract:
-// the set markWarm populates is exactly the set the always-on bar ingester consumes (warmSnapshot).
+// the set markWarm populates is exactly the set the always-on bar ingester consumes (pruneAndSnapshotWarm).
 // If these ever diverge, a symbol could be queried yet never get its bars refreshed by the ingester
 // — the failure mode the user asked to be protected against.
 func TestMarkWarmFeedsIngestSet(t *testing.T) {
 	s := &MarketDataService{warmSymbols: warmSetAt(time.Now())}
-	if got := s.warmSnapshot(); len(got) != 0 {
+	if got, _ := s.pruneAndSnapshotWarm(time.Now()); len(got) != 0 {
 		t.Fatalf("fresh service should have no warm symbols, got %v", got)
 	}
 	s.markWarm("AAPL")
@@ -1247,11 +1247,12 @@ func TestMarkWarmFeedsIngestSet(t *testing.T) {
 	s.markWarm("")     // ignored
 
 	got := map[string]bool{}
-	for _, sym := range s.warmSnapshot() {
+	symbols, _ := s.pruneAndSnapshotWarm(time.Now())
+	for _, sym := range symbols {
 		got[sym] = true
 	}
 	if len(got) != 2 || !got["AAPL"] || !got["MSFT"] {
-		t.Errorf("warmSnapshot should be exactly {AAPL, MSFT}, got %v", got)
+		t.Errorf("the ingest read should be exactly {AAPL, MSFT}, got %v", got)
 	}
 }
 

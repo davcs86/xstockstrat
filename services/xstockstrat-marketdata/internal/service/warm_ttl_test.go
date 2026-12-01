@@ -22,17 +22,10 @@ func ttlSvc(ttlMs int64, warm map[string]time.Time) (*MarketDataService, *fakeCf
 	return &MarketDataService{budgetCfg: cfg, warmSymbols: warm}, cfg
 }
 
-func inWarmSet(s *MarketDataService, sym string) bool {
-	s.warmMu.Lock()
-	defer s.warmMu.Unlock()
-	_, ok := s.warmSymbols[sym]
-	return ok
-}
-
 // @AC-1: a symbol no request has marked within the TTL leaves the warm set and every warm consumer skips it.
 func TestPruneWarm_AC1_StaleSymbolLeavesWarmSet(t *testing.T) {
 	now := time.Now()
-	svc, _ := ttlSvc(86400000, warmSetAt(now.Add(-25*time.Hour), "AAPL"))
+	svc, _ := ttlSvc(warmTTL24h.Milliseconds(), warmSetAt(now.Add(-25*time.Hour), "AAPL"))
 	svc.warmSymbols["MSFT"] = now
 	if !slices.Contains(svc.warmSnapshot(), "AAPL") {
 		t.Fatal("precondition: AAPL must be in the warm set before the prune")
@@ -40,7 +33,7 @@ func TestPruneWarm_AC1_StaleSymbolLeavesWarmSet(t *testing.T) {
 
 	got, pruned := svc.pruneAndSnapshotWarm(now)
 
-	if pruned != 1 || inWarmSet(svc, "AAPL") || slices.Contains(got, "AAPL") || !slices.Equal(got, []string{"MSFT"}) {
+	if pruned != 1 || isWarm(svc, "AAPL") || slices.Contains(got, "AAPL") || !slices.Equal(got, []string{"MSFT"}) {
 		t.Fatalf("prune = %v pruned %d, want [MSFT] and 1", got, pruned)
 	}
 }
@@ -54,7 +47,7 @@ func TestPruneWarm_AC1_PollerAndBarIngesterSkipPrunedSymbol(t *testing.T) {
 	store := &fakeQuoteStore{}
 	svc := &MarketDataService{
 		registry: reg, quoteStore: store, cfg: f347IntervalWatcher("stream.warm_interval_ms"),
-		budgetCfg:   &fakeCfg{ints: map[string]int64{warmTTLKey: 86400000}},
+		budgetCfg:   &fakeCfg{ints: map[string]int64{warmTTLKey: warmTTL24h.Milliseconds()}},
 		warmSymbols: warmSetAt(now.Add(-25*time.Hour), "AAPL"),
 	}
 	svc.warmSymbols["MSFT"] = now
@@ -98,7 +91,7 @@ func TestPruneWarm_AC1_PollerAndBarIngesterSkipPrunedSymbol(t *testing.T) {
 	barReg.Register("alpaca", barSrc)
 	bars.registry = barReg
 	bars.cfg = f347IntervalWatcher("stream.bar_ingest_interval_ms")
-	bars.budgetCfg = &fakeCfg{ints: map[string]int64{warmTTLKey: 86400000, barIngestBackoffKey: bhDMs}}
+	bars.budgetCfg = &fakeCfg{ints: map[string]int64{warmTTLKey: warmTTL24h.Milliseconds(), barIngestBackoffKey: bhDMs}}
 	bars.warmSymbols = warmSetAt(now.Add(-25*time.Hour), "AAPL")
 	bars.warmSymbols["MSFT"] = now
 	barSrc.beginCycle(0)
@@ -112,7 +105,7 @@ func TestPruneWarm_AC1_PollerAndBarIngesterSkipPrunedSymbol(t *testing.T) {
 // @AC-2 / @AC-6: a read keeps a symbol warm through either writer; an entry exactly TTL old stays.
 func TestPruneWarm_AC2_AC6_ReadKeepsSymbolWarm(t *testing.T) {
 	now := time.Now()
-	svc, _ := ttlSvc(86400000, warmSetAt(now.Add(-30*time.Hour), "MSFT", "NVDA"))
+	svc, _ := ttlSvc(warmTTL24h.Milliseconds(), warmSetAt(now.Add(-30*time.Hour), "MSFT", "NVDA"))
 
 	svc.markWarm("MSFT")
 	svc.markWarmIfServable("NVDA")
@@ -170,7 +163,7 @@ func TestPruneWarm_AC9_RewarmedSymbolReturns(t *testing.T) {
 	now := time.Now()
 	svc, _ := ttlSvc(1000, warmSetAt(now.Add(-time.Minute), "AAPL"))
 
-	if _, pruned := svc.pruneAndSnapshotWarm(now); pruned != 1 || inWarmSet(svc, "AAPL") {
+	if _, pruned := svc.pruneAndSnapshotWarm(now); pruned != 1 || isWarm(svc, "AAPL") {
 		t.Fatalf("precondition: AAPL must be pruned (pruned %d)", pruned)
 	}
 	svc.markWarm("AAPL")
@@ -184,7 +177,7 @@ func TestPruneWarm_AC9_RewarmedSymbolReturns(t *testing.T) {
 // @AC-7: classification refresh keeps a pruned symbol through RPC demand and drops one with none.
 func TestPruneWarm_AC7_ClassificationKeepsDemandedSymbol(t *testing.T) {
 	now := time.Now()
-	svc, _ := ttlSvc(86400000, warmSetAt(now.Add(-25*time.Hour), "AAPL", "IDLE"))
+	svc, _ := ttlSvc(warmTTL24h.Milliseconds(), warmSetAt(now.Add(-25*time.Hour), "AAPL", "IDLE"))
 	if got := svc.warmSnapshot(); !slices.Contains(got, "AAPL") || !slices.Contains(got, "IDLE") {
 		t.Fatalf("precondition: both symbols must be warm before the prune, got %v", got)
 	}
@@ -202,7 +195,7 @@ func TestPruneWarm_AC7_ClassificationKeepsDemandedSymbol(t *testing.T) {
 func TestPruneWarm_AC10_HeldSymbolPrunedAndRewarmed(t *testing.T) {
 	now := time.Now()
 	svc, cfg, _ := newBarHoldService(3600000)
-	cfg.ints[warmTTLKey] = 86400000
+	cfg.ints[warmTTLKey] = warmTTL24h.Milliseconds()
 	src := newRecordingBarsSource(bhLive...)
 	svc.warmSymbols = warmSetAt(now.Add(-25*time.Hour), bhSymbols...)
 
@@ -215,14 +208,14 @@ func TestPruneWarm_AC10_HeldSymbolPrunedAndRewarmed(t *testing.T) {
 		t.Fatal("precondition: DEAD must be warm before the prune")
 	}
 
-	if _, pruned := svc.pruneAndSnapshotWarm(time.Now()); pruned != len(bhSymbols) || inWarmSet(svc, "DEAD") {
+	if _, pruned := svc.pruneAndSnapshotWarm(time.Now()); pruned != len(bhSymbols) || isWarm(svc, "DEAD") {
 		t.Fatalf("prune removed %d, want all %d and DEAD gone", pruned, len(bhSymbols))
 	}
 	if !isHeld(svc, "DEAD") {
 		t.Fatal("prune must never touch the hold")
 	}
 	svc.markWarmIfServable("DEAD")
-	if !inWarmSet(svc, "DEAD") {
+	if !isWarm(svc, "DEAD") {
 		t.Fatal("DEAD must be re-warmed by the GetBars writer")
 	}
 
@@ -242,7 +235,7 @@ func TestPruneWarm_LogsOnlyWhenPruned(t *testing.T) {
 	rec := installWarmLogRecorder(t)
 	reg := source.NewRegistry()
 	reg.Register("alpaca", newRecordingBarsSource())
-	svc, _ := ttlSvc(86400000, warmSetAt(now.Add(-25*time.Hour), "AAPL"))
+	svc, _ := ttlSvc(warmTTL24h.Milliseconds(), warmSetAt(now.Add(-25*time.Hour), "AAPL"))
 	svc.registry = reg
 	svc.cfg = f347IntervalWatcher("stream.bar_ingest_interval_ms")
 	svc.barsStore = &holdRecordingBarsStore{}
@@ -265,7 +258,7 @@ func TestPruneWarm_LogsOnlyWhenPruned(t *testing.T) {
 }
 
 func TestMarkWarmReturnsWhetherInserted(t *testing.T) {
-	svc, _ := ttlSvc(86400000, map[string]time.Time{})
+	svc, _ := ttlSvc(warmTTL24h.Milliseconds(), map[string]time.Time{})
 	if !svc.markWarm("AAPL") || svc.markWarm("AAPL") || svc.markWarm("") {
 		t.Fatal("markWarm must return true on first insert, false on re-mark and on an empty symbol")
 	}
@@ -314,12 +307,12 @@ func TestGetLatestQuote_AC3_PrunedSymbolReadsColdAndRewarms(t *testing.T) {
 	src := &perSymbolQuoteSource{fakeMultiSource: &fakeMultiSource{}, single: warmQuotes(now, "AAPL")}
 	reg := source.NewRegistry()
 	reg.Register("alpaca", src)
-	svc, _ := ttlSvc(86400000, warmSetAt(now.Add(-25*time.Hour), "AAPL"))
+	svc, _ := ttlSvc(warmTTL24h.Milliseconds(), warmSetAt(now.Add(-25*time.Hour), "AAPL"))
 	svc.registry = reg
-	if !inWarmSet(svc, "AAPL") {
+	if !isWarm(svc, "AAPL") {
 		t.Fatal("precondition: AAPL must be warm before the prune")
 	}
-	if _, pruned := svc.pruneAndSnapshotWarm(now); pruned != 1 || inWarmSet(svc, "AAPL") {
+	if _, pruned := svc.pruneAndSnapshotWarm(now); pruned != 1 || isWarm(svc, "AAPL") {
 		t.Fatalf("precondition: AAPL must be pruned (pruned %d)", pruned)
 	}
 
@@ -342,7 +335,7 @@ func TestGetLatestQuotes_AC11_RewarmedSymbolServedFresh(t *testing.T) {
 	now := time.Now()
 	svc, fake := newAssetQuoteSvc()
 	mustRefresh(t, svc)
-	svc.budgetCfg = &fakeCfg{ints: map[string]int64{warmTTLKey: 86400000}}
+	svc.budgetCfg = &fakeCfg{ints: map[string]int64{warmTTLKey: warmTTL24h.Milliseconds()}}
 	svc.quoteStore = &fakeQuoteStore{rows: map[string]*marketdatav1.Quote{
 		testdata.Forl: {Symbol: testdata.Forl, AskPrice: 1.0, BidPrice: 0.9, Time: timestamppb.New(now.Add(-2 * time.Hour))},
 	}}

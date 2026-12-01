@@ -619,3 +619,11 @@
 **Progress**: 9 done / 10 total
 **Stopped at**: Step 10 (blocker: `scripts/config-wiring-stored.json` needs regenerating with a scratch Postgres; blocks the `code-completed` flip and the integration PR, F-09)
 **Next**: operator regenerates and commits the baseline to `feature/marketdata-warm-set-ttl-prune`, then `/sdd-execute marketdata-warm-set-ttl-prune sequential` (re-runs Step 10's gate, flips `code-completed`, promotes AC-10/AC-11, opens the integration PR)
+
+## Follow-up 2026-12-01 — dry-reviewer advisories (quick design round, not an SDD step)
+- User asked to resolve the Step 10 `dry-reviewer` advisories here, with one quick proposer + adversary round and no full SDD pipeline. Verdict APPROVE WITH CHANGES; register untouched (D-1/R-4 keep `warmSnapshot`).
+- (a) `inWarmSet` deleted; its call sites use the existing `isWarm`. (b) The literal `86400000` in `warm_ttl_test.go` is `warmTTL24h.Milliseconds()` on the 10 configure-only lines; the literal stays only in the seed-pin test (`TestResolveWarmTTL`'s "seeded value" case and `TestResolveWarmTTL_SeededValue`). (c) `warmSnapshot()` kept (pure, non-pruning reader tests rely on for presence-before-prune); its doc comment now states that constraint in one line.
+- Adversary O-18 adopted: the feature-140 guard `TestMarkWarmFeedsIngestSet` now reads `pruneAndSnapshotWarm(time.Now())` (the real ingest read) and its comment says so. O-19: the replacement comment is a constraint, not history.
+- Files modified: `services/xstockstrat-marketdata/internal/service/{warm_ttl_test.go, marketdata_service_test.go, marketdata_service.go (comment only)}`; no implementation-spec step body edited.
+- Verified: `go test ./... -race -count=1` ok, `golangci-lint` 0 issues, D-4 grep clean, `grep inWarmSet` = 0.
+- Open Threads from Step 10 advisories (a)-(c): resolved here. Step 10 itself stays blocked on the operator's baseline regeneration.
