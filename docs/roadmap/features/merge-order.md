@@ -449,9 +449,11 @@ regenerates the stored set after any renumber).
 
 ## Alert scope note: 381 ↔ 333 (2026-12-01, non-blocking)
 
-`pipeline-cutover` (381, D-54/D-56) owns `xstk-analysis-pipeline-stalled` and ships it as one rule uid with
-each existing stack (`staging/digitalocean`, `staging/homelab`) zero-filled and filtered by
-`deployment_environment` + `host_provider`; `otel-env-provider-scoped-alerts` (333) must not re-scope it.
+`pipeline-cutover` (381, D-54/D-56/D-58) owns `xstk-analysis-pipeline-stalled` and ships it as one rule uid
+watching **homelab staging only** (`staging/homelab`), zero-filled and filtered by `deployment_environment` +
+`host_provider` (DO staging is torn down by `staging-down.yml`); `otel-env-provider-scoped-alerts` (333) must
+not re-scope it. 333's own scenarios still name production/homelab and the live-loop heartbeat
+(`333 acceptance.feature:56`, `product-spec.md:9, 13`) — 333's to rescope.
 333's heartbeat target `xstk-analysis-no-scoring` is deleted by 381, and 333 is rescoped to drop
 live-loop alerts (operator decision 2026-11-30). No merge order follows from this note.
 

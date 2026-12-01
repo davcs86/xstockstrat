@@ -752,6 +752,33 @@ These are the reviewer's objections, relayed by the coordinator; none is a user 
 | 6 | continuation jobs on down | `034` down deletes non-finished `evaluation.dispatch` jobs with `~c` epochs |
 | 7 | AC-7 / watch test | AC-7 pins the switch and `enabled_since`; `first_enabled_at` test moved to the watch tests |
 
+## Gate round 22 — twenty-second independent design-adversary (2026-12-01)
+
+§ 8 is fully signed; no item below changes a § 8 row (P:723/P:769 still hold: the uid is
+`xstk-analysis-pipeline-stalled` and it pages 24/7).
+
+### User rulings recorded
+
+- **D-58 — user-ruled, amends D-56**, verbatim: "Drop DO staging from the rule". The stall rule watches
+  only homelab staging, zero-filled; evidence (as relayed): `staging-down.yml:1-5` deliberately deletes
+  the DO staging app, so a zero-filled DO instance would page 24/7 during teardowns. Residual: a dead DO
+  staging pipeline is not paged; the event-driven pages still cover DO staging and none fires on a
+  teardown. → design § 7, § 11; `merge-order.md` scope note.
+- **D-59 — user-ruled**, verbatim: "Forbidden-list entry (Recommended)". `staging-up.yml` with a
+  pre-381 `image_tag` joins § 6's post-flip forbidden list; no workflow guard. → design § 6.
+
+### Reviewer spec fixes (twenty-second pass) — resolutions
+
+These are the reviewer's objections, relayed by the coordinator; none is a user ruling.
+
+| # | Reviewer item | Resolution |
+|---|---|---|
+| 3 | homelab soak is a 381 deploy | D-50 window + precondition on the soak and the rehearsal redeploy; `HOMELAB_STAGING_ENABLED` back on before the merge; Grafana step (a) before the soak |
+| 4 | stall expr | pinned `sum by (…) (…) or label_replace(label_replace(vector(0), …))`; `execErrState: Alerting`; noDataState sentence corrected; checker asserts `or` and label equality; live-Loki check at `/sdd-spec` |
+| 5 | recovery to a pre-381 build | re-import `xstk-analysis-no-scoring` scoped to that stack; DO staging old build via revert PR or DO console rollback |
+| 6 | production triggers | `prod-up.yml` and `HOMELAB_PRODUCTION_ENABLED` named in the follow-up; DO prod deploy is a failed no-op until then |
+| 7 | 034 down | one ordered list incl. the generated CHECK names; "CHECK added last" reason restated; 333's own scenarios noted for 333 to rescope |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.

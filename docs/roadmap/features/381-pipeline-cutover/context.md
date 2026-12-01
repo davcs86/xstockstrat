@@ -350,3 +350,12 @@
 - Rev 22: production removed from § 6/§ 9/§ 11 and `merge-order.md` (follow-up recorded for a future
   production environment); twenty-first-pass reviewer spec fixes 1, 4–7 applied (attributed in
   debate.md). No § 8 row changed. Status unchanged: at the design gate, not approved.
+
+## Session 2026-12-01 — design gate round 22 and rework (rev 23)
+
+- HEAD confirmed equal to `origin/feature/pipeline-cutover` at `e29fbbbb` (rev 22) before editing.
+- **USER RULINGS**, verbatim: D-58 "Drop DO staging from the rule" (amends D-56); D-59 "Forbidden-list
+  entry (Recommended)".
+- Rev 23: twenty-second-pass reviewer spec fixes 3–7 applied (attributed in debate.md). No § 8 row
+  changed. Open: the generated CHECK names and the Loki `vector`/`label_replace`/`or` support are
+  verified at `/sdd-spec`. Status unchanged: at the design gate, not approved.
