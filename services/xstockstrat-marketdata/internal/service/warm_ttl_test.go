@@ -2,11 +2,17 @@ package service
 
 import (
 	"context"
+	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	marketdatav1 "github.com/xstockstrat/contracts/gen/go/marketdata/v1"
 	"github.com/xstockstrat/marketdata/internal/source"
+	"github.com/xstockstrat/marketdata/internal/testdata"
 )
 
 const warmTTL24h = 24 * time.Hour
@@ -299,5 +305,82 @@ func TestResolveWarmTTL_SeededValue(t *testing.T) {
 	seeded := resolveWarmTTL(&fakeCfg{ints: map[string]int64{warmTTLKey: 86400000}})
 	if seeded != resolveWarmTTL(nil) {
 		t.Fatalf("seeded %v != default %v", seeded, resolveWarmTTL(nil))
+	}
+}
+
+// @AC-3: a pruned symbol's next single-quote read re-warms it and is served live; the cache (nil repo) is never touched.
+func TestGetLatestQuote_AC3_PrunedSymbolReadsColdAndRewarms(t *testing.T) {
+	now := time.Now()
+	src := &perSymbolQuoteSource{fakeMultiSource: &fakeMultiSource{}, single: warmQuotes(now, "AAPL")}
+	reg := source.NewRegistry()
+	reg.Register("alpaca", src)
+	svc, _ := ttlSvc(86400000, warmSetAt(now.Add(-25*time.Hour), "AAPL"))
+	svc.registry = reg
+	if !inWarmSet(svc, "AAPL") {
+		t.Fatal("precondition: AAPL must be warm before the prune")
+	}
+	if _, pruned := svc.pruneAndSnapshotWarm(now); pruned != 1 || inWarmSet(svc, "AAPL") {
+		t.Fatalf("precondition: AAPL must be pruned (pruned %d)", pruned)
+	}
+
+	q, err := svc.GetLatestQuote(context.Background(), "AAPL")
+
+	if err != nil || q.GetSymbol() != "AAPL" {
+		t.Fatalf("GetLatestQuote = %v, %v; want the live AAPL quote", q, err)
+	}
+	if src.calls.Load() != 1 {
+		t.Fatalf("live fetches = %d, want 1 (a re-warmed symbol is read cold)", src.calls.Load())
+	}
+	if got, pruned := svc.pruneAndSnapshotWarm(time.Now()); pruned != 0 || !slices.Equal(got, []string{"AAPL"}) {
+		t.Fatalf("after the read prune = %v pruned %d, want AAPL back in the warm set", got, pruned)
+	}
+}
+
+// @AC-11 (marketdata half of 282 @AC-17): a held offline symbol pruned past the TTL is re-warmed by the next
+// GetLatestQuotes read and served a fresh quote, not the stale cached one; a second read in the window is a cache hit.
+func TestGetLatestQuotes_AC11_RewarmedSymbolServedFresh(t *testing.T) {
+	now := time.Now()
+	svc, fake := newAssetQuoteSvc()
+	mustRefresh(t, svc)
+	svc.budgetCfg = &fakeCfg{ints: map[string]int64{warmTTLKey: 86400000}}
+	svc.quoteStore = &fakeQuoteStore{rows: map[string]*marketdatav1.Quote{
+		testdata.Forl: {Symbol: testdata.Forl, AskPrice: 1.0, BidPrice: 0.9, Time: timestamppb.New(now.Add(-2 * time.Hour))},
+	}}
+	svc.warmSymbols = warmSetAt(now.Add(-25*time.Hour), testdata.Forl)
+	if !isWarm(svc, testdata.Forl) {
+		t.Fatal("precondition: FORL must be warm before the prune")
+	}
+	if _, pruned := svc.pruneAndSnapshotWarm(now); pruned != 1 || isWarm(svc, testdata.Forl) {
+		t.Fatalf("precondition: FORL must be pruned (pruned %d)", pruned)
+	}
+
+	out, err := svc.GetLatestQuotes(context.Background(), []string{testdata.Forl})
+
+	if err != nil || len(out) != 1 {
+		t.Fatalf("GetLatestQuotes = %v, %v; want one FORL quote", out, err)
+	}
+	if out[0].AskPrice != 2.2 {
+		t.Fatalf("served ask = %v, want the fresh 2.2 and not the stale cached 1.0", out[0].AskPrice)
+	}
+	if !isWarm(svc, testdata.Forl) || len(fake.requested) != 1 || !slices.Equal(fake.requested[0], []string{testdata.Forl}) {
+		t.Fatalf("warm = %v, requested = %v; want FORL re-warmed after one cold fetch", isWarm(svc, testdata.Forl), fake.requested)
+	}
+
+	if _, err := svc.GetLatestQuotes(context.Background(), []string{testdata.Forl}); err != nil || len(fake.requested) != 1 {
+		t.Fatalf("second read: err %v, cold fetches %d; want a cache hit with no new fetch", err, len(fake.requested))
+	}
+}
+
+// The single-quote cache read is skipped for a newly warmed symbol, and the ungated markWarm(symbol) stays.
+func TestGetLatestQuote_CacheReadGuardedByNewlyWarm(t *testing.T) {
+	src, err := os.ReadFile("marketdata_service.go")
+	if err != nil {
+		t.Fatalf("read source: %v", err)
+	}
+	body := funcBody(t, string(src), "func (s *MarketDataService) GetLatestQuote(")
+	guard := strings.Index(body, "if !newlyWarm {")
+	read := strings.Index(body, "s.repo.GetLatestQuote(")
+	if !strings.Contains(body, "newlyWarm := s.markWarm(symbol)") || guard < 0 || read < guard {
+		t.Fatal("GetLatestQuote must read the cache only inside `if !newlyWarm` after `newlyWarm := s.markWarm(symbol)`")
 	}
 }

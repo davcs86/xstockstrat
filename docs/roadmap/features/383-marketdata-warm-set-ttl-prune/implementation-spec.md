@@ -186,7 +186,7 @@ New logic is in the `service` package, which the CI coverage measurement exclude
 
 ### Step 4 — service: a newly inserted warm symbol is read cold (`GetLatestQuote`, `GetLatestQuotes`)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/marketdata_service.go` — modify (`GetLatestQuote`, `GetLatestQuotes`)
@@ -221,7 +221,7 @@ grep -n "newlyWarm\|fresh\[" services/xstockstrat-marketdata/internal/service/ma
 
 ### Step 5 — test: re-warmed symbol takes the cold path; seed existing cache-hit tests
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-marketdata`
 **Files**:
 - `services/xstockstrat-marketdata/internal/service/warm_ttl_test.go` — modify (add AC-3 and AC-11 tests)

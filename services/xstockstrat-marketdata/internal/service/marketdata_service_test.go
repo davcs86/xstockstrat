@@ -4127,6 +4127,7 @@ func TestGetLatestQuotes_AC2_WindowedWarmRead(t *testing.T) {
 	}}
 	fake := &fakeMultiSource{quotes: map[string]*marketdatav1.Quote{}}
 	svc := newQuoteSvc(fake, store, fakeIntGetter{"quotes.latest_lookback_hours": 168})
+	svc.warmSymbols = warmSetAt(time.Now(), "AAPL", "MSFT")
 
 	got, _, err := guardedGetLatestQuotes(t, svc, context.Background(), []string{"AAPL", "MSFT"})
 	if err != nil {
@@ -4250,10 +4251,16 @@ func TestGetLatestQuotes_AC8_PartialOnColdFailure(t *testing.T) {
 			rec := installWarnRecorder(t)
 			store := &fakeQuoteStore{rows: map[string]*marketdatav1.Quote{"AAPL": quoteAt("AAPL", time.Now().Add(-2*time.Hour))}}
 			svc := newQuoteSvc(tc.fake, store, fakeIntGetter{"quotes.batch_timeout_ms": 500})
+			svc.warmSymbols = warmSetAt(time.Now(), "AAPL")
 
 			got, elapsed, err := guardedGetLatestQuotes(t, svc, context.Background(), []string{"AAPL", "MSFT"})
 			if err != nil {
 				t.Fatalf("cold failure must not fail the batch: %v", err)
+			}
+			for _, req := range tc.fake.requested {
+				if slices.Contains(req, "AAPL") {
+					t.Fatalf("the warm symbol AAPL must be served from cache, not fetched: %v", tc.fake.requested)
+				}
 			}
 			if got["AAPL"] == nil || got["MSFT"] != nil || len(got) != 1 {
 				t.Fatalf("want AAPL only (MSFT omitted, never zero), got %v", got)
@@ -4543,6 +4550,7 @@ func TestGetLatestQuotes_AC11_LookupFailureKeepsTwoSidedMarks(t *testing.T) {
 				testdata.Msft: {Symbol: testdata.Msft, AskPrice: testdata.MsftAsk, BidPrice: testdata.MsftBid, Time: now},
 			}}
 			svc := newMarkSvc(&fakeMultiSource{}, store, fakeIntGetter{"quotes.mark_timeout_ms": 100}, tc.closes)
+			svc.warmSymbols = warmSetAt(time.Now(), testdata.Lyft, testdata.Msft)
 			got, _, err := guardedGetLatestQuotes(t, svc, context.Background(), []string{testdata.Lyft, testdata.Msft})
 			if err != nil {
 				t.Fatalf("GetLatestQuotes: %v", err)
@@ -4605,6 +4613,7 @@ func TestGetLatestQuotes_MarkDoesNotMutateSharedQuotes(t *testing.T) {
 	store := &fakeQuoteStore{rows: map[string]*marketdatav1.Quote{testdata.Msft: warmQ}}
 	multi := &fakeMultiSource{quotes: map[string]*marketdatav1.Quote{testdata.Lyft: coldQ}}
 	svc := newMarkSvc(multi, store, fakeIntGetter{}, &fakeDailyCloseReader{rows: lyftCloseAgo(24 * time.Hour)})
+	svc.warmSymbols = warmSetAt(time.Now(), testdata.Msft)
 	got, _, _ := guardedGetLatestQuotes(t, svc, context.Background(), []string{testdata.Lyft, testdata.Msft})
 	if got[testdata.Lyft].GetMarkPrice() == 0 || got[testdata.Msft].GetMarkPrice() == 0 {
 		t.Fatalf("expected both returned quotes marked, got %+v", got)

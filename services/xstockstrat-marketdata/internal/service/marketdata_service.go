@@ -652,12 +652,14 @@ func (s *MarketDataService) DeleteBackfilledData(ctx context.Context, req *marke
 // GetLatestQuote returns the most recent quote for a symbol from the DB.
 func (s *MarketDataService) GetLatestQuote(ctx context.Context, symbol string) (*marketdatav1.Quote, error) {
 	// Track the symbol so the warm poller keeps its quote fresh in the DB.
-	s.markWarm(symbol)
+	newlyWarm := s.markWarm(symbol)
 
 	since := s.quoteSince()
-	q, err := s.repo.GetLatestQuote(ctx, symbol, since)
-	if err == nil {
-		return q, nil
+	// A symbol inserted just now was unpolled, so its cached quote may be arbitrarily old: read it cold.
+	if !newlyWarm {
+		if q, err := s.repo.GetLatestQuote(ctx, symbol, since); err == nil {
+			return q, nil
+		}
 	}
 	// DB miss — fall back to the live source and cache the result so the next
 	// read (and the warm poller) can serve it from the DB.
@@ -681,8 +683,11 @@ func (s *MarketDataService) GetLatestQuotes(ctx context.Context, symbols []strin
 	if len(symbols) == 0 {
 		return nil, nil
 	}
+	fresh := map[string]bool{}
 	for _, sym := range symbols {
-		s.markWarm(sym)
+		if s.markWarm(sym) {
+			fresh[sym] = true
+		}
 	}
 	// Warm (cached) hits in one query. s.repo is nil only on the no-DB unit-test path (feature 178
 	// @AC-3 single-flight coverage) — there every symbol is treated as cold.
@@ -693,6 +698,9 @@ func (s *MarketDataService) GetLatestQuotes(ctx context.Context, symbols []strin
 		warm, err = s.quoteStore.GetLatestQuotesBatch(ctx, symbols, since)
 		if err != nil {
 			return nil, err
+		}
+		for sym := range fresh {
+			delete(warm, sym)
 		}
 	}
 	var cold, needClose []string

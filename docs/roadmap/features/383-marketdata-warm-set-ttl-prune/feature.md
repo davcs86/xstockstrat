@@ -15,6 +15,7 @@
 | 2026-12-01 | `spec-ready` → `design-approved` | /sdd-design | Design debated (4 rounds, full) and approved; recon.md + debate.md + design.md written |
 | 2026-12-01 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 10 steps |
 | 2026-12-01 | `implementation-ready` → `in-progress` | /sdd-execute | Steps 1-3 done (sequential, atomic unit) |
+| 2026-12-01 | `in-progress` | /sdd-execute | Steps 4-5 done (sequential, atomic unit) |
 
 ---
 

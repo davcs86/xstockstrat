@@ -571,3 +571,15 @@
 - `delisting_test.go` needed no change (its `markWarm` calls are statements). AC-10 composes the 291 `@AC-12` pin: a hold survives a prune and a list holding only the held symbol.
 - Files modified: `services/xstockstrat-marketdata/internal/service/{warm_ttl_test,marketdata_service_test,bar_hold_test,asset_servability_test,classification_service_test}.go`
 - Deviations: none
+
+- TDD (P-06/C-08), Unit B (Steps 4-5): RED on the tree without Step 4 — `TestGetLatestQuote_AC3_PrunedSymbolReadsColdAndRewarms` panics on the nil `repo` (the cache is read for a re-warmed symbol), `TestGetLatestQuotes_AC11_RewarmedSymbolServedFresh` fails "served ask = 1, want the fresh 2.2 and not the stale cached 1.0", `TestGetLatestQuote_CacheReadGuardedByNewlyWarm` fails the source pin (log `/tmp/red383b.log`). GREEN after Step 4: `go test ./... -race -count=1` all ok, coverage 87.6% (gate 40), `golangci-lint run` 0 issues (one goimports grouping fix on the step's own new test imports).
+
+### Step 4 — service: a newly inserted warm symbol is read cold (`GetLatestQuote`, `GetLatestQuotes`) [done]
+- `GetLatestQuote` reads the cache only when `markWarm` did not newly insert; `GetLatestQuotes` drops newly inserted symbols from the batch hits so the existing singleflight cold fetch handles them (path (a)).
+- Files modified: `services/xstockstrat-marketdata/internal/service/marketdata_service.go`
+- Deviations: none
+
+### Step 5 — test: re-warmed symbol takes the cold path; seed existing cache-hit tests [done]
+- Seeded exactly the four listed cache-hit tests (`AC2_WindowedWarmRead`, `AC8_PartialOnColdFailure`, the mark-lookup-failure table, `MarkDoesNotMutateSharedQuotes`); no other existing test turned red. Added `AC-3`, `AC-11`, the already-warm control (second read, no new fetch) and the `!newlyWarm` source pin.
+- Files modified: `services/xstockstrat-marketdata/internal/service/warm_ttl_test.go`, `services/xstockstrat-marketdata/internal/service/marketdata_service_test.go`
+- Deviations: none
