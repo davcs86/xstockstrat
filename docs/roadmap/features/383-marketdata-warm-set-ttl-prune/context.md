@@ -339,3 +339,159 @@
   "floor_breaches": []
 }
 ```
+
+## Session 2026-12-01 — sdd-batch design gate (round 4)
+
+`/sdd-design marketdata-warm-set-ttl-prune` (full) halted at its approval gate after round 4. `design.md` is NOT written and `status.md` is unchanged. Debate register: `debate.md`.
+
+### Open Threads
+
+- **Approach (D-1..D-10 unchanged).** `warmSymbols` becomes `map[string]time.Time` (marketdata_service.go:54), stamped by `markWarm` (:1208) and `markWarmIfServable` (asset_servability.go:93) from ONE clock source (also used by `pruneAndSnapshotWarm(now)` and the `warmSetAt` helper). `pruneAndSnapshotWarm(now)` returns snapshot plus pruned count; `resolveWarmTTL(s.budgetCfg)` runs before `warmMu` is taken, `<=0` means off; callers are the warm poller (:1254-1259), bar ingester (:1420) and `classificationUniverse` (classification_service.go:82); pure `warmSnapshot()` (:1219) stays; `barHold` is never touched; callers log via `slog.InfoContext` only when pruned > 0. Config: migration 064 seeds `stream.warm_ttl_ms` (int, 86400000), bounds [0, 604800000] at configServiceImpl.ts:168, plus bounds-test row, seed test, catalog row and CLAUDE.md row; D-10 named tests and gate steps apply.
+- **Strongest open objection (blocking): O-13 staleness, on top of the operator C-16 sign-off (O-2, O-3).** After a prune the warm poller stops refreshing the symbol's quote. The next `GetLatestQuote` (:655-660) or `GetLatestQuotes` (:684-697) re-marks it but is a cache hit inside `quotes.latest_lookback_hours` (quoteSince :1194-1195, default 168h), so it serves a quote as old as the time since the prune; a warm symbol today is at most about 30s old. "Users see no change" is false as written. Path (a), recommended on correctness: `markWarm`/`markWarmIfServable` return whether they inserted a new entry and the quote read paths treat a new insert as cold via the existing cold-fetch and singleflight path (one extra vendor fetch per re-warm, bounded by the prune rate; also closes the gap after a restart). Path (b): accept and document the staleness in AC-11's Then, the marketdata CLAUDE.md row and the spec, with operator sign-off. The choice is the operator's.
+- **Floor status.** No floor breaches (F-01 no marketdata schema migration, F-06 no pool change, F-07 checked, no breach).
+- **Uncovered @AC changes (covered_by_operator_decision false for all).** platform `@AC-17` CHANGE; marketdata `@AC-6` CHANGE; marketdata `@AC-12` PRESERVE; marketdata `@AC-7` PRESERVE.
+- **O-12 closed.** Citation corrected: `GetLatestQuote` (:655) and `GetLatestQuotes` (:685) re-mark via ungated `markWarm`; `markWarmIfServable` callers are GetBars :304/:859 and BatchGetLatestPrice :976. The cross-service scenario is anchored on `markWarm`.
+- **Acceptance-file drift (must fix before the gate).** The branch's `acceptance.feature` stops at AC-9 while the debate refers to AC-10. Add AC-10 (@FR-2, `# Amends 291 @AC-6`, Given `stream.bar_ingest_backoff_ms=3600000`) and AC-11 (cross-service, `# Amends 282 @AC-17`). Promotion is by scenario-promoter only (D-6, R-6). AC-11's Then is limited to marketdata-observable assertions: the symbol is back in the warm set, and the quote served is fresh or knowingly stale per the O-13 resolution ("still valued" is a portfolio outcome, untestable in marketdata: O-14).
+- **Operator gate (separate lines).**
+  - (A) C-16 sign-off: CHANGE to platform 282 `@AC-17` (a held symbol stays warm only while a read re-marks it within `warm_ttl_ms`).
+  - (B) C-16 sign-off: CHANGE to marketdata 291 `@AC-6`, 291 file text unmodified; label stays CHANGE per P-1.
+  - (C) Preference: staleness path (a) or (b).
+  - (D) Preference: TTL default 86400000 or 93600000 (a change moves the seed, code const and CLAUDE.md row together).
+  - If A or B is declined no compliant design exists (R-3, R-10 locked; feature-325 O-5 bound) and the feature returns to `/sdd-story`. The D-6 label is not recorded as superseded until the operator rules on P-1.
+- **Other open risks / non-blocking.** O-14 (AC-11 testability), O-15 (TTL default on its own gate line), O-16 (confirm scenario-promoter routes a cross-service 383 scenario to platform.feature, else an explicit integration step, never a hand-edit), O-17 (one clock source). Wide test migration (36 warmSymbols uses in marketdata_service_test.go plus three other test files; jscpd skips tests, grep exit check is the only backstop); migration 064 and config-wiring baseline unverified until D-10 gate steps run; nothing prunes if poller, ingester and classification are all paused (harmless, document in the CLAUDE.md row).
+
+```sdd-batch-design-state
+{
+  "round": 4,
+  "synth": {
+    "approach": "Round 4 keeps the settled mechanism (D-1 to D-10) and resolves O-12 and the new staleness objection. (1) State: warmSymbols becomes map[string]time.Time (marketdata_service.go:54); markWarm (:1208) and markWarmIfServable (asset_servability.go:93) stamp time on every mark, from ONE clock source (time.Now, or one shared seam also used by pruneAndSnapshotWarm(now) and the warmSetAt test helper) so AC-2/AC-6 cannot pass because two clocks differ. (2) Prune: pruneAndSnapshotWarm(now) returns snapshot plus pruned count. resolveWarmTTL(s.budgetCfg) runs before warmMu is taken, and <=0 means off. Callers are the warm poller (:1254-1259), the bar ingester (:1420) and classificationUniverse (classification_service.go:82). Pure warmSnapshot() (:1219) stays. The prune never touches barHold, and callers log via slog.InfoContext only when pruned > 0. (3) Config: migration 064_marketdata_warm_ttl seeds stream.warm_ttl_ms (int, 86400000), bounds [0, 604800000] at configServiceImpl.ts:168, plus the bounds-test row, seed test, catalog row and CLAUDE.md row. The D-10 named test and gate steps apply. (4) O-12 citation fix in design.md: GetLatestQuote (:655) and GetLatestQuotes (:685) re-mark via ungated markWarm. markWarmIfServable callers are GetBars :304/:859 and BatchGetLatestPrice :976. The cross-service scenario is anchored on markWarm :685 and asserts only what marketdata can observe. (5) Acceptance-file drift: 383 acceptance.feature on the branch stops at AC-9, so AC-10 (@FR-2, '# Amends 291 @AC-6', Given stream.bar_ingest_backoff_ms=3600000) and AC-11 (cross-service, '# Amends 282 @AC-17') must be added to it before the gate. Promotion is by scenario-promoter only (D-6, R-6). AC-11's Then is limited to marketdata-observable assertions: the symbol is back in the warm set, and the quote served is either fresh or knowingly stale per the staleness resolution below. 'Still valued' is a portfolio outcome and cannot be covered by a marketdata test. (6) NEW staleness gap (O-13, blocking): after a prune the warm poller stops refreshing the symbol's quote. The next read via GetLatestQuote (:655-660) or GetLatestQuotes (:684-697) is a cache hit inside the quotes.latest_lookback_hours window (quoteSince :1194-1195, default 168h) and serves a quote as old as the time since the prune. Today a warm symbol's quote is at most about 30s old. The spec's 'users see no change' claim is therefore false as written. The design must pick one of two paths, and the choice is the operator's. Path (a) is recommended on correctness: markWarm and markWarmIfServable return whether they inserted a new entry, and the quote read paths treat a newly inserted symbol as cold, using the existing cold-fetch and singleflight path. That costs one extra vendor fetch per re-warm, bounded by the prune rate, and closes the same gap after a restart. Path (b) accepts the staleness, documents it in AC-11's Then, in the marketdata CLAUDE.md row and in the spec, and takes operator sign-off. (7) Operator gate, structured as separate lines in context.md. The C-16 sign-off covers (A) the CHANGE to 282 @AC-17 (held symbol stays warm only while a read re-marks it within warm_ttl_ms) and (B) the CHANGE to 291 @AC-6, with the 291 file text unmodified; the label stays CHANGE per P-1. Two operator preferences sit on separate lines so a 'no' does not read as declining the CHANGE: (C) the staleness path, (a) or (b); and (D) the TTL default, 86400000 or 93600000, where a change moves the seed, the code const and the CLAUDE.md row together. If the operator declines A or B, no compliant design exists (R-3 and R-10 locked, feature-325 O-5 bound) and the feature returns to /sdd-story. (8) The D-6 label must not be recorded as superseded until the operator rules on P-1.",
+    "open_objections": [
+      {
+        "text": "O-2 (C-16, blocking): platform @AC-17 @FR-3 @feature-282 @feature-352 gains an age-based exit from the warm set. Recorded as CHANGE per the 352 precedent. Needs the operator's explicit sign-off in context.md (gate line A). The design cannot supply it.",
+        "blocking": true
+      },
+      {
+        "text": "O-3 (C-16, blocking): marketdata @AC-6 @FR-5 @characterization @feature-291 gains an age-based exit, declared by 383 AC-10 '# Amends 291 @AC-6'. Recorded as CHANGE, folded into the same operator sign-off (gate line B). The 291 file text stays unmodified (D-6).",
+        "blocking": true
+      },
+      {
+        "text": "O-13 (C-11/P-03/C-16, blocking): after a prune the first quote read serves a cached quote as old as the time since the prune. GetLatestQuote (marketdata_service.go:655-660) and GetLatestQuotes (:684-697) re-mark but still serve the cached quote inside quoteSince (:1194-1195, 168h default). The spec's 'users see no change' is false. Needs either path (a), a re-insert is treated as cold using the existing cold-fetch and singleflight path, or path (b), the staleness stated in AC-11, the CLAUDE.md row and the spec with operator sign-off (gate line C).",
+        "blocking": true
+      },
+      {
+        "text": "O-14 (C-15, non-blocking): AC-11 as proposed ('still valued') cannot be tested inside marketdata, because portfolio is not an affected service. Limit its Then to marketdata-observable assertions (symbol in the warm set, quote fresh or knowingly stale) and name the covering test step in the impl-spec.",
+        "blocking": false
+      },
+      {
+        "text": "O-15 (C-16 process, non-blocking): TTL default (gate line D) must be a separate operator line from the C-16 CHANGE sign-off (lines A and B), so declining 93600000 does not read as declining the CHANGE.",
+        "blocking": false
+      },
+      {
+        "text": "O-16 (C-11, non-blocking): unverified that scenario-promoter routes a cross-service 383 scenario to platform.feature. Confirm the routing rule in the promoter or docs/sdd/business-rules/CLAUDE.md before the gate; if it is not automatic, record it as an explicit integration step, never a hand-edit (R-6).",
+        "blocking": false
+      },
+      {
+        "text": "O-17 (C-18, non-blocking): name one clock source for markWarm, markWarmIfServable, pruneAndSnapshotWarm(now) and warmSetAt, so AC-2 and AC-6 cannot pass because two clocks differ.",
+        "blocking": false
+      }
+    ],
+    "floor_breaches": [],
+    "business_rule_changes": [
+      {
+        "ac_id": "platform @AC-17 @FR-3 @feature-282 @feature-352",
+        "kind": "CHANGE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "marketdata @AC-6 @FR-5 @characterization @feature-291",
+        "kind": "CHANGE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "marketdata @AC-12 @feature-291",
+        "kind": "PRESERVE",
+        "covered_by_operator_decision": false
+      },
+      {
+        "ac_id": "marketdata @AC-7 @feature-291",
+        "kind": "PRESERVE",
+        "covered_by_operator_decision": false
+      }
+    ],
+    "rejected_alternatives": [
+      "Tighten `since` for re-warmed symbols (a per-symbol lookback to a few warm_interval_ms): GetLatestQuotesBatch does not support a per-symbol since, so the code ends up larger than path (a) for the same effect.",
+      "Treat the staleness as covered by FR-3 'no error' or AC-3 'carries a quote': those assert only presence, not age, so they cannot stand in for an operator decision.",
+      "Round 1-3 rejections R-1 to R-10 remain locked and are not revisited."
+    ],
+    "open_risks": [
+      "Operator may decline the C-16 sign-off for 282 @AC-17 or 291 @AC-6. R-3 and R-10 are locked, so no compliant design exists and the feature returns to /sdd-story.",
+      "Staleness path (a) changes the signatures of two writers and adds one cold vendor fetch per re-warm (vendor budget, quotes.batch_timeout_ms), and it touches the read paths slightly; path (b) is cheaper but needs operator acceptance of day-old quotes after a long idle.",
+      "The 24h TTL sits on the boundary for the once-daily refresh; 93600000 is offered on its own gate line.",
+      "The test migration is wide (36 warmSymbols uses in marketdata_service_test.go plus three other test files); jscpd skips tests, so the grep exit check is the only backstop.",
+      "Migration 064 and the config-wiring baseline are unverified until the D-10 gate steps run.",
+      "Scenario-promoter routing to platform.feature is unverified.",
+      "If the warm poller, bar ingester and classification refresh are all paused, nothing prunes (harmless); document it in the CLAUDE.md row."
+    ],
+    "constitution_rules_touched": [
+      "C-01",
+      "C-05",
+      "C-08",
+      "C-11",
+      "C-15",
+      "C-16",
+      "C-18",
+      "P-03",
+      "P-06",
+      "F-01 (no marketdata schema migration)",
+      "F-06 (no pool change)",
+      "F-07 (checked, no breach)",
+      "PLAT-N1"
+    ],
+    "rationale": "The mechanism (D-1 to D-10) is unchanged, and nothing settled is contradicted or reopened. The adversary's staleness objection is real and not on the register: read paths re-mark a pruned symbol but still serve a cached quote, so the 'no user-visible change' claim fails. It is recorded as new blocking O-13 and not as a reopen. It needs an operator choice between the cold-on-reinsert path (a) and the documented-staleness path (b). The O-12 citation is corrected to markWarm :685 and closes as answered. The acceptance-file drift (feature file stops at AC-9, debate refers to AC-10) is fixed by adding AC-10 and AC-11 before the gate, so the C-16 sign-off points at real text. The operator gate is restructured into separate lines (A and B for C-16, C staleness, D TTL default) so the preference lines do not read as declining the CHANGE. O-2 and O-3 stay open and blocking, because only the operator can sign C-16. P-1 stays pending with the operator, and the approach already carries the CHANGE label.",
+    "register_delta": {
+      "new_decisions": [],
+      "new_rejected": [
+        {
+          "text": "Tighten `since` for re-warmed symbols (per-symbol lookback) instead of the cold-on-reinsert path",
+          "why": "GetLatestQuotesBatch has no per-symbol since, so the change is larger than path (a) for the same effect."
+        },
+        {
+          "text": "Treat FR-3 'no error' or AC-3 'carries a quote' as covering quote staleness after a prune",
+          "why": "Both assert presence only, not age; the staleness needs an explicit path (a) or an operator-signed path (b)."
+        }
+      ],
+      "new_objections": [
+        {
+          "text": "O-13 (C-11/P-03/C-16, blocking): after a prune the first quote read (GetLatestQuote :655-660, GetLatestQuotes :684-697) serves a cached quote as old as the time since the prune (quoteSince :1194-1195, 168h default), contradicting 'users see no change'. Fix by path (a) cold-on-reinsert or path (b) documented staleness with operator sign-off.",
+          "blocking": true
+        },
+        {
+          "text": "O-14 (C-15, non-blocking): AC-11 'still valued' is a portfolio outcome and cannot be tested in marketdata; limit its Then to marketdata-observable assertions and name the covering test step.",
+          "blocking": false
+        },
+        {
+          "text": "O-15 (C-16 process, non-blocking): the TTL default must be a separate operator gate line from the C-16 CHANGE sign-off.",
+          "blocking": false
+        },
+        {
+          "text": "O-16 (C-11, non-blocking): confirm that scenario-promoter routes a cross-service 383 scenario to platform.feature before the gate; otherwise record an explicit integration step, never a hand-edit.",
+          "blocking": false
+        },
+        {
+          "text": "O-17 (C-18, non-blocking): name one clock source for markWarm, markWarmIfServable, pruneAndSnapshotWarm(now) and warmSetAt.",
+          "blocking": false
+        }
+      ],
+      "closed_objections": [
+        {
+          "id": "O-12",
+          "how": "Citation corrected: GetLatestQuote :655 and GetLatestQuotes :685 re-mark via ungated markWarm; markWarmIfServable callers are GetBars :304/:859 and BatchGetLatestPrice :976. The cross-service scenario is anchored on markWarm."
+        }
+      ],
+      "reopen_petitions": [],
+      "reopened": []
+    }
+  },
+  "floor_breaches": []
+}
+```
