@@ -250,6 +250,42 @@ Lane B — DigitalOcean staging (stored version 1, flag `false` before and after
 derivation reproduces are re-derived in place and their price-join refreshed by `overwrite=True`; all
 others are replaced.
 
+**Re-derive after the version-4 deploy (feature 377).** Version 4 adds the us-gaap fallback tags
+`ProfitLoss` and the NCI-inclusive equity tag (`services/xstockstrat-marketdata/docs/fundamentals.md`,
+"EDGAR tag fallbacks (feature 377)"). Run it per lane with the tags and flag handling of the
+version-3 pass above; only the differences are listed.
+
+1. Before the merge:
+   - [RO] Record `SELECT derivation_version, count(*) FROM marketdata.fundamentals_history GROUP BY 1;`.
+   - [MCP] Read the rows and run the audit `plan` with `-stored-version 3`. Three kinds of output are
+     expected and none is a failure: inserts for filings that only a fallback tag anchors; a
+     delete/insert pair where the NCI-equity anchor moves a `period_end` (bounded); lower
+     `single_metric_anchors` counts. A version-3 row that version 4 reproduces is identical and is
+     re-derived in place.
+2. Rows the 348 repair left failed (ADBT and HONA on DO staging) are still at version 1 or 2. Their
+   filer-guard failure is expected output, not a version-4 regression. Remedy, per symbol:
+   - [RO] export the symbol's rows;
+   - [OP-W] in one transaction, delete its `marketdata.fundamentals_history` rows and its
+     `marketdata.fundamentals` row with `source='edgar'`;
+   - [MCP] after step 3, re-run `trigger_backfill` for that symbol alone.
+3. [OP-W] Merge and deploy. Confirm the build stamps version 4.
+4. [MCP] Canary: `trigger_backfill(symbols=["AVGO","JEF","CARR","HSY","SNOW","BMO","LYFT","ORCL","AXP"],
+   data_kind="fundamentals", start="<lane minimum period_end>", overwrite=True)`, polled with
+   `get_backfill_status`. Check with `query_fundamentals(symbol, mode="historical")`:
+   - unchanged: LYFT `Q3-2026` `roe` 0.942632; ORCL `Q1-2026` `stockholders_equity` 24,154,000,000;
+   - newly derived: AVGO, JEF and CARR latest quarters have a non-nil `roe`; HSY and SNOW latest
+     quarters have `stockholders_equity` and a non-nil `roe`; BMO quarters exist with no
+     `net_income` and no `roe`;
+   - record the before and after `roe` and `debt_to_equity` of each changed symbol in the run log
+     (the production-magnitude check).
+5. The remaining symbols as in version-3 step 7. Pass conditions are version-3 step 8 with two changes:
+   - [RO] the version check is `derivation_version < 4`;
+   - [MCP] the post-repair audit `plan` runs with `-stored-version 4`, `-from` set to the repair's
+     `start`, and `-post-repair-failed`.
+6. Consumer surfaces (C-14):
+   - [MCP] `screen_symbols` with a `roe` filter that AVGO meets returns AVGO.
+   - In the UI, `/trader/positions/AVGO` shows a value on the ROE tile, not `—`.
+
 ---
 
 ## Step 2 — Monitor Progress

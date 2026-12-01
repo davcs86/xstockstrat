@@ -75,7 +75,7 @@ key.
 (`collectFilings`, `ownPeriod`, `labelPeriods`, `buildPeriod`, `annualizeQuarterlyROE`) writes into a
 stored column, or to a period's identity (label, type, `period_end`, `filed_date`), MUST bump
 `edgar.DerivationVersion` and add a golden entry (the golden-hash test in
-`internal/edgar/derivation_version_test.go` fails until you do). The current value is **version 3**.
+`internal/edgar/derivation_version_test.go` fails until you do). The current value is **version 4**.
 The bump reaches stored rows only through a fundamentals backfill — see "Backfill reconcile" below and
 `docs/runbooks/historical-backfill.md` § Re-deriving stored periods. An in-place re-derive
 **replaces** the builder-owned `extra_metrics` keys (`source.DerivationOwnedExtraKeys`) instead of
@@ -83,7 +83,7 @@ merging them: they are stripped from the stored row before the new values are me
 new derivation omits keeps no old value; keys outside that list survive. Every key `buildPeriod` writes
 must be in the list (parity test `TestDerivationOwnedExtraKeys_ParityWithBuilder_feature340`).
 
-**EDGAR period identity (derivation version 3, feature 348).** A period is **one filing's own
+**EDGAR period identity (derivation version 4, feature 348).** A period is **one filing's own
 period**. SEC companyfacts copies `fy`/`fp` from each filing's cover page and filers repeat them across
 years, so they are not read at all.
 
@@ -92,6 +92,7 @@ years, so they are not read at all.
   `/A` amendments. Any other form, and an accession whose facts disagree on form or filing date,
   yields no period.
 - The filing's **own end** (`period_end`) is its latest balance-sheet anchor (`StockholdersEquity`,
+  or its us-gaap fallback `StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest`,
   `Assets`, `Liabilities`) dated on or before its filing date; with no anchor, the latest end of a flow
   whose duration fits the form class. A cover-page share count never sets or moves `period_end`, so
   no period ends after it was filed.
@@ -140,9 +141,33 @@ quarters keyed by each fact's own period end, Q4 derived as FY − Q1..Q3, only 
 the row's filing (PIT); with n < 4 quarters available it is Σ × 4/n. This matches the TTM EPS behind
 the row's P/E.
 
+- A Q4 derived as FY − Q1..Q3 can mix tag bases (for example FY tagged `NetIncomeLoss`, quarters
+  tagged `ProfitLoss`; see "EDGAR tag fallbacks" below). The TTM ending at FY-end telescopes to FY and
+  is exact; the TTMs at the next three quarter-ends carry at most three quarters of NCI offset.
+- A standalone fallback Q4 fact at FY end is used as is and suppresses the FY − 3Q derivation, even
+  when the FY fact is primary.
+- Adding the NCI-equity tag to the balance-sheet anchor can raise the number of anchored metrics per
+  filing, so lower `single_metric_anchors` counts in the fundamentals audit (`fundaudit` report) are
+  expected, not a regression.
+
 **EDGAR own-period selection (features 340, 348).** Within a filing, instants (equity, assets,
 liabilities, the debt line items) and flows (net income, revenue, EPS) are taken only at the filing's
 own end, per unit; among facts with the same date the earliest filing wins, and `Revenues` wins over the
 contract-revenue tag. A metric with no fact at the own end is **absent**, never filled from a
 comparative column. A filing with no balance-sheet anchor has no instants, and each flow is read at its
 own latest period end. The "period-end equity" above is the equity at the own end.
+
+**EDGAR tag fallbacks (feature 377).** us-gaap `ProfitLoss` is read as `net_income`, and us-gaap
+`StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest` as `stockholders_equity`, only
+when the primary tag (`NetIncomeLoss` / `StockholdersEquity`) has no fact at the same end. The primary
+tag wins at the same end on both the bucket path and the TTM path; on the TTM path rank comes first,
+then the earliest filing.
+
+- **NCI approximation.** Both fallbacks include the non-controlling interest. A stored row does not
+  record which tag supplied the value, so ROE, D/E and P/B of such filers include NCI. This is
+  deliberate: no value at all is worse for ROE screens.
+- **IFRS limit.** The fallbacks are read from `us-gaap` only, so `ifrs-full` `ProfitLoss` never feeds
+  `net_income`. Tags mapped before feature 377 stay taxonomy-blind, so an IFRS-only filer (BMO) keeps
+  its periods anchored by `ifrs-full` `Assets`/`Liabilities` in its own currency, with no
+  `net_income`, `stockholders_equity` or `roe`. This is a deliberate limit of the EDGAR lane; there is
+  no vendor fill.
