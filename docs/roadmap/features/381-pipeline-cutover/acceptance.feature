@@ -58,7 +58,7 @@ Feature: pipeline-cutover
 
   @AC-7 @FR-5
   Scenario: Rows for older bars, replayed rows and rows from before the flip are not sent
-    Given the dispatch job runs for session 2026-12-16 at 2026-12-16T23:30Z and no data stage run has a later session
+    Given the dispatch job runs for session 2026-12-16 at 2026-12-16T23:30Z and no evaluation run exists for a later session
     And delivery was turned on at 2026-12-16T23:00Z
     And pending outbox rows for "sma-cross" on "AAPL" for bar 2026-12-15 created at 2026-12-15T22:40Z, for "sma-cross" on "MSFT" for bar 2026-12-16 created at 2026-12-16T23:10Z with state_source "replayed", and for "sma-cross" on "DINO" for bar 2026-12-16 created at 2026-12-16T22:45Z
     When the dispatcher runs
@@ -243,4 +243,29 @@ Feature: pipeline-cutover
     When ListOpportunities is called
     Then the "AAPL" row is returned without provenance "position"
     And there is no row for "MSFT"
+    And no portfolio call is made
+
+  @AC-31 @FR-7
+  Scenario: A binding to an active non-live strategy shows its evaluated readiness
+    Given "AAPL" is bound to active strategy "rsi-dip", which is not live-enabled, in the session snapshot for 2026-12-15
+    And a stored result row for "rsi-dip" on "AAPL" with 2 of 3 conditions passing
+    And "MSFT" is bound to strategy "gone", which is deleted
+    When ListOpportunities is called
+    Then the "AAPL" row for "rsi-dip" shows 2 of 3 conditions passing
+    And there is no row for "MSFT"
+
+  @AC-32 @FR-7
+  Scenario: A user missed by the latest snapshot sees their latest snapshotted session
+    Given the user is snapshotted for session 2026-12-15 and left out of the snapshot for 2026-12-16
+    And stored result rows for the user exist for 2026-12-15
+    When ListOpportunities is called after 2026-12-16 is evaluated
+    Then the rows for 2026-12-15 are returned with session_date 2026-12-15
+
+  @AC-33 @FR-4
+  Scenario: The dispatcher decides watchlist coverage from the session snapshot
+    Given "analysis.pipeline.alert_delivery_enabled" is true and portfolio is unavailable
+    And live-enabled strategy "sma-cross" has no symbols allowlist and "DINO" is in the user's data_stage_bindings for 2026-12-15 with strategy_id ""
+    And one pending outbox row for "sma-cross" on "DINO" for 2026-12-15, the latest session, kind entry
+    When the dispatcher runs
+    Then notify receives 1 alert for "sma-cross" on "DINO"
     And no portfolio call is made

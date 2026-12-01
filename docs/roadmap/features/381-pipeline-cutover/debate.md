@@ -313,6 +313,41 @@ source") was proposed PRESERVE by the third pass; under D-20 it is CHANGE (G4b).
 | shape | precursor story | two FR groups; `@AC-3` signed at its own gate |
 | S-1 | 382 merged (`c850cca2`) | main-dev merged into the branch; § 5 re-checked against merged code |
 
+## Gate round 8 — eighth independent design-adversary (2026-12-01): approve-with-changes, no Floor breach
+
+### Operator decisions recorded
+
+- **D-27 (NON-LIVE BINDINGS: NEW BUCKETS + SIGNED CHANGE)** — operator, relayed: "§2.3 gains
+  `changed{binding_not_live}` (outside the mismatch count) and `legacy_only{binding_unevaluable}`
+  (inactive/deleted/foreign strategy ids, excluded from the denominator); binding input to the precursor
+  (D-19). §8 G4 signed CHANGE rows: (a) a watchlist binding to an active non-live strategy now shows its
+  evaluated readiness instead of 0/0 …; (b) a binding to an inactive or unknown strategy no longer
+  produces a row." → § 2.1, § 2.3, § 8 G4; AC-31.
+- **D-28 (DISPATCHER WATCHLIST FROM THE SNAPSHOT)** — operator, relayed: "derive `in_watchlist` for
+  live_coverage (evaluation_parity.py:147-148) from `data_stage_bindings` for session S (any
+  strategy_id, incl. the "" flat-mirror rows); delete dispatch step 0's live portfolio drain … and its
+  retry/abandon failure mode; restate A/fix-analysis-held-position-drains.feature:50 accordingly." →
+  § 3 step 0, § 8 G6; AC-33.
+- **D-29 (REVERSE decision (i): DELETE `call_timeout_s`)** — operator, relayed: "DELETE `call_timeout_s`
+  (its pass-through in `for_owner`, evaluator.py:246-280, and the raise branch :721-726 with its only
+  caller) rather than wiring a 30 s deadline into 369 … Any future per-call deadline is a follow-up
+  sized from O-1's p95 with its own C-16 row." → § 5; rev 8's keep decision withdrawn.
+- **D-30 (MISSED SNAPSHOT: READ THE USER'S LATEST SNAPSHOTTED SESSION)** — operator, relayed: "A user
+  left out of the latest session's snapshot … is served from their most recent snapshotted session,
+  marked 'as of' that session (session_date field 26) — not an empty Decide page." → § 4.2, § 8 G4,
+  § 11; AC-32.
+
+### Items (rev 9)
+
+| Item | Resolution |
+|---|---|
+| bindings dedupe | normalize + dedupe before insert, `""` flat-mirror rows, delisted excluded, two-watchlists test (§ 2.1, binding) |
+| one "latest" | FR-5 and AC-7 restated on `evaluation_runs` (design § 3) |
+| § 8 | 382 suite rows 11/28/21/44 CHANGE, 52/62 RETIRE; thesis row moved to G4; `symbol-data-stage` 325 PRESERVE + new page-cap CHANGE row, 37 CHANGE + new scenario, 245 RETIRE, 273 EXTEND; D-30 row in G4 |
+| orphaned `sending` | sweep covers `('pending','sending')`, only with no live dispatch job |
+| budget timeout | decision: keep a completed system drain; only an unfinished one is `budget` (§ 2.1) |
+| telemetry | `record_live_loop_*` + instruments at `app/telemetry.py:448-460, 615-634` retired (§ 5) |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.

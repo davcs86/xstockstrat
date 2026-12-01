@@ -70,7 +70,7 @@ alert is a new edge-triggered outbox kind and a pair evaluated after a gap re-al
 
 FR-5. **No alert storm.** Only outbox rows that were not seeded by replay (`state_source` other than
 `replayed`) and whose bar is the dispatch job's own session, when that session is the latest one (no
-`analysis.data_stage_runs` row has a later `session_date`), are delivered; every other row — older
+`analysis.evaluation_runs` row exists for a later session — the one "latest" boundary of design § 3), are delivered; every other row — older
 bars, rows created before delivery was turned on — is marked `suppressed` with a `suppress_reason`.
 Turning delivery on after a session's dispatch has run (about 17:00–18:00 New York) delivers nothing
 for that session.

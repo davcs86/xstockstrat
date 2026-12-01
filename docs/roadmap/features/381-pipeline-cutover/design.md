@@ -1,9 +1,10 @@
-# Design: pipeline-cutover (381) — DRAFT rev 8, awaiting operator approval
+# Design: pipeline-cutover (381) — DRAFT rev 9, awaiting operator approval
 
-**Status**: draft at the design approval gate (round 8). Revs 1–7 were each reviewed by an independent
-design-adversary (rev 7: approve-with-changes, no Floor breach). Rev 8 applies the seventh pass's items
-and the operator's round-7 ruling D-26 (bound and held from the session snapshot), on top of D-22…D-25
-(debate.md). An eighth independent pass precedes approval. This
+**Status**: draft at the design approval gate (round 9). Revs 1–8 were each reviewed by an independent
+design-adversary (rev 8: approve-with-changes, no Floor breach). Rev 9 applies the eighth pass's items
+and the operator's round-8 rulings D-27 (non-live bindings), D-28 (dispatcher watchlist from the
+snapshot), D-29 (delete `call_timeout_s`) and D-30 (missed snapshot reads the user's latest snapshotted
+session), on top of D-22…D-26 (debate.md). A ninth independent pass precedes approval. This
 document is self-contained. Paths are under `services/xstockstrat-analysis/` unless stated.
 
 ## 1. Approach and order
@@ -63,8 +64,12 @@ session) with the sampler (§ 2.2) and the opportunity comparison (§ 2.3), its 
 - **Bindings (D-26)**: `drain_watchlist` (`app/engine/universe_reads.py:69-75`) keeps only symbols; a
   folding variant also returns the `(symbol, strategy_id)` pairs of `WatchlistBinding`
   (`packages/proto/portfolio/v1/portfolio.proto:243-245`, `strategy_id = ""` = unbound, delisted
-  excluded as today), stored in `analysis.data_stage_bindings(session_date, user_id, symbol,
-  strategy_id, PK(session_date, user_id, symbol, strategy_id))`. `held` is already stored
+  excluded as both drains do), stored in `analysis.data_stage_bindings(session_date, user_id, symbol,
+  strategy_id, PK(session_date, user_id, symbol, strategy_id))`. **Binding (eighth pass)**: symbols are
+  normalized then deduplicated before insert (two watchlists holding the same pair, or casing
+  differences, must not violate the PK and stall the session); a watchlist with no bindings stores its
+  flat-mirror symbols with `strategy_id = ""` (legacy `servicer.py:6472-6473`, `universe_reads.py:74-75`);
+  a two-watchlists test covers it. `held` is already stored
   (`data_stage_universe.held`, `data_stage.py:264`).
 - **Write order (N3, binding)**: per session, delete-then-insert `data_stage_signals` and
   `data_stage_bindings` in the universe's block-chunked pattern (`:272-302`) **before** the
@@ -72,6 +77,11 @@ session) with the sampler (§ 2.2) and the opportunity comparison (§ 2.3), its 
   marks a session complete with missing snapshot rows, and `A/symbol-data-stage.feature:304`
   (`@AC-41`, "a complete snapshot is reused, never rewritten") is PRESERVE. Both tables join
   `_SESSION_TABLES` (`:198`) for retention.
+- **Budget timeout (decision)**: today a budget timeout marks `SYSTEM_IDENTITY` failed and blanks
+  `system` even after a complete system drain (`data_stage.py:187-191`). The precursor **keeps** a
+  system set whose drain completed before the budget expired (system row `snapshotted = true`); only an
+  unfinished system drain is marked `budget` and fails open (N5).
+- **Non-live bindings (D-27)** in the comparator: § 2.3 buckets below.
 - **"Snapshot" names two things**: the dispatcher's `in_snapshot` (`app/jobs/evaluation_parity.py:64-66,
   130-149`, moved to `live_shared.py`) stays the `data_stage_universe` membership query and never reads
   `data_stage_signals`; otherwise a watchlist pair with no signal would be undecidable (AC-29, FR-4).
@@ -115,6 +125,12 @@ both report tables (`evaluation_parity`, `evaluation_legacy_parity`) are **kept*
 - **Compared** on the intersection, before the `opportunity_actions` filter: `conviction`,
   `passing`/`total`, `muted` (signal rows included: `signal_axis` only ranks, `servicer.py:6000, 6361`).
 - `changed{action}`: action differences (signed G4 CHANGE), not mismatches.
+- `changed{binding_not_live}` (D-27): a binding to an active, non-live strategy — legacy serves an empty
+  0/0 readiness (`_load_strategy_definition` returns `None` unless active ∧ `live_enabled`,
+  `servicer.py:6425-6441`; candidate kept empty, `:5840-5849, 6189-6192, 6356-6367`), the projection its
+  evaluated readiness. Outside the mismatch count (signed G4 CHANGE).
+- `legacy_only{binding_unevaluable}` (D-27): legacy rows bound to an inactive, deleted or foreign
+  strategy id; excluded from the denominator (signed G4 CHANGE: no row after 381).
 - `not_comparable{healed}`: legacy `computed_at` later than the user's last full compute in
   `analysis.opportunity_compute_state` (the heal rewrites `readiness_json` without a full recompute,
   `app/repositories/opportunities.py:176-186`).
@@ -122,7 +138,7 @@ both report tables (`evaluation_parity`, `evaluation_legacy_parity`) are **kept*
 - `membership`: legacy-only rows count against the ratio; projection-only rows are reported outside
   it, broken down `projection_only{reason = uncapped_live | rotation_not_due | signal_snapshot_diff}`.
 - **Buckets add up**: legacy rows = `unattributed` + markers/sentinels + `compared` +
-  `not_comparable{healed|window}` + `legacy_only`; projection rows = `compared` + `not_comparable{…}` +
+  `not_comparable{healed|window}` + `changed{…}` + `legacy_only{…}`; projection rows = `compared` + `not_comparable{…}` +
   `projection_only{…}`. The report fails (and the session does not count) if either sum is off.
 
 ### 2.4 Gate shape (D-18)
@@ -161,7 +177,9 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
   the `evaluation_enabled` early `Succeeded()` (`app/jobs/evaluation.py:274-275`) is removed. With
   evaluation off nothing new is enqueued, and an existing dispatch job keeps draining (suppressing when
   the switch is off) so it never strands rows.
-  0. drain each owner's watchlists; failure raises retryable before any claim;
+  0. *(deleted, D-28)*: no portfolio drain. `in_watchlist` for `live_coverage`
+     (`evaluation_parity.py:147-148`) is derived from `data_stage_bindings` for session S (any
+     `strategy_id`, including the `""` flat-mirror rows); the drain's retry/abandon failure mode goes;
   1. reclaim every `sending` row of the session whose `claimed_lease <> job.lease_token`
      (`ClaimedJob.lease_token`, `app/engine/job_graph.py:309`) → `pending`;
   2. claim up to 50 `pending` rows → `sending`, `claimed_lease = job.lease_token` (short `job.db()`
@@ -203,9 +221,9 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
   also used by retention at `:291`) is unchanged. `analysis.evaluation.dispatch_dead` (the page; the
   generic `analysis.pipeline.attempts` has only `outcome`, `app/telemetry.py:659-661`) is counted
   **once per session** (first dead dispatch of S); the alert pages once per session. When S stops
-  being latest and no dispatch job for S is `ready`/`running`, the ensure marks S's rows `WHERE state =
-  'pending'` as `suppressed{older_session}` (a `sending` row is left to its lease holder, whose step 3
-  suppresses it) and logs WARN `evaluation
+  being latest and no dispatch job for S is `ready`/`running`, the ensure marks S's rows `WHERE state IN
+  ('pending','sending')` as `suppressed{older_session}` — run only when no dispatch job is
+  `ready`/`running`, so a `sending` row there is orphaned and logs WARN `evaluation
   dispatch abandoned: session=S rows=<n>` once. With `evaluation_enabled` false the ensure returns early
   (`evaluation_ensure.py:270-271`) so neither continuation nor abandonment runs; the kill-switch page
   (D-21) covers that state.
@@ -251,6 +269,11 @@ membership comes from the system row (fundsignal signals are emitted by `system`
 `analysis.data_stage.signal_snapshot{outcome = ok|truncated|failed}`. The snapshot is refreshed once
 per session; intraday signals are not seen until the next session (D-22). Read paths make **zero**
 ingest calls; the rev-5 read-path drain is withdrawn.
+
+**Missed snapshot (D-30)**: a user left out of the latest session's snapshot (`data_stage.py:176-180,
+187-189`) is served from their most recent session whose `data_stage_users` row is `snapshotted =
+true` — results, signals, bindings and held all from that session — with `session_date` (field 26) set
+to it, so the page reads "as of" that session instead of empty.
 
 `_projection_opportunities(user_id, session)`:
 1. **Pair filter** (fifth-pass #2): keep a `strategy_eval_results` row iff `bound ∨ covered`, where
@@ -323,12 +346,15 @@ ingest calls; the rev-5 read-path drain is withdrawn.
   `unreadable|timeout`), `drain_failures` (incl. `calendar`), `triggers`, `cycle.duration` and
   `truncated_pairs` (`live_loop.py:98-101`); 382's `fix-live-loop-evaluates.feature` scenarios RETIRE
   (G1, listed at `/sdd-spec` from the merged suite).
-- **Kept — `StrategyEvaluator(call_timeout_s=…)`** (`app/services/evaluator.py:246-280, 723`) (N9
-  decision): deleting the loop removes its only caller, but 369's evaluator constructs `StrategyEvaluator`
-  with no indicators deadline (`app/jobs/evaluation_strategy.py:259`), so a hung `ExecuteFormula` would
-  hold a pipeline lease until heartbeat loss. 381 keeps the parameter and passes a 30 s deadline from
-  `evaluation_strategy.py` (the `_LIVE_CALL_TIMEOUT_S` value, moved there as `_EVAL_CALL_TIMEOUT_S`); a
-  `DEADLINE_EXCEEDED` raises as in 382 and the pair follows 369's existing per-pair error path.
+- **Deleted — `StrategyEvaluator(call_timeout_s=…)`** (D-29): the parameter, its pass-through in
+  `for_owner` (`app/services/evaluator.py:246-280`) and the `DEADLINE_EXCEEDED` raise branch (`:721-726`)
+  go with their only caller. 369 needs no per-call deadline: a hung call cannot hold a lease past
+  `ATTEMPT_DEADLINE_S = 900` (`app/engine/job_graph.py:32, 531, 572-577`) and 369 caps work at
+  `WORK_BUDGET_S = 600`, deferring the rest (`app/jobs/evaluation_symbol.py:30, 193-205`); a 30 s
+  deadline would turn slow formulas into `deferred rpc` forever (`evaluation_strategy.py:174-177`). A
+  future per-call deadline is a follow-up sized from O-1's p95 with its own C-16 row.
+- **Telemetry**: the `record_live_loop_*` functions and their instruments in `app/telemetry.py:448-460,
+  615-634` are deleted with the loop.
 - **Keys retired** (namespace `analysis`): `engine.{alert_throttle_seconds, eval_interval_seconds,
   max_strategies_per_cycle}`; `opportunity.{empty_recompute_ttl_seconds, live_only_cycle_max_days,
   max_concurrent_bars_fetches, max_concurrent_candidates, max_live_held_symbols_per_compute,
@@ -450,6 +476,13 @@ feature-tag count (~190).
 - `U/fix-row-menu-stays-open.feature`: 85 PRESERVE. `G/fix-mcp-deadline-budget.feature`: 24 PRESERVE (bound re-verified at `/sdd-spec` with the drain deadline). `C/config-dead-rows-prune.feature`: 12, 23, 31 PRESERVE (`sparkline_bars` stays a dead row). `C/fix-live-enrich-ttl-seed.feature` (330): PRESERVE (D-14).
 - **New CHANGE rows**: the action rule (§ 4.2 step 6); `queue_share`'s denominator (§ 4.3).
 
+- Thesis (D-25): scenarios asserting that `Opportunity.thesis` is present and displayed PRESERVE; any
+  scenario that pins *which* headline is shown is CHANGE (max-conviction headline, § 4.2 step 4).
+- **New CHANGE rows (D-27)**: (a) a watchlist binding to an active non-live strategy shows its evaluated
+  readiness instead of 0/0; (b) a binding to an inactive or unknown strategy produces no row.
+- **New CHANGE row (D-30)**: a user missed by the latest snapshot sees their latest snapshotted session,
+  "as of" that date, instead of an empty page.
+
 **G4b — unattributed rows (D-20)**
 - **New CHANGE row**: held-but-unbound and signal-only `(symbol, "")` rows are no longer produced (legacy `servicer.py:5863-5874, 5956-5962, 6038-6041`; docstring `:5709-5711`).
 - `U/fix-symbol-page-alerts-ui.feature`: 22 CHANGE (no strategy-less chip); 8, 29, 38, 46, 53, 60, 67, 75, 82, 91, 98 PRESERVE.
@@ -470,19 +503,24 @@ feature-tag count (~190).
 - `A/private-by-default-templates.feature`: 23, 29 CHANGE (dispatcher path, same `live_coverage`
   coverage as the live loop, no signal requirement — FR-4).
 - `A/fix-push-untargeted-broadcast.feature` and the notify copy: 7, 13 PRESERVE (same `target_user_id` payload, D-2).
-- `A/fix-analysis-held-position-drains.feature`: 50 CHANGE (drain in dispatch step 0 and 368's snapshot).
+- `A/fix-analysis-held-position-drains.feature`: 50 CHANGE (D-28: no dispatch-time portfolio drain; the
+  watchlist comes from 368's `data_stage_bindings`, held from `data_stage_universe`).
+- `A/fix-live-loop-evaluates.feature` (382): 11 (`@AC-1`) and 28 (`@AC-3`) CHANGE (restated on 369: the
+  `_row_to_strategy_definition` raise reaches `evaluation_strategy.py:206` → `evaluation_failed` via
+  `:178-179`); 21, 44 CHANGE (coverage via `live_coverage` + the session snapshot); 52 RETIRE
+  (`call_timeout_s` deleted, D-29); 62 RETIRE (the closed-bar cutoff goes with the loop).
 - `U/opportunities-latency-fix.feature`: 6 PRESERVE (BFF 30 s deadline). `M/opportunities-latency-fix.feature`:
   6, 13, 20, 27 PRESERVE — `BatchGetBars` loses its only analysis caller (the deleted opportunity compute)
   but the RPC and its rules stay; `BatchGetLatestPrice` is still read by the D-14 overlay.
 - `U/fix-ui-trader-feedback.feature`: 38 PRESERVE (opportunity actions unchanged).
-- Thesis (D-25): scenarios asserting that `Opportunity.thesis` is present and displayed PRESERVE; any
-  scenario that pins *which* headline is shown is CHANGE (max-conviction headline, § 4.2 step 4).
 - `A/symbol-data-stage.feature` (precursor-owned rows, signed at its gate; listed here for the full
-  picture): 37 (`@AC-3`) CHANGE (D-24); 22 (`@AC-1`) and 229 PRESERVE (snapshot built from the same
-  own/system rows); 154 (`@AC-19`, "existing responses do not change") CHANGE after 381 (the read path
-  now answers from the data stage); 304 (`@AC-41`) PRESERVE, conditional on the N3 write order;
-  325 (`@AC-44`) PRESERVE for RPC errors, CHANGE for a signals page cap (§ 2.1 per-attempt rule);
-  439 (budget left out) PRESERVE (it drives the N5 fail-open trigger).
+  picture): 37 (`@AC-3`) CHANGE (D-24) plus a **new** scenario for soft signal truncation; 22 (`@AC-1`)
+  and 229 PRESERVE (snapshot built from the same own/system rows); 154 (`@AC-19`, "existing responses
+  do not change") CHANGE after 381 (the read path now answers from the data stage); 245 (`@AC-32`, the
+  live loop's watchlist drain) RETIRE; 273 (`@AC-36`, retention) EXTEND (the new tables join
+  `_SESSION_TABLES`); 304 (`@AC-41`) PRESERVE, conditional on the N3 write order; 325 (`@AC-44`, a
+  watchlist failure) PRESERVE, plus a **new CHANGE row** for the signals page-cap rule (§ 2.1); 439
+  (budget left out) PRESERVE (it drives the N5 fail-open trigger and D-30).
 - `U/sparkline-ohlc-replacement.feature`: 13, 29 PRESERVE (previous-day OHLC comes from marketdata, not
   from the opportunity row).
 - `P:2717` (`@AC-8 @feature-352`, scenario at 2718) CHANGE: "the opportunities listed after the next
@@ -547,7 +585,7 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
 
 ## 10. Operator decisions
 
-All design-gate decisions are recorded (debate.md D-14…D-26). The operator still approves or rejects
+All design-gate decisions are recorded (debate.md D-14…D-30). The operator still approves or rejects
 the design as a whole and signs § 8 at approval.
 
 ## 11. Open risks
@@ -558,6 +596,7 @@ the design as a whole and signs § 8 at approval.
   for a later session exists (~24 h after close; ~72 h over a weekend or holiday); after that they are
   suppressed `older_session` (§ 3, the one boundary).
 - Held and bound state is a once-per-session snapshot (D-26); intraday changes show after the next close.
+- A user missed by a snapshot sees an older session, marked "as of" (D-30).
 - `thesis` shows the max-conviction headline, not legacy's first-best headline (§ 4.2 step 4).
 - Duplicate alerts: none — notify dedups on the key (D-23). Residual: a notify crash between its
   insert and broadcast loses the live stream/push for that alert (history keeps it), as today.
