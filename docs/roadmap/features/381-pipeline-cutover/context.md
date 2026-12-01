@@ -359,3 +359,13 @@
 - Rev 23: twenty-second-pass reviewer spec fixes 3–7 applied (attributed in debate.md). No § 8 row
   changed. Open: the generated CHECK names and the Loki `vector`/`label_replace`/`or` support are
   verified at `/sdd-spec`. Status unchanged: at the design gate, not approved.
+
+## Session 2026-12-01 — design gate round 23 and rework (rev 24)
+
+- HEAD confirmed equal to `origin/feature/pipeline-cutover` at `a8cb4cee` (rev 23) before editing.
+- **USER RULINGS**, verbatim: D-60 "Keep the grouped form, with a fallback" (reopens D-56's mechanism,
+  keeps it); D-61 "Freeze main-dev merges"; D-62 "Page on log lines (Recommended)".
+- Rev 24: twenty-third-pass reviewer spec fixes 1, 3, 6–10 applied (attributed in debate.md). No § 8
+  row changed. Open (carried to `/sdd-spec`): the stall-rule form (grouped vs D-60 fallback) is chosen
+  by the live Loki check; 033's generated CHECK names confirmed with `\d`. Status unchanged: at the
+  design gate, not approved.

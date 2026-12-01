@@ -779,6 +779,40 @@ These are the reviewer's objections, relayed by the coordinator; none is a user 
 | 6 | production triggers | `prod-up.yml` and `HOMELAB_PRODUCTION_ENABLED` named in the follow-up; DO prod deploy is a failed no-op until then |
 | 7 | 034 down | one ordered list incl. the generated CHECK names; "CHECK added last" reason restated; 333's own scenarios noted for 333 to rescope |
 
+## Gate round 23 — twenty-third independent design-adversary (2026-12-01)
+
+§ 8 is fully signed; no item below changes a § 8 row.
+
+### User rulings recorded
+
+- **D-60 — user-ruled, reopens D-56's mechanism (as amended by D-58) and keeps it**, verbatim: "Keep the
+  grouped form, with a fallback". The stall rule keeps `sum by (deployment_environment, host_provider) …
+  or label_replace(label_replace(vector(0), …), …)`; a pre-approved fallback `sum(count_over_time(…)) or
+  vector(0)` (same uid, same 24/7 paging) is used only if the `/sdd-spec` live Loki check finds the
+  grouped form unsupported; `/sdd-spec` picks one form and the checker pins it; the grouped form is
+  never shipped unverified. → design § 7.
+- **D-61 — user-ruled**, verbatim: "Freeze main-dev merges". `HOMELAB_STAGING_ENABLED` back on before the
+  381 merge and no other `main-dev` merge in between; soak mechanics named (var off →
+  `homelab-images.yml` on the feature ref → `deploy-homelab.yml` with that tag). → design § 6;
+  `merge-order.md:140`.
+- **D-62 — user-ruled**, verbatim: "Page on log lines (Recommended)". Dead-dispatch and data-stage pages
+  fire on ERROR/WARN log lines (`evaluation dispatch dead`, `data stage: user left out of snapshot` — both
+  new literals, as no line is logged at those points today); counters stay for dashboards. → design § 7.
+
+### Reviewer spec fixes (twenty-third pass) — resolutions
+
+These are the reviewer's objections, relayed by the coordinator; none is a user ruling.
+
+| # | Reviewer item | Resolution |
+|---|---|---|
+| 1 | failed down | never `force 32`; `force 34` → fix → `goto 33`; down has no `COMMIT`/`CONCURRENTLY`; failing-down test |
+| 3 | revert PR hits homelab | `034`-down on both databases, or var off first; re-import covers every old-build stack |
+| 6 | CHECK names | every `034` CHECK named; down restores 033's with explicit names |
+| 7 | evaluation-late after teardown | stated, not suppressed (justified) |
+| 8 | DO staging at merge | must be up; a later `staging-up` with `latest-dev` is a 381 deploy → window + precondition |
+| 9 | rehearsal / alerts / old rule | rehearsal = exact recovery steps (`064` stays applied); homelab alerts stop at the soak; hold DO staging teardowns during the soak |
+| 10 | job states | `ready`, `running`, `waiting` |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.
