@@ -1,6 +1,6 @@
 # Debate Register: marketdata-warm-set-ttl-prune
 
-**State**: in-debate
+**State**: approved
 **Mode**: full
 **Rounds run**: 4 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
 
@@ -53,8 +53,8 @@
 | ID | Round | Objection | Blocking | Status |
 |---|---|---|---|---|
 | O-1 | 1 | O-1: the test fix-up is not mechanical (zero-time literals, nil budgetCfg falls back to the 24h default, vacuous absence assertions). The spec must mandate the warmSetAt helper and the zero-time guard test. | yes | closed @ round 2 (Answered concretely: the impl-spec mandates the warmSetAt helper migration with a grep exit check, a zero-time guard test, and presence-before-prune assertions (D-4, D-10).) |
-| O-2 | 1 | O-2: platform @AC-17 @FR-3 @feature-282 @feature-352 (platform.feature:1325-1330) is a CHANGE or EXTEND, not PRESERVE. It needs an amended clause and operator sign-off in context.md. | yes | open |
-| O-3 | 1 | O-3: @AC-6 @FR-5 @characterization @feature-291 (fix-marketdata-dead-symbol-ingest.feature:51-55) is an unrecorded CHANGE. Amend to 'within the TTL' or record the CHANGE, with operator sign-off. | yes | open |
+| O-2 | 1 | O-2: platform @AC-17 @FR-3 @feature-282 @feature-352 (platform.feature:1325-1330) is a CHANGE or EXTEND, not PRESERVE. It needs an amended clause and operator sign-off in context.md. | yes | closed @ round 4 (operator C-16 sign-off 2026-12-01, gate line A: CHANGE to platform @AC-17; context.md) |
+| O-3 | 1 | O-3: @AC-6 @FR-5 @characterization @feature-291 (fix-marketdata-dead-symbol-ingest.feature:51-55) is an unrecorded CHANGE. Amend to 'within the TTL' or record the CHANGE, with operator sign-off. | yes | closed @ round 4 (operator C-16 sign-off 2026-12-01, gate line B: CHANGE to marketdata @AC-6, 291 file text unmodified; context.md) |
 | O-4 | 1 | O-4: the 24h default sits on the boundary for the daily-refresh case. The operator should choose between 24h and about 26h (93600000). | no | closed @ round 2 (Keep the spec-settled 24h default (P-03); record the boundary trade-off in context.md and offer 93600000 to the operator with the C-16 sign-off.) |
 | O-5 | 1 | O-5: run check-config-wiring.mjs --final --json on the branch and its merge-base and compare raw reader-file findings. Re-verify migration number 064 against open branches. | no | closed @ round 2 (Named final gate step: check-config-wiring.mjs --final --json on the branch and merge-base with a raw-findings diff, plus a migration 064 re-verification via git ls-tree.) |
 | O-6 | 1 | O-6: resolveWarmTTL is a third near-copy of the off-when-non-positive resolver. Run dry-reviewer, and use a private helper for the new key only if jscpd flags it. | no | closed @ round 2 (jscpd will not flag a ~40-token body (minTokens 100); resolveWarmTTL is a plain third copy, no helper, and dry-reviewer runs on the step.) |
@@ -64,9 +64,9 @@
 | O-10 | 2 | O-10 (observability, non-blocking): the unconditional prune INFO log is about 2,880 mostly pruned=0 lines a day per instance. | no | closed @ round 2 (Callers log only when pruned > 0 (D-7 refinement of D-5).) |
 | O-11 | 2 | O-11 (C-16 hygiene, non-blocking): 291 @AC-12 says the warm set is add-only today; the promoted 383 block must note that it is the prune AC-12 anticipates. | no | closed @ round 2 (Promoted 383 block carries the AC-12 note; AC-12 recorded as PRESERVE-with-composition with a pinning test.) |
 | O-12 | 3 | O-12 (C-11 assumption accuracy, non-blocking): GetLatestQuotes re-marks via ungated markWarm (marketdata_service.go:684-686), not markWarmIfServable; correct the design.md citation and anchor the 383 cross-service scenario on markWarm. | no | closed @ round 4 (Citation corrected: GetLatestQuote :655 and GetLatestQuotes :685 re-mark via ungated markWarm; markWarmIfServable callers are GetBars :304/:859 and BatchGetLatestPrice :976. The cross-service scenario is anchored on markWarm.) |
-| O-13 | 4 | O-13 (C-11/P-03/C-16, blocking): after a prune the first quote read (GetLatestQuote :655-660, GetLatestQuotes :684-697) serves a cached quote as old as the time since the prune (quoteSince :1194-1195, 168h default), contradicting 'users see no change'. Fix by path (a) cold-on-reinsert or path (b) documented staleness with operator sign-off. | yes | open |
-| O-14 | 4 | O-14 (C-15, non-blocking): AC-11 'still valued' is a portfolio outcome and cannot be tested in marketdata; limit its Then to marketdata-observable assertions and name the covering test step. | no | open |
-| O-15 | 4 | O-15 (C-16 process, non-blocking): the TTL default must be a separate operator gate line from the C-16 CHANGE sign-off. | no | open |
+| O-13 | 4 | O-13 (C-11/P-03/C-16, blocking): after a prune the first quote read (GetLatestQuote :655-660, GetLatestQuotes :684-697) serves a cached quote as old as the time since the prune (quoteSince :1194-1195, 168h default), contradicting 'users see no change'. Fix by path (a) cold-on-reinsert or path (b) documented staleness with operator sign-off. | yes | closed @ round 4 (operator gate line C: path (a), a newly inserted symbol is treated as cold by GetLatestQuote/GetLatestQuotes via the existing cold-fetch and singleflight path; path (b) rejected; context.md) |
+| O-14 | 4 | O-14 (C-15, non-blocking): AC-11 'still valued' is a portfolio outcome and cannot be tested in marketdata; limit its Then to marketdata-observable assertions and name the covering test step. | no | closed @ round 4 (operator decision: AC-11's Then limited to marketdata-observable assertions; AC-11 added to acceptance.feature) |
+| O-15 | 4 | O-15 (C-16 process, non-blocking): the TTL default must be a separate operator gate line from the C-16 CHANGE sign-off. | no | closed @ round 4 (operator gate line D given separately from lines A and B: TTL default 86400000, 93600000 declined) |
 | O-16 | 4 | O-16 (C-11, non-blocking): confirm that scenario-promoter routes a cross-service 383 scenario to platform.feature before the gate; otherwise record an explicit integration step, never a hand-edit. | no | open |
 | O-17 | 4 | O-17 (C-18, non-blocking): name one clock source for markWarm, markWarmIfServable, pruneAndSnapshotWarm(now) and warmSetAt. | no | open |
 
@@ -75,4 +75,4 @@
 <!-- Verdict: dropped (evidence not new — already on record at <ID>) | pending user | user reopened | user declined -->
 | ID | Round | Target | New evidence | Verdict |
 |---|---|---|---|---|
-| P-1 | 3 | D-6 | The 'recorded as EXTEND' label is contradicted by the 352 precedent: 352-delisted-symbol-handling/context.md:28 and :77 record the same exit-path edit to 282 @AC-17 as a C-16 CHANGE with operator sign-off, and platform.feature:2715 reads 'Amends 282 @AC-17 above for flagged symbols only'. 291 @AC-6 is an unconditional characterization that 383 AC-10 itself marks amended. Petition: relabel both CHANGE. The promotion-only mechanism in D-6 is not contested. | pending user |
+| P-1 | 3 | D-6 | The 'recorded as EXTEND' label is contradicted by the 352 precedent: 352-delisted-symbol-handling/context.md:28 and :77 record the same exit-path edit to 282 @AC-17 as a C-16 CHANGE with operator sign-off, and platform.feature:2715 reads 'Amends 282 @AC-17 above for flagged symbols only'. 291 @AC-6 is an unconditional characterization that 383 AC-10 itself marks amended. Petition: relabel both CHANGE. The promotion-only mechanism in D-6 is not contested. | user declined (the operator approved at the gate instead of reopening D-6; both amendments are signed off as CHANGE, context.md 2026-12-01) |
