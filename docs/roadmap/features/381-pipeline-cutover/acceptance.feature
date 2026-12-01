@@ -303,11 +303,15 @@ Feature: pipeline-cutover
     Then the data-stage snapshot alert fires
 
   @AC-38 @FR-7
-  Scenario: Readiness serves a deferred pair's newest good row, as Decide does
-    Given "sma-cross" on "MSFT" has a 2026-12-16 row with failure "deferred" and a 2026-12-15 row with 2 of 3 conditions passing
-    When EvaluateReadiness is called for "sma-cross" on "MSFT"
-    Then it reports 2 of 3 conditions passing as of 2026-12-15
-    And GetWatchlistReadiness reports the same row
+  Scenario: Readiness serves a deferred pair's newest good row with its own as-of session
+    Given "sma-cross" on "MSFT" has a newest row for 2026-12-16 with failure "deferred" and a 2026-12-15 row with 2 of 3 conditions passing
+    And "sma-cross" on "AAPL" has a newest row for 2026-12-16 with 1 of 3 conditions passing
+    And "sma-cross" on "TSLA" has a newest row for 2026-12-16 with failure "evaluation_failed"
+    When EvaluateReadiness is called for "sma-cross" on "MSFT", "AAPL" and "TSLA"
+    Then "MSFT" reports 2 of 3 conditions passing with as_of_session 2026-12-15
+    And "AAPL" reports 1 of 3 conditions passing with as_of_session 2026-12-16
+    And "TSLA" is reported as failed for 2026-12-16
+    And GetWatchlistReadiness reports the same rows
 
   @AC-39 @FR-5
   Scenario: No caught-up alert without a net change, an evaluation gap, or an allowed entry
@@ -323,3 +327,19 @@ Feature: pipeline-cutover
     Given session 2026-12-16's evaluation wrote a caught-up row for bar 2026-12-15 with eval_session 2026-12-16
     When the abandonment sweep for session 2026-12-15 runs
     Then the caught-up row is still pending
+
+  @AC-41 @FR-5
+  Scenario: After a denied caught-up entry, the pair's first exit is not alerted
+    Given "sma-cross" on "XOM" crossed into a position inside an evaluation gap and session 2026-12-16 denies entry for "XOM"
+    When session 2026-12-16 is evaluated
+    Then no caught-up entry row is written and "XOM" is marked in analysis.evaluation_orphan_exit
+    When a later session's evaluation writes the exit for "sma-cross" on "XOM"
+    Then that exit row is suppressed with reason "orphan_exit" and the mark is deleted
+    And the next exit after that is delivered normally
+
+  @AC-42 @FR-5
+  Scenario: No caught-up alert when a skipped session was outside the universe or is beyond retention
+    Given "sma-cross" on "MSFT" was not in the user's snapshotted universe for closed session 2026-12-12
+    And "sma-cross" on "NVDA" skipped a session older than the snapshot retention
+    When session 2026-12-16 is evaluated and both pairs changed position net across the skipped sessions
+    Then no caught-up outbox row is written for "MSFT" or "NVDA"

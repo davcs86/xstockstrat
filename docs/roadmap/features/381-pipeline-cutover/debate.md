@@ -421,6 +421,28 @@ Eighth-pass items and D-27…D-30 folded in; D-28/D-29 clean; the budget-timeout
 | 6 | § 8 | 369 outbox rows 91, 97, 457, 173, 482 PRESERVE; 103 CHANGE; 406 (`@AC-54`) CHANGE |
 | spec | queue_share date, per-row as-of on symbol page/CopilotRail, tags + ledger fields, payload cite, claim order, one transition per bar, merge-order nit | § 9 |
 
+## Gate round 11 — eleventh independent design-adversary (2026-12-01): NEEDS WORK (narrow), no Floor breach
+
+### Operator decisions recorded
+
+- **D-35 (DEACTIVATION WINDOWS COUNT AS GAPS)** — operator, relayed: "(accept): reactivating a strategy
+  can send one caught-up alert for the net change while it was off; record in §11 and the §8 D-32 row;
+  no activation history is stored." → § 3, § 8, § 11.
+- **D-36 (SUPPRESS THE ORPHAN EXIT)** — operator, relayed: "when a caught-up ENTRY is suppressed (D
+  denies entry: deny_list or fundamentals_unavailable), mark the pair so its FIRST subsequent exit is
+  not alerted (the fold ignores deny, evaluation_strategy.py:121-129, so stored state stays
+  in_position=true; ledger fails.md:1540). Define where the mark lives … and when it clears; add an AC."
+  → § 3 (`analysis.evaluation_orphan_exit`, cleared by the first exit, `suppressed{orphan_exit}`); AC-41.
+
+### Fixes (rev 12)
+
+| # | Objection | Resolution |
+|---|---|---|
+| 1 | D-32 gap check on pruned data | "outside" defined positively (snapshotted ∧ run closed ∧ symbol not in universe with a bar); every other skipped session is a gap; any skipped session older than `max(30, retention_days)` → unknown → no alert |
+| 2 | D-33 readiness cap | readiness keeps the newest-row base, falls back only from a `deferred` newest row; Decide keeps the S cap; 369 `@AC-25/51/52/53/69` PRESERVE; one-session evening difference stated |
+| 3 | § 8 369 suite | all 69 scenarios classified in G10; `read_source` Givens dropped on PRESERVE rows |
+| spec | (a)–(g) | § 9 |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.

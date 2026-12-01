@@ -153,7 +153,7 @@ same change.
 
 ## Proto Contract Changes
 
-- [x] Additive only (1 service owner): `Opportunity.session_date` (field 26) and a not-evaluated marker on `SymbolReadiness` (D-5); `ListOpportunitiesResponse.computing` / `compute_failed` and `Opportunity.composite_score` / `symbol_score` are kept and left unset/false (deprecation comments, C-09); `Opportunity.blend_membership_unverified` (D-22); `EmitAlertRequest.idempotency_key = 10` (D-23). No field is removed or renumbered; `buf breaking` must pass.
+- [x] Additive only (1 service owner): `Opportunity.session_date` (field 26) and a not-evaluated marker on `SymbolReadiness` (D-5); `ListOpportunitiesResponse.computing` / `compute_failed` and `Opportunity.composite_score` / `symbol_score` are kept and left unset/false (deprecation comments, C-09); `Opportunity.blend_membership_unverified` (D-22); `EmitAlertRequest.idempotency_key = 10` (D-23); `SymbolReadiness.as_of_session` (field 8, D-33). No field is removed or renumbered; `buf breaking` must pass.
 
 ## Config Key Changes
 

@@ -224,3 +224,13 @@
 - Rev 11: debate attribution corrected (R-5, R-6); fallback predicate rewritten; caught-up limited to
   evaluation gaps, net change and no denied entry; `eval_session NOT NULL` as the dispatch session key;
   comparator fallback bucket on both sides; § 8 369 outbox rows; AC-34 restated; AC-38, AC-39 added.
+
+## Session 2026-12-01 — design gate round 11 and rework (rev 12)
+
+- Worktree re-checked at `304a5206`, deps present.
+- Eleventh independent design-adversary on rev 11: NEEDS WORK (narrow), no Floor breach.
+- **OPERATOR DECISION: "REV 12 + FULL 12TH PASS"** — stop at the gate, not approved.
+- **OPERATOR DECISIONS D-35 (deactivation windows count as gaps) and D-36 (suppress the orphan exit).**
+- Rev 12: D-32 gap predicate on retained data with an unknown → no-alert bound; readiness keeps the
+  newest-row base (fallback only from `deferred`); full 369 suite inventory in § 8 G10; § 9 (a)–(f);
+  `SymbolReadiness.as_of_session` field 8; AC-38 extended; AC-41, AC-42 added.
