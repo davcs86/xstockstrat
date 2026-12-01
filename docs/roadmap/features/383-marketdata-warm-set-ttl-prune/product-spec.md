@@ -6,7 +6,7 @@
 
 ## Problem Statement
 
-`MarketDataService.warmSymbols` is add-only: `markWarm` (called from `GetBars`/`GetLatestQuote` and the servability path) inserts a symbol and nothing ever removes it, so the set is the union of every symbol queried since the last marketdata restart. Three background loops iterate it: the warm-quote poller (every `marketdata.stream.warm_interval_ms`, default 30 s), the bar ingester (`warmSnapshot`, every `marketdata.stream.bar_ingest_interval_ms`, default 5 min) and the classification refresh. Feature 325's queue-membership drain warms every opportunity row a viewer has, so the set and its write load (accepted O-5 bound: |W_new| × (2,880 quote upserts + 288 bar cycles) per symbol per day) grow with no code guard.
+`MarketDataService.warmSymbols` has no age-based removal: `markWarm` (called from `GetBars`/`GetLatestQuote`) and `markWarmIfServable` (servability path) insert a symbol, and the only removals are the delisted-symbol flag and the unservable-symbol drop on asset-set load, so the set is in practice the union of every symbol queried since the last marketdata restart. Three background loops iterate it: the warm-quote poller (every `marketdata.stream.warm_interval_ms`, default 30 s), the bar ingester (`warmSnapshot`, every `marketdata.stream.bar_ingest_interval_ms`, default 5 min) and the classification refresh. Feature 325's queue-membership drain warms every opportunity row a viewer has, so the set and its write load (accepted O-5 bound: |W_new| × (2,880 quote upserts + 288 bar cycles) per symbol per day) grow with no code guard.
 
 ## User Story
 
@@ -14,14 +14,14 @@ As an operator, I want marketdata's warm-quote set to prune symbols that no requ
 
 ## Functional Requirements
 
-FR-1. Each warm symbol records the time it was last marked warm; marking an already-warm symbol refreshes that time.
-FR-2. A symbol whose last mark is older than the TTL `marketdata.stream.warm_ttl_ms` is removed from the warm set, so the next warm-quote poll, bar-ingest cycle and classification refresh no longer include it.
+FR-1. Each warm symbol records the time it was last marked warm; marking an already-warm symbol refreshes that time, whichever writer marks it (`markWarm` or `markWarmIfServable`).
+FR-2. A symbol whose last mark is older than the TTL `marketdata.stream.warm_ttl_ms` is removed from the warm set, so the next warm-quote poll and bar-ingest cycle no longer include it. The classification refresh no longer includes it on warm-set membership alone; a pruned symbol still read through the classification RPCs stays in that refresh via RPC demand.
 FR-3. A pruned symbol that is requested again is re-marked warm by the existing read paths and is polled again from the next cycle; no read returns an error because the symbol was pruned.
-FR-4. `marketdata.stream.warm_ttl_ms` is read live on each prune pass; a value ≤ 0 disables pruning, preserving today's add-only behaviour.
+FR-4. `marketdata.stream.warm_ttl_ms` is read live on each prune pass; a value ≤ 0 disables pruning, preserving today's behaviour (no age-based removal). Values are bounded by `SetConfig` to [0, 604800000] (7 days), and a TTL shorter than `warm_interval_ms` or `bar_ingest_interval_ms` is permitted (it only means a symbol may be pruned between cycles and re-warmed on its next read).
 
 ## Out of Scope
 
-- Changing which read paths mark a symbol warm (`GetBars`, `GetLatestQuote`, `markWarmIfServable`).
+- Changing which read paths mark a symbol warm (`GetBars`, `GetLatestQuote`, `markWarmIfServable`); FR-1 only adds the timestamp refresh to the existing writers.
 - The warm-quote poller, bar-ingester and classification intervals, and the bar-ingest hold/backoff (`stream.bar_ingest_backoff_ms`).
 - Persisting the warm set across restarts.
 - Any change to feature 325's queue-membership drain or its 15 s cadence (P-1 stays declined).
@@ -45,7 +45,7 @@ _Constitution **C-14**._
 
 ## Config Key Changes
 
-- `marketdata.stream.warm_ttl_ms` — namespace `marketdata`, key `stream.warm_ttl_ms`, `value_type` `int`, code default `86400000` (24 h, see Open Questions), reader: marketdata warm-set prune pass (path:symbol fixed at `/sdd-spec`), seed migration in `services/xstockstrat-config/migrations/` (number fixed at `/sdd-spec`), live mechanism: `WatchConfig`, read on each prune pass; ≤ 0 disables pruning.
+- `marketdata.stream.warm_ttl_ms` — namespace `marketdata`, key `stream.warm_ttl_ms`, `value_type` `int`, code default `86400000` (24 h, see Open Questions), bounds [0, 604800000] enforced by `SetConfig`, reader: `services/xstockstrat-marketdata/internal/service/marketdata_service.go` prune pass over `warmSymbols` (alongside `markWarm`/`warmSnapshot`), seed migration `services/xstockstrat-config/migrations/064_marketdata_warm_ttl.up.sql` (+ `.down.sql`; next free NNN at authoring, renumber at `/sdd-spec` if taken), live mechanism: `WatchConfig`, read on each prune pass; ≤ 0 disables pruning.
 
 ## Database Changes
 
@@ -66,8 +66,10 @@ See `acceptance.feature` (scenarios `@AC-*`) — the single source of acceptance
 
 ## Open Questions
 
-- [ ] **TTL default.** 24 h is proposed. It must exceed the longest gap between reads that should keep a symbol warm: feature 325's drain re-marks queue symbols every 15 s while a viewer is on the page, but a symbol read only by the daily opportunity refresh (`analysis.opportunity.refresh_hour_utc`) or the readiness materializer needs ≥ 24 h, or it would be pruned and cold-fetched daily.
-- [ ] **Where the prune runs.** Inside an existing loop (e.g. the warm-quote poller tick) or its own ticker. Decide at `/sdd-design`.
-- [ ] **Observability.** Whether to export a warm-set size gauge so the O-5 bound is visible in Grafana, or rely on the existing quote-upsert and bar-ingest signals. Must be decided at `/sdd-design`; adding a metric touches the produced-signals guard.
-- [ ] **Bar-ingest hold state.** Whether pruning a symbol also clears its `stream.bar_ingest_backoff_ms` hold entry, so a re-warmed symbol is not still held.
-- [ ] **Known trap (C-05 / ledger):** every read key is seeded; ≤ 0 semantics are explicit (FR-4), not an accident of `GetInt`'s zero value.
+Resolved at spec review (no open items remain):
+
+- [x] **TTL default.** 24 h (`86400000`). Feature 325's drain re-marks queue symbols every 15 s while a viewer is on the page; symbols read only by the daily opportunity refresh (`analysis.opportunity.refresh_hour_utc`) or readiness materializer need >= 24 h to avoid daily cold-fetches. Operators may raise it up to the 7-day bound.
+- [x] **Where the prune runs.** Mechanism (inside the warm-quote poller tick vs its own ticker) is a design-phase decision for `/sdd-design`; it does not change observable behaviour.
+- [x] **Observability.** Design-phase decision for `/sdd-design`: whether to export a warm-set size gauge so the O-5 bound is directly visible. If a metric is added, the produced-signals guard applies; without one, the existing quote-upsert and bar-ingest signals are the operator-visible bound.
+- [x] **Bar-ingest hold state.** Design-phase decision for `/sdd-design`: whether pruning also clears a symbol's `stream.bar_ingest_backoff_ms` hold entry. Either way FR-3 holds (no read errors); the hold only delays bar ingest, not reads.
+- [x] **Known trap (C-05 / ledger).** Satisfied: the key is seeded by the migration named above and <= 0 semantics are explicit (FR-4), not an accident of `GetInt`'s zero value.
