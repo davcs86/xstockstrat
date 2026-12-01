@@ -168,17 +168,19 @@ grep -n "struct{}" services/xstockstrat-marketdata/internal/service/marketdata_s
    - **Log pins (D-9):** a prune with `pruned > 0` emits exactly one `warm set pruned` record with `caller` and `pruned` attributes from each of the three callers (use `installWarmLogRecorder`); `pruned == 0` emits none.
    - **Writers:** `markWarm` returns true on first insert and false on re-mark and on `""`; `markWarmIfServable` returns true only when a symbol was newly inserted.
    - **Resolver table** (copy the shape of `bar_hold_test.go:573-576`): absent key -> 24 h, `0` -> 0, `-5` -> 0, `86400000` -> 24 h, `604800000` -> 168 h.
+   - **Seed/reader agreement pin:** `TestResolveWarmTTL_SeededValue` asserts `defaultWarmTTLMs == 86400000` and that `resolveWarmTTL(&fakeCfg{ints: {warmTTLKey: 86400000}})` equals `resolveWarmTTL(nil)` (seeded value and code default resolve identically); the seed value itself is pinned config-side by Step 7's `SEEDED = 86400000`. No Go test reads the migration file (cross-service file read rejected).
 3. RED evidence for `/sdd-execute`: before Step 2 the new file fails to compile (`pruneAndSnapshotWarm`, `resolveWarmTTL` undefined); after, all pass. AC ids appear in test names (`_AC1_`, ...).
 
 **Verification**:
 ```
 cd services/xstockstrat-marketdata && GOWORK=off COVERPKGS=$(go list ./... | grep -Ev '/(cmd|handler|repository|telemetry|service)(/|$)' | tr '\n' ',' | sed 's/,$//') && GOWORK=off go test ./... -race -count=1 -coverprofile=coverage.out -covermode=atomic -coverpkg="${COVERPKGS}" && go tool cover -func=coverage.out | grep "^total:"
+go tool cover -func=coverage.out | grep "^total:" | awk '{gsub("%","",$3); exit !($3+0 >= 40)}'   # CI gate: marketdata coverage_threshold 40 (ci.yml matrix)
 cd services/xstockstrat-marketdata && GOWORK=off golangci-lint run --modules-download-mode=mod
 # D-4 exit check: no struct{}{} warm-set seed remains in the four test files (expect exit 1 = no match)
 grep -nE "warmSymbols(:|\[| =).*struct\{\}" services/xstockstrat-marketdata/internal/service/*_test.go; test $? -eq 1
 grep -rn "warmSetAt" services/xstockstrat-marketdata/internal/service/*_test.go | grep -c "func warmSetAt"   # must print 1 (single declaration)
 ```
-New logic is in the `service` package, which the CI coverage measurement excludes: the 40% threshold is trivially met by other packages and no per-package threshold applies; the behavioral gate is the test run itself.
+New logic is in the `service` package, which the CI coverage measurement excludes: the CI threshold for marketdata is 40% total (`ci.yml` matrix `coverage_threshold: 40`), asserted by the `awk` check above and met by other packages; no per-package threshold applies, and the behavioral gate is the test run itself.
 
 ---
 
@@ -249,9 +251,10 @@ grep -n "newlyWarm\|fresh\[" services/xstockstrat-marketdata/internal/service/ma
 **Verification**:
 ```
 cd services/xstockstrat-marketdata && GOWORK=off COVERPKGS=$(go list ./... | grep -Ev '/(cmd|handler|repository|telemetry|service)(/|$)' | tr '\n' ',' | sed 's/,$//') && GOWORK=off go test ./... -race -count=1 -coverprofile=coverage.out -covermode=atomic -coverpkg="${COVERPKGS}" && go tool cover -func=coverage.out | grep "^total:"
+go tool cover -func=coverage.out | grep "^total:" | awk '{gsub("%","",$3); exit !($3+0 >= 40)}'   # CI gate: marketdata coverage_threshold 40
 cd services/xstockstrat-marketdata && GOWORK=off golangci-lint run --modules-download-mode=mod
 ```
-New logic is in the excluded `service` package; no coverage threshold applies beyond the repo-wide run above.
+New logic is in the excluded `service` package; the only threshold is the CI 40% total asserted above.
 
 ---
 
