@@ -531,3 +531,10 @@ Feature: fix-edgar-fundamentals-have (bug fix)
 ### Coverage check
 - Source scenarios: 10. Planned: 10 (NEW 10). Nothing skipped.
 ```
+
+## Session 2026-12-01 (CI: feature status automation)
+
+- Promotion PR #1674 merged to main
+- Feature promoted and committed: 095a942406b4f1011fb4f490b34be692cb669c7b
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-01

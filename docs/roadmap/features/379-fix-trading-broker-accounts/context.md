@@ -284,3 +284,10 @@ Feature: fix-trading-broker-accounts (bug fix)
 - DO production and homelab production: **not applicable — operator statement 2026-12-01: no production instance is running**, so there is no production `trading.broker_accounts` table to capture from and 013 has no production rows to deactivate. If a production instance is created later, it starts from an empty schema (migrations from 001) and, since feature 312 blocks owner-less writes, can hold no owner-less row — 013 is then a no-op. Re-check this line before `/promote` only if a production database exists by then.
 - D-4 gate status: all four environments resolved (2 captured, 2 not applicable). The gate no longer blocks the integration PR or `/promote`. Remaining before merge: DBA sign-off on 013.
 - **DBA sign-off on migration `013_deactivate_ownerless_broker_accounts`: granted 2026-12-01 by the operator, acting as DBA** ("you got it, not a blocker"). Approval Flow (DB migration: DBA + service owner) satisfied for this feature. With D-4 resolved and the migration-rerun CI job green, #1669 is clear to merge into `main-dev` once its CI is green on the current head.
+
+## Session 2026-12-01 (CI: feature status automation)
+
+- Promotion PR #1674 merged to main
+- Feature promoted and committed: 095a942406b4f1011fb4f490b34be692cb669c7b
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-01

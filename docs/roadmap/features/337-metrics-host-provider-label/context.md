@@ -271,3 +271,10 @@ Code merged in #1531 (2026-11-12); DO dev and homelab staging both running it. G
 
 Step 15: `docs/patterns/observability.md` cost and series-budget lines record the 2,104 peak against T0 = 2,671 (two stacks exporting); `platform.feature` gains `@AC-1/6/7/10/11 @feature-337` (dedup key `@feature-337` + `@AC-n`; Step 13's plan was intentionally partial). `@AC-6` is promoted with its production clause and homelab-production clock removed, per the ruling; the source `acceptance.feature` is unchanged.
 
+
+## Session 2026-12-01 (CI: feature status automation)
+
+- Promotion PR #1674 merged to main
+- Feature promoted and committed: 095a942406b4f1011fb4f490b34be692cb669c7b
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-01
