@@ -26,6 +26,7 @@ from app.handlers.servicer import (
 )
 from app.services.evaluator import StrategyEvaluator
 from app.services.fundamentals_guard import Availability, assess
+from tests.conftest import admit_all_cutoff
 from tests.test_analysis_servicer import make_servicer
 
 _DIV = indicators_pb2.FUNDAMENTAL_METRIC_DIVIDEND_YIELD
@@ -176,6 +177,7 @@ def _gated_loop():
         notify_stub=AsyncMock(),
         ledger_stub=AsyncMock(),
         evaluator=AsyncMock(),
+        cutoff=admit_all_cutoff(),
     )
 
 

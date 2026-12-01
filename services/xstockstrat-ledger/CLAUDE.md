@@ -118,5 +118,4 @@ CONFIG_ENDPOINT=xstockstrat-config:50060
 DATABASE_CA_CERT=<PEM>                 # required unless sslmode=disable — docs/patterns/database.md
 DB_POOL_MAX=1                          # query pool size; live streaming uses a separate dedicated LISTEN connection (1 + 1 = 2 total, see Live Streaming Architecture)
 APPLICATION_ENV=development         # development | production
-TRADING_MODE=paper                     # paper | live
 ```

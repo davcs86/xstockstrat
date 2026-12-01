@@ -21,6 +21,7 @@ import math
 import random
 import time
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import NamedTuple
@@ -6105,6 +6106,7 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
                     marketdata_pb2.BatchGetBarsRequest(
                         symbols=unique_symbols,
                         timeframe="1d",
+                        timeframe_enum=common_pb2.Timeframe.TIMEFRAME_1DAY,
                         start=range_msg.start,
                         end=range_msg.end,
                         max_bars_per_symbol=_READINESS_LOOKBACK_DAYS,
@@ -7968,8 +7970,14 @@ def _row_to_strategy_definition(
     ``strip_dead_signal_params`` (default True) drops the dead feature-097 blend keys so every
     served payload is clean. The persist-building UPDATE-merge site passes **False** so a masked
     update that does not touch ``signal_params`` (e.g. a rename) never re-keys an existing dirty
-    row's JSON and thereby churns its fingerprint (R1-D1 — see ``_DEAD_SIGNAL_PARAM_KEYS``)."""
-    definition_json = row.get("definition_json") or {}
+    row's JSON and thereby churns its fingerprint (R1-D1 — see ``_DEAD_SIGNAL_PARAM_KEYS``).
+    A present, non-object `definition_json` raises `json_format.ParseError`."""
+    definition_json = row.get("definition_json", {})
+    if not isinstance(definition_json, Mapping):
+        raise json_format.ParseError(
+            f"strategy {row.get('user_id')}/{row.get('strategy_id')}: definition_json is not "
+            f"a JSON object ({type(definition_json).__name__})"
+        )
     definition = json_format.ParseDict(
         definition_json, analysis_pb2.StrategyDefinition(), ignore_unknown_fields=True
     )

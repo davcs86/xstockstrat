@@ -246,3 +246,28 @@
 ```sdd-batch-setup
 {"mainDev":"c1d66ca3bcfa641dd974adb257dd0406af21306b","date":"2026-11-30"}
 ```
+
+## Session 2026-11-30 — Step 14 post-deploy verification and Step 15 (orchestrator)
+
+**Operator ruling (verbatim, 2026-11-30):** "accept staging-only evidence for everything. Production is not running at all." No `deployment_environment="production"` series existed in the 7 days before the check (`count by (deployment_environment, host_provider) (target_info)`, 1-day steps), so the production half of `@AC-6` and the homelab-production deploy clock do not apply. The operator also confirmed these results as the Step 14 confirmation required before the `main-dev` → `main` promotion (P-04, `fails.md:640-643`).
+
+Code merged in #1531 (2026-11-12); DO dev and homelab staging both running it. Grafana Cloud MCP, datasources `grafanacloud-prom`, `grafanacloud-usage`, `grafanacloud-logs`. Times UTC.
+
+| Check | Time | Raw result | Pass condition | Verdict |
+|---|---|---|---|---|
+| Precondition `count(group by (job)(target_info{deployment_environment="staging", host_provider="homelab"}))` | 23:03:29 | 12 | ≥ 11 | PASS |
+| `@AC-1` `sum by (host_provider) (rate(rpc_server_duration_milliseconds_count{…trading…}[5m]))` | 23:03:29 | `digitalocean` 0.0125/s, `homelab` 0.2/s | exactly those two, no empty `host_provider` | PASS |
+| `@AC-6` `max_over_time(grafanacloud_instance_active_series[1h])` (usage) | 23:03:49 | 2104 (T0 = 2671) | < 10000 | PASS |
+| `@AC-6` `count by (service_name) ({deployment_environment="staging", host_provider=""})` | 23:03:49 | no series | no series | PASS |
+| `@AC-6` same for `"production"` | 23:03:49 | no series (production not running) | no series | PASS (vacuous, operator-accepted) |
+| `@AC-6` `count({staging}) - count({staging, host_provider!=""})` | 23:03:49 | 0 | equal | PASS |
+| `@AC-7` LogQL `sum(count_over_time({service_name="analysis"} \| host_provider="homelab" [1h]))` | 23:03:29 | 257 | results | PASS |
+| `@AC-7` `count(target_info{host_provider="homelab"})` | 23:03:29 | 12 | results | PASS |
+| `@AC-10` UI `count(http_server_duration_milliseconds_count{staging, homelab, service_name="ui"})` | 23:03:49 | 3 | ≥ 1 | PASS |
+| `@AC-10` join block as a range query, now-3h..now, step 600 s | 23:03:49 | no error; 6-10 services per step | no error | PASS |
+| `@AC-10` label block vs join block, `count by (service_name)` | 23:03:49 | both: the same 8 (analysis, indicators idle) | same 10 | re-run |
+| `@AC-10` re-run after one RPC each to analysis (`ListStrategyDefinitions`) and indicators (`ListFormulas`) via the homelab-staging agent at ~23:04 | 23:15:12 | both: analysis, config, identity, indicators, ingest, ledger, marketdata, notify, portfolio, trading | same 10 | PASS |
+| `@AC-11` changed paths `packages/otel/dashboards/*.json`, `packages/otel/alerts/*.yaml` | pre-merge | none | none | PASS |
+
+Step 15: `docs/patterns/observability.md` cost and series-budget lines record the 2,104 peak against T0 = 2,671 (two stacks exporting); `platform.feature` gains `@AC-1/6/7/10/11 @feature-337` (dedup key `@feature-337` + `@AC-n`; Step 13's plan was intentionally partial). `@AC-6` is promoted with its production clause and homelab-production clock removed, per the ruling; the source `acceptance.feature` is unchanged.
+

@@ -17,6 +17,7 @@ var derivationGolden = map[int]string{
 	1: "ba944d741ff613bc26379e490c89788a35aa42abca2ceaaf56801f0254d2df8b",
 	2: "52430c204b3a5d1dc23beb628e7fdcb95266cfaa53867868e2e5c4120ad09d94",
 	3: "52430c204b3a5d1dc23beb628e7fdcb95266cfaa53867868e2e5c4120ad09d94",
+	4: "43cc4c85b45d265f9d4393415ccbf1ca1730139f6e09d9ba131522be5d80560e",
 }
 
 func TestDerivationVersion_GoldenDriftGuard_feature223(t *testing.T) {
@@ -28,6 +29,12 @@ func TestDerivationVersion_GoldenDriftGuard_feature223(t *testing.T) {
 	gaap["LongTermDebt"] = map[string]any{"units": map[string]any{"USD": []map[string]any{inst("2026-06-30", "2026-07-24", 2026, "Q2", 51000e6)}}}
 	gaap["ShortTermBorrowings"] = map[string]any{"units": map[string]any{"USD": []map[string]any{inst("2026-06-30", "2026-07-24", 2026, "Q2", 1458e6)}}}
 	gaap["Liabilities"] = map[string]any{"units": map[string]any{"USD": []map[string]any{inst("2026-06-30", "2026-07-24", 2026, "Q2", 266578e6)}}}
+	gaap["ProfitLoss"] = map[string]any{"units": map[string]any{"USD": []map[string]any{
+		// same end as the NetIncomeLoss Q1-2026 fact (2,700M): must lose
+		{"start": "2026-01-01", "end": "2026-03-31", "val": 2750e6, "accn": axpAccn("2026-04-24"), "fy": 2026, "fp": "Q1", "form": axpForm("2026-04-24"), "filed": "2026-04-24"},
+		// standalone Q4-2025, which has no NetIncomeLoss fact: must win over FY − 3Q (2,600M)
+		{"start": "2025-10-01", "end": "2025-12-31", "val": 2650e6, "accn": axpAccn("2026-02-10"), "fy": 2025, "fp": "FY", "form": axpForm("2026-02-10"), "filed": "2026-02-10"},
+	}}}
 
 	periods, err := newTestClientCF211(cf).FetchHistorical(context.Background(), "AAPL", time.Time{}, time.Time{}, nil)
 	if err != nil {

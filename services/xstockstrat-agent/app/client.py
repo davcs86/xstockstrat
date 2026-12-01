@@ -894,8 +894,9 @@ def _opportunity_to_dict(o, analysis_pb2) -> dict[str, Any]:
 
     The live-market enrichment uses **omit-not-fabricate**: an unavailable ``live_price`` /
     ``change_pct`` / ``target_price`` / ``stop_price`` is omitted entirely (never a fabricated
-    ``0``); a sparkline gap is JSON ``null`` (never ``NaN``); an unattributed row carries no
-    ``conditions``. R:R / suggested size are UI-only (no wire field) and are not projected."""
+    ``0``); deprecated proto fields (``sparkline``, 17) are not projected; an unattributed row
+    carries no ``conditions``. R:R / suggested size are UI-only (no wire field) and are not
+    projected."""
     d: dict[str, Any] = {
         "symbol": o.symbol,
         "action": analysis_pb2.OpportunityActionTag.Name(o.action),
@@ -924,8 +925,6 @@ def _opportunity_to_dict(o, analysis_pb2) -> dict[str, Any]:
         d["target_price"] = o.target_price
     if o.HasField("stop_price"):
         d["stop_price"] = o.stop_price
-    if o.sparkline:
-        d["sparkline"] = [p.close if p.HasField("close") else None for p in o.sparkline]
     if o.conditions:
         d["conditions"] = [
             {

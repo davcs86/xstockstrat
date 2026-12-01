@@ -71,6 +71,7 @@ t = await run(F, Object.assign({}, base, { approvals: { 'fix-a': { gate: 'promot
 r = t.result[0]
 assert.equal(r.stage, 'done'); assert.equal(r.prUrl, 'https://pr/1')
 assert.ok(t.calls.find((c) => c.label.startsWith('integration-pr:')).prompt.includes('FOOT'))
+for (const s of ['mcp__github__create_pull_request', 'gh api repos/<owner>/<repo>/pulls', '-F body=@']) assert.ok(t.calls.find((c) => c.label.startsWith('integration-pr:')).prompt.includes(s), 'AC-34: integration PR prompt contains ' + s)
 console.log('5 integration PR ok')
 // 6. merge-order block halts before promotion
 t = await run(F, base, replies({ status: 'code-completed', steps: steps(3), mergeOrderBlock: '230 first' }))
@@ -234,7 +235,7 @@ for (const s of ['core.hooksPath', 'git worktree list --porcelain', 'pre-commit 
 a = after(sp, '1. Tooling (no commit)')
 assert.ok(a.indexOf('tooling_blockers') < a.indexOf('merge-train-resolve.mjs'), 'AC-25: tooling before merge')
 for (const s of ['pnpm exec husky', 'sdd-husky.lock']) assert.ok(!sp.includes(s), 'AC-25: setup lacks ' + s)
-for (const s of ['mcp__github__list_pull_requests', 'ToolSearch', 'retry once', 'PR lookup unavailable', 'git cat-file -s', 'docs/roadmap/features/']) assert.ok(pp.includes(s), 'AC-34: preflight contains ' + s)
+for (const s of ['mcp__github__list_pull_requests', 'ToolSearch', 'retry once', 'PR lookup unavailable', "gh api 'repos/<owner>/<repo>/pulls?state=open&head=<owner>:<devBranch>&base=main-dev", 'git cat-file -s', 'docs/roadmap/features/']) assert.ok(pp.includes(s), 'AC-34: preflight contains ' + s)
 const hl = (s) => s.split('\n').filter((l) => /^   \d+\) /.test(l))
 for (const [l, x] of [['setup', sp], ['preflight', pp], ['step', s1p]]) {
   for (const s of ['printenv HUSKY' + RC_SFX + ' — pass:', 'Else hook-fail=HUSKY.', 'command -v pnpm' + RC_SFX + ' — pass: rc=0. Else hook-fail=pnpm.', 'git config core.hooksPath' + RC_SFX + ' — pass:', 'Else hook-fail=hooksPath.', 'test -f "<H>/pre-commit"' + RC_SFX + ' — pass: rc=0. Else hook-fail=h.', 'test -f "<H>/h"' + RC_SFX + ' — pass: rc=0. Else hook-fail=h.', 'test -f "<B>/pre-commit"' + RC_SFX, 'Else hook-fail=pre-commit.', 'git rev-parse --git-common-dir' + RC_SFX, 'grep -qxF -- /.sdd-logs "<C>/info/exclude"' + RC_SFX + ' — pass: rc=0. Else hook-fail=exclude.', 'A refused call ends the check with hook-fail=unknown', "never the tool's display"]) assert.ok(x.includes(s), 'AC-38: ' + l + ' contains ' + s)

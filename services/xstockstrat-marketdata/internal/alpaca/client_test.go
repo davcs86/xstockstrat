@@ -765,7 +765,7 @@ func TestLiveClient_RateLimitFollowsSettings_AC32(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		return cur
-	}, true)
+	})
 	bars := func() {
 		t.Helper()
 		if _, err := c.GetBars(context.Background(), "AAPL", "1Day", time.Now().Add(-24*time.Hour), time.Now()); err != nil {
@@ -887,7 +887,7 @@ func f347Client(rt *f347RT, clock *f347Clock, jitter time.Duration, edit func(*a
 	if edit != nil {
 		edit(&s)
 	}
-	c := alpaca.NewLiveClient(func() alpaca.Settings { return s }, true)
+	c := alpaca.NewLiveClient(func() alpaca.Settings { return s })
 	alpaca.SetTransport(c, rt)
 	alpaca.SetJitter(c, func() time.Duration { return jitter })
 	rt.now = time.Now

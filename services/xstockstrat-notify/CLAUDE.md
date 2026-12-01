@@ -135,7 +135,6 @@ GRPC_PORT=50059
 CONFIG_ENDPOINT=xstockstrat-config:50060
 IDENTITY_ENDPOINT=xstockstrat-identity:50058  # feature 242; unset ⇒ startup ERROR, untargeted push disabled
 APPLICATION_ENV=development         # development | production
-TRADING_MODE=paper                     # paper | live
 DATABASE_CA_CERT=<PEM>                 # required unless sslmode=disable — docs/patterns/database.md; the service needs the DB to boot (SELECT 1 probe)
 SLACK_WEBHOOK_URL=                  # type: SECRET (feature 020) — Slack incoming webhook; empty ⇒ Slack fanout disabled; rotation requires redeploy, not a live config push
 SENDGRID_API_KEY=                   # type: SECRET (feature 020) — SendGrid v3 API key; empty ⇒ SendGrid email disabled; rotation requires redeploy
