@@ -1,0 +1,222 @@
+# Product Spec: eval-parity-opportunities
+
+**Created**: 2026-12-01
+
+---
+
+## Problem Statement
+
+Feature 381 `pipeline-cutover` retires the legacy live loop, opportunity refresh and readiness
+materializer, and serves readiness and the opportunity queue from 369's evaluation rows. Its merge gate
+(operator decision P, 2026-11-30) requires measured evidence that the projection matches legacy over 10
+consecutive closed sessions per host. Today nothing produces that evidence. The data stage also does
+not keep the per-session signals and watchlist bindings that a pure-DB opportunity read needs.
+
+## User Story
+
+As the platform operator, I want each closed session's signals and watchlist bindings snapshotted by
+the data stage, a projection opportunity builder over 369's evaluation rows, and a next-morning report
+comparing the projection's readiness and opportunities with legacy, so that 381 can cut over on
+measured parity instead of assumption.
+
+## Binding Inputs
+
+381's design §§ 2 and 4.2 (branch `feature/pipeline-cutover`,
+`docs/roadmap/features/381-pipeline-cutover/design.md`, approved rev 26, D-19) are binding inputs to
+this feature. A deviation in this feature's design reopens 381 § 2. Every FR below cites the 381
+section it implements.
+
+## Functional Requirements
+
+### Group 1 — Data stage (368's universe job)
+
+FR-1. **Signal snapshot** (381 § 2.1, § 4.2; D-22). The universe job writes, per session, one
+`analysis.data_stage_signals` row per (user, symbol) from the user's own-scope signals, and one row per
+symbol under `SYSTEM_IDENTITY` from the system drain. Each row carries the max-conviction active
+signal's conviction, direction and headline (ties: first seen in drain order keeps it, strict `>`),
+and `fundsignal` = any of the symbol's active signals has source `analysis.fundsignal.source_slug`
+(folded over all of them, not only the best). A new folding drain returns `(per-symbol best,
+truncated)`. The existing set-returning `drain_signals` is unchanged (the live loop still uses it).
+
+FR-2. **Soft truncation of signal reads** (381 § 2.1, D-24; C-16 CHANGE of 368 `@AC-3`). For the two
+signal sources only (user signals and the system drain):
+- A page cap keeps the partial set on the attempt it happens. The user (or system row) stays
+  `snapshotted = true` with a new `data_stage_users.signals_truncated = true`.
+- An RPC error is retried on early attempts and soft-truncates only on the last attempt.
+- `held`, `watchlist` and `budget` failures behave as today.
+
+FR-3. **Watchlist bindings** (381 § 2.1, D-26). A folding watchlist drain writes the user's
+`(symbol, strategy_id)` pairs to `analysis.data_stage_bindings`, with `strategy_id = ""` for unbound
+symbols and delisted symbols excluded (as both drains do today).
+- Symbols are normalized, then deduplicated before insert.
+- A watchlist with no bindings stores its symbols with `strategy_id = ""`.
+- Bindings and the universe's watchlist symbols come from the same normalized pass, so every bound
+  symbol is in `data_stage_universe`.
+
+FR-4. **Write order** (381 § 2.1, N3). Per session, `data_stage_signals` and `data_stage_bindings` are
+deleted then inserted, in the universe's block-chunked pattern, **before** the `data_stage_users`
+insert, which stays the commit point. Both tables join `_SESSION_TABLES` for retention. A complete
+snapshot is reused, never rewritten (368 `@AC-41` PRESERVE).
+
+FR-5. **Kept system set on budget timeout** (381 § 2.1). A system drain that completed before the
+budget expired keeps its set, and the system row stays `snapshotted = true`. Only an unfinished system
+drain is marked `budget` and fails open (N5). Completion is an explicit flag set when the drain
+returns.
+
+### Group 2 — Builder and comparator
+
+FR-6. **Projection opportunity builder** (381 § 4.2). `_projection_opportunities(user_id, session)`
+implements 381 § 4.2's read session (D-31), fallback predicate, and rules 1–7:
+- pair filter `bound ∨ covered`;
+- no unattributed rows;
+- deny/muted;
+- snapshot signal fields and the max-conviction thesis;
+- blend read filter that fails open, with an **internal** `blend_unverified` flag;
+- action rule, `signal_confidence`, rank, provenance and `session_date`.
+
+Reads are pure DB: zero ingest and zero portfolio calls. It is not served by any RPC in this feature;
+381 wires it to `ListOpportunities`.
+
+FR-7. **`Opportunity.session_date`** (381 § 2.1; field 26). The additive proto field is added to
+`Opportunity` in `packages/proto/analysis/v1/analysis.proto`, and the builder populates it per row.
+
+FR-8. **Legacy parity job** (381 § 2.1). A job of kind `evaluation.legacy_parity` is enqueued at 07:00
+New York the morning after each closed session, once per host, idempotently. It writes one report row
+per (session, aspect) to `analysis.evaluation_legacy_parity (session_date, aspect, …, PRIMARY KEY
+(session_date, aspect))`.
+
+FR-9. **Readiness aspect** (381 § 2.2, D-18). The job samples about 100 projection pairs per session:
+- **Selection:** stratified by strategy and leaf `fn` kind, deterministically. Candidates are ordered
+  by `sha256(session|user|strategy|symbol)`, and the first per stratum is taken.
+- **Legacy readiness:** computed with `compute_readiness_row`, reproducing `EvaluateReadiness`'s input
+  assembly.
+  - Every loader runs on the background `_readiness_materializer_bars_sem`.
+  - Bars come from 368's stored `analysis.symbol_bar` row for the session.
+- **Compared:** `passing`, `total`, leaf states, and `conviction` within 1e-9.
+- **Buckets:** `not_comparable{finality}` and `not_comparable{inputs}`, as 381 § 2.2 scopes them.
+
+FR-10. **Opportunity aspect** (381 § 2.3). The job compares the builder's rows with the session's
+legacy opportunity rows.
+- **Denominator, intersection and fields:** as 381 § 2.3 defines them; compared before the
+  `opportunity_actions` filter.
+- **Buckets:**
+  - `unattributed`
+  - `changed{action}`, inside `compared`
+  - `changed{binding_not_live}`
+  - `legacy_only{binding_unevaluable}`
+  - `not_comparable{healed|window|not_snapshotted|fallback}`
+  - `membership`
+  - `projection_only{uncapped_live|rotation_not_due|signal_snapshot_diff|fallback}`
+- **Add-up rule:** the buckets must add up as 381 § 2.3 states. If either sum is off, the report fails
+  and the session does not count.
+
+FR-11. **Gate evidence** (381 § 2.4, 381's AC-13). Each report row records:
+- the session's denominators;
+- compared counts and mismatches;
+- per-strategy and per-leaf-`fn` coverage.
+
+This is enough to evaluate 381's gate per host:
+- **N = 10** consecutive sessions;
+- **readiness:** ≥ 50 compared pairs and 0 unexplained mismatches;
+- **opportunities:** `compared / denominator ≥ 0.8`, `compared ≥ 50` and 0 unexplained mismatches;
+- **coverage:** every live-enabled strategy and leaf `fn` kind has ≥ 1 compared pair or an
+  explanation.
+
+A failed report (FR-10 add-up rule) does not count.
+
+FR-12. **Observability**. Instruments, all with no identifier labels:
+- `analysis.data_stage.signal_snapshot{outcome = ok|truncated|failed}`;
+- parity outcomes;
+- `analysis.opportunity.blend_unverified`.
+
+INFO and WARN log lines summarise each report.
+
+## Out of Scope
+
+- Serving the builder from any RPC, alert delivery, retiring the legacy loops, and wire field 27
+  (`blend_membership_unverified`) — all 381.
+- 369's transition parity (369's `analysis.evaluation_parity`, unchanged).
+- Any UI or agent change.
+
+## Affected Services
+
+- `xstockstrat-analysis` — data stage (`app/jobs/data_stage.py`, `app/engine/universe_reads.py`), the
+  builder, the `evaluation.legacy_parity` job, migration, telemetry.
+- `packages/proto` — additive `Opportunity.session_date` (field 26).
+
+## Consumer Surface(s)
+
+_Constitution **C-14**._
+
+- [ ] **UI**
+- [ ] **Agent**
+- [x] **None** — internal evidence for 381's merge gate. The report rows are read by the operator, in
+  SQL and in the logs, to sign 381's 10-session window. The builder's user-facing serving (the
+  `/insights` opportunities page and the `list_opportunities` agent tool) ships in 381 (its FR-7 and
+  FR-9), which is the named follow-up.
+
+## Proto Contract Changes
+
+- `analysis.v1.Opportunity.session_date` — field 26, additive (non-breaking). The type (a date string
+  or `google.type.Date`) is decided at design.
+
+## Config Key Changes
+
+- [x] No new config keys. The 07:00 New York schedule is fixed, as in 381 § 2.1. A kill switch reuses
+  `analysis.pipeline.evaluation_enabled` (decided at design; see Open Questions).
+
+## Database Changes
+
+One analysis migration, the next free number on `origin/main-dev` (currently `034`; re-derived at
+`/sdd-spec`):
+- `analysis.data_stage_signals(session_date, user_id, symbol, best_conviction, best_direction,
+  best_headline, fundsignal, PK(session_date, user_id, symbol))`;
+- `analysis.data_stage_bindings(session_date, user_id, symbol, strategy_id, PK(session_date, user_id,
+  symbol, strategy_id))`;
+- `analysis.data_stage_users.signals_truncated boolean NOT NULL DEFAULT false`;
+- `analysis.evaluation_legacy_parity(session_date, aspect, …, PK(session_date, aspect))`;
+- down drops all four.
+
+381's own analysis migration takes the number after this one (381 context S-4).
+
+## Feature Workflow Notes
+
+Branch to create: `feature/eval-parity-opportunities` (branch from `main-dev`)
+Approval gates required (per docs/runbooks/feature-workflow.md):
+- [x] 1 service owner approval (non-breaking proto or config change)
+- [ ] 2 service owners + platform lead (breaking proto change)
+- [x] DBA review + service owner (schema migration)
+
+Merge order (`docs/roadmap/features/merge-order.md` row for 381): 382, 325, 330 and 337 merged; then
+this feature is merged and deployed; then a 10-session parity window on staging under a deploy hold;
+then 381. Any analysis image or `analysis` config change deployed to staging restarts the window
+(381 § 2.4), including fixes to this feature.
+
+## Acceptance Criteria
+
+See `acceptance.feature` (scenarios `@AC-*`) — the single source of acceptance truth (Constitution
+**C-15**). Each `FR-N` above is covered by ≥1 tagged scenario there.
+
+## Open Questions
+
+- [ ] **C-16 sign-offs taken at this feature's design gate** (381 § 2.1, § 8 precursor-gated rows):
+  - 368 `A/symbol-data-stage.feature:37` (`@AC-3`) CHANGE (soft truncation);
+  - `:325` (`@AC-44`) CHANGE for a signals page cap;
+  - `:439` EXTEND plus a "kept system set" scenario;
+  - `:304` (`@AC-41`) PRESERVE.
+- [ ] **Kill switch:** gate the snapshot and comparator on `analysis.pipeline.evaluation_enabled` /
+  `data_stage_enabled`, or seed a dedicated key (C-05)?
+- [ ] **Type of `Opportunity.session_date`** (field 26): a string or `google.type.Date`? It must match
+  381's AC-12 (`session date 2026-12-15`).
+- [ ] **Where the parity window is counted:** does the report compute the 10-session count itself,
+  or is it read by SQL at sign-off? 381 § 2.4 records start and end in `context.md`.
+- [ ] **Known trap (`fails.md:4067`):** migration numbers claimed by in-flight branches shift at
+  execute time. Re-derive this feature's number and 381's at `/sdd-spec` and again before merge.
+- [ ] **Known trap (`fails.md:4114`):** parity work starts from the raw database form, not
+  tool/API-normalized output. The comparator reads stored legacy rows (`analysis.opportunities`), not
+  `ListOpportunities` responses.
+- [ ] **Known trap (`fails.md:4271-4273`):** state the comparator's time and size bounds as testable
+  invariants, not closed-form worst-case sums.
+- [ ] **Legacy-side window:** legacy rows recomputed by a kick after New York midnight are bucketed
+  `not_comparable{window}`. Confirm `computed_at` is the right discriminator against
+  `opportunity_compute_state`.
