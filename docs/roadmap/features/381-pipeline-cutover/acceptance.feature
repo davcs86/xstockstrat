@@ -337,6 +337,14 @@ Feature: pipeline-cutover
     Then that exit row is suppressed with reason "orphan_exit" and the mark is deleted
     And the next exit after that is delivered normally
 
+  @AC-45 @FR-5
+  Scenario: A caught-up exit while the orphan mark exists is suppressed
+    Given "sma-cross" on "XOM" is marked in analysis.evaluation_orphan_exit
+    And the next evaluated session folds a gap whose net change is an exit for "sma-cross" on "XOM"
+    When that session is evaluated
+    Then the caught-up exit row is suppressed with reason "orphan_exit"
+    And the mark is deleted
+
   @AC-43 @FR-5
   Scenario Outline: An orphan mark cleared by state never suppresses a genuine exit
     Given "sma-cross" on "XOM" is marked in analysis.evaluation_orphan_exit after a withheld caught-up entry
@@ -350,6 +358,15 @@ Feature: pipeline-cutover
       | clearing                                                                  |
       | a later gap containing a session where "XOM" was outside the universe     |
       | a caught-up exit older than 7 days before the detecting session           |
+
+  @AC-46 @FR-5
+  Scenario: A gap exit followed by the session's own entry delivers both the entry and its exit
+    Given "sma-cross" on "XOM" is marked in analysis.evaluation_orphan_exit
+    And session 2026-12-16 folds a gap that exits "XOM" and its own bar enters "XOM"
+    When session 2026-12-16 is evaluated
+    Then the mark is deleted because the state before the session's own bar is out of position
+    And the entry for 2026-12-16 is delivered
+    And the following exit is delivered
 
   @AC-44 @FR-5
   Scenario: A session that withholds a caught-up entry and decides its own exit suppresses that exit
@@ -365,3 +382,10 @@ Feature: pipeline-cutover
     And "sma-cross" on "NVDA" skipped a session older than the snapshot retention
     When session 2026-12-16 is evaluated and both pairs changed position net across the skipped sessions
     Then no caught-up outbox row is written for "MSFT" or "NVDA"
+
+  @AC-47 @FR-5
+  Scenario: A transition missed on a vendor-gap session is caught up
+    Given "AAPL" was in the user's snapshotted universe for closed session 2026-12-15 but its bar arrived only after evaluation
+    And "sma-cross" on "AAPL" entered on 2026-12-15 by the backfilled bar, with no other skipped session
+    When session 2026-12-16 is evaluated and the dispatcher runs
+    Then notify receives 1 alert titled "Caught up:" for "sma-cross" entering "AAPL" on 2026-12-15

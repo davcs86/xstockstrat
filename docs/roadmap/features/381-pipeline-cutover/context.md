@@ -248,3 +248,14 @@
 - **OPERATOR DECISION D-37: "MARK EVERY WITHHELD NET ENTRY"** (generalises D-36).
 - Rev 13: state-based orphan mark (binding); FR-5/FR-7 restated; § 8 S7 nits; § 9 S1–S6, S8; AC-41
   extended.
+
+## Session 2026-12-01 — design gate round 13 and rework (rev 14)
+
+- Worktree re-checked at `6c06f507`, deps present.
+- Thirteenth (full) independent design-adversary on rev 13: NEEDS WORK (very narrow), no Floor breach;
+  race/ordering check clean.
+- **OPERATOR DECISION: "REV 14 + 14TH FULL PASS"** — stop at the gate, not approved.
+- **OPERATOR DECISIONS D-38 (orphan mark rule, reviewer's corrected rule, binding) and D-39 (drop the
+  "with a bar" clause, against the reviewer's recommendation; R-7).**
+- Rev 14: § 3 orphan rule rewritten; gap predicate without "with a bar"; G4 D-32 row, § 11, § 5 034
+  list, FR-5 restated; one-writer test obligation; AC-45, AC-46, AC-47 added (variants of AC-41, AC-43, AC-42; separate IDs keep tags unique).

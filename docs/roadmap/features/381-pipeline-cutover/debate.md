@@ -67,6 +67,8 @@ P2 = P1 + D-2…D-11 below, with D-5, D-6, D-7, D-8 and D-10 left as operator de
   recommendation). Rejected by the operator (D-31): deferred pairs would vanish from Decide.
 - **R-6** Sign R2 (missed transitions are not alerted) as a CHANGE plus a snapshot-failure page only
   (the ninth reviewer's recommendation). Rejected by the operator (D-32): transitions must not be lost.
+- **R-7** Keep the "with a bar" clause in the D-32 gap check (the thirteenth reviewer's
+  recommendation). Rejected by the operator (D-39).
 - **R-4** Live-loop transition parity as a sign-off criterion. The live loop is not a valid baseline
   (context.md finding).
 
@@ -467,6 +469,39 @@ fields SymbolReadiness 7/8, Opportunity 26/27, EmitAlertRequest 10 and notify 00
 | FR-5/FR-7 | stale wording | restated (gaps, D-34, D-35, D-36/D-37, bounds; D-33 amended, `as_of_session`) |
 | S7 | § 8 nits | 103 PRESERVE + EXTEND; 173/482 notes on result retention; 457 conditional on S4; D-32 row matches the state rule |
 | S1–S6, S8 | spec-level | § 9 |
+
+## Gate round 13 — thirteenth (full) independent design-adversary (2026-12-01): NEEDS WORK (very narrow), no Floor breach
+
+D-33 (amended), D-37, FR-5/FR-7 and S7 resolved; race/ordering clean (one result row per pair per
+session via `_MARKER_LOCK_SQL` + taken check, oldest open run only); § 8 ready except the G4 D-32 row.
+
+### Operator decisions recorded
+
+- **D-38 (ORPHAN MARK RULE — adopt the reviewer's corrected rule, BINDING)** — operator, relayed: "(1)
+  suppression applies to EVERY exit row this evaluation inserts for the pair — D's own exit AND
+  caught-up exits — while the mark exists; (2) the mark clears when the fold's state BEFORE D's own bar
+  is out of position OR the written result row is out of position …; (3) order: mark → suppress any exit
+  row while the mark exists → clear; invariant: after the block, the mark exists exactly when stored
+  state is in position and the entry that put it there was withheld; (4) NO retention deletion — marks
+  are removed only by state or with the strategy (cascading FK on analysis.strategies(user_id,
+  strategy_id)) …" → § 3, § 5, § 8, § 11; AC-45 (AC-41 variant), AC-46 (AC-43 example) added. Replaces rev 13's three steps.
+- **D-39 (DROP THE "WITH A BAR" CLAUSE)** — operator, relayed: "out-of-universe = snapshotted ∧ run
+  closed ∧ symbol NOT in data_stage_universe(s, user ∪ system); a missing/late bar (vendor gap,
+  fetch_failed, no_vendor_data, later backfilled) counts as an EVALUATION GAP, so its transition is
+  caught up (more alerts, including some on backfilled bars — record that consequence in §11)." → § 3,
+  § 8, § 9 S5, § 11; FR-5; AC-47 (AC-42 example).
+  - The operator chose **against** the reviewer's recommendation, quoted: "I'd keep it with
+    acknowledgement, because the fold's late bar after a vendor gap is not something legacy alerted on
+    either." Rev 13's author decision to keep the clause is withdrawn (R-7: keep "with a bar" — rejected).
+
+### Fixes (rev 14)
+
+| Item | Resolution |
+|---|---|
+| G4 D-32 row | restated to D-38's clear rule and D-39 |
+| § 11 | covers every withheld entry (D-37) and the D-39 consequence |
+| § 5 034 | one list incl. the mark table's cascading FK |
+| spec | one-writer-per-pair test (oldest open run; `_write_user` refuses after done) |
 
 ## Round 4 — rev 3 (inline)
 

@@ -74,11 +74,13 @@ FR-5. **No alert storm.** Only outbox rows that were not seeded by replay (`stat
 bars, rows created before delivery was turned on — is marked `suppressed` with a `suppress_reason`.
 Operator-ruled exception (D-32): a transition 369 folds as `caught_up` is emitted once with its
 original bar date, marked "Caught up", and delivered by the next dispatch — only when every skipped
-session was an evaluation gap (a session where the pair was outside the universe excludes it), only on
+session was an evaluation gap (a missing or late bar counts as a gap, D-39; only a session where the
+symbol was outside the snapshotted universe excludes it), only on
 a net state change (D-34), with deactivation windows counting as gaps (D-35), only for a bar date within
 7 days of the detecting session and skipped sessions within `max(30, retention_days)`. A withheld net
-entry (denied, outside, too old, unknown, replayed) marks the pair, and its next exit is suppressed
-while the mark exists; the mark clears when the pair is stored out of position (D-36, D-37).
+entry (denied, outside, too old, unknown, replayed) marks the pair; while the mark exists every exit
+the evaluation writes for the pair is suppressed; the mark clears when the state before the session's
+own bar, or the stored state, is out of position (D-36…D-38).
 Turning delivery on after a session's dispatch has run (about 17:00–18:00 New York) delivers nothing
 for that session.
 
