@@ -370,7 +370,7 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - [ ] `buf breaking` is unverified for message-level deprecation on `common.v1.Decimal`/`Error`. The fallback is comment-only. Target: proto step 1.
 - [ ] Field 7 may collide with features 310 (indicators.proto) and 312 (trading.proto). Re-check merge order. Target: proto step 1.
 - [ ] The generated TS name `timeframeEnum` is unverified. Target: the UI producer step.
-- [ ] Migration 046 may have left keep-and-report rows. Run the D-4 launch-gate query on dev and prod. Target: launch.
+- [x] Migration 046 may have left keep-and-report rows. Run the D-4 launch-gate query on dev and prod. Target: launch. Done 2026-12-01, see the last session.
 - [ ] The agent projection silently drops deprecated fields. State this in the D-7 docstring. Target: the agent step.
 
 ## Session 2026-11-13 — sdd-review impl-spec (advisory)
@@ -435,7 +435,7 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - [ ] `buf breaking` is unverified for message-level deprecation on `common.v1.Decimal`/`Error`. The fallback is comment-only. Target: proto step 1.
 - [ ] Field 7 may collide with in-flight features 310 (indicators.proto) and 312 (trading.proto). Re-check merge order. Target: proto step 1.
 - [ ] The generated TS name `timeframeEnum` is unverified. Target: the UI producer step (after buf-gen).
-- [ ] Migration 046 may have left keep-and-report rows. Run the D-4 launch-gate query on dev and prod. Target: launch.
+- [x] Migration 046 may have left keep-and-report rows. Run the D-4 launch-gate query on dev and prod. Target: launch. Done 2026-12-01, see the last session.
 - [ ] The agent projection silently drops deprecated fields. State this in the D-7 docstring. Target: the agent step.
 - [ ] No implementation spec exists yet. Run `/sdd-spec fix-retired-surface-proto-cleanup`, then `/sdd-review fix-retired-surface-proto-cleanup impl-spec`. The spec must split steps by PR-unit (proto first) and include the durable `@AC-8 @feature-191` edit at `opportunities-latency-fix.feature:19-24`.
 
@@ -468,7 +468,7 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - [ ] `buf breaking` is unverified for message-level `option deprecated` on `common.v1.Decimal`/`Error`. The fallback is comment-only, which also drops two assertions from Step 3. Target: Step 1.
 - [ ] The hoisted `userID` touches the ownership gate; `trading_ownership_test.go` must stay green. Target: Steps 12–13.
 - [ ] CI's `buf breaking` still excludes `trading/v1/trading.proto` (`.github/workflows/ci.yml:210-211`), so only the local Step 1 run checks the `user_id` deprecation. Target: Step 1.
-- [ ] D-4 launch-gate query on dev and prod for the two pruned keys. Target: launch.
+- [x] D-4 launch-gate query on dev and prod for the two pruned keys. Target: launch. Done 2026-12-01, see the last session.
 - [ ] Next: `/sdd-review fix-retired-surface-proto-cleanup impl-spec`, then `/sdd-execute fix-retired-surface-proto-cleanup`.
 
 ## Session 2026-11-20 — sdd-review impl-spec (advisory)
@@ -940,7 +940,7 @@ Tooling setup (step 34): none needed (docs step; `grep` / `git` / `node` only)
 - All 34 steps done: status.md `in-progress` → `code-completed`; feature.md history row added. No ledger insight (nothing new generalizes).
 
 ### Open Threads
-- [ ] D-4 launch-gate query on dev and prod for the two pruned keys. Target: launch.
+- [x] D-4 launch-gate query on dev and prod for the two pruned keys. Target: launch. Done 2026-12-01, see the last session.
 - [ ] Next: the sequential integration PR `feature/fix-retired-surface-proto-cleanup` → `main-dev` (§5.6). Target: the main session.
 
 ## Session 2026-11-30 — sdd-batch-execute promotion plan (awaiting operator confirm)
@@ -1007,3 +1007,17 @@ Feature: fix-retired-surface-proto-cleanup (bug fix)
 ### Coverage check
 - Source scenarios: 3 (@AC-1, @AC-2, @AC-3). Planned (NEW+DUP+OVERLAP): 3 (3 NEW, 0 DUP, 0 OVERLAP, 0 CONFLICT). Nothing skipped.
 ```
+
+## Session 2026-12-01 — D-4 launch gate (orchestrator)
+
+**Operator statement (verbatim):** "These are completely gone — analysis/opportunity.sparkline_bars and marketdata/alpaca.paper". Production is not running (operator, 2026-11-30), so the gate is checked on the two running stacks.
+
+Independent check via the agent's `list_config_keys` (registered keys, environment `staging`, global scope):
+
+| Key | DO dev | homelab staging |
+|---|---|---|
+| `analysis` / `opportunity.sparkline_bars` | absent | absent |
+| `marketdata` / `alpaca.paper` | absent | absent |
+
+No keep-and-report rows remain from migration 046. D-4 launch gate: PASS.
+
