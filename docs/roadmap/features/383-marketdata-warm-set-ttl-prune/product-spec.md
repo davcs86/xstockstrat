@@ -45,7 +45,7 @@ _Constitution **C-14**._
 
 ## Config Key Changes
 
-- `marketdata.stream.warm_ttl_ms` — namespace `marketdata`, key `stream.warm_ttl_ms`, `value_type` `int`, code default `86400000` (24 h, see Open Questions), bounds [0, 604800000] enforced by `SetConfig`, reader: `services/xstockstrat-marketdata/internal/service/marketdata_service.go` prune pass over `warmSymbols` (alongside `markWarm`/`warmSnapshot`), seed migration `services/xstockstrat-config/migrations/064_marketdata_warm_ttl.up.sql` (+ `.down.sql`; next free NNN at authoring, renumber at `/sdd-spec` if taken), live mechanism: `WatchConfig`, read on each prune pass; ≤ 0 disables pruning.
+- `marketdata.stream.warm_ttl_ms` — namespace `marketdata`, key `stream.warm_ttl_ms`, `value_type` `int`, code default `86400000` (24 h, see Open Questions), bounds [0, 604800000] enforced by `SetConfig` through the config service's scalar-bounds table (the one that carries `stream.bar_ingest_backoff_ms`; add the entry and a case in `services/xstockstrat-config/src/__tests__/setConfigScalarBounds.test.ts`, otherwise the bound is not enforced), catalog fields matching the sibling `stream.warm_interval_ms` seed (reader-catalog path, description stating that a value <= 0 disables pruning), reader: `services/xstockstrat-marketdata/internal/service/marketdata_service.go` prune pass over `warmSymbols` (alongside `markWarm`/`warmSnapshot`), seed migration `services/xstockstrat-config/migrations/064_marketdata_warm_ttl.up.sql` (+ `.down.sql`; next free NNN at authoring, renumber at `/sdd-spec` if taken), live mechanism: `WatchConfig`, read on each prune pass; ≤ 0 disables pruning.
 
 ## Database Changes
 
