@@ -73,7 +73,7 @@ Expect exactly one grep hit, and a clean typecheck and lint.
 
 **Codebase Evidence**:
 - `namespace-editor-admin-gate.spec.ts` (confirmed): imports `addAdminCookie, addAuthCookie` from `../helpers/auth` and `CONFIG_KEY_STUB_ROWS, listKeysStubBody, setConfigStubBody` from `../fixtures` (`:2-3`); `openPlatformNamespace(page)` at `:11-20` (stubs `ListKeys`, `page.goto('/config-ui/platform?env=staging')`, returns the `tradingState` row); held-`/me` pattern in the test "the Actions trigger is disabled until the admin bit settles" (`:52-71`: `page.route(AUTH_ME, async (route) => { await held; await route.continue(); })` before `addAdminCookie`); `AUTH_ME = '**/api/auth/me'`.
-- `TEST_USER_ID = 'test-user-001'` in `e2e/fixtures/users.ts:9`; the JWT cookies carry `user_id: TEST_USER_ID` (`e2e/helpers/auth.ts:53`). Per-user scope resolves only when `?user=` equals the JWT user id (`src/app/config-ui/scope.ts:11-19`), so `user=${TEST_USER_ID}` yields the scope badge `user:${TEST_USER_ID}` (`NamespaceEditor.tsx:354`). The same text also appears in `config-ui/audit/page.tsx:83` (different route, no collision).
+- `TEST_USER_ID = 'test-user-001'` in `e2e/fixtures/users.ts:9`; the JWT cookies carry `user_id: TEST_USER_ID` (`signTestJwt` default user, `e2e/helpers/auth.ts:30-35`; `addAuthCookie`/`addAdminCookie` at `:100`/`:105`). Per-user scope resolves only when `?user=` equals the JWT user id (`resolveConfigScope`, `src/app/config-ui/scope.ts:11-20`), so `user=${TEST_USER_ID}` yields the scope badge `user:${TEST_USER_ID}` (`NamespaceEditor.tsx:354`). The same text also appears in `config-ui/audit/page.tsx:83` (different route, no collision).
 - `/me` is the real Next route deriving `isAdmin` from JWT roles (`src/app/api/auth/me/route.ts`, `addAuthCookie` = no roles, `addAdminCookie` = `admin`), not a mock.
 - Non-native banner locator `page.getByText(/native environment is/i)` at `e2e/config-ui/env-gate.spec.ts:16`; harness native env is staging (`env-gate.spec.ts` header; `playwright.config.ts:186` `APPLICATION_ENV: process.env.E2E_APPLICATION_ENV ?? 'development'`), so `env=production` is non-native.
 - Env union to reuse: return type of `getNativeConfigEnv()` `'staging' | 'production'` (`src/lib/deploymentEnv.ts:7`).
@@ -99,7 +99,7 @@ Expect exactly one grep hit, and a clean typecheck and lint.
 ```bash
 cd services/xstockstrat-ui && pnpm run typecheck && pnpm run lint && pnpm exec playwright test e2e/config-ui/namespace-editor-admin-gate.spec.ts e2e/config-ui/env-gate.spec.ts
 ```
-Expect all tests in both specs green (the 325 cases and the 115 env-gate cases still pass; four new cases pass). `grep -n "from '../fixtures'\|helpers/auth" services/xstockstrat-ui/e2e/config-ui/namespace-editor-admin-gate.spec.ts` confirms fixture/auth imports (C-12). RED proof by `/sdd-execute`: run the same spec file on the pre-Step-1 tree and capture failures of `@AC-1`, `@AC-3`, `@AC-4`.
+Coverage threshold: none applies (Playwright e2e has no coverage gate; the 40% threshold is vitest on `src/lib/**` only, `services/xstockstrat-ui/CLAUDE.md` § Testing). Expect all tests in both specs green (the 325 cases and the 115 env-gate cases still pass; four new cases pass). `grep -n "from '../fixtures'\|helpers/auth" services/xstockstrat-ui/e2e/config-ui/namespace-editor-admin-gate.spec.ts` confirms fixture/auth imports (C-12). RED proof by `/sdd-execute`: run the same spec file on the pre-Step-1 tree and capture failures of `@AC-1`, `@AC-3`, `@AC-4`.
 
 ---
 
