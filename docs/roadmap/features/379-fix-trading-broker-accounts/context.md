@@ -273,3 +273,9 @@ Feature: fix-trading-broker-accounts (bug fix)
 ### Coverage check
 - Source scenarios: 5. Planned: 5 (NEW 5). Nothing skipped.
 ```
+
+## Session 2026-12-01 (main session — operator D-4 capture)
+
+### Pre-migration id capture (D-4) — 2026-12-01 (supersedes the matching `not captured` line above)
+- homelab staging: **captured 2026-12-01 by the operator** — `SELECT id FROM trading.broker_accounts WHERE user_id = '' AND is_active;` on database `xstockstrat-staging` via `psql "$DATABASE_URL"` from the homelab host → `0 rows`. Matches the O-11 expectation. 013 is a no-op here; nothing to roll back.
+- Still open: DO staging (blocks the integration PR to `main-dev`), DO production and homelab production (block the `/promote` PR that carries 013).
