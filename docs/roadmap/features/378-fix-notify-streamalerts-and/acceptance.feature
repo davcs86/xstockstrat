@@ -1,11 +1,52 @@
 Feature: fix-notify-streamalerts-and (bug fix)
   Regression guard for defect report docs/reports/2026-11-20-notify-streamalerts-acknowledgealert-body-user-id-defect.md: notify StreamAlerts and AcknowledgeAlert trust a body user_id.
 
-  @AC-1 @regression
-  Scenario: StreamAlerts and AcknowledgeAlert take the owner from the x-user-id header only
+  @AC-1 @FR-1 @regression
+  Scenario: StreamAlerts delivers only the header caller's targeted alerts plus untargeted alerts
     Given an open `StreamAlerts` stream with header `x-user-id: user-a` and an empty body `user_id`
+    And a second open `StreamAlerts` stream with header `x-user-id: user-a` and body `user_id: "user-b"`
     When an alert targeted at `user-b` is emitted
-    Then the user-a stream does not receive it, and still receives alerts targeted at user-a and untargeted alerts
-    When `AcknowledgeAlert{alert_id: <user-b's alert>, user_id: "anyone"}` is called with `x-user-id: user-a`
-    Then the alert is not acknowledged and its `acknowledged_by` is unchanged
-    And either RPC called with no `x-user-id` header fails with code 3 `x-user-id header required`
+    And an alert targeted at `user-a` is emitted
+    And an untargeted alert is emitted
+    Then neither user-a stream receives the alert targeted at `user-b`
+    And both user-a streams receive the alert targeted at `user-a` and the untargeted alert
+
+  @AC-2 @FR-2 @regression
+  Scenario: StreamAlerts without an x-user-id header is rejected
+    When `StreamAlerts` is opened with no `x-user-id` header and body `user_id: "user-a"`
+    Then the stream ends with gRPC code 3 and message `x-user-id header required`
+    And no subscriber is registered, so a later alert targeted at `user-a` is not delivered on it
+
+  @AC-3 @FR-3 @regression
+  Scenario: AcknowledgeAlert on an alert not visible to the caller is NOT_FOUND and changes nothing
+    Given an unacknowledged alert targeted at `user-b`
+    When `AcknowledgeAlert{alert_id: <user-b's alert>, user_id: "user-b"}` is called with header `x-user-id: user-a`
+    Then the call fails with gRPC code 5 (`NOT_FOUND`)
+    And the alert's `acknowledged` is still false and its `acknowledged_by` is unchanged
+
+  @AC-4 @FR-3 @FR-4 @regression
+  Scenario: AcknowledgeAlert records the header caller, not the body user_id
+    Given an unacknowledged alert targeted at `user-a`
+    And an unacknowledged untargeted alert
+    When `AcknowledgeAlert` is called for each alert with body `user_id: "anyone"` and header `x-user-id: user-a`
+    Then each call returns `success = true`
+    And each alert is acknowledged with `acknowledged_by = 'user-a'`
+
+  @AC-5 @FR-5 @regression
+  Scenario: AcknowledgeAlert without an x-user-id header is rejected
+    Given an unacknowledged alert targeted at `user-a`
+    When `AcknowledgeAlert{alert_id: <user-a's alert>, user_id: "user-a"}` is called with no `x-user-id` header
+    Then the call fails with gRPC code 3 and message `x-user-id header required`
+    And the alert's `acknowledged` is still false and its `acknowledged_by` is unchanged
+
+  @AC-6 @FR-3 @regression
+  Scenario Outline: AcknowledgeAlert on a nonexistent or malformed alert_id is NOT_FOUND and changes nothing
+    Given an unacknowledged alert targeted at `user-a`
+    When `AcknowledgeAlert{alert_id: <alert_id>, user_id: "user-a"}` is called with header `x-user-id: user-a`
+    Then the call fails with gRPC code 5 (`NOT_FOUND`)
+    And no alert row is changed, so the alert targeted at `user-a` is still unacknowledged
+
+    Examples:
+      | alert_id                               | case        |
+      | "00000000-0000-0000-0000-000000000000" | nonexistent |
+      | "not-a-uuid"                           | malformed   |

@@ -167,11 +167,17 @@ export class NotifyServiceImpl {
 
   /** StreamAlerts — long-lived server stream; pushes matching alerts as they are emitted. */
   streamAlerts(call: any) {
+    const userId = (call.metadata?.get?.('x-user-id')?.[0] ?? '').toString();
+    // Reject before subscribers.set: no subscriber, no gauge change.
+    if (!userId) {
+      call.emit('error', { code: 3, details: 'x-user-id header required' });
+      return;
+    }
     const req = call.request;
     const subId = uuidv4();
 
     const subscriber: StreamSubscriber = {
-      userId: req.userId ?? '',
+      userId,
       categories: req.categories ?? [],
       severities: req.severities ?? [],
       includeAcknowledged: req.includeAcknowledged ?? false,
@@ -194,11 +200,22 @@ export class NotifyServiceImpl {
   }
 
   async acknowledgeAlert(call: any, callback: any) {
+    const userId = (call.metadata?.get?.('x-user-id')?.[0] ?? '').toString();
+    if (!userId) {
+      return callback({ code: 3, message: 'x-user-id header required' });
+    }
+    const alertId = call.request.alertId;
+    if (!ALERT_ID_RE.test(alertId ?? '')) {
+      return callback({ code: 5, message: 'alert not found' });
+    }
     try {
-      await this.pool.query(
-        'UPDATE notify.alerts SET acknowledged = true, acknowledged_by = $1, acknowledged_at = NOW() WHERE alert_id = $2',
-        [call.request.userId, call.request.alertId]
+      const result = await this.pool.query(
+        'UPDATE notify.alerts SET acknowledged = true, acknowledged_by = $1, acknowledged_at = NOW() WHERE alert_id = $2 AND (target_user_id = $1 OR target_user_id IS NULL)',
+        [userId, alertId]
       );
+      if ((result.rowCount ?? 0) === 0) {
+        return callback({ code: 5, message: 'alert not found' });
+      }
       callback(null, { success: true });
     } catch (err: any) {
       callback({ code: 13, message: err.message });
@@ -397,7 +414,7 @@ export class NotifyServiceImpl {
   }
 
   private matchesSubscriber(alert: any, sub: StreamSubscriber): boolean {
-    if (sub.userId && alert.targetUserId && alert.targetUserId !== sub.userId) {
+    if (alert.targetUserId && alert.targetUserId !== sub.userId) {
       return false;
     }
     if (sub.categories.length > 0 && !sub.categories.includes(alert.category)) {

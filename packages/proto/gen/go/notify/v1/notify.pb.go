@@ -389,11 +389,12 @@ func (x *EmitAlertResponse) GetCreatedAt() *timestamppb.Timestamp {
 }
 
 type StreamAlertsRequest struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	UserId              string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`                                            // filter by user; empty = all
-	Categories          []string               `protobuf:"bytes,2,rep,name=categories,proto3" json:"categories,omitempty"`                                                  // filter by category; empty = all
-	Severities          []AlertSeverity        `protobuf:"varint,3,rep,packed,name=severities,proto3,enum=xstockstrat.notify.v1.AlertSeverity" json:"severities,omitempty"` // filter by severity; empty = all
-	IncludeAcknowledged bool                   `protobuf:"varint,4,opt,name=include_acknowledged,json=includeAcknowledged,proto3" json:"include_acknowledged,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Deprecated: Marked as deprecated in notify/v1/notify.proto.
+	UserId              string          `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`                                            // DEPRECATED: ignored; the owner is resolved from the x-user-id header.
+	Categories          []string        `protobuf:"bytes,2,rep,name=categories,proto3" json:"categories,omitempty"`                                                  // filter by category; empty = all
+	Severities          []AlertSeverity `protobuf:"varint,3,rep,packed,name=severities,proto3,enum=xstockstrat.notify.v1.AlertSeverity" json:"severities,omitempty"` // filter by severity; empty = all
+	IncludeAcknowledged bool            `protobuf:"varint,4,opt,name=include_acknowledged,json=includeAcknowledged,proto3" json:"include_acknowledged,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -428,6 +429,7 @@ func (*StreamAlertsRequest) Descriptor() ([]byte, []int) {
 	return file_notify_v1_notify_proto_rawDescGZIP(), []int{3}
 }
 
+// Deprecated: Marked as deprecated in notify/v1/notify.proto.
 func (x *StreamAlertsRequest) GetUserId() string {
 	if x != nil {
 		return x.UserId
@@ -457,9 +459,10 @@ func (x *StreamAlertsRequest) GetIncludeAcknowledged() bool {
 }
 
 type AcknowledgeAlertRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AlertId       string                 `protobuf:"bytes,1,opt,name=alert_id,json=alertId,proto3" json:"alert_id,omitempty"`
-	UserId        string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	AlertId string                 `protobuf:"bytes,1,opt,name=alert_id,json=alertId,proto3" json:"alert_id,omitempty"`
+	// Deprecated: Marked as deprecated in notify/v1/notify.proto.
+	UserId        string `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // DEPRECATED: ignored; the owner is resolved from the x-user-id header.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -501,6 +504,7 @@ func (x *AcknowledgeAlertRequest) GetAlertId() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in notify/v1/notify.proto.
 func (x *AcknowledgeAlertRequest) GetUserId() string {
 	if x != nil {
 		return x.UserId
@@ -1166,19 +1170,19 @@ const file_notify_v1_notify_proto_rawDesc = "" +
 	"\x11EmitAlertResponse\x12\x19\n" +
 	"\balert_id\x18\x01 \x01(\tR\aalertId\x129\n" +
 	"\n" +
-	"created_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xc7\x01\n" +
-	"\x13StreamAlertsRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1e\n" +
+	"created_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xcb\x01\n" +
+	"\x13StreamAlertsRequest\x12\x1b\n" +
+	"\auser_id\x18\x01 \x01(\tB\x02\x18\x01R\x06userId\x12\x1e\n" +
 	"\n" +
 	"categories\x18\x02 \x03(\tR\n" +
 	"categories\x12D\n" +
 	"\n" +
 	"severities\x18\x03 \x03(\x0e2$.xstockstrat.notify.v1.AlertSeverityR\n" +
 	"severities\x121\n" +
-	"\x14include_acknowledged\x18\x04 \x01(\bR\x13includeAcknowledged\"M\n" +
+	"\x14include_acknowledged\x18\x04 \x01(\bR\x13includeAcknowledged\"Q\n" +
 	"\x17AcknowledgeAlertRequest\x12\x19\n" +
-	"\balert_id\x18\x01 \x01(\tR\aalertId\x12\x17\n" +
-	"\auser_id\x18\x02 \x01(\tR\x06userId\"4\n" +
+	"\balert_id\x18\x01 \x01(\tR\aalertId\x12\x1b\n" +
+	"\auser_id\x18\x02 \x01(\tB\x02\x18\x01R\x06userId\"4\n" +
 	"\x18AcknowledgeAlertResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\"\xa6\x01\n" +
 	"\x11ListAlertsRequest\x12\x1b\n" +
