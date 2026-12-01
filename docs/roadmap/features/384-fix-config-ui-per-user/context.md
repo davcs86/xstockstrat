@@ -35,3 +35,11 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Constitution rules touched: C-10, C-11, C-14, C-15, C-16, C-18, P-03, P-04. Floor breaches: none.
 - Status: spec-ready → design-approved.
 - Open Threads: fail-open `/me` (D-3); secret-row Edit quirk (pre-existing); redirect defect untriaged.
+
+## Session 2026-12-01 — sdd-spec
+
+- Generated implementation-spec.md with 2 steps (1 service, 1 test). Status → implementation-ready.
+- Key codebase findings:
+  - Fix site re-verified on main-dev b2e28e31: `NamespaceEditor.tsx:368` `{user && (`; `isNativeEnv` `:246`, `editGate` `:251-255` both in scope; single-line change, no signature change, so no atomic unit (no `**Lands with**`).
+  - e2e extends `e2e/config-ui/namespace-editor-admin-gate.spec.ts`; `TEST_USER_ID` is re-exported by `e2e/fixtures/index.ts:16`; harness native env is staging (`playwright.config.ts:186`), so `env=production` is the non-native case. No new fixtures or INVENTORY edit.
+  - Red-before-green: `@AC-1/3/4` fail pre-fix after positive anchors; `@AC-2` is a positive guard green on both trees.
