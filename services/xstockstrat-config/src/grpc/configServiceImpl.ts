@@ -166,6 +166,9 @@ const SCALAR_BOUNDS_REGISTRY: Record<string, { minValue: number; maxValue: numbe
   // feature 291: bar-ingest dead-symbol back-off. 0 is the documented kill switch; the 24h ceiling bounds how long a
   // false-positive hold can freeze a warm symbol's daily bar.
   'marketdata.stream.bar_ingest_backoff_ms': { minValue: 0, maxValue: 86400000 },
+  // feature 383: warm-set TTL. 0 is the documented off switch; the 7d ceiling bounds how long an unread symbol
+  // keeps costing quote/bar upserts.
+  'marketdata.stream.warm_ttl_ms': { minValue: 0, maxValue: 604800000 },
   // feature 317: GetBars miss-path back-off. 0 is the documented kill switch; the 6h ceiling bounds how long a
   // newly populated symbol can go without its first live fetch.
   'marketdata.bars.miss_backoff_ms': { minValue: 0, maxValue: 21600000 },

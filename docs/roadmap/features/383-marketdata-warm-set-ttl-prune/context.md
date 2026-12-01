@@ -583,3 +583,9 @@
 - Seeded exactly the four listed cache-hit tests (`AC2_WindowedWarmRead`, `AC8_PartialOnColdFailure`, the mark-lookup-failure table, `MarkDoesNotMutateSharedQuotes`); no other existing test turned red. Added `AC-3`, `AC-11`, the already-warm control (second read, no new fetch) and the `!newlyWarm` source pin.
 - Files modified: `services/xstockstrat-marketdata/internal/service/warm_ttl_test.go`, `services/xstockstrat-marketdata/internal/service/marketdata_service_test.go`
 - Deviations: none
+
+### Step 6 — service: `SetConfig` bounds for `marketdata.stream.warm_ttl_ms` [done]
+- Added `'marketdata.stream.warm_ttl_ms': { minValue: 0, maxValue: 604800000 }` after the bar-ingest back-off entry with a 2-line comment. `pnpm run lint` 0 errors (303 pre-existing warnings), `pnpm run build` ok.
+- TDD (P-06/C-08, with Step 7): RED on the unbounded registry — `rejects marketdata/stream.warm_ttl_ms just outside [0, 604800000] and writes nothing` failed (1 of 92 in `setConfigScalarBounds.test.ts`; log `/tmp/red383c.log`); GREEN after: `pnpm run test:coverage` 486/486 pass, coverage 94.38% lines (gate 40).
+- Files modified: `services/xstockstrat-config/src/grpc/configServiceImpl.ts`
+- Deviations: none

@@ -16,6 +16,7 @@
 | 2026-12-01 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 10 steps |
 | 2026-12-01 | `implementation-ready` → `in-progress` | /sdd-execute | Steps 1-3 done (sequential, atomic unit) |
 | 2026-12-01 | `in-progress` | /sdd-execute | Steps 4-5 done (sequential, atomic unit) |
+| 2026-12-01 | `in-progress` | /sdd-execute | Steps 6-7 done (sequential) |
 
 ---
 

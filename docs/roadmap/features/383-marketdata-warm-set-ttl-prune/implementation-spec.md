@@ -260,7 +260,7 @@ New logic is in the excluded `service` package; the only threshold is the CI 40%
 
 ### Step 6 — service: `SetConfig` bounds for `marketdata.stream.warm_ttl_ms`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/src/grpc/configServiceImpl.ts` — modify
