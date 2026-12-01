@@ -1,9 +1,9 @@
-# Design: pipeline-cutover (381) — DRAFT rev 15, awaiting operator approval
+# Design: pipeline-cutover (381) — DRAFT rev 16, awaiting operator approval
 
-**Status**: draft at the design approval gate (round 15). Revs 1–14 were each reviewed by an
-independent design-adversary (rev 14: fourteenth full pass). Rev 15 applies the user's ruling D-40
-(a D-own entry on a replayed fold is a withheld entry; D-38 amended into a state function) and the
-fourteenth pass's objections 2–6 and suggestions S-a…S-c, on top of D-22…D-39 (debate.md). This
+**Status**: draft at the design approval gate (round 16). Revs 1–15 were each reviewed by an
+independent design-adversary (rev 15: fifteenth pass). Rev 16 applies the user's rulings D-41 (pre-034
+state is unmarked, residual) and D-42 (`state_source` on the outbox) and the fifteenth pass's spec
+fixes S-1…S-8, on top of D-22…D-40 (debate.md). This
 document is self-contained. Paths are under `services/xstockstrat-analysis/` unless stated.
 
 ## 1. Approach and order
@@ -78,7 +78,7 @@ session) with the sampler (§ 2.2) and the opportunity comparison (§ 2.3), its 
   `data_stage_users` insert, which is the commit point (`:217-223, 292-302`); a crash therefore never
   marks a session complete with missing snapshot rows, and `A/symbol-data-stage.feature:304`
   (`@AC-41`, "a complete snapshot is reused, never rewritten") is PRESERVE. Both tables join
-  `_SESSION_TABLES` (`:198`) for retention.
+  `_SESSION_TABLES` (defined `data_stage.py:78`, used by `_retention_plan` at `:198`) for retention.
 - **Budget timeout (decision)**: today a budget timeout marks `SYSTEM_IDENTITY` failed and blanks
   `system` even after a complete system drain (`data_stage.py:187-191`). The precursor **keeps** a
   system set whose drain completed before the budget expired (system row `snapshotted = true`); only an
@@ -182,8 +182,8 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
      `pipeline.evaluation_enabled` is false; an alert pages on that log;
   3. **staleness** (§ 7).
   It runs every `ENSURE_PERIOD_S = 60` (`app/engine/evaluation_ensure.py:33`) and receives the
-  marketdata stub `servicer._marketdata` in `app/main.py` (the `EvaluationEnsure` construction at `:263`
-  has none; 368's data-stage ensure takes the same stub, `app/main.py:200-221`).
+  marketdata stub `servicer._marketdata` in `app/main.py` (the `EvaluationEnsure` construction at `:266`
+  has none; 368's `DataStageEnsure` takes the same stub, `app/main.py:255-257`).
 - **Outbox**: `state ∈ {pending, sending, delivered, suppressed}`, columns `claimed_lease` and
   `suppress_reason ∈ {switch_off, before_enabled, older_session, replayed, not_live, not_covered,
   blend, orphan_exit}`; counter `analysis.evaluation.outbox{state, reason}`.
@@ -205,7 +205,8 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
      an `eval_session` other than the job's own session (a caught-up row's older `bar_date` is not a
      reason, D-32), the job's session no longer **latest** (defined below),
      `state_source =
-     'replayed'`, not `live_enabled`, `live_coverage(...) != 'covered'` — **unchanged, no signal
+     'replayed'` (read from the outbox's own `state_source` column, D-42 — no join to
+     `strategy_eval_results`), not `live_enabled`, `live_coverage(...) != 'covered'` — **unchanged, no signal
      conjunct** (FR-4, D-4 amended): `live_coverage` covers allowlist symbols
      (`evaluation_parity.py:137-139`) and watchlist symbols (`:147-148`) without a signal, as the live
      loop alerted — blend strategy (D-16);
@@ -285,7 +286,7 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
     `fundamentals_unavailable`) — the fold applies `_apply_transition` without deny (369
     `design.md:303`, `evaluation_strategy.py:121-129`, `live_loop.py:252-255`; ledger
     `fails.md:1540-1548`); caught-up **exits** stay allowed;
-  - not a `replayed` fold or a seed bar; **bar-date bound**: `bar_date >= D − OUTBOX_KEEP_DAYS` (7 days,
+  - not a `replayed` fold (a seed bar is a replayed fold — no separate condition); **bar-date bound**: `bar_date >= D − OUTBOX_KEEP_DAYS` (7 days,
     `app/jobs/evaluation.py:32`) — a net transition older than that is not alerted.
   - **Orphan exit (D-36, D-37, D-38 amended by D-40 — BINDING, writer time)**: stated as a state
     function evaluated per pair in the same `_write_user` block (`app/jobs/evaluation_symbol.py:155-189`)
@@ -318,6 +319,13 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
     outcomes were inserted (`strategy_id` is unique among `fresh`, `:164`), and the writer reads the
     fields from those outcomes. Chosen over new result columns: the values are needed only inside the
     same transaction, so no schema churn and no backfill.
+    **Writer restructure (S-4)**: `_write_user` (`app/jobs/evaluation_symbol.py:155-189`) runs the mark
+    function for **every** inserted good row, including `decision = 'neither'` — before, and no longer
+    behind, the early return at `:175-177` (truth-table rows 11, 13, 16; row 13 clears); `_OUTBOX_SQL`'s
+    `RETURNING` becomes `(strategy_id, bar_date, kind)`, because one strategy can yield a caught-up and an
+    own row; `telemetry.record_evaluation_outbox` (`:335`) records `pending` and
+    `suppressed{orphan_exit}` separately. Ledger `fails.md:1540-1543`: enumerate every caller of a
+    transition-state flag.
     **Mark table**: `analysis.evaluation_orphan_exit(user_id, strategy_id, symbol, set_session, PRIMARY KEY
     (user_id, strategy_id, symbol), FOREIGN KEY (user_id, strategy_id) REFERENCES analysis.strategies ON
     DELETE CASCADE)` (migration `034`). No retention deletion. Strategies are never hard-deleted —
@@ -510,7 +518,7 @@ fallback (denominator change, G4);
   IS NULL))` (`033 up.sql:44`) → `CHECK ((state IN ('pending','sending')) = (drained_at IS NULL))`;
   outbox columns `claimed_lease text NULL`, `suppress_reason text NULL CHECK (… incl. orphan_exit)`,
   `caught_up boolean NOT NULL DEFAULT false`, `eval_session date` (added nullable, backfilled, then
-  `NOT NULL`); tables `evaluation_delivery` and `evaluation_orphan_exit` (FK to `analysis.strategies
+  `NOT NULL`), `state_source text NULL` (set at write time from the outcome, D-42; down drops it); tables `evaluation_delivery` and `evaluation_orphan_exit` (FK to `analysis.strategies
   (user_id, strategy_id)` `ON DELETE CASCADE`); drops
   `opportunities`, `opportunity_compute_state`, `readiness_cache`, `strategy_cooldowns`. Down: rows
   `sending`/`delivered` → `suppressed`, rows of the new kind deleted, then the CHECKs restored; dropped
@@ -635,7 +643,11 @@ feature-tag count (~190).
   no caught-up entry when D denies entry. Any withheld net entry (denied, outside, older than 7 days,
   unknown retention, replayed) or a D-own entry on a replayed fold (D-40) marks the pair; while the mark exists every exit row the evaluation
   inserts (own or caught-up) is suppressed; the mark clears when the state before D's own bar or the
-  written row is out of position, never by retention (D-36…D-38). Deactivation windows count as gaps
+  written row is out of position, unless the same evaluation re-marks it (D-40), never by retention
+  (D-36…D-38). **Pre-034 state is unmarked (D-41)**: `034` creates the mark table empty, so a pair in
+  position from 369's shadow period (a replay seed or an own entry on a replayed fold) carries no mark
+  and its first exit after the delivery flip is delivered; the § 6 homelab `034` down → up rehearsal
+  drops all marks with the same effect. The operator acknowledges both at sign-off. Deactivation windows count as gaps
   (D-35). A missing or late bar is a gap, so its transition is caught up (D-39); only a session where
   the symbol was outside the snapshotted universe excludes it.
 - `A/strategy-eval-projection.feature` (369): full inventory in G10.
@@ -786,7 +798,7 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
   `suppress_reason`, `evaluation_delivery`); S2 034 down sets `drained_at = coalesce(drained_at, now())`
   before restoring `CHECK ((state = 'pending') = (drained_at IS NULL))` (`033 up.sql:44`), drops
   `evaluation_orphan_exit`, `evaluation_delivery` and the new columns; the `real_pg` up → down → up test
-  covers `sending` and `orphan_exit` rows; S3 AC-38 covers three symbols and the failed-row wire
+  covers `sending`, `orphan_exit` and `state_source` rows (D-42); S3 AC-38 covers three symbols and the failed-row wire
   representation is `not_evaluated = false`, `as_of_session` set, empty readiness — matching Watchlist
   UNKNOWN (today `servicer.py:4441-4443` fabricates 0/0, which AC-16 forbids); S4 the one-transition
   guard considers only kind `entry`/`exit` rows (a `fundamentals_unavailable` row must not block D's own
@@ -822,7 +834,7 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
 
 ## 10. Operator decisions
 
-All design-gate decisions are recorded (debate.md D-14…D-40, D-33 and D-38 amended). The operator still approves or rejects
+All design-gate decisions are recorded (debate.md D-14…D-42, D-33 and D-38 amended). The operator still approves or rejects
 the design as a whole and signs § 8 at approval.
 
 ## 11. Open risks
@@ -841,6 +853,16 @@ the design as a whole and signs § 8 at approval.
 - After any withheld caught-up entry (denied, outside, older than 7 days, unknown retention, replayed)
   or a D-own entry on a replayed fold, the pair's exits are not alerted until its stored state is out of
   position (D-36…D-38, D-40).
+- **Pre-034 state is unmarked (D-41)**: `034` creates `analysis.evaluation_orphan_exit` empty; pairs
+  in position from 369's shadow period (replay seeds, own entries on replayed folds) have no mark, so
+  their first exit after the delivery flip is delivered. Until the flip the live loop sent every alert,
+  so most of those entries were delivered; a backfill would suppress exits whose entry the live loop
+  did alert, which is worse. No backfill code. The § 6 homelab `034` down → up rehearsal drops all
+  marks — the same residual.
+- **Dangling entry (S-7)**: when P exists but its bar is outside the fetched bars, the fold replays
+  and can come out of position while P says in position (truth-table rows 8-10): the position closes
+  silently with no exit alert, and under D-40 (row 10) a same-session own entry is withheld and its
+  next exit is suppressed too.
 - **Residual (objection 2)**: the orphan invariant holds at **writer** time only. An entry suppressed
   at **dispatch** time — `older_session`, `switch_off`, `before_enabled`, `not_live`, `not_covered` —
   or sent nowhere during the merge-to-delivery-flip window leaves no mark, so its exit can be delivered

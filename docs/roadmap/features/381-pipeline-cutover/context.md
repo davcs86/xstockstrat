@@ -268,3 +268,14 @@
 - Rev 15: D-38 restated as a state function with a 17-row truth-table test plan; fourteenth-pass
   reviewer objections 2–6 and suggestions S-a…S-c applied (debate.md, attributed to the reviewer); AC-36
   asserts the mark; AC-48 added. Status unchanged: at the design gate, not approved.
+
+## Session 2026-12-01 — design gate round 15 and rework (rev 16)
+
+- HEAD confirmed equal to `origin/feature/pipeline-cutover` at `1eb1e728` (rev 15) before editing.
+- **USER RULING D-41**, verbatim: "Record as residual (Recommended)" — pre-034 state is unmarked; the
+  first exit after the delivery flip for shadow-period in-position pairs is delivered; the homelab
+  034 down → up rehearsal drops marks (same residual); no backfill.
+- **USER RULING D-42**, verbatim: "Outbox column in 034 (Recommended)" — `state_source` on the outbox;
+  the dispatcher's `replayed` check reads only the outbox.
+- Rev 16: fifteenth-pass reviewer spec fixes S-1…S-8 applied (attributed to the reviewer in
+  debate.md). Status unchanged: at the design gate, not approved.

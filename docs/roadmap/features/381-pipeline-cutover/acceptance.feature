@@ -294,6 +294,7 @@ Feature: pipeline-cutover
   Scenario: A replayed fold emits no caught-up alert
     Given the prior row for "sma-cross" on "AAPL" is outside the fetched bars, so the fold is "replayed"
     And the prior row has in_position false and the replayed state before session 2026-12-16's own bar is in position
+    And session 2026-12-16's own bar decides neither
     When session 2026-12-16 is evaluated
     Then no outbox row with caught_up true is written for "sma-cross" on "AAPL"
     And "sma-cross" on "AAPL" is marked in analysis.evaluation_orphan_exit
@@ -394,7 +395,9 @@ Feature: pipeline-cutover
 
   @AC-48 @FR-5
   Scenario: A new pair whose first evaluated bar is an entry is withheld and marked
-    Given "sma-cross" on "PLTR" has no prior result row, so session 2026-12-16's fold is "replayed"
+    Given "analysis.pipeline.alert_delivery_enabled" is true and "sma-cross" is live-enabled and covers "PLTR"
+    And session 2026-12-16 is the latest session
+    And "sma-cross" on "PLTR" has no prior result row, so session 2026-12-16's fold is "replayed"
     And session 2026-12-16's own bar is an entry for "sma-cross" on "PLTR"
     When session 2026-12-16 is evaluated and the dispatcher runs
     Then the entry row is suppressed with reason "replayed"

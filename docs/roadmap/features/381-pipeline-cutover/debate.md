@@ -530,6 +530,37 @@ These are the reviewer's objections, relayed by the coordinator; none is a user 
 | S-b | ledger cite | `fails.md:1543` in the D-38 test plan |
 | S-c | dead cascade | strategies never hard-deleted (`analysis.proto:406-412`); FK kept; deactivated strategies' marks persist |
 
+## Gate round 15 — fifteenth independent design-adversary (2026-12-01)
+
+### User rulings recorded
+
+- **D-41 — user-ruled**, verbatim: "Record as residual (Recommended)". Pre-034 state is unmarked: `034`
+  creates `analysis.evaluation_orphan_exit` empty; 369's shadow-period in-position rows (replay seeds,
+  own entries on replayed folds) carry no mark, so the first exit after the delivery flip for those
+  pairs is delivered. Rationale (as relayed): until the flip the live loop sent every alert, so most of
+  those entries were delivered; backfilling would suppress exits whose entry the live loop did alert
+  (worse failure). The § 6 homelab `034` down → up rehearsal drops all marks — same residual. No backfill
+  code; the operator acknowledges at sign-off. → design § 8 G4 D-32 row, § 11; FR-5.
+- **D-42 — user-ruled**, verbatim: "Outbox column in 034 (Recommended)". `state_source` is added to
+  `analysis.strategy_eval_outbox` in `034`, set at write time from the outcome; the dispatcher's
+  `replayed` check reads only the outbox, with no join to `strategy_eval_results`. → design § 3 step 3,
+  § 5 `034` list, § 9 (down + `real_pg` test).
+
+### Reviewer spec fixes (fifteenth pass) — resolutions
+
+These are the reviewer's objections, relayed by the coordinator; none is a user ruling.
+
+| # | Reviewer item | Resolution |
+|---|---|---|
+| S-1 | AC-36 must pin truth-table row 5 | "And session 2026-12-16's own bar decides neither" |
+| S-2 | AC-48 must make `replayed` the recorded reason | Givens: delivery on, live-enabled, covered, latest session |
+| S-3 | dispatcher's `replayed` source | resolved by D-42 |
+| S-4 | writer restructure | mark function for every inserted good row incl. `neither` (no early return), `RETURNING (strategy_id, bar_date, kind)`, split outbox telemetry; `fails.md:1540-1543` |
+| S-5 | "clears when" wording | "unless the same evaluation re-marks it (D-40)" in G4 and FR-5 |
+| S-6 | "seed bar" | "(= replayed)" |
+| S-7 | dangling entry | § 11 residual (rows 8-10) |
+| S-8 | citations | `app/main.py:266`; `DataStageEnsure` `:255-257`; `_SESSION_TABLES` defined `data_stage.py:78`, used at `:198` |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.
