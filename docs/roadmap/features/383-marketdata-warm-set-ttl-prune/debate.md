@@ -2,7 +2,7 @@
 
 **State**: in-debate
 **Mode**: full
-**Rounds run**: 2 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
+**Rounds run**: 3 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
 
 ## Rounds
 
@@ -10,6 +10,7 @@
 |---|---|---|---|---|---|---|---|---|
 | 1 | 2026-12-01 | /sdd-batch | 5 | 5 | 0 | 6 | 0 | yes |
 | 2 | 2026-12-01 | /sdd-batch | 5 | 3 | 9 | 5 | 0 | yes |
+| 3 | 2026-12-01 | /sdd-batch | 0 | 2 | 0 | 1 | 1 | yes |
 
 ## Settled Decisions
 
@@ -40,6 +41,8 @@
 | R-6 | 2 | Hand-edit the promoted 291 @AC-6 or insert a 383 amend comment into platform.feature's 352 section | Verbatim promoted suites are never hand-edited (fails.md:4003-4006); amendments land through promotion of new 383 scenarios. | locked |
 | R-7 | 2 | Private resolveMsOrOff helper with a single caller | The jscpd premise is false (minTokens 100 vs ~40-token body); it adds speculative generality and leaves two uncovered copies. | locked |
 | R-8 | 2 | Fold all three resolvers onto one helper in this diff | Out of scope for this task (behaviour 3) and no gate requires it; logged as a follow-up. | locked |
+| R-9 | 3 | Close O-2/O-3 as EXTEND with a non-gating courtesy operator acknowledgement, or let the orchestrator rule the label alone | Feature 352 recorded the same kind of edit to 282 @AC-17 as a signed C-16 CHANGE (352 context.md:28,:77; platform.feature:2715); C-16 sign-off is a recorded gate that no agent can make non-gating. | locked |
+| R-10 | 3 | Have the asset-set refresh re-stamp held or valued symbols to keep 282 @AC-17 literally true | It is the held-symbol exemption under another name (R-3 locked), needs portfolio holdings knowledge in marketdata, and defeats the feature-325 O-5 bound. | locked |
 
 ## Objections
 
@@ -57,9 +60,11 @@
 | O-9 | 2 | O-9 (C-15, non-blocking): AC-10 holds only when stream.bar_ingest_backoff_ms > 0, so its Given must state the backoff. | no | closed @ round 2 (AC-10's Given states stream.bar_ingest_backoff_ms=3600000.) |
 | O-10 | 2 | O-10 (observability, non-blocking): the unconditional prune INFO log is about 2,880 mostly pruned=0 lines a day per instance. | no | closed @ round 2 (Callers log only when pruned > 0 (D-7 refinement of D-5).) |
 | O-11 | 2 | O-11 (C-16 hygiene, non-blocking): 291 @AC-12 says the warm set is add-only today; the promoted 383 block must note that it is the prune AC-12 anticipates. | no | closed @ round 2 (Promoted 383 block carries the AC-12 note; AC-12 recorded as PRESERVE-with-composition with a pinning test.) |
+| O-12 | 3 | O-12 (C-11 assumption accuracy, non-blocking): GetLatestQuotes re-marks via ungated markWarm (marketdata_service.go:684-686), not markWarmIfServable; correct the design.md citation and anchor the 383 cross-service scenario on markWarm. | no | open |
 
 ## Reopen Petitions
 
 <!-- Verdict: dropped (evidence not new — already on record at <ID>) | pending user | user reopened | user declined -->
 | ID | Round | Target | New evidence | Verdict |
 |---|---|---|---|---|
+| P-1 | 3 | D-6 | The 'recorded as EXTEND' label is contradicted by the 352 precedent: 352-delisted-symbol-handling/context.md:28 and :77 record the same exit-path edit to 282 @AC-17 as a C-16 CHANGE with operator sign-off, and platform.feature:2715 reads 'Amends 282 @AC-17 above for flagged symbols only'. 291 @AC-6 is an unconditional characterization that 383 AC-10 itself marks amended. Petition: relabel both CHANGE. The promotion-only mechanism in D-6 is not contested. | pending user |
