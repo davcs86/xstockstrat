@@ -259,3 +259,12 @@
   "with a bar" clause, against the reviewer's recommendation; R-7).**
 - Rev 14: § 3 orphan rule rewritten; gap predicate without "with a bar"; G4 D-32 row, § 11, § 5 034
   list, FR-5 restated; one-writer test obligation; AC-45, AC-46, AC-47 added (variants of AC-41, AC-43, AC-42; separate IDs keep tags unique).
+
+## Session 2026-12-01 — design gate round 14 and rework (rev 15)
+
+- HEAD confirmed equal to `origin/feature/pipeline-cutover` at `4837df2a` (rev 14) before editing.
+- **USER RULING D-40 (amends D-38)**, verbatim: "Mark it, amend D-38 (Recommended)" — a D-own entry on
+  a replayed fold is a withheld entry: suppressed and the pair marked, so its first exit is suppressed.
+- Rev 15: D-38 restated as a state function with a 17-row truth-table test plan; fourteenth-pass
+  reviewer objections 2–6 and suggestions S-a…S-c applied (debate.md, attributed to the reviewer); AC-36
+  asserts the mark; AC-48 added. Status unchanged: at the design gate, not approved.

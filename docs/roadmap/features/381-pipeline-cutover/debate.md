@@ -503,6 +503,33 @@ session via `_MARKER_LOCK_SQL` + taken check, oldest open run only); § 8 ready 
 | § 5 034 | one list incl. the mark table's cascading FK |
 | spec | one-writer-per-pair test (oldest open run; `_write_user` refuses after done) |
 
+## Gate round 14 — fourteenth (full) independent design-adversary (2026-12-01)
+
+### User ruling recorded
+
+- **D-40 (amends D-38) — user-ruled**, verbatim: "Mark it, amend D-38 (Recommended)". A D-own entry
+  on a replayed fold is treated as a withheld entry: suppressed and the pair marked, so its first exit
+  is suppressed too. The coordinator's instruction restated D-38 as the state function (entered =
+  own D entry ∨ (P out ∧ s_pre in); withheld = one of the five D-37 reasons ∨ (own entry ∧
+  state_source = 'replayed'); suppress every exit row inserted while mark_before ∨ (caught-up entry
+  withheld); mark_after = r_in ∧ (entered ? withheld : mark_before)). → design § 3, § 8, § 9 truth
+  table, § 11; FR-5; AC-48.
+
+### Reviewer objections and suggestions (fourteenth pass) — resolutions
+
+These are the reviewer's objections, relayed by the coordinator; none is a user ruling.
+
+| # | Reviewer item | Resolution |
+|---|---|---|
+| 2 | invariant scope | stated as writer-time only; § 11 residual for dispatch-time suppression and the merge-to-flip window |
+| 3 | `RETURNING` (`evaluation_symbol.py:112`) lacks pre-D state, caught-up kind/bar_date, withheld reason | non-column `StrategyOutcome` fields, read from the inserted outcomes by `strategy_id`; no schema churn |
+| 4 | `_OUTBOX_SQL` binds `$3` for both bar_date and guard | `$3` = `eval_session`; per-row `bar_date[]`, `caught_up[]`, `state[]`, `suppress_reason[]`; kind-filtered guard on `t.bar_date` |
+| 5 | absent P | reads as `P_in = false` in D-38; AC-36 asserts the mark |
+| 6 | G4 D-32 row and FR-5 | "or a D-own entry on a replayed fold" added |
+| S-a | vendor-gap sessions | no result row (universe ⋈ `symbol_bar`, `evaluation.py:37-48`); mark untouched; P unchanged |
+| S-b | ledger cite | `fails.md:1543` in the D-38 test plan |
+| S-c | dead cascade | strategies never hard-deleted (`analysis.proto:406-412`); FK kept; deactivated strategies' marks persist |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.

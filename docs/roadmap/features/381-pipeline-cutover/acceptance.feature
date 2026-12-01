@@ -293,8 +293,10 @@ Feature: pipeline-cutover
   @AC-36 @FR-5
   Scenario: A replayed fold emits no caught-up alert
     Given the prior row for "sma-cross" on "AAPL" is outside the fetched bars, so the fold is "replayed"
+    And the prior row has in_position false and the replayed state before session 2026-12-16's own bar is in position
     When session 2026-12-16 is evaluated
     Then no outbox row with caught_up true is written for "sma-cross" on "AAPL"
+    And "sma-cross" on "AAPL" is marked in analysis.evaluation_orphan_exit
 
   @AC-37 @FR-8
   Scenario: A user left out of the data stage snapshot pages the operator
@@ -389,3 +391,13 @@ Feature: pipeline-cutover
     And "sma-cross" on "AAPL" entered on 2026-12-15 by the backfilled bar, with no other skipped session
     When session 2026-12-16 is evaluated and the dispatcher runs
     Then notify receives 1 alert titled "Caught up:" for "sma-cross" entering "AAPL" on 2026-12-15
+
+  @AC-48 @FR-5
+  Scenario: A new pair whose first evaluated bar is an entry is withheld and marked
+    Given "sma-cross" on "PLTR" has no prior result row, so session 2026-12-16's fold is "replayed"
+    And session 2026-12-16's own bar is an entry for "sma-cross" on "PLTR"
+    When session 2026-12-16 is evaluated and the dispatcher runs
+    Then the entry row is suppressed with reason "replayed"
+    And "sma-cross" on "PLTR" is marked in analysis.evaluation_orphan_exit
+    When a later session writes the exit for "sma-cross" on "PLTR"
+    Then that exit row is suppressed with reason "orphan_exit" and the mark is deleted

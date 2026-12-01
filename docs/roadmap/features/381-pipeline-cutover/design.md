@@ -1,10 +1,9 @@
-# Design: pipeline-cutover (381) — DRAFT rev 14, awaiting operator approval
+# Design: pipeline-cutover (381) — DRAFT rev 15, awaiting operator approval
 
-**Status**: draft at the design approval gate (round 14). Revs 1–13 were each reviewed by an
-independent design-adversary (rev 13: needs work, very narrow, no Floor breach; race/ordering clean).
-Rev 14 adopts the operator's round-13 rulings D-38 (corrected orphan mark rule, binding) and D-39 (drop
-the "with a bar" clause), on top of D-22…D-37 (debate.md). A full fourteenth independent pass precedes
-approval. This
+**Status**: draft at the design approval gate (round 15). Revs 1–14 were each reviewed by an
+independent design-adversary (rev 14: fourteenth full pass). Rev 15 applies the user's ruling D-40
+(a D-own entry on a replayed fold is a withheld entry; D-38 amended into a state function) and the
+fourteenth pass's objections 2–6 and suggestions S-a…S-c, on top of D-22…D-39 (debate.md). This
 document is self-contained. Paths are under `services/xstockstrat-analysis/` unless stated.
 
 ## 1. Approach and order
@@ -288,32 +287,59 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
     `fails.md:1540-1548`); caught-up **exits** stay allowed;
   - not a `replayed` fold or a seed bar; **bar-date bound**: `bar_date >= D − OUTBOX_KEEP_DAYS` (7 days,
     `app/jobs/evaluation.py:32`) — a net transition older than that is not alerted.
-  - **Orphan exit (D-36, D-37, D-38 — BINDING)**: whenever a caught-up net **entry** is withheld —
-    denied (`deny_list`/`fundamentals_unavailable`), a skipped session outside the universe, `bar_date <
-    D − OUTBOX_KEEP_DAYS`, unknown retention, or a `replayed` fold — stored state stays `in_position =
-    true` with no alert (the fold ignores deny, `evaluation_strategy.py:121-129`; ledger `fails.md:1540`)
-    and the pair is marked in `analysis.evaluation_orphan_exit(user_id, strategy_id, symbol, set_session,
-    PRIMARY KEY (user_id, strategy_id, symbol), FOREIGN KEY (user_id, strategy_id) REFERENCES
-    analysis.strategies ON DELETE CASCADE)` (migration `034`; `ON CONFLICT` re-mark). In the same
-    `_write_user` block (`app/jobs/evaluation_symbol.py:155-189`), driven by the rows actually inserted
-    (the `RETURNING` at `:112, 167-175` carries `in_position` and the withheld/caught-up facts):
-    1. **mark** if this evaluation withholds a caught-up net entry;
-    2. **suppress**: while the mark exists, **every** exit row this evaluation inserts for the pair — D's
-       own exit **and** a caught-up exit — is written `suppressed{orphan_exit}` with `drained_at` set;
-    3. **clear**: delete the mark when the fold's state **before D's own bar** is out of position **or**
-       the written result row is out of position (the writer computes the state before D, § 9 eleventh
-       pass (a)).
-    **Invariant**: after the block, the mark exists exactly when stored state is in position and the
-    entry that put it there was withheld. Only good rows mark or clear; the closing pass's
-    `deferred`/`unrun` rows (`evaluation.py:82-91`) do neither. An entry-then-exit inside a gap with no
-    net change (D-34) keeps the mark (the state before D is in position). **No retention deletion**:
-    marks go only by state or with the strategy (cascade); one row per pair, no growth.
-    `suppress_reason` gains `orphan_exit`.
+  - **Orphan exit (D-36, D-37, D-38 amended by D-40 — BINDING, writer time)**: stated as a state
+    function evaluated per pair in the same `_write_user` block (`app/jobs/evaluation_symbol.py:155-189`)
+    over the rows actually inserted. Inputs:
+    - `P_in` = the prior good row's `in_position` (`_PRIOR_SQL`, `evaluation_symbol.py:58-68`); **an
+      absent P reads as `P_in = false`** (369's fold then replays, `evaluation_strategy.py:117, 132`);
+    - `s_pre` = the fold's state before D's own bar; `r_in` = the written result row's `in_position`;
+    - `own_entry` / `own_exit` = D's own `decision`;
+    - `cu_entry` = `¬P_in ∧ s_pre` (a net caught-up entry candidate);
+    - `mark_before` = a row exists in `analysis.evaluation_orphan_exit` for the pair.
+    Rules:
+    - `entered = own_entry ∨ cu_entry`
+    - `withheld = (cu_entry ∧ one of the five D-37 reasons: deny_list/fundamentals_unavailable,
+      a skipped session outside the universe, bar_date < D − OUTBOX_KEEP_DAYS, unknown retention, a
+      replayed fold) ∨ (own_entry ∧ state_source = 'replayed')` (D-40);
+    - every **exit** row inserted for the pair (own or caught-up) is written `suppressed{orphan_exit}`
+      with `drained_at` set iff `mark_before ∨ (cu_entry ∧ withheld)`;
+    - `mark_after = r_in ∧ (entered ? withheld : mark_before)` — upsert (`ON CONFLICT` re-mark) when
+      true, delete when false.
+    The own replayed entry itself is suppressed `replayed` by the dispatcher (§ 3 step 3), as today.
+    Only good rows (`failure IS NULL`) evaluate the function; the closing pass's `deferred`/`unrun` rows
+    (`evaluation.py:82-91`) leave the mark unchanged. An entry-then-exit inside a gap with no net change
+    (D-34) keeps the mark (row 16 of the § 9 truth table). **Invariant (writer time only)**: after the
+    block, the mark exists exactly when stored state is in position and the entry that put it there was
+    withheld **by the writer**; dispatch-time suppression is not covered (§ 11).
+    **Inputs to the writer (objection 3)**: `StrategyOutcome` (`app/jobs/evaluation_strategy.py:80-103`)
+    gains non-column fields `pre_d_in_position`, `caught_up_kind`, `caught_up_bar_date`,
+    `withheld_reason`; `_column` reads only `_RESULT_COLUMNS` (`evaluation_symbol.py:83-102, 132-136`),
+    so they never reach SQL. The result insert's `RETURNING strategy_id, …` (`:112`) identifies which
+    outcomes were inserted (`strategy_id` is unique among `fresh`, `:164`), and the writer reads the
+    fields from those outcomes. Chosen over new result columns: the values are needed only inside the
+    same transaction, so no schema churn and no backfill.
+    **Mark table**: `analysis.evaluation_orphan_exit(user_id, strategy_id, symbol, set_session, PRIMARY KEY
+    (user_id, strategy_id, symbol), FOREIGN KEY (user_id, strategy_id) REFERENCES analysis.strategies ON
+    DELETE CASCADE)` (migration `034`). No retention deletion. Strategies are never hard-deleted —
+    `StrategyOperation` has only REGISTER/UPDATE/DEACTIVATE/REACTIVATE
+    (`packages/proto/analysis/v1/analysis.proto:406-412`); only migration assertions delete rows
+    (`scripts/migration-assertions/analysis-029.sql:6, 58`) — so the cascade is effectively dead and a
+    deactivated strategy's marks persist until a reactivated evaluation clears them by state. The FK is
+    kept. One row per pair, no growth. `suppress_reason` gains `orphan_exit`.
+    **Vendor-gap sessions (S-a)**: a session whose bar is missing writes no result row for the symbol at
+    all (the symbol job's universe joins `analysis.symbol_bar`, `app/jobs/evaluation.py:37-48`), so no
+    write block runs, the mark is untouched, and P stays the last good row before the gap; at the next
+    evaluated session the gap is a skipped session (D-39) and the function above applies.
   The row has kind `entry`/`exit` (the net transition), the `bar_date` of the latest missed transition
   of that kind, `caught_up = true`, `eval_session = D`. **One transition per bar** (spec detail, § 9):
   for `entry`/`exit` the insert guard ignores kind and `caught_up`; it stays kind-keyed only for
   `fundamentals_unavailable` (D-15), so a late run for session X cannot add X's own row after D's
-  caught-up row for bar X. The dispatcher judges it by `eval_session` for the latest
+  caught-up row for bar X. **Parameter split (objection 4)**: today `_OUTBOX_SQL`
+  (`evaluation_symbol.py:114-125`) binds `$3` as both the inserted `bar_date` and the guard's
+  `bar_date`. 381 binds `$3` = `eval_session` (D, scalar) and adds per-row arrays `bar_date[]` (X for
+  a caught-up row, D otherwise), `caught_up[]`, `state[]`, `suppress_reason[]`; `drained_at` is set
+  where `state = 'suppressed'`. The guard compares `o.bar_date = t.bar_date` and, for `t.kind IN
+  ('entry','exit')`, `o.kind IN ('entry','exit')`, else `o.kind = t.kind` (S4). The dispatcher judges it by `eval_session` for the latest
   check; the idempotency key `user|strategy|symbol|bar_date|kind` keeps it exactly-once. Alert text:
   title prefix `Caught up:`, body "`<strategy>` entered `<symbol>` on `<bar_date>` (detected `<D>`)"
   (exit: "exited"). Scope: **381**, not the precursor — before 381 the outbox is never delivered, so the
@@ -607,7 +633,7 @@ feature-tag count (~190).
   `Caught up:` with its original date. Bounds: every skipped session must be a gap on retained data
   (§ 3; a skipped session older than `max(30, retention_days)` → no alert); `bar_date >= D − 7 days`;
   no caught-up entry when D denies entry. Any withheld net entry (denied, outside, older than 7 days,
-  unknown retention, replayed) marks the pair; while the mark exists every exit row the evaluation
+  unknown retention, replayed) or a D-own entry on a replayed fold (D-40) marks the pair; while the mark exists every exit row the evaluation
   inserts (own or caught-up) is suppressed; the mark clears when the state before D's own bar or the
   written row is out of position, never by retention (D-36…D-38). Deactivation windows count as gaps
   (D-35). A missing or late bar is a gap, so its transition is caught up (D-39); only a session where
@@ -728,6 +754,30 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
   a test covers a run that closes (`closed_at` set) before its dispatch dies.
 - **BINDING (D-32 session key)**: a test where D−1's abandonment sweep runs after D wrote a caught-up
   row proves the row survives (sweeps key on `eval_session`).
+- **D-38/D-40 test plan (BINDING)**: one test per row of this truth table (the invariant
+  `mark_before ⇒ P_in` removes impossible rows; "n/a" = no exit row inserted; ledger
+  `docs/roadmap/ledger/fails.md:1543` — enumerate every caller of a transition-state flag):
+
+| # | mark_before | P_in | s_pre_in | own D | cu entry withheld | own entry replayed | r_in | entered | withheld | exit rows suppressed | mark_after |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | F | F | F | none | - | - | F | F | F | n/a | F |
+| 2 | F | F | F | entry | - | F | T | T | F | n/a | F |
+| 3 | F | F | F | entry | - | T | T | T | T | n/a | T |
+| 4 | F | F | T | none | F | - | T | T | F | n/a | F |
+| 5 | F | F | T | none | T | - | T | T | T | n/a | T |
+| 6 | F | F | T | exit | F | - | F | T | F | F | F |
+| 7 | F | F | T | exit | T | - | F | T | T | T | F |
+| 8 | F | T | F | none | - | - | F | F | F | F | F |
+| 9 | F | T | F | entry | - | F | T | T | F | F | F |
+| 10 | F | T | F | entry | - | T | T | T | T | F | T |
+| 11 | F | T | T | none | - | - | T | F | F | n/a | F |
+| 12 | F | T | T | exit | - | - | F | F | F | F | F |
+| 13 | T | T | F | none | - | - | F | F | F | T | F |
+| 14 | T | T | F | entry | - | F | T | T | F | T | F |
+| 15 | T | T | F | entry | - | T | T | T | T | T | T |
+| 16 | T | T | T | none | - | - | T | F | F | n/a | T |
+| 17 | T | T | T | exit | - | - | F | F | F | T | F |
+
 - **Spec-level (thirteenth pass)**: pin with a test that only one session's job writes a pair at a
   time (oldest open run only, `evaluation_ensure.py:281-286`; `_write_user` refuses once a run is done,
   `evaluation_symbol.py:158-160`); the D-38 mark/clear decisions read the inserted rows' `RETURNING`.
@@ -772,7 +822,7 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
 
 ## 10. Operator decisions
 
-All design-gate decisions are recorded (debate.md D-14…D-39, D-33 amended). The operator still approves or rejects
+All design-gate decisions are recorded (debate.md D-14…D-40, D-33 and D-38 amended). The operator still approves or rejects
 the design as a whole and signs § 8 at approval.
 
 ## 11. Open risks
@@ -788,8 +838,13 @@ the design as a whole and signs § 8 at approval.
 - Caught-up alerts arrive up to one session late (D-32), only within 7 days of the transition and only
   when every skipped session is a known gap.
 - Reactivating a strategy can send one caught-up alert for the net change while it was off (D-35).
-- After any withheld caught-up entry (denied, outside, older than 7 days, unknown retention, replayed),
-  the pair's exits are not alerted until its stored state is out of position (D-36…D-38).
+- After any withheld caught-up entry (denied, outside, older than 7 days, unknown retention, replayed)
+  or a D-own entry on a replayed fold, the pair's exits are not alerted until its stored state is out of
+  position (D-36…D-38, D-40).
+- **Residual (objection 2)**: the orphan invariant holds at **writer** time only. An entry suppressed
+  at **dispatch** time — `older_session`, `switch_off`, `before_enabled`, `not_live`, `not_covered` —
+  or sent nowhere during the merge-to-delivery-flip window leaves no mark, so its exit can be delivered
+  as an orphan exit (an exit alert with no entry alert before it).
 - A missing or late bar counts as an evaluation gap, so its transition is caught up — more alerts,
   including some on bars backfilled later (D-39).
 - `thesis` shows the max-conviction headline, not legacy's first-best headline (§ 4.2 step 4).

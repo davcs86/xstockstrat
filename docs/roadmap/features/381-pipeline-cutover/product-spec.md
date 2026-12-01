@@ -78,7 +78,8 @@ session was an evaluation gap (a missing or late bar counts as a gap, D-39; only
 symbol was outside the snapshotted universe excludes it), only on
 a net state change (D-34), with deactivation windows counting as gaps (D-35), only for a bar date within
 7 days of the detecting session and skipped sessions within `max(30, retention_days)`. A withheld net
-entry (denied, outside, too old, unknown, replayed) marks the pair; while the mark exists every exit
+entry (denied, outside, too old, unknown, replayed) or a D-own entry on a replayed fold (D-40) marks the
+pair; while the mark exists every exit
 the evaluation writes for the pair is suppressed; the mark clears when the state before the session's
 own bar, or the stored state, is out of position (D-36…D-38).
 Turning delivery on after a session's dispatch has run (about 17:00–18:00 New York) delivers nothing
