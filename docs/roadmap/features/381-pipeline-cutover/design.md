@@ -1,9 +1,11 @@
-# Design: pipeline-cutover (381) — DRAFT rev 25, awaiting operator approval
+# Design: pipeline-cutover (381) — rev 26 (approved by the user with rev 26, D-64), awaiting operator approval
 
 **Status**: draft at the design approval gate (round 21). Revs 1–20 were each reviewed by an
 independent design-adversary (rev 20: twentieth pass). § 8 is user-signed (rev 16; the two G9 rows added
-at rev 20 signed 2026-12-01). Rev 25 applies the user's ruling D-63 (freeze migrations from soak start)
-and the twenty-fourth pass's spec fixes, on top of D-22…D-62 (debate.md). This
+at rev 20 signed 2026-12-01). Rev 26 applies the user's approval ruling D-64 (the twenty-fifth pass's
+findings become binding `/sdd-spec` obligations; the review converged — passes 21–25 raised no
+design-level finding) and D-65 (at-least-once snapshot-left-out logging, system row skipped), on top of
+D-22…D-63 (debate.md). This
 document is self-contained. Paths are under `services/xstockstrat-analysis/` unless stated.
 
 ## 1. Approach and order
@@ -266,7 +268,8 @@ the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; sta
   job reuses `run_id = aux_run_id(DISPATCH_KIND, S)` (`app/jobs/evaluation.py:179-180`), so the per-tick
   lookup is served by `idx_pipeline_jobs_run_id` (`migrations/031…up.sql:40-41`). After a `Succeeded`
   continuation it enqueues at once; after a `dead` one it waits `min(5 min · 2^(d−1), 60 min)` since that
-  job's `finished_at`, `d` = consecutive dead continuations for S. A dispatch-only parser
+  job's `finished_at`, `d` = consecutive dead `evaluation.dispatch` jobs for S — the initial job
+  (epoch `S`) or a continuation (`S~c<n>`) — matching AC-28 (reviewer obligation 6). A dispatch-only parser
   `parse_dispatch_epoch` accepts `YYYY-MM-DD` and `YYYY-MM-DD~c<n>` (n ≥ 1), returns the session and
   raises `PermanentJobError` otherwise; the shared `parse_session_epoch` (`app/jobs/evaluation.py:164-168`,
   also used by retention at `:291`) is unchanged. `analysis.evaluation.dispatch_dead` (a dashboard counter; the
@@ -561,6 +564,9 @@ fallback (denominator change, G4);
 - **Config `064`**: up deletes the retired keys' rows (both environments, global and per-user) and seeds
   `pipeline.alert_delivery_enabled = false`; the bounds entries are removed in the same PR; down
   re-seeds the retired keys at their **code defaults** (not operator-set values) and deletes the switch.
+- **Numbers are re-derived (reviewer obligation 4)**: every `034`, `33`, `34`, `064` and `006`
+  reference in this design is re-derived at `/sdd-spec` — the precursor may shift the numbers
+  (`context.md` S-4).
 - **Analysis `034`** (one list; § 9 S1): outbox `state` CHECK → `('pending','sending','delivered',
   'suppressed')`; kind CHECK gains `fundamentals_unavailable`; `CHECK ((state = 'pending') = (drained_at
   IS NULL))` (`033 up.sql:44`) → `CHECK ((state IN ('pending','sending')) = (drained_at IS NULL))`;
@@ -637,9 +643,15 @@ fallback (denominator change, G4);
   applies `034`/`064`/`006` to homelab before `main-dev` reserves those numbers, so a competing `064`
   would force 381 to renumber and homelab would skip the other feature's `064` for ever
   (`docs/patterns/database.md:96-98` covers only the duplicate-number race); other PRs may merge until
-  D-61's full freeze. **Re-soak**: if 381's own `034`/`064`/`006` content changes after the soak deploy,
-  run `034`-down (and `064`/`006` down) on homelab, rebuild with `homelab-images.yml`, and redeploy —
-  homelab otherwise keeps the old content under the same version numbers. **Rehearsal = exactly the recovery steps**
+  D-61's full freeze. **Re-soak** (D-50-gated, reviewer obligation 8): if 381's own `034`/`064`/`006`
+  content changes after the soak deploy, rebuild with `homelab-images.yml` **first**, then run the downs
+  (`034`, `064`, `006`) **last**, immediately before the redeploy — a `006`-down under the running 381
+  notify breaks `EmitAlert` inserts — and redeploy at once; homelab otherwise keeps the old content under
+  the same version numbers. **Soak baseline** (reviewer obligation 4): the branch includes current
+  `main-dev`, and `db-migrate.sh version` on homelab equals `main-dev`'s maxima for analysis, config and
+  notify before the soak deploy — otherwise the ahead check (`scripts/db-migrate.sh:66-72`) silently skips
+  381's file; before every down, confirm the database version equals 381's file (ledger
+  `fails.md:2821`). **Rehearsal = exactly the recovery steps**
   (reviewer fix 9): `034`-down + redeploy of the old build, with `064` and `006` left applied as the real
   recovery leaves them; then redeploy the 381 build. The soak deploy, the rehearsal redeploys and the
   final redeploy are 381 deploys: each runs only inside the D-50 window and after the precondition
@@ -655,7 +667,16 @@ fallback (denominator change, G4);
   (its homelab job's start condition reads the var, `deploy-dev.yml:57`, and the `deploy-homelab` group
   does not cancel in progress, `deploy-homelab.yml:54-56`); (iii) after the merge, confirm homelab runs
   the merge SHA; (iv) on a freeze breach, immediately dispatch `deploy-homelab.yml` with the soak tag or
-  the merge SHA. Optional: a temporary branch-protection lock on `main-dev`.
+  the merge SHA (the feature branch must still exist for the soak tag — `deploy-homelab.yml:81`
+  resolves it with `git rev-parse` — so keep it until the merge, reviewer obligation 8). Optional: a
+  temporary branch-protection lock on `main-dev`. **Back door (reviewer obligation 3)**:
+  `sync-main-to-maindev.yml` merges every push to `main` into `main-dev` with a PAT and triggers
+  `deploy-dev` (`:4, 22, 56-67`) — so from soak start to the merge, no push to `main` (Dependabot
+  auto-merge off) or disable that workflow; any branch lock must also cover PAT pushes (ledger
+  `fails.md:3461-3463`).
+- **Pre-merge dry run (reviewer obligation 2)**: inside the D-50 window, beside the CHECK-name `\d`
+  check, run `034` up then down against DO staging inside `BEGIN … ROLLBACK` with `psql` on `:25060`
+  (`034` has no `CONCURRENTLY` and no `COMMIT`).
 - **DO staging must be up at the merge** (reviewer fix 8): a merge while it is torn down fails its DO
   deploy. If `staging-up.yml` later recreates it with `latest-dev`, that is the first 381 deploy to DO's
   database — run the D-50 window + precondition before that `staging-up` (ledger `fails.md:2821`).
@@ -704,10 +725,16 @@ fallback (denominator change, G4);
   rollback (`docs/patterns/database.md:124-134`: a rollback restores images, not schema; the ahead rule
   skips the newer schema), or homelab's self-rollback (`docs/patterns/ci-overview.md:85`) — then before
   the next close + `pipeline.data_stage_delay_minutes` either redeploy successfully or run analysis
-  `034`-down and redeploy the old build (reviewer fix 1). **DO staging**: `034`-down, then a **DO
-  console rollback** to the pre-381 deployment (`deploy.yml` is `workflow_call` only, and `staging-up.yml`
-  does not redeploy an existing app). The next `main-dev` push redeploys 381 and its migrator re-applies
-  `034`, so `main-dev` stays frozen until the forward fix merges. **Homelab**: `034`-down, then
+  `034`-down and redeploy the old build (reviewer fix 1). **DO staging** (split, reviewer obligation 1):
+  **(A) 381 never became `ACTIVE`** (failed deploy or DO's automated rollback) → `034`-down only; the old
+  containers were never restarted. **(B) 381 is `ACTIVE`** → `034`-down, then a DO console rollback to
+  the pre-381 deployment, then **commit** the rollback once it is `ACTIVE` — never revert it (a revert
+  redeploys 381 and its PRE_DEPLOY re-applies `034` outside the window), and a pinned app blocks the
+  forward-fix deploy (`deploy.yml:120` updates sources from the branch). `/sdd-spec` confirms DO's
+  pin/commit behaviour and whether a console rollback re-runs PRE_DEPLOY (the old migrator is a no-op at
+  33 either way). `deploy.yml` is `workflow_call` only and `staging-up.yml` does not redeploy an existing
+  app. The next `main-dev` push redeploys 381 and its migrator re-applies `034`, so `main-dev` stays
+  frozen until the forward fix merges. **Homelab**: `034`-down, then
   `deploy-homelab.yml` dispatched with the recorded pre-381 tag. **No revert PR**: CI blocks it — the
   migration-order gate refuses a deleted up-file (`scripts/check-migration-order.py:54-66`, F-01;
   `ci.yml:1023-1043`) and `buf breaking` (default rules, no `breaking` block in
@@ -790,9 +817,12 @@ fallback (denominator change, G4);
     `unevaluated > 0` (`evaluation_ensure.py:310-322`); alert on the log, `noDataState: OK`, no
     market-hours mute;
   - **pages fire on log lines (D-62)**, like the kill-switch page; the counters stay for dashboards:
-    - data-stage page (D-32): WARN `data stage: user left out of snapshot` (new literal, logged once per
-      left-out user beside `record_data_stage_snapshot_user("failed")`, `app/jobs/data_stage.py:303-304`,
-      which today logs nothing there; the user id stays in the message body);
+    - data-stage page (D-32, D-65): WARN `data stage: user left out of snapshot` (new literal), logged
+      per left-out user **before** the `data_stage_users` commit (`app/jobs/data_stage.py:303-304`) —
+      `marked` (`:218-223`) skips the re-snapshot on a retry, so logging after the commit would be
+      at-most-once; a retry may repeat the line (paging twice is harmless). The `SYSTEM_IDENTITY` row
+      (`:268`) does not log or page (it is N5's fail-open trigger). The user id stays in the message
+      body;
     - dead-dispatch page: ERROR `evaluation dispatch dead` (new literal, logged once per session where
       `analysis.evaluation.dispatch_dead` is counted, § 3);
     - kill-switch page (§ 3, D-21): ERROR `alert delivery on while evaluation is off`;
@@ -1072,9 +1102,9 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
 | 1 | F | F | F | any | none | - | - | F | F | F | n/a | F |
 | 2 | F | F | F | chained/caught_up | entry | - | F | T | T | F | n/a | F |
 | 3 | F | F | F | replayed | entry | - | T | T | T | T | n/a | T |
-| 4 | F | F | T | chained/caught_up | none | F | - | T | T | F | n/a | F |
+| 4 | F | F | T | caught_up | none | F | - | T | T | F | n/a | F |
 | 5 | F | F | T | any | none | T | - | T | T | T | n/a | T |
-| 6 | F | F | T | chained/caught_up | exit | F | - | F | T | F | F | F |
+| 6 | F | F | T | caught_up | exit | F | - | F | T | F | F | F |
 | 7 | F | F | T | any | exit | T | - | F | T | T | T | F |
 | 8 | F | T | F | chained/caught_up | none | - | - | F | F | F | F | F |
 | 9 | F | T | F | replayed | none | - | - | F | F | F | n/a | F |
@@ -1100,6 +1130,13 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
   the `real_pg` up → down → up test covers `evaluation_runs.dispatch_dead_at` (reviewer fix 5); the 033
   CHECK-name `\d` confirmation runs on both live databases (DO staging and homelab staging, reviewer
   fix 9).
+- **Binding `/sdd-spec` obligations (D-64; twenty-fifth pass, reviewer)**: (1) DO staging recovery
+  routes (A)/(B) and DO pin/commit + PRE_DEPLOY behaviour confirmed (§ 6); (2) the pre-merge `BEGIN …
+  ROLLBACK` dry run (§ 6); (3) the `sync-main-to-maindev.yml` back door closed for the soak-to-merge
+  span (§ 6); (4) the soak baseline version check and the re-derivation of every migration number
+  (§ 5, § 6); (5) the duplicate-entry residual (§ 11); (6) the backoff counter `d` (§ 3); (7) AC-37
+  at-least-once logging without the system row (D-65); (8) re-soak ordering and keeping the feature
+  branch until the merge (§ 6).
 - **Spec-level (sixteenth pass)**: `telemetry.record_evaluation_outbox` gains a `reason` label
   (`evaluation_symbol.py:335`, `evaluation.py:282`; values are the § 3 step 3 reasons and
   `orphan_exit`); `services/xstockstrat-analysis/CLAUDE.md`'s Observability line (`:377`) lists
@@ -1153,7 +1190,7 @@ alert's id and reaches no stream, push, fan-out or second history row; an empty 
 
 ## 10. Operator decisions
 
-All design-gate decisions are recorded (debate.md D-14…D-63, D-33, D-38, D-45, D-47, D-52, D-56 and D-61 amended). The operator still approves or rejects
+All design-gate decisions are recorded (debate.md D-14…D-65, D-33, D-38, D-45, D-47, D-52, D-56 and D-61 amended). The user approved the design with rev 26 (D-64). The operator still approves or rejects
 the design as a whole and signs § 8 at approval.
 
 ## 11. Open risks
@@ -1165,6 +1202,14 @@ the design as a whole and signs § 8 at approval.
   so a dead DO staging pipeline (worker or evaluation stall) is not paged; DO staging is still covered by
   the event-driven kill-switch, dead-dispatch, data-stage and evaluation-late pages, none of which pages
   during a teardown.
+- **Broken `034` up after merge** (reviewer obligation 2): there is no CI-legal fix — an applied
+  migration cannot be edited (F-01, `docs/sdd/constitution.md:77`; `scripts/check-migration-order.py:54-66`)
+  — hence the pre-merge dry run (§ 6).
+- **Duplicate entry alerts from an old build booted against `034`** (reviewer obligation 5; homelab
+  self-rollback or a freeze breach): `hydrate_cooldowns` fails with a warning (`app/main.py:181-185`), so
+  the restart guard (`app/engine/live_loop.py:995`) misses and the old loop re-alerts keyless entries;
+  its cooldown writes fail and warn (`:1092-1120`). Pre-flip only, bounded to one session's entries per
+  reboot.
 - **Soak migration-number skew (D-63)**: from soak start homelab holds `034`/`064`/`006` before
   `main-dev` does; a migration PR merged in that window would collide (renumber) or be skipped on
   homelab — hence the migration freeze; a change to 381's own migrations after the soak needs a re-soak.

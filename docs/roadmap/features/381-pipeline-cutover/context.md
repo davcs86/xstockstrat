@@ -378,3 +378,14 @@
   recovery route is removed. No § 8 row changed. Open (carried to `/sdd-spec`): stall-rule form (D-60),
   the event-rule exprs, 033's CHECK names on both live databases. Status unchanged: at the design gate,
   not approved.
+
+## Session 2026-12-01 — design gate round 25: approved with rev 26
+
+- HEAD confirmed equal to `origin/feature/pipeline-cutover` at `9ec216be` (rev 25) before editing.
+- **USER RULING D-64 (design approval)**, verbatim: "Approve, with rev 26 (Recommended)" — the
+  twenty-fifth pass's eight findings are binding `/sdd-spec` obligations; the review converged (passes
+  21–25, no design-level finding).
+- **USER RULING D-65**, verbatim: "At-least-once, skip system (Recommended)".
+- Rev 26: obligations 1–8 and the truth-table nit applied (attributed in debate.md); ledger entries
+  appended (`fails.md`, `insights.md`). `status.md` / `feature.md` untouched pending the coordinator's
+  diff verification and completion step.

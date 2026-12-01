@@ -304,8 +304,11 @@ Feature: pipeline-cutover
   @AC-37 @FR-8
   Scenario: A user left out of the data stage snapshot pages the operator
     Given the data stage leaves users "u1" and "u2" out of the snapshot for session 2026-12-16
+    And the system signal drain for 2026-12-16 also fails
     When the universe job writes the session's data_stage_users rows
-    Then the WARN "data stage: user left out of snapshot" is logged exactly once per left-out user
+    Then the WARN "data stage: user left out of snapshot" is logged at least once for "u1" and for "u2", before the data_stage_users rows commit
+    And a retried universe job may log the line again for the same users
+    And no such line is logged for the SYSTEM_IDENTITY row
     And each user id appears only in the message body, never as a log attribute or label
     And the data-stage snapshot alert fires
 

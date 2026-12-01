@@ -840,6 +840,37 @@ These are the reviewer's objections, relayed by the coordinator; none is a user 
 | 8 | failing-down injection | a view blocking the `eval_session` drop; `force 34` → `goto 33`; `force 32` never used |
 | 9 | soak build theme; `\d` scope | `ui_theme: staging`; `\d` on both live databases |
 
+## Gate round 25 — twenty-fifth independent design-adversary (2026-12-01) and approval
+
+The review converged: five consecutive passes (21–25) raised no design-level finding; the
+twenty-fifth pass's eight findings are runbook/spec obligations. § 8 is fully signed; no item below
+changes a § 8 row.
+
+### User rulings recorded
+
+- **D-64 — user-ruled (design approval)**, verbatim: "Approve, with rev 26 (Recommended)". The design
+  is approved conditional on rev 26; the twenty-fifth pass's eight findings are binding `/sdd-spec`
+  obligations (design § 9).
+- **D-65 — user-ruled**, verbatim: "At-least-once, skip system (Recommended)". AC-37's WARN is logged
+  before the `data_stage_users` commit (at-least-once; a retry may repeat it); the `SYSTEM_IDENTITY` row
+  does not page. → design § 7; AC-37.
+
+### Reviewer obligations (twenty-fifth pass) — resolutions
+
+These are the reviewer's findings, relayed by the coordinator; none is a user ruling.
+
+| # | Reviewer item | Resolution |
+|---|---|---|
+| 1 | DO staging recovery route | split (A) never ACTIVE → `034`-down only; (B) ACTIVE → down, console rollback, commit; `/sdd-spec` confirms DO behaviour |
+| 2 | pre-merge dry run | `034` up/down in `BEGIN … ROLLBACK` on DO staging; § 11 no CI-legal fix after merge |
+| 3 | `sync-main-to-maindev.yml` back door | no push to `main` (Dependabot off) or disable the workflow; locks cover PAT pushes |
+| 4 | soak baseline | `db-migrate.sh version` equals `main-dev` maxima; version confirmed before every down; numbers re-derived at `/sdd-spec` |
+| 5 | duplicate entry alerts from an old build | § 11 residual |
+| 6 | backoff counter `d` | consecutive dead dispatch jobs, initial or continuation |
+| 7 | AC-37 | D-65 |
+| 8 | re-soak order; feature branch | rebuild first, downs last before the redeploy; keep the branch until the merge |
+| nit | truth table | rows 4 and 6 fold `caught_up` |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.
