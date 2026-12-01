@@ -13,6 +13,7 @@
 | 2026-12-01 | `idea` → `draft` | /sdd-story | Product spec generated (follow-up from feature 325, O-5) |
 | 2026-12-01 | `draft` → `spec-ready` | /sdd-review | Product spec approved (5 warnings) |
 | 2026-12-01 | `spec-ready` → `design-approved` | /sdd-design | Design debated (4 rounds, full) and approved; recon.md + debate.md + design.md written |
+| 2026-12-01 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 10 steps |
 
 ---
 
@@ -23,7 +24,7 @@
 - [Recon](recon.md) — grounded codebase dossier
 - [Debate Register](debate.md) — settled decisions, locked rejections, objections
 - [Design](design.md) — approved architecture, rejected alternatives, open risks
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec marketdata-warm-set-ttl-prune`_
+- [Implementation Spec](implementation-spec.md) — 10 numbered steps, three atomic units
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---
@@ -41,8 +42,9 @@ re-run /sdd-spec if the registry changes.)_
 | Role | Review Focus |
 |---|---|
 | `xstockstrat-marketdata` service owner | OHLCV ingestion integrity, TimescaleDB hypertable partitioning, Alpaca feed idempotency |
-| `xstockstrat-config` service owner (new key seed) | Config key naming (`<service>.<category>.<key>`), environment / global-per-user scoping |
+| `xstockstrat-config` service owner | Config key naming, environment / global-per-user scoping, WatchConfig stream stability |
+| DBA | Migration NNN numbering (no gaps, no conflicts), up+down pair present, run-order compliance with `scripts/db-migrate.sh` (migration 064) |
 
 ## Next Action
 
-`/sdd-spec marketdata-warm-set-ttl-prune` — generate implementation spec from the approved design
+`/sdd-review marketdata-warm-set-ttl-prune impl-spec` — validate implementation spec, then `/sdd-execute marketdata-warm-set-ttl-prune`
