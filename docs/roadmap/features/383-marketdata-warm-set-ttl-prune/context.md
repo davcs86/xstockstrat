@@ -519,3 +519,18 @@
 - 24h TTL on the once-daily-refresh boundary: accepted by the operator.
 - Nothing prunes if poller, bar ingester and classification refresh are all paused (harmless); document in the marketdata CLAUDE.md row.
 - Follow-up outside this diff: fold the three off-when-non-positive resolvers onto one helper.
+
+## Session 2026-12-01 — sdd-spec
+
+- Generated implementation-spec.md with 10 steps. Status → implementation-ready.
+- Atomic units: Steps 1-3 (seed 064 + reader/type change + test migration), Steps 4-5 (path (a) cold read + seeding existing cache-hit tests). Steps 6-7 config bounds/seed test, 8 catalog row, 9 docs, 10 final gate (D-10).
+- Key codebase findings:
+  - Migration 064 is free on origin/main-dev (last is 063_analysis_evaluation_keys); the allocator does not cover migration numbers, Step 10 re-verifies.
+  - O-17 clock source named: `time.Now()` at markWarm, markWarmIfServable and the three `pruneAndSnapshotWarm(time.Now())` callers; tests seed via `warmSetAt(now.Add(-d), ...)`. No injectable field.
+  - `classificationUniverse` gains a ctx parameter (log needs it); three test call sites in classification_service_test.go change.
+  - New file `warm_ttl.go` needs a `scripts/config-wiring.json` receivers entry (`warm_ttl.go:cfg` -> marketdata) or its read is unattributed.
+  - Adding migration 064 makes `check-config-wiring` report STALE-STORED until `scripts/config-wiring-stored.json` is regenerated; the generator needs a scratch Postgres plus `migrate` (`migrate` was not on PATH when spec was written). Step 10 treats this as an operator checkpoint; CI job config-wiring-stored is the authority.
+  - `scripts/config-heal/catalog.tsv` has no rows for the post-041 marketdata keys (042/054/317); design still requires a row, so Step 8 keeps it conditional on Step 10 showing no finding.
+  - Path (a) cost beyond the design text: every first read of any symbol after a restart is also cold, so four existing GetLatestQuotes cache-hit tests (marketdata_service_test.go ~:4114, :4232, :4532, :4596) must seed warm entries (Step 5). The singular GetLatestQuote has no singleflight; "cold" there means the existing live-fetch fallback.
+  - Surfaced for impl-review: design mandates a bool return on markWarmIfServable, but no caller (GetBars, GetBarsBatch, BatchGetLatestPrice) consumes it.
+  - O-16: scenario-promoter routes cross-service contracts to platform.feature (agents/scenario-promoter.md:31,40-41); routing is done by /sdd-execute at integration, no spec step.
