@@ -78,7 +78,7 @@ Feature: pipeline-cutover
     When ListOpportunities is called
     Then it returns rows for those 3 symbols
     And no job is enqueued and no GetBars, ComputeIndicator or ExecuteFormula call is made
-    And no QuerySignals call is made
+    And no QuerySignals, ListPositions or ListWatchlists call is made
 
   @AC-10 @FR-8
   Scenario: The retired loops and keys are gone after the deploy
@@ -234,3 +234,13 @@ Feature: pipeline-cutover
     And notify stores no second alert row
     And no StreamAlerts subscriber, Web Push device or fan-out channel receives it again
     And an EmitAlert with an empty idempotency_key is never deduplicated
+
+  @AC-30 @FR-7
+  Scenario: Held and bound state come from the session snapshot
+    Given the data stage snapshot for session 2026-12-15 binds "AAPL" to "sma-cross" for the user and holds no position in "AAPL"
+    And after the snapshot the user buys "AAPL" and binds "MSFT" to "sma-cross"
+    And stored result rows for "sma-cross" on "AAPL" and "MSFT" for 2026-12-15, and "sma-cross" is not live-enabled
+    When ListOpportunities is called
+    Then the "AAPL" row is returned without provenance "position"
+    And there is no row for "MSFT"
+    And no portfolio call is made

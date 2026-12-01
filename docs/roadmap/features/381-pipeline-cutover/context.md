@@ -177,3 +177,15 @@
   368 failure-model changes bound on the precursor; continuation backoff and once-per-session page;
   dispatch-only epoch parser; 382 symbols (PR #1663 branch) added to § 5; AC-17/20/25/26 restated,
   AC-28/29 added; spec-level items in design § 9.
+
+## Session 2026-12-01 — design gate round 7 and rework (rev 8)
+
+- Container restarted; worktree re-checked at `c9002c1a`, deps present; merged `origin/main-dev`
+  (382 merged as `c850cca2`) into the branch.
+- Seventh independent design-adversary on rev 7: approve-with-changes, no Floor breach.
+- **OPERATOR DECISION: "FOLD IN + 8TH ADVERSARY PASS"** — stop at the gate, not approved.
+- **OPERATOR DECISION D-26: "BOUND AND HELD FROM THE SESSION SNAPSHOT"** (binding precursor input).
+- Rev 8: bindings table + held from `data_stage_universe`; N2–N9 folded; `StrategyEvaluator`
+  `call_timeout_s` kept and wired into 369's evaluator (author decision, reason in design § 5);
+  max-conviction thesis headline accepted as a CHANGE (author decision, § 4.2 step 4); § 5 re-checked
+  against merged 382; AC-9 amended, AC-30 added.

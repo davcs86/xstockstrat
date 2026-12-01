@@ -282,6 +282,37 @@ source") was proposed PRESERVE by the third pass; under D-20 it is CHANGE (G4b).
 | § 8 | FR-4 rows, `A/symbol-data-stage` 37 CHANGE / 22, 229 PRESERVE, thesis PRESERVE, test re-scope | § 8, § 9 |
 | S-1 | 382 symbols (PR #1663, branch read) | listed in § 5 |
 
+## Gate round 7 — seventh independent design-adversary (2026-11-30): approve-with-changes, no Floor breach
+
+### Operator decisions recorded
+
+- **D-26 (BOUND AND HELD FROM THE SESSION SNAPSHOT)** — operator, relayed: "`held` is read from
+  `data_stage_universe.held` (already stored, data_stage.py:264); the precursor also stores the user's
+  watchlist `(symbol, strategy_id)` bindings in the universe job (today `drain_watchlist` drops them,
+  universe_reads.py:69-75). Reads stay pure DB with zero portfolio calls (ANALYSIS-14, consistent with
+  D-22). Add a G11 CHANGE row: a position bought or a symbol bound intraday shows its new state only
+  after the next close (the read kicks are deleted). This is a binding input to the precursor (D-19):
+  add it to §2.1." → design § 2.1, § 4.2, § 8 G11, § 11; AC-9 amended, AC-30 added.
+
+### Items (rev 8)
+
+| # | Seventh-pass item | Resolution |
+|---|---|---|
+| N1 | bound/held read path | D-26 |
+| caveat | two "snapshots" | dispatcher `in_snapshot` stays `data_stage_universe` membership (§ 2.1) |
+| N2 | continuation query | own "latest done session with pending/sending" query; binding § 9 with closed-run test |
+| N3 | write order | snapshot tables before the `data_stage_users` commit point; `@AC-41` PRESERVE (§ 2.1, § 9) |
+| N4 | fundsignal fold | `bool_or(source == fundsignal.source_slug)` over all active signals |
+| N5 | fail-open trigger | system users row `signals_truncated` ∨ `snapshotted=false` ∨ absent |
+| item 3 | per-attempt rule | page cap truncates at once; RPC error retries, truncates on last attempt; `@AC-44` CHANGE for page cap |
+| item 5 | thesis headline | max-conviction headline accepted as CHANGE; "thesis PRESERVE" narrowed |
+| N6 | sweep / delivered / boundary | sweep `WHERE state='pending'` with no live dispatch; conditional `delivered`; one "latest" boundary for step 3, recovery and § 11 |
+| N7 | § 8 data-stage rows | 154 CHANGE, 304 PRESERVE (N3), 325 per rule, 439 PRESERVE; G11 D-26 row |
+| N8 | field 27 | owned by 381; precursor uses an internal flag |
+| N9 | tests / TSV / evaluator | `test_live_loop_evaluates.py` deleted; `truncated_pairs` swept; `call_timeout_s` **kept** and wired into 369's evaluator (no indicators deadline there today) |
+| shape | precursor story | two FR groups; `@AC-3` signed at its own gate |
+| S-1 | 382 merged (`c850cca2`) | main-dev merged into the branch; § 5 re-checked against merged code |
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.

@@ -88,7 +88,9 @@ with no recompute, no read kick, no materializer, no bars or indicators call and
 `signal_confidence`, the signal direction and the blend read filter read a per-session signal snapshot
 taken by the data stage (operator decision D-22, "SIGNAL READ: SNAPSHOT AT EVALUATION"; supersedes the
 one-page and 50-page read-path reads); a truncated snapshot keeps blend rows, marked unverified and
-counted, never silently dropped; `thesis` comes from the snapshot's best headline (D-25). It keeps the
+counted, never silently dropped; `thesis` comes from the snapshot's best headline (D-25). Held and
+watchlist-bound state also come from the session snapshot, so reads make no portfolio call either; a
+position bought or a symbol bound intraday shows after the next close (D-26). It keeps the
 live-quote overlay (D-7).
 It returns only the pairs legacy would produce (bound through a watchlist or covered by the live
 loop's coverage rule, held symbols included only on that basis), with deny-listed pairs shown muted.
