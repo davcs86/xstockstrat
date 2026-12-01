@@ -138,7 +138,11 @@ export interface EmitAlertResponse {
 }
 
 export interface StreamAlertsRequest {
-  /** filter by user; empty = all */
+  /**
+   * DEPRECATED: ignored; the owner is resolved from the x-user-id header.
+   *
+   * @deprecated
+   */
   userId: string;
   /** filter by category; empty = all */
   categories: string[];
@@ -149,6 +153,11 @@ export interface StreamAlertsRequest {
 
 export interface AcknowledgeAlertRequest {
   alertId: string;
+  /**
+   * DEPRECATED: ignored; the owner is resolved from the x-user-id header.
+   *
+   * @deprecated
+   */
   userId: string;
 }
 

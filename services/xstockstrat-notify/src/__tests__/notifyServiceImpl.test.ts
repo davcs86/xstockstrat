@@ -325,10 +325,10 @@ describe('emitAlert', () => {
 // ---------------------------------------------------------------------------
 
 // Register a broadcast subscriber that records what it is written.
-function registerSubscriber(impl: any): { received: any[] } {
+function registerSubscriber(impl: any, userId = 'u-sub'): { received: any[] } {
   const received: any[] = [];
   impl.streamAlerts({
-    request: { userId: 'u-sub', categories: [], severities: [], includeAcknowledged: false },
+    ...metaCall(userId, { userId, categories: [], severities: [], includeAcknowledged: false }),
     on() {},
     write(alert: any) { received.push(alert); },
   });
@@ -717,6 +717,13 @@ describe('matchesSubscriber', () => {
     const sub = { userId: '', categories: [], severities: [], includeAcknowledged: true, call: {} };
     assert.strictEqual((impl as any).matchesSubscriber(alert, sub), true);
   });
+
+  it('@AC-1 a subscriber with an empty userId never matches a targeted alert (fail closed)', () => {
+    const impl = makeImpl();
+    const alert = makeAlert({ targetUserId: 'user-2' });
+    const sub = { userId: '', categories: [], severities: [], includeAcknowledged: false, call: {} };
+    assert.strictEqual((impl as any).matchesSubscriber(alert, sub), false);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -728,12 +735,12 @@ describe('streamAlerts', () => {
     const impl = makeImpl();
     const received: any[] = [];
     impl.streamAlerts({
-      request: {
+      ...metaCall('u-sub', {
         userId: '',
         categories: [],
         severities: ['ALERT_SEVERITY_WARNING', 'ALERT_SEVERITY_CRITICAL'],
         includeAcknowledged: false,
-      },
+      }),
       on() {},
       write(alert: any) { received.push(alert); },
     });
@@ -751,7 +758,7 @@ describe('streamAlerts', () => {
 
     const cancelHandlers: Array<() => void> = [];
     const mockCall = {
-      request: { userId: 'user-1', categories: [], severities: [], includeAcknowledged: false },
+      ...metaCall('user-1', { userId: 'user-1', categories: [], severities: [], includeAcknowledged: false }),
       on(event: string, handler: () => void) {
         if (event === 'cancelled') cancelHandlers.push(handler);
       },
@@ -769,6 +776,49 @@ describe('streamAlerts', () => {
     cancelHandlers[0]();
     assert.strictEqual((impl as any).subscribers.size, 0);
   });
+
+  it("@AC-1 delivers only the header caller's targeted alerts plus untargeted ones, whatever the body userId", async () => {
+    const impl = makeImpl();
+    const received: Record<string, any[]> = { empty: [], foreign: [] };
+    for (const [key, bodyUserId] of [['empty', ''], ['foreign', 'user-b']] as const) {
+      impl.streamAlerts({
+        ...metaCall('user-a', { userId: bodyUserId, categories: [], severities: [], includeAcknowledged: false }),
+        on() {},
+        write(alert: any) { received[key].push(alert); },
+      });
+    }
+
+    await emitAndFlush(impl, REQ({ targetUserId: 'user-b' }));
+    await emitAndFlush(impl, REQ({ targetUserId: 'user-a' }));
+    await emitAndFlush(impl, REQ({ targetUserId: '' }));
+
+    for (const key of ['empty', 'foreign']) {
+      assert.deepEqual(received[key].map((a) => a.targetUserId), ['user-a', ''], `${key}-body stream`);
+    }
+  });
+
+  it('@AC-2 a stream without an x-user-id header is rejected with code 3 and never registered', async () => {
+    const impl = makeImpl();
+    const listeners: Record<string, Array<(arg?: any) => void>> = {};
+    const emitted: Array<[string, any]> = [];
+    const writes: any[] = [];
+    impl.streamAlerts({
+      request: { userId: 'user-a', categories: [], severities: [], includeAcknowledged: false },
+      on(event: string, handler: (arg?: any) => void) {
+        (listeners[event] = listeners[event] ?? []).push(handler);
+      },
+      write(alert: any) { writes.push(alert); },
+      emit(event: string, arg: any) {
+        emitted.push([event, arg]);
+        for (const handler of listeners[event] ?? []) handler(arg);
+      },
+    });
+
+    assert.deepEqual(emitted, [['error', { code: 3, details: 'x-user-id header required' }]]);
+    assert.equal((impl as any).subscribers.size, 0);
+    await emitAndFlush(impl, REQ({ targetUserId: 'user-a' }));
+    assert.equal(writes.length, 0);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -782,7 +832,7 @@ describe('StreamAlerts eviction telemetry (feature 294)', () => {
     const received: Record<string, unknown[]> = { 'sub-1': [], 'sub-2': [], 'sub-3': [] };
     for (const name of Object.keys(received)) {
       impl.streamAlerts({
-        request: { userId: name, categories: [], severities: [], includeAcknowledged: false },
+        ...metaCall(name, { userId: name, categories: [], severities: [], includeAcknowledged: false }),
         on() {},
         write(alert: unknown) {
           if (name === 'sub-2') throw new Error('stream closed');
@@ -815,7 +865,7 @@ function stalledCall(impl: any, opts: { grow?: boolean; writableLength?: number;
   const emitted: Array<[string, any]> = [];
   const sizeAtEmit: number[] = [];
   const call = {
-    request: { userId: 'u-slow', categories: [], severities: [], includeAcknowledged: false },
+    ...metaCall('u-slow', { userId: 'u-slow', categories: [], severities: [], includeAcknowledged: false }),
     writableLength: opts.writableLength ?? 0,
     writes: 0,
     on(event: string, handler: (arg?: any) => void) {
@@ -954,6 +1004,7 @@ describe('StreamAlerts backpressure over real grpc-js (feature 316)', () => {
           ':path': def.streamAlerts.path,
           'content-type': 'application/grpc',
           te: 'trailers',
+          'x-user-id': 'u-wire',
         });
         let trailers: http2.IncomingHttpHeaders | undefined;
         stream.on('trailers', (t) => {
@@ -1032,6 +1083,66 @@ describe('StreamAlerts backpressure over real grpc-js (feature 316)', () => {
       }
     },
   );
+
+  it('@AC-2 a stream without an x-user-id header gets grpc-status 3 on the wire', { timeout: 20000 }, async () => {
+    const reader = install();
+    const impl = makeImpl();
+    const def = createNotifyServiceDefinition();
+    const server = new grpc.Server();
+    server.addService(def, impl as unknown as grpc.UntypedServiceImplementation);
+    let session: http2.ClientHttp2Session | undefined;
+    try {
+      const port = await new Promise<number>((resolve, reject) =>
+        server.bindAsync('127.0.0.1:0', grpc.ServerCredentials.createInsecure(), (err, p) =>
+          err ? reject(err) : resolve(p),
+        ),
+      );
+      session = http2.connect('http://127.0.0.1:' + port);
+      const stream = session.request({
+        ':method': 'POST',
+        ':path': def.streamAlerts.path,
+        'content-type': 'application/grpc',
+        te: 'trailers',
+      });
+      let headers: http2.IncomingHttpHeaders | undefined;
+      let trailers: http2.IncomingHttpHeaders | undefined;
+      stream.on('response', (h) => {
+        headers = h;
+      });
+      stream.on('trailers', (t) => {
+        trailers = t;
+      });
+      stream.on('data', () => {});
+      const body: Buffer = def.streamAlerts.requestSerialize({
+        userId: 'user-a',
+        categories: [],
+        severities: [],
+        includeAcknowledged: false,
+      });
+      const frame = Buffer.alloc(5 + body.length);
+      frame.writeUInt8(0, 0);
+      frame.writeUInt32BE(body.length, 1);
+      body.copy(frame, 5);
+      stream.end(frame);
+
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('no end within 5 s')), 5000);
+        stream.on('end', () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+      const src: any = headers?.['grpc-status'] !== undefined ? headers : trailers;
+      assert.equal(src?.['grpc-status'], '3');
+      assert.equal(decodeURIComponent(String(src?.['grpc-message'])), 'x-user-id header required');
+      assert.equal((impl as any).subscribers.size, 0);
+      assert.equal(await counterValue(reader, 'notify.stream.evictions', 'reason', 'stream_error'), 0);
+      assert.deepEqual(await values(reader, 'notify.stream.subscribers'), [0]);
+    } finally {
+      session?.destroy();
+      server.forceShutdown();
+    }
+  });
 });
 
 describe('fanout span propagation (feature 294, design.md Open Risk)', () => {
@@ -1338,6 +1449,76 @@ describe('getAlert (feature 344)', () => {
   it('ListAlerts is unchanged: rowToAlert does not map context', () => {
     const a = rowToAlert(alertRow({ context: { a: 1 } }));
     assert.equal('context' in a, false);
+  });
+});
+
+describe('acknowledgeAlert (feature 378)', () => {
+  const ALERT_ID = 'a1f3c0de-0000-4000-8000-000000000001';
+
+  function callAck(pool: any, call: any): Promise<{ err: any; res: any }> {
+    const impl = new NotifyServiceImpl(pool.obj as any, {} as any, noopFanout(), noopWebPush());
+    return new Promise((resolve) => impl.acknowledgeAlert(call, (err: any, res: any) => resolve({ err, res })));
+  }
+
+  it('@AC-3 an alert not visible to the caller is code 5 through the caller-scoped predicate', async () => {
+    const pool = capturingPool([]);
+    const { err, res } = await callAck(pool, metaCall('user-a', { alertId: ALERT_ID, userId: 'user-b' }));
+    assert.equal(err?.code, 5);
+    assert.equal(res, undefined);
+    assert.equal(pool.calls.length, 1);
+    const sql = pool.calls[0].sql.replace(/\s+/g, ' ');
+    assert.match(sql, /alert_id = \$2 AND \(target_user_id = \$1 OR target_user_id IS NULL\)/);
+    assert.deepEqual(pool.calls[0].params, ['user-a', ALERT_ID]);
+  });
+
+  it('@AC-4 records the header caller, not the body userId, for a targeted and a broadcast alert', async () => {
+    for (const row of [{ target_user_id: 'user-a' }, { target_user_id: null }]) {
+      const pool = capturingPool([row]);
+      const { err, res } = await callAck(pool, metaCall('user-a', { alertId: ALERT_ID, userId: 'anyone' }));
+      assert.equal(err, null);
+      assert.deepEqual(res, { success: true });
+      assert.equal(pool.calls[0].params[0], 'user-a');
+      assert.match(pool.calls[0].sql, /acknowledged_by = \$1/);
+    }
+  });
+
+  it('@AC-5 a missing x-user-id header is code 3 with no query', async () => {
+    const pool = capturingPool([{}]);
+    const { err } = await callAck(pool, metaCall(null, { alertId: ALERT_ID, userId: 'user-a' }));
+    assert.equal(err?.code, 3);
+    assert.equal(err.message, 'x-user-id header required');
+    assert.equal(pool.calls.length, 0);
+  });
+
+  it('@AC-6 a nonexistent alert_id is code 5 after an UPDATE that changed no row', async () => {
+    const pool = capturingPool([]);
+    const { err } = await callAck(
+      pool,
+      metaCall('user-a', { alertId: '00000000-0000-0000-0000-000000000000', userId: 'user-a' }),
+    );
+    assert.equal(err?.code, 5);
+    assert.equal(pool.calls.length, 1);
+    assert.match(pool.calls[0].sql, /^UPDATE notify\.alerts/);
+  });
+
+  it('@AC-6 a malformed alert_id is code 5 with no query', async () => {
+    const pool = capturingPool([{}]);
+    const { err } = await callAck(pool, metaCall('user-a', { alertId: 'not-a-uuid', userId: 'user-a' }));
+    assert.equal(err?.code, 5);
+    assert.equal(err.message, 'alert not found');
+    assert.equal(pool.calls.length, 0);
+  });
+
+  it('a result with no rowCount fails closed as code 5', async () => {
+    const pool = { obj: { async query() { return { rows: [{}] }; } } };
+    const { err } = await callAck(pool, metaCall('user-a', { alertId: ALERT_ID }));
+    assert.equal(err?.code, 5);
+  });
+
+  it('a DB error is code 13', async () => {
+    const pool = { obj: { async query() { throw new Error('db down'); } } };
+    const { err } = await callAck(pool, metaCall('user-a', { alertId: ALERT_ID }));
+    assert.equal(err?.code, 13);
   });
 });
 

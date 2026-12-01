@@ -980,7 +980,7 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - [ ] Follow-up feature `marketdata-warm-set-ttl-prune` has no number. This run could not run the allocator (it pushes `sdd/feature-cursor`). Target: `/sdd-story marketdata-warm-set-ttl-prune`.
 - [ ] Out of scope, proposed only: `NamespaceEditor.tsx:345-353` tells a per-user-scope viewer they are "Editing your own per-user overrides … self-service", while `SetConfig` is admin-only at the BFF. After Step 2 a non-admin sees that text beside "Admin only: read-only view". Target: a defect report via `/sdd-qa defect`.
 - [ ] Bar upserts land on `marketdata.ohlcv` (lock-table risk); the watch signals only detect saturation. Target: § Post-Deploy Verification item 4.
-- [ ] Two live-tunable keys can break the bound (`marketdata.classification.enabled`, `opportunity.max_universe_size`). Target: Step 5 findings row and § Post-Deploy Verification item 5.
+- [x] Two live-tunable keys can break the bound (`marketdata.classification.enabled`, `opportunity.max_universe_size`). Target: Step 5 findings row and § Post-Deploy Verification item 5. Verified on DO dev 2026-12-01, see the last session.
 - [x] O-18, O-19, O-20: carried in implementation-spec.md § Accepted Cost (d) and (f).
 - [x] The about-330 threshold and the O-9 lines: re-cited in § Accepted Cost (e).
 - [x] C-16 sign-off for `@AC-1` and `@AC-2`: restated by the operator ruling of 2026-11-20.
@@ -1182,3 +1182,44 @@ Feature: fix-ui-gating-gaps (bug fix)
 ### Coverage check
 - Source scenarios: 2 (AC-1, AC-2). Planned (NEW+DUP+OVERLAP): 2 (2 NEW, 0 DUP, 0 OVERLAP). Nothing skipped.
 ```
+
+## Session 2026-12-01 — post-deploy verification on DO dev (orchestrator)
+
+Merged as #1660 (`0670866`); on DO dev since deploy `83d2d4677` (finished 2026-11-30T19:58Z).
+
+| # | Check (§ Post-Deploy Verification) | Result |
+|---|---|---|
+| 1 | Non-admin: no Actions menu, one "Admin only: read-only view" notice; admin: Edit and Save work | PASS (operator-confirmed, 2026-12-01) |
+| 2 | Watchlist symbol ranked below row 50 shows "in queue" | PASS (operator-confirmed, 2026-12-01) |
+| 3 | O-11 `ListOpportunities` BFF body at `pageSize` 1000 | Operator-confirmed; transferred/uncompressed size and row count **not yet recorded**, so the § Payload estimate stands and the O-11 threads stay open |
+| 4 | `marketdata.db.pool.*` and `marketdata.ohlcv.out_of_memory_errors{op=insert_bars}`, before and 24 h after | Partial, see below; 24 h reading due ~2026-12-01T20:00Z |
+| 5 | Tripwire keys unchanged | PASS: `marketdata.classification.enabled = false`, `analysis` `opportunity.max_universe_size = 100` (get_config, DO dev, 00:51Z) |
+
+Item 4 (Grafana `grafanacloud-prom`, `deployment_environment="staging"`, DO dev):
+- `increase(marketdata_db_pool_acquired[5h])`: 44.0 before (14:58–19:58Z) vs 48.0 after (19:51–00:51Z). Flat.
+- `increase(marketdata_db_pool_empty_acquire_wait_seconds[5h])`: 44.5 s before vs 613.9 s after. Not attributable to 325: in 30-minute buckets the wait comes in short spikes on both sides of the deploy (~11,670 s at 04:30–05:30Z on 2026-11-30, **before** the deploy; 440 s at 21:30–22:00Z and 67 s at 23:00–23:30Z after; other buckets mostly < 10 s).
+- `marketdata.ohlcv.out_of_memory_errors`: no series exists in Grafana (most likely the counter has never been incremented; absence cannot distinguish that from not being exported).
+
+### Pending operator actions (operator will run 2026-12-01/02)
+
+**A. O-11 payload measurement (§ Post-Deploy Verification item 3).**
+1. Log in to DO dev as a user with a full opportunity queue (the staging account used for the O-5 figures, ~437 rows).
+2. Open the watchlist detail page with the browser network panel open; select one `ListOpportunities` BFF request whose body has `page.pageSize` 1000 (the queue-membership drain).
+3. Record three numbers: **transferred size** (compressed, over the wire), **uncompressed size** (resource size), and **row count** in the response.
+4. Derive B_row = uncompressed ÷ rows, and bytes per 15 s poll per viewer = transferred size.
+5. Close-out: replace the estimate (~448 KB per poll, ~10× today, from agent JSON) in `implementation-spec.md` § Payload with the measured figures, and tick the three O-11 threads (B_row from a BFF body; § Post-Deploy item 3; dev BFF measurement).
+
+**B. 24-hour pool-signal reading (§ Post-Deploy Verification item 4).** Due at or after 2026-12-01T20:00Z (24 h after deploy `83d2d4677`, 19:58Z). Grafana Cloud, datasource `grafanacloud-prom`, instant queries, `endTime` = now:
+- `sum(increase(marketdata_db_pool_acquired{deployment_environment="staging", host_provider="digitalocean"}[24h]))`
+- `sum(increase(marketdata_db_pool_empty_acquire_wait_seconds{deployment_environment="staging", host_provider="digitalocean"}[24h]))`, plus the same with `[30m]` as a range query (step 1800 s) over the 24 h, to see whether waits are steady or spikes
+- `count({__name__=~"marketdata_ohlcv.*out_of_memory.*", deployment_environment="staging"})` (expect no series or 0)
+
+Compare against the pre-deploy 24 h (`endTime` 2026-11-30T19:58Z): the wait total includes the ~11,670 s spike at 04:30–05:30Z on 2026-11-30, so judge by the 30-minute buckets, not the totals. Pass: no sustained rise in acquire wait after the deploy and no `insert_bars` out-of-memory errors. Close-out: tick the two pool-signal threads (`marketdata.ohlcv` lock-table risk; § Post-Deploy item 4).
+
+
+## Session 2026-12-01 (CI: feature status automation)
+
+- Promotion PR #1674 merged to main
+- Feature promoted and committed: 095a942406b4f1011fb4f490b34be692cb669c7b
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-01
