@@ -5,7 +5,7 @@
 Feature: xstockstrat-notify - ListAlerts scopes ownership to the trusted x-user-id header
   ListAlerts takes the owner from x-user-id metadata only; a body userId never widens or redirects the read.
 
-  # guards: docs/reports/2026-10-19-notify-listalerts-owner-fallback-unscoped-defect.md
+  # guards: docs/reports/2026-10-19-notify-listalerts-owner-fallback-unscoped-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-notify-listalerts-owner-fallback-unscoped-defect.md`)
   @AC-3 @regression @feature-312
   Scenario: ListAlerts without x-user-id is rejected and a body userId is ignored
     Given alerts targeted to users "user-a" and "user-b"

@@ -2827,9 +2827,9 @@ Feature: Platform-wide guarantees
 
   # ─── broker-account identity is never filed under a placeholder owner (feature 312) ──
   # Cross-service: trading's RegisterBrokerAccount rejection and portfolio's event consumption are
-  # one guarantee. Source defect: docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md
+  # one guarantee. Source defect: docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md`)
 
-  # guards: docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md
+  # guards: docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md`)
   @AC-2 @regression @feature-312
   Scenario: Broker-account identity is never filed under a placeholder owner
     Given a RegisterBrokerAccount call with no x-user-id metadata

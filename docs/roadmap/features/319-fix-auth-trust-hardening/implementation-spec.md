@@ -359,7 +359,7 @@ Preserved rules stay green in the same run: 254 `@AC-3/@AC-4/@AC-6` (`secretsAnd
   `:2380` (alert title "… trading reduced to REDUCE_ONLY", emitted regardless).
 - Dedup (fails.md 2026-11-04, fix-agent-getconfig-deadline): `grep -rli "escalateSystemic\|reduced to
   REDUCE_ONLY\|systemic escalation" docs/reports/ services/xstockstrat-trading/docs/` → only
-  `docs/reports/2026-10-21-trading-untargeted-per-account-alerts-defect.md`, which is about alert targeting, not a
+  `docs/reports/2026-10-21-trading-untargeted-per-account-alerts-defect.md` (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-21-trading-untargeted-per-account-alerts-defect.md`), which is about alert targeting, not a
   failed `SetConfig`. No existing row or report covers this finding. Re-run the grep at execute time.
 - Operator C-16 sign-off for the three Given amendments: context.md § Session 2026-11-20 (operator decisions at
   the design gate), option A.

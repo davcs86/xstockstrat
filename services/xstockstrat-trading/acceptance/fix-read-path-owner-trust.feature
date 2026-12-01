@@ -5,7 +5,7 @@
 Feature: xstockstrat-trading - order reads are scoped to the trusted x-user-id header
   Order read paths scope ownership to the trusted x-user-id header, never to a body field.
 
-  # guards: docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md
+  # guards: docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md`)
   @AC-1 @regression @feature-312
   Scenario: A non-admin ListOrders with an empty body user_id returns only the caller's orders
     Given trading holds orders for users "user-a" and "user-b"
@@ -13,7 +13,7 @@ Feature: xstockstrat-trading - order reads are scoped to the trusted x-user-id h
     Then only "user-a"'s orders are returned
     And the same holds for StreamOrderUpdates
 
-  # guards: docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md (design D-7, D-17)
+  # guards: docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md`) (design D-7, D-17)
   @AC-4 @regression @feature-312
   Scenario Outline: Order reads are scoped to x-user-id for every scope and the body user_id is ignored
     Given trading holds orders for users "user-a" and "user-b"
@@ -29,7 +29,7 @@ Feature: xstockstrat-trading - order reads are scoped to the trusted x-user-id h
       | StreamOrderUpdates | 4     | user-b |
       | StreamOrderUpdates | 4     |        |
 
-  # guards: docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md (design D-7, D-15)
+  # guards: docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md`) (design D-7, D-15)
   @AC-5 @regression @feature-312
   Scenario Outline: An order read with no x-user-id is refused
     Given trading holds orders for users "user-a" and "user-b"
@@ -43,7 +43,7 @@ Feature: xstockstrat-trading - order reads are scoped to the trusted x-user-id h
       | StreamOrderUpdates |
       | GetOrder           |
 
-  # guards: docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md (design D-15)
+  # guards: docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md`) (design D-15)
   @AC-6 @regression @feature-312
   Scenario Outline: GetOrder for another user's order is indistinguishable from an absent order
     Given trading holds an order owned by "user-b"

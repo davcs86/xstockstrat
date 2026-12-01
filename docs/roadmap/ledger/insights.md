@@ -4973,3 +4973,81 @@ reusing.
 - **Pattern**: Keep the emit cursor (`filled_qty`, advanced only after a nil keyed ledger append) separate from the observed quantity (`observed_filled_qty`, written on every sighting), and have reconciliation read the observed quantity. A ledger outage then delays events without making reconciliation diverge from broker truth and halting the account. The same clear-only-on-nil-emit outbox (`pending_closed`) protects `position.closed`.
 - **Evidence**: `services/xstockstrat-trading/migrations/012_bracket_legs.up.sql`; `docs/roadmap/features/311-fix-position-fold-correctness/debate.md@a47de0e9:110` (R-27); `design.md@a47de0e9:27` (D-21).
 - **Rule it implies**: When one quantity both drives event emission and feeds a safety check, store the emission cursor and the observed value separately.
+
+### 2026-12-01 — fix-read-path-owner-trust — design
+- **Pattern**: The defect report and product spec asked for a PROTO-10 admin body selector on order reads. Every live caller already sent a body `user_id` equal to the header (ui `traderBff.ts`, agent `client.py`, analysis `entry_backfill.py` and `servicer.py`). So the selector was dropped. The fields were deprecated, the body is ignored for every scope including ADMIN, and the contract change went to the operator as a C-16 sign-off rather than being settled inside the debate.
+- **Evidence**: `services/xstockstrat-trading/CLAUDE.md` (header-only order reads); `docs/roadmap/features/312-fix-read-path-owner-trust/debate.md@a47de0e9:26,47` (D-7, R-4); `312-…/context.md` Archive Synthesis (operator D-7, 2026-11-20).
+- **Rule it implies**: Before building an admin or cross-user selector a spec asks for, list the live callers. If none sends a value different from the header, deprecate and ignore the field (C-18). Add a separate admin RPC (insights.md:3277) only when a named consumer appears.
+
+### 2026-12-01 — fix-read-path-owner-trust — reuse
+- **Pattern**: Wire-level AC proof for a Go service that has unexported state and an mTLS-dialing constructor, where `package service` cannot import `handler` without a cycle:
+  - `internal/service/export_test.go` (`package service`) holds exactly two functions: a constructor and a broadcast shim.
+  - An external `package service_test` serves `handler.GRPCHandler()` over bufconn behind the production unary and stream interceptor chains.
+  - Identity is sent only through outgoing metadata, and the repo is seeded with pgxmock.
+- **Evidence**: `services/xstockstrat-trading/internal/service/export_test.go`; `services/xstockstrat-trading/internal/service/trading_owner_scope_test.go`.
+- **Rule it implies**: Prove a header-scoping AC through the production interceptor chain over bufconn. Never seed the context directly, which passes vacuously. Keep the shim to a constructor and a broadcast hook so later tests cannot bypass the chain.
+
+### 2026-12-01 — fix-read-path-owner-trust — ordering
+- **Pattern**: When a feature both stops reading a proto field and marks it `[deprecated = true]`, put the deprecation and regen after the code steps that remove the readers. Doing the proto step first makes staticcheck SA1019 fire at every remaining read site and blocks lint. Grep `_test.go` files for hand-copied filters that read the field too: one in `trading_helpers_test.go` needed an operator-approved scope expansion.
+- **Evidence**: `docs/roadmap/features/312-fix-read-path-owner-trust/implementation-spec.md@a47de0e9:59-64,1287,1291`.
+- **Rule it implies**: Order proto deprecations after reader removals, and include test-file readers in the step's Files. Complements insights.md:1200.
+
+### 2026-12-01 — fix-system-identity-paths — design
+- **Pattern**: Observe each Then at the layer that owns the effect, with inputs that get past every earlier gate. Before any code, the design adversary caught three test shapes that would have passed vacuously:
+  - "no retry backoff" driven through `process_event`, although sleep is only awaited in `_process_with_retry`;
+  - an AppendEvent Then driven through an AsyncMock-stubbed core that never reaches the emit;
+  - an AC-3 Given with duplicate signals, where dedup skips the second emit.
+- **Evidence**: `docs/roadmap/features/313-fix-system-identity-paths/debate.md@a47de0e9:54,56,70` (R-8, R-10, O-6); `services/xstockstrat-analysis/tests/test_pnl_pattern_consumer.py`; `services/xstockstrat-ingest/tests/test_mcp_client_loop.py`.
+- **Rule it implies**: For each Then, name the function where the asserted effect happens (sleep, emit, write) and drive the test through it with inputs that pass every earlier gate. Extends insights.md:3617 and :4022.
+
+### 2026-12-01 — fix-system-identity-paths — design
+- **Pattern**: A promoted Then whose guarantee is executed only by another service's tests can be kept verbatim if the delegation is written down. Here the ingest test comment and the scenario comment both name ledger `@AC-11 @feature-021` and its test. This let the operator keep confirmed scenario text without rewording.
+- **Evidence**: `services/xstockstrat-ingest/tests/test_mcp_client_loop.py` (delegation comment); `services/xstockstrat-ingest/acceptance/fix-system-identity-paths.feature`.
+- **Rule it implies**: A Then that no test in the feature executes is promoted only with a named cross-service delegation in both the test and the scenario comment. Otherwise hold it out (fails.md:3177).
+
+### 2026-12-01 — fix-alert-event-targeting — design
+- **Pattern**: A Grafana/Prometheus alert on "any emit" of an OTel counter needs two arms: `increase(x[W]) > 0 or (x unless x offset W) > 0`. The first emit after a process start creates the series, and `increase()` cannot see that sample. Check the exported series name (the `_total` suffix) and validate the expression read-only against the live datasource before committing it.
+- **Evidence**: `packages/otel/alerts/alert-rules.yaml` (`xstk-trading-account-halt`); `docs/roadmap/features/315-fix-alert-event-targeting/implementation-spec.md@a47de0e9:474-475,505-511`.
+- **Rule it implies**: Every counter-based "fires on first occurrence" rule carries the `unless … offset` arm, plus a live-datasource parse check recorded in the spec.
+
+### 2026-12-01 — fix-alert-event-targeting — ordering
+- **Pattern**: When the spec writer's tree is behind main-dev, an Anchor Table with one column per tree (feature tree and main-dev) turns drift into named facts before execute. Here it surfaced a second `haltAccount` call site and a guard ported from `.sh` to Python, neither of which the design had seen.
+- **Evidence**: `docs/roadmap/features/315-fix-alert-event-targeting/implementation-spec.md@a47de0e9:62-101`; failure-side sibling fails.md:3037.
+- **Rule it implies**: A docs-only spec writer that cannot merge main-dev reads every anchor on both trees and re-greps by symbol, never by line number.
+
+### 2026-12-01 — fix-notify-stream-contract — design
+- **Pattern**: Read a dependency's installed source under `node_modules/.pnpm/<pkg>@<ver>/` before debating its behaviour or proposing a spike. In 316, two debate rounds rested on the false claim "no grpc-js source on host (searched)". Once read, the source answered the message-vs-byte unit question outright and predicted the `destroy()` failure a round before the spike confirmed it.
+- **Evidence**: `docs/roadmap/features/316-fix-notify-stream-contract/debate.md@a47de0e9:28,68` (D-7, O-2).
+- **Rule it implies**: Evidence that a dependency's source is absent must name the path searched, including `node_modules/.pnpm`.
+
+### 2026-12-01 — fix-notify-stream-contract — design
+- **Pattern**: When a fix depends on unstated third-party wire behaviour, pin it in three places:
+  1. a real-library CI test: an in-process server plus a raw `node:http2` client with no `'data'` listener, asserting what reaches the wire;
+  2. a module invariant saying "verified on version X; a bump re-runs the spike";
+  3. a hand-written mock for exact counts.
+- **Evidence**: `services/xstockstrat-notify/src/__tests__/notifyServiceImpl.test.ts` ("StreamAlerts backpressure over real grpc-js (feature 316)"); `services/xstockstrat-notify/docs/context-constitution.md` (NOTIFY-18).
+- **Rule it implies**: Extends insights.md:1916 (real-connection tests for encoding) from codec shape to library teardown and flow-control semantics.
+
+### 2026-12-01 — fix-notify-stream-contract — reuse
+- **Pattern**: Model a stalled gRPC stream consumer with a raw `node:http2` client that attaches no `'data'` listener (or calls `pause()`), or with a grpc-js client in a child process frozen by SIGSTOP. An in-process grpc-js client that never reads keeps decoding into its own buffer, so the server never sees backpressure.
+- **Evidence**: `services/xstockstrat-notify/src/__tests__/notifyServiceImpl.test.ts`; `docs/roadmap/features/316-fix-notify-stream-contract/context.md` Archive Synthesis (scars).
+- **Rule it implies**: Backpressure and flow-control tests drive the stall at the HTTP/2 layer, never through a non-reading library client.
+
+### 2026-12-01 — fix-notify-stream-contract — ordering
+- **Pattern**: A spike's verdict applies only to the dependency version it ran on. The feature branch locked grpc-js 1.14.5 while the spike ran on 1.14.7, so dependent steps were gated on the branch lockfile resolving the spiked version, and the lockfile was re-checked before writing the invariant that cites it.
+- **Evidence**: `docs/roadmap/features/316-fix-notify-stream-contract/debate.md@a47de0e9:40` (D-19); `implementation-spec.md@a47de0e9:47,507`.
+- **Rule it implies**: Any design resting on a spike records the spiked version and gates on the lockfile resolving it.
+
+### 2026-12-01 — fix-marketdata-miss-path-noise — design
+- **Pattern**: A negative cache with a kill switch, built as follows:
+  1. Write an entry only on a confirmed outcome: no error, ctx still live.
+  2. Use a single writer that deletes the entry on success and sweeps expired entries under its lock. The hit path stays lock-free, and the sweep is the only bound on map growth.
+  3. Check the cache without reserving the slot, and state that concurrent misses can stampede.
+  4. A window `<= 0` skips the writer and clears state, restoring pre-fix behaviour including logging.
+- **Evidence**: `services/xstockstrat-marketdata/internal/service/bars_miss.go`; `docs/roadmap/features/317-fix-marketdata-miss-path-noise/debate.md@a47de0e9:22-23,36`.
+- **Rule it implies**: A config kill switch for a dedupe or back-off restores pre-fix behaviour completely (fetch and log), and the disabled control is tested on both.
+
+### 2026-12-01 — fix-marketdata-miss-path-noise — ordering
+- **Pattern**: When part of a design hangs on an operator gate, land the parts that don't depend on it ahead of the gate, so a no-decision parks only the gated part. In 317, the portfolio cancel-quiet change shipped ahead of the Loki-gated negative cache.
+- **Evidence**: `docs/roadmap/features/317-fix-marketdata-miss-path-noise/debate.md@a47de0e9:26` (D-7).
+- **Rule it implies**: Order build steps so gate-independent work never waits on an operator decision.

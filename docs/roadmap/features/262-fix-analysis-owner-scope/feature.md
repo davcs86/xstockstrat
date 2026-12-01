@@ -43,7 +43,7 @@ Snapshot from `docs/runbooks/reviewer-registry.md` at /sdd-spec time (2026-10-22
 |---|---|---|
 | `xstockstrat-analysis` owner | Backtest reproducibility, strategy scoring determinism, no look-ahead bias | 2, 3, 4, 5, 6, 7 |
 | Security | Auth scope — tenant isolation: owner header + body `user_id` on the cross-service read; no owner-agnostic strategy read/write remains | 2, 6 |
-| `xstockstrat-trading` owner | Order execution correctness, fill detection | None (read-only: `ListOrders` empty-`user_id` semantics; trading fix tracked by `2026-10-19-trading-listorders-body-user-id-filter-defect`) |
+| `xstockstrat-trading` owner | Order execution correctness, fill detection | None (read-only: `ListOrders` empty-`user_id` semantics; trading fix tracked by `2026-10-19-trading-listorders-body-user-id-filter-defect` (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md`)) |
 
 ---
 

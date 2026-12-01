@@ -64,7 +64,7 @@ Launched 2026-11-07 (PR #1472).
 
 **Deferred follow-ons**:
 - **Tune `barsCacheWriteGrace`.** Run `uv run scripts/measure-insertbars-cost.py` against staging and production. Re-size if the ~1000-bar estimate approaches ~2.5 s (50% of grace).
-- **Open defect report `docs/reports/2026-11-04-cancel-warn-remaining-sites-defect.md` covers the remaining sites:**
+- **Open defect report `docs/reports/2026-11-04-cancel-warn-remaining-sites-defect.md` (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-11-04-cancel-warn-remaining-sites-defect.md`) covers the remaining sites:**
   - warm poller, ingest, `GetLatestQuote`;
   - `processAccountDeregistered`;
   - `ackAlways` consumers' shutdown-drain WARNs;
