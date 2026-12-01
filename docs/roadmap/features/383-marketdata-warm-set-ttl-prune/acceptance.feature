@@ -43,3 +43,23 @@ Feature: marketdata-warm-set-ttl-prune
     And "NVDA" was first marked warm 30 hours ago and marked again by the servability path 1 hour ago
     When the prune pass runs
     Then "NVDA" is still in the warm set
+
+  @AC-7 @FR-2
+  Scenario: A pruned symbol read through a classification RPC stays in the classification refresh
+    Given "AAPL" was pruned from the warm set
+    And "AAPL" was read through a classification RPC
+    When the classification refresh builds its universe
+    Then "AAPL" is included through RPC demand
+    And a pruned symbol with no classification RPC read is not included
+
+  @AC-8 @FR-4
+  Scenario: A TTL above the upper bound is rejected
+    When an operator sets marketdata.stream.warm_ttl_ms to 604800001
+    Then SetConfig rejects the value and the stored TTL is unchanged
+
+  @AC-9 @FR-4
+  Scenario: A TTL shorter than the poll interval is permitted
+    Given marketdata.stream.warm_interval_ms is 30000
+    When an operator sets marketdata.stream.warm_ttl_ms to 1000
+    Then SetConfig accepts the value
+    And a symbol pruned between cycles is re-warmed on its next read
