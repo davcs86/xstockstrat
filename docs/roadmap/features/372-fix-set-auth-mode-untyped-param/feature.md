@@ -2,12 +2,13 @@
 
 **Type**: bug
 **Development Branch**: `feature/fix-set-auth-mode-untyped-param`
-**GitHub Issue**: none (Issues disabled) — defect report `docs/reports/2026-11-29-set-auth-mode-untyped-param-defect.md`
+**GitHub Issue**: none (Issues disabled) — defect report `docs/reports/2026-11-29-set-auth-mode-untyped-param-defect.md` (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-29-set-auth-mode-untyped-param-defect.md`)
 **Severity**: SEV-3
 **Created**: 2026-11-29
 **Last Updated**: 2026-11-29
 **Committed to main**: f2ec333aa1bb6888af655faf03c1dee359627234
 **Launched date**: 2026-11-30
+**Archived**: 2026-12-02
 
 ---
 
@@ -26,16 +27,18 @@
 | 2026-11-29 | `in-progress` → `code-completed` | /sdd-execute | Steps 1–3 done (sequential); config-wiring --final exit 0 |
 
 | 2026-11-30 | `code-completed` → `launched` | CI workflow | Promoted via PR #1648; committed f2ec333aa1bb6888af655faf03c1dee359627234 |
+| 2026-12-02 | `launched` | /sdd-archiver | Archived: synthesis → context.md + Ledger insights(2)/fails(2); pruned 5 spec(s); pruned 1 defect report(s) |
+
 ---
 
 ## Artifacts
 
-- [Product Spec](product-spec.md) — bug description and fix scope
-- [Recon](recon.md) — grounded codebase dossier
-- [Debate Register](debate.md) — settled decisions, rejected alternatives, objections
-- [Design](design.md) — approved approach
+- Product Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Recon — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Debate Register — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Design — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Acceptance Scenarios](acceptance.feature) — regression scenario(s) (`@AC-*`, C-15)
-- [Implementation Spec](implementation-spec.md)
+- Implementation Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---
