@@ -280,3 +280,10 @@
   ruff clean. No `conftest` use (C-13 single-consumer literal).
 - Files modified: `services/xstockstrat-agent/tests/test_opportunity_projection.py`
 - Deviations: none
+
+### Step 6 — folding drains `drain_signal_snapshot` and `drain_watchlist_bindings` [done]
+- Added `Best` and the two folding drains in `app/engine/universe_reads.py`; `drain_signals`/`drain_watchlist` unchanged.
+  RED: Step 7's new tests failed with `ImportError` (5 failed, 12 passed); GREEN: `tests/test_universe_reads.py` 17 passed;
+  ruff check/format clean.
+- Files modified: `services/xstockstrat-analysis/app/engine/universe_reads.py`
+- Deviations: none

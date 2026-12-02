@@ -323,7 +323,7 @@ grep -n "conftest" tests/test_opportunity_projection.py   # none: single-consume
 
 ### Step 6 — service: folding drains `drain_signal_snapshot` and `drain_watchlist_bindings`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/engine/universe_reads.py` — modify
