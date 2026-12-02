@@ -68,3 +68,10 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 
 ### Promotion (C-16)
 - Promoted `@AC-1..4` to `services/xstockstrat-ui/acceptance/fix-config-ui-per-user.feature` with `@feature-384` tags. Defect-report closure: none to stamp (report already `triaged`, ref feature:384).
+
+## Session 2026-12-02 (CI: feature status automation)
+
+- Promotion PR #1684 merged to main
+- Feature promoted and committed: 962f355e499dc16dc7d7c44dd35a04b7ad6ad78a
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-02
