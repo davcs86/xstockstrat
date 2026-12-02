@@ -264,7 +264,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_analysis_servicer.p
 
 ### Step 4 — service: agent projects `Opportunity.session_date`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/app/client.py` — modify

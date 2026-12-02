@@ -266,3 +266,10 @@
 - Files modified: `packages/proto/analysis/v1/analysis.proto`, `packages/proto/gen/{go,python,ts}/analysis/v1/*`,
   `services/xstockstrat-analysis/tests/test_analysis_servicer.py`
 - Deviations: CI-equivalent fallback for codegen (Deviation Log D1).
+
+### Step 4 — agent projects `Opportunity.session_date` [done]
+- `_opportunity_to_dict` emits `"session_date": o.session_date`; `docs/runbooks/mcp-tools.md` documents it. RED: the
+  agent guard `test_opportunity_projection_covers_every_proto_field` failed after Steps 2+3 (1 failed, 6 passed);
+  GREEN: 7 passed; ruff check/format clean.
+- Files modified: `services/xstockstrat-agent/app/client.py`, `docs/runbooks/mcp-tools.md`
+- Deviations: none
