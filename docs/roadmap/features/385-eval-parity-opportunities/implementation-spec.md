@@ -196,7 +196,7 @@ After the commit (the gate diffs `origin/main-dev...HEAD`; `fails.md` 2026-12-02
 
 ### Step 2 — proto: `Opportunity.session_date` (field 26)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `packages/proto`
 **Files**:
 - `packages/proto/analysis/v1/analysis.proto` — modify
@@ -231,7 +231,7 @@ cd packages/proto && buf lint && buf breaking --against "../../.git#branch=origi
 
 ### Step 3 — proto-gen: regenerate stubs and update the analysis descriptor guard
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `packages/proto`, `xstockstrat-analysis`
 **Files**:
 - `packages/proto/gen/` — modify (generated Go, Python and TS stubs)
@@ -978,3 +978,13 @@ grep -n "legacy-parity-streak-query\|signal_snapshot\|blend_unverified" docs/eva
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### D1 — Steps 2+3: host-native codegen instead of the Docker codegen image
+- **Spec said**: `./scripts/buf-gen.sh` (Docker path via `scripts/localenv-setup.py` preferred by the skill).
+- **Actual**: the Docker image build failed on Docker Hub `429 Too Many Requests` for `golang:1.27-trixie`. Used the
+  host-native toolchain per `docs/runbooks/codegen-toolchain-host-setup.md`, pinned to `Dockerfile.codegen` (buf 1.72.0,
+  protoc-gen-go v1.36.11 built with go1.27.0, protoc-gen-go-grpc v1.6.2, protoc-gen-connect-go v1.19.2, ts-proto 2.11.8,
+  protoc-gen-es 2.12.0, protoc-gen-connect-es 1.7.0, grpcio-tools 1.80.0). Validated first: a run on the unedited proto
+  produced an empty `packages/proto/gen` diff (after rebuilding protoc-gen-go with go1.27.0 — a go1.24-built binary
+  reformats doc comments).
+- **Disposition**: CI-equivalent fallback (proto-freshness).

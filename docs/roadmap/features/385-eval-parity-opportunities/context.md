@@ -257,3 +257,12 @@
   every up CREATE/ALTER has its reverse DROP in down; `scripts/tests` 60 passed. TDD: N/A (migration).
 - Files modified: `services/xstockstrat-analysis/migrations/034_eval_parity_opportunities.up.sql`, `.down.sql`, `scripts/migration-rerun.py`
 - Deviations: none
+
+### Steps 2+3 — proto `Opportunity.session_date = 26` + regenerated stubs + analysis descriptor guard [done]
+- Added `string session_date = 26;` to `analysis.v1.Opportunity` (field 26 re-verified free; max was 25). `buf lint` +
+  `buf breaking --against origin/main-dev` pass. Regenerated stubs (8 analysis files). Added `session_date` to
+  `_INTENTIONALLY_UNSET` in `tests/test_analysis_servicer.py`: guard red (1 failed) before, green (2 passed) after;
+  ruff check/format clean. TDD: N/A (proto / proto-gen).
+- Files modified: `packages/proto/analysis/v1/analysis.proto`, `packages/proto/gen/{go,python,ts}/analysis/v1/*`,
+  `services/xstockstrat-analysis/tests/test_analysis_servicer.py`
+- Deviations: CI-equivalent fallback for codegen (Deviation Log D1).
