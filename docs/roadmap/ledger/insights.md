@@ -5199,3 +5199,43 @@ reusing.
 - **Evidence**: `scripts/tests/test_local_pg.py`; `docs/roadmap/features/372-fix-set-auth-mode-untyped-param/debate.md@a47de0e9` D-16, D-25; `context.md@a47de0e9:129,132,138`.
 - **Rule it implies**: Assert test-framework outcomes through structured exit codes and reports, never terminal text.
 
+
+### 2026-12-02 — fix-analysis-virtual-time — reuse
+- **Pattern**: When a timing bug's real-world RED is probabilistic (a whole-file flake), build the class under test on a stub that has only the attributes it reads. `VirtualTime` reads only `loop.time()` and `loop._scheduled`, so `SimpleNamespace(time=lambda: 1234.5678, _scheduled=[])` constructs and advances it with no real loop. Then assert the invariant over every window (`zip(seen, seen[12:])`), because the throttle's `checked_at` is taken mid-sequence. That gives a RED on every run. Candidate fixes were measured through a temporary pytest plugin outside the repo, so no tracked file changed before the RED was captured.
+- **Evidence**: `services/xstockstrat-analysis/tests/test_data_stage_ensure.py:302-309`; `docs/roadmap/features/373-fix-analysis-virtual-time/implementation-spec.md@a47de0e9:35-51,66-68,98-99`.
+- **Rule it implies**: A flake fix needs a deterministic RED built from the minimum stub the code reads; keep the N-run loop as secondary evidence only.
+
+### 2026-12-02 — fix-sector-override-reset — design
+- **Pattern**: When a producer resolves an input (sector overrides → concrete params), it returns a fully resolved object with the raw inputs stripped. 374's `apply_sector` kept the overrides on the applied copy, so the live loop's evaluator (`sector_by_bar=None`) resolved them again and reset every applied value to `default_value`. One line at the producer fixed every current and future consumer. The rejected options were passing extra context at each caller (R-1, duplicates the rule) and redefining the consumer's fail-safe default (R-2, weakens it: base `params` 5 vs `default_value` 14). The sibling `variant_definitions` already stripped them (archivist's reading; no session recorded noticing the inconsistency).
+- **Evidence**: `services/xstockstrat-analysis/app/services/sector_params.py:102-114`; `docs/roadmap/features/374-fix-sector-override-reset/debate.md@a47de0e9:24,40-41`.
+- **Rule it implies**: Fix a half-resolved object at the producer and state "result carries no X" as its contract; never teach each consumer to skip re-resolution.
+
+### 2026-12-02 — fix-sector-override-reset — design
+- **Pattern**: Before shipping a decision-logic fix to an edge-triggered loop with restart replay, list the restart residue by where each piece of state comes from. Persisted side state (cooldown rows written under the wrong decisions) survives and can block correct transitions for up to its window (about 2026-12-31 for the 31-day default). Replay-derived state (in-position) is rebuilt from the corrected decisions only, which orphans exits for positions opened on wrong alerts. 374 recorded both as open risks plus a release note, and stated whether an alert storm was possible.
+- **Evidence**: `docs/roadmap/features/374-fix-sector-override-reset/design.md@a47de0e9:89-101`; `docs/roadmap/features/374-fix-sector-override-reset/debate.md@a47de0e9:56,65` (P-1).
+- **Rule it implies**: Any live-loop behaviour fix records persisted-vs-replayed restart effects in the design's Open Risks and carries an owner-facing instruction into the shipped doc, not only the PR body (374's `sector-overrides.md:25-27` omits the "review positions" instruction). Extends P-03; related to insights.md:1272 and fails.md:1541, which do not cover residue left by a fix.
+
+### 2026-12-02 — fix-indicator-series-sector — ordering
+- **Pattern**: 375 stacked on 374 while 374 was editing the shared `tests/test_sector_params.py`. 375 put its regression tests in a new file (`test_indicator_series_sector.py`) that imports the shared fixtures, instead of appending to the shared module, and merged with conflicts only in docs and status files.
+- **Evidence**: `docs/roadmap/features/375-fix-indicator-series-sector/context.md@a47de0e9:50,81` (S-1); `services/xstockstrat-analysis/tests/test_indicator_series_sector.py`.
+- **Rule it implies**: Parallel or stacked features touching one service add their tests in a feature-owned file that imports the shared fixtures (C-13), not in a module a sibling is editing.
+
+### 2026-12-02 — fix-marketdata-doc-drift — design
+- **Pattern**: A "Resolved" or audit record dated the day the fix lands must not be checked against a date literal fixed at design time, because execute can run on a later day. 376 dated the record with `date -u` at edit time and made the check self-anchored: exactly one bullet in the section matches the date pattern plus the feature's unique tokens, its date is at or after a floor, and it equals `date -u` only inside the executing step. Rejected: storing the date as a pass input (stateful, two rules) and `git log %cs` (moves on unrelated edits).
+- **Evidence**: `docs/roadmap/features/376-fix-marketdata-doc-drift/debate.md@a47de0e9:33,48-49,68`; `docs/roadmap/features/376-fix-marketdata-doc-drift/implementation-spec.md@a47de0e9:193-206,224-227`.
+- **Rule it implies**: Verification for dated records uses a floor plus an in-step equality, never a design-time date literal or stored state.
+
+### 2026-12-02 — fix-marketdata-doc-drift — design
+- **Pattern**: When a fix moves a row from a findings table to a "Resolved" bullet, a "0 hits" check for the row text defeats itself if the new bullet reuses that text, and so does action text shared by sibling rows ("Fix the comment"). 376 bounded the grep to the source section with prefix-matched headings, forbade the new record from reusing the row title, and made the wording check case-insensitive (`grep -ciE`, so "Removed"/"Not stored" cannot slip past).
+- **Evidence**: `docs/roadmap/features/376-fix-marketdata-doc-drift/recon.md@a47de0e9:52`; `docs/roadmap/features/376-fix-marketdata-doc-drift/debate.md@a47de0e9:25,27,31,34` (D-5, D-7, D-11, D-14).
+- **Rule it implies**: Text-absence checks are section-bounded, case-insensitive and anchored on unique row text, and the replacement record must not contain that text.
+
+### 2026-12-02 — fix-marketdata-doc-drift — design
+- **Pattern**: A stale comment inside an applied migration is resolved by leave-and-record: a "historical and superseded, kept because of F-01" note in the paragraph agents read first (the service CLAUDE.md), worded against the durable rule ("not part of the stored set", not "removed"). This beat a `COMMENT ON` migration (needs DBA approval, out of proportion) and a note in a constitution cell (read less often, dilutes a binding rule).
+- **Evidence**: `docs/roadmap/features/376-fix-marketdata-doc-drift/debate.md@a47de0e9:21-22,41-44`; `services/xstockstrat-marketdata/CLAUDE.md:17`.
+- **Rule it implies**: Drift in an applied migration's comment is recorded in the service CLAUDE.md, never edited in place (reinforces F-01; no new ID).
+
+### 2026-12-02 — fix-edgar-fundamentals-have — design
+- **Pattern**: 377 added rank-2 fallback XBRL tags under existing quantities and put the new guard (us-gaap taxonomy only) on the fallback entries alone. Widening it to every entry would have silently dropped a working population (BMO's IFRS CAD rows, then ErrFreshEmpty). Rank and guard come from one set, and every pick site compares through one comparator taking named-struct arguments, because positional (rank, time) arguments still compile when swapped. The v4 re-derive is safe for 348's filer guard: primary tags keep rank 1 and the guard passes on any single match, so fallbacks can add matches but never remove one (the one exception is a bounded anchor move).
+- **Evidence**: `docs/roadmap/features/377-fix-edgar-fundamentals-have/debate.md@a47de0e9:20-25,40`; `docs/roadmap/features/377-fix-edgar-fundamentals-have/design.md@a47de0e9:125,150`; `services/xstockstrat-marketdata/internal/edgar/edgar_client.go:213-214,260-266,460`.
+- **Rule it implies**: Scope a new filter to the entries it was introduced for, and centralize precedence in one typed comparator (reinforces C-18; no new ID).

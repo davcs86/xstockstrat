@@ -1,5 +1,5 @@
 Feature: fix-indicator-series-sector (bug fix)
-  Regression guard for defect report 2026-11-30-analysis-indicator-series-ignores-sector-overrides-defect:
+  Regression guard for defect report 2026-11-30-analysis-indicator-series-ignores-sector-overrides-defect (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-30-analysis-indicator-series-ignores-sector-overrides-defect.md`):
   the strategy chart (GetIndicatorSeries) ignored per-sector param overrides.
   C-15 amendment (operator, 2026-11-30): the stored param (20) differs from the override's
   default_value (14), so the fallback scenarios tell the stored value apart from the default.
