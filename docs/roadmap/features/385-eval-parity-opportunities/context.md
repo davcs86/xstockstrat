@@ -319,3 +319,12 @@
   check/format clean; ANALYSIS-14 grep finds nothing; fresh-interpreter import passes in both orders (D4).
 - Files modified: `services/xstockstrat-analysis/app/engine/projection_opportunities.py`
 - Deviations: D4 (import check run with the `gen` path registered).
+
+### Step 11 — test: projection builder rules [done]
+- `tests/test_projection_opportunities.py` (real-PG, `evaluation_pg`): AC-12, AC-14, AC-15, AC-16 (+ descriptor 26/string),
+  AC-28, AC-29, AC-31 (+ rule-5 `fundamentals_unavailable` drop), AC-38, AC-47, user-wins-tie (D-15), fallback (deferred →
+  older row, later rows never served), deferred without fallback, read-session guard, empty strategy id.
+- RED before Step 10: collection `ImportError`; GREEN: 14 passed; full analysis suite 2822 passed, coverage 93.77%;
+  ruff clean. Seeds via `tests.conftest` (`seed_session`, `seed_strategy`, `seed_result`), C-13.
+- Files modified: `services/xstockstrat-analysis/tests/test_projection_opportunities.py`
+- Deviations: none

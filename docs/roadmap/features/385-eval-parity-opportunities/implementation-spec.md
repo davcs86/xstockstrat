@@ -533,7 +533,7 @@ uv run python -I -c "import app.engine.projection_opportunities, app.jobs"   # W
 
 ### Step 11 — test: projection builder rules
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_projection_opportunities.py` — create
