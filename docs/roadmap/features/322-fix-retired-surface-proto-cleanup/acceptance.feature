@@ -2,7 +2,7 @@ Feature: fix-retired-surface-proto-cleanup (bug fix)
   Regression guard for three defect reports: retained trading_mode axis, opportunity sparkline
   removal residue, and proto contract hygiene drift.
 
-  # guards: docs/reports/2026-10-19-trading-mode-axis-retained-defect.md
+  # guards: docs/reports/2026-10-19-trading-mode-axis-retained-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-trading-mode-axis-retained-defect.md`)
   @AC-1 @regression
   Scenario: No service sends or documents the retired trading_mode axis except the recorded trading fallback
     Given feature 147 retired the trading_mode config axis
@@ -11,7 +11,7 @@ Feature: fix-retired-surface-proto-cleanup (bug fix)
     And marketdata has no Paper field derived from TRADING_MODE and no unread marketdata.alpaca.paper key
     And no service CLAUDE.md lists TRADING_MODE=paper unless it names the consumer that still reads it
 
-  # guards: docs/reports/2026-10-19-opportunity-sparkline-removal-residue-defect.md
+  # guards: docs/reports/2026-10-19-opportunity-sparkline-removal-residue-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-opportunity-sparkline-removal-residue-defect.md`)
   @AC-2 @regression
   Scenario: The opportunity contract and consumers reflect the client-side sparkline
     Given live opportunity enrichment calls only BatchGetLatestPrice for 30 symbols
@@ -20,7 +20,7 @@ Feature: fix-retired-surface-proto-cleanup (bug fix)
     And Opportunity.sparkline field 17 is marked deprecated and its field number is kept
     And the agent tool output carries no sparkline key
 
-  # guards: docs/reports/2026-10-19-proto-contract-hygiene-defect.md
+  # guards: docs/reports/2026-10-19-proto-contract-hygiene-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-proto-contract-hygiene-defect.md`)
   @AC-3 @regression
   Scenario: Proto contracts carry no stalled migrations or mislabelled caller identity
     Given the packages/proto contracts at the fix commit

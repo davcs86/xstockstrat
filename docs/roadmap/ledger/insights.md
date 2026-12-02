@@ -5051,3 +5051,59 @@ reusing.
 - **Pattern**: When part of a design hangs on an operator gate, land the parts that don't depend on it ahead of the gate, so a no-decision parks only the gated part. In 317, the portfolio cancel-quiet change shipped ahead of the Loki-gated negative cache.
 - **Evidence**: `docs/roadmap/features/317-fix-marketdata-miss-path-noise/debate.md@a47de0e9:26` (D-7).
 - **Rule it implies**: Order build steps so gate-independent work never waits on an operator decision.
+
+### 2026-12-02 — fix-retired-surface-proto-cleanup — design
+- **Pattern**: When an enum sibling is added beside a string field, the server reads the enum first and falls back to the string, and every producer sends both for the whole deprecation window, because the deploy is not atomic. Each deprecation comment states that field's real migration status: where no caller will switch, it says "accepted but ignored by the server", never a false "once all callers migrate".
+- **Evidence**: `packages/proto/marketdata/v1/marketdata.proto` (`BatchGetBarsRequest`); `packages/proto/indicators/v1/indicators.proto` (`ComputeIndicatorRequest`); `docs/roadmap/features/322-fix-retired-surface-proto-cleanup/debate.md@a47de0e9:20-21,32,40-41,48`.
+- **Rule it implies**: Dual-send during the window, enum-first read on the server, and a per-field comment that tells the truth about who migrates. Extends insights.md:368 and fails.md:1334.
+
+### 2026-12-02 — fix-retired-surface-proto-cleanup — reuse
+- **Pattern**: An agent descriptor-parity guard keys on non-deprecated fields (`not field.GetOptions().deprecated`) and adds an explicit "the deprecated field is never projected" test, so deprecating a field neither breaks parity nor lets it leak back into a projection.
+- **Evidence**: `services/xstockstrat-agent/tests/test_opportunity_projection.py` (`_non_deprecated_fields`, `test_deprecated_sparkline_is_never_projected`).
+- **Rule it implies**: Parity guards filter deprecated fields by descriptor option and pin their absence with a dedicated test.
+
+### 2026-12-02 — fix-retired-surface-proto-cleanup — reuse
+- **Pattern**: `packages/proto` has no test harness, so proto deprecations and new fields were pinned with a descriptor-only pytest in a consuming service (`fields_by_name`, `GetOptions().deprecated`), which gives a real red→green. Message-level `option deprecated = true;` passes `buf lint` and `buf breaking` under the default config. The test's home (indicators asserting trading, analysis and common descriptors) was accepted only for want of a better owner; that question is open.
+- **Evidence**: `services/xstockstrat-indicators/tests/test_proto_deprecations.py`; `docs/roadmap/features/322-fix-retired-surface-proto-cleanup/context.md@a47de0e9` (2026-11-20 impl-spec review).
+- **Rule it implies**: Give a proto-only step a TDD red through a descriptor test in a consuming service, and record the ownership compromise.
+
+### 2026-12-02 — fix-retired-surface-proto-cleanup — reuse
+- **Pattern**: ts-proto's `useOptionals=messages` makes enum and scalar fields required in bare request literals, so dropping a deprecated field from a literal fails to compile. Build the request with `<Msg>.fromPartial({...})` and omit the field.
+- **Evidence**: `services/xstockstrat-{identity,ledger,notify}/src/services/configWatcher.ts`; `packages/proto/buf.gen.yaml`.
+- **Rule it implies**: Node callers stop sending a deprecated field through `fromPartial`, not by casting or sending a zero value.
+
+### 2026-12-02 — fix-orphaned-code — design
+- **Pattern**: In a dead-code removal, a dotted module path or file name stored in data is a live reference even when nothing imports it. 323 kept `app.extractors.noop` because feature 355 stores it on every mediated source row, and pinned it with a test (`import_module(CONST).Cls is Cls`).
+- **Evidence**: `services/xstockstrat-ingest/tests/test_noop_extractor.py`; `services/xstockstrat-ingest/app/handlers/servicer.py` (`_MEDIATED_EXTRACTOR_MODULE`).
+- **Rule it implies**: Orphan checks grep for string and data references (DB columns, seeds, fixtures, durable scenarios), not only imports. Extends insights.md:470-473.
+
+### 2026-12-02 — fix-orphaned-code — ordering
+- **Pattern**: For a pnpm-workspace dependency removal, write the expected `pnpm why -r <pkg>` output and the expected lock-diff shape into the step before regenerating (`--lockfile-only`, then `--frozen-lockfile`). The diff must be removal-only: importer lines plus the transitive closure shown as unshared. Any added line, or any removal outside the closure, is drift. 323's diff was 87 deletions and 0 additions.
+- **Evidence**: `docs/context-constitution-findings.md` (323 lock rows); `docs/roadmap/features/merge-order.md` (323↔324 note); `docs/roadmap/features/323-fix-orphaned-code/debate.md@a47de0e9:26` (D-7).
+- **Rule it implies**: A lockfile regeneration is checked against a predicted shape, not eyeballed. Extends fails.md:2388-2390 and insights.md:2950.
+
+### 2026-12-02 — fix-telemetry-startup-log — design
+- **Pattern**: When a log must name a value that a third-party SDK resolves internally, log a literal sentinel (`SDK default`) for the absent case instead of re-deriving the SDK's resolution. Pin absent-versus-empty semantics per runtime with an explicit test, so a `||`→`??` or `or`→`is None` refactor fails loudly.
+- **Evidence**: `docs/roadmap/features/329-fix-telemetry-startup-log/debate.md@a47de0e9:20-21,29,41,43` (D-1, D-2, D-10, R-1, R-3); the per-service telemetry startup-log tests under `services/xstockstrat-*/`.
+- **Rule it implies**: A diagnostic never re-implements a dependency's resolution logic. Reinforces fails.md:3571.
+
+### 2026-12-02 — fix-telemetry-startup-log — reuse
+- **Pattern**: To test "env var unset" through a child-process harness that hard-codes the var and spreads `process.env`, widen the existing `extraEnv` to `Record<string, string | undefined>` and pass `{VAR: undefined}`; spawn drops undefined keys, removing both copies. Exit init-only children with `process.stdout.write('', () => process.exit(0))`, not `setImmediate`, because macOS pipe writes are async.
+- **Evidence**: `docs/roadmap/features/329-fix-telemetry-startup-log/implementation-spec.md@a47de0e9:107,119-129`; `services/xstockstrat-{config,identity,ledger,notify}/src/__tests__/telemetry.export.test.ts` (`INIT_ONLY_CHILD`).
+- **Rule it implies**: Remove a variable from a child's env by passing `undefined`, and flush stdout before exiting. Same vacuous-green family as fails.md:4229.
+
+### 2026-12-02 — fix-telemetry-startup-log — reuse
+- **Pattern**: In vitest, tear down `process.on('SIGTERM', () => sdk.shutdown())` by snapshotting `process.listeners('SIGTERM')` before init, awaiting the single added listener (it returns the shutdown promise), then removing it. Never `process.emit('SIGTERM')`. Pair it with per-signal endpoints at a local receiver.
+- **Evidence**: `services/xstockstrat-ui/src/telemetry.startupLog.test.ts`; `docs/roadmap/features/329-fix-telemetry-startup-log/design.md@a47de0e9:86-88,154-156`.
+- **Rule it implies**: Tests that init an SDK with signal handlers call the added handler directly and remove it.
+
+### 2026-12-02 — metrics-host-provider-label — ordering
+- **Pattern**: A gating smoke test that must run inside the deployed platform (so the operator never handles a credential) ships as a tested maintenance module through the feature's own PR, merged early, and is removed after launch. A precedence question uses distinct values on the two sides (resource `unknown` versus datapoint `homelab`), because equal values cannot show which one wins.
+- **Evidence**: `docs/roadmap/features/337-metrics-host-provider-label/implementation-spec.md@a47de0e9:662-666`; `context.md@a47de0e9:164,183-188,196`.
+- **Rule it implies**: Ship in-platform probes as reviewed code with a removal step, and design every precedence probe with distinguishable inputs.
+
+### 2026-12-02 — metrics-host-provider-label — design
+- **Pattern**: Verification diffs that `/sdd-execute` runs before committing must diff the working tree against `$(git merge-base HEAD origin/main-dev)`. A three-dot diff sees only committed content and passes vacuously; a two-dot diff against the moving tip false-fails when others land. Append-only checks use the regex `^-($|[^-])`, and promoted-scenario counts count tag lines only. It took 3 impl-spec review rounds to get there.
+- **Evidence**: `docs/roadmap/features/337-metrics-host-provider-label/context.md@a47de0e9:110-111,139,145-147`; `implementation-spec.md@a47de0e9:568-573`.
+- **Rule it implies**: Pre-commit verification diffs use the working tree against the merge-base. Nearest prior: fails.md:4107.
+
