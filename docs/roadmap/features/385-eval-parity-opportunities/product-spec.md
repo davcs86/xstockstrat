@@ -80,8 +80,10 @@ Reads are pure DB: zero ingest and zero portfolio calls. It is not served by any
 FR-7. **`Opportunity.session_date`** (381 § 2.1; field 26). The additive proto field is added to
 `Opportunity` in `packages/proto/analysis/v1/analysis.proto`, and the builder populates it per row.
 
-FR-8. **Legacy parity job** (381 § 2.1). A job of kind `evaluation.legacy_parity` is enqueued at 07:00
-New York the morning after each closed session, once per host, idempotently. It writes one report row
+FR-8. **Legacy parity jobs** (381 § 2.1 as amended by D-28). `evaluation.legacy_parity_opportunity` is
+enqueued when the session's evaluation run closes and compares an in-process legacy compute with the
+projection; `evaluation.legacy_parity_readiness` is enqueued at 07:00 New York the next morning. Each
+runs once per host, idempotently per aspect. It writes one report row
 per (session, aspect) to `analysis.evaluation_legacy_parity (session_date, aspect, …, PRIMARY KEY
 (session_date, aspect))`.
 
@@ -106,7 +108,7 @@ legacy opportunity rows.
   - `changed{action}`, inside `compared`
   - `changed{binding_not_live}`
   - `legacy_only{binding_unevaluable}`
-  - `not_comparable{healed|window|not_snapshotted|fallback|stale|carried}` (`stale` per user and `carried`, D-25; denominator pinned in design § 5)
+  - `not_comparable{not_snapshotted|compute_failed|rotation_carried|definition|held_changed|projection_unevaluated|fallback}` (D-28; denominator pinned in design § 5a)
   - `membership`
   - `projection_only{uncapped_live|rotation_not_due|signal_snapshot_diff|fallback}` and `paired_with_marker` (D-22)
 - **Add-up rule:** the buckets must add up as 381 § 2.3 states. If either sum is off, the report fails
@@ -142,9 +144,8 @@ INFO and WARN log lines summarise each report.
 
 ## Affected Services
 
-- `xstockstrat-analysis` — legacy write path: `_replace_and_stamp_compute_state` stamps
-  `opportunity_compute_state.computed_at` on every full compute (`app/handlers/servicer.py`,
-  `app/repositories/opportunity_compute_state.py`; D-26) — and data stage (`app/jobs/data_stage.py`, `app/engine/universe_reads.py`), the
+- `xstockstrat-analysis` — legacy compute: `_compute_opportunities` gains a keyword-only
+  `observe_only` flag that skips the live-only shortfall log (D-28; no write-path change) — and data stage (`app/jobs/data_stage.py`, `app/engine/universe_reads.py`), the
   builder, the `evaluation.legacy_parity` job, migration, telemetry.
 - `packages/proto` — additive `Opportunity.session_date` (field 26).
 
@@ -179,9 +180,7 @@ One analysis migration, the next free number on `origin/main-dev` (currently `03
   symbol, strategy_id))`;
 - `analysis.data_stage_users.signals_truncated boolean NOT NULL DEFAULT false`;
 - `analysis.evaluation_legacy_parity(session_date, aspect, …, PK(session_date, aspect))`;
-- `analysis.evaluation_legacy_parity_epoch(installed_on)` — one row; bounds the enqueue to sessions after
-  the first deploy (design § 5);
-- down drops all five.
+- down drops all four.
 
 Migration strategy: `NNN_<description>.up.sql` + `.down.sql` in `services/xstockstrat-analysis/migrations/`,
 run by `scripts/db-migrate.sh` in the documented analysis position of the run order
@@ -223,12 +222,12 @@ Resolved at the design gate (user rulings 2026-12-02, design.md D-16…D-21; con
 - [x] **Where the parity window is counted** (D-21): a per-row `counts` flag plus a documented streak
   query in `services/xstockstrat-analysis/docs/evaluation.md`; deploy-hold start/end in 381's
   `context.md`.
-- [x] **Stale legacy rows** (D-16; discriminator per D-25: the user's `opportunity_compute_state.computed_at` < S's `data_stage_runs.closed_at`; plus `carried`) — was: legacy `computed_at`
+- [x] **Stale legacy rows** — superseded by D-28 (user ruling 2026-12-02, "Compute legacy at close"): the legacy queue is computed in-process at evaluation close, so stored-row staleness no longer arises. Was: (D-16; discriminator per D-25: the user's `opportunity_compute_state.computed_at` < S's `data_stage_runs.closed_at`; plus `carried`) — was: legacy `computed_at`
   earlier than S's `data_stage_runs.done_at` — stays in the 0.8 denominator (AC-25).
 - [x] **Readiness sample** (D-17, reading of 381 § 2.2): stratified round-robin in hash order to 100
   pairs or exhaustion (AC-26).
-- [x] **Legacy-side window:** `computed_at` is the discriminator for `window` (after New York midnight
-  following S) and `stale` (before S's data-stage `done_at`).
+- [x] **Legacy-side window** — superseded by D-28: both sides are computed minutes apart at evaluation
+  close; input drift is guarded by `not_comparable{definition}` and `not_comparable{held_changed}`.
 - [x] **Known trap (`fails.md:4067`):** migration numbers claimed by in-flight branches shift at
   execute time. Re-derive this feature's number and 381's at `/sdd-spec` and again before merge.
 - [x] **Known trap (`fails.md:4114`):** the comparator reads stored legacy rows

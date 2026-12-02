@@ -109,3 +109,22 @@
   migration and `migration-rerun.py:1114` bump.
 - 381 amendments to mirror: design.md "Appendix — exact amendment text for 381 (current)".
 - Status unchanged: spec-ready. Third independent pass pending.
+
+## Session 2026-12-02 — design rev 5: D-28 restructure + third independent pass (still at the gate)
+
+- HEAD confirmed `d66acddc` == origin before editing.
+- **USER RULING** (verbatim, via the coordinator): "Compute legacy at close (Recommended)" → D-28. The parity
+  job is split: `evaluation.legacy_parity_opportunity` at evaluation close (in-process
+  `_compute_opportunities(…, observe_only=True)` through a read-only `LegacyOpportunityPort`, compared
+  on the spot with `projection_opportunities`); `evaluation.legacy_parity_readiness` stays at 07:00 NY.
+  D-16, D-25 and D-26 are superseded (rows marked, not deleted); the stale/carried/healed/window buckets,
+  the T_full legacy write-path change and the epoch table are withdrawn; AC-25, AC-27, AC-33, AC-34,
+  AC-35 and AC-46 are retired (IDs not reused).
+- **C-11 deviation recorded**: a named, read-only DB-contract exception for
+  `evaluation.legacy_parity_opportunity` only, allow-listed in `tests/test_job_handler_contract.py` and
+  proven write-free (AC-51). Side effects enumerated in design § 5a; the only state mutation
+  (`_log_live_only_shortfall`) is neutralized by `observe_only`. The exception ends with 381.
+- Third-pass reviewer fixes 3, 4, 7–12, 14 (moot), 15 applied (debate.md O-36…O-46).
+- acceptance.feature: AC-17, AC-36, AC-37, AC-41…AC-44 rewritten; AC-47…AC-54 added.
+- 381 appendix replaced: § 2.1 job split, § 2.3 (D-28), § 4.2 rule 7 (readiness source).
+- Status unchanged: spec-ready. Fourth independent pass pending.

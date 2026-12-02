@@ -118,11 +118,12 @@ Feature: eval-parity-opportunities
     And a builder row for session 2026-12-15 carries session_date 2026-12-15
 
   @AC-17 @FR-8
-  Scenario: One legacy parity job runs the morning after each closed session
-    Given session 2026-12-16 closed and its evaluation run is done on homelab staging
-    When the clock reaches 2026-12-17T07:00 America/New_York and the ensure ticks twice
-    Then exactly one evaluation.legacy_parity job exists for session 2026-12-16
-    And it writes report rows with session_date 2026-12-16 for aspects "readiness" and "opportunity"
+  Scenario: The opportunity aspect runs at close and the readiness aspect the next morning
+    Given session 2026-12-16's evaluation run got closed_at 2026-12-16T22:10Z on homelab staging
+    When the ensure ticks twice at 2026-12-16T22:11Z
+    Then exactly one evaluation.legacy_parity_opportunity job exists for 2026-12-16
+    And when the ensure ticks twice at 2026-12-17T07:00 America/New_York exactly one evaluation.legacy_parity_readiness job exists for 2026-12-16
+    And together they write report rows with session_date 2026-12-16 for aspects "opportunity" and "readiness"
 
   @AC-18 @FR-9
   Scenario: The readiness sample is deterministic and stratified
@@ -171,14 +172,7 @@ Feature: eval-parity-opportunities
     And u3, left out on a held read, adds no "truncated" count
     And none of the emitted instruments carries a user, symbol or strategy label
 
-  @AC-25 @FR-10
-  Scenario: A user whose last full legacy compute predates the data stage's end is stale and stays in the ratio
-    Given session 2026-12-16's data_stage_runs.closed_at is 2026-12-16T21:00Z and done_at is 2026-12-16T21:40Z
-    And a cursor-less non-empty legacy compute for user "u1" committed at 2026-12-16T21:20Z, stamping opportunity_compute_state.computed_at and every fresh row at 2026-12-16T21:20Z
-    And the projection has a row for ("sma-cross", "AAPL") for session 2026-12-16
-    When the opportunity aspect compares session 2026-12-16
-    Then u1's pairs are bucketed not_comparable "stale" and none is a mismatch
-    And they count in the session's denominator but not in compared
+  # @AC-25 retired by D-28 (per-user stale on stored legacy rows; the legacy queue is now computed in-process at close); the ID is not reused.
 
   @AC-26 @FR-9
   Scenario: The round-robin sample reaches 100 pairs with few strata
@@ -187,13 +181,7 @@ Feature: eval-parity-opportunities
     Then it samples exactly 100 pairs: all 20 "rsi-dip" pairs and 80 "sma-cross" pairs, each stratum's pairs taken in sha256 hash order
     And the same draw is produced on a second run over the same data
 
-  @AC-27 @FR-10
-  Scenario: A row carried by the rotation stays in the ratio
-    Given a legacy compute for user "u1" with a live-only cursor committed at 2026-12-17T00:05Z, stamping opportunity_compute_state.computed_at 2026-12-17T00:05Z
-    And that compute carried u1's row ("sma-cross", "MSFT") with its earlier computed_at 2026-12-15T00:05Z
-    When the opportunity aspect compares session 2026-12-16, which closed at 2026-12-16T21:00Z with done_at 2026-12-16T21:40Z
-    Then the pair is bucketed not_comparable "carried"
-    And it counts in the denominator but not in compared
+  # @AC-27 retired by D-28 (carried stored rows vs T_full; replaced by not_comparable rotation_carried, AC-50); the ID is not reused.
 
   @AC-28 @FR-6
   Scenario: A sell signal on an unheld symbol falls through to ENTER
@@ -232,37 +220,23 @@ Feature: eval-parity-opportunities
     And the report counts 1 redraw
     And no GetBars call is made without stored_only
 
-  @AC-33 @FR-10
-  Scenario: Every full legacy compute stamps T_full on the same transaction (real PostgreSQL)
-    Given a real PostgreSQL database with user "u1"'s opportunity_compute_state row computed_at 2026-12-10T00:00Z and live_only_cursor "MSFT"
-    When _replace_and_stamp_compute_state writes 3 rows for "u1" with no cursor
-    Then opportunity_compute_state.computed_at equals each fresh row's computed_at
-    And live_only_cursor is still "MSFT" and valid_until is unchanged
+  # @AC-33 retired by D-28 (T_full stamp on the legacy write path, withdrawn); the ID is not reused.
 
-  @AC-34 @FR-10
-  Scenario: A user with no compute-state row is stale
-    Given user "u1" has legacy opportunity rows but no opportunity_compute_state row
-    When the opportunity aspect compares session 2026-12-16
-    Then every u1 pair is bucketed not_comparable "stale"
+  # @AC-34 retired by D-28 (no compute-state row means stale, withdrawn); the ID is not reused.
 
-  @AC-35 @FR-10
-  Scenario: Healed and window rows are outside the ratio
-    Given u1's T_full is 2026-12-17T00:00Z and u1's row ("sma-cross", "AMD") was healed at 2026-12-17T03:00Z
-    And user "u2"'s T_full is 2026-12-17T06:00Z, after New York midnight following 2026-12-16
-    When the opportunity aspect compares session 2026-12-16
-    Then "AMD" is bucketed not_comparable "healed" and u2's pairs not_comparable "window"
-    And none of them counts in the denominator
+  # @AC-35 retired by D-28 (healed and window buckets on stored rows, withdrawn); the ID is not reused.
 
   @AC-36 @FR-10
   Scenario: A deferred projection row paired with a normal legacy row stays in the ratio
-    Given u1's legacy row ("sma-cross", "NVDA") is a normal evaluated row with computed_at equal to T_full
+    Given the in-process legacy compute for u1 at close returns a normal evaluated row ("sma-cross", "NVDA")
     And the projection row for ("sma-cross", "NVDA") is deferred for session 2026-12-16
     When the opportunity aspect compares session 2026-12-16
     Then the pair is bucketed not_comparable "projection_unevaluated" and counts in the denominator
 
   @AC-37 @FR-10
   Scenario: A legacy-only row with no other explanation counts against the ratio
-    Given u1's legacy row ("rsi-dip", "IBM") has computed_at equal to T_full, a live-enabled active strategy, and no projection row
+    Given the in-process legacy compute for u1 at close returns ("rsi-dip", "IBM") for an active live-enabled strategy, with unchanged definition and held state
+    And the projection has no row for ("rsi-dip", "IBM")
     When the opportunity aspect compares session 2026-12-16
     Then it is bucketed legacy_only "membership" and counts in the denominator
 
@@ -291,27 +265,27 @@ Feature: eval-parity-opportunities
   @AC-41 @FR-9
   Scenario: Systemic loader failure truncates only the readiness aspect
     Given every bars read fails during the readiness aspect of session 2026-12-16
-    When the legacy parity job runs
+    When the evaluation.legacy_parity_readiness job runs
     Then the readiness row is written with truncated true and counts false after 100 redraws
-    And the opportunity row is written by its own budget with its own counts
+    And the opportunity row, written at close by its own job, is unchanged
 
   @AC-42 @FR-8
-  Scenario: A session outside the enqueue window is skipped with a WARN
-    Given session 2026-12-16 closed and the worker was down until 2026-12-17T14:00 America/New_York
+  Scenario: Sessions outside their enqueue windows are skipped with one WARN each
+    Given session 2026-12-16's evaluation run closed at 2026-12-16T22:10Z and the worker was down until 2026-12-17T14:00 America/New_York
     When the ensure ticks
-    Then no evaluation.legacy_parity job exists for 2026-12-16
-    And WARN "legacy parity skipped: outside window: session=2026-12-16" is logged once
+    Then no evaluation.legacy_parity_opportunity or evaluation.legacy_parity_readiness job exists for 2026-12-16
+    And WARN "legacy parity skipped: outside window" is logged once for aspect "opportunity" and once for aspect "readiness"
 
   @AC-43 @FR-8
   Scenario: The parity job does nothing while evaluation is switched off
     Given pipeline.evaluation_enabled is false
-    When an evaluation.legacy_parity job for session 2026-12-16 runs
+    When an evaluation.legacy_parity_opportunity or evaluation.legacy_parity_readiness job for session 2026-12-16 runs
     Then it returns Succeeded and writes no report row
 
   @AC-44 @FR-8
   Scenario: A retried job writes only the missing aspect
     Given the readiness row for 2026-12-16 exists and the opportunity row does not
-    When the legacy parity job for 2026-12-16 is retried
+    When the evaluation.legacy_parity_opportunity job for 2026-12-16 is retried
     Then only the opportunity row is written and the readiness row is unchanged
 
   @AC-45 @FR-3
@@ -320,10 +294,57 @@ Feature: eval-parity-opportunities
     When the universe job snapshots session 2026-12-16
     Then every (symbol) in u1's data_stage_bindings rows has a data_stage_universe row for u1 and 2026-12-16
 
-  @AC-46 @FR-8
-  Scenario: No legacy parity is enqueued for sessions before the first deploy
-    Given migration 034 was installed on 2026-12-18
-    When the ensure ticks with done sessions 2026-12-12 through 2026-12-18 in its 7-day window
-    Then no evaluation.legacy_parity job is enqueued for any session before 2026-12-18
-    And no "outside window" WARN is logged for them
+  # @AC-46 retired by D-28 (epoch table bounding first-deploy sessions, dropped); the ID is not reused.
+
+  @AC-47 @FR-6
+  Scenario: A held pair not in position takes its readiness from the exit trace
+    Given the 2026-12-16 snapshot marks "AAPL" held for u1, and ("sma-cross", "AAPL")'s result row has in_position false with entry_readiness 3 of 4 and exit_readiness 1 of 2
+    When projection_opportunities("u1", 2026-12-16, conn=conn) runs
+    Then the "AAPL" row's readiness is passing 1 of total 2 and its conviction is exit_readiness's
+
+  @AC-48 @FR-10
+  Scenario: The in-process legacy compute at close writes nothing
+    Given user "u1" has stored opportunity rows, an opportunity_compute_state row with live_only_cursor "MSFT", and a live-only pool larger than one chunk
+    When the evaluation.legacy_parity_opportunity job for 2026-12-16 runs
+    Then analysis.opportunities and analysis.opportunity_compute_state for u1 are byte-identical to before
+    And no "opportunity live-only rotation shortfall" INFO is logged by the job
+    And a report row (2026-12-16, "opportunity") is written
+
+  @AC-49 @FR-10
+  Scenario: A position change between the snapshot and the legacy compute is input drift
+    Given the 2026-12-16 snapshot marks "TSLA" not held for u1, and u1 bought "TSLA" before the compute at close
+    When the opportunity aspect compares session 2026-12-16
+    Then ("sma-cross", "TSLA") is bucketed not_comparable "held_changed" and is outside the denominator
+
+  @AC-50 @FR-10
+  Scenario: A live-only row carried by the legacy rotation is not compared
+    Given the in-process legacy compute for u1 returns ("macd-x", "AMD") carried from an earlier compute by the live-only rotation
+    When the opportunity aspect compares session 2026-12-16
+    Then it is bucketed not_comparable "rotation_carried" and is outside the denominator
+
+  @AC-51 @FR-8
+  Scenario: The handler DB contract allows exactly one named exception
+    Given the job handlers in services/xstockstrat-analysis/app/jobs/
+    When tests/test_job_handler_contract.py runs
+    Then it passes with exactly one exception entry, for "evaluation.legacy_parity_opportunity" via LegacyOpportunityPort
+    And a port test with repositories whose replace_for_user, replace_symbols, write_cursor, upsert and transaction raise completes without raising
+
+  @AC-52 @FR-10
+  Scenario: A user whose legacy compute times out is not compared
+    Given the in-process legacy compute for u2 exceeds PER_USER_COMPUTE_S
+    When the opportunity aspect compares session 2026-12-16
+    Then u2's projection rows are bucketed not_comparable "compute_failed", outside the denominator
+    And the next user is still compared
+
+  @AC-53 @FR-9
+  Scenario: An empty stored benchmark is no benchmark, not a redraw
+    Given "bench-rel" on "AAPL" uses source_symbol "SPY" and the stored_only read for "SPY" returns no bars
+    When the readiness aspect compares the sampled pair ("bench-rel", "AAPL")
+    Then the pair is compared without a benchmark and the report counts 0 redraws for it
+
+  @AC-54 @FR-9
+  Scenario: The inputs exclusion follows the current definition
+    Given "sector-mom" had sector_param_overrides when 2026-12-16 was evaluated, and the user removed them before 07:00 New York, so its definition fingerprint changed
+    When the readiness aspect samples session 2026-12-16
+    Then "sector-mom" pairs are not_comparable "definition", not "inputs"
 
