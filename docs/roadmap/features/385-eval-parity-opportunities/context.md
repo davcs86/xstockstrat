@@ -328,3 +328,16 @@
   ruff clean. Seeds via `tests.conftest` (`seed_session`, `seed_strategy`, `seed_result`), C-13.
 - Files modified: `services/xstockstrat-analysis/tests/test_projection_opportunities.py`
 - Deviations: none
+
+### Step 12 — read-only legacy opportunity compute (`observe_only`) and `LegacyOpportunityPort` [done]
+- `app/engine/legacy_opportunity_port.py`: `Observation` (W5) and `LegacyOpportunityPort.compute_legacy(user_id, trace)`
+  (`owner_metadata` + `x-trace-id`, `observe_only=True`); docstring records the C-11 exception (ends with 381).
+- `servicer._compute_opportunities(..., *, observe_only=False)`: with `observe_only` passes a `degraded` list to the signal
+  and binding drains (only then — the `observe_only=False` call is byte-identical, so tests that replace the drains
+  with one-argument fakes stay valid), skips the shortfall INFO, builds the evaluator with `component_sem=None` and
+  returns `(rows, Observation)`. Both drains gained `degraded=None`, appended to only in the `grpc.RpcError` branch.
+- TDD: RED — with the port module present, Step 13's four `observe_only` tests failed (`TypeError: unexpected keyword
+  argument 'observe_only'`); GREEN — `test_legacy_opportunity_compute.py` + rotation + refresh suites 50 passed; ruff clean.
+- Files modified: `services/xstockstrat-analysis/app/handlers/servicer.py`,
+  `services/xstockstrat-analysis/app/engine/legacy_opportunity_port.py`
+- Deviations: none

@@ -571,7 +571,7 @@ grep -n "from tests.conftest import" tests/test_projection_opportunities.py   # 
 
 ### Step 12 — service: read-only legacy opportunity compute (`observe_only`) and `LegacyOpportunityPort`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/handlers/servicer.py` — modify
