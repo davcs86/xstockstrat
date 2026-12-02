@@ -638,7 +638,7 @@ grep -n "from tests.test_analysis_servicer import\|from tests.conftest import" t
 
 ### Step 14 — service: `LegacyReadinessPort` (stored-only legacy readiness inputs)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/engine/legacy_readiness_port.py` — create

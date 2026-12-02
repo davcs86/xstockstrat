@@ -353,3 +353,17 @@
   `tests.test_analysis_servicer`, `tests.test_opportunity_rotation` and `tests.conftest` (C-13).
 - Files modified: `services/xstockstrat-analysis/tests/test_legacy_opportunity_compute.py`
 - Deviations: none
+
+### Step 14 — `LegacyReadinessPort` (stored-only legacy readiness inputs) [done]
+- New `app/engine/legacy_readiness_port.py`: `Redraw(reason)`, `InputsUnknown`, `readiness_range(day_end)` (400-day
+  `TimeRange` ending at `day_end`) and `LegacyReadinessPort` with `has_inputs` (sector overrides, or a fundamentals-input
+  formula; a recorded `GetFormula` outage raises `InputsUnknown`) and `compute` (stored-only primary bars and benchmarks
+  via `evaluation_inputs`, the servicer's fundamentals loaders on `_readiness_materializer_bars_sem` with any recorded
+  failure → `Redraw("fundamentals")`, `StrategyEvaluator(..., component_sem=None)`, `compute_readiness_row` over the
+  already-read bars). All calls carry `owner_metadata(user) + x-trace-id`. The `_load_fundamentals` call mirrors the
+  interactive/materializer call sites (no `formula_fund_map` argument). `evaluation_inputs` is imported inside `compute`
+  so the module never imports `app.jobs` at load (the W1 cycle shape, once Step 20 registers the parity job).
+- TDD: RED — Step 15's test module failed to import (`ImportError: legacy_readiness_port`); GREEN — 8 passed; ruff clean;
+  fresh-interpreter import with `app.jobs` passes.
+- Files modified: `services/xstockstrat-analysis/app/engine/legacy_readiness_port.py`
+- Deviations: none
