@@ -451,3 +451,24 @@
 - Files modified: `app/engine/evaluation_ensure.py`, `app/main.py`, `tests/test_evaluation_ensure.py`,
   `tests/test_evaluation_end_to_end.py`
 - Deviations: D7.
+
+### Steps 22+23 — gate streak query test + docs [done]
+- `tests/test_evaluation_legacy_gate_query.py` (real PG, AC-13): extracts the ```sql block after
+  `<!-- legacy-parity-streak-query -->` in `docs/evaluation.md`; 11 closed sessions with session 5's opportunity row
+  `counts false` → streak 6 (sessions 6–11), gate not met; all true → 11, gate met; a missing readiness row on session 8
+  → streak 3. RED: `the streak query marker is missing from docs/evaluation.md`; GREEN: 1 passed.
+- Docs: `docs/evaluation.md` § Legacy parity (feature 385) — jobs, windows, buckets, `counts`, the C-11 exception and its
+  end with 381, the streak query; new log lines, instruments and fixed invariants; migration `034`.
+  `docs/data-stage.md` — the two snapshot tables, `signals_truncated`, soft truncation, kept system set, write order,
+  `analysis.data_stage.signal_snapshot` row. `CLAUDE.md` § Observability bullets.
+- Files modified: `tests/test_evaluation_legacy_gate_query.py`, `docs/evaluation.md`, `docs/data-stage.md`, `CLAUDE.md`
+- Deviations: none
+
+### Feature end
+- Config wiring `--final`: first run exit 1 (unattributed `cfg` receiver of the new job) → registry entry (D8) → exit 0;
+  remaining lines are pre-existing `REPORTED` baseline findings (fundsignal provider, trading_state).
+- Merge order: no `merge-order.md` entry for this feature.
+- C-16 promotion: 385 @AC-1, 2, 3, 4, 5, 6, 7, 10, 11 appended to
+  `services/xstockstrat-analysis/acceptance/symbol-data-stage.feature` with `@feature-385` (EXTEND of @AC-62 and the
+  @AC-3/@AC-44 read-failure rules per design § Business Rules Touched; no 368 scenario changed).
+- Status `in-progress` → `code-completed`.

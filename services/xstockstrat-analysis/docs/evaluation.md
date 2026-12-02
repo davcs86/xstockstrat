@@ -11,7 +11,8 @@ with the live loop and the legacy readiness cache.
 Code: `app/engine/evaluation_ensure.py` (the ensure and `EvaluationRuns`), `app/jobs/evaluation.py`
 (kinds, keys, the run, shard, close, dispatch and retention jobs), `app/jobs/evaluation_symbol.py`,
 `evaluation_inputs.py` and `evaluation_strategy.py` (the symbol job), `app/jobs/evaluation_parity.py`,
-`app/repositories/strategy_eval_results.py` (the read path). Tables: analysis migration `033`.
+`app/repositories/strategy_eval_results.py` (the read path). Tables: analysis migration `033`; feature 385's
+legacy parity report and snapshot tables: migration `034`.
 
 ## What runs and when
 
@@ -129,6 +130,60 @@ mismatch` lines per aspect, and `analysis.evaluation.parity{aspect, result}`.
 - The report carries `booted_at`, `restarted_since_prev_report` (meaningful with one instance) and
   `truncated` (the 300 s budget stopped the read).
 
+## Legacy parity (feature 385)
+
+Two jobs compare the projection with the legacy paths it replaces and write one insert-once row per
+(session, aspect) to `analysis.evaluation_legacy_parity` (`session_date`, `aspect`, `counts`, `report`).
+Both are off with `pipeline.evaluation_enabled`; a retry skips an aspect whose row exists.
+
+- **`evaluation.legacy_parity_opportunity`** (`app/jobs/evaluation_legacy_opportunity.py`): enqueued once
+  S's evaluation run is closed, inside `[closed_at, closed_at + 3 h)` (re-checked at handler start). Per
+  snapshotted user it runs the legacy opportunity compute in process, read-only
+  (`_compute_opportunities(..., observe_only=True)` through `LegacyOpportunityPort`), and the pure-DB
+  projection builder (`app/engine/projection_opportunities.py`), then classifies every row (design § 5a):
+  per-user `not_snapshotted | compute_failed | legacy_session`; `unattributed`; `markers` /
+  `paired_with_marker`; `not_comparable{rotation_carried | definition | held_changed |
+  projection_unevaluated | fallback}`; `legacy_only{signal_snapshot_diff | binding_changed |
+  strategy_after_run | binding_unevaluable | membership}`; `changed{binding_not_live}` (and
+  `changed_action` inside `compared`); `projection_only{blend_unverified | held_changed | binding_changed |
+  uncapped_live | rotation_not_due | signal_snapshot_diff | fallback | other}`. Denominator = `compared +
+  projection_unevaluated + fallback + membership`; both add-up sums are checked.
+  `counts = sums add up ∧ ¬truncated ∧ compared/denominator ≥ 0.8 ∧ compared ≥ 50 ∧ 0 unexplained mismatches`.
+- **`evaluation.legacy_parity_readiness`** (`app/jobs/evaluation_legacy_readiness.py`): enqueued inside
+  `[S+1 07:00, S+1 13:00)` New York. It samples up to 100 of S's evaluated pairs round-robin over
+  `(user, strategy, leaf fn)` strata in `sha256(session|user|strategy|symbol)` order, recomputes legacy
+  readiness on stored-only inputs (`LegacyReadinessPort`) and compares with `readiness_equal`. A changed
+  definition is `not_comparable{definition}`, a sector-override or fundamentals-input strategy
+  `not_comparable{inputs}`, a finality-`adjusted` symbol `not_comparable{finality}`; a missing stored bar,
+  benchmark failure, fundamentals failure or per-pair timeout redraws from the same stratum (cap 100).
+  `counts = ¬truncated ∧ compared ≥ 50 ∧ 0 mismatches`.
+- Both reports carry every bucket, mismatch details (capped at 100), per live strategy and per leaf `fn`
+  compared counts including zeros, `truncated`; the opportunity report also lists the session's
+  `signals_truncated` users.
+- **C-11 exception.** `evaluation_legacy_opportunity.py` is the one job module allowed to reach the
+  servicer (`compute_legacy`), enforced file-by-file by `tests/test_job_handler_contract.py`. The
+  exception, both ports and both jobs end with feature 381.
+
+**Gate (381 FR-11).** 381 may merge after 10 consecutive closed sessions per host with `counts = true` on
+both aspects; a session with a missing or failing row breaks the streak. Run the query after 13:00 New
+York so the latest session has both rows. The deploy-hold start and end are recorded in 381's
+`context.md`.
+
+<!-- legacy-parity-streak-query -->
+```sql
+WITH s AS (
+  SELECT r.session_date, count(*) FILTER (WHERE p.counts) = 2 AS ok
+    FROM analysis.evaluation_runs r
+    LEFT JOIN analysis.evaluation_legacy_parity p ON p.session_date = r.session_date
+   WHERE r.closed_at IS NOT NULL
+   GROUP BY r.session_date),
+b AS (SELECT max(session_date) AS last_bad FROM s WHERE NOT ok)
+SELECT count(*) AS streak_sessions, min(s.session_date) AS first_session,
+       max(s.session_date) AS last_session, count(*) >= 10 AS gate_met
+  FROM s, b
+ WHERE s.ok AND (b.last_bad IS NULL OR s.session_date > b.last_bad)
+```
+
 ## Logs and what to do
 
 | Line | Level | Meaning | Action |
@@ -144,14 +199,23 @@ mismatch` lines per aspect, and `analysis.evaluation.parity{aspect, result}`.
 | `evaluation run not closed` | WARN | 3 close rounds failed | inspect the close jobs' `last_error` |
 | `evaluation parity not written` | WARN | the parity job finished without a row (switch off or died) | none; parity is not retried |
 | `evaluation parity mismatch` | WARN | one aligned mismatch (transition or readiness) | compare the two values |
+| `evaluation legacy parity report` | INFO | a legacy parity row was written | read `counts` and the buckets |
+| `evaluation legacy parity mismatch` | WARN | one unexplained legacy parity mismatch | compare the two values |
+| `evaluation legacy parity buckets do not add up` | WARN | a classification hole (`side`, `off_by`) | a bug: fix the classifier |
+| `legacy parity skipped: outside window` | WARN | an aspect's window passed without a job, or a retry started after it | none; the session does not count |
+| `evaluation legacy parity not written` | WARN | the aspect's job finished without a row | inspect its `last_error` |
+| `evaluation legacy parity compute failed` | WARN | one user's legacy compute failed or timed out | that user is `compute_failed` |
+| `evaluation legacy parity redraw` | WARN | a readiness pair's stored inputs could not reproduce legacy | none unless near the cap |
 | sector-unconfigured notice | WARN | a sector-override strategy met a symbol with no configured sector | check classification |
 | a defect inside a strategy body | ERROR | a bug, not data | fix the code |
 
 Instruments: `analysis.evaluation.strategies{outcome}`, `analysis.evaluation.symbols{outcome}`,
 `analysis.evaluation.indicator_calls{kind}`, `analysis.evaluation.formula_call.duration`,
 `analysis.evaluation.sector_unconfigured`, `analysis.evaluation.outbox{state}`,
-`analysis.evaluation.parity{aspect, result}`, `analysis.evaluation.run_drain` (last symbol job
-finished − first bar record of S), and the gauge `analysis.pipeline.dead_tuple_ratio`.
+`analysis.evaluation.parity{aspect, result}` (feature 385 adds aspects `legacy_opportunity` and
+`legacy_readiness`), `analysis.evaluation.run_drain` (last symbol job finished − first bar record of S),
+`analysis.opportunity.blend_unverified` (projection blend rows kept on a failed-open system snapshot) and
+the gauge `analysis.pipeline.dead_tuple_ratio`.
 
 ## Retention and growth
 
@@ -176,6 +240,10 @@ departed pairs' latest rows.
 | attempts per pass, work budget, shard size | 2, 600 s, 500 |
 | ensure period, DB budgets | 60 s; 5 s ensure/run/shard, 10 s symbol/dispatch, 30 s close/retention/parity |
 | close, parity, retention, dispatch | 5,000-row blocks; 300 s, 300 s, 120 s, 120 s |
+| legacy opportunity parity: window, per-user compute, start limit | 3 h after close; `PER_USER_COMPUTE_S` 300 s; 470 s |
+| legacy readiness parity: window, per-pair, start limit | S+1 07:00–13:00 New York; `PER_PAIR_S` 60 s; 770 s |
+| legacy readiness sample, redraw cap; skip-WARN horizon | 100, 100; 24 h after each window |
+| legacy parity gate thresholds | opportunity ratio ≥ 0.8; ≥ 50 compared and 0 unexplained per aspect |
 
 ## Sandbox measurement gate (O-1)
 

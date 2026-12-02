@@ -15,6 +15,7 @@
 | 2026-12-02 | `spec-ready` → `design-approved` | /sdd-design | Design debated (full; 2 inline rounds + 5 independent adversary passes, revs 1–7) and approved by the user at rev 7; recon.md + debate.md + design.md written |
 | 2026-12-02 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 23 steps |
 | 2026-12-02 | `implementation-ready` → `in-progress` | /sdd-execute | Sequential execution started (Step 1 done) |
+| 2026-12-02 | `in-progress` → `code-completed` | /sdd-execute | All 23 steps done; integration PR opened |
 
 ---
 

@@ -485,3 +485,67 @@ Feature: symbol-data-stage
     When the universe job for session 2026-11-27 completes
     Then the benchmark symbols of the session are exactly "QQQ"
     And the job succeeds and one warning names the unreadable strategy
+
+  # Feature 385 (eval-parity-opportunities): signal and binding snapshots, soft truncation and the
+  # kept system set. Extends @AC-62 and the @AC-3/@AC-44 read-failure rules above (design D-18).
+
+  @AC-1 @FR-1 @feature-385
+  Scenario: The universe job stores the max-conviction signal per user and symbol
+    Given user "u1" has active own-scope signals on "AAPL" with convictions 0.4 (headline "A") then 0.7 (headline "B") then 0.7 (headline "C"), in drain order
+    And one of u1's "AAPL" signals has source "fundamentals"
+    When the universe job snapshots session 2026-12-16
+    Then analysis.data_stage_signals has one row (2026-12-16, "u1", "AAPL") with best_conviction 0.7, best_headline "B" and fundsignal true
+
+  @AC-2 @FR-1 @feature-385
+  Scenario: System signals are stored once under the system identity
+    Given the system drain returns an active signal on "MSFT" with conviction 0.9 and source "fundamentals"
+    When the universe job snapshots session 2026-12-16 for users "u1" and "u2"
+    Then analysis.data_stage_signals has exactly one row for "MSFT" with user_id SYSTEM_IDENTITY, and fundsignal true
+
+  @AC-3 @FR-2 @feature-385
+  Scenario: A signals page cap keeps the partial set and marks the user truncated
+    Given user "u1"'s own-scope signal drain hits the page cap after 2 pages on attempt 1
+    When the universe job snapshots session 2026-12-16
+    Then u1's data_stage_users row has snapshotted true and signals_truncated true
+    And analysis.data_stage_signals holds the symbols from those 2 pages
+    And analysis.data_stage.signal_snapshot counts outcome "truncated"
+
+  @AC-4 @FR-2 @feature-385
+  Scenario: A signals RPC error is retried early and soft-truncates only on the last attempt
+    Given user "u1"'s own-scope signal drain fails with UNAVAILABLE on every attempt and pipeline.max_attempts is 5
+    When the universe job runs attempts 1 to 5 for session 2026-12-16
+    Then attempts 1 to 4 write no data_stage_users row and are retried
+    And attempt 5 writes u1's row with snapshotted true and signals_truncated true
+
+  @AC-5 @FR-2 @feature-385
+  Scenario: A held-positions read failure still leaves the user out
+    Given user "u1"'s held-positions read fails on the last attempt
+    When the universe job snapshots session 2026-12-16
+    Then u1's data_stage_users row has snapshotted false and failed_source "held"
+
+  @AC-6 @FR-3 @feature-385
+  Scenario: Bindings are normalized and deduplicated across watchlists
+    Given user "u1" has watchlist "W1" binding ("aapl", "sma-cross") and watchlist "W2" binding ("AAPL", "sma-cross") and ("TSLA", "")
+    When the universe job snapshots session 2026-12-16
+    Then analysis.data_stage_bindings has exactly the rows ("AAPL", "sma-cross") and ("TSLA", "") for u1
+    And "AAPL" and "TSLA" are in u1's data_stage_universe rows for 2026-12-16
+
+  @AC-7 @FR-3 @feature-385
+  Scenario: A watchlist with no bindings stores its symbols as unbound
+    Given user "u1" has watchlist "W3" with symbols "NVDA" and "AMD" and no bindings
+    When the universe job snapshots session 2026-12-16
+    Then analysis.data_stage_bindings has rows ("NVDA", "") and ("AMD", "") for u1
+
+  @AC-10 @FR-5 @feature-385
+  Scenario: A system drain that finished before the budget expired is kept
+    Given the system drain for session 2026-12-16 completes with 0 signals
+    And the universe job's budget then expires before every user is snapshotted
+    When the job ends
+    Then the SYSTEM_IDENTITY data_stage_users row has snapshotted true
+    And users not reached are marked failed_source "budget"
+
+  @AC-11 @FR-5 @feature-385
+  Scenario: An unfinished system drain fails open on budget timeout
+    Given the universe job's budget expires while the system drain for session 2026-12-16 is still paging
+    When the job ends
+    Then the SYSTEM_IDENTITY data_stage_users row has snapshotted false and failed_source "budget"

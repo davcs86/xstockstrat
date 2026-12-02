@@ -913,7 +913,7 @@ cd services/xstockstrat-analysis && uv run pytest --cov=app --cov-fail-under=40 
 
 ### Step 22 — test: the documented gate streak query evaluates 381's merge gate
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_legacy_gate_query.py` — create
@@ -942,7 +942,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_evaluation_legacy_g
 
 ### Step 23 — docs: legacy parity reports, gate query, snapshot tables, observability
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/docs/evaluation.md` — modify
@@ -1049,3 +1049,12 @@ _Populated by /sdd-execute as implementation proceeds._
   real-PG window test inserts both legacy rows for its fully-reported session, and two extra real-PG tests pin the
   readiness window expressions (07:00–13:00 New York on S+1) and the "both legacy rows" retention.
 - **Disposition**: test-harness change following the new production wiring; no behavior change.
+
+### D8 — Feature end: config-wiring registry entry for the new job's `cfg` receiver
+- **Spec said**: no step lists `scripts/config-wiring.json`.
+- **Actual**: `node scripts/check-config-wiring.mjs --final` failed (exit 1) with
+  `evaluation_legacy_opportunity.py:cfg:engine.fundamentals_blend_enabled:unattributed` — the job reads the existing
+  `analysis` key through a receiver named `cfg`, which the registry did not attribute. Added
+  `"services/xstockstrat-analysis/app/jobs/evaluation_legacy_opportunity.py:cfg": "analysis"` beside the
+  `evaluation_symbol.py:cfg` entry; the gate then exits 0. No config key is added or changed.
+- **Disposition**: gate-required registry entry (F-09).
