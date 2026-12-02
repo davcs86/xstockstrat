@@ -5158,3 +5158,44 @@ reusing.
 - **Evidence**: `docs/roadmap/features/367-pipeline-job-graph/product-spec.md@a47de0e9:146-151`; `context.md@a47de0e9:16-19`; `services/xstockstrat-analysis/docs/pipeline-jobs.md` § Timing.
 - **Rule it implies**: When reversing a ledger rule, restate the failure it cited and show that the new mechanism bounds that exact failure. insights.md:2112 still stands for long, unrenewed, single-instance holds.
 
+
+### 2026-12-02 — symbol-data-stage — reuse
+- **Pattern**: Before a spec fixes atomic-unit boundaries, probe-and-revert the risky change one half at a time. In 368, flipping the code default alone panicked the test package, so code and pins had to be one unit; flipping only the seeded value left the guard green, so the two could land apart. The probe produced the unit boundaries and exposed a guard gap in minutes.
+- **Evidence**: `docs/roadmap/features/368-symbol-data-stage/context.md@a47de0e9:285-291` (2026-11-28T09:30Z sdd-spec).
+- **Rule it implies**: When a spec changes a default or another shared value, run a reverted probe of each half alone and record which guards notice; cut atomic units from that result, not from intuition.
+
+### 2026-12-02 — symbol-data-stage — design
+- **Pattern**: When every read RPC has a side effect (marketdata reads mark a symbol warm), a background job gets what it needs from an additive response field on the write it already makes (`BackfillBars.return_bars`, capped at 7 days). That beat a new read RPC or a "no-warm" flag on `GetBars`. Likewise, suppressing a system caller's ledger noise reused the existing SAN-bound `internalCallerAllowlist` grant instead of a new RPC.
+- **Evidence**: `docs/roadmap/features/368-symbol-data-stage/debate.md@a47de0e9:70,81,121` (D-48, D-59, R-25); `services/xstockstrat-marketdata/CLAUDE.md` § Data-stage calls.
+- **Rule it implies**: Before adding a read path for a background consumer, list the side effects of every existing read; prefer an additive field on the call already being made, and reuse the SAN-bound internal-caller grant for per-caller behaviour switches.
+
+### 2026-12-02 — strategy-eval-projection — design
+- **Pattern**: A shadow path that writes immutable rows by reusing a shared live code path found a latent defect in that path during build (374, the sector reset). The defect was fixed as its own bug feature and made a hard merge-before for the shadow feature, instead of diverging from the live path or shipping and fixing later. Parity semantics were kept, and wrong rows were never persisted.
+- **Evidence**: `docs/roadmap/features/369-strategy-eval-projection/context.md@a47de0e9` (Steps 19+20 OPEN item; 2026-11-30 decisions, 374 hard merge-before 369); `docs/roadmap/features/merge-order.md` (row 369 ← 374).
+- **Rule it implies**: A defect found in a shared path that a new immutable or append-only writer depends on is fixed in its own feature, and that feature merges first.
+
+### 2026-12-02 — fix-sso-review-hardening — design
+- **Pattern**: To bind a short-lived transaction (the 600 s link txn) to a session whose tokens rotate, seal a hash of the current refresh token. At start, pre-rotate when the remaining access life is below txn window + refresh threshold, and refuse closed if the configured TTL cannot cover window + threshold. On that request path, middleware rotation also rewrites the forwarded request's cookies so the handler sees the rotated token. This avoided a stable-session-id migration and the 10–20 % false refusals of a plain hash.
+- **Evidence**: `docs/roadmap/features/370-fix-sso-review-hardening/context.md@a47de0e9:20-23` (2026-11-28 Decisions); `implementation-spec.md@a47de0e9:90`; `services/xstockstrat-ui/src/lib/ssoTxn.ts`, `src/app/accounts/api/sso/link/route.ts`, `src/middleware.ts`.
+- **Rule it implies**: Binding to a rotating credential needs (a) pre-rotation against a computed lower bound, (b) a fail-closed TTL guard and (c) the rotated credential visible to the handler on the same request. State the TTL coupling in the TTL key's docs. This also updates the mechanism described in fails.md:4251 (the forwarded `cookie` header now carries the rotated tokens); that entry's `apiFetch` rule still stands.
+
+### 2026-12-02 — fix-identity-role-enum — design
+- **Pattern**: For a Node grpc-js service with no server interceptors, the generated service definition's `responseSerialize`/`requestDeserialize`, fed the handler's real callback output, is exactly the codec grpc-js runs. It gives a decode/encode contract test the same proof as a live transport, with no sockets or PKI.
+- **Evidence**: `docs/roadmap/features/371-fix-identity-role-enum/debate.md@a47de0e9:46,83,92` (D-26, O-16, P-1); `@grpc/grpc-js/src/server.ts:517-518`; `services/xstockstrat-identity/src/__tests__/roleWire.test.ts`.
+- **Rule it implies**: Use a live socket only when interceptors or transport behaviour are in scope; otherwise assert through the generated service-definition codec and state the equivalence in the design. Refines insights.md:1923 ("needs a live transport"); fails.md:4288 already prescribes the mechanism.
+
+### 2026-12-02 — fix-identity-role-enum — ordering
+- **Pattern**: When only the producer of a cross-service wire contract changes, each consumer surface gets a test-kind contract pin against one shared golden file (`scripts/testdata/*-vectors.json`). The pins pass from the start (`N/A-escape`), and the producer's serializer step against the same golden carries the RED. That covered C-14 with no UI or agent code changes; a mutation run against the old bytes is supplementary evidence only.
+- **Evidence**: `docs/roadmap/features/371-fix-identity-role-enum/debate.md@a47de0e9:37-38,40` (D-17, D-18, D-20); `context.md@a47de0e9` Steps 8–9 (owner C-14 decision).
+- **Rule it implies**: For consumer surfaces that need no code change, pin each one to the shared golden and name the producer step as the RED; Verification must show the pinned cases executed (P-06).
+
+### 2026-12-02 — fix-set-auth-mode-untyped-param — reuse
+- **Pattern**: Share a pytest fixture across two independent test trees as a plain module loaded by file path: `importlib.util.spec_from_file_location` in one conftest and the existing `load_script` in the other, registered with a plain assignment (`local_pg = _mod.local_pg`). This avoids packaging, lock changes and per-service copies. `from x import y` after `sys.path.insert` fails ruff I001, and the auto-fix breaks the import.
+- **Evidence**: `scripts/local_pg.py`; `scripts/tests/conftest.py`; `services/xstockstrat-analysis/tests/conftest.py`; `docs/patterns/script-tooling.md:38-41`; `docs/roadmap/features/372-fix-set-auth-mode-untyped-param/debate.md@a47de0e9` D-3, R-2, R-5.
+- **Rule it implies**: To reuse a test fixture across services or trees, move it once into a path-loaded shared module with its own test and a carve-out line in `script-tooling.md`; never copy it per service (fails.md:2253 rule 3).
+
+### 2026-12-02 — fix-set-auth-mode-untyped-param — design
+- **Pattern**: Pin a fixture's "fail under CI, skip locally" contract with a subprocess pytest over a temporary project, using an allowlisted environment and `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`. Assert `pytest.ExitCode`, the `--junitxml` errors/skipped counts and the fixture's own message prefix, not printed summary strings, which change between pytest versions.
+- **Evidence**: `scripts/tests/test_local_pg.py`; `docs/roadmap/features/372-fix-set-auth-mode-untyped-param/debate.md@a47de0e9` D-16, D-25; `context.md@a47de0e9:129,132,138`.
+- **Rule it implies**: Assert test-framework outcomes through structured exit codes and reports, never terminal text.
+

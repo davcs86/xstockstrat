@@ -1,5 +1,5 @@
 Feature: fix-identity-role-enum (bug fix)
-  Regression guard for docs/reports/2026-11-29-identity-role-enum-stringenums-mismatch-defect.md: identity role enum vs ts-proto
+  Regression guard for docs/reports/2026-11-29-identity-role-enum-stringenums-mismatch-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-29-identity-role-enum-stringenums-mismatch-defect.md`): identity role enum vs ts-proto
   stringEnums. Promote to the durable suites at launch (C-16).
 
   @AC-1 @FR-1 @regression

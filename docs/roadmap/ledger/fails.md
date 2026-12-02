@@ -4518,3 +4518,44 @@ ambiguity is logged here).
 - **Evidence**: `docs/roadmap/features/367-pipeline-job-graph/context.md@a47de0e9:309-361`; `docs/roadmap/features/merge-order.md:489-498`.
 - **Rule it implies**: Resolve a migration-number collision at review by renumbering the later-specced feature; neither a conditional row nor a prose note satisfies the overlap rule.
 
+
+### 2026-12-02 — symbol-data-stage — assumption
+- **Mistake**: The C-16 sweep for scenarios that depended on the `vendor` default grepped for scenarios naming the key and found twelve. It missed `fix-config-keys-drift.feature` `@AC-7 @feature-295`, whose outcome relied on the default without naming it. It surfaced only at execute, because its realizing test needed a pin, and it needed a second operator-signed C-16 CHANGE at integration.
+- **Evidence**: `docs/roadmap/features/368-symbol-data-stage/context.md@a47de0e9:541,735,747` (Step 9, OI-1, integration prep); `services/xstockstrat-marketdata/acceptance/fix-config-keys-drift.feature` `@AC-7`.
+- **Rule it implies**: When a design changes a default, find the dependent durable scenarios by flipping the default and running the suite, mapping each failing test to its `@AC`. A grep for the key name finds only scenarios that already pin it.
+
+### 2026-12-02 — symbol-data-stage — assumption
+- **Mistake**: The spec text restated counts derivable from design invariants ("four indexes", "5 shards" for 2,000 symbols at 500 each). Both were wrong, and each became an execute-time deviation.
+- **Evidence**: `docs/roadmap/features/368-symbol-data-stage/implementation-spec.md@a47de0e9:3030-3038`.
+- **Rule it implies**: In step text, state the source invariant (the design's DDL, shard size 500) rather than a derived count; if a count is stated, compute it from the invariant.
+
+### 2026-12-02 — strategy-eval-projection — assumption
+- **Mistake**: A launch gate was defined on percentiles of histograms whose OTel default bucket boundaries did not fit the seconds-valued observations (0, 5, 10, …), so nearly every observation fell in one or two buckets and p50/p95 were interpolations. That was discovered only while recording the gate. The gate was then satisfied on paper, and production promotion bundled the bucket fix (380) with the feature (#1657), so the "re-measure before production" condition could never be met.
+- **Evidence**: `docs/roadmap/features/369-strategy-eval-projection/context.md@a47de0e9:567-584` (O-1 record); `docs/roadmap/features/merge-order.md:134` (Resolved No); `docs/roadmap/features/380-fix-histogram-buckets-wrong/feature.md:25`.
+- **Rule it implies**: Before a design names a histogram as a gate or decision metric, check its explicit bucket boundaries against the expected value range. A gate that depends on a fix must not ride in the same promotion as that fix.
+
+### 2026-12-02 — strategy-eval-projection — assumption
+- **Mistake**: The shadow feature's "agrees with the live loop" test fed live-loop inputs in test-convenient shapes (a dict `definition_json`). In production the live loop received a JSONB `str` and evaluated every strategy as empty (fixed by 382), so agreement tests passed while the live comparison baseline was broken.
+- **Evidence**: `docs/roadmap/features/382-fix-live-loop-evaluates/context.md:14-16`; `services/xstockstrat-analysis/tests/test_evaluation_end_to_end.py` (agreement case).
+- **Rule it implies**: A parity test against a legacy path feeds both paths through their real driver-shaped readers (`real_pg` rows), not hand-built dicts. Before trusting a shadow parity report, verify that the legacy side actually evaluates in the target environment.
+
+### 2026-12-02 — fix-sso-review-hardening — assumption
+- **Mistake**: A security property inherited from a removed component kept being cited as true. PLAT-4 still says "Nginx/edge strips these [x-user-id/x-access-scope] from external requests" although nginx was removed by feature 045. Meanwhile the UI middleware copied every inbound header (`Object.fromEntries(req.headers)`) to its own handlers, and its public early returns passed them through untouched. Only an independent post-merge security review noticed.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-11-28-sso-review-hardening-nits-defect.md` (lines 16-17, 50-51); fix commit `2d80213`; `docs/context-constitution.md:28` (PLAT-4 rationale).
+- **Rule it implies**: When a component is removed, grep the constitution and pattern docs for guarantees attributed to it ("nginx strips", "edge enforces") and re-prove or reassign each one in the same PR.
+
+### 2026-12-02 — fix-identity-role-enum — assumption
+- **Mistake**: Identity's role-encoding bug lived on `main`, with production `SetUserRoles` wiping roles, and nobody noticed until a staging SSO cutover used a strict decoder (Python `Role.Name`). Every other consumer tolerated the bad value silently: the agent's `_project_user` dropped unknown numbers, `/config-ui` (protobuf-es) decoded `-1` without error, and identity's unit tests called the implementation with numbers. No consumer ever logged an unknown enum value.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-11-29-identity-role-enum-stringenums-mismatch-defect.md` (§ Observed); `docs/roadmap/features/371-fix-identity-role-enum/context.md@a47de0e9` (2026-11-29 gate after round 3; Step 8 mutation with bytes from `bec844e`).
+- **Rule it implies**: A consumer that drops or tolerates an unknown enum value on a security- or permission-bearing field logs it once per value, as the agent's Resolve now does. Complements fails.md:4285, which covers the codec-bypassing tests.
+
+### 2026-12-02 — fix-set-auth-mode-untyped-param — assumption
+- **Mistake**: A second shipped `IndeterminateDatatype`. A bind parameter used only as an argument to a polymorphic or `VARIADIC "any"` function (`json_build_object` building a `pg_notify` payload) has no type the server can infer, and psycopg 3 and asyncpg both bind server-side and reject it. `manage-users.py set-auth-mode`, the documented break-glass and only `oidc` recovery path, shipped green because every test mocked psycopg; feature 345's design counted those mocks as coverage of the CTE and notify, and did not apply the existing fix shape (fails.md:2353, feature 190). It surfaced only at the live staging cutover.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-11-29-set-auth-mode-untyped-param-defect.md`; `scripts/manage-users.py` (`'environment', %s::text`); `docs/roadmap/features/345-authelia-sso/design.md@a47de0e9:427`; `docs/roadmap/features/345-authelia-sso/context.md@a47de0e9:869-877,1213-1214`; `scripts/tests/test_manage_users_real_pg.py`.
+- **Rule it implies**: Every bound parameter in new raw SQL that flows only into a polymorphic, `VARIADIC "any"`, `COALESCE` or conditional-branch position carries an explicit `::type`. New raw SQL, and any recovery or break-glass command above all, runs on real Postgres (the shared `local_pg`) before it ships; a mocked cursor proves parameter order, not types. Second recurrence: candidate Constitution rule.
+
+### 2026-12-02 — fix-set-auth-mode-untyped-param — assumption
+- **Mistake**: Impl-spec verification greps with expected counts were written without measuring them and were wrong three times: `%s::text` over-matched `%s::text[]`, a stale-pointer grep missed a backticked pointer and passed vacuously, and a Gherkin grep matched one row of three. Each needed a re-spec or review round.
+- **Evidence**: `docs/roadmap/features/372-fix-set-auth-mode-untyped-param/context.md@a47de0e9:119,142,149`.
+- **Rule it implies**: Measure every count-asserting verification grep in an impl-spec on the current tree and on a scratch copy with the change applied, and write the measured count next to it. Extends fails.md:2164.
+

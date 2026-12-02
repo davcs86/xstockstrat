@@ -1,5 +1,5 @@
 Feature: fix-sso-review-hardening (bug fix)
-  Regression guard for docs/reports/2026-11-28-sso-review-hardening-nits-defect.md: SSO review
+  Regression guard for docs/reports/2026-11-28-sso-review-hardening-nits-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-28-sso-review-hardening-nits-defect.md`): SSO review
   hardening nits on shipped feature 345. Promote to the durable suites at launch (C-16).
 
   @AC-1 @regression

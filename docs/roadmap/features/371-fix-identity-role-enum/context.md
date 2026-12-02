@@ -1,171 +1,145 @@
-# Context Log: fix-identity-role-enum
+# Context: fix-identity-role-enum  (archived 2026-12-02)
 
-Append-only. Each session appends a new ## Session entry. Never delete or edit prior entries.
+**Feature**: ./feature.md
+**Status**: launched — archived by /sdd-archiver; verbose specs pruned (recoverable via git history).
 
----
+## Archive Synthesis — 2026-12-02 — /sdd-archiver
 
-## Session 2026-11-29 (/sdd-triage)
+**Ledger entries written**: insights.md (2), fails.md (1) — see the 2026-12-02 entries keyed `fix-identity-role-enum`.
+**Scenario promotion (C-16)**: All 8 `@AC-*` were already promoted verbatim to the identity, agent and UI suites. No writes.
+**Pruned artifacts**: product-spec.md, recon.md, debate.md, design.md, implementation-spec.md — last present at `a47de0e9` (`git show a47de0e9:docs/roadmap/features/371-fix-identity-role-enum/<file>`). Prior `## Session` logs of this context.md are recoverable the same way.
+**Pruned defect reports**: `2026-11-29-identity-role-enum-stringenums-mismatch-defect` (`git show a47de0e9:docs/reports/2026-11-29-identity-role-enum-stringenums-mismatch-defect.md`).
+**Open threads**: Audit prod and staging identity.users for roles = '{}' or unexpected {trader} written before the 2026-11-30 fix (no repair was planned), and record the owner-run staging acceptance. The three durable suites' line 3, IDENTITY-9's "feature 371 D-14" and ledger fails.md:4287 / insights.md:4904 point at the pruned report or deleted debate.md; widening PLAT-F1 to the wire side is routed to /context-constitution.
 
-- Bug reported via defect report `docs/reports/2026-11-29-identity-role-enum-stringenums-mismatch-defect.md` (Issues disabled): identity role enum vs ts-proto stringEnums.
-- Found in the homelab SSO P2 staging cutover (homelab-edge P2, Task 6: Claude.ai connector in `auth.mode` `oidc`); blocks it.
-- Severity: SEV-3 (owner decision 2026-11-29). The mapping also ships on `main` (`SetUserRoles` role wipe live in prod); the owner chose Track C over a hotfix. Config-only: no.
-- Routed to SDD path (Track C).
-- Created: feature.md, product-spec.md, acceptance.feature (AC-1..AC-6), context.md, status.md (`draft`).
-- Affected services: xstockstrat-identity, xstockstrat-agent.
-- Root cause: confirmed at runtime (codec probe, Python decode reproduces the staging `ValueError`); see product-spec.
-- Deployed image: not inspectable from this session; `git diff 2d80213 main-dev` is empty for `services/xstockstrat-identity` and `packages/proto`.
-- Recommended design depth: **full** → `/sdd-design fix-identity-role-enum` (rubric: ≥2 affected services). Owner chose full.
-- Development branch: `feature/fix-identity-role-enum`.
+The verified synthesis follows: the feature-synthesizer digest plus every completeness-verify fold. Each verify round ended `complete` with an empty `MISSED`. `[NEW]` ledger candidates were written to the Ledger; `[DUP]` and `[MERGED]` candidates point at existing entries. Runtime-invariant candidates are recommendations for `/context-constitution` only.
 
-### Decisions (owner, 2026-11-29)
-- Fix both directions in identity (outbound -1 and inbound role drop) in this feature.
-- Agent: an unknown role number is dropped (fail closed), one WARNING per distinct value per process.
-- Staging verification (connector + `list_strategies`) is run by the owner after deploy.
+Sources: I read the working-tree copies of all 9 feature files plus the defect report and its `.status` sidecar. I had no Bash, so I could not run `git show origin/main-dev:` to confirm they match main-dev byte for byte. The tree held every expected file, and status.md says `launched`. Doomed files are cited `<file>@a47de0e9:<line>`, as you asked.
 
-## Session 2026-11-29 (/sdd-design, gate after round 2)
+**What (in hindsight)**: Identity's hand-written role maps were keyed on numbers, but its grpc-js codec is ts-proto with `stringEnums=true`. So every outbound `Role` was encoded as `-1` and every inbound role was dropped. Three live breaks followed: agent SSO returned 503 (`Role.Name(-1)` → `ValueError`); `SetUserRoles` wiped roles to `'{}'` in **production**; `CreateUser` always stored `['trader']`. The bug also silently broke `/config-ui` (protobuf-es decoded the roles as `[-1,-1]`) and the agent admin tools (empty roles) (context.md 2026-11-29 round 3; Step 8). The shipped fix re-keys identity's maps on the generated ts-proto `Role` members and proves them byte-for-byte against goldens from an independent encoder. The agent now fails closed on unknown role numbers and keeps the SSO traceback.
 
-- Owner steer (O-11, C-14): **add explicit surface steps** for the `/config-ui` users page and the agent `manage_user`/`list_users`/`get_user` tools — no no-step sign-off. Owner chose to run round 3.
-- FR-4 narrowed to a code-path guarantee (D-12); `product-spec.md` Consumer Surface path corrected to `services/xstockstrat-ui/src/app/config-ui/users/page.tsx`.
+**Why (irrecoverable rationale incl. operator rulings)**:
+- **Severity and track (owner, 2026-11-29):** SEV-3 on Track C, not a hotfix, even though the `SetUserRoles` role wipe was live in prod. The basis: prod runs `auth.mode` `local`, so only the user-management half was live there (context.md 2026-11-29 /sdd-triage; product-spec@a47de0e9:19-21). Design depth was **full** because ≥2 services were affected, and the owner chose it.
+- **Owner rulings on scope:** fix both directions in identity in this one feature. The agent drops an unknown role number (fail closed) with one WARNING per distinct value per process. The owner runs the staging verification (context.md "Decisions (owner, 2026-11-29)").
+- **Owner ruling on C-14 (round 3, closes O-11):** the `/config-ui` users page and the agent `manage_user`/`list_users`/`get_user` tools get **test-kind contract-pin steps**, not service steps. The owner explicitly refused a sign-off with no step for these surfaces (context.md gate after round 2). The pins pass from the start by construction; the real RED is identity's serializer assertion against the same goldens (debate@a47de0e9:40 D-20).
+- **Owner ruling on petition P-1 (round 4):** D-8 (identity AC-2/3/4 over a live insecure `grpc.Server`) was replaced by D-26 (generated service-definition codec only). The reason: D-16 duplicated D-8's assertions, an overlap no round had examined (C-18). It is sound because `responseSerialize`/`requestDeserialize` are the exact pair grpc-js registers (`@grpc/grpc-js/src/server.ts:517-518`), and identity has no interceptors (`src/index.ts:44-48`). Inside this feature, "over the wire" in AC-1/3/4 **means this codec** (debate@a47de0e9:46,92; design@a47de0e9:38-44).
+- **Why the codec-only test still meets ledger insights.md:1923 ("needs a live transport"):** that rule targets tests that build the proto message in-process. Here the handler's real callback output goes into the real generated serializer, so the decoder sees real bytes, not hand-built objects (O-16, debate@a47de0e9:83).
+- **Why the goldens come from an independent encoder** (Python `identity_pb2`, never identity's own ts-proto): a golden produced by the code under test cannot catch that code's mistakes. O-15 caught the AC-4 bytes coming from identity's own `CreateUserRequest.encode`, so they were re-derived in Python (debate@a47de0e9:82).
+- **Why `Map`, not `Object.hasOwn`:** identity's tsconfig has `lib: ES2020`. A plain-object map also returned a prototype member for `'constructor'`, which leaked `-1` (D-9, O-5; debate@a47de0e9:29,72).
+- **Zero surviving roles stay a cached OK with scope 0 for 60 s, not a 403** (D-5). Recon flagged this as "fail-closed but undecided UX" (recon@a47de0e9:79). The settled reason is that dropping roles only narrows access (`scopes.py:39-54`). The UX question itself was never decided, only left as it was.
+- **The WARN uses the private `sso_mode._log_once`, deliberately** (D-11). A local seen-set would duplicate `_log_once`'s state and need a second autouse reset (R-2). `/sdd-review impl-spec` raised this as a C-18 warning, and it was accepted (context.md impl-spec review).
+- **Exception messages are kept in the traceback** at the owner's request. FR-4 was narrowed to a code-path guarantee (no call in the `try` raises with a token or claim value) rather than sanitizing messages (D-12; R-4/R-6).
 
-## Session 2026-11-29 (/sdd-design, gate after round 3)
+**Rejected alternatives & why**:
+- R-1: change ts-proto codegen (`stringEnums=false`) or move identity to protobuf-es — lost to an owner decision; the blast radius covers every TS enum consumer on the platform (debate@a47de0e9:53).
+- R-2: a local seen-set in `client.py` — duplicates `_log_once` plus its reset hook (`tests/conftest.py:171`) (debate@a47de0e9:54).
+- R-3: AC-1 over a real mTLS socket — the codec already proves it. A socket would need `mintPki`/`mintLeaf` pulled out of the file-local `mtls.test.ts:38-60`, plus openssl. O-4 corrected the first stated reason ("adds PKI"), which was wrong (debate@a47de0e9:55,71).
+- R-4/R-6: a traceback without messages, or sanitized messages / a sentinel-in-`str(e)` test — gives up diagnosability the owner asked for, with no leak path shown; the sentinel variant "can only fail by construction" (debate@a47de0e9:56-57).
+- R-5: emit the WARN in `sso_auth._resolve` — changes `resolve_external_identity`'s return shape; the owner chose the minimal diff (debate@a47de0e9:61).
+- R-7: surface tests that consume live identity output — couples services or needs TS to run from Python; the shared golden is the contract (debate@a47de0e9:58).
+- R-8: a service step on the UI — nothing in the UI changes (protobuf-es `Role` is numeric) (debate@a47de0e9:59).
+- R-9: a platform-wide lint for numeric-keyed enum maps — the other `Record<number,` hits are correct numeric maps (e.g. `configServiceImpl.ts:41,82-86`, `alertShared.ts:9,16`). The real blind spot is untyped `call: any` handlers, which no lint sees (debate@a47de0e9:60, D-25).
+- D-8 → D-26: the live `grpc.Server` socket for AC-2/3/4 was settled and later superseded (see Why).
 
-- Owner C-14 decision (closes O-11): the `/config-ui` users page and the agent `manage_user`/`list_users`/`get_user` surfaces are reached by **test-kind contract-pin steps** (UI vitest, agent pytest) against the shared golden vectors; no surface code change is needed (protobuf-es and Python decode `Role` numerically). The real RED for both is the identity serializer step against the same goldens. Staging check stays owner-run.
-- Orchestrator probe: protobuf-es v2 in Node decodes today's identity bytes as roles `[-1, -1]` (so `/config-ui` is broken on the wire too) and encodes `SetUserRolesRequest{u1,[TRADER,VIEWER]}` as `0a02753112020203`.
-- Owner chose to run round 4.
+**Scars & gotchas (build-time, from execute sessions)**:
+- protobuf-es v2 decodes identity's bad bytes as `[-1,-1]` and does not drop them. The orchestrator probe found `/config-ui` broken on the wire as well; nobody had noticed (context.md gate after round 3).
+- Re-pointing to the superset `USER_ROW` (`u1`/`u@example.com`) would re-point two unrelated asserts (caught at /sdd-spec and pre-listed in Step 1, so nothing broke at build time):, `identityServiceImpl.test.ts:1210` (email) and `:1412` (target_user_id). Centralizing a fixture silently changes values in old tests (context.md sdd-spec).
+- Numeric request fixtures masked the bug: a numeric `roles: [2]` maps to undefined and falls back to `['trader']`, so the tests stayed green (O-13, debate@a47de0e9:80).
+- Step 3's spec text ("a numeric map…") failed its own Verification grep (`grep "numeric"` expects no output), so the wording became "number-keyed". Spec verification greps can contradict the spec's prose (implementation-spec@a47de0e9:738-741).
+- `identityServiceImpl.ts` was already prettier-nonconformant at the base commit and was left as is. Identity lint has a 319-warning baseline; a typed `implWith` helper replaced six `pool as any` to stay at it (context.md Step 1).
+- The local fetch refspec tracks only main-dev, so the feature branch had to be fetched into an explicit remote-tracking ref (context.md sdd-spec 05:40Z).
+- Local node was v22.23.5 against the pin 24; CI runs 24 (context.md sdd-execute tooling).
 
-## Session 2026-11-29 — sdd-design
+**Permanent deviations (shipped contradicts design)**:
+- design.md said EXTEND `@AC-2`/`@AC-4 @feature-043` in identity `acceptance/user-management-ui.feature`, and the spec planned new suites in identity and agent only (design@a47de0e9:103-104; implementation-spec@a47de0e9:92-94). What shipped: `@feature-043` suites untouched, plus three new `fix-identity-role-enum.feature` suites (identity AC-1..4, agent AC-5/6/8, **ui** AC-7), all tagged `@feature-371`. The integration session's reason: "no duplicate behaviour". It does not say why EXTEND was dropped beyond that (context.md 2026-11-29 integration).
+- Otherwise none: all 10 steps logged "Deviations: none", apart from the Step 3 wording fix above.
 
-- B2: status was `draft` (Track C bug; `/sdd-review product-spec` not run) — proceeded, as Track C routes triage → design.
-- Phase 0 Recon: wrote recon.md (services: identity, agent; key reuse: generated ts-proto `Role` members, agent `_ROLE_ENUM_TO_STRING` + `sso_mode._log_once`, `scripts/testdata/*-vectors.json` loaders).
-- Phase 1 Grilling: 4 rounds (full). Chosen approach: `Map`-keyed identity role helpers on ts-proto `Role`; independent-encoder goldens asserted through the generated service-definition codec; agent drops unknown role numbers with a once-per-value WARN; `sso_auth` `log.exception`; test-kind contract pins for the `/config-ui` and agent admin-tool surfaces. Rejected: codegen change (R-1), live socket (R-3, D-8→D-26), message sanitizing (R-4/R-6), UI service step (R-8), platform lint (R-9).
-- Owner gates: run rounds 2–4; C-14 test-kind surface steps (round 3); P-1 accepted — D-8 superseded by D-26 (round 4); design approved after round 4.
-- Constitution rules touched: C-01, C-08, C-10, C-12, C-13, C-14, C-15, C-16, C-18, P-06; Floor F-01/F-04/F-06/F-07/F-08 honored. Floor breaches: none.
-- Status: draft → design-approved.
+**Cross-feature signal**:
+- This is the fifth recurrence of PLAT-F1 (077, 078, notify PR #698, 316, 371). The module constitution itself (IDENTITY-9) stated the false premise "numeric" (already recorded at fails.md:4285).
+- Ledger insights.md:1923 ("decode contracts need a live transport") is refined here: a generated service-definition codec with no interceptors is sufficient (O-16/D-26). See the NEW insight below.
+- Overlaps resolved by rebase only: 370 (merged, `2d80213`), 324 and 357 (`ci.yml`, different hunks), 322 (agent `client.py`/`test_client.py`), 331 (agent CLAUDE.md) (context.md impl-spec review).
 
-### Open Threads
-- Golden byte brittleness on encoder upgrades → identity test step (`_comment` in the vector file).
-- Green-from-start pins (AC-1 Python, AC-7, AC-8) must show executed cases → agent/UI test steps, PR body.
-- D-14 accepted consequence documented → identity docs step (IDENTITY-9).
-- Owner-run staging acceptance (connector `xstockstrat-staging-mcp-claude` + `list_strategies`; `/config-ui` roles) → integration PR.
+**Deferred follow-ons**:
+- The `set-auth-mode` `IndeterminateDatatype` bug was out of scope (product-spec@a47de0e9:71). It appears to have become 372 `fix-set-auth-mode-untyped-param` (insights.md:4907).
+- The agent's legacy JWT log at `app/auth.py:101` is a sibling that logs type and message. It was left alone (recon@a47de0e9:81; implementation-spec@a47de0e9:580).
+- The stale `~L` refs in IDENTITY-1..4/6 were deliberately left out of scope (D-23, debate@a47de0e9:43).
+- Golden brittleness on ts-proto/protobuf upgrades: a byte diff must be re-derived with the recorded `encoder` command before any code change. This lives in the vector file's `_comment` (design@a47de0e9:80).
 
+**Failure post-mortem**: n/a (launched).
 
-## Session 2026-11-29T05:40Z — sdd-spec
+#### Unresolved operational follow-ups
 
-- Tree: feature/fix-identity-role-enum@873ddc1 ≡ origin/feature/fix-identity-role-enum (origin/main-dev a030795 already an ancestor). The fetch refspec only tracks main-dev, so the branch was fetched into an explicit remote-tracking ref.
-- Generated implementation-spec.md with 10 steps. Status → implementation-ready.
-- Units (`**Lands with**`, D-20 test → service order kept): 1+2 identity (roleWire goldens + fixtures + numeric-site conversion / Map-keyed helpers), 4+5 agent resolve, 6+7 agent sso_auth. Standalone: 3 identity docs, 8 agent admin-tool pin (AC-8), 9 UI pin (AC-7), 10 agent CLAUDE.md.
-- Coverage: AC-1 → Steps 1+4; AC-2/3/4 → 1; AC-5 → 4; AC-6 → 6; AC-7 → 9; AC-8 → 8. The surfaces (C-14) get test-kind pins per the owner decision (round 3).
-- Key codebase findings:
-  - The four goldens were re-encoded with Python `identity_pb2` this session and match D-22/D-26 byte for byte. In the same run, `roles=[-1]` serializes as `…0affffffffffffffffff01…` and `Role.Name(-1)` raises `ValueError` (the staging error).
-  - The superset `USER_ROW` (`u1`/`u@example.com`, matching the get_user golden) re-points two identityServiceImpl.test.ts asserts, `:1210` (email) and `:1412` (target_user_id). Spec Step 1 lists both.
-  - `routePool`/`adminCall`/`runRpc`/`makeAdminImpl` move to a new `src/__tests__/fixtures/adminRpc.ts` (call-builders, no INVENTORY row). `USER_ROW` moves to `fixtures/users.ts` with a new identity `INVENTORY.md`, and `docs/patterns/test-data-inventory.md:83` gets an identity mention in Step 3.
-  - CI filters: append the vector file at `ci.yml:59,62,64`. The `scripts` filter (`:68-69`) already covers it.
-  - Overlap: 370 already merged (`2d80213`). 324 (`implementation-ready`) also edits `ci.yml`, a soft rebase only.
+Substantive:
+1. **Owner-run staging acceptance has no recorded result.** Two checks were planned: the Claude.ai connector `xstockstrat-staging-mcp-claude` connects and `list_strategies` returns, and `/config-ui` shows the correct roles. context.md ends with "Next: … owner-run staging acceptance after deploy" and has no later entry. That also leaves homelab-edge P2 Task 6 (which this bug blocked) unconfirmed (context.md:164; product-spec@a47de0e9:64-66).
+2. **No repair of production role data was planned or recorded.** Before 2026-11-30, `SetUserRoles` in prod wrote `'{}'` for any target that was not the last active admin, and `CreateUser` stored `['trader']` whatever was requested. The fix does not repair rows. The audit payload also went through the broken `rolesToStrings`, so the requested roles are probably unrecoverable from the ledger audit (that is my inference; nothing records it). The operator should check prod (and staging) `identity.users` for `roles = '{}'` or unexpected `{trader}`.
+3. **Dangling pointers into doomed files and the report:**
+   - `docs/roadmap/ledger/fails.md:4287` cites `371-fix-identity-role-enum/debate.md D-1, D-15, D-26` and the defect report.
+   - `docs/roadmap/ledger/insights.md:4904` cites `debate.md D-22`.
+   - `services/xstockstrat-identity/docs/context-constitution.md:22` (IDENTITY-9) cites "feature 371 D-14". The consequence text is inline, so only the anchor dangles.
+   - Line 3 of each durable suite (`services/xstockstrat-{identity,agent,ui}/acceptance/fix-identity-role-enum.feature`) says "Regression guard for docs/reports/2026-11-29-identity-role-enum-stringenums-mismatch-defect.md".
+   - Fix: re-pin the ledger cites to `@a47de0e9`, and point the `.feature` and IDENTITY-9 references at feature 371's context.md (or `@a47de0e9`).
 
-### Open Threads
-- Green-from-start pins (AC-1 Python decode, AC-7, AC-8) must show executed cases → Steps 4/8/9 Verification, PR body.
-- Owner-run staging acceptance + C-16 promotion → integration PR.
+Low-weight:
+- feature.md "Next Action" is stale (still says `/sdd-review … impl-spec`), and the Status History table has a blank line before the `launched` row, which breaks the markdown table (feature.md:23-24, 58-60).
+- The defect sidecar is still `triaged` and is meant to be resolved by the archiver (context.md:157).
 
-## Session 2026-11-29 — sdd-review impl-spec (advisory)
+#### Ledger candidates
+### insights.md
+- [DUP:insights.md:4902] design — goldens from Python and ts-proto/protobuf-es only match byte for byte with non-empty repeated fields and whole-second Timestamps; record the encoder command.
+- [NEW] design
+  - Pattern: For a Node grpc-js service with no server interceptors, the generated service definition's `responseSerialize`/`requestDeserialize`, fed the handler's real callback output, is the exact codec grpc-js runs. It gives a decode/encode contract test the same proof as a live transport, without sockets or PKI. This refines insights.md:1923, which says a live transport is needed.
+  - Evidence: `371-fix-identity-role-enum/debate.md@a47de0e9:46` (D-26), `:83` (O-16), `:92` (P-1); `@grpc/grpc-js/src/server.ts:517-518`; `services/xstockstrat-identity/src/__tests__/roleWire.test.ts`.
+  - Rule it implies: Use a live socket only when interceptors or transport behaviour are in scope; otherwise assert through the generated service-definition codec, and state that equivalence in the design. Note: fails.md:4288's rule already prescribes the mechanism but not this reasoning, so this is borderline; drop it if you see it as covered.
+- [NEW] ordering
+  - Pattern: When only the producer of a cross-service wire contract changes, each consumer surface gets a test-kind contract pin against one shared golden file (`scripts/testdata/*-vectors.json`). The pin passes from the start (`N/A-escape`), and the producer's serializer step against the same golden carries the RED. That covers C-14 without UI or agent code changes. A mutation run against the old bytes is supplementary evidence only.
+  - Evidence: `debate.md@a47de0e9:40` (D-20), `:37-38` (D-17/D-18); context.md Steps 8–9 (owner C-14 decision, gate after round 3).
+  - Rule it implies: For consumer surfaces that need no code change, pin each one to the shared golden and name the producer step as the RED. Verification must show the pinned cases executed (P-06).
 
-- Tree: feature/fix-identity-role-enum @ e43c01e (== origin; origin/main-dev a030795 merged).
-- Result: 0 failures, 6 warnings (advisory — did not block). No Floor (F-*) risk.
-- Unresolved ⚠ carried into execution:
-  - Step 1: 8 files (>5) — cohesive §C unit with Step 2; split only if review asks (C-18) — [x] accepted (not split)
-  - Step 4: name the test-local `mock_grpc` / `mock_stub` fixtures in the commit/PR evidence — [x] addressed (Step 4 entry)
-  - Step 5: cross-module use of private `sso_mode._log_once` (C-18) — recorded trade-off D-11/R-2; keep — [x] accepted (D-11)
-  - Steps 4 (AC-1), 8, 9: green-from-start pins (`N/A-escape`) — verification output must show the pinned cases executed (P-06) — [x] addressed (executed; Steps 4/8/9 entries)
-- Overlap findings (WARN, file-level, no FAIL): `services/xstockstrat-agent/app/client.py` + `tests/test_client.py` with 322-fix-retired-surface-proto-cleanup; `.github/workflows/ci.yml` with 324-fix-ci-enforcement-gaps and 357-fix-portfolio-internal-position (different hunks); `services/xstockstrat-agent/CLAUDE.md` with 331-fix-agent-mcp-transport-fallthrough. No migration / proto field / config key collision; no merge-order.md row required (rebase-only).
+### fails.md
+- [DUP:fails.md:4285] assumption — PLAT-F1's fifth recurrence; numeric-keyed maps; IDENTITY-9 asserted "numeric"; numeric fixtures bypassed the codec.
+- (The report's lesson on silently tolerant consumers is listed once, under ## Reports.)
 
-## Session 2026-11-29 — sdd-execute (sequential)
+#### Reports
+### Report lessons — 2026-11-29-identity-role-enum-stringenums-mismatch-defect.md (triaged, ref: feature:371-fix-identity-role-enum)
+- fails.md — [NEW] assumption
+  - Mistake: The producer's encoding bug lived on `main` with prod `SetUserRoles` wiping roles. Nobody noticed until a staging SSO cutover used a strict decoder (Python `Role.Name`), because every other consumer tolerated the bad value silently: agent `_project_user` dropped unknown numbers, `/config-ui` protobuf-es decoded `-1` without error, and identity's unit tests called the impl with numbers. The signal missed earlier: a role write that read back empty in `/config-ui`, and no consumer ever logging an unknown enum value.
+  - Evidence: defect report § Observed (the "drop them silently" bullet); context.md 2026-11-29 gate after round 3 (protobuf-es `[-1,-1]`); Step 8 mutation (bytes from commit `bec844e` → roles `[]`).
+  - Rule it implies: A consumer that drops or tolerates an unknown enum value on a security- or permission-bearing field logs it once per value (as the agent's Resolve now does). A silent drop hides producer encoding bugs. Borderline overlap with fails.md:4285, which covers the bypassing tests but not the silent consumers.
+- Excluded: observed behaviour, repro hex, `path:line` evidence and root cause. They are recoverable from the fix (PR #1644 / main `f2ec333`), the durable `@feature-371` suites and fails.md:4285.
 
-- Mode: sequential, owner-chosen "essential checkpoints only" (blockers + feature end); no re-spec (tree unchanged since spec `e43c01e`; main-dev `a030795`).
-- Tooling setup (steps 1-10): node v22.23.5 (pin 24; CI runs 24) · pnpm ✓ 9.15.9 · uv ✓ · ruff ✓ 0.16.9 · pytest ✓ · UI deps ⬇ (`pnpm install --frozen-lockfile --filter xstockstrat-ui...`).
+#### Runtime-invariant discoveries (route OUT → /context-constitution)
+- An IDENTITY candidate, or an extension of PLAT-F1: "A constitution claim about an enum's runtime form cites the codegen option (`packages/proto/buf.gen.yaml` `stringEnums`), not the `.proto`." This is currently only a rule in fails.md:4288. PLAT-F1 is about the DB boundary; the wire-side half (ts-proto `roleToNumber` encodes a non-member as `-1`; protobuf-es and Python surface or raise on `-1`) is in IDENTITY-9 only. Consider widening PLAT-F1 to cover the wire too.
+- A PLAT candidate: the agent's per-value once-WARN convention (`sso_mode._log_once`) as the platform pattern for unknown enum values from another service. The agent `_project_user` still drops silently (D-13, client.py:1772), a recorded divergence.
 
-### Step 1 — test: identity role-wire goldens, fixtures, roleWire.test.ts [done] (unit 1+2)
-- Vector file (encoder command re-run verbatim: all 4 hex match), `fixtures/users.ts` + `adminRpc.ts` + `INVENTORY.md`, `roleWire.test.ts` (6 cases), numeric sites → `Role.*`, CI filters (3).
-- TDD red (pre-Step 2): roleWire 6/6 fail — AC-1 `…1214ffffffffffffffffff01ffffffffffffffffff011801` ≠ golden; AC-2 `…1a14ffff…` ≠ golden; FR-1 decodes `[UNRECOGNIZED, UNRECOGNIZED]`; AC-3/FR-2 store `[]`; AC-4 stores `['trader']`. Full suite 216/225 (the 3 converted assertions also red).
-- Files modified: `scripts/testdata/identity-role-wire-vectors.json`, `services/xstockstrat-identity/src/__tests__/{roleWire.test.ts,identityServiceImpl.test.ts,externalIdentity.test.ts,fixtures/users.ts,fixtures/adminRpc.ts,fixtures/INVENTORY.md}`, `.github/workflows/ci.yml`
-- Deviations: none (in-scope own-line cleanups: removed the orphaned `SEED_ADMIN_PASSWORD_HASH` import in `externalIdentity.test.ts`; a typed `implWith` helper instead of six `pool as any` keeps lint at the 319-warning baseline; prettier on the two new files only — `identityServiceImpl.ts` was already prettier-nonconformant at base and is left as is).
+#### Scenario promotion plan
+Source `acceptance.feature` has **8** `@AC` tag lines (AC-1..AC-8).
+- DUP (already promoted verbatim, tagged `@feature-371`):
+  - AC-1, AC-2, AC-3, AC-4 → `services/xstockstrat-identity/acceptance/fix-identity-role-enum.feature:5,12,18,24`
+  - AC-5, AC-6, AC-8 → `services/xstockstrat-agent/acceptance/fix-identity-role-enum.feature:5,18,25`
+  - AC-7 → `services/xstockstrat-ui/acceptance/fix-identity-role-enum.feature:5`
+- NEW: none. STALE: none. The scenario text is identical to the source. The only staleness is the dangling report path in line 3 of each suite (see follow-up 3).
 
-### Step 2 — service: Map-keyed role helpers on ts-proto Role [done] (unit 1+2)
-- `ROLE_ENUM_TO_STRING`/`ROLE_STRING_TO_ENUM` → `Map<Role,string>`/`Map<string,Role>`; unknown → `Role.ROLE_UNSPECIFIED`; no handler/SQL edit.
-- TDD green: `pnpm run test:coverage` 225/225 pass, exit=0, All files lines 85.77 % (gate 40); `roleWire.test.js` 6/6 executed; lint 0 errors (319 warnings = baseline); no `Record<number, string>` left; 2 `new Map<…>` lines.
-- Files modified: `services/xstockstrat-identity/src/grpc/identityServiceImpl.ts`
-- Deviations: none
+#### Excluded (proof the filter was applied)
+- FR-1..FR-4 and the AC text → the durable `@feature-371` suites and the code.
+- The 10 numbered steps, file lists and verification commands → git history (PR #1644) and the code (`roleWire.test.ts`, `roleLabels.test.ts`, `tests/test_client.py`, `test_sso_auth.py`).
+- Golden hex values, the encoder command and the empty-field caveat → `scripts/testdata/identity-role-wire-vectors.json` (`_comment`, `encoder`).
+- The Map-keyed helper design and unknown → `ROLE_UNSPECIFIED` → IDENTITY-9 and `identityServiceImpl.ts`.
+- The D-14 consequence → IDENTITY-9 text.
+- The D-13 divergence → `client.py:1772` comment.
+- WARN/ERROR log texts → agent CLAUDE.md § SSO / § Observability.
+- The Business Rules PRESERVE list → the durable suites (unchanged).
+- Recon codebase map and line numbers → the code.
+- Constitution-rules-touched checklist, reviewer snapshot and status timeline → feature.md / status.md.
+- Coverage percentages and test counts → CI history.
 
-### Step 3 — docs: IDENTITY-9 rewrite, IDENTITY-5/7/8 symbol anchors, inventory row [done]
-- IDENTITY-9 rewritten (ts-proto string enum, Map-keyed helpers, unknown → `ROLE_UNSPECIFIED`, D-14 consequence, extends PLAT-F1); `(~Lnnn)` refs dropped from IDENTITY-5/7/8 Evidence/Example; `docs/patterns/test-data-inventory.md` Node row names identity (feature 371). TDD: N/A (docs).
-- Verification: no `numeric` premise left (exit 1 = no match); `~L` count in rows 18/20-22 = 0; `stringEnums` on IDENTITY-9 (line 22); inventory row present.
-- Files modified: `services/xstockstrat-identity/docs/context-constitution.md`, `docs/patterns/test-data-inventory.md`
-- Deviations: wording "number-keyed" to satisfy the step's own grep (Deviation Log).
+Files read (absolute):
+- /home/user/xstockstrat/docs/roadmap/features/371-fix-identity-role-enum/{context.md,design.md,debate.md,recon.md,product-spec.md,implementation-spec.md,acceptance.feature,feature.md,status.md}
+- /home/user/xstockstrat/docs/reports/2026-11-29-identity-role-enum-stringenums-mismatch-defect.{md,status}
+- /home/user/xstockstrat/docs/roadmap/ledger/insights.md, /home/user/xstockstrat/docs/roadmap/ledger/fails.md
+- /home/user/xstockstrat/services/xstockstrat-{identity,agent,ui}/acceptance/fix-identity-role-enum.feature
 
-### Step 4 — test: agent resolve_external_identity golden decode + unknown role numbers [done] (unit 4+5)
-- `tests/test_client.py`: module `ROLE_WIRE` loader; `_resolve_with` helper (uses the file's existing `_identity_stub_cm` → `mock_grpc` patch of `app.client.mtls` and a local `mock_stub`, plus `_channel_cm`); AC-1 golden decode; AC-5 parametrized `[-1]`→`[]`, `[1, 99]`→`["admin"]`, two calls, exactly one `app.sso_mode` WARNING per distinct value, no subject/issuer in logs.
-- TDD red: both AC-5 rows FAILED with `ValueError: Enum Role has no name defined for value -1` (and 99) — the staging error. AC-1 decode PASSED from the start and executed: `N/A-escape (contract pin; RED is Step 1's serializer assertion against the same golden)`.
-- Files modified: `services/xstockstrat-agent/tests/test_client.py`
-- Deviations: none
-
-### Step 5 — service: resolve_external_identity drops unknown role numbers, WARN once per value [done] (unit 4+5)
-- `app/client.py`: `from app import mtls, sso_mode`; the `Role.Name` comprehension → loop over `_ROLE_ENUM_TO_STRING.get(r)`, unknown → `sso_mode._log_once("warning", f"Dropped unknown role number {r} from ResolveExternalIdentity", ("identity_role_unknown", r), {"role": r})`; 2-line divergence comment above `_project_user` (D-13).
-- TDD green: the 3 resolve cases PASSED; `pytest --cov=app --cov-fail-under=40` exit=0, 1041 passed, coverage 89.70 %; `ruff check` all passed; `ruff format --check` 90 files formatted; no `Role.Name` left in `app/client.py`.
-- Files modified: `services/xstockstrat-agent/app/client.py`
-- Deviations: none (own-line fixes: E501 on the new comment and loader; trailing blank line formatted).
-- Review warning cleared: Step 4 fixture names (`mock_grpc`/`mock_stub`) now recorded here → [x].
-
-### Step 6 — test: SSO unexpected-error log carries the traceback, no token/claim [done] (unit 6+7)
-- `tests/test_sso_auth.py`: the class-name test also asserts `exc_info is not None` and `exc_info[0] is RuntimeError` (message unchanged); the no-leak test adds a real `identity_pb2.Role.Name(-1)` raise from inside `_resolve`.
-- TDD red: `test_unexpected_exception_is_internal_and_names_the_class` FAILED — `None = <LogRecord: app.sso_auth … sso_auth.py, 152 …>.exc_info`.
-- Files modified: `services/xstockstrat-agent/tests/test_sso_auth.py`
-- Deviations: none
-
-### Step 7 — service: sso_auth unexpected-error path uses log.exception [done] (unit 6+7)
-- `app/sso_auth.py:152` `log.error` → `log.exception`, message/args/verdict byte-identical.
-- TDD green: `test_sso_auth.py` 44 passed; full `pytest --cov=app --cov-fail-under=40` exit=0, 1041 passed, 89.70 %; ruff check/format clean. Captured log of the no-leak test shows 2 tracebacks (`RuntimeError: boom`, `ValueError: Enum Role has no name defined for value -1`) and the token/email/subject assertions still pass — the guard now covers traceback text (AC-6, FR-4).
-- Files modified: `services/xstockstrat-agent/app/sso_auth.py`
-- Deviations: none
-
-### Step 8 — test: agent admin tools pinned to identity's wire encoding [done]
-- `tests/test_client.py`: `test_admin_tools_read_identity_wire_roles` (`get_user`/`list_users` over the `get_user_response` golden → `["trader","viewer"]`) and `test_manage_user_set_roles_encodes_identity_wire_bytes` (request bytes == `0a02753112020203`).
-- TDD: `N/A-escape (contract pin; RED is Step 1's serializer assertion against the same golden)`. Both cases PASSED and executed. Supplementary mutation (not committed): the `bec844e` identity GetUser bytes (`…1a14ffff…`) project roles `[]` through `_project_user` — the silent empty-roles bug the admin tools had.
-- Green: `pytest --cov=app --cov-fail-under=40` exit=0, 1043 passed, 90.04 %; ruff check/format clean (own-line E501 docstring shortened).
-- Files modified: `services/xstockstrat-agent/tests/test_client.py`
-- Deviations: none
-
-### Step 9 — test: /config-ui role decode/encode pinned to identity's wire encoding [done]
-- New `services/xstockstrat-ui/src/lib/roleLabels.test.ts` (C-12 header): protobuf-es `fromBinary(GetUserResponseSchema / ListUsersResponseSchema, get_user_response)` → `[Role.TRADER, Role.VIEWER]`, `rolesLabel` → `'Trader, Viewer'`; `toBinary(SetUserRolesRequestSchema, …)` == `0a02753112020203`.
-- TDD: `N/A-escape (contract pin; RED is Step 1's serializer assertion against the same golden)`. `vitest run src/lib/roleLabels.test.ts` → 3 tests passed (executed). Supplementary (orchestrator probe, round 3): protobuf-es decodes the `bec844e` identity bytes as roles `[-1, -1]`.
-- Green: `pnpm run typecheck` OK; `pnpm run lint` exit 0 (file: no warnings); `pnpm run test:coverage` exit 0 — 107 files / 1147 passed, All files lines 85.75 %, `roleLabels.ts` 100 % lines; `check-duplication.py services/xstockstrat-ui/src` exit 0.
-- Files modified: `services/xstockstrat-ui/src/lib/roleLabels.test.ts`
-- Deviations: none
-
-### Step 10 — docs: agent CLAUDE.md § SSO WARN and § Observability load-bearing logs [done]
-- § SSO: unknown Resolve role number dropped + once-per-value WARN on `app.sso_mode`; § Observability: the SSO ERROR (traceback, never token/claims) and the WARN. TDD: N/A (docs).
-- Verification: "Dropped unknown role number" ×2 in CLAUDE.md, matching `app/client.py:1646`; "Unexpected error authenticating an SSO token" on the load-bearing-logs line.
-- Files modified: `services/xstockstrat-agent/CLAUDE.md`
-- Deviations: none
-
-- Final config-key wiring gate: `node scripts/check-config-wiring.mjs --final` exit=0 (only pre-existing `REPORTED:` findings in analysis/trading; none for identity/agent/ui — this feature declares no key).
-- Status: in-progress → code-completed (10/10 steps).
-- Review warnings: Step 1 file count (cohesive §C unit, not split — accepted); Step 5 private `_log_once` (D-11 trade-off — accepted); green-from-start pins Steps 4/8/9 executed with recorded output → [x].
-
-
-## Session 2026-11-29 — sdd-execute integration (sequential)
-
-- Merge-order gate: no entry for 371 → proceed.
-- C-16 promotion (owner confirmed): `services/xstockstrat-identity/acceptance/fix-identity-role-enum.feature` (AC-1..AC-4), `services/xstockstrat-agent/acceptance/fix-identity-role-enum.feature` (AC-5, AC-6, AC-8), `services/xstockstrat-ui/acceptance/fix-identity-role-enum.feature` (AC-7), each tagged `@feature-371`; `@feature-043` suites untouched (no duplicate behaviour).
-- Defect report sidecar stays `triaged` (`ref: feature:371-fix-identity-role-enum`); `/sdd-archiver` derives resolution at launch.
-- Integration PR: https://github.com/davcs86/xstockstrat/pull/1644 (`feature/fix-identity-role-enum` → `main-dev`); CI watch subscribed.
-
-## Session 2026-11-29 — sdd-execute
-**Steps this session**: 1–10 (units 1+2, 4+5, 6+7)
-**Progress**: 10 done / 10 total
-**Stopped at**: all complete — integration PR open
-**Next**: CI watch on PR 1644; owner-run staging acceptance after deploy
-
-## Session 2026-11-30 (CI: feature status automation)
-
-- Promotion PR #1648 merged to main
-- Feature promoted and committed: f2ec333aa1bb6888af655faf03c1dee359627234
-- Status updated: `code-completed` → `launched`
-- Launched date: 2026-11-30
+#### Verify round 1 folds
+- **Why FR-4 covers traceback text, not just messages**: the agent's OTel `LoggingHandler` exports `exc_info` as `exception.stacktrace` to Grafana (`services/xstockstrat-agent/app/telemetry.py:200-208`), and recon flagged chained JWT-decode exceptions as a leak vector (recon.md@a47de0e9:32,78; implementation-spec.md@a47de0e9:567).
+- **D-2 × D-4 interplay**: identity encodes an unrecognized stored role string as 0 ("never dropped", design.md@a47de0e9:23-24); the agent drops unknown numbers including 0 (D-4), so such a user produces a "Dropped unknown role number 0" WARN on SSO resolve. Why identity emits 0 rather than dropping was never written (D-2 cites only `roleLabels.ts:7,16-18`).
+- C-10 sibling sweep: `Role` is identity's only enum and `TokenClaims.roles` is `repeated string`, so JWT/OAuth token paths were deliberately untouched (recon.md@a47de0e9:25; design.md@a47de0e9:89).
+- D-24 doc audit: `mcp-tools.md:1867-1884`, `authelia-sso-cutover.md:145`, agent `docs/oauth.md:42-44` were checked and left as accurate. D-25: feature 075 is recorded as PLAT-F1's sibling casing class, not a recurrence (debate.md@a47de0e9:44-45).
+- Ledger entries insights.md:4904 and fails.md:4287 cite 371 debate.md/the defect report by bare path; the ledger is append-only, so they resolve via `git show a47de0e9:<path>` and this Archive Synthesis.
