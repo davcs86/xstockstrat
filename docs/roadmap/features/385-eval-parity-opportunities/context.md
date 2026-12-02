@@ -287,3 +287,11 @@
   ruff check/format clean.
 - Files modified: `services/xstockstrat-analysis/app/engine/universe_reads.py`
 - Deviations: none
+
+### Step 7 — test: folding drains [done]
+- Six tests in `tests/test_universe_reads.py` (AC-1 fold, page cap, RPC partial, AC-6 dedup/delisted, AC-7 unbound,
+  set drains unchanged). RED before Step 6: 5 failed (`ImportError`); GREEN: 17 passed; full analysis suite
+  2798 passed with `--cov-fail-under=40`; ruff clean. Literals are single-consumer (the file's existing
+  `tests.conftest.RecordingStub` import predates this step).
+- Files modified: `services/xstockstrat-analysis/tests/test_universe_reads.py`
+- Deviations: none

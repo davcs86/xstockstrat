@@ -355,7 +355,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_universe_reads.py -
 
 ### Step 7 — test: folding drains
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_universe_reads.py` — modify
