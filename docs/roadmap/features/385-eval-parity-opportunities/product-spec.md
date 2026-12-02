@@ -87,7 +87,8 @@ per (session, aspect) to `analysis.evaluation_legacy_parity (session_date, aspec
 
 FR-9. **Readiness aspect** (381 § 2.2, D-18). The job samples about 100 projection pairs per session:
 - **Selection:** stratified by strategy and leaf `fn` kind, deterministically. Candidates are ordered
-  by `sha256(session|user|strategy|symbol)`, and the first per stratum is taken.
+  by `sha256(session|user|strategy|symbol)` and drawn by a stratified round-robin until 100 pairs or
+  exhaustion (D-17).
 - **Legacy readiness:** computed with `compute_readiness_row`, reproducing `EvaluateReadiness`'s input
   assembly.
   - Every loader runs on the background `_readiness_materializer_bars_sem`.
@@ -104,7 +105,7 @@ legacy opportunity rows.
   - `changed{action}`, inside `compared`
   - `changed{binding_not_live}`
   - `legacy_only{binding_unevaluable}`
-  - `not_comparable{healed|window|not_snapshotted|fallback}`
+  - `not_comparable{healed|window|not_snapshotted|fallback|stale}` (`stale` added by D-16, in the 0.8 denominator)
   - `membership`
   - `projection_only{uncapped_live|rotation_not_due|signal_snapshot_diff|fallback}`
 - **Add-up rule:** the buckets must add up as 381 § 2.3 states. If either sum is off, the report fails
@@ -203,28 +204,28 @@ See `acceptance.feature` (scenarios `@AC-*`) — the single source of acceptance
 
 ## Open Questions
 
-Every item below is DEFERRED to `/sdd-design` (user instruction 2026-12-01, "Go all the SDD pipeline to
-implement 385"; context.md): the design gate takes each ruling, and the known traps are binding
-inputs to recon and the debate.
+Resolved at the design gate (user rulings 2026-12-02, design.md D-16…D-21; context.md):
 
-- [x] **C-16 sign-offs taken at this feature's design gate** (381 § 2.1, § 8 precursor-gated rows):
-  - 368 `A/symbol-data-stage.feature:37` (`@AC-3`) CHANGE (soft truncation);
-  - `:325` (`@AC-44`) CHANGE for a signals page cap;
-  - `:439` EXTEND plus a "kept system set" scenario;
-  - `:304` (`@AC-41`) PRESERVE.
-- [x] **Kill switch:** gate the snapshot and comparator on `analysis.pipeline.evaluation_enabled` /
-  `data_stage_enabled`, or seed a dedicated key (C-05)?
-- [x] **Type of `Opportunity.session_date`** (field 26): a string or `google.type.Date`? It must match
-  381's AC-12 (`session date 2026-12-15`).
-- [x] **Where the parity window is counted:** does the report compute the 10-session count itself,
-  or is it read by SQL at sign-off? 381 § 2.4 records start and end in `context.md`.
+- [x] **C-16 sign-offs** (D-18, signed 2026-12-02) — `services/xstockstrat-analysis/acceptance/symbol-data-stage.feature`:
+  - `:37` `@AC-3` PRESERVE (watchlist case unchanged); EXTEND with AC-3/AC-4 (signal truncation);
+  - `:325` `@AC-44` PRESERVE; a signals page cap is the new EXTEND case (AC-3);
+  - `:304` `@AC-41` PRESERVE;
+  - `:439` `@AC-62` EXTEND with AC-10/AC-11 (kept system set).
+  - 381 § 2.1's "CHANGE" labels are corrected to PRESERVE + EXTEND (labels only).
+- [x] **Kill switch** (D-19): reuse `pipeline.data_stage_enabled` (snapshot) and
+  `pipeline.evaluation_enabled` (parity job); no new key.
+- [x] **Type of `Opportunity.session_date`** (D-20): `string`, `YYYY-MM-DD`.
+- [x] **Where the parity window is counted** (D-21): a per-row `counts` flag plus a documented streak
+  query in `services/xstockstrat-analysis/docs/evaluation.md`; deploy-hold start/end in 381's
+  `context.md`.
+- [x] **Stale legacy rows** (D-16, amends 381 § 2.3): `not_comparable{stale}` — legacy `computed_at`
+  earlier than S's `data_stage_runs.done_at` — stays in the 0.8 denominator (AC-25).
+- [x] **Readiness sample** (D-17, reading of 381 § 2.2): stratified round-robin in hash order to 100
+  pairs or exhaustion (AC-26).
+- [x] **Legacy-side window:** `computed_at` is the discriminator for `window` (after New York midnight
+  following S) and `stale` (before S's data-stage `done_at`).
 - [x] **Known trap (`fails.md:4067`):** migration numbers claimed by in-flight branches shift at
   execute time. Re-derive this feature's number and 381's at `/sdd-spec` and again before merge.
-- [x] **Known trap (`fails.md:4114`):** parity work starts from the raw database form, not
-  tool/API-normalized output. The comparator reads stored legacy rows (`analysis.opportunities`), not
-  `ListOpportunities` responses.
-- [x] **Known trap (`fails.md:4271-4273`):** state the comparator's time and size bounds as testable
-  invariants, not closed-form worst-case sums.
-- [x] **Legacy-side window:** legacy rows recomputed by a kick after New York midnight are bucketed
-  `not_comparable{window}`. Confirm `computed_at` is the right discriminator against
-  `opportunity_compute_state`.
+- [x] **Known trap (`fails.md:4114`):** the comparator reads stored legacy rows
+  (`analysis.opportunities`), not `ListOpportunities` responses (D-11).
+- [x] **Known trap (`fails.md:4271-4273`):** the comparator's bounds are stated as invariants (design § 5).

@@ -47,3 +47,23 @@
   interpretation (381 § 2.2), Q-3 C-16 classification of 368 rows (381 § 2.1 says CHANGE; promoted
   scenarios test watchlist → PRESERVE + EXTEND), Q-4 the remaining 368 sign-offs (:304 PRESERVE,
   :439 EXTEND), Q-5 kill switch, Q-6 session_date type, Q-7 where the 10-session window is counted.
+
+## Session 2026-12-02 — design gate: user rulings folded (still at the gate, not approved)
+
+- HEAD confirmed `053d83d9` == origin before editing.
+- **USER RULINGS** (verbatim, via the coordinator): Q-1 "not_comparable{stale}, in ratio (Recommended)" → D-16;
+  Q-2 "Round-robin to 100 (Recommended)" → D-17; Q-3+Q-4 "Sign as listed (Recommended)" → D-18;
+  Q-5 "Reuse existing (Recommended)" → D-19; Q-6 "string YYYY-MM-DD (Recommended)" → D-20;
+  Q-7 "counts flag + documented SQL (Recommended)" → D-21.
+- **C-16 SIGN-OFF, signed 2026-12-02** (`services/xstockstrat-analysis/acceptance/symbol-data-stage.feature`):
+  `:37` `@AC-3` PRESERVE; `:325` `@AC-44` PRESERVE; EXTEND with 385 AC-3/AC-4; `:304` `@AC-41` PRESERVE;
+  `:439` `@AC-62` EXTEND with 385 AC-10/AC-11. 381 § 2.1's CHANGE labels corrected to PRESERVE + EXTEND
+  (labels only).
+- **381 binding-input amendment (D-16)**: 381 § 2.3 gains `not_comparable{stale}` (in the 0.8 denominator)
+  and the add-up rule gains it; **D-17** is the ruled reading of 381 § 2.2. Exact text in design.md
+  Appendix; the coordinator mirrors it onto `feature/pipeline-cutover`.
+- **Gate evidence (D-21)**: deploy-hold start/end are recorded in 381's `context.md`; the streak query
+  lives in `services/xstockstrat-analysis/docs/evaluation.md`.
+- acceptance.feature: AC-25 (stale bucket), AC-26 (round-robin reaches 100 with 2 strata). debate.md:
+  D-16…D-21; O-1, O-2, O-3, O-9, O-10, O-11 closed. product-spec Open Questions resolved.
+- Status unchanged: spec-ready. Independent adversary pass pending.

@@ -169,3 +169,19 @@ Feature: eval-parity-opportunities
     Then analysis.data_stage.signal_snapshot counts outcome "ok" for u1 and outcome "truncated" for u2
     And u3, left out on a held read, adds no "truncated" count
     And none of the emitted instruments carries a user, symbol or strategy label
+
+  @AC-25 @FR-10
+  Scenario: A legacy row computed before the session's data stage finished is stale and stays in the ratio
+    Given session 2026-12-16's data_stage_runs.done_at is 2026-12-16T21:05Z
+    And user "u1"'s legacy opportunity row for ("sma-cross", "AAPL") has computed_at 2026-12-16T00:00Z
+    And the projection has a row for ("sma-cross", "AAPL") for session 2026-12-16
+    When the opportunity aspect compares session 2026-12-16
+    Then the pair is bucketed not_comparable "stale" and is not a mismatch
+    And it counts in the session's denominator but not in compared
+
+  @AC-26 @FR-9
+  Scenario: The round-robin sample reaches 100 pairs with few strata
+    Given session 2026-12-16 has 140 readiness candidates in 2 strata: 120 for ("sma-cross", "crosses_above") and 20 for ("rsi-dip", "less_than")
+    When the legacy parity job draws the readiness sample
+    Then it samples exactly 100 pairs: all 20 "rsi-dip" pairs and 80 "sma-cross" pairs, each stratum's pairs taken in sha256 hash order
+    And the same draw is produced on a second run over the same data

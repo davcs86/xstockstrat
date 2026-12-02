@@ -2,12 +2,14 @@
 
 **Created**: 2026-12-01
 **Rounds**: 2 (full; termination: at the approval gate)
-**Approved by**: not yet. **DRAFT** at the design approval gate, awaiting the user's rulings Q-1…Q-7
+**Approved by**: not yet. **DRAFT** at the design approval gate. The user's rulings on Q-1…Q-7 are folded in
+(D-16…D-21, 2026-12-02); an independent adversary pass follows before approval
 **Grounded in**: recon.md
 **Debate register**: debate.md
 **Binding inputs**: 381 design §§ 2 and 4.2 (`origin/feature/pipeline-cutover`, rev 26, D-19). A
-deviation reopens 381 § 2. Q-1 and Q-2 are the only places this design asks to depart from or
-interpret them.
+deviation reopens 381 § 2. **D-16 amends 381 § 2.3** (user-ruled; adds `not_comparable{stale}`, exact
+text in the appendix) and **D-17 is the ruled reading of 381 § 2.2** (stratified round-robin to 100). Both are
+to be mirrored onto 381's branch. D-18 corrects 381 § 2.1's C-16 labels only (behaviour unchanged).
 
 Paths are under `services/xstockstrat-analysis/` unless stated.
 
@@ -114,7 +116,7 @@ projection_opportunities(conn, user_id, session, *, blend_id, fundsignal_slug, n
 
 ### 4. `Opportunity.session_date` (FR-7; D-9)
 
-`string session_date = 26;` in `packages/proto/analysis/v1/analysis.proto`, as `YYYY-MM-DD`
+`string session_date = 26;` (D-20) in `packages/proto/analysis/v1/analysis.proto`, as `YYYY-MM-DD`
 following the repo precedent (`common.proto:177`). Additive; `buf breaking` passes. Run
 `./scripts/buf-gen.sh` and commit the generated stubs. The builder fills
 `ProjectionRow.session_date`; 381 maps it to the wire.
@@ -134,9 +136,11 @@ when the switch is off (D-14).
 - **Candidates:** S's canonical result rows. The rows are good, with an active strategy, and the
   readiness is non-empty.
 - **Sample:** strata are (strategy, leaf `fn` kind). Order candidates by
-  `sha256(session|user|strategy|symbol)` and draw per Q-2:
-  - (a) round-robin across strata up to 100 (recommended);
-  - (b) one per stratum, as written.
+  `sha256(session|user|strategy|symbol)`. **Draw (D-17, the ruled reading of 381 § 2.2):** a
+  stratified round-robin. Strata are visited in the order of each stratum's first hash, and each
+  visit takes that stratum's next pair in hash order. Exhausted strata are skipped. The draw stops at
+  100 pairs or when every stratum is exhausted. It is deterministic: each host repeats the same draw
+  from its own data. With few strata it still reaches 100 whenever ≥ 100 candidates exist (AC-26).
 - **Legacy readiness:** `compute_readiness_row` (`readiness.py:37`) fed by the port, matching
   `EvaluateReadiness`'s assembly (`servicer.py:4149-4230`), with every loader on
   `_readiness_materializer_bars_sem`. The assembly has four parts:
@@ -155,15 +159,22 @@ when the switch is off (D-14).
   - legacy rows read raw from `analysis.opportunities` with `opportunity_compute_state` (D-11);
   - projection rows from `projection_opportunities(conn, user, S, …)`;
   - one user per `job.db()` read.
-- **Buckets:** exactly 381 § 2.3's list, plus Q-1's choice:
+- **Buckets:** 381 § 2.3's list as amended by D-16:
   - `unattributed`;
   - markers/sentinels;
   - `compared`, containing `changed{action}`;
-  - `not_comparable{healed|window|not_snapshotted|fallback}`;
+  - `not_comparable{healed|window|not_snapshotted|fallback|stale}`. **`stale`** (D-16) is a legacy
+    row whose `computed_at` is earlier than S's `data_stage_runs.done_at`. It **stays in the 0.8
+    denominator**, like `fallback`: a user whose legacy queue predates S is a real coverage gap
+    (AC-25). Precedence among the `not_comparable` reasons, first match wins: `not_snapshotted` →
+    `healed` → `window` → `stale` → `fallback`;
   - `changed{binding_not_live}`;
   - `legacy_only{binding_unevaluable}`;
   - `membership` / `projection_only{…}`.
-- **Add-up rule:** both sums are checked. If either is off, the report row has `counts = false` and a
+- **Add-up rule (as amended by D-16):** legacy rows = `unattributed` + markers/sentinels + `compared` +
+  `not_comparable{healed|window|not_snapshotted|fallback|stale}` + `changed{binding_not_live}` +
+  `legacy_only{…}`; projection rows = `compared` + `not_comparable{…}` + `changed{binding_not_live}`
+  + `projection_only{…}`. Both sums are checked. If either is off, the report row has `counts = false` and a
   WARN names the session and the off-by count (AC-23).
 
 **Report (D-12).** One insert-once row per (S, aspect) holding:
@@ -186,8 +197,8 @@ when the switch is off (D-14).
 Log lines: INFO `evaluation legacy parity report`; WARN `evaluation legacy parity mismatch` and
 `evaluation legacy parity buckets do not add up`.
 
-**Gate evaluation (FR-11, 381 AC-13).** Per Q-7, the gate is evaluated by a documented SQL query in
-`docs/evaluation.md`: 10 consecutive sessions per host with `counts = true` on both aspects, plus
+**Gate evaluation (FR-11, 381 AC-13; D-21).** The gate is evaluated by a documented streak query in
+`services/xstockstrat-analysis/docs/evaluation.md`: 10 consecutive sessions per host with `counts = true` on both aspects, plus
 coverage over the window. The deploy-hold start and end are recorded in 381's `context.md`. No streak
 logic lives in code (R-4).
 
@@ -205,16 +216,17 @@ None. This is internal evidence for 381's gate (C-14). 381 FR-7/FR-9 serves the 
 - `R-3` Hand the job the whole servicer: rejected because it breaks the `job.db()`-only handler
   contract.
 - `R-4` Count the 10-session streak in the job: rejected as cross-session, cross-host logic with
-  deploy-hold resets. A per-session flag plus SQL is smaller (subject to Q-7).
+  deploy-hold resets. A per-session flag plus SQL is smaller (user-confirmed, D-21).
 - `R-5` A dedicated kill-switch key: rejected as a temporary job duplicating `evaluation_enabled`
-  (subject to Q-5).
+  (user-confirmed, D-19).
 
 ## Open Risks
 
-- [ ] **Q-1 / O-1, stale legacy rows.** A user whose last legacy full compute predates S's close
-  compares S−1 state against S. This needs a 381 § 2.3 ruling. To be addressed at the design gate.
-- [ ] **Q-2 / O-2, the readiness sample may not reach ≥ 50 compared pairs** with one user (381
-  § 2.4). To be addressed at the design gate; observed during the parity window.
+- [ ] **The 381 § 2.3 amendment (D-16) and § 2.2 reading (D-17) must be mirrored onto 381's branch**
+  before 381's `/sdd-spec`. To be addressed by the coordinator.
+- [ ] **Readiness may still fall below 50 compared pairs** when a session has < 50 comparable
+  candidates after bucketing (one user, few strategies). Such a session has `counts = false`. To be
+  observed during the parity window and escalated per 381 § 2.4.
 - [ ] **The migration number shifts** if another branch claims `034` (`fails.md:4067`). To be
   addressed at `/sdd-spec` and before merge.
 - [ ] **The parity window restarts** on any analysis deploy to staging, including a 385 fix (381
@@ -224,14 +236,14 @@ None. This is internal evidence for 381's gate (C-14). 381 FR-7/FR-9 serves the 
 
 - `F-01`: honored. A new migration `034`, no edit of an applied one.
 - `C-01`: honored. Every claim cites recon `path:line`.
-- `C-04`: honored. `aspect` is a closed CHECK set. `session_date` is a date, not an enum (Q-6).
-- `C-05`: honored. No new config key (Q-5). `fundsignal.source_slug` is an existing key.
+- `C-04`: honored. `aspect` is a closed CHECK set. `session_date` is a `string` `YYYY-MM-DD` (D-20).
+- `C-05`: honored. No new config key (D-19). `fundsignal.source_slug` is an existing key.
 - `C-07`: honored. `NNN` up+down, run by `scripts/db-migrate.sh`.
 - `C-08`: honored. Bounds are stated as invariants, and handler DB access goes through `job.db()`
   only (D-8).
-- `C-11`: honored. Every assumption is listed. Q-1…Q-7 are surfaced, not guessed.
+- `C-11`: honored. Every assumption is listed. Q-1…Q-7 were surfaced and ruled by the user (D-16…D-21).
 - `C-14`: honored. None, with a named follow-up (381).
-- `C-15` / `C-16`: honored pending Q-3 (classification of the 368 rows).
+- `C-15` / `C-16`: honored. The 368 rows are signed (D-18, 2026-12-02).
 - `C-18`: honored. No streak logic, no new key, no RPC wiring.
 - `ANALYSIS-14`: honored. The builder makes zero RPC calls.
 
@@ -239,9 +251,9 @@ None. This is internal evidence for 381's gate (C-14). 381 FR-7/FR-9 serves the 
 
 - **PRESERVE** `@AC-3` "A user whose read fails on every attempt is left out without losing the
   others" (`acceptance/symbol-data-stage.feature:37`). Its watchlist case is unchanged. 381 § 2.1
-  labels it CHANGE (Q-3).
+  labels it CHANGE; corrected to PRESERVE + EXTEND, labels only (D-18, signed 2026-12-02).
 - **PRESERVE** `@AC-44` "A failed read on an early attempt writes nothing and is retried" (`:325`).
-  Its watchlist case is unchanged; a signals page cap is a new case (Q-3).
+  Its watchlist case is unchanged; a signals page cap is a new EXTEND case (D-18, signed 2026-12-02).
 - **PRESERVE** `@AC-41` "A complete snapshot is reused, never rewritten" (`:304`). The write order
   keeps it.
 - **EXTEND** `@AC-62` "A user not fully read within the read budget is left out" (`:439`), adding
@@ -251,3 +263,22 @@ None. This is internal evidence for 381's gate (C-14). 381 FR-7/FR-9 serves the 
   promoted to `symbol-data-stage.feature` at launch.
 - **PRESERVE** 369 `strategy-eval-projection.feature` and every legacy opportunity and readiness
   suite: nothing is served differently in 385.
+
+## Appendix — 381 amendments (D-16, D-17), exact text for 381
+
+Insert into 381 design § 2.3, after the `not_comparable{fallback}` bullet:
+
+> - `not_comparable{stale}` (385 D-16, user-ruled 2026-12-02): a legacy row whose `computed_at` is
+>   earlier than S's `analysis.data_stage_runs.done_at` (the user's last legacy compute predates
+>   S's close). It **stays in the 0.8 denominator**, like `fallback`. Precedence among the
+>   `not_comparable` reasons, first match wins: `not_snapshotted` → `healed` → `window` → `stale` →
+>   `fallback`.
+
+And in the § 2.3 add-up rule, replace `not_comparable{healed|window|not_snapshotted|fallback}` with
+`not_comparable{healed|window|not_snapshotted|fallback|stale}`.
+
+Insert into 381 design § 2.2, replacing "take the first per stratum":
+
+> take pairs by a stratified round-robin (385 D-17, user-ruled 2026-12-02): strata in order of their
+> first hash, each visit taking the stratum's next pair in hash order, until 100 pairs or every
+> stratum is exhausted.
