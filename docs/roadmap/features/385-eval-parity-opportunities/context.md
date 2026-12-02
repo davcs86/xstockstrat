@@ -197,3 +197,32 @@
   - the parity window restarts on any analysis deploy;
   - the 381 appendix to be mirrored by the coordinator.
 - Status: spec-ready → design-approved.
+
+## Session 2026-12-02T05:42Z — sdd-spec
+
+- Generated implementation-spec.md with 23 steps. Status → implementation-ready.
+  Tree: `feature/eval-parity-opportunities@7186304 ≡ origin/feature/eval-parity-opportunities`. Discovery
+  ran inline (single-service feature; recon's Codebase Map reused, since only acceptance suites and
+  `docs/pipeline-jobs.md` changed under analysis since recon's `56cfecf2`).
+- Key codebase findings:
+  - Migration `034` is free on every `origin/*` ref (all-remote `git ls-tree` scan); file cited by
+    description `eval_parity_opportunities`, re-derive at execute (`fails.md:4067`).
+    `scripts/migration-rerun.py:1114` bumps `("analysis", 33)` → `34`.
+  - Field 26 turns two descriptor-parity guards red: analysis `tests/test_analysis_servicer.py:6440-6462`
+    (`_INTENTIONALLY_UNSET`, same unit as proto-gen) and agent
+    `tests/test_opportunity_projection.py:60-64` (split at the agent seam, Steps 4–5).
+  - `build_registry` must get `cfg` for the data-stage kinds (`fundsignal_source_slug(cfg)` cannot take
+    `None`); six test call sites move with Step 8 (atomic unit 8+9).
+  - `BenchmarkBars.get` / `load_primary_bars` / `has_session_bar` (`app/jobs/evaluation_inputs.py:118-185`)
+    already implement D-24's stored-only semantics; `LegacyReadinessPort` reuses them.
+  - `buf breaking` baseline = `origin/main-dev` (`fails.md:4110`; CI form `ci.yml:243`); `buf` is not
+    installed in this container.
+- Spec-time gaps surfaced for `/sdd-review impl-spec` (spec § Spec-time assumptions 1–9), notably:
+  (1) the agent projection of `session_date` forced by the agent guard although the consumer surface is
+  None; (2) AC-15 text vs design § 5c on who counts `blend_unverified`; (5) a readiness-aspect start
+  rule (`elapsed ≤ 770 s`) derived from the design's invariants, not pinned by the design.
+
+## Open Threads (spec)
+
+- Confirm at `/sdd-review impl-spec`: agent `session_date` projection (Steps 4–5); AC-15 counter wording;
+  readiness start rule; data-stage kinds now require `cfg` in `build_registry`.

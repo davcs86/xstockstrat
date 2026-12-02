@@ -2,7 +2,7 @@
 
 **Development Branch**: `feature/eval-parity-opportunities`
 **Created**: 2026-12-01
-**Last Updated**: 2026-12-01
+**Last Updated**: 2026-12-02
 
 ---
 
@@ -13,6 +13,7 @@
 | 2026-12-01 | `idea` → `draft` | /sdd-story | Product spec generated |
 | 2026-12-01 | `draft` → `spec-ready` | /sdd-review | Product spec approved (3 warnings) |
 | 2026-12-02 | `spec-ready` → `design-approved` | /sdd-design | Design debated (full; 2 inline rounds + 5 independent adversary passes, revs 1–7) and approved by the user at rev 7; recon.md + debate.md + design.md written |
+| 2026-12-02 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 23 steps |
 
 ---
 
@@ -23,7 +24,7 @@
 - [Recon](recon.md) — grounded codebase dossier
 - [Debate Register](debate.md) — settled decisions, locked alternatives, objections
 - [Design](design.md) — approved architecture (rev 7)
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec eval-parity-opportunities`_
+- [Implementation Spec](implementation-spec.md) — 23 numbered steps with grep-cited evidence
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---
@@ -46,7 +47,8 @@ re-run /sdd-spec if the registry changes.)_
 | `xstockstrat-analysis` owner | Backtest reproducibility, strategy scoring determinism, no look-ahead bias |
 | DBA | Migration NNN numbering (no gaps, no conflicts), up+down pair present, index correctness, run-order compliance with `scripts/db-migrate.sh` |
 | Proto Reviewer + `packages/proto` owner | Field number uniqueness, backward compatibility, `buf lint` / `buf breaking` |
+| `xstockstrat-agent` owner | MCP tool contract stability (name, parameters, return shape) and `docs/runbooks/mcp-tools.md` parity |
 
 ## Next Action
 
-`/sdd-spec eval-parity-opportunities` — generate implementation spec from the approved design
+`/sdd-review eval-parity-opportunities impl-spec` — validate implementation spec, then `/sdd-execute eval-parity-opportunities`
