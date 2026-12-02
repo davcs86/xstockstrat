@@ -165,3 +165,35 @@
 - Confirmed: `scripts/migration-rerun.py:1114` bumps to `("analysis", 34)`; `packages/otel/produced-signals.tsv` unchanged.
 - 381 appendix § 2.3 per-user line updated.
 - Status unchanged: spec-ready. Awaiting the user's design approval via the coordinator.
+
+## Session 2026-12-02 — sdd-design completion
+
+- **USER APPROVAL** (verbatim, via the coordinator): "Approve (Recommended)" — design rev 7 (`0aa8a69b`).
+- Phase 0 Recon: wrote recon.md (services: analysis, packages/proto; reuse: 369 parity-handler shape,
+  `compute_readiness_row`, `live_coverage`, `_action_for`, the universe block-chunked writes).
+- Phase 1 Grilling: full mode — 2 inline rounds + 5 independent adversary passes (revs 1–7); the fifth
+  returned APPROVE-WITH-CHANGES and judged the design converged.
+- Chosen approach:
+  - 368 snapshot of signals and bindings (soft truncation, write order before the users commit);
+  - a pure-DB `projection_opportunities` builder;
+  - **two parity jobs**: the opportunity aspect at evaluation close against an in-process,
+    read-only `_compute_opportunities(observe_only=True)` returning an `Observation` (D-28); the
+    readiness aspect at 07:00 NY on `stored_only` bars with a stratified round-robin and redraws
+    (D-17, D-24);
+  - one report row per (S, aspect) with a `counts` flag and a documented streak query (D-21).
+- Rejected (locked): R-1 extend the shared drains; R-2 compare through RPCs; R-3 give the job the
+  servicer; R-4 streak in code; R-5 a new kill-switch key; R-6 a stored-row `T_full` stamp.
+- Constitution rules touched: F-01, C-01, C-04, C-05, C-07, C-11, C-14, C-15, C-16, C-18, ANALYSIS-14.
+  Floor breaches: none.
+- **C-11 exception recorded:** a file-keyed lint rule — only `app/jobs/evaluation_legacy_opportunity.py`
+  may reference `LegacyOpportunityPort`. Write-freedom is proven by AC-48 (`real_pg`). The exception
+  ends with 381.
+- C-16 sign-offs: D-18 (368 `@AC-3`/`@AC-44`/`@AC-41` PRESERVE; `@AC-62` EXTEND), signed 2026-12-02.
+- Open risks (Open Threads → spec):
+  - the ≥ 50 floor on both aspects with one user;
+  - legacy session start skew;
+  - the evening compute load;
+  - the migration number re-derived at spec;
+  - the parity window restarts on any analysis deploy;
+  - the 381 appendix to be mirrored by the coordinator.
+- Status: spec-ready → design-approved.

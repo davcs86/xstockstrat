@@ -1,6 +1,6 @@
 # Debate Register: eval-parity-opportunities
 
-**State**: in-debate (at the approval gate; fifth independent pass: APPROVE-WITH-CHANGES, design judged converged; its fixes applied in rev 7; awaiting user approval)
+**State**: approved (user, 2026-12-02, "Approve (Recommended)" at rev 7)
 **Mode**: full
 **Rounds run**: 2 (+ user-ruling fold 2026-12-02)
 **Method note**: the pipeline fork ran the proposer and adversary passes inline (a fork cannot spawn

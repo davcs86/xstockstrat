@@ -1,10 +1,9 @@
-# Design: eval-parity-opportunities
+# Design: eval-parity-opportunities — rev 7 — APPROVED
 
 **Created**: 2026-12-01
 **Rounds**: 2 + five independent adversary passes (full; the fifth returned APPROVE-WITH-CHANGES and
 judged the design converged; termination: at the approval gate; rev 7)
-**Approved by**: not yet. **DRAFT** at the design approval gate. The user's rulings on Q-1…Q-7 are folded in
-(D-16…D-21, 2026-12-02); an independent adversary pass follows before approval
+**Approved by**: user @ 2026-12-02 — "Approve (Recommended)" (rev 7 — APPROVED)
 **Grounded in**: recon.md
 **Debate register**: debate.md
 **Binding inputs**: 381 design §§ 2 and 4.2 (`origin/feature/pipeline-cutover`, rev 26, D-19). A
