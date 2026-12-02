@@ -2,12 +2,13 @@
 
 **Type**: bug
 **Development Branch**: `feature/fix-agent-mcp-transport-fallthrough`
-**GitHub Issue**: none (Issues disabled) — reports: docs/reports/2026-10-19-agent-mcp-transport-stdio-fallthrough-defect.md
+**GitHub Issue**: none (Issues disabled) — reports: docs/reports/2026-10-19-agent-mcp-transport-stdio-fallthrough-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-agent-mcp-transport-stdio-fallthrough-defect.md`)
 **Severity**: SEV-3
 **Created**: 2026-11-10
 **Last Updated**: 2026-11-30
 **Committed to main**: 095a942406b4f1011fb4f490b34be692cb669c7b
 **Launched date**: 2026-12-01
+**Archived**: 2026-12-02
 
 ---
 
@@ -23,16 +24,18 @@
 | 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute | All 3 steps done (sequential); Step 3 docs landed |
 
 | 2026-12-01 | `code-completed` → `launched` | CI workflow | Promoted via PR #1674; committed 095a942406b4f1011fb4f490b34be692cb669c7b |
+| 2026-12-02 | `launched` | /sdd-archiver | Archived: synthesis → context.md + Ledger insights(0)/fails(2); pruned 5 spec(s); pruned 1 defect report(s) |
+
 ---
 
 ## Artifacts
 
-- [Product Spec](product-spec.md) — bug description and fix scope
+- Product Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Acceptance Scenarios](acceptance.feature) — regression scenario(s) (`@AC-*`, C-15)
-- [Recon](recon.md) — grounded codebase dossier
-- [Debate Register](debate.md) — settled decisions, rejected alternatives, objections
-- [Design](design.md) — approved approach, rejected alternatives, open risks
-- [Implementation Spec](implementation-spec.md) — 3 steps (one atomic unit: Steps 1+2)
+- Recon — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Debate Register — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Design — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Implementation Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---

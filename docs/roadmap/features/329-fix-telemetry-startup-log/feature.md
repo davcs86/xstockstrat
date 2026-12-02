@@ -2,12 +2,13 @@
 
 **Type**: bug
 **Development Branch**: `feature/fix-telemetry-startup-log`
-**GitHub Issue**: none (Issues disabled) — reports: docs/reports/2026-10-19-telemetry-startup-log-raw-endpoint-defect.md
+**GitHub Issue**: none (Issues disabled) — reports: docs/reports/2026-10-19-telemetry-startup-log-raw-endpoint-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-telemetry-startup-log-raw-endpoint-defect.md`)
 **Severity**: SEV-3
 **Created**: 2026-11-10
 **Last Updated**: 2026-11-20
 **Committed to main**: 21e0d004e2ef2d7b79d3606e4f05843cd95a9d2d
 **Launched date**: 2026-11-23
+**Archived**: 2026-12-02
 
 ---
 
@@ -23,16 +24,18 @@
 | 2026-11-20 | `in-progress` → `code-completed` | /sdd-execute | All 19 steps done (sequential, sdd-batch-execute); `check-config-wiring.mjs --final` exit 0 |
 
 | 2026-11-23 | `code-completed` → `launched` | CI workflow | Promoted via PR #1598; committed 21e0d004e2ef2d7b79d3606e4f05843cd95a9d2d |
+| 2026-12-02 | `launched` | /sdd-archiver | Archived: synthesis → context.md + Ledger insights(3)/fails(2); pruned 5 spec(s); pruned 1 defect report(s) |
+
 ---
 
 ## Artifacts
 
-- [Product Spec](product-spec.md) — bug description and fix scope
+- Product Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Acceptance Scenarios](acceptance.feature) — regression scenario(s) (`@AC-*`, C-15)
-- [Recon](recon.md) — grounded codebase dossier (Phase 0)
-- [Debate Register](debate.md) — settled decisions, locked rejected alternatives, objections
-- [Design](design.md) — approved approach, rejected alternatives, open risks
-- [Implementation Spec](implementation-spec.md) — 19 steps: 9 per-service test→service units (`**Lands with**`) + 1 docs step
+- Recon — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Debate Register — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Design — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Implementation Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---

@@ -4411,3 +4411,54 @@ ambiguity is logged here).
 - **Mistake**: A repo struct carrying both `pool` and `db` handles (`db: pool` in production) had one method on `r.pool.Exec`. Under the `NewPortfolioRepoWithDB` fake that method nil-panicked, and the panic aborted the test binary and hid later REDs.
 - **Evidence**: `services/xstockstrat-portfolio/internal/repository/portfolio_repo.go` (`UpdatePositionBracket`); `docs/roadmap/features/317-fix-marketdata-miss-path-noise/implementation-spec.md@a47de0e9:114-117`.
 - **Rule it implies**: Repo methods use the injectable handle (`r.db`). Recon greps for the odd one out before planning a fake-based test.
+
+### 2026-12-02 — fix-retired-surface-proto-cleanup — assumption
+- **Mistake**: Removing a positional `string` parameter that sits just before a variadic `...string` left old call sites compiling: the stale argument became the first variadic element, so `NewWatcher(ep, env, cfg.TradingMode, "trading")` subscribed to the namespace `paper`. No `cmd/server` test existed to catch it.
+- **Evidence**: `services/xstockstrat-trading/internal/config/config.go` (`NewWatcher`); `services/xstockstrat-trading/cmd/server/main.go`.
+- **Rule it implies**: When changing a signature that ends in a same-typed variadic, the spec adds a caller-shape guard (a test or an exit-code check on the real call site), or the variadic changes to a distinct type.
+
+### 2026-12-02 — fix-retired-surface-proto-cleanup — assumption
+- **Mistake**: Design decisions rested on code that peer features changed before execute. D-3 kept a "321-owned live consumer" that 321 had removed, and Steps 29/30 edited a config-service watcher that 323 had deleted. Both surfaced only at the execute-setup re-spec (branch 168 commits behind), and the first forced an operator re-decision.
+- **Evidence**: `docs/roadmap/features/322-fix-retired-surface-proto-cleanup/context.md@a47de0e9:535-545`; `implementation-spec.md@a47de0e9:1053,1331`.
+- **Rule it implies**: Every design decision premised on a peer feature's code is listed as a re-verify item for the execute branch sync. Related: fails.md:3815.
+
+### 2026-12-02 — fix-retired-surface-proto-cleanup — assumption
+- **Mistake**: golangci-lint's default `max-same-issues` (3) truncated the SA1019 list, so the rule "add `//nolint` directives only where lint flags" (D-6) undercounted: trading had 5 sites and lint showed 3.
+- **Evidence**: `docs/roadmap/features/322-fix-retired-surface-proto-cleanup/implementation-spec.md@a47de0e9` § Deviation Log (Step 13).
+- **Rule it implies**: When lint output decides where suppressions go, run with `--max-same-issues=0 --max-issues-per-linter=0`.
+
+### 2026-12-02 — fix-retired-surface-proto-cleanup — assumption
+- **Mistake**: `/sdd-batch-execute` wraps every Verification block as `( <fence> ) >log 2>&1`. When a spec fence ends in a `# comment`, the `)` appended to that line is commented out. 322's executor moved the `)` onto its own line by hand in about 20 Deviation Log entries, and the same variant recurred in 308, 310 and 317. It is distinct from fails.md:4166 (a trailing grep owning `exit=`).
+- **Evidence**: `.claude/workflows/sdd-batch-execute.js` (Verification wrapper); `docs/roadmap/features/322-fix-retired-surface-proto-cleanup/implementation-spec.md@a47de0e9:1569-1707`; the Archive Synthesis of 308, 310 and 317 (`context.md`).
+- **Rule it implies**: Spec Verification fences never end in a trailing `#` comment, or the workflow template puts the closing `)` on its own line.
+
+### 2026-12-02 — fix-orphaned-code — assumption
+- **Mistake**: An orphan list verified at triage, review, recon and spec decayed before execute. Peer 355 launched and made two "orphans" live: a prompt file read by its tests and durable @AC-15, and a module path stored on every row. `merge-order.md` had pre-decided "resolve as a delete" without checking 355's tests. It cost two operator rulings, an @AC-2 amendment and a re-review.
+- **Evidence**: `docs/roadmap/features/merge-order.md` (323↔355 row); `services/xstockstrat-agent/acceptance/mediated-source-extraction-instructions.feature`; `git show a47de0e9:docs/reports/2026-10-19-orphaned-code-defect.md` (4 of 10 items misclassified by a static scan).
+- **Rule it implies**: Re-verify every absence claim at execute preflight against peers launched after the spec stamp, including their tests and durable suites. A merge-order "resolve as delete" note names the peer's readers.
+
+### 2026-12-02 — fix-orphaned-code — assumption
+- **Mistake**: `/sdd-batch-execute`'s "pnpm-lock.yaml differs from main-dev" gate blocked the dependency-changing step and every later step on that branch, so 4 of 9 steps ran by hand.
+- **Evidence**: `.claude/workflows/sdd-batch-execute.js` (lockfile gate).
+- **Rule it implies**: At `/sdd-spec`, put a dependency-changing step last, or plan its trailing steps for hand execution.
+
+### 2026-12-02 — fix-telemetry-startup-log — assumption
+- **Mistake**: Markdown table escaping in `debate.md` mangled `|`-bearing code: `||` rendered as `//` in D-2, which cost a whole round-2 clarification (D-7), and recurred in D-12 as `string / undefined`.
+- **Evidence**: `docs/roadmap/features/329-fix-telemetry-startup-log/debate.md@a47de0e9:21,26,31`.
+- **Rule it implies**: Escape pipes (`\|\|`) in register tables and spell the operator in words; treat `//` and ` / ` inside code spans as suspect.
+
+### 2026-12-02 — fix-telemetry-startup-log — assumption
+- **Mistake**: Feature 226 moved endpoint resolution into the SDK by dropping the exporter argument, but kept the orphaned `endpoint` local as the startup log's source, so the log reported a value the system no longer used. It survived because 226's tests asserted only the `[otel] tracing enabled` prefix and never ran the unset case; a findings scan found it, not a test.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-10-19-telemetry-startup-log-raw-endpoint-defect.md` (Root cause hypothesis); `docs/roadmap/features/329-fix-telemetry-startup-log/recon.md@a47de0e9:33,149-151`.
+- **Rule it implies**: When a refactor removes a value's only functional consumer, grep the remaining readers of that local in the same PR. A diagnostic that echoes an input is asserted on its full value, never a prefix.
+
+### 2026-12-02 — fix-agent-mcp-transport-fallthrough — assumption
+- **Mistake**: The design predicted the subprocess regression test's RED as a 20 s timeout and closed O-1 on "the child imports `app.main` without the conftest gen setup". Measured, the buggy child exits 1 in about 1 s on `ModuleNotFoundError: gen`, because pytest-only import paths (`tests/conftest.py`) are absent in a subprocess. `returncode != 0` therefore passed on buggy code; only the unique-token assertion kept the RED.
+- **Evidence**: `docs/roadmap/features/331-fix-agent-mcp-transport-fallthrough/implementation-spec.md@a47de0e9:138-144,244-248`; `design.md@a47de0e9:61-64`; `services/xstockstrat-agent/app/config/watcher.py`.
+- **Rule it implies**: For a subprocess or entrypoint regression test, measure the RED on today's code with the exact child env before spec approval, and never let the exit code be the discriminator. Family: fails.md:4241, :4266.
+
+### 2026-12-02 — fix-agent-mcp-transport-fallthrough — assumption
+- **Mistake**: The design relied on ledger entry fails.md:432 ("agent absent from the CI lint matrix") as a current fact. By spec time the agent was already in `python-lint`.
+- **Evidence**: `docs/roadmap/features/331-fix-agent-mcp-transport-fallthrough/implementation-spec.md@a47de0e9:294-297`; `.github/workflows/ci.yml` (`python-lint` agent row).
+- **Rule it implies**: Ledger entries are dated observations. Re-verify any ledger claim about CI, config or file layout against the tree before a design depends on it.
+

@@ -253,7 +253,7 @@
   - Config `src/services/configWatcher.ts` (only importer is its own test).
   - Python watchers still send the deprecated `trading_mode` (`analysis/app/config/watcher.py:49,63`, and the same in indicators and ingest).
   - Portfolio `internal/config/config.go:51,77,92` (`tradingMode` never read).
-- **Covered by:** `2026-10-19-orphaned-code-defect` (configWatcher.ts) and `2026-10-19-trading-mode-axis-retained-defect` (the `trading_mode` parts). Both are `open`.
+- **Covered by:** `2026-10-19-orphaned-code-defect` (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-orphaned-code-defect.md`) (configWatcher.ts) and `2026-10-19-trading-mode-axis-retained-defect` (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-trading-mode-axis-retained-defect.md`) (the `trading_mode` parts). Both are `open`.
 - **LOE / trade-off:** XS (estimate).
   - **Not fixing:** drift.
   - **Fixing:** the proto field removal follows the buf reserve process.
@@ -601,6 +601,6 @@ Every open finding was re-verified at `a053b0e`, filed as one defect report per 
 
 Not routed:
 - **Resolved before triage:** D-33 (hotfix `fix-sandbox-overrides-unclamped`, `3340a7c`), and D-23's refresh-rotation half (hotfix `fix-refresh-token-rotation`, `5bd271d`).
-- **Covered by open reports:** D-14 (`2026-10-19-orphaned-code-defect`, `2026-10-19-trading-mode-axis-retained-defect`).
+- **Covered by open reports:** D-14 (`2026-10-19-orphaned-code-defect` (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-orphaned-code-defect.md`), `2026-10-19-trading-mode-axis-retained-defect` (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-trading-mode-axis-retained-defect.md`)).
 - **Deferred by the operator (duplication or refactor, not a defect):** D-15, D-20, D-22, D-61, D-65, and the scripts drift item.
 - **Still open questions, not filed:** NC-A…NC-I. NC-D is recorded as an open question in 270.
