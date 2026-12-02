@@ -7,7 +7,7 @@ Feature: fix-marketdata-miss-path-noise (bug fix)
   Regression guard for clustered defect reports: cancel-caused failures do not log per-item WARNs, and GetBars does
   not live-fetch on every call for a symbol that recently returned no bars.
 
-  # guards: docs/reports/2026-11-04-cancel-warn-remaining-sites-defect.md
+  # guards: docs/reports/2026-11-04-cancel-warn-remaining-sites-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-11-04-cancel-warn-remaining-sites-defect.md`)
   @AC-1 @regression @feature-317
   Scenario: a GetBars live fetch aborted by client cancellation logs no WARN
     Given a symbol "AAPL" with no stored 1Day bars
@@ -16,7 +16,7 @@ Feature: fix-marketdata-miss-path-noise (bug fix)
     Then no "GetBars: live fetch failed" WARN is logged
     And a live fetch that fails with a non-cancel error still logs that WARN
 
-  # guards: docs/reports/2026-11-04-marketdata-getbars-miss-path-refetch-every-call-defect.md
+  # guards: docs/reports/2026-11-04-marketdata-getbars-miss-path-refetch-every-call-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-11-04-marketdata-getbars-miss-path-refetch-every-call-defect.md`)
   @AC-2 @regression @feature-317
   Scenario: repeated GetBars for a symbol with no data performs one live fetch
     Given symbol "DNB" has no stored bars and the vendor returns no bars for it

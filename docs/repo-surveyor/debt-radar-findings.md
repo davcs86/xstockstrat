@@ -401,7 +401,7 @@
   - The comment at `:64-65` says "ListOrders stays owner-implicit via the order's own user_id", and the seeded key is the owner-scoped `(user_id, strategy_id, symbol)`.
   - The sibling call at `servicer.py:6316` passes `user_id=user_id`.
 - **Intent asserted:** Strategy ids are per-owner since feature 133, so `strategy_id` alone does not identify an owner.
-- **Impact:** User A's `_last_entry_at` and `_last_state=True` can be seeded from user B's orders on a shared `strategy_id`, which suppresses or mis-times A's live alerts after a restart. Related: `2026-10-19-trading-listorders-body-user-id-filter-defect` (trading side).
+- **Impact:** User A's `_last_entry_at` and `_last_state=True` can be seeded from user B's orders on a shared `strategy_id`, which suppresses or mis-times A's live alerts after a restart. Related: `2026-10-19-trading-listorders-body-user-id-filter-defect` (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md`) (trading side).
 - **Routing:** Human triage. Pass `user_id` and the owner metadata (`owner_metadata(user_id)`).
 
 ### D-41 Template `ManageTemplate` UPDATE silently drops `name`/`description` (indicators + analysis) — SEV-2

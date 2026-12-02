@@ -4346,3 +4346,68 @@ ambiguity is logged here).
 - **Mistake**: Fill events were emitted only by a poller that iterates the in-memory `s.orders` working set. Broker-created child orders (bracket legs) lived only in `trading.order_brackets` and never entered that set, so their fills were never emitted. Brackets are on by default, so every protected position's exit was missing from realized P&L from feature 030 until feature 251 made GetPnL read the fills and the gap surfaced.
 - **Evidence**: `services/xstockstrat-trading/internal/service/trading.go:1727` (`for _, o := range s.orders`) at `a47de0e9`; fix `pollBracketLegFills` + `services/xstockstrat-trading/migrations/012_bracket_legs.up.sql`; `docs/roadmap/features/311-fix-position-fold-correctness/context.md` Archive Synthesis.
 - **Rule it implies**: When a feature creates broker-side orders outside the main order path (legs, OCO children), its design names the observer that emits their fills, and an AC asserts a ledger fill for them.
+
+### 2026-12-01 — fix-read-path-owner-trust — header
+- **Mistake**: An ownership check written as `rec.UserID != callerUserID` passes when both sides are `""`. A headerless caller could update credentials on, deregister, or list an owner-less broker account, and re-insert it into the live broker pool. The bug was latent: `extractUserID` returns `""` when there is no header, and `broker_accounts.user_id` is `NOT NULL` but still accepts `''`. Round 1 missed it; the round-2 adversary found it.
+- **Evidence**: `services/xstockstrat-trading/internal/service/trading_broker_owner_gate_test.go`; `docs/roadmap/features/312-fix-read-path-owner-trust/context.md` Archive Synthesis (round-2 O-7).
+- **Rule it implies**: Every owner-equality check first rejects an empty caller (`caller == "" → PermissionDenied`). Grep every `!= caller*` comparison and add a headerless test on an empty-owner row.
+
+### 2026-12-01 — fix-read-path-owner-trust — header
+- **Mistake**: The trading gRPC server registered only `ChainUnaryInterceptor`, so `FromContext(stream.Context())` was always empty on stream RPCs. The gap stayed invisible because the service-level tests seed the context directly. Once the body read was removed, a header-only resolver would have refused every stream.
+- **Evidence**: `services/xstockstrat-trading/cmd/server/main.go` (`ChainStreamInterceptor`); `services/xstockstrat-trading/internal/middleware/propagation_test.go`; `docs/roadmap/features/312-fix-read-path-owner-trust/debate.md@a47de0e9:20-21,45`.
+- **Rule it implies**: A Go service that adopts header identity on a streaming RPC must register a stream interceptor that shares the unary extraction helper, and must prove it on the wire over bufconn.
+
+### 2026-12-01 — fix-system-identity-paths — assumption
+- **Mistake**: Recon recommended, and round-1 design settled (D-2), minting a per-cycle `x-trace-id` that was passed only as call metadata to ledger "for traceability". Nobody checked whether the receiver reads it, and ledger `appendEvent` reads only `x-user-id` from metadata. The round-2 adversary found it, and the fix cost an operator reopen plus two more rounds.
+- **Evidence**: `services/xstockstrat-ledger/src/grpc/ledgerServiceImpl.ts` (appendEvent metadata read); `docs/roadmap/features/313-fix-system-identity-paths/debate.md@a47de0e9:23,90,92`.
+- **Rule it implies**: Before a design adds an id or header "for correlation", grep the receiving handler for where it is read and persisted. If it is not, use the persisted request field (`correlation_id`).
+
+### 2026-12-01 — fix-system-identity-paths — assumption
+- **Mistake**: A test spy that restated the core function's signature turned a new keyword argument into a `TypeError`. The code under test's per-item `except Exception` swallowed it, so an existing dedup guard test (`@AC-4 @feature-166`) would have kept passing for the wrong reason. It was caught only in design round 4.
+- **Evidence**: `services/xstockstrat-ingest/tests/test_mcp_client_loop.py` (spy forwards `**kw`); `docs/roadmap/features/313-fix-system-identity-paths/debate.md@a47de0e9:40,78` (D-19, O-14).
+- **Rule it implies**: When changing a function's signature, grep tests for wrappers or spies that restate it. Make them forward `*args, **kw`, and land the signature change and the spy fix as one atomic unit.
+
+### 2026-12-01 — fix-system-identity-paths — assumption
+- **Mistake**: The triage-authored AC-2 had two bad Thens. "`_compose` does not raise" names a private method, and because promotion is whole-scenario and never rewritten, it would have frozen an implementation detail into the durable suite. "The order_snapshots row is marked degraded" asserts a column that does not exist; degraded exists only as a ledger event. The second is recurrence #2 of fails.md:3174-3177 on the same consumer, this time produced by the bug template. Recon caught it by reading the ledger.
+- **Evidence**: `docs/roadmap/features/313-fix-system-identity-paths/debate.md@a47de0e9:53,74` (R-7, O-10); `recon.md@a47de0e9:149`; `docs/sdd/business-rules/CLAUDE.md`.
+- **Rule it implies**: At `/sdd-story` and `/sdd-triage` and at review, reject any Then that names a function or method or asserts unverified persisted state. Thens state consumer-observable outcomes only.
+
+### 2026-12-01 — fix-system-identity-paths — config
+- **Mistake**: The feature branch was cut from a base that lacked `scripts/check-duplication.py`. The pre-commit hook printed "can't open file" and still let every spec commit through, so the DRY guard silently did not run until main-dev was merged.
+- **Evidence**: `docs/roadmap/features/313-fix-system-identity-paths/context.md` Archive Synthesis (scars).
+- **Rule it implies**: A pre-commit hook whose script is missing must fail, not pass. Until it does, merge main-dev before the first commit on a stale branch.
+
+### 2026-12-01 — fix-alert-event-targeting — assumption
+- **Mistake**: The spec claimed a new PromQL expression passes the produced-signals guard and told the executor "do not edit the guard", without ever running the guard. Its tokenizer read the `m` of `offset 15m` as a metric identifier, and the guard's own unit test pinned that behaviour. The block surfaced only at Step 5 execute and needed an operator scope expansion.
+- **Evidence**: `scripts/check-otel-produced-signals.py` (offset stripping); `docs/roadmap/features/315-fix-alert-event-targeting/implementation-spec.md@a47de0e9:480-483,525-526,648-659`.
+- **Rule it implies**: A spec that adds an expression to a CI-guarded asset runs that guard on the exact expression at spec time. "Do not edit the guard" is valid only with that run's output in hand (F-04).
+
+### 2026-12-01 — fix-alert-event-targeting — config
+- **Mistake**: Spec Verification blocks wrote `GOWORK=off COVERPKGS=$(…) && go test …`. When the prefix sits before a bare variable assignment, `GOWORK=off` becomes an ordinary shell variable and is exported to nothing, so it never reached `go list` or `go test`. The review missed it, and the impl-spec session caught it by hand. It recurred the same week in feature 323.
+- **Evidence**: `docs/roadmap/features/315-fix-alert-event-targeting/implementation-spec.md@a47de0e9:300-303`; `docs/roadmap/features/323-fix-orphaned-code/implementation-spec.md@a47de0e9` (impl-spec review fix).
+- **Rule it implies**: In multi-command verification blocks, use `export VAR=…` on its own line, or put the prefix on each command (`COVERPKGS=$(GOWORK=off go list …) && GOWORK=off go test …`).
+
+### 2026-12-01 — fix-notify-stream-contract — assumption
+- **Mistake**: The operator's REOPEN ruling (D-2/D-6/R-2/D-7) reached the round-4 session only as text inside the workflow's computed task. The relayed reply ("Yes, resume all together") named no register ID, and neither context.md nor debate.md recorded a ruling. The mediator correctly refused to apply the reopens, so the debate burned a round, and round 5 applied them only under a non-blocking item with a revert clause.
+- **Evidence**: `docs/roadmap/features/316-fix-notify-stream-contract/context.md` Archive Synthesis (scars); `context.md@a47de0e9:402,506,725,744`.
+- **Rule it implies**: An orchestrator relaying an operator ruling on register IDs writes it verbatim, with a timestamp, to context.md and flips the P-n verdicts in debate.md before the next round starts. Computed task text is never the record. Complements fails.md:4146-4148.
+
+### 2026-12-01 — fix-notify-stream-contract — assumption
+- **Mistake**: A long-lived push stream treated `call.write()` as delivery and discarded its `false` return. Node Writables, grpc-js server streams included, never throw on a full buffer, and HTTP/2 flow control caps only the bytes on the wire. A stalled peer therefore grew server memory without bound (reproduced: 299,937 messages queued, RSS 59 → 476 MB). Unit tests could not show it, because mocks return `undefined` from `write` and grpc-js test clients never stall. It was found only by a constitution sweep.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-10-19-notify-stream-ignores-backpressure-defect.md`; fix `services/xstockstrat-notify/src/grpc/notifyServiceImpl.ts` (writableLength cap).
+- **Rule it implies**: Every server-push loop (gRPC server stream, SSE bridge) checks `writableLength` or the `write()` return against a cap and evicts with a status. Review greps for unused `write(` returns in long-lived stream handlers.
+
+### 2026-12-01 — fix-marketdata-miss-path-noise — assumption
+- **Mistake**: A pre-registered Loki gate fixed a 7-day window for a bursty log flood. The window read 0 hits (DROP), while the following days had six symbols over the threshold. The operator overrode the gate with out-of-window evidence, and only staging was queried although the gate named staging and production.
+- **Evidence**: `docs/roadmap/features/317-fix-marketdata-miss-path-noise/context.md` Archive Synthesis (gate result and query); `design.md@a47de0e9:138-141,172-174`.
+- **Rule it implies**: For a bursty signal, gate on the max over a span reaching to now (or at least two burst periods), in every named environment, and state in advance what out-of-window evidence counts.
+
+### 2026-12-01 — fix-marketdata-miss-path-noise — config
+- **Mistake**: `check-config-wiring.mjs` treats a reader in a new Go file as `unattributed` until `scripts/config-wiring.json` has a `registry.receivers["<file>:cfg"]` entry, and the parameter must also be named `cfg`. Two re-spec and operator rounds went on reader placement because the fallback's registry cost was not stated up front. fails.md:3832's "no config-wiring.json entry" rule covers `findings` only.
+- **Evidence**: `scripts/check-config-wiring.mjs` (receivers attribution); `docs/roadmap/features/317-fix-marketdata-miss-path-noise/context.md` Archive Synthesis.
+- **Rule it implies**: When a design adds a config reader, state at design time whether its file already has a `receivers` entry. When offering the operator a fallback, list its registry and placement cost.
+
+### 2026-12-01 — fix-marketdata-miss-path-noise — assumption
+- **Mistake**: A repo struct carrying both `pool` and `db` handles (`db: pool` in production) had one method on `r.pool.Exec`. Under the `NewPortfolioRepoWithDB` fake that method nil-panicked, and the panic aborted the test binary and hid later REDs.
+- **Evidence**: `services/xstockstrat-portfolio/internal/repository/portfolio_repo.go` (`UpdatePositionBracket`); `docs/roadmap/features/317-fix-marketdata-miss-path-noise/implementation-spec.md@a47de0e9:114-117`.
+- **Rule it implies**: Repo methods use the injectable handle (`r.db`). Recon greps for the odd one out before planning a fake-based test.
