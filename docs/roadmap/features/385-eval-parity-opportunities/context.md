@@ -238,3 +238,22 @@
 - **USER RULINGS** (via the coordinator): 1 — product-spec Consumer Surface ticks Agent (mechanical
   `session_date` projection; AC-68 added, Step 5 covers it); 2 — AC-15's last line reworded to the
   comparator's count; 3 — readiness start rule `elapsed ≤ 770 s` written into design § 5b.
+
+## Session 2026-12-02 — sdd-execute sequential
+
+- Mode entry: the user's approval "Approve (Recommended)" (option text: run /sdd-execute in sequential mode
+  with one integration PR into main-dev, pausing only on blockers and at the feature end) is the sequential
+  mode-entry and per-feature confirmation. Per that instruction the 5-step cap checkpoints are not gated;
+  the run pauses only on blockers and at the feature end.
+- Tooling setup (steps 1–23): python 3.13 ✓ · uv ✓ (analysis + agent `uv sync --extra dev`) · ruff/pytest ✓ (uv) ·
+  PostgreSQL 16 binaries ✓ (`/usr/lib/postgresql/16/bin`, for `real_pg`) · docker ✓ (dockerd started, for
+  proto codegen via `scripts/localenv-setup.py` / buf) · no database started for migration verification.
+- Re-verified at Step 1: no `origin/*` ref (all remote heads fetched) holds an analysis `03[4-9]_*`; `origin/main-dev`
+  tops at `033`. Migration number `034` stands.
+
+### Step 1 — migration: snapshot tables, `signals_truncated`, legacy parity report [done]
+- Created `034_eval_parity_opportunities.{up,down}.sql` (two snapshot tables, `data_stage_users.signals_truncated`,
+  `evaluation_legacy_parity`); bumped `scripts/migration-rerun.py:1114` to `("analysis", 34)`. Offline check:
+  every up CREATE/ALTER has its reverse DROP in down; `scripts/tests` 60 passed. TDD: N/A (migration).
+- Files modified: `services/xstockstrat-analysis/migrations/034_eval_parity_opportunities.up.sql`, `.down.sql`, `scripts/migration-rerun.py`
+- Deviations: none

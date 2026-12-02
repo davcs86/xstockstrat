@@ -1,6 +1,6 @@
 # Implementation Spec: eval-parity-opportunities
 
-**Status**: `pending`
+**Status**: `in-progress`
 **Created**: 2026-12-02
 **Feature**: `docs/roadmap/features/385-eval-parity-opportunities/feature.md`
 **Total Steps**: 23
@@ -152,7 +152,7 @@ AC-25, AC-27, AC-33, AC-34, AC-35 and AC-46 are retired in `acceptance.feature` 
 
 ### Step 1 — migration: snapshot tables, `signals_truncated`, legacy parity report
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/migrations/034_eval_parity_opportunities.up.sql` — create (number re-derived at execute time)
