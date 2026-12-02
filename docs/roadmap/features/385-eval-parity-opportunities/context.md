@@ -87,3 +87,25 @@
 - acceptance.feature: AC-19 and AC-25 rewritten (finality on late runs; per-user stale with Dec close
   21:00Z); AC-27…AC-32 added; builder name unified as `projection_opportunities(…, conn=conn)`.
 - Status unchanged: spec-ready.
+
+## Session 2026-12-02 — design rev 4: second independent adversary pass applied (still at the gate)
+
+- HEAD confirmed `77ec4558` == origin before editing.
+- **USER RULINGS** (verbatim, via the coordinator): "Stamp T_full in legacy (Recommended)" → D-26
+  (REOPEN D-25 and 381 § 2.3 healed, user-accepted); "Filter on pre-deny coverage (Recommended)" → D-27
+  (REOPEN D-23 and 381 § 4.2 rule 1, user-accepted).
+- D-26 adds a **legacy write-path change** to 385's scope: `_replace_and_stamp_compute_state` always opens
+  the transaction and stamps `opportunity_compute_state.computed_at = now()` (new `stamp_full`) for every
+  full compute; stale = T_full < S's `data_stage_runs.done_at` (chosen over `closed_at`: a compute between
+  close and data-stage end may lack S's stored bar; the 00:00Z refresh lands after `done_at`). C-16
+  PRESERVE (grep: no scenario names the table; production reads only `valid_until` and the cursor).
+  `real_pg` test AC-33 (`fails.md:576`).
+- Reviewer fixes 3–13 applied (debate.md O-25…O-35): row-walk table and new buckets; D-24 splice removed
+  (stored_only + `has_session_bar`, loaders re-implemented in the port); redraw triggers, per-pair timeout
+  and cap 100; deny/cooldown traces verified unmodified; enqueue on `closed_at` before `if parity: return`
+  with an epoch table bounding first-deploy sessions; retry idempotence; telemetry result values; ACs
+  AC-33…AC-46 (AC-23 → `counts = false`, AC-25/AC-27 on the real write path, AC-26 single-user);
+  appendix consolidated (superseded D-16 text deleted); `signal_snapshot` counted after the users commit;
+  migration and `migration-rerun.py:1114` bump.
+- 381 amendments to mirror: design.md "Appendix — exact amendment text for 381 (current)".
+- Status unchanged: spec-ready. Third independent pass pending.

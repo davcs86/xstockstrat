@@ -142,7 +142,9 @@ INFO and WARN log lines summarise each report.
 
 ## Affected Services
 
-- `xstockstrat-analysis` — data stage (`app/jobs/data_stage.py`, `app/engine/universe_reads.py`), the
+- `xstockstrat-analysis` — legacy write path: `_replace_and_stamp_compute_state` stamps
+  `opportunity_compute_state.computed_at` on every full compute (`app/handlers/servicer.py`,
+  `app/repositories/opportunity_compute_state.py`; D-26) — and data stage (`app/jobs/data_stage.py`, `app/engine/universe_reads.py`), the
   builder, the `evaluation.legacy_parity` job, migration, telemetry.
 - `packages/proto` — additive `Opportunity.session_date` (field 26).
 
@@ -177,7 +179,9 @@ One analysis migration, the next free number on `origin/main-dev` (currently `03
   symbol, strategy_id))`;
 - `analysis.data_stage_users.signals_truncated boolean NOT NULL DEFAULT false`;
 - `analysis.evaluation_legacy_parity(session_date, aspect, …, PK(session_date, aspect))`;
-- down drops all four.
+- `analysis.evaluation_legacy_parity_epoch(installed_on)` — one row; bounds the enqueue to sessions after
+  the first deploy (design § 5);
+- down drops all five.
 
 Migration strategy: `NNN_<description>.up.sql` + `.down.sql` in `services/xstockstrat-analysis/migrations/`,
 run by `scripts/db-migrate.sh` in the documented analysis position of the run order
