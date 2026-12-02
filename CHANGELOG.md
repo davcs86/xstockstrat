@@ -3,6 +3,16 @@
 All production promotions from `main-dev` to `main` are recorded here.
 Each entry corresponds to one `main-dev → main` PR merge.
 
+## 2026-12-02
+
+### Features
+- fix-config-ui-per-user: config-ui per-user view shows the "per-user config is self-service" paragraph to non-admins alongside "Admin only: read-only view"; the paragraph must render only when the viewer can edit.
+
+### Summary
+10 commits, 2 feature merges since last promotion.
+
+---
+
 ## 2026-12-01
 
 ### Features
