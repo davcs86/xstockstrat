@@ -849,7 +849,7 @@ grep -n "from tests.conftest import" tests/test_evaluation_legacy_readiness.py  
 
 ### Step 20 — service: ensure enqueues both aspects; `app/main.py` wires the ports
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/engine/evaluation_ensure.py` — modify
@@ -882,7 +882,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_evaluation_ensure.p
 
 ### Step 21 — test: enqueue windows
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_ensure.py` — modify
@@ -1040,3 +1040,12 @@ _Populated by /sdd-execute as implementation proceeds._
   (5) the candidate query selects the compared rule's readiness only (`CASE WHEN in_position …`), keeping the single
   read narrow; (6) the report adds `candidates` and `redraw_reasons`.
 - **Disposition**: in-scope edge handling; no design change.
+
+### D7 — Steps 20+21: end-to-end test wires legacy ports; window test extended
+- **Spec said**: Step 21 **Files** lists only `tests/test_evaluation_ensure.py`.
+- **Actual**: `tests/test_evaluation_end_to_end.py` (in Step 20's verification) now passes stand-in legacy ports to
+  `build_registry`, as `app/main.py` does in production: the ensure now enqueues the opportunity aspect at close, and
+  without a registered handler that job stayed `ready`, failing the test's "every job succeeded" assertion. The existing
+  real-PG window test inserts both legacy rows for its fully-reported session, and two extra real-PG tests pin the
+  readiness window expressions (07:00–13:00 New York on S+1) and the "both legacy rows" retention.
+- **Disposition**: test-harness change following the new production wiring; no behavior change.

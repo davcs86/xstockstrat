@@ -435,3 +435,19 @@
 - RED/GREEN as Step 18; full analysis suite 2896 passed, coverage 93.96%; ruff clean. Seeds via `tests.conftest` (C-13).
 - Files modified: `services/xstockstrat-analysis/tests/test_evaluation_legacy_readiness.py`
 - Deviations: none
+
+### Steps 20+21 — ensure enqueues both aspects; `app/main.py` wires the ports [done]
+- `app/engine/evaluation_ensure.py`: `_WINDOW_SQL` gains `legacy_opportunity`/`legacy_readiness` row flags, `opp_window`
+  (`closed_at` + 3 h), `opp_skip` (next 24 h), `ready_window` (S+1 07:00–13:00 New York), `ready_skip` (next 24 h) and
+  keeps a session while it has fewer than 2 legacy rows; `window()` copies the flags; `EvaluationRuns.enqueue_aux`
+  (`enqueue_parity` delegates); `_closing(session, run, s)` enqueues each missing aspect inside its window, WARNs
+  `legacy parity skipped: outside window` once in the skip window and `evaluation legacy parity not written` once for a
+  finished job without its row — before the 369 `if parity: return`. `app/main.py` passes `LegacyOpportunityPort` and
+  `LegacyReadinessPort` to `build_registry`.
+- Tests: `FakeEvaluationRuns` legacy flags + `enqueue_aux`; AC-17, AC-42, not-written WARN, window flags, both-rows
+  retention, readiness-window SQL; e2e wires stand-in ports (D7).
+- TDD: RED — against the pre-step ensure, 6 new/updated ensure tests failed; GREEN — Step 20 verification 48 passed;
+  full analysis suite 2901 passed, coverage 93.98%; ruff clean.
+- Files modified: `app/engine/evaluation_ensure.py`, `app/main.py`, `tests/test_evaluation_ensure.py`,
+  `tests/test_evaluation_end_to_end.py`
+- Deviations: D7.
