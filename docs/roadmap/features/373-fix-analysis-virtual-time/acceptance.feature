@@ -1,5 +1,5 @@
 Feature: fix-analysis-virtual-time (bug fix)
-  Regression guard for defect report 2026-11-30-analysis-virtual-time-float-start-flake-defect:
+  Regression guard for defect report 2026-11-30-analysis-virtual-time-float-start-flake-defect (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-30-analysis-virtual-time-float-start-flake-defect.md`):
   the analysis virtual test clock starts on a fractional value and flakes the data-stage ensure test.
 
   @AC-1 @FR-1 @regression

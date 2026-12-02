@@ -1,5 +1,5 @@
 Feature: fix-sector-override-reset (bug fix)
-  Regression guard for defect report 2026-11-30-analysis-sector-override-reset-to-default-defect:
+  Regression guard for defect report 2026-11-30-analysis-sector-override-reset-to-default-defect (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-30-analysis-sector-override-reset-to-default-defect.md`):
   current-sector evaluation reset per-sector param overrides to their defaults.
 
   Background:
