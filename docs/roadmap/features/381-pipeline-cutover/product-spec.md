@@ -34,12 +34,14 @@ dependency). Order: 382 `fix-live-loop-evaluates` merged and deployed → precur
 deployed → an `N`-session window on staging (homelab and digitalocean) → 381. The sign-off has two
 aspects, each per host and per session, with 0 unexplained mismatches and the coverage floor of
 design.md § 2.3:
-- **readiness parity** — a stratified sample of ~100 projection pairs per session and host (by
-  strategy and leaf `fn` kind), the legacy readiness computed by the precursor with
-  `compute_readiness_row` on the same bar (operator decision D-10, 2026-11-30);
-- **opportunity parity** — denominator = the session's legacy rows that are neither markers nor
-  sentinels; readiness-driven fields compared on the intersection; projection-only rows reported as
-  `membership` outside the ratio; the action-rule difference signed as a CHANGE (design.md § 2.3);
+- **readiness parity** — a stratified round-robin sample of ~100 projection pairs per session and
+  host (strata user, strategy and leaf `fn` kind), the legacy readiness computed by the precursor with
+  `compute_readiness_row` on stored bars (operator decision D-10, 2026-11-30; 385 D-17, D-24);
+- **opportunity parity** — the legacy side computed in-process at evaluation close (385 D-28);
+  denominator = `compared + not_comparable{projection_unevaluated} + not_comparable{fallback} +
+  legacy_only{membership}`, with drift buckets outside the ratio (385 D-29); readiness-driven fields
+  compared on the intersection; projection-only rows reported outside the ratio; the action-rule
+  difference signed as a CHANGE (design.md § 2.3);
 - coverage scoped to live-enabled strategies and the `fn` kinds they use; `N = 10`.
 Per-pair entry/exit **state is not a criterion** (its only legacy source is the live loop's
 `analysis.strategy_cooldowns`). After 382 is deployed, 369's transition comparison is reported

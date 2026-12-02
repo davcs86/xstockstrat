@@ -871,6 +871,34 @@ These are the reviewer's findings, relayed by the coordinator; none is a user ru
 | 8 | re-soak order; feature branch | rebuild first, downs last before the redeploy; keep the branch until the merge |
 | nit | truth table | rows 4 and 6 fold `caught_up` |
 
+## Precursor amendments (385 D-16…D-29) — 2026-12-02
+
+User rulings taken at the precursor 385's design gate (`origin/feature/eval-parity-opportunities`,
+`docs/roadmap/features/385-eval-parity-opportunities/debate.md`), mirrored onto 381 as a recorded
+amendment. Under 381 D-19 (§§ 2 and 4.2 are binding inputs to the precursor; a deviation reopens 381
+§ 2), these rulings **re-opened and closed 381 § 2** (and amend § 4.2). 381's status stays
+design-approved (D-64). Texts are verbatim from 385 design.md's Appendix.
+
+| 385 D-row | User ruling (verbatim choice) | 381 effect |
+|---|---|---|
+| D-16 | "not_comparable{stale}, in ratio (Recommended)" | superseded by D-28; not applied |
+| D-17 | "Round-robin to 100 (Recommended)" | § 2.2 sample (stratified round-robin; definition/inputs buckets) |
+| D-18 | "Sign as listed (Recommended)" | C-16 sign-offs signed 2026-12-02: `symbol-data-stage.feature` `:37` `@AC-3` PRESERVE (+ EXTEND 385 AC-3/AC-4), `:325` `@AC-44` PRESERVE + EXTEND (385 AC-3/AC-4), `:304` `@AC-41` PRESERVE, `:439` `@AC-62` EXTEND (385 AC-10/AC-11); § 2.1 CHANGE labels corrected (labels only) and § 8 rows marked signed |
+| D-19 | "Reuse existing (Recommended)" | no new key (snapshot under `pipeline.data_stage_enabled`, parity jobs under `pipeline.evaluation_enabled`); no 381 text change |
+| D-20 | "string YYYY-MM-DD (Recommended)" | `Opportunity.session_date = 26` is a string; no 381 text change |
+| D-21 | "counts flag + documented SQL (Recommended)" | § 2.4 gate evaluated by 385 AC-13 (per-row `counts` + streak query); AC-13 reservation note |
+| D-22 | "Projection bucket + 0/0 muted (Recommended)" | (a) § 2.3 `paired_with_marker`; (b) § 4.2 rule 3 |
+| D-23 | "Blend-specific coverage (Recommended)" | superseded by D-27 (its blend coverage kept without `¬denied`) |
+| D-24 | "Stored-only + redraw on failure (Recommended)" | § 2.2 bars |
+| D-25 | "Per-user stale + carried bucket (Recommended)" | superseded by D-28; not applied |
+| D-26 | "Stamp T_full in legacy (Recommended)" | superseded by D-28; not applied |
+| D-27 | "Filter on pre-deny coverage (Recommended)" | § 4.2 rule 1 (pre-deny coverage, blend coverage) |
+| D-28 | "Compute legacy at close (Recommended)" | § 2.1 job split; § 2.3 legacy compute at close; job names in § 3/§ 5 |
+| D-29 | "All outside the ratio (Recommended)" | § 2.3 drift buckets outside the ratio; denominator; AC-2 wording |
+
+Also mirrored (385 design fixes, same appendix): § 4.2 rule 4 (rev-3 fix 13), rule 6 (rev-3 fix 12),
+rule 7 (third-pass fix 3).
+
 ## Round 4 — rev 3 (inline)
 
 - O-30 (inline): the action rule can turn an expired-signal row into `ENTER` where legacy dropped it.

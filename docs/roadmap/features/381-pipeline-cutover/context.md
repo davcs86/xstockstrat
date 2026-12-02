@@ -413,3 +413,17 @@
   migration number (`034`/`33`/`34`/`064`/`006`, S-4).
 - Status: spec-ready → design-approved.
 
+## Session 2026-12-02 — precursor amendments mirrored (rev 27)
+
+- HEAD confirmed equal to `origin/feature/pipeline-cutover` at `ebb88f07` before editing.
+- Mirrored the user rulings taken at 385's design gate (385 D-16…D-29; D-16/D-25/D-26 superseded by
+  D-28) onto 381 §§ 2.1–2.4 and 4.2, verbatim from 385 design.md's Appendix. Under 381 D-19 they
+  re-opened and closed 381 § 2. Status stays design-approved (D-64).
+- **C-16 sign-off (385 D-18, signed 2026-12-02)**, verbatim "Sign as listed (Recommended)":
+  `symbol-data-stage.feature` `:37` `@AC-3` PRESERVE (+ EXTEND), `:325` `@AC-44` PRESERVE + EXTEND
+  (385 AC-3/AC-4), `:304` `@AC-41` PRESERVE, `:439` `@AC-62` EXTEND (385 AC-10/AC-11). 381 § 2.1
+  labels corrected (labels only); § 8 precursor-gated rows marked signed.
+- Consistency fixes where 381 text directly referenced the replaced text: AC-2's denominator wording;
+  the AC-13 reservation note (385 AC-13 is the gate evaluation); FR-1's readiness/opportunity parity bullets in product-spec.md; § 2.4 gate evaluation note; the
+  parity job names in § 3 (window query), § 5 (deletion list, `034` cleanup); `merge-order.md` 381←385
+  row. Nothing else re-derived.

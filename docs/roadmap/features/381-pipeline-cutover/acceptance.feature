@@ -15,7 +15,7 @@ Feature: pipeline-cutover
   Scenario: The merge gate is met after N clean sessions on both hosts and both aspects
     Given 10 consecutive closed sessions on homelab and on digitalocean after 382 and the precursor were deployed, with no analysis deploy during them
     And every session's readiness sample of about 100 pairs has 0 unexplained mismatches
-    And every session's opportunity report compares at least 80% of the legacy rows that are neither markers nor sentinels, with 0 unexplained mismatches
+    And every session's opportunity report has compared / denominator of at least 0.8 and at least 50 compared pairs, the denominator being compared + not_comparable{projection_unevaluated} + not_comparable{fallback} + legacy_only{membership}, with 0 unexplained mismatches
     And every live-enabled strategy and every leaf fn kind it uses has at least 1 compared pair across the window
     When the parity sign-off is evaluated for N = 10
     Then the sign-off reads "met" and lists the 10 sessions per host
@@ -103,7 +103,7 @@ Feature: pipeline-cutover
     And docs/runbooks/mcp-tools.md describes that field
 
   # @AC-13 belongs to the precursor feature eval-parity-opportunities (operator decision P, 2026-11-30);
-  # the ID is not reused here.
+  # the ID is not reused here. It is implemented as 385 AC-13: the gate evaluation (385 D-21).
 
   @AC-14 @FR-4
   Scenario: A transition outside the live loop's coverage is suppressed
