@@ -128,3 +128,24 @@
 - acceptance.feature: AC-17, AC-36, AC-37, AC-41…AC-44 rewritten; AC-47…AC-54 added.
 - 381 appendix replaced: § 2.1 job split, § 2.3 (D-28), § 4.2 rule 7 (readiness source).
 - Status unchanged: spec-ready. Fourth independent pass pending.
+
+## Session 2026-12-02 — design rev 6: fourth independent pass + D-29 (still at the gate)
+
+- HEAD confirmed `4fa82327` == origin before editing.
+- **USER RULING** (verbatim, via the coordinator): "All outside the ratio (Recommended)" → D-29:
+  `legacy_only{signal_snapshot_diff|binding_changed|strategy_after_run}`, `projection_only{held_changed|binding_changed}`
+  and `not_comparable{rotation_carried}` sit outside the 0.8 ratio and are listed in the report.
+- Reviewer fixes 1–8 (debate.md O-47…O-54; O-45's derivability part reopened on evidence):
+  - `observe_only` returns an `Observation`;
+  - drift is symmetric, and the input gap is stated honestly;
+  - C-11 is enforced as a file-keyed lint, with the port in `app/engine/` and AC-48 (`real_pg`) as the
+    write-freedom proof;
+  - budgets are pinned: `OPPORTUNITY_BUDGET_S = 840`, `PER_USER_COMPUTE_S = 300`, and the window is
+    re-checked at handler start;
+  - side effects added: `_sector_cache`, the marketdata warm set, `GetFundamentalsMulti`, and the
+    isolation ERROR. `component_sem=None` replaces the interactive semaphore;
+  - `legacy_session` user guard, with start skew as an Open Risk;
+  - the ≥ 50 floor risk now covers the opportunity aspect too;
+  - the carried-row discriminator is the stored `computed_at`.
+- acceptance.feature: AC-48 and AC-51 rewritten; AC-55…AC-60 added. The 381 appendix § 2.3 text is replaced.
+- Status unchanged: spec-ready. A fifth independent pass is pending.

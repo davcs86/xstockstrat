@@ -1,6 +1,6 @@
 # Debate Register: eval-parity-opportunities
 
-**State**: in-debate (at the approval gate; third independent adversary pass applied, rev 5)
+**State**: in-debate (at the approval gate; fourth independent adversary pass applied, rev 6)
 **Mode**: full
 **Rounds run**: 2 (+ user-ruling fold 2026-12-02)
 **Method note**: the pipeline fork ran the proposer and adversary passes inline (a fork cannot spawn
@@ -17,6 +17,7 @@ subagents; P-02 mediation therefore ran in one context). The parent session runs
 | adv-1 | 2026-12-02 | independent design-adversary + user rulings via coordinator | 4 | 0 | 11 | 11 | 1 (REOPEN D-16 discriminator, user-accepted) | yes |
 | adv-2 | 2026-12-02 | independent design-adversary + user rulings via coordinator | 2 | 0 | 11 | 11 | 2 (REOPEN D-25, D-23; user-accepted) | yes |
 | adv-3 | 2026-12-02 | independent design-adversary + user ruling via coordinator | 1 | 1 | 11 | 11 | 0 | yes |
+| adv-4 | 2026-12-02 | independent design-adversary + user ruling via coordinator | 1 | 0 | 8 | 8 | 1 (REOPEN O-45 derivability, evidence-backed) | yes |
 
 ## Settled Decisions
 
@@ -50,6 +51,7 @@ subagents; P-02 mediation therefore ran in one context). The parent session runs
 | D-26 | adv-2 | **USER RULING** "Stamp T_full in legacy (Recommended)" — REOPEN of D-25 and 381 § 2.3 `healed`, on new evidence: `upsert` (`opportunity_compute_state.py:30-43`) is the only `computed_at` writer and runs only on an empty compute (`servicer.py:5229-5236`); `write_cursor` updates only the cursor (`:45-60`); a cursor-less non-empty compute writes nothing. Change: `_replace_and_stamp_compute_state` always opens the transaction and stamps `computed_at = now()` (`stamp_full`) on the same connection for every full compute, so fresh = T_full, carried < T_full, healed > T_full (`opportunities.py:97-98, 117, 186`). No state row → stale. Discriminators: stale = T_full < S's `data_stage_runs.done_at` (not `closed_at`: a compute between close and data-stage end may lack S's stored bar; the 00:00Z refresh lands after `done_at`); window = T_full ≥ NY midnight after S; healed/carried per row vs T_full. C-16 PRESERVE: production reads only `valid_until` (`servicer.py:5061-5062`) and the cursor (`:5893`); no scenario names the table (grep). `real_pg` test (`fails.md:576`). 381 § 2.3 amended | as cited | superseded by D-28 |
 | D-27 | adv-2 | **USER RULING** "Filter on pre-deny coverage (Recommended)" — REOPEN of D-23 and 381 § 4.2 rule 1, on new evidence (`live_loop.py:174-181`; `servicer.py:5798-5799, 6020-6028`; `evaluation_parity.py:138-144`): rule-1 `covered` and the blend coverage are computed on pre-deny coverage — a builder-only `live_coverage_pre_deny` ignores `denied_symbols`, and the blend drops the `¬denied` conjunct; rule 3 then turns denied pairs into muted rows (0/0 when ¬held, D-22(b); held ∧ denied blend exit rows kept). The dispatcher's `live_coverage` is unchanged (381 § 3). 381 § 4.2 rule 1 amended | as cited | settled |
 | D-28 | adv-3 | **USER RULING** "Compute legacy at close (Recommended)": the job is split. **`evaluation.legacy_parity_opportunity`** runs when S's evaluation run has `closed_at` (window `closed_at + 3 h`): for each snapshotted user it calls `_compute_opportunities(user, meta, observe_only=True)` in-process through `LegacyOpportunityPort` (no `replace_for_user`, no `write_cursor`, no compute-state stamp, no heal, no kick; the cursor is discarded), builds `projection_opportunities(user, S)` and compares on the spot. **`evaluation.legacy_parity_readiness`** stays at 07:00 NY (D-17, D-24 unchanged). This supersedes D-16, D-25, D-26 and the stale/carried/healed/window buckets (their ACs retired) and the epoch table. A C-11 deviation is recorded: a named, read-only DB-contract exception for this kind only, allow-listed in `tests/test_job_handler_contract.py` and proven write-free by a test. Every side effect of the compute is listed in design § 5a. Input-drift guards `not_comparable{definition}` and `not_comparable{held_changed}` sit outside the ratio. Bounds: `PER_USER_COMPUTE_S`, `OPPORTUNITY_BUDGET_S`, sequential users, background semaphores | `servicer.py:5701, 5191-5200, 5900, 5925-5940, 6509-6513`; `tests/test_job_handler_contract.py` | settled |
+| D-29 | adv-4 | **USER RULING** "All outside the ratio (Recommended)": `legacy_only{signal_snapshot_diff \| binding_changed \| strategy_after_run}`, `projection_only{held_changed \| binding_changed}` and `not_comparable{rotation_carried}` all sit OUTSIDE the 0.8 ratio, each still listed in the report. Denominator stays `compared + not_comparable{projection_unevaluated} + not_comparable{fallback} + legacy_only{membership}`; both add-ups updated | design § 5a | settled |
 
 ## Rejected Alternatives (locked)
 
@@ -110,8 +112,16 @@ subagents; P-02 mediation therefore ran in one context). The parent session runs
 | O-42 | adv-3 | The `inputs` predicate must come from the current definition, not 369's stored `inputs_differ` | C-01 | closed (fix 11) |
 | O-43 | adv-3 | Strata leaf fns from the compared rule only | C-11 | closed (fix 12) |
 | O-44 | adv-3 | Fakes lacking `transaction()` and the compute-state `None` branch (D-26) | — | closed: moot, D-26 withdrawn by D-28 (fix 14) |
-| O-45 | adv-3 | Telemetry: `blend_unverified` double count; `projection_only` precedence with a terminal `other`; derivability of `signal_snapshot_diff`; the legacy-row-missing clause | C-01 | closed (fix 15): sub-reason counted once; order fixed ending in `other`; `signal_snapshot_diff` derivable in-process; clause = fewer than 2 aspect rows |
+| O-45 | adv-3 | Telemetry: `blend_unverified` double count; `projection_only` precedence with a terminal `other`; derivability of `signal_snapshot_diff`; the legacy-row-missing clause | C-01 | reopened @ adv-4 (derivability part: `_compute_opportunities` returns only `(rows, cursor)`, `servicer.py:5703, 6423`; inputs and chunk are locals, `:5718-5723, 5885-5900`; `fails.md:2724-2726`) → closed by O-47 |
 | O-46 | adv-3 | Epoch table no longer needed | C-18 | closed (fix 6): dropped; both aspects enqueue in windows relative to S |
+| O-47 | adv-4 | `observe_only` must also return an `Observation` (signal symbols, held, bindings, capped live attribution, pool, chunk) captured in the same compute; every drift reason derives from it | `fails.md:2724-2726` | closed (fix 1) |
+| O-48 | adv-4 | Drift was asymmetric, and the input gap was misstated as "minutes" | C-11 | closed (fix 2): legacy-side `signal_snapshot_diff`/`binding_changed`/`strategy_after_run` (`evaluation.py:74`), projection-side `held_changed`/`binding_changed`; gap restated (data-stage pass 1 → `closed_at`, up to 4 + 3 passes 30 min apart, plus the 3 h window) |
+| O-49 | adv-4 | The contract test is a file-scoped AST lint (`:165-167`) with no notion of kind; a write-raising repo test is tautological | C-08 | closed (fix 3): file-keyed lint rule; port outside `app/jobs/`; AC-48 `real_pg` is the proof; `PER_USER_COMPUTE_S` never wraps `job.db()` (`:87-92`) |
+| O-50 | adv-4 | Budgets vs worker limits (`job_graph.py:32-33, 43, 315, 402, 572-577`) | `fails.md:4271-4273` | closed (fix 4): `OPPORTUNITY_BUDGET_S = 840`, `PER_USER_COMPUTE_S = 300`; window re-checked at handler start |
+| O-51 | adv-4 | Side-effect table missed `_sector_cache`, the marketdata warm set, `GetFundamentalsMulti` vendor resolution, the `log_isolation_tally` ERROR; `_component_series_sem` is interactive | C-01 | closed (fix 5): rows added; `observe_only` uses `component_sem=None` |
+| O-52 | adv-4 | Legacy bar window ends now, not at S (`servicer.py:6050, 7007-7015`) | C-01 | closed (fix 6): `not_comparable{legacy_session}` per user, outside the ratio; start skew is an Open Risk |
+| O-53 | adv-4 | The ≥ 50 floor also threatens the opportunity aspect (one 20-symbol live-only chunk) | 381 § 2.4 | closed (fix 7): Open Risk extended |
+| O-54 | adv-4 | Carried-row discriminator unpinned | C-01 | closed (fix 8): a non-null `computed_at` from `read_attributed_rows` (`opportunities.py:145-150`) |
 
 ## Reopen Petitions
 

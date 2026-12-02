@@ -303,8 +303,8 @@ Feature: eval-parity-opportunities
     Then the "AAPL" row's readiness is passing 1 of total 2 and its conviction is exit_readiness's
 
   @AC-48 @FR-10
-  Scenario: The in-process legacy compute at close writes nothing
-    Given user "u1" has stored opportunity rows, an opportunity_compute_state row with live_only_cursor "MSFT", and a live-only pool larger than one chunk
+  Scenario: The in-process legacy compute at close writes nothing (real PostgreSQL)
+    Given a real PostgreSQL database where user "u1" has stored opportunity rows, an opportunity_compute_state row with live_only_cursor "MSFT", and a live-only pool larger than one chunk
     When the evaluation.legacy_parity_opportunity job for 2026-12-16 runs
     Then analysis.opportunities and analysis.opportunity_compute_state for u1 are byte-identical to before
     And no "opportunity live-only rotation shortfall" INFO is logged by the job
@@ -323,11 +323,11 @@ Feature: eval-parity-opportunities
     Then it is bucketed not_comparable "rotation_carried" and is outside the denominator
 
   @AC-51 @FR-8
-  Scenario: The handler DB contract allows exactly one named exception
-    Given the job handlers in services/xstockstrat-analysis/app/jobs/
+  Scenario: Only one job module may reference the legacy opportunity port
+    Given a module under services/xstockstrat-analysis/app/jobs/ other than evaluation_legacy_opportunity.py that references LegacyOpportunityPort or compute_legacy
     When tests/test_job_handler_contract.py runs
-    Then it passes with exactly one exception entry, for "evaluation.legacy_parity_opportunity" via LegacyOpportunityPort
-    And a port test with repositories whose replace_for_user, replace_symbols, write_cursor, upsert and transaction raise completes without raising
+    Then it fails naming that module
+    And with only app/jobs/evaluation_legacy_opportunity.py referencing it, the test passes
 
   @AC-52 @FR-10
   Scenario: A user whose legacy compute times out is not compared
@@ -347,4 +347,42 @@ Feature: eval-parity-opportunities
     Given "sector-mom" had sector_param_overrides when 2026-12-16 was evaluated, and the user removed them before 07:00 New York, so its definition fingerprint changed
     When the readiness aspect samples session 2026-12-16
     Then "sector-mom" pairs are not_comparable "definition", not "inputs"
+
+  @AC-55 @FR-10
+  Scenario: A signal missing from the snapshot makes a legacy-only row drift, outside the ratio
+    Given the 2026-12-16 snapshot has no signal for "PLTR", and the legacy compute's Observation has a signal for "PLTR" that produced ("sig-follow", "PLTR")
+    When the opportunity aspect compares session 2026-12-16
+    Then ("sig-follow", "PLTR") is bucketed legacy_only "signal_snapshot_diff" and is outside the denominator
+
+  @AC-56 @FR-10
+  Scenario: A binding added after the snapshot makes a legacy-only row drift, outside the ratio
+    Given u1 bound ("SNOW", "sma-cross") after the 2026-12-16 snapshot and before the compute at close
+    When the opportunity aspect compares session 2026-12-16
+    Then ("sma-cross", "SNOW") is bucketed legacy_only "binding_changed" and is outside the denominator
+
+  @AC-57 @FR-10
+  Scenario: A strategy created after the evaluation run is drift, not membership
+    Given u1 created "new-strat" at 2026-12-16T22:30Z, after the 2026-12-16 evaluation run's done_at 2026-12-16T22:00Z
+    And the legacy compute at close returns ("new-strat", "AAPL")
+    When the opportunity aspect compares session 2026-12-16
+    Then it is bucketed legacy_only "strategy_after_run" and is outside the denominator
+
+  @AC-58 @FR-10
+  Scenario: Projection-only rows caused by held or binding changes are drift, outside the ratio
+    Given the 2026-12-16 snapshot marks "CRM" held and binds ("ORCL", "sma-cross") for u1, and u1 sold "CRM" and unbound "ORCL" before the compute at close
+    When the opportunity aspect compares session 2026-12-16
+    Then the projection's "CRM" row is projection_only "held_changed" and its ("sma-cross", "ORCL") row is projection_only "binding_changed"
+    And neither counts in the denominator
+
+  @AC-59 @FR-10
+  Scenario: A legacy compute that already sees a later bar is not compared
+    Given the legacy compute for u1 at close returns non-live-only rows whose valid_until minus opportunity.valid_window_hours is the 2026-12-17 bar time
+    When the opportunity aspect compares session 2026-12-16
+    Then u1's pairs are bucketed not_comparable "legacy_session" and are outside the denominator
+
+  @AC-60 @FR-8
+  Scenario: A retry after the window closes writes nothing
+    Given session 2026-12-16's evaluation run closed at 2026-12-16T22:10Z and the opportunity job's first attempt was killed at its 900-second deadline
+    When the retry starts at 2026-12-17T01:30Z
+    Then it writes no report row and logs "legacy parity skipped: outside window" for aspect "opportunity"
 

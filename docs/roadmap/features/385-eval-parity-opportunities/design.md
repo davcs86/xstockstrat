@@ -1,7 +1,7 @@
 # Design: eval-parity-opportunities
 
 **Created**: 2026-12-01
-**Rounds**: 2 + three independent adversary passes (full; termination: at the approval gate; rev 5)
+**Rounds**: 2 + four independent adversary passes (full; termination: at the approval gate; rev 6)
 **Approved by**: not yet. **DRAFT** at the design approval gate. The user's rulings on Q-1…Q-7 are folded in
 (D-16…D-21, 2026-12-02); an independent adversary pass follows before approval
 **Grounded in**: recon.md
@@ -166,147 +166,191 @@ D-28 splits the parity work into two job kinds writing the same report table (on
 Both run under `pipeline.evaluation_enabled`; each handler returns `Succeeded()` when it is off
 (D-19). A retried job skips the work if its aspect's row already exists.
 
-#### 5a. Opportunity aspect, computed at close (D-28)
+#### 5a. Opportunity aspect, computed at close (D-28, D-29; rev 6)
 
 **Enqueue.** `_closing` (`evaluation_ensure.py:339-352`) enqueues
-`aux_job(LEGACY_OPPORTUNITY_KIND, S)` before its `if parity: return` (`:346-347`), guarded by its
-own `count_by_run(aux_run_id(LEGACY_OPPORTUNITY_KIND, S))` (`total == 0` enqueues; all finished
-with no row → WARN `evaluation legacy parity not written: session=%s aspect=opportunity`). Two
-conditions apply:
+`aux_job(LEGACY_OPPORTUNITY_KIND, S)` before its `if parity: return` (`:346-347`), guarded by its own
+`count_by_run(aux_run_id(LEGACY_OPPORTUNITY_KIND, S))`. With `total == 0` it enqueues; when every job
+has finished and no row exists it logs WARN `evaluation legacy parity not written: session=%s
+aspect=opportunity`.
 - **When:** `evaluation_runs.closed_at IS NOT NULL`. The closing rounds are done, so the fallback
   predicate's `deferred`/`unrun` rows exist (`evaluation.py:82-91`).
-- **Window:** `now() < closed_at + 3 h`. A later session start would let the inputs drift, so the
-  session is skipped with WARN `legacy parity skipped: outside window: session=%s
-  aspect=opportunity`. That WARN is emitted only when the window ended within the last 24 h, so a
-  first deploy does not warn for every session in the 7-day `_WINDOW_SQL`. Nothing backfills.
-- `_WINDOW_SQL` (`:38-50`) gains a clause, "fewer than 2 `evaluation_legacy_parity` rows for S"
-  (third-pass fix 15), so S stays in the window until both aspects are written or skipped.
+- **Window:** `now() < closed_at + 3 h`.
+- **Outside the window:** WARN `legacy parity skipped: outside window: session=%s aspect=opportunity`,
+  only when the window ended within the last 24 h. Nothing backfills.
+- **`_WINDOW_SQL` (`:38-50`):** gains "fewer than 2 `evaluation_legacy_parity` rows for S".
 
-**Handler.** For each user in S's `data_stage_users` with `snapshotted` (`SYSTEM_IDENTITY` skipped),
-under `asyncio.timeout(PER_USER_COMPUTE_S)` and within the aspect budget `OPPORTUNITY_BUDGET_S`:
-1. `rows, _cursor = await port.compute_legacy(user)`, through `LegacyOpportunityPort`, built in
-   `app/main.py` from the servicer.
-   - It calls `_compute_opportunities(user_id, propagation_meta, *, observe_only=True)`
-     (`servicer.py:5701`; signature `(user_id, propagation_meta) -> (rows, cursor)` today, plus the
-     new keyword-only flag).
-   - The returned cursor is discarded.
-   - It never calls `replace_for_user`, `_replace_and_stamp_compute_state`, `write_cursor`, a heal or
-     a kick.
-2. `proj = await projection_opportunities(user, S, conn=conn, …)`, inside `job.db()`.
-3. Compare in memory, add to the aspect's counts, and continue to the next user.
+**Handler.**
+- At **start**, it re-checks `now() < closed_at + 3 h` (rev-6 fix 4). A retry after a deadline kill
+  that lands outside the window writes no row and logs the skip WARN.
+- For each user in S's `data_stage_users` with `snapshotted` (`SYSTEM_IDENTITY` skipped),
+  sequentially:
+  1. `rows, obs = await asyncio.wait_for(port.compute_legacy(user), PER_USER_COMPUTE_S)`, outside
+     any `job.db()` block (rev-6 fix 3). The port calls `_compute_opportunities(user_id, meta, *,
+     observe_only=True)` (`servicer.py:5701`).
+     - With `observe_only=True` the method returns `(rows, Observation)` instead of
+       `(rows, cursor)`. The cursor is discarded.
+     - `Observation` is built from the same compute's locals (rev-6 fix 1; `servicer.py:5718-5723,
+       5885-5900`):
+       - `signal_symbols` (and the per-symbol best signal);
+       - `held` (from `held_value_by_symbol`);
+       - `bindings`;
+       - `live_by_symbol_capped` (after `_capped_live`);
+       - `pool`;
+       - `chunk`.
+     - Today the method returns only `(rows, cursor)` (`:5703, 6423`). Those inputs are locals, so
+       they are not otherwise observable (O-45's derivability claim reopened; `fails.md:2724-2726`).
+     - The flag also skips `_log_live_only_shortfall`, and it builds the evaluator with
+       `component_sem=None` (serial; values identical) instead of the interactive
+       `_component_series_sem` (`servicer.py:6046-6049`).
+  2. `proj = await projection_opportunities(user, S, conn=conn, …)` inside one `job.db()` block.
+  3. Classify in memory.
+- Before each user, if the remaining aspect budget is < `PER_USER_COMPUTE_S`, the handler stops and
+  writes the row with `truncated = true`.
 
-A user whose compute times out or raises is counted `not_comparable{compute_failed}`, outside the
-ratio, and logged. If the budget is exceeded, the row is written `truncated = true` and
-`counts = false`.
+**Budgets (rev-6 fix 4; `fails.md:4271-4273`).**
+- **Ceilings from the worker:**
+  - `ATTEMPT_DEADLINE_S = 900` (`job_graph.py:32, 572-577`);
+  - `STOP_GRACE_S = 10` (`:33`);
+  - each `job.db()` budget is ≤ 30 s (`:43, 315`).
+- **`OPPORTUNITY_BUDGET_S = 840`** = 900 − 10 − a 50 s margin. The margin covers the report write
+  (≤ 30 s `job.db()`) and one projection read in flight.
+- **`PER_USER_COMPUTE_S = 300`**. It wraps only the port call and never a `job.db()` block (lint rule
+  `tests/test_job_handler_contract.py:87-92`).
+- **Invariants:** at most `⌊840 / 300⌋ = 2` worst-case users per attempt, while typical computes are
+  seconds. A session whose users do not fit is truncated (`counts = false`), never silently partial.
+  The shared `asyncio.Lock` gate (`job_graph.py:402`) serializes only DB acquisition, and the legacy
+  compute holds none of it.
 
-**C-11 deviation: a named exception to the handler DB contract.** `_compute_opportunities` reaches
-the database through servicer repositories, not `job.db()`. This kind alone is allowed that, and
-only through `LegacyOpportunityPort`.
-- **How the contract test records it:** `tests/test_job_handler_contract.py` gains
-  `_DB_CONTRACT_EXCEPTIONS = {"evaluation.legacy_parity_opportunity": "LegacyOpportunityPort (read-only legacy compute; 385 D-28)"}`
-  and asserts that this is the only entry.
-- **Why this is safe:** the port is **read-only**. Its DB reads are:
-  - `strategies_repo.list_live_enabled` / `get_by_owner_and_id`;
-  - `opportunity_compute_state_repo.get` (the cursor);
-  - `opportunities_repo.read_attributed_rows` (carried rows).
+**C-11 deviation: a named exception to the handler DB contract (rev-6 fix 3).**
+`tests/test_job_handler_contract.py` is a **file-scoped AST lint** (`:165-167`) with no notion of job
+kind. Enforcement is therefore by file:
+- **Lint rule:** any reference to `LegacyOpportunityPort` or `compute_legacy` under `app/jobs/`
+  outside `app/jobs/evaluation_legacy_opportunity.py` fails. That one file is the single file-keyed
+  exception, named in the test with this feature's ID.
+- **Port location:** the port class lives in `app/engine/legacy_opportunity_port.py`, outside
+  `app/jobs/`.
+- **Write-freedom proof:** **AC-48** (`real_pg`). Run the job against seeded tables and assert that
+  `analysis.opportunities` and `analysis.opportunity_compute_state` are byte-identical before and
+  after. Rev 5's test with write-raising repositories is dropped as tautological.
+- **The port's DB reads** (service pool, no transaction): `strategies_repo.list_live_enabled`,
+  `get_by_owner_and_id`, `opportunity_compute_state_repo.get`, `opportunities_repo.read_attributed_rows`.
 
-  These run on the service pool (2 connections) and hold no transaction.
-- **How it is proven:** a test runs the port with repositories whose write methods (`replace_for_user`,
-  `replace_symbols`, `write_cursor`, `upsert`, `transaction`) raise, and asserts that nothing raised.
-
-**Side effects of the in-process legacy compute, and how each is neutralized:**
+**Side effects of the in-process legacy compute** (rev-6 fix 5 additions marked ✚)
 
 | Side effect | Evidence | Treatment |
 |---|---|---|
-| Writes to `analysis.opportunities`, the cursor or the compute state | none inside `_compute_opportunities` (they happen in its callers, `servicer.py:5212-5236, 6509-6510`) | not called; the port test asserts no write |
-| Heal (`replace_symbols`) and recompute kicks | read path only (`servicer.py:5240-5260, 5513-5578`) | not reached |
-| `_log_live_only_shortfall` mutates `self._live_only_shortfall_key` and may log INFO | `servicer.py:5191-5200, 5900` | **neutralized**: `observe_only=True` skips the call, so the legacy refresh's de-dupe state and log are untouched |
-| WARN logs (BatchGetBars, benchmark failure, missing `ingested_at`) | `servicer.py:6125, 6135, 6013` | accepted: true observations of that compute; they carry the user id in the message body only |
-| Grade cache read (`self._strategies`) | `servicer.py:5686-5698` | read-only, no change |
-| RPC reads: ingest `QuerySignals`, source weights; portfolio `ListPositions`, `ListWatchlists`; marketdata `BatchGetBars`, `GetBars`, fundamentals, sector, `GetEtfFlags`; indicators | `servicer.py:5720-5800, 6105-6135, 2120-2150` | accepted: the same reads the 00:00Z refresh makes. `BatchGetBars`/`GetBars` are not `stored_only`, so marketdata may fetch and store a missing bar, exactly as the nightly refresh does. Forcing `stored_only` would break legacy fidelity |
-| Semaphores `_readiness_materializer_bars_sem`, `_candidates_sem`, `_component_series_sem` | `servicer.py:6131, 6178, 6047` | accepted: the refresh uses the same ones. Bounded by one user at a time, the per-user timeout and the aspect budget; the interactive `_bars_fetch_sem` is not touched |
-| Telemetry `record_opportunity_recompute` | in the refresh wrapper (`servicer.py:6513`), not in the compute | not emitted |
-| Ledger / notify / `readiness_cache` / live-enrich memo | none in `_compute_opportunities` (grep) | none |
+| Writes to opportunities, the cursor or compute state | only in callers (`servicer.py:5212-5236, 6509-6510`) | not called; AC-48 byte-identical proof |
+| Heal and recompute kicks | read path (`servicer.py:5240-5260, 5513-5578`) | not reached |
+| `_log_live_only_shortfall` state and INFO | `servicer.py:5191-5200, 5900` | **neutralized** by `observe_only` |
+| ✚ `_sector_cache` mutation (TTL cache of current sectors) | `servicer.py:1501-1509` | accepted. It caches a true current sector for `_SECTOR_CACHE_TTL_SECONDS`; the nightly refresh does the same. Values are unchanged, only fewer RPCs |
+| ✚ marketdata warm-set add on `GetBars`/`BatchGetBars` | `services/xstockstrat-marketdata/internal/service/asset_servability.go:91-101` | accepted. It is identical to the nightly refresh's reads of the same symbols |
+| ✚ `GetFundamentalsMulti` through `resolve_fundamentals_universe` (blend), which may vendor-resolve and upsert marketdata's fundamentals cache | `servicer.py:5762, 5777`; `live_loop.py:186, 225`; `marketdata_service.go:1871+` | accepted. Identical to the nightly refresh. It runs only when the blend is live and enabled |
+| ✚ ERROR from `log_isolation_tally` when every candidate fails evaluation | `app/services/isolation.py:15-25` | accepted. It is a true observation, and it is attributed to the parity job by the job's log context |
+| WARN logs (BatchGetBars, benchmark failure, missing `ingested_at`) | `servicer.py:6125, 6135, 6013` | accepted |
+| Grade cache read | `servicer.py:5686-5698` | read-only |
+| RPC reads (ingest, portfolio, marketdata, indicators) | `servicer.py:5718-5723, 6105-6135` | accepted. These are the nightly refresh's reads, and `BatchGetBars`/`GetBars` are not `stored_only`, as in legacy |
+| Semaphores | `servicer.py:6131, 6178, 6046-6049` | ✚ **corrected**: `_readiness_materializer_bars_sem` and `_candidates_sem` are background semaphores. `_component_series_sem` is the **interactive** `GetIndicatorSeries` semaphore, so `observe_only` builds the evaluator with `component_sem=None`, avoiding interactive contention without changing values |
+| `record_opportunity_recompute` | refresh wrapper (`servicer.py:6513`) | not emitted |
+| Ledger, notify, `readiness_cache`, live-enrich memo | none (grep) | none |
 
-**Inputs drift.** Legacy reads the current portfolio, signals and definitions over RPC, while the
-projection reads S's snapshot. The gap is minutes, not hours. Two buckets guard it, both **outside
-the ratio** as attributable input drift:
-- `not_comparable{definition}`: the strategy's current definition fingerprint differs from the
-  result row's.
-- `not_comparable{held_changed}`: legacy `is_held` differs from the snapshot `held`.
+**The input gap, stated honestly (rev-6 fix 2).**
+- **The snapshot** is taken at data-stage pass 1, which runs at the close plus
+  `pipeline.data_stage_delay_minutes`. It is reused across passes (`@AC-41`).
+- **The legacy compute** runs between `closed_at` and `closed_at + 3 h`. `closed_at` comes after up to
+  4 data-stage passes and 3 evaluation passes, 30 minutes apart (`data_stage_ensure.py:33`,
+  `jobs/data_stage.py:45`, `jobs/evaluation.py:21`, `evaluation_ensure.py:205-217`).
+- **So the gap** is typically under an hour, but it can reach several hours. It is not "minutes".
+- **Drift guard:** every drift reason is derived from `Observation` versus the snapshot. Drift
+  reasons sit **outside** the ratio (D-29).
 
-**Concurrency.** The compute holds no locks and writes nothing, so a concurrent live loop, kick or
-00:00Z refresh can only change what the next real compute sees. If a refresh commits a new cursor
-mid-run, this compute used the earlier cursor; that changes only which live-only chunk it evaluates.
+**Legacy session guard (rev-6 fix 6).**
+- **The problem:** legacy reads bars over `_recent_range(400)` ending **now** (`servicer.py:6050,
+  7007-7015`), while 369 reads `day_end(S) − 400 d` (`app/jobs/evaluation_inputs.py:99-100`). After
+  midnight, or on a slow run, legacy may already see a later bar.
+- **The guard:** legacy's session end, read from a non-live-only row as `valid_until −
+  opportunity.valid_window_hours` (`servicer.py:6386-6399`), must equal S's bar time.
+- **Otherwise:** the user is `not_comparable{legacy_session}`, outside the ratio. This is a timing
+  guard, not a mismatch.
+- **Open Risk:** start skew. A run near the end of its 3 h window is likelier to trip it.
 
-**Rows the compute returns, classified (third-pass fix 4; exclusions first):**
-1. `strategy_id = ""` → `unattributed`.
-2. **Zeroed markers/sentinels**: provenance `unavailable`, `fundamentals_unavailable`, and
-   **non-held** `formula_unreadable` / `evaluation_failed` with `conviction = 0`
-   (`servicer.py:6334-6338`) → `markers/sentinels`. It is not `_PROVENANCE_STRUCTURAL_MARKERS`.
-   - A **held** `formula_unreadable` or `evaluation_failed` row is not zeroed. It is compared, or
-     becomes `projection_unevaluated` when the projection row failed.
-3. A carried live-only row (returned from `read_attributed_rows` with its earlier `computed_at`,
-   `servicer.py:5925-5940`) → `not_comparable{rotation_carried}`, **outside** the ratio: it was
-   evaluated on an earlier session by design (feature 366).
-4. Then input drift: `definition`, then `held_changed`.
-5. Then membership and the remaining buckets, per the row walk below.
+**Carried-row discriminator (rev-6 fix 8).** Rows from `read_attributed_rows` carry `computed_at`
+(`opportunities.py:145-150`), and fresh rows have none (it is defaulted on insert,
+`opportunities.py:117`). So a returned row with a non-null `computed_at` is
+`not_comparable{rotation_carried}`.
 
-**Row walk (D-28).**
+**Classification order, first match wins:**
+1. `not_snapshotted` / `compute_failed` / `legacy_session` (per user).
+2. `unattributed` (`strategy_id = ""`).
+3. Zeroed markers/sentinels: `unavailable`, `fundamentals_unavailable`, and non-held
+   `formula_unreadable` / `evaluation_failed` (`servicer.py:6334-6338`).
+4. `rotation_carried`.
+5. `definition`: the fingerprint changed.
+6. Drift from `Observation` vs the snapshot:
+   - **legacy side:** `held_changed` (legacy held ≠ snapshot held), and `legacy_only` with reason
+     `signal_snapshot_diff`, `binding_changed` or `strategy_after_run`;
+   - **projection side:** `projection_only` with reason `held_changed` or `binding_changed`.
+7. Then the merits buckets.
+
+**Row walk (D-28 as amended by D-29).**
 
 | Row type | Legacy bucket | Projection bucket | In ratio |
 |---|---|---|---|
-| user not snapshotted | (not computed) | `not_comparable{not_snapshotted}` | no |
-| user compute failed or timed out | — | `not_comparable{compute_failed}` | no |
+| user not snapshotted / compute failed / legacy session ≠ S | (none) or `not_comparable{…}` | `not_comparable{not_snapshotted / compute_failed / legacy_session}` | no |
 | `strategy_id = ""` | `unattributed` | — | no |
 | zeroed marker/sentinel | `markers/sentinels` | `paired_with_marker` (if present) | no |
-| carried live-only row | `not_comparable{rotation_carried}` | same, if present | no |
+| carried live-only row (`computed_at` set) | `not_comparable{rotation_carried}` | same, if present | **no** (D-29) |
 | definition fingerprint changed | `not_comparable{definition}` | same | no |
-| legacy held ≠ snapshot held | `not_comparable{held_changed}` | same | no |
+| legacy held ≠ snapshot held, both present | `not_comparable{held_changed}` | same | no |
+| legacy only: symbol's signal set differs from the snapshot | `legacy_only{signal_snapshot_diff}` | — | **no** (D-29) |
+| legacy only: binding added or removed since the snapshot | `legacy_only{binding_changed}` | — | **no** (D-29) |
+| legacy only: strategy created after the run (`created_at > done_at`, `evaluation.py:74`) | `legacy_only{strategy_after_run}` | — | **no** (D-29) |
+| projection only: held changed since the snapshot | — | `projection_only{held_changed}` | **no** (D-29) |
+| projection only: binding removed since the snapshot | — | `projection_only{binding_changed}` | **no** (D-29) |
 | held `evaluation_failed` / `formula_unreadable`, projection evaluated | `compared` | `compared` | yes |
-| normal legacy, projection deferred/failed | `not_comparable{projection_unevaluated}` | same | yes |
+| normal legacy, projection deferred or failed | `not_comparable{projection_unevaluated}` | same | yes |
 | normal legacy, projection fallback from an older session | `not_comparable{fallback}` | same | yes |
 | both normal, fields equal (action may differ) | `compared` (+ `changed{action}`) | `compared` | yes |
 | both normal, fields differ | `compared`, counted as a mismatch | `compared` | yes |
 | bound to an active non-live strategy | `changed{binding_not_live}` | same | no |
 | bound to an inactive or unknown strategy | `legacy_only{binding_unevaluable}` | — | no |
 | legacy only, otherwise | `legacy_only{membership}` | — | yes |
-| projection only, blend kept fail-open | — | `projection_only{blend_unverified}` | no |
-| projection only, otherwise | — | `projection_only{<reason>}` (below) | no |
+| projection only, otherwise | — | `projection_only{<reason>}` | no |
 
-`projection_only` reasons are assigned in this order, first match wins (third-pass fix 15):
+**`projection_only` precedence, first match wins:**
 1. `blend_unverified`;
-2. `uncapped_live`: covered live, beyond legacy's per-symbol cap;
-3. `rotation_not_due`: a live-only symbol outside legacy's chunk this compute;
-4. `signal_snapshot_diff`: the symbol's signal set differs between the legacy compute's in-process
-   drain and the snapshot, now derivable because both are known in-process;
-5. `fallback`;
-6. `other`, which is terminal.
+2. `held_changed`;
+3. `binding_changed`;
+4. `uncapped_live` (from `Observation.live_by_symbol_capped`);
+5. `rotation_not_due` (the symbol is in `Observation.pool` but not in `chunk`);
+6. `signal_snapshot_diff` (`Observation.signal_symbols` vs the snapshot);
+7. `fallback`;
+8. `other` (terminal).
 
-`blend_unverified` is a sub-reason of `projection_only`, counted once.
+`blend_unverified` is a sub-reason counted once.
 
-**Denominator (pinned):**
+**Denominator (pinned, D-29):**
 `denominator = compared + not_comparable{projection_unevaluated} + not_comparable{fallback} +
 legacy_only{membership}`.
 
-Everything else in the walk is outside it. The ratio is `compared / denominator ≥ 0.8`.
+Every other bucket, including the D-29 drift reasons and `rotation_carried`, is outside it but is
+still listed in the report. The ratio is `compared / denominator ≥ 0.8`.
 
-**Add-up rule.** Legacy rows returned by the compute = the legacy column sum, and projection rows =
-the projection column sum (`changed{action}` sits inside `compared`). Either sum off → `counts =
-false`, plus WARN (AC-23).
+**Add-up rule:**
+- `legacy rows returned = unattributed + markers/sentinels + compared +
+  not_comparable{rotation_carried | definition | held_changed | projection_unevaluated | fallback} +
+  changed{binding_not_live} + legacy_only{binding_unevaluable | membership | signal_snapshot_diff |
+  binding_changed | strategy_after_run}`;
+- `projection rows = compared + not_comparable{not_snapshotted | compute_failed | legacy_session |
+  rotation_carried | definition | held_changed | projection_unevaluated | fallback} +
+  changed{binding_not_live} + paired_with_marker + projection_only{blend_unverified | held_changed |
+  binding_changed | uncapped_live | rotation_not_due | signal_snapshot_diff | fallback | other}`.
 
-**Unexplained mismatch (third-pass fix 7).** Every `compared` pair whose compared fields (conviction
-within 1e-9, `passing`/`total`, `muted`) differ, and that is not in an explained bucket, is an
-unexplained mismatch. Explained buckets are every `not_comparable{…}`, `changed{…}`,
-`legacy_only{…}`, `projection_only{…}`, `paired_with_marker`, `unattributed` and
-`markers/sentinels`. A gate session needs 0 unexplained mismatches.
+`changed{action}` sits inside `compared`. Either sum off → `counts = false`, plus WARN (AC-23).
 
-**Load bounds (`fails.md:4271-4273`)**, stated as invariants:
-- one legacy compute per snapshotted user per session;
-- users are processed sequentially;
-- each compute is bounded by `PER_USER_COMPUTE_S`;
-- the aspect is bounded by `OPPORTUNITY_BUDGET_S`, and on overrun the row is `truncated`;
-- the compute uses the same background semaphores as the nightly refresh.
+**Unexplained mismatch.** Every `compared` pair whose compared fields (conviction within 1e-9,
+`passing`/`total`, `muted`) differ. Rows in every other bucket are explained. A gate session needs 0
+unexplained mismatches.
 
 #### 5b. Readiness aspect, at 07:00 New York (D-17, D-24 unchanged)
 
@@ -397,7 +441,8 @@ One insert-once row per (S, aspect). A retry skips an aspect whose row exists. E
 `legacy_readiness` and `legacy_opportunity`. The result values are:
 - `match` and `mismatch`;
 - `not_comparable_inputs`, `not_comparable_finality`, `not_comparable_definition`;
-- `held_changed`, `rotation_carried`, `compute_failed`, `not_snapshotted`;
+- `held_changed`, `rotation_carried`, `compute_failed`, `not_snapshotted`, `legacy_session`;
+- `signal_snapshot_diff`, `binding_changed`, `strategy_after_run`;
 - `projection_unevaluated`, `fallback`, `paired_with_marker`, `membership`;
 - `unattributed`, `binding_not_live`, `binding_unevaluable`;
 - `projection_only`, with sub-reason `blend_unverified` counted only once, under
@@ -425,8 +470,8 @@ None. This is internal evidence for 381's gate (C-14). 381 FR-7/FR-9 serves the 
 ## Rejected Alternatives
 
 - `R-6` Interpret stored legacy rows next morning with a `T_full` stamp (D-26): superseded by D-28.
-  The stored queue mixes computes, carries and heals; an in-process compute at close is the same
-  state minutes apart, with no write-path change.
+  The stored queue mixes computes, carries and heals; an in-process compute at close sees nearly the
+  same state (the gap is bounded and guarded, § 5a), with no write-path change.
 
 - `R-1` Extend the shared set drains: rejected because the live loop depends on them until 381
   (`fails.md:1540-1548`).
@@ -446,11 +491,17 @@ None. This is internal evidence for 381's gate (C-14). 381 FR-7/FR-9 serves the 
 - [ ] **The evening legacy compute adds one full compute per user per session** on the refresh's
   background semaphores. It is bounded by `PER_USER_COMPUTE_S` and `OPPORTUNITY_BUDGET_S`. Watch
   `analysis.pipeline.db.duration` and the semaphore queues during the parity window.
-- [ ] **The C-11 handler-contract exception** for `evaluation.legacy_parity_opportunity` ends with 381,
-  which deletes the legacy compute. 381's FR-8 deletion list must remove the exception entry.
-- [ ] **Readiness may still fall below 50 compared pairs** when a session has < 50 comparable
-  candidates after bucketing (one user, few strategies). Such a session has `counts = false`. To be
-  observed during the parity window and escalated per 381 § 2.4.
+- [ ] **The C-11 file-keyed lint exception** (`app/jobs/evaluation_legacy_opportunity.py`) ends with 381,
+  which deletes the legacy compute. 381's FR-8 deletion list must remove the exception and the port.
+- [ ] **Legacy session start skew** (rev-6 fix 6). A run late in its 3 h window, or past New York midnight,
+  may see a later bar and trip `not_comparable{legacy_session}`, so that session's users do not count. To be
+  observed during the parity window.
+- [ ] **Either aspect may fall below 50 compared** with one user (rev-6 fix 7).
+  - **Readiness:** when < 50 comparable candidates remain after bucketing.
+  - **Opportunity:** legacy's live-only rows are limited to one 20-symbol rotation chunk per compute
+    (`opportunity.max_live_only_symbols_per_compute`), so few pairs reach `compared`.
+  - Such a session has `counts = false`. To be observed during the parity window and escalated per
+    381 § 2.4.
 - [ ] **The migration number shifts** if another branch claims `034` (`fails.md:4067`). To be
   addressed at `/sdd-spec` and before merge.
 - [ ] **The parity window restarts** on any analysis deploy to staging, including a 385 fix (381
@@ -467,8 +518,10 @@ None. This is internal evidence for 381's gate (C-14). 381 FR-7/FR-9 serves the 
   only (D-8; `tests/test_job_handler_contract.py`).
 - `C-11`: honored. Every assumption is listed. Q-1…Q-7 were surfaced and ruled by the user (D-16…D-21).
 - `C-11` (deviation, recorded): `evaluation.legacy_parity_opportunity` reaches the DB through
-  `LegacyOpportunityPort`, not `job.db()`. This is a named, read-only exception, allow-listed in
-  `tests/test_job_handler_contract.py` for that kind only and proven write-free by a test (§ 5a, D-28).
+  `LegacyOpportunityPort`, not `job.db()`. This is a named, read-only exception, enforced by a
+  file-keyed lint rule in `tests/test_job_handler_contract.py` (only
+  `app/jobs/evaluation_legacy_opportunity.py` may reference the port) and proven write-free by AC-48
+  (`real_pg`, byte-identical tables) (§ 5a, D-28, rev-6 fix 3).
 - `C-14`: honored. None, with a named follow-up (381).
 - `C-15` / `C-16`: honored. The 368 rows are signed (D-18, 2026-12-02).
 - `C-18`: honored. No streak logic, no new key, no RPC wiring.
@@ -552,33 +605,37 @@ morning after each closed session)" with:
 > when S's evaluation run is `closed_at` (window `closed_at + 3 h`), and `evaluation.legacy_parity_readiness`,
 > enqueued 07:00–13:00 New York the next morning.
 
-**381 § 2.3 (D-28 supersedes D-16/D-25/D-26; D-22(a)):** replace the whole bucket list, denominator
-and add-up with:
+**381 § 2.3 (D-28 as amended by D-29; supersedes D-16/D-25/D-26; D-22(a)):** replace the whole bucket
+list, denominator and add-up with:
 
-> The legacy side is computed in-process at evaluation close: `_compute_opportunities(user,
-> meta, observe_only=True)` for each snapshotted user. It writes nothing, and the cursor it returns is
-> discarded. The projection side is `projection_opportunities(user, S)`. Rows classify in this order:
-> 1. `unattributed` (`strategy_id = ""`);
-> 2. **zeroed markers/sentinels** (`unavailable`, `fundamentals_unavailable`, non-held
->    `formula_unreadable`/`evaluation_failed`); a projection row on such a key is
->    `paired_with_marker`;
-> 3. `not_comparable{rotation_carried}` (a live-only row carried from an earlier compute);
-> 4. `not_comparable{definition}` (the definition fingerprint changed);
-> 5. `not_comparable{held_changed}` (legacy held ≠ snapshot held);
-> 6. `not_comparable{projection_unevaluated}` (the projection row is deferred or failed) and
->    `not_comparable{fallback}`;
+> The legacy side is computed in-process at evaluation close (within `closed_at + 3 h`):
+> `_compute_opportunities(user, meta, observe_only=True)` for each snapshotted user. It writes
+> nothing, and it returns `(rows, Observation)`, where `Observation` holds the compute's own signal
+> symbols, held, bindings, capped live attribution, pool and chunk. The cursor is discarded. The
+> projection side is `projection_opportunities(user, S)`.
+>
+> **Per user:** `not_snapshotted`, `compute_failed`, or `legacy_session` (legacy's session end ≠ S's
+> bar), each outside the ratio.
+>
+> **Rows classify in this order:**
+> 1. `unattributed`;
+> 2. zeroed markers/sentinels (a projection row on such a key is `paired_with_marker`);
+> 3. `not_comparable{rotation_carried}` (a returned row with a stored `computed_at`);
+> 4. `not_comparable{definition}`;
+> 5. drift from `Observation` vs the snapshot: `not_comparable{held_changed}`,
+>    `legacy_only{signal_snapshot_diff | binding_changed | strategy_after_run}` and
+>    `projection_only{held_changed | binding_changed}`;
+> 6. `not_comparable{projection_unevaluated | fallback}`;
 > 7. `compared` (with `changed{action}` inside it);
 > 8. `changed{binding_not_live}`;
 > 9. `legacy_only{binding_unevaluable | membership}`;
-> 10. `projection_only{blend_unverified | uncapped_live | rotation_not_due | signal_snapshot_diff |
->     fallback | other}`.
->
-> A user whose compute fails is `not_comparable{compute_failed}`; a user not snapshotted is
-> `not_comparable{not_snapshotted}`.
+> 10. `projection_only{blend_unverified | held_changed | binding_changed | uncapped_live |
+>     rotation_not_due | signal_snapshot_diff | fallback | other}`, in that precedence.
 >
 > **Denominator** = `compared + not_comparable{projection_unevaluated} + not_comparable{fallback} +
-> legacy_only{membership}`. Each side's rows must add up to its bucket column. An **unexplained
-> mismatch** is any `compared` pair whose compared fields differ.
+> legacy_only{membership}`. Every drift reason and `rotation_carried` is outside the ratio but listed
+> in the report (D-29). Each side's rows must add up to its bucket column. An **unexplained mismatch**
+> is any `compared` pair whose compared fields differ.
 
 **381 § 4.2, rule 7 (third-pass fix 3):** append:
 

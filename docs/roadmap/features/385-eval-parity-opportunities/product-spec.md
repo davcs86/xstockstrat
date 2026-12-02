@@ -108,7 +108,9 @@ legacy opportunity rows.
   - `changed{action}`, inside `compared`
   - `changed{binding_not_live}`
   - `legacy_only{binding_unevaluable}`
-  - `not_comparable{not_snapshotted|compute_failed|rotation_carried|definition|held_changed|projection_unevaluated|fallback}` (D-28; denominator pinned in design § 5a)
+  - `not_comparable{not_snapshotted|compute_failed|legacy_session|rotation_carried|definition|held_changed|projection_unevaluated|fallback}`,
+    `legacy_only{signal_snapshot_diff|binding_changed|strategy_after_run}` and `projection_only{held_changed|binding_changed}`
+    (D-28, D-29: drift reasons outside the ratio; denominator pinned in design § 5a)
   - `membership`
   - `projection_only{uncapped_live|rotation_not_due|signal_snapshot_diff|fallback}` and `paired_with_marker` (D-22)
 - **Add-up rule:** the buckets must add up as 381 § 2.3 states. If either sum is off, the report fails
@@ -145,7 +147,9 @@ INFO and WARN log lines summarise each report.
 ## Affected Services
 
 - `xstockstrat-analysis` — legacy compute: `_compute_opportunities` gains a keyword-only
-  `observe_only` flag that skips the live-only shortfall log (D-28; no write-path change) — and data stage (`app/jobs/data_stage.py`, `app/engine/universe_reads.py`), the
+  `observe_only` flag that skips the live-only shortfall log, builds its evaluator with
+  `component_sem=None`, and returns an `Observation` of the compute's inputs instead of the cursor (D-28,
+  rev 6; no write-path change) — and data stage (`app/jobs/data_stage.py`, `app/engine/universe_reads.py`), the
   builder, the `evaluation.legacy_parity` job, migration, telemetry.
 - `packages/proto` — additive `Opportunity.session_date` (field 26).
 
