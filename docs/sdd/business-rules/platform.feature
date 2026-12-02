@@ -2733,7 +2733,7 @@ Feature: Platform-wide guarantees
 
   # ─── telemetry startup log names the effective OTLP endpoint (feature 329) ──
   # Cross-cutting: the Node and Python telemetry modules across services. Source defect:
-  # docs/reports/2026-10-19-telemetry-startup-log-raw-endpoint-defect.md
+  # docs/reports/2026-10-19-telemetry-startup-log-raw-endpoint-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-telemetry-startup-log-raw-endpoint-defect.md`)
 
   @AC-1 @regression @feature-329
   Scenario Outline: the startup log names the effective export endpoint when the env var is unset
@@ -2801,9 +2801,9 @@ Feature: Platform-wide guarantees
 
   # ─── orphaned modules, scripts and dependencies removed (feature 323) ──
   # Cross-cutting: spans config, ledger, identity, notify, marketdata, ingest and agent. Source defect:
-  # docs/reports/2026-10-19-orphaned-code-defect.md
+  # docs/reports/2026-10-19-orphaned-code-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-orphaned-code-defect.md`)
 
-  # guards: docs/reports/2026-10-19-orphaned-code-defect.md
+  # guards: docs/reports/2026-10-19-orphaned-code-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-orphaned-code-defect.md`)
   # Then amended 2026-11-26 (operator ruling): noop.py and signal_extraction.md are kept, not deleted.
   @AC-2 @regression @feature-323
   Scenario: Orphaned modules, scripts and dependencies are gone
@@ -2827,9 +2827,9 @@ Feature: Platform-wide guarantees
 
   # ─── broker-account identity is never filed under a placeholder owner (feature 312) ──
   # Cross-service: trading's RegisterBrokerAccount rejection and portfolio's event consumption are
-  # one guarantee. Source defect: docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md
+  # one guarantee. Source defect: docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md`)
 
-  # guards: docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md
+  # guards: docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md`)
   @AC-2 @regression @feature-312
   Scenario: Broker-account identity is never filed under a placeholder owner
     Given a RegisterBrokerAccount call with no x-user-id metadata
@@ -2841,7 +2841,7 @@ Feature: Platform-wide guarantees
 
   # Promoted from feature 311 (fix-position-fold-correctness). Cross-service: trading emits the bracket-leg fill
   # to the ledger and portfolio folds it into positions and GetPnL realized.
-  # guards: docs/reports/2026-10-21-trading-bracket-leg-fills-missing-from-realized-pnl-defect.md
+  # guards: docs/reports/2026-10-21-trading-bracket-leg-fills-missing-from-realized-pnl-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-21-trading-bracket-leg-fills-missing-from-realized-pnl-defect.md`)
   @AC-4 @regression @feature-311
   Scenario: A bracket take-profit leg fill reaches the ledger and realized P&L
     Given trading.risk.bracket_orders_enabled is true
@@ -2850,7 +2850,7 @@ Feature: Platform-wide guarantees
     Then the ledger holds a fill event for that leg with symbol "AAPL", side sell, qty 10, price 110, and the order's account, trading mode and user
     And GetPnL realized for the round trip is 100
 
-  # guards: docs/reports/2026-10-21-trading-bracket-leg-fills-missing-from-realized-pnl-defect.md
+  # guards: docs/reports/2026-10-21-trading-bracket-leg-fills-missing-from-realized-pnl-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-21-trading-bracket-leg-fills-missing-from-realized-pnl-defect.md`)
   # amended 2026-11-20 (C-15, ID kept; C-16 CHANGE signed off by the operator, design.md D-38): the full-fill
   # event carries the leg total (qty 10) at the cumulative average price, not the remaining 6, so it agrees
   # with feature 251 @AC-17 (an order.filled qty is the order total). "qty 4" is the partial's cumulative filled_qty.
@@ -2981,7 +2981,7 @@ Feature: Platform-wide guarantees
   # ─── Retired-surface and proto contract cleanup (feature 322) ──────────────
   # Promoted from docs/roadmap/features/322-fix-retired-surface-proto-cleanup/acceptance.feature. Provenance: @feature-322.
 
-  # guards: docs/reports/2026-10-19-trading-mode-axis-retained-defect.md
+  # guards: docs/reports/2026-10-19-trading-mode-axis-retained-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-trading-mode-axis-retained-defect.md`)
   @AC-1 @regression @feature-322
   Scenario: No service sends or documents the retired trading_mode axis except the recorded trading fallback
     Given feature 147 retired the trading_mode config axis
@@ -2990,7 +2990,7 @@ Feature: Platform-wide guarantees
     And marketdata has no Paper field derived from TRADING_MODE and no unread marketdata.alpaca.paper key
     And no service CLAUDE.md lists TRADING_MODE=paper unless it names the consumer that still reads it
 
-  # guards: docs/reports/2026-10-19-proto-contract-hygiene-defect.md
+  # guards: docs/reports/2026-10-19-proto-contract-hygiene-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-proto-contract-hygiene-defect.md`)
   @AC-3 @regression @feature-322
   Scenario: Proto contracts carry no stalled migrations or mislabelled caller identity
     Given the packages/proto contracts at the fix commit

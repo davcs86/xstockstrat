@@ -1,5 +1,5 @@
 Feature: fix-marketdata-doc-drift (bug fix)
-  Regression guard for defect report docs/reports/2026-10-19-marketdata-claude-md-drift-defect.md: marketdata doc drift.
+  Regression guard for defect report docs/reports/2026-10-19-marketdata-claude-md-drift-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-marketdata-claude-md-drift-defect.md`): marketdata doc drift.
   Open: the migration 001 timeframe comment (@AC-1). Already fixed on main-dev and guarded only: the handler Connect-RPC comment (@AC-2) and the CLAUDE.md line cite (@AC-3).
 
   @AC-1 @FR-1 @FR-2 @FR-3 @regression

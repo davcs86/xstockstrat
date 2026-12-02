@@ -4,7 +4,7 @@
 Feature: fix-retired-surface-proto-cleanup (bug fix)
   Regression guard for the opportunity sparkline removal residue.
 
-  # guards: docs/reports/2026-10-19-opportunity-sparkline-removal-residue-defect.md
+  # guards: docs/reports/2026-10-19-opportunity-sparkline-removal-residue-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-opportunity-sparkline-removal-residue-defect.md`)
   @AC-2 @regression @feature-322
   Scenario: The opportunity contract and consumers reflect the client-side sparkline
     Given live opportunity enrichment calls only BatchGetLatestPrice for 30 symbols

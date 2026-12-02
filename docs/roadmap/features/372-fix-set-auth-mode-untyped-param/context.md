@@ -1,189 +1,140 @@
-# Context Log: fix-set-auth-mode-untyped-param
+# Context: fix-set-auth-mode-untyped-param  (archived 2026-12-02)
 
-Append-only. Each session appends a new ## Session entry. Never delete or edit prior entries.
+**Feature**: ./feature.md
+**Status**: launched — archived by /sdd-archiver; verbose specs pruned (recoverable via git history).
 
----
+## Archive Synthesis — 2026-12-02 — /sdd-archiver
 
-## Session 2026-11-29 (/sdd-triage)
+**Ledger entries written**: insights.md (2), fails.md (2) — see the 2026-12-02 entries keyed `fix-set-auth-mode-untyped-param`.
+**Scenario promotion (C-16)**: Both `@AC-*` are DUP in docs/sdd/business-rules/platform.feature (`@feature-372`). No writes.
+**Pruned artifacts**: product-spec.md, recon.md, debate.md, design.md, implementation-spec.md — last present at `a47de0e9` (`git show a47de0e9:docs/roadmap/features/372-fix-set-auth-mode-untyped-param/<file>`). Prior `## Session` logs of this context.md are recoverable the same way.
+**Pruned defect reports**: `2026-11-29-set-auth-mode-untyped-param-defect` (`git show a47de0e9:docs/reports/2026-11-29-set-auth-mode-untyped-param-defect.md`).
+**Open threads**: The first production run of set-auth-mode is its first live check there (prod still local). The reviewer registry has no scripts/ owner row, insights.md:4909 cites deleted design/debate files, and the explicit-cast raw-SQL invariant (second recurrence) is a Constitution/PLAT candidate.
 
-- Bug reported via defect report `docs/reports/2026-11-29-set-auth-mode-untyped-param-defect.md` (Issues disabled): set-auth-mode untyped param in its notify payload
-- Severity: SEV-3 (owner-confirmed; production still `local`, raw-SQL workaround exists)
-- Routed to SDD path (Track C)
-- Created: feature.md, product-spec.md, acceptance.feature (regression scenario), context.md
-- Affected services (from report): scripts (manage-users.py)
-- Root cause hypothesis: untyped `$4` in `json_build_object` (`VARIADIC "any"`); `%s::text` verified on homelab staging
-- Recommended design depth: skip → `/sdd-spec fix-set-auth-mode-untyped-param` (rationale: SEV-3, single area, no proto/migration/config, clear root cause)
-- Development branch: feature/fix-set-auth-mode-untyped-param
-- Owner decisions (chat, 2026-11-29): Track C; real-DB fixture = `local_pg` ported into a shared importable module used by both the analysis and scripts suites (2b); schema = real config migration up-files fed to `psql` (3b); slug overridden to `fix-set-auth-mode-untyped-param`
-- Found during the homelab SSO P2 staging cutover
+The verified synthesis follows: the feature-synthesizer digest plus every completeness-verify fold. Each verify round ended `complete` with an empty `MISSED`. `[NEW]` ledger candidates were written to the Ledger; `[DUP]` and `[MERGED]` candidates point at existing entries. Runtime-invariant candidates are recommendations for `/context-constitution` only.
 
-## Session 2026-11-29 — sdd-review product-spec (round 1: FAIL)
+Note: I read the working-tree copies under /home/user/xstockstrat/docs/roadmap/features/372-fix-set-auth-mode-untyped-param/ because I have no Bash, so I could not run `git show origin/main-dev:…`. Citations use `<file>@a47de0e9:<line>` as you asked. Please check that the working tree matches origin/main-dev before deleting anything.
 
-- Owner decisions (chat): run the product-spec review loop until every warning is addressed; shared fixture lives in a plain module `scripts/local_pg.py`, imported by `scripts/tests/conftest.py` and by `services/xstockstrat-analysis/tests/conftest.py` by file path (no packaging, no lock changes).
-- A1b: none of the 23 demoted features is a re-attempt (closest, 280-third-party-sso-oidc, is the SSO capability, not this binding defect).
-- Blockers fixed: added FR-1..FR-3 (C-15), `@FR-N` tags on @AC-1/@AC-2 (C-15), `## Consumer Surface(s)` = None (C-14).
-- Warnings fixed: operator persona named; concrete Out of Scope; test mechanics moved out of the product spec (kept here: real-PG `local_pg` fixture, schema from real config migration up-files via `psql`).
-- Overlap (WARN only, no FAIL): 324-fix-ci-enforcement-gaps anchors `scripts/tests/test_manage_users.py` line numbers and the `scripts-python` job steps — put the new test in a new file and only append a step to the job; 330-fix-live-enrich-ttl-seed imports `snapshot_watcher` from analysis `tests/conftest.py` — leave it intact; 345-authelia-sso authored `SET_AUTH_MODE_SQL` and is already on main-dev.
+**What (in hindsight)**: Feature 345 wrote `manage-users.py set-auth-mode`, and it never worked against a real PostgreSQL. This includes the break-glass `set-auth-mode local`. The 4th bound parameter went into `json_build_object`, which takes `VARIADIC "any"`, so it had no type. psycopg's server-side binding then raised `IndeterminateDatatype $4`. The only tests mocked psycopg. The fault was found during feature 345's homelab staging SSO cutover. The fix itself is one `::text` cast. Most of the effort went into the test harness: the analysis-only `local_pg` real-Postgres fixture became a shared plain module that both pytest trees load by file path. The scripts suite now has its first `real_pg` regression test and CI installs Postgres for it.
 
-## Session 2026-11-29 — sdd-review product-spec (round 2: PASS WITH WARNINGS)
+**Why (irrecoverable rationale incl. operator rulings)**:
+- Only `$4` is cast. `$1`–`$3` are typed by the `UPDATE`, and keeping the params tuple unchanged means the mocked SQL-text asserts in `test_manage_users.py` survive (design.md@a47de0e9:16-20; debate.md@a47de0e9:20 D-1). `::text`, not some other type, keeps the payload's `environment` a JSON string, which the config readers' `@AC-8 @feature-296` relies on.
+- Operator rulings (context.md 2026-11-29 sessions):
+  - Track C (SDD path), not a hotfix. Slug overridden to `fix-set-auth-mode-untyped-param` (context.md:17).
+  - The real-DB fixture is `local_pg` moved into a plain module, `scripts/local_pg.py`, and loaded by both suites by file path. No packaging and no lock changes (ruling "2b", context.md:17,22).
+  - The schema is the full ordered replay of the config `*.up.sql` files fed to `psql` (ruling "3b", context.md:17). This knowingly deviates from insights.md:4081 ("derive the schema from the owning migration"). The statement touches `config.config_values` as shaped by migrations 001/002/010/014/017/045 and seeded by 060, so no single `CREATE TABLE` extract reproduces it (design.md@a47de0e9:74-78, D-15). Settled; do not re-raise.
+  - The owner chose a full design over the recommended quick/skip (context.md:48) and ran the product-spec review loop until no warnings remained (context.md:22).
+  - Round-1 gate: add a carve-out in `script-tooling.md`, because `local_pg.py` breaks rules 1 and 2 there, plus a dedicated `test_local_pg.py` so rule 2 holds literally (D-9). Add the config up-files to the `scripts` paths-filter (D-10) (context.md:56).
+  - The Step 1 file count (8, above the C-18 guideline of 5) was waived. Splitting the fixture move from its pointer updates would leave stale pointers between commits (context.md:101).
+  - Execute sequentially, one commit per step, with a single integration PR (context.md:106).
+  - D-25 accepted: the fixture-contract test asserts via `pytest.ExitCode` and the `--junitxml` counts, not printed summary strings (context.md:138; debate.md@a47de0e9:44).
+  - The sdd-execute rail "never start a database" was read as allowing the tests' own ephemeral `local_pg` cluster (initdb/pg_ctl on a /tmp Unix socket, no container, no migrate apply) (context.md:157; impl-spec@a47de0e9:497-500). Feature 260 had set the same precedent.
+- The fail-under-`CI=true` contract is pinned by a subprocess test. Otherwise a future "skip in CI" edit would silently turn every `real_pg` test into a SKIP (R-7; fails.md:3302).
 
-- W1 fixed: Affected Services names `xstockstrat-analysis` (test conftest only).
-- W2 fixed: @AC-1's notify step asserts namespace "identity", key "auth.mode" and environment "staging" (full FR-2).
+**Rejected alternatives & why** (debate.md@a47de0e9:51-57; design.md@a47de0e9:82-88):
+- `initdb -E UTF8` or a locale change in the shared fixture — lost because it changes the cluster the analysis suite runs on, and the owner said to move the block as-is. Fixed with a per-test UTF8 database instead (R-1).
+- `from local_pg import local_pg  # noqa` after `sys.path.insert` — lost because scripts ruff raises I001, and its auto-fix moves the import above `sys.path.insert`, which breaks it (measured) (R-2).
+- Driving the Typer command through `CliRunner` — lost because it cannot assert the `(1, 1)` / `(0, 1)` tuple that the acceptance outcome binds to (R-3).
+- A second `pytest -m real_pg` CI step — lost because it needs `-m "not real_pg"` on the existing step, a line that feature 324 anchors (R-4).
+- A contextmanager in `local_pg.py` wrapped by a fixture in each conftest — lost because it duplicates the fixture shell and the skip/fail contract (C-18) (R-5).
+- A module-scoped migrated template DB cloned per test — lost because it saves about 1.4 s across 3 tests at the cost of a second fixture lifecycle (YAGNI) (R-6).
+- Dropping the subprocess fail-vs-skip case — lost because it leaves the CI contract unpinned (R-7).
+- Implicit (recon only, never debated): the existing `scratch_db.ScratchDb` helper. It needs `migrate` and a `DATABASE_URL` with a database name, and it was not checked against a Unix-socket DSN (recon.md@a47de0e9:115-117). No recorded reason beyond that.
 
-## Session 2026-11-29 — sdd-review product-spec (round 3: PASS WITH WARNINGS)
+**Scars & gotchas (build-time)**:
+- The shared `local_pg` cluster is `SQL_ASCII` (initdb runs under the C locale), so psycopg returns `bytes`. asyncpg negotiates UTF-8, which is why the analysis suite never noticed (context.md:54). Already in the ledger as DUP insights.md:4907.
+- The scripts ruff profile enables PLW1510; the analysis profile does not. The moved `pg_ctl … stop` call needed `check=False` (impl-spec@a47de0e9:502-505).
+- With `XSTOCKSTRAT_PG_BIN=/nonexistent` the skip reason is "PostgreSQL did not start", not "no binaries". `pg_bin_dir` returns an override as-is, so the failure happens at `initdb`. Root without a `postgres` user gives a different reason, so tests assert only the `local_pg: ` prefix (context.md:128,136).
+- Test-design traps found by the adversary:
+  - Version dirs `14/16/17` pass under a lexical max, so the numeric-sort test needs `9/16/17` (O-9).
+  - The fake `glob` must return `str`, not `Path` (O-13).
+  - `notifies(stop_after=1)` cannot prove "exactly one", hence the sentinel NOTIFY (O-5). The sentinel is DUP insights.md:4907.
+- Measured on pytest 9.2.0: a fixture skip under `xfail(strict=True)` reports SKIPPED, while a fixture `pytest.fail` reports ERROR (context.md:66). DUP insights.md:4907.
+- The spec's verification greps were wrong three times before measurement caught them (context.md:119,142,149):
+  - `%s::text` also matched two existing `%s::text[]` lines.
+  - The stale-pointer grep missed a backticked pointer in analysis `CLAUDE.md`.
+  - The Gherkin grep matched only one Examples row.
+- Extra RED proof: reverting the cast with the markers removed gives `3 failed` with the exact `IndeterminateDatatype $4` (context.md:171).
 
-- W1 fixed: Affected Services reduced to "no service behaviour change; scripts + test/CI scaffolding".
-- W2 fixed: scenarios phrased at the operator level; the `(1, 1)` / `(0, 1)` statement tuple stays the test-level assertion for `/sdd-spec`.
+**Permanent deviations (shipped contradicts design)**:
+- Design said the fixture test asserts "exit 1, `1 error`, `Failed: local_pg: `" and "exit 0, `1 skipped`" from pytest's output (design.md@a47de0e9:31-36; D-16). Shipped: it asserts `pytest.ExitCode.TESTS_FAILED`/`OK` plus `--junitxml` `errors`/`skipped` counts and the fixture's own `local_pg: ` prefix. Reason: the summary strings are tied to the pytest version (impl-spec re-review warning (b)); owner-approved as D-25 (context.md:129,138).
+- Design said the block is moved "unchanged" apart from reflow and rename (design.md@a47de0e9:22-24). Shipped: `check=False` was added to two `subprocess.run` calls because of PLW1510. Behaviour is identical (impl-spec@a47de0e9:502-505).
+- Recon said the fixture re-export needs `# noqa: F401` in both conftests (recon.md@a47de0e9:111-112). Shipped: plain assignment (`local_pg = _local_pg_mod.local_pg`), so no noqa is needed (context.md:91).
+- Product spec said `authelia-sso-cutover.md` needs no change because the interface is unchanged (product-spec.md@a47de0e9:59,71). In practice the runbook now requires `manage-users.py` "at or after #1646" (`docs/runbooks/authelia-sso-cutover.md:84`). Feature 345's session added this (345 context.md:1217-1218), not this feature.
 
-## Session 2026-11-29 — sdd-review product-spec (round 4: PASS)
+**Cross-feature signal**:
+- This is the second shipped `IndeterminateDatatype` from an untyped bind param. The first was feature 190 (asyncpg, a branch-conditional `$3`, fails.md:2353). Both shipped green behind fake or mocked DB tests. Recon for 372 cited fails.md:2353 as the fix shape (recon.md@a47de0e9:80,118-119). Feature 345 authored the statement without applying it: its design claimed mocked-SP coverage of the "CTE + always notify" (345 design.md:427).
+- `scripts/local_pg.py` is the first realisation of fails.md:2253 rule (3) ("a shared real-DB fixture, not a per-feature rig"). Features 269 and 276 had rejected copying `local_pg` into indicators and ingest (269 context.md:23; 276 context.md:30). A path-loadable shared module now exists for that durable follow-up. fails.md:2253 is now further stale; 269 context.md:54 already notes it.
+- Found during 345's staging cutover together with feature 371 (Role enum decode). Both bugs only showed up against live infrastructure (345 context.md:1213-1216).
 
-- Product spec approved. Status: draft → spec-ready.
-- Warnings: none (round 4 raised NOTEs only: the "reports N rows updated / 1 notification sent" outcome binds to the statement's `(1, 1)` / `(0, 1)` tuple, not CLI stdout — `/sdd-spec` must test the tuple).
-- Overlap findings: WARN only — 324 (test_manage_users.py line anchors, scripts-python job steps), 330 (`snapshot_watcher` in analysis conftest), 345 (authored SET_AUTH_MODE_SQL, on main-dev). No merge-order row written.
-- Recommended design depth: quick (review rubric never yields skip; one script, no proto/DB/config, but it touches the analysis conftest and CI job). Triage's Track C recommendation was skip.
-- Tree: feature/fix-set-auth-mode-untyped-param@733d766 contains origin/main-dev@a030795
+**Deferred follow-ons**:
+- Revisit the per-test full config replay (about 0.7 s each) if `scripts/` passes about 10 `real_pg` tests (design.md@a47de0e9:93; D-13).
+- Developer hosts whose initdb locale is neither C nor UTF-8 will see a visible fixture ERROR on `ENCODING 'UTF8'`. No code change was made (design.md@a47de0e9:92).
+- `docs/repo-surveyor/debt-radar-findings.md:417` still cites analysis `tests/conftest.py` `local_pg`; deliberately left unchanged (context.md:95).
+- Indicators and ingest real-PG tests can now load `scripts/local_pg.py` by path instead of copying it (269 follow-up). Not started.
 
-## Session 2026-11-29 — sdd-design (full) Phase 0
+**Failure post-mortem**: n/a (launched).
 
-- Owner chose full design (over quick/skip).
-- Recon written (recon.md): untyped 4th param confirmed sole site; `local_pg` block `conftest.py:416-503` cleanly movable; config up-files 000–061 have no env/role/extension deps (grep only); risks: analysis paths-filter lacks `scripts/local_pg.py`, `scripts-python` lacks Postgres, stale `tests/conftest.py local_pg` pointers, ruff profile difference.
-- Business rules: 23 PRESERVE (feature-345 auth.mode, config_changed readers), 1 EXTEND (real-PG/production case beside platform @AC-71), 0 CHANGE.
+#### Unresolved operational follow-ups
 
-## Session 2026-11-29 — sdd-design (full) round 1
+**Substantive**
+- Live behaviour in production is unverified. Production `auth.mode` is still `local` and the production bring-up is deferred (345 context.md:1219, "no prod bring-up planned"). The command has run live only on homelab staging (`local` → back to `oidc`, 345 context.md:1211-1213). The first production run of `set-auth-mode` is the first live check there.
+- Operators holding a `manage-users.py` older than #1646 still hit the bug. This is covered only by the runbook note at `authelia-sso-cutover.md:84`.
+- Pointers that will dangle: `docs/roadmap/ledger/insights.md:4909` cites `design.md § Chosen Approach` and `debate.md D-4, D-11, D-7` with no `@sha`. Those files are about to be deleted. The ledger is append-only, so the archive synthesis (this digest, cited @a47de0e9) must carry that content. It does: see the Why and Scars sections.
+- Defect report sidecar `docs/reports/2026-11-29-set-auth-mode-untyped-param-defect.status` still says `triaged`. The archiver should resolve and prune it, as context.md:176 expects.
 
-- Orchestrator measurements (scratch cluster, not repo): config up-files 000–061 apply cleanly on bare PG16 initdb; buggy SQL → IndeterminateDatatype $4; cast → (1, 1) + payload {namespace, key, environment, user_id}; missing row → (0, 1); local_pg cluster is SQL_ASCII so psycopg returns bytes (UTF8 per-test DB fixes it).
-- debate.md written: D-1..D-8 settled, R-1..R-5 locked, O-1/O-2 closed, O-3..O-8 open (O-3, O-4 need owner).
-- Round 1 gate (owner): run round 2; O-3 → carve-out in script-tooling.md + pyproject comment + a dedicated `scripts/tests/test_local_pg.py` (D-9); O-4 → add config `*.up.sql` to the `scripts` paths-filter (D-10).
+**Low-weight**
+- Stale pointer at `debt-radar-findings.md:417` (above).
+- The only other repo references are `CHANGELOG.md:66` (self-contained) and the `ref:` line in the sidecar. I found no other retained file pointing at the doomed specs or the report.
 
-## Session 2026-11-29 — sdd-design (full) round 2
+#### Ledger candidates
 
-- Orchestrator measurements: full config replay 0.69 s; template clones 0.02–0.03 s; sentinel drain returns exactly one payload with 0 s wait; production case updates only production.
-- Settled D-11..D-18 (sentinel notify proof, AC-1 over both environments + Scenario Outline, no template DB, no teardown DROP, insights.md:4081 deviation wording, `test_local_pg.py` with 9/16/17 and a strict subprocess fail-vs-skip case, doc/marker/filter text, step plan). Locked R-6 (template DB), R-7 (drop subprocess case). Closed O-5..O-12; no open objections, no Floor breach.
-- Round 2 gate (owner): run round 3 (design approval offered; owner chose another round).
+### insights.md
+- [DUP:docs/roadmap/ledger/insights.md:4907] reuse — UTF8 test DB on the SQL_ASCII cluster, sentinel NOTIFY, strict xfail with fixture skip.
+- [NEW] reuse
+  - Pattern: Share a pytest fixture across two independent test trees as a plain module loaded by file path: `importlib.util.spec_from_file_location` in one conftest and the existing `load_script` in the other. Register it with a plain assignment (`local_pg = _mod.local_pg`). This avoids packaging, lock changes and per-service copies. `from x import y` after `sys.path.insert` fails ruff I001, and the auto-fix breaks the import.
+  - Evidence: `scripts/local_pg.py`; `scripts/tests/conftest.py`; `services/xstockstrat-analysis/tests/conftest.py`; `docs/patterns/script-tooling.md:38-41`; debate.md@a47de0e9 D-3, R-2, R-5.
+  - Rule it implies: To reuse a test fixture across services or trees, move it once into a path-loaded shared module with its own test, and give it a carve-out line in `script-tooling.md`. Never copy it per service (fails.md:2253 (3)).
+- [NEW] design
+  - Pattern: Pin a fixture's "fail under CI, skip locally" contract with a subprocess pytest over a temporary project. Use an allowlisted environment and `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, and assert `pytest.ExitCode` plus the `--junitxml` errors/skipped counts and the fixture's own message prefix. Do not assert printed summary strings, which change between pytest versions.
+  - Evidence: `scripts/tests/test_local_pg.py`; debate.md@a47de0e9 D-16, D-25; context.md:129,132,138.
+  - Rule it implies: Assert test-framework outcomes through structured exit codes and reports, never terminal text.
 
-## Session 2026-11-29 — sdd-design (full) round 3
+### fails.md
+- [NEW] assumption (recurrence; extends fails.md:2353)
+  - Mistake: A second shipped `IndeterminateDatatype`. A bind param whose only use is an argument to a polymorphic or `VARIADIC "any"` function (here `json_build_object` building a `pg_notify` payload) has no type the server can infer. psycopg 3 and asyncpg both bind server-side and both reject it. The statement shipped green because every test mocked psycopg. The fix-shape rule already existed (fails.md:2353, feature 190), but feature 345 did not apply it to new raw SQL, and its design counted mocked tests as coverage of the CTE and notify. The fault broke the documented break-glass path and surfaced only at a live staging cutover.
+  - Evidence: `docs/reports/2026-11-29-set-auth-mode-untyped-param-defect.md` (pruned; see 372 context.md Archive Synthesis); `scripts/manage-users.py` (`'environment', %s::text`); 345 design.md:427; 345 context.md:1213-1214; `scripts/tests/test_manage_users_real_pg.py`.
+  - Rule it implies: Every bound param in new raw SQL that flows only into a polymorphic, `VARIADIC "any"`, `COALESCE` or conditional-branch position carries an explicit `::type`. New raw SQL gets at least one real-PG execution (the shared `local_pg`) before it ships, and SQL-text asserts never count as its coverage. Proposed Constitution ID: promote, since this is the second recurrence (e.g. C-19 "raw SQL is executed on real Postgres at least once").
+- [NEW] assumption (extends fails.md:2164)
+  - Mistake: Impl-spec verification greps with expected counts were written without measuring them, and were wrong three times. `%s::text` over-matched `%s::text[]`. A stale-pointer grep missed a backticked pointer, so it passed vacuously. A Gherkin grep matched one row of three. Each needed a re-spec or review round.
+  - Evidence: context.md:119, 142, 149.
+  - Rule it implies: Every count-asserting verification grep in an impl-spec is measured on the current tree and on a scratch copy with the change applied, and its measured count is written next to it.
 
-- Proposer consolidated D-1..D-18 into a three-step implementable plan; orchestrator measured pytest 9.2.0: fixture skip under strict xfail → SKIPPED, fixture `pytest.fail` → ERROR.
-- Adversary verdict SOUND (no Floor, no register violation). Settled D-19..D-24 (plan baseline, str glob dirs, import list, `with` connections, F401-clean test, ci-overview.md row). Closed O-13..O-17. No open objections.
+#### Reports
+- `2026-11-29-set-auth-mode-untyped-param-defect.md` (sidecar `triaged`, ref `feature:372-fix-set-auth-mode-untyped-param`).
+  - The lesson is recorded once, as the fails.md [NEW] "assumption (recurrence; extends fails.md:2353)" candidate above. Do not append it again from the report.
+  - Excluded: the observed error, the repro, the `:529`/`:590` evidence and the root cause. These live in the fix commit (#1646), `CHANGELOG.md:66`, 345 context.md:1213, and the synthesis above.
 
-## Session 2026-11-29 — sdd-design
+#### Runtime-invariant discoveries (route OUT → /context-constitution)
+- Candidate PLAT-* / SCRIPTS-*: "Raw SQL run through psycopg 3 or asyncpg binds server-side. A param used only inside `json_build_object`, `pg_notify` payload builders or other `VARIADIC "any"`/polymorphic positions must be cast explicitly." Check whether an existing PLAT entry covers fails.md:2353 first.
+- Candidate: "The `local_pg` cluster is SQL_ASCII (C-locale initdb). psycopg consumers need a per-test `ENCODING 'UTF8'` database; asyncpg is unaffected." Belongs with whoever owns `scripts/local_pg.py`.
 
-- Phase 0 Recon: wrote recon.md (scripts + analysis test harness; key reuse: `local_pg` fixture moved as-is, `load_script`, CI `install postgresql` step).
-- Phase 1 Grilling: 3 rounds (full). Chosen approach: `%s::text` on the 4th placeholder; `local_pg` → `scripts/local_pg.py` + `test_local_pg.py`; per-test UTF8 DB with full config replay, real psycopg execution, sentinel-bounded notify drain, AC-1 over both environments; strict-xfail RED then the cast. Rejected: R-1..R-7 (cluster-level UTF8, sys.path import, CliRunner, second pytest step, contextmanager wrapper, template DB, dropping the subprocess case).
-- Constitution rules touched: C-08, C-13, C-14, C-15, C-16, C-18, P-06, F-01, F-04, F-05, F-08. Floor breaches: none.
-- Open Threads: non-C/non-UTF-8 developer locale would surface as a fixture ERROR (note at step 2); revisit per-test replay if scripts real_pg tests exceed ~10.
-- Ledger: insights.md entry (UTF8 test DB on the SQL_ASCII cluster, sentinel NOTIFY, strict xfail + fixture skip).
-- Status: spec-ready → design-approved.
+#### Excluded
+- FR-1..FR-3, reproduction steps, Out of Scope list → `acceptance.feature` / `platform.feature`, the report and git history.
+- The 3 implementation steps, per-step file lists, baselines (543/549/552 passed, 2162 passed, 92.28% coverage), reviewer assignments → git history of #1646.
+- CI step text, paths-filter lines, marker text, ci-overview row → `.github/workflows/ci.yml`, `scripts/pyproject.toml`, `docs/patterns/ci-overview.md`.
+- Fixture mechanics and test shape (D-2..D-6, D-11, D-12, D-17..D-24 as described) → `scripts/local_pg.py`, `scripts/tests/test_local_pg.py`, `scripts/tests/test_manage_users_real_pg.py`.
+- Business-rule PRESERVE list (recon/design) → durable suites; nothing changed.
+- Review round transcripts and the status timeline → `feature.md` Status History.
 
-## Session 2026-11-29 — sdd-spec
-
-- Tree: feature/fix-set-auth-mode-untyped-param@9aabebb ≡ origin/feature/fix-set-auth-mode-untyped-param (contains origin/main-dev).
-- Generated implementation-spec.md with 3 steps (design.md § Steps, D-18/D-19). Status → implementation-ready.
-  1. test: move `local_pg` → `scripts/local_pg.py` (+ `test_local_pg.py`, both conftest registrations, pointers, script-tooling carve-out, analysis paths-filter).
-  2. test: `test_manage_users_real_pg.py` as strict xfail (`3 xfailed`) + `real_pg` marker and pyproject comment, CI Postgres install in `scripts-python`, config up-files in the `scripts` filter, ci-overview row, `@AC-1` Outline.
-  3. service: `'environment', %s::text` + drop the xfail markers (`3 passed`).
-- Key codebase findings:
-  - Recon line anchors still hold at 9aabebb (no code change since recon@4da034a; only SDD docs + insights.md).
-  - Analysis conftest outside `:416-503` uses none of `glob`/`os`/`pwd`/`shutil`/`subprocess`/`tempfile` (grep); `pathlib` stays (`:28`, `:506`); no outside caller of `_pg_bin_dir`/`_pg_version_key`/`_PG_HOMEBREW_GLOBS`.
-  - Baselines measured (root, PG16): scripts `543 passed`, ruff clean; analysis `-m real_pg` `91 passed, 2071 deselected` (with and without `CI=true`); analysis full `2162 passed`, coverage 92.28%, ruff clean.
-- Spec-time choices (assumptions, recorded for /sdd-review):
-  - The `scripts/pyproject.toml` `real_pg` marker and `:9` comment land in Step 2 (their first consumer), not Step 1; design.md assigned them to no step.
-  - The analysis registration is a plain assignment (`local_pg = _local_pg_mod.local_pg`), so no `# noqa: F401` is needed (recon's noqa note applied to an import form, R-2).
-  - Case 3 replaces the module's `glob` binding with `SimpleNamespace(glob=fake)` (D-19 A2, "not stdlib").
-  - `pg_bin_dir` reaches the regression test as `load_script("local_pg.py").pg_bin_dir` (D-21's import list has no direct local_pg import).
-  - Reviewers: the registry has no `scripts/` owner row. Steps use the `xstockstrat-analysis` owner (Step 1 harness), the `xstockstrat-config` owner (Steps 2-3, `config_changed` payload) and Platform Lead (CI), following the config-owner precedent of earlier scripts specs.
-- Not in scope, noted only: `docs/repo-surveyor/debt-radar-findings.md:417` still cites analysis `tests/conftest.py` `local_pg` as a historical finding. It is left unchanged (touch only what the task requires).
-
-## Session 2026-11-29 — sdd-review impl-spec (advisory)
-
-- Result: 0 failures, 2 warnings (advisory — did not block). Tree: feature/fix-set-auth-mode-untyped-param@9ff6545 ≡ origin; contains origin/main-dev@a030795.
-- Unresolved ✗ / ⚠ carried into execution:
-  - Step 1: touches 8 files (>5 guideline, C-18 advisory) — deliberate bundling of the fixture move with its pointers (splitting leaves stale pointers between commits) — [x] waived by owner 2026-11-29 (accepted deviation)
-  - Step 2: Verification does not state "no coverage threshold for `scripts/`" (Step 3 does; criterion wants it explicit) — [ ] unaddressed
-- Note: review cites `local_pg` at analysis `conftest.py:440` (decorator at `:439`); spec range `:416-503` stands.
-- Overlap findings: WARN only (rebase-only) — `ci.yml` shared with 324 (node-test job), 357 (`:1065`), 330 (read-only); `docs/patterns/ci-overview.md` row `:22` adjacent to 324's row `:25` (likely textual conflict); analysis `CLAUDE.md` shared with 330 (`:281`) and 322 (lines unverified). No migration/proto/config collision; no merge-order row needed.
-
-- Owner (impl-spec gate, 2026-11-29): re-spec to add the explicit "no coverage threshold for `scripts/`" statement to Step 2 Verification and re-review; waive the Step 1 file count; execute in **sequential** mode with essential checkpoints only (one commit per step on `feature/fix-set-auth-mode-untyped-param`, single integration PR to `main-dev`).
-
-## Session 2026-11-29 — sdd-spec (re-spec)
-
-- Tree: feature/fix-set-auth-mode-untyped-param@acb9c41 ≡ origin/feature/fix-set-auth-mode-untyped-param (contains origin/main-dev@a030795).
-- Re-spec per the owner's impl-spec gate decision: Step 2 Verification 3 now says "no coverage threshold for `scripts/` (ci-overview `scripts-python` row: —; this step leaves that column unchanged)", matching Step 3's wording. Nothing else changed: still 3 steps. Status stays implementation-ready.
-- Key codebase findings:
-  - `docs/patterns/ci-overview.md:22`: the `scripts-python` row's coverage column is `—` (evidence for the statement).
-  - `git diff --stat 9aabebb acb9c41` touches only this feature's SDD docs, so every code anchor in the spec still holds.
-- Noted only, not changed: Step 1 Verification 3 also runs the full scripts suite without the explicit no-threshold statement. The review did not flag it and the owner scoped the re-spec to Step 2.
-
-## Session 2026-11-29 — sdd-review impl-spec re-review (advisory)
-
-- Result: 1 failure, 4 warnings. Confirmed by orchestrator grep: Step 3 Verification 2 `grep -n "%s::text"` matches `manage-users.py:241` and `:395` (`%s::text[]`) as well — returns 3, not 1.
-- Warnings: (a) Step 2 Verification 2 skip reason with `XSTOCKSTRAT_PG_BIN=/nonexistent` is "PostgreSQL did not start", not "no binaries"; (b) Step 1 tests 5/6 assert pytest 9.2.0 output strings; (c) Step 2 describes the @AC-1 Outline in prose, not exact Gherkin; (d) baselines measured but not re-verifiable by the reviewer (sdd-execute re-measures).
-- Owner (gate): re-spec to fix the defect plus (a), (b), (c); (d) covered by sdd-execute's own baseline runs; then re-review once.
-
-## Session 2026-11-29 — sdd-spec (re-spec 2)
-
-- Tree: feature/fix-set-auth-mode-untyped-param@9ba6cba ≡ origin/feature/fix-set-auth-mode-untyped-param (contains origin/main-dev@a030795).
-- Re-spec per the owner's gate on the impl-spec re-review. Still 3 steps; status stays implementation-ready.
-  - Defect fixed. Step 3 Verification 2 now greps `'environment', %s::text, 'user_id', NULL` (exactly one line, `:529`). It also checks that the old untyped form is gone (`0`) and that the total `%s::text` count goes from `2` (`:241`, `:395`, both `%s::text[]`; measured) to `3`.
-  - (a) Step 2 Verification 2 now expects `local_pg: PostgreSQL did not start (…)`: an override is returned as-is by `pg_bin_dir`, so the fixture fails at `initdb`. The root-without-`postgres`-user variant is noted, and the check is `3 skipped` with a `local_pg: ` reason.
-  - (b) Step 1 cases 5/6 no longer read pytest terminal-summary text. They assert `pytest.ExitCode.TESTS_FAILED` / `OK`, the JUnit XML (`--junitxml`) counts `tests/errors/skipped`, and an `error` / `skipped` element whose message carries the fixture's own `local_pg: ` prefix. The exact exit codes keep O-10's guard. This narrows D-16's assertion surface and keeps its fail-vs-skip contract (R-7 holds). It is an owner-directed change at the gate, and debate.md is not edited.
-  - (c) Step 2 Instruction 5 now gives the exact `@AC-1` Scenario Outline Gherkin, including indentation, and Verification 5 adds `<env>`/`<other>`/`@AC-2` counts.
-- Key codebase findings:
-  - Measured in a scratch copy of analysis `conftest.py:416-503` (pytest 9.2.0, root with a `postgres` user, allowlisted env, `--junitxml`). With `CI=true`: `rc=1`, `tests=1 errors=1 skipped=0`, `<error message="failed on setup with &quot;Failed: local_pg: PostgreSQL did not start …">`. Without `CI`: `rc=0`, `tests=1 skipped=1`, `<skipped message="local_pg: PostgreSQL did not start …">`.
-  - No code anchor moved: `git diff --stat 9aabebb 9ba6cba` touches only this feature's SDD docs.
-- Spec-time choices (assumptions, recorded for /sdd-review):
-  - The `@AC-1` second `And` line keeps its current unquoted possessive form (`<env>'s … <other>'s`). The earlier spec text said `"<env>"`/`"<other>"` there, so this is the more minimal of the two readings.
-  - Cases 5/6 assert the `local_pg: ` prefix, not the full reason, because the reason depends on the host (root with or without a `postgres` user).
-  - `-rs` is dropped from the case 5/6 subprocess command, since nothing reads stdout any more.
-- Owner (2026-11-29): accepted the re-spec's change to D-16 case 4's assertion mechanism (ExitCode + junitxml counts + `local_pg: ` prefix) — recorded as D-25 in debate.md, D-16 marked superseded for that mechanism only.
-
-## Session 2026-11-29 — sdd-review impl-spec final re-review (advisory)
-
-- Result: 0 failures, 2 warnings (+ Step 1 size waived). Orchestrator-confirmed: (1) Step 1 Verification 6 grep cannot match the analysis `CLAUDE.md:340` pointer (written with backticks), so that file's check is vacuous; (2) Step 2 Verification 5 grep matches only the `| production | staging |` Examples row. Reviewer's "57 up-files" note is wrong: `ls services/xstockstrat-config/migrations/*.up.sql | wc -l` → 58, as the spec says. NOTE: cite D-25 by ID in the spec.
-- Orchestrator: narrow re-spec for (1), (2) and the D-25 citation; verify the corrected greps directly instead of another review round.
-
-## Session 2026-11-29 — sdd-spec (re-spec 3, narrow)
-
-- Tree: feature/fix-set-auth-mode-untyped-param@f1cb8de ≡ origin/feature/fix-set-auth-mode-untyped-param (contains origin/main-dev@a030795).
-- Narrow re-spec per the orchestrator, from the final impl-spec re-review. Still 3 steps; status stays implementation-ready. The greps were checked directly, so no further review round is needed.
-  - (1) Step 1 Verification 6: the stale-pointer check is now `grep -nF` with three single-quoted fixed strings: `tests/conftest.py local_pg`, `(tests/conftest.py` and `` (`tests/conftest.py`) ``. Measured on the current tree it returns exactly 3 lines (`pyproject.toml:34`, `ci.yml:510`, `CLAUDE.md:340`); the old pattern returned 2 and missed `CLAUDE.md:340`. On scratch copies with Instruction 5 applied it returns nothing (exit 1).
-  - (2) Step 2 Verification 5: replaced the single alternation grep with anchored counts. Measured on a scratch copy holding the exact Instruction 5 Gherkin: `^  Scenario Outline: ` 1, `^    Examples:$` 1, `^      | ` 3, each table line (header, staging row, production row) 1, `@AC-1 ` 1, `<env>` 3, `<other>` 1, `^  @AC-2 @FR-3 @regression$` 1. On the current file the first three counts are 0. The old grep matched only the `| production | staging |` row.
-  - (3) D-25 is cited by ID: in Step 1 Instruction 1's decision list and in the cases 5/6 rationale. The rationale says D-25 supersedes D-16's assertion mechanism for D-16 case 4 only (this spec's cases 5 and 6).
-- No code anchor moved: since the last spec, only this feature's SDD docs changed.
-
-## Session 2026-11-29 — sdd-execute (sequential)
-
-- Mode entry: owner agreed to SEQUENTIAL; up-front plan confirmed (steps 1–3, backend surface, feature-end checkpoint).
-- Owner decision: the "never start a database to verify a step" rail is interpreted to allow the real_pg tests' own ephemeral `local_pg` cluster (initdb/pg_ctl on a /tmp Unix socket, torn down at session end; no container, no migrate apply) — see Deviation Log.
-- Re-spec gate: evidence re-checked on `4eea7ee` (contains origin/main-dev@a030795); no re-spec.
-
-### Step 1 — test: move `local_pg` into the shared module `scripts/local_pg.py` [done]
-- `local_pg` + helpers moved into `scripts/local_pg.py` (`_pg_bin_dir` → `pg_bin_dir`), registered by both conftests by path; six orphaned analysis imports dropped; pointers, script-tooling carve-out and analysis paths-filter updated. RED: `test_local_pg.py` collection `FileNotFoundError` (exit 2). GREEN: `6 passed`; scripts `549 passed`; analysis `-m real_pg` `91 passed, 2071 deselected` before and after; analysis full `2162 passed`, 92.28%; ruff clean both; stale-pointer greps empty; ci.yml parses.
-- Files modified: `scripts/tests/test_local_pg.py`, `scripts/local_pg.py`, `scripts/tests/conftest.py`, `services/xstockstrat-analysis/tests/conftest.py`, `services/xstockstrat-analysis/pyproject.toml`, `services/xstockstrat-analysis/CLAUDE.md`, `docs/patterns/script-tooling.md`, `.github/workflows/ci.yml`
-- Deviations: Deviation 1 (ephemeral local_pg, owner-approved), Deviation 2 (`check=False` for scripts ruff PLW1510)
-
-### Step 2 — test: real-PostgreSQL regression test for `SET_AUTH_MODE_SQL` (RED as strict xfail) [done]
-- `scripts/tests/test_manage_users_real_pg.py` replays all config up-files into a per-test UTF8 DB and runs the real `SET_AUTH_MODE_SQL` via psycopg with a sentinel-bounded LISTEN drain. RED: `CI=true` → `3 xfailed` (strict, `raises=IndeterminateDatatype`). Without Postgres (`XSTOCKSTRAT_PG_BIN=/nonexistent`, `CI` unset) → `3 skipped` (`local_pg: PostgreSQL did not start …`). Scripts `549 passed, 3 xfailed`; ruff/format/lock clean; ci.yml additive (`6 0`) and parses; acceptance counts all as specified.
-- Files modified: `scripts/tests/test_manage_users_real_pg.py`, `scripts/pyproject.toml`, `.github/workflows/ci.yml`, `docs/patterns/ci-overview.md`, `docs/roadmap/features/372-fix-set-auth-mode-untyped-param/acceptance.feature`
-- Deviations: none
-
-### Step 3 — service: type the `environment` parameter in `SET_AUTH_MODE_SQL` (GREEN) [done]
-- `scripts/manage-users.py:529` → `'environment', %s::text, 'user_id', NULL`; xfail markers removed. GREEN: `3 passed` (`[staging-production]`, `[production-staging]`, `…without_seeded_row…`); anchored grep = line 529 only, untyped form 0, `%s::text` count 2 → 3, `xfail` 0; scripts `552 passed`; ruff/format clean. Extra RED proof (cast reverted temporarily with markers gone): `3 failed` with `psycopg.errors.IndeterminateDatatype: could not determine data type of parameter $4`; cast restored.
-- Files modified: `scripts/manage-users.py`, `scripts/tests/test_manage_users_real_pg.py`
-- Deviations: none
-- `node scripts/check-config-wiring.mjs --final` → exit 0 (only pre-existing `REPORTED:` readers-disagree lines for `marketdata/fundamentals.provider` and `platform/trading_state`, unrelated to this feature).
-- Status: in-progress → code-completed.
-- Feature-end checkpoint (owner: proceed). C-16 promotion: `@AC-1` (Outline) and `@AC-2` appended to `docs/sdd/business-rules/platform.feature` right after `@AC-71 @feature-345`, tagged `@feature-372`; `scripts/tests/test_check_otel_produced_signals.py` (the one reader of that file) `82 passed`. Merge-order: no entry. Defect reports (2.6): none from other features; this feature's own report stays `triaged` → resolved by `/sdd-archiver` at `launched`.
-
-## Session 2026-11-29 — sdd-execute
-**Steps this session**: 1, 2, 3 (sequential)
-**Progress**: 3 done / 3 total
-**Stopped at**: all complete — integration PR https://github.com/davcs86/xstockstrat/pull/1646 (feature/fix-set-auth-mode-untyped-param → main-dev), CI watch on
-**Next**: merge #1646 when CI and reviewers pass; fix rides the next /promote
-
-## Session 2026-11-30 (CI: feature status automation)
-
-- Promotion PR #1648 merged to main
-- Feature promoted and committed: f2ec333aa1bb6888af655faf03c1dee359627234
-- Status updated: `code-completed` → `launched`
-- Launched date: 2026-11-30
+#### Scenario promotion plan
+- Source `acceptance.feature` has 2 @AC tag lines: `@AC-1 @FR-1 @FR-2 @regression` (line 4, Scenario Outline) and `@AC-2 @FR-3 @regression` (line 17).
+- Durable suite `docs/sdd/business-rules/platform.feature:2909` (`@AC-1 … @feature-372`) and `:2922` (`@AC-2 … @feature-372`) match the source, including the Examples table.
+- Result: **DUP 2, NEW 0, STALE 0.** Nothing to promote.
+#### Verify round 1 folds
+- **Why loading `scripts/local_pg.py` by file path is safe in the analysis image**: the analysis Dockerfile copies the service dir (including `tests/`) but never `scripts/local_pg.py`, installs `--no-dev` and only runs `app.main`, so no test runs inside the image (recon.md@a47de0e9:53-54). If an in-image test run is ever added, the analysis conftest's `parents[3]/scripts/local_pg.py` load breaks.
+- **Why there is no per-test `DROP DATABASE`** (D-14, debate.md@a47de0e9:33; O-11 :74): the `local_pg` cluster is discarded at session end anyway, and a teardown DROP hitting a lingering connection would mask the real failure. Not an oversight — do not "fix" it.
+- Blast radius (O-12 :75; D-18): `scripts/tests/conftest.py` calls `load_script("local_pg.py")` at import time, so a missing or broken module errors the whole scripts suite; that is why Step 1's RED was recorded before the registration line existed.
+- Why the subprocess fixture test asserts exact exit codes with an allowlisted env and plugin autoload off (O-10 :73, citing insights.md:4076): a non-zero-exit + substring check also passes on a usage or import error — a vacuous pass.
+- Process gap (deferred): the reviewer registry has no `scripts/` owner row; the spec borrowed the analysis owner, config owner and Platform Lead (context.md:94). The next scripts feature will hit it again.
+- Citation corrections: the "ephemeral local_pg under the never-start-a-database rail" precedent is feature 260 (`docs/roadmap/features/260-fix-fundsignal-emit-accounting/context.md:43`); the deviation from insights.md:4081 is recorded in design.md@a47de0e9:74-78 / D-15, while context.md:17 holds only ruling "3b" itself.

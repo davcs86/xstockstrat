@@ -2,12 +2,13 @@
 
 **Type**: bug
 **Development Branch**: `feature/fix-analysis-virtual-time`
-**GitHub Issue**: none (Issues disabled) — defect report `docs/reports/2026-11-30-analysis-virtual-time-float-start-flake-defect.md`
+**GitHub Issue**: none (Issues disabled) — defect report `docs/reports/2026-11-30-analysis-virtual-time-float-start-flake-defect.md` (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-30-analysis-virtual-time-float-start-flake-defect.md`)
 **Severity**: SEV-3
 **Created**: 2026-11-30
 **Last Updated**: 2026-11-30
 **Committed to main**: f30804db44454e4960fe34218f3e06cfcd815082
 **Launched date**: 2026-11-30
+**Archived**: 2026-12-02
 
 ---
 
@@ -15,18 +16,20 @@
 
 | Date | Status | Updated by | Note |
 |---|---|---|---|
-| 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-11-30-analysis-virtual-time-float-start-flake-defect.md` |
+| 2026-11-30 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from defect report `docs/reports/2026-11-30-analysis-virtual-time-float-start-flake-defect.md` (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-30-analysis-virtual-time-float-start-flake-defect.md`) |
 | 2026-11-30 | `draft` → `implementation-ready` | /sdd-spec | Implementation spec generated with 1 step (Track C design depth `skip`; `/sdd-review product-spec` and `/sdd-design` not run) |
 | 2026-11-30 | `implementation-ready` → `code-completed` | /sdd-execute | Step 1 done (red→green); operator sign-off for skipped review/design gates recorded in context.md |
 
 | 2026-11-30 | `code-completed` → `launched` | CI workflow | Promoted via PR #1651; committed f30804db44454e4960fe34218f3e06cfcd815082 |
+| 2026-12-02 | `launched` | /sdd-archiver | Archived: synthesis → context.md + Ledger insights(1)/fails(2); pruned 2 spec(s); pruned 1 defect report(s) |
+
 ---
 
 ## Artifacts
 
-- [Product Spec](product-spec.md) — bug description and fix scope
+- Product Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Acceptance Scenarios](acceptance.feature) — regression scenario(s) (`@AC-*`, C-15)
-- [Implementation Spec](implementation-spec.md)
+- Implementation Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---

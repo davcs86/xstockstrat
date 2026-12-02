@@ -2,12 +2,13 @@
 
 **Type**: bug
 **Development Branch**: `feature/fix-analysis-per-symbol-isolation`
-**GitHub Issue**: none (Issues disabled) — reports: `docs/reports/2026-10-21-analysis-opportunities-row-gather-no-per-symbol-isolation-defect.md`, `docs/reports/2026-10-21-analysis-readiness-gather-no-per-symbol-isolation-defect.md`, `docs/reports/2026-11-05-analysis-readiness-batch-loss-on-indicator-outage-defect.md`
+**GitHub Issue**: none (Issues disabled) — reports: `docs/reports/2026-10-21-analysis-opportunities-row-gather-no-per-symbol-isolation-defect.md` (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-21-analysis-opportunities-row-gather-no-per-symbol-isolation-defect.md`), `docs/reports/2026-10-21-analysis-readiness-gather-no-per-symbol-isolation-defect.md` (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-21-analysis-readiness-gather-no-per-symbol-isolation-defect.md`), `docs/reports/2026-11-05-analysis-readiness-batch-loss-on-indicator-outage-defect.md` (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-11-05-analysis-readiness-batch-loss-on-indicator-outage-defect.md`)
 **Severity**: SEV-2
 **Created**: 2026-11-10
 **Last Updated**: 2026-11-27
 **Committed to main**: 5eeca9c8d00bc549c14dcd852862574d806b0fd2
 **Launched date**: 2026-11-27
+**Archived**: 2026-12-01
 
 ---
 
@@ -23,16 +24,18 @@
 | 2026-11-27 | `in-progress` → `code-completed` | /sdd-execute | All 23 steps done (Step 23 docs, sdd-batch-execute); `check-config-wiring.mjs --final` exit=0 |
 
 | 2026-11-27 | `code-completed` → `launched` | CI workflow | Promoted via PR #1633; committed 5eeca9c8d00bc549c14dcd852862574d806b0fd2 |
+| 2026-12-01 | `launched` | /sdd-archiver | Archived: synthesis → context.md + Ledger insights(2)/fails(1); pruned 5 spec(s); pruned 3 defect report(s) |
+
 ---
 
 ## Artifacts
 
-- [Product Spec](product-spec.md) — bug description and fix scope
+- Product Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Acceptance Scenarios](acceptance.feature) — regression scenario(s) (`@AC-*`, C-15)
-- [Recon](recon.md) — grounded codebase dossier
-- [Debate Register](debate.md) — settled decisions, rejected alternatives, objections
-- [Design](design.md) — approved approach, rejected alternatives, open risks
-- [Implementation Spec](implementation-spec.md) — 23 steps (analysis, indicators, UI); re-specced 2026-11-26 (+6 UI steps: O-9 cue parity, readiness-card arm)
+- Recon — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Debate Register — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Design — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Implementation Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---

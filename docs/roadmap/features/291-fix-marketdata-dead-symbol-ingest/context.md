@@ -100,7 +100,7 @@ What the fix actually buys is log volume, not vendor load. On the production `Ge
 - **Config migration numbering across 281/282/291/293/295** is fixed at merge as max(`origin/main-dev`)+1 EXACTLY, renumbering down as well as up.
 
 **Deferred follow-ons**:
-- **GetBars miss-path refetch.** Every call refetches symbols that have no stored bars. This is the larger dead-symbol vendor cost (the 952-line BOSSY/CRTD/DNB/FORL burst), tracked in `docs/reports/2026-11-04-marketdata-getbars-miss-path-refetch-every-call-defect.md`.
+- **GetBars miss-path refetch.** Every call refetches symbols that have no stored bars. This is the larger dead-symbol vendor cost (the 952-line BOSSY/CRTD/DNB/FORL burst), tracked in `docs/reports/2026-11-04-marketdata-getbars-miss-path-refetch-every-call-defect.md` (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-11-04-marketdata-getbars-miss-path-refetch-every-call-defect.md`).
 - **Re-check Loki** for the dead symbols now that 282 has landed.
 - **Post-merge dev smoke by the operator:** the no-bars WARN should stop naming the dead symbols within 6 h. Not recorded as done.
 - **Root cause of the empty IEX responses** is still unknown. It needs live Alpaca `/v2/assets` and iex-vs-sip calls.

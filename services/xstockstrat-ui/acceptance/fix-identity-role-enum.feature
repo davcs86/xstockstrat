@@ -1,6 +1,6 @@
 # Promoted from feature 371 (fix-identity-role-enum) acceptance.feature at launch (C-16). Do not hand-edit; scenarios are verbatim.
 Feature: xstockstrat-ui - /config-ui roles in identity wire encoding (fix-identity-role-enum)
-  Regression guard for docs/reports/2026-11-29-identity-role-enum-stringenums-mismatch-defect.md.
+  Regression guard for docs/reports/2026-11-29-identity-role-enum-stringenums-mismatch-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-29-identity-role-enum-stringenums-mismatch-defect.md`).
 
   @AC-7 @FR-1 @FR-2 @regression @feature-371
   Scenario: The /config-ui users page shows and sets roles in identity's wire encoding

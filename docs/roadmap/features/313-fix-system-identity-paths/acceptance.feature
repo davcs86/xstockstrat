@@ -2,7 +2,7 @@ Feature: fix-system-identity-paths (bug fix)
   Regression guard for clustered defect reports: server-initiated and system-owned paths keep owner
   attribution and degrade instead of raising.
 
-  # guards: docs/reports/2026-10-19-ingest-mcp-loop-ledger-events-ownerless-defect.md
+  # guards: docs/reports/2026-10-19-ingest-mcp-loop-ledger-events-ownerless-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-ingest-mcp-loop-ledger-events-ownerless-defect.md`)
   @AC-1 @FR-1 @regression
   Scenario: mcp_client loop signal events are owner-stamped in the ledger
     Given an mcp_client signal source registered by owner "user-a"
@@ -10,7 +10,7 @@ Feature: fix-system-identity-paths (bug fix)
     Then the ingest.signal.ingested ledger event has user_id "user-a"
     And ExportEvents called as "user-a" returns that event
 
-  # guards: docs/reports/2026-10-19-analysis-pnl-compose-system-owner-raises-defect.md
+  # guards: docs/reports/2026-10-19-analysis-pnl-compose-system-owner-raises-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-analysis-pnl-compose-system-owner-raises-defect.md`)
   @AC-2 @FR-2 @regression
   Scenario: A system-owned order event yields a partial P&L snapshot
     Given an order.filled ledger event whose payload has user_id "system"

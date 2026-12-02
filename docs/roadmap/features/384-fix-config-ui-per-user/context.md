@@ -35,3 +35,36 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Constitution rules touched: C-10, C-11, C-14, C-15, C-16, C-18, P-03, P-04. Floor breaches: none.
 - Status: spec-ready → design-approved.
 - Open Threads: fail-open `/me` (D-3); secret-row Edit quirk (pre-existing); redirect defect untriaged.
+
+## Session 2026-12-01 — sdd-spec
+
+- Generated implementation-spec.md with 2 steps (1 service, 1 test). Status → implementation-ready.
+- Key codebase findings:
+  - Fix site re-verified on main-dev b2e28e31: `NamespaceEditor.tsx:368` `{user && (`; `isNativeEnv` `:246`, `editGate` `:251-255` both in scope; single-line change, no signature change, so no atomic unit (no `**Lands with**`).
+  - e2e extends `e2e/config-ui/namespace-editor-admin-gate.spec.ts`; `TEST_USER_ID` is re-exported by `e2e/fixtures/index.ts:16`; harness native env is staging (`playwright.config.ts:186`), so `env=production` is the non-native case. No new fixtures or INVENTORY edit.
+  - Red-before-green: `@AC-1/3/4` fail pre-fix after positive anchors; `@AC-2` is a positive guard green on both trees.
+
+## Session 2026-12-01 - sdd-review impl-spec
+
+- Verdict: PASS WITH WARNINGS (advisory, lifecycle unchanged: implementation-ready). Overlap: WARN only (325 landed on trunk; no migration/proto/config collision).
+- Addressed: Step 2 Verification now states no coverage threshold applies (e2e; the 40% threshold is vitest on `src/lib/**` only). Stale cite corrected (`helpers/auth.ts:53` is the expired-JWT signer; the live claim is the `signTestJwt` default user at `:30-35`). `scope.ts` re-verified (`resolveConfigScope`, `:11-20`: per-user scope only when `?user=` equals the JWT `user_id`). Badge text `NamespaceEditor.tsx:354`, `TEST_USER_ID` and the `:368` paragraph render were confirmed by the reviewer.
+- Still open (Open Threads, surface at /sdd-execute checkpoint): (1) implementation-spec.md lives only on `feature/fix-config-ui-per-user` until /sdd-sync, so main-dev status.md still reads design-approved (expected); (2) peer-batch collision check was not possible (no peer directory found); (3) carried design risks: fail-open `/me` (D-3), secret-row Edit in per-user scope, production default-landing redirect defect untriaged.
+
+## Session 2026-12-01 — sdd-execute (sequential)
+
+- Tooling setup (steps 1-2): node v22.23.5 (spec pins 24 — host has 22, typecheck/lint/Playwright all ran) · pnpm 9.15.9 ✓ · `pnpm install --frozen-lockfile --filter xstockstrat-ui...` ⬇ · Playwright chromium pre-provisioned ✓.
+- TDD (P-06/C-08): RED run of the Step 2 spec on the unpatched component — `@AC-1`, `@AC-3`, `@AC-4` failed at `expect(getByText(SELF_SERVICE)).toHaveCount(0)` ("Received: 1") after their positive anchors passed; `@AC-2` + the four 325 cases passed (5 passed, 3 failed). GREEN after Step 1: `namespace-editor-admin-gate.spec.ts` + `env-gate.spec.ts` 10 passed.
+
+### Step 1 — service: gate the per-user self-service paragraph [done]
+- `NamespaceEditor.tsx:368` now `{user && editGate === 'edit' && isNativeEnv && (`; typecheck clean, lint warnings only (pre-existing, untouched file).
+- Files modified: `services/xstockstrat-ui/src/app/config-ui/[namespace]/NamespaceEditor.tsx`
+- Deviations: none
+
+### Step 2 — test: per-user paragraph gating e2e cases [done]
+- Four cases (`@AC-1..4`) + `{ user, env }` helper param + shared `SELF_SERVICE` regex added to the 325 spec; each asserts scope badge → notice/banner → Actions state → paragraph. RED before Step 1 (3 failed: AC-1/3/4), GREEN after (10 passed with `env-gate.spec.ts`).
+- Verification: `pnpm run typecheck` clean; `pnpm run lint` warnings only (pre-existing `telemetry.hostProvider.test.ts`); Playwright 10/10 via the logged fallback (Deviation Log D-1). `check-config-wiring.mjs --final` exit 0.
+- Files modified: `services/xstockstrat-ui/e2e/config-ui/namespace-editor-admin-gate.spec.ts`
+- Deviations: Playwright harness fallback (D-1); host Node 22.
+
+### Promotion (C-16)
+- Promoted `@AC-1..4` to `services/xstockstrat-ui/acceptance/fix-config-ui-per-user.feature` with `@feature-384` tags. Defect-report closure: none to stamp (report already `triaged`, ref feature:384).

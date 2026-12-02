@@ -1,5 +1,5 @@
 Feature: fix-edgar-fundamentals-have (bug fix)
-  Regression guard for defect report docs/reports/2026-11-16-marketdata-edgar-tag-coverage-gaps-defect.md: EDGAR fundamentals have no net income or ROE for filers that report under tags the derivation does not read.
+  Regression guard for defect report docs/reports/2026-11-16-marketdata-edgar-tag-coverage-gaps-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-16-marketdata-edgar-tag-coverage-gaps-defect.md`): EDGAR fundamentals have no net income or ROE for filers that report under tags the derivation does not read.
   Fixture values are synthetic companyfacts shaped after the named filer (AVGO, CARR/HSY/SNOW, BMO); all amounts are USD unless stated.
 
   @AC-1 @FR-1 @regression

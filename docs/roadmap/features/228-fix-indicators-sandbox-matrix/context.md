@@ -58,7 +58,7 @@
 - `docs/runbooks/config-rollout.md`: § Step 3 `RolloutConfig` curl uses removed Connect-RPC port 8060; § Step 5 names a nonexistent `indicators.sandbox.memory_exceeded` alert. Recorded, not fixed (needs a design call).
 - CI runs system Python 3.12.3 not the pinned 3.13 (separate fix).
 - `.claude/skills/sdd-triage/reference/track-c-sdd.md` product-spec template has no `## Consumer Surface(s)` section (still true at 1ed63958), so every Track C spec fails C-14 at review.
-- D-33 unclamped `memory_bytes_override`: resolved later by hotfix/fix-sandbox-overrides-unclamped (report status resolved; `servicer.py:66,282-283`). `memory_used_bytes` always 0 remains open (report `2026-10-19-sandbox-memory-used-bytes-always-zero-defect.status` is open).
+- D-33 unclamped `memory_bytes_override`: resolved later by hotfix/fix-sandbox-overrides-unclamped (report status resolved; `servicer.py:66,282-283`). `memory_used_bytes` always 0 remains open (report `2026-10-19-sandbox-memory-used-bytes-always-zero-defect.status` (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-sandbox-memory-used-bytes-always-zero-defect.md`) is open).
 
 **Ledger entries written**: insights.md (1), fails.md (1) — see the 2026-11-04 entries.
 **Runtime-invariant recommendations (→ /context-constitution)**: none new; INDICATORS-1/-2 and the findings file were already updated in-feature (headroom = runtime-measured baseline + `memory_bytes`; `allowed_imports` now costs container memory, not formula budget).

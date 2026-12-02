@@ -4,9 +4,9 @@
 # from a reviewed feature acceptance.feature, never by hand-authoring.
 
 Feature: xstockstrat-indicators — the sandbox reports its failure class, memory use, and missing-result outcome truthfully
-  Regression guard for clustered defect reports: docs/reports/2026-10-19-sandbox-exit-reason-stderr-substring-defect.md,
-  docs/reports/2026-10-19-sandbox-memory-used-bytes-always-zero-defect.md and
-  docs/reports/2026-10-22-indicators-missing-result-silent-success-defect.md.
+  Regression guard for clustered defect reports: docs/reports/2026-10-19-sandbox-exit-reason-stderr-substring-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-sandbox-exit-reason-stderr-substring-defect.md`),
+  docs/reports/2026-10-19-sandbox-memory-used-bytes-always-zero-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-sandbox-memory-used-bytes-always-zero-defect.md`) and
+  docs/reports/2026-10-22-indicators-missing-result-silent-success-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-22-indicators-missing-result-silent-success-defect.md`).
 
   @AC-1 @regression @feature-310
   Scenario: A formula exception carrying a guard message is classified as a runtime error

@@ -1,6 +1,6 @@
 # Promoted from feature 371 (fix-identity-role-enum) acceptance.feature at launch (C-16). Do not hand-edit; scenarios are verbatim.
 Feature: xstockstrat-agent - fail-closed role decode and diagnosable SSO errors (fix-identity-role-enum)
-  Regression guard for docs/reports/2026-11-29-identity-role-enum-stringenums-mismatch-defect.md.
+  Regression guard for docs/reports/2026-11-29-identity-role-enum-stringenums-mismatch-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-29-identity-role-enum-stringenums-mismatch-defect.md`).
 
   @AC-5 @FR-3 @regression @feature-371
   Scenario Outline: The agent fails closed on an unknown role number

@@ -5,6 +5,7 @@
 **Last Updated**: 2026-11-30
 **Committed to main**: f30804db44454e4960fe34218f3e06cfcd815082
 **Launched date**: 2026-11-30
+**Archived**: 2026-12-02
 
 ---
 
@@ -22,16 +23,18 @@
 | 2026-11-30 | `in-progress` → `code-completed` | /sdd-execute (sequential) | All 40 steps done on `feature/symbol-data-stage`; `check-config-wiring --final` exit 0 |
 
 | 2026-11-30 | `code-completed` → `launched` | CI workflow | Promoted via PR #1651; committed f30804db44454e4960fe34218f3e06cfcd815082 |
+| 2026-12-02 | `launched` | /sdd-archiver | Archived: synthesis → context.md + Ledger insights(2)/fails(2); pruned 5 spec(s) |
+
 ---
 
 ## Artifacts
 
-- [Product Spec](product-spec.md) — requirements and governance
+- Product Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Acceptance Scenarios](acceptance.feature) — Gherkin `@AC-*` scenarios (single source of acceptance truth, C-15)
-- [Recon](recon.md) — grounded codebase dossier
-- [Debate Register](debate.md) — 68 decisions, 29 rejected alternatives, 42 objections
-- [Design](design.md) — approved architecture
-- [Implementation Spec](implementation-spec.md) — 40 numbered steps with codebase evidence (revision 2)
+- Recon — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Debate Register — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Design — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Implementation Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---

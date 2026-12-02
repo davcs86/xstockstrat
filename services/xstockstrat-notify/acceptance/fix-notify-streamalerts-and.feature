@@ -4,7 +4,7 @@
 # from a reviewed feature acceptance.feature, never by hand-authoring.
 
 Feature: fix-notify-streamalerts-and (bug fix)
-  Regression guard for defect report docs/reports/2026-11-20-notify-streamalerts-acknowledgealert-body-user-id-defect.md: notify StreamAlerts and AcknowledgeAlert trust a body user_id.
+  Regression guard for defect report docs/reports/2026-11-20-notify-streamalerts-acknowledgealert-body-user-id-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-20-notify-streamalerts-acknowledgealert-body-user-id-defect.md`): notify StreamAlerts and AcknowledgeAlert trust a body user_id.
 
   @AC-1 @FR-1 @regression @feature-378
   Scenario: StreamAlerts delivers only the header caller's targeted alerts plus untargeted alerts
