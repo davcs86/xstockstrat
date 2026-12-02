@@ -9,6 +9,8 @@ JOBS_DIR = Path(__file__).resolve().parent.parent / "app" / "jobs"
 
 _FORBIDDEN_NAMES = {"db_pool", "control_pool"}
 _FORBIDDEN_CATCH = {"BaseException", "CancelledError", "AttemptStopped"}
+_LEGACY_PORT_NAMES = {"LegacyOpportunityPort", "compute_legacy"}
+_LEGACY_PORT_FILE = "evaluation_legacy_opportunity.py"  # feature 385 C-11 exception; ends with 381
 
 
 def _name(node) -> str | None:
@@ -165,3 +167,33 @@ def test_each_rule_fires_on_its_offending_source(rule):
 @pytest.mark.parametrize("path", sorted(JOBS_DIR.rglob("*.py")), ids=lambda p: p.name)
 def test_every_handler_module_honours_the_contract(path):
     assert violations(path.read_text()) == []
+
+
+def port_violations(path, source: str) -> list[str]:
+    """References to the legacy opportunity port in any job module but the one excepted file."""
+    if Path(path).name == _LEGACY_PORT_FILE:
+        return []
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        names = []
+        if isinstance(node, ast.Name | ast.Attribute):
+            names = [_name(node)]
+        elif isinstance(node, ast.Import | ast.ImportFrom):
+            names = [a.name.rsplit(".", 1)[-1] for a in node.names]
+        found += [f"{node.lineno}: legacy port {n}" for n in names if n in _LEGACY_PORT_NAMES]
+    return found
+
+
+_PORT_SOURCE = "async def h(port):\n    return await port.compute_legacy('u1', 't')\n"
+
+
+def test_the_legacy_port_rule_fires_outside_its_file_only():
+    assert port_violations(JOBS_DIR / "evaluation_other.py", _PORT_SOURCE) != []
+    imported = "from app.engine.legacy_opportunity_port import LegacyOpportunityPort\n"
+    assert port_violations(JOBS_DIR / "evaluation_other.py", imported) != []
+    assert port_violations(JOBS_DIR / _LEGACY_PORT_FILE, _PORT_SOURCE) == []
+
+
+@pytest.mark.parametrize("path", sorted(JOBS_DIR.rglob("*.py")), ids=lambda p: p.name)
+def test_only_the_excepted_module_reaches_the_legacy_port(path):
+    assert port_violations(path, path.read_text()) == []

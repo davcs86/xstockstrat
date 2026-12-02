@@ -394,3 +394,19 @@
 - Files modified: `app/jobs/evaluation.py`, `app/jobs/evaluation_legacy_report.py`,
   `app/jobs/evaluation_legacy_opportunity.py`, `app/jobs/__init__.py`, `app/telemetry.py`
 - Deviations: D5 (classifier interpretations; `users`/`add_up` report fields; compute-failed WARN).
+
+### Step 17 — test: opportunity aspect, C-11 lint, write-freedom [done]
+- `tests/test_evaluation_legacy_opportunity.py`: pure classifier cases AC-21, AC-22, mismatch, AC-23 (WARN names session,
+  side and `off_by=-1`), AC-30, held `evaluation_failed` compared, AC-36, fallback, AC-37, binding_unevaluable,
+  definition, AC-49, AC-50, AC-55, AC-56, AC-57, AC-58, AC-59, AC-62, AC-63, AC-64, blend_unverified, AC-66; real-PG
+  handler cases AC-43, AC-44, AC-52, AC-67, AC-60, AC-61, AC-15; AC-48 with a `_rotation_svc(cycle_days=1)` servicer on
+  real `StrategiesRepository` / `OpportunitiesRepository` / `OpportunityComputeStateRepository` (migrations 011, 024,
+  025, 023, 030 applied in the test) through a real `LegacyOpportunityPort`: both tables byte-identical, no shortfall
+  INFO, report row written.
+- `tests/test_job_handler_contract.py`: `_LEGACY_PORT_NAMES`, `_LEGACY_PORT_FILE`, `port_violations`, offending/allowed
+  cases and the per-module parametrization (AC-51). `tests/test_telemetry_allowlist.py`: new instrument + driver.
+- RED/GREEN as Step 16; full analysis suite 2881 passed, coverage 93.95%; ruff clean. Seeds/stubs via `tests.conftest`,
+  harness via `tests.test_opportunity_rotation` (C-13).
+- Files modified: `tests/test_evaluation_legacy_opportunity.py`, `tests/test_job_handler_contract.py`,
+  `tests/test_telemetry_allowlist.py`
+- Deviations: none

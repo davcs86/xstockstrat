@@ -59,6 +59,7 @@ MIN_INSTRUMENTS = {
     "analysis.evaluation.outbox",
     "analysis.evaluation.parity",
     "analysis.evaluation.run_drain",
+    "analysis.opportunity.blend_unverified",
 }
 RPC_KEYS = {"rpc.system", "rpc.service", "rpc.method", "rpc.grpc.status_code"}
 
@@ -98,6 +99,7 @@ def _drive() -> None:
     telemetry.record_evaluation_outbox("pending")
     telemetry.record_evaluation_parity("transition", "match")
     telemetry.record_evaluation_run_drain(600.0)
+    telemetry.record_opportunity_blend_unverified()
 
 
 def _keys_by_instrument(reader) -> dict[str, set[str]]:

@@ -750,7 +750,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_evaluation_legacy_o
 
 ### Step 17 — test: opportunity aspect, C-11 lint, write-freedom
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_legacy_opportunity.py` — create
