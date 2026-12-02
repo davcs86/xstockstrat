@@ -472,3 +472,9 @@
   `services/xstockstrat-analysis/acceptance/symbol-data-stage.feature` with `@feature-385` (EXTEND of @AC-62 and the
   @AC-3/@AC-44 read-failure rules per design § Business Rules Touched; no 368 scenario changed).
 - Status `in-progress` → `code-completed`.
+
+## Session 2026-12-02 — governance sign-offs on PR #1685
+- **USER SIGN-OFF**, verbatim: "You have the signoffs" — given in reply to the open-review list on PR #1685: migration
+  `034` (DBA + service owner), the additive proto field `Opportunity.session_date` = 26 (proto owners), and the D5
+  opportunity-classifier choices (reviewer). Recorded as approved; D6–D8 deviations accepted with them.
+- Merge of #1685 not yet authorized by this sign-off; it waits on green CI and an explicit merge go-ahead.
