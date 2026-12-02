@@ -158,8 +158,9 @@ INFO and WARN log lines summarise each report.
 _Constitution **C-14**._
 
 - [ ] **UI**
-- [ ] **Agent**
-- [x] **None** — internal evidence for 381's merge gate. The report rows are read by the operator, in
+- [x] **Agent** — mechanical `session_date` projection in `list_opportunities`; an empty string until 381
+  maps it; no new capability (user ruling 1 at impl-spec review; AC-68).
+- [ ] **None** — otherwise internal evidence for 381's merge gate. The report rows are read by the operator, in
   SQL and in the logs, to sign 381's 10-session window. The builder's user-facing serving (the
   `/insights` opportunities page and the `list_opportunities` agent tool) ships in 381 (its FR-7 and
   FR-9), which is the named follow-up.

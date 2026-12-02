@@ -140,7 +140,7 @@
   - drift is symmetric, and the input gap is stated honestly;
   - C-11 is enforced as a file-keyed lint, with the port in `app/engine/` and AC-48 (`real_pg`) as the
     write-freedom proof;
-  - budgets are pinned: `OPPORTUNITY_BUDGET_S = 840`, `PER_USER_COMPUTE_S = 300`, and the window is
+  - budgets are pinned: `OPPORTUNITY_BUDGET_S = 840` (superseded by rev-7 fix 2: start rule `elapsed ≤ 470 s`), `PER_USER_COMPUTE_S = 300`, and the window is
     re-checked at handler start;
   - side effects added: `_sector_cache`, the marketdata warm set, `GetFundamentalsMulti`, and the
     isolation ERROR. `component_sem=None` replaces the interactive semaphore;
@@ -226,3 +226,15 @@
 
 - Confirm at `/sdd-review impl-spec`: agent `session_date` projection (Steps 4–5); AC-15 counter wording;
   readiness start rule; data-stage kinds now require `cfg` in `build_registry`.
+
+## Session 2026-12-02 — impl-spec review fixes (reviewer: PASS WITH WARNINGS, no blockers)
+
+- HEAD confirmed `1820d674` == origin; `7186304..1820d674` touches only 385 docs; spec header SHA fixed.
+- Applied (attributed to the independent impl-spec reviewer): W1 lazy `live_coverage` import + fresh-interpreter
+  import check (Step 11); W2 per-(user, strategy) `inputs` decision, `GetFormula` only for custom-formula
+  definitions, outage → `not_comparable{inputs}` (Steps 14/18); W3 `OPPORTUNITY_BUDGET_S = 840` marked
+  superseded (O-50, above); W4 C-16 promotion wording; W5 `Observation` defined in
+  `app/engine/legacy_opportunity_port.py`; greps rewritten as `! grep`.
+- **USER RULINGS** (via the coordinator): 1 — product-spec Consumer Surface ticks Agent (mechanical
+  `session_date` projection; AC-68 added, Step 5 covers it); 2 — AC-15's last line reworded to the
+  comparator's count; 3 — readiness start rule `elapsed ≤ 770 s` written into design § 5b.

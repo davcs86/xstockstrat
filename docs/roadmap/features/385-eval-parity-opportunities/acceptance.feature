@@ -108,7 +108,7 @@ Feature: eval-parity-opportunities
     And blend strategy "fundamentals_macd_blend" has a row for "XOM" and no system snapshot row for "XOM"
     When projection_opportunities("u1", 2026-12-16, conn=conn) runs
     Then the "XOM" row is kept with the internal blend_unverified flag set
-    And analysis.opportunity.blend_unverified counts 1
+    And when the opportunity parity job classifies that row, analysis.opportunity.blend_unverified counts 1
 
   @AC-16 @FR-7
   Scenario: Opportunity carries its session date
@@ -431,4 +431,11 @@ Feature: eval-parity-opportunities
     Given QuerySignals fails mid-drain during u1's legacy compute at close
     When the opportunity aspect compares session 2026-12-16
     Then u1's rows are bucketed not_comparable "compute_failed" and none is signal_snapshot_diff
+
+  @AC-68 @FR-7
+  Scenario: The agent's list_opportunities projects session_date mechanically
+    Given an analysis Opportunity whose session_date is ""
+    When the xstockstrat-agent list_opportunities tool maps it
+    Then the tool's opportunity object carries "session_date": "" and no other field changes
+    And docs/runbooks/mcp-tools.md lists session_date as empty until 381 maps it
 

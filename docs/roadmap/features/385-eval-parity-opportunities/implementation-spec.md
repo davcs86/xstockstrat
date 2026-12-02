@@ -6,7 +6,8 @@
 **Total Steps**: 23
 **Feature Branch**: `feature/eval-parity-opportunities`
 
-**Tree**: `feature/eval-parity-opportunities@7186304 ≡ origin/feature/eval-parity-opportunities`
+**Tree**: written at `feature/eval-parity-opportunities@7186304 ≡ origin/feature/eval-parity-opportunities`;
+committed as `1820d674` (the delta `7186304..1820d674` touches only `docs/roadmap/features/385-*`)
 (⊇ `origin/main-dev@02dfaa6a`). Since recon's tree (`56cfecf2`) only acceptance suites and
 `services/xstockstrat-analysis/docs/pipeline-jobs.md` changed under `services/xstockstrat-analysis`,
 `packages/proto` and `scripts`, so every recon/design `path:line` is still current; the lines this spec
@@ -26,8 +27,9 @@ builds, in dependency order, the pure-DB projection builder, the read-only legac
 and last the ensure enqueue and `app/main.py` wiring that make them run. Documentation and the gate
 streak query close the feature.
 
-**Consumer surface (C-14): None** — the product spec marks this feature internal evidence for 381's
-merge gate; 381 FR-7/FR-9 is the named follow-up that serves the builder on `/insights` and
+**Consumer surface (C-14): Agent (mechanical)** — `list_opportunities` projects `session_date`
+(empty string until 381 maps it; no new capability; user ruling 1 at impl-spec review, AC-68).
+Otherwise this feature is internal evidence for 381's merge gate; 381 FR-7/FR-9 is the named follow-up that serves the builder on `/insights` and
 `list_opportunities`. The only agent edit here (Steps 4–5) is the mechanical projection of the new
 proto field that the agent's existing descriptor-parity guard forces; it adds no capability (the field
 stays empty on the wire until 381 maps it).
@@ -67,6 +69,7 @@ stays empty on the wire until 381 maps it).
 | AC-31 | 11 | AC-65 | 13 |
 | AC-32 | 15, 19 | AC-66 | 17 |
 | | | AC-67 | 13, 17 |
+| | | AC-68 | 5 |
 
 AC-25, AC-27, AC-33, AC-34, AC-35 and AC-46 are retired in `acceptance.feature` (D-28) and need no step.
 
@@ -105,9 +108,10 @@ AC-25, AC-27, AC-33, AC-34, AC-35 and AC-46 are retired in `acceptance.feature` 
 - **Merge order**: 381 takes its analysis migration after this one (381 S-4); 330
   `fix-live-enrich-ttl-seed` also touches `xstockstrat-analysis` (review warning 2). Any analysis deploy
   to staging restarts 381's 10-session window (381 § 2.4).
-- **C-16 promotion (at integration, not a step)**: 385 AC-1…AC-7, AC-10, AC-11 are promoted into
-  `acceptance/symbol-data-stage.feature` as the signed EXTEND cases (D-18); `@AC-3`, `@AC-41`, `@AC-44`
-  stay PRESERVE; `@AC-62` is EXTENDed.
+- **C-16 promotion (at integration, not a step; impl-spec review W4)**: the signed D-18 EXTENDs are 385
+  AC-3/AC-4 (signal truncation, beside `@AC-3`/`@AC-44`) and AC-10/AC-11 (kept system set, extending
+  `@AC-62`); `@AC-3`, `@AC-41` and `@AC-44` stay PRESERVE. 385 AC-1, AC-2, AC-5, AC-6 and AC-7 are
+  **new** scenarios (no prior rule) promoted into `acceptance/symbol-data-stage.feature`.
 - **C-11 exception lifetime**: the file-keyed lint allowance for
   `app/jobs/evaluation_legacy_opportunity.py` (Step 17) and both ports end with 381's FR-8 deletion list.
 - **381 appendix**: already mirrored onto `origin/feature/pipeline-cutover` (381 design rev 27 header,
@@ -115,23 +119,23 @@ AC-25, AC-27, AC-33, AC-34, AC-35 and AC-46 are retired in `acceptance.feature` 
 
 ### Spec-time assumptions and gaps (surfaced, not guessed — P-03)
 
-1. **Agent projection (Steps 4–5).** The design records "consumer surface None" but did not account for
+1. **Agent projection (Steps 4–5).** _(Resolved by user ruling 1: product-spec ticks Agent — mechanical `session_date` projection; AC-68.)_ The design records "consumer surface None" but did not account for
    `services/xstockstrat-agent/tests/test_opportunity_projection.py:60-64`, which fails on any new
    non-deprecated `Opportunity` field. The spec takes the minimum: project `session_date` as a plain
    string (like `thesis`) and document it in `docs/runbooks/mcp-tools.md`. It is empty until 381.
 2. **`blend_unverified` counter location.** Design § 5c says the counter is incremented "only by the
    comparator in 385"; AC-15's text says it counts when `projection_opportunities` runs. The spec follows
    the design (the builder sets the internal flag; the opportunity job counts flagged rows), and Step 17
-   asserts the count after the job runs. `/sdd-review impl-spec` should confirm or reword AC-15.
+   asserts the count after the job runs. Resolved by user ruling 2: AC-15's last line is reworded to the
+   comparator's count.
 3. **Read session (D-31) in the builder.** The builder takes an explicit `session`; it implements D-31 as
    a guard (returns `[]` unless `evaluation_runs.done_at` is set for `session` and the user's
    `data_stage_users` row is `snapshotted`). Resolving "the newest such S" is 381's serve-time job.
 4. **`signal_snapshot{outcome}` mapping.** One count per written `data_stage_users` row after the users
    commit: snapshotted ∧ ¬`signals_truncated` → `ok`; snapshotted ∧ `signals_truncated` → `truncated`;
    not snapshotted → `failed`. AC-24 (u3 left out on held adds no `truncated`) holds.
-5. **Readiness aspect budget.** The design pins the opportunity start rule but not a readiness one. The
-   spec applies the same invariant: a pair (or redraw) starts only if `elapsed + PER_PAIR_S + 2·HANDLER_BLOCK_CAP_S
-   ≤ ATTEMPT_DEADLINE_S − STOP_GRACE_S` (`elapsed ≤ 890 − 60 − 60 = 770 s`); otherwise the row is
+5. **Readiness aspect budget (user ruling 3; now in design § 5b).** The same invariant as the opportunity aspect: a pair (or redraw) starts only if `elapsed + PER_PAIR_S + 2·HANDLER_BLOCK_CAP_S
+   ≤ ATTEMPT_DEADLINE_S − STOP_GRACE_S` (`elapsed ≤ 900 − 10 − 60 − 2·30 = 770 s`, with `started` taken at handler entry so the initial `job.db()` read is inside it); otherwise the row is
    written once with `truncated = true` (final for S, `counts = false`).
 6. **Port module for readiness.** D-8 names `LegacyReadinessPort` but not its file; the spec puts it in
    `app/engine/legacy_readiness_port.py`, beside `app/engine/legacy_opportunity_port.py` (design § 5a).
@@ -303,7 +307,7 @@ cd services/xstockstrat-agent && uv run pytest tests/test_opportunity_projection
 
 **TDD**: `red-green required`
 
-**Covers**: `AC-16`
+**Covers**: `AC-16, AC-68`
 
 **Instructions**:
 1. In `_full_opportunity`, add `session_date="2026-12-15",  # feature 385`.
@@ -504,7 +508,7 @@ grep -n "from tests.conftest import" tests/test_data_stage_universe.py   # fixtu
 
 **Instructions**:
 1. `@dataclass(frozen=True) class ProjectionRow` with: `user_id, strategy_id, symbol, session_date: str` (the row's `bar_date.isoformat()`), `action: int`, `conviction: float`, `passing_conditions: int`, `total_conditions: int`, `readiness: dict`, `muted: bool`, `provenance: tuple[str, ...]`, `signal_confidence: float | None`, `best_direction: str`, `thesis: str`, `blend_unverified: bool`, `held: bool`, `failure: str | None`, `defer_reason: str | None`, `def_fingerprint: str`, `first_bar_time`, `bar_epoch`, `from_fallback: bool`; property `key = _opportunity_key(user_id, symbol, strategy_id)`.
-2. `def live_coverage_pre_deny(definition, symbol, *, held, in_snapshot, in_watchlist, blend_id) -> str`: copy the definition, `ClearField("denied_symbols")`, return `live_coverage(copy, symbol, …)` (D-27).
+2. `def live_coverage_pre_deny(definition, symbol, *, held, in_snapshot, in_watchlist, blend_id) -> str`: copy the definition, `ClearField("denied_symbols")`, return `live_coverage(copy, symbol, …)` (D-27). **Import `live_coverage` lazily inside the function** (`from app.jobs.evaluation_parity import live_coverage`; precedent `live_loop.py:315`): a module-level import creates an `app.engine` ↔ `app.jobs` cycle once `app/jobs/__init__.py` imports `evaluation_legacy_opportunity` (impl-spec review W1).
 3. `async def projection_opportunities(user_id, session, *, conn, blend_id, blend_enabled, retention_days) -> list[ProjectionRow]`, using only `conn` (no RPC, no write):
    a) **Read-session guard (D-31)**: return `[]` unless `evaluation_runs.done_at` is set for `session` and the user's `data_stage_users` row for `session` is `snapshotted`.
    b) **Rows (fallback predicate, 381 § 4.2)** for the user's currently `active` strategies: the canonical S row (`bar_date = session`) is served when it exists and `failure` is NULL, `evaluation_failed`, `data_unavailable` or `formula_unreadable`; only when the S row is absent or `failure = 'deferred'`, serve the newest row with `failure IS NULL AND bar_date <= session AND bar_date >= session − max(30, retention_days)` ordered `bar_date DESC, (def_fingerprint = current fingerprint) DESC, computed_at, def_fingerprint` (exactly one per pair; `from_fallback = True`); otherwise the deferred S row.
@@ -521,7 +525,8 @@ grep -n "from tests.conftest import" tests/test_data_stage_universe.py   # fixtu
 **Verification**:
 ```bash
 cd services/xstockstrat-analysis && uv run pytest tests/test_projection_opportunities.py -q && ruff check . && ruff format --check .
-grep -n "Stub\|grpc\|_ingest\|_portfolio" app/engine/projection_opportunities.py   # expect no matches (ANALYSIS-14)
+! grep -n "Stub\|grpc\|_ingest\|_portfolio" app/engine/projection_opportunities.py   # ANALYSIS-14: fails on any match
+uv run python -I -c "import app.engine.projection_opportunities, app.jobs"   # W1: fresh-interpreter import, no cycle
 ```
 
 ---
@@ -586,7 +591,7 @@ grep -n "from tests.conftest import" tests/test_projection_opportunities.py   # 
 **Covers**: —
 
 **Instructions**:
-1. In `servicer.py`, add `@dataclass(frozen=True) class Observation` with `signal_symbols: frozenset`, `best_signal: dict` (symbol → `(conviction, direction)`), `held: frozenset`, `bindings: frozenset` (normalized `(symbol, strategy_id)`), `live_by_symbol_capped: dict` (symbol → tuple of strategy ids from `_capped_live(sym)`), `pool: tuple`, `chunk: tuple`, `range_start: int`, `session_end_seconds: int`, `drain_degraded: bool`.
+1. In `app/engine/legacy_opportunity_port.py`, define `@dataclass(frozen=True) class Observation` (impl-spec review W5); `servicer.py` imports it from there. Fields: with `signal_symbols: frozenset`, `best_signal: dict` (symbol → `(conviction, direction)`), `held: frozenset`, `bindings: frozenset` (normalized `(symbol, strategy_id)`), `live_by_symbol_capped: dict` (symbol → tuple of strategy ids from `_capped_live(sym)`), `pool: tuple`, `chunk: tuple`, `range_start: int`, `session_end_seconds: int`, `drain_degraded: bool`.
 2. `_drain_active_signals(self, propagation_meta, *, degraded=None)` and `_drain_watchlist_bindings(self, propagation_meta, *, degraded=None)`: in the `except grpc.RpcError` branch, `if degraded is not None: degraded.append("<signals|bindings>")` before the unchanged WARN and `return out`.
 3. `_compute_opportunities(self, user_id, propagation_meta, *, observe_only=False)`: with `observe_only` pass a local `degraded: list` to both drains; skip `self._log_live_only_shortfall(...)`; build the evaluator with `component_sem=None` instead of `self._component_series_sem`; return `(rows, Observation(...))` built from the compute's own locals (normalized bindings, `held_norm`, `signals_by_symbol` and its raw-conviction best, `{s: tuple(_capped_live(s)) for s in live_by_symbol}`, `pool`, `chunk`, `range_msg.start.seconds`, `session_end_seconds` before the now-fallback, `bool(degraded)`) instead of `(rows, new_cursor)`. With `observe_only=False` the code path, return value and logs are unchanged.
 4. Create `app/engine/legacy_opportunity_port.py`: `class LegacyOpportunityPort` taking the servicer; `async def compute_legacy(self, user_id, trace) -> tuple[list[dict], Observation]` calling `self._svc._compute_opportunities(user_id, [*owner_metadata(user_id), ("x-trace-id", trace)], observe_only=True)`. Module docstring states the C-11 exception (read-only; ends with 381).
@@ -654,7 +659,7 @@ grep -n "from tests.test_analysis_servicer import\|from tests.conftest import" t
 **Instructions**:
 1. `class Redraw(Exception)` with a `reason` (`bars | benchmark | fundamentals | bars_error`).
 2. `class LegacyReadinessPort` taking the servicer; all methods RPC-only (D-8; no repo, no pool):
-   - `async def has_inputs(self, user_id, definition, trace) -> bool`: `sector_params.has_overrides(definition) or bool(await svc._formula_fundamentals(definition, meta))`.
+   - `async def has_inputs(self, user_id, definition, trace) -> bool`: `sector_params.has_overrides(definition)`, or — only when the definition has a custom-formula component — `bool(await svc._formula_fundamentals(definition, meta))`; a formula-read outage raises `InputsUnknown`, which Step 18 buckets as `not_comparable{inputs}` (W2).
    - `async def compute(self, user_id, definition, symbol, rule, *, fingerprint, strategy_id, day_start, day_end, trace) -> dict`:
      primary bars via `load_primary_bars(svc._marketdata, symbol, day_start, day_end, meta)` (`InputOutage` → `Redraw("bars")`; `not has_session_bar` → `Redraw("bars")`); per benchmark `source_symbol` in the definition's components, a per-call `BenchmarkBars().get(svc._marketdata, src, session, day_start, day_end, meta)` (`InputOutage` → `Redraw("benchmark")`; `[]` → no benchmark entry, **not** a redraw); fundamentals via `svc._load_fundamentals(..., sem=svc._readiness_materializer_bars_sem, failures=failures)` and the snapshot loader on the same sem — any recorded failure → `Redraw("fundamentals")`; evaluator `StrategyEvaluator(svc._indicators, meta, component_sem=None)`; then `compute_readiness_row(symbol, fetch_bars=<wrapper returning the already-read primary bars and recording any exception>, bars_sem=svc._readiness_materializer_bars_sem, …, definition=await svc._sector_definition(definition, symbol, meta), range_msg=<TimeRange day_end − 400 d … day_end>, …)`; a recorded wrapper exception → `Redraw("bars_error")`. Return the staged row's `readiness_json`.
    - No call may build a `GetBarsRequest` without `stored_only=True`.
@@ -801,7 +806,7 @@ grep -n "from tests.conftest import" tests/test_evaluation_legacy_opportunity.py
 **Instructions**:
 1. `make_legacy_readiness_handler(settings, *, port, monotonic=time.monotonic)`; constants `PER_PAIR_S = 60`, `SAMPLE_SIZE = 100`, `REDRAW_CAP = 100`, `START_LIMIT_S = ATTEMPT_DEADLINE_S − STOP_GRACE_S − PER_PAIR_S − 2·HANDLER_BLOCK_CAP_S` (= 770; assumption 5).
 2. Handler: evaluation off → `Succeeded()`; `(S,"readiness")` row exists → `Succeeded()`; one `job.db()` block reads candidates (S's canonical rows with `failure IS NULL`, active strategy, non-empty readiness, `user_id <> SYSTEM_IDENTITY`), the strategies' `definition_json`, `day_start`/`day_end`, and `data_stage_finality` rows with `result = 'adjusted'` for S.
-3. Bucket before sampling: current `_definition_fingerprint(definition_json)` ≠ row `def_fingerprint` → `not_comparable{definition}` (checked first, AC-54); else `await port.has_inputs(...)` → `not_comparable{inputs}`; else candidate. Compared rule: `exit` when `in_position`, else `entry`; leaf `fn` kinds from that rule's readiness conditions only.
+3. Bucket before sampling: current `_definition_fingerprint(definition_json)` ≠ row `def_fingerprint` → `not_comparable{definition}` (checked first, AC-54); else the `inputs` decision, taken **once per (user, strategy)** (it depends only on the definition; impl-spec review W2): `GetFormula` (through `port.has_inputs`) only when the definition has a custom-formula component, else `has_overrides` alone; the phase checks `monotonic() − started` against `START_LIMIT_S` per strategy; an `UNKNOWN`/outage from the formula read is **not** "no inputs" — that strategy's pairs are `not_comparable{inputs}`; else `await port.has_inputs(...)` → `not_comparable{inputs}`; else candidate. Compared rule: `exit` when `in_position`, else `entry`; leaf `fn` kinds from that rule's readiness conditions only.
 4. Pure `draw(candidates, session)`: hash `sha256(f"{session}|{user}|{strategy}|{symbol}")`; a pair belongs to every `(user, strategy, fn)` stratum of its compared rule; strata visited in order of their first (lowest) hash; each visit takes the stratum's next not-yet-taken pair in hash order (take-once); stop at `SAMPLE_SIZE` or exhaustion. Expose it for tests.
 5. Per drawn pair (outside `job.db()`): if `monotonic() − started > START_LIMIT_S` stop with `truncated`; a finality-`adjusted` symbol → `not_comparable{finality}`; else `async with asyncio.timeout(PER_PAIR_S): legacy = await port.compute(...)`; `Redraw` or `TimeoutError` → count a redraw, log it, and take the same stratum's next pair; at `REDRAW_CAP` stop with `truncated`. Compare with `readiness_equal(stored rule readiness, legacy)`; mismatches are unexplained.
 6. Report: compared, mismatches (details capped), every bucket, redraws, per strategy and per leaf `fn` compared counts incl. zeros, `truncated`, `counts = ¬truncated ∧ compared ≥ 50 ∧ mismatches == 0`; write once with `write_report(job, S, "readiness", …)`; `record_evaluation_parity("legacy_readiness", result, n)` for `match`, `mismatch`, `not_comparable_inputs|finality|definition`, `redraw`.

@@ -422,6 +422,11 @@ deny and cooldown too.
 **Compared rule.** `exit_readiness` when the row is `in_position`, else `entry_readiness`. The
 legacy side traces the same rule.
 
+**Start rule (user ruling 3 at impl-spec review).** A pair or redraw starts only if
+`elapsed ≤ ATTEMPT_DEADLINE_S − STOP_GRACE_S − PER_PAIR_S − 2·HANDLER_BLOCK_CAP_S = 900 − 10 − 60 − 2·30 = 770 s`,
+with `started` taken at handler entry so the initial `job.db()` candidate read counts; otherwise the row is
+written once with `truncated = true` (final for S, `counts = false`).
+
 **Sample (D-17; third-pass fix 12).**
 - Strata are `(user, strategy, leaf fn kind)`. The leaf `fn` kinds come **from the compared rule
   only**.
