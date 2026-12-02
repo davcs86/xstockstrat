@@ -706,7 +706,7 @@ grep -n "from tests.conftest import" tests/test_legacy_readiness_port.py   # C-1
 
 ### Step 16 — service: `evaluation.legacy_parity_opportunity` job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation.py` — modify
@@ -1012,3 +1012,20 @@ _Populated by /sdd-execute as implementation proceeds._
   Ran the same check in an isolated interpreter that first registers the service root and `gen` exactly as the conftest
   does, importing in both orders (`projection_opportunities, app.jobs` and `app.jobs, projection_opportunities`): both pass.
 - **Disposition**: equivalent verification of W1 (no import cycle); no code change.
+
+### D5 — Step 16: classifier interpretations and two report/log additions
+- **Spec said**: classify "following design § 5a exactly", precedence string `… → compared (+ changed{action}) →
+  changed{binding_not_live} → legacy_only{binding_unevaluable|membership} → …`.
+- **Actual** (each forced by the row-walk table or an AC, no new behavior beyond the report):
+  1. `changed{binding_not_live}` is tested **before** `projection_unevaluated`/`fallback`/`compared`: the table puts
+     the projection partner in the same bucket and AC-21 requires those pairs outside the denominator, which is
+     impossible if `compared` matched first.
+  2. `held_changed` applies to a legacy row whether or not a projection partner exists (classification-order item 6
+     lists it without the table's "both present"); a legacy-only held change is drift, not `membership`.
+  3. Legacy rows of a `compute_failed` / `legacy_session` user are not "legacy rows returned" (they are discarded,
+     and the add-up formula has no legacy-side bucket for them); their projection rows carry the user bucket.
+  4. A missing `evaluation_runs.closed_at` is treated as outside the window (same WARN, no row).
+  5. Additions: the report carries `users` (per-status user counts) and `add_up`; a failed or timed-out legacy compute
+     logs WARN `evaluation legacy parity compute failed: session=%s user=%s error=%r` (the exception is otherwise
+     swallowed into the bucket). `markers` has no telemetry result value (design § 5c lists none).
+- **Disposition**: in-scope interpretation; no design change. Flagged for review in the integration PR.

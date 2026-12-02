@@ -12,13 +12,21 @@ from app.jobs.data_stage import (
     make_symbol_handler,
     make_universe_handler,
 )
+from app.jobs.evaluation_legacy_opportunity import make_legacy_opportunity_handler
 from app.jobs.evaluation_parity import make_parity_handler
 from app.jobs.evaluation_symbol import make_symbol_handler as make_eval_symbol_handler
 from app.jobs.retention_prune import make_handler as make_retention_prune
 
 
 def build_registry(
-    settings, *, marketdata=None, portfolio=None, ingest=None, indicators=None, cfg=None
+    settings,
+    *,
+    marketdata=None,
+    portfolio=None,
+    ingest=None,
+    indicators=None,
+    cfg=None,
+    legacy_opportunity=None,
 ) -> HandlerRegistry:
     registry = HandlerRegistry()
     registry.register(PRUNE_KIND, make_retention_prune(settings))
@@ -55,5 +63,10 @@ def build_registry(
             evaluation.PARITY_KIND,
             make_parity_handler(settings, portfolio=portfolio, cfg=cfg),
         )
+        if legacy_opportunity is not None:
+            registry.register(
+                evaluation.LEGACY_OPPORTUNITY_KIND,
+                make_legacy_opportunity_handler(settings, port=legacy_opportunity, cfg=cfg),
+            )
     registry.validate()
     return registry

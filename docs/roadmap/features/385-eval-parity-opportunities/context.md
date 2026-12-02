@@ -378,3 +378,19 @@
 - RED/GREEN as Step 14; full analysis suite 2837 passed, coverage 93.85%; ruff clean. Stubs from `tests.conftest` (C-13).
 - Files modified: `services/xstockstrat-analysis/tests/test_legacy_readiness_port.py`
 - Deviations: none
+
+### Step 16 — `evaluation.legacy_parity_opportunity` job [done]
+- `app/jobs/evaluation.py`: `LEGACY_OPPORTUNITY_KIND`, `LEGACY_READINESS_KIND`. New `app/jobs/evaluation_legacy_report.py`
+  (`EXISTS_SQL`, `INSERT_SQL`, `write_report`) and `app/jobs/evaluation_legacy_opportunity.py`: constants
+  `PER_USER_COMPUTE_S 300`, `START_LIMIT_S 470`, `WINDOW_HOURS 3`; pure `classify_user` / `_projection_only_reason`,
+  `OpportunityTotals` (report + add-up WARN + telemetry), `_legacy_session` (end and start guards) and
+  `make_legacy_opportunity_handler` (evaluation off / row exists / outside window → `Succeeded`; per user: compute
+  under `asyncio.wait_for` outside any `job.db()`, then one `job.db(HANDLER_BLOCK_CAP_S)` block for the projection,
+  strategies and snapshot sets; start rule; insert-once report; mismatch WARNs). Telemetry
+  `analysis.opportunity.blend_unverified` + `record_evaluation_parity` docstring. `build_registry(...,
+  legacy_opportunity=None)` registers the kind only when a port is given.
+- TDD: RED — Step 17's test module failed to import against the pre-step code (`ImportError:
+  evaluation_legacy_opportunity`); GREEN — Step 16 verification 66 passed; ruff clean.
+- Files modified: `app/jobs/evaluation.py`, `app/jobs/evaluation_legacy_report.py`,
+  `app/jobs/evaluation_legacy_opportunity.py`, `app/jobs/__init__.py`, `app/telemetry.py`
+- Deviations: D5 (classifier interpretations; `users`/`add_up` report fields; compute-failed WARN).

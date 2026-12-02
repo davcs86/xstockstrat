@@ -499,6 +499,10 @@ _DATA_STAGE_FILINGS = Counter(
 _DATA_STAGE_SNAPSHOT_USERS = Counter(
     "analysis.data_stage.snapshot_users", description="Data-stage universe snapshots per user"
 )
+_OPPORTUNITY_BLEND_UNVERIFIED = Counter(
+    "analysis.opportunity.blend_unverified",
+    description="Projection blend opportunity rows kept on a failed-open system snapshot",
+)
 _DATA_STAGE_SIGNAL_SNAPSHOT = Counter(
     "analysis.data_stage.signal_snapshot",
     description="Data-stage signal snapshots per signal source",
@@ -696,6 +700,11 @@ def record_data_stage_snapshot_user(outcome: str) -> None:
     _DATA_STAGE_SNAPSHOT_USERS.add(1, {KEY_OUTCOME: outcome})
 
 
+def record_opportunity_blend_unverified(n: int = 1) -> None:
+    """No labels."""
+    _OPPORTUNITY_BLEND_UNVERIFIED.add(n)
+
+
 def record_data_stage_signal_snapshot(outcome: str) -> None:
     """outcome: ok | truncated | failed."""
     _DATA_STAGE_SIGNAL_SNAPSHOT.add(1, {KEY_OUTCOME: outcome})
@@ -760,7 +769,12 @@ def record_evaluation_outbox(state: str, n: int = 1) -> None:
 
 def record_evaluation_parity(aspect: str, result: str, n: int = 1) -> None:
     """aspect: transition | readiness; result: match | mismatch | carried | reconverged |
-    new_only | not_comparable."""
+    new_only | not_comparable. Feature 385 aspects legacy_readiness | legacy_opportunity; result:
+    match | mismatch | not_comparable_inputs | not_comparable_finality | not_comparable_definition |
+    held_changed | rotation_carried | compute_failed | not_snapshotted | legacy_session |
+    signal_snapshot_diff | binding_changed | strategy_after_run | projection_unevaluated |
+    fallback | paired_with_marker | membership | unattributed | binding_not_live |
+    binding_unevaluable | projection_only | redraw."""
     _EVALUATION_PARITY.add(n, {KEY_ASPECT: aspect, KEY_RESULT: result})
 
 
