@@ -202,7 +202,7 @@ errors may print the FQN `ingest.<key>`.
 ## Running Tests
 
 ```bash
-uv run pytest --cov=app --cov-fail-under=40  # with coverage
+uv run pytest --cov=app  # with coverage
 ```
 
 ## Observability (feature 294-signal-map-instrumentation)

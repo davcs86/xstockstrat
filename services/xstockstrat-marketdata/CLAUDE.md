@@ -227,9 +227,6 @@ Rollout and the first-flag burst → `docs/runbooks/delisting-rollout.md`.
 
 ```text
 # GRPC_PORT, *_ENDPOINT, APPLICATION_ENV: see docker-compose.yml / internal/config/config.go
-# TRADING_MODE is no longer used for config scope (feature 147 removed the trading_mode axis; paper/live is derived from environment)
-ALPACA_BASE_URL=https://paper-api.alpaca.markets
-ALPACA_DATA_URL=https://data.alpaca.markets
 ```
 
 ## Ledger Events Emitted

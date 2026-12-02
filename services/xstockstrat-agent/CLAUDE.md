@@ -174,5 +174,5 @@ AGENT_PUBLIC_URL=http://localhost:9000   # ${APP_URL}/agent in DO
 
 ```bash
 uv sync --extra dev
-uv run pytest --cov=app --cov-fail-under=40
+uv run pytest --cov=app
 ```

@@ -183,7 +183,7 @@ All inter-service connection env vars follow these patterns. **Never invent new 
 **Rules:**
 
 - All backend services are gRPC-only, so all inter-service connection vars use the `_ENDPOINT` (gRPC `host:port`) form. The legacy `<SERVICE>_HTTP_ENDPOINT` form was removed when the backend HTTP/Connect-RPC (80xx) servers were deleted — do not reintroduce it (test-only Playwright mocks may still set it, but no runtime code reads it).
-- No `XSTOCKSTRAT_` prefix on inter-service connection vars (the only historical exception, the nginx `PRIVATE_URL` vars, was removed with nginx — see above).
+- No `XSTOCKSTRAT_` prefix on inter-service connection vars.
 - No `_URL` suffix on inter-service connection vars — always `_ENDPOINT`.
 - When a new service introduces connection env vars, check `docker-compose.yml` first — the var may already exist in another service's block and only needs to be added to the new service's block with the same value.
 - Removed — do not reintroduce: `N8N_WEBHOOK_SECRET`, `MCP_AGENT_SECRET` (the agent signs its OAuth `txn` blob with `JWT_SECRET`), and the vendor keys `ALPACA_API_KEY`/`ALPACA_API_SECRET`/`FMP_API_KEY`/`FINNHUB_API_KEY` (now encrypted `marketdata.*` config rows resolved via `GetSecret`).
@@ -235,7 +235,7 @@ budget — that was the point of the PgBouncer split.
 
 ## Observability
 
-OTel SDK → OTLP → Grafana Cloud. Toggle: `OTEL_ENABLED=true`. OTel init errors must never prevent startup. Each service has `internal/telemetry/` (Go), `app/telemetry.py` (Python), or `src/telemetry.ts` (Node.js).
+OTel SDK → OTLP → Grafana Cloud. Toggle: `OTEL_ENABLED=true`. OTel init errors must never prevent startup.
 
 **Env var table, local vs. prod endpoints, and per-language patterns** → `docs/patterns/observability.md`.
 
@@ -252,12 +252,6 @@ OTel SDK → OTLP → Grafana Cloud. Toggle: `OTEL_ENABLED=true`. OTel init erro
 The `xstockstrat-ui` service implements JWT auth via `src/lib/auth.ts` (Edge Runtime, `jose`), `src/middleware.ts` (route protection + trace ID injection), per-segment `/api/auth/{login,refresh,logout}` routes, and forwards `x-user-id` / `x-access-scope` / `x-trace-id` on all outbound calls. Required env vars: `JWT_SECRET`, `IDENTITY_ENDPOINT` (gRPC `host:port`).
 
 **Full pattern, required files, and code snippets** → read `docs/patterns/frontend-auth.md`. Reference implementation: `services/xstockstrat-ui/src/`.
-
----
-
-## Generating Proto Stubs
-
-Run `./scripts/buf-gen.sh` — generates TypeScript, Python, and Go stubs and compiles the TS package. For manual `buf` commands and BSR publishing → `docs/runbooks/proto-versioning.md`.
 
 ---
 
@@ -401,9 +395,7 @@ SDD skills: `/sdd-story` → `/sdd-review product-spec` → `/sdd-design` (recon
 | Generated Go stubs (never Read/Grep — checked-in codegen output; read the `.proto` source instead) | `packages/proto/gen/go/` |
 | Generated Python stubs (never Read/Grep — checked-in codegen output; read the `.proto` source instead) | `packages/proto/gen/python/` |
 | Generated TS stubs (never Read/Grep — checked-in codegen output; read the `.proto` source instead) | `packages/proto/gen/ts/` (compiled JS in `gen/ts/dist/`) |
-| Feature-number allocator (reserves `NNN` via the `sdd/feature-cursor` ref) | `scripts/sdd-allocate-feature-number.py`, `scripts/tests/test_sdd_allocate_feature_number.py` |
 | User management script | `scripts/manage-users.py` — Typer CLI; run via `uv run scripts/manage-users.py` |
-| Frontend test-data inventory (fixtures + catalog) | `services/xstockstrat-ui/e2e/fixtures/`, `services/xstockstrat-ui/e2e/fixtures/INVENTORY.md` |
 | Approval flow | `docs/runbooks/approval-flow.md` |
 | Reviewer registry | `docs/runbooks/reviewer-registry.md` |
 | Feature merge order | `docs/roadmap/features/merge-order.md` |

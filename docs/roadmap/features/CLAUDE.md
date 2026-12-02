@@ -2,7 +2,6 @@
 
 Each subdirectory tracks one feature from user story through implementation and deployment.
 Directories are named `NNN-<slug>` (e.g. `001-add-ikbr-account-support`); `NNN` is reserved per Key Rule 4.
-Git branch names use only the slug without the prefix: `feature/<slug>`.
 
 ---
 
