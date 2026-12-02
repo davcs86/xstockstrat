@@ -367,3 +367,14 @@
   fresh-interpreter import with `app.jobs` passes.
 - Files modified: `services/xstockstrat-analysis/app/engine/legacy_readiness_port.py`
 - Deviations: none
+
+### Step 15 — test: `LegacyReadinessPort` [done]
+- `tests/test_legacy_readiness_port.py`: full pair equals `compute_readiness_row` on the same stored bars and the
+  evaluator is built with `component_sem=None`; every recorded `GetBars` is `stored_only` with the owner/trace metadata
+  (AC-32/AC-40); AC-40 missing S bar and primary-bars outage → `Redraw("bars")`, recorded PIT fundamentals failure →
+  `Redraw("fundamentals")`; AC-32 benchmark outage and benchmark missing S's bar → `Redraw("benchmark")`; AC-53 empty
+  stored SPY computes without a benchmark; `has_inputs` true for sector overrides / fundamentals-input formula, false
+  otherwise, `InputsUnknown` on a `GetFormula` outage.
+- RED/GREEN as Step 14; full analysis suite 2837 passed, coverage 93.85%; ruff clean. Stubs from `tests.conftest` (C-13).
+- Files modified: `services/xstockstrat-analysis/tests/test_legacy_readiness_port.py`
+- Deviations: none

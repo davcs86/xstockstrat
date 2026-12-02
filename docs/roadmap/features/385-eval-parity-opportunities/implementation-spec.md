@@ -674,7 +674,7 @@ grep -n "owner_metadata" app/engine/legacy_readiness_port.py   # header trio reu
 
 ### Step 15 — test: `LegacyReadinessPort`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_legacy_readiness_port.py` — create
