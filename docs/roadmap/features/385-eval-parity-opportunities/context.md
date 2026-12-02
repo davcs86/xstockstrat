@@ -410,3 +410,18 @@
 - Files modified: `tests/test_evaluation_legacy_opportunity.py`, `tests/test_job_handler_contract.py`,
   `tests/test_telemetry_allowlist.py`
 - Deviations: none
+
+### Step 18 — `evaluation.legacy_parity_readiness` job [done]
+- New `app/jobs/evaluation_legacy_readiness.py`: constants `PER_PAIR_S 60`, `SAMPLE_SIZE 100`, `REDRAW_CAP 100`,
+  `START_LIMIT_S 770`; `Pair`, `Draw` (round-robin over `(user, strategy, fn)` strata in sha256 order, take-once,
+  `next()` / `next_in(stratum)` for redraws), pure `draw(...)`, and `make_legacy_readiness_handler` (evaluation off / row
+  exists → `Succeeded`; one `job.db()` read of candidates, window and finality-`adjusted` symbols; definition bucket
+  first, then the per-(user, strategy) `has_inputs` decision (W2; unknown → inputs); sampling with finality bucket,
+  `asyncio.timeout(PER_PAIR_S)` per compute, redraws from the same stratum up to `REDRAW_CAP`; `readiness_equal`
+  comparison; insert-once report; telemetry `legacy_readiness` results). `build_registry(..., legacy_readiness=None)`.
+- TDD: RED — Step 19's module failed to import against the pre-step code (`ImportError: evaluation_legacy_readiness`);
+  GREEN — Step 18 verification 52 passed; ruff clean.
+- Files modified: `services/xstockstrat-analysis/app/jobs/evaluation_legacy_readiness.py`,
+  `services/xstockstrat-analysis/app/jobs/__init__.py`
+- Deviations: D6 (edge decisions: missing data-stage run, `has_inputs` timeout, exhausted stratum, fn-less stratum,
+  narrow candidate read, two extra report fields).

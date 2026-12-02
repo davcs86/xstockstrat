@@ -784,7 +784,7 @@ grep -n "from tests.conftest import" tests/test_evaluation_legacy_opportunity.py
 
 ### Step 18 — service: `evaluation.legacy_parity_readiness` job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation_legacy_readiness.py` — create
@@ -1029,3 +1029,14 @@ _Populated by /sdd-execute as implementation proceeds._
      logs WARN `evaluation legacy parity compute failed: session=%s user=%s error=%r` (the exception is otherwise
      swallowed into the bucket). `markers` has no telemetry result value (design § 5c lists none).
 - **Disposition**: in-scope interpretation; no design change. Flagged for review in the integration PR.
+
+### D6 — Step 18: readiness handler edge decisions
+- **Spec said**: Step 18 instructions 2–6.
+- **Actual**: (1) a missing `data_stage_runs` row for S (no `day_start`/`day_end`) returns `Succeeded()` with WARN
+  `legacy parity skipped: no data stage run: session=%s aspect=readiness` and no row; (2) the per-strategy
+  `port.has_inputs` call runs under `asyncio.timeout(PER_PAIR_S)` (outside any `job.db()`), a timeout counting as an
+  unknown inputs read (`not_comparable{inputs}`); (3) a redraw whose stratum is exhausted ends that sample slot; (4) a
+  pair whose compared-rule readiness has no leaf `fn` is placed in stratum `(user, strategy, "")` rather than dropped;
+  (5) the candidate query selects the compared rule's readiness only (`CASE WHEN in_position …`), keeping the single
+  read narrow; (6) the report adds `candidates` and `redraw_reasons`.
+- **Disposition**: in-scope edge handling; no design change.
