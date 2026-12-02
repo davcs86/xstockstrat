@@ -22,10 +22,10 @@ def build_registry(
 ) -> HandlerRegistry:
     registry = HandlerRegistry()
     registry.register(PRUNE_KIND, make_retention_prune(settings))
-    if marketdata is not None and portfolio is not None and ingest is not None:
+    if all(x is not None for x in (marketdata, portfolio, ingest, cfg)):
         registry.register(
             UNIVERSE_KIND,
-            make_universe_handler(settings, portfolio=portfolio, ingest=ingest),
+            make_universe_handler(settings, portfolio=portfolio, ingest=ingest, cfg=cfg),
             child_kinds=(SHARD_KIND,),
         )
         registry.register(SHARD_KIND, make_shard_handler(), child_kinds=(SYMBOL_KIND,))

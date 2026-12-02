@@ -499,6 +499,10 @@ _DATA_STAGE_FILINGS = Counter(
 _DATA_STAGE_SNAPSHOT_USERS = Counter(
     "analysis.data_stage.snapshot_users", description="Data-stage universe snapshots per user"
 )
+_DATA_STAGE_SIGNAL_SNAPSHOT = Counter(
+    "analysis.data_stage.signal_snapshot",
+    description="Data-stage signal snapshots per signal source",
+)
 _DATA_STAGE_HOLES_CONFIRMED = Counter(
     "analysis.data_stage.holes_confirmed", description="Data-stage confirmed bar holes by kind"
 )
@@ -690,6 +694,11 @@ def record_data_stage_filings(outcome: str) -> None:
 def record_data_stage_snapshot_user(outcome: str) -> None:
     """outcome: ok | failed."""
     _DATA_STAGE_SNAPSHOT_USERS.add(1, {KEY_OUTCOME: outcome})
+
+
+def record_data_stage_signal_snapshot(outcome: str) -> None:
+    """outcome: ok | truncated | failed."""
+    _DATA_STAGE_SIGNAL_SNAPSHOT.add(1, {KEY_OUTCOME: outcome})
 
 
 def record_data_stage_hole(kind: str) -> None:

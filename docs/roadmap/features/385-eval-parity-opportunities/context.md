@@ -295,3 +295,17 @@
   `tests.conftest.RecordingStub` import predates this step).
 - Files modified: `services/xstockstrat-analysis/tests/test_universe_reads.py`
 - Deviations: none
+
+### Steps 8+9 — universe job writes signal and binding snapshots, soft truncation, kept system set [done]
+- `make_universe_handler` gains `ingest` + `cfg`; `_read_owner`/`_read_universe` fold signals via `drain_signal_snapshot`
+  (fundsignal slug from `fundsignal_source_slug(cfg)`) and bindings via `drain_watchlist_bindings`; `_snapshot` writes
+  universe → signals → bindings in chunks (`_write_chunks`) before the `data_stage_users` insert (with
+  `signals_truncated`). Last-attempt partial system drain soft-truncates (D-24) and keeps the system set (FR-5).
+  New counter `analysis.data_stage.signal_snapshot{outcome=ok|truncated|failed}`. Stage kinds register only when
+  marketdata, portfolio, ingest and cfg are all wired.
+- TDD: RED — the 10 new `test_385_*` tests failed against the pre-step code (10 failed); GREEN — 10 passed; full analysis
+  suite 2808 passed, coverage 93.71% (`--cov-fail-under=40`); ruff check/format clean. Real-PG tests ran on local PG16.
+- Files modified: `app/jobs/data_stage.py`, `app/jobs/__init__.py`, `app/telemetry.py`, `tests/test_data_stage_universe.py`,
+  `tests/test_data_stage_shard.py`, `tests/test_pipeline_boot.py`, `tests/test_data_stage_e2e.py`,
+  `tests/test_evaluation_end_to_end.py`, `tests/test_telemetry_allowlist.py`, `tests/conftest.py`
+- Deviations: D2 (conftest fixture applies 034), D3 (pre-385 universe tests updated to D-24/FR-5).

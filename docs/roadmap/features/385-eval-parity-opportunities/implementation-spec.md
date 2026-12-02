@@ -388,7 +388,7 @@ grep -n "def .*fixture\|from .conftest\|conftest" tests/test_universe_reads.py  
 
 ### Step 8 — service: universe job writes signal and binding snapshots, soft truncation, kept system set
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/data_stage.py` — modify
@@ -438,7 +438,7 @@ grep -n "owner_metadata\|SYSTEM_READ_META" app/jobs/data_stage.py   # drains reu
 
 ### Step 9 — test: universe snapshot, soft truncation, kept system set, signal_snapshot counter
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_data_stage_universe.py` — modify
@@ -988,3 +988,19 @@ _Populated by /sdd-execute as implementation proceeds._
   produced an empty `packages/proto/gen` diff (after rebuilding protoc-gen-go with go1.27.0 — a go1.24-built binary
   reformats doc comments).
 - **Disposition**: CI-equivalent fallback (proto-freshness).
+
+### D2 — Steps 8+9: `tests/conftest.py` `data_stage_pg` applies migration 034
+- **Spec said**: Step 9's **Files** list the six test files only.
+- **Actual**: the `data_stage_pg` real-PG fixture applies migrations up to 033; the universe job now writes
+  `data_stage_signals`/`data_stage_bindings` and the `signals_truncated` column, so the fixture also runs 034
+  (down then up, as for the earlier migrations). Four added lines, no behavior change for other consumers.
+- **Disposition**: in-scope test-harness change required for the step's real-PG tests to run (not skip).
+
+### D3 — Step 9: pre-385 universe tests updated to the D-24 / FR-5 behavior
+- **Spec said**: Step 9's instructions list the new AC-1..AC-11/AC-24 tests.
+- **Actual**: three existing assertions encoded the superseded behavior and were updated in the same commit:
+  `test_a_failed_system_read_on_the_last_attempt_soft_truncates_system` now asserts the system row soft-truncates
+  (`snapshotted true`, `failed_source NULL`, `0` symbols); the at-scale block-count expectation adds the signals and
+  bindings blocks; the retention test's `_SESSION_TABLES` copy and `_seed_session` include the two new tables.
+  Handler call sites gained the `cfg=` argument (new required keyword).
+- **Disposition**: behavior per approved design D-24 / FR-5; no scope change.

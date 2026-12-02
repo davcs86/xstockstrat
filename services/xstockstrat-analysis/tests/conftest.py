@@ -497,6 +497,10 @@ async def data_stage_pg(pipeline_pg):
     down = owner.with_name(owner.name.replace(".up.sql", ".down.sql"))
     await pipeline_pg.execute(down.read_text())
     await pipeline_pg.execute(owner.read_text())
+    # feature 385 — the snapshot tables and `signals_truncated` the universe job now writes.
+    (snap,) = sorted(_MIGRATIONS_DIR.glob("*_eval_parity_opportunities.up.sql"))
+    await pipeline_pg.execute(snap.with_name(snap.name.replace(".up.sql", ".down.sql")).read_text())
+    await pipeline_pg.execute(snap.read_text())
     await pipeline_pg.execute(
         "DROP TABLE IF EXISTS analysis.strategies; "
         "CREATE TABLE analysis.strategies (user_id text, strategy_id text, display_name text, "

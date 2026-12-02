@@ -163,7 +163,10 @@ def test_build_registry_registers_the_evaluation_kinds_only_with_every_stub():
     for missing in ("indicators", "cfg"):
         partial = build_registry(settings, **{k: v for k, v in stubs.items() if k != missing})
         assert not _EVAL_KINDS & set(partial.kinds())
-        assert {UNIVERSE_KIND, FINALITY_KIND} <= set(partial.kinds())
+        if missing == "cfg":  # feature 385 — the universe job reads the fundsignal slug from cfg
+            assert UNIVERSE_KIND not in partial.kinds()
+        else:
+            assert {UNIVERSE_KIND, FINALITY_KIND} <= set(partial.kinds())
 
 
 async def test_ac1_one_symbol_job_per_symbol_and_the_whole_path(evaluation_pg):
