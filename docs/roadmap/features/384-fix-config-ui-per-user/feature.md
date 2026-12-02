@@ -6,6 +6,8 @@
 **Severity**: SEV-3
 **Created**: 2026-12-01
 **Last Updated**: 2026-12-01
+**Committed to main**: 962f355e499dc16dc7d7c44dd35a04b7ad6ad78a
+**Launched date**: 2026-12-02
 
 ---
 
@@ -20,6 +22,7 @@
 | 2026-12-01 | `implementation-ready` → `in-progress` | /sdd-execute | Step 1 done (sequential) |
 | 2026-12-01 | `in-progress` → `code-completed` | /sdd-execute | Steps 1-2 done; red→green captured; integration PR pending |
 
+| 2026-12-02 | `code-completed` → `launched` | CI workflow | Promoted via PR #1684; committed 962f355e499dc16dc7d7c44dd35a04b7ad6ad78a |
 ---
 
 ## Artifacts
