@@ -1,7 +1,7 @@
 # Pipeline job graph (feature 367)
 
-The durable job graph and worker runtime inside `xstockstrat-analysis`. Design and rationale:
-`docs/roadmap/features/367-pipeline-job-graph/design.md`. Config keys: the `pipeline.*` rows of this
+The durable job graph and worker runtime inside `xstockstrat-analysis`. Design rationale:
+`docs/roadmap/features/367-pipeline-job-graph/context.md` § Archive Synthesis (full design: `git show a47de0e9:docs/roadmap/features/367-pipeline-job-graph/design.md`). Config keys: the `pipeline.*` rows of this
 service's `CLAUDE.md` § Config Keys Consumed.
 
 ## States

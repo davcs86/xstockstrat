@@ -4462,3 +4462,59 @@ ambiguity is logged here).
 - **Evidence**: `docs/roadmap/features/331-fix-agent-mcp-transport-fallthrough/implementation-spec.md@a47de0e9:294-297`; `.github/workflows/ci.yml` (`python-lint` agent row).
 - **Rule it implies**: Ledger entries are dated observations. Re-verify any ledger claim about CI, config or file layout against the tree before a design depends on it.
 
+
+### 2026-12-02 — authelia-sso — assumption
+- **Mistake**: The design's single-flight plus 30 s cooldown covered the JWKS fetch, but the implemented authenticate path made a separate discovery fetch per request. Every forged bearer during an issuer outage triggered its own outbound GET (40 for 40), and a stale discovery cache returned 503 on a valid key set. An independent security review caught it after all 58 steps were green.
+- **Evidence**: `services/xstockstrat-agent/app/jwks.py`, `services/xstockstrat-agent/app/sso_auth.py`; `docs/roadmap/features/345-authelia-sso/context.md@a47de0e9:1174-1177`.
+- **Rule it implies**: Every outbound fetch reachable from an unauthenticated request path goes through the same single-flight and cooldown gate, pinned by a test that counts outbound calls for N forged tokens.
+
+### 2026-12-02 — authelia-sso — assumption
+- **Mistake**: A 9-round design (D-1..D-100) was debated and approved against a cross-repo upstream SSO spec that was not yet frozen. The upstream re-spec eight days later superseded about 35 decisions plus the recon, spec and a 52-step impl-spec, forcing a second full design run.
+- **Evidence**: `docs/roadmap/features/345-authelia-sso/context.md@a47de0e9:352-369`; `debate.md@a47de0e9` P-4.
+- **Rule it implies**: A feature whose behaviour is dictated by another repository's spec starts `/sdd-design` only after that spec is owner-approved and final, and records the upstream commit it is grounded on.
+
+### 2026-12-02 — authelia-sso — assumption
+- **Mistake**: The e2e stub IdP byte-compared the `client_secret_basic` header, but RFC 6749 § 2.3.1 form-urlencodes the client id and secret (openid-client encodes `-` as `%2D`), so every callback failed on the first real-client run.
+- **Evidence**: `docs/roadmap/features/345-authelia-sso/context.md@a47de0e9:1117-1121`.
+- **Rule it implies**: A test double for a standards protocol decodes its inputs per the RFC, never by byte equality against a fixture literal.
+
+### 2026-12-02 — authelia-sso — assumption
+- **Mistake**: A `'use client'` page imported a shared constants module that transitively pulled `node:crypto` (`ssoErrors.ts` → `ssoTxn.ts`), which failed the build with `UnhandledSchemeError`. It is the mirror image of the 2026-12-01 fix-analysis-per-symbol-isolation entry (a client-only import in a server-shared module).
+- **Evidence**: `services/xstockstrat-ui/src/lib/ssoErrorCodes.ts`; `docs/roadmap/features/345-authelia-sso/implementation-spec.md@a47de0e9:2255-2258`.
+- **Rule it implies**: Constants that client components need live in a leaf `src/lib` module with no `node:` or server-only imports.
+
+### 2026-12-02 — authelia-sso — assumption
+- **Mistake**: The design's RED proof for type-level guards ("remove one `@ts-expect-error` → TS2578") was wrong. Removing it yields TS2345; TS2578 appears only when the guarded typing itself is absent.
+- **Evidence**: `docs/roadmap/features/345-authelia-sso/implementation-spec.md@a47de0e9:2240-2243`.
+- **Rule it implies**: Prove an `@ts-expect-error` guard by reverting the typing it protects, not by deleting the directive.
+
+### 2026-12-02 — fix-mcp-tools-page — assumption
+- **Mistake**: A BFF route reached a sibling component through `*_PUBLIC_URL` (the internet-facing edge) from inside the deployment. It worked on DigitalOcean and failed silently on homelab, where the edge returns 404; the bare `catch` turned the failure into `reachable: false`, and the e2e spec stubbed the BFF, so the real handler was never exercised.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-11-19-mcp-tools-page-empty-on-homelab-defect.md`; fix PR #1589 (`51da5e0`). Same family as fails.md:2436.
+- **Rule it implies**: Server-side code never reads a `*_PUBLIC_URL` to call a platform component; it uses the internal `_ENDPOINT`. A degrade-to-empty catch path needs a unit test of the real handler.
+
+### 2026-12-02 — fix-a-filtered-listopportunities — assumption
+- **Mistake**: Server-side request filters (features 190 and 215) were added to a read whose "no rows" branch triggers a full recompute, without re-auditing that branch. "Nothing matched" became "nothing fresh exists", so a 15 s poll re-kicked a full compute on every poll. Operators then adopted the side effect as an undocumented recompute lever, which turned the fix into a behaviour removal needing an operator ruling.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-11-25-analysis-filtered-empty-opportunity-read-kicks-full-recompute-defect.md`; `docs/roadmap/features/365-fix-a-filtered-listopportunities/context.md` Archive Synthesis (D-2). Sibling of fails.md:2278.
+- **Rule it implies**: When adding a filter parameter to a read, grep every branch that acts on that read's emptiness or count and re-decide it on unfiltered state.
+
+### 2026-12-02 — fix-a-filtered-listopportunities — assumption
+- **Mistake**: Recon trusted a test fake's comment ("does not apply filter kwargs") and planned blanket read-patching. The fake actually filters on 3 of its 6 kwargs, a vacuous-green risk that only the adversary caught.
+- **Evidence**: `services/xstockstrat-analysis/tests/test_analysis_servicer.py` (`_FakeOppRepo`).
+- **Rule it implies**: Verify a fake's behaviour by reading its body, not its comment, before designing patch-based tests.
+
+### 2026-12-02 — opportunity-live-only-rotation — assumption
+- **Mistake**: A test stub emulated only the one WHERE dimension its caller used (`include_expired`). When the caller changed that flag, the stub served rows the real repository filters out by symbol, so the test stayed green while no longer exercising its scenario.
+- **Evidence**: `services/xstockstrat-analysis/tests/test_list_opportunities_deadlines.py` (`_symbol_scoped`); `docs/roadmap/features/366-opportunity-live-only-rotation/implementation-spec.md@a47de0e9:854`.
+- **Rule it implies**: A repository read stub applies every filter argument the real query applies, or delegates to the real filter. Near fails.md:3351.
+
+### 2026-12-02 — pipeline-job-graph — assumption
+- **Mistake**: A virtual-time bound test asserted `virtual_time.now - start <= 8` right after `advance(8)`. That measures the clock, not the operation, and with CI's loop-time origin the float difference was `8.000000000000007`, so the test failed only in CI. A sibling assertion (`now - started <= 14`) was tautological.
+- **Evidence**: `docs/roadmap/features/367-pipeline-job-graph/context.md@a47de0e9:710-718` (PR #1639, commit `43bb05e`); `services/xstockstrat-analysis/tests/test_job_graph_worker.py` (`test_a_control_lane_operation_lasts_at_most_eight_seconds`).
+- **Rule it implies**: In virtual-clock tests, record the operation's own completion time (a done-callback) and compare that; pin a non-round clock origin locally so float error shows before CI.
+
+### 2026-12-02 — pipeline-job-graph — assumption
+- **Mistake**: A migration-number collision (config `060`, 367 versus 345) was "resolved" twice by records the overlap gate does not accept. First a `Blocking Dependencies` row with `Resolved=No`, which would have warned 367's integration PR until 345 launched and contradicted the operator's "neither waits". Then a non-blocking prose note, which the next scan still failed ("Rename one before executing"). Only a renumber closed it.
+- **Evidence**: `docs/roadmap/features/367-pipeline-job-graph/context.md@a47de0e9:309-361`; `docs/roadmap/features/merge-order.md:489-498`.
+- **Rule it implies**: Resolve a migration-number collision at review by renumbering the later-specced feature; neither a conditional row nor a prose note satisfies the overlap rule.
+
