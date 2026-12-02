@@ -425,3 +425,13 @@
   `services/xstockstrat-analysis/app/jobs/__init__.py`
 - Deviations: D6 (edge decisions: missing data-stage run, `has_inputs` timeout, exhausted stratum, fn-less stratum,
   narrow candidate read, two extra report fields).
+
+### Step 19 — test: readiness aspect [done]
+- `tests/test_evaluation_legacy_readiness.py`: `draw` AC-18 (400 pairs, 15 strata, identical regardless of input order,
+  every stratum sampled) and AC-26 (exactly 20 + 80, each in hash order, identical re-run); real-PG handler with a fake
+  port: AC-19, AC-20, AC-32, AC-39, `InputsUnknown` → inputs (one `has_inputs` call per strategy), AC-40 (bars /
+  fundamentals / timeout redraws, AMD compared), AC-41 (100 redraws → truncated, opportunity row unchanged), AC-43, AC-53,
+  AC-54 (`has_inputs` never called), insert-once retry.
+- RED/GREEN as Step 18; full analysis suite 2896 passed, coverage 93.96%; ruff clean. Seeds via `tests.conftest` (C-13).
+- Files modified: `services/xstockstrat-analysis/tests/test_evaluation_legacy_readiness.py`
+- Deviations: none

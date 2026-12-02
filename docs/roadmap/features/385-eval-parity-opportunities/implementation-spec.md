@@ -821,7 +821,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_evaluation_legacy_r
 
 ### Step 19 — test: readiness aspect
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_legacy_readiness.py` — create
