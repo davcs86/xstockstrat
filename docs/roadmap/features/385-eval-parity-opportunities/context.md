@@ -273,3 +273,10 @@
   GREEN: 7 passed; ruff check/format clean.
 - Files modified: `services/xstockstrat-agent/app/client.py`, `docs/runbooks/mcp-tools.md`
 - Deviations: none
+
+### Step 5 — agent projection carries `session_date` [done]
+- `_full_opportunity` sets `session_date="2026-12-15"`; new `test_session_date_is_projected_verbatim` (AC-16, AC-68). RED
+  (with the Step-4 line removed): `KeyError: 'session_date'`; GREEN: agent suite 1048 passed with `--cov-fail-under=40`;
+  ruff clean. No `conftest` use (C-13 single-consumer literal).
+- Files modified: `services/xstockstrat-agent/tests/test_opportunity_projection.py`
+- Deviations: none

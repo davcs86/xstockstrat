@@ -294,7 +294,7 @@ cd services/xstockstrat-agent && uv run pytest tests/test_opportunity_projection
 
 ### Step 5 — test: agent projection carries `session_date`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/tests/test_opportunity_projection.py` — modify
