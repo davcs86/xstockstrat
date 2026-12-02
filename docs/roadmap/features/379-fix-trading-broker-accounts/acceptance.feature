@@ -1,5 +1,5 @@
 Feature: fix-trading-broker-accounts (bug fix)
-  Regression guard for defect report docs/reports/2026-11-20-trading-broker-accounts-ownerless-rows-cleanup-defect.md: trading.broker_accounts rows with user_id = '' need cleanup.
+  Regression guard for defect report docs/reports/2026-11-20-trading-broker-accounts-ownerless-rows-cleanup-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-20-trading-broker-accounts-ownerless-rows-cleanup-defect.md`): trading.broker_accounts rows with user_id = '' need cleanup.
   AC IDs are append-only. AC-1's cross-account-polling Then moved to AC-2 (FR-3), where deactivation is not enough to satisfy it on its own.
 
   @AC-1 @FR-1 @FR-2 @regression

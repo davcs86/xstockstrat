@@ -1,5 +1,5 @@
 Feature: fix-histogram-buckets-wrong (bug fix)
-  Regression guard for defect report 2026-11-30-histogram-buckets-wrong-for-seconds-unit-metrics-defect:
+  Regression guard for defect report 2026-11-30-histogram-buckets-wrong-for-seconds-unit-metrics-defect (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-30-histogram-buckets-wrong-for-seconds-unit-metrics-defect.md`):
   seconds-unit histograms were exported on millisecond-scale default buckets.
 
   @AC-1 @FR-1 @regression

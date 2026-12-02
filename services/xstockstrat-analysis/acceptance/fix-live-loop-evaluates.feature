@@ -1,7 +1,7 @@
 # Promoted from docs/roadmap/features/382-fix-live-loop-evaluates/acceptance.feature
 # (Constitution C-16).
 Feature: fix-live-loop-evaluates (bug fix)
-  Regression guard for defect report 2026-11-30-analysis-live-loop-empty-strategy-definition-defect:
+  Regression guard for defect report 2026-11-30-analysis-live-loop-empty-strategy-definition-defect (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-30-analysis-live-loop-empty-strategy-definition-defect.md`):
   the live loop evaluated every strategy as an empty definition.
 
   Background:
