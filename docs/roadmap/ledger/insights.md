@@ -4973,3 +4973,304 @@ reusing.
 - **Pattern**: Keep the emit cursor (`filled_qty`, advanced only after a nil keyed ledger append) separate from the observed quantity (`observed_filled_qty`, written on every sighting), and have reconciliation read the observed quantity. A ledger outage then delays events without making reconciliation diverge from broker truth and halting the account. The same clear-only-on-nil-emit outbox (`pending_closed`) protects `position.closed`.
 - **Evidence**: `services/xstockstrat-trading/migrations/012_bracket_legs.up.sql`; `docs/roadmap/features/311-fix-position-fold-correctness/debate.md@a47de0e9:110` (R-27); `design.md@a47de0e9:27` (D-21).
 - **Rule it implies**: When one quantity both drives event emission and feeds a safety check, store the emission cursor and the observed value separately.
+
+### 2026-12-01 — fix-read-path-owner-trust — design
+- **Pattern**: The defect report and product spec asked for a PROTO-10 admin body selector on order reads. Every live caller already sent a body `user_id` equal to the header (ui `traderBff.ts`, agent `client.py`, analysis `entry_backfill.py` and `servicer.py`). So the selector was dropped. The fields were deprecated, the body is ignored for every scope including ADMIN, and the contract change went to the operator as a C-16 sign-off rather than being settled inside the debate.
+- **Evidence**: `services/xstockstrat-trading/CLAUDE.md` (header-only order reads); `docs/roadmap/features/312-fix-read-path-owner-trust/debate.md@a47de0e9:26,47` (D-7, R-4); `312-…/context.md` Archive Synthesis (operator D-7, 2026-11-20).
+- **Rule it implies**: Before building an admin or cross-user selector a spec asks for, list the live callers. If none sends a value different from the header, deprecate and ignore the field (C-18). Add a separate admin RPC (insights.md:3277) only when a named consumer appears.
+
+### 2026-12-01 — fix-read-path-owner-trust — reuse
+- **Pattern**: Wire-level AC proof for a Go service that has unexported state and an mTLS-dialing constructor, where `package service` cannot import `handler` without a cycle:
+  - `internal/service/export_test.go` (`package service`) holds exactly two functions: a constructor and a broadcast shim.
+  - An external `package service_test` serves `handler.GRPCHandler()` over bufconn behind the production unary and stream interceptor chains.
+  - Identity is sent only through outgoing metadata, and the repo is seeded with pgxmock.
+- **Evidence**: `services/xstockstrat-trading/internal/service/export_test.go`; `services/xstockstrat-trading/internal/service/trading_owner_scope_test.go`.
+- **Rule it implies**: Prove a header-scoping AC through the production interceptor chain over bufconn. Never seed the context directly, which passes vacuously. Keep the shim to a constructor and a broadcast hook so later tests cannot bypass the chain.
+
+### 2026-12-01 — fix-read-path-owner-trust — ordering
+- **Pattern**: When a feature both stops reading a proto field and marks it `[deprecated = true]`, put the deprecation and regen after the code steps that remove the readers. Doing the proto step first makes staticcheck SA1019 fire at every remaining read site and blocks lint. Grep `_test.go` files for hand-copied filters that read the field too: one in `trading_helpers_test.go` needed an operator-approved scope expansion.
+- **Evidence**: `docs/roadmap/features/312-fix-read-path-owner-trust/implementation-spec.md@a47de0e9:59-64,1287,1291`.
+- **Rule it implies**: Order proto deprecations after reader removals, and include test-file readers in the step's Files. Complements insights.md:1200.
+
+### 2026-12-01 — fix-system-identity-paths — design
+- **Pattern**: Observe each Then at the layer that owns the effect, with inputs that get past every earlier gate. Before any code, the design adversary caught three test shapes that would have passed vacuously:
+  - "no retry backoff" driven through `process_event`, although sleep is only awaited in `_process_with_retry`;
+  - an AppendEvent Then driven through an AsyncMock-stubbed core that never reaches the emit;
+  - an AC-3 Given with duplicate signals, where dedup skips the second emit.
+- **Evidence**: `docs/roadmap/features/313-fix-system-identity-paths/debate.md@a47de0e9:54,56,70` (R-8, R-10, O-6); `services/xstockstrat-analysis/tests/test_pnl_pattern_consumer.py`; `services/xstockstrat-ingest/tests/test_mcp_client_loop.py`.
+- **Rule it implies**: For each Then, name the function where the asserted effect happens (sleep, emit, write) and drive the test through it with inputs that pass every earlier gate. Extends insights.md:3617 and :4022.
+
+### 2026-12-01 — fix-system-identity-paths — design
+- **Pattern**: A promoted Then whose guarantee is executed only by another service's tests can be kept verbatim if the delegation is written down. Here the ingest test comment and the scenario comment both name ledger `@AC-11 @feature-021` and its test. This let the operator keep confirmed scenario text without rewording.
+- **Evidence**: `services/xstockstrat-ingest/tests/test_mcp_client_loop.py` (delegation comment); `services/xstockstrat-ingest/acceptance/fix-system-identity-paths.feature`.
+- **Rule it implies**: A Then that no test in the feature executes is promoted only with a named cross-service delegation in both the test and the scenario comment. Otherwise hold it out (fails.md:3177).
+
+### 2026-12-01 — fix-alert-event-targeting — design
+- **Pattern**: A Grafana/Prometheus alert on "any emit" of an OTel counter needs two arms: `increase(x[W]) > 0 or (x unless x offset W) > 0`. The first emit after a process start creates the series, and `increase()` cannot see that sample. Check the exported series name (the `_total` suffix) and validate the expression read-only against the live datasource before committing it.
+- **Evidence**: `packages/otel/alerts/alert-rules.yaml` (`xstk-trading-account-halt`); `docs/roadmap/features/315-fix-alert-event-targeting/implementation-spec.md@a47de0e9:474-475,505-511`.
+- **Rule it implies**: Every counter-based "fires on first occurrence" rule carries the `unless … offset` arm, plus a live-datasource parse check recorded in the spec.
+
+### 2026-12-01 — fix-alert-event-targeting — ordering
+- **Pattern**: When the spec writer's tree is behind main-dev, an Anchor Table with one column per tree (feature tree and main-dev) turns drift into named facts before execute. Here it surfaced a second `haltAccount` call site and a guard ported from `.sh` to Python, neither of which the design had seen.
+- **Evidence**: `docs/roadmap/features/315-fix-alert-event-targeting/implementation-spec.md@a47de0e9:62-101`; failure-side sibling fails.md:3037.
+- **Rule it implies**: A docs-only spec writer that cannot merge main-dev reads every anchor on both trees and re-greps by symbol, never by line number.
+
+### 2026-12-01 — fix-notify-stream-contract — design
+- **Pattern**: Read a dependency's installed source under `node_modules/.pnpm/<pkg>@<ver>/` before debating its behaviour or proposing a spike. In 316, two debate rounds rested on the false claim "no grpc-js source on host (searched)". Once read, the source answered the message-vs-byte unit question outright and predicted the `destroy()` failure a round before the spike confirmed it.
+- **Evidence**: `docs/roadmap/features/316-fix-notify-stream-contract/debate.md@a47de0e9:28,68` (D-7, O-2).
+- **Rule it implies**: Evidence that a dependency's source is absent must name the path searched, including `node_modules/.pnpm`.
+
+### 2026-12-01 — fix-notify-stream-contract — design
+- **Pattern**: When a fix depends on unstated third-party wire behaviour, pin it in three places:
+  1. a real-library CI test: an in-process server plus a raw `node:http2` client with no `'data'` listener, asserting what reaches the wire;
+  2. a module invariant saying "verified on version X; a bump re-runs the spike";
+  3. a hand-written mock for exact counts.
+- **Evidence**: `services/xstockstrat-notify/src/__tests__/notifyServiceImpl.test.ts` ("StreamAlerts backpressure over real grpc-js (feature 316)"); `services/xstockstrat-notify/docs/context-constitution.md` (NOTIFY-18).
+- **Rule it implies**: Extends insights.md:1916 (real-connection tests for encoding) from codec shape to library teardown and flow-control semantics.
+
+### 2026-12-01 — fix-notify-stream-contract — reuse
+- **Pattern**: Model a stalled gRPC stream consumer with a raw `node:http2` client that attaches no `'data'` listener (or calls `pause()`), or with a grpc-js client in a child process frozen by SIGSTOP. An in-process grpc-js client that never reads keeps decoding into its own buffer, so the server never sees backpressure.
+- **Evidence**: `services/xstockstrat-notify/src/__tests__/notifyServiceImpl.test.ts`; `docs/roadmap/features/316-fix-notify-stream-contract/context.md` Archive Synthesis (scars).
+- **Rule it implies**: Backpressure and flow-control tests drive the stall at the HTTP/2 layer, never through a non-reading library client.
+
+### 2026-12-01 — fix-notify-stream-contract — ordering
+- **Pattern**: A spike's verdict applies only to the dependency version it ran on. The feature branch locked grpc-js 1.14.5 while the spike ran on 1.14.7, so dependent steps were gated on the branch lockfile resolving the spiked version, and the lockfile was re-checked before writing the invariant that cites it.
+- **Evidence**: `docs/roadmap/features/316-fix-notify-stream-contract/debate.md@a47de0e9:40` (D-19); `implementation-spec.md@a47de0e9:47,507`.
+- **Rule it implies**: Any design resting on a spike records the spiked version and gates on the lockfile resolving it.
+
+### 2026-12-01 — fix-marketdata-miss-path-noise — design
+- **Pattern**: A negative cache with a kill switch, built as follows:
+  1. Write an entry only on a confirmed outcome: no error, ctx still live.
+  2. Use a single writer that deletes the entry on success and sweeps expired entries under its lock. The hit path stays lock-free, and the sweep is the only bound on map growth.
+  3. Check the cache without reserving the slot, and state that concurrent misses can stampede.
+  4. A window `<= 0` skips the writer and clears state, restoring pre-fix behaviour including logging.
+- **Evidence**: `services/xstockstrat-marketdata/internal/service/bars_miss.go`; `docs/roadmap/features/317-fix-marketdata-miss-path-noise/debate.md@a47de0e9:22-23,36`.
+- **Rule it implies**: A config kill switch for a dedupe or back-off restores pre-fix behaviour completely (fetch and log), and the disabled control is tested on both.
+
+### 2026-12-01 — fix-marketdata-miss-path-noise — ordering
+- **Pattern**: When part of a design hangs on an operator gate, land the parts that don't depend on it ahead of the gate, so a no-decision parks only the gated part. In 317, the portfolio cancel-quiet change shipped ahead of the Loki-gated negative cache.
+- **Evidence**: `docs/roadmap/features/317-fix-marketdata-miss-path-noise/debate.md@a47de0e9:26` (D-7).
+- **Rule it implies**: Order build steps so gate-independent work never waits on an operator decision.
+
+### 2026-12-02 — fix-retired-surface-proto-cleanup — design
+- **Pattern**: When an enum sibling is added beside a string field, the server reads the enum first and falls back to the string, and every producer sends both for the whole deprecation window, because the deploy is not atomic. Each deprecation comment states that field's real migration status: where no caller will switch, it says "accepted but ignored by the server", never a false "once all callers migrate".
+- **Evidence**: `packages/proto/marketdata/v1/marketdata.proto` (`BatchGetBarsRequest`); `packages/proto/indicators/v1/indicators.proto` (`ComputeIndicatorRequest`); `docs/roadmap/features/322-fix-retired-surface-proto-cleanup/debate.md@a47de0e9:20-21,32,40-41,48`.
+- **Rule it implies**: Dual-send during the window, enum-first read on the server, and a per-field comment that tells the truth about who migrates. Extends insights.md:368 and fails.md:1334.
+
+### 2026-12-02 — fix-retired-surface-proto-cleanup — reuse
+- **Pattern**: An agent descriptor-parity guard keys on non-deprecated fields (`not field.GetOptions().deprecated`) and adds an explicit "the deprecated field is never projected" test, so deprecating a field neither breaks parity nor lets it leak back into a projection.
+- **Evidence**: `services/xstockstrat-agent/tests/test_opportunity_projection.py` (`_non_deprecated_fields`, `test_deprecated_sparkline_is_never_projected`).
+- **Rule it implies**: Parity guards filter deprecated fields by descriptor option and pin their absence with a dedicated test.
+
+### 2026-12-02 — fix-retired-surface-proto-cleanup — reuse
+- **Pattern**: `packages/proto` has no test harness, so proto deprecations and new fields were pinned with a descriptor-only pytest in a consuming service (`fields_by_name`, `GetOptions().deprecated`), which gives a real red→green. Message-level `option deprecated = true;` passes `buf lint` and `buf breaking` under the default config. The test's home (indicators asserting trading, analysis and common descriptors) was accepted only for want of a better owner; that question is open.
+- **Evidence**: `services/xstockstrat-indicators/tests/test_proto_deprecations.py`; `docs/roadmap/features/322-fix-retired-surface-proto-cleanup/context.md@a47de0e9` (2026-11-20 impl-spec review).
+- **Rule it implies**: Give a proto-only step a TDD red through a descriptor test in a consuming service, and record the ownership compromise.
+
+### 2026-12-02 — fix-retired-surface-proto-cleanup — reuse
+- **Pattern**: ts-proto's `useOptionals=messages` makes enum and scalar fields required in bare request literals, so dropping a deprecated field from a literal fails to compile. Build the request with `<Msg>.fromPartial({...})` and omit the field.
+- **Evidence**: `services/xstockstrat-{identity,ledger,notify}/src/services/configWatcher.ts`; `packages/proto/buf.gen.yaml`.
+- **Rule it implies**: Node callers stop sending a deprecated field through `fromPartial`, not by casting or sending a zero value.
+
+### 2026-12-02 — fix-orphaned-code — design
+- **Pattern**: In a dead-code removal, a dotted module path or file name stored in data is a live reference even when nothing imports it. 323 kept `app.extractors.noop` because feature 355 stores it on every mediated source row, and pinned it with a test (`import_module(CONST).Cls is Cls`).
+- **Evidence**: `services/xstockstrat-ingest/tests/test_noop_extractor.py`; `services/xstockstrat-ingest/app/handlers/servicer.py` (`_MEDIATED_EXTRACTOR_MODULE`).
+- **Rule it implies**: Orphan checks grep for string and data references (DB columns, seeds, fixtures, durable scenarios), not only imports. Extends insights.md:470-473.
+
+### 2026-12-02 — fix-orphaned-code — ordering
+- **Pattern**: For a pnpm-workspace dependency removal, write the expected `pnpm why -r <pkg>` output and the expected lock-diff shape into the step before regenerating (`--lockfile-only`, then `--frozen-lockfile`). The diff must be removal-only: importer lines plus the transitive closure shown as unshared. Any added line, or any removal outside the closure, is drift. 323's diff was 87 deletions and 0 additions.
+- **Evidence**: `docs/context-constitution-findings.md` (323 lock rows); `docs/roadmap/features/merge-order.md` (323↔324 note); `docs/roadmap/features/323-fix-orphaned-code/debate.md@a47de0e9:26` (D-7).
+- **Rule it implies**: A lockfile regeneration is checked against a predicted shape, not eyeballed. Extends fails.md:2388-2390 and insights.md:2950.
+
+### 2026-12-02 — fix-telemetry-startup-log — design
+- **Pattern**: When a log must name a value that a third-party SDK resolves internally, log a literal sentinel (`SDK default`) for the absent case instead of re-deriving the SDK's resolution. Pin absent-versus-empty semantics per runtime with an explicit test, so a `||`→`??` or `or`→`is None` refactor fails loudly.
+- **Evidence**: `docs/roadmap/features/329-fix-telemetry-startup-log/debate.md@a47de0e9:20-21,29,41,43` (D-1, D-2, D-10, R-1, R-3); the per-service telemetry startup-log tests under `services/xstockstrat-*/`.
+- **Rule it implies**: A diagnostic never re-implements a dependency's resolution logic. Reinforces fails.md:3571.
+
+### 2026-12-02 — fix-telemetry-startup-log — reuse
+- **Pattern**: To test "env var unset" through a child-process harness that hard-codes the var and spreads `process.env`, widen the existing `extraEnv` to `Record<string, string | undefined>` and pass `{VAR: undefined}`; spawn drops undefined keys, removing both copies. Exit init-only children with `process.stdout.write('', () => process.exit(0))`, not `setImmediate`, because macOS pipe writes are async.
+- **Evidence**: `docs/roadmap/features/329-fix-telemetry-startup-log/implementation-spec.md@a47de0e9:107,119-129`; `services/xstockstrat-{config,identity,ledger,notify}/src/__tests__/telemetry.export.test.ts` (`INIT_ONLY_CHILD`).
+- **Rule it implies**: Remove a variable from a child's env by passing `undefined`, and flush stdout before exiting. Same vacuous-green family as fails.md:4229.
+
+### 2026-12-02 — fix-telemetry-startup-log — reuse
+- **Pattern**: In vitest, tear down `process.on('SIGTERM', () => sdk.shutdown())` by snapshotting `process.listeners('SIGTERM')` before init, awaiting the single added listener (it returns the shutdown promise), then removing it. Never `process.emit('SIGTERM')`. Pair it with per-signal endpoints at a local receiver.
+- **Evidence**: `services/xstockstrat-ui/src/telemetry.startupLog.test.ts`; `docs/roadmap/features/329-fix-telemetry-startup-log/design.md@a47de0e9:86-88,154-156`.
+- **Rule it implies**: Tests that init an SDK with signal handlers call the added handler directly and remove it.
+
+### 2026-12-02 — metrics-host-provider-label — ordering
+- **Pattern**: A gating smoke test that must run inside the deployed platform (so the operator never handles a credential) ships as a tested maintenance module through the feature's own PR, merged early, and is removed after launch. A precedence question uses distinct values on the two sides (resource `unknown` versus datapoint `homelab`), because equal values cannot show which one wins.
+- **Evidence**: `docs/roadmap/features/337-metrics-host-provider-label/implementation-spec.md@a47de0e9:662-666`; `context.md@a47de0e9:164,183-188,196`.
+- **Rule it implies**: Ship in-platform probes as reviewed code with a removal step, and design every precedence probe with distinguishable inputs.
+
+### 2026-12-02 — metrics-host-provider-label — design
+- **Pattern**: Verification diffs that `/sdd-execute` runs before committing must diff the working tree against `$(git merge-base HEAD origin/main-dev)`. A three-dot diff sees only committed content and passes vacuously; a two-dot diff against the moving tip false-fails when others land. Append-only checks use the regex `^-($|[^-])`, and promoted-scenario counts count tag lines only. It took 3 impl-spec review rounds to get there.
+- **Evidence**: `docs/roadmap/features/337-metrics-host-provider-label/context.md@a47de0e9:110-111,139,145-147`; `implementation-spec.md@a47de0e9:568-573`.
+- **Rule it implies**: Pre-commit verification diffs use the working tree against the merge-base. Nearest prior: fails.md:4107.
+
+
+### 2026-12-02 — authelia-sso — design
+- **Pattern**: Before `/sdd-spec`, run the real third-party IdP binary (pinned release, checksum-verified) in the sandbox with a throwaway config and script the flows; then re-run the parameter-sensitive cases on the deployed edge before cutover. The local spike found five protocol deltas that the spec-text design had wrong, and the edge spike S17 found that `max_age=0` deadlocks consent.
+- **Evidence**: `docs/roadmap/features/345-authelia-sso/context.md@a47de0e9:237-270,680-697`; `debate.md@a47de0e9` D-95..D-98, D-139.
+- **Rule it implies**: Design against a running IdP, not its documentation, and repeat the sensitive cases on the real edge. Extends the 2026-12-01 fix-notify-stream-contract ordering entry (spike verdicts are version-bound).
+
+### 2026-12-02 — authelia-sso — design
+- **Pattern**: Ship an auth-provider migration as a per-deployment three-value mode in one global config key: `local` (unchanged default), `both` (linking window) and `oidc`. A no-login operator command writes the key through an always-notify CTE for break-glass and rollback, and every intermediate build state behaves as `local`. Staging went `local` → `both` → `oidc` → `local` → `oidc` without a login.
+- **Evidence**: `docs/runbooks/authelia-sso-cutover.md`; `docs/roadmap/features/345-authelia-sso/design.md@a47de0e9:49-72`; `debate.md@a47de0e9` D-101, D-108, D-109.
+- **Rule it implies**: A login-path migration needs a mode key whose default is today's behaviour and a recovery path that does not require logging in.
+
+### 2026-12-02 — authelia-sso — design
+- **Pattern**: Explicit account linking requires an authenticated session, password re-entry, IdP `prompt=login`, and an RP-side check that `auth_time` ≥ the transaction's `created_at` minus skew. The RP check, not the IdP parameter, is the enforcement: oauth4webapi requires `auth_time` only when `maxAge` is passed.
+- **Evidence**: `docs/roadmap/features/345-authelia-sso/debate.md@a47de0e9` D-111, D-127, D-139; `services/xstockstrat-ui/src/lib/ssoTxn.ts`.
+- **Rule it implies**: Never treat an IdP request parameter as proof of fresh authentication; verify the claim on the relying party.
+
+### 2026-12-02 — authelia-sso — ordering
+- **Pattern**: e2e cases that mutate a shared mock's global state (auth mode) live in one `describe.configure({ mode: 'serial' })` file inside a dedicated Playwright project (`workers: 1`, `fullyParallel: false`, `dependencies: ['chromium']`). Every parallel project, including conditional ones, gets `testIgnore` for that directory, and a per-shard `--list` sum proves no case is dropped. Cost: a hard chromium failure skips the serial project.
+- **Evidence**: `docs/roadmap/features/345-authelia-sso/implementation-spec.md@a47de0e9:79-81`; `services/xstockstrat-ui/playwright.config.ts`.
+- **Rule it implies**: Isolate global-state e2e cases in their own serial project and prove the case count across shards.
+
+### 2026-12-02 — fix-mcp-tools-page — design
+- **Pattern**: When a gated operator check has an offline variant and a credentialed one, automate both. 360 runs `doctl apps spec validate --schema-only` in PR CI with no secrets, and server-side `doctl apps propose` in the deploy workflow before `apps update`, so a rejected spec stops the deploy and leaves the running app untouched. A static test pins the step's presence and order. This replaced a prose "operator runs doctl before merge" gate, and its first real run proved the unknown dual-port shape.
+- **Evidence**: `.github/workflows/ci.yml` (`do-spec-validate`); `.github/workflows/deploy.yml` (propose step); `scripts/sops-secrets.test.sh`.
+- **Rule it implies**: Turn manual pre-merge infra checks into CI and deploy steps pinned by a test. Positive counterpart of fails.md:3755.
+
+### 2026-12-02 — fix-mcp-tools-page — design
+- **Pattern**: When a process serves a new fail-closed listener beside an HTTP port that already has a healthcheck, start the new listener before the HTTP server in the same coroutine. Missing credentials then kill the process before the healthchecked port listens, so the existing healthcheck covers both. Don't hang it on a framework lifespan that test clients also run.
+- **Evidence**: `services/xstockstrat-agent/app/main.py` (`_run_http`); `docs/roadmap/features/360-fix-mcp-tools-page/debate.md@a47de0e9:43,74` (D-21, R-10).
+- **Rule it implies**: Order startup so a new listener's failure is visible to the healthcheck you already have.
+
+### 2026-12-02 — fix-a-filtered-listopportunities — design
+- **Pattern**: When a read's emptiness drives a side effect (here a background recompute), decide the side effect on unfiltered state (`has_fresh`) and use the filtered result only for serving. Never gate on whether a filter is present, which would suppress legitimate cold or stale revalidation.
+- **Evidence**: `services/xstockstrat-analysis/app/handlers/servicer.py` (`_read_opportunity_queue`, branch v); `docs/roadmap/features/365-fix-a-filtered-listopportunities/context.md` Archive Synthesis (D-1, R-2).
+- **Rule it implies**: Separate "what to serve" (filtered) from "what to trigger" (unfiltered) in any read with side effects.
+
+### 2026-12-02 — opportunity-live-only-rotation — design
+- **Pattern**: When an SQL read orders by window aggregates over a partition, each branch serves rows from a read whose WHERE matches that branch. Post-filtering in Python reorders groups, and mirroring the ORDER BY in Python drifts; a second sequential read is cheaper than either.
+- **Evidence**: `docs/roadmap/features/366-opportunity-live-only-rotation/debate.md@a47de0e9:35,54-55` (D-14, R-11, R-12); `services/xstockstrat-analysis/app/repositories/opportunities.py` (`_SORT_ORDER_BY`).
+- **Rule it implies**: Filter in SQL before window-ordered output; never filter it afterwards in application code.
+
+### 2026-12-02 — opportunity-live-only-rotation — design
+- **Pattern**: To add state to a table whose existing row doubles as a gate (the empty-universe freshness gate), first-insert the gate column with a value that can never suppress the gate, and `ON CONFLICT` update only the new column. `to_timestamp(0)` is tz-aware and decodes cleanly in asyncpg, unlike `'-infinity'`. Pin both properties with a real-PG decode test and a no-clobber test.
+- **Evidence**: `services/xstockstrat-analysis/app/repositories/opportunity_compute_state.py` (`write_cursor`); `services/xstockstrat-analysis/tests/test_opportunity_rotation_real_pg.py`; `docs/roadmap/features/366-opportunity-live-only-rotation/debate.md@a47de0e9:34,49`.
+- **Rule it implies**: A new column on a gate row must not change the gate's meaning on first insert or on update.
+
+### 2026-12-02 — pipeline-job-graph — design
+- **Pattern**: An earlier ledger rule ("no lease on an `instance_count:1` service", insights.md:2112) was safely reversed. Its cited failure, a pre-run lease wedging work for its whole ~1 h hold, is specific to long, unrenewed holds. A short heartbeated lease (45–600 s, renewed every 7.5 s), fenced by a token and reaped on expiry, bounds the wedge to about `lease_seconds` + 10 s, which makes leasing correct once multi-instance is a goal.
+- **Evidence**: `docs/roadmap/features/367-pipeline-job-graph/product-spec.md@a47de0e9:146-151`; `context.md@a47de0e9:16-19`; `services/xstockstrat-analysis/docs/pipeline-jobs.md` § Timing.
+- **Rule it implies**: When reversing a ledger rule, restate the failure it cited and show that the new mechanism bounds that exact failure. insights.md:2112 still stands for long, unrenewed, single-instance holds.
+
+
+### 2026-12-02 — symbol-data-stage — reuse
+- **Pattern**: Before a spec fixes atomic-unit boundaries, probe-and-revert the risky change one half at a time. In 368, flipping the code default alone panicked the test package, so code and pins had to be one unit; flipping only the seeded value left the guard green, so the two could land apart. The probe produced the unit boundaries and exposed a guard gap in minutes.
+- **Evidence**: `docs/roadmap/features/368-symbol-data-stage/context.md@a47de0e9:285-291` (2026-11-28T09:30Z sdd-spec).
+- **Rule it implies**: When a spec changes a default or another shared value, run a reverted probe of each half alone and record which guards notice; cut atomic units from that result, not from intuition.
+
+### 2026-12-02 — symbol-data-stage — design
+- **Pattern**: When every read RPC has a side effect (marketdata reads mark a symbol warm), a background job gets what it needs from an additive response field on the write it already makes (`BackfillBars.return_bars`, capped at 7 days). That beat a new read RPC or a "no-warm" flag on `GetBars`. Likewise, suppressing a system caller's ledger noise reused the existing SAN-bound `internalCallerAllowlist` grant instead of a new RPC.
+- **Evidence**: `docs/roadmap/features/368-symbol-data-stage/debate.md@a47de0e9:70,81,121` (D-48, D-59, R-25); `services/xstockstrat-marketdata/CLAUDE.md` § Data-stage calls.
+- **Rule it implies**: Before adding a read path for a background consumer, list the side effects of every existing read; prefer an additive field on the call already being made, and reuse the SAN-bound internal-caller grant for per-caller behaviour switches.
+
+### 2026-12-02 — strategy-eval-projection — design
+- **Pattern**: A shadow path that writes immutable rows by reusing a shared live code path found a latent defect in that path during build (374, the sector reset). The defect was fixed as its own bug feature and made a hard merge-before for the shadow feature, instead of diverging from the live path or shipping and fixing later. Parity semantics were kept, and wrong rows were never persisted.
+- **Evidence**: `docs/roadmap/features/369-strategy-eval-projection/context.md@a47de0e9` (Steps 19+20 OPEN item; 2026-11-30 decisions, 374 hard merge-before 369); `docs/roadmap/features/merge-order.md` (row 369 ← 374).
+- **Rule it implies**: A defect found in a shared path that a new immutable or append-only writer depends on is fixed in its own feature, and that feature merges first.
+
+### 2026-12-02 — fix-sso-review-hardening — design
+- **Pattern**: To bind a short-lived transaction (the 600 s link txn) to a session whose tokens rotate, seal a hash of the current refresh token. At start, pre-rotate when the remaining access life is below txn window + refresh threshold, and refuse closed if the configured TTL cannot cover window + threshold. On that request path, middleware rotation also rewrites the forwarded request's cookies so the handler sees the rotated token. This avoided a stable-session-id migration and the 10–20 % false refusals of a plain hash.
+- **Evidence**: `docs/roadmap/features/370-fix-sso-review-hardening/context.md@a47de0e9:20-23` (2026-11-28 Decisions); `implementation-spec.md@a47de0e9:90`; `services/xstockstrat-ui/src/lib/ssoTxn.ts`, `src/app/accounts/api/sso/link/route.ts`, `src/middleware.ts`.
+- **Rule it implies**: Binding to a rotating credential needs (a) pre-rotation against a computed lower bound, (b) a fail-closed TTL guard and (c) the rotated credential visible to the handler on the same request. State the TTL coupling in the TTL key's docs. This also updates the mechanism described in fails.md:4251 (the forwarded `cookie` header now carries the rotated tokens); that entry's `apiFetch` rule still stands.
+
+### 2026-12-02 — fix-identity-role-enum — design
+- **Pattern**: For a Node grpc-js service with no server interceptors, the generated service definition's `responseSerialize`/`requestDeserialize`, fed the handler's real callback output, is exactly the codec grpc-js runs. It gives a decode/encode contract test the same proof as a live transport, with no sockets or PKI.
+- **Evidence**: `docs/roadmap/features/371-fix-identity-role-enum/debate.md@a47de0e9:46,83,92` (D-26, O-16, P-1); `@grpc/grpc-js/src/server.ts:517-518`; `services/xstockstrat-identity/src/__tests__/roleWire.test.ts`.
+- **Rule it implies**: Use a live socket only when interceptors or transport behaviour are in scope; otherwise assert through the generated service-definition codec and state the equivalence in the design. Refines insights.md:1923 ("needs a live transport"); fails.md:4288 already prescribes the mechanism.
+
+### 2026-12-02 — fix-identity-role-enum — ordering
+- **Pattern**: When only the producer of a cross-service wire contract changes, each consumer surface gets a test-kind contract pin against one shared golden file (`scripts/testdata/*-vectors.json`). The pins pass from the start (`N/A-escape`), and the producer's serializer step against the same golden carries the RED. That covered C-14 with no UI or agent code changes; a mutation run against the old bytes is supplementary evidence only.
+- **Evidence**: `docs/roadmap/features/371-fix-identity-role-enum/debate.md@a47de0e9:37-38,40` (D-17, D-18, D-20); `context.md@a47de0e9` Steps 8–9 (owner C-14 decision).
+- **Rule it implies**: For consumer surfaces that need no code change, pin each one to the shared golden and name the producer step as the RED; Verification must show the pinned cases executed (P-06).
+
+### 2026-12-02 — fix-set-auth-mode-untyped-param — reuse
+- **Pattern**: Share a pytest fixture across two independent test trees as a plain module loaded by file path: `importlib.util.spec_from_file_location` in one conftest and the existing `load_script` in the other, registered with a plain assignment (`local_pg = _mod.local_pg`). This avoids packaging, lock changes and per-service copies. `from x import y` after `sys.path.insert` fails ruff I001, and the auto-fix breaks the import.
+- **Evidence**: `scripts/local_pg.py`; `scripts/tests/conftest.py`; `services/xstockstrat-analysis/tests/conftest.py`; `docs/patterns/script-tooling.md:38-41`; `docs/roadmap/features/372-fix-set-auth-mode-untyped-param/debate.md@a47de0e9` D-3, R-2, R-5.
+- **Rule it implies**: To reuse a test fixture across services or trees, move it once into a path-loaded shared module with its own test and a carve-out line in `script-tooling.md`; never copy it per service (fails.md:2253 rule 3).
+
+### 2026-12-02 — fix-set-auth-mode-untyped-param — design
+- **Pattern**: Pin a fixture's "fail under CI, skip locally" contract with a subprocess pytest over a temporary project, using an allowlisted environment and `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`. Assert `pytest.ExitCode`, the `--junitxml` errors/skipped counts and the fixture's own message prefix, not printed summary strings, which change between pytest versions.
+- **Evidence**: `scripts/tests/test_local_pg.py`; `docs/roadmap/features/372-fix-set-auth-mode-untyped-param/debate.md@a47de0e9` D-16, D-25; `context.md@a47de0e9:129,132,138`.
+- **Rule it implies**: Assert test-framework outcomes through structured exit codes and reports, never terminal text.
+
+
+### 2026-12-02 — fix-analysis-virtual-time — reuse
+- **Pattern**: When a timing bug's real-world RED is probabilistic (a whole-file flake), build the class under test on a stub that has only the attributes it reads. `VirtualTime` reads only `loop.time()` and `loop._scheduled`, so `SimpleNamespace(time=lambda: 1234.5678, _scheduled=[])` constructs and advances it with no real loop. Then assert the invariant over every window (`zip(seen, seen[12:])`), because the throttle's `checked_at` is taken mid-sequence. That gives a RED on every run. Candidate fixes were measured through a temporary pytest plugin outside the repo, so no tracked file changed before the RED was captured.
+- **Evidence**: `services/xstockstrat-analysis/tests/test_data_stage_ensure.py:302-309`; `docs/roadmap/features/373-fix-analysis-virtual-time/implementation-spec.md@a47de0e9:35-51,66-68,98-99`.
+- **Rule it implies**: A flake fix needs a deterministic RED built from the minimum stub the code reads; keep the N-run loop as secondary evidence only.
+
+### 2026-12-02 — fix-sector-override-reset — design
+- **Pattern**: When a producer resolves an input (sector overrides → concrete params), it returns a fully resolved object with the raw inputs stripped. 374's `apply_sector` kept the overrides on the applied copy, so the live loop's evaluator (`sector_by_bar=None`) resolved them again and reset every applied value to `default_value`. One line at the producer fixed every current and future consumer. The rejected options were passing extra context at each caller (R-1, duplicates the rule) and redefining the consumer's fail-safe default (R-2, weakens it: base `params` 5 vs `default_value` 14). The sibling `variant_definitions` already stripped them (archivist's reading; no session recorded noticing the inconsistency).
+- **Evidence**: `services/xstockstrat-analysis/app/services/sector_params.py:102-114`; `docs/roadmap/features/374-fix-sector-override-reset/debate.md@a47de0e9:24,40-41`.
+- **Rule it implies**: Fix a half-resolved object at the producer and state "result carries no X" as its contract; never teach each consumer to skip re-resolution.
+
+### 2026-12-02 — fix-sector-override-reset — design
+- **Pattern**: Before shipping a decision-logic fix to an edge-triggered loop with restart replay, list the restart residue by where each piece of state comes from. Persisted side state (cooldown rows written under the wrong decisions) survives and can block correct transitions for up to its window (about 2026-12-31 for the 31-day default). Replay-derived state (in-position) is rebuilt from the corrected decisions only, which orphans exits for positions opened on wrong alerts. 374 recorded both as open risks plus a release note, and stated whether an alert storm was possible.
+- **Evidence**: `docs/roadmap/features/374-fix-sector-override-reset/design.md@a47de0e9:89-101`; `docs/roadmap/features/374-fix-sector-override-reset/debate.md@a47de0e9:56,65` (P-1).
+- **Rule it implies**: Any live-loop behaviour fix records persisted-vs-replayed restart effects in the design's Open Risks and carries an owner-facing instruction into the shipped doc, not only the PR body (374's `sector-overrides.md:25-27` omits the "review positions" instruction). Extends P-03; related to insights.md:1272 and fails.md:1541, which do not cover residue left by a fix.
+
+### 2026-12-02 — fix-indicator-series-sector — ordering
+- **Pattern**: 375 stacked on 374 while 374 was editing the shared `tests/test_sector_params.py`. 375 put its regression tests in a new file (`test_indicator_series_sector.py`) that imports the shared fixtures, instead of appending to the shared module, and merged with conflicts only in docs and status files.
+- **Evidence**: `docs/roadmap/features/375-fix-indicator-series-sector/context.md@a47de0e9:50,81` (S-1); `services/xstockstrat-analysis/tests/test_indicator_series_sector.py`.
+- **Rule it implies**: Parallel or stacked features touching one service add their tests in a feature-owned file that imports the shared fixtures (C-13), not in a module a sibling is editing.
+
+### 2026-12-02 — fix-marketdata-doc-drift — design
+- **Pattern**: A "Resolved" or audit record dated the day the fix lands must not be checked against a date literal fixed at design time, because execute can run on a later day. 376 dated the record with `date -u` at edit time and made the check self-anchored: exactly one bullet in the section matches the date pattern plus the feature's unique tokens, its date is at or after a floor, and it equals `date -u` only inside the executing step. Rejected: storing the date as a pass input (stateful, two rules) and `git log %cs` (moves on unrelated edits).
+- **Evidence**: `docs/roadmap/features/376-fix-marketdata-doc-drift/debate.md@a47de0e9:33,48-49,68`; `docs/roadmap/features/376-fix-marketdata-doc-drift/implementation-spec.md@a47de0e9:193-206,224-227`.
+- **Rule it implies**: Verification for dated records uses a floor plus an in-step equality, never a design-time date literal or stored state.
+
+### 2026-12-02 — fix-marketdata-doc-drift — design
+- **Pattern**: When a fix moves a row from a findings table to a "Resolved" bullet, a "0 hits" check for the row text defeats itself if the new bullet reuses that text, and so does action text shared by sibling rows ("Fix the comment"). 376 bounded the grep to the source section with prefix-matched headings, forbade the new record from reusing the row title, and made the wording check case-insensitive (`grep -ciE`, so "Removed"/"Not stored" cannot slip past).
+- **Evidence**: `docs/roadmap/features/376-fix-marketdata-doc-drift/recon.md@a47de0e9:52`; `docs/roadmap/features/376-fix-marketdata-doc-drift/debate.md@a47de0e9:25,27,31,34` (D-5, D-7, D-11, D-14).
+- **Rule it implies**: Text-absence checks are section-bounded, case-insensitive and anchored on unique row text, and the replacement record must not contain that text.
+
+### 2026-12-02 — fix-marketdata-doc-drift — design
+- **Pattern**: A stale comment inside an applied migration is resolved by leave-and-record: a "historical and superseded, kept because of F-01" note in the paragraph agents read first (the service CLAUDE.md), worded against the durable rule ("not part of the stored set", not "removed"). This beat a `COMMENT ON` migration (needs DBA approval, out of proportion) and a note in a constitution cell (read less often, dilutes a binding rule).
+- **Evidence**: `docs/roadmap/features/376-fix-marketdata-doc-drift/debate.md@a47de0e9:21-22,41-44`; `services/xstockstrat-marketdata/CLAUDE.md:17`.
+- **Rule it implies**: Drift in an applied migration's comment is recorded in the service CLAUDE.md, never edited in place (reinforces F-01; no new ID).
+
+### 2026-12-02 — fix-edgar-fundamentals-have — design
+- **Pattern**: 377 added rank-2 fallback XBRL tags under existing quantities and put the new guard (us-gaap taxonomy only) on the fallback entries alone. Widening it to every entry would have silently dropped a working population (BMO's IFRS CAD rows, then ErrFreshEmpty). Rank and guard come from one set, and every pick site compares through one comparator taking named-struct arguments, because positional (rank, time) arguments still compile when swapped. The v4 re-derive is safe for 348's filer guard: primary tags keep rank 1 and the guard passes on any single match, so fallbacks can add matches but never remove one (the one exception is a bounded anchor move).
+- **Evidence**: `docs/roadmap/features/377-fix-edgar-fundamentals-have/debate.md@a47de0e9:20-25,40`; `docs/roadmap/features/377-fix-edgar-fundamentals-have/design.md@a47de0e9:125,150`; `services/xstockstrat-marketdata/internal/edgar/edgar_client.go:213-214,260-266,460`.
+- **Rule it implies**: Scope a new filter to the entries it was introduced for, and centralize precedence in one typed comparator (reinforces C-18; no new ID).
+
+### 2026-12-02 — fix-notify-streamalerts-and — design
+- **Pattern**: An owner-scoped mutation is one UPDATE that carries the read path's visibility predicate (`… AND (target_user_id = $1 OR target_user_id IS NULL)`), runs after a regex guard on the UUID id, and treats `(rowCount ?? 0) === 0` as NOT_FOUND. That hides existence with no SELECT race and fails closed if a driver or stub omits `rowCount`. 378 proved it with a capturing pool (SQL text plus `params[0]` = the header identity) and a stub with no `rowCount` that must return code 5.
+- **Evidence**: `services/xstockstrat-notify/src/grpc/notifyServiceImpl.ts#acknowledgeAlert`; `services/xstockstrat-notify/src/__tests__/notifyServiceImpl.test.ts` (`describe('acknowledgeAlert (feature 378)')`); `docs/roadmap/features/378-fix-notify-streamalerts-and/debate.md@a47de0e9:21,25,36,39` (D-3, D-7, R-3, R-6).
+- **Rule it implies**: An owner-scoped write tests `(rowCount ?? 0)` and includes a pool stub without `rowCount`; never use a mock pool that lacks it. Complements insights.md:1868 (uniform deny). No test has yet run the predicate UPDATE against real Postgres (378 O-3).
+
+### 2026-12-02 — fix-notify-streamalerts-and — ordering
+- **Pattern**: 378 put the proto `[deprecated = true]` step first because every consumer of the field is a TS package with no deprecation lint rule, and `tsc` does not error on `@deprecated`. insights.md:4990's "deprecate after removing the readers" applies where staticcheck SA1019 (Go) is in play. Caveat: in the batch worktree the local consumer lint and typecheck resolved the main checkout's stubs, not the regenerated ones (fails.md:4161), so the order was never really exercised locally; CI `proto-freshness` was the real gate.
+- **Evidence**: `docs/roadmap/features/378-fix-notify-streamalerts-and/implementation-spec.md@a47de0e9:18-21,90,525`; `docs/roadmap/features/378-fix-notify-streamalerts-and/context.md@a47de0e9:125,130`.
+- **Rule it implies**: Choose the proto-deprecation step's position from the consumer linters' config (SA1019 or not), not by habit, and name the gate that actually sees the regenerated stubs.
+
+### 2026-12-02 — fix-trading-broker-accounts — design
+- **Pattern**: A "sole resource" fallback that adopts the only pool entry for an unresolved key must tell "unknown key" (legacy or default, which adopts) apart from "known but excluded" (inactive, OFFLINE or skipped, which is skipped). 379 does it with an existence lookup that has three verdicts: `ErrNoRows` adopts, a row skips, any other error skips (fail closed). The lookup runs only when the fallback would fire (a 1-entry pool and an unpooled order), once per distinct id per tick, after every lock is released, under one batch deadline from the existing timeout key, with a tick-local map and no cache. Skips count toward neither polled nor failed. The guard sits at the consumer, not the loader, because runtime `DeregisterBrokerAccountSvc` bypasses hydration (R-4). Accepted cost: a legacy `alpaca-default` order in a 1-account pool costs one primary-key lookup every tick, with no negative cache (O-3).
+- **Evidence**: `services/xstockstrat-trading/internal/service/trading.go:1881-1947`; `docs/roadmap/features/379-fix-trading-broker-accounts/debate.md@a47de0e9:19-28,35-42,51` (D-1, D-3, D-6, D-7; R-2, R-4, R-5, R-7, R-8; O-3).
+- **Rule it implies**: Never let "absent from the in-memory pool" stand for "has no account". Guard the fallback at the consumer and gate the extra I/O so the common path makes zero calls, proved by a counting fake.
+
+### 2026-12-02 — fix-trading-broker-accounts — migration
+- **Pattern**: For an irreversible data-cleanup migration with a no-op down (013), a read-only id capture per environment, taken before apply and recorded in `context.md`, is the rollback source. It gates the merge that ships the migration to each environment, not the commit. An unreachable environment records `not captured — <reason>`, which blocks only its named merge; an environment with no instance records `not applicable` with the operator's statement. The down's comment points at the capture section.
+- **Evidence**: `docs/roadmap/features/379-fix-trading-broker-accounts/debate.md@a47de0e9:22` (D-4); `docs/roadmap/features/379-fix-trading-broker-accounts/implementation-spec.md@a47de0e9:61-69`; `docs/roadmap/features/379-fix-trading-broker-accounts/context.md@a47de0e9:126-137,279-286` (kept as § "Pre-migration id capture (D-4)" in the archived context.md); `services/xstockstrat-trading/migrations/013_deactivate_ownerless_broker_accounts.down.sql:3`.
+- **Rule it implies**: A no-op-down data migration ships only with a per-environment pre-apply id capture and a rollback `UPDATE`, recorded where the down's comment points, and that record must survive archival. Extends insights.md:4701, which covers only the down.
+
+### 2026-12-02 — fix-histogram-buckets-wrong — design
+- **Pattern**: 380 chose histogram bucket edges from measured data instead of a generic ladder. It put an edge just above each live per-host mean (0.0005 and 0.001 for a 0.0003 s mean, 0.75 for a 0.65 s mean), placed the configured hard bound and one edge past it (timeout + grace = 10 s, so `10` and `15`), and treated a sleep cadence as distinct from a duration cap, since a cadence is not a limit. Each guarded service carries a test that fails when any `unit="s"` histogram has no explicit buckets; in Go and Node that needed a small constructor-side registry. Wrapper-level enforcement (refusing a bucketless seconds histogram) was rejected as beyond the approved minimum, so a histogram built outside the wrapper is invisible to the guard.
+- **Evidence**: `docs/roadmap/features/380-fix-histogram-buckets-wrong/design.md@a47de0e9:20-29,69`; `docs/roadmap/features/380-fix-histogram-buckets-wrong/debate.md@a47de0e9:67-72`; `services/xstockstrat-marketdata/internal/telemetry/otel.go:213-225`; `services/xstockstrat-identity/src/telemetry.ts:311`; `docs/patterns/observability.md:24-28`.
+- **Rule it implies**: A new histogram declares its unit's bucket list explicitly, with edges derived from measured means and configured bounds, and each service enumerates its histograms in a test that fails on a default-bucket seconds histogram.
+
+### 2026-12-02 — fix-live-loop-evaluates — design
+- **Pattern**: To bound a `grpc.aio` call so the server frees its work, pass `timeout=` (a real deadline). `asyncio.wait_for` cancels only the client, so the server's `context.time_remaining()` clamp never fires and its sandbox slot stays held until the thread ends. 382 scoped the deadline to one caller with an opt-in constructor keyword (`call_timeout_s`, default `None` sends no `timeout` kwarg at all), so every other caller and every fixed-signature test fake stayed byte-identical, and kept `wait_for` only as an outer backstop for calls that carry no deadline.
+- **Evidence**: `docs/roadmap/features/382-fix-live-loop-evaluates/debate.md@a47de0e9` (O-17, D-11 corrected, D-17, P-3); `services/xstockstrat-indicators/app/handlers/servicer.py:320-328`; `services/xstockstrat-analysis/app/services/evaluator.py` (`call_timeout_s`).
+- **Rule it implies**: Bound a gRPC call with a real deadline derived from the callee's own measured limits; a client-side `wait_for` never frees callee resources. The gRPC sibling of insights.md:3837 (asyncpg); PLAT candidate.
+
+### 2026-12-02 — fix-live-loop-evaluates — design
+- **Pattern**: When a legacy path must reach parity with a new path (381 will measure the live loop against 369's projection), align the legacy path's admission cutoff to the new path's real gate, here the data-stage run's `done_at`, not just its data source. "Same closed-session source" was not "same cutoff" (D-15 → D-23). The literal `time > day_start` rule would also have kept the bar it meant to drop, because daily bars are stamped at `day_start`, so the shipped `ClosedBarCutoff` uses an exclusive `keep_before` bound.
+- **Evidence**: `docs/roadmap/features/382-fix-live-loop-evaluates/debate.md@a47de0e9` (D-15, D-23); `docs/roadmap/features/382-fix-live-loop-evaluates/implementation-spec.md@a47de0e9` (S-1); `services/xstockstrat-analysis/app/engine/live_loop.py` (`ClosedBarCutoff`).
+- **Rule it implies**: For a time cutoff over bucket-stamped bars, state where the stamp sits in its interval before writing the comparison, and prefer an exclusive upper bound; a parity baseline aligns cutoffs, not only sources.

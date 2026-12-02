@@ -4347,6 +4347,304 @@ ambiguity is logged here).
 - **Evidence**: `services/xstockstrat-trading/internal/service/trading.go:1727` (`for _, o := range s.orders`) at `a47de0e9`; fix `pollBracketLegFills` + `services/xstockstrat-trading/migrations/012_bracket_legs.up.sql`; `docs/roadmap/features/311-fix-position-fold-correctness/context.md` Archive Synthesis.
 - **Rule it implies**: When a feature creates broker-side orders outside the main order path (legs, OCO children), its design names the observer that emits their fills, and an AC asserts a ledger fill for them.
 
+### 2026-12-01 — fix-read-path-owner-trust — header
+- **Mistake**: An ownership check written as `rec.UserID != callerUserID` passes when both sides are `""`. A headerless caller could update credentials on, deregister, or list an owner-less broker account, and re-insert it into the live broker pool. The bug was latent: `extractUserID` returns `""` when there is no header, and `broker_accounts.user_id` is `NOT NULL` but still accepts `''`. Round 1 missed it; the round-2 adversary found it.
+- **Evidence**: `services/xstockstrat-trading/internal/service/trading_broker_owner_gate_test.go`; `docs/roadmap/features/312-fix-read-path-owner-trust/context.md` Archive Synthesis (round-2 O-7).
+- **Rule it implies**: Every owner-equality check first rejects an empty caller (`caller == "" → PermissionDenied`). Grep every `!= caller*` comparison and add a headerless test on an empty-owner row.
+
+### 2026-12-01 — fix-read-path-owner-trust — header
+- **Mistake**: The trading gRPC server registered only `ChainUnaryInterceptor`, so `FromContext(stream.Context())` was always empty on stream RPCs. The gap stayed invisible because the service-level tests seed the context directly. Once the body read was removed, a header-only resolver would have refused every stream.
+- **Evidence**: `services/xstockstrat-trading/cmd/server/main.go` (`ChainStreamInterceptor`); `services/xstockstrat-trading/internal/middleware/propagation_test.go`; `docs/roadmap/features/312-fix-read-path-owner-trust/debate.md@a47de0e9:20-21,45`.
+- **Rule it implies**: A Go service that adopts header identity on a streaming RPC must register a stream interceptor that shares the unary extraction helper, and must prove it on the wire over bufconn.
+
+### 2026-12-01 — fix-system-identity-paths — assumption
+- **Mistake**: Recon recommended, and round-1 design settled (D-2), minting a per-cycle `x-trace-id` that was passed only as call metadata to ledger "for traceability". Nobody checked whether the receiver reads it, and ledger `appendEvent` reads only `x-user-id` from metadata. The round-2 adversary found it, and the fix cost an operator reopen plus two more rounds.
+- **Evidence**: `services/xstockstrat-ledger/src/grpc/ledgerServiceImpl.ts` (appendEvent metadata read); `docs/roadmap/features/313-fix-system-identity-paths/debate.md@a47de0e9:23,90,92`.
+- **Rule it implies**: Before a design adds an id or header "for correlation", grep the receiving handler for where it is read and persisted. If it is not, use the persisted request field (`correlation_id`).
+
+### 2026-12-01 — fix-system-identity-paths — assumption
+- **Mistake**: A test spy that restated the core function's signature turned a new keyword argument into a `TypeError`. The code under test's per-item `except Exception` swallowed it, so an existing dedup guard test (`@AC-4 @feature-166`) would have kept passing for the wrong reason. It was caught only in design round 4.
+- **Evidence**: `services/xstockstrat-ingest/tests/test_mcp_client_loop.py` (spy forwards `**kw`); `docs/roadmap/features/313-fix-system-identity-paths/debate.md@a47de0e9:40,78` (D-19, O-14).
+- **Rule it implies**: When changing a function's signature, grep tests for wrappers or spies that restate it. Make them forward `*args, **kw`, and land the signature change and the spy fix as one atomic unit.
+
+### 2026-12-01 — fix-system-identity-paths — assumption
+- **Mistake**: The triage-authored AC-2 had two bad Thens. "`_compose` does not raise" names a private method, and because promotion is whole-scenario and never rewritten, it would have frozen an implementation detail into the durable suite. "The order_snapshots row is marked degraded" asserts a column that does not exist; degraded exists only as a ledger event. The second is recurrence #2 of fails.md:3174-3177 on the same consumer, this time produced by the bug template. Recon caught it by reading the ledger.
+- **Evidence**: `docs/roadmap/features/313-fix-system-identity-paths/debate.md@a47de0e9:53,74` (R-7, O-10); `recon.md@a47de0e9:149`; `docs/sdd/business-rules/CLAUDE.md`.
+- **Rule it implies**: At `/sdd-story` and `/sdd-triage` and at review, reject any Then that names a function or method or asserts unverified persisted state. Thens state consumer-observable outcomes only.
+
+### 2026-12-01 — fix-system-identity-paths — config
+- **Mistake**: The feature branch was cut from a base that lacked `scripts/check-duplication.py`. The pre-commit hook printed "can't open file" and still let every spec commit through, so the DRY guard silently did not run until main-dev was merged.
+- **Evidence**: `docs/roadmap/features/313-fix-system-identity-paths/context.md` Archive Synthesis (scars).
+- **Rule it implies**: A pre-commit hook whose script is missing must fail, not pass. Until it does, merge main-dev before the first commit on a stale branch.
+
+### 2026-12-01 — fix-alert-event-targeting — assumption
+- **Mistake**: The spec claimed a new PromQL expression passes the produced-signals guard and told the executor "do not edit the guard", without ever running the guard. Its tokenizer read the `m` of `offset 15m` as a metric identifier, and the guard's own unit test pinned that behaviour. The block surfaced only at Step 5 execute and needed an operator scope expansion.
+- **Evidence**: `scripts/check-otel-produced-signals.py` (offset stripping); `docs/roadmap/features/315-fix-alert-event-targeting/implementation-spec.md@a47de0e9:480-483,525-526,648-659`.
+- **Rule it implies**: A spec that adds an expression to a CI-guarded asset runs that guard on the exact expression at spec time. "Do not edit the guard" is valid only with that run's output in hand (F-04).
+
+### 2026-12-01 — fix-alert-event-targeting — config
+- **Mistake**: Spec Verification blocks wrote `GOWORK=off COVERPKGS=$(…) && go test …`. When the prefix sits before a bare variable assignment, `GOWORK=off` becomes an ordinary shell variable and is exported to nothing, so it never reached `go list` or `go test`. The review missed it, and the impl-spec session caught it by hand. It recurred the same week in feature 323.
+- **Evidence**: `docs/roadmap/features/315-fix-alert-event-targeting/implementation-spec.md@a47de0e9:300-303`; `docs/roadmap/features/323-fix-orphaned-code/implementation-spec.md@a47de0e9` (impl-spec review fix).
+- **Rule it implies**: In multi-command verification blocks, use `export VAR=…` on its own line, or put the prefix on each command (`COVERPKGS=$(GOWORK=off go list …) && GOWORK=off go test …`).
+
+### 2026-12-01 — fix-notify-stream-contract — assumption
+- **Mistake**: The operator's REOPEN ruling (D-2/D-6/R-2/D-7) reached the round-4 session only as text inside the workflow's computed task. The relayed reply ("Yes, resume all together") named no register ID, and neither context.md nor debate.md recorded a ruling. The mediator correctly refused to apply the reopens, so the debate burned a round, and round 5 applied them only under a non-blocking item with a revert clause.
+- **Evidence**: `docs/roadmap/features/316-fix-notify-stream-contract/context.md` Archive Synthesis (scars); `context.md@a47de0e9:402,506,725,744`.
+- **Rule it implies**: An orchestrator relaying an operator ruling on register IDs writes it verbatim, with a timestamp, to context.md and flips the P-n verdicts in debate.md before the next round starts. Computed task text is never the record. Complements fails.md:4146-4148.
+
+### 2026-12-01 — fix-notify-stream-contract — assumption
+- **Mistake**: A long-lived push stream treated `call.write()` as delivery and discarded its `false` return. Node Writables, grpc-js server streams included, never throw on a full buffer, and HTTP/2 flow control caps only the bytes on the wire. A stalled peer therefore grew server memory without bound (reproduced: 299,937 messages queued, RSS 59 → 476 MB). Unit tests could not show it, because mocks return `undefined` from `write` and grpc-js test clients never stall. It was found only by a constitution sweep.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-10-19-notify-stream-ignores-backpressure-defect.md`; fix `services/xstockstrat-notify/src/grpc/notifyServiceImpl.ts` (writableLength cap).
+- **Rule it implies**: Every server-push loop (gRPC server stream, SSE bridge) checks `writableLength` or the `write()` return against a cap and evicts with a status. Review greps for unused `write(` returns in long-lived stream handlers.
+
+### 2026-12-01 — fix-marketdata-miss-path-noise — assumption
+- **Mistake**: A pre-registered Loki gate fixed a 7-day window for a bursty log flood. The window read 0 hits (DROP), while the following days had six symbols over the threshold. The operator overrode the gate with out-of-window evidence, and only staging was queried although the gate named staging and production.
+- **Evidence**: `docs/roadmap/features/317-fix-marketdata-miss-path-noise/context.md` Archive Synthesis (gate result and query); `design.md@a47de0e9:138-141,172-174`.
+- **Rule it implies**: For a bursty signal, gate on the max over a span reaching to now (or at least two burst periods), in every named environment, and state in advance what out-of-window evidence counts.
+
+### 2026-12-01 — fix-marketdata-miss-path-noise — config
+- **Mistake**: `check-config-wiring.mjs` treats a reader in a new Go file as `unattributed` until `scripts/config-wiring.json` has a `registry.receivers["<file>:cfg"]` entry, and the parameter must also be named `cfg`. Two re-spec and operator rounds went on reader placement because the fallback's registry cost was not stated up front. fails.md:3832's "no config-wiring.json entry" rule covers `findings` only.
+- **Evidence**: `scripts/check-config-wiring.mjs` (receivers attribution); `docs/roadmap/features/317-fix-marketdata-miss-path-noise/context.md` Archive Synthesis.
+- **Rule it implies**: When a design adds a config reader, state at design time whether its file already has a `receivers` entry. When offering the operator a fallback, list its registry and placement cost.
+
+### 2026-12-01 — fix-marketdata-miss-path-noise — assumption
+- **Mistake**: A repo struct carrying both `pool` and `db` handles (`db: pool` in production) had one method on `r.pool.Exec`. Under the `NewPortfolioRepoWithDB` fake that method nil-panicked, and the panic aborted the test binary and hid later REDs.
+- **Evidence**: `services/xstockstrat-portfolio/internal/repository/portfolio_repo.go` (`UpdatePositionBracket`); `docs/roadmap/features/317-fix-marketdata-miss-path-noise/implementation-spec.md@a47de0e9:114-117`.
+- **Rule it implies**: Repo methods use the injectable handle (`r.db`). Recon greps for the odd one out before planning a fake-based test.
+
+### 2026-12-02 — fix-retired-surface-proto-cleanup — assumption
+- **Mistake**: Removing a positional `string` parameter that sits just before a variadic `...string` left old call sites compiling: the stale argument became the first variadic element, so `NewWatcher(ep, env, cfg.TradingMode, "trading")` subscribed to the namespace `paper`. No `cmd/server` test existed to catch it.
+- **Evidence**: `services/xstockstrat-trading/internal/config/config.go` (`NewWatcher`); `services/xstockstrat-trading/cmd/server/main.go`.
+- **Rule it implies**: When changing a signature that ends in a same-typed variadic, the spec adds a caller-shape guard (a test or an exit-code check on the real call site), or the variadic changes to a distinct type.
+
+### 2026-12-02 — fix-retired-surface-proto-cleanup — assumption
+- **Mistake**: Design decisions rested on code that peer features changed before execute. D-3 kept a "321-owned live consumer" that 321 had removed, and Steps 29/30 edited a config-service watcher that 323 had deleted. Both surfaced only at the execute-setup re-spec (branch 168 commits behind), and the first forced an operator re-decision.
+- **Evidence**: `docs/roadmap/features/322-fix-retired-surface-proto-cleanup/context.md@a47de0e9:535-545`; `implementation-spec.md@a47de0e9:1053,1331`.
+- **Rule it implies**: Every design decision premised on a peer feature's code is listed as a re-verify item for the execute branch sync. Related: fails.md:3815.
+
+### 2026-12-02 — fix-retired-surface-proto-cleanup — assumption
+- **Mistake**: golangci-lint's default `max-same-issues` (3) truncated the SA1019 list, so the rule "add `//nolint` directives only where lint flags" (D-6) undercounted: trading had 5 sites and lint showed 3.
+- **Evidence**: `docs/roadmap/features/322-fix-retired-surface-proto-cleanup/implementation-spec.md@a47de0e9` § Deviation Log (Step 13).
+- **Rule it implies**: When lint output decides where suppressions go, run with `--max-same-issues=0 --max-issues-per-linter=0`.
+
+### 2026-12-02 — fix-retired-surface-proto-cleanup — assumption
+- **Mistake**: `/sdd-batch-execute` wraps every Verification block as `( <fence> ) >log 2>&1`. When a spec fence ends in a `# comment`, the `)` appended to that line is commented out. 322's executor moved the `)` onto its own line by hand in about 20 Deviation Log entries, and the same variant recurred in 308, 310 and 317. It is distinct from fails.md:4166 (a trailing grep owning `exit=`).
+- **Evidence**: `.claude/workflows/sdd-batch-execute.js` (Verification wrapper); `docs/roadmap/features/322-fix-retired-surface-proto-cleanup/implementation-spec.md@a47de0e9:1569-1707`; the Archive Synthesis of 308, 310 and 317 (`context.md`).
+- **Rule it implies**: Spec Verification fences never end in a trailing `#` comment, or the workflow template puts the closing `)` on its own line.
+
+### 2026-12-02 — fix-orphaned-code — assumption
+- **Mistake**: An orphan list verified at triage, review, recon and spec decayed before execute. Peer 355 launched and made two "orphans" live: a prompt file read by its tests and durable @AC-15, and a module path stored on every row. `merge-order.md` had pre-decided "resolve as a delete" without checking 355's tests. It cost two operator rulings, an @AC-2 amendment and a re-review.
+- **Evidence**: `docs/roadmap/features/merge-order.md` (323↔355 row); `services/xstockstrat-agent/acceptance/mediated-source-extraction-instructions.feature`; `git show a47de0e9:docs/reports/2026-10-19-orphaned-code-defect.md` (4 of 10 items misclassified by a static scan).
+- **Rule it implies**: Re-verify every absence claim at execute preflight against peers launched after the spec stamp, including their tests and durable suites. A merge-order "resolve as delete" note names the peer's readers.
+
+### 2026-12-02 — fix-orphaned-code — assumption
+- **Mistake**: `/sdd-batch-execute`'s "pnpm-lock.yaml differs from main-dev" gate blocked the dependency-changing step and every later step on that branch, so 4 of 9 steps ran by hand.
+- **Evidence**: `.claude/workflows/sdd-batch-execute.js` (lockfile gate).
+- **Rule it implies**: At `/sdd-spec`, put a dependency-changing step last, or plan its trailing steps for hand execution.
+
+### 2026-12-02 — fix-telemetry-startup-log — assumption
+- **Mistake**: Markdown table escaping in `debate.md` mangled `|`-bearing code: `||` rendered as `//` in D-2, which cost a whole round-2 clarification (D-7), and recurred in D-12 as `string / undefined`.
+- **Evidence**: `docs/roadmap/features/329-fix-telemetry-startup-log/debate.md@a47de0e9:21,26,31`.
+- **Rule it implies**: Escape pipes (`\|\|`) in register tables and spell the operator in words; treat `//` and ` / ` inside code spans as suspect.
+
+### 2026-12-02 — fix-telemetry-startup-log — assumption
+- **Mistake**: Feature 226 moved endpoint resolution into the SDK by dropping the exporter argument, but kept the orphaned `endpoint` local as the startup log's source, so the log reported a value the system no longer used. It survived because 226's tests asserted only the `[otel] tracing enabled` prefix and never ran the unset case; a findings scan found it, not a test.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-10-19-telemetry-startup-log-raw-endpoint-defect.md` (Root cause hypothesis); `docs/roadmap/features/329-fix-telemetry-startup-log/recon.md@a47de0e9:33,149-151`.
+- **Rule it implies**: When a refactor removes a value's only functional consumer, grep the remaining readers of that local in the same PR. A diagnostic that echoes an input is asserted on its full value, never a prefix.
+
+### 2026-12-02 — fix-agent-mcp-transport-fallthrough — assumption
+- **Mistake**: The design predicted the subprocess regression test's RED as a 20 s timeout and closed O-1 on "the child imports `app.main` without the conftest gen setup". Measured, the buggy child exits 1 in about 1 s on `ModuleNotFoundError: gen`, because pytest-only import paths (`tests/conftest.py`) are absent in a subprocess. `returncode != 0` therefore passed on buggy code; only the unique-token assertion kept the RED.
+- **Evidence**: `docs/roadmap/features/331-fix-agent-mcp-transport-fallthrough/implementation-spec.md@a47de0e9:138-144,244-248`; `design.md@a47de0e9:61-64`; `services/xstockstrat-agent/app/config/watcher.py`.
+- **Rule it implies**: For a subprocess or entrypoint regression test, measure the RED on today's code with the exact child env before spec approval, and never let the exit code be the discriminator. Family: fails.md:4241, :4266.
+
+### 2026-12-02 — fix-agent-mcp-transport-fallthrough — assumption
+- **Mistake**: The design relied on ledger entry fails.md:432 ("agent absent from the CI lint matrix") as a current fact. By spec time the agent was already in `python-lint`.
+- **Evidence**: `docs/roadmap/features/331-fix-agent-mcp-transport-fallthrough/implementation-spec.md@a47de0e9:294-297`; `.github/workflows/ci.yml` (`python-lint` agent row).
+- **Rule it implies**: Ledger entries are dated observations. Re-verify any ledger claim about CI, config or file layout against the tree before a design depends on it.
+
+
+### 2026-12-02 — authelia-sso — assumption
+- **Mistake**: The design's single-flight plus 30 s cooldown covered the JWKS fetch, but the implemented authenticate path made a separate discovery fetch per request. Every forged bearer during an issuer outage triggered its own outbound GET (40 for 40), and a stale discovery cache returned 503 on a valid key set. An independent security review caught it after all 58 steps were green.
+- **Evidence**: `services/xstockstrat-agent/app/jwks.py`, `services/xstockstrat-agent/app/sso_auth.py`; `docs/roadmap/features/345-authelia-sso/context.md@a47de0e9:1174-1177`.
+- **Rule it implies**: Every outbound fetch reachable from an unauthenticated request path goes through the same single-flight and cooldown gate, pinned by a test that counts outbound calls for N forged tokens.
+
+### 2026-12-02 — authelia-sso — assumption
+- **Mistake**: A 9-round design (D-1..D-100) was debated and approved against a cross-repo upstream SSO spec that was not yet frozen. The upstream re-spec eight days later superseded about 35 decisions plus the recon, spec and a 52-step impl-spec, forcing a second full design run.
+- **Evidence**: `docs/roadmap/features/345-authelia-sso/context.md@a47de0e9:352-369`; `debate.md@a47de0e9` P-4.
+- **Rule it implies**: A feature whose behaviour is dictated by another repository's spec starts `/sdd-design` only after that spec is owner-approved and final, and records the upstream commit it is grounded on.
+
+### 2026-12-02 — authelia-sso — assumption
+- **Mistake**: The e2e stub IdP byte-compared the `client_secret_basic` header, but RFC 6749 § 2.3.1 form-urlencodes the client id and secret (openid-client encodes `-` as `%2D`), so every callback failed on the first real-client run.
+- **Evidence**: `docs/roadmap/features/345-authelia-sso/context.md@a47de0e9:1117-1121`.
+- **Rule it implies**: A test double for a standards protocol decodes its inputs per the RFC, never by byte equality against a fixture literal.
+
+### 2026-12-02 — authelia-sso — assumption
+- **Mistake**: A `'use client'` page imported a shared constants module that transitively pulled `node:crypto` (`ssoErrors.ts` → `ssoTxn.ts`), which failed the build with `UnhandledSchemeError`. It is the mirror image of the 2026-12-01 fix-analysis-per-symbol-isolation entry (a client-only import in a server-shared module).
+- **Evidence**: `services/xstockstrat-ui/src/lib/ssoErrorCodes.ts`; `docs/roadmap/features/345-authelia-sso/implementation-spec.md@a47de0e9:2255-2258`.
+- **Rule it implies**: Constants that client components need live in a leaf `src/lib` module with no `node:` or server-only imports.
+
+### 2026-12-02 — authelia-sso — assumption
+- **Mistake**: The design's RED proof for type-level guards ("remove one `@ts-expect-error` → TS2578") was wrong. Removing it yields TS2345; TS2578 appears only when the guarded typing itself is absent.
+- **Evidence**: `docs/roadmap/features/345-authelia-sso/implementation-spec.md@a47de0e9:2240-2243`.
+- **Rule it implies**: Prove an `@ts-expect-error` guard by reverting the typing it protects, not by deleting the directive.
+
+### 2026-12-02 — fix-mcp-tools-page — assumption
+- **Mistake**: A BFF route reached a sibling component through `*_PUBLIC_URL` (the internet-facing edge) from inside the deployment. It worked on DigitalOcean and failed silently on homelab, where the edge returns 404; the bare `catch` turned the failure into `reachable: false`, and the e2e spec stubbed the BFF, so the real handler was never exercised.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-11-19-mcp-tools-page-empty-on-homelab-defect.md`; fix PR #1589 (`51da5e0`). Same family as fails.md:2436.
+- **Rule it implies**: Server-side code never reads a `*_PUBLIC_URL` to call a platform component; it uses the internal `_ENDPOINT`. A degrade-to-empty catch path needs a unit test of the real handler.
+
+### 2026-12-02 — fix-a-filtered-listopportunities — assumption
+- **Mistake**: Server-side request filters (features 190 and 215) were added to a read whose "no rows" branch triggers a full recompute, without re-auditing that branch. "Nothing matched" became "nothing fresh exists", so a 15 s poll re-kicked a full compute on every poll. Operators then adopted the side effect as an undocumented recompute lever, which turned the fix into a behaviour removal needing an operator ruling.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-11-25-analysis-filtered-empty-opportunity-read-kicks-full-recompute-defect.md`; `docs/roadmap/features/365-fix-a-filtered-listopportunities/context.md` Archive Synthesis (D-2). Sibling of fails.md:2278.
+- **Rule it implies**: When adding a filter parameter to a read, grep every branch that acts on that read's emptiness or count and re-decide it on unfiltered state.
+
+### 2026-12-02 — fix-a-filtered-listopportunities — assumption
+- **Mistake**: Recon trusted a test fake's comment ("does not apply filter kwargs") and planned blanket read-patching. The fake actually filters on 3 of its 6 kwargs, a vacuous-green risk that only the adversary caught.
+- **Evidence**: `services/xstockstrat-analysis/tests/test_analysis_servicer.py` (`_FakeOppRepo`).
+- **Rule it implies**: Verify a fake's behaviour by reading its body, not its comment, before designing patch-based tests.
+
+### 2026-12-02 — opportunity-live-only-rotation — assumption
+- **Mistake**: A test stub emulated only the one WHERE dimension its caller used (`include_expired`). When the caller changed that flag, the stub served rows the real repository filters out by symbol, so the test stayed green while no longer exercising its scenario.
+- **Evidence**: `services/xstockstrat-analysis/tests/test_list_opportunities_deadlines.py` (`_symbol_scoped`); `docs/roadmap/features/366-opportunity-live-only-rotation/implementation-spec.md@a47de0e9:854`.
+- **Rule it implies**: A repository read stub applies every filter argument the real query applies, or delegates to the real filter. Near fails.md:3351.
+
+### 2026-12-02 — pipeline-job-graph — assumption
+- **Mistake**: A virtual-time bound test asserted `virtual_time.now - start <= 8` right after `advance(8)`. That measures the clock, not the operation, and with CI's loop-time origin the float difference was `8.000000000000007`, so the test failed only in CI. A sibling assertion (`now - started <= 14`) was tautological.
+- **Evidence**: `docs/roadmap/features/367-pipeline-job-graph/context.md@a47de0e9:710-718` (PR #1639, commit `43bb05e`); `services/xstockstrat-analysis/tests/test_job_graph_worker.py` (`test_a_control_lane_operation_lasts_at_most_eight_seconds`).
+- **Rule it implies**: In virtual-clock tests, record the operation's own completion time (a done-callback) and compare that; pin a non-round clock origin locally so float error shows before CI.
+
+### 2026-12-02 — pipeline-job-graph — assumption
+- **Mistake**: A migration-number collision (config `060`, 367 versus 345) was "resolved" twice by records the overlap gate does not accept. First a `Blocking Dependencies` row with `Resolved=No`, which would have warned 367's integration PR until 345 launched and contradicted the operator's "neither waits". Then a non-blocking prose note, which the next scan still failed ("Rename one before executing"). Only a renumber closed it.
+- **Evidence**: `docs/roadmap/features/367-pipeline-job-graph/context.md@a47de0e9:309-361`; `docs/roadmap/features/merge-order.md:489-498`.
+- **Rule it implies**: Resolve a migration-number collision at review by renumbering the later-specced feature; neither a conditional row nor a prose note satisfies the overlap rule.
+
+
+### 2026-12-02 — symbol-data-stage — assumption
+- **Mistake**: The C-16 sweep for scenarios that depended on the `vendor` default grepped for scenarios naming the key and found twelve. It missed `fix-config-keys-drift.feature` `@AC-7 @feature-295`, whose outcome relied on the default without naming it. It surfaced only at execute, because its realizing test needed a pin, and it needed a second operator-signed C-16 CHANGE at integration.
+- **Evidence**: `docs/roadmap/features/368-symbol-data-stage/context.md@a47de0e9:541,735,747` (Step 9, OI-1, integration prep); `services/xstockstrat-marketdata/acceptance/fix-config-keys-drift.feature` `@AC-7`.
+- **Rule it implies**: When a design changes a default, find the dependent durable scenarios by flipping the default and running the suite, mapping each failing test to its `@AC`. A grep for the key name finds only scenarios that already pin it.
+
+### 2026-12-02 — symbol-data-stage — assumption
+- **Mistake**: The spec text restated counts derivable from design invariants ("four indexes", "5 shards" for 2,000 symbols at 500 each). Both were wrong, and each became an execute-time deviation.
+- **Evidence**: `docs/roadmap/features/368-symbol-data-stage/implementation-spec.md@a47de0e9:3030-3038`.
+- **Rule it implies**: In step text, state the source invariant (the design's DDL, shard size 500) rather than a derived count; if a count is stated, compute it from the invariant.
+
+### 2026-12-02 — strategy-eval-projection — assumption
+- **Mistake**: A launch gate was defined on percentiles of histograms whose OTel default bucket boundaries did not fit the seconds-valued observations (0, 5, 10, …), so nearly every observation fell in one or two buckets and p50/p95 were interpolations. That was discovered only while recording the gate. The gate was then satisfied on paper, and production promotion bundled the bucket fix (380) with the feature (#1657), so the "re-measure before production" condition could never be met.
+- **Evidence**: `docs/roadmap/features/369-strategy-eval-projection/context.md@a47de0e9:567-584` (O-1 record); `docs/roadmap/features/merge-order.md:134` (Resolved No); `docs/roadmap/features/380-fix-histogram-buckets-wrong/feature.md:25`.
+- **Rule it implies**: Before a design names a histogram as a gate or decision metric, check its explicit bucket boundaries against the expected value range. A gate that depends on a fix must not ride in the same promotion as that fix.
+
+### 2026-12-02 — strategy-eval-projection — assumption
+- **Mistake**: The shadow feature's "agrees with the live loop" test fed live-loop inputs in test-convenient shapes (a dict `definition_json`). In production the live loop received a JSONB `str` and evaluated every strategy as empty (fixed by 382), so agreement tests passed while the live comparison baseline was broken.
+- **Evidence**: `docs/roadmap/features/382-fix-live-loop-evaluates/context.md:14-16`; `services/xstockstrat-analysis/tests/test_evaluation_end_to_end.py` (agreement case).
+- **Rule it implies**: A parity test against a legacy path feeds both paths through their real driver-shaped readers (`real_pg` rows), not hand-built dicts. Before trusting a shadow parity report, verify that the legacy side actually evaluates in the target environment.
+
+### 2026-12-02 — fix-sso-review-hardening — assumption
+- **Mistake**: A security property inherited from a removed component kept being cited as true. PLAT-4 still says "Nginx/edge strips these [x-user-id/x-access-scope] from external requests" although nginx was removed by feature 045. Meanwhile the UI middleware copied every inbound header (`Object.fromEntries(req.headers)`) to its own handlers, and its public early returns passed them through untouched. Only an independent post-merge security review noticed.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-11-28-sso-review-hardening-nits-defect.md` (lines 16-17, 50-51); fix commit `2d80213`; `docs/context-constitution.md:28` (PLAT-4 rationale).
+- **Rule it implies**: When a component is removed, grep the constitution and pattern docs for guarantees attributed to it ("nginx strips", "edge enforces") and re-prove or reassign each one in the same PR.
+
+### 2026-12-02 — fix-identity-role-enum — assumption
+- **Mistake**: Identity's role-encoding bug lived on `main`, with production `SetUserRoles` wiping roles, and nobody noticed until a staging SSO cutover used a strict decoder (Python `Role.Name`). Every other consumer tolerated the bad value silently: the agent's `_project_user` dropped unknown numbers, `/config-ui` (protobuf-es) decoded `-1` without error, and identity's unit tests called the implementation with numbers. No consumer ever logged an unknown enum value.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-11-29-identity-role-enum-stringenums-mismatch-defect.md` (§ Observed); `docs/roadmap/features/371-fix-identity-role-enum/context.md@a47de0e9` (2026-11-29 gate after round 3; Step 8 mutation with bytes from `bec844e`).
+- **Rule it implies**: A consumer that drops or tolerates an unknown enum value on a security- or permission-bearing field logs it once per value, as the agent's Resolve now does. Complements fails.md:4285, which covers the codec-bypassing tests.
+
+### 2026-12-02 — fix-set-auth-mode-untyped-param — assumption
+- **Mistake**: A second shipped `IndeterminateDatatype`. A bind parameter used only as an argument to a polymorphic or `VARIADIC "any"` function (`json_build_object` building a `pg_notify` payload) has no type the server can infer, and psycopg 3 and asyncpg both bind server-side and reject it. `manage-users.py set-auth-mode`, the documented break-glass and only `oidc` recovery path, shipped green because every test mocked psycopg; feature 345's design counted those mocks as coverage of the CTE and notify, and did not apply the existing fix shape (fails.md:2353, feature 190). It surfaced only at the live staging cutover.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-11-29-set-auth-mode-untyped-param-defect.md`; `scripts/manage-users.py` (`'environment', %s::text`); `docs/roadmap/features/345-authelia-sso/design.md@a47de0e9:427`; `docs/roadmap/features/345-authelia-sso/context.md@a47de0e9:869-877,1213-1214`; `scripts/tests/test_manage_users_real_pg.py`.
+- **Rule it implies**: Every bound parameter in new raw SQL that flows only into a polymorphic, `VARIADIC "any"`, `COALESCE` or conditional-branch position carries an explicit `::type`. New raw SQL, and any recovery or break-glass command above all, runs on real Postgres (the shared `local_pg`) before it ships; a mocked cursor proves parameter order, not types. Second recurrence: candidate Constitution rule.
+
+### 2026-12-02 — fix-set-auth-mode-untyped-param — assumption
+- **Mistake**: Impl-spec verification greps with expected counts were written without measuring them and were wrong three times: `%s::text` over-matched `%s::text[]`, a stale-pointer grep missed a backticked pointer and passed vacuously, and a Gherkin grep matched one row of three. Each needed a re-spec or review round.
+- **Evidence**: `docs/roadmap/features/372-fix-set-auth-mode-untyped-param/context.md@a47de0e9:119,142,149`.
+- **Rule it implies**: Measure every count-asserting verification grep in an impl-spec on the current tree and on a scratch copy with the change applied, and write the measured count next to it. Extends fails.md:2164.
+
+
+### 2026-12-02 — fix-analysis-virtual-time — assumption
+- **Mistake**: The 367 `VirtualTime` fixture took its start time from the real, fractional `loop.time()` and assumed whole-second advances stay exact. For some bases float addition drifts: twelve 5 s advances gave a 60 s window of `59.99999999999977`, which broke `data_stage_ensure`'s strict `mono - checked_at < 60` throttle. 368 shipped a test that passed 8/8 alone and failed up to 14/15 whole-file runs (two more tests shared the cause), and the flake blocked 369's full-suite verification. The 367 reuse rule's "mutation-check" step could not catch a nondeterminism that shows only when the whole file runs.
+- **Evidence**: `services/xstockstrat-analysis/tests/conftest.py:927-929` (fix: `float(math.ceil(loop.time()))`); insights.md:4888-4890; `docs/roadmap/features/373-fix-analysis-virtual-time/context.md@a47de0e9:19-46`; `docs/roadmap/features/373-fix-analysis-virtual-time/implementation-spec.md@a47de0e9:45-47`.
+- **Rule it implies**: A virtual or test clock starts on an exactly representable (integer) base, and timer-driven test files are run N times as a whole file, not one test alone, before they are called deterministic. Same root as the 2026-12-02 pipeline-job-graph entry (a fractional loop-time origin); that one covers asserting on the operation's own completion time, this one removes the drift at the fixture.
+
+### 2026-12-02 — fix-analysis-virtual-time — assumption
+- **Mistake**: The triage-written regression scenario used an example start value (`12345.678901`) that does not drift, so the scenario could never have gone RED; `98765.4321`, `5000.1` and `777.77` do not drift either, while `1234.5678` and `3.7` fail every run. Only measurement at spec time found this. The defect report also understated scope (one test, 4/15 runs) where measurement found three tests and 9/15.
+- **Evidence**: `docs/roadmap/features/373-fix-analysis-virtual-time/implementation-spec.md@a47de0e9:38-47,63-69`; `docs/roadmap/features/373-fix-analysis-virtual-time/context.md@a47de0e9:19-34`; `git show a47de0e9:docs/reports/2026-11-30-analysis-virtual-time-float-start-flake-defect.md`.
+- **Rule it implies**: A regression scenario's concrete example is shown to fail on the pre-fix tree before it is locked in; a value-dependent defect needs a measured example, not an illustrative one, and the report's blast radius is re-measured at spec time.
+
+### 2026-12-02 — fix-sector-override-reset — assumption
+- **Mistake**: Feature 217's durable `@AC-14` promised sector overrides on three live surfaces (readiness, opportunities, live loop), but nothing tested the live loop with overrides. The live loop reaches the evaluator through a different entry point (`evaluate`, `sector_by_bar=None`) from the servicer (`evaluate_conditions_traced`), so the reset shipped and was found only through 369's parity work. The defect report then made the reverse mistake: from one helper-chain probe it claimed every current-sector path was broken, and recon had to measure each caller separately.
+- **Evidence**: `docs/roadmap/features/374-fix-sector-override-reset/recon.md@a47de0e9:56-57,104`; `git show a47de0e9:docs/reports/2026-11-30-analysis-sector-override-reset-to-default-defect.md` (lines 12-15); `docs/roadmap/features/374-fix-sector-override-reset/context.md@a47de0e9:30-37`.
+- **Rule it implies**: When a scenario lists several surfaces that reach a shared helper through different entry points, cover each entry point with a test. A defect report's scope claim is a hypothesis until each caller is probed (extends C-15).
+
+### 2026-12-02 — fix-indicator-series-sector — assumption
+- **Mistake**: Feature 217 added a definition-level transform (per-sector param overrides) and wired it only into the surfaces its spec named. `GetIndicatorSeries`, another handler that builds a `StrategyDefinition` from the stored row and evaluates it for one symbol, was never enumerated, so the chart silently drew stored params for about 7 weeks. It was found by accident during 374's design (R-3), not by tests, review or the 217 durable suite, whose `@AC-14` named a closed surface list.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-11-30-analysis-indicator-series-ignores-sector-overrides-defect.md` (lines 40-41); `docs/roadmap/features/374-fix-sector-override-reset/context.md@a47de0e9:42`; `services/xstockstrat-analysis/acceptance/sector-classification-strategy-params.feature:57`; `services/xstockstrat-analysis/app/handlers/servicer.py` (`_sector_definition` callers).
+- **Rule it implies**: When a feature adds a transform that must apply wherever a stored entity is evaluated, enumerate every call site of the row→entity loader (`_row_to_strategy_definition`), not the spec's named surfaces, and classify each as applied, exempt or N/A in design. Same family as fails.md:3389 (a predicate enforced in only some loaders) and the 374 entry above (named surfaces untested); with this recurrence, a candidate Constitution rule.
+
+### 2026-12-02 — fix-indicator-series-sector — assumption
+- **Mistake**: The shared `_Unavailable` RpcError fixture lacks `.details()`, which `_component_error_text` calls. Reusing it as the component-failure trigger would have failed the test for the wrong reason (an AttributeError inside error formatting) instead of exercising fault isolation; the spec caught it before execute.
+- **Evidence**: `docs/roadmap/features/375-fix-indicator-series-sector/implementation-spec.md@a47de0e9:218-221`; `services/xstockstrat-analysis/tests/test_sector_params.py` (`_Unavailable`); `services/xstockstrat-analysis/app/handlers/servicer.py` (`_component_error_text`).
+- **Rule it implies**: Before reusing an error fixture for a failure path, check which methods the error-handling code calls on it (`.code()`, `.details()`). Reinforces insights.md:4022; no new ID.
+
+### 2026-12-02 — fix-marketdata-doc-drift — assumption
+- **Mistake**: A durable doc (the marketdata CLAUDE.md config table) cited code by bare line number (`marketdata_service.go:1143`). It drifted as the file grew: the function was at 1638 when reported and at 2041 at fix time. The same report also showed that 2 of its 3 bundled items had been silently fixed by an unrelated commit (#1504) before triage, so triage spent effort re-verifying stale claims.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-10-19-marketdata-claude-md-drift-defect.md` (lines 16-18, 36-40); `docs/roadmap/features/376-fix-marketdata-doc-drift/implementation-spec.md@a47de0e9:108-110`; `services/xstockstrat-marketdata/acceptance/fix-marketdata-doc-drift.feature:27-32`.
+- **Rule it implies**: Durable docs (CLAUDE.md, patterns, constitution) cite code as `path#Symbol`, never `path:NNN`. Distinct from insights.md:5016 and fails.md:1292/1300, which cover transient spec anchors; candidate PLAT norm.
+
+### 2026-12-02 — fix-edgar-fundamentals-have — assumption
+- **Mistake**: A regression fixture gave equal values to the inputs whose count the fix changes. AC-9's quarters were all 1e9, so Σ×4/n gave 0.5 both before (n=2) and after (n=4). The spec claimed RED from mental arithmetic, and the scenario promoted to the durable suite still cannot tell the fix apart; only a test companion with 3e9 quarters does. `@AC-7` has the same weakness (it asserts only that net income is absent) and gets its RED from a companion assertion.
+- **Evidence**: `docs/roadmap/features/377-fix-edgar-fundamentals-have/implementation-spec.md@a47de0e9:53,759-762`; `services/xstockstrat-marketdata/internal/edgar/fallback_tags_test.go:165-169`; `services/xstockstrat-marketdata/acceptance/fix-edgar-fundamentals-have.feature:52,65-71`.
+- **Rule it implies**: For a fix that changes a count, sum or average, give the inputs distinct values so the before and after outputs differ, and check the scenario text against that, not only the test. Extends insights.md:3469 (distinct values per asserted field); reinforces P-06/C-15.
+
+### 2026-12-02 — fix-notify-streamalerts-and — header
+- **Mistake**: The `StreamAlerts` owner predicate was `if (sub.userId && alert.targetUserId && alert.targetUserId !== sub.userId) return false`. The truthiness short-circuit treats an empty subscriber id as match-all, so a stream opened with an empty body `user_id` received every user's targeted alerts. The `!= caller` grep from fails.md:4351 does not find this form, and the existing empty-`userId` predicate fixtures stayed green only because their alerts were untargeted.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-11-20-notify-streamalerts-acknowledgealert-body-user-id-defect.md` (§ Evidence); `docs/roadmap/features/378-fix-notify-streamalerts-and/debate.md@a47de0e9:20` (D-2); `services/xstockstrat-notify/src/grpc/notifyServiceImpl.ts` (`matchesSubscriber`).
+- **Rule it implies**: Audit owner predicates for `x && …` guards on the identity operand as well as `!=` comparisons; an empty identity must fail closed inside the predicate itself, pinned by a test with a targeted alert. Extends fails.md:4351 and fails.md:2781.
+
+### 2026-12-02 — fix-notify-streamalerts-and — assumption
+- **Mistake**: design.md's "Constitution Rules Touched" cited F-01, F-06 and F-07 with meanings that do not match `docs/sdd/constitution.md`. The design gate passed it; only the spec writer noticed (first recorded instance, low weight).
+- **Evidence**: `docs/roadmap/features/378-fix-notify-streamalerts-and/design.md@a47de0e9:130-133`; `docs/roadmap/features/378-fix-notify-streamalerts-and/context.md@a47de0e9:76`.
+- **Rule it implies**: Before design approval, check each cited Constitution ID's text against the constitution file, not from memory.
+
+### 2026-12-02 — fix-trading-broker-accounts — scope-creep
+- **Mistake**: The defect report framed an orphaned-data defect as data-only ("Expected: deactivate or re-own", with a candidate migration), although its own Observed list named a code-path harm, the sole-account cross-poll. That path (`pollFills` treating "not pooled" as "no account") is also reachable with no bad data, through runtime `DeregisterBrokerAccountSvc`, so deactivating the rows alone would have left it in place. Separately, feature 312 introduced the write gate that stranded the owner-less rows without cleaning them up or allocating the cleanup.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-11-20-trading-broker-accounts-ownerless-rows-cleanup-defect.md` (lines 19-21, 28-29, 56-58); `docs/roadmap/features/379-fix-trading-broker-accounts/acceptance.feature:3`; `docs/roadmap/features/379-fix-trading-broker-accounts/recon.md@a47de0e9:77-80`.
+- **Rule it implies**: When a report's symptoms include a behaviour, not just a stale row, triage asks "is this path reachable without the bad data?" and scopes a code guard as well as the cleanup. A write-gate feature that strands existing violating rows ships their cleanup or explicitly allocates it. Related to fails.md:3130.
+
+### 2026-12-02 — fix-trading-broker-accounts — migration
+- **Mistake**: The spec put `python3 scripts/check-migration-order.py origin/main-dev` in a Verification block that runs before the step's commit. The gate diffs `origin/main-dev...HEAD`, so it printed "ok — 0 new migration(s)" and proved nothing about 013; a probe `git commit-tree` in a detached worktree reported "1 new migration(s)".
+- **Evidence**: `docs/roadmap/features/379-fix-trading-broker-accounts/implementation-spec.md@a47de0e9:587,765-768`.
+- **Rule it implies**: A gate that diffs against HEAD runs after the commit or on a probe commit object, and the Verification asserts the new-file count is at least 1, never just "ok".
+
+### 2026-12-02 — fix-trading-broker-accounts — assumption
+- **Mistake**: A guard test meant to prove "the new code reads no config" set `cfgW = nil`. It panicked through an unrelated, pre-existing path on the same tick: an ALPACA pooled `GetOrder` → `alpacaCallContext` → `brokerTimeout()` reads `cfgW`, and `config.Watcher` embeds `watchCore` by value.
+- **Evidence**: `docs/roadmap/features/379-fix-trading-broker-accounts/implementation-spec.md@a47de0e9:187,750-753`; `services/xstockstrat-trading/internal/service/trading.go:1907`.
+- **Rule it implies**: A nil-dependency guard picks inputs where no other path in the tick touches that dependency (here an IBKR sole entry), or uses a counting fake. Trace the whole tick, not only the new function.
+
+### 2026-12-02 — fix-histogram-buckets-wrong — assumption
+- **Mistake**: Six seconds-unit histograms in five services (Python, Go and Node), added by separate features, were all created without explicit buckets on the assumption that the SDK default fits any unit. The OTel default ladder is ms-scale, so almost every observation fell in the first buckets and every p50/p95 was a one-bucket interpolation. No test asserted exported bounds, only counts and labels. One in-repo instrument (`analysis.pipeline.db.duration`) already passed explicit edges and was not copied. The signal that should have caught it earlier was mean (sum ÷ count) differing from p50 by multiples.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-11-30-histogram-buckets-wrong-for-seconds-unit-metrics-defect.md` (§ Evidence, § Observed); `docs/roadmap/features/380-fix-histogram-buckets-wrong/product-spec.md@a47de0e9:12-18`; `docs/roadmap/features/380-fix-histogram-buckets-wrong/recon.md@a47de0e9:62`.
+- **Rule it implies**: A histogram whose unit is not ms passes explicit boundaries, enforced by the per-service guard test; candidate PLAT invariant. The launch-gate half of this incident (a gate read from these quantiles, bundled into the same promotion as the fix) is the 2026-12-02 strategy-eval-projection entry, not repeated here.
+
+### 2026-12-02 — fix-histogram-buckets-wrong — assumption
+- **Mistake**: The design's Phase 0 and both debate rounds ran inline in one fork (independent agents unavailable) and closed with "No open objection remains". The independent design-adversary run afterwards forced four substantive changes: sub-ms edges, edges for a cadence that is not a limit, a real-export-path proof in Go and Node, and a recurrence guard. The self-run rounds under-explored the ends of the range and the export paths they could not see working live. The same shape recurred in this batch: 374's inline round missed restart effects, layer-level tests and the hard merge order, and 375's missed the distinct-value fixtures; the independent adversary caught each.
+- **Evidence**: `docs/roadmap/features/380-fix-histogram-buckets-wrong/debate.md@a47de0e9:41,62-80`; `docs/roadmap/features/380-fix-histogram-buckets-wrong/context.md@a47de0e9:29-40`.
+- **Rule it implies**: When the debate runs inline, "no open objection" is not a pass; an independent adversary round before the approval gate is mandatory. Extends fails.md:1603, which covers only unverified `path:line` citations in a self-run debate.
+
+### 2026-12-02 — fix-live-loop-evaluates — assumption
+- **Mistake**: Every live-loop test fed `definition_json` as a decoded dict, while production's raw `fetch` returned asyncpg's default JSONB `str`, and `ParseDict(str, ignore_unknown_fields=True)` silently produced an empty definition. The live loop evaluated every strategy as empty for at least 90 days. insights.md:986 (2026-08-06) already said to assert decode against a literal serialized row and was not applied. The production signal was visible the whole time and nobody watched it: `analysis_live_loop_triggers_total` had no series at all, the loop counted about 687k/225k `pairs{ok}` a day against about 19k/9k indicator calls from all callers, and a 500-pair cycle took 1.3 s.
+- **Evidence**: `git show a47de0e9:docs/reports/2026-11-30-analysis-live-loop-empty-strategy-definition-defect.md`; `docs/roadmap/features/382-fix-live-loop-evaluates/context.md@a47de0e9:7-21`; `services/xstockstrat-analysis/tests/test_live_loop_evaluates.py` (driver-shaped rows plus a `real_pg` read-path test).
+- **Rule it implies**: A parser fed stored or external data fails closed on the wrong type (`_row_to_strategy_definition` now raises `ParseError` on a non-mapping), never `ignore_unknown_fields` on a non-mapping. A path that should produce side effects gets a ratio check across its counters (work counted vs downstream calls vs triggers); a counter with no series after launch is an alarm, not "quiet". The fixture half (driver-shaped rows, a `real_pg` test) is the 2026-12-02 strategy-eval-projection entry; this is its second recurrence after insights.md:986, so propose a binding Constitution C-rule.
+
+### 2026-12-02 — fix-live-loop-evaluates — assumption
+- **Mistake**: The alert throttle compared `time.monotonic()` with a `0.0` default to mean "never alerted". `monotonic()` counts from host boot, so within `engine.alert_throttle_seconds` (300 s) of any restart every first alert was dropped while its state was still recorded. It was latent because the alert path had never run (382's root bug) and surfaced only when CI runners turned the new alert tests red.
+- **Evidence**: `docs/roadmap/features/382-fix-live-loop-evaluates/context.md@a47de0e9:167-173`; `services/xstockstrat-analysis/app/engine/live_loop.py:1010-1026`; `services/xstockstrat-analysis/tests/test_live_loop_evaluates.py` (`test_first_alert_is_not_throttled_near_host_boot`).
+- **Rule it implies**: Represent "never happened" as absence (a dict miss or `None`), never a zero timestamp on a monotonic clock, and pin it with a test that sets `monotonic()` near zero.
+
+### 2026-12-02 — fix-live-loop-evaluates — assumption
+- **Mistake**: Un-gating a path that had been dead for 90 days was treated as a one-line fix rather than a first launch. Round 1 of the quick-mode design (inline, as in the 380 entry above) settled a wrong load model ("the overlap skip and cap bound load", although the lock can never see an overlap and the loop is serial), accepted intraday durable exits and left the apply half unbounded. Three independent adversary passes were needed (O-6..O-23).
+- **Evidence**: `docs/roadmap/features/382-fix-live-loop-evaluates/debate.md@a47de0e9` (§ Rounds; D-5, O-6, O-11, O-19); `docs/roadmap/features/382-fix-live-loop-evaluates/context.md@a47de0e9:31-80`.
+- **Rule it implies**: A fix that turns on a long-dead path gets a first-launch checklist: a load model derived from the code, every side-effecting call bounded, the durable state that newly firing transitions will write, and post-deploy load checks with thresholds and a rollback ladder. Recurrence of insights.md:3944 (audit everything downstream of a silently empty path as never run).
+
 ### 2026-12-02 — eval-parity-opportunities — design
 - **Mistake**: The parity comparator was designed to compare the projection (evaluated at session close) with the legacy opportunity queue as stored next morning. Each adversary pass then found a new drift class between the two instants — stale users, rows the rotation carried, healed rows, rows recomputed after midnight, a `computed_at` column with a different meaning than assumed — and each needed a new bucket, a ruling and an amendment to 381's binding text. That took four passes before the model changed.
 - **Evidence**: `docs/roadmap/features/385-eval-parity-opportunities/debate.md` D-16, D-25, D-26 (superseded) → D-28; O-14…O-54.

@@ -5,6 +5,7 @@
 **Last Updated**: 2026-11-28
 **Committed to main**: f2ec333aa1bb6888af655faf03c1dee359627234
 **Launched date**: 2026-11-30
+**Archived**: 2026-12-02
 
 ---
 
@@ -20,16 +21,18 @@
 | 2026-11-28 | `in-progress` → `code-completed` | /sdd-execute | All 19 steps committed on `feature/pipeline-job-graph` (15 step commits) |
 
 | 2026-11-30 | `code-completed` → `launched` | CI workflow | Promoted via PR #1648; committed f2ec333aa1bb6888af655faf03c1dee359627234 |
+| 2026-12-02 | `launched` | /sdd-archiver | Archived: synthesis → context.md + Ledger insights(1)/fails(2); pruned 5 spec(s) |
+
 ---
 
 ## Artifacts
 
-- [Product Spec](product-spec.md) — requirements and governance
+- Product Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Acceptance Scenarios](acceptance.feature) — Gherkin `@AC-*` scenarios (single source of acceptance truth, C-15)
-- [Recon](recon.md) — grounded codebase dossier
-- [Debate Register](debate.md) — 60 decisions, 18 rejected alternatives, 85 objections
-- [Design](design.md) — approved architecture
-- [Implementation Spec](implementation-spec.md) — 19 numbered steps
+- Recon — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Debate Register — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Design — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Implementation Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---

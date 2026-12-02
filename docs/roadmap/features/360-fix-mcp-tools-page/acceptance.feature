@@ -1,5 +1,5 @@
 Feature: fix-mcp-tools-page (bug fix)
-  Regression guard for report docs/reports/2026-11-19-mcp-tools-page-empty-on-homelab-defect.md:
+  Regression guard for report docs/reports/2026-11-19-mcp-tools-page-empty-on-homelab-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-19-mcp-tools-page-empty-on-homelab-defect.md`):
   MCP Tools page shows no tools on homelab deployments.
   Run 2 (2026-11-19): the catalog is served on an internal gRPC port; @AC-1..3 reworded, @AC-4..6 added.
 

@@ -280,7 +280,7 @@
 
 ### I-02 Money, prices and quantities are `double` everywhere; `common.Decimal` is unused — SEV-2 · leverage H÷XL  *(carried, open — covered)*
 - **Surface:** `common.proto:28` has 0 references. Feature 240 added more `double` money fields (`portfolio.proto:65-67`, `trading.proto:73,165`).
-- **Covered by:** `2026-10-19-proto-contract-hygiene-defect` (item 2).
+- **Covered by:** `2026-10-19-proto-contract-hygiene-defect` (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-proto-contract-hygiene-defect.md`) (item 2).
 - **Recorded, not urged:** fixing this is a breaking migration.
 
 ### I-03 Four pagination contracts — SEV-2 · leverage M÷L  *(carried, open)*
@@ -312,7 +312,7 @@
 
 ### I-08 Closed value sets typed as `string` despite the enum rule — SEV-3 · leverage M÷M  *(carried, open — covered)*
 - **Surface:** `analysis.proto:174`, `:564`, `:666`, `:871`; `marketdata.proto:329`.
-- **Covered by:** `2026-10-19-proto-contract-hygiene-defect` (items 1 and 3).
+- **Covered by:** `2026-10-19-proto-contract-hygiene-defect` (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-proto-contract-hygiene-defect.md`) (items 1 and 3).
 
 ### I-09 Two "seen" verbs in notify, and only one is used — SEV-3 · leverage L÷S  *(carried, open)*
 - **Surface:** `notify.proto:21`; `notifyServiceImpl.ts:146`. `AcknowledgeAlert` has no client and is not deprecated.

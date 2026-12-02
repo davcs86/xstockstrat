@@ -2,7 +2,7 @@ Feature: fix-read-path-owner-trust (bug fix)
   Regression guard for clustered defect reports: read and consume paths scope ownership to the
   trusted x-user-id header, never to a body field or a placeholder identity.
 
-  # guards: docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md
+  # guards: docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md`)
   @AC-1 @regression
   Scenario: A non-admin ListOrders with an empty body user_id returns only the caller's orders
     Given trading holds orders for users "user-a" and "user-b"
@@ -10,7 +10,7 @@ Feature: fix-read-path-owner-trust (bug fix)
     Then only "user-a"'s orders are returned
     And the same holds for StreamOrderUpdates
 
-  # guards: docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md
+  # guards: docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-portfolio-default-identity-fallback-defect.md`)
   @AC-2 @regression
   Scenario: Broker-account identity is never filed under a placeholder owner
     Given a RegisterBrokerAccount call with no x-user-id metadata
@@ -20,7 +20,7 @@ Feature: fix-read-path-owner-trust (bug fix)
     Then the event is acked, logged and skipped
     And no portfolio row is written or purged under user_id "default"
 
-  # guards: docs/reports/2026-10-19-notify-listalerts-owner-fallback-unscoped-defect.md
+  # guards: docs/reports/2026-10-19-notify-listalerts-owner-fallback-unscoped-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-notify-listalerts-owner-fallback-unscoped-defect.md`)
   @AC-3 @regression
   Scenario: ListAlerts without x-user-id is rejected and a body userId is ignored
     Given alerts targeted to users "user-a" and "user-b"
@@ -29,7 +29,7 @@ Feature: fix-read-path-owner-trust (bug fix)
     And when it is called with x-user-id "user-a" and body userId "user-b"
     Then no alert targeted to "user-b" is returned
 
-  # guards: docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md (design D-7, D-17)
+  # guards: docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md`) (design D-7, D-17)
   @AC-4 @regression
   Scenario Outline: Order reads are scoped to x-user-id for every scope and the body user_id is ignored
     Given trading holds orders for users "user-a" and "user-b"
@@ -45,7 +45,7 @@ Feature: fix-read-path-owner-trust (bug fix)
       | StreamOrderUpdates | 4     | user-b |
       | StreamOrderUpdates | 4     |        |
 
-  # guards: docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md (design D-7, D-15)
+  # guards: docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md`) (design D-7, D-15)
   @AC-5 @regression
   Scenario Outline: An order read with no x-user-id is refused
     Given trading holds orders for users "user-a" and "user-b"
@@ -59,7 +59,7 @@ Feature: fix-read-path-owner-trust (bug fix)
       | StreamOrderUpdates |
       | GetOrder           |
 
-  # guards: docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md (design D-15)
+  # guards: docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-trading-listorders-body-user-id-filter-defect.md`) (design D-15)
   @AC-6 @regression
   Scenario Outline: GetOrder for another user's order is indistinguishable from an absent order
     Given trading holds an order owned by "user-b"

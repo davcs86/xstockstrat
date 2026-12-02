@@ -2,12 +2,13 @@
 
 **Type**: bug
 **Development Branch**: `feature/fix-orphaned-code`
-**GitHub Issue**: none (Issues disabled) — reports: docs/reports/2026-10-19-orphaned-code-defect.md
+**GitHub Issue**: none (Issues disabled) — reports: docs/reports/2026-10-19-orphaned-code-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-orphaned-code-defect.md`)
 **Severity**: SEV-3
 **Created**: 2026-11-10
 **Last Updated**: 2026-11-27
 **Committed to main**: 5eeca9c8d00bc549c14dcd852862574d806b0fd2
 **Launched date**: 2026-11-27
+**Archived**: 2026-12-02
 
 ---
 
@@ -23,16 +24,18 @@
 | 2026-11-27 | `in-progress` → `code-completed` | /sdd-execute (steps 7-9 by hand) | All 9 steps done; integration PR and C-16 promotion left to the batch runner |
 
 | 2026-11-27 | `code-completed` → `launched` | CI workflow | Promoted via PR #1633; committed 5eeca9c8d00bc549c14dcd852862574d806b0fd2 |
+| 2026-12-02 | `launched` | /sdd-archiver | Archived: synthesis → context.md + Ledger insights(2)/fails(2); pruned 5 spec(s); pruned 1 defect report(s) |
+
 ---
 
 ## Artifacts
 
-- [Product Spec](product-spec.md) — bug description and fix scope
+- Product Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Acceptance Scenarios](acceptance.feature) — regression scenario(s) (`@AC-*`, C-15)
-- [Recon](recon.md) — grounded codebase dossier
-- [Debate Register](debate.md) — settled decisions, rejected alternatives, objections
-- [Design](design.md) — approved approach, open risks, rules touched
-- [Implementation Spec](implementation-spec.md) — 9 numbered steps with codebase evidence (re-spec 2026-11-26: former Step 9 split by consumer surface; `signal_extraction.md` and `noop.py` kept per operator rulings O-1, O-2)
+- Recon — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Debate Register — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Design — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
+- Implementation Spec — pruned by /sdd-archiver; see [Context Log](context.md) Archive Synthesis
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---

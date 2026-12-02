@@ -6,7 +6,7 @@ Feature: xstockstrat-ingest - mcp_client loop ledger events keep owner attributi
   Server-initiated mcp_client poll-loop signal events are attributed to the source owner and share one
   per-source, per-cycle correlation id.
 
-  # guards: docs/reports/2026-10-19-ingest-mcp-loop-ledger-events-ownerless-defect.md
+  # guards: docs/reports/2026-10-19-ingest-mcp-loop-ledger-events-ownerless-defect.md (pruned 2026-12-01; `git show a47de0e9:docs/reports/2026-10-19-ingest-mcp-loop-ledger-events-ownerless-defect.md`)
   # PRESERVE @AC-11 @feature-021 (services/xstockstrat-ledger/acceptance/ledger-event-export.feature):
   # the export is scoped to user_id = caller, so an owner-stamped event is returned to its owner.
   @AC-1 @FR-1 @regression @feature-313
