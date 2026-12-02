@@ -149,3 +149,19 @@
   - the carried-row discriminator is the stored `computed_at`.
 - acceptance.feature: AC-48 and AC-51 rewritten; AC-55…AC-60 added. The 381 appendix § 2.3 text is replaced.
 - Status unchanged: spec-ready. A fifth independent pass is pending.
+
+## Session 2026-12-02 — design rev 7: fifth independent pass (APPROVE-WITH-CHANGES, converged)
+
+- HEAD confirmed `e9cf8d8d` == origin before editing. No new user ruling.
+- Fifth independent pass: **APPROVE-WITH-CHANGES**; the design is judged converged. Its fixes 1–7 are applied
+  and attributed to the reviewer (debate.md O-55…O-61):
+  - legacy bar-window **start** guard (`Observation.range_start` vs the user's min `first_bar_time`);
+  - budget start rule `elapsed ≤ 470 s` (2 worst-case users per attempt);
+  - no cross-attempt continuation; self-stop is final (AC-61);
+  - legacy session from `Observation.session_end_seconds` (`0` → `legacy_session`);
+  - `Observation.drain_degraded` → `compute_failed` (AC-67);
+  - ACs for `uncapped_live`, `rotation_not_due`, `other` and the unchanged non-observe path (AC-62…AC-65);
+  - normalized `Observation.bindings`.
+- Confirmed: `scripts/migration-rerun.py:1114` bumps to `("analysis", 34)`; `packages/otel/produced-signals.tsv` unchanged.
+- 381 appendix § 2.3 per-user line updated.
+- Status unchanged: spec-ready. Awaiting the user's design approval via the coordinator.

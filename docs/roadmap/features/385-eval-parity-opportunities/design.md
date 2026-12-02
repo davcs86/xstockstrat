@@ -1,7 +1,8 @@
 # Design: eval-parity-opportunities
 
 **Created**: 2026-12-01
-**Rounds**: 2 + four independent adversary passes (full; termination: at the approval gate; rev 6)
+**Rounds**: 2 + five independent adversary passes (full; the fifth returned APPROVE-WITH-CHANGES and
+judged the design converged; termination: at the approval gate; rev 7)
 **Approved by**: not yet. **DRAFT** at the design approval gate. The user's rulings on Q-1…Q-7 are folded in
 (D-16…D-21, 2026-12-02); an independent adversary pass follows before approval
 **Grounded in**: recon.md
@@ -36,7 +37,8 @@ Up:
 Down: drop the two snapshot tables, the column and the report table, in that order. (Rev 4's epoch
 table is dropped from the design: both aspects now enqueue inside time windows relative to S, so
 nothing can backfill; C-18, third-pass #6.)
-`scripts/migration-rerun.py:1114` hard-codes `("analysis", 33)`; bump it with this migration (fix 14;
+`scripts/migration-rerun.py:1114` hard-codes `("analysis", 33)`; bump it to `("analysis", 34)` with
+this migration (fix 14;
 `fails.md:4102`, `:4067`). Plain tables, no
 foreign keys, as in 032/033.
 
@@ -194,10 +196,18 @@ aspect=opportunity`.
        5885-5900`):
        - `signal_symbols` (and the per-symbol best signal);
        - `held` (from `held_value_by_symbol`);
-       - `bindings`;
+       - `bindings`, in the **normalized** form the compute itself uses (`_normalize_symbol`,
+         `servicer.py:5745-5747`; rev-7 fix 7);
        - `live_by_symbol_capped` (after `_capped_live`);
        - `pool`;
-       - `chunk`.
+       - `chunk`;
+       - `range_start`, from `range_msg.start` of `_recent_range(400)` (`servicer.py:6050`; rev-7
+         fix 1);
+       - `session_end_seconds`: the newest bar seen across the compute (`servicer.py:6071, 6120,
+         6389-6392`), or `0` when no bars were fetched (rev-7 fix 4);
+       - `drain_degraded`: set in the `except grpc.RpcError` branches of `_drain_active_signals`
+         (`servicer.py:6852-6854`) and the bindings drain (`:6464-6466`), **only** under
+         `observe_only`. These branches today return a partial list silently (rev-7 fix 5).
      - Today the method returns only `(rows, cursor)` (`:5703, 6423`). Those inputs are locals, so
        they are not otherwise observable (O-45's derivability claim reopened; `fails.md:2724-2726`).
      - The flag also skips `_log_live_only_shortfall`, and it builds the evaluator with
@@ -205,22 +215,39 @@ aspect=opportunity`.
        `_component_series_sem` (`servicer.py:6046-6049`).
   2. `proj = await projection_opportunities(user, S, conn=conn, …)` inside one `job.db()` block.
   3. Classify in memory.
-- Before each user, if the remaining aspect budget is < `PER_USER_COMPUTE_S`, the handler stops and
-  writes the row with `truncated = true`.
+- **Start rule (rev-7 fix 2):** a user starts only if
+  `elapsed + PER_USER_COMPUTE_S + 2·HANDLER_BLOCK_CAP_S (projection read) + 2·HANDLER_BLOCK_CAP_S
+  (report write) ≤ ATTEMPT_DEADLINE_S − STOP_GRACE_S`, that is `elapsed ≤ 890 − 300 − 60 − 60 = 470 s`.
+  Otherwise the handler stops and writes the row once with `truncated = true`.
+- **No continuation (rev-7 fix 3).** There is no cross-attempt continuation and no persisted per-user
+  progress:
+  - **Early self-stop:** writes the row **once** with `truncated = true`. The row is insert-once, so it
+    is final for S (`counts = false`; AC-61).
+  - **Killed attempt** (deadline or crash): leaves **no** row. The retry recomputes every user, which is
+    safe because the compute is read-only, and it re-checks `now() < closed_at + 3 h` at its start
+    (AC-60).
+- **`drain_degraded` user:** classified `not_comparable{compute_failed}`, not into drift buckets,
+  because a partially drained input would mislabel rows as drift (rev-7 fix 5).
 
-**Budgets (rev-6 fix 4; `fails.md:4271-4273`).**
+**Budgets (rev-6 fix 4, rev-7 fix 2; `fails.md:4271-4273`).**
 - **Ceilings from the worker:**
   - `ATTEMPT_DEADLINE_S = 900` (`job_graph.py:32, 572-577`);
   - `STOP_GRACE_S = 10` (`:33`);
-  - each `job.db()` budget is ≤ 30 s (`:43, 315`).
-- **`OPPORTUNITY_BUDGET_S = 840`** = 900 − 10 − a 50 s margin. The margin covers the report write
-  (≤ 30 s `job.db()`) and one projection read in flight.
+  - `HANDLER_BLOCK_CAP_S = 30` for any `job.db()` (`:43, 315`).
+- **A `job.db(budget)` can take about 2 × budget:** a gate wait bounded by `budget` (`:322-325`), then
+  `bounded_txn` with its own `budget` (`:349-357`; `read_budget.py:215-219`). So the start rule above
+  reserves `2·30 s` for the projection read and `2·30 s` for the report write.
 - **`PER_USER_COMPUTE_S = 300`**. It wraps only the port call and never a `job.db()` block (lint rule
   `tests/test_job_handler_contract.py:87-92`).
-- **Invariants:** at most `⌊840 / 300⌋ = 2` worst-case users per attempt, while typical computes are
-  seconds. A session whose users do not fit is truncated (`counts = false`), never silently partial.
-  The shared `asyncio.Lock` gate (`job_graph.py:402`) serializes only DB acquisition, and the legacy
-  compute holds none of it.
+- **Users per attempt, worst case:**
+  - a user that hits every cap takes 300 + 60 = 360 s;
+  - the second user starts at elapsed 360 ≤ 470;
+  - the third would start at 720 > 470, so the handler stops instead.
+
+  That is **2 worst-case users per attempt**; typical computes take seconds. A session whose users do
+  not fit is truncated (`counts = false`), never silently partial.
+- **The shared `asyncio.Lock` gate** (`job_graph.py:402`) serializes only DB acquisition, and the
+  legacy compute holds none of it.
 
 **C-11 deviation: a named exception to the handler DB contract (rev-6 fix 3).**
 `tests/test_job_handler_contract.py` is a **file-scoped AST lint** (`:165-167`) with no notion of job
@@ -230,6 +257,9 @@ kind. Enforcement is therefore by file:
   exception, named in the test with this feature's ID.
 - **Port location:** the port class lives in `app/engine/legacy_opportunity_port.py`, outside
   `app/jobs/`.
+- **Non-observe path unchanged (rev-7 fix 6):** with `observe_only=False`, the default, the refresh and
+  kick callers still receive `(rows, cursor)`, write the cursor and emit the 366 shortfall INFO
+  (`servicer.py:5194-5195`). A unit test and AC-65 pin this as byte-identical to today.
 - **Write-freedom proof:** **AC-48** (`real_pg`). Run the job against seeded tables and assert that
   `analysis.opportunities` and `analysis.opportunity_compute_state` are byte-identical before and
   after. Rev 5's test with write-raising repositories is dropped as tautological.
@@ -264,15 +294,25 @@ kind. Enforcement is therefore by file:
 - **Drift guard:** every drift reason is derived from `Observation` versus the snapshot. Drift
   reasons sit **outside** the ratio (D-29).
 
-**Legacy session guard (rev-6 fix 6).**
-- **The problem:** legacy reads bars over `_recent_range(400)` ending **now** (`servicer.py:6050,
-  7007-7015`), while 369 reads `day_end(S) − 400 d` (`app/jobs/evaluation_inputs.py:99-100`). After
-  midnight, or on a slow run, legacy may already see a later bar.
-- **The guard:** legacy's session end, read from a non-live-only row as `valid_until −
-  opportunity.valid_window_hours` (`servicer.py:6386-6399`), must equal S's bar time.
-- **Otherwise:** the user is `not_comparable{legacy_session}`, outside the ratio. This is a timing
-  guard, not a mismatch.
-- **Open Risk:** start skew. A run near the end of its 3 h window is likelier to trip it.
+**Legacy session guard (rev-6 fix 6, rev-7 fixes 1 and 4).**
+- **End guard.** `Observation.session_end_seconds` must equal S's bar time (`servicer.py:6071, 6120,
+  6389-6392`). The value `0` means no bars were fetched, and legacy then falls back to now
+  (`:6390-6392`). That counts as **not** S, so the user is `legacy_session`.
+- **Start guard** (369 precedent: `evaluation_parity.py:72-74`, `rc.computed_at − 400 d <=
+  c.first_bar_time`). Legacy's window is `_recent_range(400)` ending **now** (`servicer.py:6050,
+  7007-7015`). Once `now − 400 d` passes a projection row's first bar, the two sides warm
+  path-dependent indicators over different spans, which would surface as unexplained mismatches.
+  - The user is `legacy_session` when `Observation.range_start > min(first_bar_time)` over the
+    user's S-evaluated projection rows.
+  - This is per user, not per pair: legacy uses **one** `range_msg` per compute, so the earliest
+    first bar is the binding constraint. A per-pair check would compare some pairs on a window legacy
+    did not use for others in the same compute.
+- **Outcome:** `not_comparable{legacy_session}`, outside the ratio. It is a timing guard, not a
+  mismatch.
+- **Which side bites in practice.** Within `closed_at + 3 h` an S+1 bar cannot exist, so the end guard
+  only trips on a fetch failure (`0`). **Start skew is the real risk:** `now − 400 d` advances with
+  wall-clock time, so a later run moves the window start past a projection row's first bar (Open
+  Risks).
 
 **Carried-row discriminator (rev-6 fix 8).** Rows from `read_attributed_rows` carry `computed_at`
 (`opportunities.py:145-150`), and fresh rows have none (it is defaulted on insert,
@@ -450,7 +490,8 @@ One insert-once row per (S, aspect). A retry skips an aspect whose row exists. E
 - `redraw`.
 
 None carries an identifier label. `analysis.opportunity.blend_unverified` is counted only by the
-comparator in 385. `signal_snapshot{outcome}` is counted after the users commit (§ 2).
+comparator in 385. `packages/otel/produced-signals.tsv` is **unchanged**: no alert or dashboard queries
+these series (rev-7 confirmation). `signal_snapshot{outcome}` is counted after the users commit (§ 2).
 
 Log lines:
 - INFO `evaluation legacy parity report`;
@@ -489,13 +530,15 @@ None. This is internal evidence for 381's gate (C-14). 381 FR-7/FR-9 serves the 
 - [ ] **The 381 appendix (D-17, D-22, D-24, D-27, D-28) must be mirrored onto 381's branch** before
   381's `/sdd-spec`. To be addressed by the coordinator.
 - [ ] **The evening legacy compute adds one full compute per user per session** on the refresh's
-  background semaphores. It is bounded by `PER_USER_COMPUTE_S` and `OPPORTUNITY_BUDGET_S`. Watch
+  background semaphores. It is bounded by `PER_USER_COMPUTE_S` and the 470 s start rule (§ 5a). Watch
   `analysis.pipeline.db.duration` and the semaphore queues during the parity window.
 - [ ] **The C-11 file-keyed lint exception** (`app/jobs/evaluation_legacy_opportunity.py`) ends with 381,
   which deletes the legacy compute. 381's FR-8 deletion list must remove the exception and the port.
-- [ ] **Legacy session start skew** (rev-6 fix 6). A run late in its 3 h window, or past New York midnight,
-  may see a later bar and trip `not_comparable{legacy_session}`, so that session's users do not count. To be
-  observed during the parity window.
+- [ ] **Legacy session start skew** (rev-6 fix 6, restated by rev-7 fix 1). An S+1 bar cannot appear
+  within `closed_at + 3 h`, so the end guard trips only when no bars were fetched. The real risk is the
+  **start**: legacy's `_recent_range(400)` starts at `now − 400 d`, so a later run moves the start
+  past the earliest projection row's `first_bar_time`. The user is then `not_comparable{legacy_session}`
+  and that session's users do not count. To be observed during the parity window.
 - [ ] **Either aspect may fall below 50 compared** with one user (rev-6 fix 7).
   - **Readiness:** when < 50 comparable candidates remain after bucketing.
   - **Opportunity:** legacy's live-only rows are limited to one 20-symbol rotation chunk per compute
@@ -614,8 +657,10 @@ list, denominator and add-up with:
 > symbols, held, bindings, capped live attribution, pool and chunk. The cursor is discarded. The
 > projection side is `projection_opportunities(user, S)`.
 >
-> **Per user:** `not_snapshotted`, `compute_failed`, or `legacy_session` (legacy's session end ≠ S's
-> bar), each outside the ratio.
+> **Per user:** `not_snapshotted`; `compute_failed` (a timeout, an error, or a degraded signals or
+> bindings drain); or `legacy_session`, when legacy's `session_end_seconds` ≠ S's bar time (including
+> `0`), or legacy's window start `now − 400 d` is later than the earliest `first_bar_time` of the
+> user's S-evaluated projection rows. Each is outside the ratio.
 >
 > **Rows classify in this order:**
 > 1. `unattributed`;

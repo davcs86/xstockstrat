@@ -375,8 +375,8 @@ Feature: eval-parity-opportunities
     And neither counts in the denominator
 
   @AC-59 @FR-10
-  Scenario: A legacy compute that already sees a later bar is not compared
-    Given the legacy compute for u1 at close returns non-live-only rows whose valid_until minus opportunity.valid_window_hours is the 2026-12-17 bar time
+  Scenario: A legacy compute that fetched no bars is not compared
+    Given the legacy compute for u1 at close fetched no bars, so its session_end_seconds is 0
     When the opportunity aspect compares session 2026-12-16
     Then u1's pairs are bucketed not_comparable "legacy_session" and are outside the denominator
 
@@ -385,4 +385,50 @@ Feature: eval-parity-opportunities
     Given session 2026-12-16's evaluation run closed at 2026-12-16T22:10Z and the opportunity job's first attempt was killed at its 900-second deadline
     When the retry starts at 2026-12-17T01:30Z
     Then it writes no report row and logs "legacy parity skipped: outside window" for aspect "opportunity"
+
+  @AC-61 @FR-11
+  Scenario: A self-stopped opportunity aspect is final and does not count
+    Given three users each need 360 seconds of compute for session 2026-12-16
+    When the evaluation.legacy_parity_opportunity job runs
+    Then it compares two users, stops before the third because elapsed exceeds 470 seconds, and writes the opportunity row once with truncated true and counts false
+    And a later retry of that job writes nothing
+
+  @AC-62 @FR-10
+  Scenario: A projection row beyond legacy's per-symbol live cap is projection_only uncapped_live
+    Given 6 live-enabled strategies cover "AAPL" for u1 and opportunity.max_live_strategies_per_symbol is 5
+    And the legacy compute's Observation caps "AAPL" to 5 of them
+    When the opportunity aspect compares session 2026-12-16
+    Then the projection row of the sixth strategy on "AAPL" is projection_only "uncapped_live"
+
+  @AC-63 @FR-10
+  Scenario: A live-only symbol outside legacy's chunk is projection_only rotation_not_due
+    Given u1's live-only pool is 30 symbols and the legacy compute's Observation chunk holds 20 of them, without "ZM"
+    And "ZM" has no carried legacy row
+    When the opportunity aspect compares session 2026-12-16
+    Then the projection's live-only row on "ZM" is projection_only "rotation_not_due"
+
+  @AC-64 @FR-10
+  Scenario: An unexplained projection-only row is projection_only other
+    Given a projection row for ("sma-cross", "QQQ") that matches no earlier projection_only reason
+    When the opportunity aspect compares session 2026-12-16
+    Then it is bucketed projection_only "other" and both add-up sums hold
+
+  @AC-65 @FR-6
+  Scenario: The legacy refresh path is unchanged without observe_only
+    Given user "u1" with a live-only pool larger than one chunk and a stored cursor "MSFT"
+    When the 00:00Z refresh calls _compute_opportunities without observe_only
+    Then it returns (rows, cursor) as today, the cursor is written, and the "opportunity live-only rotation shortfall" INFO is emitted
+
+  @AC-66 @FR-10
+  Scenario: A legacy window that starts after a projection row's first bar is not compared
+    Given u1's earliest S-evaluated projection row has first_bar_time 2025-11-11T21:00Z
+    And the legacy compute at close ran with range_start 2025-11-12T02:30Z
+    When the opportunity aspect compares session 2026-12-16
+    Then u1's pairs are bucketed not_comparable "legacy_session" and are outside the denominator
+
+  @AC-67 @FR-10
+  Scenario: A degraded signals drain in the legacy compute is a compute failure, not drift
+    Given QuerySignals fails mid-drain during u1's legacy compute at close
+    When the opportunity aspect compares session 2026-12-16
+    Then u1's rows are bucketed not_comparable "compute_failed" and none is signal_snapshot_diff
 

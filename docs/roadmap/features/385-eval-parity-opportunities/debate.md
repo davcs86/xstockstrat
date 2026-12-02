@@ -1,6 +1,6 @@
 # Debate Register: eval-parity-opportunities
 
-**State**: in-debate (at the approval gate; fourth independent adversary pass applied, rev 6)
+**State**: in-debate (at the approval gate; fifth independent pass: APPROVE-WITH-CHANGES, design judged converged; its fixes applied in rev 7; awaiting user approval)
 **Mode**: full
 **Rounds run**: 2 (+ user-ruling fold 2026-12-02)
 **Method note**: the pipeline fork ran the proposer and adversary passes inline (a fork cannot spawn
@@ -18,6 +18,7 @@ subagents; P-02 mediation therefore ran in one context). The parent session runs
 | adv-2 | 2026-12-02 | independent design-adversary + user rulings via coordinator | 2 | 0 | 11 | 11 | 2 (REOPEN D-25, D-23; user-accepted) | yes |
 | adv-3 | 2026-12-02 | independent design-adversary + user ruling via coordinator | 1 | 1 | 11 | 11 | 0 | yes |
 | adv-4 | 2026-12-02 | independent design-adversary + user ruling via coordinator | 1 | 0 | 8 | 8 | 1 (REOPEN O-45 derivability, evidence-backed) | yes |
+| adv-5 | 2026-12-02 | independent design-adversary — verdict APPROVE-WITH-CHANGES, converged | 0 | 0 | 7 | 7 | 0 | yes |
 
 ## Settled Decisions
 
@@ -122,6 +123,13 @@ subagents; P-02 mediation therefore ran in one context). The parent session runs
 | O-52 | adv-4 | Legacy bar window ends now, not at S (`servicer.py:6050, 7007-7015`) | C-01 | closed (fix 6): `not_comparable{legacy_session}` per user, outside the ratio; start skew is an Open Risk |
 | O-53 | adv-4 | The ≥ 50 floor also threatens the opportunity aspect (one 20-symbol live-only chunk) | 381 § 2.4 | closed (fix 7): Open Risk extended |
 | O-54 | adv-4 | Carried-row discriminator unpinned | C-01 | closed (fix 8): a non-null `computed_at` from `read_attributed_rows` (`opportunities.py:145-150`) |
+| O-55 | adv-5 | Legacy bar-window **start** unguarded: `_recent_range(400)` ends now (`servicer.py:6050, 7007-7015`), so after time passes `now − 400 d` exceeds the first projection bar (369 precedent `evaluation_parity.py:72-74`) | C-01 | closed (rev-7 fix 1): `Observation.range_start`; per-user guard against the min `first_bar_time`; Open Risk restated; AC-59 fixed, AC-66 added; 381 appendix per-user line updated |
+| O-56 | adv-5 | Budget arithmetic ignores that `job.db(budget)` can take ~2 × budget (`job_graph.py:322-325, 349-357`; `read_budget.py:215-219`) | `fails.md:4271-4273` | closed (fix 2): start rule `elapsed ≤ 470 s`; 2 worst-case users per attempt |
+| O-57 | adv-5 | Cross-attempt behaviour unstated | C-11 | closed (fix 3): no continuation; self-stop writes once with `truncated`; a killed attempt leaves no row and the retry recomputes; AC-61 |
+| O-58 | adv-5 | Legacy session should come from `session_end_seconds`, not `valid_until − valid_window_hours` | C-01 | closed (fix 4): `Observation.session_end_seconds`; `0` → `legacy_session` |
+| O-59 | adv-5 | Silent partial drains (`servicer.py:6852-6854, 6464-6466`) would mislabel rows as drift | C-01 | closed (fix 5): `Observation.drain_degraded` under `observe_only` only → `compute_failed`; AC-67 |
+| O-60 | adv-5 | Missing ACs for `projection_only{uncapped_live, rotation_not_due, other}`, and for the non-observe path being unchanged | C-15 | closed (fix 6): AC-62…AC-65 |
+| O-61 | adv-5 | `Observation.bindings` must be normalized like the compute (`servicer.py:5745-5747`) | C-01 | closed (fix 7) |
 
 ## Reopen Petitions
 
