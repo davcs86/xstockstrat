@@ -656,6 +656,8 @@ message Opportunity {
   // (NOT_FOUND / PERMISSION_DENIED); derived at read from the "formula_unreadable" provenance
   // marker (no column). Mutually exclusive with data_unavailable / fundamentals_unavailable.
   bool formula_unreadable = 25;
+  // feature 385 — the as-of session of the row's evaluation, "YYYY-MM-DD"; empty on legacy rows.
+  string session_date = 26;
 }
 
 // One recent daily-bar close for the Decide-surface sparkline (feature 095). Explicit presence — an

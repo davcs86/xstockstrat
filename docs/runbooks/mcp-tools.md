@@ -1313,6 +1313,9 @@ Every opportunity also carries `formula_unreadable` (feature 289):
   `ListOpportunities` `available_sources` facet).
 - It is mutually exclusive with `data_unavailable` and `fundamentals_unavailable`.
 
+Every opportunity also carries `session_date` (feature 385): the `YYYY-MM-DD` session the row was
+evaluated on. It is an empty string on rows served by the legacy queue.
+
 An `"evaluation_failed"` provenance marker (feature 308) means the strategy's evaluation failed for
 that symbol; `data_unavailable` stays false.
 

@@ -10,6 +10,7 @@ from gen.portfolio.v1 import portfolio_pb2
 
 from app.engine.evaluation_ensure import EvaluationEnsure, EvaluationRuns
 from app.engine.job_graph import JobGraphSettings, JobGraphWorker
+from app.engine.legacy_opportunity_port import Observation
 from app.jobs import build_registry
 from app.jobs import evaluation as ev
 from app.jobs.data_stage import FINALITY_KIND, UNIVERSE_KIND
@@ -79,6 +80,17 @@ def _stubs(symbols):
     }
 
 
+class _LegacyPorts:
+    """Feature 385 legacy ports as production wires them: an empty legacy compute and no
+    readiness inputs, so a legacy parity job enqueued by the ensure runs to completion."""
+
+    async def compute_legacy(self, user_id, trace):
+        return [], Observation(frozenset(), {}, frozenset(), frozenset(), {}, (), (), 0, 0, False)
+
+    async def has_inputs(self, user_id, definition, trace):
+        return False
+
+
 class _Run:
     """The production wiring of Step 38 on a test pool, driven tick by tick."""
 
@@ -99,7 +111,13 @@ class _Run:
         self.ensure = EvaluationEnsure(
             repo, EvaluationRuns(pool, repo), self.settings, monotonic=lambda: self._mono
         )
-        self.registry = build_registry(self.settings, ingest=RecordingStub(), **self.stubs)
+        self.registry = build_registry(
+            self.settings,
+            ingest=RecordingStub(),
+            legacy_opportunity=_LegacyPorts(),
+            legacy_readiness=_LegacyPorts(),
+            **self.stubs,
+        )
         self.worker = JobGraphWorker(
             repo,
             pool,
@@ -163,7 +181,10 @@ def test_build_registry_registers_the_evaluation_kinds_only_with_every_stub():
     for missing in ("indicators", "cfg"):
         partial = build_registry(settings, **{k: v for k, v in stubs.items() if k != missing})
         assert not _EVAL_KINDS & set(partial.kinds())
-        assert {UNIVERSE_KIND, FINALITY_KIND} <= set(partial.kinds())
+        if missing == "cfg":  # feature 385 — the universe job reads the fundsignal slug from cfg
+            assert UNIVERSE_KIND not in partial.kinds()
+        else:
+            assert {UNIVERSE_KIND, FINALITY_KIND} <= set(partial.kinds())
 
 
 async def test_ac1_one_symbol_job_per_symbol_and_the_whole_path(evaluation_pg):

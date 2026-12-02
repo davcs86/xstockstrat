@@ -6448,7 +6448,13 @@ class TestOpportunityRowParity:
     }
     # feature 095 — live-market fields set at read time in ListOpportunities (post-ranking), not by
     # the mapper, so they join _INTENTIONALLY_UNSET rather than _MAPPED.
-    _INTENTIONALLY_UNSET: set[str] = {"live_price", "change_pct", "sparkline"}
+    _INTENTIONALLY_UNSET: set[str] = {
+        "live_price",
+        "change_pct",
+        "sparkline",
+        # feature 385 — set by 381's builder mapping, not by _row_to_opportunity.
+        "session_date",
+    }
 
     def test_mapper_covers_every_proto_field(self):
         assert self._MAPPED | self._INTENTIONALLY_UNSET == set(

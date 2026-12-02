@@ -1927,6 +1927,8 @@ export interface Opportunity {
    * marker (no column). Mutually exclusive with data_unavailable / fundamentals_unavailable.
    */
   formulaUnreadable: boolean;
+  /** feature 385 — the as-of session of the row's evaluation, "YYYY-MM-DD"; empty on legacy rows. */
+  sessionDate: string;
 }
 
 /**
@@ -8263,6 +8265,7 @@ function createBaseOpportunity(): Opportunity {
     fundamentalsUnavailable: false,
     fundamentalsGap: FundamentalsGap.FUNDAMENTALS_GAP_UNSPECIFIED,
     formulaUnreadable: false,
+    sessionDate: "",
   };
 }
 
@@ -8342,6 +8345,9 @@ export const Opportunity: MessageFns<Opportunity> = {
     }
     if (message.formulaUnreadable !== false) {
       writer.uint32(200).bool(message.formulaUnreadable);
+    }
+    if (message.sessionDate !== "") {
+      writer.uint32(210).string(message.sessionDate);
     }
     return writer;
   },
@@ -8553,6 +8559,14 @@ export const Opportunity: MessageFns<Opportunity> = {
           message.formulaUnreadable = reader.bool();
           continue;
         }
+        case 26: {
+          if (tag !== 210) {
+            break;
+          }
+
+          message.sessionDate = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -8661,6 +8675,11 @@ export const Opportunity: MessageFns<Opportunity> = {
         : isSet(object.formula_unreadable)
         ? globalThis.Boolean(object.formula_unreadable)
         : false,
+      sessionDate: isSet(object.sessionDate)
+        ? globalThis.String(object.sessionDate)
+        : isSet(object.session_date)
+        ? globalThis.String(object.session_date)
+        : "",
     };
   },
 
@@ -8741,6 +8760,9 @@ export const Opportunity: MessageFns<Opportunity> = {
     if (message.formulaUnreadable !== false) {
       obj.formulaUnreadable = message.formulaUnreadable;
     }
+    if (message.sessionDate !== "") {
+      obj.sessionDate = message.sessionDate;
+    }
     return obj;
   },
 
@@ -8774,6 +8796,7 @@ export const Opportunity: MessageFns<Opportunity> = {
     message.fundamentalsUnavailable = object.fundamentalsUnavailable ?? false;
     message.fundamentalsGap = object.fundamentalsGap ?? FundamentalsGap.FUNDAMENTALS_GAP_UNSPECIFIED;
     message.formulaUnreadable = object.formulaUnreadable ?? false;
+    message.sessionDate = object.sessionDate ?? "";
     return message;
   },
 };

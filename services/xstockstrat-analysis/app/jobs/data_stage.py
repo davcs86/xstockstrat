@@ -19,8 +19,13 @@ from google.protobuf import json_format
 from google.protobuf.timestamp_pb2 import Timestamp
 
 from app import telemetry
+from app.engine.fundsignal_loop import fundsignal_source_slug
 from app.engine.job_graph import Child, Lane, PermanentJobError, Succeeded, WaitOn
-from app.engine.universe_reads import UniverseReadError, drain_signals, drain_watchlist
+from app.engine.universe_reads import (
+    UniverseReadError,
+    drain_signal_snapshot,
+    drain_watchlist_bindings,
+)
 from app.handlers.servicer import (
     _drain_positions_paged,
     _normalize_symbol,
@@ -79,6 +84,8 @@ _SESSION_TABLES = (
     "symbol_coverage",
     "symbol_bar",
     "data_stage_finality",
+    "data_stage_signals",
+    "data_stage_bindings",
     "data_stage_universe",
     "data_stage_users",
     "data_stage_runs",
@@ -127,22 +134,34 @@ def _benchmarks(rows) -> set:
     return out - {""}
 
 
-async def _read_owner(portfolio, ingest, owner, trace):
-    """(held, other) symbol sets for one owner; raises (source, error) as ``_OwnerReadError``."""
+async def _read_owner(portfolio, ingest, owner, trace, *, slug, last):
+    """→ ``(held, watch_symbols, bindings, own_fold, truncated)`` for one owner; a held or watchlist
+    failure raises ``_OwnerReadError``. Signals soft-truncate (feature 385, D-24): a page cap on any
+    attempt, an RPC error only on the last attempt (earlier attempts raise and retry)."""
     meta = [*owner_metadata(owner), trace]
     source = "held"
     try:
         rows = await _drain_positions_paged(portfolio, owner, meta, timeout=READ_PAGE_TIMEOUT_S)
         held = {_normalize_symbol(p.symbol) for p in rows}
         source = "watchlist"
-        watch = await drain_watchlist(portfolio, meta, timeout=READ_PAGE_TIMEOUT_S)
-        source = "signals"
-        own = await drain_signals(
-            ingest, meta, ingest_pb2.SIGNAL_SCOPE_OWN, timeout=READ_PAGE_TIMEOUT_S
+        watch, bindings = await drain_watchlist_bindings(
+            portfolio, meta, timeout=READ_PAGE_TIMEOUT_S
         )
     except (_PositionsPageError, UniverseReadError) as e:
         raise _OwnerReadError(source) from e
-    return held, watch | own
+    try:
+        own, truncated = await drain_signal_snapshot(
+            ingest,
+            meta,
+            ingest_pb2.SIGNAL_SCOPE_OWN,
+            fundsignal_slug=slug,
+            timeout=READ_PAGE_TIMEOUT_S,
+        )
+    except UniverseReadError as e:
+        if not last:
+            raise _OwnerReadError("signals") from e
+        own, truncated = e.partial, True
+    return held, watch, bindings, own, truncated
 
 
 class _OwnerReadError(Exception):
@@ -151,45 +170,60 @@ class _OwnerReadError(Exception):
         self.source = source
 
 
-async def _read_universe(portfolio, ingest, owners, *, last: bool):
-    """→ (per-user ``{symbol: held}``, ``{user: failed_source}``, system symbols)."""
+async def _read_universe(portfolio, ingest, owners, *, last: bool, slug: str):
+    """→ (per-user ``{symbol: held}``, ``{user: failed_source}``, the system fold, per-user
+    bindings, per-user own folds, ``{user: signals_truncated}``). A system drain that returned
+    keeps its set even when the read budget then expires; only an unfinished one is ``budget``."""
     trace = ("x-trace-id", uuid.uuid4().hex)
     snapshot: dict[str, dict[str, bool]] = {}
     failed: dict[str, str] = {}
-    system: set = set()
+    system: dict = {}
+    bindings: dict[str, set] = {}
+    folds: dict[str, dict] = {}
+    truncated: dict[str, bool] = {}
+    system_complete = False
     try:
         async with asyncio.timeout(READ_BUDGET_S):
             try:
-                system = await drain_signals(
+                system, truncated[SYSTEM_IDENTITY] = await drain_signal_snapshot(
                     ingest,
                     [*SYSTEM_READ_META, trace],
                     ingest_pb2.SIGNAL_SCOPE_SYSTEM,
+                    fundsignal_slug=slug,
                     timeout=READ_PAGE_TIMEOUT_S,
                 )
-            except UniverseReadError:
+            except UniverseReadError as e:
                 if not last:
                     raise
-                failed[SYSTEM_IDENTITY] = "system_signals"
+                system, truncated[SYSTEM_IDENTITY] = e.partial, True
+            system_complete = True
             for owner in owners:
                 try:
-                    held, other = await _read_owner(portfolio, ingest, owner, trace)
+                    held, watch, owned, own, trunc = await _read_owner(
+                        portfolio, ingest, owner, trace, slug=slug, last=last
+                    )
                 except _OwnerReadError as e:
                     if not last:
                         raise
                     failed[owner] = e.source
                     continue
-                syms = dict.fromkeys(other, False)
+                syms = dict.fromkeys(watch | set(own), False)
                 syms.update(dict.fromkeys(held, True))
                 snapshot[owner] = syms
+                bindings[owner] = owned
+                folds[owner] = own
+                truncated[owner] = trunc
     except TimeoutError:
         if not last:
             raise
         for user in (SYSTEM_IDENTITY, *owners):
+            if user == SYSTEM_IDENTITY and system_complete:
+                continue
             if user not in snapshot and user not in failed:
                 failed[user] = "budget"
         if failed.get(SYSTEM_IDENTITY) == "budget":
-            system = set()
-    return snapshot, failed, system
+            system = {}
+    return snapshot, failed, system, bindings, folds, truncated
 
 
 def _retention_plan(settings, session):
@@ -203,7 +237,22 @@ def _retention_plan(settings, session):
     return plan
 
 
-def make_universe_handler(settings, *, portfolio, ingest, monotonic=time.monotonic):
+async def _write_chunks(job, session, table, insert_tail, rows, columns):
+    """Block-chunked delete-then-insert of one session table (delete in the first block only)."""
+    chunks = [
+        rows[i : i + SNAPSHOT_BLOCK_ROWS] for i in range(0, len(rows), SNAPSHOT_BLOCK_ROWS)
+    ] or [[]]
+    for i, chunk in enumerate(chunks):
+        async with job.db(30) as conn:
+            if i == 0:
+                await conn.execute(f"DELETE FROM analysis.{table} WHERE session_date = $1", session)
+            if chunk:
+                await conn.execute(
+                    f"INSERT INTO analysis.{table} {insert_tail}", session, *columns(chunk)
+                )
+
+
+def make_universe_handler(settings, *, portfolio, ingest, cfg, monotonic=time.monotonic):
     async def handler(job):
         started = monotonic()
         if job.wait_round > 0:
@@ -259,49 +308,79 @@ def make_universe_handler(settings, *, portfolio, ingest, monotonic=time.monoton
         owners = sorted(r["user_id"] for r in owner_rows if is_real_owner(r["user_id"]))
         benchmarks = _benchmarks(strategy_rows)
         last = job.attempts >= settings.max_attempts()
-        snapshot, failed, system = await _read_universe(portfolio, ingest, owners, last=last)
+        slug = fundsignal_source_slug(cfg)
+        snapshot, failed, system, bindings, folds, truncated = await _read_universe(
+            portfolio, ingest, owners, last=last, slug=slug
+        )
 
         rows = [(u, s, h) for u, syms in snapshot.items() for s, h in sorted(syms.items())]
         rows += [(SYSTEM_IDENTITY, s, False) for s in sorted(system)]
         rows += [(BENCHMARK_LIST, s, False) for s in sorted(benchmarks)]
-        users = [(u, True, None, len(syms)) for u, syms in snapshot.items()]
-        users += [(u, False, src, 0) for u, src in failed.items()]
+        signals = [(u, s, b) for u in snapshot for s, b in sorted(folds[u].items())]
+        signals += [(SYSTEM_IDENTITY, s, b) for s, b in sorted(system.items())]
+        bound = [(u, s, sid) for u in snapshot for s, sid in sorted(bindings[u])]
+        users = [(u, True, None, len(syms), truncated[u]) for u, syms in snapshot.items()]
+        users += [(u, False, src, 0, False) for u, src in failed.items()]
         if SYSTEM_IDENTITY not in failed:
-            users.append((SYSTEM_IDENTITY, True, None, len(system)))
+            users.append(
+                (SYSTEM_IDENTITY, True, None, len(system), truncated.get(SYSTEM_IDENTITY, False))
+            )
 
-        chunks = [
-            rows[i : i + SNAPSHOT_BLOCK_ROWS] for i in range(0, len(rows), SNAPSHOT_BLOCK_ROWS)
-        ] or [[]]
-        for i, chunk in enumerate(chunks):
-            async with job.db(30) as conn:
-                if i == 0:
-                    await conn.execute(
-                        "DELETE FROM analysis.data_stage_universe WHERE session_date = $1",
-                        session,
-                    )
-                if chunk:
-                    await conn.execute(
-                        "INSERT INTO analysis.data_stage_universe "
-                        "(session_date, user_id, symbol, held) "
-                        "SELECT $1, * FROM unnest($2::text[], $3::text[], $4::boolean[])",
-                        session,
-                        [r[0] for r in chunk],
-                        [r[1] for r in chunk],
-                        [r[2] for r in chunk],
-                    )
+        # The users insert below is the commit point (`marked`): every other table is written
+        # first, so a crash leaves the session unmarked and the retry rewrites them (385 N3).
+        await _write_chunks(
+            job,
+            session,
+            "data_stage_universe",
+            "(session_date, user_id, symbol, held) "
+            "SELECT $1, * FROM unnest($2::text[], $3::text[], $4::boolean[])",
+            rows,
+            lambda c: ([r[0] for r in c], [r[1] for r in c], [r[2] for r in c]),
+        )
+        await _write_chunks(
+            job,
+            session,
+            "data_stage_signals",
+            "(session_date, user_id, symbol, best_conviction, best_direction, best_headline, "
+            "fundsignal) SELECT $1, * FROM unnest($2::text[], $3::text[], "
+            "$4::double precision[], $5::text[], $6::text[], $7::boolean[])",
+            signals,
+            lambda c: (
+                [r[0] for r in c],
+                [r[1] for r in c],
+                [r[2].conviction for r in c],
+                [r[2].direction for r in c],
+                [r[2].headline for r in c],
+                [r[2].fundsignal for r in c],
+            ),
+        )
+        await _write_chunks(
+            job,
+            session,
+            "data_stage_bindings",
+            "(session_date, user_id, symbol, strategy_id) "
+            "SELECT $1, * FROM unnest($2::text[], $3::text[], $4::text[])",
+            bound,
+            lambda c: ([r[0] for r in c], [r[1] for r in c], [r[2] for r in c]),
+        )
         async with job.db(30) as conn:
             await conn.execute(
                 "INSERT INTO analysis.data_stage_users "
-                "(session_date, user_id, snapshotted, failed_source, symbol_count) "
-                "SELECT $1, * FROM unnest($2::text[], $3::boolean[], $4::text[], $5::integer[])",
+                "(session_date, user_id, snapshotted, failed_source, symbol_count, "
+                "signals_truncated) SELECT $1, * FROM unnest($2::text[], $3::boolean[], "
+                "$4::text[], $5::integer[], $6::boolean[])",
                 session,
                 [u[0] for u in users],
                 [u[1] for u in users],
                 [u[2] for u in users],
                 [u[3] for u in users],
+                [u[4] for u in users],
             )
-        for _, ok, _, _ in users:
+        for _, ok, _, _, trunc in users:
             telemetry.record_data_stage_snapshot_user("ok" if ok else "failed")
+            telemetry.record_data_stage_signal_snapshot(
+                ("truncated" if trunc else "ok") if ok else "failed"
+            )
 
     return handler
 

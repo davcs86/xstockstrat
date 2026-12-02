@@ -16,6 +16,8 @@ CLOSE_KIND = "evaluation.close"
 DISPATCH_KIND = "evaluation.dispatch"
 RETENTION_KIND = "evaluation.retention"
 PARITY_KIND = "evaluation.parity"
+LEGACY_OPPORTUNITY_KIND = "evaluation.legacy_parity_opportunity"
+LEGACY_READINESS_KIND = "evaluation.legacy_parity_readiness"
 
 # Fixed invariants (design.md § 10), not config keys.
 PASSES = 3

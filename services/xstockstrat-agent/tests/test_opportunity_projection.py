@@ -42,6 +42,7 @@ def _full_opportunity(analysis_pb2):
         fundamentals_unavailable=True,  # feature 215
         fundamentals_gap=analysis_pb2.FUNDAMENTALS_GAP_ETF,  # feature 215
         formula_unreadable=True,  # feature 289
+        session_date="2026-12-15",  # feature 385
     )
     o.sparkline.append(analysis_pb2.SparklinePoint(close=1.0))
     o.conditions.append(analysis_pb2.ConditionEval(ref_name="c"))
@@ -155,3 +156,13 @@ def test_formula_unreadable_projected_true_and_false():
     )
     assert unavailable["data_unavailable"] is True
     assert unavailable["formula_unreadable"] is False
+
+
+def test_session_date_is_projected_verbatim():
+    # feature 385 (AC-16, AC-68): a mechanical projection, empty until 381 maps the projection rows.
+    from gen.analysis.v1 import analysis_pb2  # in-function per AGENT-2 — the module stays pure
+
+    d = _opportunity_to_dict(_full_opportunity(analysis_pb2), analysis_pb2)
+    assert d["session_date"] == "2026-12-15"
+    bare = _opportunity_to_dict(analysis_pb2.Opportunity(symbol="X"), analysis_pb2)
+    assert bare["session_date"] == ""

@@ -916,6 +916,8 @@ def _opportunity_to_dict(o, analysis_pb2) -> dict[str, Any]:
         "fundamentals_unavailable": o.fundamentals_unavailable,
         "fundamentals_gap": analysis_pb2.FundamentalsGap.Name(o.fundamentals_gap),
         "formula_unreadable": o.formula_unreadable,
+        # feature 385 — the row's as-of session (YYYY-MM-DD); empty until 381 serves it.
+        "session_date": o.session_date,
     }
     if o.HasField("live_price"):
         d["live_price"] = o.live_price
