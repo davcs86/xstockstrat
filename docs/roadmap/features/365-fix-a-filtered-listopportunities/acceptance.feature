@@ -1,5 +1,5 @@
 Feature: fix-a-filtered-listopportunities (bug fix)
-  Regression guard for defect report docs/reports/2026-11-25-analysis-filtered-empty-opportunity-read-kicks-full-recompute-defect.md:
+  Regression guard for defect report docs/reports/2026-11-25-analysis-filtered-empty-opportunity-read-kicks-full-recompute-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-11-25-analysis-filtered-empty-opportunity-read-kicks-full-recompute-defect.md`):
   a filtered ListOpportunities read with no matches kicks a full recompute.
 
   @AC-1 @FR-1 @regression

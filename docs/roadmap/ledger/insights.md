@@ -5107,3 +5107,54 @@ reusing.
 - **Evidence**: `docs/roadmap/features/337-metrics-host-provider-label/context.md@a47de0e9:110-111,139,145-147`; `implementation-spec.md@a47de0e9:568-573`.
 - **Rule it implies**: Pre-commit verification diffs use the working tree against the merge-base. Nearest prior: fails.md:4107.
 
+
+### 2026-12-02 — authelia-sso — design
+- **Pattern**: Before `/sdd-spec`, run the real third-party IdP binary (pinned release, checksum-verified) in the sandbox with a throwaway config and script the flows; then re-run the parameter-sensitive cases on the deployed edge before cutover. The local spike found five protocol deltas that the spec-text design had wrong, and the edge spike S17 found that `max_age=0` deadlocks consent.
+- **Evidence**: `docs/roadmap/features/345-authelia-sso/context.md@a47de0e9:237-270,680-697`; `debate.md@a47de0e9` D-95..D-98, D-139.
+- **Rule it implies**: Design against a running IdP, not its documentation, and repeat the sensitive cases on the real edge. Extends the 2026-12-01 fix-notify-stream-contract ordering entry (spike verdicts are version-bound).
+
+### 2026-12-02 — authelia-sso — design
+- **Pattern**: Ship an auth-provider migration as a per-deployment three-value mode in one global config key: `local` (unchanged default), `both` (linking window) and `oidc`. A no-login operator command writes the key through an always-notify CTE for break-glass and rollback, and every intermediate build state behaves as `local`. Staging went `local` → `both` → `oidc` → `local` → `oidc` without a login.
+- **Evidence**: `docs/runbooks/authelia-sso-cutover.md`; `docs/roadmap/features/345-authelia-sso/design.md@a47de0e9:49-72`; `debate.md@a47de0e9` D-101, D-108, D-109.
+- **Rule it implies**: A login-path migration needs a mode key whose default is today's behaviour and a recovery path that does not require logging in.
+
+### 2026-12-02 — authelia-sso — design
+- **Pattern**: Explicit account linking requires an authenticated session, password re-entry, IdP `prompt=login`, and an RP-side check that `auth_time` ≥ the transaction's `created_at` minus skew. The RP check, not the IdP parameter, is the enforcement: oauth4webapi requires `auth_time` only when `maxAge` is passed.
+- **Evidence**: `docs/roadmap/features/345-authelia-sso/debate.md@a47de0e9` D-111, D-127, D-139; `services/xstockstrat-ui/src/lib/ssoTxn.ts`.
+- **Rule it implies**: Never treat an IdP request parameter as proof of fresh authentication; verify the claim on the relying party.
+
+### 2026-12-02 — authelia-sso — ordering
+- **Pattern**: e2e cases that mutate a shared mock's global state (auth mode) live in one `describe.configure({ mode: 'serial' })` file inside a dedicated Playwright project (`workers: 1`, `fullyParallel: false`, `dependencies: ['chromium']`). Every parallel project, including conditional ones, gets `testIgnore` for that directory, and a per-shard `--list` sum proves no case is dropped. Cost: a hard chromium failure skips the serial project.
+- **Evidence**: `docs/roadmap/features/345-authelia-sso/implementation-spec.md@a47de0e9:79-81`; `services/xstockstrat-ui/playwright.config.ts`.
+- **Rule it implies**: Isolate global-state e2e cases in their own serial project and prove the case count across shards.
+
+### 2026-12-02 — fix-mcp-tools-page — design
+- **Pattern**: When a gated operator check has an offline variant and a credentialed one, automate both. 360 runs `doctl apps spec validate --schema-only` in PR CI with no secrets, and server-side `doctl apps propose` in the deploy workflow before `apps update`, so a rejected spec stops the deploy and leaves the running app untouched. A static test pins the step's presence and order. This replaced a prose "operator runs doctl before merge" gate, and its first real run proved the unknown dual-port shape.
+- **Evidence**: `.github/workflows/ci.yml` (`do-spec-validate`); `.github/workflows/deploy.yml` (propose step); `scripts/sops-secrets.test.sh`.
+- **Rule it implies**: Turn manual pre-merge infra checks into CI and deploy steps pinned by a test. Positive counterpart of fails.md:3755.
+
+### 2026-12-02 — fix-mcp-tools-page — design
+- **Pattern**: When a process serves a new fail-closed listener beside an HTTP port that already has a healthcheck, start the new listener before the HTTP server in the same coroutine. Missing credentials then kill the process before the healthchecked port listens, so the existing healthcheck covers both. Don't hang it on a framework lifespan that test clients also run.
+- **Evidence**: `services/xstockstrat-agent/app/main.py` (`_run_http`); `docs/roadmap/features/360-fix-mcp-tools-page/debate.md@a47de0e9:43,74` (D-21, R-10).
+- **Rule it implies**: Order startup so a new listener's failure is visible to the healthcheck you already have.
+
+### 2026-12-02 — fix-a-filtered-listopportunities — design
+- **Pattern**: When a read's emptiness drives a side effect (here a background recompute), decide the side effect on unfiltered state (`has_fresh`) and use the filtered result only for serving. Never gate on whether a filter is present, which would suppress legitimate cold or stale revalidation.
+- **Evidence**: `services/xstockstrat-analysis/app/handlers/servicer.py` (`_read_opportunity_queue`, branch v); `docs/roadmap/features/365-fix-a-filtered-listopportunities/context.md` Archive Synthesis (D-1, R-2).
+- **Rule it implies**: Separate "what to serve" (filtered) from "what to trigger" (unfiltered) in any read with side effects.
+
+### 2026-12-02 — opportunity-live-only-rotation — design
+- **Pattern**: When an SQL read orders by window aggregates over a partition, each branch serves rows from a read whose WHERE matches that branch. Post-filtering in Python reorders groups, and mirroring the ORDER BY in Python drifts; a second sequential read is cheaper than either.
+- **Evidence**: `docs/roadmap/features/366-opportunity-live-only-rotation/debate.md@a47de0e9:35,54-55` (D-14, R-11, R-12); `services/xstockstrat-analysis/app/repositories/opportunities.py` (`_SORT_ORDER_BY`).
+- **Rule it implies**: Filter in SQL before window-ordered output; never filter it afterwards in application code.
+
+### 2026-12-02 — opportunity-live-only-rotation — design
+- **Pattern**: To add state to a table whose existing row doubles as a gate (the empty-universe freshness gate), first-insert the gate column with a value that can never suppress the gate, and `ON CONFLICT` update only the new column. `to_timestamp(0)` is tz-aware and decodes cleanly in asyncpg, unlike `'-infinity'`. Pin both properties with a real-PG decode test and a no-clobber test.
+- **Evidence**: `services/xstockstrat-analysis/app/repositories/opportunity_compute_state.py` (`write_cursor`); `services/xstockstrat-analysis/tests/test_opportunity_rotation_real_pg.py`; `docs/roadmap/features/366-opportunity-live-only-rotation/debate.md@a47de0e9:34,49`.
+- **Rule it implies**: A new column on a gate row must not change the gate's meaning on first insert or on update.
+
+### 2026-12-02 — pipeline-job-graph — design
+- **Pattern**: An earlier ledger rule ("no lease on an `instance_count:1` service", insights.md:2112) was safely reversed. Its cited failure, a pre-run lease wedging work for its whole ~1 h hold, is specific to long, unrenewed holds. A short heartbeated lease (45–600 s, renewed every 7.5 s), fenced by a token and reaped on expiry, bounds the wedge to about `lease_seconds` + 10 s, which makes leasing correct once multi-instance is a goal.
+- **Evidence**: `docs/roadmap/features/367-pipeline-job-graph/product-spec.md@a47de0e9:146-151`; `context.md@a47de0e9:16-19`; `services/xstockstrat-analysis/docs/pipeline-jobs.md` § Timing.
+- **Rule it implies**: When reversing a ledger rule, restate the failure it cited and show that the new mechanism bounds that exact failure. insights.md:2112 still stands for long, unrenewed, single-instance holds.
+
