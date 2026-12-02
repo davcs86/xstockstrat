@@ -1,7 +1,7 @@
 # packages/proto — CLAUDE.md
 
 <!-- context-forge:constitution-pointer:start -->
-> **Constitution:** non-obvious contract-governance invariants (`common/v1`-only cross-import, deprecate-don't-delete / no `reserved`, `_UNSPECIFIED=0` as runtime "no filter", the `oneof` that distinguishes 0-from-unset) live in [`docs/context-constitution.md`](docs/context-constitution.md); defects (dead `Decimal`/`Error` types, stalled timeframe migration, closed-set strings) in [`docs/context-constitution-findings.md`](docs/context-constitution-findings.md). Inherits the root [`PLAT-*` constitution](../../docs/context-constitution.md).
+> **Constitution:** non-obvious contract-governance invariants (`common/v1`-only cross-import, deprecate-don't-delete / no `reserved`, `_UNSPECIFIED=0` as runtime "no filter", the `oneof` that distinguishes 0-from-unset) live in [`docs/context-constitution.md`](docs/context-constitution.md); defects (closed-set strings, live `trading_mode` fields, stale timeframe-removal promises) in [`docs/context-constitution-findings.md`](docs/context-constitution-findings.md). Inherits the root [`PLAT-*` constitution](../../docs/context-constitution.md).
 <!-- context-forge:constitution-pointer:end -->
 
 **Non-generated helper carve-out (`pnl/`, feature 157):** this module also hosts one small,

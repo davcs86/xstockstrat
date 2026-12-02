@@ -1,7 +1,7 @@
 # xstockstrat-marketdata — CLAUDE.md
 
 <!-- context-forge:constitution-pointer:start -->
-> **Constitution:** non-obvious local invariants (canonical-timeframe-string contract, live-fallback→cache→reread, `do()` chokepoint, streamed-1m-not-persisted, non-blocking fan-out) live in [`docs/context-constitution.md`](docs/context-constitution.md); defects (fictional CAGG/compression docs) in [`docs/context-constitution-findings.md`](docs/context-constitution-findings.md). Inherits the root [`PLAT-*` constitution](../../docs/context-constitution.md).
+> **Constitution:** non-obvious local invariants (canonical-timeframe-string contract, live-fallback→cache→reread, `do()` chokepoint, streamed-1m-not-persisted, non-blocking fan-out) live in [`docs/context-constitution.md`](docs/context-constitution.md); defects (startup-read doc-lies, `GetBars` `Internal` wrap) in [`docs/context-constitution-findings.md`](docs/context-constitution-findings.md). Inherits the root [`PLAT-*` constitution](../../docs/context-constitution.md).
 <!-- context-forge:constitution-pointer:end -->
 
 ## Role
