@@ -486,7 +486,7 @@ grep -n "from tests.conftest import" tests/test_data_stage_universe.py   # fixtu
 
 ### Step 10 — service: projection opportunity builder
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/engine/projection_opportunities.py` — create
@@ -1004,3 +1004,11 @@ _Populated by /sdd-execute as implementation proceeds._
   bindings blocks; the retention test's `_SESSION_TABLES` copy and `_seed_session` include the two new tables.
   Handler call sites gained the `cfg=` argument (new required keyword).
 - **Disposition**: behavior per approved design D-24 / FR-5; no scope change.
+
+### D4 — Step 10: fresh-interpreter import check run with the proto `gen` path registered
+- **Spec said**: `uv run python -I -c "import app.engine.projection_opportunities, app.jobs"`.
+- **Actual**: under `-I` neither the service root nor the proto `gen` namespace is importable (the service relies on
+  `tests/conftest.py#_setup_gen_path`; the command fails with `No module named 'gen'` on unmodified `app.jobs` too).
+  Ran the same check in an isolated interpreter that first registers the service root and `gen` exactly as the conftest
+  does, importing in both orders (`projection_opportunities, app.jobs` and `app.jobs, projection_opportunities`): both pass.
+- **Disposition**: equivalent verification of W1 (no import cycle); no code change.

@@ -309,3 +309,13 @@
   `tests/test_data_stage_shard.py`, `tests/test_pipeline_boot.py`, `tests/test_data_stage_e2e.py`,
   `tests/test_evaluation_end_to_end.py`, `tests/test_telemetry_allowlist.py`, `tests/conftest.py`
 - Deviations: D2 (conftest fixture applies 034), D3 (pre-385 universe tests updated to D-24/FR-5).
+
+### Step 10 — projection opportunity builder [done]
+- New `app/engine/projection_opportunities.py`: `ProjectionRow`, `live_coverage_pre_deny` (lazy `live_coverage` import, W1)
+  and `projection_opportunities(...)` — read-session guard, S-row/fallback selection (`bar_date <= S`, window
+  `max(30, retention_days)`, current-fingerprint preference), snapshot inputs, rules 1–7, sorted by `(strategy_id, symbol)`.
+  Reads only over `conn`; no RPC, no write.
+- TDD: RED — Step 11's test module failed to import (`ImportError: projection_opportunities`); GREEN — 14 passed; ruff
+  check/format clean; ANALYSIS-14 grep finds nothing; fresh-interpreter import passes in both orders (D4).
+- Files modified: `services/xstockstrat-analysis/app/engine/projection_opportunities.py`
+- Deviations: D4 (import check run with the `gen` path registered).
