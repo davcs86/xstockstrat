@@ -67,3 +67,23 @@
 - acceptance.feature: AC-25 (stale bucket), AC-26 (round-robin reaches 100 with 2 strata). debate.md:
   D-16…D-21; O-1, O-2, O-3, O-9, O-10, O-11 closed. product-spec Open Questions resolved.
 - Status unchanged: spec-ready. Independent adversary pass pending.
+
+## Session 2026-12-02 — design rev 3: first independent adversary pass applied (still at the gate)
+
+- HEAD confirmed `50f89a14` == origin before editing.
+- **USER RULINGS** (verbatim, via the coordinator): "Projection bucket + 0/0 muted (Recommended)" → D-22;
+  "Blend-specific coverage (Recommended)" → D-23; "Stored-only + redraw on failure (Recommended)" → D-24
+  (supersedes D-10); "Per-user stale + carried bucket (Recommended)" → D-25 (REOPEN of D-16's
+  discriminator, user-accepted; bucket and in-ratio placement stand).
+- 381 amendments to mirror onto `feature/pipeline-cutover`: design.md "Appendix additions — rev 3" (§ 4.2
+  rules 1, 3, 4, 6; § 2.2 bars/sample; § 2.3 stale/carried/paired_with_marker, pinned denominator and
+  add-up). The rev-2 Appendix D-16 text is superseded by the rev-3 § 2.3 text.
+- Reviewer spec fixes 7–17 applied (debate.md O-14…O-24, attributed to the reviewer): enqueue window
+  (S+1) 07:00–13:00 NY with WARNs and no backfill; `conn=conn`; builder signature; per-loader timeouts,
+  evaluator `component_sem=None`, per-aspect budgets; sample stratum includes user, take-once, rule by
+  `in_position`, current fingerprint, `not_comparable{definition}`; `_action_for` fall-through (AC-28);
+  raw muted mapping and system-only fundsignal; `migration-rerun.py:1114` bump; owner metadata and
+  `SYSTEM_IDENTITY` skip; `signal_snapshot` once per final outcome; report records `signals_truncated` users.
+- acceptance.feature: AC-19 and AC-25 rewritten (finality on late runs; per-user stale with Dec close
+  21:00Z); AC-27…AC-32 added; builder name unified as `projection_opportunities(…, conn=conn)`.
+- Status unchanged: spec-ready.

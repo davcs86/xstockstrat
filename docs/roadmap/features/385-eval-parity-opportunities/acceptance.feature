@@ -81,7 +81,7 @@ Feature: eval-parity-opportunities
   Scenario: The builder keeps bound or covered pairs and makes no remote calls
     Given session 2026-12-16 is done and snapshotted for user "u1"
     And u1 has evaluated rows for ("sma-cross", "AAPL") bound in data_stage_bindings, and ("sma-cross", "IBM") neither bound, held nor signalled
-    When _projection_opportunities("u1", 2026-12-16) runs
+    When projection_opportunities("u1", 2026-12-16, conn=conn) runs
     Then it returns a row for ("sma-cross", "AAPL") with session_date 2026-12-16 and no row for "IBM"
     And no ingest or portfolio RPC is made
 
@@ -98,7 +98,7 @@ Feature: eval-parity-opportunities
   Scenario: The builder follows 381's action rule
     Given held symbol "AAPL" whose "sma-cross" row fires exit in session 2026-12-16
     And unheld symbol "TSLA" with a snapshot "buy" signal and a "sma-cross" row
-    When _projection_opportunities("u1", 2026-12-16) runs
+    When projection_opportunities("u1", 2026-12-16, conn=conn) runs
     Then the "AAPL" row's action is REDUCE and its provenance is "position"
     And the "TSLA" row's action is ENTER
 
@@ -106,7 +106,7 @@ Feature: eval-parity-opportunities
   Scenario: A blend row fails open when the system snapshot is truncated
     Given the SYSTEM_IDENTITY data_stage_users row for 2026-12-16 has signals_truncated true
     And blend strategy "fundamentals_macd_blend" has a row for "XOM" and no system snapshot row for "XOM"
-    When _projection_opportunities("u1", 2026-12-16) runs
+    When projection_opportunities("u1", 2026-12-16, conn=conn) runs
     Then the "XOM" row is kept with the internal blend_unverified flag set
     And analysis.opportunity.blend_unverified counts 1
 
@@ -132,9 +132,10 @@ Feature: eval-parity-opportunities
     And each (strategy, leaf fn kind) stratum present in the data has at least 1 sampled pair
 
   @AC-19 @FR-9
-  Scenario: A finality-adjusted bar is not compared
-    Given "AAPL"'s symbol_bar for 2026-12-16 was adjusted by data_stage.finality after evaluation
-    When the readiness aspect compares a sampled pair on "AAPL"
+  Scenario: A late run after finality does not compare a finality-adjusted bar
+    Given the legacy parity job for session 2026-12-16 starts at 2026-12-17T09:00 America/New_York, after data_stage.finality ran
+    And analysis.data_stage_finality has result "adjusted" for (2026-12-16, "AAPL")
+    When the readiness aspect reaches a sampled pair on "AAPL"
     Then the pair is bucketed not_comparable "finality" and is not a mismatch
 
   @AC-20 @FR-9
@@ -171,10 +172,10 @@ Feature: eval-parity-opportunities
     And none of the emitted instruments carries a user, symbol or strategy label
 
   @AC-25 @FR-10
-  Scenario: A legacy row computed before the session's data stage finished is stale and stays in the ratio
-    Given session 2026-12-16's data_stage_runs.done_at is 2026-12-16T21:05Z
-    And user "u1"'s legacy opportunity row for ("sma-cross", "AAPL") has computed_at 2026-12-16T00:00Z
-    And the projection has a row for ("sma-cross", "AAPL") for session 2026-12-16
+  Scenario: A user whose last legacy compute predates the session's close is stale and stays in the ratio
+    Given session 2026-12-16's data_stage_runs.closed_at is 2026-12-16T21:00Z and done_at is 2026-12-16T21:40Z
+    And user "u1"'s opportunity_compute_state.computed_at is 2026-12-16T00:00Z
+    And u1's legacy row ("sma-cross", "AAPL") has computed_at 2026-12-16T00:00Z and the projection has a row for it
     When the opportunity aspect compares session 2026-12-16
     Then the pair is bucketed not_comparable "stale" and is not a mismatch
     And it counts in the session's denominator but not in compared
@@ -185,3 +186,49 @@ Feature: eval-parity-opportunities
     When the legacy parity job draws the readiness sample
     Then it samples exactly 100 pairs: all 20 "rsi-dip" pairs and 80 "sma-cross" pairs, each stratum's pairs taken in sha256 hash order
     And the same draw is produced on a second run over the same data
+
+  @AC-27 @FR-10
+  Scenario: A carried legacy row stays in the ratio
+    Given user "u1"'s opportunity_compute_state.computed_at is 2026-12-17T00:05Z, after session 2026-12-16 closed at 2026-12-16T21:00Z
+    And u1's legacy row ("sma-cross", "MSFT") has computed_at 2026-12-15T00:05Z, carried by the live-only rotation
+    When the opportunity aspect compares session 2026-12-16
+    Then the pair is bucketed not_comparable "carried"
+    And it counts in the denominator but not in compared
+
+  @AC-28 @FR-6
+  Scenario: A sell signal on an unheld symbol falls through to ENTER
+    Given unheld symbol "NFLX" bound to "sma-cross" with a snapshot "sell" signal for session 2026-12-16
+    When projection_opportunities("u1", 2026-12-16, conn=conn) runs
+    Then the "NFLX" row's action is ENTER
+
+  @AC-29 @FR-6
+  Scenario: A muted unheld row carries a 0/0 readiness placeholder
+    Given "sma-cross" denies "TSLA", "TSLA" is not held, and its 2026-12-16 result row has entry_denied "deny_list" with a full readiness trace
+    When projection_opportunities("u1", 2026-12-16, conn=conn) runs
+    Then the "TSLA" row is muted with provenance "denied" and readiness passing 0 of total 0
+
+  @AC-30 @FR-10
+  Scenario: A projection row paired with a legacy marker is bucketed on the projection side
+    Given u1's legacy row for ("sma-cross", "AMD") is a zeroed data-unavailable sentinel
+    And the projection has an evaluated row for ("sma-cross", "AMD") for session 2026-12-16
+    When the opportunity aspect compares session 2026-12-16
+    Then the projection row counts in paired_with_marker and the legacy row in markers/sentinels
+    And both add-up sums hold
+
+  @AC-31 @FR-6
+  Scenario: The blend is covered by the system fundsignal flag, not by live_coverage
+    Given live-enabled blend "fundamentals_macd_blend" and engine.fundamentals_blend_enabled is true
+    And the 2026-12-16 system snapshot row marks "XOM" fundsignal true, and "XOM" is not bound, held or denied
+    When projection_opportunities("u1", 2026-12-16, conn=conn) runs
+    Then it returns a "fundamentals_macd_blend" row for "XOM"
+    And with engine.fundamentals_blend_enabled false it returns no such row
+
+  @AC-32 @FR-9
+  Scenario: A sampled pair whose benchmark load fails is redrawn from its stratum
+    Given the readiness sample's first pair in stratum ("u1", "bench-rel", "crosses_above") is "AAPL", and that stratum's next pair in hash order is "MSFT"
+    And the benchmark loader fails for "AAPL"
+    When the legacy parity job draws the readiness sample
+    Then "MSFT" is compared instead of "AAPL"
+    And the report counts 1 redraw
+    And no GetBars call is made without stored_only
+

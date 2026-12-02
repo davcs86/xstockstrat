@@ -69,9 +69,9 @@ FR-6. **Projection opportunity builder** (381 § 4.2). `_projection_opportunitie
 implements 381 § 4.2's read session (D-31), fallback predicate, and rules 1–7:
 - pair filter `bound ∨ covered`;
 - no unattributed rows;
-- deny/muted;
+- deny/muted, with a 0/0 readiness placeholder for muted ∧ ¬held (D-22);
 - snapshot signal fields and the max-conviction thesis;
-- blend read filter that fails open, with an **internal** `blend_unverified` flag;
+- blend-specific coverage (D-23) and a blend read filter that fails open, with an **internal** `blend_unverified` flag;
 - action rule, `signal_confidence`, rank, provenance and `session_date`.
 
 Reads are pure DB: zero ingest and zero portfolio calls. It is not served by any RPC in this feature;
@@ -92,7 +92,8 @@ FR-9. **Readiness aspect** (381 § 2.2, D-18). The job samples about 100 project
 - **Legacy readiness:** computed with `compute_readiness_row`, reproducing `EvaluateReadiness`'s input
   assembly.
   - Every loader runs on the background `_readiness_materializer_bars_sem`.
-  - Bars come from 368's stored `analysis.symbol_bar` row for the session.
+  - Bars are read `stored_only`, with the session's stored `analysis.symbol_bar` row spliced in; a pair
+    with any loader failure is redrawn from its stratum (D-24).
 - **Compared:** `passing`, `total`, leaf states, and `conviction` within 1e-9.
 - **Buckets:** `not_comparable{finality}` and `not_comparable{inputs}`, as 381 § 2.2 scopes them.
 
@@ -105,9 +106,9 @@ legacy opportunity rows.
   - `changed{action}`, inside `compared`
   - `changed{binding_not_live}`
   - `legacy_only{binding_unevaluable}`
-  - `not_comparable{healed|window|not_snapshotted|fallback|stale}` (`stale` added by D-16, in the 0.8 denominator)
+  - `not_comparable{healed|window|not_snapshotted|fallback|stale|carried}` (`stale` per user and `carried`, D-25; denominator pinned in design § 5)
   - `membership`
-  - `projection_only{uncapped_live|rotation_not_due|signal_snapshot_diff|fallback}`
+  - `projection_only{uncapped_live|rotation_not_due|signal_snapshot_diff|fallback}` and `paired_with_marker` (D-22)
 - **Add-up rule:** the buckets must add up as 381 § 2.3 states. If either sum is off, the report fails
   and the session does not count.
 
@@ -218,7 +219,7 @@ Resolved at the design gate (user rulings 2026-12-02, design.md D-16…D-21; con
 - [x] **Where the parity window is counted** (D-21): a per-row `counts` flag plus a documented streak
   query in `services/xstockstrat-analysis/docs/evaluation.md`; deploy-hold start/end in 381's
   `context.md`.
-- [x] **Stale legacy rows** (D-16, amends 381 § 2.3): `not_comparable{stale}` — legacy `computed_at`
+- [x] **Stale legacy rows** (D-16; discriminator per D-25: the user's `opportunity_compute_state.computed_at` < S's `data_stage_runs.closed_at`; plus `carried`) — was: legacy `computed_at`
   earlier than S's `data_stage_runs.done_at` — stays in the 0.8 denominator (AC-25).
 - [x] **Readiness sample** (D-17, reading of 381 § 2.2): stratified round-robin in hash order to 100
   pairs or exhaustion (AC-26).
