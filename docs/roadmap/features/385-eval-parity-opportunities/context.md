@@ -341,3 +341,15 @@
 - Files modified: `services/xstockstrat-analysis/app/handlers/servicer.py`,
   `services/xstockstrat-analysis/app/engine/legacy_opportunity_port.py`
 - Deviations: none
+
+### Step 13 — test: `observe_only` compute and port [done]
+- `tests/test_legacy_opportunity_compute.py`: AC-65 pin (kick path writes cursor `POOL[21]` after `MSFT`, logs the shortfall;
+  direct call returns `(rows, cursor)`); `observe_only` same rows, `chunk`/`pool`, no cursor write, no queue write, no
+  shortfall INFO, `component_sem=None`, `range_start` ≈ now − 400 d, `session_end_seconds` = newest bar; normalized
+  bindings / raw-conviction best signal (strict `>`) / held, `session_end_seconds 0` without bars; AC-67 signal drain
+  failing mid-drain and watchlist drain failing → `drain_degraded True`, and `(rows, cursor)` without `observe_only`;
+  port forwards `[("x-user-id","u1"),("x-trace-id","t")]` and `observe_only=True`.
+- RED/GREEN as Step 12; full analysis suite 2829 passed, coverage 93.85%; ruff clean. Harness reused from
+  `tests.test_analysis_servicer`, `tests.test_opportunity_rotation` and `tests.conftest` (C-13).
+- Files modified: `services/xstockstrat-analysis/tests/test_legacy_opportunity_compute.py`
+- Deviations: none

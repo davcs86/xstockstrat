@@ -606,7 +606,7 @@ grep -n "owner_metadata" app/engine/legacy_opportunity_port.py   # header trio r
 
 ### Step 13 — test: `observe_only` compute and port
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_legacy_opportunity_compute.py` — create
