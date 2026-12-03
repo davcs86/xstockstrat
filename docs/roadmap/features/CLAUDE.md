@@ -109,4 +109,4 @@ it in `feature.md` would just reintroduce the two-source drift this repo already
 
 3. **Current lifecycle status lives only in `status.md`** — never add a `**Lifecycle Status**` field back to `feature.md` (its `## Status History` table is the audit trail, not current state).
 
-4. **Reserve feature numbers only through `scripts/sdd-allocate-feature-number.py`** (run by `/sdd-story` and `/sdd-triage`). Never `mkdir` a numbered feature directory by hand and never write to `sdd/feature-cursor` — see `docs/runbooks/feature-workflow.md` § Feature Numbering.
+4. **Reserve feature numbers only through `scripts/sdd-allocate-feature-number.py`** (run by `/sdd-story` and `/sdd-triage`). Never `mkdir` a numbered feature directory by hand and never write to `sdd/feature-cursor` — see `docs/runbooks/feature-workflow.md` § Feature Numbering
