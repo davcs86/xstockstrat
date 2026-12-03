@@ -1,7 +1,7 @@
 # packages/otel — CLAUDE.md
 
 <!-- context-forge:constitution-pointer:start -->
-> **Constitution:** non-obvious invariants (alerts/dashboards key on the **short** `service.name` (OTEL-1), and the env-only OTLP/HTTP export rule `PLAT-3`) live in [`docs/context-constitution.md`](docs/context-constitution.md); defects (collector headers comment) in [`docs/context-constitution-findings.md`](docs/context-constitution-findings.md). Inherits the root [`PLAT-*` constitution](../../docs/context-constitution.md).
+> **Constitution:** non-obvious invariants (alerts/dashboards key on the **short** `service.name` (OTEL-1), and the env-only OTLP/HTTP export rule `PLAT-3`) live in [`docs/context-constitution.md`](docs/context-constitution.md); defects (alert rules not environment/provider-scoped) in [`docs/context-constitution-findings.md`](docs/context-constitution-findings.md). Inherits the root [`PLAT-*` constitution](../../docs/context-constitution.md).
 <!-- context-forge:constitution-pointer:end -->
 
 The platform's OpenTelemetry Collector config plus checked-in Grafana provisioning (dashboards, alert rules

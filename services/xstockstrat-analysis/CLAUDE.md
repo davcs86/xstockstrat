@@ -357,7 +357,7 @@ second watcher.
 ## Running Tests
 
 ```bash
-uv run pytest --cov=app --cov-fail-under=40  # with coverage
+uv run pytest --cov=app  # with coverage
 uv run pytest -m real_pg   # only the real-PostgreSQL tests
 ```
 

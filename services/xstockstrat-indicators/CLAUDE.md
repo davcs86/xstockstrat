@@ -43,7 +43,7 @@ the column keeps `DEFAULT FALSE` and is dropped by a later contract.
 
 Python pattern — see `docs/patterns/docker-build.md` for single-stage `uv` builds, `--frozen --no-dev` flags, and proto namespace package setup.
 
-The image installs `libseccomp2` (runtime, kept) plus `libseccomp-dev`+`gcc` (build-only, purged after `uv sync`) so the `pyseccomp` binding compiles and loads — the formula sandbox loads a seccomp-BPF filter in each child (feature 209). Runs as root on purpose (INDICATORS-6). The single-stage `uv` pattern is otherwise unchanged.
+Runs as root on purpose (INDICATORS-6).
 
 ## Dependencies
 
@@ -216,7 +216,7 @@ APPLICATION_ENV=development         # development | production
 ## Running Tests
 
 ```bash
-uv run pytest --cov=app --cov-fail-under=50  # with coverage
+uv run pytest --cov=app  # with coverage
 ```
 
 ## Maintenance

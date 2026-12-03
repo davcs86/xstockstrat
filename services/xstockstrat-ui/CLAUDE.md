@@ -287,10 +287,7 @@ E2E needs no real services: `python3 ../../scripts/run-e2e.py`.
 | Area | Path |
 |---|---|
 | Config-UI audit (DB) | `src/app/config-ui/api/audit/route.ts` |
-| Next config | `next.config.js` |
-| Dockerfile | `Dockerfile` |
 | OTel | `src/instrumentation.ts` (hook), `src/telemetry.ts`, `src/lib/bffMetrics.ts`, `src/lib/serverLog.ts` |
-| E2E | `e2e/`, `playwright.config.ts` |
 | Mobile companion (083) | `src/components/mobile/{SectionRenderer,BottomTabBar}.tsx`, `sections.ts` |
 | Mobile offcanvas nav (124) | `src/components/ui/sidebar.tsx`, `src/hooks/use-mobile.ts` |
 | Page breadcrumb (124) | `src/components/shared/PageBreadcrumb.tsx` |

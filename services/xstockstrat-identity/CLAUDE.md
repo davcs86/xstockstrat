@@ -8,10 +8,6 @@
 
 Node.js gRPC service for authentication and JWT management. All services validate tokens against this service. Issues short-lived access JWTs and longer-lived refresh tokens, and is the durable OAuth 2.1 state store behind the MCP agent.
 
-## Language
-
-Node.js 24 + TypeScript
-
 ## Docker Build Pattern
 
 Backend pattern — see `docs/patterns/docker-build.md` for the base stage, proto stub timing, and `pnpm deploy` approach.
