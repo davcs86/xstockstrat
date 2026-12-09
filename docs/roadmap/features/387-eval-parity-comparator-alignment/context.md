@@ -89,7 +89,7 @@
 
 - Result: 0 failures, 4 warnings (advisory — did not block). Tree: feature/eval-parity-comparator-alignment @ 5f2f44bf.
 - Unresolved ⚠ carried into execution:
-  - Steps 3/4: Step 3 is "red-green required", but its paired test comes in Step 4. Show red by running Step 4's AC-5/AC-7 tests against the pre-Step-3 tree, and record the output (P-06). — [ ] unaddressed
+  - Steps 3/4: Step 3 is "red-green required", but its paired test comes in Step 4. Show red by running Step 4's AC-5/AC-7 tests against the pre-Step-3 tree, and record the output (P-06). — [x] done: Step 4's tests were run on the pre-Step-3 tree (see Step 3 entry)
   - Step 10: the `identity_diff` unit tests sit in a real_pg module. Put them in a non-real_pg file or mark them explicitly. — [ ] unaddressed
   - Step 12: the AC-10 grep is weaker than the scenario. Add `not_comparable.bar`, `PARITY_TOLERANCE = relative 1e-8` and the bar-only coverage text. — [ ] unaddressed
   - Soak T1–T4, O-10 and the deploy-timestamp record (needed for T3) are post-deploy operator items with no step; they are tracked here as Open Threads. — [ ] unaddressed
@@ -111,3 +111,9 @@
 - AC-11 red: collection `ImportError: cannot import name 'IDENTITY_KEY'` (pre-Step-1) → green: `tests/test_evaluation_inputs.py` 26 passed. Full suite: 2904 passed, TOTAL 92.91% (≥40). ruff clean.
 - Files modified: `services/xstockstrat-analysis/tests/test_evaluation_inputs.py`
 - Deviations: none
+
+### Step 3 — service: comparator tolerance (`threshold` through `_close`, relative 1e-8) [done]
+- `evaluation_parity.py`: `PARITY_TOLERANCE = 1e-8`; `(state, fn)` compared exactly, then `threshold` and `lhs_value` through `_close`.
+- AC-5/AC-7 red (Step 4's tests on the pre-Step-3 tree): `assert 1e-09 == 1e-08` (pin), `test_ac7_conviction_noise_within_the_tolerance_is_compared` `assert 1 == 0` (RHP rel 1.7e-9 was a mismatch), and `readiness_equal` on thresholds 216.67614999999998 vs 216.67615 returned `False`. Green: `tests/test_evaluation_parity.py` 34 passed; ruff clean.
+- Files modified: `services/xstockstrat-analysis/app/jobs/evaluation_parity.py`
+- Deviations: DEV-2 (docstring wording, lint)

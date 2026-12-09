@@ -134,7 +134,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_evaluation_inputs.p
 
 ### Step 3 — service: comparator tolerance (`threshold` through `_close`, relative 1e-8)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation_parity.py` — modify
@@ -499,3 +499,8 @@ Pass condition: every line prints `ok:`.
 - **Spec said**: `uv run python -c "from app.jobs.evaluation_inputs import IDENTITY_KEY, input_identity; print(IDENTITY_KEY)"`.
 - **Actual**: outside pytest, `app.jobs` import fails with `ModuleNotFoundError: No module named 'gen'`: only `tests/conftest.py` registers the proto namespace package. The check ran as `uv run python -c "import tests.conftest; from app.jobs.evaluation_inputs import IDENTITY_KEY, input_identity; print(IDENTITY_KEY)"` → `input_identity`.
 - **Disposition**: same assertion, harness-only substitution; within step scope.
+
+### DEV-2 — Step 3: `readiness_equal` docstring wording
+- **Spec said**: docstring "Design § 7 equality: counts, flags and leaf shape equal; values within PARITY_TOLERANCE (relative)."
+- **Actual**: that line is 109 chars at its indent (ruff E501, limit 100); written as "Design § 7: counts, flags and leaf shape equal; values within relative PARITY_TOLERANCE."
+- **Disposition**: same meaning, lint-only; within step scope.
