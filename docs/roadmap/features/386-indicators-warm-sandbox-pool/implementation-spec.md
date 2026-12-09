@@ -833,7 +833,7 @@ C-13: no domain fixture (SQL and log literals only). Check with `grep -n "confte
 
 ### Step 14 — docs: indicators `CLAUDE.md`, INDICATORS-16, config-governance log
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/`
 **Files**:
 - `services/xstockstrat-indicators/CLAUDE.md` — modify (§ Config Keys Consumed row; § Observability instruments line `:194`; one line under § Sandbox Security Model)

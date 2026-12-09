@@ -131,7 +131,7 @@
   - Step 12: asyncpg internals (`PoolConnectionProxy`, `con._con`) are unverified because asyncpg is not installed; Step 13's real-PG test is the pin (F-04). — [ ] unaddressed
   - Step 8: a large new module (design-mandated); `reap_retiree` is not in the design symbol list, so record it as a deviation when it lands (C-18/P-03). — [x] addressed (DEV-2, Step 8)
   - Step 15: regenerating `config-wiring-stored.json` needs the `migrate` tool, so it may need an operator checkpoint; CI `config-wiring-stored` is the proof. — [ ] unaddressed
-  - Step 14: the `**Service**` field reads `docs/`, but the step edits the indicators CLAUDE.md and context-constitution (cosmetic). — [ ] unaddressed
+  - Step 14: the `**Service**` field reads `docs/`, but the step edits the indicators CLAUDE.md and context-constitution (cosmetic). — [x] accepted (Step 14 landed; cosmetic only)
   - Steps 1/3: migration 065 apply/rollback is verified only in CI. — [ ] unaddressed
 - Overlap findings: none. 065 and the config key are unique; no file clash with in-flight features. 387 lives only on its own branch, and its files (analysis evaluation_*) do not overlap `read_budget.py`. Re-check 065 against origin/main-dev before merge (Step 15).
 
@@ -208,3 +208,11 @@
   - On the first full run AC-11's `_leaders() == before` failed once: children left by other tests exited mid-test. It now asserts `<=`, which still means "no new child".
 - Files modified: `app/handlers/servicer.py`, `tests/test_execute_formula_warm_pool.py` (new), `tests/test_execute_formula_concurrency.py`.
 - Deviations: DEV-3.
+
+### Step 14 — docs: indicators `CLAUDE.md`, INDICATORS-16, config-governance log [done]
+- Indicators `CLAUDE.md`: added the `sandbox.warm_pool_enabled` config row, `executions{exit_reason, path}` in Observability, and a Warm pool line under Sandbox Security Model.
+- `docs/context-constitution.md`: INDICATORS-16, the single-use and slot-until-reaped rule plus the recorded residuals (SIGSTOP, D-state, single reaper and shutdown, FR-4 worst case, probe stays cold). It uses the file's actual 5-column row shape.
+- `docs/patterns/config-governance.md`: a feature 386 entry above 369.
+- Verification: both greps hit, `INDICATORS-16` appears once, and `check-config-wiring.mjs --doc-check` exits 0. TDD: N/A (docs).
+- Files modified: `services/xstockstrat-indicators/CLAUDE.md`, `services/xstockstrat-indicators/docs/context-constitution.md`, `docs/patterns/config-governance.md`.
+- Deviations: none. The step's `**Service**` field reads `docs/`, which is cosmetic (impl-review warning, accepted).
