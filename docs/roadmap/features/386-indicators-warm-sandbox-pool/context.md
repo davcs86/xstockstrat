@@ -134,3 +134,14 @@
   - Step 14: the `**Service**` field reads `docs/`, but the step edits the indicators CLAUDE.md and context-constitution (cosmetic). — [ ] unaddressed
   - Steps 1/3: migration 065 apply/rollback is verified only in CI. — [ ] unaddressed
 - Overlap findings: none. 065 and the config key are unique; no file clash with in-flight features. 387 lives only on its own branch, and its files (analysis evaluation_*) do not overlap `read_budget.py`. Re-check 065 against origin/main-dev before merge (Step 15).
+
+## Session 2026-12-09 — sdd-execute (sequential)
+
+- Mode-entry: the user agreed to a sequential run of 386 then 387. Per-feature confirm for 386: "Proceed" (the real_pg fixture may start its throwaway PostgreSQL for Step 13; Step 15's stored-baseline regeneration is left to CI).
+- Re-spec gate: the branch already matched origin/main-dev (merge no-op, ledger-guard clean). Evidence re-checked per unit; no re-spec.
+- Tooling setup (steps 1-15): python3.13 ✓ · uv ✓ · ruff ✓ (uv) · pnpm 9.15.9 ✓ on node v22 (root CLAUDE.md pins 24; config test/lint ran fine) · postgres 16 binaries ✓ · migrate ✗ (Step 15 regeneration → CI). Runs as root (uid 0), so the root-only AC-4 tests run. Baseline indicators suite: 652 passed.
+
+### Steps 1-3 — config seed 065 + `sandbox_warm_pool_enabled()` + tests [done]
+- RED: 4 pytest failures (`AttributeError`: no getter) and 4 node:test failures (no 065 files). GREEN: indicators 656 passed (cov 87.30%); config 482 pass / 0 fail; ruff clean; `check-config-wiring --declared-migration` → 0 fail (a PENDING read-unseeded line is expected until Step 15's stored baseline).
+- Files: `services/xstockstrat-config/migrations/065_indicators_sandbox_warm_pool_key.{up,down}.sql`, `services/xstockstrat-config/src/__tests__/indicatorsWarmPoolSeedMigration.test.ts`, `services/xstockstrat-indicators/app/config/watcher.py`, `services/xstockstrat-indicators/tests/test_config_watcher.py`.
+- Deviations: DEV-1 (Deviation Log). One coverage run showed 1 unidentified intermittent failure; two reruns with `-rf` were green (656 passed). Treated as a pre-existing flake and watched.

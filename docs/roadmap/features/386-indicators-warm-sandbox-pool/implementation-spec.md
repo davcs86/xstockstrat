@@ -115,7 +115,7 @@ Step 15 re-runs all of them.
 
 ### Step 1 — migration: seed `indicators` / `sandbox.warm_pool_enabled` (config 065)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/migrations/065_indicators_sandbox_warm_pool_key.up.sql` — create
@@ -175,7 +175,7 @@ Offline only; the real apply/rollback runs in CI.
 
 ### Step 2 — service: `ConfigWatcher.sandbox_warm_pool_enabled()`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-indicators`
 **Files**:
 - `services/xstockstrat-indicators/app/config/watcher.py` — modify
@@ -216,7 +216,7 @@ grep -n "def sandbox_warm_pool_enabled" services/xstockstrat-indicators/app/conf
 
 ### Step 3 — test: seed-migration shape + getter default/stored resolution
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`, `xstockstrat-indicators`
 **Files**:
 - `services/xstockstrat-config/src/__tests__/indicatorsWarmPoolSeedMigration.test.ts` — create
@@ -943,3 +943,8 @@ cd services/xstockstrat-analysis && pytest --cov=app --cov-fail-under=40 -q && r
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### DEV-1 — Step 3: prefixed-key getter case
+- **Spec said**: parametrise the prefixed row `indicators.sandbox.warm_pool_enabled=True` → `False` through `snapshot_watcher(**{key: stored})`.
+- **Actual**: `snapshot_watcher` raises `ValueError` on a namespace-prefixed key (`tests/conftest.py:175-179`, feature 296 guard). The case is a separate test, `test_warm_pool_switch_ignores_a_namespace_prefixed_row`, which writes the prefixed row directly into the snapshot.
+- **Disposition**: same assertion, different construction; within step scope.
