@@ -5,7 +5,7 @@ Feature: indicators-warm-sandbox-pool
 
   Background:
     Given xstockstrat-indicators runs with "sandbox.max_concurrent" = 4
-    And "indicators.sandbox.warm_pool_enabled" = true
+    And "indicators.sandbox.warm_pool_enabled" is set to true (the code default is false)
 
   @AC-1 @FR-1 @FR-8
   Scenario: A formula served by a ready child skips the interpreter and numpy/pandas start
@@ -13,7 +13,8 @@ Feature: indicators-warm-sandbox-pool
     When ExecuteFormula runs the seeded formula "fundamentals_value_quality" on 252 daily bars
     Then the result equals the result of the same call on the cold path
     And "indicators_sandbox_executions_total" increments with path "warm"
-    And the recorded sandbox duration excludes the child's import time
+    And the recorded "indicators_sandbox_duration_seconds" sample is below 1.0 s on the CI fixture
+    And "indicators_sandbox_queue_wait_seconds" records one sample for the call
 
   @AC-2 @FR-2
   Scenario: A child never runs a second formula
@@ -38,9 +39,9 @@ Feature: indicators-warm-sandbox-pool
 
   @AC-4 @FR-3
   Scenario: The child still drops to the distinct UID before running the formula
-    Given a ready sandbox child
-    When ExecuteFormula runs a formula that returns os.getuid() via an allowed attribute path
-    Then the returned uid is 65534
+    Given a ready sandbox child with process id P
+    When ExecuteFormula hands it a formula
+    Then the real and effective uid of process P read from /proc/P/status by the test harness are 65534
 
   @AC-5 @FR-4
   Scenario: No ready child falls back to a cold spawn without refusing
@@ -51,14 +52,21 @@ Feature: indicators-warm-sandbox-pool
 
   @AC-6 @FR-4
   Scenario: A replacement child starts after one is handed a formula
-    Given 1 ready sandbox child
+    Given 1 ready sandbox child and 0 running children
     When it is handed a formula
-    Then within 10 seconds a new ready child exists, unless 4 children are already live
+    Then within 10 seconds a new ready child exists
 
   @AC-7 @FR-5
   Scenario: Live children never exceed the concurrency bound
     Given 50 ExecuteFormula requests arrive within 1 second
     Then the number of live sandbox children (ready plus running) never exceeds 4
+
+  @AC-11 @FR-6
+  Scenario: With the code default no child is pre-started
+    Given "indicators.sandbox.warm_pool_enabled" has no stored row
+    When xstockstrat-indicators starts and serves 5 ExecuteFormula calls
+    Then no sandbox child exists between calls
+    And all 5 calls increment path "cold"
 
   @AC-8 @FR-6
   Scenario: The kill switch returns every request to the cold path without a restart
@@ -72,6 +80,7 @@ Feature: indicators-warm-sandbox-pool
     Given 2 ready sandbox children started with "sandbox.allowed_imports" = "numpy,pandas,math,statistics"
     When "sandbox.allowed_imports" is set to "numpy,math"
     Then both ready children exit without running any formula
+    And every ready child started after the change was started with "numpy,math"
     And a formula importing "pandas" then fails with "import_blocked"
 
   @AC-10 @FR-9

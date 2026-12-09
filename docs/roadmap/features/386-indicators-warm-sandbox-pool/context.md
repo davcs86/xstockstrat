@@ -32,3 +32,14 @@
   - Evidence access: "Also allow DO read-only tools".
 - Assumption recorded: single-use warm children (FR-2) is the only reading of "warm pool" compatible with
   INDICATORS-6/7/9 (seccomp loads once per child before the untrusted exec).
+
+## Session 2026-12-09T07:05Z — sdd-review product-spec (round 1: FAIL → fixes)
+
+- Round 1 FAIL: C-05 config contract incomplete (default, reader symbol, seed migration, live mechanism);
+  4 unresolved Open Questions. Warnings on FR-5/FR-8 wording, AC-1/4/6/9.
+- **USER RULING (2026-12-09, verbatim choice):** kill switch default "false — opt in after soak
+  (Recommended)". `indicators.sandbox.warm_pool_enabled` code default `false`; seeded `false`.
+- Config seed migration planned as config-service `065` (063 latest on main-dev; 064 held by 383
+  `marketdata-warm-set-ttl-prune` on its branch) — re-check at /sdd-spec.
+- Remaining OQs converted to DEFERRED-to-design defaults (385 precedent). Overlap: WARN only — shares
+  `evaluation_legacy_opportunity.py` / `legacy_opportunity_port.py` with 387 (rebase-only).

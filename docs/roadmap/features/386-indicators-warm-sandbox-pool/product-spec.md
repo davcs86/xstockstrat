@@ -49,8 +49,8 @@ that finds no ready child falls back to a cold spawn. It is never refused and ne
 today's cold path.
 
 FR-5. **Bounded resources.** The number of live sandbox children (ready plus running) never exceeds
-`sandbox.max_concurrent`. Ready children are counted against the container memory budget that
-feature 300 sized.
+`sandbox.max_concurrent`, so the worst-case memory of feature 300's sizing formula
+(`parent + max_concurrent × (baseline + memory_bytes)`) is unchanged.
 
 FR-6. **Kill switch.** With `indicators.sandbox.warm_pool_enabled` set to `false`, no child is
 pre-started and every request takes today's cold path. A config change takes effect without a
@@ -60,9 +60,10 @@ FR-7. **Config changes that alter the child's pre-lockdown setup** (`sandbox.all
 `sandbox.memory_bytes`) retire every ready child started under the old value. No formula runs in a
 child prepared for a different config.
 
-FR-8. **Observability.** The existing `indicators_sandbox_duration_seconds` and
-`indicators_sandbox_queue_wait_seconds` keep their meaning. A new outcome label or instrument
-distinguishes warm from cold executions, so operators can verify FR-1 from metrics.
+FR-8. **Observability.** The existing `indicators.sandbox.duration` and `indicators.sandbox.queue_wait`
+instruments (`app/telemetry.py:405-414`) are still recorded for every execution with their current
+meaning. The existing `indicators.sandbox.executions` counter gains a label `path` ∈ {`warm`, `cold`},
+so operators can verify FR-1 from metrics.
 
 FR-9. **Analysis cancel safety.** When the 385 legacy opportunity compute (`port.compute_legacy`
 under `asyncio.wait_for(…, PER_USER_COMPUTE_S)`) is cancelled, every database connection it held
@@ -106,10 +107,14 @@ _Constitution **C-14**._
 ## Config Key Changes
 
 - `indicators.sandbox.warm_pool_enabled` — namespace `indicators`, key `sandbox.warm_pool_enabled`,
-  `value_type` `bool`, code default **TBD at design** (see Open Questions), reader
-  `services/xstockstrat-indicators/app/config/watcher.py:ConfigWatcher` (new getter, `get_bool`
-  presence-aware), seeded by a new indicators config migration, applied live through `WatchConfig`
-  (read fresh at each use).
+  `value_type` `bool`, code default **`false`** (operator ruling 2026-12-09: opt in per environment
+  after a soak), reader `services/xstockstrat-indicators/app/config/watcher.py:ConfigWatcher.sandbox_warm_pool_enabled`
+  (new getter, `get_bool(…, default=False)`, presence-aware), seeded at `false` by config-service
+  migration `services/xstockstrat-config/migrations/065_indicators_sandbox_warm_pool_key.{up,down}.sql`
+  (NNN re-checked at `/sdd-spec`; 064 is held by 383 on its branch), with reader-catalog columns like
+  the `sandbox.*` rows of `041_heal_config_keys_to_reader_catalog.up.sql:124-128`. Live mechanism:
+  `WatchConfig` snapshot, read fresh by the pool before each pre-start and each hand-off (never cached
+  at init, unlike `max_concurrent`'s `ResizableLimiter`).
 
 ## Database Changes
 
@@ -131,19 +136,23 @@ See `acceptance.feature` (scenarios `@AC-*`), the single source of acceptance tr
 
 ## Open Questions
 
-- [ ] **Kill-switch default.** `true` (ship on) or `false` (opt in per environment after a soak)?
-  The sandbox is security-critical; recommendation is decided at `/sdd-design`.
-- [ ] **Pool size vs `max_concurrent`.** Ready children are idle processes holding a numpy/pandas
-  import (~baseline VmData each). Does FR-5's "ready + running ≤ max_concurrent" leave enough warm
-  capacity at DO's 4, or is a separate ready-count needed? Measure the baseline RSS on DO first.
-- [ ] **Where the time goes on DO.** 4.6 s vs 0.39 s is larger than an import alone explains.
-  Recon confirms with an in-child timing split (spawn → import done → exec done) that pre-starting
-  removes most of the cost, before the design commits (ledger `fails.md:4456-4458`: measure first).
-- [ ] **Child age / staleness.** Should a ready child that waited too long (e.g. across a deploy-time
-  config change missed by FR-7) be retired by age as well?
-- **Known trap (ledger `fails.md:4320-4332`, feature 310):** the boot self-test reused production
-  `execute_formula` and latched once-flags. A warm pool adds a second path into the child; the
-  self-test and the watchdog must be exercised on both warm and cold paths.
-- **Known trap (ledger `fails.md:4276-4278`, feature 367):** asyncpg `release` ordering. FR-9's
-  cancellation design must read `asyncpg/pool.py` `release` or pin it with a test before relying on
-  it.
+Resolved or **DEFERRED to `/sdd-design`** with a stated default (385 precedent; operator instruction
+"All the sdd pipeline until fixing them", 2026-12-09).
+
+- [x] **Kill-switch default.** RESOLVED by the operator, 2026-12-09: `false` ("opt in after soak").
+- [x] **Pool size vs `max_concurrent`.** DEFERRED to `/sdd-design`. Default: no separate key. Up to
+  `max_concurrent − running` ready children, so FR-5 holds. Recon measures a ready child's RSS on DO.
+- [x] **Where the time goes on DO.** DEFERRED to recon (a measurement, not a ruling). Recon records an
+  in-child timing split (spawn → import done → exec done) on DO before the design commits (ledger
+  `fails.md:4456-4458`). If pre-starting would not remove most of the 4.6 s, the design returns to the
+  operator.
+- [x] **Child age / staleness.** DEFERRED to `/sdd-design`. Default: FR-7 retirement on any config
+  change of `sandbox.*` plus a maximum ready age of 300 s.
+
+### Known traps
+- **Ledger `fails.md:4320-4332` (feature 310):** the boot self-test reused production `execute_formula`
+  and latched once-flags. A warm pool adds a second path into the child; the self-test and the
+  watchdog must be exercised on both warm and cold paths.
+- **Ledger `fails.md:4276-4278` (feature 367):** asyncpg `release` ordering. FR-9's cancellation design
+  must read `asyncpg/pool.py` `release` or pin it with a test before relying on it.
+- **AC-3 error-class names** must match INDICATORS-14's precedence exactly; re-checked at design.
