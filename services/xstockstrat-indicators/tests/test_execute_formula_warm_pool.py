@@ -17,9 +17,19 @@ from app.formulas import fundamentals_value_quality as fvq
 from app.handlers.servicer import IndicatorsServicer
 from app.services import sandbox, sandbox_probe
 from app.services.sandbox import SandboxResult
-from app.services.warm_pool import READY, RETIRED
+from app.services.warm_pool import CLAIMER, READY, RETIRED
 from tests import test_telemetry
-from tests.conftest import OTHER_HEADERS, OWNER_HEADERS, ctx_with, snapshot_watcher
+from tests.conftest import (
+    OTHER_HEADERS,
+    OWNER_HEADERS,
+    ctx_with,
+    drain_warm_pool,
+    live_session_leaders,
+    pid_gone,
+    proc_uids,
+    snapshot_watcher,
+    until,
+)
 from tests.test_telemetry_instruments import _data_points
 
 metric_reader = test_telemetry.metric_reader
@@ -44,18 +54,7 @@ async def servicers():
 
     yield make
     for svc in made:
-        pool = svc._warm_pool
-        for child in list(pool._pool):
-            pool._retire(child, keep_slot=False)
-        await asyncio.get_running_loop().run_in_executor(None, pool._reaper.shutdown, True)
-    await asyncio.sleep(0.05)
-
-
-async def _until(pred, timeout=15.0):
-    deadline = time.monotonic() + timeout
-    while not pred():
-        assert time.monotonic() < deadline, "condition not reached"
-        await asyncio.sleep(0.01)
+        await drain_warm_pool(svc._warm_pool)
 
 
 def _pooled(svc):
@@ -65,7 +64,7 @@ def _pooled(svc):
 async def _ready(svc):
     svc._warm_pool.on_request()
     svc._warm_pool.maybe_refill()
-    await _until(lambda: _pooled(svc) is not None and _pooled(svc).state == READY)
+    await until(lambda: _pooled(svc) is not None and _pooled(svc).state == READY)
     return _pooled(svc)
 
 
@@ -86,25 +85,6 @@ def _paths(reader):
     for p in _data_points(reader, "indicators.sandbox.executions"):
         out[p.attributes["path"]] = out.get(p.attributes["path"], 0) + p.value
     return out
-
-
-def _gone(pid):
-    return not os.path.exists(f"/proc/{pid}")
-
-
-def _leaders():
-    me, count = os.getpid(), 0
-    for name in os.listdir("/proc"):
-        if not name.isdigit():
-            continue
-        try:
-            with open(f"/proc/{name}/stat") as fh:
-                fields = fh.read().rsplit(")", 1)[1].split()
-        except OSError:
-            continue
-        if int(fields[1]) == me and int(fields[3]) == int(name):
-            count += 1
-    return count
 
 
 def _flip(svc, **values):
@@ -176,7 +156,7 @@ async def test_warm_child_is_single_use_across_users(servicers, metric_reader):
     r1 = await svc.ExecuteFormula(_req("LEAK = 42\nresult = {'v': 1}"), ctx_with(OWNER_HEADERS))
     assert r1.success, r1.error
     await _ready(svc)
-    assert _gone(first_pid)
+    assert pid_gone(first_pid)
     r2 = await svc.ExecuteFormula(_req("result = {'v': LEAK}"), ctx_with(OTHER_HEADERS))
     assert r2.success is False and r2.exit_reason == _REASON
     assert "LEAK" in r2.stderr
@@ -221,9 +201,7 @@ async def test_warm_attack_matrix(servicers, metric_reader, src, kw, reason):
 async def test_ready_child_uid_is_65534(servicers):
     svc = servicers(_watcher())
     child = await _ready(svc)
-    with open(f"/proc/{child.sandbox.proc.pid}/status") as fh:
-        uid = next(line.split()[1:3] for line in fh if line.startswith("Uid:"))
-    assert uid == ["65534", "65534"]
+    assert proc_uids(child.sandbox.proc.pid) == [str(sandbox._SANDBOX_UID)] * 2
 
 
 # ── AC-5 ────────────────────────────────────────────────────────────────────────────────────────
@@ -262,7 +240,7 @@ async def test_replacement_ready_within_10s(servicers):
     first = await _ready(svc)
     resp = await svc.ExecuteFormula(_req("result = {'v': 1}"), ctx_with(OWNER_HEADERS))
     assert resp.success
-    await _until(
+    await until(
         lambda: (
             _pooled(svc) is not None and _pooled(svc) is not first and _pooled(svc).state == READY
         ),
@@ -274,12 +252,12 @@ async def test_replacement_ready_within_10s(servicers):
 async def test_50_requests_never_exceed_four_live_children(servicers):
     svc = servicers(_watcher(**{"sandbox.allowed_imports": "math"}))
     lim = svc._sandbox_sem
-    before = _leaders()
+    before = live_session_leaders()
     stop, peak, in_use_peak = threading.Event(), [0], [0]
 
     def sample():
         while not stop.is_set():
-            peak[0] = max(peak[0], _leaders() - before)
+            peak[0] = max(peak[0], live_session_leaders() - before)
             time.sleep(0.002)
 
     sampler = threading.Thread(target=sample)
@@ -312,7 +290,7 @@ async def test_switch_off_returns_to_cold_without_restart(servicers, metric_read
         child = _pooled(svc)
     _flip(svc, **{"sandbox.warm_pool_enabled": False})
     assert child.state == RETIRED
-    await _until(lambda: _gone(child.sandbox.proc.pid))
+    await until(lambda: pid_gone(child.sandbox.proc.pid))
     for _ in range(10):
         resp = await svc.ExecuteFormula(_req("result = {'v': 1}"), ctx_with(OWNER_HEADERS))
         assert resp.success
@@ -329,12 +307,12 @@ async def test_switch_off_while_claimed_runs_cold_in_the_same_slot(servicers, me
         svc.ExecuteFormula(_req("result = {'v': 1}"), ctx_with(OWNER_HEADERS))
     )
     await asyncio.sleep(0)
-    assert child.slot_owner == "claimer"
+    assert child.slot_owner == CLAIMER
     _flip(svc, **{"sandbox.warm_pool_enabled": False})
     resp = await task
     assert resp.success, resp.error
     assert _paths(metric_reader) == {"cold": 1}
-    await _until(lambda: svc._sandbox_sem.in_use == 0)
+    await until(lambda: svc._sandbox_sem.in_use == 0)
 
 
 # ── AC-9 ────────────────────────────────────────────────────────────────────────────────────────
@@ -342,7 +320,7 @@ async def test_allowed_imports_change_retires_and_binds_next_run(servicers):
     svc = servicers(_watcher())
     old = await _ready(svc)
     _flip(svc, **{"sandbox.allowed_imports": "numpy,math"})
-    await _until(lambda: _gone(old.sandbox.proc.pid))
+    await until(lambda: pid_gone(old.sandbox.proc.pid))
     new = await _ready(svc)
     assert new.key[0] == frozenset({"numpy", "math"})
     resp = await svc.ExecuteFormula(
@@ -354,11 +332,11 @@ async def test_allowed_imports_change_retires_and_binds_next_run(servicers):
 # ── AC-11 ───────────────────────────────────────────────────────────────────────────────────────
 async def test_default_switch_starts_no_child(servicers, metric_reader):
     svc = servicers(snapshot_watcher(**{"sandbox.allowed_imports": "math"}))
-    before = _leaders()
+    before = live_session_leaders()
     for _ in range(5):
         resp = await svc.ExecuteFormula(_req("result = {'v': 1}"), ctx_with(OWNER_HEADERS))
         assert resp.success
-        assert _leaders() <= before and _pooled(svc) is None
+        assert live_session_leaders() <= before and _pooled(svc) is None
     assert _paths(metric_reader) == {"cold": 5}
 
 

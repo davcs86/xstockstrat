@@ -1,44 +1,28 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { findOne, splitStatements } from './migrationSql';
+import { SEED_INSERT_HEAD, SEED_ON_CONFLICT, onlyStatement, seedRows } from './migrationSql';
 
 const SUFFIX = '_indicators_sandbox_warm_pool_key';
 const ACTOR = 'system:config-migration-feature-indicators-warm-sandbox-pool';
-const HEAD =
-  'INSERT INTO config.config_values (namespace, key, value_type, value_data, description, ' +
-  'default_value, consuming_service, updated_by, environment, user_id) VALUES ';
-const CONFLICT = " ON CONFLICT (namespace, key, environment, COALESCE(user_id, '')) DO NOTHING";
 
-// One VALUES tuple in HEAD's column order: key, type, value, description, default, environment.
+// One VALUES tuple in SEED_INSERT_HEAD order: key, type, value, description, default, environment.
 const ROW = new RegExp(
   `\\('indicators', '([a-z_.]+)', '(bool)', '([a-z]+)', '((?:[^']|'')*)', '([a-z]+)', ` +
     `'xstockstrat-indicators', '${ACTOR}', '([a-z]+)', NULL\\)`,
   'g',
 );
 
-function only(ext: 'up' | 'down'): string {
-  const statements = splitStatements(findOne(SUFFIX, ext));
-  assert.equal(statements.length, 1, `the ${ext} must be exactly one statement`);
-  return statements[0];
-}
-
-function rows() {
-  const insert = only('up');
-  const values = insert.slice(HEAD.length, insert.length - CONFLICT.length);
-  const matched = [...values.matchAll(ROW)];
-  assert.equal(
-    matched.map((m) => m[0]).join(', '),
-    values,
-    'every tuple must match the seed row shape',
-  );
-  return matched;
-}
+const only = (ext: 'up' | 'down') => onlyStatement(SUFFIX, ext);
+const rows = () => seedRows(SUFFIX, ROW);
 
 describe('indicators sandbox warm pool seed migration', () => {
   it('the up is one insert-if-absent INSERT into config.config_values', () => {
     const insert = only('up');
-    assert.ok(insert.startsWith(HEAD), `unexpected INSERT head: ${insert.slice(0, 120)}`);
-    assert.ok(insert.endsWith(CONFLICT), 'the seed must end ON CONFLICT ... DO NOTHING');
+    assert.ok(
+      insert.startsWith(SEED_INSERT_HEAD),
+      `unexpected INSERT head: ${insert.slice(0, 120)}`,
+    );
+    assert.ok(insert.endsWith(SEED_ON_CONFLICT), 'the seed must end ON CONFLICT ... DO NOTHING');
   });
 
   it('seeds the switch off once per environment with a description', () => {

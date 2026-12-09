@@ -26,6 +26,7 @@ from app.services.sandbox import (
     _sandbox_env,
     execute_formula,
 )
+from tests.conftest import pid_gone, proc_uids
 
 # Fixed price series for the frozen numeric goldens (@AC-4).
 _PRICES = [
@@ -518,7 +519,7 @@ class TestTwoPhaseChild:
         monkeypatch.setattr(sandbox, "prestart", spy)
         first = _run("LEAK = 42\nresult = {'v': 1}", allowed=("math",), timeout_ms=8000)
         assert first.success, first.error
-        assert not os.path.exists(f"/proc/{pids[0]}")
+        assert pid_gone(pids[0])
         second = _run("result = {'v': LEAK}", allowed=("math",), timeout_ms=8000)
         assert second.success is False
         assert second.exit_reason == "runtime_error"
@@ -556,9 +557,7 @@ class TestTwoPhaseChild:
         child = sandbox.prestart(["numpy", "pandas"], 128 * _MIB, pooled=True)
         try:
             _wait_ready(child)
-            with open(f"/proc/{child.proc.pid}/status") as fh:
-                uid = next(line.split()[1:3] for line in fh if line.startswith("Uid:"))
-            assert uid == ["65534", "65534"]
+            assert proc_uids(child.proc.pid) == [str(sandbox._SANDBOX_UID)] * 2
         finally:
             _retire(child)
 
