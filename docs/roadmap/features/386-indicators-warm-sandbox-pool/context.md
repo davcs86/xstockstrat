@@ -92,3 +92,20 @@
 
 - Round 4 verdict: APPROVE WITH NOTES. Text fixes are folded into D-19: row 4 also retires an unclaimed PRESTARTING child, AC-7 is amended in place, `unclaim` checks staleness, and a row 11f was added.
 - The user **accepted P-5** (now D-20: a slot is released only after its retired child is reaped, using a dedicated reaper executor and a bounded keep_slot reap) and chose **Run round 5**, which is the final round (cap).
+
+## Session 2026-12-09 — sdd-design (round-5 gate + completion)
+
+- Round 5 (cap): the user accepted P-6..P-8 (→ D-22) and approved the design.
+- Phase 0 Recon: recon.md (services: indicators, analysis). Key reuse: `ResizableLimiter` + `run_bounded` (live_limits.py, untouched), `_killpg`/`communicate()`-only reaping, the 063 config-migration template.
+- Phase 1 Grilling: 5 rounds (full).
+  - Chosen: a single-use two-phase child (pre-start to UID drop, then block on stdin) in a pool of at most 1, behind CountingLimiter/HeldSlot, with claim-before-acquire, a slot_owner state machine, a dedicated reaper executor (release only after reap), and the `startup_grace_ms`-bounded claimed wait. FR-9 adds `_detached` guards in `bounded_txn`.
+  - Rejected R-1..R-9 (zygote, any live_limits edit, slotless ready children, stdout readiness marker, exception-class FR-9, parallel refill, release/re-acquire, direct waiter hand-off, `wait_for` on ready_fut).
+- Constitution rules touched: C-11, C-14, C-15, C-16, C-18, C-01/F-04, C-05, P-01/P-02, INDICATORS-1/2/4/6/7/9/10/11/14, PLAT-N1. Floor breaches: none.
+- Spec text amended in place: FR-1/4/5/6/7/8, OQ pool size and child age resolved; AC-7/8/9.
+- Open Threads (target step):
+  - Pool step: P-5 ordering tests and R-9/11e/11f race tests written first; reaper head-of-line WARN; reaper shutdown.
+  - Rollout: DO staging soak gate (O-17); RSS/pool size (O-19).
+  - Docs step: SIGSTOP and D-state residuals → INDICATORS constitution.
+  - Spec + pre-merge: re-check migration 065.
+  - Post-deploy: observe the FR-9 WARN.
+- Status: spec-ready → design-approved.

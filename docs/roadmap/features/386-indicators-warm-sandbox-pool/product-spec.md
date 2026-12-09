@@ -30,8 +30,8 @@ sessions and every formula consumer on small instances stops paying ~5 s per cal
 
 ## Functional Requirements
 
-FR-1. `ExecuteFormula` runs the formula in a sandbox child that was started before the request
-arrived and has already finished its pre-lockdown setup: imports of the allowed numeric libraries,
+FR-1. `ExecuteFormula` runs the formula in a pooled sandbox child started before the request
+arrived; when that child is still pre-starting, the request waits for it to finish its pre-lockdown setup: imports of the allowed numeric libraries,
 the thread pinning (INDICATORS-1), the pre-cached temp dir (INDICATORS-11) and the `pyseccomp`
 import (INDICATORS-10).
 
@@ -46,26 +46,32 @@ whitelist and the restricted builtins (INDICATORS-4), its own process group with
 (`timeout_ms`, `memory_bytes`, `allowed_imports`, the caller's overrides) apply to the warm child
 exactly as they apply to a cold child today.
 
-FR-4. **Refill.** After a child is handed a formula, a replacement starts in the background. A request
-that finds no ready child falls back to a cold spawn. It is never refused and never waits longer than
-today's cold path.
+FR-4. **Refill.** After a child is handed a formula, a replacement starts in the background once a slot is
+free and no request is queued for one. A request that finds no ready child falls back to a cold spawn. It
+is never refused and never waits longer than today's cold path, except that a request that claimed a
+pre-starting child can wait up to `sandbox.startup_grace_ms` after that child's spawn before it falls back
+to a cold run (worst case ≈ grace + cold) (design D-18).
 
-FR-5. **Bounded resources.** The number of live sandbox children (ready plus running) never exceeds
+FR-5. **Bounded resources.** The number of live sandbox children (pre-starting, ready and running) never exceeds
 `sandbox.max_concurrent`, so the worst-case memory of feature 300's sizing formula
 (`parent + max_concurrent × (baseline + memory_bytes)`) is unchanged.
 
 FR-6. **Kill switch.** With `indicators.sandbox.warm_pool_enabled` set to `false`, no child is
 pre-started and every request takes today's cold path. A config change takes effect without a
-restart. Ready children are drained, never handed a formula.
+restart. Ready and pre-starting children are retired, never handed a formula; a request that already
+claimed a pre-starting child runs cold in its slot.
 
 FR-7. **Config changes that alter the child's pre-lockdown setup** (`sandbox.allowed_imports`,
-`sandbox.memory_bytes`) retire every ready child started under the old value. No formula runs in a
+`sandbox.memory_bytes`) retire every ready or pre-starting child started under the old value (a claimed child's request
+runs cold in the same slot). No formula runs in a
 child prepared for a different config.
 
 FR-8. **Observability.** The existing `indicators.sandbox.duration` and `indicators.sandbox.queue_wait`
 instruments (`app/telemetry.py:405-414`) are still recorded for every execution with their current
 meaning. The existing `indicators.sandbox.executions` counter gains a label `path` ∈ {`warm`, `cold`},
-so operators can verify FR-1 from metrics.
+so operators can verify FR-1 from metrics. On the claimed path `queue_wait` includes the wait for the
+pre-starting child; `duration` starts at hand-off; the pre-start wait is logged as `claimed_wait_ms`; a
+request refused before it claims or queues records no `queue_wait`.
 
 FR-9. **Analysis `bounded_txn` peer-closed connection.** When a statement inside `bounded_txn`
 (`services/xstockstrat-analysis/app/repositories/read_budget.py`) fails because the connection was closed
@@ -148,12 +154,14 @@ Resolved or **DEFERRED to `/sdd-design`** with a stated default (385 precedent; 
 - [x] **Kill-switch default.** RESOLVED by the operator, 2026-12-09: `false` ("opt in after soak").
 - [x] **Pool size vs `max_concurrent`.** DEFERRED to `/sdd-design`. Default: no separate key. Up to
   `max_concurrent − running` ready children, so FR-5 holds. Recon measures a ready child's RSS on DO.
+  **Resolved at design (D-8, O-19): at most one pooled child; revisit after soak.**
 - [x] **Where the time goes on DO.** DEFERRED to recon (a measurement, not a ruling). Recon records an
   in-child timing split (spawn → import done → exec done) on DO before the design commits (ledger
   `fails.md:4456-4458`). If pre-starting would not remove most of the 4.6 s, the design returns to the
   operator.
 - [x] **Child age / staleness.** DEFERRED to `/sdd-design`. Default: FR-7 retirement on any config
-  change of `sandbox.*` plus a maximum ready age of 300 s.
+  change of `sandbox.*` plus a maximum ready age of 300 s. **Resolved at design (D-8, O-9): no maximum
+  age; FR-7 retirement plus a `startup_grace_ms` bound on a claimed wait (D-18).**
 
 ### Known traps
 - **Ledger `fails.md:4320-4332` (feature 310):** the boot self-test reused production `execute_formula`

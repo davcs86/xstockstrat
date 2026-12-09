@@ -59,7 +59,7 @@ Feature: indicators-warm-sandbox-pool
   @AC-7 @FR-5
   Scenario: Live children never exceed the concurrency bound
     Given 50 ExecuteFormula requests arrive within 1 second
-    Then the number of live sandbox children (ready plus running) never exceeds 4
+    Then the number of live sandbox children (pre-starting, ready and running) never exceeds 4
 
   @AC-11 @FR-6
   Scenario: With the code default no child is pre-started
@@ -70,16 +70,16 @@ Feature: indicators-warm-sandbox-pool
 
   @AC-8 @FR-6
   Scenario: The kill switch returns every request to the cold path without a restart
-    Given 2 ready sandbox children
+    Given a ready or pre-starting sandbox child
     When "indicators.sandbox.warm_pool_enabled" is set to false through SetConfig
-    Then both ready children exit without running any formula
+    Then that child exits without running any formula
     And the next 10 ExecuteFormula calls all increment path "cold"
 
   @AC-9 @FR-7
-  Scenario: A config change retires ready children prepared for the old value
-    Given 2 ready sandbox children started with "sandbox.allowed_imports" = "numpy,pandas,math,statistics"
+  Scenario: A config change retires the child prepared for the old value
+    Given a ready or pre-starting sandbox child started with "sandbox.allowed_imports" = "numpy,pandas,math,statistics"
     When "sandbox.allowed_imports" is set to "numpy,math"
-    Then both ready children exit without running any formula
+    Then that child exits without running any formula
     And every ready child started after the change was started with "numpy,math"
     And a formula importing "pandas" then fails with "import_blocked"
 
