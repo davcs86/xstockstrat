@@ -105,3 +105,9 @@
 - Verification: import check printed `input_identity` (DEV-1 harness); `ruff check`/`format --check` clean.
 - Files modified: `services/xstockstrat-analysis/app/jobs/evaluation_inputs.py`
 - Deviations: DEV-1
+
+### Step 2 — test: golden identity digest and empty-benchmark skip [done]
+- `test_ac11_the_input_identity_is_a_literal_per_series_digest` (literal `02cbea23…d5f0`, no `B:SPY` for an empty SPY) and `test_a_benchmark_series_is_its_own_entry`.
+- AC-11 red: collection `ImportError: cannot import name 'IDENTITY_KEY'` (pre-Step-1) → green: `tests/test_evaluation_inputs.py` 26 passed. Full suite: 2904 passed, TOTAL 92.91% (≥40). ruff clean.
+- Files modified: `services/xstockstrat-analysis/tests/test_evaluation_inputs.py`
+- Deviations: none

@@ -104,7 +104,7 @@ cd services/xstockstrat-analysis && uv run python -c "from app.jobs.evaluation_i
 
 ### Step 2 — test: golden identity digest and empty-benchmark skip
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_inputs.py` — modify
