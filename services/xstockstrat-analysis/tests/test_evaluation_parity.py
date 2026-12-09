@@ -11,6 +11,7 @@ from app.engine.job_graph import JobGraphSettings, Succeeded
 from app.handlers.servicer import _row_to_strategy_definition
 from app.jobs import evaluation_parity
 from app.jobs.evaluation import PARITY_KIND
+from app.jobs.evaluation_inputs import IDENTITY_KEY
 from app.jobs.evaluation_parity import (
     classify_transition,
     live_coverage,
@@ -388,6 +389,23 @@ def test_readiness_equality_uses_a_relative_tolerance():
     other["conditions"][0]["fn"] = "gt"
     assert not readiness_equal(base, other)
     assert readiness_equal({}, {})
+
+
+def test_ac5_ac6_threshold_uses_the_relative_tolerance():
+    assert evaluation_parity.PARITY_TOLERANCE == 1e-8
+    near, far = _trace("AAPL"), _trace("AAPL")
+    near["conditions"][0]["threshold"] = 216.67614999999998
+    far["conditions"][0]["threshold"] = 216.67615
+    assert readiness_equal(near, far) is True
+    near["conditions"][0]["threshold"] = 216.676
+    far["conditions"][0]["threshold"] = 216.677
+    assert readiness_equal(near, far) is False
+
+
+def test_readiness_equal_ignores_the_input_identity():
+    x = _trace("AAPL")
+    other = {**x, IDENTITY_KEY: {"P": {"digest": "d", "last_epoch": 1, "last_close": 1.0}}}
+    assert readiness_equal(x, other) is True
 
 
 def test_classify_transition_buckets():

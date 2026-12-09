@@ -117,3 +117,7 @@
 - AC-5/AC-7 red (Step 4's tests on the pre-Step-3 tree): `assert 1e-09 == 1e-08` (pin), `test_ac7_conviction_noise_within_the_tolerance_is_compared` `assert 1 == 0` (RHP rel 1.7e-9 was a mismatch), and `readiness_equal` on thresholds 216.67614999999998 vs 216.67615 returned `False`. Green: `tests/test_evaluation_parity.py` 34 passed; ruff clean.
 - Files modified: `services/xstockstrat-analysis/app/jobs/evaluation_parity.py`
 - Deviations: DEV-2 (docstring wording, lint)
+
+### Step 4 — comparator tolerance tests (2026-12-09)
+- Red (Step 4 tests against the pre-Step-3 comparator): 2 failed, 65 passed — `test_ac5_ac6_threshold_uses_the_relative_tolerance`, `test_ac7_conviction_noise_within_the_tolerance_is_compared`.
+- Green: `tests/test_evaluation_parity.py tests/test_evaluation_legacy_opportunity.py` 67 passed. Full-suite gate deferred to the cumulative run after Step 10 (DEV-3).

@@ -167,7 +167,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_evaluation_parity.p
 
 ### Step 4 — test: threshold tolerance, the identity pin, and conviction tolerance
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_parity.py` — modify
