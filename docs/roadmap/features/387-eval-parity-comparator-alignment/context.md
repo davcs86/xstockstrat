@@ -94,3 +94,14 @@
   - Step 12: the AC-10 grep is weaker than the scenario. Add `not_comparable.bar`, `PARITY_TOLERANCE = relative 1e-8` and the bar-only coverage text. — [ ] unaddressed
   - Soak T1–T4, O-10 and the deploy-timestamp record (needed for T3) are post-deploy operator items with no step; they are tracked here as Open Threads. — [ ] unaddressed
 - Overlap findings: the scan flagged 6 files shared with 385 (eval-parity-opportunities, code-completed). Not a real collision: 385's files (`legacy_readiness_port.py`, `evaluation_legacy_readiness.py`, tests) are already on origin/main-dev, and this branch contains main-dev (verified with `git merge-base --is-ancestor`). No merge-order row is needed. 386 shares no file (it touches analysis `read_budget.py` only).
+
+## Session 2026-12-09 — sdd-execute (sequential)
+
+- Mode entry and per-feature confirmation: the user's standing instruction "Keep going, no checkpoints unless authentically need me. Includes, merging prs". Worktree `/home/user/xss-387`, branch at `b0bcc9b0` (origin/main-dev already an ancestor). Re-spec gate: the Step 1–3 evidence lines re-checked on this tree, no drift; no re-spec.
+
+### Step 1 — service: shared `input_identity` helper and `IDENTITY_KEY` [done]
+- `evaluation_inputs.py`: `import hashlib`, `IDENTITY_KEY = "input_identity"`, `_series_identity`, `input_identity(symbol, bars, benchmark_bars)` (P + non-empty `B:<src>`, received order).
+- TDD red (Step 2's tests on the pre-Step-1 tree): collection `ImportError: cannot import name 'IDENTITY_KEY'`. Green: see Step 2.
+- Verification: import check printed `input_identity` (DEV-1 harness); `ruff check`/`format --check` clean.
+- Files modified: `services/xstockstrat-analysis/app/jobs/evaluation_inputs.py`
+- Deviations: DEV-1

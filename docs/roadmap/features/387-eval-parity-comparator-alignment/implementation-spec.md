@@ -67,7 +67,7 @@ No proto, migration or config key (FR-5/F-07: `PARITY_TOLERANCE` stays a code co
 
 ### Step 1 — service: shared `input_identity` helper and `IDENTITY_KEY`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation_inputs.py` — modify
@@ -495,4 +495,7 @@ Pass condition: every line prints `ok:`.
 
 ## Deviation Log
 
-_Populated by /sdd-execute as implementation proceeds._
+### DEV-1 — Step 1: Verification import check needs the proto `gen` path
+- **Spec said**: `uv run python -c "from app.jobs.evaluation_inputs import IDENTITY_KEY, input_identity; print(IDENTITY_KEY)"`.
+- **Actual**: outside pytest, `app.jobs` import fails with `ModuleNotFoundError: No module named 'gen'`: only `tests/conftest.py` registers the proto namespace package. The check ran as `uv run python -c "import tests.conftest; from app.jobs.evaluation_inputs import IDENTITY_KEY, input_identity; print(IDENTITY_KEY)"` → `input_identity`.
+- **Disposition**: same assertion, harness-only substitution; within step scope.
