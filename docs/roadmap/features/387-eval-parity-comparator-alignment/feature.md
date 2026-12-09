@@ -13,6 +13,7 @@
 | 2026-12-09 | `idea` → `draft` | /sdd-story | Product spec generated; follow-up of 385 (false unexplained mismatches) |
 | 2026-12-09 | `draft` → `spec-ready` | /sdd-review | Product spec approved (round 3; round-2 blocker FR-8 coverage fixed, verified mechanically) |
 | 2026-12-09 | `spec-ready` → `design-approved` | /sdd-design | Design debated (5 rounds, full) and approved; recon.md + debate.md + design.md written |
+| 2026-12-09 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 12 steps |
 
 ---
 
@@ -23,7 +24,7 @@
 - [Recon](recon.md) — grounded codebase dossier
 - [Debate Register](debate.md) — D/R/O/P register (5 rounds)
 - [Design](design.md) — approved architecture + 381 amendment appendix
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec eval-parity-comparator-alignment`_
+- [Implementation Spec](implementation-spec.md)
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---
@@ -36,14 +37,13 @@ comparison tolerance. One such row currently fails a whole gate session.
 
 ## Reviewers
 
-_(Auto-populated from docs/runbooks/reviewer-registry.md based on affected services and
-change types. Override as needed for this feature. Snapshot finalized at /sdd-spec time —
-re-run /sdd-spec if the registry changes.)_
+Snapshot from `docs/runbooks/reviewer-registry.md` at /sdd-spec (2026-12-09); stable unless /sdd-spec re-runs.
 
-| Role | Review Focus |
-|---|---|
-| Service owner — `xstockstrat-analysis` | Backtest reproducibility, strategy scoring determinism, no look-ahead bias |
+| Role | Review Focus | Steps |
+|---|---|---|
+| Service owner — `xstockstrat-analysis` | Backtest reproducibility, strategy scoring determinism, no look-ahead bias | 1–10 (`service`/`test`) |
+| — | none (`docs`) | 11, 12 |
 
 ## Next Action
 
-`/sdd-spec eval-parity-comparator-alignment` — generate implementation spec from the approved design
+`/sdd-review eval-parity-comparator-alignment impl-spec` — validate implementation spec, then `/sdd-execute eval-parity-comparator-alignment`

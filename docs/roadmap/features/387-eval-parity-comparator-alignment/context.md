@@ -72,3 +72,15 @@
   - Comparator step: the pin test that `readiness_equal` ignores `input_identity`.
   - The docs/evaluation.md edits land at execute.
 - Status: spec-ready → design-approved.
+
+## Session 2026-12-09T08:35Z — sdd-spec
+
+- Tree: feature/eval-parity-comparator-alignment@1b4f213d ≡ origin (origin/main-dev@0644aa04 already merged).
+- Generated implementation-spec.md with 12 steps. Status → implementation-ready.
+- Key codebase findings:
+  - Recon/design anchors re-verified on this tree (`evaluation_parity.py:27,96-127`; `evaluation_legacy_readiness.py:150,196-294`; `legacy_readiness_port.py:77-150`; `evaluation_strategy.py:22,80-103,279,315-331`; `evaluation_symbol.py:103,132-136`; `conftest.py:576-593,600-681,713-759`; `docs/evaluation.md:155-161,208,237`; `telemetry.py:770-778`).
+  - AC-11 golden digest recomputed: `02cbea23…d5f0`; `daily_bars(date(2026,12,3), 2, …)` stamps exactly epochs 1796187600/1796274000.
+  - Design said "AC-4/9: existing tests" — no existing test pins AC-4 (both sides read S's own bar) or AC-9's key assertion; the spec adds both (Step 8 real writer + real port; Step 10 byte-identical prior row).
+  - Steps 6+7 (port return shape + port-test whole-dict asserts) are the only `**Lands with**` unit. The writer test (Step 8) follows the port pair because its AC-4/AC-11 test calls the real port.
+  - 381 mirror already on `origin/feature/pipeline-cutover` (rev 28); Step 12 is a read-only check for AC-10.
+  - Readers of the readiness jsonb use named keys only (`servicer.py:7053-7072`, `projection_opportunities.py:235-236`, `strategy_eval_results.py:51-52`), so the added `input_identity` key is safe.
