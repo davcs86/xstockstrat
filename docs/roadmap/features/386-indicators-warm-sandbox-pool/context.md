@@ -109,3 +109,16 @@
   - Spec + pre-merge: re-check migration 065.
   - Post-deploy: observe the FR-9 WARN.
 - Status: spec-ready → design-approved.
+
+## Session 2026-12-09T10:30Z — sdd-spec
+
+- Tree: feature/indicators-warm-sandbox-pool@7bdc139 ≡ origin/feature/indicators-warm-sandbox-pool (main-dev merged; no service drift since recon f1044f8).
+- Generated implementation-spec.md with 15 steps. Status → implementation-ready.
+- Atomic units: (1,2,3) seed 065 + `sandbox_warm_pool_enabled()` + seed/getter tests; (4,5) `path` label (signature change breaks telemetry tests); (6,7) two-phase child (re-points wrapper-order tests); (8,9) warm_pool.py + test_warm_pool.py; (10,11) servicer wiring + AC tests; (12,13) analysis bounded_txn FR-9 + real-PG AC-10. Then 14 docs, 15 final gate.
+- Key codebase findings:
+  - Config 065 is free: only `064_marketdata_warm_ttl` exists (on 383's branch); no 065 on main-dev or any feature branch. Re-checked again in Step 15.
+  - `scripts/config-wiring.json:103` already maps `watcher.py:self` → indicators, so no wiring-map edit; `config-wiring-stored.json` must be regenerated (STALE-STORED), and `migrate` is absent in this session (psql present) → possible operator checkpoint, CI `config-wiring-stored` authoritative.
+  - `record_sandbox_execution` (telemetry.py:472-476) shares one attrs dict for counter and duration; callers in test_telemetry_allowlist.py:54 and test_telemetry_duration_buckets.py:36-64 must change with the signature.
+  - `_fake_popen` (test_sandbox_isolation.py:65) captures the script from stdin; with `-c` it must also capture argv.
+  - asyncpg is not installed locally; FR-9 detach evidence is recon's (D-4), pinned by the real-PG AC-10 test (initdb 16 present locally).
+- Spec-time assumptions (A-1..A-7 in the spec): `PooledChildLost` lives in sandbox.py (import direction); WarmPool captures the loop lazily; cold path has no ready pipe; `claimed_wait_ms` at DEBUG; no catalog.tsv row (063 precedent); `_terminate` detached guard skips only `con.terminate()` (D-15); DO soak/pool-size revisit are post-merge operator gates documented in Step 14, not execute steps.

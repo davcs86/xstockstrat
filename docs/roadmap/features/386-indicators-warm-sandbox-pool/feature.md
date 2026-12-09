@@ -13,6 +13,7 @@
 | 2026-12-09 | `idea` → `draft` | /sdd-story | Product spec generated; follow-up of 385 (parity gate blocked on DO) |
 | 2026-12-09 | `draft` → `spec-ready` | /sdd-review | Product spec approved (round 2; 5 advisory warnings) |
 | 2026-12-09 | `spec-ready` → `design-approved` | /sdd-design | Design debated (5 rounds, full) and approved; recon.md + debate.md + design.md written |
+| 2026-12-09 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 15 steps |
 
 ---
 
@@ -23,7 +24,7 @@
 - [Recon](recon.md) — grounded codebase dossier
 - [Debate Register](debate.md) — D/R/O/P register (5 rounds)
 - [Design](design.md) — approved architecture
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec indicators-warm-sandbox-pool`_
+- [Implementation Spec](implementation-spec.md)
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---
@@ -45,8 +46,9 @@ re-run /sdd-spec if the registry changes.)_
 |---|---|
 | Service owner — `xstockstrat-indicators` | Formula sandboxing, numeric precision, timeout enforcement (`indicators.sandbox.timeout_ms`), no side-effects from formula execution |
 | Service owner — `xstockstrat-analysis` | Backtest reproducibility, strategy scoring determinism, no look-ahead bias |
-| Config team + owner — `xstockstrat-indicators` | New kill-switch key (seed migration) |
+| Service owner — `xstockstrat-config` | Config key naming, environment / global-per-user scoping, WatchConfig stream stability (seed 065, seed-migration test, final gate) |
+| DBA | Migration NNN numbering (no gaps, no conflicts), up+down pair present, run-order compliance with `scripts/db-migrate.sh` (config 065) |
 
 ## Next Action
 
-`/sdd-spec indicators-warm-sandbox-pool` — generate implementation spec from the approved design
+`/sdd-review indicators-warm-sandbox-pool impl-spec` — validate implementation spec, then `/sdd-execute indicators-warm-sandbox-pool`
