@@ -43,9 +43,12 @@ whose two sides read different bar data is classified into a new explained bucke
 (`not_comparable.bar`), never `compared`, and is replaced by a redraw from the same stratum (D-17
 round-robin), so the 100-pair sample size still holds.
 
-FR-2. **Same-bar comparison (opportunity aspect).** The same rule applies to the opportunity aspect's
-`compared` pairs: a pair whose two sides read different bar data is an explained bucket, not an
-unexplained mismatch. The add-up invariant (AC-23 of 385) includes the new bucket on both sides.
+FR-2. **Same-bar comparison (opportunity aspect), conditional on OQ-1.** No different-bar opportunity
+pair is evidenced yet (385 § 5a computes the legacy queue in-process at close). If recon (OQ-1) shows
+that RHP 12-03 or any other opportunity mismatch comes from the two sides reading different inputs, the
+FR-1 rule applies to the opportunity aspect: such a pair is counted in `not_comparable.bar` on both
+sides, and the add-up invariant (385 AC-23) includes that bucket on both sides. If recon shows no such
+case, FR-2 is dropped at `/sdd-design` and recorded as a decision.
 
 FR-3. **Root cause is named.** Recon identifies why `legacy_readiness_port.compute` (window
 `day_start`/`day_end`) and the projection bar record differ for the cited pairs. If the cause is a
@@ -55,14 +58,19 @@ bucketed away, and the bucket stays for genuine timing differences only.
 FR-4. **Threshold tolerance.** `readiness_equal` compares `threshold` with the same relative tolerance
 as `lhs_value`, for every caller (369 transition parity and 385 readiness parity).
 
-FR-5. **Float-noise tolerance for conviction.** A conviction difference attributable to float
-evaluation order is not an unexplained mismatch, but any difference larger than that is. The exact
-threshold (relative, absolute, or ULP-based) is decided at `/sdd-design` from measured differences
-(Open Question 1).
+FR-5. **Float-noise tolerance for conviction.** Conviction (opportunity aspect) and every value
+`readiness_equal` compares use one tolerance `PARITY_TOLERANCE`. It is set at `/sdd-design` from the
+measured differences (OQ-1) and is **no looser than relative 1e-6**. Any difference above it stays an
+unexplained mismatch. Default if recon measures nothing larger: relative 1e-8, which covers RHP's
+relative 1.7e-9.
 
 FR-6. **Reports stay auditable.** Each report counts the new bucket(s), and the WARN detail for every
 `not_comparable.bar` pair shows both sides' bar identifiers (session date and bar epoch or close), so
 an operator can verify the classification from Loki alone.
+
+FR-8. **381 binding input mirrored.** Any new bucket or tolerance amends 381 design § 2.2/§ 2.3
+(385 is a binding input of 381). The exact amendment text is written in this feature's `design.md`
+appendix and mirrored onto `feature/pipeline-cutover`, as 385 did for D-16/D-25.
 
 FR-7. **Gate history is not rewritten.** Reports already written for sessions before this feature are
 unchanged. The streak counts from the first session reported under the new rules.
@@ -121,20 +129,24 @@ See `acceptance.feature` (scenarios `@AC-*`), the single source of acceptance tr
 
 ## Open Questions
 
-- [ ] **OQ-1 Tolerance value (FR-5).** Is the RHP difference (relative 1.7e-9) float-order noise or a
-  real input drift (e.g. a fundamentals value read at a different time by the blend)? Recon
-  reproduces RHP 12-03 on both paths before a threshold is chosen. If it is input drift, it belongs
-  to FR-2, not FR-5.
-- [ ] **OQ-2 Bar identity.** Which field proves "same bar": the data-stage bar record's epoch, the
-  close price, or the full OHLCV of the last bar plus window start? Legacy's `_recent_range(400)`
-  start skew is already a known 385 risk (design § Open Risks).
-- [ ] **OQ-3 381 binding input.** 385's design is a binding input of 381 (§ 2.2, § 2.3). A new bucket
-  amends 381 § 2.3's add-up rule; the amendment text must be mirrored onto
-  `feature/pipeline-cutover` (as D-16/D-25 were).
-- **Known trap (ledger `fails.md:4648-4651`, feature 385):** "A parity comparator computes both sides
-  at the same instant from the same inputs: in-process, read-only, and returning the inputs it used.
-  It does not compare one side against the other's stored form." The readiness aspect compares a
-  fresh legacy recompute against a **stored** projection row (385 D-24, "stored-only + redraw").
-  FR-1 must be designed against this rule.
-- **Known trap (ledger `fails.md:4540`):** parity tests feed both paths through real driver-shaped
-  readers (`real_pg` rows), not hand-built dicts.
+All three are **DEFERRED to `/sdd-design`** as design-gate rulings, with the default stated, following
+385's precedent (`385 context.md`, 2026-12-01 review: Open Questions deferred to design under the
+user's "go all the SDD pipeline" instruction; here "All the sdd pipeline until fixing them",
+2026-12-09).
+
+- [x] **OQ-1 Tolerance value (FR-5) and FR-2 trigger.** DEFERRED to `/sdd-design`. Recon reproduces RHP
+  12-03 on both paths: float-order noise → FR-5 (default relative 1e-8); input drift → FR-2 applies.
+- [x] **OQ-2 Bar identity (FR-1) and precedence.** DEFERRED to `/sdd-design`. Default: the data-stage
+  bar record's bar epoch **and** close of session S on both sides. Legacy's `_recent_range(400)` start
+  skew (385 design § Open Risks) is in scope for the identity check. Precedence default: a pair whose
+  symbol has finality `adjusted` stays `not_comparable.finality` (385, checked first); `not_comparable.bar`
+  applies only to the rest, so no pair lands in both buckets.
+
+### Known traps
+- **Ledger `fails.md:4648-4651` (feature 385):** "A parity comparator computes both sides at the same
+  instant from the same inputs: in-process, read-only, and returning the inputs it used. It does not
+  compare one side against the other's stored form." The readiness aspect compares a fresh legacy
+  recompute against a **stored** projection row (385 D-24, "stored-only + redraw"). The FR-1 design
+  must satisfy this rule or record a user override (C-11).
+- **Ledger `fails.md:4540`:** parity tests feed both paths through real driver-shaped readers
+  (`real_pg` rows), not hand-built dicts.

@@ -10,31 +10,35 @@ Feature: eval-parity-comparator-alignment
     And the legacy recompute reads a bar with close 47.17
     When the legacy readiness parity job reports the session
     Then the pair is counted in "not_comparable.bar", not in "compared"
-    And a replacement pair is drawn from the same stratum
-    And the WARN detail shows both bars' session date and close
+    And a replacement pair is drawn from the same stratum, so "compared" still reaches 100 when the stratum has 100 or more pairs
+    And the report's "buckets" holds "not_comparable.bar": 1
+    And the WARN detail shows both bars' session date and close (47.49 and 47.17)
     And "unexplained" is 0 when no other pair differs
 
   @AC-2 @FR-1
   Scenario: A readiness pair on the same bar that decides differently is still a mismatch
-    Given a sampled pair whose legacy and projection sides read the identical bar
-    And the legacy side reports passing_conditions 1 and the projection side 0
+    Given session "2026-12-03" and sampled pair (strategy "squeeze_breakout_trend", symbol "LRCX", rule "entry")
+    And both sides read the same session bar with close 196.40
+    And the legacy side reports passing_conditions 1 and the projection side reports passing_conditions 0
     When the legacy readiness parity job reports the session
     Then the pair is counted in "compared" and in "mismatches"
     And "counts" is false
 
   @AC-3 @FR-2
-  Scenario: An opportunity pair evaluated on different bars is an explained bucket
-    Given an opportunity pair whose legacy row and projection row read different bars for symbol "RHP"
+  Scenario: An opportunity pair evaluated on different bars is an explained bucket (applies only if OQ-1 finds input drift)
+    Given session "2026-12-03" and an opportunity pair for symbol "RHP", strategy "fundamentals_macd_blend"
+    And the projection row was evaluated on a bar with close 101.20 and the legacy row on a bar with close 100.85
     When the legacy opportunity parity job reports the session
     Then the pair is counted in "not_comparable.bar" on both the legacy and the projection side
-    And "add_up" is true
+    And legacy_rows equals the sum of the legacy buckets and projection_rows equals the sum of the projection buckets ("add_up" true)
 
   @AC-4 @FR-3
-  Scenario: The bar-difference cause of the cited mismatches is reproduced
-    Given the stored inputs of session "2026-12-03" for symbol "BAC" on DO staging
-    When legacy_readiness_port.compute and the projection read the session's bar
-    Then the test names which of the two reads a bar other than session "2026-12-03"'s close
-    And if that read is a defect, the fixed path reads the same bar as the other
+  Scenario: Both readiness paths read session S's own bar
+    Given a real_pg fixture with daily bars for "BAC" where session "2026-12-02" closes 47.17 and session "2026-12-03" closes 47.49
+    And the data-stage run for session "2026-12-03" is done
+    When legacy_readiness_port.compute evaluates "dip_buyer_vol_stop" for "BAC" for session "2026-12-03"
+    Then the returned condition for ref "px" has lhs_value 47.49
+    And the projection row for the same pair has lhs_value 47.49
 
   @AC-5 @FR-4
   Scenario: Thresholds equal within the relative tolerance are equal
@@ -51,9 +55,9 @@ Feature: eval-parity-comparator-alignment
     Then the result is false
 
   @AC-7 @FR-5
-  Scenario: Conviction float noise is not an unexplained mismatch
-    Given an opportunity pair with identical inputs whose convictions are 0.872260572156325 and 0.8722605736685058
-    And recon has shown the difference comes from float evaluation order
+  Scenario: Conviction float noise within PARITY_TOLERANCE is not an unexplained mismatch
+    Given PARITY_TOLERANCE is relative 1e-8
+    And an opportunity pair with identical inputs whose convictions are 0.872260572156325 and 0.8722605736685058
     When the legacy opportunity parity job compares them
     Then the pair is "compared" and not a mismatch
 
@@ -66,6 +70,6 @@ Feature: eval-parity-comparator-alignment
   @AC-9 @FR-7
   Scenario: Existing reports are not rewritten
     Given a stored report for session "2026-12-03" aspect "readiness" with counts false
-    When the new comparator is deployed
-    Then that stored report is unchanged
-    And the first session evaluated by the new comparator is the first that can start a new streak
+    When the legacy readiness parity job runs for session "2026-12-04" with the new comparator
+    Then the stored row for session "2026-12-03" aspect "readiness" is byte-identical to before
+    And only the "2026-12-04" row carries the new bucket names
