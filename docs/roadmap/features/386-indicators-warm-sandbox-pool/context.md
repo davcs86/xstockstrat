@@ -73,3 +73,12 @@
 - Note: the gate question described the mechanism as "its own deadline timer (`_expire`) terminated the connection";
   reading `read_budget.py:238-251` showed `_expire` is already handled (`DbBudgetExceeded`, no rollback), so the trigger
   is a peer close. The chosen remedy is unaffected.
+
+## Session 2026-12-09 — sdd-design round-2 gate (user rulings)
+
+- Gate after round 2: the user chose **Run round 3** (consolidation/verification round).
+- Rulings recorded in debate.md:
+  - Pool size **1**; revisit after soak using the logged RSS and warm share (O-19).
+  - **Accept** the local-only M2 as the go basis. The acceptance gate is DO end-to-end `queue_wait + duration` p50, 24 h before/after on staging; the decision returns to the operator if p50 does not halve at warm share ≥50% (O-17).
+  - **Amend AC-8/AC-9 in place** to "the ready or pre-starting child" (C-15 keeps the IDs) (O-18).
+  - FR-9: **CancelledError keeps the silent abort**; only non-cancel errors on a detached proxy WARN "connection lost" (O-20).
