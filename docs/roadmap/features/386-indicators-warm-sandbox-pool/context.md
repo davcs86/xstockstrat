@@ -82,3 +82,8 @@
   - **Accept** the local-only M2 as the go basis. The acceptance gate is DO end-to-end `queue_wait + duration` p50, 24 h before/after on staging; the decision returns to the operator if p50 does not halve at warm share ≥50% (O-17).
   - **Amend AC-8/AC-9 in place** to "the ready or pre-starting child" (C-15 keeps the IDs) (O-18).
   - FR-9: **CancelledError keeps the silent abort**; only non-cancel errors on a detached proxy WARN "connection lost" (O-20).
+
+## Session 2026-12-09 — sdd-design round-3 gate
+
+- Round 3 verdict: APPROVE WITH NOTES, no Floor breach. The blocking slot leak (a cancel racing the READY/EOF callback) is fixed in D-16 by ownership state plus `asyncio.wait`.
+- The user **accepted REOPEN petitions P-1..P-4** (now D-18) and chose **Run round 4** (final verification) before approving.
