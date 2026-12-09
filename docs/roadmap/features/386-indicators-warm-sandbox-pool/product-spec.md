@@ -15,15 +15,17 @@ budget (`PER_USER_COMPUTE_S`) in all 5 sessions from 12-02 to 12-08. Every DO op
 is then `not_comparable.compute_failed` with `counts=false`, and the 381 cutover gate can never start
 counting there. The live loop, readiness and backtests on DO pay the same per-call cost.
 
-When that compute is cancelled at its timeout, a pooled analysis connection is left half-released.
-On 2026-12-09 at 01:22:27Z this logged `bounded_txn: rollback failed … released back to the pool`,
-`bounded_txn: terminate failed` and `pipeline reap failed (ConnectionDoesNotExistError)`.
+During that compute on 2026-12-09 at 01:22:27Z (21.5 s before its timeout), the job-graph reap's control
+connection was closed by the peer mid-query and analysis logged `pipeline reap failed
+(ConnectionDoesNotExistError)` plus two misleading follow-ups, `bounded_txn: rollback failed … released back
+to the pool` and `bounded_txn: terminate failed`: `bounded_txn` retried both on a connection asyncpg had
+already released (recon M3).
 
 ## User Story
 
 As the platform operator running the 385/381 parity gate, I want formula execution to cost roughly
-the formula's own run time rather than an interpreter-plus-numpy start, and a timed-out legacy
-compute to leave the pipeline healthy, so that DO staging produces countable opportunity parity
+the formula's own run time rather than an interpreter-plus-numpy start, and a transaction whose
+connection drops to fail with one accurate log line, so that DO staging produces countable opportunity parity
 sessions and every formula consumer on small instances stops paying ~5 s per call.
 
 ## Functional Requirements
@@ -65,11 +67,15 @@ instruments (`app/telemetry.py:405-414`) are still recorded for every execution 
 meaning. The existing `indicators.sandbox.executions` counter gains a label `path` ∈ {`warm`, `cold`},
 so operators can verify FR-1 from metrics.
 
-FR-9. **Analysis cancel safety.** When the 385 legacy opportunity compute (`port.compute_legacy`
-under `asyncio.wait_for(…, PER_USER_COMPUTE_S)`) is cancelled, every database connection it held
-goes back to the pool or is terminated cleanly. The cancellation causes no `bounded_txn` rollback or
-terminate failure and no `pipeline reap failed` on the job-graph worker, and the report still
-records the user as `not_comparable.compute_failed`.
+FR-9. **Analysis `bounded_txn` peer-closed connection.** When a statement inside `bounded_txn`
+(`services/xstockstrat-analysis/app/repositories/read_budget.py`) fails because the connection was closed
+by the peer and asyncpg has already released it from the pool, the error path sends no `ROLLBACK` and no
+`terminate()` to that connection. It logs exactly one WARN naming the original error, and the original
+error still reaches the caller unchanged (e.g. `pipeline reap failed (ConnectionDoesNotExistError …)`),
+with the `on_terminate` hook behaving as it does for a terminated connection today. Every other
+`bounded_txn` outcome (commit, rollback, cancel → terminate, deadline expiry → `DbBudgetExceeded`) is
+unchanged. *(Re-scoped 2026-12-09 by operator ruling after recon M3: the 12-08 WARNs preceded the legacy
+compute timeout by 21.5 s and came from the job-graph reap, not from the `wait_for` cancel.)*
 
 ## Out of Scope
 
@@ -153,6 +159,7 @@ Resolved or **DEFERRED to `/sdd-design`** with a stated default (385 precedent; 
 - **Ledger `fails.md:4320-4332` (feature 310):** the boot self-test reused production `execute_formula`
   and latched once-flags. A warm pool adds a second path into the child; the self-test and the
   watchdog must be exercised on both warm and cold paths.
-- **Ledger `fails.md:4276-4278` (feature 367):** asyncpg `release` ordering. FR-9's cancellation design
-  must read `asyncpg/pool.py` `release` or pin it with a test before relying on it.
+- **Ledger `fails.md:4276-4278` (feature 367):** asyncpg `release` ordering. FR-9's design must rely on
+  asyncpg's read call sites (recon M3/R10: `Connection._cleanup` → `_release_on_close`; a detached proxy
+  raises `InterfaceError` on every method) and pin them with a real-PG test.
 - **AC-3 error-class names** must match INDICATORS-14's precedence exactly; re-checked at design.

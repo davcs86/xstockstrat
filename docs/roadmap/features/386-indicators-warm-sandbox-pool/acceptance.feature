@@ -1,6 +1,6 @@
 Feature: indicators-warm-sandbox-pool
   As the platform operator running the 385/381 parity gate, I want formula execution to cost
-  roughly the formula's own run time and a timed-out legacy compute to leave the pipeline healthy,
+  roughly the formula's own run time and a dropped DB connection to fail with one accurate log line,
   so that DO staging produces countable opportunity parity sessions.
 
   Background:
@@ -84,9 +84,10 @@ Feature: indicators-warm-sandbox-pool
     And a formula importing "pandas" then fails with "import_blocked"
 
   @AC-10 @FR-9
-  Scenario: A cancelled legacy compute leaves the job graph healthy
-    Given the 385 legacy opportunity compute for user "80880990-2b79-4d85-8761-d8d9102c2efb" is cancelled by its 300 s timeout while it holds a pooled connection
-    When the job graph worker runs its next reap
-    Then no "bounded_txn: rollback failed", "bounded_txn: terminate failed" or "pipeline reap failed" WARN is logged
-    And the pool's connection count returns to its pre-compute value
-    And the parity report records the user under "not_comparable.compute_failed"
+  Scenario: A peer-closed connection inside bounded_txn yields one accurate WARN and the original error
+    Given a real PostgreSQL pool and a bounded_txn whose statement is running on backend pid P
+    When the test terminates backend P with pg_terminate_backend from a second connection
+    Then the caller of bounded_txn receives the same ConnectionDoesNotExistError the statement raised
+    And no "bounded_txn: rollback failed" and no "bounded_txn: terminate failed" WARN is logged
+    And exactly one WARN naming "ConnectionDoesNotExistError" is logged by app.repositories.read_budget
+    And the pool's next acquire returns a working connection

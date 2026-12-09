@@ -55,3 +55,21 @@
   - carry known traps: 310 self-test warm+cold, 367 asyncpg release ordering, INDICATORS-14 class names
 - Overlap findings: WARN: shares evaluation_legacy_opportunity.py / legacy_opportunity_port.py with 387 (rebase-only); no config/proto/migration collision
 - Recommended design depth: full design recommended (two services, security-critical sandbox, config migration)
+
+## Session 2026-12-09T09:10Z — sdd-design (Phase 0 Recon)
+
+- Tree: feature/indicators-warm-sandbox-pool@f1044f8 ≡ origin/feature/indicators-warm-sandbox-pool. Wrote recon.md.
+- Measurement (OQ "where the time goes", resolved → proceed): DO `indicators_sandbox_duration_seconds` 24 h — 0 runs ≤ 0.75 s,
+  77 % in 5–7.5 s, 100 % ≤ 7.5 s; homelab 99.9 % ≤ 0.5 s. Local split: interpreter 0.02 s, numpy+pandas import 0.28–0.33 s
+  (≈ 75–85 % of a homelab run). Pre-starting removes most of the per-call latency; CPU cost per formula is unchanged.
+- FR-9 premise refuted by Loki: the 12-08 `bounded_txn` WARNs + `pipeline reap failed` were at 01:22:27.56Z, 21.5 s BEFORE
+  the legacy compute TimeoutError (01:22:49.08Z); the compute holds no bounded_txn/control connection. Mechanism: peer closed
+  the reap's control connection; asyncpg `_cleanup` detached the proxy; bounded_txn's error path then retried ROLLBACK and
+  terminate on it (two InterfaceError WARNs). Cause of the peer close unproven (recon R9).
+- **USER RULING (2026-12-09, verbatim choice): "Re-scope FR-9 (Recommended)".** FR-9 rewritten to the peer-closed
+  connection rule in `bounded_txn`; AC-10 rewritten in place (no test cites it yet; ID kept, C-15 append-only honoured);
+  problem statement, user story and known-trap text updated to match. The event-loop starvation hypothesis stays an
+  open risk, not fixed here.
+- Note: the gate question described the mechanism as "its own deadline timer (`_expire`) terminated the connection";
+  reading `read_budget.py:238-251` showed `_expire` is already handled (`DbBudgetExceeded`, no rollback), so the trigger
+  is a peer close. The chosen remedy is unaffected.
