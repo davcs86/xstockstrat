@@ -11,6 +11,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-12-09 | `idea` → `draft` | /sdd-story | Product spec generated; follow-up of 385 (parity gate blocked on DO) |
+| 2026-12-09 | `draft` → `spec-ready` | /sdd-review | Product spec approved (round 2; 5 advisory warnings) |
 
 ---
 
@@ -44,4 +45,4 @@ re-run /sdd-spec if the registry changes.)_
 
 ## Next Action
 
-`/sdd-review indicators-warm-sandbox-pool product-spec` — AI review of product spec before running /sdd-spec
+`/sdd-design indicators-warm-sandbox-pool` — full design recommended (two services, security-critical sandbox, config migration)

@@ -43,3 +43,15 @@
   `marketdata-warm-set-ttl-prune` on its branch) — re-check at /sdd-spec.
 - Remaining OQs converted to DEFERRED-to-design defaults (385 precedent). Overlap: WARN only — shares
   `evaluation_legacy_opportunity.py` / `legacy_opportunity_port.py` with 387 (rebase-only).
+
+## Session 2026-12-09T07:20Z — sdd-review product-spec
+
+- Product spec approved. Status: draft → spec-ready. Product spec approved (round 2; 5 advisory warnings).
+- Warnings:
+  - 300 s max ready age only in Open Questions — promote to FR/AC at design or drop
+  - AC-1 <1.0 s bound is CI-timing dependent — fix the fixture at design
+  - AC-4/AC-10 Thens lean on mechanism (/proc, log strings)
+  - config migration 065 provisional (064 held by 383) — re-check at /sdd-spec
+  - carry known traps: 310 self-test warm+cold, 367 asyncpg release ordering, INDICATORS-14 class names
+- Overlap findings: WARN: shares evaluation_legacy_opportunity.py / legacy_opportunity_port.py with 387 (rebase-only); no config/proto/migration collision
+- Recommended design depth: full design recommended (two services, security-critical sandbox, config migration)
