@@ -152,14 +152,19 @@ Both are off with `pipeline.evaluation_enabled`; a retry skips an aspect whose r
 - **`evaluation.legacy_parity_readiness`** (`app/jobs/evaluation_legacy_readiness.py`): enqueued inside
   `[S+1 07:00, S+1 13:00)` New York. It samples up to 100 of S's evaluated pairs round-robin over
   `(user, strategy, leaf fn)` strata in `sha256(session|user|strategy|symbol)` order, recomputes legacy
-  readiness on stored-only inputs (`LegacyReadinessPort`) and compares with `readiness_equal`. A changed
+  readiness on stored-only inputs (`LegacyReadinessPort`) and compares with `readiness_equal` first. A
+  mismatch whose per-series `input_identity` differs from the stored one is `not_comparable{bar}` and is
+  redrawn; it counts against the cap and in `redraw_reasons.bar`, and the two overlap rather than add. A
+  row with no stored identity is compared as before and counted in `unchecked_identity`. A changed
   definition is `not_comparable{definition}`, a sector-override or fundamentals-input strategy
-  `not_comparable{inputs}`, a finality-`adjusted` symbol `not_comparable{finality}`; a missing stored bar,
-  benchmark failure, fundamentals failure or per-pair timeout redraws from the same stratum (cap 100).
-  `counts = ¬truncated ∧ compared ≥ 50 ∧ 0 mismatches`.
+  `not_comparable{inputs}`, a finality-`adjusted` symbol `not_comparable{finality}` (checked before
+  identity); a missing stored bar, benchmark failure, fundamentals failure or per-pair timeout redraws
+  from the same stratum (cap 100).
+  `counts = ¬truncated ∧ compared ≥ 50 ∧ 0 mismatches`. `unchecked_identity`, `per_strategy_bar`,
+  `per_fn_bar` and `bar_only_strategies` are report-only.
 - Both reports carry every bucket, mismatch details (capped at 100), per live strategy and per leaf `fn`
-  compared counts including zeros, `truncated`; the opportunity report also lists the session's
-  `signals_truncated` users.
+  compared counts including zeros (except the readiness `per_strategy_bar`/`per_fn_bar`, nonzero only),
+  `truncated`; the opportunity report also lists the session's `signals_truncated` users.
 - **C-11 exception.** `evaluation_legacy_opportunity.py` is the one job module allowed to reach the
   servicer (`compute_legacy`), enforced file-by-file by `tests/test_job_handler_contract.py`. The
   exception, both ports and both jobs end with feature 381.
@@ -205,7 +210,8 @@ SELECT count(*) AS streak_sessions, min(s.session_date) AS first_session,
 | `legacy parity skipped: outside window` | WARN | an aspect's window passed without a job, or a retry started after it | none; the session does not count |
 | `evaluation legacy parity not written` | WARN | the aspect's job finished without a row | inspect its `last_error` |
 | `evaluation legacy parity compute failed` | WARN | one user's legacy compute failed or timed out | that user is `compute_failed` |
-| `evaluation legacy parity redraw` | WARN | a readiness pair's stored inputs could not reproduce legacy | none unless near the cap |
+| `evaluation legacy parity redraw` | WARN | a readiness pair's stored inputs could not reproduce legacy, or reason `bar`: inputs differed on a mismatch (distinct from the port's `bars`/`bars_error`) | none unless near the cap |
+| `evaluation legacy parity bar` | WARN | a mismatch on differing input identity, per series and side | verify the closes in the WARN; no action unless soak triggers T1–T4 fire; on T2 grep for `B:*` series |
 | sector-unconfigured notice | WARN | a sector-override strategy met a symbol with no configured sector | check classification |
 | a defect inside a strategy body | ERROR | a bug, not data | fix the code |
 
@@ -234,7 +240,7 @@ departed pairs' latest rows.
 | pass budget | 60 min |
 | ensure window, skipped-session WARN horizon | 7 d, 14 d |
 | bar window (benchmark included) | 400 d |
-| parity detail bound, tolerance | 100 per aspect, relative 1e-9 |
+| parity detail bound, tolerance | 100 per aspect, relative 1e-8 (`PARITY_TOLERANCE`: conviction, lhs_value, threshold) |
 | retention | 7 d results and outbox, 30 d markers |
 | close rounds | 3 |
 | attempts per pass, work budget, shard size | 2, 600 s, 500 |

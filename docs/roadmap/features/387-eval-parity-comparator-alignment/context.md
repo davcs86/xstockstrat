@@ -142,3 +142,6 @@
 - Red: see Step 9 (8 failed, 17 passed against the pre-Step-9 handler with a no-op `identity_diff`).
 - Green: `tests/test_evaluation_legacy_readiness.py` 25 passed; Step 10 Verification set 142 passed; ruff clean.
 - Cumulative full suite (DEV-3): `uv run pytest --cov=app --cov-fail-under=40 -q` → 2923 passed, TOTAL 94.02%.
+
+### Step 11 — operator docs for the `bar` bucket and the tolerance (2026-12-09)
+- TDD N/A (docs). Verification grep: all four phrases present (lines 156/158/163/214/243); no `relative 1e-9` remains.

@@ -434,7 +434,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_evaluation_legacy_r
 
 ### Step 11 — docs: operator docs for the `bar` bucket and the tolerance
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis` (docs)
 **Files**:
 - `services/xstockstrat-analysis/docs/evaluation.md` — modify
