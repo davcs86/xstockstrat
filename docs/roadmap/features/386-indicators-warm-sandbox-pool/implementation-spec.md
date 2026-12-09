@@ -469,7 +469,7 @@ C-13: the attack and formula sources are single-consumer inline literals. `_fake
 
 ### Step 8 — service: `app/services/warm_pool.py` (CountingLimiter, HeldSlot, WarmPool, reaper)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-indicators`
 **Files**:
 - `services/xstockstrat-indicators/app/services/warm_pool.py` — create
@@ -551,7 +551,7 @@ grep -nE "\.poll\(\)|\.wait\(\)" services/xstockstrat-indicators/app/services/wa
 
 ### Step 9 — test: `tests/test_warm_pool.py` (ordering and race tests first)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-indicators`
 **Files**:
 - `services/xstockstrat-indicators/tests/test_warm_pool.py` — create
@@ -948,3 +948,10 @@ _Populated by /sdd-execute as implementation proceeds._
 - **Spec said**: parametrise the prefixed row `indicators.sandbox.warm_pool_enabled=True` → `False` through `snapshot_watcher(**{key: stored})`.
 - **Actual**: `snapshot_watcher` raises `ValueError` on a namespace-prefixed key (`tests/conftest.py:175-179`, feature 296 guard). The case is a separate test, `test_warm_pool_switch_ignores_a_namespace_prefixed_row`, which writes the prefixed row directly into the snapshot.
 - **Disposition**: same assertion, different construction; within step scope.
+
+### DEV-2 — Step 8: pool helpers outside the design symbol list
+- **Spec said**: WarmPool methods `on_request`, `take_ready`, `claim_pending`, `unclaim`, `hand_off`, `maybe_refill`, `_retire`, `_reap_then_release`, `_detach`, `_stale`, `on_change`, plus `reap_retiree` (Step 8 instr. 6). The design § Symbols list does not include `reap_retiree`.
+- **Actual**: `reap_retiree` is added as specified by Step 8. Two thin public helpers are also added so the servicer (Step 10) never calls private members:
+  - `abandon(child)` covers rows 11a/11b/11c/13a/13b: a retiree → `_reap_then_release`; `_queued == 0` → `unclaim`; otherwise `_retire(release)`.
+  - `expire(child)` covers row 10: set backoff, then `_retire(keep_slot)`.
+- **Disposition**: no new behaviour. Each helper is a dispatch over state-table rows already specified. Within step scope.

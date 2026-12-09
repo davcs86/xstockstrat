@@ -129,7 +129,7 @@
 - Unresolved ⚠ carried into execution:
   - Steps 7/11: the AC-4 uid-65534 tests are root-only, so non-root CI skips them; run them locally as root and record the output (C-15). — [ ] unaddressed
   - Step 12: asyncpg internals (`PoolConnectionProxy`, `con._con`) are unverified because asyncpg is not installed; Step 13's real-PG test is the pin (F-04). — [ ] unaddressed
-  - Step 8: a large new module (design-mandated); `reap_retiree` is not in the design symbol list, so record it as a deviation when it lands (C-18/P-03). — [ ] unaddressed
+  - Step 8: a large new module (design-mandated); `reap_retiree` is not in the design symbol list, so record it as a deviation when it lands (C-18/P-03). — [x] addressed (DEV-2, Step 8)
   - Step 15: regenerating `config-wiring-stored.json` needs the `migrate` tool, so it may need an operator checkpoint; CI `config-wiring-stored` is the proof. — [ ] unaddressed
   - Step 14: the `**Service**` field reads `docs/`, but the step edits the indicators CLAUDE.md and context-constitution (cosmetic). — [ ] unaddressed
   - Steps 1/3: migration 065 apply/rollback is verified only in CI. — [ ] unaddressed
@@ -163,3 +163,21 @@
 - Files modified: `app/services/sandbox.py`, `tests/test_sandbox_isolation.py`, `tests/test_sandbox_primitives.py`, `tests/test_sandbox_watchdog.py`.
 - Deviations: none.
 - Open thread: the pre-existing flake `test_ac8_fork_bomb_is_not_a_success_the_service_recovers_and_nothing_is_unobservable` is intermittent on main-dev code. It needs a defect report; no target step in this feature.
+
+### Steps 8+9 — `warm_pool.py` (CountingLimiter, HeldSlot, WarmPool, reaper) + tests (atomic unit) [done]
+- New `app/services/warm_pool.py`:
+  - `CountingLimiter(ResizableLimiter)` adds `_queued`, `try_take`, and an `on_release` hook behind a re-entrancy guard; the hook also fires when `_queued` drops to 0.
+  - `HeldSlot`.
+  - `_Child` record.
+  - `WarmPool` (at most one child, switch `is True`, key `(frozenset(allowed_imports), memory_bytes)`): `on_request`, `take_ready`, `claim_pending`, `unclaim`, `abandon`, `expire`, `hand_off` (D-11 stat check), `maybe_refill`, `on_change`, `_retire` / `_detach` / `_reap_then_release` per the design snippet, and `reap_retiree`.
+  - A single `warm-reaper` worker. A slot is released only after `communicate()` returns. There is no `poll()` or `wait()`.
+- `tests/test_warm_pool.py`: 37 tests, with the P-5 ordering tests (a)-(c) and the 11e/11f races written first, then rows 4/5/9/10/11c/11d/13a/13b/14, the infrastructure tests (limiter parity, spawn failure inside on_release, serial reaper, closed loop, D-state WARN, fd hygiene ×3) and the pool-level AC-6/7/8/9.
+- TDD RED: with `warm_pool.py` moved aside, `ERROR tests/test_warm_pool.py` (collection ImportError), 1 error. The first green run then showed 10 failures. All were test-side: pool refill re-taking a released slot, stray children from earlier failures counted by the AC-7 sampler, and a test calling `communicate` concurrently with the reaper. Fixed in the tests; no module change.
+- TDD GREEN:
+  - `pytest tests/test_warm_pool.py`: `37 passed` twice in a row.
+  - Full suite: `703 passed`, cov 88% (`warm_pool.py` 92%), exit=0.
+  - `ruff check` and `ruff format --check` are clean.
+  - `check-watcher-copies`: all groups byte-identical (live_limits.py untouched).
+  - The poll/wait grep exits 1. C-13: no conftest fixture.
+- Files modified: `app/services/warm_pool.py` (new), `tests/test_warm_pool.py` (new).
+- Deviations: DEV-2 (`abandon` / `expire` helpers; `reap_retiree` was not in the design symbol list).
