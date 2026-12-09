@@ -32,7 +32,10 @@ async def test_ac37_timeout_counted_and_warned_with_rpc_ok(metric_reader, monkey
     with caplog.at_level(logging.WARNING, logger="app.handlers.servicer"):
         resp = await servicer.ExecuteFormula(_exec_req(), ctx)
 
-    assert _count(metric_reader, "indicators.sandbox.executions", exit_reason="timeout") == 1
+    assert (
+        _count(metric_reader, "indicators.sandbox.executions", exit_reason="timeout", path="cold")
+        == 1
+    )
     assert _samples(metric_reader, "indicators.sandbox.duration", exit_reason="timeout") == 1
     assert _samples(metric_reader, "indicators.sandbox.queue_wait") == 1
     warns = [r for r in caplog.records if r.levelno == logging.WARNING]
@@ -49,3 +52,16 @@ async def test_ac39_instantiate_template_ok_counted(metric_reader):
 
     assert formula.formula_id
     assert _count(metric_reader, "template.instantiate", service="indicators", outcome="ok") == 1
+
+
+def test_path_labels_executions_but_never_duration(metric_reader):
+    from app import telemetry
+
+    telemetry.record_sandbox_execution("success", 0.2, "warm")
+    assert (
+        _count(metric_reader, "indicators.sandbox.executions", exit_reason="success", path="warm")
+        == 1
+    )
+    points = _data_points(metric_reader, "indicators.sandbox.duration")
+    assert points
+    assert all(set(p.attributes) == {"exit_reason"} for p in points)

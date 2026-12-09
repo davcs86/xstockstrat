@@ -93,6 +93,9 @@ class ConfigWatcher(WatchCore):
     def sandbox_startup_grace_ms(self) -> int:
         return int_positive(self, "sandbox.startup_grace_ms", 5000)
 
+    def sandbox_warm_pool_enabled(self) -> bool:
+        return self.get_bool("sandbox.warm_pool_enabled", default=False)
+
 
 def int_positive(cfg, key: str, default: int) -> int:
     # >0, not >=0: Semaphore(-1) raises and memory_bytes=-1 skips RLIMIT_DATA just like 0 does.

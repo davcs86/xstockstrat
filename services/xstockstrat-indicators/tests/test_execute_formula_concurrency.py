@@ -36,6 +36,7 @@ def _cfg(max_concurrent: int, timeout_ms: int = 60_000):
     cfg.sandbox_memory_bytes = 256 * 1024 * 1024
     cfg.sandbox_allowed_imports = []
     cfg.sandbox_startup_grace_ms.return_value = 5000
+    cfg.sandbox_warm_pool_enabled.return_value = False
     return cfg
 
 

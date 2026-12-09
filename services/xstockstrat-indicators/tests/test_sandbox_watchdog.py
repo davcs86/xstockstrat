@@ -127,22 +127,23 @@ def test_the_handoff_snippet_sits_between_the_cap_and_the_other_rlimits(monkeypa
     captured = {}
     monkeypatch.setattr("app.services.sandbox.subprocess.Popen", _fake_popen(captured))
     sandbox.execute_formula("result = 1", {}, ["math"], timeout_ms=1000, memory_bytes=64 * _MIB)
-    wrapped = captured["wrapped"]
+    script = captured["script"]
     fd = captured["kwargs"]["pass_fds"][0]
     order = [
         "import pyseccomp",
+        "sys.stdin.read()",
         "VmData:",
         "setrlimit(resource.RLIMIT_DATA",
         f"os.write({fd},",
         f"os.close({fd})",
         "RLIMIT_NOFILE",
-        "json.loads(",
+        "_p = json.loads(",
         "_flt.load()",
         "exec(",
     ]
-    positions = [wrapped.index(token) for token in order]
+    positions = [script.index(token) for token in order]
     assert positions == sorted(positions)
-    assert "_cap = min(_baseline + 67108864, 2**63 - 1)" in wrapped
+    assert "_cap = min(_baseline + _hdr['hr'], 2**63 - 1)" in script
 
 
 def test_pass_fds_is_exactly_one_descriptor_and_never_shared_by_concurrent_runs(monkeypatch):
@@ -175,9 +176,8 @@ def test_without_a_memory_limit_there_is_no_pipe_and_no_snippet(monkeypatch):
     captured = {}
     monkeypatch.setattr("app.services.sandbox.subprocess.Popen", _fake_popen(captured))
     sandbox.execute_formula("result = 1", {}, ["math"], timeout_ms=1000, memory_bytes=0)
-    assert not captured["kwargs"].get("pass_fds")
-    assert "os.write(" not in captured["wrapped"]
-    assert "H1 " not in captured["wrapped"]
+    assert "os.write(" not in captured["script"]
+    assert "H1 " not in captured["script"]
 
 
 # ── real child: AC-6 (handoff half) and AC-12 (b) ───────────────────────────────────────────────

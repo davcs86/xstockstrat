@@ -552,6 +552,7 @@ import errno
 import json
 import os
 import resource
+import sys
 
 # Guard imports: only modules in the allowed list may be imported by the formula.
 _allowed = set({allowed_imports!r})
@@ -618,23 +619,32 @@ ctypes.CDLL(None, use_errno=True).prctl(38, 1, 0, 0, 0)  # PR_SET_NO_NEW_PRIVS
 
 # Import before RLIMIT_NPROC: pyseccomp's find_library forks ldconfig, which fails under the cap.
 import pyseccomp as _seccomp
+{ready}
+_raw = sys.stdin.read()
+if not _raw:
+    os._exit(0)
+# The header sizes the cap, so it is parsed before the baseline probe that the cap is measured from;
+# the payload stays unparsed until after the rlimits so it counts against the formula headroom.
+_hline, _, _raw = _raw.partition('\\n')
+_hdr = json.loads(_hline)
 
 # RLIMIT_DATA (not RLIMIT_AS, INDICATORS-2) = pre-lockdown VmData baseline + memory_bytes headroom.
 # CPU/NPROC derive from config; FSIZE=0/NOFILE=64 are jail constants.
 {vmdata_probe}
 _ms = os.open('/proc/self/status', os.O_RDONLY)
-if {memory_bytes} > 0:
-    _cap = min(_baseline + {child_headroom}, 2**63 - 1)
+if _hdr['memory_bytes'] > 0:
+    _cap = min(_baseline + _hdr['hr'], 2**63 - 1)
     resource.setrlimit(resource.RLIMIT_DATA, (_cap, _cap))
 {handoff}
-resource.setrlimit(resource.RLIMIT_CPU, ({rlimit_cpu}, {rlimit_cpu}))
-resource.setrlimit(resource.RLIMIT_NPROC, ({rlimit_nproc}, {rlimit_nproc}))
+resource.setrlimit(resource.RLIMIT_CPU, (_hdr['cpu'], _hdr['cpu']))
+resource.setrlimit(resource.RLIMIT_NPROC, (_hdr['nproc'], _hdr['nproc']))
 resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
 resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
 
-# Parsed after the rlimits so payloads count against the formula headroom, not the baseline.
-data = json.loads({input_json!r})
-params = json.loads({params_json!r})
+_p = json.loads(_raw)
+del _raw
+data = _p['data']
+params = _p['params']
 
 # seccomp-BPF allowlist: ERRNO(EPERM) default; native arch only (compat x86/x32 NOT added → they
 # fail closed to EPERM). The network/exec/io_uring/ptrace/process_vm/pidfd families are absent.
@@ -657,14 +667,14 @@ def _status(_kind):
                     break
         except BaseException:
             _hwm = 0
-        print("\\n__STATUS__:{nonce}:" + _kind + ":" + str(_hwm), flush=True)
+        print("\\n__STATUS__:" + _hdr['nonce'] + ":" + _kind + ":" + str(_hwm), flush=True)
     except BaseException:
         pass
 
 # ── User formula begins ──────────────────────────────────────────────────────
 _formula_globals = {{'__builtins__': _restricted_builtins, 'data': data, 'params': params}}
 try:
-    exec({source!r}, _formula_globals)
+    exec(_p['source'], _formula_globals)
     if 'result' in _formula_globals:
         _output = _formula_globals['result']
         _output = _output if isinstance(_output, dict) else {{"value": _output}}
@@ -716,6 +726,61 @@ def _killpg(proc: subprocess.Popen) -> None:
         pass
 
 
+class PooledChildLost(Exception):
+    """A pool child died before its arming line: no formula ran, so the caller may run it cold."""
+
+
+@dataclass
+class SandboxChild:
+    proc: subprocess.Popen
+    handoff_r: int  # -1 when there is no memory cap
+    ready_r: int  # -1 when not pooled
+    allowed_imports: tuple
+    cfg_memory_bytes: int
+
+
+def prestart(allowed_imports, memory_bytes: int, *, pooled: bool) -> SandboxChild:
+    """Spawn a child that runs phase A, then blocks on stdin for one request."""
+    handoff_r = handoff_w = ready_r = ready_w = -1
+    if memory_bytes > 0:
+        handoff_r, handoff_w = os.pipe()
+        os.set_blocking(handoff_r, False)
+    if pooled:
+        ready_r, ready_w = os.pipe()
+        os.set_blocking(ready_r, False)
+    script = _SANDBOX_WRAPPER.format(
+        safe_builtins=sorted(_SAFE_BUILTINS),
+        allowed_imports=list(allowed_imports),
+        drop_uid=_DROP_UID,
+        seccomp_allow=_SECCOMP_ALLOW,
+        vmdata_probe=_VMDATA_PROBE,
+        handoff=_HANDOFF.format(fd=handoff_w) if handoff_w >= 0 else "",
+        ready=f"os.write({ready_w}, b'R')\nos.close({ready_w})" if ready_w >= 0 else "",
+    )
+    write_ends = tuple(fd for fd in (handoff_w, ready_w) if fd >= 0)
+    try:
+        proc = subprocess.Popen(
+            [sys.executable, "-c", script],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=_sandbox_env(),
+            start_new_session=True,
+            pass_fds=write_ends,
+        )
+    except BaseException:
+        for fd in (handoff_r, ready_r):
+            if fd >= 0:
+                os.close(fd)
+        raise
+    finally:
+        for fd in write_ends:
+            os.close(fd)
+    _set_oom_score_adj(proc.pid)
+    return SandboxChild(proc, handoff_r, ready_r, tuple(allowed_imports), memory_bytes)
+
+
 def execute_formula(
     source: str,
     input_data: dict,
@@ -725,12 +790,13 @@ def execute_formula(
     params: dict | None = None,
     max_concurrent: int = 4,
     grace_ms: int = 5000,
+    child: SandboxChild | None = None,
 ) -> SandboxResult:
     """
     Execute formula source in an OS-isolated subprocess with resource limits.
     Returns SandboxResult regardless of outcome. ``max_concurrent`` derives the per-UID RLIMIT_NPROC
     fork-bomb bound; callers pass max(live limit, slots in use) so a shrink never under-provisions
-    the children still running (F-07).
+    the children still running (F-07). Raises PooledChildLost only for a given ``child``.
     """
     # Derived rlimits: CPU = wall deadline + 2s slack (so the wall clock, not SIGXCPU, ends a
     # runaway as "timeout"); NPROC = concurrency x per-child budget.
@@ -739,51 +805,19 @@ def execute_formula(
     rlimit_nproc = max_concurrent * 16
 
     hr = _child_headroom(memory_bytes)
-    # The arming pipe exists only when a cap is set; the child reports its cap on it, then closes.
-    w = -1
-    reader = None
-    if memory_bytes > 0:
-        r, w = os.pipe()
-        os.set_blocking(r, False)
-        reader = _HandoffReader(r, hr)
     nonce = secrets.token_hex(16)
-    try:
-        wrapped = _SANDBOX_WRAPPER.format(
-            memory_bytes=memory_bytes,
-            child_headroom=hr,
-            safe_builtins=sorted(_SAFE_BUILTINS),
-            allowed_imports=allowed_imports,
-            input_json=json.dumps(input_data),
-            params_json=json.dumps(params or {}),
-            source=source,
-            drop_uid=_DROP_UID,
-            rlimit_cpu=rlimit_cpu,
-            rlimit_nproc=rlimit_nproc,
-            seccomp_allow=_SECCOMP_ALLOW,
-            vmdata_probe=_VMDATA_PROBE,
-            handoff=_HANDOFF.format(fd=w) if w >= 0 else "",
-            nonce=nonce,
-        )
+    header = {"memory_bytes": memory_bytes, "hr": hr, "cpu": rlimit_cpu, "nproc": rlimit_nproc}
+    payload = {"source": source, "data": input_data, "params": params or {}}
+    wrapped = json.dumps({**header, "nonce": nonce}) + "\n" + json.dumps(payload)
 
-        # Source is fed on stdin (an inherited fd, UID-independent): no /tmp script the nobody
-        # child could not read, and no sibling-readable formula file (design §2).
+    pooled = child is not None
+    if child is None:
+        child = prestart(allowed_imports, memory_bytes, pooled=False)
+    proc = child.proc
+    reader = _HandoffReader(child.handoff_r, hr) if child.handoff_r >= 0 else None
+    try:
         oom_before = _oom_kill_count()
         start = _monotonic()
-        try:
-            proc = subprocess.Popen(
-                [sys.executable, "-"],
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                env=_sandbox_env(),
-                start_new_session=True,
-                pass_fds=(w,) if w >= 0 else (),
-            )
-        finally:
-            if w >= 0:
-                os.close(w)
-        _set_oom_score_adj(proc.pid)
         deadline = start + deadline_ms / 1000
         gstate: _GroupState | None = None
         watching = False
@@ -795,6 +829,8 @@ def execute_formula(
                     stdout, stderr = proc.communicate(
                         input=data, timeout=max(0.0, min(_TICK_S, deadline - _monotonic()))
                     )
+                    if reader is not None:
+                        reader.poll()
                     break
                 except subprocess.TimeoutExpired:
                     data = None  # the script is already sent; communicate() resumes where it was
@@ -835,6 +871,14 @@ def execute_formula(
 
             elapsed_ms = int((_monotonic() - start) * 1000)
             stdout, status, memory_used = _split_status(stdout, nonce)
+            if (
+                pooled
+                and reader is not None
+                and reader.state == _ABSENT
+                and status is None
+                and proc.returncode != 0
+            ):
+                raise PooledChildLost(proc.returncode)
 
             def _fail(error: str, exit_reason: str) -> SandboxResult:
                 return SandboxResult(
