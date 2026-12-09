@@ -31,3 +31,13 @@
   - PARITY_TOLERANCE stays a code constant, never config
 - Overlap findings: WARN: 381 binding contract (§2.2/§2.3) must be amended + mirrored (FR-8); precedence vs 385 not_comparable.finality set finality-first; files shared with 386/385 (rebase-only)
 - Recommended design depth: full design recommended (amends 381's binding gate contract; ledger same-instant trap)
+
+## Session 2026-12-09T09:30Z — sdd-design (Phase 0 Recon)
+
+- Tree: feature/eval-parity-comparator-alignment@152b6819 ≡ origin. Wrote recon.md (full mode).
+- OQ-1 evidence: CRI homelab 12-02 legacy px 36.35 = today's stored final close; projection px 36.6 is no stored close
+  → the projection evaluated a provisional session bar that marketdata later revised in place (same bar time). Input
+  revision, not a window off-by-one. RHP conviction 1.7e-9 shows no input drift → FR-2 likely dropped (design decides).
+- 369 @AC-57/@AC-66 already bucket different-bar legacy rows as `window` in the 369 comparator; `bar` must not relabel them.
+- Spec correction noted: report tables are `analysis.evaluation_legacy_parity` / `analysis.evaluation_parity`, not
+  `evaluation_parity_reports`.
