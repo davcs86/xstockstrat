@@ -87,3 +87,8 @@
 
 - Round 3 verdict: APPROVE WITH NOTES, no Floor breach. The blocking slot leak (a cancel racing the READY/EOF callback) is fixed in D-16 by ownership state plus `asyncio.wait`.
 - The user **accepted REOPEN petitions P-1..P-4** (now D-18) and chose **Run round 4** (final verification) before approving.
+
+## Session 2026-12-09 — sdd-design round-4 gate
+
+- Round 4 verdict: APPROVE WITH NOTES. Text fixes are folded into D-19: row 4 also retires an unclaimed PRESTARTING child, AC-7 is amended in place, `unclaim` checks staleness, and a row 11f was added.
+- The user **accepted P-5** (now D-20: a slot is released only after its retired child is reaped, using a dedicated reaper executor and a bounded keep_slot reap) and chose **Run round 5**, which is the final round (cap).
