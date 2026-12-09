@@ -2,6 +2,7 @@
 IndicatorsServicer — gRPC servicer implementation.
 """
 
+import asyncio
 import functools
 import logging
 import time
@@ -15,11 +16,11 @@ from google.protobuf.json_format import MessageToDict, ParseDict
 from google.protobuf.struct_pb2 import Struct
 
 from app.admin_audit import audit_admin_read
-from app.config.live_limits import ResizableLimiter, run_bounded
+from app.config.live_limits import run_bounded
 from app.config.watcher import ConfigWatcher
 from app.formulas import SYSTEM_AUTHOR
 from app.peer_identity import peer_san_matches
-from app.services import indicators_engine, sandbox
+from app.services import indicators_engine, sandbox, warm_pool
 from app.services import parameters as params_validation
 from app.services.formula_templates_repository import FormulaTemplatesRepository
 from app.services.formulas_repository import FormulasRepository
@@ -72,6 +73,30 @@ _FUNDAMENTAL_METRIC_MEANING: dict[int, str] = {
 }
 
 
+def _effective_timeout(
+    timeout_ms: int, grace_ms: int, context, refused: list[int], warn: bool = True
+) -> int | None:
+    """Clamp to the caller's remaining deadline; None (remaining_ms appended) when below minimum."""
+    remaining = context.time_remaining()
+    if remaining is None:
+        return timeout_ms
+    remaining_ms = int(remaining * 1000)
+    eff_ms = min(timeout_ms, remaining_ms - grace_ms - _DEADLINE_MARGIN_MS)
+    if eff_ms < _MIN_SANDBOX_TIMEOUT_MS:
+        refused.append(remaining_ms)
+        return None
+    if warn and eff_ms < timeout_ms:
+        log.warning(
+            "sandbox timeout clamped to request deadline timeout_ms=%d eff_ms=%d "
+            "remaining_ms=%d grace_ms=%d",
+            timeout_ms,
+            eff_ms,
+            remaining_ms,
+            grace_ms,
+        )
+    return eff_ms
+
+
 def _clamp_override(override: int, configured: int) -> int:
     # A request may only tighten a sandbox limit, never raise or disable it (bounds slot hold time).
     return min(override, configured) if override > 0 else configured
@@ -113,8 +138,10 @@ class IndicatorsServicer(indicators_pb2_grpc.IndicatorsServiceServicer):
         self._templates_repo: FormulaTemplatesRepository | None = (
             FormulaTemplatesRepository(db_pool) if db_pool is not None else None
         )
-        self._sandbox_sem = ResizableLimiter(config_watcher.sandbox_max_concurrent)
+        self._sandbox_sem = warm_pool.CountingLimiter(config_watcher.sandbox_max_concurrent)
+        self._warm_pool = warm_pool.WarmPool(self._sandbox_sem, config_watcher)
         config_watcher.on_change(self._sandbox_sem.wake)
+        config_watcher.on_change(self._warm_pool.on_change)
 
     @staticmethod
     def _has_admin_scope(context) -> bool:
@@ -308,47 +335,15 @@ class IndicatorsServicer(indicators_pb2_grpc.IndicatorsServiceServicer):
         # Offload the blocking subprocess.run spawn off the event loop, bounded by the live
         # sandbox.max_concurrent (ns indicators); the slot is held until the thread finishes.
         lim = self._sandbox_sem
+        pool = self._warm_pool
         wait_start = time.perf_counter()
         run_start: list[float] = []
+        path = ["cold"]
 
         grace_ms = self._cfg.sandbox_startup_grace_ms()
         refused_remaining_ms: list[int] = []
 
-        def _run():
-            run_start.append(time.perf_counter())
-            record_sandbox_queue_wait(run_start[0] - wait_start)
-            # Clamp after the slot is held: queueing on the limiter consumes the caller's deadline.
-            eff_ms = timeout_ms
-            remaining = context.time_remaining()
-            if remaining is not None:
-                remaining_ms = int(remaining * 1000)
-                eff_ms = min(timeout_ms, remaining_ms - grace_ms - _DEADLINE_MARGIN_MS)
-                if eff_ms < _MIN_SANDBOX_TIMEOUT_MS:
-                    refused_remaining_ms.append(remaining_ms)
-                    return None
-                if eff_ms < timeout_ms:
-                    log.warning(
-                        "sandbox timeout clamped to request deadline timeout_ms=%d eff_ms=%d "
-                        "remaining_ms=%d grace_ms=%d",
-                        timeout_ms,
-                        eff_ms,
-                        remaining_ms,
-                        grace_ms,
-                    )
-            # After a shrink, older children still hold uid slots: NPROC covers max(limit, in_use).
-            return sandbox.execute_formula(
-                source=source,
-                input_data=input_data,
-                allowed_imports=allowed_imports,
-                timeout_ms=eff_ms,
-                memory_bytes=memory_bytes,
-                params=resolved_params,
-                max_concurrent=max(lim.limit, lim.in_use),
-                grace_ms=grace_ms,
-            )
-
-        result = await run_bounded(lim, None, _run)
-        if refused_remaining_ms:
+        def _refusal():
             return indicators_pb2.ExecuteFormulaResponse(
                 success=False,
                 exit_reason=indicators_pb2.SANDBOX_EXIT_REASON_TIMEOUT,
@@ -358,6 +353,84 @@ class IndicatorsServicer(indicators_pb2_grpc.IndicatorsServiceServicer):
                     f"{_MIN_SANDBOX_TIMEOUT_MS}ms minimum"
                 ),
             )
+
+        if _effective_timeout(timeout_ms, grace_ms, context, refused_remaining_ms, False) is None:
+            return _refusal()
+        pool.on_request()
+        child = pool.take_ready() or pool.claim_pending()
+        claimed = child is not None and not child.ready_fut.done()
+        retiree = None
+        try:
+            if child is None:
+                await lim.acquire()
+            elif claimed:
+                left = grace_ms / 1000 - (time.monotonic() - child.spawned_at)
+                ready = {child.ready_fut}
+                await asyncio.wait(ready, timeout=max(0.0, left))
+                if not child.ready_fut.done():
+                    pool.expire(child)
+            if child is not None and child.state == warm_pool.RETIRED:
+                retiree = child
+        except asyncio.CancelledError:
+            if child is not None:
+                pool.abandon(child)
+            raise
+
+        # Re-clamp after the awaits; from here to the submit there is no yield to the loop.
+        if _effective_timeout(timeout_ms, grace_ms, context, refused_remaining_ms, False) is None:
+            if child is None:
+                lim.release()
+            else:
+                pool.abandon(child)
+            return _refusal()
+        if retiree is None and child is not None and not pool.hand_off(child):
+            retiree = child
+        pool.maybe_refill()
+        warm_child = child.sandbox if child is not None and retiree is None else None
+
+        def _run():
+            run_start.append(time.perf_counter())
+            record_sandbox_queue_wait(run_start[0] - wait_start)
+            if claimed:
+                claimed_wait_ms = int((run_start[0] - wait_start) * 1000)
+                log.debug(
+                    "warm pool claimed child claimed_wait_ms=%d",
+                    claimed_wait_ms,
+                    extra={"claimed_wait_ms": claimed_wait_ms},
+                )
+            if retiree is not None:
+                pool.reap_retiree(retiree, grace_ms)
+            # Clamp after the slot is held: queueing on the limiter consumes the caller's deadline.
+            eff_ms = _effective_timeout(timeout_ms, grace_ms, context, refused_remaining_ms)
+            if eff_ms is None:
+                return None
+            # After a shrink, older children still hold uid slots: NPROC covers max(limit, in_use).
+            kwargs = dict(
+                source=source,
+                input_data=input_data,
+                allowed_imports=allowed_imports,
+                timeout_ms=eff_ms,
+                memory_bytes=memory_bytes,
+                params=resolved_params,
+                max_concurrent=max(lim.limit, lim.in_use),
+                grace_ms=grace_ms,
+            )
+            if warm_child is not None:
+                try:
+                    result = sandbox.execute_formula(**kwargs, child=warm_child)
+                    path[0] = "warm"
+                    return result
+                except sandbox.PooledChildLost:
+                    eff_ms = _effective_timeout(timeout_ms, grace_ms, context, refused_remaining_ms)
+                    if eff_ms is None:
+                        return None
+                    kwargs["timeout_ms"] = eff_ms
+                    run_start[0] = time.perf_counter()
+            return sandbox.execute_formula(**kwargs)
+
+        result = await run_bounded(warm_pool.HeldSlot(lim), None, _run)
+        if refused_remaining_ms:
+            return _refusal()
         run_seconds = time.perf_counter() - run_start[0]
 
         exit_reason_map = {
@@ -381,7 +454,7 @@ class IndicatorsServicer(indicators_pb2_grpc.IndicatorsServiceServicer):
             exit_reason = result.exit_reason
         else:
             exit_reason = "other"
-        record_sandbox_execution(exit_reason, run_seconds, path="cold")
+        record_sandbox_execution(exit_reason, run_seconds, path=path[0])
         if exit_reason != "success":
             log.warning(
                 "formula execution failed exit_reason=%s",

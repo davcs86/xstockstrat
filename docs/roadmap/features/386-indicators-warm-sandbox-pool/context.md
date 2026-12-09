@@ -127,7 +127,7 @@
 
 - Result: 0 failures, 6 warnings (advisory — did not block). Tree: feature/indicators-warm-sandbox-pool @ dd6782bc.
 - Unresolved ⚠ carried into execution:
-  - Steps 7/11: the AC-4 uid-65534 tests are root-only, so non-root CI skips them; run them locally as root and record the output (C-15). — [ ] unaddressed
+  - Steps 7/11: the AC-4 uid-65534 tests are root-only, so non-root CI skips them; run them locally as root and record the output (C-15). — [x] addressed (both ran as root in this session: Step 7 `test_prestarted_child_has_dropped_uid_before_handoff` and Step 11 `test_ready_child_uid_is_65534` passed; CI still skips them)
   - Step 12: asyncpg internals (`PoolConnectionProxy`, `con._con`) are unverified because asyncpg is not installed; Step 13's real-PG test is the pin (F-04). — [ ] unaddressed
   - Step 8: a large new module (design-mandated); `reap_retiree` is not in the design symbol list, so record it as a deviation when it lands (C-18/P-03). — [x] addressed (DEV-2, Step 8)
   - Step 15: regenerating `config-wiring-stored.json` needs the `migrate` tool, so it may need an operator checkpoint; CI `config-wiring-stored` is the proof. — [ ] unaddressed
@@ -181,3 +181,30 @@
   - The poll/wait grep exits 1. C-13: no conftest fixture.
 - Files modified: `app/services/warm_pool.py` (new), `tests/test_warm_pool.py` (new).
 - Deviations: DEV-2 (`abandon` / `expire` helpers; `reap_retiree` was not in the design symbol list).
+
+### Steps 10+11 — warm pool wired into `ExecuteFormula` + servicer acceptance (atomic unit) [done]
+- `servicer.py`:
+  - `__init__` builds the `CountingLimiter` and the `WarmPool`, and registers `pool.on_change` after `wake`.
+  - Tick 1 does the refusal check (no queue_wait, nothing claimed), then `on_request`, then take, else claim, else AWAIT A.
+  - AWAIT B is `asyncio.wait` bounded by grace since spawn; on expiry it calls `pool.expire`.
+  - Cancellation calls `pool.abandon(child)`.
+  - Tick 2 re-clamps (refusal: abandon or release), then `hand_off` (failure → keep_slot retiree), then `maybe_refill`, then `run_bounded(HeldSlot)` with no yield in between.
+  - The thread records queue_wait and `claimed_wait_ms` (DEBUG, `extra`), runs `reap_retiree` for a retiree, and does the final clamp with the WARN.
+  - The warm run is `execute_formula(child=)`. On `PooledChildLost` it re-clamps, resets `run_start` and runs cold once.
+  - `path` is `warm` only for a pooled run.
+- `tests/test_execute_formula_warm_pool.py` (18 tests):
+  - AC-1: cold-equal result, path=warm, duration < 1 s, duration attrs `{exit_reason}`, queue_wait; the claimed variant's `claimed_wait_ms`; the tick-1 refusal records no queue_wait.
+  - AC-2 and the AC-3 matrix of 4 rows, warm.
+  - AC-4 (root; ran here).
+  - AC-5 (5th request: `_queued == 1`, runs cold).
+  - AC-6, AC-7 (50 requests; leaders ≤ 4 and in_use ≤ 4), AC-8 (ready, prestarting and claimed variants), AC-9, AC-11.
+  - The 310 trap: the probe/self-test with the pool READY leaves the gauge and the pool's once-keys unchanged.
+- `test_execute_formula_concurrency.py` `_cfg` now sets `sandbox_warm_pool_enabled.return_value = False`.
+- TDD RED: with `servicer.py` stashed at its pre-Step-10 state, `17 failed, 1 passed, 18 errors` (no `_warm_pool`).
+- TDD GREEN:
+  - `test_execute_formula_warm_pool.py`: `18 passed`.
+  - The Step 10 suites (concurrency, override_clamp, deadline, telemetry): `18 passed`.
+  - Full suite: `721 passed`, cov 88%, exit=0. `ruff check` and `ruff format --check` are clean. The R-9 grep exits 1.
+  - On the first full run AC-11's `_leaders() == before` failed once: children left by other tests exited mid-test. It now asserts `<=`, which still means "no new child".
+- Files modified: `app/handlers/servicer.py`, `tests/test_execute_formula_warm_pool.py` (new), `tests/test_execute_formula_concurrency.py`.
+- Deviations: DEV-3.

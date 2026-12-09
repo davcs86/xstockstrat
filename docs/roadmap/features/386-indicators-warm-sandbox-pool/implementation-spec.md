@@ -615,7 +615,7 @@ C-13: no domain fixture. Formula sources are single-consumer inline. Check with 
 
 ### Step 10 — service: wire the warm pool into `ExecuteFormula`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-indicators`
 **Files**:
 - `services/xstockstrat-indicators/app/handlers/servicer.py` — modify
@@ -680,7 +680,7 @@ grep -n "wait_for(.*ready_fut\|await .*ready_fut" services/xstockstrat-indicator
 
 ### Step 11 — test: servicer-level warm-path acceptance (AC-1..AC-9, AC-11)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-indicators`
 **Files**:
 - `services/xstockstrat-indicators/tests/test_execute_formula_warm_pool.py` — create
@@ -955,3 +955,14 @@ _Populated by /sdd-execute as implementation proceeds._
   - `abandon(child)` covers rows 11a/11b/11c/13a/13b: a retiree → `_reap_then_release`; `_queued == 0` → `unclaim`; otherwise `_retire(release)`.
   - `expire(child)` covers row 10: set backoff, then `_retire(keep_slot)`.
 - **Disposition**: no new behaviour. Each helper is a dispatch over state-table rows already specified. Within step scope.
+
+### DEV-3 — Steps 10/11: `_effective_timeout` shape, the tick-2 refusal, and the telemetry `_cfg`
+- **Spec said**:
+  - `_effective_timeout(timeout_ms, grace_ms, context) -> int | None`, which "records remaining_ms" and leaves the clamp WARN unchanged.
+  - Step 11 modifies `test_sandbox_telemetry.py`'s servicer `_cfg`.
+- **Actual**:
+  - The function is module-level: `_effective_timeout(timeout_ms, grace_ms, context, refused, warn=True)`. `refused` is the list the refusal message reads. Tick 1 and tick 2 pass `warn=False`, so a clamped request logs the clamp WARN exactly once, from the in-thread clamp, as before.
+  - A tick-2 refusal records no queue_wait.
+  - `test_sandbox_telemetry.py` has no `_cfg` of its own: it imports `_cfg` from `test_execute_formula_concurrency.py`, which now returns an explicit `False`, so that file needed no edit.
+  - The R-9 grep (`await .*ready_fut`) also matched the mandated `asyncio.wait({child.ready_fut}, …)` form. The set is now bound to a local first; the semantics are unchanged and the grep now exits 1.
+- **Disposition**: within step scope. No behaviour change outside the design's sequence.
