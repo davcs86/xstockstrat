@@ -732,7 +732,7 @@ C-13: the AC-1 252-bar input, the attack sources and the LEAK formulas are singl
 
 ### Step 12 — service: analysis `bounded_txn` peer-closed (detached) connection
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/repositories/read_budget.py` — modify
@@ -780,7 +780,7 @@ cd services/xstockstrat-analysis && pytest tests/test_bounded_txn.py -q
 
 ### Step 13 — test: AC-10 real-PG peer-closed connection + guard units
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_bounded_txn_real_pg.py` — modify (new test)

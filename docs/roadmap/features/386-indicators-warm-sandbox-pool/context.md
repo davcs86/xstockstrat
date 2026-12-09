@@ -128,7 +128,7 @@
 - Result: 0 failures, 6 warnings (advisory — did not block). Tree: feature/indicators-warm-sandbox-pool @ dd6782bc.
 - Unresolved ⚠ carried into execution:
   - Steps 7/11: the AC-4 uid-65534 tests are root-only, so non-root CI skips them; run them locally as root and record the output (C-15). — [x] addressed (both ran as root in this session: Step 7 `test_prestarted_child_has_dropped_uid_before_handoff` and Step 11 `test_ready_child_uid_is_65534` passed; CI still skips them)
-  - Step 12: asyncpg internals (`PoolConnectionProxy`, `con._con`) are unverified because asyncpg is not installed; Step 13's real-PG test is the pin (F-04). — [ ] unaddressed
+  - Step 12: asyncpg internals (`PoolConnectionProxy`, `con._con`) are unverified because asyncpg is not installed; Step 13's real-PG test is the pin (F-04). — [x] verified in the venv (asyncpg 0.31.0) and the real-PG test passes (Steps 12+13)
   - Step 8: a large new module (design-mandated); `reap_retiree` is not in the design symbol list, so record it as a deviation when it lands (C-18/P-03). — [x] addressed (DEV-2, Step 8)
   - Step 15: regenerating `config-wiring-stored.json` needs the `migrate` tool, so it may need an operator checkpoint; CI `config-wiring-stored` is the proof. — [ ] unaddressed
   - Step 14: the `**Service**` field reads `docs/`, but the step edits the indicators CLAUDE.md and context-constitution (cosmetic). — [x] accepted (Step 14 landed; cosmetic only)
@@ -216,3 +216,11 @@
 - Verification: both greps hit, `INDICATORS-16` appears once, and `check-config-wiring.mjs --doc-check` exits 0. TDD: N/A (docs).
 - Files modified: `services/xstockstrat-indicators/CLAUDE.md`, `services/xstockstrat-indicators/docs/context-constitution.md`, `docs/patterns/config-governance.md`.
 - Deviations: none. The step's `**Service**` field reads `docs/`, which is cosmetic (impl-review warning, accepted).
+
+### Steps 12+13 — analysis `bounded_txn` peer-closed connection + AC-10 real-PG pin [done]
+- `read_budget.py`: `_detached(con)` (`PoolConnectionProxy` whose `_con is None`). On a detached connection `_terminate` and `_expire` skip the dead socket, and the error path logs one WARN `bounded_txn: connection lost (<type>: <msg>)`, aborts the txn and re-raises the original exception. A cancel on a detached connection stays silent.
+- asyncpg 0.31.0 internals verified in the installed venv: `PoolConnectionProxy.__slots__ == ('_con', '_holder')`, and `_detach()` sets `_con = None`. This clears the Step 12 review warning.
+- TDD red: with the old `read_budget.py`, `test_peer_closed_connection_logs_one_warn_and_reraises_the_original` failed and showed the production warnings `rollback failed` / `terminate failed (InterfaceError ... released back to the pool)`. Green: `uv run pytest tests/test_bounded_txn.py tests/test_bounded_txn_real_pg.py` → 24 passed (real-PG fixture, initdb 16, approved for Step 13).
+- Full analysis suite: `pytest --cov=app --cov-fail-under=40` → 2907 passed, TOTAL 94%. `ruff check` and `ruff format --check` clean.
+- Files modified: `services/xstockstrat-analysis/app/repositories/read_budget.py`, `services/xstockstrat-analysis/tests/test_bounded_txn.py`, `services/xstockstrat-analysis/tests/test_bounded_txn_real_pg.py`
+- Deviations: none
