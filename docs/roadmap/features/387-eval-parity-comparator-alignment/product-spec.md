@@ -37,11 +37,13 @@ float noise.
 
 ## Functional Requirements
 
-FR-1. **Same-bar comparison (readiness aspect).** A sampled pair is compared only when the legacy
-value and the projection row were evaluated on the same session bar with the same inputs. A pair
-whose two sides read different bar data is classified into a new explained bucket
-(`not_comparable.bar`), never `compared`, and is replaced by a redraw from the same stratum (D-17
-round-robin), so the 100-pair sample size still holds.
+FR-1. **Same-bar comparison (readiness aspect).** A sampled pair is compared first. A pair whose
+readiness matches counts as `compared`. A pair whose readiness mismatches is counted as a mismatch
+only when both sides read the same input data. If the projection's stored input identity differs
+from the legacy side's, the pair is classified into a new explained bucket (`not_comparable.bar`),
+never `mismatch`, and is replaced by a redraw from the same stratum (D-17 round-robin), so the
+100-pair sample size still holds. (Amended 2026-12-09, user ruling at the /sdd-design gate:
+compare-first.)
 
 FR-2. **Same-bar comparison (opportunity aspect), conditional on OQ-1.** No different-bar opportunity
 pair is evidenced yet (385 § 5a computes the legacy queue in-process at close). If recon (OQ-1) shows

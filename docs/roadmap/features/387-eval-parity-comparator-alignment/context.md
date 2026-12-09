@@ -41,3 +41,10 @@
 - 369 @AC-57/@AC-66 already bucket different-bar legacy rows as `window` in the 369 comparator; `bar` must not relabel them.
 - Spec correction noted: report tables are `analysis.evaluation_legacy_parity` / `analysis.evaluation_parity`, not
   `evaluation_parity_reports`.
+
+## Session 2026-12-09 — sdd-design round-2 gate (user rulings)
+
+- **P-03 override of fails.md:4651, signed off by the user.** The legacy parity recompute stays at a later instant than the stored projection row. A same-instant recompute was rejected: it doubles DO indicator load and would validate a recompute rather than the stored row. The drift guard is a per-series input fingerprint (D-7) stored with the projection row (D-6).
+  - Evidence shown to the user: marketdata `StartBarIngestPoller` upserts every warm symbol's `1d` bar every 5 min, around the clock, using `DO UPDATE SET close` (`marketdata_repo.go:88-93`, `marketdata_service.go:1341-1373`).
+- **Correction to the session-1 note "not vendor revisions":** the stored session bar *is* rewritten after the data-stage capture. The likely writer for CRI 12-02 is the warm poller, not the finality refetch (no finality-drift WARN was logged).
+- **Compare-first ordering (user ruling).** The user approved REOPEN P-1 of D-5, and D-10 supersedes it. Readiness is compared first; the identity is consulted only on a mismatch. FR-1 wording will be amended in place.
