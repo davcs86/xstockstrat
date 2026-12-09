@@ -1,6 +1,6 @@
 # Implementation Spec: eval-parity-comparator-alignment
 
-**Status**: `pending`
+**Status**: `complete`
 **Created**: 2026-12-09
 **Feature**: `docs/roadmap/features/387-eval-parity-comparator-alignment/feature.md`
 **Total Steps**: 12

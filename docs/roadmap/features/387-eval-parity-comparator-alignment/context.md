@@ -148,3 +148,13 @@
 
 ### Step 12 — 381 amendment mirror check (read-only, 2026-12-09)
 - `origin/feature/pipeline-cutover` 381 design.md: every AC-10 phrase prints `ok:` — `not_comparable`, `not_comparable.bar`, `relative 1e-8`, `` PARITY_TOLERANCE` = relative 1e-8 ``, `counts under 385 counts under 387`, `unchecked_identity`, `per_strategy_bar`, `per_fn_bar`, `bar_only_strategies`; the bar-only coverage rule is at :217. No edit to 381's branch.
+
+## Session 2026-12-09 — sdd-execute (sequential, Steps 1–12)
+**Steps this session**: 1–12 · **Progress**: 12 done / 12 total · status `in-progress` → `code-completed`
+- Merged `origin/main-dev` (386 squash 089b8741) into the branch before push: clean, no conflicts; 386's `read_budget.py`, bounded_txn tests and acceptance suite kept intact.
+- Final full suite on the merged tree: `uv run pytest --cov=app --cov-fail-under=40 -q` → 2928 passed, TOTAL 94.03%; `ruff check .` and `ruff format --check .` clean.
+- DRY check (inline, `git diff origin/main-dev...HEAD -- services/`): the AC-11 golden identity was repeated in three test files → hoisted to `tests/conftest.py` `BAC_20261203_IDENTITY` (C-13); the readiness test reuses `SMA` from the port test module. No app-side duplication.
+- Config-wiring gate `node scripts/check-config-wiring.mjs --final` → exit 0; two baseline REPORTED lines (`fundsignal_loop.py` marketdata/fundamentals.provider, `trading.go` platform/trading_state), both unrelated to 387.
+- Merge-order: no 387 row; none needed (see overlap finding above).
+- Ledger: one insights.md execute entry (input digest stored with the projection).
+- Open threads: the soak T1–T4, O-10 and the deploy-timestamp record stay operator items after deploy.
