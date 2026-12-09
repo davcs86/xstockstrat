@@ -84,3 +84,13 @@
   - Steps 6+7 (port return shape + port-test whole-dict asserts) are the only `**Lands with**` unit. The writer test (Step 8) follows the port pair because its AC-4/AC-11 test calls the real port.
   - 381 mirror already on `origin/feature/pipeline-cutover` (rev 28); Step 12 is a read-only check for AC-10.
   - Readers of the readiness jsonb use named keys only (`servicer.py:7053-7072`, `projection_opportunities.py:235-236`, `strategy_eval_results.py:51-52`), so the added `input_identity` key is safe.
+
+## Session 2026-12-09 — sdd-review impl-spec (advisory)
+
+- Result: 0 failures, 4 warnings (advisory — did not block). Tree: feature/eval-parity-comparator-alignment @ 5f2f44bf.
+- Unresolved ⚠ carried into execution:
+  - Steps 3/4: Step 3 is "red-green required", but its paired test comes in Step 4. Show red by running Step 4's AC-5/AC-7 tests against the pre-Step-3 tree, and record the output (P-06). — [ ] unaddressed
+  - Step 10: the `identity_diff` unit tests sit in a real_pg module. Put them in a non-real_pg file or mark them explicitly. — [ ] unaddressed
+  - Step 12: the AC-10 grep is weaker than the scenario. Add `not_comparable.bar`, `PARITY_TOLERANCE = relative 1e-8` and the bar-only coverage text. — [ ] unaddressed
+  - Soak T1–T4, O-10 and the deploy-timestamp record (needed for T3) are post-deploy operator items with no step; they are tracked here as Open Threads. — [ ] unaddressed
+- Overlap findings: the scan flagged 6 files shared with 385 (eval-parity-opportunities, code-completed). Not a real collision: 385's files (`legacy_readiness_port.py`, `evaluation_legacy_readiness.py`, tests) are already on origin/main-dev, and this branch contains main-dev (verified with `git merge-base --is-ancestor`). No merge-order row is needed. 386 shares no file (it touches analysis `read_budget.py` only).
