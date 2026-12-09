@@ -158,3 +158,5 @@
 - Merge-order: no 387 row; none needed (see overlap finding above).
 - Ledger: one insights.md execute entry (input digest stored with the projection).
 - Open threads: the soak T1–T4, O-10 and the deploy-timestamp record stay operator items after deploy.
+- C-16 promotion: 14 scenarios (AC-1, AC-2, AC-4..AC-9, AC-11..AC-16) → `services/xstockstrat-analysis/acceptance/eval-parity-comparator-alignment.feature`, each tagged `@feature-387`; the retired AC-3 comment is kept; AC-10 is not promoted (a one-time doc-mirror check, no runtime rule); none is cross-service, so `platform.feature` is unchanged. Dedup: no existing suite asserts the parity tolerance or buckets (recon: EXTEND only).
+- ALL-DONE 2.6: no candidate defect reports — recon records no C-16 CHANGE against another feature's `@AC-*`.
