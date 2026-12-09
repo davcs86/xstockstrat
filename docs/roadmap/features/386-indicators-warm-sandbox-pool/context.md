@@ -150,3 +150,16 @@
 - RED: 11 failures (the `record_sandbox_execution` arity and the exact-attribute executions assertion). GREEN: 20 passed on the four telemetry files; full suite 657 passed (cov 87.30%); ruff clean.
 - Files: `services/xstockstrat-indicators/app/telemetry.py`, `services/xstockstrat-indicators/app/handlers/servicer.py`, `services/xstockstrat-indicators/tests/test_sandbox_telemetry.py`, `services/xstockstrat-indicators/tests/test_telemetry_allowlist.py`, `services/xstockstrat-indicators/tests/test_telemetry_duration_buckets.py`.
 - Deviations: none. The servicer passes `path="cold"` until Step 10.
+
+### Steps 6+7 — two-phase single-use sandbox child (atomic unit) [done]
+- `sandbox.py`: the wrapper is now an argv `-c` script holding only request-independent values. Phase A runs through `import pyseccomp`, then the optional ready byte, then `sys.stdin.read()`; empty stdin exits 0. Phase B parses the header `{memory_bytes, hr, cpu, nproc, nonce}` before the VmData baseline. The payload `{source, data, params}` is parsed after the rlimits, as before.
+- Added `SandboxChild`, `prestart(..., pooled=)` and `PooledChildLost`. `execute_formula(child=None)` prestarts cold and hands off at once. `start`, the deadline and `oom_before` are anchored at hand-off. D-12: the reader is drained once after `communicate()` returns.
+- The payload is serialised before `prestart`, so a non-JSON input raises without leaving a child blocked on stdin. This is within the Step 6 scope (hand-off ordering), not a deviation.
+- Tests: the order tests now read `captured["script"]` plus the header JSON. New tests: single-use (AC-2 cold), the attack matrix of 4 rows (AC-3 cold), the uid drop before hand-off (AC-4 phase A, ran here as root), header before baseline, empty stdin, and own-fds only (300 @AC-12).
+- TDD RED (pre-implementation): `KeyError: 'script'` in `test_rlimits_derive_from_config_in_wrapper`; `1 failed, 23 passed`.
+- TDD GREEN:
+  - Step 7 suite list: `1 failed, 182 passed`. The failure is `test_ac8_fork_bomb_..._nothing_is_unobservable`, which also fails 1 in 3 on the base `940bcd1c`. It is a pre-existing flake: the watchdog sampler sees a fork-bomb process with no VmData. Not touched (out of scope); see Open Threads.
+  - Full suite: `666 passed`, cov 87.17%, exit=0. `ruff check` and `ruff format --check` are clean. `grep def _fake_popen` gives 1 hit.
+- Files modified: `app/services/sandbox.py`, `tests/test_sandbox_isolation.py`, `tests/test_sandbox_primitives.py`, `tests/test_sandbox_watchdog.py`.
+- Deviations: none.
+- Open thread: the pre-existing flake `test_ac8_fork_bomb_is_not_a_success_the_service_recovers_and_nothing_is_unobservable` is intermittent on main-dev code. It needs a defect report; no target step in this feature.

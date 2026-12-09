@@ -344,7 +344,7 @@ C-13: no domain fixture (metric literals only). Check with `grep -n "conftest" <
 
 ### Step 6 — service: two-phase single-use sandbox child (`prestart` + hand-off)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-indicators`
 **Files**:
 - `services/xstockstrat-indicators/app/services/sandbox.py` — modify
@@ -411,7 +411,7 @@ cd services/xstockstrat-indicators && python -c "from app.services import sandbo
 
 ### Step 7 — test: two-phase child on the cold path; re-point wrapper-order tests
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-indicators`
 **Files**:
 - `services/xstockstrat-indicators/tests/test_sandbox_isolation.py` — modify (`_fake_popen` `:65-79`, `:375-401`, `:441-447`, new tests)
