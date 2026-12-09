@@ -29,7 +29,7 @@ from tests.conftest import (
     seed_strategy,
     snapshot_watcher,
 )
-from tests.test_legacy_readiness_port import _port
+from tests.test_legacy_readiness_port import SMA, _port
 
 pytestmark = pytest.mark.real_pg
 
@@ -500,12 +500,7 @@ async def test_ac12_a_close_upserted_after_evaluation_is_bar_on_the_real_port(
     evaluation_pg, caplog
 ):
     await _session(evaluation_pg, D3)
-    px = {
-        "ref_name": "px",
-        "kind": "COMPONENT_KIND_BUILTIN_INDICATOR",
-        "indicator": "SMA",
-        "params": {"period": 1.0},
-    }
+    px = dict(SMA, ref_name="px")
     row = eval_strategy_row(
         "dip_buyer_vol_stop", "u1", components=[px], entry_rule={"fn": "<", "lhs": "px", "rhs": 50}
     )

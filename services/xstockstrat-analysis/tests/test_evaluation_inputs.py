@@ -26,6 +26,7 @@ from app.jobs.evaluation_inputs import (
 from app.services import sector_params
 from tests import test_telemetry
 from tests.conftest import (
+    BAC_20261203_IDENTITY,
     aio_rpc_error,
     daily_bars,
     eval_indicators_stub,
@@ -116,12 +117,10 @@ def test_has_session_bar_needs_the_last_bar_inside_the_day():
 def test_ac11_the_input_identity_is_a_literal_per_series_digest():
     bars = daily_bars(date(2026, 12, 3), 2, closes=[47.17, 47.49])
     assert [(b.time.seconds, b.close) for b in bars] == [(1796187600, 47.17), (1796274000, 47.49)]
-    digest = "02cbea238b3985cab6f7315e27e51a916c35ec9b4ff907a77cd08f02ddaed5f0"
+    digest = BAC_20261203_IDENTITY["P"]["digest"]
     hashed = "1796187600|0x1.795c28f5c28f6p+5\n1796274000|0x1.7beb851eb851fp+5\n"
     assert hashlib.sha256(hashed.encode()).hexdigest() == digest
-    assert input_identity("BAC", bars, {"SPY": []}) == {
-        "P": {"digest": digest, "last_epoch": 1796274000, "last_close": 47.49}
-    }
+    assert input_identity("BAC", bars, {"SPY": []}) == BAC_20261203_IDENTITY
 
 
 def test_a_benchmark_series_is_its_own_entry():

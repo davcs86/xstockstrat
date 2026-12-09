@@ -593,6 +593,17 @@ def daily_bars(session, n, *, close=100.0, closes=None):
     return bars
 
 
+# Feature 387 AC-11 golden: the input_identity of
+# daily_bars(date(2026, 12, 3), 2, closes=[47.17, 47.49]); its literals pin the hash format.
+BAC_20261203_IDENTITY = {
+    "P": {
+        "digest": "02cbea238b3985cab6f7315e27e51a916c35ec9b4ff907a77cd08f02ddaed5f0",
+        "last_epoch": 1796274000,
+        "last_close": 47.49,
+    }
+}
+
+
 def _utc_at(day, hour, minute=0, second=0):
     return datetime(day.year, day.month, day.day, hour, minute, second, tzinfo=UTC)
 

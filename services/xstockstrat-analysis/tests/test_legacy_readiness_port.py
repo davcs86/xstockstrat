@@ -15,6 +15,7 @@ from app.jobs.evaluation_inputs import IDENTITY_KEY, input_identity
 from app.services.evaluator import StrategyEvaluator
 from app.services.readiness import compute_readiness_row
 from tests.conftest import (
+    BAC_20261203_IDENTITY,
     aio_rpc_error,
     daily_bars,
     eval_indicators_stub,
@@ -195,13 +196,7 @@ async def test_ac11_the_port_returns_the_identity_of_its_bars():
     bac = daily_bars(day, 2, closes=[47.17, 47.49])
     port, _ = _port({"BAC": bac})
     readiness = await _compute(port, _definition(SMA), "BAC", **bounds)
-    assert readiness[IDENTITY_KEY] == {
-        "P": {
-            "digest": "02cbea238b3985cab6f7315e27e51a916c35ec9b4ff907a77cd08f02ddaed5f0",
-            "last_epoch": 1796274000,
-            "last_close": 47.49,
-        }
-    }
+    assert readiness[IDENTITY_KEY] == BAC_20261203_IDENTITY
 
     port, _ = _port({"BAC": bac, "SPY": daily_bars(day, 2, closes=[600.0, 601.0])})
     readiness = await _compute(port, _definition(SMA, SPY_SMA), "BAC", **bounds)

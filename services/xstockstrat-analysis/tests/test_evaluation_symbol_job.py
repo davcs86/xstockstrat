@@ -18,6 +18,7 @@ from app.jobs.evaluation_strategy import StrategyOutcome
 from app.jobs.evaluation_symbol import _column, make_symbol_handler
 from tests import test_telemetry
 from tests.conftest import (
+    BAC_20261203_IDENTITY,
     StageJob,
     aio_rpc_error,
     daily_bars,
@@ -157,14 +158,7 @@ async def test_ac4_ac11_both_paths_read_the_session_bar_and_hash_it_alike(evalua
     (row,) = await _results(evaluation_pg, symbol="BAC", bar_date=day)
     stored = _json(row["entry_readiness"])
     assert stored["conditions"][0]["lhs_value"] == 47.49
-    golden = {
-        "P": {
-            "digest": "02cbea238b3985cab6f7315e27e51a916c35ec9b4ff907a77cd08f02ddaed5f0",
-            "last_epoch": 1796274000,
-            "last_close": 47.49,
-        }
-    }
-    assert stored[IDENTITY_KEY] == golden
+    assert stored[IDENTITY_KEY] == BAC_20261203_IDENTITY
 
     run = await evaluation_pg.fetchrow(
         "SELECT day_start, day_end FROM analysis.data_stage_runs WHERE session_date = $1", day
