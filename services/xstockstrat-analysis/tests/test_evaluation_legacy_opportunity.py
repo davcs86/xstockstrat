@@ -173,6 +173,35 @@ def test_a_field_difference_is_an_unexplained_mismatch():
     assert report["counts"] is False
 
 
+def _keys(value):
+    if isinstance(value, dict):
+        return set(value) | {k for v in value.values() for k in _keys(v)}
+    if isinstance(value, list):
+        return {k for v in value for k in _keys(v)}
+    return set()
+
+
+def test_ac7_conviction_noise_within_the_tolerance_is_compared():
+    result = _classify(
+        [_legacy("s1", "RHP", conviction=0.8722605736685058)],
+        [_proj("s1", "RHP", conviction=0.872260572156325)],
+    )
+
+    assert result.mismatches == 0
+    assert result.legacy["compared"] == 1
+    assert "not_comparable.bar" not in _keys(_report(result))
+
+
+def test_ac8_a_conviction_difference_above_the_tolerance_is_a_mismatch():
+    result = _classify(
+        [_legacy("s1", "RHP", conviction=0.8722)], [_proj("s1", "RHP", conviction=0.8730)]
+    )
+
+    report = _report(result)
+    assert report["mismatches"] == 1
+    assert report["counts"] is False
+
+
 def test_ac23_buckets_that_do_not_add_up_fail_the_report(caplog):
     totals = OpportunityTotals()
     totals.add("ok", _classify([_legacy("s1", "AAPL")], [_proj("s1", "AAPL")]))

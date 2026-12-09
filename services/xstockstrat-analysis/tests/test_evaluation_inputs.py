@@ -1,5 +1,6 @@
 """Feature 369 symbol-job inputs (design.md § 3 step 2, "Compute once"): no database."""
 
+import hashlib
 import logging
 from datetime import UTC, date, datetime, timedelta
 
@@ -11,11 +12,13 @@ from gen.marketdata.v1 import marketdata_pb2
 
 from app.jobs import evaluation_inputs as ei
 from app.jobs.evaluation_inputs import (
+    IDENTITY_KEY,
     BenchmarkBars,
     InputOutage,
     JobIndicators,
     SymbolInputs,
     has_session_bar,
+    input_identity,
     load_filings,
     load_primary_bars,
     load_sector,
@@ -23,6 +26,7 @@ from app.jobs.evaluation_inputs import (
 from app.services import sector_params
 from tests import test_telemetry
 from tests.conftest import (
+    BAC_20261203_IDENTITY,
     aio_rpc_error,
     daily_bars,
     eval_indicators_stub,
@@ -108,6 +112,27 @@ def test_has_session_bar_needs_the_last_bar_inside_the_day():
     assert has_session_bar(daily_bars(S, 3), DAY_START, DAY_END) is True
     assert has_session_bar(daily_bars(S - timedelta(days=1), 3), DAY_START, DAY_END) is False
     assert has_session_bar([], DAY_START, DAY_END) is False
+
+
+def test_ac11_the_input_identity_is_a_literal_per_series_digest():
+    bars = daily_bars(date(2026, 12, 3), 2, closes=[47.17, 47.49])
+    assert [(b.time.seconds, b.close) for b in bars] == [(1796187600, 47.17), (1796274000, 47.49)]
+    digest = BAC_20261203_IDENTITY["P"]["digest"]
+    hashed = "1796187600|0x1.795c28f5c28f6p+5\n1796274000|0x1.7beb851eb851fp+5\n"
+    assert hashlib.sha256(hashed.encode()).hexdigest() == digest
+    assert input_identity("BAC", bars, {"SPY": []}) == BAC_20261203_IDENTITY
+
+
+def test_a_benchmark_series_is_its_own_entry():
+    bars = daily_bars(date(2026, 12, 3), 2, closes=[47.17, 47.49])
+    spy = daily_bars(date(2026, 12, 3), 2, closes=[600.0, 601.0])
+    moved = daily_bars(date(2026, 12, 3), 2, closes=[600.0, 602.0])
+    first = input_identity("BAC", bars, {"SPY": spy})
+    second = input_identity("BAC", bars, {"SPY": moved})
+    assert set(first) == {"P", "B:SPY"}
+    assert first["P"] == second["P"]
+    assert first["B:SPY"]["digest"] != second["B:SPY"]["digest"]
+    assert IDENTITY_KEY == "input_identity"
 
 
 async def test_ac35_filings_hold_on_not_found_or_empty_and_defer_on_an_outage():

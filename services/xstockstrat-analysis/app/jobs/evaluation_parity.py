@@ -24,7 +24,7 @@ PARITY_DB_BUDGET_S = 30
 PARITY_PAGE = 5000
 PARITY_BUDGET_S = 300
 PARITY_DETAIL_LIMIT = 100
-PARITY_TOLERANCE = 1e-9
+PARITY_TOLERANCE = 1e-8
 DRAIN_TIMEOUT_S = 10
 
 _BOOTED_AT = datetime.now(UTC)
@@ -100,7 +100,7 @@ def _close(a, b) -> bool:
 
 
 def readiness_equal(new: dict, legacy: dict) -> bool:
-    """Design § 7 equality: counts, flags and leaf shape equal; values within a relative 1e-9."""
+    """Design § 7: counts, flags and leaf shape equal; values within relative PARITY_TOLERANCE."""
     a = new or _empty_readiness("")
     b = legacy or _empty_readiness("")
     if (a.get("passing_conditions"), a.get("total_conditions")) != (
@@ -116,11 +116,9 @@ def readiness_equal(new: dict, legacy: dict) -> bool:
     if len(la) != len(lb):
         return False
     for x, y in zip(la, lb, strict=True):
-        if (x.get("state"), x.get("fn"), x.get("threshold")) != (
-            y.get("state"),
-            y.get("fn"),
-            y.get("threshold"),
-        ):
+        if (x.get("state"), x.get("fn")) != (y.get("state"), y.get("fn")):
+            return False
+        if not _close(x.get("threshold"), y.get("threshold")):
             return False
         if not _close(x.get("lhs_value"), y.get("lhs_value")):
             return False

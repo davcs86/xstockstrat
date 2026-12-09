@@ -21,6 +21,7 @@ from app.engine.legacy_readiness_port import InputsUnknown, Redraw
 from app.handlers.servicer import _definition_fingerprint, _row_to_strategy_definition
 from app.identity import SYSTEM_IDENTITY
 from app.jobs.evaluation import parse_session_epoch
+from app.jobs.evaluation_inputs import IDENTITY_KEY
 from app.jobs.evaluation_legacy_report import EXISTS_SQL, write_report
 from app.jobs.evaluation_parity import PARITY_DETAIL_LIMIT, readiness_equal
 from app.repositories.strategies import _to_dict
@@ -34,6 +35,42 @@ SAMPLE_SIZE = 100
 REDRAW_CAP = 100
 START_LIMIT_S = ATTEMPT_DEADLINE_S - STOP_GRACE_S - PER_PAIR_S - 2 * HANDLER_BLOCK_CAP_S
 MIN_COMPARED = 50
+
+
+def _series(identity) -> dict | None:
+    if not isinstance(identity, dict):
+        return None
+    valid = {k: v for k, v in identity.items() if isinstance(v, dict) and "digest" in v}
+    return valid or None
+
+
+def identity_diff(stored, legacy) -> list:
+    """Series whose digest differs or that one side lacks; empty when either side is unusable."""
+    a, b = _series(stored), _series(legacy)
+    if a is None or b is None:
+        return []
+    out = []
+    for key in sorted(a.keys() | b.keys()):
+        x, y = a.get(key), b.get(key)
+        if x is not None and y is not None and x["digest"] == y["digest"]:
+            continue
+        if x is None or y is None:
+            last = True
+        else:
+            last = (x["last_epoch"], float(x["last_close"]).hex()) != (
+                y["last_epoch"],
+                float(y["last_close"]).hex(),
+            )
+        out.append(
+            {
+                "series": key,
+                "projection input identity (stored at evaluation)": x,
+                "legacy input identity": y,
+                "last_bar_differs": last,
+            }
+        )
+    return out
+
 
 _CANDIDATES_SQL = """
 WITH c AS (
@@ -196,6 +233,9 @@ def make_legacy_readiness_handler(settings, *, port, monotonic=time.monotonic):
         per_strategy = {f"{p.user_id}/{p.strategy_id}": 0 for p in pairs}
         per_fn = Counter({fn: 0 for p in pairs for fn in p.fns})
         compared = mismatches = redraws = 0
+        unchecked_identity = 0
+        per_strategy_bar = Counter()
+        per_fn_bar = Counter()
         reasons = Counter()
         details = []
         d = Draw(pairs, session)
@@ -227,10 +267,34 @@ def make_legacy_readiness_handler(settings, *, port, monotonic=time.monotonic):
                             day_end=window["day_end"],
                             trace=trace,
                         )
+                    stored = p.readiness.get(IDENTITY_KEY)
+                    if _series(stored) is None:
+                        unchecked_identity += 1
+                    equal = readiness_equal(p.readiness, legacy)
+                    if not equal and (
+                        diff := identity_diff(stored, (legacy or {}).get(IDENTITY_KEY))
+                    ):
+                        bar = {
+                            "session": session.isoformat(),
+                            "user_id": p.user_id,
+                            "strategy_id": p.strategy_id,
+                            "symbol": p.symbol,
+                            "rule": p.rule,
+                            "series": diff,
+                        }
+                        log.warning(
+                            "evaluation legacy parity bar: %s", json.dumps(bar, sort_keys=True)
+                        )
+                        raise Redraw("bar")
                 except (Redraw, TimeoutError) as e:
                     reason = e.reason if isinstance(e, Redraw) else "timeout"
                     redraws += 1
                     reasons[reason] += 1
+                    if reason == "bar":
+                        buckets["not_comparable.bar"] += 1
+                        per_strategy_bar[f"{p.user_id}/{p.strategy_id}"] += 1
+                        for fn in p.fns:
+                            per_fn_bar[fn] += 1
                     log.warning(
                         "evaluation legacy parity redraw: session=%s aspect=%s reason=%s",
                         session,
@@ -246,7 +310,7 @@ def make_legacy_readiness_handler(settings, *, port, monotonic=time.monotonic):
                 per_strategy[f"{p.user_id}/{p.strategy_id}"] += 1
                 for fn in p.fns:
                     per_fn[fn] += 1
-                if not readiness_equal(p.readiness, legacy):
+                if not equal:
                     mismatches += 1
                     details.append(
                         {
@@ -276,6 +340,12 @@ def make_legacy_readiness_handler(settings, *, port, monotonic=time.monotonic):
             "details": details[:PARITY_DETAIL_LIMIT],
             "per_strategy": dict(sorted(per_strategy.items())),
             "per_fn": dict(sorted(per_fn.items())),
+            "unchecked_identity": unchecked_identity,
+            "per_strategy_bar": dict(sorted(per_strategy_bar.items())),
+            "per_fn_bar": dict(sorted(per_fn_bar.items())),
+            "bar_only_strategies": sorted(
+                k for k, n in per_strategy_bar.items() if n and per_strategy.get(k, 0) == 0
+            ),
         }
         if not await write_report(job, session, ASPECT, counts, report):
             return Succeeded()
@@ -287,6 +357,7 @@ def make_legacy_readiness_handler(settings, *, port, monotonic=time.monotonic):
             "not_comparable_inputs": buckets["not_comparable.inputs"],
             "not_comparable_finality": buckets["not_comparable.finality"],
             "not_comparable_definition": buckets["not_comparable.definition"],
+            "not_comparable_bar": buckets["not_comparable.bar"],
             "redraw": redraws,
         }
         for result, n in results.items():

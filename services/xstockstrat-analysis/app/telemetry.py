@@ -774,7 +774,8 @@ def record_evaluation_parity(aspect: str, result: str, n: int = 1) -> None:
     held_changed | rotation_carried | compute_failed | not_snapshotted | legacy_session |
     signal_snapshot_diff | binding_changed | strategy_after_run | projection_unevaluated |
     fallback | paired_with_marker | membership | unattributed | binding_not_live |
-    binding_unevaluable | projection_only | redraw."""
+    binding_unevaluable | projection_only | not_comparable_bar | redraw. `not_comparable_bar` and
+    `redraw` are overlapping, not additive."""
     _EVALUATION_PARITY.add(n, {KEY_ASPECT: aspect, KEY_RESULT: result})
 
 

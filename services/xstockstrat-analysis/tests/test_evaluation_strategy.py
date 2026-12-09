@@ -10,7 +10,7 @@ import pytest
 from gen.indicators.v1 import indicators_pb2
 from google.protobuf.struct_pb2 import Struct
 
-from app.jobs.evaluation_inputs import BenchmarkBars, JobIndicators, SymbolInputs
+from app.jobs.evaluation_inputs import BenchmarkBars, JobIndicators, SymbolInputs, input_identity
 from app.jobs.evaluation_strategy import (
     FormulaReads,
     StrategyOutcome,
@@ -123,6 +123,7 @@ async def test_a_plain_strategy_returns_a_success_outcome(metric_reader):
     assert out.exit_readiness == _empty_readiness("AAPL")
     assert out.fingerprint == out.def_fingerprint
     assert out.inputs_differ is False
+    assert out.input_identity == input_identity("AAPL", bars, {})
     assert metric_sum(metric_reader, "analysis.evaluation.strategies", outcome="ok") == 1
 
 
@@ -184,6 +185,7 @@ async def test_ac5_a_permission_denied_formula_is_unreadable(where, metric_reade
     assert out.decision is None
     assert out.entry_readiness == MARKER
     assert out.exit_readiness == MARKER
+    assert out.input_identity is None
     assert (
         metric_sum(metric_reader, "analysis.evaluation.strategies", outcome="formula_unreadable")
         == 1
@@ -394,6 +396,7 @@ async def test_bar_epoch_and_first_bar_time_span_the_benchmark():
     out = await _evaluate(_row(components=(SMA, _bench())), bars, md=md)
     assert out.bar_epoch == max(bars[-1].time.seconds, bench_bars[-1].time.seconds)
     assert out.first_bar_time == bench_bars[0].time.ToDatetime(tzinfo=UTC)
+    assert set(out.input_identity) == {"P", "B:SPY"}
 
 
 @pytest.mark.parametrize("rule", ["entry", "exit"])
