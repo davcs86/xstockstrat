@@ -381,7 +381,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_evaluation_legacy_r
 
 ### Step 10 — test: the `bar` bucket, report-only keys and AC-9 on the real handler
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/conftest.py` — modify

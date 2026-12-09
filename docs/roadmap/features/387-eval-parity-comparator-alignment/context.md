@@ -90,7 +90,7 @@
 - Result: 0 failures, 4 warnings (advisory — did not block). Tree: feature/eval-parity-comparator-alignment @ 5f2f44bf.
 - Unresolved ⚠ carried into execution:
   - Steps 3/4: Step 3 is "red-green required", but its paired test comes in Step 4. Show red by running Step 4's AC-5/AC-7 tests against the pre-Step-3 tree, and record the output (P-06). — [x] done: Step 4's tests were run on the pre-Step-3 tree (see Step 3 entry)
-  - Step 10: the `identity_diff` unit tests sit in a real_pg module. Put them in a non-real_pg file or mark them explicitly. — [ ] unaddressed
+  - Step 10: the `identity_diff` unit tests sit in a real_pg module. Put them in a non-real_pg file or mark them explicitly. — [x] done: kept beside the pure `draw` tests per the Step 10 instruction; the marker is descriptive and CI runs real_pg (DEV-4)
   - Step 12: the AC-10 grep is weaker than the scenario. Add `not_comparable.bar`, `PARITY_TOLERANCE = relative 1e-8` and the bar-only coverage text. — [ ] unaddressed
   - Soak T1–T4, O-10 and the deploy-timestamp record (needed for T3) are post-deploy operator items with no step; they are tracked here as Open Threads. — [ ] unaddressed
 - Overlap findings: the scan flagged 6 files shared with 385 (eval-parity-opportunities, code-completed). Not a real collision: 385's files (`legacy_readiness_port.py`, `evaluation_legacy_readiness.py`, tests) are already on origin/main-dev, and this branch contains main-dev (verified with `git merge-base --is-ancestor`). No merge-order row is needed. 386 shares no file (it touches analysis `read_budget.py` only).
@@ -137,3 +137,8 @@
 ### Step 9 — readiness handler: compare first, `not_comparable.bar`, report-only keys (2026-12-09)
 - Red (Step 10 tests with the Step 9 files stashed): collection ImportError (`identity_diff`); with a no-op `identity_diff` shim, 8 failed, 17 passed (AC-1, AC-14 ×2, AC-15, AC-12, AC-9, the 100-bar cap and the `identity_diff` series test).
 - Green: Step 9 Verification (`test_evaluation_legacy_readiness.py test_evaluation_telemetry.py test_job_handler_contract.py`, with the opportunity/parity files) 142 passed; ruff check/format clean.
+
+### Step 10 — `bar` bucket, report-only keys and AC-9 on the real handler (2026-12-09)
+- Red: see Step 9 (8 failed, 17 passed against the pre-Step-9 handler with a no-op `identity_diff`).
+- Green: `tests/test_evaluation_legacy_readiness.py` 25 passed; Step 10 Verification set 142 passed; ruff clean.
+- Cumulative full suite (DEV-3): `uv run pytest --cov=app --cov-fail-under=40 -q` → 2923 passed, TOTAL 94.02%.

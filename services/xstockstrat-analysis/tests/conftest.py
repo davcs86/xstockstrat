@@ -712,7 +712,10 @@ _RESULT_STATE_COLUMNS = (
 
 async def seed_result(pool, user_id, strategy_id, symbol, bar_date, **fields):
     """Feature 369: one ``analysis.strategy_eval_results`` row, a success row by default;
-    ``failure=`` clears the decision and state columns (``formula_unreadable`` keeps the traces)."""
+    ``failure=`` clears the decision and state columns (``formula_unreadable`` keeps the traces).
+    ``input_identity=`` (feature 387) merges into the non-empty readiness traces only."""
+    from app.jobs.evaluation_inputs import IDENTITY_KEY
+
     bar_time = _utc_at(bar_date, 5)
     row = {
         "fingerprint": "fp1",
@@ -741,7 +744,12 @@ async def seed_result(pool, user_id, strategy_id, symbol, bar_date, **fields):
                 continue
             row[col] = None
     row["computed_at"] = None
+    identity = fields.pop("input_identity", None)
     row.update(fields)
+    if identity is not None:
+        for col in ("entry_readiness", "exit_readiness"):
+            if isinstance(row[col], dict) and row[col]:
+                row[col] = {**row[col], IDENTITY_KEY: identity}
     for col in ("entry_readiness", "exit_readiness"):
         if row[col] is not None and not isinstance(row[col], str):
             row[col] = json.dumps(row[col])
