@@ -1,0 +1,83 @@
+Feature: indicators-warm-sandbox-pool
+  As the platform operator running the 385/381 parity gate, I want formula execution to cost
+  roughly the formula's own run time and a timed-out legacy compute to leave the pipeline healthy,
+  so that DO staging produces countable opportunity parity sessions.
+
+  Background:
+    Given xstockstrat-indicators runs with "sandbox.max_concurrent" = 4
+    And "indicators.sandbox.warm_pool_enabled" = true
+
+  @AC-1 @FR-1 @FR-8
+  Scenario: A formula served by a ready child skips the interpreter and numpy/pandas start
+    Given a ready sandbox child that has finished importing "numpy,pandas"
+    When ExecuteFormula runs the seeded formula "fundamentals_value_quality" on 252 daily bars
+    Then the result equals the result of the same call on the cold path
+    And "indicators_sandbox_executions_total" increments with path "warm"
+    And the recorded sandbox duration excludes the child's import time
+
+  @AC-2 @FR-2
+  Scenario: A child never runs a second formula
+    Given user "u-1" runs formula F1 that sets a module-level global "LEAK = 42"
+    When user "u-2" then runs formula F2 that reads "LEAK"
+    Then F2 fails with a runtime error naming "LEAK" as undefined
+    And the process id that ran F1 no longer exists when F2 starts
+
+  @AC-3 @FR-3
+  Scenario Outline: The warm path keeps every sandbox guard
+    Given a ready sandbox child
+    When ExecuteFormula runs a formula that tries to <attack>
+    Then the call fails with error class "<error_class>"
+    And the same formula fails with the same class on the cold path
+
+    Examples:
+      | attack                                        | error_class    |
+      | open "/proc/1/environ" for reading           | runtime_error  |
+      | import "socket"                               | import_blocked |
+      | allocate 512 MiB with memory_bytes 134217728  | memory_exceeded|
+      | loop forever with timeout_ms 1000             | timeout        |
+
+  @AC-4 @FR-3
+  Scenario: The child still drops to the distinct UID before running the formula
+    Given a ready sandbox child
+    When ExecuteFormula runs a formula that returns os.getuid() via an allowed attribute path
+    Then the returned uid is 65534
+
+  @AC-5 @FR-4
+  Scenario: No ready child falls back to a cold spawn without refusing
+    Given all 4 sandbox slots hold running formulas and no child is ready
+    When a fifth ExecuteFormula request arrives
+    Then it waits for a slot exactly as on the cold path and then succeeds
+    And "indicators_sandbox_executions_total" increments with path "cold"
+
+  @AC-6 @FR-4
+  Scenario: A replacement child starts after one is handed a formula
+    Given 1 ready sandbox child
+    When it is handed a formula
+    Then within 10 seconds a new ready child exists, unless 4 children are already live
+
+  @AC-7 @FR-5
+  Scenario: Live children never exceed the concurrency bound
+    Given 50 ExecuteFormula requests arrive within 1 second
+    Then the number of live sandbox children (ready plus running) never exceeds 4
+
+  @AC-8 @FR-6
+  Scenario: The kill switch returns every request to the cold path without a restart
+    Given 2 ready sandbox children
+    When "indicators.sandbox.warm_pool_enabled" is set to false through SetConfig
+    Then both ready children exit without running any formula
+    And the next 10 ExecuteFormula calls all increment path "cold"
+
+  @AC-9 @FR-7
+  Scenario: A config change retires ready children prepared for the old value
+    Given 2 ready sandbox children started with "sandbox.allowed_imports" = "numpy,pandas,math,statistics"
+    When "sandbox.allowed_imports" is set to "numpy,math"
+    Then both ready children exit without running any formula
+    And a formula importing "pandas" then fails with "import_blocked"
+
+  @AC-10 @FR-9
+  Scenario: A cancelled legacy compute leaves the job graph healthy
+    Given the 385 legacy opportunity compute for user "80880990-2b79-4d85-8761-d8d9102c2efb" is cancelled by its 300 s timeout while it holds a pooled connection
+    When the job graph worker runs its next reap
+    Then no "bounded_txn: rollback failed", "bounded_txn: terminate failed" or "pipeline reap failed" WARN is logged
+    And the pool's connection count returns to its pre-compute value
+    And the parity report records the user under "not_comparable.compute_failed"

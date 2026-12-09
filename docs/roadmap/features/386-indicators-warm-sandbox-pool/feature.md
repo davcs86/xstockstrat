@@ -1,0 +1,47 @@
+# Feature: indicators-warm-sandbox-pool
+
+**Development Branch**: `feature/indicators-warm-sandbox-pool`
+**Created**: 2026-12-09
+**Last Updated**: 2026-12-09
+
+---
+
+## Status History
+
+| Date | Status | Updated by | Note |
+|---|---|---|---|
+| 2026-12-09 | `idea` → `draft` | /sdd-story | Product spec generated; follow-up of 385 (parity gate blocked on DO) |
+
+---
+
+## Artifacts
+
+- [Product Spec](product-spec.md) — requirements and governance
+- [Acceptance Scenarios](acceptance.feature) — Gherkin `@AC-*` scenarios (single source of acceptance truth, C-15)
+- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec indicators-warm-sandbox-pool`_
+- [Context Log](context.md) — session history, decisions, deviations
+
+---
+
+## Summary
+
+Cut `ExecuteFormula` latency on small instances by serving each formula from a pre-started,
+single-use sandbox child that has already imported numpy/pandas, and make a timed-out 385 legacy
+opportunity compute release its pooled connection cleanly. Unblocks the 385 opportunity parity gate
+on DO staging, where every session times out.
+
+## Reviewers
+
+_(Auto-populated from docs/runbooks/reviewer-registry.md based on affected services and
+change types. Override as needed for this feature. Snapshot finalized at /sdd-spec time —
+re-run /sdd-spec if the registry changes.)_
+
+| Role | Review Focus |
+|---|---|
+| Service owner — `xstockstrat-indicators` | Formula sandboxing, numeric precision, timeout enforcement (`indicators.sandbox.timeout_ms`), no side-effects from formula execution |
+| Service owner — `xstockstrat-analysis` | Backtest reproducibility, strategy scoring determinism, no look-ahead bias |
+| Config team + owner — `xstockstrat-indicators` | New kill-switch key (seed migration) |
+
+## Next Action
+
+`/sdd-review indicators-warm-sandbox-pool product-spec` — AI review of product spec before running /sdd-spec
