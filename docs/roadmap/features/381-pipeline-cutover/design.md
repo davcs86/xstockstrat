@@ -1,4 +1,4 @@
-# Design: pipeline-cutover (381) — rev 27 — APPROVED (D-64), amended by 385 rulings 2026-12-02
+# Design: pipeline-cutover (381) — rev 28 — APPROVED (D-64), amended by 385 rulings 2026-12-02 and 387 rulings 2026-12-09
 
 **Status**: approved. Revs 1–26 went through 25 independent design-adversary gate passes; the review
 converged (passes 21–25 raised no design-level finding) and the user approved the design with rev 26
@@ -7,7 +7,8 @@ user-signed (rev 16; the two G9 rows added at rev 20 signed 2026-12-01; the prec
 `symbol-data-stage` rows signed 2026-12-02 via 385 D-18). Decisions D-1…D-65 are in debate.md. **Rev 27**
 mirrors the user rulings taken at the precursor 385's design gate (385 D-16…D-29; D-16/D-25/D-26
 superseded) onto §§ 2.1–2.3 and 4.2 — a recorded amendment under the D-19 binding-input rule; status
-stays design-approved. This
+stays design-approved. **Rev 28** mirrors precursor 387's approved design (387 D-2/D-3, D-6…D-18)
+onto §§ 2.2–2.4, verbatim from 387 design.md's Appendix (387 FR-8), under the same D-19 rule. This
 document is self-contained. Paths are under `services/xstockstrat-analysis/` unless stated.
 
 ## 1. Approach and order
@@ -138,11 +139,27 @@ both report tables (`evaluation_parity`, `evaluation_legacy_parity`) are **kept*
   Redraws are counted and capped at 100 per aspect; reaching the cap makes the aspect truncated, with
   `counts = false`. A run that starts after `data_stage.finality` buckets a pair with an `adjusted`
   finality row as `not_comparable{finality}`.
-- Compared: `passing`, `total`, leaf states, `conviction` within 1e-9. `not_comparable{inputs}` is
+- Compared: `passing`, `total`, leaf states, `conviction`, leaf `threshold` and `lhs_value` within
+  `PARITY_TOLERANCE` = relative 1e-8 (387 D-2/D-3). `not_comparable{inputs}` is
   scoped to strategies with `fundamental_inputs` formulas (snapshot vs point-in-time) and sector
   overrides; the 198 point-in-time fundamentals operand (`_load_fundamentals`, `servicer.py:1899-1911`)
   is comparable and compared. The § 2.4 coverage rule accepts the bucketed strategies with this
   explanation.
+- Input identity (387 D-6/D-7/D-10/D-12; *amended by 387, verbatim from 387 design.md Appendix*):
+  - The ok projection row stores `input_identity` per series (`P`, `B:<src>`): a SHA-256 over
+    `{epoch}|{close.hex()}\n` across the full 400-day series, plus `last_epoch` and `last_close`.
+    Legacy returns the same identity.
+  - Compare first. A match counts as compared.
+  - A mismatch where any series differs is `not_comparable{bar}` and is redrawn from its stratum. A
+    series on one side only also differs. The redraw counts against the cap of 100 and in
+    `redraw_reasons.bar`.
+  - A mismatch with an equal or missing identity is unexplained.
+  - Finality is checked first.
+  - **Cap property: a session that counts under 385 counts under 387.** A bar requires a 387
+    mismatch, 387 mismatches are a subset of 385 mismatches, and the runs are identical up to the
+    first bar.
+  - Report-only keys, always emitted: `unchecked_identity`, `per_strategy_bar`/`per_fn_bar` (nonzero
+    entries only), `bar_only_strategies`.
 
 ### 2.3 Opportunity aspect
 
@@ -180,6 +197,9 @@ legacy_only{membership}`. Every drift reason and `rotation_carried` is outside t
 in the report (D-29). Each side's rows must add up to its bucket column. An **unexplained mismatch**
 is any `compared` pair whose compared fields differ.
 
+(Amended by 387 D-2.) Conviction is equal within PARITY_TOLERANCE = relative 1e-8. The opportunity
+aspect gains no bar bucket (387 FR-2 dropped). Its add-up and denominator are unchanged.
+
 ### 2.4 Gate shape (D-18)
 
 Over **N = 10** consecutive closed sessions per host: readiness sample with 0 unexplained mismatches
@@ -191,6 +211,20 @@ analysis image or `analysis` config change deployed to staging (including a comp
 the `merge-order.md` deploy-hold row and paused analysis deploys enforce it; start and end recorded in
 `context.md`. The gate is evaluated by 385 AC-13: a per-row `counts` flag and a documented streak query
 in `services/xstockstrat-analysis/docs/evaluation.md` (385 D-21).
+
+(Amended by 387 D-9/D-13/D-15.)
+- The 387 deploy restarts the window under the freeze; there is no second start rule.
+- Coverage: a strategy in `bar_only_strategies`, or a leaf fn kind with nonzero `per_fn_bar` and 0
+  in `per_fn`, has the written explanation automatically.
+- Soak runs over the first 10 post-deploy sessions per host, where `bar` =
+  `buckets["not_comparable.bar"]` = `redraw_reasons.bar`. Findings go to the user and never change
+  `counts`:
+  - T1: `truncated ∧ redraw_reasons.bar ≥ 50`
+  - T2: `bar ≥ 25` in ≥3 sessions. When T2 fires, grep the `evaluation legacy parity bar` WARN for
+    series `B:*` to separate a benchmark revision from a primary one.
+  - T3: `unchecked_identity > 0` on a session whose `min(computed_at)` is after the 387 deploy
+    timestamp in 387's context.md
+  - T4: the same `bar_only_strategies` key in ≥3 sessions
 
 ## 3. Alert delivery (FR-3–FR-6)
 

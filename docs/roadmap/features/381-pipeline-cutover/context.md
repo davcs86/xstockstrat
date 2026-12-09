@@ -427,3 +427,14 @@
   the AC-13 reservation note (385 AC-13 is the gate evaluation); FR-1's readiness/opportunity parity bullets in product-spec.md; § 2.4 gate evaluation note; the
   parity job names in § 3 (window query), § 5 (deletion list, `034` cleanup); `merge-order.md` 381←385
   row. Nothing else re-derived.
+
+## Session 2026-12-09 — precursor amendment mirrored (rev 28)
+
+- HEAD confirmed equal to `origin/feature/pipeline-cutover` at `fdeef889` before editing.
+- Mirrored precursor 387's (`eval-parity-comparator-alignment`) approved design onto 381 §§ 2.2–2.4,
+  verbatim from 387 design.md's Appendix (387 FR-8 / AC-10), under the D-19 binding-input rule. This covers
+  `PARITY_TOLERANCE` = relative 1e-8 (conviction, threshold, lhs_value), the readiness
+  `not_comparable{bar}` bucket with per-series input identity and compare-first, the cap property
+  (a session that counts under 385 counts under 387), the always-emitted report-only keys, the coverage
+  rule for bar-only strategies and fn kinds, and the soak triggers T1–T4. Status stays design-approved.
+- No migration, proto or config change; the 381 migration numbering (034/035) is unaffected (387 R-4).
