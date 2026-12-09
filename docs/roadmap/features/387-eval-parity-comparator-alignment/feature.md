@@ -11,6 +11,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-12-09 | `idea` → `draft` | /sdd-story | Product spec generated; follow-up of 385 (false unexplained mismatches) |
+| 2026-12-09 | `draft` → `spec-ready` | /sdd-review | Product spec approved (round 3; round-2 blocker FR-8 coverage fixed, verified mechanically) |
 
 ---
 
@@ -41,4 +42,4 @@ re-run /sdd-spec if the registry changes.)_
 
 ## Next Action
 
-`/sdd-review eval-parity-comparator-alignment product-spec` — AI review of product spec before running /sdd-spec
+`/sdd-design eval-parity-comparator-alignment` — full design recommended (amends 381's binding gate contract; ledger same-instant trap)

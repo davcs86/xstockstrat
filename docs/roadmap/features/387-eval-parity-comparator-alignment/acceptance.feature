@@ -73,3 +73,10 @@ Feature: eval-parity-comparator-alignment
     When the legacy readiness parity job runs for session "2026-12-04" with the new comparator
     Then the stored row for session "2026-12-03" aspect "readiness" is byte-identical to before
     And only the "2026-12-04" row carries the new bucket names
+
+  @AC-10 @FR-8
+  Scenario: The 381 amendment is written and mirrored
+    Given 387's design adds the bucket "not_comparable.bar" and sets PARITY_TOLERANCE
+    When 387's design is approved
+    Then 387's design.md appendix holds the amendment text for 381 design § 2.2 and § 2.3 naming "not_comparable.bar" and PARITY_TOLERANCE
+    And the same amendment text is present in docs/roadmap/features/381-pipeline-cutover/design.md on branch "feature/pipeline-cutover"

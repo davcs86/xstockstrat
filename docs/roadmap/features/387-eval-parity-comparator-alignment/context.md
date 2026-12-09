@@ -21,3 +21,13 @@
   "feature/<slug> per feature (Recommended)"; depth "All the sdd pipeline until fixing them".
 - FR-4 (threshold tolerance) found during story research, inside the same comparator scope the user
   approved; not a separate ask.
+
+## Session 2026-12-09T07:20Z — sdd-review product-spec
+
+- Product spec approved. Status: draft → spec-ready. Product spec approved (round 3; round-2 blocker FR-8 coverage fixed, verified mechanically).
+- Warnings:
+  - FR-1 vs ledger fails.md:4651 same-instant rule and 385 D-24 stored-only — resolve or record override at design
+  - FR-6 opportunity-side bucket coverage relies on conditional AC-3
+  - PARITY_TOLERANCE stays a code constant, never config
+- Overlap findings: WARN: 381 binding contract (§2.2/§2.3) must be amended + mirrored (FR-8); precedence vs 385 not_comparable.finality set finality-first; files shared with 386/385 (rebase-only)
+- Recommended design depth: full design recommended (amends 381's binding gate contract; ledger same-instant trap)

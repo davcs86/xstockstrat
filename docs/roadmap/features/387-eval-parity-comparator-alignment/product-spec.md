@@ -62,18 +62,19 @@ FR-5. **Float-noise tolerance for conviction.** Conviction (opportunity aspect) 
 `readiness_equal` compares use one tolerance `PARITY_TOLERANCE`. It is set at `/sdd-design` from the
 measured differences (OQ-1) and is **no looser than relative 1e-6**. Any difference above it stays an
 unexplained mismatch. Default if recon measures nothing larger: relative 1e-8, which covers RHP's
-relative 1.7e-9.
+relative 1.7e-9. `PARITY_TOLERANCE` is a code constant (`app/jobs/evaluation_parity.py:27`), never a
+config key: the gate's evidence must not be tunable at runtime.
 
 FR-6. **Reports stay auditable.** Each report counts the new bucket(s), and the WARN detail for every
 `not_comparable.bar` pair shows both sides' bar identifiers (session date and bar epoch or close), so
 an operator can verify the classification from Loki alone.
 
+FR-7. **Gate history is not rewritten.** Reports already written for sessions before this feature are
+unchanged. The streak counts from the first session reported under the new rules.
+
 FR-8. **381 binding input mirrored.** Any new bucket or tolerance amends 381 design § 2.2/§ 2.3
 (385 is a binding input of 381). The exact amendment text is written in this feature's `design.md`
 appendix and mirrored onto `feature/pipeline-cutover`, as 385 did for D-16/D-25.
-
-FR-7. **Gate history is not rewritten.** Reports already written for sessions before this feature are
-unchanged. The streak counts from the first session reported under the new rules.
 
 ## Out of Scope
 
@@ -129,13 +130,14 @@ See `acceptance.feature` (scenarios `@AC-*`), the single source of acceptance tr
 
 ## Open Questions
 
-All three are **DEFERRED to `/sdd-design`** as design-gate rulings, with the default stated, following
+Both are **DEFERRED to `/sdd-design`** as design-gate rulings, with the default stated, following
 385's precedent (`385 context.md`, 2026-12-01 review: Open Questions deferred to design under the
 user's "go all the SDD pipeline" instruction; here "All the sdd pipeline until fixing them",
 2026-12-09).
 
 - [x] **OQ-1 Tolerance value (FR-5) and FR-2 trigger.** DEFERRED to `/sdd-design`. Recon reproduces RHP
   12-03 on both paths: float-order noise → FR-5 (default relative 1e-8); input drift → FR-2 applies.
+- [x] **OQ-3 (round 1) 381 mirror** → promoted to FR-8 (a deliverable, not a question).
 - [x] **OQ-2 Bar identity (FR-1) and precedence.** DEFERRED to `/sdd-design`. Default: the data-stage
   bar record's bar epoch **and** close of session S on both sides. Legacy's `_recent_range(400)` start
   skew (385 design § Open Risks) is in scope for the identity check. Precedence default: a pair whose
