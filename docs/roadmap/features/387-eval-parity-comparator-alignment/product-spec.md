@@ -23,7 +23,7 @@ behaviour differences between the legacy path and the projection:
      `216.67615`.
    - The opportunity aspect (design § 5a, conviction within relative 1e-9) failed homelab 12-03 on
      `fundamentals_macd_blend`/RHP: conviction `0.872260572156325` vs `0.8722605736685058`
-     (relative ≈ 1.7e-9).
+     (relative ≈ 1.7e-9) (D-2: not shown to be float-order noise; covered by the FR-5 tolerance).
 
 Each such row sets `counts=false`, which resets the 10-session streak although nothing in strategy
 behaviour diverged.
@@ -39,37 +39,40 @@ float noise.
 
 FR-1. **Same-bar comparison (readiness aspect).** A sampled pair is compared first. A pair whose
 readiness matches counts as `compared`. A pair whose readiness mismatches is counted as a mismatch
-only when both sides read the same input data. If the projection's stored input identity differs
+only when the identities are equal or the stored identity is missing (D-9). A pair with no stored
+input identity is compared as under 385 and counted in `unchecked_identity` (report-only). If the projection's stored input identity differs
 from the legacy side's, the pair is classified into a new explained bucket (`not_comparable.bar`),
 never `mismatch`, and is replaced by a redraw from the same stratum (D-17 round-robin), so the
 100-pair sample size still holds. (Amended 2026-12-09, user ruling at the /sdd-design gate:
 compare-first.)
 
-FR-2. **Same-bar comparison (opportunity aspect), conditional on OQ-1.** No different-bar opportunity
-pair is evidenced yet (385 § 5a computes the legacy queue in-process at close). If recon (OQ-1) shows
-that RHP 12-03 or any other opportunity mismatch comes from the two sides reading different inputs, the
-FR-1 rule applies to the opportunity aspect: such a pair is counted in `not_comparable.bar` on both
-sides, and the add-up invariant (385 AC-23) includes that bucket on both sides. If recon shows no such
-case, FR-2 is dropped at `/sdd-design` and recorded as a decision.
+FR-2. **Same-bar comparison (opportunity aspect): dropped at /sdd-design (D-2).** OQ-1 found no
+different-bar opportunity pair; RHP's relative 1.7e-9 has an unknown cause, probably a tiny input
+difference, and is inside the FR-5 tolerance. The opportunity aspect gains no bucket; AC-3 is
+retired and AC-7 asserts no `not_comparable.bar` key on the opportunity report.
 
-FR-3. **Root cause is named.** Recon identifies why `legacy_readiness_port.compute` (window
-`day_start`/`day_end`) and the projection bar record differ for the cited pairs. If the cause is a
-defect in either path (e.g. an off-by-one session window), it is fixed in that path rather than
-bucketed away, and the bucket stays for genuine timing differences only.
+FR-3. **Root cause is named (D-1).** `marketdata.ohlcv` upserts with `DO UPDATE SET close`
+(`marketdata_repo.go:88-93`); the dominant writer is the always-on `StartBarIngestPoller`
+(`marketdata_service.go:1341-1373`). The projection evaluates at close; legacy re-reads the next
+morning. Both read every stored bar ≤ day_end and require `bars[-1]` ∈ [day_start, day_end]
+(`evaluation_inputs.py:104-126`) through the shared `load_primary_bars` (`evaluation_symbol.py:20`;
+`legacy_readiness_port.py:88-92`). There is no path defect; the `bar` bucket covers this timing only.
 
 FR-4. **Threshold tolerance.** `readiness_equal` compares `threshold` with the same relative tolerance
 as `lhs_value`, for every caller (369 transition parity and 385 readiness parity).
 
-FR-5. **Float-noise tolerance for conviction.** Conviction (opportunity aspect) and every value
+FR-5. **Tolerance for conviction.** Conviction (opportunity aspect) and every value
 `readiness_equal` compares use one tolerance `PARITY_TOLERANCE`. It is set at `/sdd-design` from the
 measured differences (OQ-1) and is **no looser than relative 1e-6**. Any difference above it stays an
-unexplained mismatch. Default if recon measures nothing larger: relative 1e-8, which covers RHP's
-relative 1.7e-9. `PARITY_TOLERANCE` is a code constant (`app/jobs/evaluation_parity.py:27`), never a
+unexplained mismatch. Set at design to relative 1e-8 (D-2), which covers RHP's relative 1.7e-9. `PARITY_TOLERANCE` is a code constant (`app/jobs/evaluation_parity.py:27`), never a
 config key: the gate's evidence must not be tunable at runtime.
 
-FR-6. **Reports stay auditable.** Each report counts the new bucket(s), and the WARN detail for every
-`not_comparable.bar` pair shows both sides' bar identifiers (session date and bar epoch or close), so
-an operator can verify the classification from Loki alone.
+FR-6. **Reports stay auditable.** The readiness report counts `buckets["not_comparable.bar"]`
+(equal to `redraw_reasons.bar`; the two overlap, they do not add) and always emits the report-only
+keys `unchecked_identity`, `per_strategy_bar`, `per_fn_bar` and `bar_only_strategies`. The WARN
+`evaluation legacy parity bar` shows the session and, for each differing series, `last_epoch` and
+`last_close` per side labelled by provenance, plus `last_bar_differs`, so an operator can verify
+the classification from Loki alone.
 
 FR-7. **Gate history is not rewritten.** Reports already written for sessions before this feature are
 unchanged. The streak counts from the first session reported under the new rules.
@@ -91,9 +94,10 @@ appendix and mirrored onto `feature/pipeline-cutover`, as 385 did for D-16/D-25.
 ## Affected Services
 
 - `xstockstrat-analysis` — `app/jobs/evaluation_parity.py` (`readiness_equal`, `_close`),
-  `app/jobs/evaluation_legacy_readiness.py`, `app/jobs/evaluation_legacy_opportunity.py`,
-  `app/engine/legacy_readiness_port.py`, `app/engine/legacy_opportunity_port.py`, and
-  `services/xstockstrat-analysis/docs/evaluation.md`.
+  `app/jobs/evaluation_legacy_readiness.py`, `app/jobs/evaluation_legacy_opportunity.py` (tolerance
+  via `_close`, no code change), `app/engine/legacy_readiness_port.py`,
+  `app/jobs/evaluation_inputs.py`, `app/jobs/evaluation_strategy.py`, `app/jobs/evaluation_symbol.py`,
+  `app/telemetry.py`, and `services/xstockstrat-analysis/docs/evaluation.md`.
 
 ## Consumer Surface(s)
 
@@ -102,7 +106,7 @@ _Constitution **C-14**._
 - [ ] **UI**
 - [ ] **Agent**
 - [x] **None** — internal/platform-only. The parity reports are operator evidence in Loki
-  (`evaluation legacy parity report`) and the `analysis.evaluation_parity_reports` rows consumed by
+  (`evaluation legacy parity report`) and the `analysis.evaluation_legacy_parity` and `analysis.evaluation_parity` rows consumed by
   the 381 gate. No end-user surface reads them.
 
 ## Proto Contract Changes
@@ -115,7 +119,7 @@ _Constitution **C-14**._
 
 ## Database Changes
 
-- [x] No schema changes (report JSON gains bucket names; the column is JSON)
+- [x] No schema changes (the report JSON gains keys and the readiness jsonb gains `input_identity`; both are JSON columns)
 
 ## Feature Workflow Notes
 
@@ -139,18 +143,22 @@ user's "go all the SDD pipeline" instruction; here "All the sdd pipeline until f
 
 - [x] **OQ-1 Tolerance value (FR-5) and FR-2 trigger.** DEFERRED to `/sdd-design`. Recon reproduces RHP
   12-03 on both paths: float-order noise → FR-5 (default relative 1e-8); input drift → FR-2 applies.
+  **Resolved at design (D-2): relative 1e-8; FR-2 dropped.**
 - [x] **OQ-3 (round 1) 381 mirror** → promoted to FR-8 (a deliverable, not a question).
 - [x] **OQ-2 Bar identity (FR-1) and precedence.** DEFERRED to `/sdd-design`. Default: the data-stage
   bar record's bar epoch **and** close of session S on both sides. Legacy's `_recent_range(400)` start
   skew (385 design § Open Risks) is in scope for the identity check. Precedence default: a pair whose
   symbol has finality `adjusted` stays `not_comparable.finality` (385, checked first); `not_comparable.bar`
   applies only to the rest, so no pair lands in both buckets.
+  **Resolved at design (D-6/D-7/D-10/D-15): per-series `input_identity` (SHA-256 over the full
+  400-day series, plus `last_epoch`/`last_close`), compare-first, finality checked first.**
 
 ### Known traps
 - **Ledger `fails.md:4648-4651` (feature 385):** "A parity comparator computes both sides at the same
   instant from the same inputs: in-process, read-only, and returning the inputs it used. It does not
   compare one side against the other's stored form." The readiness aspect compares a fresh legacy
   recompute against a **stored** projection row (385 D-24, "stored-only + redraw"). The FR-1 design
-  must satisfy this rule or record a user override (C-11).
+  must satisfy this rule or record a user override (C-11) — overridden under P-03 with user
+  sign-off 2026-12-09 (context.md).
 - **Ledger `fails.md:4540`:** parity tests feed both paths through real driver-shaped readers
   (`real_pg` rows), not hand-built dicts.

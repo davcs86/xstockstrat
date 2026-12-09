@@ -1,8 +1,8 @@
 # Debate Register: eval-parity-comparator-alignment
 
-**State**: in-debate
+**State**: approved
 **Mode**: full
-**Rounds run**: 4
+**Rounds run**: 5
 
 ## Rounds
 
@@ -12,6 +12,7 @@
 | 2 | 2026-12-09 | /sdd-design | 4 | 3 | 7 | 3 | 0 | yes |
 | 3 | 2026-12-09 | /sdd-design | 5 | 0 | 5 | 1 | 1 | yes |
 | 4 | 2026-12-09 | /sdd-design | 1 | 0 | 0 | 0 | 0 | yes |
+| 5 | 2026-12-09 | /sdd-design | 2 | 0 | 0 | 0 | 1 | yes |
 
 ## Settled Decisions
 
@@ -34,6 +35,8 @@
 | D-14 | 3 | **AC changes (C-15).**<br>• AC-1 and AC-2 amended for compare-first.<br>• AC-3 retired by a comment; the ID is reserved (precedent: 385 `acceptance.feature:227`). FR-2 is marked "dropped (D-2)" in product-spec.<br>• AC-7 gains `@FR-2`. AC-10 amended.<br>• New AC-11 @FR-1 @FR-6 with the literal digest `02cbea238b3985cab6f7315e27e51a916c35ec9b4ff907a77cd08f02ddaed5f0` over `"1796187600\|0x1.795c28f5c28f6p+5\n1796274000\|0x1.7beb851eb851fp+5\n"`.<br>• New AC-12 @FR-3 @FR-1, reworded so it is testable: a real_pg `seed_result` row carries the 47.49 identity; the stored_only GetBars stub returns 47.17 (the poller upsert is cited, not exercised); no `adjusted` finality; the real `LegacyReadinessPort` gives `not_comparable.bar`.<br>• New AC-13..AC-16 @FR-1; AC-15 also @FR-6.<br>• Every FR is covered. | r3 proposal; adversary r3 #5 | settled |
 | D-15 | 3 | **User rulings 2026-12-09.** (a) P-2 accepted: D-7 reads "whether the last bar differs" (`last_bar_differs`, exact on `last_epoch` and `last_close.hex()`), and does **not** claim to isolate a last-bar-only change. (b) The 385 @AC-13 / 381 § 2.4 coverage rule: a strategy listed in `bar_only_strategies`, or a fn kind in `per_fn_bar` with 0 compared, **counts as having the written explanation automatically**. Soak trigger T4 escalates if the same strategy stays bar-only in 3 or more sessions. The 381 § 2.4 amendment states this. | user rulings | settled |
 | D-16 | 4 | **Final-text corrections (round-4 adversary, none blocking).**<br>• AC-1 Given → "the stratum (user, `dip_buyer_vol_stop`, fn) holds exactly BAC and CRI". Hash order cannot be controlled; the result is compared=1, bar=1 either way (`Draw` :78-116).<br>• FR-3 wording → "both read every stored bar ≤ day_end and require `bars[-1]` ∈ [day_start, day_end] (evaluation_inputs.py:104-126)". Both sides share `load_primary_bars`.<br>• `seed_result` pops `input_identity` from `fields` before `row.update` (conftest.py:744).<br>• The AC-12 stub gives the S-1 bar a close different from 47.17.<br>• The telemetry docstring calls `not_comparable_bar` and `redraw` "overlapping".<br>• The soak note tells the operator, when T2 fires, to grep the `bar` WARN for `B:*` series so a benchmark revision is separated from a primary one.<br>• Benchmark-LRU keying is out of scope (D-8): overnight revisions follow evaluation, so no cache change can match. | adversary r4 | settled |
+| D-17 | 5 | **Final-text corrections (round-5 adversary, none blocking).**<br>• §1 step 6: `unchecked_identity` (int), `per_strategy_bar`/`per_fn_bar` (dict, possibly `{}`) and `bar_only_strategies` (list, possibly `[]`) are **always emitted**; the dicts hold nonzero entries only. AC-14 adds `"per_strategy_bar" is {}` and `"bar_only_strategies" is []`.<br>• FR-1 (`product-spec.md:41-42`): **replace** "only when both sides read the same input data" with "only when the identities are equal or the stored identity is missing (D-9)". Do not append.<br>• `docs/evaluation.md:208`: name `bar` explicitly, distinct from `bars`/`bars_error` (`legacy_readiness_port.py:90,92,149`). T1 reads `redraw_reasons.bar` exactly. No rename.<br>• AC-12 fixtures: `daily_bars(date(2026,12,3), 2, closes=[46.95, 47.17])` (`conftest.py:576-593`) + `eval_marketdata_stub` (`:783`), wired as in `_port` (`test_legacy_readiness_port.py:56-67`). The seeded `definition_json` needs a real `px` component.<br>• AC-11 When → `input_identity("BAC", bars, {"SPY": []})`.<br>• `seed_result` uses a **local** import of `IDENTITY_KEY` (avoid E402 and the `app/jobs` import at conftest load).<br>• §7: the bar cases pass identity-bearing dicts through `FakePort` `outcomes`; the default `stored.get` carries no identity.<br>• Assumption wording: "46.95 is distinct from the stored S-1 close 47.17". | adversary r5 #1-#8 | settled |
+| D-18 | 5 | **Accepted petition P-3 (user, 2026-12-09).** The last Then of AC-9 becomes: "only the \"2026-12-04\" row carries the keys \"unchecked_identity\", \"per_strategy_bar\", \"per_fn_bar\" and \"bar_only_strategies\"". It relies on the D-17 always-emit rule; `not_comparable.bar` stays emitted only when nonzero. | P-3; adversary r5 | settled |
 
 ## Rejected Alternatives (locked)
 
@@ -74,3 +77,4 @@
 |---|---|---|---|---|
 | P-1 | 2 | D-5 (identity check before compute; return type unchanged) | Adversary r2: a pre-compute identity check sends every pair of a revised benchmark to `bar`, which exhausts REDRAW_CAP (`evaluation_legacy_readiness.py:34,209-244`) | accepted by user 2026-12-09 → D-10 |
 | P-2 | 3 | D-7 wording "whether *only* the last bar differed" | The settled shape `{digest, last_epoch, last_close}` cannot isolate a last-bar-only difference (history + last bar looks identical). Reword to `last_bar_differs` (an exact last-bar comparison). No prefix digest (C-18). Adversary: accept. | accepted by user 2026-12-09 → D-15 |
+| P-3 | 5 | D-14 (AC set): AC-9 Then "only the 2026-12-04 row carries the new bucket names" | Under compare-first (D-10) `not_comparable.bar` appears only when nonzero: a Counter read inserts no key, and the report emits only nonzero keys (`evaluation_legacy_readiness.py:150,275`). A clean 12-04 session therefore fails AC-9 as written. Remedy: assert the always-present report-only keys (`unchecked_identity`, `per_strategy_bar`, `per_fn_bar`, `bar_only_strategies`) on the 12-04 row only. Always emitting `not_comparable.bar: 0` was rejected because it breaks the no-key Thens of AC-2/7/13/14. Adversary: accept (requires the D-17 always-emit rule). | accepted by user 2026-12-09 → D-18 |

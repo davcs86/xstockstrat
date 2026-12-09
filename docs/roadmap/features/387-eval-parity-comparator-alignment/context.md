@@ -55,3 +55,20 @@
 - The user **accepted petition P-2**: D-7 now says "whether the last bar differs", not "only the last bar".
 - **User ruling on coverage (385 @AC-13 / 381 § 2.4):** a strategy or fn kind listed in the report as bar-only counts as explained automatically; T4 escalates it after 3 or more sessions.
 - The user chose **Run round 4** (final verification) before approving.
+
+## Session 2026-12-09 — sdd-design (round-5 gate + completion)
+
+- Round 5 (cap): the user accepted REOPEN P-3 (→ D-18, AC-9 asserts the always-emitted report-only keys) and approved the design. The D-17 final-text corrections (adversary r5 #1-#8) are applied.
+- Phase 0 Recon: recon.md (service: analysis). Key reuse: `_read_bars`/`load_primary_bars`, `_close`, the existing `Redraw` except path, `seed_result`/real_pg fixtures.
+- Phase 1 Grilling: 5 rounds (full).
+  - Chosen: A2. The projection stores a per-series `input_identity` (SHA-256 over `{epoch}|{close.hex()}` for the full 400 days, plus last_epoch/last_close) in the readiness jsonb; the legacy port returns the same. The comparator compares first; a mismatch with a differing identity becomes `not_comparable.bar` and is redrawn. `threshold` goes through `_close`, and `PARITY_TOLERANCE` is relative 1e-8. FR-2 is dropped and AC-3 retired.
+  - Rejected R-1..R-6 (symbol_bar proxy, splice, parity_rules key, A1 migration columns, MCP sampling, narrowed window); D-5 is superseded by D-10.
+- Constitution rules touched: P-03 (override of fails.md:4651 with user sign-off), C-01/F-04, C-11, C-13, C-15, C-16, C-18, F-07. Floor breaches: none.
+- Spec text amended in place: FR-1 (D-9 clause replaced), FR-2 dropped, FR-3 root cause, FR-5 retitled, FR-6, affected services, consumer surface, DB note, known-trap override, OQ resolutions. acceptance.feature: AC-1/2/7/9/10 amended, AC-3 retired, AC-11..16 added.
+- 381 amendment: design.md appendix, mirrored onto `feature/pipeline-cutover` (FR-8/AC-10).
+- Open Threads (target step):
+  - Post-deploy soak (the operator records the deploy timestamp here for T3): T1–T4, and the RHP cause (O-10).
+  - Handler step: report size growth from identities in `details` (bounded by PARITY_DETAIL_LIMIT=100).
+  - Comparator step: the pin test that `readiness_equal` ignores `input_identity`.
+  - The docs/evaluation.md edits land at execute.
+- Status: spec-ready → design-approved.
