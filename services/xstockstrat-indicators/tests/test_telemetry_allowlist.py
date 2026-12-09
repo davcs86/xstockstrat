@@ -51,7 +51,7 @@ def _keep_snapshot_age_source(monkeypatch):
 
 
 def _drive() -> None:
-    telemetry.record_sandbox_execution("timeout", 0.5)
+    telemetry.record_sandbox_execution("timeout", 0.5, "cold")
     telemetry.record_sandbox_queue_wait(0.1)
     telemetry.record_template_instantiate()
     telemetry.record_template_instantiate(grpc.StatusCode.NOT_FOUND)

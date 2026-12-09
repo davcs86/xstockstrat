@@ -145,3 +145,8 @@
 - RED: 4 pytest failures (`AttributeError`: no getter) and 4 node:test failures (no 065 files). GREEN: indicators 656 passed (cov 87.30%); config 482 pass / 0 fail; ruff clean; `check-config-wiring --declared-migration` → 0 fail (a PENDING read-unseeded line is expected until Step 15's stored baseline).
 - Files: `services/xstockstrat-config/migrations/065_indicators_sandbox_warm_pool_key.{up,down}.sql`, `services/xstockstrat-config/src/__tests__/indicatorsWarmPoolSeedMigration.test.ts`, `services/xstockstrat-indicators/app/config/watcher.py`, `services/xstockstrat-indicators/tests/test_config_watcher.py`.
 - Deviations: DEV-1 (Deviation Log). One coverage run showed 1 unidentified intermittent failure; two reruns with `-rf` were green (656 passed). Treated as a pre-existing flake and watched.
+
+### Steps 4-5 — `path` label on executions only + tests [done]
+- RED: 11 failures (the `record_sandbox_execution` arity and the exact-attribute executions assertion). GREEN: 20 passed on the four telemetry files; full suite 657 passed (cov 87.30%); ruff clean.
+- Files: `services/xstockstrat-indicators/app/telemetry.py`, `services/xstockstrat-indicators/app/handlers/servicer.py`, `services/xstockstrat-indicators/tests/test_sandbox_telemetry.py`, `services/xstockstrat-indicators/tests/test_telemetry_allowlist.py`, `services/xstockstrat-indicators/tests/test_telemetry_duration_buckets.py`.
+- Deviations: none. The servicer passes `path="cold"` until Step 10.

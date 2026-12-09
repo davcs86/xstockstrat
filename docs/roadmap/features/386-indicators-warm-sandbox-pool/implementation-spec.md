@@ -267,7 +267,7 @@ C-13: the literals are single-consumer and inline (compliant), so no conftest ad
 
 ### Step 4 — service: `path` label on `indicators.sandbox.executions` only
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-indicators`
 **Files**:
 - `services/xstockstrat-indicators/app/telemetry.py` — modify
@@ -307,7 +307,7 @@ grep -n "record_sandbox_execution(" services/xstockstrat-indicators/app/handlers
 
 ### Step 5 — test: executions carries `path`, duration stays `{exit_reason}`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-indicators`
 **Files**:
 - `services/xstockstrat-indicators/tests/test_sandbox_telemetry.py` — modify

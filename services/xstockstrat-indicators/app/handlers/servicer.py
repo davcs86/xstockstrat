@@ -381,7 +381,7 @@ class IndicatorsServicer(indicators_pb2_grpc.IndicatorsServiceServicer):
             exit_reason = result.exit_reason
         else:
             exit_reason = "other"
-        record_sandbox_execution(exit_reason, run_seconds)
+        record_sandbox_execution(exit_reason, run_seconds, path="cold")
         if exit_reason != "success":
             log.warning(
                 "formula execution failed exit_reason=%s",
