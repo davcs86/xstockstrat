@@ -11,6 +11,7 @@ from gen.indicators.v1 import indicators_pb2
 from app.engine import legacy_readiness_port
 from app.engine.legacy_readiness_port import InputsUnknown, LegacyReadinessPort, Redraw
 from app.handlers.servicer import _row_to_strategy_definition
+from app.jobs.evaluation_inputs import IDENTITY_KEY, input_identity
 from app.services.evaluator import StrategyEvaluator
 from app.services.readiness import compute_readiness_row
 from tests.conftest import (
@@ -67,7 +68,7 @@ def _port(bars, *, errors=None, fundamentals=False, formulas=None, indicator_err
     return LegacyReadinessPort(svc), svc
 
 
-async def _compute(port, definition, symbol="AAPL"):
+async def _compute(port, definition, symbol="AAPL", *, day_start=DAY_START, day_end=DAY_END):
     return await port.compute(
         "u1",
         definition,
@@ -75,10 +76,14 @@ async def _compute(port, definition, symbol="AAPL"):
         "entry",
         fingerprint="fp",
         strategy_id="S1",
-        day_start=DAY_START,
-        day_end=DAY_END,
+        day_start=day_start,
+        day_end=day_end,
         trace="t",
     )
+
+
+def _without_identity(readiness):
+    return {k: v for k, v in readiness.items() if k != IDENTITY_KEY}
 
 
 async def _expected(svc, definition, bars, benchmark_bars=None):
@@ -122,7 +127,7 @@ async def test_a_full_pair_matches_the_shared_compute_on_stored_bars():
         readiness = await _compute(port, definition)
 
     assert evaluator.call_args.kwargs["component_sem"] is None
-    assert readiness == await _expected(svc, definition, _bars())
+    assert _without_identity(readiness) == await _expected(svc, definition, _bars())
     assert readiness["total_conditions"] == 1
     _assert_stored_only(svc)
 
@@ -175,8 +180,32 @@ async def test_ac53_an_empty_stored_benchmark_computes_without_it():
 
     readiness = await _compute(port, definition)
 
-    assert readiness == await _expected(svc, definition, _bars())
+    assert _without_identity(readiness) == await _expected(svc, definition, _bars())
+    assert readiness[IDENTITY_KEY] == input_identity("AAPL", _bars(), {})
+    assert "B:SPY" not in readiness[IDENTITY_KEY]
     _assert_stored_only(svc)
+
+
+async def test_ac11_the_port_returns_the_identity_of_its_bars():
+    day = date(2026, 12, 3)
+    bounds = {
+        "day_start": datetime(2026, 12, 3, 5, tzinfo=UTC),
+        "day_end": datetime(2026, 12, 4, 4, 59, 59, tzinfo=UTC),
+    }
+    bac = daily_bars(day, 2, closes=[47.17, 47.49])
+    port, _ = _port({"BAC": bac})
+    readiness = await _compute(port, _definition(SMA), "BAC", **bounds)
+    assert readiness[IDENTITY_KEY] == {
+        "P": {
+            "digest": "02cbea238b3985cab6f7315e27e51a916c35ec9b4ff907a77cd08f02ddaed5f0",
+            "last_epoch": 1796274000,
+            "last_close": 47.49,
+        }
+    }
+
+    port, _ = _port({"BAC": bac, "SPY": daily_bars(day, 2, closes=[600.0, 601.0])})
+    readiness = await _compute(port, _definition(SMA, SPY_SMA), "BAC", **bounds)
+    assert set(readiness[IDENTITY_KEY]) == {"P", "B:SPY"}
 
 
 async def test_has_inputs_for_sector_overrides_and_fundamentals_formulas_only():

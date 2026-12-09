@@ -73,12 +73,15 @@ class LegacyReadinessPort:
         day_end,
         trace,
     ) -> dict:
-        """Legacy ``readiness_json`` for one pair from stored bars; raises ``Redraw``."""
+        """Legacy ``readiness_json`` for one pair from stored bars, plus the input identity of the
+        bars it read under ``IDENTITY_KEY``; raises ``Redraw``."""
         # Lazy: app.jobs imports the parity job, which imports this module.
         from app.jobs.evaluation_inputs import (
+            IDENTITY_KEY,
             BenchmarkBars,
             InputOutage,
             has_session_bar,
+            input_identity,
             load_primary_bars,
         )
 
@@ -103,6 +106,7 @@ class LegacyReadinessPort:
             if series:
                 benchmark_bars[src] = series
         benchmark_epoch = max((s[-1].time.seconds for s in benchmark_bars.values()), default=0)
+        identity = input_identity(symbol, bars, benchmark_bars)
 
         sem = svc._readiness_materializer_bars_sem
         failures: dict = {}
@@ -147,4 +151,4 @@ class LegacyReadinessPort:
         )
         if errors:
             raise Redraw("bars_error")
-        return staged["readiness_json"]
+        return {**staged["readiness_json"], IDENTITY_KEY: identity}

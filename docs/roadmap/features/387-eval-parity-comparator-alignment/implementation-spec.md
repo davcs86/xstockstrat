@@ -237,7 +237,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_evaluation_strategy
 
 ### Step 6 — service: the legacy port returns the identity of the bars it read
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/engine/legacy_readiness_port.py` — modify
@@ -270,7 +270,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_legacy_readiness_po
 
 ### Step 7 — test: port identity, and whole-dict asserts exclude it
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_legacy_readiness_port.py` — modify

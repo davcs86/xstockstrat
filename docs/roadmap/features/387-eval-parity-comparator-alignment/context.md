@@ -125,3 +125,7 @@
 ### Step 5 — projection stores the input identity at the write edge (2026-12-09)
 - Red (Step 8 tests with the Step 5 files stashed): 6 failed, 50 passed — the four `test_evaluation_strategy.py` identity asserts and both new `test_evaluation_symbol_job.py` tests.
 - Green: Step 5 Verification (`test_evaluation_strategy.py test_evaluation_symbol_job.py test_projection_read_path.py`) passed; ruff check/format clean.
+
+### Steps 6+7 — legacy port returns the identity of the bars it read (atomic, 2026-12-09)
+- Red (Step 7 tests with the Step 6 port stashed): 2 failed, 7 passed — `test_ac53_an_empty_stored_benchmark_computes_without_it`, `test_ac11_the_port_returns_the_identity_of_its_bars`.
+- Green: `tests/test_legacy_readiness_port.py` 9 passed; ruff clean. Full-suite gate in the cumulative run after Step 10 (DEV-3).
