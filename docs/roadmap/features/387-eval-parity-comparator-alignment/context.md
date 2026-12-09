@@ -1,0 +1,23 @@
+# Context: eval-parity-comparator-alignment
+
+**Feature**: `docs/roadmap/features/387-eval-parity-comparator-alignment/feature.md`
+**Product Spec**: `docs/roadmap/features/387-eval-parity-comparator-alignment/product-spec.md`
+**Implementation Spec**: `docs/roadmap/features/387-eval-parity-comparator-alignment/implementation-spec.md`
+
+---
+
+## Session 2026-12-09T06:45Z — sdd-story
+
+- Created feature.md (status: draft), product-spec.md, acceptance.feature, context.md from user story.
+- Origin: Loki review of 385 parity reports 2026-12-01..12-08 (both staging stacks). Failed sessions
+  caused by non-behaviour rows: DO readiness 12-01 (LRCX, ODFL macd.histogram), 12-03 (BAC px/RSI);
+  homelab readiness 12-02 (CRI px), 12-03 (OTEX vts flip); homelab opportunity 12-03 (RHP conviction
+  rel ≈1.7e-9); 369 DO readiness 12-04 (threshold ULP noise, exact `!=` at
+  `app/jobs/evaluation_parity.py:119-124`).
+- No `data stage finality drift|unavailable` WARN for BAC/CRI/OTEX/LRCX/ODFL in 10 days: the different-bar
+  rows are not vendor revisions.
+- **USER RULINGS (2026-12-09, verbatim choices):** split "Two features (Recommended)" (386 = DO timeout,
+  this = comparator); tolerance "Include as an open FR (Recommended)" → FR-5 + OQ-1; branches
+  "feature/<slug> per feature (Recommended)"; depth "All the sdd pipeline until fixing them".
+- FR-4 (threshold tolerance) found during story research, inside the same comparator scope the user
+  approved; not a separate ask.
