@@ -6,10 +6,13 @@ The proto stubs live at ../../packages/proto/gen/python relative to the
 service root, mirroring the Dockerfile's `ln -s /proto/gen/python /app/gen`.
 """
 
+import asyncio
 import datetime
+import os
 import pathlib
 import re
 import sys
+import time
 import types
 from unittest.mock import AsyncMock, MagicMock
 
@@ -258,3 +261,45 @@ def proc_status_text():
         return "\n".join(lines) + "\n"
 
     return build
+
+
+async def until(pred, timeout=15.0):
+    """Poll `pred` on the running loop until true; fail the test past `timeout` seconds."""
+    deadline = time.monotonic() + timeout
+    while not pred():
+        assert time.monotonic() < deadline, "condition not reached"
+        await asyncio.sleep(0.01)
+
+
+def pid_gone(pid):
+    return not os.path.exists(f"/proc/{pid}")
+
+
+def proc_uids(pid):
+    """Real and effective UID of a live process, as /proc/<pid>/status strings."""
+    with open(f"/proc/{pid}/status") as fh:
+        return next(line.split()[1:3] for line in fh if line.startswith("Uid:"))
+
+
+def live_session_leaders():
+    """Count of this process's children that lead their own session (sandbox children do)."""
+    me, count = os.getpid(), 0
+    for name in os.listdir("/proc"):
+        if not name.isdigit():
+            continue
+        try:
+            with open(f"/proc/{name}/stat") as fh:
+                fields = fh.read().rsplit(")", 1)[1].split()
+        except OSError:
+            continue
+        if int(fields[1]) == me and int(fields[3]) == int(name):
+            count += 1
+    return count
+
+
+async def drain_warm_pool(pool):
+    """Teardown: retire every pooled child and wait out the reaper, so no child outlives a test."""
+    for child in list(pool._pool):
+        pool._retire(child, keep_slot=False)
+    await asyncio.get_running_loop().run_in_executor(None, pool._reaper.shutdown, True)
+    await asyncio.sleep(0.05)

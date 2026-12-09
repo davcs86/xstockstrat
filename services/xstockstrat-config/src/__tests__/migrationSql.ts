@@ -51,3 +51,28 @@ export function splitStatements(sql: string): string[] {
   assert.equal(cur.trim(), '', `trailing statement without ';': ${cur.trim()}`);
   return out;
 }
+
+// The global seed INSERT shape; each test's ROW regex follows this column order.
+export const SEED_INSERT_HEAD =
+  'INSERT INTO config.config_values (namespace, key, value_type, value_data, description, ' +
+  'default_value, consuming_service, updated_by, environment, user_id) VALUES ';
+export const SEED_ON_CONFLICT =
+  " ON CONFLICT (namespace, key, environment, COALESCE(user_id, '')) DO NOTHING";
+
+export function onlyStatement(suffix: string, ext: 'up' | 'down'): string {
+  const statements = splitStatements(findOne(suffix, ext));
+  assert.equal(statements.length, 1, `the ${ext} must be exactly one statement`);
+  return statements[0];
+}
+
+export function seedRows(suffix: string, row: RegExp): RegExpMatchArray[] {
+  const insert = onlyStatement(suffix, 'up');
+  const values = insert.slice(SEED_INSERT_HEAD.length, insert.length - SEED_ON_CONFLICT.length);
+  const matched = [...values.matchAll(row)];
+  assert.equal(
+    matched.map((m) => m[0]).join(', '),
+    values,
+    'every tuple must match the seed row shape',
+  );
+  return matched;
+}

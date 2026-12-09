@@ -152,6 +152,22 @@ Append-only log — one entry per feature that registered new keys. Newest first
 
 Stored keys are namespace-relative from migration `044` (feature 296): the key names in the entries below are the stored (relative) key under the entry's namespace unless an entry says otherwise; older entries that print the prefixed spelling describe the reader's string at the time.
 
+### feature 386 — indicators-warm-sandbox-pool (`xstockstrat-config` / `xstockstrat-indicators`)
+
+The opt-in switch of the warm sandbox pool. The key is **seeded** at its code default (staging +
+production, global, bool `false`, relative key, insert-if-absent) by config migration
+`065_indicators_sandbox_warm_pool_key`, with the number-free actor sentinel
+`system:config-migration-feature-indicators-warm-sandbox-pool`; the down deletes only a global row that
+still carries that sentinel and still holds `false`. It is a bool, so there is no
+`SCALAR_BOUNDS_REGISTRY` entry, and no `scripts/config-wiring.json` edit (`watcher.py:self` is already
+mapped). Rollout gate: enable on staging first, then compare the 24 h before/after p50 of
+`queue_wait + duration`; the operator reviews before production if p50 does not halve at a warm share of
+at least 50 %. Approval: owner + config team.
+
+| Namespace | Key | Type | Default | Reader | Bounds | Notes |
+|---|---|---|---|---|---|---|
+| `indicators` | `sandbox.warm_pool_enabled` | bool | `false` | `app/config/watcher.py:ConfigWatcher.sandbox_warm_pool_enabled` | — | Read with `is True`; anything else (missing row, a non-bool) keeps every call cold. |
+
 ### feature 369 — strategy-eval-projection (`xstockstrat-config` / `xstockstrat-analysis`)
 
 The kill switch of strategy evaluation on the analysis job graph and the source of the two readiness
