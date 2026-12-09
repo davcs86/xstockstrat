@@ -122,3 +122,15 @@
   - `_fake_popen` (test_sandbox_isolation.py:65) captures the script from stdin; with `-c` it must also capture argv.
   - asyncpg is not installed locally; FR-9 detach evidence is recon's (D-4), pinned by the real-PG AC-10 test (initdb 16 present locally).
 - Spec-time assumptions (A-1..A-7 in the spec): `PooledChildLost` lives in sandbox.py (import direction); WarmPool captures the loop lazily; cold path has no ready pipe; `claimed_wait_ms` at DEBUG; no catalog.tsv row (063 precedent); `_terminate` detached guard skips only `con.terminate()` (D-15); DO soak/pool-size revisit are post-merge operator gates documented in Step 14, not execute steps.
+
+## Session 2026-12-09 — sdd-review impl-spec (advisory)
+
+- Result: 0 failures, 6 warnings (advisory — did not block). Tree: feature/indicators-warm-sandbox-pool @ dd6782bc.
+- Unresolved ⚠ carried into execution:
+  - Steps 7/11: the AC-4 uid-65534 tests are root-only, so non-root CI skips them; run them locally as root and record the output (C-15). — [ ] unaddressed
+  - Step 12: asyncpg internals (`PoolConnectionProxy`, `con._con`) are unverified because asyncpg is not installed; Step 13's real-PG test is the pin (F-04). — [ ] unaddressed
+  - Step 8: a large new module (design-mandated); `reap_retiree` is not in the design symbol list, so record it as a deviation when it lands (C-18/P-03). — [ ] unaddressed
+  - Step 15: regenerating `config-wiring-stored.json` needs the `migrate` tool, so it may need an operator checkpoint; CI `config-wiring-stored` is the proof. — [ ] unaddressed
+  - Step 14: the `**Service**` field reads `docs/`, but the step edits the indicators CLAUDE.md and context-constitution (cosmetic). — [ ] unaddressed
+  - Steps 1/3: migration 065 apply/rollback is verified only in CI. — [ ] unaddressed
+- Overlap findings: none. 065 and the config key are unique; no file clash with in-flight features. 387 lives only on its own branch, and its files (analysis evaluation_*) do not overlap `read_budget.py`. Re-check 065 against origin/main-dev before merge (Step 15).
