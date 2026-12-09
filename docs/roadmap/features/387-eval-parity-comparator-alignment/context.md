@@ -133,3 +133,7 @@
 ### Step 8 — writer and strategy identity tests (2026-12-09)
 - Red: see Step 5 (6 failed, 50 passed with the Step 5 files stashed).
 - Green: `tests/test_evaluation_strategy.py tests/test_evaluation_symbol_job.py` 56 passed; ruff clean. Full-suite gate in the cumulative run after Step 10 (DEV-3).
+
+### Step 9 — readiness handler: compare first, `not_comparable.bar`, report-only keys (2026-12-09)
+- Red (Step 10 tests with the Step 9 files stashed): collection ImportError (`identity_diff`); with a no-op `identity_diff` shim, 8 failed, 17 passed (AC-1, AC-14 ×2, AC-15, AC-12, AC-9, the 100-bar cap and the `identity_diff` series test).
+- Green: Step 9 Verification (`test_evaluation_legacy_readiness.py test_evaluation_telemetry.py test_job_handler_contract.py`, with the opportunity/parity files) 142 passed; ruff check/format clean.

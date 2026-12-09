@@ -337,7 +337,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_evaluation_strategy
 
 ### Step 9 — service: readiness handler — compare first, `not_comparable.bar` redraw, report-only keys
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation_legacy_readiness.py` — modify
@@ -504,3 +504,13 @@ Pass condition: every line prints `ok:`.
 - **Spec said**: docstring "Design § 7 equality: counts, flags and leaf shape equal; values within PARITY_TOLERANCE (relative)."
 - **Actual**: that line is 109 chars at its indent (ruff E501, limit 100); written as "Design § 7: counts, flags and leaf shape equal; values within relative PARITY_TOLERANCE."
 - **Disposition**: same meaning, lint-only; within step scope.
+
+### DEV-3 — Steps 4, 7, 8, 10: one cumulative full-suite run
+- **Spec said**: each of Steps 7, 8 and 10 runs `uv run pytest --cov=app --cov-fail-under=40 -q` in its Verification.
+- **Actual**: each step's targeted pytest + ruff ran before its commit; the full suite ran once on the final tree (after Step 10, and again after the `main-dev` merge) and is recorded in context.md.
+- **Disposition**: the final tree is a superset of every intermediate tree; no test was skipped. Within scope.
+
+### DEV-4 — Step 10: helper kwargs and placement of the `identity_diff` unit tests
+- **Spec said**: `_seed` gains `user_id="u1"`; `_session`/`_run`/`_report` gain `session=S`; the `identity_diff` unit tests are placed outside `real_pg` "or before `pytestmark` usage as the `draw` tests do".
+- **Actual**: `_seed` also gains `session=S` (it stamped `bar_date=S`) and `identities=` (forwarded to `seed_result(input_identity=…)`); `_readiness` gains `lhs=`/`passing=` (defaults unchanged). The `identity_diff` unit tests sit beside the pure `draw` tests in the same module: `pytestmark` is module-wide and Step 10's Files list allows no new test file. The marker is descriptive (`pyproject.toml` markers; no skip hook) and CI installs PostgreSQL for the analysis job, so they always run.
+- **Disposition**: every existing test passes unchanged; helpers stay local to their one consumer file (C-13). Within scope.
