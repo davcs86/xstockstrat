@@ -129,3 +129,7 @@
 ### Steps 6+7 — legacy port returns the identity of the bars it read (atomic, 2026-12-09)
 - Red (Step 7 tests with the Step 6 port stashed): 2 failed, 7 passed — `test_ac53_an_empty_stored_benchmark_computes_without_it`, `test_ac11_the_port_returns_the_identity_of_its_bars`.
 - Green: `tests/test_legacy_readiness_port.py` 9 passed; ruff clean. Full-suite gate in the cumulative run after Step 10 (DEV-3).
+
+### Step 8 — writer and strategy identity tests (2026-12-09)
+- Red: see Step 5 (6 failed, 50 passed with the Step 5 files stashed).
+- Green: `tests/test_evaluation_strategy.py tests/test_evaluation_symbol_job.py` 56 passed; ruff clean. Full-suite gate in the cumulative run after Step 10 (DEV-3).

@@ -300,7 +300,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_legacy_readiness_po
 
 ### Step 8 — test: the writer stores the identity; both paths read S's own bar
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_evaluation_strategy.py` — modify
