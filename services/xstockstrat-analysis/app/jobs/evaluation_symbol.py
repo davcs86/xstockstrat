@@ -12,6 +12,7 @@ from app.handlers.servicer import _definition_fingerprint, default_cooldown_days
 from app.identity import SYSTEM_READ_META
 from app.jobs.evaluation import PASSES, parse_eval_epoch
 from app.jobs.evaluation_inputs import (
+    IDENTITY_KEY,
     BenchmarkBars,
     InputOutage,
     JobIndicators,
@@ -132,6 +133,8 @@ _COMPLETE_SQL = (
 def _column(outcome: StrategyOutcome, name: str):
     value = getattr(outcome, name)
     if name in _JSON_COLUMNS and value is not None:
+        if value and outcome.input_identity is not None:
+            value = {**value, IDENTITY_KEY: outcome.input_identity}
         return json.dumps(value)
     return value
 

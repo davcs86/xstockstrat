@@ -19,7 +19,7 @@ from app.handlers.servicer import (
     _row_to_strategy_definition,
 )
 from app.identity import owner_metadata
-from app.jobs.evaluation_inputs import InputOutage
+from app.jobs.evaluation_inputs import InputOutage, input_identity
 from app.services import sector_params
 from app.services.cooldown import resolve_cooldown_days
 from app.services.evaluator import (
@@ -101,6 +101,7 @@ class StrategyOutcome:
     conviction: float | None = None
     entry_readiness: dict | None = None
     exit_readiness: dict | None = None
+    input_identity: dict | None = None
 
     @property
     def deferred(self) -> bool:
@@ -277,6 +278,7 @@ async def evaluate_strategy(
             _parsed(definition.exit_rule), series, symbol, last, unreadable_refs
         )
         all_series = [bars, *benchmark_bars.values()]
+        identity = input_identity(symbol, bars, benchmark_bars)
         bar_epoch = max(s[-1].time.seconds for s in all_series)
         first_bar_time = min(_bar_dt(s[0]) for s in all_series)
         cooldown_days, exit_cooldown_days = resolve_cooldown_days(
@@ -328,6 +330,7 @@ async def evaluate_strategy(
         conviction=float(decisions[-1].conviction),
         entry_readiness=entry_trace,
         exit_readiness=exit_trace,
+        input_identity=identity,
     )
 
 

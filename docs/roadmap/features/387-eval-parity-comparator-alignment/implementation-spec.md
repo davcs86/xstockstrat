@@ -201,7 +201,7 @@ cd services/xstockstrat-analysis && uv run pytest tests/test_evaluation_parity.p
 
 ### Step 5 — service: the projection stores `input_identity` in its ok readiness traces
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/jobs/evaluation_strategy.py` — modify

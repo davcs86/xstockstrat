@@ -121,3 +121,7 @@
 ### Step 4 — comparator tolerance tests (2026-12-09)
 - Red (Step 4 tests against the pre-Step-3 comparator): 2 failed, 65 passed — `test_ac5_ac6_threshold_uses_the_relative_tolerance`, `test_ac7_conviction_noise_within_the_tolerance_is_compared`.
 - Green: `tests/test_evaluation_parity.py tests/test_evaluation_legacy_opportunity.py` 67 passed. Full-suite gate deferred to the cumulative run after Step 10 (DEV-3).
+
+### Step 5 — projection stores the input identity at the write edge (2026-12-09)
+- Red (Step 8 tests with the Step 5 files stashed): 6 failed, 50 passed — the four `test_evaluation_strategy.py` identity asserts and both new `test_evaluation_symbol_job.py` tests.
+- Green: Step 5 Verification (`test_evaluation_strategy.py test_evaluation_symbol_job.py test_projection_read_path.py`) passed; ruff check/format clean.
