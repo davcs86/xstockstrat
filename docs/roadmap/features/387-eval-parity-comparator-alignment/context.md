@@ -91,7 +91,7 @@
 - Unresolved ⚠ carried into execution:
   - Steps 3/4: Step 3 is "red-green required", but its paired test comes in Step 4. Show red by running Step 4's AC-5/AC-7 tests against the pre-Step-3 tree, and record the output (P-06). — [x] done: Step 4's tests were run on the pre-Step-3 tree (see Step 3 entry)
   - Step 10: the `identity_diff` unit tests sit in a real_pg module. Put them in a non-real_pg file or mark them explicitly. — [x] done: kept beside the pure `draw` tests per the Step 10 instruction; the marker is descriptive and CI runs real_pg (DEV-4)
-  - Step 12: the AC-10 grep is weaker than the scenario. Add `not_comparable.bar`, `PARITY_TOLERANCE = relative 1e-8` and the bar-only coverage text. — [ ] unaddressed
+  - Step 12: the AC-10 grep is weaker than the scenario. Add `not_comparable.bar`, `PARITY_TOLERANCE = relative 1e-8` and the bar-only coverage text. — [x] done: Step 12 also checked `not_comparable.bar`, `PARITY_TOLERANCE` = relative 1e-8 and the § 2.4 bar-only coverage rule (381 design.md:217); all ok
   - Soak T1–T4, O-10 and the deploy-timestamp record (needed for T3) are post-deploy operator items with no step; they are tracked here as Open Threads. — [ ] unaddressed
 - Overlap findings: the scan flagged 6 files shared with 385 (eval-parity-opportunities, code-completed). Not a real collision: 385's files (`legacy_readiness_port.py`, `evaluation_legacy_readiness.py`, tests) are already on origin/main-dev, and this branch contains main-dev (verified with `git merge-base --is-ancestor`). No merge-order row is needed. 386 shares no file (it touches analysis `read_budget.py` only).
 
@@ -145,3 +145,6 @@
 
 ### Step 11 — operator docs for the `bar` bucket and the tolerance (2026-12-09)
 - TDD N/A (docs). Verification grep: all four phrases present (lines 156/158/163/214/243); no `relative 1e-9` remains.
+
+### Step 12 — 381 amendment mirror check (read-only, 2026-12-09)
+- `origin/feature/pipeline-cutover` 381 design.md: every AC-10 phrase prints `ok:` — `not_comparable`, `not_comparable.bar`, `relative 1e-8`, `` PARITY_TOLERANCE` = relative 1e-8 ``, `counts under 385 counts under 387`, `unchecked_identity`, `per_strategy_bar`, `per_fn_bar`, `bar_only_strategies`; the bar-only coverage rule is at :217. No edit to 381's branch.

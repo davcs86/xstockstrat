@@ -466,7 +466,7 @@ grep -n "not_comparable{bar}\|unchecked_identity\|evaluation legacy parity bar\|
 
 ### Step 12 — docs: verify the 381 amendment mirror (read-only)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/roadmap/features/` (cross-feature check)
 **Files**:
 - none (read-only check; the mirror was written at `/sdd-design` onto `feature/pipeline-cutover`)
