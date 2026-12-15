@@ -99,7 +99,7 @@ _HANDOFF = (
 )
 
 _HANDOFF_LINE = re.compile(r"H1 (-?[0-9]+) (-?[0-9]+) (-?[0-9]+)\n")
-_STATUS_FIELDS = ("VmData", "RssAnon", "RssShmem")
+_STATUS_FIELDS = ("VmData", "RssAnon", "RssShmem", "VmRSS")
 # seccomp allowlist finalized empirically (strace of numpy/pandas compute). openat is deliberately
 # absent: the language guard is bypassable via module attributes, so nothing may open a file.
 # Default action is ERRNO(EPERM): anything absent here —
@@ -188,7 +188,7 @@ def _child_headroom(memory_bytes: int) -> int:
 
 
 def _parse_status(text: str) -> dict[str, int]:
-    """Bytes for the VmData/RssAnon/RssShmem lines present in a /proc/<pid>/status text."""
+    """Bytes for the VmData/RssAnon/RssShmem/VmRSS lines present in a /proc/<pid>/status text."""
     out: dict[str, int] = {}
     for line in text.splitlines():
         key, _, rest = line.partition(":")
