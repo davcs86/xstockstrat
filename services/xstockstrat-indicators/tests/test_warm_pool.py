@@ -8,6 +8,7 @@ import signal
 import subprocess
 import threading
 import time
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -590,3 +591,32 @@ async def test_allowed_imports_change_retires_old_child(h):
     await until(lambda: pid_gone(old.sandbox.proc.pid))
     await until(lambda: h.pool._pool)
     assert h.only().key[0] == frozenset({"numpy", "math"})
+
+
+# ── fix-warm-pool-logs (389): the ready line's RSS source ───────────────────────────────────────
+_GVISOR_STATUS = (
+    "Name:\tpython\nVmSize:\t409600 kB\nVmHWM:\t51200 kB\nVmRSS:\t51200 kB\nVmData:\t204800 kB\n"
+)
+_LINUX_STATUS = _GVISOR_STATUS + "RssAnon:\t40960 kB\nRssShmem:\t1024 kB\n"
+
+
+@pytest.mark.parametrize(
+    "status, rss, source",
+    [
+        (_GVISOR_STATUS, 51200 * 1024, "VmRSS"),  # @AC-1
+        (_LINUX_STATUS, (40960 + 1024) * 1024, "RssAnon+RssShmem"),  # @AC-2
+    ],
+    ids=["gvisor", "linux"],
+)
+def test_ready_line_reports_rss_and_its_source(tmp_path, monkeypatch, caplog, status, rss, source):
+    (tmp_path / "4242").mkdir()
+    (tmp_path / "4242" / "status").write_text(status)
+    monkeypatch.setattr(sandbox, "_PROC", str(tmp_path))
+    proc = SimpleNamespace(proc=SimpleNamespace(pid=4242))
+    child = SimpleNamespace(sandbox=proc, spawned_at=time.monotonic())
+    caplog.set_level(logging.DEBUG, logger=warm_pool.log.name)
+    WarmPool(CountingLimiter(lambda: 4), _cfg())._log_ready(child)
+    (rec,) = [r for r in caplog.records if "child ready" in r.getMessage()]
+    assert rec.rss_bytes == rss
+    assert rec.rss_source == source
+    assert f"rss_bytes={rss} rss_source={source}" in rec.getMessage()
