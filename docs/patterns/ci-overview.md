@@ -62,7 +62,7 @@ Some guard rails run **locally** (git hooks / Claude subagent), deliberately **n
 
 | Branch | Trigger | Target |
 |---|---|---|
-| `main-dev` | push | DigitalOcean App Platform **dev** (app `xstockstrat-staging`, resolved by name / `.do/app.dev.yaml`; secrets from `secrets/staging.enc.yaml`) |
+| `main-dev` | push | DigitalOcean App Platform **dev** (app `xstockstrat-staging`, resolved by name / `.do/app.dev.yaml`; secrets from `secrets/staging.enc.yaml`), unless the repository variable `DO_STAGING_ENABLED` is `false` (DO staging retired, `infra-cost-reduction.md` § Staging lifecycle) |
 | `main` | push | DigitalOcean App Platform **prod** (app `xstockstrat-production`, resolved by name / `.do/app.yaml`; secrets from `secrets/production.enc.yaml`; `production` reviewer gate) |
 | `main-dev` | push | Homelab **staging** VM (`deploy-homelab.yml`, GitHub environment `staging`) |
 | `main` | push | Homelab **production** VM (`deploy-homelab.yml`, GitHub environment `production`, required reviewers, deployment branches `main` only) |

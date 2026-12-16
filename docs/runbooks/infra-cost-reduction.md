@@ -58,6 +58,11 @@ Same shape for the DO staging app (`xstockstrat-staging`, `.do/app.dev.yaml`, Gi
 (`staging-down.yml`, type `destroy-staging`). They do not replace "Deploy dev": its `deploy.yml` requires
 exactly one `xstockstrat-staging` app, so run bring-up before a `main-dev` push if staging is down.
 
+**Retiring DO staging** (homelab staging replaces it): set the repository variable `DO_STAGING_ENABLED`
+to `false` first, so "Deploy dev" skips its DO job, then run **Staging — tear down**. The staging
+database in the shared cluster is kept. To bring DO staging back: run **Staging — bring up**, then
+delete the variable or set it to `true`.
+
 Both bring-up workflows refuse an `xstockstrat-ui` image whose `io.xstockstrat.ui-theme` label differs
 from the target environment (feature 307): pass a tag built by "Deploy prod" to prod-up and one built
 by "Deploy dev" to staging-up.
