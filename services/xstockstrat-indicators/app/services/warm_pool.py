@@ -229,17 +229,25 @@ class WarmPool:
         try:
             with open(f"{sandbox._PROC}/{pid}/status") as fh:
                 fields = sandbox._parse_status(fh.read())
-            rss = fields.get("RssAnon", 0) + fields.get("RssShmem", 0)
         except OSError:
-            rss = 0
+            fields = {}
+        # gVisor (DO App Platform) writes VmRSS but no RssAnon/RssShmem;
+        # VmRSS also counts file-backed pages, so it is not comparable across runtimes.
+        if "RssAnon" in fields or "RssShmem" in fields:
+            rss, source = fields.get("RssAnon", 0) + fields.get("RssShmem", 0), "RssAnon+RssShmem"
+        elif "VmRSS" in fields:
+            rss, source = fields["VmRSS"], "VmRSS"
+        else:
+            rss, source = 0, "unavailable"
         level = logging.INFO if sandbox._first_time("warm_pool_prestart") else logging.DEBUG
         log.log(
             level,
-            "warm_pool: child ready pid=%d prestart_ms=%d rss_bytes=%d",
+            "warm_pool: child ready pid=%d prestart_ms=%d rss_bytes=%d rss_source=%s",
             pid,
             prestart_ms,
             rss,
-            extra={"prestart_ms": prestart_ms, "rss_bytes": rss},
+            source,
+            extra={"prestart_ms": prestart_ms, "rss_bytes": rss, "rss_source": source},
         )
 
     def on_change(self, *_args) -> None:
