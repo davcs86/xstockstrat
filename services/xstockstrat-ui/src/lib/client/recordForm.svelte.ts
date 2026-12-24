@@ -23,9 +23,10 @@ export type RecordFormOptions<T> = {
 
 /**
  * The contract of every Add and Edit form of a workspace page (design 391 §4), in a sheet or as its own page.
- * Call it while the component is set up; give `submit` to the form's `onsubmit` and disable the button until `ready`.
+ * Call it while the component is set up, with a function, so the options follow the page's data; give `submit`
+ * to the form's `onsubmit` and disable the button until `ready`.
  */
-export function recordForm<T>(options: RecordFormOptions<T>): {
+export function recordForm<T>(read: () => RecordFormOptions<T>): {
   readonly busy: boolean;
   /** False until the page's scripts run: a native submit of the form must not be possible before. */
   readonly ready: boolean;
@@ -39,18 +40,19 @@ export function recordForm<T>(options: RecordFormOptions<T>): {
     ready = true;
   });
 
-  const readAgain = () =>
-    Promise.all(options.invalidate.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  const readAgain = (keys: QueryKey[]) =>
+    Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    const options = read();
     if (busy || options.validate?.() === false) return;
     busy = true;
     const online = navigator.onLine;
     const here = stillAt(event.currentTarget as HTMLFormElement);
     try {
       const result = await options.save();
-      void readAgain();
+      void readAgain(options.invalidate);
       const target = options.then?.(result);
       // Someone who closed the sheet or left the page meanwhile stays where they are.
       if (await here()) {
@@ -60,7 +62,7 @@ export function recordForm<T>(options: RecordFormOptions<T>): {
       toast(typeof options.saved === 'function' ? options.saved(result) : options.saved);
     } catch (error) {
       const failure = connectSaveFailure(error, online, options.once);
-      if (isNoAnswer(failure)) void readAgain();
+      if (isNoAnswer(failure)) void readAgain(options.invalidate);
       if (await here()) failedSave(failure);
       else toast.failure(typeof failure === 'string' ? `Couldn't save. ${failure}` : failure);
     } finally {

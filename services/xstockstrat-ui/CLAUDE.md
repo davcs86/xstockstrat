@@ -66,7 +66,7 @@ components; the rules are in the kit repository under `ui/design-system/` (`AGEN
   empty list is the kit's `EmptyState` with its add action.
 - **A table** is `DataTable`: a row that leads somewhere has a link in its first cell, one that acts in
   place a button. A row's actions that do not fit are a kit `Menu`.
-- **A record form** is its own page under its list. `recordForm` (`lib/client/recordForm.svelte.ts`) carries
+- **A record form** is its own page under its list. `recordForm(() => ({…}))` (`lib/client/recordForm.svelte.ts`) carries
   the contract: one submit at a time, the list read again, the sheet closed or the page left, the toast, and
   the failure in the form by the kit's words. The form is `method="POST"` with `onsubmit={form.submit}` and
   its button `disabled={!form.ready}`, so a secret can never leave in a query string. Parameters come from a
