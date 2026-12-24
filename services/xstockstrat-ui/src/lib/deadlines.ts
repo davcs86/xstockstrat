@@ -12,6 +12,10 @@ export const FUNDAMENTALS_TIMEOUT_MS = 15_000;
 // (a timeout falls back to the default depth, feature 341).
 export const HISTORY_CONFIG_TIMEOUT_MS = 3_000;
 
+// The authorized-apps page waits for its agent probe before it renders: a silent agent must read as
+// unreachable quickly (feature 391).
+export const AGENT_PROBE_TIMEOUT_MS = 3_000;
+
 // Auth-path deadlines and ID-token checks are protocol constants, not WatchConfig keys (F-07):
 // changing one changes the SSO contract with the issuer, which needs a code review.
 export const AUTH_CONFIG_TIMEOUT_MS = 10_000;

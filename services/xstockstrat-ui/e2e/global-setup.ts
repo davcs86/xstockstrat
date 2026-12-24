@@ -1,5 +1,6 @@
 import { chromium } from '@playwright/test';
 import { resolveChromiumExecutable } from './helpers/browser-resolution';
+import { startMockAgent } from './mock-agent';
 import { startMockBackend } from './mock-backend';
 import { startStubIdp } from './helpers/stubIdp';
 
@@ -28,6 +29,7 @@ export default async function globalSetup() {
   }
 
   await startMockBackend();
+  await startMockAgent();
   // Same process as the mock backend, which reads the stub's state (feature 345).
   await startStubIdp();
 }
