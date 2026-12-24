@@ -113,6 +113,8 @@ test.describe('ledger event export (feature 021)', () => {
   }) => {
     await addAuthCookie(page);
     await page.goto('/trader/portfolio');
+    // The figures come from the browser's own read: once they show, the button acts.
+    await expect(page.getByText('Combined equity')).toBeVisible();
 
     const requestPromise = page.waitForRequest((r) =>
       r.url().includes('/trader/api/ledger/export'),
@@ -141,6 +143,8 @@ test.describe('ledger event export (feature 021)', () => {
       route.fulfill({ status: 500, body: 'boom' }),
     );
     await page.goto('/trader/portfolio');
+    // The figures come from the browser's own read: once they show, the button acts.
+    await expect(page.getByText('Combined equity')).toBeVisible();
 
     await page.getByRole('button', { name: 'Export events' }).click();
 
@@ -158,6 +162,8 @@ test.describe('ledger event export (feature 021)', () => {
     await addAuthCookie(page);
     await page.route('**/trader/api/ledger/export**', (route) => route.abort('failed'));
     await page.goto('/trader/portfolio');
+    // The figures come from the browser's own read: once they show, the button acts.
+    await expect(page.getByText('Combined equity')).toBeVisible();
 
     await page.getByRole('button', { name: 'Export events' }).click();
 

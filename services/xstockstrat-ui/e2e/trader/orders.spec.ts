@@ -217,6 +217,8 @@ test.describe('Trader — Orders', () => {
     page.on('request', (request) => {
       if (request.url().endsWith('/ListOrders')) seen.push(request.postDataJSON());
     });
+    // A listed row shows that the page's scripts run: a choice made before that would be lost.
+    await expect(page.getByTestId(`order-row-${ORDER_WORKING.orderId}`)).toBeVisible();
     await page.getByLabel('Filter by side').selectOption({ label: 'Sell' });
     await expect.poll(() => seen.some((body) => body.side === 'ORDER_SIDE_SELL')).toBe(true);
     await page.getByLabel('Filter by symbol').fill('tsla');

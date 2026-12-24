@@ -12,6 +12,8 @@ test.describe('Copilot rail', () => {
   test.beforeEach(async ({ page }) => {
     await addAuthCookie(page);
     await page.goto('/trader');
+    // The accounts are read by the browser: once one is selected, the shell's buttons act.
+    await expect(page.getByRole('combobox', { name: 'Account' })).not.toHaveValue('');
   });
 
   test('is off by default and toggles from the header', async ({ page }) => {

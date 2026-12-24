@@ -13,6 +13,8 @@ const LIST_ACCOUNTS = '**/xstockstrat.trading.v1.TradingService/ListBrokerAccoun
 const PLACE_ORDER = '**/xstockstrat.trading.v1.TradingService/PlaceOrder';
 
 async function openTicket(page: Page): Promise<Locator> {
+  // The order book is read by the browser: once it shows, the link opens a sheet, not a page.
+  await expect(page.getByTestId('order-book-table').getByRole('table')).toBeVisible();
   await page.getByRole('link', { name: 'Place order' }).click();
   const sheet = page.getByRole('dialog', { name: 'Place order' });
   await expect(sheet).toBeVisible();

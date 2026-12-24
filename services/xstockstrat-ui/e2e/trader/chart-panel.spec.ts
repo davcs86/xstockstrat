@@ -188,6 +188,7 @@ test.describe('Chart panel — trading dashboard', () => {
         body: JSON.stringify({ code: 'unavailable', message: 'bars unavailable' }),
       }),
     );
+    await expect(page.getByLabel('Chart symbol')).toHaveValue('AAPL');
     await page.getByLabel('Bars').selectOption('50');
     await expect(page.getByTestId('chart-container').getByRole('alert')).toContainText(
       'bars unavailable',

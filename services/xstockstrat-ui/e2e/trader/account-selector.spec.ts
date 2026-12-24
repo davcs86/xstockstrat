@@ -34,6 +34,8 @@ async function captureRpc(page: Page, method: string, response: object) {
 
 async function openAddAccount(page: Page): Promise<Locator> {
   await page.goto('/trader/accounts');
+  // The mode is read by the browser: once it shows, the link opens a sheet, not a page.
+  await expect(page.getByText('new accounts are registered in this mode')).toBeVisible();
   await page.getByRole('link', { name: 'Add account' }).click();
   const sheet = page.getByRole('dialog', { name: 'Add account' });
   await expect(sheet).toBeVisible();
@@ -69,6 +71,7 @@ test.describe('Account selector', () => {
   test('the ticket’s button is disabled while no account is selected', async ({ page }) => {
     await routeAccounts(page, []);
     await page.goto('/trader');
+    await expect(page.getByTestId('order-book-table').getByRole('table')).toBeVisible();
     await page.getByRole('link', { name: 'Place order' }).click();
     const sheet = page.getByRole('dialog', { name: 'Place order' });
     await expect(sheet.getByText('Select an account above to place an order.')).toBeVisible();
@@ -78,6 +81,7 @@ test.describe('Account selector', () => {
   test('the ticket’s button is enabled once an account is selected', async ({ page }) => {
     await routeAccounts(page, [BROKER_ACCOUNT_ALPACA]);
     await page.goto('/trader');
+    await expect(page.getByTestId('order-book-table').getByRole('table')).toBeVisible();
     await page.getByRole('link', { name: 'Place order' }).click();
     await expect(
       page.getByRole('dialog', { name: 'Place order' }).getByRole('button', { name: /^BUY/ }),
@@ -380,6 +384,7 @@ test.describe('@AC-32 a broker key is never put in an address', () => {
     const bodies = await captureRpc(page, 'RegisterBrokerAccount', { account: BROKER_ACCOUNT_NEW });
     await page.goto('/trader/accounts/new');
     await expect(page.getByRole('heading', { level: 1, name: 'Add account' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add Account' })).toBeEnabled();
     await page.getByLabel('Display name').fill('Test Account');
     await page.getByLabel('API Secret').fill('test-secret-456');
     await page.getByLabel('API Key').fill(SECRET);
