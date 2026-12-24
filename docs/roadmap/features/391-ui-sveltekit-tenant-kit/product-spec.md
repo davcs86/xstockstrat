@@ -104,7 +104,8 @@ Exact service names from CLAUDE.md Service Registry:
 _Constitution **C-14**._
 
 - [x] **UI** — `xstockstrat-ui`, every segment: `/trader`, `/insights`, `/config-ui`, `/accounts` and sign-in. Every
-  page is re-implemented on kit components; no page is added or removed; each stays reachable from the shared nav
+  page is re-implemented on kit components; no page is removed, and the only pages added are the form pages behind
+  the sheets (an Add or Edit that is a dialog today, and the order ticket); each stays reachable from the shared nav
   (C-10, which this feature re-points from `PLATFORM_SUBNAV` to the kit entry list).
 - [ ] **Agent** — no tool changes.
 - [ ] **None**

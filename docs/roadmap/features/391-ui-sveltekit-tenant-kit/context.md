@@ -87,3 +87,9 @@ Decisions 4 to 6 landed in the kit as `davcs86/homelab-tenant-kit#128` (targets 
   16. The sign-in field keeps the word "Email": `LoginScreen` gains `usernameLabel` in the kit.
   17. Design gate: a fourth adversarial round first.
 - Kit PR #128 gained `openDrawer` (a sheet from a menu action) for T-3.
+
+## Session 2026-12-24 — adversarial round 4
+
+- Round 4: no blocker; 2 majors (text fixes), 6 minors; resolved in `debate.md` § Round 4. Blockers per round:
+  5, 2, 0, 0. Majors: 9, 7, 4, 2.
+- New open risks O-6 (one cut-over) and O-7 (UI changes on `main-dev` during the rewrite must be ported by hand).

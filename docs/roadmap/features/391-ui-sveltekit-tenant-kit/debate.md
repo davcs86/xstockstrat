@@ -70,3 +70,23 @@ Confirmed in this round: N-1's two-target redirect (an enhanced action receives 
 as signed out; a data request likewise; a no-JS post goes straight to `/auth/login`), N-2, N-5 to N-10; streaming
 cancels on disconnect; a route-served `sw.js` has root scope; no security header is lost; endpoint origin checks are
 no weaker than today.
+
+## Round 4 (design-adversary, 2026-12-24)
+
+Verdict: not clear on two majors, both text fixes; no blocker, no Floor breach. T-1 and T-3 to T-14 confirmed closed.
+
+| ID | Sev. | Objection | Resolution |
+|---|---|---|---|
+| F-1 | MAJOR | `?symbol=` alone cannot say which ticket a sheet is: the symbol page's (locked symbol, no offline record, confidence sizing) or the plain one; either single rule breaks a durable scenario | § 4: the symbol page links with `&from=symbol`; both parameters come from the page's `load`; confidence is derived again, not carried |
+| F-2 | MAJOR | Dropping the global mutation-error fallback breaks durable `fix-ui-trader-feedback` @AC-10, which was not on the sign-off list | The `MutationCache` fallback and `meta.errorHandled` stay; it shows through the kit's failure toast |
+| F-3 | MINOR | `recordForm` could move a person who closed the sheet mid-write | `stillAt` check |
+| F-4 | MINOR | In a sheet the ticket must name its account and mode; `clientOrderId` must outlive a remount; the success toast keeps its details | § 4 |
+| F-5 | MINOR | The gRPC mock cannot arrange some Givens | § 7 lists the additions |
+| F-6 | MINOR | "no page is added"; config-ui tables at list width; a stale opening line | corrected; three config-ui pages are fluid |
+| F-7 | MINOR | Kit: the empty-field message ignored `usernameLabel` | fixed in kit PR #128 |
+| F-8 | MINOR | Open Risks omitted delivery facts | O-2 extended; O-6 and O-7 added |
+
+Confirmed in this round: `/trader/orders/new` does not collide with `/trader/orders/[id]` (static routes sort first,
+in SvelteKit and in `drawerRoutes`); every input the ticket takes can reach a sheet page once `from` is carried;
+`/accounts/api/sso*` fetches still redirect to `/auth/login`; the concrete values in AC-4, AC-7, AC-19, AC-21 and
+AC-22 match the code and the kit's fixed sentences.

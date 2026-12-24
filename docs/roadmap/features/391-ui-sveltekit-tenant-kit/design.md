@@ -1,8 +1,8 @@
 # Design: ui-sveltekit-tenant-kit
 
 **Depth**: full by the rubric. The forks a debate would have opened (rewrite or tokens, light mode, no-JS, fluid
-layout, navigation, charts) were put to the owner directly and decided on 2026-12-24 (`context.md`); the adversarial
-round below attacks what was left to the design.
+layout, navigation, charts) were put to the owner directly and decided on 2026-12-24 (`context.md`); four
+adversarial rounds (`debate.md`) attacked what was left to the design.
 
 ## Chosen Approach
 
@@ -86,8 +86,10 @@ browser only (today's per-segment clients reset the cache on a segment change fo
 stated reason; C-18). Defaults staleTime 5 s, retry 1. `@normy/react-query` is dropped: its two uses
 (`order:<id>`, `strategy:<id>`) become invalidation of the affected keys in the mutation's success handler. Streams
 (`useReconnectingStream`) become a rune module with the same backoff and terminal-error state. A failed write is told where it happened (PATTERNS P3): `failedSave` in a form, an inline `Alert` over the table for
-a row action; the failure toast only for P3's own cases. UI-9's single banner and its `meta.errorHandled` opt-out go
-with the banner; the constitution entry is rewritten in step 1.
+a row action; each of those marks its mutation `meta.errorHandled`. The global fallback of UI-9 stays, because
+durable `fix-ui-trader-feedback` @AC-10 pins it: the `MutationCache`'s `onError` still catches a mutation that
+declares no handler, and shows it through the kit's failure toast in place of today's banner, so no write can fail
+silently. The constitution entry is reworded in step 1.
 
 ### 3.1 Shell contents
 
@@ -104,8 +106,9 @@ An Add or an Edit of a record on a workspace page (order, order edit, fill confi
 symbol, signal source, backfill, broker account, user, config value, template instantiation) is a page of its own,
 opened in a `FormSheet` over its list by `drawerRoutes` (kit rule 1). It submits by a mutation over the existing
 Connect route, so each write keeps one server path with its guards, span and metrics; one UI-owned helper (`recordForm`) carries the
-contract for all of them: it refuses a second submit while one runs; on success it invalidates the list's keys, then
-`closeDrawer()` in a sheet or `goto` the list on the page route, then toasts; on failure it maps the Connect code to
+contract for all of them: it refuses a second submit while one runs; on success it invalidates the list's keys, then, if the form is
+still shown (the kit's `stillAt`), `closeDrawer()` in a sheet or `goto` the list on the page route, then toasts; a
+person who closed the sheet while the write ran is not moved off the page they are on; on failure it maps the Connect code to
 the kit's `SaveFailure` and calls `failedSave`. A timeout or a lost connection on a write that must not repeat
 (placing an order) maps to the kit's `no-answer` ("Check before you try again"), never to a plain retry. The kit's
 `savedAs`, `once`, `saveFailure` and `postAction` need a form action and are used only on `/accounts`. An edit page
@@ -118,9 +121,24 @@ in the item's `onSelect`, with the menu's trigger as `from` (durable `fix-row-me
 
 The **order ticket** (`OrderForm`) is today an inline panel on `/trader`, `/trader/orders` and the symbol page. By
 owner decision 15 it follows the kit (DESIGN §2.2): a "Place order" button on each of those pages opens the ticket
-in a sheet over the page, from its own page `/trader/orders/new`, with the page's symbol passed as `?symbol=`; the
-page route is what a new tab shows. Placing an order is a write that must not repeat, so its failure mapping is
-`no-answer` on a timeout or a lost connection.
+in a sheet over the page, from its own page `/trader/orders/new`; the page route is what a new tab shows.
+
+The ticket is two tickets today, by which page hosts it, and durable scenarios pin the difference
+(`wire-signal-confidence-to-position-sizing` @AC-1, 4, 5, 6; `fix-insights-offline-ticket` @AC-1;
+`fix-offline-account-ui-gaps` @AC-1), so the address says which one it is:
+
+| Opened from | Address | Symbol | Record on an offline account | Confidence sizing and R:R |
+|---|---|---|---|---|
+| the symbol page | `/trader/orders/new?symbol=CAPR&from=symbol` | locked | no | yes |
+| `/trader`, `/trader/orders`, Exposure's "Trade" | `/trader/orders/new` or `…?symbol=CAPR` | editable, prefilled | yes | no |
+
+Both parameters come from the page's `load` (a sheet opens by a shallow navigation, so `page.url` is the host's).
+Confidence, entry, stop and target are derived again in the ticket from the opportunities query, never carried in
+the address. Because the sheet covers the header, the ticket names its account and its mode itself, and never says
+"Paper" while the mode is unknown (durable `fix-ui-trader-feedback` @AC-12). Placing an order must not repeat: a
+timeout or a lost connection maps to `no-answer`, and the `clientOrderId` is held outside the component until a
+success, so a retry after the sheet was closed and reopened is still the same order. The success toast keeps the
+order id, the status, and the computed quantity and stop.
 
 ### 4.1 Page widths
 
@@ -129,7 +147,8 @@ page route is what a new tab shows. Placing an order is a write that must not re
 | `/trader` | fluid | today's 3/4/5-of-12 columns become equal columns; the chart and the tables take the row; the ticket is a sheet |
 | `/trader/positions/[symbol]` | fluid | the section nav stays above the grid as links; each tabbed panel group is one card holding kit `Tabs` |
 | `/trader/positions`, `/trader/orders`, `/trader/portfolio`, `/insights`, `/insights/screener`, `/insights/data-explorer`, `/insights/performance`, `/insights/backfills`, `/insights/strategies/[id]`, `/insights/formulas/*` | fluid | panels are cards; a table takes the row |
-| `/insights/opportunities`, `/insights/watchlists`, `/insights/strategies`, `/insights/templates`, `/insights/signal-sources`, `/insights/pnl-patterns`, `/insights/attribution`, `/config-ui/**`, `/accounts/**`, `/trader/accounts`, `/trader/orders/[id]` | list | one column, then the kit's two from 1280 px; opportunities stays a list of per-symbol cards, and its separate phone markup (`SectionRenderer`) goes, since the kit layout is one markup at every width |
+| `/config-ui/[namespace]`, `/config-ui/users`, `/config-ui/audit` | fluid | a wide table in one card that takes the row |
+| `/insights/opportunities`, `/insights/watchlists`, `/insights/strategies`, `/insights/templates`, `/insights/signal-sources`, `/insights/pnl-patterns`, `/insights/attribution`, `/config-ui`, `/config-ui/templates`, `/config-ui/sources`, `/config-ui/fundamentals-scan`, `/accounts/**`, `/trader/accounts`, `/trader/orders/[id]` | list | one column, then the kit's two from 1280 px; opportunities stays a list of per-symbol cards, and its separate phone markup (`SectionRenderer`) goes, since the kit layout is one markup at every width |
 | every form page, `/accounts/profile` | form | |
 
 ### 5. Palette and themes
@@ -193,6 +212,10 @@ page route is what a new tab shows. Placing an order is a write that must not re
   `playwright-report/` and `flaky-report/` directories and the readiness URL `/insights/api/health`; its
   `webServer` runs the built server (`start` = `node build`) with `ORIGIN`, `HOST` and `PORT` in its `env`
   (ledger `fails.md`: mock wiring updated but `webServer.env` missed). `Dockerfile.e2e` follows.
+- Sign-in and the account actions run on the server, where `page.route` cannot stand in, so the gRPC mock gains:
+  a password it refuses (AC-21), a refresh it refuses and a refresh counter (AC-7, AC-30), and a short-lived token
+  from the auth helper (AC-7). AC-8 (headers reaching a backend) and AC-23 (span, metric, log) are Vitest cases on
+  the server modules; AC-19's 200 bars come from `page.route`.
 - Playwright: `e2e/mock-backend.ts`, `global-setup.ts`, fixtures and the auth helper are kept. Specs are rewritten
   per page against accessible names (the kit's selector contract). Added from the kit's templates: `palette`,
   `a11y` (axe, both themes, 390/980/1280), `targets`, `shell`, `theme`, and a `no-js` project for sign-in, accounts
@@ -246,8 +269,14 @@ Each step ends green on `lint`, `typecheck`, unit tests and the e2e specs of wha
 - O-1. Kit `1.8.0` is not published. The branch is developed against packed tarballs of kit PR #128 and its lockfile
   cannot be final until the release exists; CI stays red on install until then.
 - O-2. The e2e suite is rewritten, so a behaviour only an old spec covered can be lost. Mitigation: the durable
-  `acceptance/*.feature` scenarios, not the old specs, are the checklist; each PRESERVE scenario is mapped to a new
-  spec before its page's step closes.
+  `acceptance/*.feature` scenarios are the checklist, each PRESERVE scenario mapped to a new spec before its page's
+  step closes; and each old spec file is read before its page is ported, with any behaviour no scenario covers
+  either carried into the new spec or listed in the PR as dropped.
+- O-6. It is one cut-over: 41 pages, about 46,000 lines and about 737 e2e tests are replaced in one pull request,
+  with no partial release. Rollback is the previous image.
+- O-7. Step 1 deletes the old UI on this branch, so any UI change that lands on `main-dev` meanwhile has to be
+  ported by hand into the new code. A freeze on `services/xstockstrat-ui` for the duration, or that porting rule,
+  is the owner's call.
 - O-3. Kit rules change familiar looks (R-2). Listed in the PR as changes from today's UI.
 - O-5. Memory under the homelab limit is unmeasured until the image is built.
 
@@ -284,7 +313,7 @@ CHANGE, each needing the owner's sign-off before execution:
 | `chart-series-palette` | @AC-1 | staging `--chart-1` to `--chart-5` unchanged | those five tokens are removed with the components that read them |
 | `fix-symbol-page-alerts-ui` | @AC-12 | open and close animation on dialog, menu, sheet and tooltip; a symbol list with no visible scrollbar | the kit's sheet motion only, none under reduced motion; no tooltips; the symbol type-ahead is a native list |
 | `authelia-sso` | @AC-54, 58, 65 and its SSO sign-in lines | the button "Sign in with SSO" | the kit's fixed words "Sign in with single sign-on" |
-| `wire-signal-confidence-to-position-sizing`; `fix-insights-offline-ticket`; `opportunity-live-market-enrichment` | @AC-1, 5, 6, 7; @AC-1; @AC-9 | the order ticket renders inline on the page | "Place order" opens the ticket in a sheet over the page, prefilled as before (owner decision 15) |
+| `wire-signal-confidence-to-position-sizing`; `fix-insights-offline-ticket`; `opportunity-live-market-enrichment` | @AC-1, 5, 6, 7; @AC-1; @AC-9 | the order ticket renders inline on the page | "Place order" opens the ticket in a sheet over the page, prefilled as before (owner decision 15); the other scenarios that name the ticket (`fix-offline-account-ui-gaps` @AC-1, `fix-ui-trader-feedback` @AC-3 and @AC-12, `order-time-in-force-enum` @AC-5, `opportunity-live-market-enrichment` @AC-10, `wire-signal-confidence…` @AC-4) hold after that one click |
 | `ui-env-themed-bundles` | @AC-8 | 18.07:1 and 5.46:1 for production on `/trader` | the same two ratios, qualified "in the dark theme" |
 | `authelia-sso` | @AC-62, 63 | Sign out is a button in the shared header | Sign out is the shell's entry: last in the side nav, and in More on a phone |
 | `backfilled-data-queryable`, `order-snapshots-pnl-patterns`, `private-by-default-templates`, `sparkline-ohlc-replacement`, `fix-dead-code-cleanup-batch`, `opportunities-pagination-drain`, `fix-otel-trace-export` | the lines that name `PLATFORM_SUBNAV`, `NAV_GROUPS`, "sidebar", recharts, React Query, `next build` or the Next.js hook | implementation names | the new names; behaviour kept |
