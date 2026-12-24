@@ -444,3 +444,11 @@
 - O-50 closed. O-49 stays open on two owner decisions: O-51 and O-54.
 - Note for the owner: the edit fix was described at the round-7 gate as "two small changes and one
   scenario"; the minimum safe set is five changes (six with the refusal) and about nine scenarios.
+- **Owner decisions at the round-8 gate (2026-12-24, via AskUserQuestion, verbatim):**
+  1. Edit fix size → **"Full safe set (Recommended)"** (five trading changes, about nine scenarios).
+  2. Refuse 2 edits → **"Yes, refuse both (Recommended)"** (partly filled order; unfilled auto-sized
+     entry; Alpaca accounts, paper and live).
+  3. Rejected edit → **"Yes, halt + defect (Recommended)"** (SEV-2 defect report, automatic handling
+     in the follow-up feature).
+  4. Next step → **"Run round 9 (Recommended)"** — a narrow independent check of the round-8 texts;
+     not approved yet.
