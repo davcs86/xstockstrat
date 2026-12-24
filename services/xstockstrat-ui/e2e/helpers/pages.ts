@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { ALERT_DETAIL_ID } from '../fixtures/alerts';
+import { BROKER_ACCOUNT_ALPACA } from '../fixtures/accounts';
 import { ORDER_WORKING } from '../fixtures/orders';
 import { addAdminCookie } from './auth';
 
@@ -22,6 +23,9 @@ export const EXTRA_PAGES: string[] = [
   '/config-ui/users/test-user-100/roles',
   '/config-ui/templates/formula/new',
   '/config-ui/templates/formula/tpl-formula-zscore/edit',
+  `/trader/orders/${ORDER_WORKING.orderId}`,
+  '/trader/accounts/new',
+  `/trader/accounts/${BROKER_ACCOUNT_ALPACA.id}/credentials`,
 ];
 
 /** Every address the side navigation offers an admin, in its order. */

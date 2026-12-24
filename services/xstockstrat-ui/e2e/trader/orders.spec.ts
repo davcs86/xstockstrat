@@ -217,6 +217,8 @@ test.describe('Trader — Orders', () => {
     page.on('request', (request) => {
       if (request.url().endsWith('/ListOrders')) seen.push(request.postDataJSON());
     });
+    // A listed row shows that the page's scripts run: a choice made before that would be lost.
+    await expect(page.getByTestId(`order-row-${ORDER_WORKING.orderId}`)).toBeVisible();
     await page.getByLabel('Filter by side').selectOption({ label: 'Sell' });
     await expect.poll(() => seen.some((body) => body.side === 'ORDER_SIDE_SELL')).toBe(true);
     await page.getByLabel('Filter by symbol').fill('tsla');
@@ -224,5 +226,201 @@ test.describe('Trader — Orders', () => {
     await expect.poll(() => seen.some((body) => body.symbol === 'TSLA')).toBe(true);
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(page.getByLabel('Filter by symbol')).toHaveValue('');
+  });
+});
+
+// A set of orders of its own, in every state the list tells apart: working (NEW, PARTIALLY_FILLED), terminal
+// (FILLED) and PENDING_APPROVAL. Every trading call is stubbed, so nothing reaches a broker.
+const STATE_ORDERS = [
+  { orderId: 'ord-new', symbol: 'AAPL', orderType: 2, status: 1, qty: 10, limitPrice: 150 },
+  {
+    orderId: 'ord-partial',
+    symbol: 'MSFT',
+    orderType: 2,
+    status: 2,
+    qty: 20,
+    filledQty: 5,
+    limitPrice: 300,
+    filledAvgPrice: 299,
+  },
+  {
+    orderId: 'ord-filled',
+    symbol: 'TSLA',
+    side: 2,
+    orderType: 1,
+    status: 3,
+    qty: 3,
+    filledQty: 3,
+    filledAvgPrice: 250,
+  },
+  { orderId: 'ord-pending', symbol: 'NVDA', orderType: 1, status: 7, qty: 1000 },
+].map((order) => ({
+  side: 1,
+  filledQty: 0,
+  limitPrice: 0,
+  stopPrice: 0,
+  filledAvgPrice: 0,
+  timeInForce: 1,
+  accountId: 'alpaca-default',
+  brokerType: 1,
+  ...order,
+}));
+
+test.describe('Trader — Orders, by state', () => {
+  let lists = 0;
+  let scoped = 0;
+  let cancels = 0;
+
+  test.beforeEach(async ({ page }) => {
+    lists = 0;
+    scoped = 0;
+    cancels = 0;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await addAuthCookie(page);
+    await page.route('**/trader/api/xstockstrat.trading.v1.TradingService/ListOrders', (route) => {
+      lists += 1;
+      if (route.request().postDataJSON().accountId) scoped += 1;
+      return route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          orders: STATE_ORDERS,
+          page: { totalCount: STATE_ORDERS.length, nextPageToken: '' },
+        }),
+      });
+    });
+    await page.route(CANCEL, (route) => {
+      cancels += 1;
+      return route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, order: { ...STATE_ORDERS[0], status: 4 } }),
+      });
+    });
+    await page.goto('/trader/orders');
+    // The list is read again once the selected account is known: a menu opened before that would be closed.
+    await expect.poll(() => scoped).toBeGreaterThan(0);
+    await expect(page.getByTestId('order-row-ord-new')).toBeVisible();
+  });
+
+  const dialogButton = (page: import('@playwright/test').Page, name: string) =>
+    page.getByRole('alertdialog').getByRole('button', { name, exact: true });
+
+  test('Edit and Cancel are enabled for NEW and PARTIALLY_FILLED and disabled for FILLED; PENDING_APPROVAL is shown', async ({
+    page,
+  }) => {
+    const edit = page.getByRole('menuitem', { name: 'Edit', exact: true });
+    const cancel = page.getByRole('menuitem', { name: 'Cancel', exact: true });
+    await page.getByTestId('actions-ord-new').click();
+    await expect(edit).toBeEnabled();
+    await expect(cancel).toBeEnabled();
+    await page.keyboard.press('Escape');
+
+    await page.getByTestId('actions-ord-partial').click();
+    await expect(edit).toBeEnabled();
+    await page.keyboard.press('Escape');
+
+    await page.getByTestId('actions-ord-filled').click();
+    await expect(edit).toBeDisabled();
+    await expect(cancel).toBeDisabled();
+    await page.keyboard.press('Escape');
+
+    await expect(page.getByTestId('order-row-ord-pending')).toContainText('PENDING_APPROVAL');
+  });
+
+  test('the ticket offers all 5 order types, each with its price fields', async ({ page }) => {
+    await page.getByRole('link', { name: 'Place order' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Place order' });
+    const type = sheet.getByLabel('Order type');
+    await expect(type.getByRole('option')).toHaveText([
+      'Market',
+      'Limit',
+      'Stop',
+      'Stop Limit',
+      'Trailing Stop',
+    ]);
+    await type.selectOption({ label: 'Stop Limit' });
+    await expect(sheet.getByLabel('Limit price')).toBeVisible();
+    await expect(sheet.getByLabel('Stop price')).toBeVisible();
+    await type.selectOption({ label: 'Trailing Stop' });
+    await expect(sheet.getByLabel('Trail amount')).toBeVisible();
+    await expect(sheet.getByLabel('Limit price')).toHaveCount(0);
+  });
+
+  test('@AC-10 a cancel that fails, with no handler of its own, is told by the shell', async ({
+    page,
+  }) => {
+    const pageErrors: Error[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err));
+    await page.unroute(CANCEL);
+    await page.route(CANCEL, (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'unavailable', message: 'cancel unavailable' }),
+      }),
+    );
+    await page.getByTestId('actions-ord-new').click();
+    await page.getByRole('menuitem', { name: 'Cancel', exact: true }).click();
+    await dialogButton(page, 'Confirm').click();
+
+    await expect(toast(page, 'cancel unavailable')).toBeVisible();
+    await expect(page.locator('[role="menu"]')).toHaveCount(0);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test.describe('Row menu confirm flow (feature 350)', () => {
+    async function expectOtherRowMenuOpensOnOneClick(page: import('@playwright/test').Page) {
+      await page.getByTestId('actions-ord-partial').click();
+      await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeVisible();
+    }
+
+    test('@AC-2 @AC-3 dismissing Cancel leaves the page usable: another row’s menu opens on one click', async ({
+      page,
+    }) => {
+      await openMarkedRowMenu(page.getByTestId('actions-ord-new'));
+      await page.getByRole('menuitem', { name: 'Cancel', exact: true }).click();
+      await dialogButton(page, 'Dismiss').click();
+
+      await expectRowMenuSettled(page);
+      await expectFocusOnMarkedTrigger(page);
+      await expectOtherRowMenuOpensOnOneClick(page);
+    });
+
+    test('@AC-2 @AC-3 @AC-8 confirming Cancel reads the list again and needs no further input', async ({
+      page,
+    }) => {
+      await openMarkedRowMenu(page.getByTestId('actions-ord-new'));
+      await page.getByRole('menuitem', { name: 'Cancel', exact: true }).click();
+      const before = lists;
+      await dialogButton(page, 'Confirm').click();
+      await expect.poll(() => cancels).toBe(1);
+      await expect.poll(() => lists).toBeGreaterThan(before);
+
+      await expectRowMenuSettled(page);
+      await expectFocusOnMarkedTrigger(page);
+      await expectOtherRowMenuOpensOnOneClick(page);
+    });
+
+    test('@AC-5 the confirmation works from the keyboard alone', async ({ page }) => {
+      const trigger = page.getByTestId('actions-ord-new');
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(page.getByRole('menuitem', { name: 'Cancel', exact: true })).toBeFocused();
+      await page.keyboard.press('Enter');
+
+      await expect(page.getByRole('alertdialog', { name: 'Cancel order' })).toBeVisible();
+      await expect(dialogButton(page, 'Dismiss')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('[role="alertdialog"]')).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    });
+
+    test('@AC-7 Edit opens at once and closes the row menu', async ({ page }) => {
+      await page.getByTestId('actions-ord-new').click();
+      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+      await expect(page.locator('[role="menu"]')).toHaveCount(0);
+      await expect(page.getByRole('dialog', { name: 'Edit order AAPL' })).toBeVisible();
+    });
   });
 });

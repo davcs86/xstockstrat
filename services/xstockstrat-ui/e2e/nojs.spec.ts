@@ -186,3 +186,27 @@ test.describe('without JavaScript', () => {
     expect(cookies.some((cookie) => cookie.startsWith('access_token='))).toBe(true);
   });
 });
+
+// Feature 391 @AC-32: a form that holds a secret cannot be sent before, or without, the page's scripts.
+test.describe('without JavaScript: a broker key cannot leave in an address', () => {
+  test('@AC-32 /trader/accounts/new is drawn with its button disabled and posts, never gets', async ({
+    page,
+  }) => {
+    const urls: string[] = [];
+    page.on('request', (request) => urls.push(request.url()));
+    await addAuthCookie(page);
+    await page.goto('/trader/accounts/new');
+
+    await expect(page.getByTestId('needs-javascript')).toBeVisible();
+    const form = page.locator('form:has(input[name="apiKey"])');
+    await expect(form).toHaveAttribute('method', 'POST');
+    await expect(form.locator('button[type="submit"]')).toBeDisabled();
+    // The page is not shown with scripting off, so the key is set and the button pressed from outside it.
+    await form.locator('input[name="apiKey"]').evaluate((input: HTMLInputElement) => {
+      input.value = 'PK123';
+      input.form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+    });
+    await expect(page).toHaveURL('/trader/accounts/new');
+    expect(urls.filter((url) => url.includes('PK123'))).toEqual([]);
+  });
+});
