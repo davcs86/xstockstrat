@@ -68,3 +68,11 @@ Decisions 4 to 6 landed in the kit as `davcs86/homelab-tenant-kit#128` (targets 
 - Kit PR #128 now also carries `Badge` tone, `Menu`, and `LoginScreen` `options` and `ssoOptions`.
 - Design gate still open: the completed list of durable scenarios that change is in `design.md` § Business Rules
   Touched and awaits the owner.
+
+## Owner answers, 2026-12-24 (after round 2)
+
+13. **C-16 sign-off** on all four groups of durable scenarios that change (`design.md` § Business Rules Touched):
+    the palette and `--chart-*` scenarios; motion, tooltips and the native symbol type-ahead; the kit's
+    "Sign in with single sign-on" wording and Sign out in the navigation; the wording-only suites. Each scenario's
+    before and after text is appended here when it is edited.
+14. Design gate: a third adversarial round first.
