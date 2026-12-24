@@ -241,3 +241,10 @@
   5. Design gate → **"Run another round"**. Not yet accepted (they rode on the approve option):
      pre-feature builds refused by the deploy workflow; the `/insights` default; a rate-limited IBKR
      emergency flatten halting like Alpaca (O-30); the stop-lookup defect filed as SEV-3.
+
+- **Owner steer during round 3 (2026-12-24, verbatim):** "Do as many rounds as necessary to get a
+  clean design, do not take shortcuts or force things to fit". Applied as: approval is not
+  recommended until an adversary pass returns no new major objection against the *consolidated*
+  design; an objection is closed only when the adversary confirms the resolution, not by synthesis
+  alone; a rule that does not fit is resolved by changing the design, never by a waiver request.
+  The skill's five-round cap is put to the owner if it is reached.
