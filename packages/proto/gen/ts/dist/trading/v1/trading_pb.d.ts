@@ -636,9 +636,10 @@ export declare const GetTradingEnvironmentRequestSchema: GenMessage<GetTradingEn
  */
 export type GetTradingEnvironmentResponse = Message<"xstockstrat.trading.v1.GetTradingEnvironmentResponse"> & {
     /**
-     * trading_mode is the mode every order in this deployment routes to.
+     * Deprecated: always TRADING_MODE_UNSPECIFIED; the mode belongs to the account.
      *
-     * @generated from field: xstockstrat.common.v1.TradingMode trading_mode = 1;
+     * @generated from field: xstockstrat.common.v1.TradingMode trading_mode = 1 [deprecated = true];
+     * @deprecated
      */
     tradingMode: TradingMode;
     /**

@@ -295,8 +295,8 @@ message UpdateBrokerAccountCredentialsResponse {
 message GetTradingEnvironmentRequest {}
 
 message GetTradingEnvironmentResponse {
-  // trading_mode is the mode every order in this deployment routes to.
-  xstockstrat.common.v1.TradingMode trading_mode = 1;
+  // Deprecated: always TRADING_MODE_UNSPECIFIED; the mode belongs to the account.
+  xstockstrat.common.v1.TradingMode trading_mode = 1 [deprecated = true];
   // application_env: "development" | "production".
   string application_env = 2;
   // live_trading_enabled is true when this deployment may send orders for live broker accounts.

@@ -280,7 +280,7 @@ func TestLoadBrokerPool_LegacyIBKRBlobKeepsEntryReadsInvalid(t *testing.T) {
 // @AC-7 — the OFFLINE row is TestRegisterBrokerAccount_Offline (trading_offline_test.go), unchanged.
 func TestRegisterAndUpdate_IBKRIncompleteBlob_InvalidArgument(t *testing.T) {
 	full := map[string]string{
-		"consumer_key": "val-ck", "access_token": "val-at", "access_token_secret": "val-ats", "ibkr_account_id": "val-U1",
+		"consumer_key": "val-ck", "access_token": "val-at", "access_token_secret": "val-ats", "ibkr_account_id": "DU-val-1",
 		"signature_key": "val-sig-pem", "encryption_key": "val-enc-pem", "dh_prime": "val-dh-pem",
 	}
 	for _, omit := range []string{"signature_key", "encryption_key", "dh_prime"} {
@@ -314,6 +314,7 @@ func TestRegisterAndUpdate_IBKRIncompleteBlob_InvalidArgument(t *testing.T) {
 			}
 			_, err := svc.RegisterBrokerAccount(context.Background(), &tradingv1.RegisterBrokerAccountRequest{
 				DisplayName: "ibkr", BrokerType: commonv1.BrokerType_BROKER_TYPE_IBKR, CredentialsJson: string(raw),
+				TradingMode: commonv1.TradingMode_TRADING_MODE_PAPER,
 			}, "user-1")
 			check(t, err)
 			if len(repo.created) != 0 {
@@ -322,7 +323,7 @@ func TestRegisterAndUpdate_IBKRIncompleteBlob_InvalidArgument(t *testing.T) {
 		})
 		t.Run("update_omits_"+omit, func(t *testing.T) {
 			repo := &offlineAccountRepo{getRec: &repository.BrokerAccountRecord{
-				ID: "ibkr-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR),
+				ID: "ibkr-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR), IsPaper: true, IsActive: true,
 			}}
 			svc := &TradingService{cfgW: &config.Watcher{}, platformCfgW: &config.Watcher{}, encKey: testEncKeyHex, accountRepo: repo}
 			_, err := svc.UpdateBrokerAccountCredentials(context.Background(), "ibkr-1", "user-1", string(raw))
@@ -360,8 +361,8 @@ func TestIsUncertainBrokerOutcome(t *testing.T) {
 func TestReconcileTick_InvalidCredentialsNotSystemic(t *testing.T) {
 	rejected := fmt.Errorf("ibkr ListOrders: http: %w", broker.ErrInvalidCredentials)
 	rows := map[string]*fakeReconciliationBroker{
-		"ListOrders": {listOrdersFn: func(context.Context) ([]broker.BrokerOrder, error) { return nil, rejected }},
-		"GetPositions": {getPositionsFn: func(context.Context) ([]broker.BrokerPosition, error) {
+		"ListOrders": {isPaper: true, listOrdersFn: func(context.Context) ([]broker.BrokerOrder, error) { return nil, rejected }},
+		"GetPositions": {isPaper: true, getPositionsFn: func(context.Context) ([]broker.BrokerPosition, error) {
 			return nil, rejected
 		}},
 	}
@@ -370,8 +371,8 @@ func TestReconcileTick_InvalidCredentialsNotSystemic(t *testing.T) {
 			logs := captureLogs(t)
 			svc := newTestReconciliationService(
 				map[string]brokerPoolEntry{
-					"ibkr-1": {client: ibkr, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR), userID: "u-1"},
-					"alp-1":  {client: &fakeReconciliationBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "u-2"},
+					"ibkr-1": {client: ibkr, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR), userID: "u-1", isPaper: true},
+					"alp-1":  {client: &fakeReconciliationBroker{isPaper: true}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "u-2", isPaper: true},
 				},
 				&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
 			)

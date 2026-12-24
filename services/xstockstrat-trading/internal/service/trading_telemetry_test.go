@@ -60,10 +60,10 @@ func TestCheckCredentialHealthCharacterization(t *testing.T) {
 		accountRepo: repo,
 		credStatus:  map[string]int32{},
 		brokers: map[string]brokerPoolEntry{
-			"acc-ok":   {client: &credCheckBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA)},
-			"acc-bad":  {client: &credCheckBroker{err: broker.ErrInvalidCredentials}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR)},
-			"acc-down": {client: &credCheckBroker{err: errors.New("dial tcp: connection refused")}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA)},
-			"acc-off":  {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE)},
+			"acc-ok":   {client: &credCheckBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), isPaper: true},
+			"acc-bad":  {client: &credCheckBroker{err: broker.ErrInvalidCredentials}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR), isPaper: true},
+			"acc-down": {client: &credCheckBroker{err: errors.New("dial tcp: connection refused")}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), isPaper: true},
+			"acc-off":  {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), isPaper: true},
 		},
 	}
 
@@ -255,14 +255,14 @@ func TestReconcileTickPolledCharacterization(t *testing.T) {
 			calls[id]++
 			mu.Unlock()
 			return nil, err
-		}}
+		}, isPaper: true}
 	}
 	svc := newTestReconciliationService(map[string]brokerPoolEntry{
-		"acc-invalid": {client: brokerFor("acc-invalid", nil), userID: "u-1"},
-		"acc-halted":  {client: brokerFor("acc-halted", nil), userID: "u-1"},
-		"acc-ok":      {client: brokerFor("acc-ok", nil), userID: "u-1"},
-		"acc-err":     {client: brokerFor("acc-err", errors.New("broker unreachable")), userID: "u-1"},
-		"acc-off":     {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE)},
+		"acc-invalid": {client: brokerFor("acc-invalid", nil), userID: "u-1", isPaper: true},
+		"acc-halted":  {client: brokerFor("acc-halted", nil), userID: "u-1", isPaper: true},
+		"acc-ok":      {client: brokerFor("acc-ok", nil), userID: "u-1", isPaper: true},
+		"acc-err":     {client: brokerFor("acc-err", errors.New("broker unreachable")), userID: "u-1", isPaper: true},
+		"acc-off":     {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), isPaper: true},
 	}, &fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{})
 	svc.credStatus["acc-invalid"] = int32(tradingv1.CredentialStatus_CREDENTIAL_STATUS_INVALID)
 	svc.halted["acc-halted"] = true
@@ -425,7 +425,7 @@ func TestMaybeSubmitBracket_LookupFailed_CountedWithoutRowOrAlert(t *testing.T) 
 	notify := &fakeNotifyClient{}
 	svc := newTestBracketService(lookupFailBracketRepo{rows}, notify)
 	order := newTestBracketOrder("ord-3", tradingv1.OrderSide_ORDER_SIDE_BUY, commonv1.BrokerType_BROKER_TYPE_ALPACA)
-	entry := brokerPoolEntry{client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA)}
+	entry := brokerPoolEntry{client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), isPaper: true}
 
 	// stopPrice 145 > 0 and bracket orders enabled: the guard passes and the lookup is reached.
 	svc.maybeSubmitBracket(context.Background(), order, entry, &broker.BrokerOrder{}, 145.0, 148.0, true)
@@ -551,12 +551,12 @@ func TestReconcileTick_RepeatedSystemicEscalationCounted(t *testing.T) {
 	reader := installMetricReader(t)
 	failing := &fakeReconciliationBroker{listOrdersFn: func(context.Context) ([]broker.BrokerOrder, error) {
 		return nil, errors.New("broker unreachable")
-	}}
+	}, isPaper: true}
 	svc := newTestReconciliationService(map[string]brokerPoolEntry{
-		"acc-1": {client: failing, userID: "u-1"},
-		"acc-2": {client: failing, userID: "u-2"},
-		"acc-3": {client: &fakeReconciliationBroker{}, userID: "u-3"},
-		"acc-4": {client: &fakeReconciliationBroker{}, userID: "u-4"},
+		"acc-1": {client: failing, userID: "u-1", isPaper: true},
+		"acc-2": {client: failing, userID: "u-2", isPaper: true},
+		"acc-3": {client: &fakeReconciliationBroker{isPaper: true}, userID: "u-3", isPaper: true},
+		"acc-4": {client: &fakeReconciliationBroker{isPaper: true}, userID: "u-4", isPaper: true},
 	}, &fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{})
 	setter := &fakeConfigSetter{}
 	svc.configSetter = setter
@@ -603,7 +603,7 @@ func runPartialThenFill(t *testing.T) []string {
 	svc := &TradingService{
 		cfgW: &config.Watcher{}, platformCfgW: &config.Watcher{}, repo: repository.NewTradingRepoWithDB(db), ledger: ledger, notify: &fakeNotifyClient{},
 		bracketRepo: &fakeBracketRepo{},
-		brokers:     map[string]brokerPoolEntry{"acc-45": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "u-45"}},
+		brokers:     map[string]brokerPoolEntry{"acc-45": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "u-45", isPaper: true}},
 		orders: map[string]*tradingv1.Order{"ord-45": {
 			OrderId: "ord-45", AccountId: "acc-45", UserId: "u-45", BrokerOrderId: "bo-45", Symbol: "AAPL",
 			Status: tradingv1.OrderStatus_ORDER_STATUS_NEW, Qty: 10,
@@ -642,10 +642,10 @@ func TestSyncPositions_FailedLedgerEmitStillCountsSynced(t *testing.T) {
 	logs := captureLogs(t)
 	fb := &syncPositionsBroker{fakeReconciliationBroker{getPositionsFn: func(context.Context) ([]broker.BrokerPosition, error) {
 		return []broker.BrokerPosition{{Symbol: "AAPL", Quantity: 5}}, nil
-	}}}
+	}, isPaper: true}}
 	svc := &TradingService{
 		cfgW: &config.Watcher{}, platformCfgW: &config.Watcher{}, ledger: &scriptedLedger{results: []error{errLedgerUnavailable}},
-		brokers:    map[string]brokerPoolEntry{"acc-59": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "u-59"}},
+		brokers:    map[string]brokerPoolEntry{"acc-59": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "u-59", isPaper: true}},
 		credStatus: map[string]int32{}, credSkipLoggedAt: map[string]time.Time{},
 	}
 
@@ -679,7 +679,7 @@ func TestPollFills_TickRecordUsesInjectedClock(t *testing.T) {
 		now:         func() time.Time { return now },
 		cfgW:        &config.Watcher{},
 		bracketRepo: &fakeBracketRepo{},
-		brokers:     map[string]brokerPoolEntry{"acc-6": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA)}},
+		brokers:     map[string]brokerPoolEntry{"acc-6": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), isPaper: true}},
 		orders: map[string]*tradingv1.Order{"ord-6": {
 			OrderId: "ord-6", AccountId: "acc-6", BrokerOrderId: "bo-6", Status: tradingv1.OrderStatus_ORDER_STATUS_NEW,
 		}},
@@ -720,7 +720,7 @@ func tickCases() []tickCase {
 	}
 	failingList := &fakeReconciliationBroker{listOrdersFn: func(context.Context) ([]broker.BrokerOrder, error) {
 		return nil, errors.New("broker unreachable")
-	}}
+	}, isPaper: true}
 	cred := func(brokers map[string]brokerPoolEntry) *TradingService {
 		return &TradingService{accountRepo: &credStatusRepo{writes: map[string]int32{}}, credStatus: map[string]int32{}, brokers: brokers}
 	}
@@ -749,25 +749,25 @@ func tickCases() []tickCase {
 			}}).pollFills(context.Background())
 		}, true, "skipped"},
 		{"reconciliation ok", telemetry.LoopReconciliation, func(*testing.T) {
-			recon(map[string]brokerPoolEntry{"acc-r": {client: &fakeReconciliationBroker{}, userID: "u-r"}}).reconcileTick(context.Background(), 0, 1.1)
+			recon(map[string]brokerPoolEntry{"acc-r": {client: &fakeReconciliationBroker{isPaper: true}, userID: "u-r", isPaper: true}}).reconcileTick(context.Background(), 0, 1.1)
 		}, true, ""},
 		{"reconciliation idle", telemetry.LoopReconciliation, func(*testing.T) {
 			recon(map[string]brokerPoolEntry{}).reconcileTick(context.Background(), 0, 1.1)
 		}, true, "idle"},
 		{"reconciliation every poll failed", telemetry.LoopReconciliation, func(*testing.T) {
-			recon(map[string]brokerPoolEntry{"acc-r": {client: failingList, userID: "u-r"}}).reconcileTick(context.Background(), 0, 1.1)
+			recon(map[string]brokerPoolEntry{"acc-r": {client: failingList, userID: "u-r", isPaper: true}}).reconcileTick(context.Background(), 0, 1.1)
 		}, false, ""},
 		{"credential_health ok", telemetry.LoopCredentialHealth, func(*testing.T) {
 			cred(map[string]brokerPoolEntry{
-				"acc-c":  {client: &credCheckBroker{}, brokerType: alpaca},
-				"acc-c2": {client: credDown, brokerType: alpaca},
+				"acc-c":  {client: &credCheckBroker{}, brokerType: alpaca, isPaper: true},
+				"acc-c2": {client: credDown, brokerType: alpaca, isPaper: true},
 			}).checkCredentialHealth(context.Background())
 		}, true, ""},
 		{"credential_health idle", telemetry.LoopCredentialHealth, func(*testing.T) {
 			cred(map[string]brokerPoolEntry{}).checkCredentialHealth(context.Background())
 		}, true, "idle"},
 		{"credential_health every check unknown", telemetry.LoopCredentialHealth, func(*testing.T) {
-			cred(map[string]brokerPoolEntry{"acc-c": {client: credDown, brokerType: alpaca}}).checkCredentialHealth(context.Background())
+			cred(map[string]brokerPoolEntry{"acc-c": {client: credDown, brokerType: alpaca, isPaper: true}}).checkCredentialHealth(context.Background())
 		}, false, ""},
 		{"bracket_watchdog ok", telemetry.LoopBracketWatchdog, func(t *testing.T) {
 			repo := &fakeBracketRepo{}

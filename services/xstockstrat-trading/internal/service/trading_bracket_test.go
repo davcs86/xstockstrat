@@ -395,7 +395,7 @@ func TestMaybeSubmitBracket_AlpacaAtomicRecordsLegs(t *testing.T) {
 	brokers := &fakeBracketRepo{}
 	svc := newTestBracketService(brokers, &fakeNotifyClient{})
 	order := newTestBracketOrder("ord-1", tradingv1.OrderSide_ORDER_SIDE_BUY, commonv1.BrokerType_BROKER_TYPE_ALPACA)
-	entry := brokerPoolEntry{client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA)}
+	entry := brokerPoolEntry{client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), isPaper: true}
 	brokerOrder := &broker.BrokerOrder{StopLegOrderID: "leg-stop-1", TakeProfitLegOrderID: "leg-tp-1"}
 
 	svc.maybeSubmitBracket(context.Background(), order, entry, brokerOrder, 145.0, 148.0, true)
@@ -422,7 +422,7 @@ func TestMaybeSubmitBracket_IBKRSubmitsFollowUpLegs(t *testing.T) {
 	fb := &fakeBroker{submitBracketLegsFn: func(ctx context.Context, parentBrokerOrderID, parentClientOrderID string, legs broker.BracketLegsRequest) (*broker.BracketLegsResponse, error) {
 		return &broker.BracketLegsResponse{StopLegOrderID: "s1", TakeProfitLegOrderID: "t1"}, nil
 	}}
-	entry := brokerPoolEntry{client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR)}
+	entry := brokerPoolEntry{client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR), isPaper: true}
 	brokerOrder := &broker.BrokerOrder{}
 
 	svc.maybeSubmitBracket(context.Background(), order, entry, brokerOrder, 145.0, 148.0, true)
@@ -457,7 +457,7 @@ func TestMaybeSubmitBracket_TakeProfitRRMultiple(t *testing.T) {
 			brokers := &fakeBracketRepo{}
 			svc := newTestBracketService(brokers, &fakeNotifyClient{})
 			order := newTestBracketOrder("ord-tp-"+tc.name, tc.side, commonv1.BrokerType_BROKER_TYPE_ALPACA)
-			entry := brokerPoolEntry{client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA)}
+			entry := brokerPoolEntry{client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), isPaper: true}
 			brokerOrder := &broker.BrokerOrder{StopLegOrderID: "s", TakeProfitLegOrderID: "t"}
 
 			svc.maybeSubmitBracket(context.Background(), order, entry, brokerOrder, tc.stop, 148.0, true)
@@ -508,7 +508,7 @@ func TestMaybeSubmitBracket_BracketOrdersDisabled(t *testing.T) {
 	brokers := &fakeBracketRepo{}
 	svc := newTestBracketService(brokers, &fakeNotifyClient{})
 	order := newTestBracketOrder("ord-3", tradingv1.OrderSide_ORDER_SIDE_BUY, commonv1.BrokerType_BROKER_TYPE_IBKR)
-	entry := brokerPoolEntry{client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR)}
+	entry := brokerPoolEntry{client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR), isPaper: true}
 
 	svc.maybeSubmitBracket(context.Background(), order, entry, &broker.BrokerOrder{}, 145.0, 148.0, false)
 
@@ -522,7 +522,7 @@ func TestMaybeSubmitBracket_NoStopPrice(t *testing.T) {
 	brokers := &fakeBracketRepo{}
 	svc := newTestBracketService(brokers, &fakeNotifyClient{})
 	order := newTestBracketOrder("ord-4", tradingv1.OrderSide_ORDER_SIDE_BUY, commonv1.BrokerType_BROKER_TYPE_ALPACA)
-	entry := brokerPoolEntry{client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA)}
+	entry := brokerPoolEntry{client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), isPaper: true}
 
 	svc.maybeSubmitBracket(context.Background(), order, entry, &broker.BrokerOrder{}, 0, 148.0, true)
 
@@ -543,7 +543,7 @@ func TestMaybeSubmitBracket_IBKRFailureTransitionsFailedAndAlerts(t *testing.T) 
 	fb := &fakeBroker{submitBracketLegsFn: func(ctx context.Context, parentBrokerOrderID, parentClientOrderID string, legs broker.BracketLegsRequest) (*broker.BracketLegsResponse, error) {
 		return nil, fmt.Errorf("ibkr rejected bracket legs")
 	}}
-	entry := brokerPoolEntry{client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR)}
+	entry := brokerPoolEntry{client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR), isPaper: true}
 
 	svc.maybeSubmitBracket(context.Background(), order, entry, &broker.BrokerOrder{}, 145.0, 148.0, true)
 
@@ -587,7 +587,7 @@ func TestPollFills_PartialFillResizesActiveBracket(t *testing.T) {
 	brokers := &fakeBracketRepo{}
 	svc := newTestBracketService(brokers, &fakeNotifyClient{})
 	order := newTestBracketOrder("ord-6", tradingv1.OrderSide_ORDER_SIDE_BUY, commonv1.BrokerType_BROKER_TYPE_IBKR)
-	entry := brokerPoolEntry{brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR)}
+	entry := brokerPoolEntry{brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR), isPaper: true}
 
 	submitCount := 0
 	fb := &fakeBroker{submitBracketLegsFn: func(ctx context.Context, parentBrokerOrderID, parentClientOrderID string, legs broker.BracketLegsRequest) (*broker.BracketLegsResponse, error) {
@@ -692,7 +692,7 @@ func TestIsAccountHalted_GateBlocksPlaceOrderAndReplaceOrder(t *testing.T) {
 			cfg:          &config.Config{},
 			cfgW:         &config.Watcher{},
 			platformCfgW: &config.Watcher{},
-			brokers:      map[string]brokerPoolEntry{"acct-1": {client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "user-1"}},
+			brokers:      map[string]brokerPoolEntry{"acct-1": {client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "user-1", isPaper: true}},
 			halted:       map[string]bool{"acct-1": true},
 		}
 		_, err := svc.PlaceOrder(ctxAsUser("user-1"), &tradingv1.PlaceOrderRequest{
@@ -733,7 +733,7 @@ func TestIsAccountHalted_GateBlocksPlaceOrderAndReplaceOrder(t *testing.T) {
 			orderIntentRepo: &fakeOrderIntentRepo{},
 			bracketRepo:     &fakeBracketRepo{},
 			ledger:          &fakeLedgerClient{},
-			brokers:         map[string]brokerPoolEntry{"acct-1": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA)}},
+			brokers:         map[string]brokerPoolEntry{"acct-1": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), isPaper: true}},
 			halted:          map[string]bool{"acct-1": true},
 			orders: map[string]*tradingv1.Order{
 				"ord-2": {OrderId: "ord-2", UserId: "user-1", AccountId: "acct-1", BrokerOrderId: "brk-1", Status: tradingv1.OrderStatus_ORDER_STATUS_NEW},
@@ -871,7 +871,7 @@ func TestCancelOrder_CancelsActiveBracketLegs(t *testing.T) {
 	svc := &TradingService{
 		cfgW: &config.Watcher{}, platformCfgW: &config.Watcher{}, orderIntentRepo: &fakeOrderIntentRepo{}, bracketRepo: brokers, ledger: &fakeLedgerClient{},
 		repo:    repository.NewTradingRepoWithDB(execOnlyDB{}),
-		brokers: map[string]brokerPoolEntry{"acct-1": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA)}},
+		brokers: map[string]brokerPoolEntry{"acct-1": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), isPaper: true}},
 		orders: map[string]*tradingv1.Order{
 			"ord-1": {OrderId: "ord-1", UserId: "user-1", AccountId: "acct-1", BrokerOrderId: "brk-order-1", Status: tradingv1.OrderStatus_ORDER_STATUS_NEW},
 		},
@@ -900,7 +900,7 @@ func TestCancelOrder_NoBracketIsNoop(t *testing.T) {
 	fb := &fakeBroker{}
 	svc := &TradingService{
 		cfgW: &config.Watcher{}, platformCfgW: &config.Watcher{}, orderIntentRepo: &fakeOrderIntentRepo{}, bracketRepo: &fakeBracketRepo{}, ledger: &fakeLedgerClient{},
-		brokers: map[string]brokerPoolEntry{"acct-1": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA)}},
+		brokers: map[string]brokerPoolEntry{"acct-1": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), isPaper: true}},
 		orders: map[string]*tradingv1.Order{
 			"ord-2": {OrderId: "ord-2", UserId: "user-1", AccountId: "acct-1", BrokerOrderId: "brk-order-2", Status: tradingv1.OrderStatus_ORDER_STATUS_NEW},
 		},
@@ -933,7 +933,7 @@ func TestCreateBracket_FailureEmitsCriticalAlert(t *testing.T) {
 	order := newTestBracketOrder("ord-7", tradingv1.OrderSide_ORDER_SIDE_BUY, commonv1.BrokerType_BROKER_TYPE_ALPACA)
 	// fakeBroker with no functions set panics if called — proves no broker call is
 	// ever attempted when the bracket row itself fails to persist.
-	entry := brokerPoolEntry{client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA)}
+	entry := brokerPoolEntry{client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), isPaper: true}
 
 	svc.maybeSubmitBracket(context.Background(), order, entry, &broker.BrokerOrder{}, 145.0, 148.0, true)
 

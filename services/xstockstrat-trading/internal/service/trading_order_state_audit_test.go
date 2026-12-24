@@ -120,7 +120,7 @@ func auditSvc(db *ctxCapturingDB, fb broker.Broker, ledger *recordingLedgerClien
 		cfg: &config.Config{}, cfgW: activeSnapshot(), platformCfgW: activePlatformSnapshot(),
 		repo: repository.NewTradingRepoWithDB(db), orderIntentRepo: &fakeOrderIntentRepo{}, bracketRepo: &fakeBracketRepo{},
 		ledger: ledger, notify: &fakeNotifyClient{},
-		brokers: map[string]brokerPoolEntry{"acct-1": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "u-1"}},
+		brokers: map[string]brokerPoolEntry{"acct-1": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "u-1", isPaper: true}},
 		orders:  orders,
 		halted:  map[string]bool{}, haltReasons: map[string]string{}, haltedLastPolled: map[string]time.Time{},
 	}
@@ -861,7 +861,7 @@ func TestTrace_SubmitOrder_Reject(t *testing.T) {
 
 func TestTrace_RecordOfflineOrder(t *testing.T) {
 	h := newTraceHarness(&fakeBroker{}, commonv1.BrokerType_BROKER_TYPE_OFFLINE, map[string]*tradingv1.Order{})
-	if _, err := h.svc.recordOfflineOrder(tracedCancelledCtx("u-1"), placeReq(), "acct-1", "u-1"); err != nil {
+	if _, err := h.svc.recordOfflineOrder(tracedCancelledCtx("u-1"), placeReq(), "acct-1", h.svc.brokers["acct-1"]); err != nil {
 		t.Fatalf("recordOfflineOrder: %v", err)
 	}
 	assertLedgerTraced(t, h.ledger, "order.created") // #12
