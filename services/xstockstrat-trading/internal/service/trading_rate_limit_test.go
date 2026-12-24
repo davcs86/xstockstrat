@@ -190,7 +190,7 @@ func newRateLimitHarness(t *testing.T, timeoutMs float64, orders map[string]*tra
 		RateLimitBudget: h.svc.alpacaRateLimitBudget,
 	})
 	h.svc.brokers = map[string]brokerPoolEntry{
-		"acct-1": {client: h.client, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "user-1"},
+		"acct-1": {client: h.client, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "user-1", isPaper: true},
 	}
 	return h
 }

@@ -79,6 +79,32 @@ type brokerPoolEntry struct {
 	// userID is the owner of the account; propagated into account.positions.synced
 	// events so xstockstrat-portfolio stores synced positions under the right user.
 	userID string
+	// isPaper is the account row's is_paper: the only source of paper/live for this account.
+	isPaper     bool
+	displayName string
+}
+
+func (e brokerPoolEntry) mode() commonv1.TradingMode {
+	if e.isPaper {
+		return commonv1.TradingMode_TRADING_MODE_PAPER
+	}
+	return commonv1.TradingMode_TRADING_MODE_LIVE
+}
+
+// orderMode returns the account's mode for a new order, or InvalidArgument when the stated mode
+// contradicts the account or a live broker account's order states none.
+func orderMode(stated commonv1.TradingMode, e brokerPoolEntry) (commonv1.TradingMode, error) {
+	acct := e.mode()
+	if stated == commonv1.TradingMode_TRADING_MODE_UNSPECIFIED {
+		if !e.isPaper && e.brokerType != int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE) {
+			return acct, grpcstatus.Errorf(codes.InvalidArgument, "trading_mode TRADING_MODE_LIVE is required for a live account")
+		}
+		return acct, nil
+	}
+	if stated != acct {
+		return acct, grpcstatus.Errorf(codes.InvalidArgument, "trading_mode %s contradicts the account's mode %s", stated, acct)
+	}
+	return acct, nil
 }
 
 // alpacaCreds is the JSON shape for Alpaca broker account credentials.
@@ -98,9 +124,9 @@ type ibkrCreds struct {
 	DHPrime           string `json:"dh_prime"`
 }
 
-// validateIBKRCreds rejects an IBKR blob missing any field the LST handshake needs; it names the
-// missing fields only and never echoes a submitted value.
-func validateIBKRCreds(raw string) error {
+// validateIBKRCreds rejects an IBKR blob missing any field the LST handshake needs, or whose
+// ibkr_account_id contradicts the account's mode; it never echoes a submitted value.
+func validateIBKRCreds(raw string, isPaper bool) error {
 	var c ibkrCreds
 	if err := json.Unmarshal([]byte(raw), &c); err != nil {
 		return grpcstatus.Errorf(codes.InvalidArgument, "IBKR credentials_json must be a JSON object of string fields")
@@ -121,6 +147,11 @@ func validateIBKRCreds(raw string) error {
 	}
 	if len(missing) > 0 {
 		return grpcstatus.Errorf(codes.InvalidArgument, "IBKR credentials_json missing required field(s): %s", strings.Join(missing, ", "))
+	}
+	// A mislabel guard only: the DU prefix is IBKR's paper-account naming, not proof of the account type.
+	if strings.HasPrefix(c.IBKRAccountID, "DU") != isPaper {
+		return grpcstatus.Errorf(codes.InvalidArgument,
+			"ibkr_account_id does not match the account's mode: a paper account id starts with DU, a live one does not")
 	}
 	return nil
 }
@@ -312,7 +343,7 @@ func (s *TradingService) LoadBrokerPool(ctx context.Context) error {
 		// Offline accounts have no credentials and no broker client — loaded with a nil client
 		// (tagged OFFLINE) so they resolve after a restart; every broker poller skips OFFLINE entries.
 		if rec.BrokerType == int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE) {
-			s.brokers[rec.ID] = brokerPoolEntry{client: nil, brokerType: rec.BrokerType, userID: rec.UserID}
+			s.brokers[rec.ID] = brokerPoolEntry{client: nil, brokerType: rec.BrokerType, userID: rec.UserID, isPaper: rec.IsPaper, displayName: rec.DisplayName}
 			slog.InfoContext(ctx, "LoadBrokerPool: loaded offline account", "account_id", rec.ID, "user_id", rec.UserID)
 			continue
 		}
@@ -326,7 +357,7 @@ func (s *TradingService) LoadBrokerPool(ctx context.Context) error {
 			slog.WarnContext(ctx, "LoadBrokerPool: instantiate broker failed, skipping account", "account_id", rec.ID, "error", err)
 			continue
 		}
-		s.brokers[rec.ID] = brokerPoolEntry{client: b, brokerType: rec.BrokerType, userID: rec.UserID}
+		s.brokers[rec.ID] = brokerPoolEntry{client: b, brokerType: rec.BrokerType, userID: rec.UserID, isPaper: rec.IsPaper, displayName: rec.DisplayName}
 		s.credStatusMu.Lock()
 		s.credStatus[rec.ID] = rec.CredentialStatus
 		s.credStatusMu.Unlock()
@@ -393,6 +424,24 @@ func (s *TradingService) resolveAccount(accountID string) (resolvedID string, en
 		return "", brokerPoolEntry{}, grpcstatus.Errorf(codes.FailedPrecondition, "no broker accounts registered; call RegisterBrokerAccount first")
 	}
 	return "", brokerPoolEntry{}, grpcstatus.Errorf(codes.InvalidArgument, "multiple broker accounts registered; account_id is required")
+}
+
+// resolveOrderAccount is resolveAccount for an existing order: an order without an account id adopts
+// the sole broker account only when that account's mode equals the order's stored mode.
+func (s *TradingService) resolveOrderAccount(order *tradingv1.Order) (brokerPoolEntry, error) {
+	_, entry, err := s.resolveAccount(order.AccountId)
+	if err != nil {
+		return brokerPoolEntry{}, err
+	}
+	if order.AccountId == "" && entry.mode() != order.TradingMode {
+		return brokerPoolEntry{}, orderModeMismatch(order, entry)
+	}
+	return entry, nil
+}
+
+func orderModeMismatch(order *tradingv1.Order, sole brokerPoolEntry) error {
+	return grpcstatus.Errorf(codes.FailedPrecondition,
+		"order %s names no account and the only registered account trades %s, not %s", order.OrderId, sole.mode(), order.TradingMode)
 }
 
 // orderSubscriber is a StreamOrderUpdates subscriber channel plus its owner filter: it receives
@@ -489,6 +538,10 @@ func (s *TradingService) PlaceOrder(ctx context.Context, req *tradingv1.PlaceOrd
 	if callerID := middleware.FromContext(ctx).UserID; callerID == "" || accountEntry.userID != callerID {
 		return nil, grpcstatus.Errorf(codes.PermissionDenied, "account %q does not belong to caller", req.AccountId)
 	}
+	// A sole live account is the implicit account only for an order that asserts LIVE.
+	if req.AccountId == "" && !accountEntry.isPaper && req.TradingMode != commonv1.TradingMode_TRADING_MODE_LIVE {
+		return nil, grpcstatus.Errorf(codes.InvalidArgument, "account_id is required")
+	}
 
 	// Route on the authoritative persisted broker_type as well as the pool tag, so a stale pool
 	// entry can't send an offline account down a broker path. A DB read error falls back to the tag.
@@ -505,11 +558,14 @@ func (s *TradingService) PlaceOrder(ctx context.Context, req *tradingv1.PlaceOrd
 	// Offline account: record as manual bookkeeping. Precedes every broker path and skips broker
 	// submit, sizing, bracket, and halt/trading-state gates; a NEW offline order is real only after ConfirmOrder.
 	if accountEntry.brokerType == int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE) || persistedOffline {
-		return s.recordOfflineOrder(ctx, req, resolvedAccountID, accountEntry.userID)
+		return s.recordOfflineOrder(ctx, req, resolvedAccountID, accountEntry)
 	}
 
-	// Resolve trading mode: request field takes precedence; fall back to live config, then env.
-	mode := s.resolveTradingMode(req.TradingMode)
+	// The order's mode is the account's. Must stay above sizing, the intent insert and any broker call.
+	mode, err := orderMode(req.TradingMode, accountEntry)
+	if err != nil {
+		return nil, err
+	}
 
 	// Persisted per-account automated halt gate. ReplaceOrder gets the identical gate;
 	// CancelOrder is deliberately never gated (the operator's manual de-risk tool).
@@ -820,8 +876,12 @@ func (s *TradingService) submitOrder(
 
 // recordOfflineOrder persists a manually-entered offline order (never contacts a broker), reusing
 // client_order_id dedup but finalizing synchronously. Lands NEW (filled_qty 0) until ConfirmOrder.
-func (s *TradingService) recordOfflineOrder(ctx context.Context, req *tradingv1.PlaceOrderRequest, accountID, userID string) (*tradingv1.Order, error) {
-	mode := s.resolveTradingMode(req.TradingMode)
+func (s *TradingService) recordOfflineOrder(ctx context.Context, req *tradingv1.PlaceOrderRequest, accountID string, entry brokerPoolEntry) (*tradingv1.Order, error) {
+	userID := entry.userID
+	mode, err := orderMode(req.TradingMode, entry)
+	if err != nil {
+		return nil, err
+	}
 
 	hashDigest, err := placeOrderRequestHash(req)
 	if err != nil {
@@ -1022,6 +1082,24 @@ func (s *TradingService) ConfirmOrder(ctx context.Context, req *tradingv1.Confir
 // recomputeAndEmitOfflinePositions recomputes an offline account's net positions and emits
 // account.positions.synced. Fail-closed: a query or ledger-append error is returned and nothing is emitted.
 // Caller must hold confirmLock(accountID).
+// storedAccountMode reads the pool entry, else the record: a deregistered account has left the pool.
+func (s *TradingService) storedAccountMode(ctx context.Context, accountID string) (commonv1.TradingMode, error) {
+	s.brokersMu.RLock()
+	acct, pooled := s.brokers[accountID]
+	s.brokersMu.RUnlock()
+	if pooled {
+		return acct.mode(), nil
+	}
+	if s.accountRepo == nil {
+		return commonv1.TradingMode_TRADING_MODE_UNSPECIFIED, fmt.Errorf("account %s: mode unknown", accountID)
+	}
+	rec, err := s.accountRepo.GetBrokerAccount(ctx, accountID)
+	if err != nil {
+		return commonv1.TradingMode_TRADING_MODE_UNSPECIFIED, fmt.Errorf("account %s: mode unknown: %w", accountID, err)
+	}
+	return brokerPoolEntry{isPaper: rec.IsPaper}.mode(), nil
+}
+
 func (s *TradingService) recomputeAndEmitOfflinePositions(ctx context.Context, accountID, userID string) error {
 	// --- Load baseline (fail-closed: error → skip emit) ---
 	hdr, hasBaseline, err := s.baselineStore.EffectiveBaselineByAccount(ctx, accountID)
@@ -1083,10 +1161,11 @@ func (s *TradingService) recomputeAndEmitOfflinePositions(ctx context.Context, a
 		baselineSymbols[sym] = true
 	}
 
-	tradingMode := "TRADING_MODE_LIVE"
-	if s.environmentIsPaper() {
-		tradingMode = "TRADING_MODE_PAPER"
+	mode, err := s.storedAccountMode(ctx, accountID)
+	if err != nil {
+		return err
 	}
+	tradingMode := mode.String()
 	posEntries := make([]interface{}, 0, len(result.Positions))
 	for sym, lot := range result.Positions {
 		avgCost := 0.0
@@ -1334,6 +1413,13 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 			"offline order %s is managed via ConfirmOrder, not broker cancel", req.OrderId)
 	}
 
+	// Must stay above the intent insert: a cancel refused for a mode mismatch leaves no intent row.
+	if order.BrokerOrderId != "" && order.AccountId == "" {
+		if _, sole, rErr := s.resolveAccount(""); rErr == nil && sole.mode() != order.TradingMode {
+			return nil, orderModeMismatch(order, sole)
+		}
+	}
+
 	// Dedup insert: server-derived intent ID (a content-identical cancel on the same order collapses).
 	intentID, requestHashHex, err := deriveReplaceCancelIntentID(req)
 	if err != nil {
@@ -1382,7 +1468,7 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 	var resolvedEntry brokerPoolEntry
 	var haveEntry bool
 	if order.BrokerOrderId != "" {
-		_, entry, resolveErr := s.resolveAccount(order.AccountId)
+		entry, resolveErr := s.resolveOrderAccount(order)
 		if resolveErr != nil {
 			slog.WarnContext(ctx, "cancel: could not resolve broker account", "order_id", req.OrderId, "account_id", order.AccountId, "error", resolveErr)
 			// A broker-call failure can't assert CONFIRMED — the cancel intent goes to UNKNOWN.
@@ -1563,7 +1649,7 @@ func (s *TradingService) ReplaceOrder(ctx context.Context, req *tradingv1.Replac
 			"order %s has no broker order id yet; cannot replace", req.OrderId)
 	}
 
-	_, entry, err := s.resolveAccount(order.AccountId)
+	entry, err := s.resolveOrderAccount(order)
 	if err != nil {
 		return nil, err
 	}
@@ -1888,8 +1974,11 @@ func (s *TradingService) pollFills(ctx context.Context) {
 			if err, looked := lookups[order.AccountId]; looked {
 				if errors.Is(err, pgx.ErrNoRows) {
 					for _, e := range brokerMap {
-						entry = e
-						ok = true
+						// The sole account adopts an unowned order only of its own mode.
+						if e.mode() == order.TradingMode {
+							entry = e
+							ok = true
+						}
 						break
 					}
 				} else if err != nil {
@@ -3048,11 +3137,16 @@ func (s *TradingService) warnCredSkip(accountID string) {
 }
 
 // RegisterBrokerAccount registers a new broker account, encrypts credentials, and adds it to the pool.
-// Paper vs. live is derived from the environment (req.IsPaper is ignored).
+// The mode comes from req.TradingMode and never changes afterwards (req.IsPaper is ignored).
 func (s *TradingService) RegisterBrokerAccount(ctx context.Context, req *tradingv1.RegisterBrokerAccountRequest, userID string) (*tradingv1.BrokerAccount, error) {
 	if userID == "" {
 		return nil, grpcstatus.Errorf(codes.PermissionDenied, missingCallerMsg)
 	}
+	// Must stay above every validation call, encryption and write.
+	if req.TradingMode != commonv1.TradingMode_TRADING_MODE_PAPER && req.TradingMode != commonv1.TradingMode_TRADING_MODE_LIVE {
+		return nil, grpcstatus.Errorf(codes.InvalidArgument, "trading_mode is required: TRADING_MODE_PAPER or TRADING_MODE_LIVE")
+	}
+	isPaper := req.TradingMode == commonv1.TradingMode_TRADING_MODE_PAPER
 	// Offline account: no credentials, no broker client. Skip the encrypt/instantiate/validate
 	// path and persist with credentials_enc = NULL (migration 008 made the column nullable).
 	if req.BrokerType == commonv1.BrokerType_BROKER_TYPE_OFFLINE {
@@ -3061,7 +3155,7 @@ func (s *TradingService) RegisterBrokerAccount(ctx context.Context, req *trading
 			ID:          accountID,
 			DisplayName: req.DisplayName,
 			BrokerType:  int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE),
-			IsPaper:     s.environmentIsPaper(),
+			IsPaper:     isPaper,
 			IsActive:    true,
 			UserID:      userID,
 			// CredentialsEnc left nil → SQL NULL; CredentialStatus stays UNSPECIFIED.
@@ -3071,7 +3165,7 @@ func (s *TradingService) RegisterBrokerAccount(ctx context.Context, req *trading
 		}
 		// Pool entry with a nil client tags this account OFFLINE so every broker poller skips it.
 		s.brokersMu.Lock()
-		s.brokers[accountID] = brokerPoolEntry{client: nil, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: userID}
+		s.brokers[accountID] = brokerPoolEntry{client: nil, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: userID, isPaper: rec.IsPaper, displayName: rec.DisplayName}
 		s.brokersMu.Unlock()
 		return recordToProtoAccount(rec), nil
 	}
@@ -3080,7 +3174,7 @@ func (s *TradingService) RegisterBrokerAccount(ctx context.Context, req *trading
 		return nil, grpcstatus.Errorf(codes.InvalidArgument, "credentials_json is not valid JSON")
 	}
 	if req.BrokerType == commonv1.BrokerType_BROKER_TYPE_IBKR {
-		if err := validateIBKRCreds(req.CredentialsJson); err != nil {
+		if err := validateIBKRCreds(req.CredentialsJson, isPaper); err != nil {
 			return nil, err
 		}
 	}
@@ -3095,7 +3189,7 @@ func (s *TradingService) RegisterBrokerAccount(ctx context.Context, req *trading
 		ID:             accountID,
 		DisplayName:    req.DisplayName,
 		BrokerType:     int32(req.BrokerType),
-		IsPaper:        s.environmentIsPaper(),
+		IsPaper:        isPaper,
 		IsActive:       true,
 		UserID:         userID,
 		CredentialsEnc: encCreds,
@@ -3109,7 +3203,7 @@ func (s *TradingService) RegisterBrokerAccount(ctx context.Context, req *trading
 		slog.WarnContext(ctx, "RegisterBrokerAccount: broker instantiation failed", "account_id", accountID, "error", err)
 	} else {
 		s.brokersMu.Lock()
-		s.brokers[accountID] = brokerPoolEntry{client: b, brokerType: int32(req.BrokerType), userID: userID}
+		s.brokers[accountID] = brokerPoolEntry{client: b, brokerType: int32(req.BrokerType), userID: userID, isPaper: rec.IsPaper, displayName: rec.DisplayName}
 		s.brokersMu.Unlock()
 		// Validate immediately so the UI gets an accurate status without waiting
 		// for the next health poll. Best-effort: failures only affect status.
@@ -3135,12 +3229,15 @@ func (s *TradingService) UpdateBrokerAccountCredentials(ctx context.Context, acc
 	if rec.UserID != callerUserID {
 		return nil, grpcstatus.Errorf(codes.PermissionDenied, "account %s does not belong to caller", accountID)
 	}
+	if !rec.IsActive {
+		return nil, grpcstatus.Errorf(codes.NotFound, "account %s not found", accountID)
+	}
 	// Offline accounts (feature 157) have no credentials to update.
 	if rec.BrokerType == int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE) {
 		return nil, grpcstatus.Errorf(codes.FailedPrecondition, "offline accounts have no broker credentials to update")
 	}
 	if rec.BrokerType == int32(commonv1.BrokerType_BROKER_TYPE_IBKR) {
-		if err := validateIBKRCreds(credentialsJSON); err != nil {
+		if err := validateIBKRCreds(credentialsJSON, rec.IsPaper); err != nil {
 			return nil, err
 		}
 	}
@@ -3166,31 +3263,24 @@ func (s *TradingService) UpdateBrokerAccountCredentials(ctx context.Context, acc
 		slog.WarnContext(ctx, "UpdateBrokerAccountCredentials: broker instantiation failed", "account_id", accountID, "error", err)
 	} else {
 		s.brokersMu.Lock()
-		s.brokers[accountID] = brokerPoolEntry{client: b, brokerType: rec.BrokerType, userID: rec.UserID}
+		s.brokers[accountID] = brokerPoolEntry{client: b, brokerType: rec.BrokerType, userID: rec.UserID, isPaper: rec.IsPaper, displayName: rec.DisplayName}
 		s.brokersMu.Unlock()
+		// Deregistration writes the row before it leaves the pool: an update that raced it must not revive the entry.
+		if cur, gErr := s.accountRepo.GetBrokerAccount(ctx, accountID); gErr == nil && cur != nil && !cur.IsActive {
+			s.brokersMu.Lock()
+			delete(s.brokers, accountID)
+			s.brokersMu.Unlock()
+			return nil, grpcstatus.Errorf(codes.NotFound, "account %s not found", accountID)
+		}
 		rec.CredentialStatus, rec.CredentialCheckedAt = s.validateAndRecordCredential(ctx, accountID, b)
 	}
 
 	return recordToProtoAccount(rec), nil
 }
 
-// GetTradingEnvironment reports the deployment-fixed trading mode so the UI can
-// display it and avoid offering a paper/live choice.
+// GetTradingEnvironment reports the deployment's name; paper or live belongs to each account.
 func (s *TradingService) GetTradingEnvironment(_ context.Context) *tradingv1.GetTradingEnvironmentResponse {
-	mode := commonv1.TradingMode_TRADING_MODE_LIVE
-	if s.environmentIsPaper() {
-		mode = commonv1.TradingMode_TRADING_MODE_PAPER
-	}
-	return &tradingv1.GetTradingEnvironmentResponse{
-		TradingMode:    mode,
-		ApplicationEnv: s.cfg.ApplicationEnv,
-	}
-}
-
-// environmentIsPaper is the sole reader of trading.broker.paper; with no stored row
-// only APPLICATION_ENV=production resolves live.
-func (s *TradingService) environmentIsPaper() bool {
-	return s.cfgW.GetBool("broker.paper", s.cfg.ApplicationEnv != "production")
+	return &tradingv1.GetTradingEnvironmentResponse{ApplicationEnv: s.cfg.ApplicationEnv}
 }
 
 // validateAndRecordCredential validates credentials and persists the resulting status (best-effort).
@@ -3412,7 +3502,7 @@ func (s *TradingService) flattenAndHalt(ctx context.Context, bracket *repository
 	// no inbound header, so inject the order owner explicitly.
 	posCtx = metadata.AppendToOutgoingContext(posCtx, "x-user-id", order.UserId)
 	position, err := s.portfolio.GetPosition(posCtx, &portfoliov1.GetPositionRequest{
-		Symbol: order.Symbol, TradingMode: order.TradingMode, AccountId: &bracket.AccountID,
+		Symbol: order.Symbol, TradingMode: accountEntry.mode(), AccountId: &bracket.AccountID,
 	})
 	cancel()
 	if err != nil && grpcstatus.Code(err) != codes.NotFound {
@@ -3441,9 +3531,9 @@ func (s *TradingService) flattenAndHalt(ctx context.Context, bracket *repository
 	flattenReq := &tradingv1.PlaceOrderRequest{
 		Symbol: order.Symbol, Side: flattenSide, OrderType: tradingv1.OrderType_ORDER_TYPE_MARKET,
 		Qty: qty, TimeInForce: tradingv1.TimeInForce_TIME_IN_FORCE_DAY, AccountId: bracket.AccountID, ClientOrderId: uuid.New().String(),
-		TradingMode: order.TradingMode,
+		TradingMode: accountEntry.mode(),
 	}
-	mode := s.resolveTradingMode(order.TradingMode)
+	mode := accountEntry.mode()
 
 	// A flatten order carries an explicit qty (never auto-sized), so needSizing/sizedStopPrice are
 	// zero — maybeSubmitBracket's stopPrice<=0 guard means no bracket is opened on the flatten.
@@ -4249,18 +4339,6 @@ func (s *TradingService) checkTradingStateForReplace(order *tradingv1.Order, req
 		}
 		return nil
 	}
-}
-
-// resolveTradingMode determines the effective trading mode.
-// Priority: explicit request field > trading.broker.paper > APPLICATION_ENV.
-func (s *TradingService) resolveTradingMode(requested commonv1.TradingMode) commonv1.TradingMode {
-	if requested != commonv1.TradingMode_TRADING_MODE_UNSPECIFIED {
-		return requested
-	}
-	if s.environmentIsPaper() {
-		return commonv1.TradingMode_TRADING_MODE_PAPER
-	}
-	return commonv1.TradingMode_TRADING_MODE_LIVE
 }
 
 // buildBrokerRequest translates a PlaceOrderRequest into the normalized broker.OrderRequest.

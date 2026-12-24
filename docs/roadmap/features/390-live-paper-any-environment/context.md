@@ -724,3 +724,62 @@
   10 passed) → green: 11 passed; whole agent suite 1048 passed, coverage 90.04%.
 - Files modified: `services/xstockstrat-agent/app/client.py`, `services/xstockstrat-agent/tests/test_broker_account_client.py`
 - Deviations: none.
+
+### Step 4 — migration: config migration, part 1 — retire `trading.broker.paper` [done]
+- Unit {4,5,6,7}. Migration `066_trading_account_mode_keys` (highest on every `origin/*` ref was 065)
+  deletes the two `trading` / `broker.paper` rows; the down file re-inserts them exactly as 059 seeded
+  them. Catalog row removed. Offline check only (no database): up/down pair present, down mirrors up.
+  `--declared-from … --declared-migration 066…up.sql` exit 0 (`PENDING: …broker.paper:seeded-unread`,
+  from the stale stored set). `scripts/config-wiring-stored.json` follows as the CI-artifact second commit.
+- Files modified: `services/xstockstrat-config/migrations/066_trading_account_mode_keys.up.sql`,
+  `services/xstockstrat-config/migrations/066_trading_account_mode_keys.down.sql`, `scripts/config-heal/catalog.tsv`
+- Deviations: interim wiring-test red before the stored-set commit (Deviation Log). TDD: N/A.
+
+### Step 5 — test: config migration shape test [done]
+- Unit {4,5,6,7}. Red without the migration files: "expected exactly one
+  *_trading_account_mode_keys.up.sql, got []" (and `.down.sql`). Green: config suite 484 pass / 0 fail,
+  coverage 94.37% lines; `pnpm run lint` 0 errors.
+- Files modified: `services/xstockstrat-config/src/__tests__/tradingAccountModeKeysMigration.test.ts`
+- Deviations: none.
+
+### Step 6 — service: trading takes the mode from the account [done]
+- Unit {4,5,6,7}. The pool entry carries `isPaper` + `displayName`; `environmentIsPaper` and
+  `resolveTradingMode` are gone; registration requires PAPER or LIVE; the IBKR `DU` check, the
+  inactive-account guard on credential update, the order-mode assertion, the no-cross-mode fallbacks
+  (place, cancel, replace, fill poller) and the account-mode stamping of flatten and offline records are
+  in. `GetTradingEnvironment` returns only `application_env`. Field 1 of its response is now marked
+  deprecated and the stubs are regenerated (carried from Step 1).
+- Green: `go test ./... -race` all 8 packages ok, total coverage 85.2%; `golangci-lint` 0 issues;
+  greps for `environmentIsPaper|resolveTradingMode|broker\.paper` in `trading.go`: no hit.
+  UI `tsc --noEmit` and `pnpm run lint` exit 0 with the deprecated marker.
+- Files modified: `services/xstockstrat-trading/internal/service/trading.go`,
+  `packages/proto/trading/v1/trading.proto`, `packages/proto/gen/**`
+- Deviations: proto + stubs staged in this unit; offline recompute reads the stored record for an
+  account that has left the pool (both in the Deviation Log).
+
+### Step 7 — test: account-mode tests; every pool fixture states its mode [done]
+- Unit {4,5,6,7}. Red on the old `trading.go`: the package does not compile ("unknown field isPaper in
+  struct literal of type brokerPoolEntry", "entry.isPaper undefined"). Green: 23 tests in
+  `trading_account_mode_test.go` (AC-1, 2, 3, 4, 6, 7, 8, 14, 15, 18, 19, 20, 21, 30, 31, 34, 37, 38,
+  39, 40, 41, 42, 112, 113, 120, 121, 122 and the D-14 fallbacks) and the whole package pass. Mutation
+  check: with the poller's mode comparison forced true, `TestSoleAccountFallbacksNeverCrossModes_D14`
+  fails ("the live account's broker was called 1 time(s) for a paper order").
+- 115 pool-entry literals and 30 `fakeReconciliationBroker` literals in 17 files state `isPaper: true`.
+  Four existing tests needed more than that because of the new gates:
+  `TestPollFills_LegacyAccountAdoptsSoleEntry_AC3` (its order now states PAPER),
+  `TestRegisterAndUpdate_IBKRIncompleteBlob_InvalidArgument` and
+  `TestUpdateBrokerAccountCredentials_RejectsOffline` (stored records are active and paper),
+  `TestSnapshotOfflinePositions_NoBaselineFallback` (its service gets the offline account's pool entry).
+  `trading_order_state_audit_test.go` passes the pool entry to `recordOfflineOrder` (new signature).
+- Files modified: `trading_account_mode_test.go` (new), `trading_paper_env_test.go` (deleted) and the 19
+  test files of the step's list, all under `services/xstockstrat-trading/internal/service/`
+- Deviations: none.
+
+### Step 4 — stored wiring set (second commit of the unit)
+- `scripts/config-wiring-stored.json` is the artifact `config-wiring-stored` of CI run 51681673075 on
+  the unit's first commit, added byte for byte: the two `trading/broker.paper` rows are gone (476 → 474
+  rows) and `inputs_sha256` is new. CI's fresh dry run equals the committed
+  `scripts/config-heal/dryrun-fresh.tsv`, so that file is unchanged.
+- Before this commit that run failed three jobs, all from the stale stored set: "Config stored-set
+  freshness", "Config key wiring (whole-tree)" and "Scripts Python lint and test".
+

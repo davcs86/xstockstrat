@@ -287,10 +287,11 @@ func TestReconcileTick_UnknownBrokerOrder_DetectedRegardlessOfFillState(t *testi
 				listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 					return []broker.BrokerOrder{{BrokerOrderID: "bo-unknown", Status: status, FilledQty: 5}}, nil
 				},
+				isPaper: true,
 			}
 			ledger := &recordingLedgerClient{}
 			svc := newTestReconciliationService(
-				map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1"}},
+				map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1", isPaper: true}},
 				&fakeReconciliationPortfolioClient{}, ledger, &fakeNotifyClient{}, noopAccountRepo{},
 			)
 
@@ -333,11 +334,12 @@ func TestReconcileTick_TerminalPlatformOrder_AbsentFromMemory_NotFlaggedUnknown(
 		listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 			return []broker.BrokerOrder{{BrokerOrderID: "bo-platform-terminal", Status: "filled", FilledQty: 10}}, nil
 		},
+		isPaper: true,
 	}
 	ledger := &recordingLedgerClient{}
 	notify := &fakeNotifyClient{}
 	svc := newTestReconciliationService(
-		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1"}},
+		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, ledger, notify, noopAccountRepo{},
 	)
 	// The platform has this order on record in trading.orders — it is simply absent from the
@@ -373,11 +375,12 @@ func TestReconcileTick_UnknownOrderLookupError_SkipsClassification(t *testing.T)
 		listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 			return []broker.BrokerOrder{{BrokerOrderID: "bo-unknown", Status: "filled", FilledQty: 5}}, nil
 		},
+		isPaper: true,
 	}
 	ledger := &recordingLedgerClient{}
 	notify := &fakeNotifyClient{}
 	svc := newTestReconciliationService(
-		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1"}},
+		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, ledger, notify, noopAccountRepo{},
 	)
 	svc.reconcileOrderLookup = &fakeBrokerOrderLookup{err: errors.New("db unavailable")}
@@ -408,11 +411,12 @@ func TestReconcileTick_UnknownBrokerOrder_AlreadyHaltedAccount_DoesNotRefire(t *
 			// in-memory state never learns about.
 			return []broker.BrokerOrder{{BrokerOrderID: "bo-perpetually-unknown", Status: "filled", FilledQty: 5}}, nil
 		},
+		isPaper: true,
 	}
 	ledger := &recordingLedgerClient{}
 	notify := &fakeNotifyClient{}
 	svc := newTestReconciliationService(
-		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1"}},
+		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, ledger, notify, noopAccountRepo{},
 	)
 
@@ -456,9 +460,10 @@ func TestReconcileTick_HaltedAccount_SkipsListOrdersWithinCooldown(t *testing.T)
 			listOrdersCalls++
 			return []broker.BrokerOrder{{BrokerOrderID: "bo-unknown", Status: "filled", FilledQty: 5}}, nil
 		},
+		isPaper: true,
 	}
 	svc := newTestReconciliationService(
-		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1"}},
+		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
 	)
 
@@ -483,9 +488,10 @@ func TestReconcileTick_HaltedAccount_PollsAgainAfterCooldownElapses(t *testing.T
 			listOrdersCalls++
 			return []broker.BrokerOrder{{BrokerOrderID: "bo-unknown", Status: "filled", FilledQty: 5}}, nil
 		},
+		isPaper: true,
 	}
 	svc := newTestReconciliationService(
-		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1"}},
+		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
 	)
 
@@ -545,9 +551,9 @@ func TestHaltedAndAdoptionThrottles_Independent(t *testing.T) {
 			fb := &fakeReconciliationBroker{listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 				listOrdersCalls++
 				return []broker.BrokerOrder{}, nil
-			}}
+			}, isPaper: true}
 			svc := newTestReconciliationService(
-				map[string]brokerPoolEntry{adoptAcct: {client: fb, brokerType: ibkrType, userID: legUser}},
+				map[string]brokerPoolEntry{adoptAcct: {client: fb, brokerType: ibkrType, userID: legUser, isPaper: true}},
 				&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
 			)
 			repo := &fakeBracketRepo{}
@@ -579,7 +585,8 @@ func TestReconcileTick_PartialFillWithinGraceWindow_NoFindingNoHalt(t *testing.T
 			listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 				return []broker.BrokerOrder{{BrokerOrderID: "bo-1", Status: "partially_filled", FilledQty: 5}}, nil
 			},
-		}, userID: "u-1"}},
+			isPaper: true,
+		}, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
 	)
 	svc.orders["order-1"] = &tradingv1.Order{
@@ -611,7 +618,8 @@ func TestReconcileTick_QuantityDiscrepancy_PastGraceWindow_HaltsAndEmits(t *test
 			listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 				return []broker.BrokerOrder{{BrokerOrderID: "bo-1", Status: "partially_filled", FilledQty: 5}}, nil
 			},
-		}, userID: "u-1"}},
+			isPaper: true,
+		}, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, notify, noopAccountRepo{},
 	)
 	svc.orders["order-1"] = &tradingv1.Order{
@@ -671,7 +679,8 @@ func TestReconcileTick_MissingBrokerOrder_HaltsAndEmits(t *testing.T) {
 			listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 				return nil, nil // broker reports no orders at all
 			},
-		}, userID: "u-1"}},
+			isPaper: true,
+		}, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, notify, noopAccountRepo{},
 	)
 	svc.orders["order-1"] = &tradingv1.Order{
@@ -709,7 +718,8 @@ func TestReconcileTick_EmptyOwner_WarnsAndAlertsUntargeted(t *testing.T) {
 			listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 				return nil, nil
 			},
-		}, userID: ""}},
+			isPaper: true,
+		}, userID: "", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, ledger, notify, noopAccountRepo{},
 	)
 	svc.orders["order-1"] = &tradingv1.Order{
@@ -758,7 +768,8 @@ func TestReconcileTick_PositionQuantityDiscrepancy_CaughtViaPositionSide(t *test
 			getPositionsFn: func(ctx context.Context) ([]broker.BrokerPosition, error) {
 				return []broker.BrokerPosition{{Symbol: "AAPL", Quantity: 10}}, nil
 			},
-		}, userID: "u-1"}},
+			isPaper: true,
+		}, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{
 			listPositionsFn: func(ctx context.Context, req *portfoliov1.ListPositionsRequest, opts ...grpc.CallOption) (*portfoliov1.ListPositionsResponse, error) {
 				// Platform believes the position is flat (0) — the FILLED order that opened
@@ -802,7 +813,8 @@ func TestReconcileTick_PositionQuantityDiscrepancy_ExplainedByPlatformOrders_NoH
 			getPositionsFn: func(ctx context.Context) ([]broker.BrokerPosition, error) {
 				return []broker.BrokerPosition{{Symbol: "AMAT", Quantity: 10}}, nil
 			},
-		}, userID: "u-1"}},
+			isPaper: true,
+		}, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{
 			listPositionsFn: func(ctx context.Context, req *portfoliov1.ListPositionsRequest, opts ...grpc.CallOption) (*portfoliov1.ListPositionsResponse, error) {
 				// Projection lagging/zeroed — reports flat while the broker holds 10.
@@ -840,7 +852,8 @@ func TestReconcileTick_PositionNetLookupError_SkipsHalt(t *testing.T) {
 			getPositionsFn: func(ctx context.Context) ([]broker.BrokerPosition, error) {
 				return []broker.BrokerPosition{{Symbol: "AMAT", Quantity: 10}}, nil
 			},
-		}, userID: "u-1"}},
+			isPaper: true,
+		}, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, // portfolio reports flat (0) for AMAT
 		&recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
 	)
@@ -873,7 +886,8 @@ func TestReconcileTick_ListOrdersError_SkipsAccount_CountsTowardSystemic(t *test
 			listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 				return nil, context.DeadlineExceeded
 			},
-		}, userID: "u-1"}},
+			isPaper: true,
+		}, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
 	)
 
@@ -918,11 +932,12 @@ func TestReconcileTick_SystemicThresholdCrossed_EscalatesToReduceOnly(t *testing
 		listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 			return nil, context.DeadlineExceeded
 		},
+		isPaper: true,
 	}
 	svc := newTestReconciliationService(
 		map[string]brokerPoolEntry{
-			"acct-1": {client: failingBroker, userID: "u-1"},
-			"acct-2": {client: failingBroker, userID: "u-2"},
+			"acct-1": {client: failingBroker, userID: "u-1", isPaper: true},
+			"acct-2": {client: failingBroker, userID: "u-2", isPaper: true},
 		},
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, notify, noopAccountRepo{},
 	)
@@ -974,7 +989,8 @@ func TestReconcileTick_BelowThreshold_NoEscalation(t *testing.T) {
 			listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 				return []broker.BrokerOrder{{BrokerOrderID: "bo-unknown", Status: "new"}}, nil
 			},
-		}, userID: "u-1"}},
+			isPaper: true,
+		}, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
 	)
 	setter := &fakeConfigSetter{}
@@ -1054,7 +1070,7 @@ func TestReconcileTick_UnknownIntent_ResolvedViaLateResponseConflictEvent(t *tes
 		},
 	}
 	svc := newTestReconciliationServiceWithIntents(
-		map[string]brokerPoolEntry{"acct-1": {client: &fakeReconciliationBroker{}, userID: "u-1", brokerType: 1}},
+		map[string]brokerPoolEntry{"acct-1": {client: &fakeReconciliationBroker{isPaper: true}, userID: "u-1", brokerType: 1, isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, ledger, &fakeNotifyClient{}, noopAccountRepo{}, intents,
 	)
 
@@ -1088,7 +1104,8 @@ func TestReconcileTick_UnknownIntent_ResolvedViaAlpacaListOrdersFallback(t *test
 					BrokerOrderID: "bo-2", ClientOrderID: broker.DeriveBrokerClientOrderID(intentID), Status: "filled",
 				}}, nil
 			},
-		}, userID: "u-1", brokerType: 1}}, // 1 = BROKER_TYPE_ALPACA
+			isPaper: true,
+		}, userID: "u-1", brokerType: 1, isPaper: true}}, // 1 = BROKER_TYPE_ALPACA
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{}, intents,
 	)
 
@@ -1113,7 +1130,8 @@ func TestReconcileTick_UnknownIntent_IBKR_NeverUsesFallback(t *testing.T) {
 				// even if one happened to match, IBKR must never resolve via this path.
 				return []broker.BrokerOrder{{BrokerOrderID: "bo-3", ClientOrderID: "", Status: "filled"}}, nil
 			},
-		}, userID: "u-1", brokerType: 2}}, // 2 = BROKER_TYPE_IBKR
+			isPaper: true,
+		}, userID: "u-1", brokerType: 2, isPaper: true}}, // 2 = BROKER_TYPE_IBKR
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{}, intents,
 	)
 
@@ -1135,7 +1153,8 @@ func TestReconcileTick_UnknownIntent_GenuinelyInconclusive_NoWrite(t *testing.T)
 			listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 				return nil, nil // no ledger event, no matching ListOrders entry
 			},
-		}, userID: "u-1", brokerType: 1}},
+			isPaper: true,
+		}, userID: "u-1", brokerType: 1, isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{}, intents,
 	)
 
@@ -1251,7 +1270,7 @@ func newReconcile358Service(p *reconcile358Pager) (*TradingService, *recordingLe
 				return reconcile358BrokerPositions(), nil
 			},
 			isPaper: true,
-		}, userID: reconcile358Owner}},
+		}, userID: reconcile358Owner, isPaper: true}},
 		&fakeReconciliationPortfolioClient{listPositionsFn: p.listPositions},
 		ledger, &fakeNotifyClient{}, noopAccountRepo{},
 	)

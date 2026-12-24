@@ -340,7 +340,11 @@ export interface UpdateBrokerAccountCredentialsResponse {
 export interface GetTradingEnvironmentRequest {
 }
 export interface GetTradingEnvironmentResponse {
-    /** trading_mode is the mode every order in this deployment routes to. */
+    /**
+     * Deprecated: always TRADING_MODE_UNSPECIFIED; the mode belongs to the account.
+     *
+     * @deprecated
+     */
     tradingMode: TradingMode;
     /** application_env: "development" | "production". */
     applicationEnv: string;

@@ -379,7 +379,8 @@ func TestBrokerAccountRefusals_OnTheWire(t *testing.T) {
 		t.Run("headerless Register "+bt.String(), func(t *testing.T) {
 			accounts, client := setup(t)
 			_, err := client.RegisterBrokerAccount(callCtx(t, "", ""),
-				&tradingv1.RegisterBrokerAccountRequest{DisplayName: "x", BrokerType: bt, CredentialsJson: "{}"})
+				&tradingv1.RegisterBrokerAccountRequest{DisplayName: "x", BrokerType: bt, CredentialsJson: "{}",
+					TradingMode: commonv1.TradingMode_TRADING_MODE_PAPER})
 			wantCode(t, err, codes.PermissionDenied)
 			if accounts.writes != 0 {
 				t.Errorf("writes = %d, want 0 (nothing persisted)", accounts.writes)

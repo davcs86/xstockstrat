@@ -1802,7 +1802,9 @@ func (*GetTradingEnvironmentRequest) Descriptor() ([]byte, []int) {
 
 type GetTradingEnvironmentResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// trading_mode is the mode every order in this deployment routes to.
+	// Deprecated: always TRADING_MODE_UNSPECIFIED; the mode belongs to the account.
+	//
+	// Deprecated: Marked as deprecated in trading/v1/trading.proto.
 	TradingMode v1.TradingMode `protobuf:"varint,1,opt,name=trading_mode,json=tradingMode,proto3,enum=xstockstrat.common.v1.TradingMode" json:"trading_mode,omitempty"`
 	// application_env: "development" | "production".
 	ApplicationEnv string `protobuf:"bytes,2,opt,name=application_env,json=applicationEnv,proto3" json:"application_env,omitempty"`
@@ -1842,6 +1844,7 @@ func (*GetTradingEnvironmentResponse) Descriptor() ([]byte, []int) {
 	return file_trading_v1_trading_proto_rawDescGZIP(), []int{16}
 }
 
+// Deprecated: Marked as deprecated in trading/v1/trading.proto.
 func (x *GetTradingEnvironmentResponse) GetTradingMode() v1.TradingMode {
 	if x != nil {
 		return x.TradingMode
@@ -2531,9 +2534,9 @@ const file_trading_v1_trading_proto_rawDesc = "" +
 	"\x10credentials_json\x18\x02 \x01(\tR\x0fcredentialsJson\"i\n" +
 	"&UpdateBrokerAccountCredentialsResponse\x12?\n" +
 	"\aaccount\x18\x01 \x01(\v2%.xstockstrat.trading.v1.BrokerAccountR\aaccount\"\x1e\n" +
-	"\x1cGetTradingEnvironmentRequest\"\xc1\x01\n" +
-	"\x1dGetTradingEnvironmentResponse\x12E\n" +
-	"\ftrading_mode\x18\x01 \x01(\x0e2\".xstockstrat.common.v1.TradingModeR\vtradingMode\x12'\n" +
+	"\x1cGetTradingEnvironmentRequest\"\xc5\x01\n" +
+	"\x1dGetTradingEnvironmentResponse\x12I\n" +
+	"\ftrading_mode\x18\x01 \x01(\x0e2\".xstockstrat.common.v1.TradingModeB\x02\x18\x01R\vtradingMode\x12'\n" +
 	"\x0fapplication_env\x18\x02 \x01(\tR\x0eapplicationEnv\x120\n" +
 	"\x14live_trading_enabled\x18\x03 \x01(\bR\x12liveTradingEnabled\"\x1b\n" +
 	"\x19ListBrokerAccountsRequest\"_\n" +

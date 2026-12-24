@@ -112,7 +112,7 @@ func newFlattenHarness(submit func(call int) (*broker.BrokerOrder, error)) *flat
 		repo: repository.NewTradingRepoWithDB(execOnlyDB{}), orderIntentRepo: &memIntentRepo{recs: map[string]*repository.OrderIntentRecord{}},
 		bracketRepo: h.bracket, ledger: &fakeLedgerClient{}, notify: &fakeNotifyClient{}, accountRepo: &fakeAccountRepo{},
 		portfolio: flattenPortfolio{},
-		brokers:   map[string]brokerPoolEntry{"acct-1": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "user-1"}},
+		brokers:   map[string]brokerPoolEntry{"acct-1": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "user-1", isPaper: true}},
 		orders: map[string]*tradingv1.Order{"ord-1": {
 			OrderId: "ord-1", UserId: "user-1", AccountId: "acct-1", Symbol: "AAPL",
 			TradingMode: commonv1.TradingMode_TRADING_MODE_PAPER,
@@ -271,7 +271,7 @@ func TestFlattenAndHalt_RateLimitedHaltsFirstAndKeepsRetrying_F347_AC28(t *testi
 	})
 	h.svc.portfolio, h.svc.accountRepo = flattenPortfolio{}, &fakeAccountRepo{}
 	rec := &haltRecordingBroker{Broker: h.client, svc: h.svc}
-	h.svc.brokers["acct-1"] = brokerPoolEntry{client: rec, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "user-1"}
+	h.svc.brokers["acct-1"] = brokerPoolEntry{client: rec, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "user-1", isPaper: true}
 	bracket := &repository.OrderBracketRecord{AccountID: "acct-1", OrderID: "ord-1", Status: bracketStatusSubmitting}
 	_ = h.bracket.CreateBracket(context.Background(), bracket)
 

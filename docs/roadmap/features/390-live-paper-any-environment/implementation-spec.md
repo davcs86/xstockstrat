@@ -423,7 +423,7 @@ The baseline is `main-dev`, not the feature branch: a feature-branch baseline pa
 
 ### Step 4 — migration: config migration, part 1 — retire `trading.broker.paper`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/migrations/066_trading_account_mode_keys.up.sql` — create
@@ -472,7 +472,7 @@ CI-only: `migration-rerun`, `migration-order-gate`, `config-wiring-stored`.
 
 ### Step 5 — test: config migration shape test
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/src/__tests__/tradingAccountModeKeysMigration.test.ts` — create
@@ -506,7 +506,7 @@ grep -n "__tests__/fixtures" services/xstockstrat-config/src/__tests__/tradingAc
 
 ### Step 6 — service: trading takes the mode from the account
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/service/trading.go` — modify
@@ -560,7 +560,7 @@ node --test scripts/config-wiring.test.mjs && node scripts/check-config-wiring.m
 
 ### Step 7 — test: account-mode tests; every pool fixture states its mode
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/service/trading_paper_env_test.go` — delete
@@ -2379,3 +2379,21 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: Step 1 adds `live_trading_enabled = 3` and rewrites the rpc comment, but leaves field 1 and its comment unchanged. The `[deprecated = true]` marker and the new comment land with Steps 4–7, which regenerate the stubs again (`packages/proto/trading/v1/trading.proto` and `packages/proto/gen/**` are added to that unit's files).
 **Reason**: with the marker, `golangci-lint` (staticcheck SA1019) fails on `services/xstockstrat-trading/internal/service/trading.go:3185` and `trading_paper_env_test.go:52`, which still use the field until Step 6 rewrites the first and Step 7 deletes the second. Checked in the build container: 2 issues with the marker, 0 without. This was the unverified Step 1 risk of the impl-spec review.
 **Disposition**: owner decision 2026-12-24 — "Mark deprecated in unit 2" (not chosen: suppress on two lines; merge units 1 and 2).
+
+### Deviation: Step 6 — service: trading takes the mode from the account (files staged outside the unit's list)
+**Spec said**: Steps 4–7 list no proto file and no generated stub.
+**Actual**: the unit also stages `packages/proto/trading/v1/trading.proto` (`GetTradingEnvironmentResponse.trading_mode = 1` gains `[deprecated = true]` and the comment "always TRADING_MODE_UNSPECIFIED; the mode belongs to the account") and the regenerated `packages/proto/gen/**`.
+**Reason**: the marker was carried out of Step 1 (see the Step 1 deviation above); Step 6 removes the last production use of the field, so the marker can land without a lint failure.
+**Disposition**: owner decision 2026-12-24 — "Mark deprecated in unit 2".
+
+### Deviation: Step 6 — offline position recompute for an account that has left the pool
+**Spec said**: "`recordOfflineOrder` (`:824`) and `recomputeAndEmitOfflinePositions` (`:1087`) stamp the offline account's own mode"
+**Actual**: the recompute takes the mode from the pool entry and, when the account is not pooled, from the stored record (`storedAccountMode`, one `GetBrokerAccount` read on that path only). With neither it returns an error and publishes nothing.
+**Reason**: `ConfirmOrder` and `SnapshotOfflinePositions` do not require a pooled account, and a deregistered account leaves the pool. The environment no longer supplies a mode, so the pool alone would have made every later confirm on a deregistered offline account fail with "positions not published". The stored `is_paper` is the account's mode (D-1); the pool is a copy of it.
+**Disposition**: in-scope detail of instruction 9, recorded per P-03; reported to the owner in the unit's progress update. No extra read on the pooled (common) path.
+
+### Deviation: Steps 4–7 — interim red of the wiring test before the stored-set commit
+**Spec said**: "Until that second commit, `check-config-wiring.mjs --final` reports `STALE-STORED` … and `scripts/tests/test_config_wiring_stored.py:39-43` is red: that is expected and is the only allowed red."
+**Actual**: before the stored-set commit `--final` also prints `…059_trading_broker_paper_per_environment.up.sql:trading/broker.paper:seeded-unread`, and three cases of `scripts/config-wiring.test.mjs` are red (`baseline 1`, `baseline 2`, `dead 3`; 72 of 75 pass).
+**Reason**: all four come from the same stale file. The finding is derived from the rows of `scripts/config-wiring-stored.json` (`check-config-wiring.mjs:597-618`), which still hold the two `broker.paper` rows that migration 066 deletes; the three cases run `--final` or compare the file's `inputs_sha256`.
+**Disposition**: same cause and same cure as the spec's allowed red — cleared by the CI-artifact second commit; re-checked there.
