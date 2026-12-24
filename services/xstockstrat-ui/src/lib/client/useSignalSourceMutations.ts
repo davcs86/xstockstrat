@@ -50,6 +50,8 @@ export function useRegisterMcpClientSource() {
         ),
       }),
     SOURCE_KEYS,
+    // Its form tells the failure itself.
+    { meta: { errorHandled: true } },
   );
 }
 
@@ -64,5 +66,7 @@ export function useInstantiateMcpSourceTemplate() {
       return (await insightsIngestClient.instantiateTemplate({ templateId, credentialsRef })).slug;
     },
     SOURCE_KEYS,
+    // Its form tells the failure itself.
+    { meta: { errorHandled: true } },
   );
 }
