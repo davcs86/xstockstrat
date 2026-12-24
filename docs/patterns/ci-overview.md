@@ -31,7 +31,7 @@ be queued or in progress when the promotion PR is merged (PR #1448).
 | `frontend-e2e` (×2 shards) | Playwright E2E, chromium only, sharded across 2 runners | — |
 | `frontend-e2e-production` | Production-theme Playwright run of `e2e/theme/` (image built with `UI_THEME=production`; `@AC-10` excluded) (on the `ui-theme` filter, `ci`) | — |
 | `ui-prod-image-build` | Builds the production UI image without pushing, asserts its `io.xstockstrat.ui-theme` label is `production`, and re-runs `checkThemeBundle.cjs` on the image's extracted CSS (on the `ui-theme` filter, `ci`) | — |
-| `homelab-render` | `scripts/homelab-render.test.sh`: builds staging/production release `.env` files with the real scripts and checks the rendered `deploy/homelab/compose.yml` with `render-assert.jq` (on `deploy/homelab/**`, `scripts/homelab-*`, `gen-dev-certs.sh`, `deploy-homelab.yml`) | — |
+| `homelab-render` | `scripts/tests/test_homelab_release_env.py` (pytest; also part of `scripts-python`): builds staging/production release `.env` files with the real scripts and checks the rendered `deploy/homelab/compose.yml` with `render-assert.jq` (on `deploy/homelab/**`, `scripts/homelab-*`, its test file, `gen-dev-certs.sh`, `deploy-homelab.yml`) | — |
 | `sops-secrets` | `scripts/sops-secrets.test.sh` (hermetic, throwaway age keys): SOPS resolve/build/render (incl. the AC-8 reverse-substitution parity test on both real `.do/app*.yaml`), the static rules pinning every `LEGACY_*` fallback line in the deploy workflows, and the DB-cluster helper `scripts/do-db-cluster.sh` (VPC lookup, prod-up trust/redeploy and prod-down untrust, run against a stub `doctl`) (on the `sops` filter, `homelab`, `ci`) | — |
 | `do-spec-validate` | `doctl apps spec validate --schema-only` on `.do/app.yaml` and `.do/app.dev.yaml` — offline, no token or secrets; catches unknown or mistyped spec fields (on the `sops` filter, which includes `.do/**`, and `ci`). The server-side check runs at deploy time: `deploy.yml` proposes the rendered spec to App Platform (`doctl apps propose --app`) before `doctl apps update` | — |
 | `ledger-guard` | PRs only: `scripts/ledger-guard.py` fails when the PR's merge result deletes or alters another feature's entry in `docs/roadmap/ledger/{fails,insights}.md` (compared against the merge base, so a branch that is only behind passes; on `docs/roadmap/ledger/**`, `scripts/ledger-guard.py`) | — |
@@ -77,7 +77,7 @@ The homelab jobs run beside the DO deploy from the same `docker-build.yml` image
 `xstockstrat-db-migrator`; with both switches off, run the manual `homelab-images.yml` on a ref, then dispatch
 `deploy-homelab.yml` with the `image_tag` it prints). The job checks out the images' own commit (a manual run of an older tag deploys that commit's
 compose file and scripts) and refuses production from any ref but `main`. Each tag is resolved to a digest;
-`scripts/homelab-release-env.sh` builds the `.env` (it owns the database names, `APPLICATION_ENV` and `TRADING_MODE`, the
+`scripts/homelab-release-env.py` builds the `.env` (it owns the database names, `APPLICATION_ENV` and `TRADING_MODE`, the
 digests and the per-deploy mTLS leaves; staging renders `APPLICATION_ENV=staging`), and `scripts/homelab-render-check.sh`
 verifies it without printing a value. `deploy/homelab/compose.yml` fixes `OTEL_ENABLED: "true"` and `HOST_PROVIDER: homelab`
 as literals and requires the two OTLP keys, which come from SOPS. The

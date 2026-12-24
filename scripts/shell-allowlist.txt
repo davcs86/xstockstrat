@@ -8,9 +8,7 @@ scripts/do-db-cluster.sh legacy
 scripts/docker-entrypoint.sh r0
 scripts/gen-dev-certs.sh legacy
 scripts/gen-dev-certs.test.sh legacy
-scripts/homelab-release-env.sh legacy
 scripts/homelab-render-check.sh legacy
-scripts/homelab-render.test.sh legacy
 scripts/integration-test.sh legacy
 scripts/migration-ahead-check.sh r0
 scripts/migration-ahead-check.test.sh legacy
