@@ -52,14 +52,14 @@ superseded by N-2 (every redirect is thrown). All framework claims in this round
 | ID | Sev. | Objection | Resolution |
 |---|---|---|---|
 | T-1 | MAJOR | The pending-link cookie is scoped to `/accounts/api/sso`; a server-loaded `/accounts/sso` page would never receive it | `/accounts/sso` keeps calling its API from the browser, as today; FR-10 says so |
-| T-2 | MAJOR | The order ticket is an inline panel on three pages and durable scenarios pin it there; the kit says a form on a workspace opens in a sheet | Put to the owner (decision 15); design § 4 states both outcomes |
+| T-2 | MAJOR | The order ticket is an inline panel on three pages and durable scenarios pin it there; the kit says a form on a workspace opens in a sheet | Owner decision 15: the ticket opens in a sheet; six scenarios reworded |
 | T-3 | MAJOR | No path from a `Menu.Item` to a sheet: `DrawerHost` opens on link clicks only, and the link leaves with the menu | `openDrawer(href, title, { from })` added to kit PR #128 |
 | T-4 | MAJOR | AC-30 could not pass: a revoked but unexpired access token is still valid at the UI, and an enhanced action's redirect is a 200 with a JSON redirect | AC-30 reworded |
 | T-5 | MINOR | `/login` and `/logout` missing from the handle's exemptions | § 2 |
 | T-6 | MINOR | Origin-check mode and option unnamed | § 2: `'if_present'`, `csrf.trustedOrigins` |
 | T-7 | MINOR | Where the `QueryClient` lives; server-formatted dates | § 3 |
 | T-8 | MINOR | h1 and dialog titles | AC-2, AC-18, § Business Rules Touched |
-| T-9 | MINOR | The kit's field is "Username"; today's is "Email" | Put to the owner (decision 16); AC-21 uses an email |
+| T-9 | MINOR | The kit's field is "Username"; today's is "Email" | Owner decision 16: `usernameLabel` added to the kit; AC-21 uses an email |
 | T-10 | MINOR | A pinned contrast ratio needs a mode | Table row added |
 | T-11 | MINOR | Page layouts not mapped | § 4.1 |
 | T-12 | MINOR | `NODE_ENV`, `SHUTDOWN_TIMEOUT` | § 8 |

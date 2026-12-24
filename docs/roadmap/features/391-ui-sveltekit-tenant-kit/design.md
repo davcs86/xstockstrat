@@ -100,7 +100,7 @@ row of actions is checked at 390 px and at 200 % text with every control present
 
 ### 4. Forms
 
-An Add or an Edit of a record on a workspace page (order edit, fill confirmation, watchlist, watchlist
+An Add or an Edit of a record on a workspace page (order, order edit, fill confirmation, watchlist, watchlist
 symbol, signal source, backfill, broker account, user, config value, template instantiation) is a page of its own,
 opened in a `FormSheet` over its list by `drawerRoutes` (kit rule 1). It submits by a mutation over the existing
 Connect route, so each write keeps one server path with its guards, span and metrics; one UI-owned helper (`recordForm`) carries the
@@ -116,18 +116,17 @@ forms are SvelteKit actions, each wrapped in `withBffMetrics`. The strategy wiza
 pages, not records. A form opened from a row's `Menu` is opened by the kit's `openDrawer(href, title, { from })`
 in the item's `onSelect`, with the menu's trigger as `from` (durable `fix-row-menu-stays-open` @AC-3, @AC-7).
 
-The **order ticket** (`OrderForm`) is today an inline panel on `/trader`, `/trader/orders` and the symbol page, and
-durable scenarios pin it there (`wire-signal-confidence-to-position-sizing` @AC-1, 5, 6, 7;
-`fix-insights-offline-ticket` @AC-1; `opportunity-live-market-enrichment` @AC-9). The kit says a form on a workspace
-opens in a sheet (DESIGN §2.2). Per the owner's answer (decision 15) it is either kept as a card on those pages, a
-named deviation from the kit, or moved to a sheet with those scenarios reworded; the `?symbol=` prefill is kept
-either way.
+The **order ticket** (`OrderForm`) is today an inline panel on `/trader`, `/trader/orders` and the symbol page. By
+owner decision 15 it follows the kit (DESIGN §2.2): a "Place order" button on each of those pages opens the ticket
+in a sheet over the page, from its own page `/trader/orders/new`, with the page's symbol passed as `?symbol=`; the
+page route is what a new tab shows. Placing an order is a write that must not repeat, so its failure mapping is
+`no-answer` on a timeout or a lost connection.
 
 ### 4.1 Page widths
 
 | Page | Width | Notes |
 |---|---|---|
-| `/trader` | fluid | today's 3/4/5-of-12 columns become equal columns; the chart and the tables take the row |
+| `/trader` | fluid | today's 3/4/5-of-12 columns become equal columns; the chart and the tables take the row; the ticket is a sheet |
 | `/trader/positions/[symbol]` | fluid | the section nav stays above the grid as links; each tabbed panel group is one card holding kit `Tabs` |
 | `/trader/positions`, `/trader/orders`, `/trader/portfolio`, `/insights`, `/insights/screener`, `/insights/data-explorer`, `/insights/performance`, `/insights/backfills`, `/insights/strategies/[id]`, `/insights/formulas/*` | fluid | panels are cards; a table takes the row |
 | `/insights/opportunities`, `/insights/watchlists`, `/insights/strategies`, `/insights/templates`, `/insights/signal-sources`, `/insights/pnl-patterns`, `/insights/attribution`, `/config-ui/**`, `/accounts/**`, `/trader/accounts`, `/trader/orders/[id]` | list | one column, then the kit's two from 1280 px; opportunities stays a list of per-symbol cards, and its separate phone markup (`SectionRenderer`) goes, since the kit layout is one markup at every width |
@@ -285,7 +284,7 @@ CHANGE, each needing the owner's sign-off before execution:
 | `chart-series-palette` | @AC-1 | staging `--chart-1` to `--chart-5` unchanged | those five tokens are removed with the components that read them |
 | `fix-symbol-page-alerts-ui` | @AC-12 | open and close animation on dialog, menu, sheet and tooltip; a symbol list with no visible scrollbar | the kit's sheet motion only, none under reduced motion; no tooltips; the symbol type-ahead is a native list |
 | `authelia-sso` | @AC-54, 58, 65 and its SSO sign-in lines | the button "Sign in with SSO" | the kit's fixed words "Sign in with single sign-on" |
-| `authelia-sso` | @AC-41, 45 | the sign-in field is labelled "Email" | per the owner's answer (decision 16); the value is still the person's email |
+| `wire-signal-confidence-to-position-sizing`; `fix-insights-offline-ticket`; `opportunity-live-market-enrichment` | @AC-1, 5, 6, 7; @AC-1; @AC-9 | the order ticket renders inline on the page | "Place order" opens the ticket in a sheet over the page, prefilled as before (owner decision 15) |
 | `ui-env-themed-bundles` | @AC-8 | 18.07:1 and 5.46:1 for production on `/trader` | the same two ratios, qualified "in the dark theme" |
 | `authelia-sso` | @AC-62, 63 | Sign out is a button in the shared header | Sign out is the shell's entry: last in the side nav, and in More on a phone |
 | `backfilled-data-queryable`, `order-snapshots-pnl-patterns`, `private-by-default-templates`, `sparkline-ohlc-replacement`, `fix-dead-code-cleanup-batch`, `opportunities-pagination-drain`, `fix-otel-trace-export` | the lines that name `PLATFORM_SUBNAV`, `NAV_GROUPS`, "sidebar", recharts, React Query, `next build` or the Next.js hook | implementation names | the new names; behaviour kept |
@@ -297,5 +296,6 @@ pages that have none today (`/trader` "Trade", `/insights` "Insights", `/config-
 and every dialog that becomes a sheet keeps its title ("New watchlist").
 
 The kit additions this design depends on, all in kit PR #128 for v1.8.0: navigation groups, the fluid workspace,
-`Chart`, `Badge` tones, `Menu`, and `LoginScreen`'s `options` and `ssoOptions` snippets ("Remember me" for the
+`Chart`, `Badge` tones, `Menu`, and `openDrawer`, and `LoginScreen`'s `usernameLabel` ("Email" here, so durable `authelia-sso` @AC-41 and @AC-45
+stand), `options` and `ssoOptions` snippets ("Remember me" for the
 password form, and the 14-day choice beside the single sign-on button, which durable `authelia-sso` pins).

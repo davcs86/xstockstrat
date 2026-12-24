@@ -76,3 +76,14 @@ Decisions 4 to 6 landed in the kit as `davcs86/homelab-tenant-kit#128` (targets 
     "Sign in with single sign-on" wording and Sign out in the navigation; the wording-only suites. Each scenario's
     before and after text is appended here when it is edited.
 14. Design gate: a third adversarial round first.
+
+## Session 2026-12-24 — adversarial round 3 and owner answers
+
+- Round 3: no blocker; 4 majors, 10 minors; resolved in `debate.md` § Round 3.
+- Owner decisions, continued:
+  15. The order ticket follows the kit: it opens in a sheet from a "Place order" button. This signs off the
+      rewording of `wire-signal-confidence-to-position-sizing` @AC-1, 5, 6, 7, `fix-insights-offline-ticket` @AC-1
+      and `opportunity-live-market-enrichment` @AC-9 (C-16).
+  16. The sign-in field keeps the word "Email": `LoginScreen` gains `usernameLabel` in the kit.
+  17. Design gate: a fourth adversarial round first.
+- Kit PR #128 gained `openDrawer` (a sheet from a menu action) for T-3.
