@@ -285,3 +285,39 @@
   `TS_AUTHKEY_EXPIRES`; `staging` environment variable `DEPLOY_HOST`; `production` has none.
   `deploy-homelab.yml` reads `vars.*` in the job that declares `environment: ${{ inputs.environment }}`
   (`:53,63-64`). No `LIVE_TRADING_ENABLED` variable exists at any level today.
+
+## Session 2026-12-24 — sdd-design (Phase 1, round 4)
+
+- Round 4 (asked for by the owner although round 3 had no open objection): the proposer wrote the
+  design out in full (FR trace, verdict on all 65 scenarios, text of the new ones, durable-suite
+  list, port inventory, security, concurrency, test strategy) and reported twenty misfits; the
+  adversary confirmed all twenty against the code and returned **BLOCKED**: one Floor breach
+  (**F-05** — the test strategy proved Go/UI steps only in CI, i.e. commit before verification) and
+  four majors. Adopted without owner input: D-35..D-40. Verified by the orchestrator in the code:
+  the agent's offline tool forwards any `account_id` to `PlaceOrder`; only `ResumeAccount` is
+  role-gated; `flattenAndHalt` reads the entry order from memory only while boot reloads only
+  NEW/PARTIALLY_FILLED orders; the edit sheet shows neither account nor mode; the workflow's
+  `validate` job declares no environment; egress for Go 1.27, Node, pnpm and buf is open.
+- **Owner decisions at the round-4 gate (2026-12-24, via AskUserQuestion, verbatim):**
+  1. Live access → **"Trader role required (Recommended)"**: live register, live credential update,
+     live place and live replace require the existing TRADING scope; cancel and deregister stay open.
+  2. Live assertion → **"Require LIVE (Recommended)"**: petition P-3 granted, D-4 reopened — an
+     order on a live broker account must state LIVE; `@AC-5` is superseded.
+  3. Live edit → **"Confirm live edits (Recommended)"**.
+  4. Bracket bug → **"Fix inside this feature"** (the author had recommended a separate fix): the
+     restart defect in the protection watchdog is fixed in this feature's trading steps with its
+     own scenario. Recorded as an owner-directed scope addition.
+  5. Toolchain → **"B. But you need to delete it afterwards."** — option B was "Dedicated build
+     container": a new LXC on the Proxmox host with the toolchain and Docker inside and the repo
+     mounted into it; nothing is installed on the hypervisor itself; the container is **deleted
+     when the work is finished** (owner condition).
+  6. Port order → **"Port first, on its own (Recommended)"**: the behaviour-identical Python port
+     of the release-env builder ships to `main-dev` as its own PR and is proven by a real staging
+     deploy before the rest of the feature. (Supersedes the "port and guard reach `main-dev`
+     together" clause of D-31e/D-33 — to be restated in round 5.)
+  7. Live notice → **"Ledger event + alert"** (the author had recommended not in this feature):
+     registering a live account writes a ledger event and sends one alert to the account owner.
+     Recorded as an owner-directed scope addition.
+- Not approved: the Floor breach stays open until round 5 verifies the build-container plan.
+  Round 5 is the skill's last round (cap 5); the owner's standing instruction is "as many rounds
+  as necessary", so a sixth is put to the owner if round 5 does not come back clean.
