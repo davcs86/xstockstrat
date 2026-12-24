@@ -4659,3 +4659,13 @@ ambiguity is logged here).
 - **Mistake**: The fix for a round-1 objection (redirect signed-out requests to the existing sign-in address) was written without reading how the design system's form helpers detect a signed-out save. They match one literal path, so the fix would have toasted "saved" for a save that never happened. The same round's "ported unchanged" claim missed that a helper read the raw `cookie` header, which a framework cookie API does not rewrite.
 - **Evidence**: `docs/roadmap/features/391-ui-sveltekit-tenant-kit/debate.md` O-1, O-5, N-1.
 - **Rule it implies**: When a design moves a path, a header or a cookie that a library also reads, grep the library for the literal before writing the resolution, and state which side reads it.
+
+### 2026-12-24 — ui-sveltekit-tenant-kit — test
+- **Mistake**: Browser specs for server-rendered pages typed, chose options and clicked sheet links as soon as the heading was visible. Before the page's scripts ran, hydration put a typed value back, dropped a chosen option, and a click on a sheet's link followed the link. Each branch passed alone; three specs failed only in the full run under load, and one had already been "fixed" locally by three different ad hoc waits.
+- **Evidence**: `services/xstockstrat-ui/e2e/helpers/test.ts`; `services/xstockstrat-ui/src/routes/+layout.svelte` (`data-hydrated`); `docs/roadmap/features/391-ui-sveltekit-tenant-kit/context.md` (first full run: 793 passed, 5 failed; after the fixture: 809 passed).
+- **Rule it implies**: For a server-rendered app, give the test fixture one wait for "the page's scripts run" after every navigation before the first spec is written, and mark that moment in the app; do not let each spec invent its own.
+
+### 2026-12-24 — ui-sveltekit-tenant-kit — assumption
+- **Mistake**: Three new files named an indexed local collection `values`. `scripts/check-config-wiring.mjs` reads any `values[` in the UI as a dynamic config read, so the merged tree failed the guard although every branch had passed it before those files existed together.
+- **Evidence**: `scripts/check-config-wiring.mjs` (`INDEX_RE`); `services/xstockstrat-ui/src/lib/indexChart.ts`, `src/lib/components/insights/IndexChart.svelte`, `src/lib/components/config-ui/TemplateForm.svelte`.
+- **Rule it implies**: In `xstockstrat-ui`, do not index a local named `values`; and run `node scripts/check-config-wiring.mjs --final` on the merged tree, not only per branch.

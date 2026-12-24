@@ -1,6 +1,6 @@
 # Implementation Spec: ui-sveltekit-tenant-kit
 
-**Status**: `in-progress`
+**Status**: `complete`
 **Created**: 2026-12-24
 **Feature**: `docs/roadmap/features/391-ui-sveltekit-tenant-kit/feature.md`
 **Total Steps**: 9
@@ -98,7 +98,7 @@ its e2e specs, then the verification matrix over every page (7), the workflows (
 
 ### Step 3 — service: shell, sign-in, accounts, shared parts and the image
 
-**Status**: `in-progress`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `UI/src/routes/(app)/+layout.svelte`, `+layout.server.ts`, `UI/src/lib/nav.ts`, `UI/src/routes/(app)/(workspace)/+layout.svelte`, `UI/src/routes/auth/login/**`, `UI/src/routes/auth/oauth-login/**`, `UI/src/routes/+error.svelte`, `UI/src/error.html`, `UI/src/routes/(app)/accounts/**` — create
@@ -126,7 +126,7 @@ its e2e specs, then the verification matrix over every page (7), the workflows (
 
 ### Step 4 — service: trader pages
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `UI/src/routes/(app)/(workspace)/trader/**` (`+page.svelte` for `/trader`, `orders`, `orders/new`, `orders/[id]`, `orders/[id]/edit`, `orders/[id]/fill`, `positions`, `positions/[symbol]`, `portfolio`, `accounts`, `accounts/new`, `accounts/[id]/edit`), `UI/src/lib/components/trader/**`, `UI/e2e/trader/**` — create
@@ -148,7 +148,7 @@ its e2e specs, then the verification matrix over every page (7), the workflows (
 
 ### Step 5 — service: insights pages
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `UI/src/routes/(app)/(workspace)/insights/**` (all 18 insights pages and their form pages), `UI/src/lib/components/insights/**`, `UI/e2e/insights/**` — create
@@ -170,7 +170,7 @@ its e2e specs, then the verification matrix over every page (7), the workflows (
 
 ### Step 6 — service: config-ui pages
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `UI/src/routes/(app)/(workspace)/config-ui/**`, `UI/src/lib/components/config-ui/**`, `UI/e2e/config-ui/**` — create
@@ -192,7 +192,7 @@ its e2e specs, then the verification matrix over every page (7), the workflows (
 
 ### Step 7 — test: the verification matrix over every page
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `UI/e2e/pages.ts` (the page list with fixtures), `UI/e2e/a11y.spec.ts`, `UI/e2e/targets.spec.ts`, `UI/e2e/nav.spec.ts` — modify
@@ -214,7 +214,7 @@ its e2e specs, then the verification matrix over every page (7), the workflows (
 
 ### Step 8 — service: CI and deploy workflows
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `.github/workflows/ci.yml` (`ui-theme` filter paths, `ui-prod-image-build` CSS path, Node and pnpm steps for the UI jobs), `.github/workflows/docker-build.yml`, `docker-compose.yml`, `deploy/homelab/compose.yml`, `.do/app.yaml`, `.do/app.dev.yaml`, `scripts/ui-theme-label.sh`, `scripts/run-e2e.py`, `.claude/hooks/session-start.sh` — modify where they name a Next.js path or command
@@ -236,7 +236,7 @@ its e2e specs, then the verification matrix over every page (7), the workflows (
 
 ### Step 9 — docs: documents, constitution and durable scenarios
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/`
 **Files**:
 - `CLAUDE.md`, `UI/CLAUDE.md`, `UI/docs/**`, `docs/patterns/{nextjs-frontends,frontend-auth,ui-ux-governance,docker-build,ci-overview,observability,client-api-pattern,dry-guard-rail,test-data-inventory}.md`, `docs/sdd/constitution.md` (C-10, C-12, C-13, C-17), `UI/docs/context-constitution.md` (UI-2, 5, 9, 10, 11, 13), `.claude/context-map.yaml` — modify
@@ -285,3 +285,18 @@ its e2e specs, then the verification matrix over every page (7), the workflows (
   first-paint part runs on `/auth/login` as written.
 - **Sign-in's return path keeps today's allow-list** (`/trader`, `/insights`, `/config-ui`): `/accounts/…` still
   returns to `/trader` after sign-in, as before this feature.
+- **Steps 3 to 6 were executed in parallel worktrees**, one per segment, against one written brief, after the shell,
+  the shared parts, every data hook and the orders pages (the reference) were in. Each branch was merged only after
+  its own type check, lint, unit and browser runs; the whole suite and the three sweeps then ran on the merged tree.
+- **Every spec's `test` comes from `e2e/helpers/test.ts`**, whose `page.goto` waits for the root layout's
+  `data-hydrated` mark. Three specs failed in the first full run for acting on a server-drawn page before its
+  scripts ran.
+- **The authorized-apps list has a "Disconnect" button per row, not a row menu** (the page works without JavaScript,
+  and the kit shows a single action as a button). Durable `fix-row-menu-stays-open`'s rows for it wait on the owner.
+- **Trade markers are rows of a table under the equity curve**, not dots on it: the kit's `Chart` has no markers.
+- **The symbol page's signal derivation is `SignalTicket.svelte`**, mounted by the ticket page for `from=symbol`, so a
+  plain ticket never reads the opportunity queue.
+- **`scripts/config-wiring.json`'s `credsFromWatch` entry is removed**, not re-pointed: the new accounts code has no
+  dynamic config read for it to describe.
+- **Not verified in the authoring session:** both image builds (no Docker daemon), `scripts/ui-theme-label.test.sh`
+  (needs `yq`), Firefox. Left to CI.
