@@ -311,3 +311,32 @@ Behaviour that changed and no scenario pins (also listed in the pull request):
 - The data explorer looks a symbol up only once it matches a listed one.
 - Authorized apps: the agent's status is probed on the server in `load`, bounded at 3 s; there is no "Checking…".
 - Busy buttons keep their label with `aria-busy` (no "Saving…", "Running…"), as the kit asks.
+
+## Trader pages merged: what the owner should look at
+
+Durable scenarios whose wording no longer reads true, outside the signed-off table (left byte-identical):
+
+- `fix-row-menu-stays-open` @AC-4: "the next Tab moves focus to the first control inside the main content
+  region" holds, but that control is the header's Account selector (the header row is inside `main`), not
+  "Add account".
+- `fix-getpnl-source-service`: "opens the AAPL position in /trader/positions" is pressing "Details for AAPL"; the
+  row is not a button.
+- `fix-ui-trader-feedback` @AC-10: the global fallback is the kit's failure toast, with no "Dismiss error" button.
+- `ledger-event-export` @AC-6 and every "unauthenticated request redirects" line: the answer is 303, not 302/307.
+- `fix-offline-account-ui-gaps` @AC-1 and `fix-insights-offline-ticket` @AC-1: record mode has no title of its
+  own; it shows as the button "Record BUY …", a "Fill price (optional)" field and no order type.
+
+Behaviour that changed and no scenario pins (also listed in the pull request):
+
+- `/trader?symbol=X` no longer prefills a ticket (the ticket is not inline); "Trade" on Exposure opens
+  `/trader/orders/new?symbol=X` in a sheet.
+- A confirm-fill, an order edit or a ticket answered `unavailable` shows the kit's fixed "Couldn't save…"
+  sentence; the old dialogs showed the service's own words (for a confirm-fill: "positions not published;
+  re-confirm to retry"). Refusals (`failed_precondition`, `invalid_argument`, …) still show the service's words.
+- The dashboard chart's symbol is free text that becomes the chart's symbol once it equals a listed one, so typing
+  "AAPL" can read "A", "AA", "AAP" on the way if those are listed.
+- Account forms: required fields are said under the field in words, a save toasts ("Account added", "Keys
+  saved"), a failed Resume or Remove is told in an alert above the list (nothing was shown before).
+- The Exposure detail is the kit's bottom sheet (a right panel before); the order page's two-step Cancel is an
+  AlertDialog; "Back to dashboard" is gone (the breadcrumb and the navigation lead back).
+- The copilot rail stands under the header row from 768 px, so its toggle stays in reach.
