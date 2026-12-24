@@ -26,7 +26,7 @@
 
   const fields = $derived(templateFields(kind));
   // svelte-ignore state_referenced_locally
-  let values = $state(existing ? formFromTemplate(existing) : emptyTemplateForm(kind));
+  let draft = $state(existing ? formFromTemplate(existing) : emptyTemplateForm(kind));
   let errors = $state<Record<string, string | undefined>>({});
   let input: ManageTemplateInput | undefined;
 
@@ -38,7 +38,7 @@
         input = buildTemplateInput(
           kind,
           existing ? TemplateOperation.UPDATE : TemplateOperation.CREATE,
-          values,
+          draft,
           existing,
         );
         errors = {};
@@ -67,7 +67,7 @@
             rows={6}
             class="font-mono"
             placeholder={field.placeholder}
-            bind:value={values[field.key]}
+            bind:value={draft[field.key]}
           />
         {:else}
           <Input
@@ -76,7 +76,7 @@
             autocomplete="off"
             placeholder={field.placeholder}
             disabled={field.key === 'templateId' && existing !== null}
-            bind:value={values[field.key]}
+            bind:value={draft[field.key]}
           />
         {/if}
       {/snippet}

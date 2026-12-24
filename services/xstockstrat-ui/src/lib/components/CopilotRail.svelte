@@ -136,10 +136,11 @@
 
 {#if wide}
   {#if open}
+    <!-- Under the header row (16 px of the page's padding and its 48 px): the toggle stays in reach. -->
     <aside
       aria-label="Copilot"
       data-testid="copilot-rail"
-      class="fixed inset-y-0 right-0 z-40 flex w-78 flex-col gap-3.5 overflow-y-auto border-l bg-card px-4 pt-4 pb-5 text-card-foreground"
+      class="fixed top-16 right-0 bottom-0 z-40 flex w-78 flex-col gap-3.5 overflow-y-auto rounded-tl-(--radius-card-section) border-t border-l bg-card px-4 pt-4 pb-5 text-card-foreground"
     >
       <div class="flex items-center justify-between gap-2">
         <h2 class="flex items-center gap-2 text-(length:--font-size-section) font-semibold">

@@ -37,10 +37,10 @@ export function indexPlot(
   const dots: IndexPlot['dots'] = [];
   const paths = series.map((s, index) => {
     let path = '';
-    s.values.forEach((v, i) => {
+    s.values.forEach((v, i, all) => {
       if (!finite(v)) return;
-      const joined = finite(s.values[i - 1]);
-      if (!joined && !finite(s.values[i + 1])) dots.push({ series: index, x: x(i), y: y(v) });
+      const joined = finite(all[i - 1]);
+      if (!joined && !finite(all[i + 1])) dots.push({ series: index, x: x(i), y: y(v) });
       path += `${joined ? 'L' : 'M'}${round(x(i))} ${round(y(v))}`;
     });
     return path;

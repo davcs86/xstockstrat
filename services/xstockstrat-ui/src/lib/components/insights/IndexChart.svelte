@@ -122,7 +122,7 @@
               <Table.Row>
                 <Table.Head scope="row">{name(i)}</Table.Head>
                 {#each series as s (s.name)}
-                  {@const value = s.values[i]}
+                  {@const value = s.values.at(i)}
                   <Table.Cell class="text-right tabular-nums">
                     {value === undefined || !Number.isFinite(value) ? '—' : format(value)}
                   </Table.Cell>
