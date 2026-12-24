@@ -40,7 +40,12 @@
   }
 
   const columns: Column<SourceAttribution>[] = [
-    { key: 'sourceName', header: 'Source', value: (r) => r.sourceName },
+    {
+      key: 'sourceName',
+      header: 'Source',
+      value: (r) => r.sourceName,
+      sort: (a, b) => a.sourceName.localeCompare(b.sourceName),
+    },
     {
       key: 'tradeCount',
       header: 'Trades',

@@ -182,22 +182,48 @@
     );
   }
 
+  // Every column but the rank sorts; a row keeps the rank the scan gave it.
+  const byNumber = (pick: (r: Result) => number) => (a: Result, b: Result) => pick(a) - pick(b);
   const columns: Column<Result>[] = [
     { key: 'rank', header: 'Rank', numeric: true, value: (r) => String(rank.get(r.symbol) ?? '') },
-    { key: 'symbol', header: 'Symbol' },
-    { key: 'score', header: 'Score', numeric: true },
-    { key: 'pe', header: 'P/E', numeric: true, value: (r) => (r.pe ? r.pe.toFixed(1) : '—') },
-    { key: 'rsi', header: 'RSI', numeric: true, value: (r) => (r.rsi ? r.rsi.toFixed(0) : '—') },
-    { key: 'atr', header: 'ATR', numeric: true, value: (r) => (r.atr ? r.atr.toFixed(2) : '—') },
+    { key: 'symbol', header: 'Symbol', sort: (a, b) => a.symbol.localeCompare(b.symbol) },
+    { key: 'score', header: 'Score', numeric: true, sort: byNumber((r) => r.score) },
+    {
+      key: 'pe',
+      header: 'P/E',
+      numeric: true,
+      value: (r) => (r.pe ? r.pe.toFixed(1) : '—'),
+      sort: byNumber((r) => r.pe),
+    },
+    {
+      key: 'rsi',
+      header: 'RSI',
+      numeric: true,
+      value: (r) => (r.rsi ? r.rsi.toFixed(0) : '—'),
+      sort: byNumber((r) => r.rsi),
+    },
+    {
+      key: 'atr',
+      header: 'ATR',
+      numeric: true,
+      value: (r) => (r.atr ? r.atr.toFixed(2) : '—'),
+      sort: byNumber((r) => r.atr),
+    },
     {
       key: 'revGrowth',
       header: 'Rev growth',
       numeric: true,
       value: (r) => (r.revGrowth ? `${(r.revGrowth * 100).toFixed(1)}%` : '—'),
+      sort: byNumber((r) => r.revGrowth),
     },
-    { key: 'held', header: 'Held' },
-    { key: 'passed', header: 'Passed', value: (r) => (r.passed ? '✓' : '—') },
-    { key: 'status', header: 'Status' },
+    { key: 'held', header: 'Held', sort: byNumber((r) => Number(r.held)) },
+    {
+      key: 'passed',
+      header: 'Passed',
+      value: (r) => (r.passed ? '✓' : '—'),
+      sort: byNumber((r) => Number(r.passed)),
+    },
+    { key: 'status', header: 'Status', sort: byNumber((r) => r.status) },
   ];
 </script>
 

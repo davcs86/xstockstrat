@@ -74,19 +74,29 @@
   );
   const fed = $derived(sources.reduce((sum, s) => sum + Number(s.signalsFed ?? 0), 0));
 
+  const byText = (pick: (s: SignalSource) => string) => (a: SignalSource, b: SignalSource) =>
+    pick(a).localeCompare(pick(b));
+  const byNumber = (pick: (s: SignalSource) => number) => (a: SignalSource, b: SignalSource) =>
+    pick(a) - pick(b);
   const columns: Column<SignalSource>[] = [
-    { key: 'slug', header: 'Slug' },
-    { key: 'displayName', header: 'Display Name', value: (s) => s.displayName },
-    { key: 'sourceType', header: 'Source Type' },
-    { key: 'active', header: 'Active' },
-    { key: 'health', header: 'Health' },
+    { key: 'slug', header: 'Slug', sort: byText((s) => s.slug) },
+    {
+      key: 'displayName',
+      header: 'Display Name',
+      value: (s) => s.displayName,
+      sort: byText((s) => s.displayName),
+    },
+    { key: 'sourceType', header: 'Source Type', sort: byText((s) => s.sourceType) },
+    { key: 'active', header: 'Active', sort: byNumber((s) => Number(s.active)) },
+    { key: 'health', header: 'Health', sort: byNumber((s) => s.health) },
     {
       key: 'fed',
       header: 'Fed',
       numeric: true,
       value: (s) => (s.signalsFed ? s.signalsFed.toString() : '—'),
+      sort: byNumber((s) => Number(s.signalsFed ?? 0)),
     },
-    { key: 'weight', header: 'Weight' },
+    { key: 'weight', header: 'Weight', sort: byNumber(weightOf) },
     { key: 'actions', header: 'Actions' },
   ];
 </script>
