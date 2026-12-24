@@ -12,14 +12,14 @@ Feature: authelia-sso (identity)
     Given staging identity/auth.mode is "oidc"
     When AuthenticateUser is called with email "admin@localhost" and the correct password
     Then it returns PERMISSION_DENIED with "password login disabled"
-    And the staging login page shows the "Sign in with SSO" button and the "Keep me signed in for 14 days (SSO)" checkbox and no password field
+    And the staging login page shows the "Sign in with single sign-on" button and the "Keep me signed in for 14 days (SSO)" checkbox and no password field
 
   @AC-17 @FR-9 @FR-14 @feature-345
   Scenario: Both mode offers password and SSO
     Given staging identity/auth.mode is "both"
     When AuthenticateUser is called with email "admin@localhost" and the correct password
     Then it returns an access token and a refresh token
-    And the staging login page shows both the password form and the "Sign in with SSO" button
+    And the staging login page shows both the password form and the "Sign in with single sign-on" button
 
   @AC-25 @FR-16 @feature-345
   Scenario: Two users linking the same subject at once yield one link
@@ -48,7 +48,7 @@ Feature: authelia-sso (identity)
     Given the staging config has no identity/auth.mode row
     When AuthenticateUser is called with email "admin@localhost" and the correct password
     Then it returns an access token and a refresh token
-    And the login page shows the password form and no "Sign in with SSO" button
+    And the login page shows the password form and no "Sign in with single sign-on" button
 
   @AC-38 @FR-4 @feature-345
   Scenario: Only the UI may mint sessions with IssueSessionForUser

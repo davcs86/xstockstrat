@@ -23,7 +23,7 @@ Feature: fix-ui-trader-feedback (bug fix)
   @AC-3 @FR-3 @regression @feature-270
   Scenario: An order placed while the environment is unknown is not tagged PAPER
     Given GetTradingEnvironment fails so the environment mode is unknown
-    When the trader submits a buy 1 "AAPL" market order from "/trader"
+    When the trader chooses "Place order" on "/trader" and submits a buy 1 "AAPL" market order
     Then the PlaceOrder request carries tradingMode TRADING_MODE_UNSPECIFIED
     And the page does not label the account or order entry as Paper
 
@@ -85,7 +85,7 @@ Feature: fix-ui-trader-feedback (bug fix)
   Scenario Outline: No trader page labels the account as Paper while the environment is unknown
     Given GetTradingEnvironment fails so the environment mode is unknown
     When the trader opens "<page>"
-    Then the page does not label the account or order entry as Paper
+    Then the page does not label the account or order entry as Paper, nor does the order ticket where "Place order" opens one
 
     Examples:
       | page                   |
