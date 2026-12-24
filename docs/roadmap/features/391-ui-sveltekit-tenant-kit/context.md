@@ -220,3 +220,46 @@ touched.
 | `services/xstockstrat-ui/acceptance/fix-dead-code-cleanup-batch.feature` | @AC-4 @feature-175 | `` Given the xstockstrat-ui service (whose only type gate is `next build` — next.config.js sets no typescript.ignoreBuildErrors) ``<br>`` And `next build` succeeds against the Node 24 types across ui's full tsconfig include set (src plus the e2e Playwright specs) `` | `` Given the xstockstrat-ui service (whose type gate is `pnpm typecheck`: `svelte-check --fail-on-warnings` over tsconfig.json) ``<br>`` And `pnpm typecheck` succeeds against the Node 24 types across ui's full tsconfig include set (src plus the e2e Playwright specs) `` |
 | `services/xstockstrat-ui/acceptance/opportunities-pagination-drain.feature` | @AC-7 @feature-187 | `` And it shares the React Query cache with the opportunities page `` | `` And it shares the TanStack Query cache with the opportunities page `` |
 | `services/xstockstrat-ui/acceptance/fix-otel-trace-export.feature` | @AC-2 @feature-226 | `` Scenario: The UI registers its instrumentation hook and exports over OTLP/HTTP ``<br>`` When Next.js loads the instrumentation hook from the src directory `` | `` Scenario: The UI starts telemetry from its init hook and exports over OTLP/HTTP ``<br>`` When SvelteKit runs the init hook of src/hooks.server.ts as the server starts `` |
+
+## Durable scenarios that look stale but are outside the sign-off (owner to decide)
+
+Left byte-identical. Found by term search over the suites, not by checking every scenario against every page.
+
+- **Dead addresses and deleted files:** `fix-insights-offline-ticket` lines 11 and 13 (`/insights/market/AAPL`, the
+  text "Record Offline Order"); `opportunity-live-market-enrichment` lines 20, 81, 86 (`/insights/market/<symbol>`);
+  `wire-signal-confidence-to-position-sizing` @AC-9 and line 5 (`SignalOrderTicket.tsx`,
+  `src/app/insights/market/[symbol]/page.tsx`); `sparkline-ohlc-replacement` lines 22, 25, 26
+  (`src/components/shared/Sparkline.tsx`, `FormulaRunResult.tsx`); `block-fundamentals-strategy-on-etf` line 6
+  (a comment naming a spec path).
+- **Implementation names:** `opportunity-live-market-enrichment` line 70 ("the same usePlaceOrder path": the ticket
+  calls `placeOrder` through `recordForm`); `opportunities-pagination-drain` line 43 (`useOpportunities(0)`);
+  `fix-ui-trader-feedback` line 73 ("declares no onError handler": the rule is `meta.errorHandled`);
+  `readiness-caching-poll-discipline` line 13 ("useQueries"); `symbol-opportunity-ranking` line 14
+  (`SymbolGroupCard`); `fix-otel-trace-export` lines 6 and 10 (Next.js instrumentation hook, runtime "nodejs");
+  `fix-dead-code-cleanup-batch` line 11 and `order-time-in-force-enum` line 10 ("the app is built" / "the UI build
+  type-checks": the type gate is `pnpm typecheck`).
+- **"middleware" as the session handle's name:** `ui-middleware-nodejs-runtime` lines 6, 11, 29, 38, 57, 60;
+  `fix-sso-review-hardening` lines 9, 16, 20, 22; `authelia-sso` line 317.
+- **Order ticket wording outside the listed tags:** `platform.feature` lines 109 to 119 (@AC-3, @AC-8 of feature
+  110) and the trading service's `wire-signal-confidence-to-position-sizing` @AC-2 ("the OrderForm ticket", "the
+  plain /trader order form"): they hold after the same one click on "Place order";
+  `wire-signal-confidence-to-position-sizing` lines 25 and 31 ("quantity required": the message is "Enter a
+  quantity greater than 0"); `fix-offline-account-ui-gaps` line 13 (an offline "Record order" control: now the same
+  ticket with a "Record BUY …" button).
+- **Navigation and phone wording:** `order-snapshots-pnl-patterns` lines 8 and 18 ("the insights sub-nav");
+  `user-management-ui` line 11 and `fix-fundamentals-signal-producer` lines 7 and 14 ("config-ui navigation");
+  `opportunity-compute-robustness` line 37 and `sparkline-ohlc-replacement` lines 29 and 32 ("the mobile opportunity
+  section", "mobile signalGroup card": one markup at every width now).
+- **Single sign-on wording:** `authelia-sso` lines 244, 265, 275, 278, 287, 298, 299 (the action "Link SSO"; the
+  entry is "Single sign-on", and `src/lib/ssoErrorCodes.ts` still says "choose Link SSO").
+- **Titles that say "tooltip"** while their steps pin a `title` attribute, which is kept: `config-ui-usability`
+  lines 37 and 51.
+- **Palette scenarios written for one palette per theme**, true in light and in dark but not qualified:
+  `ui-env-themed-bundles` @AC-14, `chart-series-palette` @AC-4; and the name "Nocturne" for the staging palette
+  (`ui-env-themed-bundles` lines 15, 18, 60; `platform.feature` line 2203).
+
+Judgement calls made in the rewording, for the owner to confirm: the identity service's `authelia-sso` suite (3
+lines) and `platform.feature` @AC-44 (1 line) were changed with the UI suite, since they name the same button; five
+scenario titles changed because they named something no longer true; `fix-symbol-page-alerts-ui` @AC-12 now says
+the sheet animates on open only (the kit animates nothing on close); `OrderForm` reads `OrderTicket` in two lines
+that were being rewritten anyway.
