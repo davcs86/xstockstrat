@@ -36,7 +36,7 @@
     {#snippet row(output, i, ctx)}
       <div class="flex flex-wrap items-center gap-2">
         <Input
-          class="min-w-32 flex-1"
+          class="min-w-0 flex-1 basis-32"
           aria-label="output name {i}"
           placeholder="name (e.g. upper)"
           autocomplete="off"
@@ -44,7 +44,7 @@
           oninput={(event) => ctx.update({ name: event.currentTarget.value })}
         />
         <Input
-          class="min-w-32 flex-1"
+          class="min-w-0 flex-1 basis-32"
           aria-label="output description {i}"
           placeholder="description"
           autocomplete="off"

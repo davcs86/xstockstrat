@@ -44,7 +44,7 @@
       <div class="flex flex-col gap-2 rounded-(--radius-card-item) border p-3">
         <div class="flex flex-wrap items-center gap-2">
           <Input
-            class="min-w-40 flex-1"
+            class="min-w-0 flex-1 basis-40"
             aria-label="parameter name {i}"
             placeholder="name (e.g. period)"
             autocomplete="off"

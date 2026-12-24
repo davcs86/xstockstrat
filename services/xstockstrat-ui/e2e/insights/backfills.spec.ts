@@ -174,6 +174,7 @@ test.describe('Backfills page — list, create, cancel (AC-1/2/3)', () => {
     // The form is a page of its own too.
     await page.goto('/insights/backfills/new');
     await expect(page.getByRole('heading', { level: 1, name: 'New backfill' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start backfill' })).toBeEnabled();
     await page.getByPlaceholder('Symbols (AAPL, TSLA)').fill('aapl');
     await page
       .getByRole('combobox', { name: 'backfill data kind' })

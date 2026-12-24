@@ -20,7 +20,7 @@
 </script>
 
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import {
     Alert,
     AlertDialog,
@@ -91,6 +91,12 @@
   const deleted = seed?.deleted ?? false;
   // A system formula and a deleted one cannot be changed; they can still be run.
   const readOnly = author === SYSTEM_FORMULA_AUTHOR || deleted;
+
+  // The new-formula page is drawn on the server; a click before its scripts run would be lost.
+  let ready = $state(false);
+  onMount(() => {
+    ready = true;
+  });
 
   let name = $state(seed?.name ?? '');
   let description = $state(seed?.description ?? '');
@@ -255,7 +261,7 @@
 <Page.Grid>
   <Card.Root>
     <Card.Content>
-      <fieldset disabled={readOnly} class={cell}>
+      <fieldset disabled={readOnly || !ready} class={cell}>
         <Field label="Name">
           {#snippet children(control)}
             <Input
@@ -301,7 +307,7 @@
       <span class={aside}>typed inputs, read via <code class="text-foreground">params</code></span>
     </Card.Header>
     <Card.Content>
-      <fieldset disabled={readOnly} class={cell}>
+      <fieldset disabled={readOnly || !ready} class={cell}>
         <ParameterEditor value={parameters} onChange={(next) => (parameters = next)} />
       </fieldset>
     </Card.Content>
@@ -315,7 +321,7 @@
       </span>
     </Card.Header>
     <Card.Content>
-      <fieldset disabled={readOnly} class={cell}>
+      <fieldset disabled={readOnly || !ready} class={cell}>
         <OutputEditor value={outputs} onChange={(next) => (outputs = next)} />
       </fieldset>
     </Card.Content>
@@ -327,7 +333,7 @@
       <span class={aside}>metrics read via <code class="text-foreground">data</code></span>
     </Card.Header>
     <Card.Content>
-      <fieldset disabled={readOnly} class={cell}>
+      <fieldset disabled={readOnly || !ready} class={cell}>
         <FundamentalInputEditor
           value={fundamentalInputs}
           onChange={(next) => (fundamentalInputs = next)}
@@ -355,6 +361,7 @@
       {#if !hasFundamentals}
         <Button
           variant="outline"
+          class="max-w-full whitespace-normal"
           onclick={() => {
             jsonInput = JSON.stringify(SAMPLE_OHLCV, null, 2);
             jsonError = null;
@@ -372,7 +379,7 @@
             Fundamentals test data — available as <code class="text-foreground">data</code>
           </p>
           <div class="flex flex-wrap items-end gap-2">
-            <Field label="Prefill symbol" class="min-w-28 flex-1">
+            <Field label="Prefill symbol" class="min-w-0 flex-1 basis-28">
               {#snippet children(control)}
                 <Input {...control} autocomplete="off" placeholder="AAPL" bind:value={symbol} />
               {/snippet}
@@ -459,7 +466,7 @@
 
       <Button
         class="self-start"
-        disabled={execute.isPending}
+        disabled={!ready || execute.isPending}
         aria-busy={execute.isPending}
         onclick={run}
       >

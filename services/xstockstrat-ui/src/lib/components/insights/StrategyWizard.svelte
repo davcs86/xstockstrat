@@ -256,11 +256,7 @@
       <li>
         <Badge
           aria-current={i + 1 === step ? 'step' : undefined}
-          class={i + 1 === step
-            ? '[--badge-tone:var(--foreground)]'
-            : i + 1 > step
-              ? 'opacity-60'
-              : undefined}
+          class={i + 1 === step ? '[--badge-tone:var(--foreground)]' : undefined}
         >
           {i + 1}. {label}
         </Badge>

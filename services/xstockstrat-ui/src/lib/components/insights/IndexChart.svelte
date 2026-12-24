@@ -73,7 +73,7 @@
         role="img"
         aria-label={label}
         aria-describedby="{uid}-summary"
-        {width}
+        width="100%"
         {height}
         class="block text-(length:--font-size-meta-sm)"
       >

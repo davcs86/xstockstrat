@@ -11,6 +11,22 @@
   }: { value?: string; readOnly?: boolean; label?: string } = $props();
 
   type Editor = import('monaco-editor/editor/editor.api.js').editor.IStandaloneCodeEditor;
+  const DARK_THEME = 'page-dark';
+
+  // A token's colour as six sRGB hex digits, which is how the editor takes a colour: a canvas reads it.
+  function tokenHex(at: Element, token: string): string | undefined {
+    const value = getComputedStyle(at).getPropertyValue(token).trim();
+    const probe = Object.assign(document.createElement('canvas'), {
+      width: 1,
+      height: 1,
+    }).getContext('2d');
+    if (!value || !probe) return undefined;
+    probe.fillStyle = value;
+    probe.fillRect(0, 0, 1, 1);
+    const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
+    return [r, g, b].map((channel) => channel.toString(16).padStart(2, '0')).join('');
+  }
+  let frame = $state<HTMLDivElement | null>(null);
   let host = $state<HTMLDivElement | null>(null);
   let editor = $state.raw<Editor | null>(null);
   let shown = $state(false);
@@ -28,8 +44,19 @@
         ]);
         if (gone || !host) return;
         globalThis.MonacoEnvironment = { getWorker: () => new EditorWorker() };
-        const theme = () => (resolvedTheme() === 'dark' ? 'vs-dark' : 'vs');
-        const typing = host.parentElement?.contains(document.activeElement) ?? false;
+        // vs-dark's comments are under 4.5:1 on its background; they take the page's muted text.
+        const theme = () => {
+          if (resolvedTheme() !== 'dark') return 'vs';
+          const comment = tokenHex(document.documentElement, '--muted-foreground');
+          monaco.editor.defineTheme(DARK_THEME, {
+            base: 'vs-dark',
+            inherit: true,
+            rules: comment ? [{ token: 'comment', foreground: comment }] : [],
+            colors: {},
+          });
+          return DARK_THEME;
+        };
+        const typing = frame?.contains(document.activeElement) ?? false;
         shown = true;
         await tick();
         const made = monaco.editor.create(host, {
@@ -83,12 +110,14 @@
   });
 </script>
 
-<div data-slot="formula-editor" data-state={editor ? 'ready' : 'plain'}>
+<div bind:this={frame} data-slot="formula-editor" data-state={editor ? 'ready' : 'plain'}>
+  <!-- The editor is out of the flow: its own fixed width must never hold the column open. -->
   <div
-    bind:this={host}
     data-testid="formula-code-editor"
-    class={shown ? 'h-80 overflow-hidden rounded-(--radius-compact) border' : 'hidden'}
-  ></div>
+    class={shown ? 'relative h-80 overflow-hidden rounded-(--radius-compact) border' : 'hidden'}
+  >
+    <div bind:this={host} class="absolute inset-0"></div>
+  </div>
   {#if !shown}
     <Textarea
       aria-label={label}

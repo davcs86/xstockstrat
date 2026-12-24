@@ -39,7 +39,12 @@
     move: onMove ? (dir) => onMove(i, dir) : undefined,
   })}
 {/each}
-<Button type="button" variant="outline" class="self-start" onclick={onAdd}>
+<Button
+  type="button"
+  variant="outline"
+  class="max-w-full self-start whitespace-normal"
+  onclick={onAdd}
+>
   <Plus aria-hidden="true" />
   {addLabel}
 </Button>

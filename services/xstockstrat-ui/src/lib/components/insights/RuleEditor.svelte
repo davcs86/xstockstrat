@@ -102,7 +102,7 @@
           {#snippet row(condition, i, ctx)}
             <div class="flex flex-wrap items-center gap-2" data-testid="rule-condition">
               <SuggestInput
-                class="min-w-32 flex-1"
+                class="min-w-0 flex-1 basis-32"
                 aria-label="left operand"
                 placeholder="component"
                 options={refOptions}
@@ -118,7 +118,7 @@
                 {/each}
               </NativeSelect>
               <SuggestInput
-                class="min-w-32 flex-1"
+                class="min-w-0 flex-1 basis-32"
                 aria-label="right operand"
                 placeholder="component or number"
                 options={refOptions}

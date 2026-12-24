@@ -90,7 +90,7 @@
         />
       </div>
       {#each o.bySector as sv, k (k)}
-        <div class="grid grid-cols-[1fr_6rem_auto] items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <NativeSelect
             aria-label="{label} sector {k + 1}"
             value={String(sv.sector)}
@@ -140,6 +140,7 @@
         <Button
           type="button"
           variant="outline"
+          class="max-w-full whitespace-normal"
           onclick={() => onChange(value.filter((_, j) => j !== i))}
         >
           Remove override<span class="sr-only"> {i + 1}</span>
@@ -150,7 +151,7 @@
   <Button
     type="button"
     variant="outline"
-    class="self-start"
+    class="max-w-full self-start whitespace-normal"
     disabled={withParams.length === 0}
     onclick={() =>
       onChange([...value, { componentRef: '', paramName: '', defaultValue: 0, bySector: [] }])}

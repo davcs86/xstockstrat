@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { page } from '$app/state';
   import {
     Alert,
@@ -57,6 +58,12 @@
   const setLive = useSetStrategyLiveInsights();
   const run = useRunBacktest();
   const backfill = useTriggerBackfill();
+
+  // The form is drawn on the server; a click before the page's scripts run would be lost.
+  let ready = $state(false);
+  onMount(() => {
+    ready = true;
+  });
 
   let symbol = $state('AAPL');
   let start = $state('2024-01-01');
@@ -387,7 +394,7 @@
             />
           {/snippet}
         </Field>
-        <Button disabled={run.isPending} aria-busy={run.isPending} onclick={runBacktest}>
+        <Button disabled={!ready || run.isPending} aria-busy={run.isPending} onclick={runBacktest}>
           Run Backtest
         </Button>
         {#if run.error}

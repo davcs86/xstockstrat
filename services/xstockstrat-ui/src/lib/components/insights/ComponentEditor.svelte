@@ -58,7 +58,7 @@
 
 <div class="flex flex-col gap-3 rounded-(--radius-card-item) border p-3" data-testid="component">
   <div class="flex flex-wrap items-end gap-2">
-    <Field label="Ref name" class="min-w-40 flex-1">
+    <Field label="Ref name" class="min-w-0 flex-1 basis-40">
       {#snippet children(control)}
         <Input
           {...control}

@@ -68,7 +68,10 @@
           </span>
         </span>
       </p>
-      <dl class="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3" data-testid="de-fund-snapshot">
+      <dl
+        class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-x-6 gap-y-2"
+        data-testid="de-fund-snapshot"
+      >
         {#each FUNDAMENTAL_METRICS as metric (metric.key)}
           <div class="flex items-center justify-between gap-2 border-b py-1">
             <dt class="text-(length:--font-size-meta) text-muted-foreground">{metric.label}</dt>
