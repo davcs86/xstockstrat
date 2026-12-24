@@ -21,7 +21,7 @@ palette alone.
 
 FR-1. `xstockstrat-ui` is a SvelteKit application that depends on `@hom3lab/tenant-kit-ui` and
 `@hom3lab/tenant-kit-server` at one exact kit version (`1.8.0`, the release that carries kit PR #128: navigation
-groups, the fluid workspace and `Chart`). No React, Next.js, shadcn, Radix, Base UI or recharts dependency remains.
+groups, the fluid workspace, `Chart`, `Badge` tones, `Menu`, `openDrawer` and the sign-in options). No React, Next.js, shadcn, Radix, Base UI or recharts dependency remains.
 
 FR-2. Every page path served today keeps resolving to a page with the same capability: the 41 pages under `/trader`,
 `/insights`, `/config-ui` and `/accounts`. `/auth/login` stays the sign-in address; `/login`, the path the kit's failure patterns link to, redirects to it
@@ -59,7 +59,8 @@ FR-9. A chart of values over time is the kit's `Chart` (candles with indicator p
 crosshair, equity curves, score trends), with its summary, zoom buttons and Chart data table. Colour is never the
 only signal for buy and sell, gain and loss, or paper and live.
 
-FR-10. Sign in, sign out, the account pages and error pages work without JavaScript. A workspace page (owner
+FR-10. Sign in, sign out, the account pages (but for Link single sign-on, which calls its API from the browser as
+today) and error pages work without JavaScript. A workspace page (owner
 decision, 2026-12-24) needs JavaScript and says so in one notice when it is off.
 
 FR-11. The telemetry the UI produces is unchanged: one server span per Connect call, the metrics

@@ -31,8 +31,9 @@ src/routes/api/auth/**, accounts/api/**, trader/api/ledger/export, config-ui/api
 - Every server module keeps its logic and its Vitest file. The only edits are imports (`next/headers` cookie access
   becomes SvelteKit's `event.cookies`; `NextResponse` becomes `Response`/`redirect`). `bffShared.ts` already takes a
   `Request` and returns a `Response`.
-- `src/middleware.ts` becomes the `session` handle in `hooks.server.ts`, in the same order: public exemptions, health
-  paths, verify, refresh under 60 s, redirect to sign-in with the return path, strip `x-user-id`/`x-access-scope`, set
+- `src/middleware.ts` becomes the `session` handle in `hooks.server.ts`, in the same order: public exemptions (today's
+  list, plus `/login`, which only redirects, and `/logout` among the cookie-gated paths, so its own handler revokes
+  the session), health paths, verify, refresh under 60 s, redirect to sign-in with the return path, strip `x-user-id`/`x-access-scope`, set
   `x-trace-id`. Rotated cookies are written once, through `event.cookies`; the request the handlers receive has its
   `cookie` header rewritten with the new tokens, because `requireSession` reads that header (UI-13). Every redirect is a
   thrown `redirect(303, …)`: SvelteKit attaches `event.cookies` changes only to what `resolve` returns or to a
@@ -40,14 +41,16 @@ src/routes/api/auth/**, accounts/api/**, trader/api/ledger/export, config-ui/api
   `ui-middleware-nodejs-runtime` @AC-4). A document or API request goes to `/auth/login?redirect=…`; a form-action
   or data request (`event.isDataRequest`, or the `x-sveltekit-action` header) goes to `/login?redirect=…`, because
   the kit reads a signed-out save only from a redirect to literally `/login` and would otherwise report it as saved.
-  The handle replaces `event.request` by a new `Request` with the rewritten headers rather than mutating it. The verified claims are put on `event.locals.session`; handlers still re-verify through
+  The handle replaces `event.request` by a new `Request` with the rewritten headers rather than mutating it, and
+  builds return paths from `event.url`, which has no `__data.json` suffix. The verified claims are put on `event.locals.session`; handlers still re-verify through
   `requireSession` (UI-3: a handler never trusts a body or a header for identity).
 - From `@hom3lab/tenant-kit-server` only the generic `toHttpError` is used. `safeRedirect.ts` stays as it is (its
   three-prefix rule is not the kit's `safeReturnTo`). Its session cookie, API
   client, `sessionHandle` and OIDC login assume the kit API and are not used; `locals.session` avoids its
   `locals.user` type.
-- SvelteKit's built-in origin check is turned off by its option, since it answers before any handler. One handle
-  applies today's `isSameOrigin` to page form actions; SSO start and logout keep their own rules (durable
+- SvelteKit's built-in origin check is turned off by its option (`csrf.trustedOrigins: ['*']` in SvelteKit 3), since
+  it answers before any handler. One handle applies today's `isSameOrigin` in its `'if_present'` mode to page form
+  actions and to `/logout`, so an invalid `APP_URL` cannot block sign-in; SSO start and logout keep their own rules (durable
   `authelia-sso` @AC-58, @AC-59).
 - A small cookie adapter replaces the `NextRequest`/`NextResponse` cookie calls in `auth.ts`, `ssoErrors.ts`,
   `ssoTxn.ts` and `restBackendHeaders.ts`. `next.config.js`'s `/` → `/trader` redirect becomes a route; `sw.js` and the
@@ -68,13 +71,18 @@ src/routes/api/auth/**, accounts/api/**, trader/api/ledger/export, config-ui/api
     page's own loading state, then driven in the browser by `@tanstack/svelte-query` over the same connect-web
     clients and URLs as today (`src/lib/browserClients`). Its layout shows the kit's notice "This screen needs
     JavaScript" in a `noscript` and hides the page under `scripting: none` (owner decision 3).
-  - `(app)/accounts/**`: server-loaded pages with form actions; they work without JavaScript.
+  - `(app)/accounts/**`: server-loaded pages with form actions; they work without JavaScript. The exception is
+    `/accounts/sso` (Link single sign-on): its pending-link cookie is scoped to `/accounts/api/sso` and that path is
+    pinned by a test, so the page keeps calling `/accounts/api/sso`, `…/link` and `…/confirm` from the browser, as
+    today, and needs JavaScript. Dates on these pages are formatted after mount, in the browser's zone.
 - `auth/login`, `auth/oauth-login`, `+error.svelte`: outside the shell, on the kit's `LoginScreen` (with its new
   `options` snippet for "Remember me") and `ErrorScreen`. Sign-in is a form action that calls the same function as
   `/api/auth/login` inside the same sign-in metric. `/auth/login` stays the sign-in address (durable scenarios, the
   issuer's return URL and the SSO runbook name it); `/login`, which the kit's patterns link to, answers 303 to it.
 
-Client state: one `QueryClient` for the app (today's per-segment clients reset the cache on a segment change for no
+Client state: one `QueryClient` per browser session, created inside the `(app)` layout component (never a module
+singleton, which under server rendering would share one person's cache with another), with queries enabled in the
+browser only (today's per-segment clients reset the cache on a segment change for no
 stated reason; C-18). Defaults staleTime 5 s, retry 1. `@normy/react-query` is dropped: its two uses
 (`order:<id>`, `strategy:<id>`) become invalidation of the affected keys in the mutation's success handler. Streams
 (`useReconnectingStream`) become a rune module with the same backoff and terminal-error state. A failed write is told where it happened (PATTERNS P3): `failedSave` in a form, an inline `Alert` over the table for
@@ -92,7 +100,7 @@ row of actions is checked at 390 px and at 200 % text with every control present
 
 ### 4. Forms
 
-An Add or an Edit of a record on a workspace page (order, order edit, fill confirmation, watchlist, watchlist
+An Add or an Edit of a record on a workspace page (order edit, fill confirmation, watchlist, watchlist
 symbol, signal source, backfill, broker account, user, config value, template instantiation) is a page of its own,
 opened in a `FormSheet` over its list by `drawerRoutes` (kit rule 1). It submits by a mutation over the existing
 Connect route, so each write keeps one server path with its guards, span and metrics; one UI-owned helper (`recordForm`) carries the
@@ -105,7 +113,25 @@ gets its parameters from a `+page.ts` `load` (a sheet opens by a shallow navigat
 list's). Every such form is `method="POST"` with its button disabled until hydrated, so a broker key can never be
 sent as a query string by a native submit. Sign-in and `/accounts`
 forms are SvelteKit actions, each wrapped in `withBffMetrics`. The strategy wizard and the formula workspace are
-pages, not records.
+pages, not records. A form opened from a row's `Menu` is opened by the kit's `openDrawer(href, title, { from })`
+in the item's `onSelect`, with the menu's trigger as `from` (durable `fix-row-menu-stays-open` @AC-3, @AC-7).
+
+The **order ticket** (`OrderForm`) is today an inline panel on `/trader`, `/trader/orders` and the symbol page, and
+durable scenarios pin it there (`wire-signal-confidence-to-position-sizing` @AC-1, 5, 6, 7;
+`fix-insights-offline-ticket` @AC-1; `opportunity-live-market-enrichment` @AC-9). The kit says a form on a workspace
+opens in a sheet (DESIGN §2.2). Per the owner's answer (decision 15) it is either kept as a card on those pages, a
+named deviation from the kit, or moved to a sheet with those scenarios reworded; the `?symbol=` prefill is kept
+either way.
+
+### 4.1 Page widths
+
+| Page | Width | Notes |
+|---|---|---|
+| `/trader` | fluid | today's 3/4/5-of-12 columns become equal columns; the chart and the tables take the row |
+| `/trader/positions/[symbol]` | fluid | the section nav stays above the grid as links; each tabbed panel group is one card holding kit `Tabs` |
+| `/trader/positions`, `/trader/orders`, `/trader/portfolio`, `/insights`, `/insights/screener`, `/insights/data-explorer`, `/insights/performance`, `/insights/backfills`, `/insights/strategies/[id]`, `/insights/formulas/*` | fluid | panels are cards; a table takes the row |
+| `/insights/opportunities`, `/insights/watchlists`, `/insights/strategies`, `/insights/templates`, `/insights/signal-sources`, `/insights/pnl-patterns`, `/insights/attribution`, `/config-ui/**`, `/accounts/**`, `/trader/accounts`, `/trader/orders/[id]` | list | one column, then the kit's two from 1280 px; opportunities stays a list of per-symbol cards, and its separate phone markup (`SectionRenderer`) goes, since the kit layout is one markup at every width |
+| every form page, `/accounts/profile` | form | |
 
 ### 5. Palette and themes
 
@@ -178,6 +204,8 @@ pages, not records.
 
 - The kit's `acorn` 8.19.0 pin (8.19.1 breaks the parse of a kit dependency) goes in the workspace root's
   `pnpm.overrides`, where pnpm reads it.
+- The image keeps `NODE_ENV=production` (the cookies' `secure` flag depends on it) and sets `SHUTDOWN_TIMEOUT`
+  below the container's stop grace, since an alert stream is open on every page.
 - `Dockerfile`: Node 24, `pnpm --filter` build, `node build` as non-root, `UI_THEME` build arg and label kept.
 - `package.json` scripts keep the CI contract: `lint` (eslint + prettier check with the Svelte plugins),
   `typecheck` (`svelte-check`), `test:coverage`, `test:e2e`; `build` chains the theme check.
@@ -188,10 +216,12 @@ pages, not records.
 
 ### 9. Order of work
 
-1. Foundation: skeleton, palette and its checks, server modules with their tests, hooks, every `+server.ts`, shell,
+1. Foundation: the old `src/app`, `src/components` and `src/hooks` are deleted in this step (React is gone, so they
+   cannot lint or type-check) and later steps port each page from git history; the nav-reachability test and the
+   page list cover the pages that exist and grow with each step. Skeleton, palette and its checks, server modules with their tests, hooks, every `+server.ts`, shell,
    sign-in, error page, accounts; **and in the same step** the guards that read UI sources (config-wiring scan,
    lint-staged, jscpd, produced-signals, agent test, `dbTls` guard), the constitution wording (C-10, C-17, UI-9,
-   UI-13), the image with a smoke test and a memory reading.
+   UI-13), the image with a smoke test and a memory reading, and the `ui-prod-image-build` job's CSS path.
 2. Trader. 3. Insights. 4. Config-ui.
 5. Verification matrix across all pages. 6. CI and deploy workflows. 7. Remaining docs and durable scenarios.
 
@@ -255,12 +285,16 @@ CHANGE, each needing the owner's sign-off before execution:
 | `chart-series-palette` | @AC-1 | staging `--chart-1` to `--chart-5` unchanged | those five tokens are removed with the components that read them |
 | `fix-symbol-page-alerts-ui` | @AC-12 | open and close animation on dialog, menu, sheet and tooltip; a symbol list with no visible scrollbar | the kit's sheet motion only, none under reduced motion; no tooltips; the symbol type-ahead is a native list |
 | `authelia-sso` | @AC-54, 58, 65 and its SSO sign-in lines | the button "Sign in with SSO" | the kit's fixed words "Sign in with single sign-on" |
+| `authelia-sso` | @AC-41, 45 | the sign-in field is labelled "Email" | per the owner's answer (decision 16); the value is still the person's email |
+| `ui-env-themed-bundles` | @AC-8 | 18.07:1 and 5.46:1 for production on `/trader` | the same two ratios, qualified "in the dark theme" |
 | `authelia-sso` | @AC-62, 63 | Sign out is a button in the shared header | Sign out is the shell's entry: last in the side nav, and in More on a phone |
 | `backfilled-data-queryable`, `order-snapshots-pnl-patterns`, `private-by-default-templates`, `sparkline-ohlc-replacement`, `fix-dead-code-cleanup-batch`, `opportunities-pagination-drain`, `fix-otel-trace-export` | the lines that name `PLATFORM_SUBNAV`, `NAV_GROUPS`, "sidebar", recharts, React Query, `next build` or the Next.js hook | implementation names | the new names; behaviour kept |
 
 Visible changes that no durable scenario pins, listed in the PR: the phone's navigation (four group buttons and a
-menu today; three tabs and More after), Geist in place of Roboto, the kit's radii and control sizes, and an `h1` on
-`/trader` ("Trade"), which has none today. Every other page keeps today's `h1` text.
+menu today; three tabs and More after), Geist in place of Roboto, the kit's radii and control sizes, and an `h1` on the
+pages that have none today (`/trader` "Trade", `/insights` "Insights", `/config-ui/audit` "Audit log",
+`/accounts/notifications` "Notifications", `/trader/orders/[id]` "Order"). Every other page keeps today's `h1` text,
+and every dialog that becomes a sheet keeps its title ("New watchlist").
 
 The kit additions this design depends on, all in kit PR #128 for v1.8.0: navigation groups, the fluid workspace,
 `Chart`, `Badge` tones, `Menu`, and `LoginScreen`'s `options` and `ssoOptions` snippets ("Remember me" for the

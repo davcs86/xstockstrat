@@ -20,7 +20,7 @@ Feature: ui-sveltekit-tenant-kit
     Examples:
       | path                       | title          |
       | /trader                    | Trade          |
-      | /trader/accounts           | Accounts       |
+      | /trader/accounts           | Broker Accounts |
       | /trader/orders             | Orders         |
       | /trader/positions          | Exposure       |
       | /trader/portfolio          | Portfolio      |
@@ -154,10 +154,10 @@ Feature: ui-sveltekit-tenant-kit
   @AC-18 @FR-8
   Scenario: Adding a record opens in a sheet over its own page
     Given a signed-in person on "/insights/watchlists" with JavaScript on
-    When they activate "Add watchlist"
-    Then a dialog named "Add watchlist" opens over the list and the address is "/insights/watchlists/new"
+    When they activate "New watchlist"
+    Then a dialog named "New watchlist" opens over the list and the address is "/insights/watchlists/new"
     When they open "/insights/watchlists/new" in a new tab
-    Then the same form is a page with the h1 "Add watchlist"
+    Then the same form is a page with the h1 "New watchlist"
 
   @AC-19 @FR-9
   Scenario: The symbol chart is one image with a summary, zoom buttons and its data as a table
@@ -177,7 +177,7 @@ Feature: ui-sveltekit-tenant-kit
 
   @AC-21 @FR-10
   Scenario: Sign-in works with JavaScript off
-    Given a browser with JavaScript off and the valid credentials "alice" / "correct horse battery staple"
+    Given a browser with JavaScript off and the valid credentials "alice@example.com" / "correct horse battery staple"
     When the person submits the sign-in form on "/auth/login?redirect=%2Ftrader%2Forders" with "Remember me" checked
     Then the response sets the "access_token" cookie with Max-Age 1209600 and redirects to "/trader/orders"
     And with a wrong password the page shows "Incorrect username or password"
@@ -247,11 +247,11 @@ Feature: ui-sveltekit-tenant-kit
 
   @AC-30 @FR-4 @FR-10
   Scenario: A save on an account page after the session ended is not reported as saved
-    Given a person on "/accounts/profile" whose access and refresh tokens have both been revoked
+    Given a person on "/accounts/profile" whose access token has expired and whose refresh token is revoked
     When they change "Display name" to "Dana" and choose Save
     Then no toast says the profile was saved
     And the form still shows "Dana" and offers a link "Sign in"
-    And the response to the save was a 303 redirect to "/login?redirect=%2Faccounts%2Fprofile"
+    And the action's result was a redirect with status 303 to "/login?redirect=%2Faccounts%2Fprofile"
 
   @AC-31 @FR-10
   Scenario: Sign out works with JavaScript off

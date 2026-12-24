@@ -121,9 +121,7 @@ Durable suites read: `UI/acceptance/*.feature` (76 files, 339 scenarios) and
   them and appended to `context.md`. Files known to carry them: `ui-middleware-nodejs-runtime.feature`,
   `ui-env-themed-bundles.feature`, `platform.feature` (the `.next/static/css` scenario), and to be checked:
   `fix-otel-trace-export.feature`, `opportunities-pagination-drain.feature`, `fix-dead-code-cleanup-batch.feature`.
-- **CHANGE, behaviour changed** (owner decisions): `ui-env-themed-bundles.feature` scenarios that assert a single
-  dark `:root` per theme and "no light mode" (now light and dark per theme); any scenario that asserts a
-  status-coloured badge or a Roboto font (the kit owns badge looks and fonts).
+- **CHANGE**: the final list, with the owner's sign-off, is `design.md` § Business Rules Touched.
 
 ## Dependencies
 
@@ -138,12 +136,10 @@ Durable suites read: `UI/acceptance/*.feature` (76 files, 339 scenarios) and
 
 - R-1. **Size.** About 46,000 lines and 737 e2e tests are replaced in one feature. Mitigation: server code ports
   verbatim with its tests; pages port segment by segment, each with its e2e specs.
-- R-2. **Kit rules that remove today's looks**: status-coloured badges (`buy`/`sell`/`paper`/`live`/`warning`/
-  `info` Badge variants), `buy`/`sell` Button fills, Roboto, radius 0.45 rem, tooltips as the only carrier of a
-  fact, `dark:` utilities. Each is listed as a deviation from today's UI, not from the kit.
-- R-3. **Components the kit lacks**: sortable data table, type-ahead over about 10,000 symbols, range slider,
-  code editor, dropdown row-action menu, accordion, breadcrumb, skeleton. Drawn from tokens in the UI, or replaced
-  by a kit component (`RowList` actions, `Collapsible`, `PageHeader` back link, `Spinner`).
+- R-2. **Kit rules that remove today's looks**: `buy`/`sell` Button fills, Roboto, radius 0.45 rem, tooltips,
+  `dark:` utilities. Status-coloured badges and row menus stay (owner decisions 9 and 10, kit additions).
+- R-3. **Components the kit lacks**: sortable, paged data table; type-ahead over about 10,000 symbols; range slider;
+  code editor; breadcrumb; skeleton. Drawn from tokens in the UI.
 - R-4. **Staging `--primary`** fails the kit's text pairs in dark (2.58:1 on the page); alpha borders and inputs
   must become opaque (the kit's ratio ignores alpha).
 - R-5. **Not found**: whether the DO and homelab deployments set an origin the adapter can trust (`APP_URL` exists;

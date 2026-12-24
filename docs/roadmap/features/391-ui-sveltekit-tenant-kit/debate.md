@@ -42,3 +42,31 @@ Verdict: not clear; no Floor breach. Round-1 items O-5, O-7 and O-10 reopened wi
 | N-9 | MINOR | `--info` undefined; merged dark selectors; false leaks; unset `UI_THEME`; `theme-color` | § 5 |
 | N-10 | MINOR | `no-cache` on `sw.js` cannot come from a handle | Served by a route |
 | N-11 | MAJOR | AC-20 contradicted the badge decision; stale text; AC-2 titles | AC-20, AC-2, product-spec and the stale lines corrected |
+
+## Round 3 (design-adversary, 2026-12-24)
+
+Verdict: not clear on four majors; no blocker, no Floor breach. Round-1 O-5's "plain redirect for API paths" is
+superseded by N-2 (every redirect is thrown). All framework claims in this round were read from the installed
+`@sveltejs/kit` 3.3.1 source.
+
+| ID | Sev. | Objection | Resolution |
+|---|---|---|---|
+| T-1 | MAJOR | The pending-link cookie is scoped to `/accounts/api/sso`; a server-loaded `/accounts/sso` page would never receive it | `/accounts/sso` keeps calling its API from the browser, as today; FR-10 says so |
+| T-2 | MAJOR | The order ticket is an inline panel on three pages and durable scenarios pin it there; the kit says a form on a workspace opens in a sheet | Put to the owner (decision 15); design § 4 states both outcomes |
+| T-3 | MAJOR | No path from a `Menu.Item` to a sheet: `DrawerHost` opens on link clicks only, and the link leaves with the menu | `openDrawer(href, title, { from })` added to kit PR #128 |
+| T-4 | MAJOR | AC-30 could not pass: a revoked but unexpired access token is still valid at the UI, and an enhanced action's redirect is a 200 with a JSON redirect | AC-30 reworded |
+| T-5 | MINOR | `/login` and `/logout` missing from the handle's exemptions | § 2 |
+| T-6 | MINOR | Origin-check mode and option unnamed | § 2: `'if_present'`, `csrf.trustedOrigins` |
+| T-7 | MINOR | Where the `QueryClient` lives; server-formatted dates | § 3 |
+| T-8 | MINOR | h1 and dialog titles | AC-2, AC-18, § Business Rules Touched |
+| T-9 | MINOR | The kit's field is "Username"; today's is "Email" | Put to the owner (decision 16); AC-21 uses an email |
+| T-10 | MINOR | A pinned contrast ratio needs a mode | Table row added |
+| T-11 | MINOR | Page layouts not mapped | § 4.1 |
+| T-12 | MINOR | `NODE_ENV`, `SHUTDOWN_TIMEOUT` | § 8 |
+| T-13 | MINOR | Step 1 could not be green with the old sources present | § 9 |
+| T-14 | MINOR | Stale text in product-spec, recon and this file | corrected |
+
+Confirmed in this round: N-1's two-target redirect (an enhanced action receives a JSON redirect that the kit reads
+as signed out; a data request likewise; a no-JS post goes straight to `/auth/login`), N-2, N-5 to N-10; streaming
+cancels on disconnect; a route-served `sw.js` has root scope; no security header is lost; endpoint origin checks are
+no weaker than today.
