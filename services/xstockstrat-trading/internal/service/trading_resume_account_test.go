@@ -121,6 +121,7 @@ func haltedRecord(id string) *repository.BrokerAccountRecord {
 		HaltSource: 2, // HALT_SOURCE_RECONCILIATION
 		HaltedAt:   &haltedAt,
 		IsActive:   true,
+		IsPaper:    true,
 		BrokerType: 1, // Alpaca
 	}
 }
@@ -178,6 +179,8 @@ func TestResumeAccountSvc_HappyPath(t *testing.T) {
 	svc.haltReasons["acct-1"] = "reconciliation mismatch"
 	svc.haltedLastPolled["acct-1"] = time.Now()
 	svc.brokers = map[string]brokerPoolEntry{"acct-1": {isPaper: false, displayName: "Alpaca live"}}
+	repo.accounts["acct-1"].IsPaper = false
+	svc.cfg = &config.Config{LiveTradingEnabled: true}
 
 	account, err := svc.ResumeAccountSvc(adminCtx(), "acct-1", "false alarm", "admin-1")
 	if err != nil {

@@ -819,3 +819,65 @@
   `trading_bracket_test.go`, `trading_reconciliation_test.go` (all in `services/xstockstrat-trading/`)
 - Deviations: `PlaceOrder`, a successful cancel and a paper order are tested in-package through the
   production interceptor function instead of over the gRPC wire (Deviation Log).
+
+### Step 10 — service: live-trading switch [done]
+- Unit {10,11}. `LIVE_TRADING_ENABLED` is read once at boot (`config.LoadFromEnv`: on only for the
+  exact value `true`) and logged once in `main.go`. `liveTradingEnabled()` reads a missing config as
+  off. With the switch off `LoadBrokerPool` pools a live broker account without decrypting its keys
+  and without a client (broker type, owner, display name, halt and credential state kept; one INFO
+  line per account).
+- `brokerPoolEntry.routable()` (not OFFLINE and has a client) replaces the OFFLINE test in the fill
+  poller, reconciliation, position sync, credential health and `flattenAndHalt`. The fill poller
+  drops the orders of such an account before its account lookups; the bracket watchdog skips such an
+  account before it starts a flatten. `resolveAccount` keeps its OFFLINE test (it selects, it does not
+  call a client).
+- `requireLiveTrading` returns `FailedPrecondition` "live trading is not enabled on this deployment"
+  in `RegisterBrokerAccount`, `PlaceOrder`, `ReplaceOrder`, `ConfirmOrder`, `CancelOrder`,
+  `SnapshotOfflinePositions`, `UpdateBrokerAccountCredentials` and `ResumeAccountSvc`, each after
+  ownership (and after the role gate where one exists). An order is live when its stored mode is LIVE
+  or its pooled account is live (`orderIsLive`). Deregister and reads are not gated.
+  `GetTradingEnvironment` reports `live_trading_enabled`.
+- Pool walk (instruction 3): the eight `range` sites over the pool and every broker-client call were read.
+  Every client use sits behind a `routable()` snapshot, an RPC gate, or `flattenAndHalt`'s own guard;
+  `LoadInflightOrders` touches no client; the bracket-leg poller takes its entries from the fill
+  poller's routable snapshot.
+- Files modified: `services/xstockstrat-trading/internal/config/config.go`,
+  `services/xstockstrat-trading/cmd/server/main.go`,
+  `services/xstockstrat-trading/internal/service/trading.go`
+- Deviations: none.
+
+### Step 11 — test: nil-client live accounts, gated RPCs, boot parsing [done]
+- Red on the tree without Step 10: `LoadFromEnv().LiveTradingEnabled undefined`, `unknown field
+  LiveTradingEnabled`, `e.routable undefined`; `internal/config` and `internal/service` do not
+  compile. With Step 10 alone, 49 existing tests failed with the switch refusal. Green: `go test ./...
+  -race -count=1` all 8 packages ok, total coverage 85.2%; `golangci-lint` 0 issues; `gofmt -l` empty;
+  `go vet` clean; the new tests pass 15 times in a row with the race detector.
+- New file `trading_live_switch_test.go` (13 tests): one pool with a live Alpaca, a live IBKR and a
+  live offline account (no client) beside a paper account with a counting broker, five ticks of every
+  loop plus `LoadInflightOrders`, then place, cancel and replace on the same pool (AC-52, 107, 108);
+  per-call refusals with nothing written (AC-24, 25, 43, 45, 48, 53, 54); paper still trades (AC-26);
+  reads and deregister (AC-44, 49); role before switch (AC-117); boot with an undecryptable live blob
+  (AC-138); the flatten's own guard; the switch-on path. `config_test.go` has the value table.
+  Register, credential update, confirm, snapshot and resume act on a stored record, not on the pool,
+  so they run in their own tests.
+- Guard removed alone → red test. Fill-poller pool guard, reconciliation guard, position-sync guard,
+  credential-health guard: `TestLiveTradingOff_BackgroundWorkSkipsLiveAccounts_AC52_AC107_AC108`
+  (nil-client panic). Fill-poller order skip and watchdog skip: the same test (lookup count, log
+  count). `flattenAndHalt` guard: `TestFlattenAndHalt_LiveAccountWithoutAClient`. Gates: place →
+  `…PlaceRefused_AC25_AC45`; cancel → `…CancelRefused_AC43`; confirm, replace →
+  `…ReplaceAndConfirmRefused_AC53`; snapshot, resume → `…SnapshotAndResumeRefused_AC54`; register →
+  `…RegisterRefused_AC24` and the wire test; credential update → `…CredentialUpdateRefused_AC48` and
+  the wire test; boot decrypt condition → `TestLoadBrokerPool_LiveKeysNotDecryptedWhileOff_AC138`;
+  either half of `orderIsLive` → `…CancelRefused_AC43`.
+- Earlier live tests (instruction 8): `registrationSvc` and `orderSvc` set the switch on, so every
+  live test of units {4–7} and {8,9} runs with it on; `haltedRecord` states `IsPaper: true` and the
+  resume happy path sets a live record with the switch on. The spec's grep also lists
+  `trading_reconciliation_test.go`; its live entries are only walked by loops with a client, so it
+  needed no change.
+- Files modified (all under `services/xstockstrat-trading/internal/`):
+  `service/trading_live_switch_test.go` (new), `config/config_test.go`,
+  `service/trading_account_mode_test.go`, `service/trading_owner_scope_test.go`,
+  `service/trading_resume_account_test.go`, `service/trading_offline_test.go`
+- Deviations: `trading_offline_test.go` is outside the step's list; the wire harness runs with the
+  switch off (both in the Deviation Log).
+

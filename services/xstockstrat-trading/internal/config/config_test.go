@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -659,5 +660,18 @@ func TestMustSnapshotWatcher_RejectsNamespacePrefixedKey_AC17(t *testing.T) {
 				t.Errorf("GetInt(any.key) = %d, want 7", got)
 			}
 		})
+	}
+}
+
+func TestLoadFromEnv_LiveTradingEnabled(t *testing.T) {
+	t.Setenv("LIVE_TRADING_ENABLED", "true") // registers the restore; the next line then unsets it
+	if err := os.Unsetenv("LIVE_TRADING_ENABLED"); err != nil || LoadFromEnv().LiveTradingEnabled {
+		t.Errorf("LIVE_TRADING_ENABLED unset (%v): live trading is on, want off", err)
+	}
+	for value, want := range map[string]bool{"true": true, "": false, "false": false, "TRUE": false, "1": false, "yes": false} {
+		t.Setenv("LIVE_TRADING_ENABLED", value)
+		if got := LoadFromEnv().LiveTradingEnabled; got != want {
+			t.Errorf("LIVE_TRADING_ENABLED=%q: live trading enabled = %v, want %v", value, got, want)
+		}
 	}
 }

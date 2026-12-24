@@ -716,7 +716,7 @@ grep -n "AC-115\|AC-116\|AC-134\|AC-135\|AC-136\|AC-65\|AC-100" services/xstocks
 
 ### Step 10 — service: live-trading switch
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/config/config.go` — modify
@@ -776,7 +776,7 @@ grep -n "LIVE_TRADING_ENABLED\|TRADING_MODE" docker-compose.yml .do/app.dev.yaml
 
 ### Step 11 — test: nil-client live accounts, gated RPCs, boot parsing
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/service/trading_live_switch_test.go` — create
@@ -2403,3 +2403,16 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: over the real gRPC wire in `trading_owner_scope_test.go` (`TestTradingScope_OnTheWire_AC115_AC116`): register, credential update and replace with scope 1, 4 and 8; list and deregister with scope 0; a cancel with scope 0 that reaches the offline-order rule (so no scope gate stopped it). `PlaceOrder` on a live account (scopes "", 1, 4, abc refused; 8 and 12 pass; ALPACA, IBKR, OFFLINE), a successful cancel on a live account and a successful paper order run in `trading_account_mode_test.go`. Their context is built by the production `middleware.UnaryServerInterceptor` from incoming `x-user-id` / `x-access-scope` request metadata (`headerCtx`), not seeded.
 **Reason**: those three calls need a pooled broker account. The wire harness builds its service with `NewOwnerScopeTestService` (`export_test.go:12`), which leaves the broker pool nil, and `export_test.go` is not in the step's files; its header says to keep it to its two exports. An in-package test cannot import the handler (import cycle).
 **Disposition**: recorded per P-03 and reported to the owner in the unit's progress update; no production behaviour differs. Guard-by-guard check: with only the `PlaceOrder` guard removed `TestPlaceOrder_LiveAccountNeedsTradingScope_AC115` fails; `ReplaceOrder` → `TestReplaceOrder_LiveNeedsTradingScope_AC115` and the wire test; register → `TestLiveAccountChangesNeedTradingScope_AC115` and the wire test; credential update → the same two.
+
+### Deviation: Step 11 — test: nil-client live accounts, gated RPCs, boot parsing (a test file outside the step's list)
+**Spec said**: the step's files are `trading_live_switch_test.go`, `config_test.go`, `trading_account_mode_test.go`, `trading_owner_scope_test.go` and `trading_resume_account_test.go`; "a file found [by the grep] and not listed above is added to the staged list and recorded as a deviation (P-03)".
+**Actual**: `services/xstockstrat-trading/internal/service/trading_offline_test.go` is staged too. Three fixture records in it (`:664` inside `newSnapshotTestService`, `:1157` and `:1486` — the offline account `acc-1` twice and the Alpaca account `broker-1`) now state `IsPaper: true`. The spec's grep does not find this file; the failing tests did.
+**Reason**: those records never stated a mode, so since Step 6 they read as live accounts, while the orders the same tests place on them are stamped PAPER. Step 10's switch refuses snapshot and confirm on a live account when live trading is off, which produced 28 failures in the snapshot and confirm tests. None of them tests a live rule, so the fixture states the mode it always meant instead of the harness turning the switch on.
+**Disposition**: fixed under the owner's standing rule for a unit that breaks a test outside its file list (smallest fix on the broken lines, logged, reported in the next progress update). No test assertion in that file changed.
+
+### Deviation: Step 11 — test: nil-client live accounts, gated RPCs, boot parsing (the wire harness runs with the switch off)
+**Spec said**: "`trading_owner_scope_test.go` — modify (switch on in its live harnesses)".
+**Actual**: the wire test `TestTradingScope_OnTheWire_AC115_AC116` runs with the switch off. Its scope-8 cases now expect `FailedPrecondition` "live trading is not enabled on this deployment" (they expected the next refusal after the role gate before); the scope-1 and scope-4 cases are unchanged (`PermissionDenied`). The test is tagged `@AC-117` as well: over the real interceptor chain it shows the role is checked before the switch.
+**Reason**: the wire harness builds its service with `NewOwnerScopeTestService` (`export_test.go:12`), which sets no config, and `export_test.go` is not in the step's file list. `liveTradingEnabled()` reads a missing config as off (fail closed), so that harness cannot turn the switch on without a change to `export_test.go`.
+**Disposition**: recorded per P-03 and reported to the owner. Every live call with the switch on is covered in-package (`trading_account_mode_test.go`, whose two harness builders `registrationSvc` and `orderSvc` now set `LiveTradingEnabled: true`, and `TestResumeAccountSvc_HappyPath`). With only the register or the credential-update switch gate removed, the wire test fails.
+
