@@ -1576,3 +1576,35 @@ func TestReconcilePositionSkipCause_358(t *testing.T) {
 		})
 	}
 }
+
+// Feature 390 @AC-100: the halt and mismatch alerts name the account and its mode.
+func TestReconciliationAlerts_NameTheAccountAndMode_AC100(t *testing.T) {
+	notify := &fakeNotifyClient{}
+	svc := newTestReconciliationService(
+		map[string]brokerPoolEntry{"acct-1": {
+			client: &fakeReconciliationBroker{isPaper: false}, userID: "u-1", isPaper: false, displayName: "Alpaca live",
+		}},
+		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, notify, noopAccountRepo{},
+	)
+	svc.emitReconciliationFinding(context.Background(), "acct-1", "u-1", mismatchClassQuantityDiscrepancy, "order-1", 10, 4)
+
+	notify.mu.Lock()
+	defer notify.mu.Unlock()
+	if len(notify.calls) != 2 {
+		t.Fatalf("EmitAlert called %d times, want 2 (halt, mismatch)", len(notify.calls))
+	}
+	halt, mismatch := notify.calls[0], notify.calls[1]
+	reason := mismatchClassQuantityDiscrepancy + ": order-1"
+	if halt.Title != "Account halted: Alpaca live (live)" || halt.Body != "Account Alpaca live (live) was automatically halted: "+reason {
+		t.Errorf("halt alert = {Title:%q Body:%q}", halt.Title, halt.Body)
+	}
+	wantBody := "Account Alpaca live (live): " + mismatchClassQuantityDiscrepancy + " (order-1) — expected 10.0000, broker reported 4.0000"
+	if mismatch.Title != "Broker state mismatch: "+mismatchClassQuantityDiscrepancy || mismatch.Body != wantBody {
+		t.Errorf("mismatch alert = {Title:%q Body:%q}, want body %q", mismatch.Title, mismatch.Body, wantBody)
+	}
+	for _, a := range notify.calls {
+		if a.Severity != notifyv1.AlertSeverity_ALERT_SEVERITY_CRITICAL || a.TargetUserId != "u-1" {
+			t.Errorf("alert %q = {Severity:%v TargetUserId:%q}, want CRITICAL to u-1", a.Title, a.Severity, a.TargetUserId)
+		}
+	}
+}

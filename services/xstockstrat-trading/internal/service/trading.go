@@ -91,6 +91,36 @@ func (e brokerPoolEntry) mode() commonv1.TradingMode {
 	return commonv1.TradingMode_TRADING_MODE_LIVE
 }
 
+func (s *TradingService) isPooledLive(accountID string) bool {
+	s.brokersMu.RLock()
+	e, pooled := s.brokers[accountID]
+	s.brokersMu.RUnlock()
+	return pooled && !e.isPaper
+}
+
+// accountLabelFor names an account in alert text as "<display name> (<mode>)"; the id stands in for a missing name.
+func accountLabelFor(displayName, accountID string, isPaper bool) string {
+	if displayName == "" {
+		displayName = accountID
+	}
+	mode := "live"
+	if isPaper {
+		mode = "paper"
+	}
+	return fmt.Sprintf("%s (%s)", displayName, mode)
+}
+
+// accountLabel labels a pooled account; an account outside the pool has no known mode and keeps its bare id.
+func (s *TradingService) accountLabel(accountID string) string {
+	s.brokersMu.RLock()
+	e, pooled := s.brokers[accountID]
+	s.brokersMu.RUnlock()
+	if !pooled {
+		return accountID
+	}
+	return accountLabelFor(e.displayName, accountID, e.isPaper)
+}
+
 // orderMode returns the account's mode for a new order, or InvalidArgument when the stated mode
 // contradicts the account or a live broker account's order states none.
 func orderMode(stated commonv1.TradingMode, e brokerPoolEntry) (commonv1.TradingMode, error) {
@@ -537,6 +567,11 @@ func (s *TradingService) PlaceOrder(ctx context.Context, req *tradingv1.PlaceOrd
 	// so it is unaffected.
 	if callerID := middleware.FromContext(ctx).UserID; callerID == "" || accountEntry.userID != callerID {
 		return nil, grpcstatus.Errorf(codes.PermissionDenied, "account %q does not belong to caller", req.AccountId)
+	}
+	if !accountEntry.isPaper {
+		if err := middleware.RequireTradingScope(ctx); err != nil {
+			return nil, err
+		}
 	}
 	// A sole live account is the implicit account only for an order that asserts LIVE.
 	if req.AccountId == "" && !accountEntry.isPaper && req.TradingMode != commonv1.TradingMode_TRADING_MODE_LIVE {
@@ -1622,6 +1657,11 @@ func (s *TradingService) ReplaceOrder(ctx context.Context, req *tradingv1.Replac
 	if callerID := middleware.FromContext(ctx).UserID; callerID == "" || order.UserId != callerID {
 		return nil, grpcstatus.Errorf(codes.PermissionDenied, "order %q does not belong to caller", req.OrderId)
 	}
+	if order.TradingMode == commonv1.TradingMode_TRADING_MODE_LIVE || s.isPooledLive(order.AccountId) {
+		if err := middleware.RequireTradingScope(ctx); err != nil {
+			return nil, err
+		}
+	}
 
 	// Fill-state gate: only NEW / PARTIALLY_FILLED may be replaced. req.Qty is passed straight
 	// through; each broker interprets it as the new total per its adapter.
@@ -2513,7 +2553,7 @@ func (s *TradingService) emitReconciliationFinding(ctx context.Context, accountI
 		Severity:      notifyv1.AlertSeverity_ALERT_SEVERITY_CRITICAL,
 		Category:      "reconciliation",
 		Title:         fmt.Sprintf("Broker state mismatch: %s", mismatchClass),
-		Body:          fmt.Sprintf("Account %s: %s (%s) — expected %.4f, broker reported %.4f", accountID, mismatchClass, orderID, expected, brokerReported),
+		Body:          fmt.Sprintf("Account %s: %s (%s) — expected %.4f, broker reported %.4f", s.accountLabel(accountID), mismatchClass, orderID, expected, brokerReported),
 		SourceService: "xstockstrat-trading",
 		TargetUserId:  ownerUserID,
 	})
@@ -3147,6 +3187,11 @@ func (s *TradingService) RegisterBrokerAccount(ctx context.Context, req *trading
 		return nil, grpcstatus.Errorf(codes.InvalidArgument, "trading_mode is required: TRADING_MODE_PAPER or TRADING_MODE_LIVE")
 	}
 	isPaper := req.TradingMode == commonv1.TradingMode_TRADING_MODE_PAPER
+	if !isPaper {
+		if err := middleware.RequireTradingScope(ctx); err != nil {
+			return nil, err
+		}
+	}
 	// Offline account: no credentials, no broker client. Skip the encrypt/instantiate/validate
 	// path and persist with credentials_enc = NULL (migration 008 made the column nullable).
 	if req.BrokerType == commonv1.BrokerType_BROKER_TYPE_OFFLINE {
@@ -3167,6 +3212,7 @@ func (s *TradingService) RegisterBrokerAccount(ctx context.Context, req *trading
 		s.brokersMu.Lock()
 		s.brokers[accountID] = brokerPoolEntry{client: nil, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: userID, isPaper: rec.IsPaper, displayName: rec.DisplayName}
 		s.brokersMu.Unlock()
+		s.recordLiveRegistration(ctx, rec)
 		return recordToProtoAccount(rec), nil
 	}
 
@@ -3197,6 +3243,7 @@ func (s *TradingService) RegisterBrokerAccount(ctx context.Context, req *trading
 	if err := s.accountRepo.CreateBrokerAccount(ctx, rec); err != nil {
 		return nil, grpcstatus.Errorf(codes.Internal, "create broker account: %v", err)
 	}
+	s.recordLiveRegistration(ctx, rec)
 
 	b, err := s.instantiateBrokerLocked(rec, []byte(req.CredentialsJson))
 	if err != nil {
@@ -3211,6 +3258,38 @@ func (s *TradingService) RegisterBrokerAccount(ctx context.Context, req *trading
 	}
 
 	return recordToProtoAccount(rec), nil
+}
+
+// recordLiveRegistration writes account.live_registered and alerts the owner for a live account only.
+// Detached and best-effort: it never fails or delays the registration, and carries no credential.
+func (s *TradingService) recordLiveRegistration(ctx context.Context, rec *repository.BrokerAccountRecord) {
+	if rec.IsPaper {
+		return
+	}
+	go func(ctx context.Context) {
+		label := accountLabelFor(rec.DisplayName, rec.ID, false)
+		s.emitLedgerEvent(ctx, "account.live_registered", fmt.Sprintf("account:%s", rec.ID), rec.UserID, map[string]interface{}{
+			"account_id":   rec.ID,
+			"user_id":      rec.UserID,
+			"display_name": rec.DisplayName,
+			"broker_type":  commonv1.BrokerType(rec.BrokerType).String(),
+			"trading_mode": commonv1.TradingMode_TRADING_MODE_LIVE.String(),
+		})
+		alertCtx, cancel := context.WithTimeout(ctx, ledgerEmitTimeout)
+		_, err := s.notify.EmitAlert(alertCtx, &notifyv1.EmitAlertRequest{
+			Severity:      notifyv1.AlertSeverity_ALERT_SEVERITY_WARNING,
+			Category:      "account",
+			Title:         fmt.Sprintf("Live account registered: %s", label),
+			Body:          fmt.Sprintf("%s account %s was registered as live: its orders trade real money.", brokerTypeLabel(rec.BrokerType), label),
+			SourceService: "xstockstrat-trading",
+			TargetUserId:  rec.UserID,
+		})
+		cancel()
+		s.recordAlertEmit(ctx, alertKindAccount, err)
+		if err != nil {
+			slog.WarnContext(ctx, "live registration: emit alert failed", "account_id", rec.ID, "error", err)
+		}
+	}(context.WithoutCancel(ctx))
 }
 
 // UpdateBrokerAccountCredentials replaces the stored API secrets for an existing
@@ -3231,6 +3310,11 @@ func (s *TradingService) UpdateBrokerAccountCredentials(ctx context.Context, acc
 	}
 	if !rec.IsActive {
 		return nil, grpcstatus.Errorf(codes.NotFound, "account %s not found", accountID)
+	}
+	if !rec.IsPaper {
+		if err := middleware.RequireTradingScope(ctx); err != nil {
+			return nil, err
+		}
 	}
 	// Offline accounts (feature 157) have no credentials to update.
 	if rec.BrokerType == int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE) {
@@ -3457,8 +3541,8 @@ func (s *TradingService) haltAccount(ctx context.Context, accountID, ownerUserID
 	_, err := s.notify.EmitAlert(ctx, &notifyv1.EmitAlertRequest{
 		Severity:      notifyv1.AlertSeverity_ALERT_SEVERITY_CRITICAL,
 		Category:      "halt",
-		Title:         fmt.Sprintf("Account halted: %s", accountID),
-		Body:          fmt.Sprintf("Account %s was automatically halted: %s", accountID, reason),
+		Title:         fmt.Sprintf("Account halted: %s", s.accountLabel(accountID)),
+		Body:          fmt.Sprintf("Account %s was automatically halted: %s", s.accountLabel(accountID), reason),
 		SourceService: "xstockstrat-trading",
 		TargetUserId:  ownerUserID,
 	})
@@ -3797,8 +3881,8 @@ func (s *TradingService) ResumeAccountSvc(ctx context.Context, accountID, reason
 	_, err = s.notify.EmitAlert(ctx, &notifyv1.EmitAlertRequest{
 		Severity:      notifyv1.AlertSeverity_ALERT_SEVERITY_INFO,
 		Category:      "account",
-		Title:         fmt.Sprintf("Broker account %s resumed", accountID),
-		Body:          fmt.Sprintf("Broker account %s resumed by %s: %s", accountID, callerUserID, reason),
+		Title:         fmt.Sprintf("Broker account %s resumed", s.accountLabel(accountID)),
+		Body:          fmt.Sprintf("Broker account %s resumed by %s: %s", s.accountLabel(accountID), callerUserID, reason),
 		SourceService: "xstockstrat-trading",
 	})
 	s.recordAlertEmit(ctx, alertKindAccount, err)
@@ -4107,8 +4191,8 @@ func (s *TradingService) emitBracketFailureAlert(ctx context.Context, order *tra
 		Severity: notifyv1.AlertSeverity_ALERT_SEVERITY_CRITICAL,
 		Category: "bracket",
 		Title:    fmt.Sprintf("Bracket order failed: %s %s x%.2f", order.Side.String(), order.Symbol, order.Qty),
-		Body: fmt.Sprintf("Order %s (%s %s qty %.2f, intended stop %.4f): %s",
-			order.OrderId, order.Side.String(), order.Symbol, order.Qty, order.StopPrice, reason),
+		Body: fmt.Sprintf("Order %s on %s (%s %s qty %.2f, intended stop %.4f): %s",
+			order.OrderId, s.accountLabel(order.AccountId), order.Side.String(), order.Symbol, order.Qty, order.StopPrice, reason),
 		SourceService: "xstockstrat-trading",
 		TargetUserId:  order.UserId,
 	})
@@ -4540,7 +4624,7 @@ func (s *TradingService) emitApprovalAlert(ctx context.Context, order *tradingv1
 		Severity:      notifyv1.AlertSeverity_ALERT_SEVERITY_WARNING,
 		Category:      "approval",
 		Title:         fmt.Sprintf("Order requires approval: %s %s %.2f", order.Symbol, order.Side.String(), order.Qty),
-		Body:          fmt.Sprintf("Order %s exceeds approval threshold. Please review and approve.", order.OrderId),
+		Body:          fmt.Sprintf("Order %s on %s exceeds approval threshold. Please review and approve.", order.OrderId, s.accountLabel(order.AccountId)),
 		SourceService: "xstockstrat-trading",
 		TargetUserId:  order.UserId,
 	})
@@ -4556,8 +4640,8 @@ func (s *TradingService) emitFillAlert(ctx context.Context, order *tradingv1.Ord
 		Category: "trade",
 		Title: fmt.Sprintf("Order filled: %s %s %.2f @ %.4f",
 			order.Symbol, order.Side.String(), order.Qty, order.FilledAvgPrice),
-		Body: fmt.Sprintf("Order %s filled. Symbol: %s, Qty: %.2f, Avg Price: %.4f, Mode: %s",
-			order.OrderId, order.Symbol, order.Qty, order.FilledAvgPrice, order.TradingMode.String()),
+		Body: fmt.Sprintf("Order %s filled on %s. Symbol: %s, Qty: %.2f, Avg Price: %.4f, Mode: %s",
+			order.OrderId, s.accountLabel(order.AccountId), order.Symbol, order.Qty, order.FilledAvgPrice, order.TradingMode.String()),
 		SourceService: "xstockstrat-trading",
 		TargetUserId:  order.UserId,
 	})

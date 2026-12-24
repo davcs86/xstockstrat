@@ -783,3 +783,39 @@
 - Before this commit that run failed three jobs, all from the stale stored set: "Config stored-set
   freshness", "Config key wiring (whole-tree)" and "Scripts Python lint and test".
 
+### Step 8 — service: trading-scope gate, account labels in alerts, live-registration record [done]
+- Unit {8,9}. `RequireTradingScope` (bit 0x08, shares `hasScope` with `RequireAdminScope`) gates the
+  four live actions: `PlaceOrder` (pooled account live), `ReplaceOrder` (order stored LIVE or pooled
+  account live), `RegisterBrokerAccount` (requested mode LIVE), `UpdateBrokerAccountCredentials` (stored
+  mode live). Cancel, confirm, deregister, reads, resume and the internal flatten are not gated.
+- Six alert sites name the account as `<display name> (<mode>)` (`accountLabel`; bare id when the
+  account is not pooled). A live registration writes `account.live_registered` on `account:{id}` and
+  sends the owner one WARNING alert, detached and best-effort; the alert call is bounded by the
+  existing 10 s `ledgerEmitTimeout`.
+- Files modified: `services/xstockstrat-trading/internal/middleware/authz.go`,
+  `services/xstockstrat-trading/internal/service/trading.go`
+- Deviations: none.
+
+### Step 9 — test: role gate, alert labels, live-registration record [done]
+- Red on the tree without Step 8: `undefined: RequireTradingScope` (middleware) and
+  `svc.accountLabel undefined` (service); neither package compiles. Green: `go test ./... -race` all 8
+  packages ok, total coverage 85.2%; `golangci-lint` 0 issues; `gofmt -l` empty.
+- New tests: `TestRequireTradingScope`; `TestTradingScope_OnTheWire_AC115_AC116`;
+  `TestPlaceOrder_LiveAccountNeedsTradingScope_AC115`, `TestReplaceOrder_LiveNeedsTradingScope_AC115`,
+  `TestLiveAccountChangesNeedTradingScope_AC115`, `TestPaperAndRiskReducingCallsNeedNoTradingScope_AC116`,
+  `TestRegisterLiveAccount_LeavesARecordAndTellsTheOwner_AC134`,
+  `TestOtherAccountChangesLeaveNoLiveRecord_AC135`,
+  `TestRegisterLiveAccount_SurvivesLedgerAndNotifyOutage_AC136`,
+  `TestApprovalAlert_NamesTheAccountAndMode_AC65`, `TestAccountLabel`,
+  `TestReconciliationAlerts_NameTheAccountAndMode_AC100`; exact resume and halt strings added to
+  `TestResumeAccountSvc_HappyPath` and `TestHaltAccount_DBWriteFailureDoesNotRollBack`.
+- Each scope guard removed alone turns a named test red (list in the Deviation Log entry). With the
+  `recordLiveRegistration` call removed, the AC-134 test fails.
+- Live harnesses of unit {4,5,6,7} now call with scope 8 (`callerCtx`/`acctCtx`); paper calls keep scope
+  0. No existing test pinned the old alert titles, so item 4 only adds assertions. The wire fixture of
+  `TestBrokerAccountRefusals_OnTheWire` states `IsPaper: true` (it tests ownership, not the scope).
+- Files modified: `internal/middleware/authz_test.go` and, under `internal/service/`,
+  `trading_owner_scope_test.go`, `trading_account_mode_test.go`, `trading_resume_account_test.go`,
+  `trading_bracket_test.go`, `trading_reconciliation_test.go` (all in `services/xstockstrat-trading/`)
+- Deviations: `PlaceOrder`, a successful cancel and a paper order are tested in-package through the
+  production interceptor function instead of over the gRPC wire (Deviation Log).
