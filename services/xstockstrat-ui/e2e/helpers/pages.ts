@@ -42,9 +42,18 @@ export async function navPages(page: Page): Promise<string[]> {
   return hrefs;
 }
 
+/**
+ * Waits until the page's scripts run (the root layout marks it). Before that a typed value can be put back by
+ * hydration and a click on a sheet's link follows the link.
+ */
+export async function hydrated(page: Page): Promise<void> {
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+}
+
 /** Opens a signed-in page and waits until it has drawn: its h1, and nothing still loading. */
 export async function openPage(page: Page, path: string): Promise<void> {
   await page.goto(path);
+  await hydrated(page);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.locator('[data-slot=skeleton]')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);

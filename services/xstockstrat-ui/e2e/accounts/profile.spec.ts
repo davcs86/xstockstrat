@@ -7,6 +7,7 @@ import {
   signExpiredTestJwt,
 } from '../helpers/auth';
 import { toast } from '../helpers/toast';
+import { hydrated } from '../helpers/pages';
 import { PROFILE_EDITOR, TEST_USER_EMAIL, TEST_USER_ID, USER_PROFILE } from '../fixtures/users';
 
 /**
@@ -28,6 +29,7 @@ test.describe('Accounts — Profile', () => {
   }) => {
     await addAuthCookie(page);
     await page.goto(PAGE);
+    await hydrated(page);
 
     await expect(page.getByRole('heading', { level: 1, name: 'My Profile' })).toBeVisible();
     const userId = page.getByRole('textbox', { name: 'User ID' });
@@ -51,6 +53,7 @@ test.describe('Accounts — Profile', () => {
   }) => {
     await addCookieWithRoles(page, [], PROFILE_EDITOR);
     await page.goto(PAGE);
+    await hydrated(page);
     const name = `Editor ${Date.now()}`;
     await page.getByLabel('Display name').fill(name);
     await page.getByLabel('Phone').fill('+15550100');
@@ -71,6 +74,7 @@ test.describe('Accounts — Profile', () => {
   }) => {
     await addCookieWithRoles(page, [], PROFILE_EDITOR);
     await page.goto(PAGE);
+    await hydrated(page);
     await page.getByLabel('Display name').fill('Never saved');
     await page.getByLabel('Metadata (JSON)').fill('{not json');
     await page.getByRole('button', { name: 'Save' }).click();
@@ -86,6 +90,7 @@ test.describe('Accounts — Profile', () => {
     await page.setViewportSize({ width: 980, height: 900 });
     await addAuthCookie(page);
     await page.goto(PAGE);
+    await hydrated(page);
     const form = await page.locator('main form').filter({ hasText: 'Display name' }).boundingBox();
     expect(form?.width).toBe(448);
   });
@@ -93,6 +98,7 @@ test.describe('Accounts — Profile', () => {
   test('@AC-30 a save after the session ended is not reported as saved', async ({ page }) => {
     await addAuthCookie(page);
     await page.goto(PAGE);
+    await hydrated(page);
     await page.context().addCookies([
       { name: 'access_token', value: await signExpiredTestJwt(), url: BASE_URL },
       { name: 'refresh_token', value: REFRESH_REVOKED_TOKEN, url: BASE_URL },
