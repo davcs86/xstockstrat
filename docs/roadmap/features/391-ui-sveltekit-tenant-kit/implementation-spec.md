@@ -1,6 +1,6 @@
 # Implementation Spec: ui-sveltekit-tenant-kit
 
-**Status**: `pending`
+**Status**: `in-progress`
 **Created**: 2026-12-24
 **Feature**: `docs/roadmap/features/391-ui-sveltekit-tenant-kit/feature.md`
 **Total Steps**: 9
@@ -31,7 +31,7 @@ its e2e specs, then the verification matrix over every page (7), the workflows (
 
 ### Step 1 — service: SvelteKit skeleton, palette and guards
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `UI/src/app/**`, `UI/src/components/**`, `UI/src/hooks/**`, `UI/next.config.js`, `UI/next-env.d.ts`, `UI/postcss.config.js`, `UI/components.json`, `UI/.eslintrc.json`, `UI/src/instrumentation.ts`, `UI/src/middleware.ts` — delete (each ported from git history in the step that needs it)
@@ -68,7 +68,7 @@ its e2e specs, then the verification matrix over every page (7), the workflows (
 
 ### Step 2 — service: the server surface, ported with its tests
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `UI/src/lib/server/**` — create (moved from `UI/src/lib`: auth, identity, bffShared, the three `*Bff`, connectClients, oidc*, sso*, sameOrigin, safeRedirect, oauthCallback, dbTls, telemetry, bffMetrics, serverLog, restBackendHeaders, scope) with their `*.test.ts`
@@ -259,4 +259,19 @@ its e2e specs, then the verification matrix over every page (7), the workflows (
 
 ## Deviation Log
 
-_Populated by /sdd-execute as implementation proceeds._
+- **Steps 1 and 2 landed as one commit.** With React removed, the moved server modules could not type-check until
+  they were ported, so Step 1's own verification could not pass alone. Verified together.
+- **No entrypoint sets `ORIGIN`.** No handler builds an absolute URL from the request (redirects are relative;
+  SSO and sign-out use `APP_URL`), and SvelteKit's own origin check is off, so the adapter's origin is never read.
+  The image sets `HOST`, `PORT`, `NODE_ENV` and `SHUTDOWN_TIMEOUT` only.
+- **Telemetry keeps `require`, through `createRequire`.** A static `import` would load the OpenTelemetry packages
+  outside the `try` that keeps a broken one from stopping the server. The export tests run against it.
+- **Theme tooling stays CommonJS** (`palette.cjs`, `writeThemes.cjs`, `checkThemeBundle.cjs`, `uiTheme.cjs`), not
+  `.mjs` under `scripts/`: CI runs the bundle check on a host with no install, as before.
+- **`@bufbuild/protobuf` is pinned to 2.12.0**, the version the proto package resolves, not the kit's 2.17.0: two
+  copies made the generated descriptors and the Connect clients disagree on types. `@connectrpc/*` is 2.3.0.
+- **`@tanstack/query-core`** is a direct dependency: the pure modules (`queryClient`, `alertShared`) import the
+  framework-free core, so their tests need no Svelte compiler.
+- **ESLint does not lint `e2e/`**, as before this feature (`next lint` never did). It is type-checked and formatted.
+- **The image could not be built in the authoring session** (no Docker daemon). The built server was run directly
+  instead; AC-24 is left to CI.

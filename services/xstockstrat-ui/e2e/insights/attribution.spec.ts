@@ -14,7 +14,9 @@ test.describe('insights Signal Attribution (feature 029)', () => {
     await expect(page.getByRole('heading', { name: 'Signal Attribution' })).toBeVisible();
 
     // Columns (FR-6). Generous timeout on the first: the route cold-compiles on first hit (dev).
-    await expect(page.getByRole('columnheader', { name: 'Source' })).toBeVisible({ timeout: 30000 });
+    await expect(page.getByRole('columnheader', { name: 'Source' })).toBeVisible({
+      timeout: 30000,
+    });
     for (const col of ['Trades', 'Win rate', 'Avg return %', 'Total P&L']) {
       await expect(page.getByRole('columnheader', { name: col })).toBeVisible();
     }

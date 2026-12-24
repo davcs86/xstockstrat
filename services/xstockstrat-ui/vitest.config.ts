@@ -1,22 +1,24 @@
+import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
-// Unit-test layer seeded by feature 065 (FR-10). Node-environment LOGIC tests only —
-// component/jsdom testing is intentionally out of scope for this seed. Coverage is scoped to
-// `src/lib/**` (where unit-testable logic lives); a whole-`src` threshold over the large,
-// e2e-only UI codebase would be unearnable at seed time.
+const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
+// Node-environment logic tests only: the server modules and the pure ones. Pages are covered by Playwright.
 export default defineConfig({
+  // Some pure modules name icon components; the plugin compiles them, here and inside @lucide/svelte.
+  plugins: [svelte()],
+  // What vite.config.ts defines from the build theme; the staging value, as an unset UI_THEME gives.
+  define: { __UI_THEME_BACKGROUND_HEX__: JSON.stringify('#0c0a09') },
   resolve: {
-    // Mirrors tsconfig.json's `paths: { "@/*": ["./src/*"] }` — Next.js's own bundler reads that
-    // mapping automatically, but Vite/Vitest does not, so any test whose import graph touches an
-    // `@/...`-aliased import (e.g. src/components/ui/* since feature 119's shadcn CLI migration,
-    // which regenerates those files with alias imports instead of the old relative ones) fails to
-    // resolve without this. Added when feature 119's button.test.ts/badge.test.ts surfaced it —
-    // also fixes a pre-existing failure in src/lib/copilot.test.ts (transitively imports badge.tsx).
-    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    alias: {
+      '@': here('./src'),
+      '@xstockstrat/proto': here('../../packages/proto/gen/ts'),
+    },
   },
   test: {
     environment: 'node',
+    server: { deps: { inline: ['@lucide/svelte'] } },
     retry: process.env.CI ? 1 : 0,
     reporters: process.env.CI
       ? ['default', ['json', { outputFile: 'flaky-report/vitest.json' }]]
@@ -25,16 +27,18 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['lcov', 'text'],
-      // Scope coverage to the logic layer; the node-test CI job (Step 13) uploads coverage/lcov.info.
+      // The logic layer; components and browser-only glue live in src/lib/{components,client} and are e2e-covered.
       include: ['src/lib/**'],
-      // gRPC/Node-runtime plumbing is exercised only by Playwright e2e, not unit tests — exclude
-      // it so it doesn't drag the src/lib threshold below the 40% platform floor.
-      exclude: ['src/lib/*Bff.ts', 'src/lib/connectClients.ts', 'src/lib/identity.ts'],
-      thresholds: {
-        lines: 40,
-        functions: 40,
-        statements: 40,
-      },
+      // gRPC plumbing is exercised only by Playwright, not unit tests: it would drag the floor down.
+      exclude: [
+        'src/lib/server/*Bff.ts',
+        'src/lib/server/connectClients.ts',
+        'src/lib/server/identity.ts',
+        'src/lib/components/**',
+        'src/lib/client/**',
+        'src/lib/browserClients/**',
+      ],
+      thresholds: { lines: 40, functions: 40, statements: 40 },
     },
   },
 });

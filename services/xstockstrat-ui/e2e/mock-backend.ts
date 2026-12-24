@@ -44,7 +44,7 @@ import {
   HEADER_USER_ID,
 } from '../src/lib/headers';
 import { ssoStubRecord, ssoStubState } from './helpers/stubIdp';
-import { ADMIN_SCOPE } from '../src/lib/auth';
+import { ADMIN_SCOPE } from '../src/lib/server/auth';
 import {
   TEST_USER_ID,
   TEST_USER_EMAIL,

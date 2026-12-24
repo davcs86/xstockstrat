@@ -48,7 +48,9 @@ test.describe('performance dashboard', () => {
     await expect(summary(page).getByText('$850', { exact: true })).toBeVisible();
   });
 
-  test('AC-9: shows the "Paper Trading" label in a paper (staging) deployment', async ({ page }) => {
+  test('AC-9: shows the "Paper Trading" label in a paper (staging) deployment', async ({
+    page,
+  }) => {
     // Mock default GetTradingEnvironment → paper.
     await gotoPerformance(page);
     await expect(page.getByTestId('paper-trading-label')).toBeVisible();

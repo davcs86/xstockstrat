@@ -53,7 +53,9 @@ test.describe('config-ui Users section (feature 043)', () => {
     await expect(page.getByText('root@example.com')).toBeVisible();
   });
 
-  test('self-demotion guard: Admin checkbox is disabled when editing own roles', async ({ page }) => {
+  test('self-demotion guard: Admin checkbox is disabled when editing own roles', async ({
+    page,
+  }) => {
     await addAdminCookie(page);
     await page.goto(USERS_PAGE);
     // test@example.com is the logged-in user (TEST_USER_ID) — fixture has Admin + Trader.

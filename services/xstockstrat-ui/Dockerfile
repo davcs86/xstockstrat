@@ -13,7 +13,7 @@ WORKDIR /workspace
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml .npmrc ./
 COPY packages/proto/gen/ts/ ./packages/proto/gen/ts/
 COPY services/xstockstrat-ui/package.json ./services/xstockstrat-ui/
-RUN pnpm install --frozen-lockfile --filter xstockstrat-ui
+RUN pnpm install --frozen-lockfile --filter xstockstrat-ui...
 
 FROM base AS builder
 WORKDIR /workspace
@@ -21,16 +21,19 @@ COPY --from=deps /workspace ./
 COPY services/xstockstrat-ui/ ./services/xstockstrat-ui/
 ARG UI_THEME
 RUN pnpm --filter xstockstrat-ui run build
+# The server keeps its runtime dependencies external: ship them, and only them.
+RUN pnpm --filter xstockstrat-ui deploy --prod /runtime
 
 FROM node:24-alpine AS runner
 ARG UI_THEME
 LABEL io.xstockstrat.ui-theme=$UI_THEME
 WORKDIR /app
-ENV NODE_ENV=production
-COPY --from=builder /workspace/services/xstockstrat-ui/.next/standalone ./
-COPY --from=builder /workspace/services/xstockstrat-ui/.next/static ./services/xstockstrat-ui/.next/static
-# Next.js `output: standalone` does NOT include public/ — copy it so the PWA icons and service
-# worker (feature 165) are served at runtime; the manifest comes from src/app/manifest.webmanifest.
-COPY --from=builder /workspace/services/xstockstrat-ui/public ./services/xstockstrat-ui/public
+# NODE_ENV=production also makes the session cookies Secure (src/lib/server/auth.ts).
+# SHUTDOWN_TIMEOUT stays under the orchestrator's stop grace: an alert stream is open on every page.
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 SHUTDOWN_TIMEOUT=8
+COPY --from=builder /runtime/node_modules ./node_modules
+COPY --from=builder /runtime/package.json ./package.json
+COPY --from=builder /workspace/services/xstockstrat-ui/build ./build
+USER node
 EXPOSE 3000
-CMD ["node", "services/xstockstrat-ui/server.js"]
+CMD ["node", "build"]

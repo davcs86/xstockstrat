@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { MutationObserver } from '@tanstack/react-query';
+import { MutationObserver } from '@tanstack/query-core';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { createQueryClient } from './queryClient';
 import { clearMutationError, getMutationError } from './mutationErrorStore';

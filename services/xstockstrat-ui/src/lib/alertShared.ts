@@ -2,7 +2,7 @@
  *  across the notifications inbox and the trader bell badge. */
 
 import type { JsonObject } from '@bufbuild/protobuf';
-import type { QueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/query-core';
 import { timestampToDate, type ProtoTimestamp } from './protoTime';
 
 // AlertSeverity enum: 1=INFO, 2=WARNING, 3=ERROR, 4=CRITICAL

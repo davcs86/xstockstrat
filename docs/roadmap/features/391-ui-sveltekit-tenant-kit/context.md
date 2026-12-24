@@ -107,3 +107,26 @@ Decisions 4 to 6 landed in the kit as `davcs86/homelab-tenant-kit#128` (targets 
 20. **The owner approved the design** after round 5 returned clear (P-04). Status `draft` → `design-approved`.
     The product-spec AI review step was folded into the five adversarial rounds, which read the spec and the
     scenarios each time; no separate `/sdd-review product-spec` run exists.
+
+## Session 2026-12-24 — execute, steps 1 and 2
+
+- Removed the Next.js application (`src/app`, `src/components`, `src/hooks`, `src/context`, Next config). Route
+  handlers moved to `src/routes/**/+server.ts`; server-only modules to `src/lib/server/`.
+- New: `src/lib/server/http.ts` (request cookies, `Reply`), `sessionHandle.ts` (the former middleware as a
+  SvelteKit handle with a pure `decideSession`), `src/hooks.server.ts` (form-origin check, session gate, theme and
+  `no-store`), `/login`, `/logout`, `/` and the `.well-known` aliases.
+- Palette: `src/styles/themes/palette.cjs` is the source; `pnpm themes` writes the two CSS files. The bundle check
+  is block-aware (light and the kit's three dark blocks).
+- Evidence, all from this session: `pnpm typecheck` 0 errors; `pnpm lint` 0 errors; `pnpm test:coverage` 90 files,
+  1,043 passed, 2 skipped (skips predate the feature), 93 % lines over `src/lib`; `scripts/config-wiring.test.mjs`
+  76 passed (the new `.svelte` case fails without the script change); builds staging → production → staging in
+  one tree each pass `checkThemeBundle`; `UI_THEME=blue` fails the build.
+- Built server run directly (`node build`): health 200; `/` and a page without a session answer 303 to
+  `/auth/login?redirect=…`; `/login?redirect=…` answers 303 to `/auth/login?redirect=…`; manifest serves
+  `#0c0a09` with `no-cache`; `.well-known` alias 200. Resident memory at idle: 95 MB (homelab limit 320 MB).
+- Not yet true on this branch: every page (the shell and all 41 pages come in steps 3 to 6), the Playwright
+  suite (old specs are still in `e2e/` and cannot run until their pages exist), the image build.
+- Carry forward: `scripts/config-wiring.json` still names two deleted UI files
+  (`components/trader/accountShared.tsx:credsFromWatch`, `app/trader/positions/page.tsx:resp.values`); re-point
+  them when those are ported in step 4. `docs/patterns/dry-guard-rail.md` and `database.md` name the old
+  `src/lib/dbTls.ts` path (step 9).

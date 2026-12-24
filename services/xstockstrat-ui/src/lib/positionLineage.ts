@@ -1,6 +1,6 @@
 import type { ledgerClient } from '@/lib/browserClients/ledgerClient';
 import type { tradingClient } from '@/lib/browserClients/tradingClient';
-import type { EnvironmentMode } from '@/context/AccountContext';
+import type { EnvironmentMode } from '@/lib/tradingMode';
 import { toPbTradingMode } from '@/lib/tradingMode';
 
 export const LINEAGE_MAX_ORDERS = 50;

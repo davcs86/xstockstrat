@@ -171,6 +171,7 @@ jobs:
               - 'services/*/app/**/*.py'
               - 'services/*/src/**/*.ts'
               - 'services/*/src/**/*.tsx'
+              - 'services/*/src/**/*.svelte'
               - 'scripts/check-config-wiring.mjs'
               - 'scripts/config-wiring-py-reads.py'
               - 'scripts/config-wiring.json'
