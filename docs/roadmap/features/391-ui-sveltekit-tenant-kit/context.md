@@ -340,3 +340,29 @@ Behaviour that changed and no scenario pins (also listed in the pull request):
 - The Exposure detail is the kit's bottom sheet (a right panel before); the order page's two-step Cancel is an
   AlertDialog; "Back to dashboard" is gone (the breadcrumb and the navigation lead back).
 - The copilot rail stands under the header row from 768 px, so its toggle stays in reach.
+
+## Insights (decide and discover) merged: what the owner should look at
+
+Durable scenarios whose wording no longer reads true, outside the signed-off table (left byte-identical):
+
+- `watchlist-opportunity-signal-cues` line 73: "selects only the 'watchlist' source pill": it is a menu (as before
+  this feature).
+- `watchlist-bulk-default-strategy` @AC-6: the default strategy is still set through UpdateWatchlist, but by the
+  sheet's Save, not on the select's change.
+- `services/xstockstrat-ui/docs/opportunities-shell.md` still lists the phone-only test ids, which are gone.
+
+Behaviour that changed and no scenario pins (also listed in the pull request):
+
+- **Opportunities is one markup at every width.** The phone's section renderer and its test ids (`mobile-…`,
+  `…-mobile-…`) are gone; the phone's "exp HH:MM" reads "expires HH:MM" everywhere.
+- **Watchlists:** the open watchlist is in the address (`?list=<id>`); the lists are chip links above the detail
+  at every width. Rename no longer commits on blur, and saving an unchanged name sends the update; default
+  strategy is a "Change" link and a sheet with Save (it saved on change before); "Add symbols" is a sheet that
+  opens at "Unbound" every time (the inline picker kept its last choice).
+- **Screener:** an emptied threshold or weight changes nothing (it became 0 before); the weight shows twice (the
+  range's own value and the number field); the ATR header's tooltip is a line under the table.
+- **Templates** are a list of rows, so the Template and Version columns no longer sort.
+- **Signal sources:** register and edit are sheets; the Active switch shows only when registering (on an edit it
+  never did anything: the update mask has no `active`); the label "Tool Name" reads "MCP tool name".
+- Repeated row actions ("Review & add", Snooze, Dismiss) are outline buttons: the kit allows one filled button a
+  screen. A muted opportunity keeps its dashed border and "Muted" badge, without the dimming.
