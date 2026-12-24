@@ -248,3 +248,27 @@
   design; an objection is closed only when the adversary confirms the resolution, not by synthesis
   alone; a rule that does not fit is resolved by changing the design, never by a waiver request.
   The skill's five-round cap is put to the owner if it is reached.
+
+## Session 2026-12-24 — sdd-design (Phase 1, round 3)
+
+- Round 3: proposer resolved O-20 (port the release-env builder to Python, then add the switch),
+  O-23 (blocked state on the account API, UI and agent) and O-30 (IBKR flatten on a 429 handshake)
+  and filed two petitions. The adversary re-verified the whole consolidated design with the code
+  open: verdict SOUND, no Floor breach, no register violation, **no new major or blocking
+  objection**, four minor ones (all adopted, D-31). Its "not verified" items were checked by the
+  orchestrator: every FR keeps ≥1 scenario after the planned supersessions; `@AC-4`/`@AC-8`
+  `@feature-249` are untouched by D-19 (no 429 row); `@AC-9 @feature-249` and
+  `@AC-18 @feature-332` were already CHANGE rows in recon.md.
+- **Owner decisions at the round-3 gate (2026-12-24, via AskUserQuestion, verbatim option labels):**
+  1. Script port → **"Port it (Recommended)"**: petitions P-1 (reopen R-11) and P-2 (reopen the
+     "edited in place" clause of D-20) are granted by the owner. Recorded as D-33.
+  2. 35th rule → **"Accept the change (Recommended)"**: durable `@AC-19 @feature-279` changes
+     (C-16 sign-off, 2026-12-24); the ten filename-only edits in `platform.feature` ride with the port.
+  3. IBKR flatten → **"Halt first, like Alpaca (Recommended)"** (D-34).
+  4. Design gate → **"Run another round"**. Still not accepted (they rode on the approve option):
+     pre-feature builds refused by the deploy workflow (the 35th-rule answer accepts its
+     consequence for `@AC-19`, not the item itself); the `/insights` default; the stop-lookup
+     defect filed as SEV-3.
+- Register after the gate: no open objection. Round 4 therefore attacks the design from angles not
+  yet used (authorization, concurrency, scenario-by-scenario satisfiability, port equivalence,
+  test strategy) instead of repeating round 3.
