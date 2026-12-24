@@ -775,3 +775,11 @@
   test files of the step's list, all under `services/xstockstrat-trading/internal/service/`
 - Deviations: none.
 
+### Step 4 — stored wiring set (second commit of the unit)
+- `scripts/config-wiring-stored.json` is the artifact `config-wiring-stored` of CI run 51681673075 on
+  the unit's first commit, added byte for byte: the two `trading/broker.paper` rows are gone (476 → 474
+  rows) and `inputs_sha256` is new. CI's fresh dry run equals the committed
+  `scripts/config-heal/dryrun-fresh.tsv`, so that file is unchanged.
+- Before this commit that run failed three jobs, all from the stale stored set: "Config stored-set
+  freshness", "Config key wiring (whole-tree)" and "Scripts Python lint and test".
+
