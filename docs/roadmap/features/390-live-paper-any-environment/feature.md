@@ -12,6 +12,7 @@
 |---|---|---|---|
 | 2026-12-24 | `idea` → `draft` | /sdd-story | Product spec generated |
 | 2026-12-24 | `draft` → `spec-ready` | /sdd-review | Product spec approved on attempt 6 (6 warnings, all folded into the spec) |
+| 2026-12-24 | `spec-ready` → `design-approved` | /sdd-design | Design debated (9 rounds, full; cap overridden by the owner) and approved; recon.md + debate.md + design.md written; product-spec.md and acceptance.feature reconciled (FR-1..FR-19, AC-1..AC-160) |
 
 ---
 
@@ -19,6 +20,9 @@
 
 - [Product Spec](product-spec.md) — requirements and governance
 - [Acceptance Scenarios](acceptance.feature) — Gherkin `@AC-*` scenarios (single source of acceptance truth, C-15)
+- [Recon](recon.md) — grounded codebase dossier
+- [Debate Register](debate.md) — settled decisions, locked rejections, objections
+- [Design](design.md) — approved architecture, rejected alternatives, open risks
 - [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec live-paper-any-environment`_
 - [Context Log](context.md) — session history, decisions, deviations
 
@@ -50,4 +54,4 @@ re-run /sdd-spec if the registry changes.)_
 
 ## Next Action
 
-`/sdd-design live-paper-any-environment` — full design recommended (proto change, config migration, seven affected services, warning-level overlaps with 330/357/297/298)
+`/sdd-spec live-paper-any-environment` — generate implementation spec from the approved design

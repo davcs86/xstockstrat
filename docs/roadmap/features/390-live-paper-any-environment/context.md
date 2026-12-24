@@ -470,3 +470,41 @@
   `S:3476-3497` (flatten sells and halts only when the sale fails), `B/alpaca.go:352-357` (only
   HTTP 422 maps to "not cancelable"), `S:1374-1376` and `S:1493-1506` (intent capture and release).
 - Open: O-58 (owner decision). Everything else closed.
+- **Owner decisions at the round-9 gate (2026-12-24, via AskUserQuestion, verbatim):**
+  1. Stop orders → **"Option 1. And place a follow up defect/feature."** Option 1 was "Add the guard
+     here". *Orchestrator's reading of the second sentence:* the part the guard does not cover is
+     filed as a defect report (report 7, SEV-3 proposed) and the clean rule goes into the follow-up
+     feature.
+  2. Design gate → **"Approve the design (Recommended)"**. The design is approved after 9 rounds
+     (cap overridden by the owner at round 5).
+
+## Session 2026-12-24 — sdd-design (completion)
+
+- Phase 0 Recon: wrote recon.md (services: trading, portfolio, analysis, config, ui, agent, proto,
+  deploy tooling; key reuse patterns: the per-account halt, the pool entry, the shared mode badge).
+- Phase 1 Grilling: 9 rounds (full; cap overridden by the owner). Chosen approach: the account row is
+  the only source of the mode; `LIVE_TRADING_ENABLED` and the trading permission gate real money; a
+  reconciliation failure affects only its account (halt for a mismatch, self-clearing block for an
+  unreachable broker). Rounds 7–9 added what the first real live account needs from existing trading
+  code: the edit link (FR-18), the history filter (FR-19), the watchdog stopgap, the stop-order guard.
+  Rejected: R-1..R-24 (design.md).
+- Constitution rules touched: F-01, F-02, F-03, F-04, F-05, F-07, F-08, F-11, P-01..P-04, P-06, C-05,
+  C-08, C-10, C-14, C-15, C-16, C-18. Floor breaches: none open (the F-05 gap of round 4 — no
+  toolchain on the host — is resolved by the build container, D-46/D-50/D-52).
+- Reconciled in the same session: product-spec.md (FR-2, 3, 5, 6, 9, 10, 11, 13, 14 reworded; FR-15
+  to FR-19 added; proto, config, database and out-of-scope sections), acceptance.feature (AC-66 to
+  AC-160 appended; AC-5, 10, 27, 32, 36, 50, 55, 57, 64 tagged `@out-of-scope`).
+- Status: spec-ready → design-approved.
+
+### Open Threads (from design.md § Open Risks)
+
+- [ ] Alpaca edit/cancel behaviour unproven — paper-account gate at rollout, before the live variable.
+- [ ] Seven defect reports to file, texts shown to the owner first — steps 6, 8, 10.
+- [ ] Follow-up feature `broker-account-adoption-baseline` — create with `/sdd-story` (owner asked for
+  it at the round-7 and round-9 gates).
+- [ ] Config migration number — re-derive before the integration merge.
+- [ ] Feature 357 overlap on portfolio position listing — `/sdd-review impl-spec`.
+- [ ] Build container must be deleted and the "gone" checks run — end of rollout.
+- [ ] Owner's yes needed at rollout for: `platform.trading_state`, then `LIVE_TRADING_ENABLED`.
+- [ ] IBKR parent fills are not recognised (trading finding row 36): IBKR automatic brackets do not
+  open today. Not part of this feature; told to the owner at approval.
