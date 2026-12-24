@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie, addCookieWithRoles } from '../helpers/auth';
 import { SAMPLE_TOOLS } from '../fixtures/mcpTools';
 import { MCP_TOOLS_UNREACHABLE } from '../fixtures/users';

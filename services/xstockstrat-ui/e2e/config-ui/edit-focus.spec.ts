@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAdminCookie } from '../helpers/auth';
 import { configRowMenu } from '../helpers/configEdit';
 import { expectFocusOnMarkedTrigger, openMarkedRowMenu } from '../helpers/rowMenu';

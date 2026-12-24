@@ -1,4 +1,5 @@
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie, addSessionCookies, BASE_URL } from '../helpers/auth';
 import { readSsoRecord, resetSsoState, setSsoState, type SsoStubState } from '../helpers/stubIdp';
 import {

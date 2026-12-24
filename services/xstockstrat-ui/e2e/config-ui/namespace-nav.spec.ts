@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAdminCookie, addAuthCookie } from '../helpers/auth';
 import { configRow, openConfigEdit } from '../helpers/configEdit';
 import { CONFIG_KEY_STUB_ROWS, listKeysStubBody, TEST_USER_ID } from '../fixtures';

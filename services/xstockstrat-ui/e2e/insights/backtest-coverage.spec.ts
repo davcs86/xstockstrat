@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAdminCookie, addAuthCookie } from '../helpers/auth';
 import { BACKTEST_EVAL_FAILED_WARNING } from '../fixtures';
 

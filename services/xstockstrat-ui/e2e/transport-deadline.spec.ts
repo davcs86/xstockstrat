@@ -1,6 +1,7 @@
 // BFF transport deadline against a real socket (feature 271, @AC-1 / @AC-6). A secure h2 server that
 // accepts the mTLS handshake but never answers stands in for a hung backend. Browserless.
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './helpers/test';
 import * as http2 from 'node:http2';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { devCerts } from './helpers/devCerts';

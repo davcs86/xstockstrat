@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAdminCookie, addAuthCookie } from '../helpers/auth';
 
 // Feature 156 (AC-9): the admin-gated "Run fundamentals scan" page. The config-ui BFF's analysisClient

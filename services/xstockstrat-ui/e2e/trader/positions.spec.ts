@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 import { BROKER_ACCOUNT_ALPACA } from '../fixtures/accounts';
 import { LINEAGE_FILL_EVENTS } from '../fixtures/ledgerEvents';

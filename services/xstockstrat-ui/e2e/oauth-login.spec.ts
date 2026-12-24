@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './helpers/test';
 import { BASE_URL, REFUSED_PASSWORD } from './helpers/auth';
 import { EPSILON, MIN_TARGET, MIN_TEXT, TARGETS, measure, overflow } from './helpers/layoutFloor';
 import { TEST_USER_EMAIL } from './fixtures/users';

@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './helpers/test';
 import { addAuthCookie } from './helpers/auth';
 import { COPILOT_NOTE_TEXT } from './fixtures';
 

@@ -1,4 +1,5 @@
-import { test, expect, type Page, type Route } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie, addAdminCookie } from '../helpers/auth';
 import { toast } from '../helpers/toast';
 import { backfillJob as runningJob } from '../fixtures/backfillJobs';

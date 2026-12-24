@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie, addCookieWithRoles } from '../helpers/auth';
 import { TEST_USER_B_ID, TEST_USER_B_EMAIL } from '../fixtures/users';
 

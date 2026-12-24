@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 
 // Feature 124 (AC-9): a breadcrumb's label names no other region of its page, and its last crumb is no

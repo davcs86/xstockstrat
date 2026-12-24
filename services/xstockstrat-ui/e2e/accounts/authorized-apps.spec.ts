@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie, addCookieWithRoles, TEST_REFRESH_TOKEN } from '../helpers/auth';
 import { expectRowMenuSettled } from '../helpers/rowMenu';
 import { toast } from '../helpers/toast';

@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie, addAdminCookie } from '../helpers/auth';
 import { FORMULAS, STRATEGY_DEFINITIONS, STRATEGY_DEF_LIVE } from '../fixtures';
 import {

@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie, BASE_URL } from '../helpers/auth';
 import { SOURCE_ATTRIBUTION } from '../fixtures/attribution';
 
@@ -29,12 +30,8 @@ test.describe('insights Signal Attribution (feature 029)', () => {
     // Initial order mirrors the response: Newsletter (win rate 0.40) first.
     await expect(firstDataRow()).toContainText('Newsletter');
 
-    // The table's sort goes ascending first, then descending: Newsletter (0.40) stays on top at the
-    // first tap, and form4 (0.65) rises at the second.
+    // A numeric column sorts largest first on the first tap: form4 (0.65) rises to the top.
     const winRate = page.getByRole('columnheader', { name: 'Win rate' });
-    await page.getByRole('button', { name: 'Win rate' }).click();
-    await expect(winRate).toHaveAttribute('aria-sort', 'ascending');
-    await expect(firstDataRow()).toContainText('Newsletter');
     await page.getByRole('button', { name: 'Win rate' }).click();
     await expect(winRate).toHaveAttribute('aria-sort', 'descending');
     await expect(firstDataRow()).toContainText('Form 4 Insider');

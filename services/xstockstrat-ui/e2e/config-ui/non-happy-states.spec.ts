@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAdminCookie, addAuthCookie } from '../helpers/auth';
 import { configRow } from '../helpers/configEdit';
 import { CONFIG_KEY_STUB_ROWS, listKeysStubBody } from '../fixtures';

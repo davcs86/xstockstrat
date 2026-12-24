@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAdminCookie } from '../helpers/auth';
 import { openConfigEdit } from '../helpers/configEdit';
 

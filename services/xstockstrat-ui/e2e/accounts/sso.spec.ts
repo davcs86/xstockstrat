@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 import { SSO_IDENTITY, SSO_LINK_CONFIRMATION, SSO_LINK_PASSWORD } from '../fixtures/sso';
 import { LINK_ERROR_MESSAGES } from '../../src/lib/ssoErrorCodes';

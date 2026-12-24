@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './helpers/test';
 import { addAdminCookie, BASE_URL } from './helpers/auth';
 import { EXTRA_PAGES, navPages, openPage } from './helpers/pages';
 

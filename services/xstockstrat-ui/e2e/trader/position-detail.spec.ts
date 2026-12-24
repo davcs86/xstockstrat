@@ -1,4 +1,5 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
+import { test } from '../helpers/test';
 import { BackfillStatus } from '@xstockstrat/proto/ingest/v1/ingest_pb';
 import { addAdminCookie, addAuthCookie, BASE_URL } from '../helpers/auth';
 import {

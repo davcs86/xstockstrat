@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './helpers/test';
 import { addAuthCookie, BASE_URL as origin } from './helpers/auth';
 
 // The theme is right before first paint (feature 391, @AC-12): hooks.server.ts puts the kit's resolution script

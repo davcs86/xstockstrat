@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 import { ORDER_FILLED, LINEAGE_LIST_PAGE_SIZE } from '../fixtures/orders';
 import { TEST_USER_B_ID } from '../fixtures/users';

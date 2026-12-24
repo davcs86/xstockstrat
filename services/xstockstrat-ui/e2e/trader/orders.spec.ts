@@ -1,11 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 import {
   expectFocusOnMarkedTrigger,
   expectRowMenuSettled,
   openMarkedRowMenu,
 } from '../helpers/rowMenu';
-import { hydrated } from '../helpers/pages';
 import { toast } from '../helpers/toast';
 import { ORDER_FILLED, ORDER_WORKING } from '../fixtures/orders';
 
@@ -19,7 +19,6 @@ test.describe('Trader — Orders', () => {
     await addAuthCookie(page);
     await page.goto('/trader/orders');
     await expect(page.getByRole('heading', { level: 1, name: 'Orders' })).toBeVisible();
-    await hydrated(page);
   });
 
   test('lists the orders, each symbol a link to its order', async ({ page }) => {

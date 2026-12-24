@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './helpers/test';
 import { addAdminCookie, addAuthCookie } from './helpers/auth';
 
 const GROUPS = ['Decide', 'Discover', 'Engine', 'Book', 'Settings'];
