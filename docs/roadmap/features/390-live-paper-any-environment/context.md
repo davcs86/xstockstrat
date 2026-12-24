@@ -272,3 +272,16 @@
 - Register after the gate: no open objection. Round 4 therefore attacks the design from angles not
   yet used (authorization, concurrency, scenario-by-scenario satisfiability, port equivalence,
   test strategy) instead of repeating round 3.
+
+- **Owner note during round 4 (2026-12-24, verbatim):** "Just a note. You have access to change
+  GitHub environments ans variables using gh." Applied as: setting `LIVE_TRADING_ENABLED` on the
+  GitHub `staging` environment and restricting that environment's deployment branches are rollout
+  steps the implementer carries out with `gh` and verifies by read-back, not operator-note items.
+  Turning the switch **on** still waits for the owner's explicit yes at rollout time (author's
+  reading of the note: a capability, not a standing go-ahead for real-money trading).
+- GitHub state read with `gh` on 2026-12-24 (names only, no values): environments `staging`,
+  `production`, `copilot` — none has protection rules or a deployment-branch policy; repository
+  variables `HOMELAB_STAGING_ENABLED`, `SOPS_OPERATOR_AGE_RECIPIENT`, `TAILNET_LOGIN_SERVER`,
+  `TS_AUTHKEY_EXPIRES`; `staging` environment variable `DEPLOY_HOST`; `production` has none.
+  `deploy-homelab.yml` reads `vars.*` in the job that declares `environment: ${{ inputs.environment }}`
+  (`:53,63-64`). No `LIVE_TRADING_ENABLED` variable exists at any level today.
