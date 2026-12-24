@@ -31,3 +31,7 @@
 .tone-info {
   --badge-tone: var(--info);
 }
+/* An error state's badge takes the kit's own token. */
+.tone-destructive {
+  --badge-tone: var(--destructive);
+}

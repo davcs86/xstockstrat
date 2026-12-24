@@ -17,7 +17,7 @@ export default defineConfig({
       '$app/state': here('./src/test/app-stubs.ts'),
       '$app/navigation': here('./src/test/app-stubs.ts'),
       '$app/forms': here('./src/test/app-stubs.ts'),
-      '$app/environment': here('./src/test/app-stubs.ts'),
+      '$app/env': here('./src/test/app-stubs.ts'),
       '@xstockstrat/proto': here('../../packages/proto/gen/ts'),
     },
   },

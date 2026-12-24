@@ -63,3 +63,13 @@ export const USER_VIEWS = [
   USER_VIEW_INACTIVE,
   USER_VIEW_LAST_ADMIN,
 ];
+
+// ── Own profile (feature 391 — /accounts/profile is loaded on the server) ────
+// Shape source: xstockstrat.identity.v1.UserMetadata. The mock keeps one per calling user, so a spec that
+// saves signs in as PROFILE_EDITOR and never changes what another spec reads.
+export const USER_PROFILE = {
+  phone: '+1234567890',
+  displayName: 'Test Admin',
+  metadata: { desk: 'equities' },
+};
+export const PROFILE_EDITOR = { id: 'test-user-profile-editor', email: 'editor@example.com' };

@@ -36,6 +36,7 @@ import {
 } from './fixtures/alerts';
 import { PortfolioService } from '@xstockstrat/proto/portfolio/v1/portfolio_pb';
 import { TradingService } from '@xstockstrat/proto/trading/v1/trading_pb';
+import type { JsonObject } from '@bufbuild/protobuf';
 import {
   REFRESH_REVOKED_TOKEN,
   REFRESH_STALL_TOKEN,
@@ -94,7 +95,7 @@ import {
   SSO_LINK_PASSWORD,
   SSO_WEB_CLIENT_SECRET,
 } from './fixtures';
-import { USER_VIEWS, LAST_ADMIN_USER_ID } from './fixtures/users';
+import { USER_VIEWS, LAST_ADMIN_USER_ID, USER_PROFILE } from './fixtures/users';
 import { PLATFORM_TRADING_STATE_VALUES } from './fixtures/configKeys';
 import { Role } from '@xstockstrat/proto/identity/v1/identity_pb';
 import {
@@ -231,6 +232,26 @@ function callerUserId(ctx: { requestHeader: Headers }): string {
   return ctx.requestHeader.get(HEADER_USER_ID) ?? '';
 }
 
+type MockProfile = {
+  userId: string;
+  email: string;
+  phone: string;
+  displayName: string;
+  metadata: JsonObject;
+};
+const profiles = new Map<string, MockProfile>();
+
+function profileOf(ctx: { requestHeader: Headers }): MockProfile {
+  const userId = callerUserId(ctx);
+  let profile = profiles.get(userId);
+  if (!profile) {
+    const email = userId === TEST_USER_ID ? TEST_USER_EMAIL : `${userId}@example.com`;
+    profile = { userId, email, ...structuredClone(USER_PROFILE) };
+    profiles.set(userId, profile);
+  }
+  return profile;
+}
+
 function callerIsAdmin(ctx: { requestHeader: Headers }): boolean {
   return (Number(ctx.requestHeader.get(HEADER_ACCESS_SCOPE) ?? '0') & ADMIN_SCOPE) !== 0;
 }
@@ -362,6 +383,20 @@ export async function startMockBackend(): Promise<void> {
       return {
         issuers: ssoStubRecord.links.filter((l) => l.userId === req.userId).map((l) => l.issuer),
       };
+    },
+    // Feature 391 — the caller's own profile, kept per calling user.
+    async getUserMetadata(_req: unknown, ctx: { requestHeader: Headers }) {
+      return { userMetadata: profileOf(ctx) };
+    },
+    async updateUserMetadata(
+      req: { phone?: string; displayName?: string; metadata?: JsonObject },
+      ctx: { requestHeader: Headers },
+    ) {
+      const profile = profileOf(ctx);
+      if (req.phone !== undefined) profile.phone = req.phone;
+      if (req.displayName !== undefined) profile.displayName = req.displayName;
+      if (req.metadata !== undefined) profile.metadata = req.metadata;
+      return { userMetadata: profile };
     },
     // Feature 051 — authorized-apps management. Returns one app (no token/secret fields)
     // so the /accounts page renders a deterministic row through the real BFF→gRPC path.
