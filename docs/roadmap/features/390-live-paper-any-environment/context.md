@@ -452,3 +452,21 @@
      in the follow-up feature).
   4. Next step → **"Run round 9 (Recommended)"** — a narrow independent check of the round-8 texts;
      not approved yet.
+
+## Session 2026-12-24 — sdd-design (Phase 1, round 9; asked for by the owner)
+
+- Scope: an independent check of the round-8 decisions, written out in implementable form
+  (change-by-change edits, AC-142..159 in full, three defect report texts, operator rows, two steps).
+- Proposer: everything fits the code; two corrections (stop price adopted only for stop-type
+  orders; defect report 7 is latent on IBKR because IBKR parent fills are never recognised —
+  findings row 36 — so IBKR automatic brackets do not open today).
+- Adversary verdict: **NEEDS WORK, no Floor breach, C-16 regressions none.** Sound: the cancel
+  rewrite (a timed-out edit does not block Cancel), id adoption, the widened upsert (no caller
+  passes a partial order), the predicate, the registration sync, the scenarios. One major (O-58):
+  a filled standalone stop opens a bracket row and, in a narrow failure, the watchdog sells the
+  rest of the holding — and the rollout check tells the owner to place such stops on live. Seven
+  smaller corrections folded as D-58.
+- Orchestrator checks in code: `S:732-735` (native bracket attach has no order-type test),
+  `S:3476-3497` (flatten sells and halts only when the sale fails), `B/alpaca.go:352-357` (only
+  HTTP 422 maps to "not cancelable"), `S:1374-1376` and `S:1493-1506` (intent capture and release).
+- Open: O-58 (owner decision). Everything else closed.
