@@ -509,3 +509,82 @@
 - [ ] Owner's yes needed at rollout for: `platform.trading_state`, then `LIVE_TRADING_ENABLED`.
 - [ ] IBKR parent fills are not recognised (trading finding row 36): IBKR automatic brackets do not
   open today. Not part of this feature; told to the owner at approval.
+
+## Session 2026-12-24 — sdd-spec
+
+- Generated implementation-spec.md with 43 steps. Status → implementation-ready.
+- Discovery tree: `claude/live-paper-env-flexibility-393494@2f4bcb9 ≡ origin/feature/live-paper-any-environment`
+  (merged `origin/main-dev@8d04892` before discovery; merge commit `2f4bcb9` pushed to the feature
+  branch without force). Nine `codebase-discovery` digests, each with a matching `Checkout:` line.
+- Step order = design.md §11 (D-48, D-56). Steps: 1–3 proto + stubs + agent parity guard; 4–7
+  trading account mode with config migration part 1; 8–9 role gate, labels, registration record;
+  10–11 live switch; 12–15 block with config migration part 2; 16–18 edit link (FR-18) and defect
+  reports 5–7; 19–20 history filter (FR-19); 21 handler codes (OD-2); 22–24 watchdog stopgap and
+  defect reports 1–3; 25–26 config allowlist; 27–29 portfolio and defect report 4; 30–31 analysis;
+  32–33 agent; 34–35 UI `/trader`; 36–37 UI `/insights`; 38–40 deploy; 41–43 documents, durable
+  suites, wording test.
+- Key codebase findings:
+  - **OD-1 (open, blocks Step 12).** The design's "one config migration file, extended by a later
+    step" (D-12, D-31a, D-53f) meets the required CI job `migration-order-gate`
+    (`.github/workflows/ci.yml:1023-1043`, `scripts/check-migration-order.py`): on a step PR whose
+    base is the feature branch, editing the already-merged up file is refused as "an applied
+    migration was modified (F-01)". The design did not see this. The spec is written for two files
+    (`066` then `067`, each landing with its reader) and lists the two alternatives. Owner decides.
+  - **OD-2 (open, decides Step 21).** The trading handler passes only four status codes to a client
+    (`internal/handler/trading.go:231-264`); `ResumeAccount` (`:335-345`) turns every service
+    refusal into `Internal`, and `Unavailable` has no case, so the "cancel again" answers of AC-145
+    and AC-159 and today's rate-limit answers reach a client as `Internal`. Service-layer tests
+    assert the codes the scenarios name. The spec proposes fixing both in Step 21. Owner decides.
+  - Next config migration number is `066` on every `origin/*` ref (`064` is held by
+    `origin/feature/marketdata-warm-set-ttl-prune`, `065` is the highest on this tree).
+  - `scripts/config-wiring-stored.json` cannot be regenerated in the build container (no database,
+    no `migrate`). Procedure = feature 386's recorded one: let CI's `config-wiring-stored` job
+    regenerate it, download the artifact, commit it byte-for-byte as a second commit of the step PR.
+  - Trading test fixtures: 115 pool-entry literals in 17 test files are keyed and will silently read
+    as live once `isPaper` exists; every one must state its mode (Step 7). No IBKR id in the tree
+    starts with `DU`. `fakeBroker.IsPaper()` is hard-coded true, `fakeReconciliationBroker` defaults
+    to false.
+  - `reconcileTick` has 1 production and 35 test call sites; its signature changes in Step 14.
+  - The escalation seam is named `configSetConfigForwarder` (`trading.go:47`), wired inside the
+    constructor; `internal/testdata/caller_ids.go` loses its last consumer and is deleted.
+  - Analysis: the mode check goes before the repo-None return, so two existing repo-None tests must
+    build a valid mode. The product spec's `app/pipeline/entry_backfill.py` does not exist (the file
+    is `app/engine/entry_backfill.py`); no change to it is needed.
+  - Portfolio: `GetPortfolio`'s handler wraps every error as `Internal`
+    (`portfolio_handler.go:89-92`), so D-23's `InvalidArgument` needs new sentinel mapping.
+  - UI: every Playwright session today has no role, so `canTrade` is false for all existing specs; a
+    trader-session helper is needed. `AccountManagementPanel.tsx` has no importer and is deleted.
+    `environmentMode` leaves the trader pages in Step 34 and the context in Step 36 (D-27).
+  - Two durable suites say "Verbatim; do not edit by hand"; there is no generator. The recorded
+    precedent for a signed change is a dated header line
+    (`services/xstockstrat-config/acceptance/signal-map-instrumentation.feature:2`).
+  - Feature 357 is not in progress on this tree (only its promoted suite and tests remain).
+- Precondition P is not done: `scripts/homelab-release-env.py` and the branch
+  `claude/homelab-release-env-python-port` do not exist yet. Steps 38–40 wait for it.
+- Design-mandated differences from the spec template, recorded in the spec: no
+  `docker-compose.yml` / `.do/*` entry for `LIVE_TRADING_ENABLED`; `TRADING_MODE` stays in the two
+  `.do/*` files; all verification runs in the build container (D-46, D-50).
+- Names chosen by the spec where the design fixed none (change them at `/sdd-review impl-spec` if
+  wanted): migration suffixes `_trading_account_mode_keys` and
+  `_trading_reconciliation_unreachable_ticks`; `scripts/check-live-trading-gate.py`;
+  `scripts/tests/test_live_paper_docs_wording.py`; UI components `LiveConfirmDialog` and
+  `TradingModeToggle`; new trading test files `trading_account_mode_test.go`,
+  `trading_live_switch_test.go`, `trading_broker_unreachable_test.go`,
+  `trading_watchdog_restart_test.go`; the seven defect-report slugs.
+
+### Open Threads (after sdd-spec; replaces the list above)
+
+- [ ] **OD-1** — one config migration file or two (blocks Step 12). Owner.
+- [ ] **OD-2** — fix the trading handler's status mapping in Step 21, or file it as a defect. Owner.
+- [ ] Precondition P — Python port PR merged to `main-dev` and proven by a staging deploy; record
+  its merge SHA and deploy run in implementation-spec.md § Preconditions before Step 38.
+- [ ] Alpaca edit/cancel behaviour unproven — paper-account gate at rollout, before the live variable.
+- [ ] Seven defect reports to file, texts shown to the owner first — Steps 18, 24, 29.
+- [x] Follow-up feature created: **392 `broker-account-adoption-baseline`**.
+- [ ] Config migration number — `066` at spec time; re-derive at Step 4 and before the integration merge.
+- [ ] Feature 357 overlap — not in progress at spec time; `/sdd-review impl-spec` re-checks.
+- [ ] Stored wiring set — commit CI's artifact after Step 4 and after Step 12; again after any
+  `main-dev` merge that touches config migrations.
+- [ ] Build container must be deleted and the "gone" checks run — end of rollout.
+- [ ] Owner's yes needed at rollout for: `platform.trading_state`, then `LIVE_TRADING_ENABLED`.
+- [ ] IBKR parent fills are not recognised (trading finding row 36). Not part of this feature.

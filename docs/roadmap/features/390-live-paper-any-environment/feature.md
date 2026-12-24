@@ -13,6 +13,7 @@
 | 2026-12-24 | `idea` → `draft` | /sdd-story | Product spec generated |
 | 2026-12-24 | `draft` → `spec-ready` | /sdd-review | Product spec approved on attempt 6 (6 warnings, all folded into the spec) |
 | 2026-12-24 | `spec-ready` → `design-approved` | /sdd-design | Design debated (9 rounds, full; cap overridden by the owner) and approved; recon.md + debate.md + design.md written; product-spec.md and acceptance.feature reconciled (FR-1..FR-19, AC-1..AC-160) |
+| 2026-12-24 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 43 steps |
 
 ---
 
@@ -23,7 +24,7 @@
 - [Recon](recon.md) — grounded codebase dossier
 - [Debate Register](debate.md) — settled decisions, locked rejections, objections
 - [Design](design.md) — approved architecture, rejected alternatives, open risks
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec live-paper-any-environment`_
+- [Implementation Spec](implementation-spec.md) — numbered implementation steps
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---
@@ -42,16 +43,16 @@ re-run /sdd-spec if the registry changes.)_
 
 | Role | Review Focus |
 |---|---|
-| `xstockstrat-trading` owner | Order execution correctness, broker API safety, paper-only dev invariant (this feature retires it — must be replaced, not silently dropped) |
-| `xstockstrat-portfolio` owner | P&L calculation accuracy, position snapshot consistency across modes |
-| `xstockstrat-analysis` owner | Attribution and P&L-pattern results restricted to one mode; no look-ahead change |
-| `xstockstrat-config` owner | Config key naming, environment scoping, key retirement |
-| `xstockstrat-ui` owner | Trading UI correctness, environment scope correctness |
-| `xstockstrat-agent` owner | MCP tool contract stability and `docs/runbooks/mcp-tools.md` parity |
-| Proto Reviewer | Field number uniqueness, no breaking change without deprecation, `buf breaking` |
+| `xstockstrat-trading` owner | Order execution correctness, broker API safety, fill detection, position limit enforcement; the paper-only dev invariant this feature replaces (account mode + live switch — replaced, not silently dropped) |
+| `xstockstrat-portfolio` owner | P&L calculation accuracy, position snapshot consistency, concurrent write safety |
+| `xstockstrat-analysis` owner | Strategy scoring determinism, no look-ahead bias; attribution and P&L patterns restricted to one mode |
+| `xstockstrat-config` owner | Config key naming, environment and global/per-user scoping, secret encryption + redaction, WatchConfig stream stability |
+| `xstockstrat-ui` owner | Trading UI correctness, analytics display accuracy, Connect-RPC call safety, environment scope correctness, no secret values rendered in UI |
+| `xstockstrat-agent` owner | MCP tool contract stability (name, parameters, return shape) and `docs/runbooks/mcp-tools.md` parity; tool-count statements kept in sync across all six inventory surfaces |
+| Proto Reviewer | Field number uniqueness per message, no breaking change without a deprecation comment, `buf lint` and `buf breaking` pass |
 | DBA | Migration numbering, up+down pair, run order |
-| Platform Lead | Cross-service contract, deploy pipeline (`scripts/homelab-release-env.sh`) |
+| Platform Lead | Cross-service architecture, deploy pipeline (`scripts/homelab-release-env.py`, deploy workflow, CI path filters) |
 
 ## Next Action
 
-`/sdd-spec live-paper-any-environment` — generate implementation spec from the approved design
+`/sdd-review live-paper-any-environment impl-spec` — validate implementation spec, then `/sdd-execute live-paper-any-environment`
