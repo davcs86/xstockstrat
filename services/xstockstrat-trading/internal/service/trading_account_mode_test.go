@@ -14,15 +14,18 @@ import (
 	"github.com/pashagolub/pgxmock/v4"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	grpcstatus "google.golang.org/grpc/status"
 
 	commonv1 "github.com/xstockstrat/contracts/gen/go/common/v1"
 	configv1 "github.com/xstockstrat/contracts/gen/go/config/v1"
 	ledgerv1 "github.com/xstockstrat/contracts/gen/go/ledger/v1"
+	notifyv1 "github.com/xstockstrat/contracts/gen/go/notify/v1"
 	portfoliov1 "github.com/xstockstrat/contracts/gen/go/portfolio/v1"
 	tradingv1 "github.com/xstockstrat/contracts/gen/go/trading/v1"
 	"github.com/xstockstrat/trading/internal/broker"
 	"github.com/xstockstrat/trading/internal/config"
+	"github.com/xstockstrat/trading/internal/middleware"
 	"github.com/xstockstrat/trading/internal/repository"
 	"github.com/xstockstrat/trading/internal/testdata"
 )
@@ -97,6 +100,25 @@ func (r *modeAccountRepo) UpdateCredentialStatus(context.Context, string, int32,
 	return nil
 }
 
+func (r *modeAccountRepo) DeactivateBrokerAccount(_ context.Context, id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.recs[id].IsActive = false
+	return nil
+}
+
+func (r *modeAccountRepo) ListBrokerAccounts(_ context.Context, userID string) ([]*repository.BrokerAccountRecord, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []*repository.BrokerAccountRecord
+	for _, rec := range r.recs {
+		if rec.UserID == userID && rec.IsActive {
+			out = append(out, rec)
+		}
+	}
+	return out, nil
+}
+
 // countingIntentRepo counts InsertIntent calls: a refused order must leave no intent row.
 type countingIntentRepo struct {
 	fakeOrderIntentRepo
@@ -150,10 +172,39 @@ func refuseBrokerHTTP(t *testing.T) {
 	}))
 }
 
+// headerCtx is the context the production server interceptor builds from a caller's request headers.
+func headerCtx(t *testing.T, userID, scope string) context.Context {
+	t.Helper()
+	in := metadata.NewIncomingContext(context.Background(), metadata.Pairs("x-user-id", userID, "x-access-scope", scope))
+	var out context.Context
+	if _, err := middleware.UnaryServerInterceptor(in, nil, nil, func(ctx context.Context, _ interface{}) (interface{}, error) {
+		out = ctx
+		return nil, nil
+	}); err != nil {
+		t.Fatalf("interceptor: %v", err)
+	}
+	return out
+}
+
+// callerCtx is u-1 with the trading scope (8) for a live action and with no scope bit for any other.
+func callerCtx(t *testing.T, live bool) context.Context {
+	t.Helper()
+	if live {
+		return headerCtx(t, "u-1", "8")
+	}
+	return headerCtx(t, "u-1", "0")
+}
+
+// acctCtx is callerCtx for an action on acct-1 of svc.
+func acctCtx(t *testing.T, svc *TradingService) context.Context {
+	t.Helper()
+	return callerCtx(t, !svc.brokers["acct-1"].isPaper)
+}
+
 func registrationSvc(env string, repo repository.AccountRepository) *TradingService {
 	return &TradingService{
 		cfg: &config.Config{ApplicationEnv: env}, cfgW: &config.Watcher{}, platformCfgW: &config.Watcher{},
-		encKey: testEncKeyHex, accountRepo: repo,
+		encKey: testEncKeyHex, accountRepo: repo, ledger: &recordingLedger{}, notify: &fakeNotifyClient{},
 		brokers: map[string]brokerPoolEntry{}, credStatus: map[string]int32{},
 	}
 }
@@ -219,7 +270,7 @@ func TestRegisterBrokerAccount_ModeComesFromTheRequest_AC1_AC2_AC8_AC18(t *testi
 			refuseBrokerHTTP(t)
 			repo := &modeAccountRepo{}
 			svc := registrationSvc(tc.env, repo)
-			acct, err := svc.RegisterBrokerAccount(context.Background(), &tradingv1.RegisterBrokerAccountRequest{
+			acct, err := svc.RegisterBrokerAccount(callerCtx(t, tc.mode == modeLive), &tradingv1.RegisterBrokerAccountRequest{
 				DisplayName: tc.name, BrokerType: tc.bt, CredentialsJson: tc.creds, TradingMode: tc.mode,
 				IsPaper: !tc.wantPaper, //nolint:staticcheck // SA1019: the deprecated field must be ignored.
 			}, "user-1")
@@ -284,7 +335,7 @@ func TestRegisterBrokerAccount_IBKRAccountIDMatchesMode_AC19_AC20_AC38_AC39(t *t
 			refuseBrokerHTTP(t)
 			repo := &modeAccountRepo{}
 			svc := registrationSvc("staging", repo)
-			acct, err := svc.RegisterBrokerAccount(context.Background(), &tradingv1.RegisterBrokerAccountRequest{
+			acct, err := svc.RegisterBrokerAccount(callerCtx(t, tc.mode == modeLive), &tradingv1.RegisterBrokerAccountRequest{
 				DisplayName: "IBKR", BrokerType: ibkrBT, CredentialsJson: ibkrBlobWithID(tc.id), TradingMode: tc.mode,
 			}, "user-1")
 			if !tc.wantOK {
@@ -319,7 +370,7 @@ func TestUpdateBrokerAccountCredentials_KeepsTheMode_AC4(t *testing.T) {
 	refuseBrokerHTTP(t)
 	repo := storedAccount(alpacaBT, false)
 	svc := registrationSvc("staging", repo)
-	acct, err := svc.UpdateBrokerAccountCredentials(context.Background(), "acct-1", "user-1", alpacaCredsJSON)
+	acct, err := svc.UpdateBrokerAccountCredentials(callerCtx(t, true), "acct-1", "user-1", alpacaCredsJSON)
 	if err != nil {
 		t.Fatalf("UpdateBrokerAccountCredentials: %v", err)
 	}
@@ -398,7 +449,7 @@ func TestPlaceOrder_ContradictingModeRejected_AC6(t *testing.T) {
 			svc, intents, db := orderSvc("staging", tc.entry(submitCounter(&submits)))
 			req := placeReq()
 			req.TradingMode = tc.stated
-			_, err := svc.PlaceOrder(ctxAsUser("u-1"), req)
+			_, err := svc.PlaceOrder(acctCtx(t, svc), req)
 			wantStatus(t, err, codes.InvalidArgument, "contradicts the account's mode")
 			if submits != 0 || intents.count() != 0 || db.execCount() != 0 || len(svc.orders) != 0 {
 				t.Errorf("submits=%d intents=%d writes=%d orders=%d, want all 0", submits, intents.count(), db.execCount(), len(svc.orders))
@@ -413,7 +464,7 @@ func TestPlaceOrder_LiveWithoutModeRefused_AC121(t *testing.T) {
 		t.Run(bt.String(), func(t *testing.T) {
 			submits := 0
 			svc, intents, db := orderSvc("staging", brokerPoolEntry{client: liveBroker{submitCounter(&submits)}, brokerType: int32(bt), isPaper: false})
-			_, err := svc.PlaceOrder(ctxAsUser("u-1"), placeReq())
+			_, err := svc.PlaceOrder(acctCtx(t, svc), placeReq())
 			wantStatus(t, err, codes.InvalidArgument, "TRADING_MODE_LIVE is required")
 			if submits != 0 || intents.count() != 0 || db.execCount() != 0 || len(svc.orders) != 0 {
 				t.Errorf("submits=%d intents=%d writes=%d orders=%d, want all 0", submits, intents.count(), db.execCount(), len(svc.orders))
@@ -443,7 +494,7 @@ func TestPlaceOrder_PaperAndOfflineMayOmitMode_AC122(t *testing.T) {
 				entry.client = submitCounter(&submits)
 			}
 			svc, _, _ := orderSvc("production", entry)
-			got, err := svc.PlaceOrder(ctxAsUser("u-1"), placeReq())
+			got, err := svc.PlaceOrder(acctCtx(t, svc), placeReq())
 			if err != nil {
 				t.Fatalf("PlaceOrder: %v", err)
 			}
@@ -475,7 +526,7 @@ func TestPlaceOrder_GoesToTheAccountsHost_AC120_AC8(t *testing.T) {
 			svc, _, _ := orderSvc(tc.env, brokerPoolEntry{})
 			svc.brokers = map[string]brokerPoolEntry{}
 			svc.encKey, svc.accountRepo, svc.credStatus = testEncKeyHex, &modeAccountRepo{}, map[string]int32{}
-			acct, err := svc.RegisterBrokerAccount(context.Background(), &tradingv1.RegisterBrokerAccountRequest{
+			acct, err := svc.RegisterBrokerAccount(callerCtx(t, tc.mode == modeLive), &tradingv1.RegisterBrokerAccountRequest{
 				DisplayName: tc.name, BrokerType: alpacaBT, CredentialsJson: alpacaCredsJSON, TradingMode: tc.mode,
 			}, "u-1")
 			if err != nil {
@@ -483,7 +534,7 @@ func TestPlaceOrder_GoesToTheAccountsHost_AC120_AC8(t *testing.T) {
 			}
 			req := placeReq()
 			req.AccountId, req.TradingMode = acct.Id, tc.mode
-			got, err := svc.PlaceOrder(ctxAsUser("u-1"), req)
+			got, err := svc.PlaceOrder(callerCtx(t, tc.mode == modeLive), req)
 			if err != nil {
 				t.Fatalf("PlaceOrder: %v", err)
 			}
@@ -530,7 +581,7 @@ func TestPlaceOrder_SoleLiveAccountIsNotImplicit_AC113(t *testing.T) {
 			svc, intents, _ := orderSvc("staging", brokerPoolEntry{client: client, brokerType: int32(alpacaBT), isPaper: tc.paper})
 			req := placeReq()
 			req.AccountId, req.TradingMode = "", tc.stated
-			got, err := svc.PlaceOrder(ctxAsUser("u-1"), req)
+			got, err := svc.PlaceOrder(acctCtx(t, svc), req)
 			if tc.wantErr {
 				wantStatus(t, err, codes.InvalidArgument, "account_id is required")
 				if submits != 0 || intents.count() != 0 {
@@ -566,7 +617,7 @@ func TestPlaceOrder_LiveOrderGatesInStaging_AC14_AC30_AC31(t *testing.T) {
 		svc.platformCfgW = config.MustSnapshotWatcher("platform", map[string]*configv1.ConfigValue{
 			"trading_state": {Value: &configv1.ConfigValue_StringVal{StringVal: "HALTED"}},
 		})
-		_, err := svc.PlaceOrder(ctxAsUser("u-1"), liveOrder(1))
+		_, err := svc.PlaceOrder(acctCtx(t, svc), liveOrder(1))
 		wantStatus(t, err, codes.FailedPrecondition, "")
 		if submits != 0 {
 			t.Errorf("broker submissions = %d, want 0", submits)
@@ -576,7 +627,7 @@ func TestPlaceOrder_LiveOrderGatesInStaging_AC14_AC30_AC31(t *testing.T) {
 		submits := 0
 		svc := liveSvc(&submits)
 		svc.halted["acct-1"], svc.haltReasons["acct-1"] = true, "manual test"
-		_, err := svc.PlaceOrder(ctxAsUser("u-1"), liveOrder(1))
+		_, err := svc.PlaceOrder(acctCtx(t, svc), liveOrder(1))
 		wantStatus(t, err, codes.FailedPrecondition, "account is halted")
 		if submits != 0 {
 			t.Errorf("broker submissions = %d, want 0", submits)
@@ -589,7 +640,7 @@ func TestPlaceOrder_LiveOrderGatesInStaging_AC14_AC30_AC31(t *testing.T) {
 			"risk.max_position_pct":      {Value: &configv1.ConfigValue_FloatVal{FloatVal: 0}},
 			"approval.require_above_qty": {Value: &configv1.ConfigValue_FloatVal{FloatVal: 500}},
 		})
-		got, err := svc.PlaceOrder(ctxAsUser("u-1"), liveOrder(501))
+		got, err := svc.PlaceOrder(acctCtx(t, svc), liveOrder(501))
 		if err != nil {
 			t.Fatalf("PlaceOrder: %v", err)
 		}
@@ -918,6 +969,314 @@ func TestGetTradingEnvironment_ReportsNoMode(t *testing.T) {
 		//nolint:staticcheck // SA1019: asserting the deprecated field stays unset.
 		if got.ApplicationEnv != env || got.TradingMode != modeNone {
 			t.Errorf("%s: environment = %+v, want application_env %s and no trading_mode", env, got, env)
+		}
+	}
+}
+
+func waitUntil(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func alertsTitled(n *fakeNotifyClient, prefix string) []*notifyv1.EmitAlertRequest {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	var out []*notifyv1.EmitAlertRequest
+	for _, a := range n.calls {
+		if strings.HasPrefix(a.Title, prefix) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+const tradingScopeMsg = "trading scope required for a live account"
+
+// @AC-115 — an order on a live account (broker or offline) needs the trading scope; refused before
+// any row, intent or broker call. Goes red when the PlaceOrder guard is removed.
+func TestPlaceOrder_LiveAccountNeedsTradingScope_AC115(t *testing.T) {
+	liveEntry := func(bt commonv1.BrokerType, submits *int) brokerPoolEntry {
+		entry := brokerPoolEntry{brokerType: int32(bt), isPaper: false}
+		if bt != offlineBT {
+			entry.client = liveBroker{submitCounter(submits)}
+		}
+		return entry
+	}
+	for _, bt := range []commonv1.BrokerType{alpacaBT, ibkrBT, offlineBT} {
+		for _, scope := range []string{"", "1", "4", "abc"} {
+			t.Run(fmt.Sprintf("%s/scope=%q", bt, scope), func(t *testing.T) {
+				submits := 0
+				svc, intents, db := orderSvc("staging", liveEntry(bt, &submits))
+				req := placeReq()
+				req.TradingMode = modeLive
+				_, err := svc.PlaceOrder(headerCtx(t, "u-1", scope), req)
+				wantStatus(t, err, codes.PermissionDenied, tradingScopeMsg)
+				if submits != 0 || intents.count() != 0 || db.execCount() != 0 || len(svc.orders) != 0 {
+					t.Errorf("submits=%d intents=%d writes=%d orders=%d, want all 0", submits, intents.count(), db.execCount(), len(svc.orders))
+				}
+			})
+		}
+		for _, scope := range []string{"8", "12"} {
+			t.Run(fmt.Sprintf("%s/scope=%q", bt, scope), func(t *testing.T) {
+				submits := 0
+				svc, _, _ := orderSvc("staging", liveEntry(bt, &submits))
+				req := placeReq()
+				req.TradingMode = modeLive
+				got, err := svc.PlaceOrder(headerCtx(t, "u-1", scope), req)
+				if err != nil || got.TradingMode != modeLive {
+					t.Fatalf("PlaceOrder = %+v, %v, want a stored TRADING_MODE_LIVE order", got, err)
+				}
+			})
+		}
+	}
+}
+
+// @AC-115 — replacing needs the trading scope when the order is stored LIVE or its pooled account
+// is live. Goes red when the ReplaceOrder guard is removed.
+func TestReplaceOrder_LiveNeedsTradingScope_AC115(t *testing.T) {
+	cases := []struct {
+		name      string
+		accountID string
+		mode      commonv1.TradingMode
+	}{
+		{"order stored LIVE", "acct-1", modeLive},
+		{"pooled account live, order mode not stored", "acct-1", modeNone},
+		{"order stored LIVE, account no longer pooled", "acct-gone", modeLive},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			replaced := 0
+			fb := &fakeBroker{replaceOrderFn: func(context.Context, string, broker.OrderRequest) (*broker.BrokerOrder, error) {
+				replaced++
+				return &broker.BrokerOrder{BrokerOrderID: "brk-2", Status: "new"}, nil
+			}}
+			svc, intents, db := orderSvc("staging", brokerPoolEntry{client: liveBroker{fb}, brokerType: int32(alpacaBT), isPaper: false})
+			order := workingOrder(tradingv1.OrderStatus_ORDER_STATUS_NEW)["o-1"]
+			order.AccountId, order.TradingMode = tc.accountID, tc.mode
+			svc.orders["o-1"] = order
+			req := &tradingv1.ReplaceOrderRequest{OrderId: "o-1", LimitPrice: 101}
+
+			_, err := svc.ReplaceOrder(headerCtx(t, "u-1", "4"), req)
+			wantStatus(t, err, codes.PermissionDenied, tradingScopeMsg)
+			if replaced != 0 || intents.count() != 0 || db.execCount() != 0 {
+				t.Errorf("replaced=%d intents=%d writes=%d, want all 0", replaced, intents.count(), db.execCount())
+			}
+			if _, err := svc.ReplaceOrder(headerCtx(t, "u-1", "8"), req); grpcstatus.Code(err) == codes.PermissionDenied {
+				t.Errorf("with the trading scope: %v", err)
+			}
+			if tc.accountID == "acct-1" && replaced != 1 {
+				t.Errorf("with the trading scope the broker saw %d replace(s), want 1", replaced)
+			}
+		})
+	}
+}
+
+// @AC-115 — registering a live account and replacing a live account's credentials need the trading
+// scope. Each half goes red when its guard is removed.
+func TestLiveAccountChangesNeedTradingScope_AC115(t *testing.T) {
+	creds := map[commonv1.BrokerType]string{alpacaBT: alpacaCredsJSON, ibkrBT: ibkrBlobWithID("U7654321"), offlineBT: ""}
+	for bt, blob := range creds {
+		t.Run("register "+bt.String(), func(t *testing.T) {
+			blockBrokerHTTP(t)
+			repo := &modeAccountRepo{}
+			svc := registrationSvc("staging", repo)
+			_, err := svc.RegisterBrokerAccount(headerCtx(t, "u-1", "4"), &tradingv1.RegisterBrokerAccountRequest{
+				DisplayName: "Alpaca live", BrokerType: bt, CredentialsJson: blob, TradingMode: modeLive,
+			}, "u-1")
+			wantStatus(t, err, codes.PermissionDenied, tradingScopeMsg)
+			if len(repo.created) != 0 || len(svc.brokers) != 0 {
+				t.Errorf("rows = %d, pool = %d, want none", len(repo.created), len(svc.brokers))
+			}
+		})
+	}
+	t.Run("update credentials", func(t *testing.T) {
+		blockBrokerHTTP(t)
+		repo := storedAccount(alpacaBT, false)
+		svc := registrationSvc("staging", repo)
+		_, err := svc.UpdateBrokerAccountCredentials(headerCtx(t, "user-1", "4"), "acct-1", "user-1", alpacaCredsJSON)
+		wantStatus(t, err, codes.PermissionDenied, tradingScopeMsg)
+		if repo.credWrites != 0 || len(svc.brokers) != 0 {
+			t.Errorf("credential writes = %d, pool = %d, want none", repo.credWrites, len(svc.brokers))
+		}
+	})
+}
+
+// @AC-116 — a paper order, a cancel on a live account and deregistering a live account need no
+// trading scope: the caller's scope is 0.
+func TestPaperAndRiskReducingCallsNeedNoTradingScope_AC116(t *testing.T) {
+	t.Run("paper order", func(t *testing.T) {
+		submits := 0
+		svc, _, _ := orderSvc("staging", brokerPoolEntry{client: submitCounter(&submits), brokerType: int32(alpacaBT), isPaper: true})
+		req := placeReq()
+		req.Qty = 1
+		if _, err := svc.PlaceOrder(headerCtx(t, "u-1", "0"), req); err != nil || submits != 1 {
+			t.Fatalf("paper order: err=%v submits=%d, want nil and 1", err, submits)
+		}
+	})
+	t.Run("cancel on a live account", func(t *testing.T) {
+		cancels := 0
+		fb := &fakeBroker{cancelOrderFn: func(context.Context, string) error { cancels++; return nil }}
+		svc, _, _ := orderSvc("staging", brokerPoolEntry{client: liveBroker{fb}, brokerType: int32(alpacaBT), isPaper: false})
+		order := workingOrder(tradingv1.OrderStatus_ORDER_STATUS_NEW)["o-1"]
+		order.TradingMode = modeLive
+		svc.orders["o-1"] = order
+		if _, err := svc.CancelOrder(headerCtx(t, "u-1", "0"), &tradingv1.CancelOrderRequest{OrderId: "o-1"}); err != nil {
+			t.Fatalf("CancelOrder: %v", err)
+		}
+		if cancels != 1 || orderSnapshot(svc, "o-1").Status != tradingv1.OrderStatus_ORDER_STATUS_CANCELED {
+			t.Errorf("cancels=%d status=%v, want 1 and CANCELED", cancels, orderSnapshot(svc, "o-1").Status)
+		}
+	})
+	t.Run("deregister a live account", func(t *testing.T) {
+		repo := storedAccount(alpacaBT, false)
+		svc := registrationSvc("staging", repo)
+		svc.brokers["acct-1"] = brokerPoolEntry{client: liveBroker{&fakeBroker{}}, brokerType: int32(alpacaBT), userID: "user-1"}
+		if err := svc.DeregisterBrokerAccountSvc(headerCtx(t, "user-1", "0"), "acct-1", "user-1"); err != nil {
+			t.Fatalf("DeregisterBrokerAccountSvc: %v", err)
+		}
+		if _, pooled := svc.brokers["acct-1"]; pooled || repo.recs["acct-1"].IsActive {
+			t.Error("the account is still pooled or active after deregistration")
+		}
+	})
+}
+
+// @AC-134 — a live registration writes one account.live_registered event without credentials and
+// sends the owner one WARNING alert.
+func TestRegisterLiveAccount_LeavesARecordAndTellsTheOwner_AC134(t *testing.T) {
+	creds := map[commonv1.BrokerType]string{alpacaBT: alpacaCredsJSON, ibkrBT: ibkrBlobWithID("U7654321"), offlineBT: ""}
+	for bt, blob := range creds {
+		t.Run(bt.String(), func(t *testing.T) {
+			refuseBrokerHTTP(t)
+			ledger, notify := &recordingLedger{}, &fakeNotifyClient{}
+			svc := registrationSvc("staging", &modeAccountRepo{})
+			svc.ledger, svc.notify = ledger, notify
+			acct, err := svc.RegisterBrokerAccount(callerCtx(t, true), &tradingv1.RegisterBrokerAccountRequest{
+				DisplayName: "Real money", BrokerType: bt, CredentialsJson: blob, TradingMode: modeLive,
+			}, "u-1")
+			if err != nil {
+				t.Fatalf("RegisterBrokerAccount: %v", err)
+			}
+			waitUntil(t, "the live-registration record", func() bool {
+				return len(ledger.requestsByType("account.live_registered")) > 0 && len(alertsTitled(notify, "Live account registered")) > 0
+			})
+			events := ledger.requestsByType("account.live_registered")
+			if len(events) != 1 || events[0].StreamKey != "account:"+acct.Id || events[0].UserId != "u-1" {
+				t.Fatalf("events = %v, want one on account:%s for u-1", events, acct.Id)
+			}
+			want := map[string]interface{}{
+				"account_id": acct.Id, "user_id": "u-1", "display_name": "Real money",
+				"broker_type": bt.String(), "trading_mode": "TRADING_MODE_LIVE",
+			}
+			got := events[0].GetPayload().AsMap()
+			if len(got) != len(want) {
+				t.Errorf("payload = %v, want exactly the keys of %v (no credential)", got, want)
+			}
+			for k, v := range want {
+				if got[k] != v {
+					t.Errorf("payload[%s] = %v, want %v", k, got[k], v)
+				}
+			}
+			alerts := alertsTitled(notify, "Live account registered")
+			if len(alerts) != 1 {
+				t.Fatalf("alerts = %d, want 1", len(alerts))
+			}
+			a := alerts[0]
+			if a.Title != "Live account registered: Real money (live)" || a.Severity != notifyv1.AlertSeverity_ALERT_SEVERITY_WARNING ||
+				a.Category != "account" || a.TargetUserId != "u-1" || a.Body == "" {
+				t.Errorf("alert = {Title:%q Severity:%v Category:%q TargetUserId:%q Body:%q}", a.Title, a.Severity, a.Category, a.TargetUserId, a.Body)
+			}
+		})
+	}
+}
+
+// @AC-135 — a paper registration, a credential update and a deregistration leave no such record.
+func TestOtherAccountChangesLeaveNoLiveRecord_AC135(t *testing.T) {
+	refuseBrokerHTTP(t)
+	ledger, notify := &recordingLedger{}, &fakeNotifyClient{}
+	repo := storedAccount(alpacaBT, false)
+	svc := registrationSvc("staging", repo)
+	svc.ledger, svc.notify = ledger, notify
+	if _, err := svc.RegisterBrokerAccount(callerCtx(t, false), &tradingv1.RegisterBrokerAccountRequest{
+		DisplayName: "Paper", BrokerType: offlineBT, TradingMode: modePaper,
+	}, "user-1"); err != nil {
+		t.Fatalf("paper registration: %v", err)
+	}
+	if _, err := svc.UpdateBrokerAccountCredentials(callerCtx(t, true), "acct-1", "user-1", alpacaCredsJSON); err != nil {
+		t.Fatalf("credential update: %v", err)
+	}
+	if err := svc.DeregisterBrokerAccountSvc(callerCtx(t, false), "acct-1", "user-1"); err != nil {
+		t.Fatalf("deregistration: %v", err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if n, a := len(ledger.requestsByType("account.live_registered")), len(alertsTitled(notify, "Live account registered")); n != 0 || a != 0 {
+		t.Errorf("account.live_registered events = %d, alerts = %d, want 0 and 0", n, a)
+	}
+}
+
+// @AC-136 — a ledger and notify outage does not fail the registration.
+func TestRegisterLiveAccount_SurvivesLedgerAndNotifyOutage_AC136(t *testing.T) {
+	ledger := &failingLedgerClient{}
+	svc := registrationSvc("staging", &modeAccountRepo{})
+	svc.ledger, svc.notify = ledger, &failingNotifyClient{}
+	acct, err := svc.RegisterBrokerAccount(callerCtx(t, true), &tradingv1.RegisterBrokerAccountRequest{
+		DisplayName: "Real money", BrokerType: offlineBT, TradingMode: modeLive,
+	}, "u-1")
+	if err != nil {
+		t.Fatalf("RegisterBrokerAccount: %v", err)
+	}
+	listed, err := svc.ListBrokerAccountsSvc(context.Background(), "u-1")
+	if err != nil || len(listed) != 1 || listed[0].Id != acct.Id || listed[0].IsPaper {
+		t.Fatalf("listed = %v, %v, want the live account %s", listed, err, acct.Id)
+	}
+	waitUntil(t, "the failing ledger emit", func() bool {
+		ledger.mu.Lock()
+		defer ledger.mu.Unlock()
+		return ledger.calls > 0
+	})
+}
+
+// @AC-65 — the approval alert names the account and its mode.
+func TestApprovalAlert_NamesTheAccountAndMode_AC65(t *testing.T) {
+	submits := 0
+	svc, _, _ := orderSvc("staging", brokerPoolEntry{
+		client: submitCounter(&submits), brokerType: int32(alpacaBT), isPaper: true, displayName: "Alpaca paper",
+	})
+	notify := &fakeNotifyClient{}
+	svc.notify = notify
+	svc.cfgW = config.MustSnapshotWatcher("trading", map[string]*configv1.ConfigValue{
+		"risk.max_position_pct":      {Value: &configv1.ConfigValue_FloatVal{FloatVal: 0}},
+		"approval.require_above_qty": {Value: &configv1.ConfigValue_FloatVal{FloatVal: 500}},
+	})
+	req := placeReq()
+	req.Qty = 501
+	got, err := svc.PlaceOrder(acctCtx(t, svc), req)
+	if err != nil {
+		t.Fatalf("PlaceOrder: %v", err)
+	}
+	waitUntil(t, "the approval alert", func() bool { return len(alertsTitled(notify, "Order requires approval")) > 0 })
+	a := alertsTitled(notify, "Order requires approval")[0]
+	want := fmt.Sprintf("Order %s on Alpaca paper (paper) exceeds approval threshold. Please review and approve.", got.OrderId)
+	if a.Body != want || a.Category != "approval" || a.Severity != notifyv1.AlertSeverity_ALERT_SEVERITY_WARNING || a.TargetUserId != "u-1" {
+		t.Errorf("alert = {Body:%q Category:%q Severity:%v TargetUserId:%q}, want body %q", a.Body, a.Category, a.Severity, a.TargetUserId, want)
+	}
+}
+
+// The label is "<display name> (<mode>)"; the id stands in for a missing name, and an account that
+// is not pooled has no known mode.
+func TestAccountLabel(t *testing.T) {
+	svc := &TradingService{brokers: map[string]brokerPoolEntry{
+		"acct-1": {isPaper: false, displayName: "Alpaca live"},
+		"acct-2": {isPaper: true},
+	}}
+	for id, want := range map[string]string{"acct-1": "Alpaca live (live)", "acct-2": "acct-2 (paper)", "acct-gone": "acct-gone"} {
+		if got := svc.accountLabel(id); got != want {
+			t.Errorf("accountLabel(%s) = %q, want %q", id, got, want)
 		}
 	}
 }

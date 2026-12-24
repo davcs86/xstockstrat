@@ -625,7 +625,7 @@ grep -n "TRADING_MODE_LIVE\|TRADING_MODE_PAPER" services/xstockstrat-trading/int
 
 ### Step 8 — service: trading-scope gate, account labels in alerts, live-registration record
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/middleware/authz.go` — modify
@@ -671,7 +671,7 @@ grep -n "x-user-id" services/xstockstrat-trading/internal/service/trading.go | h
 
 ### Step 9 — test: role gate, alert labels, live-registration record
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/middleware/authz_test.go` — modify
@@ -2397,3 +2397,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: before the stored-set commit `--final` also prints `…059_trading_broker_paper_per_environment.up.sql:trading/broker.paper:seeded-unread`, and three cases of `scripts/config-wiring.test.mjs` are red (`baseline 1`, `baseline 2`, `dead 3`; 72 of 75 pass).
 **Reason**: all four come from the same stale file. The finding is derived from the rows of `scripts/config-wiring-stored.json` (`check-config-wiring.mjs:597-618`), which still hold the two `broker.paper` rows that migration 066 deletes; the three cases run `--final` or compare the file's `inputs_sha256`.
 **Disposition**: same cause and same cure as the spec's allowed red — cleared by the CI-artifact second commit; re-checked there.
+
+### Deviation: Step 9 — test: role gate, alert labels, live-registration record (where the gate tests run)
+**Spec said**: "in `trading_owner_scope_test.go`, for each of the four RPCs, a live account with scope 4 is `PermissionDenied` and with scope 8 passes the gate (AC-115); cancel, deregister, list and a paper order succeed with scope 0 (AC-116)"
+**Actual**: over the real gRPC wire in `trading_owner_scope_test.go` (`TestTradingScope_OnTheWire_AC115_AC116`): register, credential update and replace with scope 1, 4 and 8; list and deregister with scope 0; a cancel with scope 0 that reaches the offline-order rule (so no scope gate stopped it). `PlaceOrder` on a live account (scopes "", 1, 4, abc refused; 8 and 12 pass; ALPACA, IBKR, OFFLINE), a successful cancel on a live account and a successful paper order run in `trading_account_mode_test.go`. Their context is built by the production `middleware.UnaryServerInterceptor` from incoming `x-user-id` / `x-access-scope` request metadata (`headerCtx`), not seeded.
+**Reason**: those three calls need a pooled broker account. The wire harness builds its service with `NewOwnerScopeTestService` (`export_test.go:12`), which leaves the broker pool nil, and `export_test.go` is not in the step's files; its header says to keep it to its two exports. An in-package test cannot import the handler (import cycle).
+**Disposition**: recorded per P-03 and reported to the owner in the unit's progress update; no production behaviour differs. Guard-by-guard check: with only the `PlaceOrder` guard removed `TestPlaceOrder_LiveAccountNeedsTradingScope_AC115` fails; `ReplaceOrder` → `TestReplaceOrder_LiveNeedsTradingScope_AC115` and the wire test; register → `TestLiveAccountChangesNeedTradingScope_AC115` and the wire test; credential update → the same two.

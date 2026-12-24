@@ -344,7 +344,7 @@ func TestBrokerAccountRefusals_OnTheWire(t *testing.T) {
 	setup := func(t *testing.T) (*fixedAccountRepo, tradingv1.TradingServiceClient) {
 		t.Helper()
 		accounts := &fixedAccountRepo{rec: &repository.BrokerAccountRecord{
-			ID: "acct-b", UserID: "user-b", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), IsActive: true,
+			ID: "acct-b", UserID: "user-b", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), IsPaper: true, IsActive: true,
 		}}
 		_, repo := newMockRepo(t)
 		return accounts, ownerScopeClient(t, service.NewOwnerScopeTestService(repo, accounts))
@@ -406,6 +406,96 @@ func TestBrokerAccountRefusals_OnTheWire(t *testing.T) {
 		wantCode(t, err, codes.PermissionDenied)
 		if accounts.writes != 0 {
 			t.Errorf("writes = %d, want 0", accounts.writes)
+		}
+	})
+}
+
+// @AC-115 @AC-116 — behind the production interceptor chain: a live action is refused with scope 1
+// or 4 and passes the gate with scope 8; listing and deregistering need no trading scope.
+func TestTradingScope_OnTheWire_AC115_AC116(t *testing.T) {
+	const scopeMsg = "trading scope required for a live account"
+	setup := func(t *testing.T) (*fixedAccountRepo, tradingv1.TradingServiceClient) {
+		t.Helper()
+		accounts := &fixedAccountRepo{rec: &repository.BrokerAccountRecord{
+			ID: "acct-live", DisplayName: "Live book", UserID: "user-a",
+			BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), IsPaper: false, IsActive: true,
+		}}
+		_, repo := newMockRepo(t)
+		liveOrder := &tradingv1.Order{
+			OrderId: "o-live", UserId: "user-a", AccountId: "acct-live", TradingMode: commonv1.TradingMode_TRADING_MODE_LIVE,
+		}
+		offlineOrder := &tradingv1.Order{
+			OrderId: "o-live-offline", UserId: "user-a", AccountId: "acct-live",
+			BrokerType: commonv1.BrokerType_BROKER_TYPE_OFFLINE, TradingMode: commonv1.TradingMode_TRADING_MODE_LIVE,
+		}
+		return accounts, ownerScopeClient(t, service.NewOwnerScopeTestService(repo, accounts, liveOrder, offlineOrder))
+	}
+	// passCode is the next refusal after the gate: it proves the call got past it without a broker.
+	calls := []struct {
+		name     string
+		passCode codes.Code
+		call     func(context.Context, tradingv1.TradingServiceClient) error
+	}{
+		{"RegisterBrokerAccount", codes.InvalidArgument, func(ctx context.Context, c tradingv1.TradingServiceClient) error {
+			_, err := c.RegisterBrokerAccount(ctx, &tradingv1.RegisterBrokerAccountRequest{
+				DisplayName: "Alpaca live", BrokerType: commonv1.BrokerType_BROKER_TYPE_ALPACA,
+				CredentialsJson: "not json", TradingMode: commonv1.TradingMode_TRADING_MODE_LIVE,
+			})
+			return err
+		}},
+		{"UpdateBrokerAccountCredentials", codes.FailedPrecondition, func(ctx context.Context, c tradingv1.TradingServiceClient) error {
+			_, err := c.UpdateBrokerAccountCredentials(ctx, &tradingv1.UpdateBrokerAccountCredentialsRequest{AccountId: "acct-live", CredentialsJson: "{}"})
+			return err
+		}},
+		{"ReplaceOrder", codes.FailedPrecondition, func(ctx context.Context, c tradingv1.TradingServiceClient) error {
+			_, err := c.ReplaceOrder(ctx, &tradingv1.ReplaceOrderRequest{OrderId: "o-live", Qty: 5})
+			return err
+		}},
+	}
+	for _, tc := range calls {
+		for _, scope := range []string{"1", "4"} {
+			t.Run(tc.name+"/scope="+scope, func(t *testing.T) {
+				accounts, client := setup(t)
+				err := tc.call(callCtx(t, "user-a", scope), client)
+				wantCode(t, err, codes.PermissionDenied)
+				if !strings.Contains(status.Convert(err).Message(), scopeMsg) || accounts.writes != 0 {
+					t.Errorf("err = %v, writes = %d, want %q and 0", err, accounts.writes, scopeMsg)
+				}
+			})
+		}
+		t.Run(tc.name+"/scope=8", func(t *testing.T) {
+			accounts, client := setup(t)
+			err := tc.call(callCtx(t, "user-a", "8"), client)
+			wantCode(t, err, tc.passCode)
+			if strings.Contains(status.Convert(err).Message(), scopeMsg) || accounts.writes != 0 {
+				t.Errorf("err = %v, writes = %d, want a refusal after the scope gate and 0", err, accounts.writes)
+			}
+		})
+	}
+	t.Run("ListBrokerAccounts/scope=0", func(t *testing.T) {
+		_, client := setup(t)
+		resp, err := client.ListBrokerAccounts(callCtx(t, "user-a", "0"), &tradingv1.ListBrokerAccountsRequest{})
+		if err != nil || len(resp.GetAccounts()) != 1 || resp.GetAccounts()[0].GetIsPaper() {
+			t.Fatalf("ListBrokerAccounts = %v, %v, want the live account", resp.GetAccounts(), err)
+		}
+	})
+	t.Run("DeregisterBrokerAccount/scope=0", func(t *testing.T) {
+		accounts, client := setup(t)
+		accounts.rec.BrokerType = int32(commonv1.BrokerType_BROKER_TYPE_ALPACA)
+		if _, err := client.DeregisterBrokerAccount(callCtx(t, "user-a", "0"), &tradingv1.DeregisterBrokerAccountRequest{AccountId: "acct-live"}); err != nil {
+			t.Fatalf("DeregisterBrokerAccount: %v", err)
+		}
+		if accounts.writes != 1 {
+			t.Errorf("writes = %d, want 1 (the deactivation)", accounts.writes)
+		}
+	})
+	// The refusal is the offline-order rule, reached only past every caller gate.
+	t.Run("CancelOrder/scope=0", func(t *testing.T) {
+		_, client := setup(t)
+		_, err := client.CancelOrder(callCtx(t, "user-a", "0"), &tradingv1.CancelOrderRequest{OrderId: "o-live-offline"})
+		wantCode(t, err, codes.FailedPrecondition)
+		if !strings.Contains(status.Convert(err).Message(), "managed via ConfirmOrder") {
+			t.Errorf("err = %v, want the offline-order refusal", err)
 		}
 	})
 }

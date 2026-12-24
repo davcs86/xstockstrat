@@ -809,6 +809,10 @@ func TestHaltAccount_DBWriteFailureDoesNotRollBack(t *testing.T) {
 	if a.Category != "halt" || a.Severity != notifyv1.AlertSeverity_ALERT_SEVERITY_CRITICAL || a.TargetUserId != "user-owner" {
 		t.Errorf("halt alert = {Category:%q Severity:%v TargetUserId:%q}, want {halt CRITICAL user-owner}", a.Category, a.Severity, a.TargetUserId)
 	}
+	// Feature 390: an account that is not pooled is named by its id alone.
+	if a.Title != "Account halted: acct-1" || a.Body != "Account acct-1 was automatically halted: test reason" {
+		t.Errorf("halt alert = {Title:%q Body:%q}", a.Title, a.Body)
+	}
 }
 
 // TestLoadBrokerPool_HydratesHaltedFromDB proves boot hydration — a routine redeploy
