@@ -387,3 +387,21 @@
      refused"**, **"Insights default"**.
   4. Design gate → **"Run round 7"** — not approved yet; one more independent pass over the folded
      round-6 corrections.
+
+## Session 2026-12-24 — sdd-design (Phase 1, round 7; asked for by the owner)
+
+- The proposer wrote the post-round-6 texts out in final form and, checking whether the owner can
+  actually close a position after a stopgap halt, found five facts no earlier round had: the
+  platform cannot cancel the legs of a failed bracket; a broker-side cancel of a stored leg does not
+  halt; expired Alpaca rows usually have no stored leg ids; **no call lets an operator halt an
+  account** (the turn-off procedure said "halt, cancel and flatten"); and **an account with outside
+  order history is halted after registration**.
+- Adversary verdict: **NEEDS WORK, no Floor breach** (F-05, F-02, F-03, F-08 hold with the final
+  runbook; the bridge is "acceptable as is"). All five facts confirmed. Two new majors, both
+  existing behaviour that this feature's first real use meets, both owner decisions: **O-49**
+  (editing an Alpaca order loses track of it — verified in `ReplaceOrder`, the adapter and Alpaca's
+  SDK) and **O-50** (order history or positions at registration halt the account).
+- Settled without owner input (D-53): the corrected turn-off procedure (`REDUCE_ONLY`), the amended
+  alert sentence, new operator-note rows, a third defect report (IBKR cancel of a filled order,
+  SEV-3 proposed), runbook command fixes, and the clarifying lines for design.md. D-4 marked
+  superseded by D-42.
