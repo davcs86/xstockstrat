@@ -86,8 +86,8 @@ repository root.
 # V-CONFIG
 ( cd services/xstockstrat-config && pnpm run test:coverage && pnpm run lint )
 
-# V-UI  (no coverage threshold; e2e runs through Docker)
-( cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck && pnpm run test:unit )
+# V-UI  (CI runs `pnpm run test:coverage`, `.github/workflows/ci.yml:832-834`; 40% lines/functions/statements over `src/lib/**`, `services/xstockstrat-ui/vitest.config.ts:28-37`; e2e runs through Docker)
+( cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck && pnpm run test:coverage )
 python3 scripts/run-e2e.py --grep "<pattern given by the step>"
 
 # V-SCRIPTS  (CI job `scripts-python`, `.github/workflows/ci.yml:921-959`)
@@ -774,6 +774,9 @@ grep -n "LIVE_TRADING_ENABLED\|TRADING_MODE" docker-compose.yml .do/app.dev.yaml
 **Files**:
 - `services/xstockstrat-trading/internal/service/trading_live_switch_test.go` — create
 - `services/xstockstrat-trading/internal/config/config_test.go` — modify
+- `services/xstockstrat-trading/internal/service/trading_account_mode_test.go` — modify (switch on in its live harnesses)
+- `services/xstockstrat-trading/internal/service/trading_owner_scope_test.go` — modify (same)
+- `services/xstockstrat-trading/internal/service/trading_resume_account_test.go` — modify (same, only if it holds a live account)
 
 **Reviewers**: `xstockstrat-trading` owner — order execution correctness, broker API safety
 
@@ -797,6 +800,7 @@ grep -n "LIVE_TRADING_ENABLED\|TRADING_MODE" docker-compose.yml .do/app.dev.yaml
 5. `config_test.go`: table for `LIVE_TRADING_ENABLED` — `true` → on; unset, empty, `false`, `TRUE`, `1`, `yes` → off.
 6. For each fail-closed guard in a loop, name the test that goes red when only that guard is removed (ledger `insights.md:4840`). Use counting fakes; do not rely on a nil config watcher (ledger `fails.md:4618`).
 7. C-13: single-consumer literals stay inline.
+8. **Earlier live tests (review item 1).** The switch defaults to off and the harnesses build `cfg: &config.Config{}` (18 sites, e.g. `trading_offline_test.go:313`). Every test added by Steps 7 and 9 that uses a live account (AC-1, 14, 30, 31, 115, 120, 121, 134) must run with the switch on from this commit: set it in those tests' harness. Find them with `grep -ln "isPaper: *false\|TRADING_MODE_LIVE" services/xstockstrat-trading/internal/service/*_test.go`; a file found there and not listed above is added to the staged list and recorded as a deviation (P-03). Paper-only harnesses stay on the zero config.
 
 **Verification**:
 ```bash
@@ -924,7 +928,7 @@ CI-only: `migration-rerun`, `migration-order-gate`, `config-wiring-stored`.
 
 **Instructions**:
 1. **Adapter typing (D-19).** Alpaca: `ListOrders` and `GetPositions` return `ErrInvalidCredentials` (wrapped with `%w`) on HTTP 401/403 and `ErrRateLimited` on an unpaced 429. IBKR: a 429 at the Live Session Token handshake and on `ListOrders` / `GetPositions` returns `ErrRateLimited`; `sessionErr` keeps whichever sentinel it received with `%w`. Nothing else is typed: a 429 on the IBKR contract search or order POST stays an ordinary rejection (D-34). OFFLINE has no adapter.
-2. **Delete the platform-wide escalation (D-11).** Remove `escalateSystemic`, the `configSetConfigForwarder` interface with the `configSetter` field and its wiring, `Watcher.SetConfig` (the method that attaches `x-internal-caller`, `T/internal/config/config.go:122-131`), the counter `trading.escalation.systemic` with `RecordEscalationSystemic`, and the `systemicThresholdPct` parameter. `reconcileTick`'s two return values exist only for the escalation — remove them with it. The poller no longer reads `reconciliation.systemic_threshold_pct` and never writes `platform.trading_state`.
+2. **Delete the platform-wide escalation (D-11).** Remove `escalateSystemic`, the `configSetConfigForwarder` interface with the `configSetter` field and its wiring, `Watcher.SetConfig` (the method that attaches `x-internal-caller`, `T/internal/config/config.go:122-131`), the counter `trading.escalation.systemic` with `RecordEscalationSystemic`, and the `systemicThresholdPct` parameter. `reconcileTick`'s two return values exist only for the escalation — remove them with it; the per-tick failed count that `logTick` receives (`S:2704`) stays as a local. The poller no longer reads `reconciliation.systemic_threshold_pct` and never writes `platform.trading_state`.
 3. **New signature**: `reconcileTick(ctx context.Context, graceTicks, unreachableTicks int)`. `StartReconciliationPoller` reads `reconciliation.unreachable_ticks` (default 10) on every tick, beside `grace_ticks`. Update the production call (`S:2369`) and the 35 test calls in the same commit (ledger `fails.md:4415`, `:3214`; Step 15).
 4. **Failure classification (D-19)**, on a broker read error, in this order: parent context cancelled → return, nothing counted; `ErrInvalidCredentials` or `ErrRateLimited` → skip the account for this tick (run held); anything else → one failed tick for that account. Other accounts are processed normally in the same tick.
 5. **Run arithmetic (D-25, D-32).** `n = max(unreachableTicks, 1 + max(graceTicks, 0))`; pass `n - 1` to `recordReconciliationCandidate` under a per-account key in `reconcileCandidates`. The counter deletes itself when it fires, so it fires again every `n` failed ticks: setting the block is idempotent and the alert is sent only on the unblocked → blocked transition.
@@ -1000,7 +1004,8 @@ node --test scripts/config-wiring.test.mjs && node scripts/check-config-wiring.m
 5. Adapter tests (measured package): Alpaca `ListOrders` / `GetPositions` 401, 403, 429 map to the sentinels (`errors.Is`); IBKR handshake and both reads on 429; `sessionErr` keeps the sentinel.
 6. For each fail-closed guard name the test that goes red when only that guard is removed (ledger `insights.md:4840`); use a counting fake for the config watcher (ledger `fails.md:4618`).
 7. Broker coverage (§A): ALPACA and IBKR both exercised; an OFFLINE account in the pool is never counted. Order types: the refusal test loops MARKET, LIMIT, STOP, STOP_LIMIT, TRAILING_STOP. Fill states: one case asserts that a PARTIALLY_FILLED order on a blocked account can still be cancelled.
-8. C-13: single-consumer literals inline.
+8. **Seeded-key read (review item 5, C-05).** One test builds a config snapshot holding `reconciliation.unreachable_ticks` = 3 under namespace `trading` and drives the poller's own read (the function `StartReconciliationPoller` uses each tick, not a parameter): the block starts on the 3rd failed tick. A second case with no row uses the code default 10. Use a counting fake watcher (ledger `fails.md:4618`).
+9. C-13: single-consumer literals inline.
 
 **Verification**:
 ```bash
@@ -1280,11 +1285,12 @@ grep -c "func Test" services/xstockstrat-trading/internal/service/trading_regist
 1. Add `Unavailable` to both mappers (`toGRPCError` and `connectCodeFromErr`).
 2. `ResumeAccount` maps the service error the way the other Connect methods of this file do (through `connectCodeFromErr`), so `FailedPrecondition`, `PermissionDenied` and `NotFound` from resume reach the client.
 3. `trading_test.go`: table tests of both mappers for the five codes and the `Internal` default; one test that a resume refusal with `FailedPrecondition` and a cancel answer with `Unavailable` keep their code and message through the handler.
-4. Do not change any other mapping. Under OD-2 option 2 this step is deleted and an eighth defect report is filed in Step 24 instead.
+4. Side effect, stated so it is not a surprise (review): every method that already goes through these mappers now also passes `Unavailable` — `ConfirmOrder` (`S:1015`) and the trading-state check (`S:4226`) among them; the agent already expects `Unavailable` there (`services/xstockstrat-agent/app/tools.py:249`). The handler test builds the handler over a small fake of the service interface it needs; if `TradingHandler` holds the concrete `*service.TradingService`, test the two mappers directly and the two pass-through cases through an exported-for-test seam in `export_test.go` — do not add a production interface for the test.
+5. Do not change any other mapping. Under OD-2 option 2 this step is deleted and an eighth defect report is filed in Step 24 instead.
 
 **Verification**:
 ```bash
-grep -n "Unavailable" services/xstockstrat-trading/internal/handler/trading.go    # 2 cases
+grep -c "Unavailable" services/xstockstrat-trading/internal/handler/trading.go    # 4 lines (two `case` lines, two returns)
 # V-TRADING — the handler package is excluded from coverage: no threshold applies
 ( cd services/xstockstrat-trading && GOWORK=off COVERPKGS=$(go list ./... | grep -Ev '/(cmd|handler|repository|telemetry|service)(/|$)' | tr '\n' ',' | sed 's/,$//') && go test ./... -race -count=1 -coverprofile=coverage.out -covermode=atomic -coverpkg="${COVERPKGS}" && go tool cover -func=coverage.out | grep "^total:" )
 ( cd services/xstockstrat-trading && GOWORK=off golangci-lint run --modules-download-mode=mod )
@@ -1317,7 +1323,7 @@ grep -n "Unavailable" services/xstockstrat-trading/internal/handler/trading.go  
 **Instructions** (D-44, D-49, D-53b — only the "entry order not in memory" branch changes):
 1. `haltAccount` returns `bool`: whether this call set the halt. The three existing callers ignore the result.
 2. In that branch: send **no order**, make no broker call and no portfolio call. Call `haltAccount` with `HALT_SOURCE_BRACKET_PROTECTION`. Then move the bracket row to FAILED through `UpdateBracketStatus`, passing the row's own stop-leg and take-profit-leg ids (so they stay known to reconciliation) and the reason as `fail_reason`. The write error is handled, never discarded (ledger `fails.md:3537`); a failed write is retried on the next tick because the row is still inside the expired scan.
-3. Alerts: when this call set the halt, the halt alert of `haltAccount` is the one CRITICAL alert (title per Step 8: `Account halted: <label>`). When the account was already halted — or for a second expired bracket on the same account — send one CRITICAL alert of category `bracket`, title `Bracket protection expired: <label>`, to the owner, **after** the row write succeeded. Never an alert per tick.
+3. Alerts: when this call set the halt, the halt alert of `haltAccount` is the one CRITICAL alert (title per Step 8: `Account halted: <label>`). When the account was already halted — or for a second expired bracket on the same account — send one CRITICAL alert of category `bracket`, title `Bracket protection expired: <label>`, to the owner, **after** the row write succeeded. Never an alert per tick. If that alert cannot be sent, log at ERROR with the account id and entry order id (D-49); it is not retried.
 4. Alert body (halt reason and bracket alert), exact text after the label: "bracket protection expired for entry order <id>, which is not in memory (usually after a restart). No order was sent and the position may be unprotected. Check it at the broker. Then ask an admin to resume the account and close or protect the position through xstockstrat. A stop or take-profit still working at the broker can block the closing order or fire after it: cancel it there just before you close the position. In an emergency act at the broker directly, but an order placed there is unknown to xstockstrat and will halt the account again."
 5. Telemetry outcome stays `order_not_found`. The in-memory path (entry order present) is not touched: flatten for MARKET-closing, both brokers, PARTIALLY_FILLED and FILLED entries behave as today.
 6. A live account with the switch off is skipped by Step 10 and is halted, not flattened, on the first tick after live is turned on.
@@ -1813,6 +1819,8 @@ grep -n "mode" docs/runbooks/mcp-tools.md | sed -n 1,10p
 - `services/xstockstrat-ui/src/hooks/usePortfolio.ts` — modify
 - `services/xstockstrat-ui/src/hooks/useOrders.ts` — modify
 - `services/xstockstrat-ui/src/hooks/useAccountPortfolios.ts` — modify
+- `services/xstockstrat-ui/src/hooks/usePositionLineage.ts` — modify (type import only)
+- `services/xstockstrat-ui/src/lib/positionLineage.ts` — modify (type import only)
 - `services/xstockstrat-ui/src/components/shared/TradingModeBadge.tsx` — modify
 - `services/xstockstrat-ui/src/components/trader/AppShell.tsx` — modify
 - `services/xstockstrat-ui/src/components/trader/AccountSelector.tsx` — modify
@@ -1864,17 +1872,18 @@ grep -n "mode" docs/runbooks/mcp-tools.md | sed -n 1,10p
 9. **`EditOrderDialog`.** Shows the account name (the id when the account is not listed) and the mode badge from the order. Saving a change to an order that is neither offline nor paper opens the shared dialog titled "Change live order?" with current → new for each sent field, and sends the frozen request once. On a live order "Save changes" is disabled with `liveBlockedReason`. The sheet resets every field when the order **id** changes and not when the same order's object is refreshed.
 10. **Cross-account views** (`app/trader/page.tsx`, `portfolio/page.tsx`, `PortfolioPanel`): group portfolios by `Portfolio.tradingMode` into Paper, Live and "Mode unknown", call `sumPortfolioTotals` once per group (the offline exclusion stays), never one total across groups. With no account selected, no page totals both modes.
 11. A server refusal (`FailedPrecondition`, `PermissionDenied`, `InvalidArgument`) is shown with the server's message through the existing mutation-error primitive; the order refusal stays authoritative when the badge lags by up to 30 s.
+12a. **The mode type (review item 2).** `EnvironmentMode` (`'paper' | 'live'`, `AccountContext.tsx:11`) is imported by `useOrders.ts:3`, `usePortfolio.ts:3`, `usePositionLineage.ts:5`, `lib/positionLineage.ts:3`, `lib/tradingMode.ts:1`, `TradingModeBadge.tsx:5` and the three `/trader` pages. Declare `export type AccountMode = 'paper' | 'live'` in `lib/tradingMode.ts` and repoint every one of those imports to it in this step. `AccountContext` keeps `EnvironmentMode` only for its own `environmentMode` value until Step 36 removes both.
 12. Delete `AccountManagementPanel.tsx` (it has no importer and would not compile once `environmentMode` goes; confirm with `grep -rn AccountManagementPanel services/xstockstrat-ui/src`).
 13. Remove the old-rule comments at `AccountContext.tsx:10` and `:23-26` (the type and field themselves go in Step 36), `TradingModeBadge.tsx:7-11`, `AccountSelector.tsx:50-52`, `accountShared.tsx:452`, `trader/page.tsx:17-18`, `positions/page.tsx:49`, `orders/page.tsx:13`.
 14. Browser clients keep calling through `/trader/api`; no new BFF route besides the `me` field; no direct DB access; no secret rendered (the credentials form is unchanged apart from being disabled).
 
 **Verification**:
 ```bash
-grep -rn "environmentMode" services/xstockstrat-ui/src --include='*.ts' --include='*.tsx' | grep -v "context/AccountContext.tsx\|components/insights/PerformanceDashboard.tsx"   # no hit
+grep -rni "environmentMode" services/xstockstrat-ui/src --include='*.ts' --include='*.tsx' | grep -v "context/AccountContext.tsx\|components/insights/PerformanceDashboard.tsx"   # no hit (case-insensitive: catches the EnvironmentMode type too)
 grep -rn "AccountManagementPanel" services/xstockstrat-ui/src | wc -l      # 0
 grep -n "canTrade" services/xstockstrat-ui/src/app/api/auth/me/route.ts
-# V-UI — lint, typecheck, test:unit (with Step 35's unit tests)
-( cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck && pnpm run test:unit )
+# V-UI — lint, typecheck, test:coverage (40% over src/lib/**) (with Step 35's unit tests)
+( cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck && pnpm run test:coverage )
 ```
 
 ---
@@ -1930,8 +1939,8 @@ grep -n "canTrade" services/xstockstrat-ui/src/app/api/auth/me/route.ts
 
 **Verification**:
 ```bash
-# V-UI — lint, typecheck, test:unit
-( cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck && pnpm run test:unit )
+# V-UI — lint, typecheck, test:coverage (40% over src/lib/**)
+( cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck && pnpm run test:coverage )
 python3 scripts/run-e2e.py --grep "account-mode|live-order-confirm|order-form|account-selector|account-resume|offline-accounts|orders|portfolio|positions-reconciliation|theme-bundle"
 python3 scripts/run-e2e.py          # the full suite once before the commit: the context change reaches every trader page
 ```
@@ -1984,11 +1993,11 @@ CI-only: the production e2e build.
 
 **Verification**:
 ```bash
-grep -rn "environmentMode" services/xstockstrat-ui/src | wc -l            # 0
+grep -rni "environmentMode" services/xstockstrat-ui/src | wc -l           # 0 (case-insensitive: value and type)
 grep -rn "TradingModeToggle" services/xstockstrat-ui/src --include='*.tsx' | wc -l    # definition + 3 uses
 grep -n "tradingMode" services/xstockstrat-ui/src/hooks/useSignalAttribution.ts services/xstockstrat-ui/src/hooks/usePnLPatterns.ts
-# V-UI — lint, typecheck, test:unit (with Step 37)
-( cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck && pnpm run test:unit )
+# V-UI — lint, typecheck, test:coverage (40% over src/lib/**) (with Step 37)
+( cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck && pnpm run test:coverage )
 ```
 
 ---
@@ -2033,8 +2042,8 @@ grep -n "tradingMode" services/xstockstrat-ui/src/hooks/useSignalAttribution.ts 
 
 **Verification**:
 ```bash
-# V-UI — lint, typecheck, test:unit
-( cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck && pnpm run test:unit )
+# V-UI — lint, typecheck, test:coverage (40% over src/lib/**)
+( cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck && pnpm run test:coverage )
 python3 scripts/run-e2e.py --grep "performance|attribution|pnl-patterns|account-portfolio"
 python3 scripts/run-e2e.py          # full suite once: `environmentMode` is gone from the shared context
 ```
@@ -2088,7 +2097,7 @@ python3 scripts/check-live-trading-gate.py "$(git rev-parse HEAD)"; echo "exit=$
 **Status**: `pending`
 **Service**: `root` (`scripts/`)
 **Files**:
-- `scripts/tests/<the port's builder and render test file>` — modify (Not found — created by Precondition P; resolve with `ls scripts/tests | grep -i homelab`)
+- `scripts/tests/<the port's builder and render test file>` — modify (Not found — created by Precondition P. **This step is not executable until the name is written here**: after P merges, resolve with `ls scripts/tests | grep -i homelab`, replace this line, and commit the spec edit before the step starts — F-04)
 - `scripts/tests/test_check_live_trading_gate.py` — create
 - `scripts/tests/test_deploy_homelab_workflow.py` — create
 
@@ -2227,6 +2236,7 @@ CI-only: `homelab-render`, the secret scan.
 1. Re-run the sweep first (line numbers move as Steps 1–40 land): `grep -rnE "derived from (the )?(deployment )?environment|owned by the deployment environment|production = live|environment-(owned|derived|fixed)|deployment-fixed|paper-only dev invariant" CLAUDE.md docs services/*/CLAUDE.md services/*/docs services/*/acceptance packages/proto/*/v1/*.proto scripts/config-heal/catalog.tsv .claude/skills | grep -v "^docs/roadmap/\|^docs/reports/"`. Every hit that states paper/live as a property of the environment is corrected; a hit in a file not listed above is added to this step and recorded in the Deviation Log.
 2. The corrected rule, in each place in that document's own words: the mode is a property of the broker account, chosen at registration and never changed; `APPLICATION_ENV` no longer decides it; a deployment trades live only when `LIVE_TRADING_ENABLED` is exactly `true`; `trading.broker.paper` and `TRADING_MODE` are gone.
 3. Content beyond the sweep that the design assigns to documents:
+   - `T/CLAUDE.md` also (D-58(12), review): § Order Replace states that an Alpaca edit returns a new broker order id which xstockstrat adopts, the two refused edits and the Cancel-links-then-cancel behaviour; the ledger-events table's `order.replaced` row gains `broker_order_id` and `previous_broker_order_id`; the bracket section states the stop-order guard of Step 16 (no bracket row for a STOP / STOP_LIMIT / TRAILING_STOP order without leg ids).
    - `T/CLAUDE.md`: config table (remove `broker.paper` and `reconciliation.systemic_threshold_pct`, add `reconciliation.unreachable_ticks` default 10), env table (remove `TRADING_MODE`, add `LIVE_TRADING_ENABLED`), the gate order of `PlaceOrder` and `ReplaceOrder`, the block, the rate-limit section's IBKR line (D-34), the watchdog text;
    - `T/docs/reconciliation.md`: the unknown-order rule with the `replaced` / `pending_replace` skip and the registration-time filter, the removed systemic escalation, the block and its counting rules;
    - TRADING-8 names `reconcileNotCancelable` as the second caller of `ReleasePendingIntent`; TRADING-10 the new label; trading findings row 30 resolved (Step 16), rows 19 and 41 corrected, row 36 kept;

@@ -588,3 +588,55 @@
 - [ ] Build container must be deleted and the "gone" checks run — end of rollout.
 - [ ] Owner's yes needed at rollout for: `platform.trading_state`, then `LIVE_TRADING_ENABLED`.
 - [ ] IBKR parent fills are not recognised (trading finding row 36). Not part of this feature.
+
+## Session 2026-12-24 — build container (D-46, D-50, D-52)
+
+- **Container 190 `xss-build-390` EXISTS on pve01** (created 2026-12-24): unprivileged LXC, Debian
+  13.6, 6 cores, 8 GB, `cpuunits 20`, rootfs `local-zfs:subvol-190-disk-0` 60 G, `onboot 0`, no mount
+  point, DHCP on `vmbr0`. Host transfer directory: `/root/src/xss390-xfer` (mode 0700; holds `env`,
+  `guard.py`, `storage.before`). **Both must be deleted at the end of the rollout** (owner: "B. But you
+  need to delete it afterwards.") — teardown is runbook §2.9; this line is updated when it is done.
+- Pre-checks passed: id 190 free; 15,666 MB available (floor 12,288); `local` storage content recorded
+  as `snippets,backup,import,iso,vztmpl` (unchanged).
+- No secret, token or key has entered the container.
+
+## Session 2026-12-24 — sdd-spec + sdd-review impl-spec (advisory)
+
+- `/sdd-spec` wrote implementation-spec.md (43 steps); status design-approved → implementation-ready.
+- Tree at review: `claude/live-paper-env-flexibility-393494@0f4f5cac ≡ origin/feature/live-paper-any-environment`, main-dev merged.
+- Result: 8 failures, 14 warnings (advisory — did not block). Overlap: no FAIL-level collision.
+- Corrected in the spec right after the review (each checked in code first):
+  - [x] Steps 10+11: live tests of Steps 7/9 would fail once the switch defaults to off — Step 11 now
+    turns the switch on in those harnesses (C-08).
+  - [x] Steps 34/36: `EnvironmentMode` type has nine importers the steps did not name — Step 34 moves
+    them to `AccountMode` in `lib/tradingMode.ts`; greps are case-insensitive (F-08).
+  - [x] Steps 34–37: UI verification is `pnpm run test:coverage` (40% over `src/lib/**`), as CI runs.
+  - [x] Step 15: a test of the poller's real read of the seeded key (C-05).
+  - [x] Step 14 keeps the failed count for `logTick`; Step 22 logs at ERROR when the already-halted
+    alert fails (D-49); Step 41 covers trading CLAUDE.md § Order Replace (D-58(12)); Step 21 states its
+    side effect on `ConfirmOrder` and the trading-state check.
+  - [x] Review item 4 (`@AC-5 @feature-296`, poller write accepted) needs no sign-off: that scenario was
+    retired by feature 306 with the operator's sign-off (`services/xstockstrat-config/acceptance/fix-config-keys-contract.feature:5-8`).
+- Unresolved ✗ / ⚠ carried into execution:
+  - Step 12: **OD-1** — two config migration files (066, 067) instead of the one file of D-12/D-53(f),
+    because CI's `migration-order-gate` refuses an edited up-file on a step PR. Needs the owner's
+    answer (P-03) — [ ] unaddressed
+  - Step 21: **OD-2** — handler passes `Unavailable` and resume refusals to clients; new behaviour not
+    in debate.md. Needs the owner's answer (C-18, P-03) — [ ] unaddressed
+  - Step 39: file name of the port's test is unknown until Precondition P merges — [ ] unaddressed
+  - Step 1: unverified — deprecating `trading_mode` may trip staticcheck SA1019 at `S:3185` before
+    Step 6 — [ ] unaddressed (watch the first CI run)
+  - Step 19: unverified — the new background sync runs inside existing Alpaca registration tests whose
+    harness may lack a portfolio client — [ ] unaddressed
+  - Step 31: the `real_pg` test skips locally, so its red run is seen only in CI (P-06) — [ ] unaddressed
+  - Steps 18/24/29: defect report file names take the filing date — [ ] unaddressed
+  - Steps 30–36 leave the two insights pages failing at runtime on the feature branch until Step 36
+    (harmless before integration) — noted
+- Overlap findings (WARN, merge conflicts only): `scripts/config-wiring-stored.json` and
+  `scripts/config-heal/catalog.tsv` with 330; `portfolio_service.go` with 357; `servicer.py` and
+  `analysis.proto` with 385 (different messages). Migrations 066/067, the six proto field numbers and
+  the new config key are free. A merge-order.md row for 390 is recommended, not yet written.
+- Build container: Docker storage probe passed on the default storage (`overlayfs`; hello-world;
+  image build) — **no hypervisor storage change was needed**. Toolchain: go1.27.5, golangci-lint 2.14.0
+  (built with go1.27.5), node v24.20.0, pnpm 9.15.9, uv 0.14.0, Python 3.13.5, Docker 29.10.2, Compose
+  v5.8.1, sops 3.13.3 and age 1.3.2 (binaries only, no key).
