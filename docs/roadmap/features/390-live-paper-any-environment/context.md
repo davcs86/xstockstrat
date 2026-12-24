@@ -321,3 +321,30 @@
 - Not approved: the Floor breach stays open until round 5 verifies the build-container plan.
   Round 5 is the skill's last round (cap 5); the owner's standing instruction is "as many rounds
   as necessary", so a sixth is put to the owner if round 5 does not come back clean.
+
+## Session 2026-12-24 — sdd-design (Phase 1, round 5)
+
+- Round 5 designed the seven round-4 owner decisions. Adversary verdict: **NEEDS WORK, no Floor
+  breach** (F-05 satisfied in design once Docker storage in the build container is proven before
+  step 1 and every step's Verification line is a local command). Closed: O-37, O-38, O-40..O-44.
+  Settled: D-41 (trading-scope gate), D-42 (replaces D-4), D-43 (edit sheet), D-45 (live-registration
+  record), D-46 (build container, with the adversary's corrections folded in: `--no-hardlinks`
+  clone, ~8 GB / 6 cores, Docker storage fallback), D-47 (port first), D-48 (step order, rollout).
+- **Still open — O-39, the watchdog restart fix.** The proposer found that loading the order from
+  the database is not enough (portfolio can be stale after downtime; a flat bracket never closes)
+  and proposed asking the broker before selling. The adversary found four majors in that: it can
+  sell a position that already has a working stop; it sells the whole holding, not what the entry
+  bought; one false "holds nothing" switches protection off for good; and it changes two durable
+  rules (`@AC-2`, `@AC-57 @feature-294`). Verified by the orchestrator in the code: the flatten
+  reads the entry order from memory only (`trading.go` `flattenAndHalt`), sells the full portfolio
+  quantity, the Alpaca bracket is attached at entry submit, and the expired scan covers every
+  non-ACTIVE, non-terminal row. Alternative on record: after a restart, halt the account and alert
+  instead of selling. This is an owner decision (it decides whether the system may sell real
+  shares on its own after a restart).
+- New owner questions: O-45 (do offline accounts registered as live need the role and trigger the
+  registration alert), O-46 (IBKR crash window between the stored fill and the bracket row — fix
+  here or separate defect). O-47 (duplicate flatten after a crash) is moot unless the restart path
+  sells.
+- Round 5 was the skill's last round (cap 5). O-36 and O-39 are amended but not re-verified, so
+  the orchestrator asks the owner for a sixth, focused round under the owner's standing
+  instruction ("as many rounds as necessary").
