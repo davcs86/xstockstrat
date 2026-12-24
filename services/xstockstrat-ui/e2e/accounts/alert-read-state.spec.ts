@@ -1,6 +1,6 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { addAuthCookie } from '../helpers/auth';
-import { bellOf, stubNotify } from '../helpers/alertReadState';
+import { badgeOf, bellOf, stubNotify } from '../helpers/alertReadState';
 import { DRAWER_ALERT_CLEAR_A, DRAWER_ALERT_STORED_UNREAD } from '../fixtures/alerts';
 
 /**
@@ -9,8 +9,6 @@ import { DRAWER_ALERT_CLEAR_A, DRAWER_ALERT_STORED_UNREAD } from '../fixtures/al
  */
 
 const ALERT = DRAWER_ALERT_STORED_UNREAD;
-// The shell's bell draws its count itself (AlertBell.svelte), not as a kit badge.
-const badgeOf = (page: Page) => page.getByTestId('alert-unread-count');
 // Any page under the shell: the bell is the shell's.
 const SHELL_PAGE = '/accounts/profile';
 const ALERT_PAGE = '/accounts/notifications/' + ALERT.alertId;

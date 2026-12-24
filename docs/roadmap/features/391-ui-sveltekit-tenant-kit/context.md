@@ -263,3 +263,17 @@ lines) and `platform.feature` @AC-44 (1 line) were changed with the UI suite, si
 scenario titles changed because they named something no longer true; `fix-symbol-page-alerts-ui` @AC-12 now says
 the sheet animates on open only (the kit animates nothing on close); `OrderForm` reads `OrderTicket` in two lines
 that were being rewritten anyway.
+
+## Account pages merged: changes to durable scenarios that need the owner's sign-off
+
+Not in the signed-off table; the pages are built by the kit's rules and these scenarios no longer read true as
+written. Left byte-identical until the owner decides.
+
+- `fix-row-menu-stays-open` @AC-4, @AC-6, @AC-9, the rows "authorized apps | Disconnect": the authorized-apps list
+  has no row menu. It must work without JavaScript, a kit `Menu` does not open without it, and the kit shows a
+  single action as a button; so each row has a "Disconnect" button that asks in an AlertDialog. After a disconnect
+  focus lands on the page's `h1`; @AC-9's "Failed to disconnect (500)" above the table is the kit's sentence
+  inside the question.
+- `authelia-sso` and `fix-sso-review-hardening`, wherever the Link SSO confirmation is a dialog: it is a form in a
+  sheet (role `dialog`, name "Confirm link").
+- `alert-read-unread-persistence` @AC-6: the unread state is a badge with the word "Unread", not a dot.

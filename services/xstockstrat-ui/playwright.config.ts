@@ -173,12 +173,11 @@ export default defineConfig({
       JWT_SECRET: 'test-jwt-secret-for-e2e-tests-min32c',
       // Feature 345 — the exact browser origin: the SSO routes' Origin check and redirects (D-67).
       APP_URL: BASE_URL,
-      // Feature 051 — the /accounts layout reads AGENT_PUBLIC_URL server-side to render the
-      // connector URL + drive the agent-health probe. Point at a dead port so the probe is
-      // deterministically "unreachable" unless a test overrides /accounts/api/agent-health.
+      // Feature 051 — the /accounts layout reads AGENT_PUBLIC_URL on the server for the connector URL, and
+      // the authorized-apps page probes it. A dead port, so the probe always reads "Unreachable".
       AGENT_PUBLIC_URL: 'http://127.0.0.1:9099',
-      // Feature 360 — the tool-catalog BFF dials this endpoint. A dead port (no mock agent): the
-      // catalog is deterministically unreachable unless a test stubs /accounts/api/mcp-tools.
+      // Feature 360 — the tool catalog is read from the mock AgentService (e2e/mock-agent.ts): the page is
+      // loaded on the server, so a page.route stub cannot answer for it.
       AGENT_ENDPOINT: '127.0.0.1:9094',
       // Feature 165 — the /accounts layout exposes VAPID_PUBLIC_KEY (public key only) to the push
       // toggle. A real, format-valid VAPID public key so the enable flow reaches the BFF register

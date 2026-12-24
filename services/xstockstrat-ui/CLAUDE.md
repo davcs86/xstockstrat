@@ -41,7 +41,7 @@ components; the rules are in the kit repository under `ui/design-system/` (`AGEN
 |---|---|
 | `routes/(app)/+layout.svelte` | The signed-in shell: `AppShell`, the query client, account state, alert bell, copilot rail |
 | `routes/(app)/(workspace)/{trader,insights,config-ui}/**` | Workspace pages: drawn in the browser over the Connect clients; with JavaScript off they show "This screen needs JavaScript" |
-| `routes/(app)/accounts/**` | Account pages: loaded on the server, saved by form actions, usable without JavaScript |
+| `routes/(app)/accounts/**` | Account pages: loaded on the server, saved by form actions, usable without JavaScript. Three are driven in the browser and say so with it off: notifications and an alert's page (the notify client has no REST route) and Link single sign-on (its pending-link cookie is scoped to `/accounts/api/sso`) |
 | `routes/auth/**`, `routes/+error.svelte`, `error.html` | Outside the shell: sign-in, the OAuth authorization step, errors |
 | `routes/**/+server.ts` | The BFF and REST endpoints (unchanged URLs) |
 | `lib/nav.ts` | The one navigation model (`NAV`, `navFor`) |
