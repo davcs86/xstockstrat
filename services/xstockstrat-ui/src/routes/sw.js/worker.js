@@ -1,13 +1,10 @@
 /*
- * xstockstrat service worker (feature 165 — pwa-notifications).
+ * xstockstrat service worker (feature 165 — pwa-notifications), served as /sw.js by +server.ts beside it.
  *
  * Push-only: no fetch/precache handler (this is not an offline cache). It renders pushed alerts as OS
  * notifications and, on click, focuses an existing app window or opens one. The parse-with-fallback
  * and focus-vs-open logic below mirror the pure, unit-tested helpers in src/lib/swHelpers.ts (a
- * service worker cannot import from the Next bundle, so the logic is inlined here).
- *
- * Served from the domain root with `Cache-Control: no-cache` (next.config.js headers()) so an updated
- * handler always reaches installed clients.
+ * service worker cannot import from the app bundle, so the logic is inlined here).
  */
 
 const FALLBACK = {
@@ -29,7 +26,7 @@ function parsePushPayload(raw) {
       tag: typeof p.tag === 'string' && p.tag ? p.tag : FALLBACK.tag,
       url: typeof p.url === 'string' && p.url ? p.url : FALLBACK.url,
     };
-  } catch (e) {
+  } catch {
     return { ...FALLBACK };
   }
 }
