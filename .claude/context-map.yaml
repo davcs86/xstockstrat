@@ -125,9 +125,9 @@ memory:
 # --- Task -> doc routing (mirror of the root CLAUDE.md Context Guide) ---
 # Keep in sync with CLAUDE.md Context Guide. The validator checks each path exists.
 routing:
-  - task: "Build/modify a Next.js frontend"
+  - task: "Build/modify the SvelteKit frontend's auth"
     path: docs/patterns/frontend-auth.md
-  - task: "Other Next.js frontend patterns"
+  - task: "Other SvelteKit frontend patterns"
     path: docs/patterns/nextjs-frontends.md
   - task: "Add a new backend service (any language)"
     path: docs/patterns/header-propagation.md
