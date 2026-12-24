@@ -252,7 +252,7 @@ $(diff "$work/want_app_env" "$work/app_env")"
       cat "$work/app_env"
       printf '%s\n' "OTEL_EXPORTER_OTLP_ENDPOINT='https://otlp.example.test/otlp'" "OTEL_EXPORTER_OTLP_HEADERS='Authorization=Basic dGVzdA=='"
     )" \
-    MTLS_CA="$(cat "$work/hl_ca")" DB_CA_CERT="$(cat "$work/hl_dbca")" bash scripts/homelab-release-env.sh "$img" "$work/release.env" 2>"$work/err" ||
+    MTLS_CA="$(cat "$work/hl_ca")" DB_CA_CERT="$(cat "$work/hl_dbca")" python3 scripts/homelab-release-env.py "$img" "$work/release.env" 2>"$work/err" ||
     fail "8: release env failed ($(cat "$work/err"))"
   env -i PATH="$PATH" HOME="$HOME" docker compose --env-file "$work/release.env" -f deploy/homelab/compose.yml \
     config --format json >"$work/compose.json" 2>"$work/err" || fail "8: compose render failed ($(cat "$work/err"))"
