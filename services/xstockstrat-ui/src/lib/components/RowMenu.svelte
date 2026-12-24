@@ -26,6 +26,20 @@
   let trigger = $state<HTMLElement | null>(null);
   let pending = $state<RowAction | null>(null);
 
+  // A row removed while its trigger holds the focus hands the focus to the page's main region, so it is not
+  // lost (durable fix-row-menu-stays-open @AC-4). The blur of a removal comes before the node is gone.
+  $effect(() => {
+    const button = trigger;
+    const main = button?.closest('main');
+    if (!button || !main) return;
+    const blurred = () =>
+      queueMicrotask(() => {
+        if (!button.isConnected) main.focus({ preventScroll: true });
+      });
+    button.addEventListener('blur', blurred);
+    return () => button.removeEventListener('blur', blurred);
+  });
+
   function confirmed() {
     const action = pending;
     pending = null;
