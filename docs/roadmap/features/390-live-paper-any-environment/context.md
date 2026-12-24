@@ -216,3 +216,28 @@
 - Still to be put to the owner at the approval gate: cancel gated with the switch off (FR-11b);
   the `/insights` default mode (FR-5e); accepting `entry_backfill` cross-mode netting (O-14); the
   rule-0 waiver for editing the legacy release script in place (O-20); the 34 CHANGE scenarios.
+
+## Session 2026-12-24 — sdd-design (Phase 1, round 2)
+
+- Round 2: proposer resolved O-1..O-21 under the four round-1 steers; the adversary closed 15,
+  left 6 open on details and raised six more (alert category, inconsistent block reporting, races
+  and untrue refusal text, run-reset rule, a mode-set rule contradicting `normalisedMode`, a step
+  order that left step PRs red, vacuous acceptance scenarios). No Floor breach, no register
+  violation. Synthesis adopted every required change: D-17..D-28, R-15, R-16.
+- **Owner decisions at the round-2 gate (2026-12-24, via AskUserQuestion, verbatim option labels):**
+  1. Block display → **"Also show in account lists"**: the blocked state is reported on the account
+     API, as a badge in the UI account rows and selector, and in the agent's `list_accounts`
+     (O-23; the author had recommended alerts and refusal text only).
+  2. Block scope → **"Refuse modify too (Recommended)"**: a blocked account refuses replace as well
+     as new orders; cancel stays allowed (D-29).
+  3. Sign-offs, selected: **"Cancel refused when live is off"** (FR-11b — the author decision carried
+     from `/sdd-review` is now the owner's); **"Paper/live netting in entry alerts"** (O-14 —
+     `entry_backfill` cross-mode netting is left as is and documented); **"34 existing rules
+     change"** — the owner signs off every CHANGE row in `recon.md` § Existing Business Rules,
+     including the ten not named in FR-9 (**C-16 sign-off, 2026-12-24**).
+  4. Sign-off **not** given: **"Edit release script in place"** — no waiver of script-tooling rule 0.
+     O-20 stays open; round 3 must deliver the switch without extending the legacy shell script, or
+     port it.
+  5. Design gate → **"Run another round"**. Not yet accepted (they rode on the approve option):
+     pre-feature builds refused by the deploy workflow; the `/insights` default; a rate-limited IBKR
+     emergency flatten halting like Alpaca (O-30); the stop-lookup defect filed as SEV-3.
