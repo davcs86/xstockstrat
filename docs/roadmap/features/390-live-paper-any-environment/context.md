@@ -193,3 +193,26 @@
   To be put to the owner with the design.
 - **Host constraint**: pve01 has `uv` and `python3` only — no Go, Node, pnpm, buf, Docker, psql or
   migrate. Verification route for Go/UI/proto steps is decided at `/sdd-spec`.
+
+## Session 2026-12-24 — sdd-design (Phase 1, round 1)
+
+- Round 1: proposer → adversary → synthesis. `debate.md` written: 16 decisions settled (D-1..D-16),
+  14 alternatives rejected and locked (R-1..R-14), 21 objections open (O-1..O-21). No Floor breach.
+- Adversary's three blocking objections: a rollback to a pre-390 build with a live account
+  registered would trade real money stamped paper (O-1); the proposed release-script constant
+  re-coupled the switch to the environment name (O-2, now R-9); the proposed `ErrUnreachable`
+  allow-list was unsound for IBKR and failed open (O-3, now R-3).
+- **Owner decisions at the round-1 gate (2026-12-24, via AskUserQuestion, verbatim option labels):**
+  1. Unreachable broker → **"Block, self-clearing (Recommended)"**: new orders refused, one alert;
+     the block lifts by itself when the broker answers and the check passes, with a second alert.
+     A real mismatch still halts until an admin resumes. This replaces FR-13b as written (halt
+     until `ResumeAccount`) and resolves the author decision carried from `/sdd-review`.
+  2. Live order → **"Confirm dialog, live only (Recommended)"**: a live order opens a dialog naming
+     the account and "Live"; paper and offline-record orders keep the one-click flow.
+  3. What counts as unreachable → **"Any other failure (Recommended)"**: every reconciliation
+     failure except rejected credentials and rate limits counts. FR-13e is widened accordingly.
+  4. Portfolio risk alerts → **"Account ID + mode (Recommended)"**: portfolio names the account by
+     ID plus mode; trading's alerts use display name plus mode. `@AC-64` is reconciled.
+- Still to be put to the owner at the approval gate: cancel gated with the switch off (FR-11b);
+  the `/insights` default mode (FR-5e); accepting `entry_backfill` cross-mode netting (O-14); the
+  rule-0 waiver for editing the legacy release script in place (O-20); the 34 CHANGE scenarios.
