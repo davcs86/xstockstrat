@@ -93,3 +93,6 @@ Decisions 4 to 6 landed in the kit as `davcs86/homelab-tenant-kit#128` (targets 
 - Round 4: no blocker; 2 majors (text fixes), 6 minors; resolved in `debate.md` § Round 4. Blockers per round:
   5, 2, 0, 0. Majors: 9, 7, 4, 2.
 - New open risks O-6 (one cut-over) and O-7 (UI changes on `main-dev` during the rewrite must be ported by hand).
+- Owner decisions, continued:
+  18. UI changes on `main-dev` are frozen until this branch merges; `main-dev` is checked before the PR.
+  19. Design gate: a fifth adversarial round first.
