@@ -348,3 +348,13 @@
 - Round 5 was the skill's last round (cap 5). O-36 and O-39 are amended but not re-verified, so
   the orchestrator asks the owner for a sixth, focused round under the owner's standing
   instruction ("as many rounds as necessary").
+- **Owner decisions at the round-5 gate (2026-12-24, via AskUserQuestion, verbatim):**
+  1. Restart fix → **"Option 1 as stopgap + File defect to work on a long term fix."** Option 1 was
+     "Halt and alert": an expired bracket whose entry order is not in memory halts that one account
+     and sends one CRITICAL alert; no automatic order. A defect report carries the long-term fix.
+  2. Offline live → **"Yes, same rule (Recommended)"**: offline accounts registered as live need the
+     trader role and send the registration event and alert.
+  3. IBKR gap → **"Separate defect (Recommended)"**.
+  4. Round 6 → **"Option 1. I override the design rounds cap, a clean design is more important
+     here."** — explicit owner override of the skill's five-round cap (a Commandment-level process
+     bound, not a Floor rule); recorded here as the sign-off.
