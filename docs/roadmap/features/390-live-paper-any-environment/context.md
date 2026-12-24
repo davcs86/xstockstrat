@@ -405,3 +405,17 @@
   alert sentence, new operator-note rows, a third defect report (IBKR cancel of a filled order,
   SEV-3 proposed), runbook command fixes, and the clarifying lines for design.md. D-4 marked
   superseded by D-42.
+- **Owner decisions at the round-7 gate (2026-12-24, via AskUserQuestion, verbatim):**
+  1. Alpaca edit → **"Fix in this feature (Recommended)"**: adopt the new broker order id after an
+     edit and do not treat the replaced old order as unknown; one scenario.
+  2. Order history → **"Option 1. Open a follow up feature to close gaps."** Option 1 was "Time
+     filter": ignore unmatched broker orders created before the registration and already finished,
+     and sync positions once at registration (Alpaca only, no migration). The option text said it
+     changes one existing durable rule and that choosing it is the sign-off (C-16) — recorded as
+     given. *Orchestrator's reading of the second sentence:* a separate follow-up feature is to be
+     created for what the time filter leaves open (IBKR, pre-registration orders still working, a
+     stored baseline); it is created with `/sdd-story` once this design is approved.
+  3. Your account → **"Yes, it has history"**: the first live Alpaca account has outside order
+     history and/or positions, so the time filter is needed before live is usable and the rollout
+     must check that account's open orders and positions.
+  4. Next step → **"Run round 8 (Recommended)"** — not approved yet.
