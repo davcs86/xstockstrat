@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { BROKER_ACCOUNT_ALPACA } from '../fixtures/accounts';
 import { ORDER_WORKING } from '../fixtures/orders';
 import { addAdminCookie } from './auth';
 
@@ -7,6 +8,9 @@ export const EXTRA_PAGES: string[] = [
   '/trader/orders/new',
   `/trader/orders/${ORDER_WORKING.orderId}/edit`,
   `/trader/orders/${ORDER_WORKING.orderId}/confirm`,
+  `/trader/orders/${ORDER_WORKING.orderId}`,
+  '/trader/accounts/new',
+  `/trader/accounts/${BROKER_ACCOUNT_ALPACA.id}/credentials`,
 ];
 
 /** Every address the side navigation offers an admin, in its order. */
