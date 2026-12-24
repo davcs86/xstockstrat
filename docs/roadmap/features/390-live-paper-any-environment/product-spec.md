@@ -363,11 +363,12 @@ FR-18 and FR-19 need no config key.
 
 ## Database Changes
 
-- `xstockstrat-config`: one new numbered migration (the next free number after `065`) deleting the
-  `trading.broker.paper` and `trading.reconciliation.systemic_threshold_pct` rows and seeding
-  `trading.reconciliation.unreachable_ticks`, with a down that restores the feature-321 seed and the
-  `0.5` seed and removes the new row. It is one file, extended by a later step, and applied nowhere
-  before the integration merge. Migration 059 inserts
+- `xstockstrat-config`: two new numbered migrations (the next free numbers after `065`; owner
+  decision 2026-12-24, debate.md D-60a). The first deletes the `trading.broker.paper` row, with a down
+  that restores the feature-321 seed. The second deletes the
+  `trading.reconciliation.systemic_threshold_pct` row and seeds
+  `trading.reconciliation.unreachable_ticks`, with a down that restores the `0.5` seed and removes the
+  new row. Neither is applied anywhere before the integration merge. Migration 059 inserts
   only into `config.config_values`, so there is no catalog table row to delete. Run order is free:
   if the rows go before the new trading binary starts, the old binary falls back to
   `APPLICATION_ENV != "production"`, which on staging is paper — the value it reads today — and to

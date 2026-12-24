@@ -167,8 +167,11 @@ this. Options:
    explicit owner decision.
 Step 12 is written for option 1 and says what changes under options 2 and 3. Until the owner answers,
 Step 12 is not executable; Steps 1–11 are unaffected.
+**Answered by the owner, 2026-12-24: option 1 — "Two files (Recommended)" (debate.md D-60a). Step 12 is
+executable as written; its option 2 and 3 notes do not apply.**
 
-**Open decision OD-2 — decides whether Step 21 runs.** Found during this spec, not addressed by the
+**Open decision OD-2 — decides whether Step 21 runs. Answered by the owner, 2026-12-24: option 1 —
+"Keep Step 21 (Recommended)" (debate.md D-60b); Step 21 runs as written.** Found during this spec, not addressed by the
 design: the trading handler passes only four status codes through to a client
 (`T/internal/handler/trading.go:231-264`: InvalidArgument, NotFound, FailedPrecondition,
 PermissionDenied). (a) `ResumeAccount` (`:335-345`) wraps the service error with `toGRPCError`, which

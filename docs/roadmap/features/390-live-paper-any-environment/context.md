@@ -620,10 +620,11 @@
 - Unresolved ✗ / ⚠ carried into execution:
   - Step 12: **OD-1** — two config migration files (066, 067) instead of the one file of D-12/D-53(f),
     because CI's `migration-order-gate` refuses an edited up-file on a step PR. Needs the owner's
-    answer (P-03) — [ ] unaddressed
+    answer (P-03) — [x] owner: "Two files (Recommended)" (D-60a)
   - Step 21: **OD-2** — handler passes `Unavailable` and resume refusals to clients; new behaviour not
-    in debate.md. Needs the owner's answer (C-18, P-03) — [ ] unaddressed
-  - Step 39: file name of the port's test is unknown until Precondition P merges — [ ] unaddressed
+    in debate.md. Needs the owner's answer (C-18, P-03) — [x] owner: "Keep Step 21 (Recommended)" (D-60b)
+  - Step 39: file name of the port's test is unknown until Precondition P merges — [x] pinned:
+    `scripts/tests/test_homelab_release_env.py` (PR #1694)
   - Step 1: unverified — deprecating `trading_mode` may trip staticcheck SA1019 at `S:3185` before
     Step 6 — [ ] unaddressed (watch the first CI run)
   - Step 19: unverified — the new background sync runs inside existing Alpaca registration tests whose
@@ -662,3 +663,24 @@
 - Step 39's test file name is pinned in the spec: `scripts/tests/test_homelab_release_env.py`.
 - Bridge note for later steps: the host editor tools cannot write outside this session's worktree, so
   files for another worktree are written in the scratchpad and copied in.
+
+## Session 2026-12-24 — sdd-execute (boot, execution gate)
+
+- Port PR #1694: CI 51/51 green (`homelab-render` job: 143 passed); squash-merged into `main-dev` as
+  `baf38f93`. Staging deploy verification is recorded below when the run finishes.
+- Side finding (not this feature): every `Deploy dev` run on `main-dev` is marked failed because its
+  job "Deploy to dev / deploy" targets the deleted DigitalOcean app; "Deploy to homelab staging /
+  deploy" in the same run succeeds. The staging check for this feature reads the homelab job, not the
+  run's overall conclusion.
+- Owner decisions at the execution gate (`AskUserQuestion`, verbatim labels; debate.md D-60):
+  - Run mode: "One approval, unit PRs (Recommended)" — this is the Phase-2 confirmation for all 43
+    steps. Each atomic unit: build-container test → PR into `feature/live-paper-any-environment` →
+    merged by the agent when CI is green. Stops: blocker, deviation from the spec, defect report texts.
+  - OD-1: "Two files (Recommended)" — amends D-12/D-31a/D-53(f); product-spec § Database Changes updated.
+  - OD-2: "Keep Step 21 (Recommended)".
+- merge-order.md: no row written. The file lists only hard ordering constraints; the overlaps with 330,
+  357 and 385 are textual (WARN) and its coverage note says those are intentionally not listed.
+- Local branch note: this worktree's branch `claude/live-paper-env-flexibility-393494` is the local
+  copy of `feature/live-paper-any-environment` (pushed as `HEAD:feature/live-paper-any-environment`).
+- Units (from `**Lands with**`): {1,2,3} {4,5,6,7} {8,9} {10,11} {12,13,14,15} {16,17} {18} {19,20}
+  {21} {22,23} {24} {25,26} {27,28} {29} {30,31} {32,33} {34,35} {36,37} {38,39,40} {41,42,43}.
