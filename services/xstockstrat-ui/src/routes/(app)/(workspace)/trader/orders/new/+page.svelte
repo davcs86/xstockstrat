@@ -2,6 +2,7 @@
   import { FormFrame, PageHeader } from '@hom3lab/tenant-kit-ui';
   import { APP_NAME } from '@/lib/app';
   import OrderTicket from '@/lib/components/trader/OrderTicket.svelte';
+  import SignalTicket from '@/lib/components/trader/SignalTicket.svelte';
 
   let { data } = $props();
   // The symbol page's ticket goes back to it; any other to the orders list.
@@ -19,10 +20,10 @@
       back={{ href: back, label: data.fromSymbol ? data.symbol : 'Orders' }}
     />
   {/snippet}
-  <OrderTicket
-    symbol={data.symbol}
-    locked={data.fromSymbol && data.symbol !== ''}
-    allowOfflineRecord={!data.fromSymbol}
-    {back}
-  />
+  {#if data.fromSymbol && data.symbol}
+    {#key data.symbol}<SignalTicket symbol={data.symbol} {back} />{/key}
+  {:else}
+    <!-- From the symbol page without a symbol there is no signal to size by, and still no offline record. -->
+    <OrderTicket symbol={data.symbol} allowOfflineRecord={!data.fromSymbol} {back} />
+  {/if}
 </FormFrame>
