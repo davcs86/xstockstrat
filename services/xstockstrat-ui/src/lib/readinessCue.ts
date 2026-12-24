@@ -35,3 +35,12 @@ export const EVALUATION_FAILED_CUE: EnumRender = {
   role: 'secondary',
   icon: Warning,
 };
+
+/** The readiness bar's colour, a class for the kit's `Progress`: no verdict is muted. */
+export const READINESS_BAR: Record<ReadinessState, string> = {
+  firing: '[--progress-indicator:var(--buy)]',
+  watching: '[--progress-indicator:var(--paper)]',
+  quiet: '[--progress-indicator:var(--sell)]',
+  nodata: '[--progress-indicator:var(--muted-foreground)]',
+  unreadable: '[--progress-indicator:var(--muted-foreground)]',
+};
