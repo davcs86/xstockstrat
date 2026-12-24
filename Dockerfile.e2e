@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Dockerfile.e2e
 # Hermetic E2E test container — installs Playwright + Chromium, builds the
-# Next.js bundle, and runs the full Playwright suite against in-process mock
+# SvelteKit app, and runs the full Playwright suite against in-process mock
 # gRPC backends. No real backend services or database required.
 #
 # Used by scripts/run-e2e.py (local) and the frontend-e2e CI job. NOT part of
@@ -13,7 +13,7 @@
 # Versions: keep in sync with CLAUDE.md §Language Versions & Tooling
 #   Node   24       → also in .github/workflows/ci.yml, Node service Dockerfiles
 #   pnpm   9.15.9   → also in package.json "packageManager", .github/workflows/ci.yml
-#   Playwright 1.62.1 → pinned in services/xstockstrat-ui/package.json
+#   Playwright 1.65.1 → pinned in services/xstockstrat-ui/package.json
 
 ARG UI_THEME=staging
 
@@ -47,7 +47,7 @@ WORKDIR /workspace
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml .npmrc ./
 COPY packages/proto/gen/ts/ ./packages/proto/gen/ts/
 COPY services/xstockstrat-ui/package.json ./services/xstockstrat-ui/
-RUN pnpm install --frozen-lockfile --filter xstockstrat-ui
+RUN pnpm install --frozen-lockfile --filter xstockstrat-ui...
 
 # ── Playwright browsers ──────────────────────────────────────────────────────
 # Install Chromium + its system dependencies in the deps stage so this layer is
@@ -61,15 +61,12 @@ FROM base AS builder
 WORKDIR /workspace
 COPY --from=deps /workspace ./
 COPY services/xstockstrat-ui/ ./services/xstockstrat-ui/
-# Build a non-standalone Next.js bundle so `next start` works (standalone mode
-# is incompatible with `next start` — see playwright.config.ts).
-ENV NEXT_DISABLE_STANDALONE=1
 ARG UI_THEME
 RUN pnpm --filter xstockstrat-ui run build
 
 # ── Runner ────────────────────────────────────────────────────────────────────
-# The final image has everything needed: built .next, node_modules, Chromium,
-# system libs, e2e tests, and the entrypoint script.
+# The final image has everything needed: the built server, node_modules, Chromium,
+# system libs and the e2e tests.
 FROM base AS runner
 ARG UI_THEME
 # The theme specs assert against the theme this image was built with.
@@ -109,7 +106,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     openssl \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy the full workspace (deps + built .next + e2e tests + Chromium)
+# Copy the full workspace (deps + the built server + e2e tests)
 COPY --from=builder /workspace ./
 # Copy the Playwright browser cache from the deps stage
 COPY --from=deps /root/.cache/ms-playwright /root/.cache/ms-playwright

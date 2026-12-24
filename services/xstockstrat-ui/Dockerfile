@@ -30,7 +30,8 @@ LABEL io.xstockstrat.ui-theme=$UI_THEME
 WORKDIR /app
 # NODE_ENV=production also makes the session cookies Secure (src/lib/server/auth.ts).
 # SHUTDOWN_TIMEOUT stays under the orchestrator's stop grace: an alert stream is open on every page.
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 SHUTDOWN_TIMEOUT=8
+# BODY_SIZE_LIMIT is above the largest Connect request (a formula's source with its test bars).
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 SHUTDOWN_TIMEOUT=8 BODY_SIZE_LIMIT=4M
 COPY --from=builder /runtime/node_modules ./node_modules
 COPY --from=builder /runtime/package.json ./package.json
 COPY --from=builder /workspace/services/xstockstrat-ui/build ./build

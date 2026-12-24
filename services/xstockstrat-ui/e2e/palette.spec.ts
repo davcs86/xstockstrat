@@ -112,6 +112,33 @@ function belowContrast(colours: Awaited<ReturnType<typeof themed>>['colours']): 
   return problems;
 }
 
+// The theme this build was made with, and its own file's values (features 307 and 391).
+const themes = createRequire(import.meta.url)('../src/styles/themes/uiTheme.cjs');
+const BUILD_THEME: string = themes.resolveUiTheme(process.env.UI_THEME);
+const declared = (theme: Theme): Record<string, string> =>
+  Object.fromEntries(
+    themes
+      .parseThemeTokens(readFileSync(themes.themeCssPath(BUILD_THEME), 'utf8'))
+      .get(theme === 'light' ? 'light' : 'dark-choice'),
+  );
+
+/** The tokens whose value on the page is not the one given, compared as computed colours. Runs in the page. */
+function differing(values: Record<string, string>): string[] {
+  const root = getComputedStyle(document.documentElement);
+  const probe = document.createElement('div');
+  document.documentElement.append(probe);
+  const colour = (value: string) => {
+    probe.style.color = '';
+    probe.style.color = value;
+    return getComputedStyle(probe).color;
+  };
+  const out = Object.entries(values)
+    .filter(([name, value]) => colour(root.getPropertyValue(name).trim()) !== colour(value))
+    .map(([name]) => name);
+  probe.remove();
+  return out;
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test(`${theme}: every fixed token keeps the kit's value`, async ({ page }) => {
     const app = await themed(page, theme);
@@ -120,6 +147,15 @@ for (const theme of ['light', 'dark'] as const) {
       overridden(app.fixed, kit.fixed),
       'override only PALETTE_TOKENS in src/styles/themes',
     ).toEqual([]);
+  });
+
+  test(`${theme}: the page serves the ${BUILD_THEME} build theme's own values`, async ({
+    page,
+  }) => {
+    await themed(page, theme);
+    const values = declared(theme);
+    expect(Object.keys(values).length).toBeGreaterThan(PALETTE_TOKENS.length);
+    expect(await page.evaluate(differing, values)).toEqual([]);
   });
 
   test(`${theme}: every palette token is a colour, and every contrast pair is at WCAG AA`, async ({
