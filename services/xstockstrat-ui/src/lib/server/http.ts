@@ -61,3 +61,23 @@ export class Reply extends Response {
     return new Reply(null, { status, headers: { location: String(url) } });
   }
 }
+
+/** Where cookies are written: a `Reply`'s own jar, or SvelteKit's `event.cookies`. */
+export type CookieSink = {
+  set(name: string, value: string, opts: CookieOptions & { path: string }): void;
+};
+
+/** Sets, on `sink`, each cookie a handler's reply set: how a form action passes on what an API handler did. */
+export function passCookies(reply: Response, sink: CookieSink): void {
+  for (const line of reply.headers.getSetCookie()) {
+    const { name, value, path, httpOnly, secure, sameSite, maxAge } = parseSetCookie(line);
+    const kind = typeof sameSite === 'string' ? sameSite.toLowerCase() : undefined;
+    sink.set(name, value ?? '', {
+      path: path ?? '/',
+      httpOnly,
+      secure,
+      sameSite: kind === 'lax' || kind === 'strict' || kind === 'none' ? kind : undefined,
+      maxAge,
+    });
+  }
+}

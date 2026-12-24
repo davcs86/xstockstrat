@@ -36,7 +36,13 @@ import {
 } from './fixtures/alerts';
 import { PortfolioService } from '@xstockstrat/proto/portfolio/v1/portfolio_pb';
 import { TradingService } from '@xstockstrat/proto/trading/v1/trading_pb';
-import { REFRESH_STALL_TOKEN, signTestJwt, TEST_REFRESH_TOKEN } from './helpers/auth';
+import {
+  REFRESH_REVOKED_TOKEN,
+  REFRESH_STALL_TOKEN,
+  REFUSED_PASSWORD,
+  signTestJwt,
+  TEST_REFRESH_TOKEN,
+} from './helpers/auth';
 import {
   HEADER_ACCESS_SCOPE,
   HEADER_INTERNAL_CALLER,
@@ -297,9 +303,12 @@ export async function startMockBackend(): Promise<void> {
     if (detail) throw new ConnectError(detail, Code.FailedPrecondition);
   };
   const identityHandlers = {
-    async authenticateUser() {
+    async authenticateUser(req: { password: string }) {
       if (ssoStubState.mode === 'oidc') {
         throw new ConnectError('password login disabled', Code.PermissionDenied);
+      }
+      if (req.password === REFUSED_PASSWORD) {
+        throw new ConnectError('invalid credentials', Code.Unauthenticated);
       }
       return {
         accessToken: testAccessToken,
@@ -312,6 +321,9 @@ export async function startMockBackend(): Promise<void> {
       if (req.refreshToken === REFRESH_STALL_TOKEN) {
         await new Promise<void>((resolve) => ctx.signal.addEventListener('abort', () => resolve()));
         throw new ConnectError('aborted by caller', Code.Canceled);
+      }
+      if (req.refreshToken === REFRESH_REVOKED_TOKEN) {
+        throw new ConnectError('refresh token revoked', Code.Unauthenticated);
       }
       return {
         accessToken: testAccessToken,

@@ -1,6 +1,8 @@
 import { errors, jwtVerify, type JWTPayload } from 'jose';
 import { recordAuthEvent, type JwtRejectReason, type LogoutReason } from '@/lib/server/bffMetrics';
-import { requestCookie, type CookieOptions } from '@/lib/server/http';
+import { requestCookie, type CookieSink } from '@/lib/server/http';
+
+export type { CookieSink };
 
 export interface JwtClaims {
   user_id: string;
@@ -21,9 +23,6 @@ export const REMEMBER_ME_MAX_AGE_SECONDS = 1_209_600; // 14 days
 export const REMEMBER_ME_COOKIE = 'remember_me';
 
 /** Where a helper writes cookies: a `Reply`'s jar, or SvelteKit's `event.cookies`. */
-export type CookieSink = {
-  set(name: string, value: string, opts: CookieOptions & { path: string }): void;
-};
 
 export type SessionJwtResult =
   { ok: true; payload: JwtClaims } | { ok: false; kind: JwtRejectReason; payload?: JWTPayload };

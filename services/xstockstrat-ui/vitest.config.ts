@@ -13,12 +13,19 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': here('./src'),
+      // Inert stand-ins: see src/test/app-stubs.ts.
+      '$app/state': here('./src/test/app-stubs.ts'),
+      '$app/navigation': here('./src/test/app-stubs.ts'),
+      '$app/forms': here('./src/test/app-stubs.ts'),
+      '$app/environment': here('./src/test/app-stubs.ts'),
       '@xstockstrat/proto': here('../../packages/proto/gen/ts'),
     },
   },
   test: {
     environment: 'node',
-    server: { deps: { inline: ['@lucide/svelte'] } },
+    server: {
+      deps: { inline: ['@lucide/svelte', '@hom3lab/tenant-kit-ui', 'bits-ui', 'svelte-sonner'] },
+    },
     retry: process.env.CI ? 1 : 0,
     reporters: process.env.CI
       ? ['default', ['json', { outputFile: 'flaky-report/vitest.json' }]]
@@ -37,6 +44,7 @@ export default defineConfig({
         'src/lib/components/**',
         'src/lib/client/**',
         'src/lib/browserClients/**',
+        'src/test/**',
       ],
       thresholds: { lines: 40, functions: 40, statements: 40 },
     },
