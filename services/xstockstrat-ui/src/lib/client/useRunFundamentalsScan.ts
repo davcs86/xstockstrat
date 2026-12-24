@@ -4,9 +4,10 @@ import { configUiAnalysisClient } from '@/lib/browserClients/configUiAnalysisCli
 
 type RunFundamentalsScanInput = Parameters<typeof configUiAnalysisClient.runFundamentalsScan>[0];
 
-/** Admin only: the BFF refuses anyone else with PermissionDenied. */
+/** Admin only: the BFF refuses anyone else with PermissionDenied. The page shows the failure itself. */
 export function useRunFundamentalsScan() {
   return createMutation<FundamentalsScanSummary, Error, RunFundamentalsScanInput>(() => ({
     mutationFn: (req) => configUiAnalysisClient.runFundamentalsScan(req),
+    meta: { errorHandled: true },
   }));
 }
