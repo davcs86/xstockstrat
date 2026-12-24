@@ -1,7 +1,7 @@
 // C-12: origins and APP_URL values are scenario one-offs; no domain object.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { __resetLogOnce } from './serverLog';
-import { appOrigin, isSameOrigin, originHost } from './sameOrigin';
+import { appOrigin, isFormPost, isSameOrigin, originHost } from './sameOrigin';
 
 const APP = 'https://xstockstrat-staging.example.test';
 
@@ -88,4 +88,31 @@ test('originHost returns the host of a present Origin', () => {
   expect(originHost('https://dashboard.example.test:8443')).toBe('dashboard.example.test:8443');
   expect(originHost('null')).toBe('null');
   expect(originHost('::garbage::')).toBe('invalid');
+});
+
+const post = (type?: string, method = 'POST') =>
+  new Request('http://localhost/x', {
+    method,
+    headers: type === undefined ? {} : { 'content-type': type },
+  });
+
+test('isFormPost: a post with a form content type, whatever its parameters', () => {
+  expect(isFormPost(post('application/x-www-form-urlencoded'))).toBe(true);
+  expect(isFormPost(post('multipart/form-data; boundary=x'))).toBe(true);
+  expect(isFormPost(post('Text/Plain;charset=UTF-8'))).toBe(true);
+});
+
+test('isFormPost: a post with no content type, which another origin can send without a preflight', () => {
+  expect(isFormPost(post())).toBe(true);
+  expect(isFormPost(post(undefined, 'DELETE'))).toBe(true);
+});
+
+test('isFormPost: not a JSON or Connect post, which another origin cannot send without a preflight', () => {
+  expect(isFormPost(post('application/json'))).toBe(false);
+  expect(isFormPost(post('application/connect+json'))).toBe(false);
+});
+
+test('isFormPost: never a GET or a HEAD', () => {
+  expect(isFormPost(post('text/plain', 'GET'))).toBe(false);
+  expect(isFormPost(post(undefined, 'HEAD'))).toBe(false);
 });

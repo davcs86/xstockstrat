@@ -23,9 +23,9 @@ export const PARAMETER_TYPE_OPTIONS: { value: ParameterType; label: string }[] =
   { value: ParameterType.STRING, label: 'string' },
 ];
 
-/** A number a person typed, with a comma or a point and an optional sign; NaN when it is not one. */
+/** A number a person typed: digits, at most one point, an optional sign. NaN otherwise, a comma included. */
 export function parseSignedDecimal(text: string): number {
-  const cleaned = text.trim().replace(',', '.');
+  const cleaned = text.trim();
   return /^-?(\d+\.?\d*|\.\d+)$/.test(cleaned) ? Number(cleaned) : Number.NaN;
 }
 

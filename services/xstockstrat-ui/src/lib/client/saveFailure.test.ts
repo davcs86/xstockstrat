@@ -38,6 +38,32 @@ describe('connectSaveFailure', () => {
     expect(outcome(Code.InvalidArgument, true, true)).toBe('why');
   });
 
+  it("keeps the service's words beside the kit's, for an answer whose code reads as an unknown outcome", () => {
+    const rejected = connectSaveFailure(
+      new ConnectError('broker submission failed: insufficient buying power', Code.Unknown),
+      true,
+      true,
+    );
+    expect(isNoAnswer(rejected)).toBe(true);
+    expect(typeof rejected === 'string' ? rejected : rejected.sentence).toMatch(
+      /Check before you try again\. The service said: broker submission failed: insufficient buying power$/,
+    );
+    const unavailable = connectSaveFailure(
+      new ConnectError('positions not published; re-confirm to retry', Code.Unavailable),
+      true,
+    );
+    expect(typeof unavailable === 'string' ? unavailable : unavailable.sentence).toMatch(
+      /The service said: positions not published; re-confirm to retry$/,
+    );
+  });
+
+  it('adds nothing for a request that failed on the way, or was cancelled', () => {
+    const lost = connectSaveFailure(new TypeError('Failed to fetch'), true, true);
+    expect(typeof lost === 'string' ? lost : lost.sentence).not.toContain('The service said');
+    const cancelled = connectSaveFailure(new ConnectError('aborted', Code.Canceled), true, true);
+    expect(typeof cancelled === 'string' ? cancelled : cancelled.sentence).not.toContain('aborted');
+  });
+
   it('treats an error that is not a ConnectError as a failed request', () => {
     expect(isNoAnswer(connectSaveFailure(new TypeError('Failed to fetch'), true, true))).toBe(true);
     const plain = connectSaveFailure(new TypeError('Failed to fetch'), true);

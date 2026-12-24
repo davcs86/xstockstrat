@@ -15,9 +15,10 @@ import {
 } from './formulaParameters';
 
 describe('parseSignedDecimal', () => {
-  it('reads a sign, a comma and a point', () => {
+  it('reads a sign and a point, and refuses a comma', () => {
     expect(parseSignedDecimal(' 14 ')).toBe(14);
-    expect(parseSignedDecimal('-0,5')).toBe(-0.5);
+    expect(parseSignedDecimal('-0,5')).toBeNaN();
+    expect(parseSignedDecimal('1,000')).toBeNaN();
     expect(parseSignedDecimal('1.')).toBe(1);
     expect(parseSignedDecimal('.5')).toBe(0.5);
   });

@@ -19,10 +19,13 @@ describe('orderShared', () => {
     expect(formatUsd(null)).toBe('—');
   });
 
-  it('reads a decimal typed with a point or a comma, and nothing else', () => {
+  it('reads digits with at most one point, and nothing else', () => {
     expect(parseDecimal('10')).toBe(10);
     expect(parseDecimal(' 1.5 ')).toBe(1.5);
-    expect(parseDecimal('1,5')).toBe(1.5);
+    expect(parseDecimal('1.')).toBe(1);
+    // A thousands separator must never shrink an order: "1,000" is refused, not read as 1.
+    expect(parseDecimal('1,000')).toBeNaN();
+    expect(parseDecimal('1,5')).toBeNaN();
     expect(parseDecimal('.5')).toBe(0.5);
     expect(parseDecimal('')).toBeNaN();
     expect(parseDecimal('abc')).toBeNaN();

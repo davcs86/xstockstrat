@@ -38,3 +38,15 @@ export function originHost(h: string): string {
     return 'invalid';
   }
 }
+
+const FORM_TYPES = ['application/x-www-form-urlencoded', 'multipart/form-data', 'text/plain'];
+
+/**
+ * A request a page of another origin can send without a preflight and that may change state: not GET or HEAD,
+ * with a form's content type or none at all (a `fetch` with a Blob body sends none).
+ */
+export function isFormPost(req: Request): boolean {
+  if (req.method === 'GET' || req.method === 'HEAD') return false;
+  const type = req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
+  return type === '' || FORM_TYPES.includes(type);
+}

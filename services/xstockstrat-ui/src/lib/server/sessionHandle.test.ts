@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignJWT } from 'jose';
 import { isRedirect, type RequestEvent } from '@sveltejs/kit';
 import { existsSync } from 'node:fs';
@@ -84,7 +84,15 @@ async function run(
   return outcome;
 }
 
-const ROTATED = { accessToken: 'newAccess', refreshToken: 'newRefresh', claims: { user_id: 'u1' } };
+// A real token: the gate verifies what a rotation hands it before it lets the request through.
+let ROTATED: { accessToken: string; refreshToken: string; claims: { user_id: string } };
+beforeAll(async () => {
+  ROTATED = {
+    accessToken: await signToken(3600),
+    refreshToken: 'newRefresh',
+    claims: { user_id: 'u1' },
+  };
+});
 const cookieNamed = (outcome: Outcome, name: string) =>
   outcome.setCookies.find((c) => c.startsWith(`${name}=`));
 
@@ -123,6 +131,22 @@ describe('public paths', () => {
     }
   });
 
+  it('opens an entry and what is under it, never a path that only starts like it', () => {
+    for (const path of ['/login/__data.json', '/auth/login/__data.json', '/api/oauth/token']) {
+      expect(isPublicPath(path), path).toBe(true);
+    }
+    for (const path of [
+      '/login-history',
+      '/auth/login-as',
+      '/api/oauth-clients',
+      '/api/auth/login-admin',
+      '/sw.js.map',
+      '/.well-knownish',
+    ]) {
+      expect(isPublicPath(path), path).toBe(false);
+    }
+  });
+
   it('does not prefix-exempt root health lookalikes (feature 271 FR-3), nor the root page', () => {
     for (const path of [
       '/api/health',
@@ -150,7 +174,7 @@ describe('near-expiry refresh (ui-middleware-nodejs-runtime @AC-2/@AC-3/@AC-4)',
     const out = await run('/trader', { cookie: await nearExpiry() });
     expect(refreshSession).toHaveBeenCalledWith('rt');
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(cookieNamed(out, 'access_token')).toContain('access_token=newAccess');
+    expect(cookieNamed(out, 'access_token')).toContain(`access_token=${ROTATED.accessToken}`);
     expect(out.redirect).toBeUndefined();
   });
 
@@ -177,6 +201,14 @@ describe('near-expiry refresh (ui-middleware-nodejs-runtime @AC-2/@AC-3/@AC-4)',
     expect(cookieNamed(out, 'remember_me')).toContain('remember_me=1');
   });
 
+  it('treats a rotated token it cannot verify as no session', async () => {
+    refreshSession.mockResolvedValue({ ...ROTATED, accessToken: 'not-a-token' });
+    const out = await run('/trader', { cookie: await nearExpiry() });
+    expect(out.redirect).toEqual({ status: 303, location: '/auth/login?redirect=%2Ftrader' });
+    expect(out.forwarded).toBeUndefined();
+    expect(cookieNamed(out, 'access_token')).toContain('Max-Age=0');
+  });
+
   it('sends the person to sign-in with a 303 and clears the cookies when the refresh is refused', async () => {
     refreshSession.mockResolvedValue(null);
     const out = await run('/trader', { cookie: await nearExpiry() });
@@ -193,7 +225,7 @@ describe('expired-token refresh (ui-auth-improvements @AC-5/@AC-6)', () => {
     const out = await run('/trader/orders', { cookie: 'refresh_token=rt' });
     expect(refreshSession).toHaveBeenCalledWith('rt');
     expect(out.redirect).toBeUndefined();
-    expect(cookieNamed(out, 'access_token')).toContain('access_token=newAccess');
+    expect(cookieNamed(out, 'access_token')).toContain(`access_token=${ROTATED.accessToken}`);
   });
 
   it('keeps the remember-me Max-Age when refreshing a fully expired token', async () => {
@@ -387,7 +419,7 @@ describe('what the handlers receive (fix-sso-review-hardening @AC-1/@AC-2/@AC-3)
         cookie: `${await cookie()}; theme=dark`,
       });
       const forwarded = out.forwarded!.headers.get('cookie') ?? '';
-      expect(forwarded).toContain('access_token=newAccess');
+      expect(forwarded).toContain(`access_token=${ROTATED.accessToken}`);
       expect(forwarded).toContain('refresh_token=newRefresh');
       expect(forwarded).not.toContain('refresh_token=rt;');
       expect(forwarded).toContain('theme=dark');

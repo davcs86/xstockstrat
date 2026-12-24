@@ -124,10 +124,9 @@ describe('parseWeight', () => {
     ['0', 0],
     ['1', 1],
     ['0.6', 0.6],
-    ['0,6', 0.6],
   ])('takes %s', (text, weight) => expect(parseWeight(text)).toBe(weight));
 
-  it.each(['', ' ', '1.5', '-0.1', 'abc'])('refuses %j', (text) =>
+  it.each(['', ' ', '1.5', '-0.1', 'abc', '0,6'])('refuses %j', (text) =>
     expect(parseWeight(text)).toBeUndefined(),
   );
 });

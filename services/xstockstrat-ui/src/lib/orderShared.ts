@@ -63,10 +63,13 @@ export const INTENT_STATE_LABEL: Record<IntentState, string | null> = {
   [IntentState.UNKNOWN]: 'Uncertain — verify with broker',
 };
 
-/** A decimal a person typed, with a comma or a point; NaN when it is not a number. */
+/**
+ * A decimal a person typed: digits and at most one point. NaN for anything else, a comma included: "1,000"
+ * must never be read as 1.
+ */
 export function parseDecimal(text: string): number {
-  const cleaned = text.trim().replace(',', '.');
-  return cleaned === '' || !/^\d*\.?\d+$|^\d+\.$/.test(cleaned) ? NaN : Number(cleaned);
+  const cleaned = text.trim();
+  return /^(\d+\.?\d*|\.\d+)$/.test(cleaned) ? Number(cleaned) : NaN;
 }
 
 /** `HH:MM`, local, of a protobuf-es timestamp. */

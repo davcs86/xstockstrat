@@ -1,6 +1,6 @@
 import { sequence, type Handle, type ServerInit } from '@sveltejs/kit/hooks';
 import { readTheme, THEME_RESOLVE_SCRIPT } from '@hom3lab/tenant-kit-ui';
-import { isSameOrigin } from '@/lib/server/sameOrigin';
+import { isFormPost, isSameOrigin } from '@/lib/server/sameOrigin';
 import { sessionHandle } from '@/lib/server/sessionHandle';
 import { initTelemetry } from '@/lib/server/telemetry';
 
@@ -9,7 +9,6 @@ export const init: ServerInit = () => {
   initTelemetry();
 };
 
-const FORM_TYPES = ['application/x-www-form-urlencoded', 'multipart/form-data', 'text/plain'];
 // These check their own Origin, by their own rule, and answer in their own words (authelia-sso @AC-58, @AC-59).
 const OWN_ORIGIN_RULE = new Set([
   '/api/auth/sso/start',
@@ -22,11 +21,11 @@ const OWN_ORIGIN_RULE = new Set([
 // origin is refused here; a missing Origin or an invalid APP_URL lets it through, so neither blocks sign-in.
 const formOrigin: Handle = ({ event, resolve }) => {
   const { request, url } = event;
-  const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
-  const posts = request.method !== 'GET' && request.method !== 'HEAD' && FORM_TYPES.includes(type);
-  if (posts && !OWN_ORIGIN_RULE.has(url.pathname) && !isSameOrigin(request, 'if_present')) {
-    return new Response('Cross-site form posts are not accepted', { status: 403 });
-  }
+  const refused =
+    isFormPost(request) &&
+    !OWN_ORIGIN_RULE.has(url.pathname) &&
+    !isSameOrigin(request, 'if_present');
+  if (refused) return new Response('Cross-site form posts are not accepted', { status: 403 });
   return resolve(event);
 };
 

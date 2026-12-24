@@ -14,7 +14,8 @@ import { refreshSession } from '@/lib/server/identity';
 import { cookieHeader, requestCookies } from '@/lib/server/http';
 import { HEADER_ACCESS_SCOPE, HEADER_TRACE_ID, HEADER_USER_ID } from '@/lib/headers';
 
-// Reached without a session, by prefix: built assets, PWA files, the sign-in pages and what they call.
+// Reached without a session: each entry is a whole path, or a folder (its own path and everything under it).
+// Never a bare string prefix: `login` must not open `/login-history`.
 // api/auth/refresh must stay here: authRedirect.ts POSTs an expired token to it and must not be redirected.
 // `login` only redirects to auth/login: the kit's patterns link to it (feature 391).
 const PUBLIC_PREFIXES = [
@@ -39,7 +40,12 @@ const PUBLIC_PREFIXES = [
 /** Whether the session gate leaves this path alone. `/` itself is gated. */
 export function isPublicPath(pathname: string): boolean {
   const path = pathname.slice(1);
-  return path !== '' && PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix));
+  return (
+    path !== '' &&
+    PUBLIC_PREFIXES.some(
+      (entry) => path === entry || path.startsWith(entry.endsWith('/') ? entry : `${entry}/`),
+    )
+  );
 }
 
 // Exact paths only (feature 271 FR-3): a prefix match would exempt lookalikes. agent-health checks its own session.
@@ -94,11 +100,13 @@ export async function decideSession(req: Request): Promise<SessionDecision> {
   // Missing, expired or near expiry: refresh in-process. The refresh token outlives the access token.
   const refreshToken = cookies.get('refresh_token');
   const rotated = refreshToken ? await refreshSession(refreshToken) : null;
-  if (!rotated)
+  // A rotated token this server cannot verify is no session: nothing behind the gate may see a null one.
+  const rotatedClaims = rotated ? await verifyAccessToken(rotated.accessToken) : null;
+  if (!rotated || !rotatedClaims)
     return { kind: 'signin', clearCookies: refreshToken !== undefined || claims !== null };
   return {
     kind: 'pass',
-    claims: await verifyAccessToken(rotated.accessToken),
+    claims: rotatedClaims,
     traceId,
     rotated,
     // "Remember me" keeps its rolling Max-Age across a rotation (UI-8).

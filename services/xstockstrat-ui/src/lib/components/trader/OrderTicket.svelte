@@ -102,7 +102,7 @@
     back,
     invalidate: [['orders']],
     save: async () => {
-      const order = await tradingClient.placeOrder({
+      const order = {
         symbol: symbol.trim().toUpperCase(),
         side: side === 'buy' ? PbOrderSide.BUY : PbOrderSide.SELL,
         // An offline account's order is recorded as a market order: no broker type may be sent to it.
@@ -115,10 +115,12 @@
         timeInForce: Number(tif) as TimeInForce,
         tradingMode: toPbTradingMode(accounts.environmentMode),
         accountId: accounts.selectedAccountId ?? '',
-        clientOrderId: orderNonce.current(),
-      });
-      orderNonce.rotate();
-      return order;
+      };
+      // The same order again is the same nonce (a retry); a changed one is a new order to the service.
+      const clientOrderId = orderNonce.for(JSON.stringify(order));
+      const placed = await tradingClient.placeOrder({ ...order, clientOrderId });
+      orderNonce.placed(clientOrderId);
+      return placed;
     },
     saved: (order) => {
       const status = OrderStatus[order.status] ?? 'UNKNOWN';
