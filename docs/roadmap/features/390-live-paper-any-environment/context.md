@@ -640,3 +640,25 @@
   image build) — **no hypervisor storage change was needed**. Toolchain: go1.27.5, golangci-lint 2.14.0
   (built with go1.27.5), node v24.20.0, pnpm 9.15.9, uv 0.14.0, Python 3.13.5, Docker 29.10.2, Compose
   v5.8.1, sops 3.13.3 and age 1.3.2 (binaries only, no key).
+
+## Session 2026-12-24 — Precondition P (Python port of the release builder)
+
+- PR #1694 `claude/homelab-release-env-python-port` → `main-dev`, commit `d57456fa` (one commit; parent
+  `8d048926`). `scripts/homelab-release-env.sh` → `scripts/homelab-release-env.py`;
+  `scripts/homelab-render.test.sh` → `scripts/tests/test_homelab_release_env.py` (143 cases: builder
+  contract without Docker, then the render groups with `docker compose config` + `jq`). Both shell files
+  and their allowlist lines deleted. `TRADING_MODE` untouched.
+- Proof before commit (build container): red at collection without the port; 143 passed with it; whole
+  `scripts` suite 692 passed, 3 skipped; ruff, shell-freeze, shellcheck, shfmt, `sops-secrets.test.sh`
+  clean; differential run of old vs new on 22 inputs — 0 differences (leaf certificate values masked),
+  repeated against the committed tree.
+- Stated differences from the shell script (in the PR body): a missing required variable prints
+  `homelab-release-env: <NAME> is required` (bash printed its own line-number prefix); a non-UTF-8 input
+  is refused by name; script paths resolve from the script's location, not the working directory.
+- `@AC-19 @feature-279` example changed with the owner's round-3 sign-off ("Accept the change
+  (Recommended)"); the scenario text now says a commit that contains `scripts/homelab-release-env.py`.
+- Container additions made for this work: `yq` 4.44.3 (checksum verified; `sops-secrets.test.sh` needs
+  it) and `git config user.name/email` copied from the host. No secret entered the container.
+- Step 39's test file name is pinned in the spec: `scripts/tests/test_homelab_release_env.py`.
+- Bridge note for later steps: the host editor tools cannot write outside this session's worktree, so
+  files for another worktree are written in the scratchpad and copied in.

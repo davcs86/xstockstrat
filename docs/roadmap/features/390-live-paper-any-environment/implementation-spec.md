@@ -2097,7 +2097,7 @@ python3 scripts/check-live-trading-gate.py "$(git rev-parse HEAD)"; echo "exit=$
 **Status**: `pending`
 **Service**: `root` (`scripts/`)
 **Files**:
-- `scripts/tests/<the port's builder and render test file>` — modify (Not found — created by Precondition P. **This step is not executable until the name is written here**: after P merges, resolve with `ls scripts/tests | grep -i homelab`, replace this line, and commit the spec edit before the step starts — F-04)
+- `scripts/tests/test_homelab_release_env.py` — modify (created by Precondition P, PR #1694: the builder-contract tests and the render assertions that were `scripts/homelab-render.test.sh`)
 - `scripts/tests/test_check_live_trading_gate.py` — create
 - `scripts/tests/test_deploy_homelab_workflow.py` — create
 
