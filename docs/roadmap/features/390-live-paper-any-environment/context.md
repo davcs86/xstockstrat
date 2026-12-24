@@ -168,3 +168,28 @@
 - **Pipeline authority**: the owner's session instruction (2026-12-24) grants autonomy to complete
   the goal and asks for "a solid design and implementation plan"; the author runs `/sdd-design`
   next on that basis. The design's approval gate remains the owner's.
+
+## Session 2026-12-24 — sdd-design (Phase 0 recon)
+
+- Boot: lifecycle `spec-ready`; `Tree: claude/live-paper-env-flexibility-393494@aac01d5 ≡ origin/feature/live-paper-any-environment`; mode full (2–5 rounds).
+- Five read-only scouts (trading; portfolio + analysis; ui; agent + config + proto + deploy; existing
+  business rules), every digest's `Checkout:` line equal to the stamp. `recon.md` written.
+- Facts that change the design space (all cited in `recon.md`):
+  - trading: `brokerPoolEntry` carries no mode; `resolveTradingMode` never consults the account;
+    cancel is fail-open when the account cannot be resolved; a broker-typed pool entry with a nil
+    client would panic in every loop; `ErrRateLimited` counts toward the systemic total today.
+  - portfolio: `Position.trading_mode` is never populated on reads; `GetPortfolio` without an
+    account adds Day/Total P&L across modes; `Portfolio` has no mode field; no display name and no
+    trading client, so FR-14 alert wording can name only the account ID.
+  - ui: `OrderForm` has no pre-submit confirmation step, yet `@AC-29` asserts one.
+  - analysis: `engine/entry_backfill.py` nets fills across modes — not in the spec's accepted list.
+  - deploy: the homelab release script is a frozen `legacy` shell script (script-tooling rule 0);
+    no GitHub variable reaches it; no SOPS key on this host.
+- **C-16**: 34 durable scenarios change. Ten are not named in FR-9: trading
+  `offline-account-portfolios` `@AC-1`, `@AC-2`; agent `agent-broker-account-tools` `@AC-1`;
+  analysis `private-by-default-enforce-contract` `@AC-14`; ui `offline-account-full-pnl` `@AC-30`;
+  config `config-keys-alias-removal` `@AC-3`; portfolio `fix-push-untargeted-broadcast` `@AC-6`,
+  `fix-after-hours-positions-priced` `@AC-3`, `@AC-9`; and `platform.feature` `@AC-9 @feature-196`.
+  To be put to the owner with the design.
+- **Host constraint**: pve01 has `uv` and `python3` only — no Go, Node, pnpm, buf, Docker, psql or
+  migrate. Verification route for Go/UI/proto steps is decided at `/sdd-spec`.
