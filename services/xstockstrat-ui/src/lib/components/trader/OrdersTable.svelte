@@ -88,7 +88,7 @@
       {#if column.key === 'symbol'}
         <a
           href="/trader/orders/{order.orderId}"
-          class="inline-flex min-h-11 items-center font-mono font-semibold text-primary-ink hover:underline"
+          class="inline-flex min-h-11 min-w-11 items-center font-mono font-semibold text-primary-ink hover:underline"
         >
           {order.symbol}
         </a>
@@ -100,7 +100,7 @@
         {#if order.strategyId}
           <a
             href="{BASE_PATH_INSIGHTS}/strategies/{encodeURIComponent(order.strategyId)}"
-            class="inline-flex min-h-11 items-center text-primary-ink hover:underline"
+            class="inline-flex min-h-11 min-w-11 items-center text-primary-ink hover:underline"
             title="Why? — the strategy that originated this order"
             data-testid="order-origin-{order.orderId}"
           >

@@ -95,7 +95,7 @@
               <button
                 type="button"
                 class={cn(
-                  'inline-flex min-h-11 items-center gap-1 font-semibold',
+                  'inline-flex min-h-11 min-w-11 items-center gap-1 font-semibold',
                   column.numeric && 'flex-row-reverse',
                 )}
                 onclick={() => sortBy(column)}
