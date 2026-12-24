@@ -14,6 +14,7 @@
 | 2026-12-24 | `draft` → `spec-ready` | /sdd-review | Product spec approved on attempt 6 (6 warnings, all folded into the spec) |
 | 2026-12-24 | `spec-ready` → `design-approved` | /sdd-design | Design debated (9 rounds, full; cap overridden by the owner) and approved; recon.md + debate.md + design.md written; product-spec.md and acceptance.feature reconciled (FR-1..FR-19, AC-1..AC-160) |
 | 2026-12-24 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 43 steps |
+| 2026-12-24 | `implementation-ready` → `in-progress` | /sdd-execute | Steps 1–3 done (proto contract, generated stubs, agent projection); owner approved the 43-step plan once, unit PRs into the feature branch |
 
 ---
 
@@ -55,4 +56,4 @@ re-run /sdd-spec if the registry changes.)_
 
 ## Next Action
 
-`/sdd-review live-paper-any-environment impl-spec` — validate implementation spec, then `/sdd-execute live-paper-any-environment`
+`/sdd-execute live-paper-any-environment next` — continue with the next pending unit (see context.md for the unit list)

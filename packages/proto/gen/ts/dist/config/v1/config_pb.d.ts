@@ -35,7 +35,7 @@ export type WatchConfigRequest = Message<"xstockstrat.config.v1.WatchConfigReque
      */
     environment: Environment;
     /**
-     * deprecated (feature 147): ignored by the server; paper/live derives from environment
+     * deprecated (feature 147): ignored by the server; paper/live is a property of the broker account (feature 390)
      *
      * @generated from field: xstockstrat.common.v1.TradingMode trading_mode = 5 [deprecated = true];
      * @deprecated
@@ -526,8 +526,8 @@ export declare const ValueTypeSchema: GenEnum<ValueType>;
  * ConfigService — live configuration via server-streaming WatchConfig.
  * All services call WatchConfig at startup and stream config updates.
  * Config values are scoped by environment (production/staging) and global/per-user (user_id),
- * feature 147. paper/live is derived from environment; the trading_mode fields below are
- * deprecated and ignored by the server. Secrets are stored encrypted at rest, redacted at every
+ * feature 147. paper/live is a property of the broker account (feature 390); the trading_mode fields
+ * below are deprecated and ignored by the server. Secrets are stored encrypted at rest, redacted at every
  * broadcast/read edge, and resolved only via GetSecret by allow-listed internal callers.
  *
  * @generated from service xstockstrat.config.v1.ConfigService

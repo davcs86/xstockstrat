@@ -5738,12 +5738,14 @@ func (x *PnLPatternFactor) GetAvgPnlImpact() float64 {
 }
 
 type QueryPnLPatternsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Symbol        string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
-	StrategyId    string                 `protobuf:"bytes,2,opt,name=strategy_id,json=strategyId,proto3" json:"strategy_id,omitempty"`
-	FromTs        *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=from_ts,json=fromTs,proto3" json:"from_ts,omitempty"`
-	ToTs          *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=to_ts,json=toTs,proto3" json:"to_ts,omitempty"`
-	Limit         int32                  `protobuf:"varint,5,opt,name=limit,proto3" json:"limit,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Symbol     string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	StrategyId string                 `protobuf:"bytes,2,opt,name=strategy_id,json=strategyId,proto3" json:"strategy_id,omitempty"`
+	FromTs     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=from_ts,json=fromTs,proto3" json:"from_ts,omitempty"`
+	ToTs       *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=to_ts,json=toTs,proto3" json:"to_ts,omitempty"`
+	Limit      int32                  `protobuf:"varint,5,opt,name=limit,proto3" json:"limit,omitempty"`
+	// required: PAPER or LIVE; anything else is INVALID_ARGUMENT.
+	TradingMode   v1.TradingMode `protobuf:"varint,6,opt,name=trading_mode,json=tradingMode,proto3,enum=xstockstrat.common.v1.TradingMode" json:"trading_mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5813,6 +5815,13 @@ func (x *QueryPnLPatternsRequest) GetLimit() int32 {
 	return 0
 }
 
+func (x *QueryPnLPatternsRequest) GetTradingMode() v1.TradingMode {
+	if x != nil {
+		return x.TradingMode
+	}
+	return v1.TradingMode(0)
+}
+
 type QueryPnLPatternsResponse struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	PositiveFactors []*PnLPatternFactor    `protobuf:"bytes,1,rep,name=positive_factors,json=positiveFactors,proto3" json:"positive_factors,omitempty"`
@@ -5867,10 +5876,12 @@ func (x *QueryPnLPatternsResponse) GetNegativeFactors() []*PnLPatternFactor {
 
 // ── Signal-performance attribution (feature 029) ───────────────────────────────
 type GetAttributionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Start         *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=start,proto3" json:"start,omitempty"`
-	End           *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=end,proto3" json:"end,omitempty"`
-	SourceId      string                 `protobuf:"bytes,3,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"` // optional filter — the signal_sources.slug; empty = all sources (open registry, C-04: string not enum)
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Start    *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=start,proto3" json:"start,omitempty"`
+	End      *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=end,proto3" json:"end,omitempty"`
+	SourceId string                 `protobuf:"bytes,3,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"` // optional filter — the signal_sources.slug; empty = all sources (open registry, C-04: string not enum)
+	// required: PAPER or LIVE; anything else is INVALID_ARGUMENT.
+	TradingMode   v1.TradingMode `protobuf:"varint,4,opt,name=trading_mode,json=tradingMode,proto3,enum=xstockstrat.common.v1.TradingMode" json:"trading_mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5924,6 +5935,13 @@ func (x *GetAttributionRequest) GetSourceId() string {
 		return x.SourceId
 	}
 	return ""
+}
+
+func (x *GetAttributionRequest) GetTradingMode() v1.TradingMode {
+	if x != nil {
+		return x.TradingMode
+	}
+	return v1.TradingMode(0)
 }
 
 // Per-source metrics. trade_count/win_count are DOUBLE (not int32): FR-3's exact-tie case
@@ -6793,21 +6811,23 @@ const file_analysis_v1_analysis_proto_rawDesc = "" +
 	"\x0fvalue_range_low\x18\x03 \x01(\x01R\rvalueRangeLow\x12(\n" +
 	"\x10value_range_high\x18\x04 \x01(\x01R\x0evalueRangeHigh\x12!\n" +
 	"\fsample_count\x18\x05 \x01(\x05R\vsampleCount\x12$\n" +
-	"\x0eavg_pnl_impact\x18\x06 \x01(\x01R\favgPnlImpact\"\xce\x01\n" +
+	"\x0eavg_pnl_impact\x18\x06 \x01(\x01R\favgPnlImpact\"\x95\x02\n" +
 	"\x17QueryPnLPatternsRequest\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x1f\n" +
 	"\vstrategy_id\x18\x02 \x01(\tR\n" +
 	"strategyId\x123\n" +
 	"\afrom_ts\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06fromTs\x12/\n" +
 	"\x05to_ts\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x04toTs\x12\x14\n" +
-	"\x05limit\x18\x05 \x01(\x05R\x05limit\"\xc6\x01\n" +
+	"\x05limit\x18\x05 \x01(\x05R\x05limit\x12E\n" +
+	"\ftrading_mode\x18\x06 \x01(\x0e2\".xstockstrat.common.v1.TradingModeR\vtradingMode\"\xc6\x01\n" +
 	"\x18QueryPnLPatternsResponse\x12T\n" +
 	"\x10positive_factors\x18\x01 \x03(\v2).xstockstrat.analysis.v1.PnLPatternFactorR\x0fpositiveFactors\x12T\n" +
-	"\x10negative_factors\x18\x02 \x03(\v2).xstockstrat.analysis.v1.PnLPatternFactorR\x0fnegativeFactors\"\x94\x01\n" +
+	"\x10negative_factors\x18\x02 \x03(\v2).xstockstrat.analysis.v1.PnLPatternFactorR\x0fnegativeFactors\"\xdb\x01\n" +
 	"\x15GetAttributionRequest\x120\n" +
 	"\x05start\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05start\x12,\n" +
 	"\x03end\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x03end\x12\x1b\n" +
-	"\tsource_id\x18\x03 \x01(\tR\bsourceId\"\xe6\x01\n" +
+	"\tsource_id\x18\x03 \x01(\tR\bsourceId\x12E\n" +
+	"\ftrading_mode\x18\x04 \x01(\x0e2\".xstockstrat.common.v1.TradingModeR\vtradingMode\"\xe6\x01\n" +
 	"\x11SourceAttribution\x12\x1b\n" +
 	"\tsource_id\x18\x01 \x01(\tR\bsourceId\x12\x1f\n" +
 	"\vsource_name\x18\x02 \x01(\tR\n" +
@@ -7079,8 +7099,9 @@ var file_analysis_v1_analysis_proto_goTypes = []any{
 	(*v1.PageResponse)(nil),                 // 99: xstockstrat.common.v1.PageResponse
 	(v1.Sector)(0),                          // 100: xstockstrat.common.v1.Sector
 	(*fieldmaskpb.FieldMask)(nil),           // 101: google.protobuf.FieldMask
-	(*v1.TemplateMeta)(nil),                 // 102: xstockstrat.common.v1.TemplateMeta
-	(v1.TemplateOperation)(0),               // 103: xstockstrat.common.v1.TemplateOperation
+	(v1.TradingMode)(0),                     // 102: xstockstrat.common.v1.TradingMode
+	(*v1.TemplateMeta)(nil),                 // 103: xstockstrat.common.v1.TemplateMeta
+	(v1.TemplateOperation)(0),               // 104: xstockstrat.common.v1.TemplateOperation
 }
 var file_analysis_v1_analysis_proto_depIdxs = []int32{
 	93,  // 0: xstockstrat.analysis.v1.RunBacktestRequest.range:type_name -> xstockstrat.common.v1.TimeRange
@@ -7189,67 +7210,69 @@ var file_analysis_v1_analysis_proto_depIdxs = []int32{
 	18,  // 103: xstockstrat.analysis.v1.PnLPatternFactor.factor_type:type_name -> xstockstrat.analysis.v1.FactorType
 	96,  // 104: xstockstrat.analysis.v1.QueryPnLPatternsRequest.from_ts:type_name -> google.protobuf.Timestamp
 	96,  // 105: xstockstrat.analysis.v1.QueryPnLPatternsRequest.to_ts:type_name -> google.protobuf.Timestamp
-	75,  // 106: xstockstrat.analysis.v1.QueryPnLPatternsResponse.positive_factors:type_name -> xstockstrat.analysis.v1.PnLPatternFactor
-	75,  // 107: xstockstrat.analysis.v1.QueryPnLPatternsResponse.negative_factors:type_name -> xstockstrat.analysis.v1.PnLPatternFactor
-	96,  // 108: xstockstrat.analysis.v1.GetAttributionRequest.start:type_name -> google.protobuf.Timestamp
-	96,  // 109: xstockstrat.analysis.v1.GetAttributionRequest.end:type_name -> google.protobuf.Timestamp
-	79,  // 110: xstockstrat.analysis.v1.GetAttributionResponse.attributions:type_name -> xstockstrat.analysis.v1.SourceAttribution
-	102, // 111: xstockstrat.analysis.v1.StrategyTemplate.meta:type_name -> xstockstrat.common.v1.TemplateMeta
-	38,  // 112: xstockstrat.analysis.v1.StrategyTemplate.payload:type_name -> xstockstrat.analysis.v1.StrategyDefinition
-	81,  // 113: xstockstrat.analysis.v1.ListTemplatesResponse.templates:type_name -> xstockstrat.analysis.v1.StrategyTemplate
-	103, // 114: xstockstrat.analysis.v1.ManageTemplateRequest.operation:type_name -> xstockstrat.common.v1.TemplateOperation
-	81,  // 115: xstockstrat.analysis.v1.ManageTemplateRequest.template:type_name -> xstockstrat.analysis.v1.StrategyTemplate
-	19,  // 116: xstockstrat.analysis.v1.AnalysisService.RunBacktest:input_type -> xstockstrat.analysis.v1.RunBacktestRequest
-	27,  // 117: xstockstrat.analysis.v1.AnalysisService.ScoreStrategy:input_type -> xstockstrat.analysis.v1.ScoreStrategyRequest
-	34,  // 118: xstockstrat.analysis.v1.AnalysisService.ListStrategies:input_type -> xstockstrat.analysis.v1.ListStrategiesRequest
-	36,  // 119: xstockstrat.analysis.v1.AnalysisService.GetStrategyReport:input_type -> xstockstrat.analysis.v1.GetStrategyReportRequest
-	30,  // 120: xstockstrat.analysis.v1.AnalysisService.ListBacktests:input_type -> xstockstrat.analysis.v1.ListBacktestsRequest
-	33,  // 121: xstockstrat.analysis.v1.AnalysisService.GetBacktest:input_type -> xstockstrat.analysis.v1.GetBacktestRequest
-	41,  // 122: xstockstrat.analysis.v1.AnalysisService.ManageStrategy:input_type -> xstockstrat.analysis.v1.ManageStrategyRequest
-	42,  // 123: xstockstrat.analysis.v1.AnalysisService.GetStrategy:input_type -> xstockstrat.analysis.v1.GetStrategyRequest
-	43,  // 124: xstockstrat.analysis.v1.AnalysisService.ListStrategyDefinitions:input_type -> xstockstrat.analysis.v1.ListStrategyDefinitionsRequest
-	45,  // 125: xstockstrat.analysis.v1.AnalysisService.SetStrategyLive:input_type -> xstockstrat.analysis.v1.SetStrategyLiveRequest
-	49,  // 126: xstockstrat.analysis.v1.AnalysisService.ScreenSymbols:input_type -> xstockstrat.analysis.v1.ScreenSymbolsRequest
-	51,  // 127: xstockstrat.analysis.v1.AnalysisService.RunFundamentalsScan:input_type -> xstockstrat.analysis.v1.RunFundamentalsScanRequest
-	58,  // 128: xstockstrat.analysis.v1.AnalysisService.ListOpportunities:input_type -> xstockstrat.analysis.v1.ListOpportunitiesRequest
-	60,  // 129: xstockstrat.analysis.v1.AnalysisService.EvaluateReadiness:input_type -> xstockstrat.analysis.v1.EvaluateReadinessRequest
-	65,  // 130: xstockstrat.analysis.v1.AnalysisService.SetOpportunityAction:input_type -> xstockstrat.analysis.v1.SetOpportunityActionRequest
-	67,  // 131: xstockstrat.analysis.v1.AnalysisService.GetStrategyAnalytics:input_type -> xstockstrat.analysis.v1.GetStrategyAnalyticsRequest
-	68,  // 132: xstockstrat.analysis.v1.AnalysisService.GetIndicatorSeries:input_type -> xstockstrat.analysis.v1.GetIndicatorSeriesRequest
-	76,  // 133: xstockstrat.analysis.v1.AnalysisService.QueryPnLPatterns:input_type -> xstockstrat.analysis.v1.QueryPnLPatternsRequest
-	78,  // 134: xstockstrat.analysis.v1.AnalysisService.GetAttribution:input_type -> xstockstrat.analysis.v1.GetAttributionRequest
-	63,  // 135: xstockstrat.analysis.v1.AnalysisService.GetWatchlistReadiness:input_type -> xstockstrat.analysis.v1.GetWatchlistReadinessRequest
-	82,  // 136: xstockstrat.analysis.v1.AnalysisService.ListTemplates:input_type -> xstockstrat.analysis.v1.ListTemplatesRequest
-	84,  // 137: xstockstrat.analysis.v1.AnalysisService.ManageTemplate:input_type -> xstockstrat.analysis.v1.ManageTemplateRequest
-	85,  // 138: xstockstrat.analysis.v1.AnalysisService.InstantiateTemplate:input_type -> xstockstrat.analysis.v1.InstantiateTemplateRequest
-	21,  // 139: xstockstrat.analysis.v1.AnalysisService.RunBacktest:output_type -> xstockstrat.analysis.v1.BacktestResult
-	28,  // 140: xstockstrat.analysis.v1.AnalysisService.ScoreStrategy:output_type -> xstockstrat.analysis.v1.StrategyScore
-	35,  // 141: xstockstrat.analysis.v1.AnalysisService.ListStrategies:output_type -> xstockstrat.analysis.v1.ListStrategiesResponse
-	29,  // 142: xstockstrat.analysis.v1.AnalysisService.GetStrategyReport:output_type -> xstockstrat.analysis.v1.StrategyReport
-	32,  // 143: xstockstrat.analysis.v1.AnalysisService.ListBacktests:output_type -> xstockstrat.analysis.v1.ListBacktestsResponse
-	21,  // 144: xstockstrat.analysis.v1.AnalysisService.GetBacktest:output_type -> xstockstrat.analysis.v1.BacktestResult
-	38,  // 145: xstockstrat.analysis.v1.AnalysisService.ManageStrategy:output_type -> xstockstrat.analysis.v1.StrategyDefinition
-	38,  // 146: xstockstrat.analysis.v1.AnalysisService.GetStrategy:output_type -> xstockstrat.analysis.v1.StrategyDefinition
-	44,  // 147: xstockstrat.analysis.v1.AnalysisService.ListStrategyDefinitions:output_type -> xstockstrat.analysis.v1.ListStrategyDefinitionsResponse
-	46,  // 148: xstockstrat.analysis.v1.AnalysisService.SetStrategyLive:output_type -> xstockstrat.analysis.v1.SetStrategyLiveResponse
-	50,  // 149: xstockstrat.analysis.v1.AnalysisService.ScreenSymbols:output_type -> xstockstrat.analysis.v1.ScreenSymbolsResponse
-	52,  // 150: xstockstrat.analysis.v1.AnalysisService.RunFundamentalsScan:output_type -> xstockstrat.analysis.v1.FundamentalsScanSummary
-	59,  // 151: xstockstrat.analysis.v1.AnalysisService.ListOpportunities:output_type -> xstockstrat.analysis.v1.ListOpportunitiesResponse
-	61,  // 152: xstockstrat.analysis.v1.AnalysisService.EvaluateReadiness:output_type -> xstockstrat.analysis.v1.EvaluateReadinessResponse
-	66,  // 153: xstockstrat.analysis.v1.AnalysisService.SetOpportunityAction:output_type -> xstockstrat.analysis.v1.SetOpportunityActionResponse
-	57,  // 154: xstockstrat.analysis.v1.AnalysisService.GetStrategyAnalytics:output_type -> xstockstrat.analysis.v1.StrategyAnalytics
-	69,  // 155: xstockstrat.analysis.v1.AnalysisService.GetIndicatorSeries:output_type -> xstockstrat.analysis.v1.GetIndicatorSeriesResponse
-	77,  // 156: xstockstrat.analysis.v1.AnalysisService.QueryPnLPatterns:output_type -> xstockstrat.analysis.v1.QueryPnLPatternsResponse
-	80,  // 157: xstockstrat.analysis.v1.AnalysisService.GetAttribution:output_type -> xstockstrat.analysis.v1.GetAttributionResponse
-	64,  // 158: xstockstrat.analysis.v1.AnalysisService.GetWatchlistReadiness:output_type -> xstockstrat.analysis.v1.GetWatchlistReadinessResponse
-	83,  // 159: xstockstrat.analysis.v1.AnalysisService.ListTemplates:output_type -> xstockstrat.analysis.v1.ListTemplatesResponse
-	81,  // 160: xstockstrat.analysis.v1.AnalysisService.ManageTemplate:output_type -> xstockstrat.analysis.v1.StrategyTemplate
-	38,  // 161: xstockstrat.analysis.v1.AnalysisService.InstantiateTemplate:output_type -> xstockstrat.analysis.v1.StrategyDefinition
-	139, // [139:162] is the sub-list for method output_type
-	116, // [116:139] is the sub-list for method input_type
-	116, // [116:116] is the sub-list for extension type_name
-	116, // [116:116] is the sub-list for extension extendee
-	0,   // [0:116] is the sub-list for field type_name
+	102, // 106: xstockstrat.analysis.v1.QueryPnLPatternsRequest.trading_mode:type_name -> xstockstrat.common.v1.TradingMode
+	75,  // 107: xstockstrat.analysis.v1.QueryPnLPatternsResponse.positive_factors:type_name -> xstockstrat.analysis.v1.PnLPatternFactor
+	75,  // 108: xstockstrat.analysis.v1.QueryPnLPatternsResponse.negative_factors:type_name -> xstockstrat.analysis.v1.PnLPatternFactor
+	96,  // 109: xstockstrat.analysis.v1.GetAttributionRequest.start:type_name -> google.protobuf.Timestamp
+	96,  // 110: xstockstrat.analysis.v1.GetAttributionRequest.end:type_name -> google.protobuf.Timestamp
+	102, // 111: xstockstrat.analysis.v1.GetAttributionRequest.trading_mode:type_name -> xstockstrat.common.v1.TradingMode
+	79,  // 112: xstockstrat.analysis.v1.GetAttributionResponse.attributions:type_name -> xstockstrat.analysis.v1.SourceAttribution
+	103, // 113: xstockstrat.analysis.v1.StrategyTemplate.meta:type_name -> xstockstrat.common.v1.TemplateMeta
+	38,  // 114: xstockstrat.analysis.v1.StrategyTemplate.payload:type_name -> xstockstrat.analysis.v1.StrategyDefinition
+	81,  // 115: xstockstrat.analysis.v1.ListTemplatesResponse.templates:type_name -> xstockstrat.analysis.v1.StrategyTemplate
+	104, // 116: xstockstrat.analysis.v1.ManageTemplateRequest.operation:type_name -> xstockstrat.common.v1.TemplateOperation
+	81,  // 117: xstockstrat.analysis.v1.ManageTemplateRequest.template:type_name -> xstockstrat.analysis.v1.StrategyTemplate
+	19,  // 118: xstockstrat.analysis.v1.AnalysisService.RunBacktest:input_type -> xstockstrat.analysis.v1.RunBacktestRequest
+	27,  // 119: xstockstrat.analysis.v1.AnalysisService.ScoreStrategy:input_type -> xstockstrat.analysis.v1.ScoreStrategyRequest
+	34,  // 120: xstockstrat.analysis.v1.AnalysisService.ListStrategies:input_type -> xstockstrat.analysis.v1.ListStrategiesRequest
+	36,  // 121: xstockstrat.analysis.v1.AnalysisService.GetStrategyReport:input_type -> xstockstrat.analysis.v1.GetStrategyReportRequest
+	30,  // 122: xstockstrat.analysis.v1.AnalysisService.ListBacktests:input_type -> xstockstrat.analysis.v1.ListBacktestsRequest
+	33,  // 123: xstockstrat.analysis.v1.AnalysisService.GetBacktest:input_type -> xstockstrat.analysis.v1.GetBacktestRequest
+	41,  // 124: xstockstrat.analysis.v1.AnalysisService.ManageStrategy:input_type -> xstockstrat.analysis.v1.ManageStrategyRequest
+	42,  // 125: xstockstrat.analysis.v1.AnalysisService.GetStrategy:input_type -> xstockstrat.analysis.v1.GetStrategyRequest
+	43,  // 126: xstockstrat.analysis.v1.AnalysisService.ListStrategyDefinitions:input_type -> xstockstrat.analysis.v1.ListStrategyDefinitionsRequest
+	45,  // 127: xstockstrat.analysis.v1.AnalysisService.SetStrategyLive:input_type -> xstockstrat.analysis.v1.SetStrategyLiveRequest
+	49,  // 128: xstockstrat.analysis.v1.AnalysisService.ScreenSymbols:input_type -> xstockstrat.analysis.v1.ScreenSymbolsRequest
+	51,  // 129: xstockstrat.analysis.v1.AnalysisService.RunFundamentalsScan:input_type -> xstockstrat.analysis.v1.RunFundamentalsScanRequest
+	58,  // 130: xstockstrat.analysis.v1.AnalysisService.ListOpportunities:input_type -> xstockstrat.analysis.v1.ListOpportunitiesRequest
+	60,  // 131: xstockstrat.analysis.v1.AnalysisService.EvaluateReadiness:input_type -> xstockstrat.analysis.v1.EvaluateReadinessRequest
+	65,  // 132: xstockstrat.analysis.v1.AnalysisService.SetOpportunityAction:input_type -> xstockstrat.analysis.v1.SetOpportunityActionRequest
+	67,  // 133: xstockstrat.analysis.v1.AnalysisService.GetStrategyAnalytics:input_type -> xstockstrat.analysis.v1.GetStrategyAnalyticsRequest
+	68,  // 134: xstockstrat.analysis.v1.AnalysisService.GetIndicatorSeries:input_type -> xstockstrat.analysis.v1.GetIndicatorSeriesRequest
+	76,  // 135: xstockstrat.analysis.v1.AnalysisService.QueryPnLPatterns:input_type -> xstockstrat.analysis.v1.QueryPnLPatternsRequest
+	78,  // 136: xstockstrat.analysis.v1.AnalysisService.GetAttribution:input_type -> xstockstrat.analysis.v1.GetAttributionRequest
+	63,  // 137: xstockstrat.analysis.v1.AnalysisService.GetWatchlistReadiness:input_type -> xstockstrat.analysis.v1.GetWatchlistReadinessRequest
+	82,  // 138: xstockstrat.analysis.v1.AnalysisService.ListTemplates:input_type -> xstockstrat.analysis.v1.ListTemplatesRequest
+	84,  // 139: xstockstrat.analysis.v1.AnalysisService.ManageTemplate:input_type -> xstockstrat.analysis.v1.ManageTemplateRequest
+	85,  // 140: xstockstrat.analysis.v1.AnalysisService.InstantiateTemplate:input_type -> xstockstrat.analysis.v1.InstantiateTemplateRequest
+	21,  // 141: xstockstrat.analysis.v1.AnalysisService.RunBacktest:output_type -> xstockstrat.analysis.v1.BacktestResult
+	28,  // 142: xstockstrat.analysis.v1.AnalysisService.ScoreStrategy:output_type -> xstockstrat.analysis.v1.StrategyScore
+	35,  // 143: xstockstrat.analysis.v1.AnalysisService.ListStrategies:output_type -> xstockstrat.analysis.v1.ListStrategiesResponse
+	29,  // 144: xstockstrat.analysis.v1.AnalysisService.GetStrategyReport:output_type -> xstockstrat.analysis.v1.StrategyReport
+	32,  // 145: xstockstrat.analysis.v1.AnalysisService.ListBacktests:output_type -> xstockstrat.analysis.v1.ListBacktestsResponse
+	21,  // 146: xstockstrat.analysis.v1.AnalysisService.GetBacktest:output_type -> xstockstrat.analysis.v1.BacktestResult
+	38,  // 147: xstockstrat.analysis.v1.AnalysisService.ManageStrategy:output_type -> xstockstrat.analysis.v1.StrategyDefinition
+	38,  // 148: xstockstrat.analysis.v1.AnalysisService.GetStrategy:output_type -> xstockstrat.analysis.v1.StrategyDefinition
+	44,  // 149: xstockstrat.analysis.v1.AnalysisService.ListStrategyDefinitions:output_type -> xstockstrat.analysis.v1.ListStrategyDefinitionsResponse
+	46,  // 150: xstockstrat.analysis.v1.AnalysisService.SetStrategyLive:output_type -> xstockstrat.analysis.v1.SetStrategyLiveResponse
+	50,  // 151: xstockstrat.analysis.v1.AnalysisService.ScreenSymbols:output_type -> xstockstrat.analysis.v1.ScreenSymbolsResponse
+	52,  // 152: xstockstrat.analysis.v1.AnalysisService.RunFundamentalsScan:output_type -> xstockstrat.analysis.v1.FundamentalsScanSummary
+	59,  // 153: xstockstrat.analysis.v1.AnalysisService.ListOpportunities:output_type -> xstockstrat.analysis.v1.ListOpportunitiesResponse
+	61,  // 154: xstockstrat.analysis.v1.AnalysisService.EvaluateReadiness:output_type -> xstockstrat.analysis.v1.EvaluateReadinessResponse
+	66,  // 155: xstockstrat.analysis.v1.AnalysisService.SetOpportunityAction:output_type -> xstockstrat.analysis.v1.SetOpportunityActionResponse
+	57,  // 156: xstockstrat.analysis.v1.AnalysisService.GetStrategyAnalytics:output_type -> xstockstrat.analysis.v1.StrategyAnalytics
+	69,  // 157: xstockstrat.analysis.v1.AnalysisService.GetIndicatorSeries:output_type -> xstockstrat.analysis.v1.GetIndicatorSeriesResponse
+	77,  // 158: xstockstrat.analysis.v1.AnalysisService.QueryPnLPatterns:output_type -> xstockstrat.analysis.v1.QueryPnLPatternsResponse
+	80,  // 159: xstockstrat.analysis.v1.AnalysisService.GetAttribution:output_type -> xstockstrat.analysis.v1.GetAttributionResponse
+	64,  // 160: xstockstrat.analysis.v1.AnalysisService.GetWatchlistReadiness:output_type -> xstockstrat.analysis.v1.GetWatchlistReadinessResponse
+	83,  // 161: xstockstrat.analysis.v1.AnalysisService.ListTemplates:output_type -> xstockstrat.analysis.v1.ListTemplatesResponse
+	81,  // 162: xstockstrat.analysis.v1.AnalysisService.ManageTemplate:output_type -> xstockstrat.analysis.v1.StrategyTemplate
+	38,  // 163: xstockstrat.analysis.v1.AnalysisService.InstantiateTemplate:output_type -> xstockstrat.analysis.v1.StrategyDefinition
+	141, // [141:164] is the sub-list for method output_type
+	118, // [118:141] is the sub-list for method input_type
+	118, // [118:118] is the sub-list for extension type_name
+	118, // [118:118] is the sub-list for extension extendee
+	0,   // [0:118] is the sub-list for field type_name
 }
 
 func init() { file_analysis_v1_analysis_proto_init() }

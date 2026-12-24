@@ -611,7 +611,10 @@ export interface PlaceOrderRequest {
    */
   clientOrderId: string;
   requiresApproval: boolean;
-  /** If UNSPECIFIED, the service uses trading.broker.paper config key to determine mode. */
+  /**
+   * The order's mode is the routed account's. A value that contradicts the account is rejected with
+   * InvalidArgument. A live broker account requires TRADING_MODE_LIVE; paper and offline orders may omit it.
+   */
   tradingMode: TradingMode;
   /**
    * account_id routes the order to a specific broker account.
@@ -741,7 +744,7 @@ export interface BrokerAccount {
   id: string;
   displayName: string;
   brokerType: BrokerType;
-  /** is_paper is derived from the deployment environment, not chosen per account. */
+  /** is_paper is chosen at registration and never changes. */
   isPaper: boolean;
   userId: string;
   isActive: boolean;
@@ -761,15 +764,19 @@ export interface BrokerAccount {
   haltedAt?: Date | undefined;
   haltReason: string;
   haltSource: HaltSource;
+  /**
+   * broker_unreachable is true while the account is blocked because its broker did not answer; the
+   * block clears by itself when the broker answers again. Never true together with halted.
+   */
+  brokerUnreachable: boolean;
 }
 
 export interface RegisterBrokerAccountRequest {
   displayName: string;
   brokerType: BrokerType;
   /**
-   * Deprecated: paper/live is owned by the deployment environment: the trading.broker.paper
-   * config key, seeded per environment, with APPLICATION_ENV as the fallback when the row is
-   * absent. The server derives is_paper from it and ignores this field.
+   * Deprecated and ignored by the server. It cannot carry the mode: an omitted bool reads as false,
+   * which would mean live. Use trading_mode (field 5).
    *
    * @deprecated
    */
@@ -782,6 +789,8 @@ export interface RegisterBrokerAccountRequest {
    *          "dh_prime":"<PEM DH parameters>"}
    */
   credentialsJson: string;
+  /** trading_mode is required: PAPER or LIVE. UNSPECIFIED is rejected with InvalidArgument. */
+  tradingMode: TradingMode;
 }
 
 export interface RegisterBrokerAccountResponse {
@@ -809,6 +818,8 @@ export interface GetTradingEnvironmentResponse {
   tradingMode: TradingMode;
   /** application_env: "development" | "production". */
   applicationEnv: string;
+  /** live_trading_enabled is true when this deployment may send orders for live broker accounts. */
+  liveTradingEnabled: boolean;
 }
 
 export interface ListBrokerAccountsRequest {
@@ -2738,6 +2749,7 @@ function createBaseBrokerAccount(): BrokerAccount {
     haltedAt: undefined,
     haltReason: "",
     haltSource: HaltSource.HALT_SOURCE_UNSPECIFIED,
+    brokerUnreachable: false,
   };
 }
 
@@ -2778,6 +2790,9 @@ export const BrokerAccount: MessageFns<BrokerAccount> = {
     }
     if (message.haltSource !== HaltSource.HALT_SOURCE_UNSPECIFIED) {
       writer.uint32(96).int32(haltSourceToNumber(message.haltSource));
+    }
+    if (message.brokerUnreachable !== false) {
+      writer.uint32(104).bool(message.brokerUnreachable);
     }
     return writer;
   },
@@ -2885,6 +2900,14 @@ export const BrokerAccount: MessageFns<BrokerAccount> = {
           message.haltSource = haltSourceFromJSON(reader.int32());
           continue;
         }
+        case 13: {
+          if (tag !== 104) {
+            break;
+          }
+
+          message.brokerUnreachable = reader.bool();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -2948,6 +2971,11 @@ export const BrokerAccount: MessageFns<BrokerAccount> = {
         : isSet(object.halt_source)
         ? haltSourceFromJSON(object.halt_source)
         : HaltSource.HALT_SOURCE_UNSPECIFIED,
+      brokerUnreachable: isSet(object.brokerUnreachable)
+        ? globalThis.Boolean(object.brokerUnreachable)
+        : isSet(object.broker_unreachable)
+        ? globalThis.Boolean(object.broker_unreachable)
+        : false,
     };
   },
 
@@ -2989,6 +3017,9 @@ export const BrokerAccount: MessageFns<BrokerAccount> = {
     if (message.haltSource !== HaltSource.HALT_SOURCE_UNSPECIFIED) {
       obj.haltSource = haltSourceToJSON(message.haltSource);
     }
+    if (message.brokerUnreachable !== false) {
+      obj.brokerUnreachable = message.brokerUnreachable;
+    }
     return obj;
   },
 
@@ -3009,12 +3040,19 @@ export const BrokerAccount: MessageFns<BrokerAccount> = {
     message.haltedAt = object.haltedAt ?? undefined;
     message.haltReason = object.haltReason ?? "";
     message.haltSource = object.haltSource ?? HaltSource.HALT_SOURCE_UNSPECIFIED;
+    message.brokerUnreachable = object.brokerUnreachable ?? false;
     return message;
   },
 };
 
 function createBaseRegisterBrokerAccountRequest(): RegisterBrokerAccountRequest {
-  return { displayName: "", brokerType: BrokerType.BROKER_TYPE_UNSPECIFIED, isPaper: false, credentialsJson: "" };
+  return {
+    displayName: "",
+    brokerType: BrokerType.BROKER_TYPE_UNSPECIFIED,
+    isPaper: false,
+    credentialsJson: "",
+    tradingMode: TradingMode.TRADING_MODE_UNSPECIFIED,
+  };
 }
 
 export const RegisterBrokerAccountRequest: MessageFns<RegisterBrokerAccountRequest> = {
@@ -3030,6 +3068,9 @@ export const RegisterBrokerAccountRequest: MessageFns<RegisterBrokerAccountReque
     }
     if (message.credentialsJson !== "") {
       writer.uint32(34).string(message.credentialsJson);
+    }
+    if (message.tradingMode !== TradingMode.TRADING_MODE_UNSPECIFIED) {
+      writer.uint32(40).int32(tradingModeToNumber(message.tradingMode));
     }
     return writer;
   },
@@ -3073,6 +3114,14 @@ export const RegisterBrokerAccountRequest: MessageFns<RegisterBrokerAccountReque
           message.credentialsJson = reader.string();
           continue;
         }
+        case 5: {
+          if (tag !== 40) {
+            break;
+          }
+
+          message.tradingMode = tradingModeFromJSON(reader.int32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -3104,6 +3153,11 @@ export const RegisterBrokerAccountRequest: MessageFns<RegisterBrokerAccountReque
         : isSet(object.credentials_json)
         ? globalThis.String(object.credentials_json)
         : "",
+      tradingMode: isSet(object.tradingMode)
+        ? tradingModeFromJSON(object.tradingMode)
+        : isSet(object.trading_mode)
+        ? tradingModeFromJSON(object.trading_mode)
+        : TradingMode.TRADING_MODE_UNSPECIFIED,
     };
   },
 
@@ -3121,6 +3175,9 @@ export const RegisterBrokerAccountRequest: MessageFns<RegisterBrokerAccountReque
     if (message.credentialsJson !== "") {
       obj.credentialsJson = message.credentialsJson;
     }
+    if (message.tradingMode !== TradingMode.TRADING_MODE_UNSPECIFIED) {
+      obj.tradingMode = tradingModeToJSON(message.tradingMode);
+    }
     return obj;
   },
 
@@ -3133,6 +3190,7 @@ export const RegisterBrokerAccountRequest: MessageFns<RegisterBrokerAccountReque
     message.brokerType = object.brokerType ?? BrokerType.BROKER_TYPE_UNSPECIFIED;
     message.isPaper = object.isPaper ?? false;
     message.credentialsJson = object.credentialsJson ?? "";
+    message.tradingMode = object.tradingMode ?? TradingMode.TRADING_MODE_UNSPECIFIED;
     return message;
   },
 };
@@ -3395,7 +3453,7 @@ export const GetTradingEnvironmentRequest: MessageFns<GetTradingEnvironmentReque
 };
 
 function createBaseGetTradingEnvironmentResponse(): GetTradingEnvironmentResponse {
-  return { tradingMode: TradingMode.TRADING_MODE_UNSPECIFIED, applicationEnv: "" };
+  return { tradingMode: TradingMode.TRADING_MODE_UNSPECIFIED, applicationEnv: "", liveTradingEnabled: false };
 }
 
 export const GetTradingEnvironmentResponse: MessageFns<GetTradingEnvironmentResponse> = {
@@ -3405,6 +3463,9 @@ export const GetTradingEnvironmentResponse: MessageFns<GetTradingEnvironmentResp
     }
     if (message.applicationEnv !== "") {
       writer.uint32(18).string(message.applicationEnv);
+    }
+    if (message.liveTradingEnabled !== false) {
+      writer.uint32(24).bool(message.liveTradingEnabled);
     }
     return writer;
   },
@@ -3432,6 +3493,14 @@ export const GetTradingEnvironmentResponse: MessageFns<GetTradingEnvironmentResp
           message.applicationEnv = reader.string();
           continue;
         }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.liveTradingEnabled = reader.bool();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -3453,6 +3522,11 @@ export const GetTradingEnvironmentResponse: MessageFns<GetTradingEnvironmentResp
         : isSet(object.application_env)
         ? globalThis.String(object.application_env)
         : "",
+      liveTradingEnabled: isSet(object.liveTradingEnabled)
+        ? globalThis.Boolean(object.liveTradingEnabled)
+        : isSet(object.live_trading_enabled)
+        ? globalThis.Boolean(object.live_trading_enabled)
+        : false,
     };
   },
 
@@ -3463,6 +3537,9 @@ export const GetTradingEnvironmentResponse: MessageFns<GetTradingEnvironmentResp
     }
     if (message.applicationEnv !== "") {
       obj.applicationEnv = message.applicationEnv;
+    }
+    if (message.liveTradingEnabled !== false) {
+      obj.liveTradingEnabled = message.liveTradingEnabled;
     }
     return obj;
   },
@@ -3476,6 +3553,7 @@ export const GetTradingEnvironmentResponse: MessageFns<GetTradingEnvironmentResp
     const message = createBaseGetTradingEnvironmentResponse();
     message.tradingMode = object.tradingMode ?? TradingMode.TRADING_MODE_UNSPECIFIED;
     message.applicationEnv = object.applicationEnv ?? "";
+    message.liveTradingEnabled = object.liveTradingEnabled ?? false;
     return message;
   },
 };
@@ -4406,8 +4484,8 @@ export const TradingServiceService = {
       UpdateBrokerAccountCredentialsResponse.decode(value),
   },
   /**
-   * GetTradingEnvironment reports the deployment-fixed trading mode. Users cannot
-   * switch between paper and live — the environment owns this decision.
+   * GetTradingEnvironment reports whether this deployment may trade live accounts
+   * (live_trading_enabled). Paper or live is a property of each broker account, not of the deployment.
    */
   getTradingEnvironment: {
     path: "/xstockstrat.trading.v1.TradingService/GetTradingEnvironment" as const,
@@ -4487,8 +4565,8 @@ export interface TradingServiceServer extends UntypedServiceImplementation {
     UpdateBrokerAccountCredentialsResponse
   >;
   /**
-   * GetTradingEnvironment reports the deployment-fixed trading mode. Users cannot
-   * switch between paper and live — the environment owns this decision.
+   * GetTradingEnvironment reports whether this deployment may trade live accounts
+   * (live_trading_enabled). Paper or live is a property of each broker account, not of the deployment.
    */
   getTradingEnvironment: handleUnaryCall<GetTradingEnvironmentRequest, GetTradingEnvironmentResponse>;
   /**
@@ -4676,8 +4754,8 @@ export interface TradingServiceClient extends Client {
     callback: (error: ServiceError | null, response: UpdateBrokerAccountCredentialsResponse) => void,
   ): ClientUnaryCall;
   /**
-   * GetTradingEnvironment reports the deployment-fixed trading mode. Users cannot
-   * switch between paper and live — the environment owns this decision.
+   * GetTradingEnvironment reports whether this deployment may trade live accounts
+   * (live_trading_enabled). Paper or live is a property of each broker account, not of the deployment.
    */
   getTradingEnvironment(
     request: GetTradingEnvironmentRequest,

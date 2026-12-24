@@ -306,6 +306,7 @@ def test_account_to_dict_covers_every_broker_account_field():
         "halted_at",
         "halt_reason",
         "halt_source",
+        "broker_unreachable",
     }
     assert "id" in fields and "accountId" not in fields  # the fails.md:426-428 trap
 
@@ -336,6 +337,10 @@ def test_account_to_dict_always_surfaces_scalar_bools_even_when_false():
     proj_false = client._account_to_dict(all_false)
     proj_true = client._account_to_dict(all_true)
 
-    for field in ("is_active", "is_paper", "halted"):
+    for field in ("is_active", "is_paper", "halted", "broker_unreachable"):
         assert field in proj_false and proj_false[field] is False, field
+    for field in ("is_active", "is_paper", "halted"):
         assert field in proj_true and proj_true[field] is True, field
+
+    blocked = trading_pb2.BrokerAccount(id="acct-blocked", broker_type=1, broker_unreachable=True)
+    assert client._account_to_dict(blocked)["broker_unreachable"] is True

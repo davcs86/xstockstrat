@@ -1,6 +1,6 @@
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import { type CallOptions, type ChannelCredentials, Client, type ClientOptions, type ClientUnaryCall, type handleUnaryCall, type Metadata, type ServiceError, type UntypedServiceImplementation } from "@grpc/grpc-js";
-import { PageRequest, PageResponse, Sector, TemplateMeta, TemplateOperation, TemplateOrigin, Timeframe, TimeRange } from "../../common/v1/common";
+import { PageRequest, PageResponse, Sector, TemplateMeta, TemplateOperation, TemplateOrigin, Timeframe, TimeRange, TradingMode } from "../../common/v1/common";
 export declare const protobufPackage = "xstockstrat.analysis.v1";
 export declare enum BacktestStatus {
     BACKTEST_STATUS_UNSPECIFIED = "BACKTEST_STATUS_UNSPECIFIED",
@@ -1083,6 +1083,8 @@ export interface QueryPnLPatternsRequest {
     fromTs?: Date | undefined;
     toTs?: Date | undefined;
     limit: number;
+    /** required: PAPER or LIVE; anything else is INVALID_ARGUMENT. */
+    tradingMode: TradingMode;
 }
 export interface QueryPnLPatternsResponse {
     positiveFactors: PnLPatternFactor[];
@@ -1094,6 +1096,8 @@ export interface GetAttributionRequest {
     end?: Date | undefined;
     /** optional filter — the signal_sources.slug; empty = all sources (open registry, C-04: string not enum) */
     sourceId: string;
+    /** required: PAPER or LIVE; anything else is INVALID_ARGUMENT. */
+    tradingMode: TradingMode;
 }
 /**
  * Per-source metrics. trade_count/win_count are DOUBLE (not int32): FR-3's exact-tie case
