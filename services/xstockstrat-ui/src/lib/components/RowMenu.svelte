@@ -21,7 +21,8 @@
     actions,
     label = 'Actions',
     testId,
-  }: { actions: RowAction[]; label?: string; testId?: string } = $props();
+    disabled = false,
+  }: { actions: RowAction[]; label?: string; testId?: string; disabled?: boolean } = $props();
 
   let trigger = $state<HTMLElement | null>(null);
   let pending = $state<RowAction | null>(null);
@@ -35,7 +36,7 @@
 
 {#if actions.length > 0}
   <Menu.Root>
-    <Menu.Trigger bind:ref={trigger} {label} data-testid={testId} />
+    <Menu.Trigger bind:ref={trigger} {label} {disabled} data-testid={testId} />
     <Menu.Content>
       {#each actions as action (action.label)}
         <Menu.Item

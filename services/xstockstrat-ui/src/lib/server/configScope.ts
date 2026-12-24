@@ -1,5 +1,8 @@
 import { verifyAccessToken } from '@/lib/server/auth';
+import { getNativeConfigEnv } from '@/lib/server/deploymentEnv';
 import { requestCookie } from '@/lib/server/http';
+
+export type ConfigEnv = ReturnType<typeof getNativeConfigEnv>;
 
 /**
  * Resolve the config-ui per-user scope for a server-rendered config page. Per-user config is
@@ -17,4 +20,14 @@ export async function resolveConfigScope(
   const selfUserId = claims?.user_id ?? '';
   const user = selfUserId && requestedUser === selfUserId ? selfUserId : '';
   return { selfUserId, user };
+}
+
+/**
+ * What a config page and the config-value form load from their address: the viewed environment, the clamped
+ * scope and this deployment's own environment.
+ */
+export async function loadConfigView(req: Request, url: URL) {
+  const env: ConfigEnv = url.searchParams.get('env') === 'production' ? 'production' : 'staging';
+  const scope = await resolveConfigScope(req, url.searchParams.get('user') ?? '');
+  return { env, ...scope, nativeEnv: getNativeConfigEnv() };
 }

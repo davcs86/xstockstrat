@@ -166,7 +166,10 @@ async function manage(input: ManageTemplateInput): Promise<void> {
   }
 }
 
-/** An admin's create, update or retire, through the config-ui BFF; the backend checks the admin bit again. */
+/**
+ * An admin's create, update or retire, through the config-ui BFF; the backend checks the admin bit again.
+ * Its callers tell the failure themselves: in the template's form, or over the table for a retire.
+ */
 export function useManageTemplate() {
-  return useInvalidatingMutation(manage, [[TEMPLATES_KEY]]);
+  return useInvalidatingMutation(manage, [[TEMPLATES_KEY]], { meta: { errorHandled: true } });
 }
