@@ -1,6 +1,21 @@
-import { expect, test } from '@playwright/test';
-import { REFUSED_PASSWORD } from './helpers/auth';
+import { randomUUID } from 'node:crypto';
+import { expect, test, type Page } from '@playwright/test';
+import {
+  addAuthCookie,
+  addCookieWithRoles,
+  addSessionCookies,
+  REFUSED_PASSWORD,
+} from './helpers/auth';
 import { TEST_USER_EMAIL } from './fixtures/users';
+
+// A user of the test's own: what it stores on the mock backend is read by no other test, also on a retry.
+async function signInAsNewUser(page: Page): Promise<void> {
+  const id = `test-user-nojs-${randomUUID()}`;
+  await addCookieWithRoles(page, [], { id, email: `${id}@example.com` });
+}
+
+const posted = (page: Page) =>
+  page.waitForResponse((response) => response.request().method() === 'POST');
 
 // Runs in the no-js project (javaScriptEnabled: false): what must work before, or without, the scripts.
 test.describe('without JavaScript', () => {
@@ -33,5 +48,140 @@ test.describe('without JavaScript', () => {
 
     await expect(page.getByRole('alert')).toHaveText('Incorrect username or password');
     await expect(page.getByLabel('Email')).toHaveValue(TEST_USER_EMAIL);
+  });
+
+  for (const [where, width, nav] of [
+    ['the side nav', 1280, 'Primary'],
+    ['the More list of a phone', 390, 'More'],
+  ] as const) {
+    test(`@AC-31 Sign out in ${where} clears the session and lands on sign-in`, async ({
+      page,
+      context,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await addSessionCookies(page);
+      await page.goto('/accounts/profile');
+      const answer = posted(page);
+      await page
+        .getByRole('navigation', { name: nav })
+        .first()
+        .getByRole('button', { name: 'Sign out' })
+        .click();
+      const response = await answer;
+
+      expect(response.status()).toBe(303);
+      expect(response.headers()['location']).toBe('/auth/login');
+      await expect(page).toHaveURL('/auth/login');
+      // The sign-in page, not a page of JSON.
+      await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+      const names = (await context.cookies()).map((cookie) => cookie.name);
+      expect(names).not.toContain('access_token');
+      expect(names).not.toContain('refresh_token');
+    });
+  }
+
+  test('the profile is saved by its form and shows what was stored', async ({ page }) => {
+    await signInAsNewUser(page);
+    await page.goto('/accounts/profile');
+    await page.getByLabel('Display name').fill('No Script');
+    await page.getByLabel('Metadata (JSON)').fill('{"desk":"futures"}');
+    const answer = posted(page);
+    await page.getByRole('button', { name: 'Save' }).click();
+    const response = await answer;
+
+    expect(response.status()).toBe(303);
+    expect(response.headers()['location']).toBe('/accounts/profile');
+    await expect(page).toHaveURL('/accounts/profile');
+    await expect(page.getByLabel('Display name')).toHaveValue('No Script');
+    await expect(page.getByLabel('Metadata (JSON)')).toHaveValue(
+      JSON.stringify({ desk: 'futures' }, null, 2),
+    );
+  });
+
+  test('a profile that is refused keeps what was typed and says why', async ({ page }) => {
+    await signInAsNewUser(page);
+    await page.goto('/accounts/profile');
+    await page.getByLabel('Display name').fill('Kept');
+    await page.getByLabel('Metadata (JSON)').fill('{not json');
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await expect(page.getByText('Metadata must be valid JSON').first()).toBeVisible();
+    await expect(page.getByLabel('Display name')).toHaveValue('Kept');
+    await expect(page.getByLabel('Metadata (JSON)')).toHaveValue('{not json');
+  });
+
+  test('an authorized app is disconnected after a question on the page', async ({ page }) => {
+    await signInAsNewUser(page);
+    await page.goto('/accounts/authorized-apps');
+    const apps = page.getByRole('list', { name: 'Authorized apps' });
+    await expect(apps.getByText('Claude.ai (E2E)', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('MCP connector URL')).toHaveValue('http://127.0.0.1:9099');
+    // Copy is the one thing here that needs JavaScript, so it is not offered.
+    await expect(page.getByRole('button', { name: 'Copy', exact: true })).toBeHidden();
+
+    await apps.getByRole('button', { name: 'Disconnect Claude.ai (E2E)' }).click();
+    const question = page.getByRole('group', { name: 'Disconnect Claude.ai (E2E)?' });
+    await expect(question).toContainText('It will lose access until you re-authorize it.');
+    // Asking has revoked nothing.
+    await expect(apps.getByText('Claude.ai (E2E)', { exact: true })).toBeVisible();
+
+    await question.getByRole('button', { name: 'Disconnect', exact: true }).click();
+    await expect(page.getByRole('status')).toHaveText('Claude.ai (E2E) disconnected');
+    await expect(page.getByText("haven't authorized any apps")).toBeVisible();
+    await expect(apps).toHaveCount(0);
+  });
+
+  test('Cancel on the disconnect question leaves the app connected', async ({ page }) => {
+    await signInAsNewUser(page);
+    await page.goto('/accounts/authorized-apps');
+    await page.getByRole('button', { name: 'Disconnect Claude.ai (E2E)' }).click();
+    await page
+      .getByRole('group', { name: 'Disconnect Claude.ai (E2E)?' })
+      .getByRole('link', { name: 'Cancel' })
+      .click();
+
+    await expect(page).toHaveURL('/accounts/authorized-apps');
+    await expect(page.getByRole('group', { name: 'Disconnect Claude.ai (E2E)?' })).toHaveCount(0);
+    await expect(
+      page.getByRole('list', { name: 'Authorized apps' }).getByRole('listitem'),
+    ).toHaveCount(1);
+  });
+
+  test('the MCP tool catalog opens a tool to its parameters', async ({ page }) => {
+    await addAuthCookie(page);
+    await page.goto('/accounts/mcp-tools');
+    const tools = page.getByRole('list', { name: 'Available tools' });
+    await tools.getByText('ingest_signal', { exact: true }).click();
+    await expect(tools.getByText('symbol', { exact: true })).toBeVisible();
+  });
+
+  for (const path of [
+    '/accounts/notifications',
+    '/accounts/notifications/alert-001',
+    '/accounts/sso',
+  ]) {
+    test(`${path} says that it needs JavaScript`, async ({ page }) => {
+      await addAuthCookie(page);
+      await page.goto(path);
+      await expect(page.getByTestId('needs-javascript')).toHaveText('This screen needs JavaScript');
+      await expect(page.getByRole('heading', { level: 1 })).toBeHidden();
+    });
+  }
+
+  test('the agent authorization step signs in and redirects to the agent callback', async ({
+    page,
+  }) => {
+    const callback = 'http://127.0.0.1:9099/oauth/callback';
+    await page.goto(`/auth/oauth-login?agent_cb=${encodeURIComponent(callback)}&txn=x&state=y`);
+    await page.getByLabel('Email').fill(TEST_USER_EMAIL);
+    await page.getByLabel('Password').fill('correct horse battery staple');
+    const answer = posted(page);
+    await page.getByRole('button', { name: 'Authorize' }).click();
+    const response = await answer;
+
+    expect(response.status()).toBe(303);
+    expect(response.headers()['location']).toBe(`${callback}?txn=x&state=y`);
+    const cookies = await response.headerValues('set-cookie');
+    expect(cookies.some((cookie) => cookie.startsWith('access_token='))).toBe(true);
   });
 });
