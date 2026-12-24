@@ -66,7 +66,7 @@ components; the rules are in the kit repository under `ui/design-system/` (`AGEN
   empty list is the kit's `EmptyState` with its add action.
 - **A table** is `DataTable`: a row that leads somewhere has a link in its first cell, one that acts in
   place a button. A row's actions that do not fit are a kit `Menu`.
-- **A record form** is its own page under its list. `recordForm` (`lib/client/recordForm.svelte.ts`) carries
+- **A record form** is its own page under its list. `recordForm(() => ({…}))` (`lib/client/recordForm.svelte.ts`) carries
   the contract: one submit at a time, the list read again, the sheet closed or the page left, the toast, and
   the failure in the form by the kit's words. The form is `method="POST"` with `onsubmit={form.submit}` and
   its button `disabled={!form.ready}`, so a secret can never leave in a query string. Parameters come from a
@@ -92,7 +92,8 @@ two build themes per mode; changing one means rerunning feature 342's gate and t
 
 SvelteKit on `@sveltejs/adapter-node`: multi-stage `node:24-alpine`; `pnpm deploy --prod` gives the runner
 its production `node_modules`; the runner starts `node build` as `node` on port 3000 (`HOST`, `PORT`,
-`ORIGIN` from a valid `APP_URL`). `ARG UI_THEME=staging` selects the theme and is recorded as
+`BODY_SIZE_LIMIT`, `SHUTDOWN_TIMEOUT`; no `ORIGIN`: nothing reads the adapter's origin, the origin checks use
+`APP_URL`). `ARG UI_THEME=staging` selects the theme and is recorded as
 `LABEL io.xstockstrat.ui-theme`, which every deploy path checks (`scripts/ui-theme-label.sh`).
 `Dockerfile.e2e` (repo root) is the hermetic Playwright image; see `docs/patterns/docker-build.md`.
 

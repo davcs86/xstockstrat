@@ -129,16 +129,19 @@
     Live alerts disconnected
   </span>
 {/if}
+<!-- The count is visible text, so it is part of the name (WCAG 2.5.3): "Alerts, 5 unread". -->
 <Button
   variant="outline"
   size="icon"
   class="relative"
-  aria-label={stream.disconnected ? 'Alerts — live alerts disconnected' : 'Alerts'}
   title="Alerts"
   aria-haspopup="dialog"
   onclick={show}
 >
   {#if stream.disconnected}<BellOff aria-hidden="true" />{:else}<Bell aria-hidden="true" />{/if}
+  <span class="sr-only">
+    {stream.disconnected ? 'Alerts — live alerts disconnected' : 'Alerts'}{unread > 0 ? ',' : ''}
+  </span>
   {#if unread > 0}
     <span
       data-testid="alert-unread-count"
@@ -151,6 +154,7 @@
     >
       {unread > 9 ? '9+' : unread}
     </span>
+    <span class="sr-only">unread</span>
   {/if}
 </Button>
 

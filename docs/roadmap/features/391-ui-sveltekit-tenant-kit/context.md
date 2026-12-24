@@ -130,3 +130,26 @@ Decisions 4 to 6 landed in the kit as `davcs86/homelab-tenant-kit#128` (targets 
   (`components/trader/accountShared.tsx:credsFromWatch`, `app/trader/positions/page.tsx:resp.values`); re-point
   them when those are ported in step 4. `docs/patterns/dry-guard-rail.md` and `database.md` name the old
   `src/lib/dbTls.ts` path (step 9).
+
+## Session 2026-12-24 — execute, steps 3 to 9 under way
+
+- Kit PR #128 (v1.8.0) is green on every check (54 of 54, CI Gate included) and waits for the owner's merge and
+  release. Until `1.8.0` is published `pnpm install` cannot resolve the two kit packages, so this branch's Node
+  jobs fail at install; the lockfile holds the hashes of a locally packed 1.8.0 and must be refreshed after.
+- PR into `main-dev` is open (#1693) so the branch is not only in a container; it says it is in progress.
+- Step 3 so far: the signed-in shell (`src/routes/(app)/+layout.svelte`, `src/lib/nav.ts`), sign-in,
+  `/accounts/profile` (server load, form action through `restCall`), the Playwright harness on the built server
+  (projects `chromium`, `no-js`, `chromium-sso`), shared parts (`DataTable`, `RowMenu`, `FilterToolbar`,
+  `Breadcrumb`, `Skeleton`, `StatTile`, `EnumBadge`, `ConditionChip`, `SuggestInput`, the status badges),
+  `recordForm`, `reconnectingStream`, `accountState`, the Connect-to-`SaveFailure` mapping, and every data hook as a
+  `use*` module under `src/lib/client/`.
+- Step 4, reference pages: `/trader/orders`, the ticket `/trader/orders/new`, `…/[id]/edit`, `…/[id]/confirm`.
+- Step 7 early: `e2e/{nav-reachability,a11y,targets}.spec.ts`; their first run on the pages that existed found the
+  alert bell's accessible name hiding its visible count and table targets under 44 px wide, both fixed.
+- Step 8: `Dockerfile.e2e`, the production image's `BODY_SIZE_LIMIT`, the `ui-theme` CI filter, the production
+  image's CSS path and the production-theme e2e job follow the SvelteKit build.
+- Measured in this session: a signed-in workspace page is rendered by the server in 33 to 141 ms with every
+  backend unreachable and no backend call logged, so nothing is fetched on the server for it (design §3).
+- The remaining pages are ported in parallel worktrees, one per segment, against one written brief; each is merged
+  here only after its own type check, lint, unit and browser runs, and the three sweeps then run over everything.
+- `main-dev` checked at this point: one commit since the branch point, no file under `services/xstockstrat-ui`.
