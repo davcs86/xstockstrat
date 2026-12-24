@@ -97,6 +97,7 @@ import {
 } from './fixtures';
 import { USER_VIEWS, LAST_ADMIN_USER_ID, USER_PROFILE } from './fixtures/users';
 import { PLATFORM_TRADING_STATE_VALUES } from './fixtures/configKeys';
+import { APPS_REVOKE_FAILS } from './fixtures/users';
 import { Role } from '@xstockstrat/proto/identity/v1/identity_pb';
 import {
   LEDGER_EXPORT_EVENTS,
@@ -252,6 +253,9 @@ function profileOf(ctx: { requestHeader: Headers }): MockProfile {
   return profile;
 }
 
+// Feature 391 — the users whose one authorized app was revoked.
+const revokedApps = new Set<string>();
+
 function callerIsAdmin(ctx: { requestHeader: Headers }): boolean {
   return (Number(ctx.requestHeader.get(HEADER_ACCESS_SCOPE) ?? '0') & ADMIN_SCOPE) !== 0;
 }
@@ -400,7 +404,9 @@ export async function startMockBackend(): Promise<void> {
     },
     // Feature 051 — authorized-apps management. Returns one app (no token/secret fields)
     // so the /accounts page renders a deterministic row through the real BFF→gRPC path.
-    async listAuthorizedApps() {
+    async listAuthorizedApps(_req: unknown, ctx: { requestHeader: Headers }) {
+      // Feature 391 — the page is loaded on the server, so a revoke is remembered, per calling user.
+      if (revokedApps.has(callerUserId(ctx))) return { apps: [] };
       return {
         apps: [
           {
@@ -412,7 +418,11 @@ export async function startMockBackend(): Promise<void> {
         ],
       };
     },
-    async revokeAuthorizedApp() {
+    async revokeAuthorizedApp(_req: unknown, ctx: { requestHeader: Headers }) {
+      if (callerUserId(ctx) === APPS_REVOKE_FAILS.id) {
+        throw new ConnectError('revoke failed', Code.Internal);
+      }
+      revokedApps.add(callerUserId(ctx));
       return { success: true };
     },
     // ── User management (admin-gated, feature 043) ──────────────────────────

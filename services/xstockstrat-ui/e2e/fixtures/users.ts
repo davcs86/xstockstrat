@@ -73,3 +73,12 @@ export const USER_PROFILE = {
   metadata: { desk: 'equities' },
 };
 export const PROFILE_EDITOR = { id: 'test-user-profile-editor', email: 'editor@example.com' };
+
+// ── Account pages that answer by calling user (feature 391 — loaded on the server, so no page.route stub) ────
+// The mock refuses this user's RevokeAuthorizedApp with INTERNAL, and remembers every other user's revokes.
+export const APPS_REVOKE_FAILS = {
+  id: 'test-user-apps-revoke-fails',
+  email: 'no-revoke@example.com',
+};
+// The mock agent answers this user's ListTools with UNAVAILABLE.
+export const MCP_TOOLS_UNREACHABLE = { id: 'test-user-no-agent', email: 'no-agent@example.com' };
