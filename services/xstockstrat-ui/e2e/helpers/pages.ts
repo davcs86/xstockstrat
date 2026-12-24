@@ -9,6 +9,13 @@ export const EXTRA_PAGES: string[] = [
   `/trader/orders/${ORDER_WORKING.orderId}/edit`,
   `/trader/orders/${ORDER_WORKING.orderId}/confirm`,
   `/accounts/notifications/${ALERT_DETAIL_ID}`,
+  '/config-ui/platform',
+  '/config-ui/platform/log_level/edit?env=staging',
+  '/config-ui/users/new',
+  '/config-ui/users/test-user-100/password',
+  '/config-ui/users/test-user-100/roles',
+  '/config-ui/templates/formula/new',
+  '/config-ui/templates/formula/tpl-formula-zscore/edit',
 ];
 
 /** Every address the side navigation offers an admin, in its order. */
