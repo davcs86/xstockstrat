@@ -171,15 +171,15 @@ with an oneof-presence check (never `value || default`), so a stored `0` / empty
 
 ## Environment Variables
 
-> mTLS (feature 210): `MTLS_CERT`/`MTLS_KEY`/`MTLS_CA_CERT` per root. The UI fails closed **lazily** — the first RPC throws if any is absent (`connectClients.ts`), so `next build` works without them.
+> mTLS (feature 210): `MTLS_CERT`/`MTLS_KEY`/`MTLS_CA_CERT` per root. The UI fails closed **lazily** — the first RPC throws if any is absent (`connectClients.ts`), so `pnpm build` works without them.
 
 ```text
-JWT_SECRET                  # required — src/lib/auth.ts jose verification
+JWT_SECRET                  # required — src/lib/server/auth.ts jose verification
 *_ENDPOINT                  # the 10 backends — see docker-compose.yml
 AGENT_ENDPOINT              # agent tool catalog (internal gRPC): host:port, no scheme; unset ⇒ the MCP Tools page reports the agent unreachable; never falls back to AGENT_PUBLIC_URL
 APP_URL                     # feature 345 — the exact browser origin (scheme://host[:port], no path, no trailing slash): SSO redirect_uri, Origin checks, logout redirects; invalid ⇒ ERROR app_url_invalid and SSO answers not_configured
-AGENT_PUBLIC_URL            # runtime (never NEXT_PUBLIC_*): /accounts connector URL + the /auth/oauth-login callback check; unset ⇒ every OAuth agent login is rejected
-VAPID_PUBLIC_KEY            # feature 165 — Web Push public key, exposed to the browser via VapidKeyContext (server→client prop, NOT NEXT_PUBLIC_*); empty ⇒ push enable control reports "not configured"
+AGENT_PUBLIC_URL            # runtime, read on the server only: /accounts connector URL + the /auth/oauth-login callback check; unset ⇒ every OAuth agent login is rejected
+VAPID_PUBLIC_KEY            # feature 165 — Web Push public key, given to the account pages by their layout's server load (the public key only); empty ⇒ push enable control reports "not configured"
 DATABASE_URL                # config-ui audit route only
 DATABASE_CA_CERT            # feature 266 — config-ui audit route only; DB CA PEM, required unless DATABASE_URL has exactly sslmode=disable. Missing on a TLS URL (or any ssl*/uselibpqcompat URL param) ⇒ the route logs the error and returns a generic 500
 DB_POOL_MAX=1               # config-ui audit pool cap

@@ -637,12 +637,12 @@ jobs:
             xstockstrat-e2e:ci \
             --shard=${{ matrix.shard }}/2
 
-      - name: AC-10 staging theme under each APPLICATION_ENV
+      - name: the build theme is served under each APPLICATION_ENV
         if: matrix.shard == 1
         run: |
           for env in staging production; do
-            echo "AC-10 run with APPLICATION_ENV=$env"
-            docker run --rm -e E2E_APPLICATION_ENV="$env" xstockstrat-e2e:ci e2e/theme/theme-bundle.spec.ts --grep @AC-10 || exit 1
+            echo "run with APPLICATION_ENV=$env"
+            docker run --rm -e E2E_APPLICATION_ENV="$env" xstockstrat-e2e:ci e2e/palette.spec.ts --grep "build theme's own values" || exit 1
           done
 
       - name: extract playwright report
