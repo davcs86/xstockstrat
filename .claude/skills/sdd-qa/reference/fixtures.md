@@ -18,7 +18,7 @@ step. Never create a home ahead of demand.
 
 | Language | Canonical home | Status today |
 |---|---|---|
-| Next.js | `e2e/fixtures/*.ts` + `INVENTORY.md`; auth from `e2e/helpers/auth.ts` | Materialized |
+| SvelteKit (ui) | `e2e/fixtures/*.ts` + `INVENTORY.md`; auth from `e2e/helpers/auth.ts` | Materialized |
 | Python | `tests/conftest.py` | Exists in all four services |
 | Go | `internal/testdata/` | Not materialized — create on second consumer only |
 | Node | `src/__tests__/fixtures/` | Not materialized — create on second consumer only |
@@ -66,7 +66,7 @@ Classify each hit:
    `{ ...FIXTURE, field: value }` spreads.
 4. Update `INVENTORY.md` — add or extend the row (symbols, module, shape source, consumers); remove
    the domain from "Not yet centralized" if listed.
-5. Verify: `pnpm --filter xstockstrat-ui exec tsc --noEmit`, then run the touched specs.
+5. Verify: `pnpm --filter xstockstrat-ui run typecheck`, then run the touched specs.
 
 ## `update <fixture-symbol>` — change an existing fixture
 
