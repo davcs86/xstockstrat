@@ -124,7 +124,7 @@ The frontend-auth pattern is in `docs/patterns/frontend-auth.md`; header propaga
 | File | Purpose |
 |---|---|
 | `src/hooks.server.ts` | `init` starts telemetry; `handle` = form-origin check → session handle → theme and `no-store` on every page |
-| `src/lib/server/sessionHandle.ts` | Route protection, in-process token refresh, trace id; strips inbound identity headers. A page request without a session goes to `/auth/login?redirect=`; a data or action request to `/login?redirect=`, which the kit reads as "signed out" |
+| `src/lib/server/sessionHandle.ts` | Route protection, token refresh in-process (it runs in the Node.js runtime and calls `refreshSession()` of `identity.ts` directly), trace id; strips inbound identity headers. A page request without a session goes to `/auth/login?redirect=`; a data or action request to `/login?redirect=`, which the kit reads as "signed out" |
 | `src/lib/server/auth.ts` | JWT verify (`jose`, `JWT_SECRET`), cookie helpers, scope bitmap |
 | `src/lib/server/http.ts` | `Reply` (a `Response` with cookies), `passCookies`, cookie parsing |
 | `src/lib/server/bffShared.ts` | **Canonical** BFF plumbing: `requireSession`, `backendHeaders`, `requireAdminScope`, `createBffRouter`, `createDispatch` |
