@@ -92,7 +92,8 @@ two build themes per mode; changing one means rerunning feature 342's gate and t
 
 SvelteKit on `@sveltejs/adapter-node`: multi-stage `node:24-alpine`; `pnpm deploy --prod` gives the runner
 its production `node_modules`; the runner starts `node build` as `node` on port 3000 (`HOST`, `PORT`,
-`ORIGIN` from a valid `APP_URL`). `ARG UI_THEME=staging` selects the theme and is recorded as
+`BODY_SIZE_LIMIT`, `SHUTDOWN_TIMEOUT`; no `ORIGIN`: nothing reads the adapter's origin, the origin checks use
+`APP_URL`). `ARG UI_THEME=staging` selects the theme and is recorded as
 `LABEL io.xstockstrat.ui-theme`, which every deploy path checks (`scripts/ui-theme-label.sh`).
 `Dockerfile.e2e` (repo root) is the hermetic Playwright image; see `docs/patterns/docker-build.md`.
 

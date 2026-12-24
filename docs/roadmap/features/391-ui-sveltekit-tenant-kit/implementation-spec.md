@@ -263,7 +263,7 @@ its e2e specs, then the verification matrix over every page (7), the workflows (
   they were ported, so Step 1's own verification could not pass alone. Verified together.
 - **No entrypoint sets `ORIGIN`.** No handler builds an absolute URL from the request (redirects are relative;
   SSO and sign-out use `APP_URL`), and SvelteKit's own origin check is off, so the adapter's origin is never read.
-  The image sets `HOST`, `PORT`, `NODE_ENV` and `SHUTDOWN_TIMEOUT` only.
+  The image sets `HOST`, `PORT`, `NODE_ENV`, `SHUTDOWN_TIMEOUT` and `BODY_SIZE_LIMIT` (4M) only.
 - **Telemetry keeps `require`, through `createRequire`.** A static `import` would load the OpenTelemetry packages
   outside the `try` that keeps a broken one from stopping the server. The export tests run against it.
 - **Theme tooling stays CommonJS** (`palette.cjs`, `writeThemes.cjs`, `checkThemeBundle.cjs`, `uiTheme.cjs`), not
@@ -275,3 +275,13 @@ its e2e specs, then the verification matrix over every page (7), the workflows (
 - **ESLint does not lint `e2e/`**, as before this feature (`next lint` never did). It is type-checked and formatted.
 - **The image could not be built in the authoring session** (no Docker daemon). The built server was run directly
   instead; AC-24 is left to CI.
+- **`AGENT_PUBLIC_URL` and `VAPID_PUBLIC_KEY` are given by the `/accounts` layout,** not the signed-in layout: only
+  account pages read them, so no other page's data carries them.
+- **Old page specs were removed with the pages and come back rewritten with each page,** so `pnpm test:e2e` always
+  runs only what exists. `e2e/theme/` (aria snapshots of the Next.js shell) is replaced by the kit's `palette` and
+  `theme` specs, which also assert the served values against the build theme's own file.
+- **`recordForm` takes a function** (`recordForm(() => ({…}))`), so its options follow the page's data.
+- **AC-12's "Change theme" step runs on a signed-in page:** the kit's sign-in screen has no theme control; the
+  first-paint part runs on `/auth/login` as written.
+- **Sign-in's return path keeps today's allow-list** (`/trader`, `/insights`, `/config-ui`): `/accounts/…` still
+  returns to `/trader` after sign-in, as before this feature.
