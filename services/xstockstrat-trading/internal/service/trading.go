@@ -91,6 +91,32 @@ func (e brokerPoolEntry) mode() commonv1.TradingMode {
 	return commonv1.TradingMode_TRADING_MODE_LIVE
 }
 
+// routable reports whether broker calls may be made for this account: offline accounts and live
+// accounts pooled while live trading is off have no client.
+func (e brokerPoolEntry) routable() bool {
+	return e.brokerType != int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE) && e.client != nil
+}
+
+const liveTradingOffMsg = "live trading is not enabled on this deployment"
+
+// liveTradingEnabled is the boot-time live switch; a service without a config has it off.
+func (s *TradingService) liveTradingEnabled() bool {
+	return s.cfg != nil && s.cfg.LiveTradingEnabled
+}
+
+// requireLiveTrading refuses an action on a live account or order while live trading is off.
+func (s *TradingService) requireLiveTrading(live bool) error {
+	if live && !s.liveTradingEnabled() {
+		return grpcstatus.Error(codes.FailedPrecondition, liveTradingOffMsg)
+	}
+	return nil
+}
+
+// orderIsLive: an order is live when its stored mode is LIVE or its pooled account is live.
+func (s *TradingService) orderIsLive(o *tradingv1.Order) bool {
+	return o.TradingMode == commonv1.TradingMode_TRADING_MODE_LIVE || s.isPooledLive(o.AccountId)
+}
+
 func (s *TradingService) isPooledLive(accountID string) bool {
 	s.brokersMu.RLock()
 	e, pooled := s.brokers[accountID]
@@ -377,15 +403,22 @@ func (s *TradingService) LoadBrokerPool(ctx context.Context) error {
 			slog.InfoContext(ctx, "LoadBrokerPool: loaded offline account", "account_id", rec.ID, "user_id", rec.UserID)
 			continue
 		}
-		plaintext, err := repository.DecryptCredentials(s.encKey, rec.CredentialsEnc)
-		if err != nil {
-			slog.WarnContext(ctx, "LoadBrokerPool: decrypt failed, skipping account", "account_id", rec.ID, "error", err)
-			continue
-		}
-		b, err := s.instantiateBrokerLocked(rec, plaintext)
-		if err != nil {
-			slog.WarnContext(ctx, "LoadBrokerPool: instantiate broker failed, skipping account", "account_id", rec.ID, "error", err)
-			continue
+		// Must stay above the decrypt: with live trading off a live account's keys are never decrypted.
+		var b broker.Broker
+		loaded := "LoadBrokerPool: loaded account"
+		if rec.IsPaper || s.liveTradingEnabled() {
+			plaintext, err := repository.DecryptCredentials(s.encKey, rec.CredentialsEnc)
+			if err != nil {
+				slog.WarnContext(ctx, "LoadBrokerPool: decrypt failed, skipping account", "account_id", rec.ID, "error", err)
+				continue
+			}
+			b, err = s.instantiateBrokerLocked(rec, plaintext)
+			if err != nil {
+				slog.WarnContext(ctx, "LoadBrokerPool: instantiate broker failed, skipping account", "account_id", rec.ID, "error", err)
+				continue
+			}
+		} else {
+			loaded = "LoadBrokerPool: live trading is not enabled, loaded live account without a broker client"
 		}
 		s.brokers[rec.ID] = brokerPoolEntry{client: b, brokerType: rec.BrokerType, userID: rec.UserID, isPaper: rec.IsPaper, displayName: rec.DisplayName}
 		s.credStatusMu.Lock()
@@ -397,7 +430,7 @@ func (s *TradingService) LoadBrokerPool(ctx context.Context) error {
 		s.halted[rec.ID] = rec.Halted
 		s.haltReasons[rec.ID] = rec.HaltReason
 		s.haltedMu.Unlock()
-		slog.InfoContext(ctx, "LoadBrokerPool: loaded account", "account_id", rec.ID, "broker_type", rec.BrokerType, "is_paper", rec.IsPaper)
+		slog.InfoContext(ctx, loaded, "account_id", rec.ID, "broker_type", rec.BrokerType, "is_paper", rec.IsPaper)
 	}
 	return nil
 }
@@ -572,6 +605,9 @@ func (s *TradingService) PlaceOrder(ctx context.Context, req *tradingv1.PlaceOrd
 		if err := middleware.RequireTradingScope(ctx); err != nil {
 			return nil, err
 		}
+	}
+	if err := s.requireLiveTrading(!accountEntry.isPaper); err != nil {
+		return nil, err
 	}
 	// A sole live account is the implicit account only for an order that asserts LIVE.
 	if req.AccountId == "" && !accountEntry.isPaper && req.TradingMode != commonv1.TradingMode_TRADING_MODE_LIVE {
@@ -1069,6 +1105,9 @@ func (s *TradingService) ConfirmOrder(ctx context.Context, req *tradingv1.Confir
 	if callerID := middleware.FromContext(ctx).UserID; callerID == "" || order.UserId != callerID {
 		return nil, grpcstatus.Errorf(codes.PermissionDenied, "order %q does not belong to caller", req.OrderId)
 	}
+	if err := s.requireLiveTrading(s.orderIsLive(order)); err != nil {
+		return nil, err
+	}
 
 	// Serialize persist→recompute→emit per account (idempotency depends on a consistent recompute).
 	lock := s.confirmLock(order.AccountId)
@@ -1318,6 +1357,9 @@ func (s *TradingService) SnapshotOfflinePositions(ctx context.Context, req *trad
 	if rec.UserID != userID {
 		return nil, grpcstatus.Errorf(codes.PermissionDenied, "account %q does not belong to caller", req.AccountId)
 	}
+	if err := s.requireLiveTrading(!rec.IsPaper); err != nil {
+		return nil, err
+	}
 	if rec.BrokerType != int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE) {
 		return nil, grpcstatus.Errorf(codes.FailedPrecondition, "snapshots apply to OFFLINE accounts only")
 	}
@@ -1446,6 +1488,10 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 	if order.BrokerType == commonv1.BrokerType_BROKER_TYPE_OFFLINE {
 		return nil, grpcstatus.Errorf(codes.FailedPrecondition,
 			"offline order %s is managed via ConfirmOrder, not broker cancel", req.OrderId)
+	}
+	// Must stay above the intent insert and every CANCELED write, the fail-open one included.
+	if err := s.requireLiveTrading(s.orderIsLive(order)); err != nil {
+		return nil, err
 	}
 
 	// Must stay above the intent insert: a cancel refused for a mode mismatch leaves no intent row.
@@ -1657,8 +1703,11 @@ func (s *TradingService) ReplaceOrder(ctx context.Context, req *tradingv1.Replac
 	if callerID := middleware.FromContext(ctx).UserID; callerID == "" || order.UserId != callerID {
 		return nil, grpcstatus.Errorf(codes.PermissionDenied, "order %q does not belong to caller", req.OrderId)
 	}
-	if order.TradingMode == commonv1.TradingMode_TRADING_MODE_LIVE || s.isPooledLive(order.AccountId) {
+	if live := s.orderIsLive(order); live {
 		if err := middleware.RequireTradingScope(ctx); err != nil {
+			return nil, err
+		}
+		if err := s.requireLiveTrading(live); err != nil {
 			return nil, err
 		}
 	}
@@ -1977,12 +2026,14 @@ func (s *TradingService) StartFillPoller(ctx context.Context) {
 
 func (s *TradingService) pollFills(ctx context.Context) {
 	start := s.clock()
-	// Snapshot the broker pool under read lock. Offline accounts have a nil client and never reach
-	// a broker, so skip them — a fill is only ever confirmed via ConfirmOrder.
+	// Snapshot the broker pool under read lock. Accounts without a client never reach a broker;
+	// their orders are skipped before the fallback lookups, with no log line per order.
 	s.brokersMu.RLock()
 	brokerMap := make(map[string]brokerPoolEntry, len(s.brokers))
+	unroutable := make(map[string]bool)
 	for id, e := range s.brokers {
-		if e.brokerType == int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE) {
+		if !e.routable() {
+			unroutable[id] = true
 			continue
 		}
 		brokerMap[id] = e
@@ -1992,7 +2043,7 @@ func (s *TradingService) pollFills(ctx context.Context) {
 	s.mu.Lock()
 	candidates := make([]*tradingv1.Order, 0)
 	for _, o := range s.orders {
-		if o.BrokerOrderId == "" {
+		if o.BrokerOrderId == "" || unroutable[o.AccountId] {
 			continue
 		}
 		if o.Status == tradingv1.OrderStatus_ORDER_STATUS_FILLED ||
@@ -2632,8 +2683,8 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks int, syst
 	s.brokersMu.RLock()
 	brokerMap := make(map[string]brokerPoolEntry, len(s.brokers))
 	for id, e := range s.brokers {
-		// Offline accounts (feature 157) have no broker to reconcile against — skip them.
-		if e.brokerType == int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE) {
+		// Accounts without a client have no broker to reconcile against — skip them.
+		if !e.routable() {
 			continue
 		}
 		brokerMap[id] = e
@@ -3012,9 +3063,9 @@ func (s *TradingService) syncPositions(ctx context.Context) (synced, skipped, fa
 	s.brokersMu.RLock()
 	accounts := make(map[string]syncAccount, len(s.brokers))
 	for id, e := range s.brokers {
-		// Offline accounts (feature 157) have a nil client — their positions self-heal from
-		// ConfirmOrder's account.positions.synced emit, never from a broker snapshot. Skip.
-		if e.brokerType == int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE) {
+		// Offline accounts have a nil client — their positions self-heal from ConfirmOrder's
+		// account.positions.synced emit; a live account pooled with live trading off has none either.
+		if !e.routable() {
 			continue
 		}
 		accounts[id] = syncAccount{client: e.client, userID: e.userID}
@@ -3191,6 +3242,9 @@ func (s *TradingService) RegisterBrokerAccount(ctx context.Context, req *trading
 		if err := middleware.RequireTradingScope(ctx); err != nil {
 			return nil, err
 		}
+		if err := s.requireLiveTrading(true); err != nil {
+			return nil, err
+		}
 	}
 	// Offline account: no credentials, no broker client. Skip the encrypt/instantiate/validate
 	// path and persist with credentials_enc = NULL (migration 008 made the column nullable).
@@ -3315,6 +3369,9 @@ func (s *TradingService) UpdateBrokerAccountCredentials(ctx context.Context, acc
 		if err := middleware.RequireTradingScope(ctx); err != nil {
 			return nil, err
 		}
+		if err := s.requireLiveTrading(true); err != nil {
+			return nil, err
+		}
 	}
 	// Offline accounts (feature 157) have no credentials to update.
 	if rec.BrokerType == int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE) {
@@ -3364,7 +3421,7 @@ func (s *TradingService) UpdateBrokerAccountCredentials(ctx context.Context, acc
 
 // GetTradingEnvironment reports the deployment's name; paper or live belongs to each account.
 func (s *TradingService) GetTradingEnvironment(_ context.Context) *tradingv1.GetTradingEnvironmentResponse {
-	return &tradingv1.GetTradingEnvironmentResponse{ApplicationEnv: s.cfg.ApplicationEnv}
+	return &tradingv1.GetTradingEnvironmentResponse{ApplicationEnv: s.cfg.ApplicationEnv, LiveTradingEnabled: s.liveTradingEnabled()}
 }
 
 // validateAndRecordCredential validates credentials and persists the resulting status (best-effort).
@@ -3443,9 +3500,9 @@ func (s *TradingService) checkCredentialHealth(ctx context.Context) {
 	s.brokersMu.RLock()
 	brokerMap := make(map[string]broker.Broker, len(s.brokers))
 	for id, e := range s.brokers {
-		// Offline accounts (feature 157) have no credentials and a nil client — skip them so the
-		// health poller never dereferences nil or reports a spurious credential status.
-		if e.brokerType == int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE) {
+		// Accounts without a client are skipped so the health poller never dereferences nil or
+		// reports a spurious credential status.
+		if !e.routable() {
 			continue
 		}
 		brokerMap[id] = e.client
@@ -3564,10 +3621,9 @@ func (s *TradingService) flattenAndHalt(ctx context.Context, bracket *repository
 		telemetry.RecordFlattenOutcome(ctx, "no_broker")
 		return
 	}
-	// Offline accounts (feature 157) never arm a bracket, so this is naturally unreachable for
-	// them; guard explicitly anyway so a nil client can never be dereferenced below.
-	if accountEntry.brokerType == int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE) {
-		slog.WarnContext(ctx, "flattenAndHalt: offline account has no broker to flatten", "account_id", bracket.AccountID, "order_id", bracket.OrderID)
+	// Must stay above every client use: an account without a client cannot be flattened.
+	if !accountEntry.routable() {
+		slog.WarnContext(ctx, "flattenAndHalt: account has no broker client to flatten", "account_id", bracket.AccountID, "order_id", bracket.OrderID)
 		telemetry.RecordFlattenOutcome(ctx, "offline")
 		return
 	}
@@ -3701,6 +3757,13 @@ func (s *TradingService) checkBracketProtection(ctx context.Context) {
 		return
 	}
 	for _, bracket := range expired {
+		// A pooled account without a client cannot be flattened: no goroutine, no log, every tick.
+		s.brokersMu.RLock()
+		entry, pooled := s.brokers[bracket.AccountID]
+		s.brokersMu.RUnlock()
+		if pooled && !entry.routable() {
+			continue
+		}
 		s.flattenInFlightMu.Lock()
 		if s.flattenInFlight[bracket.ID] {
 			s.flattenInFlightMu.Unlock()
@@ -3852,6 +3915,9 @@ func (s *TradingService) ResumeAccountSvc(ctx context.Context, accountID, reason
 	// Idempotent: a non-halted account returns success immediately.
 	if !record.Halted {
 		return recordToProtoAccount(record), nil
+	}
+	if err := s.requireLiveTrading(!record.IsPaper); err != nil {
+		return nil, err
 	}
 
 	priorHaltReason := record.HaltReason

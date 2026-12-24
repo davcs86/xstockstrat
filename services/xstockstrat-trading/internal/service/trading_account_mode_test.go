@@ -60,6 +60,19 @@ type modeAccountRepo struct {
 	credWrites   int
 	deregisterOn int // GetBrokerAccount call number from which the record reads inactive (0 = never)
 	gets         int
+	haltWrites   int
+}
+
+func (r *modeAccountRepo) ListActiveBrokerAccounts(context.Context) ([]*repository.BrokerAccountRecord, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []*repository.BrokerAccountRecord
+	for _, rec := range r.recs {
+		if rec.IsActive {
+			out = append(out, rec)
+		}
+	}
+	return out, nil
 }
 
 func (r *modeAccountRepo) CreateBrokerAccount(_ context.Context, rec *repository.BrokerAccountRecord) error {
@@ -203,7 +216,7 @@ func acctCtx(t *testing.T, svc *TradingService) context.Context {
 
 func registrationSvc(env string, repo repository.AccountRepository) *TradingService {
 	return &TradingService{
-		cfg: &config.Config{ApplicationEnv: env}, cfgW: &config.Watcher{}, platformCfgW: &config.Watcher{},
+		cfg: &config.Config{ApplicationEnv: env, LiveTradingEnabled: true}, cfgW: &config.Watcher{}, platformCfgW: &config.Watcher{},
 		encKey: testEncKeyHex, accountRepo: repo, ledger: &recordingLedger{}, notify: &fakeNotifyClient{},
 		brokers: map[string]brokerPoolEntry{}, credStatus: map[string]int32{},
 	}
@@ -229,7 +242,7 @@ func wantStatus(t *testing.T, err error, code codes.Code, contains string) {
 func orderSvc(env string, entry brokerPoolEntry) (*TradingService, *countingIntentRepo, *ctxCapturingDB) {
 	db, intents := &ctxCapturingDB{}, &countingIntentRepo{}
 	svc := auditSvc(db, nil, &recordingLedgerClient{}, map[string]*tradingv1.Order{})
-	svc.cfg = &config.Config{ApplicationEnv: env}
+	svc.cfg = &config.Config{ApplicationEnv: env, LiveTradingEnabled: true}
 	svc.orderIntentRepo = intents
 	entry.userID = "u-1"
 	svc.brokers = map[string]brokerPoolEntry{"acct-1": entry}

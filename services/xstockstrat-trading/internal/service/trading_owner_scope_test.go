@@ -410,8 +410,9 @@ func TestBrokerAccountRefusals_OnTheWire(t *testing.T) {
 	})
 }
 
-// @AC-115 @AC-116 — behind the production interceptor chain: a live action is refused with scope 1
-// or 4 and passes the gate with scope 8; listing and deregistering need no trading scope.
+// @AC-115 @AC-116 @AC-117 — behind the production interceptor chain: a live action is refused with
+// scope 1 or 4 and passes the role gate with scope 8; listing and deregistering need no trading scope.
+// This harness has no config, so live trading is off: scope 8 meets the switch, checked after the role.
 func TestTradingScope_OnTheWire_AC115_AC116(t *testing.T) {
 	const scopeMsg = "trading scope required for a live account"
 	setup := func(t *testing.T) (*fixedAccountRepo, tradingv1.TradingServiceClient) {
@@ -430,24 +431,22 @@ func TestTradingScope_OnTheWire_AC115_AC116(t *testing.T) {
 		}
 		return accounts, ownerScopeClient(t, service.NewOwnerScopeTestService(repo, accounts, liveOrder, offlineOrder))
 	}
-	// passCode is the next refusal after the gate: it proves the call got past it without a broker.
 	calls := []struct {
-		name     string
-		passCode codes.Code
-		call     func(context.Context, tradingv1.TradingServiceClient) error
+		name string
+		call func(context.Context, tradingv1.TradingServiceClient) error
 	}{
-		{"RegisterBrokerAccount", codes.InvalidArgument, func(ctx context.Context, c tradingv1.TradingServiceClient) error {
+		{"RegisterBrokerAccount", func(ctx context.Context, c tradingv1.TradingServiceClient) error {
 			_, err := c.RegisterBrokerAccount(ctx, &tradingv1.RegisterBrokerAccountRequest{
 				DisplayName: "Alpaca live", BrokerType: commonv1.BrokerType_BROKER_TYPE_ALPACA,
 				CredentialsJson: "not json", TradingMode: commonv1.TradingMode_TRADING_MODE_LIVE,
 			})
 			return err
 		}},
-		{"UpdateBrokerAccountCredentials", codes.FailedPrecondition, func(ctx context.Context, c tradingv1.TradingServiceClient) error {
+		{"UpdateBrokerAccountCredentials", func(ctx context.Context, c tradingv1.TradingServiceClient) error {
 			_, err := c.UpdateBrokerAccountCredentials(ctx, &tradingv1.UpdateBrokerAccountCredentialsRequest{AccountId: "acct-live", CredentialsJson: "{}"})
 			return err
 		}},
-		{"ReplaceOrder", codes.FailedPrecondition, func(ctx context.Context, c tradingv1.TradingServiceClient) error {
+		{"ReplaceOrder", func(ctx context.Context, c tradingv1.TradingServiceClient) error {
 			_, err := c.ReplaceOrder(ctx, &tradingv1.ReplaceOrderRequest{OrderId: "o-live", Qty: 5})
 			return err
 		}},
@@ -466,9 +465,9 @@ func TestTradingScope_OnTheWire_AC115_AC116(t *testing.T) {
 		t.Run(tc.name+"/scope=8", func(t *testing.T) {
 			accounts, client := setup(t)
 			err := tc.call(callCtx(t, "user-a", "8"), client)
-			wantCode(t, err, tc.passCode)
-			if strings.Contains(status.Convert(err).Message(), scopeMsg) || accounts.writes != 0 {
-				t.Errorf("err = %v, writes = %d, want a refusal after the scope gate and 0", err, accounts.writes)
+			wantCode(t, err, codes.FailedPrecondition)
+			if !strings.Contains(status.Convert(err).Message(), "live trading is not enabled") || accounts.writes != 0 {
+				t.Errorf("err = %v, writes = %d, want the live-switch refusal and 0", err, accounts.writes)
 			}
 		})
 	}

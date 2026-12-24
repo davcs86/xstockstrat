@@ -661,7 +661,7 @@ func newSnapshotTestService(baseline *fakeBaselineStore, ledger *recordingLedger
 		cfgW:         &config.Watcher{},
 		platformCfgW: &config.Watcher{},
 		accountRepo: &offlineAccountRepo{getRec: &repository.BrokerAccountRecord{
-			ID: "acc-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE),
+			ID: "acc-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), IsPaper: true,
 		}},
 		baselineStore: baseline,
 		ledger:        ledger,
@@ -1154,7 +1154,7 @@ func TestSnapshotOfflinePositions_AC9_BrokerAccountRejected(t *testing.T) {
 		cfgW:         &config.Watcher{},
 		platformCfgW: &config.Watcher{},
 		accountRepo: &offlineAccountRepo{getRec: &repository.BrokerAccountRecord{
-			ID: "broker-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA),
+			ID: "broker-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), IsPaper: true,
 		}},
 		baselineStore: baseline,
 		ledger:        ledger,
@@ -1483,7 +1483,7 @@ func TestSnapshotOfflinePositions_NoBaselineFallback(t *testing.T) {
 		cfgW:         &config.Watcher{},
 		platformCfgW: &config.Watcher{},
 		accountRepo: &offlineAccountRepo{getRec: &repository.BrokerAccountRecord{
-			ID: "acc-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE),
+			ID: "acc-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), IsPaper: true,
 		}},
 		baselineStore: baseline,
 		ledger:        ledger,

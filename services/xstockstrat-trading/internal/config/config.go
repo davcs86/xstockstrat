@@ -28,6 +28,7 @@ type Config struct {
 	RequireApprovalAbove        float64 // order qty threshold requiring manual approval
 	BrokerAccountsEncryptionKey string  // hex-encoded 32-byte key; required when broker_accounts table is in use
 	ApplicationEnv              string  // "development" | "production"
+	LiveTradingEnabled          bool    // boot-only: live accounts may trade on this deployment
 }
 
 func LoadFromEnv() *Config {
@@ -43,6 +44,7 @@ func LoadFromEnv() *Config {
 		RequireApprovalAbove:        0, // loaded from config service at runtime
 		BrokerAccountsEncryptionKey: os.Getenv("BROKER_ACCOUNTS_ENCRYPTION_KEY"),
 		ApplicationEnv:              getEnv("APPLICATION_ENV", "development"),
+		LiveTradingEnabled:          os.Getenv("LIVE_TRADING_ENABLED") == "true",
 	}
 }
 
