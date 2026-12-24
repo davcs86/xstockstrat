@@ -72,7 +72,7 @@ Feature: authelia-sso (ui)
 
   @AC-29 @FR-1 @feature-345
   Scenario: Remember me survives the SSO round trip
-    Given the user ticks "Keep me signed in for 14 days (SSO)" and clicks "Sign in with SSO" on the staging login page
+    Given the user ticks "Keep me signed in for 14 days (SSO)" and clicks "Sign in with single sign-on" on the staging login page
     When the issuer completes the login for linked subject "a1b2"
     Then the session cookies carry Max-Age=1209600 and the "remember_me=1" marker is set
     And a later cookie rotation keeps Max-Age=1209600
@@ -94,7 +94,7 @@ Feature: authelia-sso (ui)
     Given the DigitalOcean dev app's identity/auth.mode is "local" (the seeded default)
     When a user signs in with email "admin@localhost" and the correct password on the login page
     Then the browser lands on "/trader" with a session for that user
-    And the login page shows no "Sign in with SSO" button
+    And the login page shows no "Sign in with single sign-on" button
 
   @AC-45 @FR-14 @feature-345
   Scenario: Both mode keeps the password login while the issuer is unreachable
@@ -106,7 +106,7 @@ Feature: authelia-sso (ui)
   Scenario: An unreadable config renders the local login
     Given xstockstrat-config is unreachable from the UI
     When a user opens the login page
-    Then the page shows the password form and no "Sign in with SSO" button
+    Then the page shows the password form and no "Sign in with single sign-on" button
     And fetching "/.well-known/oauth-authorization-server/agent" from the staging UI returns HTTP 200 with issuer "https://xstockstrat-staging.example.test/agent"
     And "/.well-known/oauth-protected-resource/agent" lists "authorization_servers" ["https://xstockstrat-staging.example.test/agent"]
 
@@ -159,7 +159,7 @@ Feature: authelia-sso (ui)
   @AC-54 @FR-1 @FR-14 @feature-345
   Scenario: An invalid configured issuer fails SSO sign-in closed
     Given staging ui/oidc.issuer is "http://auth.example.test"
-    When a user clicks "Sign in with SSO" on the staging login page
+    When a user clicks "Sign in with single sign-on" on the staging login page
     Then the browser returns to the login page with error "not_configured" and no session cookie is set
     And the UI logs "sso_issuer_invalid"
 
@@ -186,7 +186,7 @@ Feature: authelia-sso (ui)
   @AC-58 @FR-14 @feature-345
   Scenario: An invalid APP_URL fails SSO sign-in closed and skips the logout Origin check
     Given staging has valid issuers and the UI's APP_URL is "https://xstockstrat-staging.example.test/"
-    When a user clicks "Sign in with SSO" on the staging login page
+    When a user clicks "Sign in with single sign-on" on the staging login page
     Then the browser returns to the login page with error "not_configured" and no session cookie is set
     And the UI logs "app_url_invalid"
     And a signed-in user's logout carrying Origin "https://dashboard.example.test" clears the session cookies
@@ -212,15 +212,15 @@ Feature: authelia-sso (ui)
   @AC-62 @FR-15 @feature-345
   Scenario: Logout with unreadable config ends only the xstockstrat session
     Given a user is signed in and the config service is unreachable
-    When the user clicks "Sign out" in the header
+    When the user chooses "Sign out", the last entry of the side navigation
     Then the session cookies are cleared and the refresh token is revoked
     And the browser lands on "/auth/login" without being sent to the issuer
     And the UI logs "sso_logout_mode_unknown"
 
   @AC-63 @FR-15 @feature-345
-  Scenario Outline: The header Sign-out button ends the session in every mode
+  Scenario Outline: The navigation's Sign out ends the session in every mode
     Given staging identity/auth.mode is "<mode>" and a user is signed in on "/trader"
-    When the user clicks the "Sign out" button in the shared header
+    When the user chooses "Sign out", the last entry of the side navigation (in More on a phone)
     Then the session cookies are cleared
     And the browser ends on <destination>
 
@@ -245,7 +245,7 @@ Feature: authelia-sso (ui)
     Then the confirmation reads "You are linking alice.sso@example.test to alice@example.test." and asks for her xstockstrat password
     And after she confirms with her correct password, identity.external_identities holds ("https://auth.example.test", "a1b2") -> "11111111-1111-4111-8111-111111111111"
     And the ledger holds one "identity.external.linked" event for that user_id with outcome "linked" and no email or subject field
-    And her next "Sign in with SSO" lands on "/trader" as that user
+    And her next "Sign in with single sign-on" lands on "/trader" as that user
 
   @AC-66 @FR-16 @feature-345
   Scenario: A wrong password at the link confirmation writes nothing

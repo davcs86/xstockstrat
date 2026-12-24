@@ -60,12 +60,12 @@ Feature: opportunity-live-market-enrichment
   @AC-9 @FR-5 @feature-095
   Scenario: The order ticket shows risk:reward and a suggested share count computed client-side
     Given the Signal-detail order ticket for "CAPR" with entry 12.34, stop 11.50, target 14.00 and buying power 5000
-    When the ticket renders
+    When the trader chooses "Place order" and the ticket opens in a sheet over the page
     Then it shows a risk:reward of "2.0:1" (reward 1.66 vs risk 0.84 per share) and a suggested share count greater than zero sized from buying power and per-share risk, both computed client-side in the UI from those already-available values (no server risk_reward/suggested_qty field)
 
   @AC-10 @FR-5 @feature-095
   Scenario: The order ticket's execution path is unchanged
-    Given the enriched order ticket for "CAPR" in a production (LIVE) environment
+    Given the enriched order ticket for "CAPR", opened by "Place order", in a production (LIVE) environment
     When the trader places the order
     Then the order is submitted through the same usePlaceOrder path with the environment-fixed LIVE mode, identical to pre-feature behavior — the R:R and suggested-size fields are presentation only and are not sent to execution
 

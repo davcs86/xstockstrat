@@ -9,4 +9,4 @@ Feature: private-by-default-templates (ui)
     Given "bob" is signed in to /insights
     When "bob" opens the formulas library
     Then no "Public" checkbox, badge or filter is rendered
-    And a "Templates" entry in the rendered nav (NAV_GROUPS, mirrored in PLATFORM_SUBNAV) lists the catalog with a "Use template" action
+    And a "Templates" entry in the rendered nav (NAV in src/lib/nav.ts) lists the catalog with a "Use template" action

@@ -9,7 +9,7 @@ Feature: chart-series-palette
     Given the staging and production theme bundles
     When the categorical series palette tokens are read
     Then each theme defines exactly 12 series color tokens
-    And the staging values of "--chart-1" through "--chart-5" are unchanged
+    And neither theme defines "--chart-1" through "--chart-5"
 
   @AC-2 @FR-2 @feature-342
   Scenario: Five series across four indicators get five different colors

@@ -8,6 +8,6 @@ Feature: fix-insights-offline-ticket (regression guard)
   @AC-1 @regression @feature-162
   Scenario: insights Signal-detail keeps the broker ticket for an offline-only account
     Given the only registered account is an offline account and it is auto-selected
-    When an operator opens the insights Signal-detail page /insights/market/AAPL
-    Then the visible order ticket shows the "Place Order" broker heading
+    When an operator opens the insights Signal-detail page /insights/market/AAPL and chooses "Place order"
+    Then the order ticket opens in a sheet over the page under the "Place order" heading
     And no "Record Offline Order" control is present (the insights mount forces allowOfflineRecord=false)

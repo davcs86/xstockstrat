@@ -2199,7 +2199,7 @@ Feature: Platform-wide guarantees
   @AC-6 @FR-6 @feature-307
   Scenario: Each deploy workflow ships its environment's themed image under unchanged tags
     Given a push to main-dev triggers deploy-dev.yml and a push to main triggers deploy-prod.yml
-    When each run's xstockstrat-ui image is pulled and its .next/static/css is inspected
+    When each run's xstockstrat-ui image is pulled and its /app/build/client/_app/immutable/assets is inspected
     Then the main-dev image (tags <short-sha>, latest-dev) contains the Nocturne --primary value
     And the main image (tags <short-sha>, latest) contains the production --primary value
 
@@ -2883,7 +2883,7 @@ Feature: Platform-wide guarantees
   Scenario: Setting the mode back to local rolls a deployment back
     Given staging identity/auth.mode is "oidc"
     When an operator sets it to "local" with the FR-17 command, without signing in
-    Then the next login page render shows the password form and no "Sign in with SSO" button
+    Then the next login page render shows the password form and no "Sign in with single sign-on" button
     And within 60 seconds MCP accepts identity-minted tokens again
 
   @AC-50 @FR-12 @FR-16 @feature-345

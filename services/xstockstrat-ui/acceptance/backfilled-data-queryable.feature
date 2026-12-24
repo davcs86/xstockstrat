@@ -45,9 +45,9 @@ Feature: backfilled-data-queryable (ui)
     And a "Load More" control allows fetching subsequent cursor pages
 
   @AC-10 @FR-6 @feature-204
-  Scenario: Data explorer page is registered in PLATFORM_SUBNAV
+  Scenario: Data explorer page is registered in NAV
     Given the user is authenticated and on the insights segment
-    When the user views the insights navigation sidebar
+    When the user views the side navigation
     Then a "Data Explorer" link is visible pointing to "/insights/data-explorer"
 
   @AC-11 @FR-7 @FR-1 @feature-204

@@ -103,8 +103,8 @@ Feature: fix-symbol-page-alerts-ui (bug fix)
     Examples:
       | component                          | state      | styling                                                 |
       | "Strategy" tab on Config templates | selected   | a background the unselected "Formula" tab does not have |
-      | dialog, menu, sheet or tooltip     | opening    | its opening animation                                   |
-      | dialog, menu, sheet or tooltip     | closing    | its closing animation                                   |
+      | sheet                              | opening    | the kit's sheet motion, and none under reduced motion   |
+      | sheet                              | closing    | no motion: the kit animates nothing on close            |
       | separator                          | horizontal | a line 1 pixel high across its container                |
       | separator                          | vertical   | a line 1 pixel wide down its container                  |
-      | option list of a combobox          | scrollable | no visible scrollbar                                    |
+      | symbol type-ahead                  | suggesting | the browser's own list of the matching options          |
