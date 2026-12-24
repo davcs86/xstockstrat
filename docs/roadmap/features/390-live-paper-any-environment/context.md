@@ -377,3 +377,13 @@
   it. Still to be put to the owner at the approval gate: the stopgap's limits, the Docker storage
   fallback, the open defect reports, pre-feature builds refused by the deploy workflow, the
   `/insights` default.
+- **Owner decisions at the round-6 gate (2026-12-24, via AskUserQuestion, verbatim):**
+  1. Repo copy → **"Copy it in (Recommended)"** — petition P-4 granted; the build container gets a
+     copy of the repository, no host directory is mounted.
+  2. Docker fallback → **"Allow host setting"** (the author had recommended fuse-overlayfs): if
+     Docker's default storage fails in the container, add `rootdir` to the hypervisor's `local`
+     storage for a Docker volume and restore it at teardown.
+  3. Accepted (all four ticked): **"Stopgap limits"**, **"Defect reports"**, **"Old builds
+     refused"**, **"Insights default"**.
+  4. Design gate → **"Run round 7"** — not approved yet; one more independent pass over the folded
+     round-6 corrections.
