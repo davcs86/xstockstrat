@@ -1,7 +1,7 @@
-// Pure mapper: one indicator series' values + the shared parity `times` → lightweight-charts v5
-// line-series data. Single source of the "unset → gap, never a fabricated 0" contract (P-03).
+// Pure mapper: one indicator series' values + the shared parity `times` → the kit Chart's line
+// points. Single source of the "unset → gap, never a fabricated 0" contract (P-03).
 
-import type { LineData, UTCTimestamp, WhitespaceData } from 'lightweight-charts';
+import type { ChartPoint } from '@hom3lab/tenant-kit-ui';
 import type { ConfigValue } from '@xstockstrat/proto/config/v1/config_pb';
 import { SERIES_PALETTE, type PaletteEntry } from './seriesPalette';
 
@@ -56,7 +56,7 @@ export function seriesSlots(
 }
 
 /** A whitespace point `{ time }` breaks the line (a gap); `{ time, value }` draws it. */
-export type IndicatorLinePoint = LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>;
+export type IndicatorLinePoint = ChartPoint;
 
 /**
  * Map one series' `values` over the shared parity `times` (the aligned candlestick axis).
@@ -71,7 +71,7 @@ export function toLineData(
   times: readonly ProtoTime[],
 ): IndicatorLinePoint[] {
   const points = times.map((t, i): IndicatorLinePoint => {
-    const time = Number(t.seconds) as UTCTimestamp;
+    const time = Number(t.seconds);
     const v = values[i]?.value;
     return v === undefined ? { time } : { time, value: v };
   });
@@ -128,11 +128,11 @@ export function windowIndicatorSeries<T extends ProtoTime, C extends ComponentSe
 export function normalizeAscendingUnique(
   points: readonly IndicatorLinePoint[],
 ): IndicatorLinePoint[] {
-  const sorted = [...points].sort((a, b) => (a.time as number) - (b.time as number));
+  const sorted = [...points].sort((a, b) => a.time - b.time);
   const out: IndicatorLinePoint[] = [];
   for (const p of sorted) {
     const last = out[out.length - 1];
-    if (last && (last.time as number) === (p.time as number)) {
+    if (last && last.time === p.time) {
       out[out.length - 1] = p; // duplicate timestamp → last wins
     } else {
       out.push(p);
