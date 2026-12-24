@@ -4654,3 +4654,8 @@ ambiguity is logged here).
 - **Mistake**: The first draft awaited a readiness future with a bare `await` / `asyncio.wait_for`. A cancelled request then cancelled the shared future, and a reader callback in the same loop iteration raised `InvalidStateError` mid-retire, or retired twice and leaked a limiter slot. A later draft released the slot of a retired child before it was reaped, which broke the live-children bound.
 - **Evidence**: `docs/roadmap/features/386-indicators-warm-sandbox-pool/debate.md` R-9, D-20, D-22 (P-5..P-8).
 - **Rule it implies**: Wait on a future that other callbacks also resolve with `asyncio.wait({fut}, timeout=…)` and resolve it with a guarded `if not fut.done(): set_result`, never `wait_for`. Release a slot that bounds live subprocesses only after that process's single reaper (`communicate()`) has returned, and name exactly one releaser per state transition.
+
+### 2026-12-24 — ui-sveltekit-tenant-kit — assumption
+- **Mistake**: The fix for a round-1 objection (redirect signed-out requests to the existing sign-in address) was written without reading how the design system's form helpers detect a signed-out save. They match one literal path, so the fix would have toasted "saved" for a save that never happened. The same round's "ported unchanged" claim missed that a helper read the raw `cookie` header, which a framework cookie API does not rewrite.
+- **Evidence**: `docs/roadmap/features/391-ui-sveltekit-tenant-kit/debate.md` O-1, O-5, N-1.
+- **Rule it implies**: When a design moves a path, a header or a cookie that a library also reads, grep the library for the literal before writing the resolution, and state which side reads it.

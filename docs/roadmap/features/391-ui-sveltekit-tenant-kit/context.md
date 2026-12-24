@@ -101,3 +101,9 @@ Decisions 4 to 6 landed in the kit as `davcs86/homelab-tenant-kit#128` (targets 
 
 - Round 5 (completeness audit): clear to approve; 12 minors, applied. Recon's test count corrected: 108 Vitest
   files, of which about 45 need rework.
+
+## Design gate closed, 2026-12-24
+
+20. **The owner approved the design** after round 5 returned clear (P-04). Status `draft` → `design-approved`.
+    The product-spec AI review step was folded into the five adversarial rounds, which read the spec and the
+    scenarios each time; no separate `/sdd-review product-spec` run exists.

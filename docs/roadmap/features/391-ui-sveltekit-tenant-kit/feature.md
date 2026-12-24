@@ -11,6 +11,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-12-24 | `idea` → `draft` | /sdd-story | Product spec generated |
+| 2026-12-24 | `draft` → `design-approved` | /sdd-design | Five adversarial rounds (`debate.md`); owner approved the design |
 
 ---
 
@@ -19,6 +20,7 @@
 - [Product Spec](product-spec.md) — requirements and governance
 - [Acceptance Scenarios](acceptance.feature) — Gherkin `@AC-*` scenarios (single source of acceptance truth, C-15)
 - [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec ui-sveltekit-tenant-kit`_
+- [Recon](recon.md), [Design](design.md), [Debate](debate.md) — the grounded dossier, the approved design and its five adversarial rounds
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---
@@ -43,4 +45,4 @@ re-run /sdd-spec if the registry changes.)_
 
 ## Next Action
 
-`/sdd-review ui-sveltekit-tenant-kit product-spec` — AI review of product spec before running /sdd-spec
+`/sdd-spec ui-sveltekit-tenant-kit`, then `/sdd-execute` step 1 (foundation)
