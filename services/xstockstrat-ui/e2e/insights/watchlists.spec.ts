@@ -1054,6 +1054,14 @@ test.describe('Watchlists (insights)', () => {
     ]);
     await page.goto('/insights/watchlists?list=wl-b2');
     await expect(page.getByRole('heading', { name: 'Breakouts' })).toBeVisible({ timeout: 5000 });
+    // A sheet over the list leaves the open watchlist as it is.
+    await page.getByRole('link', { name: 'Rename Breakouts' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Rename watchlist' });
+    await expect(sheet.getByLabel('Watchlist name')).toHaveValue('Breakouts');
+    await expect(page.locator('h2', { hasText: 'Breakouts' })).toBeAttached();
+    await expect(page.locator('h2', { hasText: 'Momentum' })).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page).toHaveURL('/insights/watchlists?list=wl-b2');
     await page.goto('/insights/watchlists?list=gone');
     await expect(page.getByRole('heading', { name: 'Momentum' })).toBeVisible({ timeout: 5000 });
   });
