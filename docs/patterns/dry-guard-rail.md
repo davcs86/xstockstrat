@@ -9,7 +9,7 @@ subagent** — there is intentionally **no GitHub Actions CI job** for this.
 | Layer | Tool | Catches | Where it runs |
 |---|---|---|---|
 | A — structural clones | **jscpd** (`.jscpd.json`, `scripts/check-duplication.py`) | copy-pasted *blocks*: helper functions, type blocks, constant blocks, near-identical hooks. Language-agnostic (TS/JS, Go, Python, …). | pre-commit hook + by hand + subagent |
-| B — scattered literals | **ESLint** (`services/xstockstrat-ui/.eslintrc.json`) | the *same short literal/number* spread across files: header names, the `0x04` admin bit. Points each violation at the canonical constant. UI/TypeScript only. | pre-commit hook (`pnpm --filter xstockstrat-ui lint`) |
+| B — scattered literals | **ESLint** (`services/xstockstrat-ui/eslint.config.js`, `no-restricted-syntax`) | the *same short literal/number* spread across files: header names, the `0x04` admin bit. Points each violation at the canonical constant. UI only (`.ts` and `.svelte` under `src/`; `e2e/` is not linted). | pre-commit hook (`pnpm --filter xstockstrat-ui run lint`) |
 | C — semantic near-duplicates | **`dry-reviewer` Claude subagent** (`.claude/agents/dry-reviewer.md`) | renamed-but-equivalent helpers, parallel type shapes, the same value under different names, cross-language repetition — what token tools miss. Advisory. | on demand (e.g. before opening a PR) |
 
 ## Enforcement surfaces
@@ -18,9 +18,9 @@ subagent** — there is intentionally **no GitHub Actions CI job** for this.
 
 `pnpm install` provisions the hook (root `package.json` → `"prepare": "husky"`). On commit:
 
-1. `lint-staged` formats staged UI files with Prettier.
+1. `lint-staged` formats staged UI files (`*.{ts,svelte,css,json,cjs,js}`) with Prettier.
 2. **If staged changes touch `services/xstockstrat-ui/`** → **hard block** on
-   `pnpm --filter xstockstrat-ui lint` (Layer B) and
+   `pnpm --filter xstockstrat-ui run lint` (`prettier --check src e2e && eslint .`, Layer B) and
    `scripts/check-duplication.py services/xstockstrat-ui/src` (Layer A, `--threshold 0`).
 3. The rest of the repo runs `DUP_REPORT_ONLY=1 scripts/check-duplication.py` — a
    **report-only** warning that never blocks (rollout Phase 2).
@@ -56,10 +56,10 @@ When the rail flags a duplicate, consolidate into the existing home instead of r
 | Repeated thing | Canonical home |
 |---|---|
 | Propagation header names (`x-user-id`, `x-access-scope`, `x-trace-id`) | `services/xstockstrat-ui/src/lib/headers.ts` (`HEADER_*`) |
-| Admin scope bit (`0x04`) | `services/xstockstrat-ui/src/lib/auth.ts` (`ADMIN_SCOPE`, `hasAdminScope`, and `requireAdminScope` in `bffShared.ts`) |
+| Admin scope bit (`0x04`) | `services/xstockstrat-ui/src/lib/server/auth.ts` (`ADMIN_SCOPE`, `hasAdminScope`, and `requireAdminScope` in `bffShared.ts`) |
 | Segment base paths (`/trader`, `/insights`, `/config-ui`) | `services/xstockstrat-ui/src/lib/basepath.ts` (`BASE_PATH_*`) |
-| BFF session/header/dispatch plumbing | `services/xstockstrat-ui/src/lib/bffShared.ts` |
-| "call RPC then invalidate query keys" hooks | `services/xstockstrat-ui/src/hooks/useInvalidatingMutation.ts` |
+| BFF session/header/dispatch plumbing | `services/xstockstrat-ui/src/lib/server/bffShared.ts` |
+| "call RPC then invalidate query keys" mutations | `services/xstockstrat-ui/src/lib/client/useInvalidatingMutation.ts` |
 
 ## Rollout
 
@@ -73,16 +73,16 @@ When the rail flags a duplicate, consolidate into the existing home instead of r
 
 - Generated code: `packages/proto/gen/**`, `*_pb.*`, `*.pb.go` (ignored in `.jscpd.json`).
 - Tests, fixtures, migrations, lockfiles (ignored in `.jscpd.json`).
-- Framework idioms that must be literal exports — e.g. `export const dynamic =
-  'force-dynamic'` (Next.js route-segment config) — are not "fixable" duplication.
-- ESLint literal bans are turned off for the canonical source files (`headers.ts`,
-  `auth.ts`) via `overrides`.
+- Framework idioms that must be literal exports — e.g. a `+server.ts` route's
+  `export const GET: RequestHandler = ({ request }) => _GET(request)` — are not "fixable" duplication.
+- ESLint literal bans are turned off for the canonical source files (`src/lib/headers.ts`,
+  `src/lib/server/auth.ts`) by a `files` block of the flat config.
 - Per-service security copies (feature 266): the five `dbTls.ts` files
   (`services/xstockstrat-{ledger,config,identity,notify}/src/dbTls.ts`,
-  `services/xstockstrat-ui/src/lib/dbTls.ts`) and the four `src/mtls.ts` copies
+  `services/xstockstrat-ui/src/lib/server/dbTls.ts`) and the four `src/mtls.ts` copies
   (`services/xstockstrat-{ledger,config,identity,notify}/src/mtls.ts`). They stay per-service
   because each service has its own Docker build context. `dbTls.ts` byte-identity is enforced by the
-  hash check in `services/xstockstrat-ui/src/lib/dbTlsPlatformGuard.test.ts`. This exemption names
+  hash check in `services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts`. This exemption names
   only these files — it is **not** general permission to copy security code.
 - Per-service config watcher cores (feature 295): the three Go `watchcore.go` files
   (`services/xstockstrat-{trading,portfolio,marketdata}/internal/config/watchcore.go`) and the
