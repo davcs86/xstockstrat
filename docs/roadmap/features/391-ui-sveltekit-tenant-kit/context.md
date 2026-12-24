@@ -25,3 +25,34 @@ Decisions 4 to 6 landed in the kit as `davcs86/homelab-tenant-kit#128` (targets 
 - Created feature.md (status: draft), product-spec.md, acceptance.feature, context.md from the owner's request.
 - Mandatory-entry override: none. The SDD pipeline runs for this feature on the harness branch
   `claude/admiring-hopper-6ibvyz` instead of `feature/<slug>`, because the session may push only there.
+
+## Session 2026-12-24 — design inputs measured
+
+- **Palette** (scratch script against the kit's `CONTRAST_PAIRS`, WCAG 2 ratio, alpha ignored as the kit does): all
+  four palettes (staging and production, light and dark) pass all 21 pairs. Tightest: staging dark `--input` on
+  `--background` 3.28 (min 3); production dark `--primary` on `--card` 4.86 (min 4.5). Today's staging `--primary`
+  (2.58 on the page) is the one value that could not be kept as the dark accent; today's `--sidebar-primary`
+  emerald takes its place, and the old value stays as the light `--primary` and the dark `--toast-link`.
+- **Hue tokens**: `--buy`, `--sell`, `--paper`, `--warning` pass 4.5 on page and card in all four (dark values are
+  today's; light values are new).
+- **Series, light set**: 12 colours on the 15-step sRGB grid, worst margin 1.86 times the feature-342 floors
+  (search over 2,408 candidates with 3.15:1 or more on the three light surfaces).
+- **Spike** (throwaway SvelteKit app outside the repository, kit packages packed from kit PR #128 as 1.8.0):
+  1. the kit packages install and build in a SvelteKit app that `tenantkit` did not generate;
+  2. `@xstockstrat/proto` is CommonJS in `dist/`; a Vite alias to its TypeScript sources bundles the `*_pb`
+     modules for the server and the browser (design O-4 closed);
+  3. a Connect router answers from a `+server.ts` through `universalServerRequestFromFetch`;
+  4. staging → production → staging builds in one tree each emit only the selected theme's `--primary`, after the
+     kit's defaults; `UI_THEME=blue` fails the build. Values are minified (`oklch(45% .17 262)`), so the ported
+     theme check compares parsed colours, never text.
+
+## Session 2026-12-24 — adversarial round 1 and owner answers
+
+- Round 1 (design-adversary): 5 blockers, 9 majors, 2 minors; none a Floor breach. Resolutions in `debate.md`;
+  `design.md`, `product-spec.md` FR-2 and `acceptance.feature` AC-3, 6, 7, 9, 12, 14, 21 revised (IDs unchanged).
+  `/auth/login` stays the sign-in address.
+- Owner decisions, continued:
+  9. Status cues keep their colours: tone variants are added to the kit's `Badge`.
+  10. Row action menus stay: a `Menu` component is added to the kit.
+  11. "Remember me" stays: `LoginScreen` gains an optional `options` snippet in the kit.
+  12. Design gate: not yet approved. The owner asked for one more adversarial round first.

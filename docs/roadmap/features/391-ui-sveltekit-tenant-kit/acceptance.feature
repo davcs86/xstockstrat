@@ -36,10 +36,10 @@ Feature: ui-sveltekit-tenant-kit
       | /accounts/notifications    | Notifications  |
 
   @AC-3 @FR-2
-  Scenario: The old sign-in address redirects to the new one with its query kept
+  Scenario: The address the kit's patterns link to leads to the sign-in page with its query kept
     Given no session cookie
-    When a browser requests "/auth/login?redirect=%2Ftrader%2Forders"
-    Then the response is a redirect to "/login?redirect=%2Ftrader%2Forders"
+    When a browser requests "/login?redirect=%2Ftrader%2Forders"
+    Then the response is a 303 redirect to "/auth/login?redirect=%2Ftrader%2Forders"
 
   @AC-4 @FR-3
   Scenario: A Connect call keeps its URL, its JSON shape and its scope gate
@@ -54,13 +54,13 @@ Feature: ui-sveltekit-tenant-kit
     Given no session cookie
     When a client GETs "/trader/health", "/insights/api/health" and "/manifest.webmanifest"
     Then each response status is 200
-    And none of them is a redirect to "/login"
+    And none of them is a redirect to "/auth/login"
 
   @AC-6 @FR-4
   Scenario: A page request without a session goes to sign-in with the return path
     Given no "access_token" and no "refresh_token" cookie
     When a browser requests "/insights/strategies/abc"
-    Then the response is a redirect to "/login?redirect=%2Finsights%2Fstrategies%2Fabc"
+    Then the response is a 303 redirect to "/auth/login?redirect=%2Finsights%2Fstrategies%2Fabc"
 
   @AC-7 @FR-4
   Scenario: A session within 60 seconds of expiry is refreshed on the request that carries it
@@ -69,6 +69,8 @@ Feature: ui-sveltekit-tenant-kit
     Then identity's RefreshToken is called once
     And the response sets a new "access_token" and a new "refresh_token" cookie, both HttpOnly and SameSite=Lax
     And the page is served with status 200
+    When the same cookies are sent on a POST to "/trader/api/xstockstrat.trading.v1.TradingService/ListOrders"
+    Then the response status is 200, not Connect code "unauthenticated", and it sets the cookies once
 
   @AC-8 @FR-4
   Scenario: Identity headers a client sends never reach a handler
@@ -80,7 +82,7 @@ Feature: ui-sveltekit-tenant-kit
   @AC-9 @FR-5
   Scenario Outline: Each build theme's palette passes the kit's contrast pairs in light and dark
     Given the UI built with UI_THEME="<theme>"
-    When the sign-in page is opened with the theme cookie "tenantkit_theme=<mode>"
+    When "/auth/login" is opened with the theme cookie "tenantkit_theme=<mode>"
     Then every one of the kit's 22 palette tokens resolves to a colour
     And every pair of the kit's CONTRAST_PAIRS meets its minimum (4.5 for text, 3 for a border or the focus ring)
     And every kit fixed token equals the kit's own value
@@ -109,7 +111,7 @@ Feature: ui-sveltekit-tenant-kit
   @AC-12 @FR-6
   Scenario: Light, Dark and Auto are applied before first paint and remembered
     Given a person on a device that prefers dark, with no stored choice
-    When they open "/login"
+    When they open "/auth/login"
     Then the page is drawn dark, with "data-resolved" set to "dark" before any stylesheet loads
     When they choose "Light" in Change theme and reload
     Then the root element has data-theme="light" and the cookie "tenantkit_theme" is "light"
@@ -125,7 +127,7 @@ Feature: ui-sveltekit-tenant-kit
     Given a person signed in with the trader scope (0x0B) at a 1280 px wide window
     When they open "/insights/opportunities"
     Then the Primary navigation has the groups "Decide", "Discover", "Engine", "Book" and "Settings", in that order
-    And it has no entry "Users", "Backfills" or "Audit log"
+    And it has no entry "Users" or "Backfills"
     And the entry "Opportunities" has aria-current="page"
 
   @AC-15 @FR-7
@@ -175,9 +177,9 @@ Feature: ui-sveltekit-tenant-kit
   @AC-21 @FR-10
   Scenario: Sign-in works with JavaScript off
     Given a browser with JavaScript off and the valid credentials "alice" / "correct horse battery staple"
-    When the person submits the sign-in form on "/login?redirect=%2Faccounts%2Fprofile"
-    Then the response sets the "access_token" cookie and redirects to "/accounts/profile"
-    And with a wrong password the page shows "The username or password is not right." with status 401
+    When the person submits the sign-in form on "/auth/login?redirect=%2Ftrader%2Forders" with "Remember me" checked
+    Then the response sets the "access_token" cookie with Max-Age 1209600 and redirects to "/trader/orders"
+    And with a wrong password the page shows "Incorrect username or password"
 
   @AC-22 @FR-10
   Scenario: A workspace page says it needs JavaScript

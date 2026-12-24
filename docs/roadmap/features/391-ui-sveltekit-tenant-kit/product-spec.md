@@ -24,8 +24,8 @@ FR-1. `xstockstrat-ui` is a SvelteKit application that depends on `@hom3lab/tena
 groups, the fluid workspace and `Chart`). No React, Next.js, shadcn, Radix, Base UI or recharts dependency remains.
 
 FR-2. Every page path served today keeps resolving to a page with the same capability: the 41 pages under `/trader`,
-`/insights`, `/config-ui` and `/accounts`. Sign-in moves to `/login` (the path the kit's failure patterns link to);
-`/auth/login` and `/auth/oauth-login` keep answering, the first by redirect with its query kept.
+`/insights`, `/config-ui` and `/accounts`. `/auth/login` stays the sign-in address; `/login`, the path the kit's failure patterns link to, redirects to it
+with its query kept.
 
 FR-3. The server surface a browser or another service calls is unchanged: the Connect routes
 `/{trader,insights,config-ui}/api/<Service>/<Method>`, the REST handlers under `/api/auth/*`, `/accounts/api/*`,
