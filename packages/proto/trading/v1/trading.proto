@@ -29,8 +29,8 @@ service TradingService {
   // UpdateBrokerAccountCredentials replaces the stored API secrets for an existing
   // account, re-validates them against the broker, and refreshes credential_status.
   rpc UpdateBrokerAccountCredentials (UpdateBrokerAccountCredentialsRequest) returns (UpdateBrokerAccountCredentialsResponse);
-  // GetTradingEnvironment reports the deployment-fixed trading mode. Users cannot
-  // switch between paper and live — the environment owns this decision.
+  // GetTradingEnvironment reports whether this deployment may trade live accounts
+  // (live_trading_enabled). Paper or live is a property of each broker account, not of the deployment.
   rpc GetTradingEnvironment (GetTradingEnvironmentRequest) returns (GetTradingEnvironmentResponse);
   // SnapshotOfflinePositions records brokerage-statement period-end holdings as an
   // effective-dated opening baseline for an OFFLINE account (feature 163). Rejected
@@ -124,7 +124,8 @@ message PlaceOrderRequest {
   // Empty is rejected with InvalidArgument. Used as the order-intent dedup key (feature 101).
   string client_order_id = 10;
   bool requires_approval = 11;
-  // If UNSPECIFIED, the service uses trading.broker.paper config key to determine mode.
+  // The order's mode is the routed account's. A value that contradicts the account is rejected with
+  // InvalidArgument. A live broker account requires TRADING_MODE_LIVE; paper and offline orders may omit it.
   xstockstrat.common.v1.TradingMode trading_mode = 12;
   // account_id routes the order to a specific broker account.
   // Required when multiple accounts are registered; optional when only one exists.
@@ -239,7 +240,7 @@ message BrokerAccount {
   string id = 1;
   string display_name = 2;
   xstockstrat.common.v1.BrokerType broker_type = 3;
-  // is_paper is derived from the deployment environment, not chosen per account.
+  // is_paper is chosen at registration and never changes.
   bool is_paper = 4;
   string user_id = 5;
   bool is_active = 6;
@@ -255,14 +256,16 @@ message BrokerAccount {
   google.protobuf.Timestamp halted_at = 10;
   string halt_reason = 11;
   HaltSource halt_source = 12;
+  // broker_unreachable is true while the account is blocked because its broker did not answer; the
+  // block clears by itself when the broker answers again. Never true together with halted.
+  bool broker_unreachable = 13;
 }
 
 message RegisterBrokerAccountRequest {
   string display_name = 1;
   xstockstrat.common.v1.BrokerType broker_type = 2;
-  // Deprecated: paper/live is owned by the deployment environment: the trading.broker.paper
-  // config key, seeded per environment, with APPLICATION_ENV as the fallback when the row is
-  // absent. The server derives is_paper from it and ignores this field.
+  // Deprecated and ignored by the server. It cannot carry the mode: an omitted bool reads as false,
+  // which would mean live. Use trading_mode (field 5).
   bool is_paper = 3 [deprecated = true];
   // credentials_json: broker-type-specific JSON blob.
   // Alpaca: {"api_key":"...","api_secret":"..."}
@@ -270,6 +273,8 @@ message RegisterBrokerAccountRequest {
   //          "signature_key":"<PEM RSA private key>","encryption_key":"<PEM RSA private key>",
   //          "dh_prime":"<PEM DH parameters>"}
   string credentials_json = 4;
+  // trading_mode is required: PAPER or LIVE. UNSPECIFIED is rejected with InvalidArgument.
+  xstockstrat.common.v1.TradingMode trading_mode = 5;
 }
 
 message RegisterBrokerAccountResponse {
@@ -294,6 +299,8 @@ message GetTradingEnvironmentResponse {
   xstockstrat.common.v1.TradingMode trading_mode = 1;
   // application_env: "development" | "production".
   string application_env = 2;
+  // live_trading_enabled is true when this deployment may send orders for live broker accounts.
+  bool live_trading_enabled = 3;
 }
 
 message ListBrokerAccountsRequest {}

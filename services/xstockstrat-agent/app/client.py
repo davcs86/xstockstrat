@@ -2458,9 +2458,9 @@ def _account_to_dict(account: Any) -> dict[str, Any]:
     credentials (api_key/api_secret/credentials_json).
     """
     projected = MessageToDict(account, preserving_proto_field_name=True)
-    # proto3 scalar bools are omitted by MessageToDict at their false zero — pin is_paper/is_active/
-    # halted explicitly so their presence is uniform across every account (AGENT-7).
-    for _bool_field in ("is_paper", "is_active", "halted"):
+    # proto3 scalar bools are omitted by MessageToDict at their false zero — pin them explicitly so
+    # their presence is uniform across every account (AGENT-7).
+    for _bool_field in ("is_paper", "is_active", "halted", "broker_unreachable"):
         projected[_bool_field] = getattr(account, _bool_field)
     return projected
 

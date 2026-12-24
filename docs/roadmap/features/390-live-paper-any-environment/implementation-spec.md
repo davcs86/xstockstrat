@@ -1,6 +1,6 @@
 # Implementation Spec: live-paper-any-environment
 
-**Status**: `pending`
+**Status**: `in-progress`
 **Created**: 2026-12-24
 **Feature**: `docs/roadmap/features/390-live-paper-any-environment/feature.md`
 **Total Steps**: 43
@@ -44,7 +44,11 @@ proven by the automatic staging deploy. It is a tooling PR, not a step (a step P
 - State at spec time: **not done**. `scripts/homelab-release-env.py` — Not found. The branch
   `claude/homelab-release-env-python-port` — Not found on `origin`. `scripts/homelab-release-env.sh`
   exists (`:16-18` target table, `:39` owned-key filter, `:43` writes `APPLICATION_ENV`/`TRADING_MODE`).
-- To record here before Step 38 starts: merge SHA on `main-dev`: `________`; deploy run: `________`.
+- **Done 2026-12-24.** PR #1694, merge SHA on `main-dev`: `baf38f93`; deploy run: `51674157701`
+  (job "Deploy to homelab staging / deploy" succeeded; release `baf38f93e0a3-5167415770101`; 55 keys in
+  the same order as the previous release, no value differing outside image digests and per-release leaf
+  certificates; 12 containers healthy). The run's overall conclusion is `failure` only because of its
+  "Deploy to dev / deploy" job, which targets the deleted DigitalOcean app.
 - After P merges, `main-dev` is merged into the feature branch on the host (the merged tree is tested
   in the build container before the push, D-50). Steps 38–40 name the port's files by the names D-33
   fixes (`scripts/homelab-release-env.py`); the pytest file name the port chooses is not known yet and
@@ -292,7 +296,7 @@ before writing its RED assertion and records any scenario that needs a second st
 ---
 ### Step 1 — proto: mode, live-switch and block fields; old-rule comments
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `packages/proto`
 **Files**:
 - `packages/proto/trading/v1/trading.proto` — modify
@@ -348,7 +352,7 @@ The baseline is `main-dev`, not the feature branch: a feature-branch baseline pa
 
 ### Step 2 — proto-gen: regenerate Go, Python and TypeScript stubs
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `packages/proto`
 **Files**:
 - `packages/proto/gen/go/**` — modify (generated)
@@ -383,7 +387,7 @@ The baseline is `main-dev`, not the feature branch: a feature-branch baseline pa
 
 ### Step 3 — service: agent account projection carries `broker_unreachable`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/app/client.py` — modify
@@ -2369,3 +2373,9 @@ grep -rn "trading-reconciliation-poller" services/xstockstrat-config/acceptance 
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### Deviation: Step 1 — proto: mode, live-switch and block fields; old-rule comments
+**Spec said**: "`GetTradingEnvironmentResponse`: mark field 1 `[deprecated = true]`, comment \"always TRADING_MODE_UNSPECIFIED; the mode belongs to the account\""
+**Actual**: Step 1 adds `live_trading_enabled = 3` and rewrites the rpc comment, but leaves field 1 and its comment unchanged. The `[deprecated = true]` marker and the new comment land with Steps 4–7, which regenerate the stubs again (`packages/proto/trading/v1/trading.proto` and `packages/proto/gen/**` are added to that unit's files).
+**Reason**: with the marker, `golangci-lint` (staticcheck SA1019) fails on `services/xstockstrat-trading/internal/service/trading.go:3185` and `trading_paper_env_test.go:52`, which still use the field until Step 6 rewrites the first and Step 7 deletes the second. Checked in the build container: 2 issues with the marker, 0 without. This was the unverified Step 1 risk of the impl-spec review.
+**Disposition**: owner decision 2026-12-24 — "Mark deprecated in unit 2" (not chosen: suppress on two lines; merge units 1 and 2).

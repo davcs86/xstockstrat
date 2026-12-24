@@ -661,7 +661,8 @@ type PlaceOrderRequest struct {
 	// Empty is rejected with InvalidArgument. Used as the order-intent dedup key (feature 101).
 	ClientOrderId    string `protobuf:"bytes,10,opt,name=client_order_id,json=clientOrderId,proto3" json:"client_order_id,omitempty"`
 	RequiresApproval bool   `protobuf:"varint,11,opt,name=requires_approval,json=requiresApproval,proto3" json:"requires_approval,omitempty"`
-	// If UNSPECIFIED, the service uses trading.broker.paper config key to determine mode.
+	// The order's mode is the routed account's. A value that contradicts the account is rejected with
+	// InvalidArgument. A live broker account requires TRADING_MODE_LIVE; paper and offline orders may omit it.
 	TradingMode v1.TradingMode `protobuf:"varint,12,opt,name=trading_mode,json=tradingMode,proto3,enum=xstockstrat.common.v1.TradingMode" json:"trading_mode,omitempty"`
 	// account_id routes the order to a specific broker account.
 	// Required when multiple accounts are registered; optional when only one exists.
@@ -1390,7 +1391,7 @@ type BrokerAccount struct {
 	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	DisplayName string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	BrokerType  v1.BrokerType          `protobuf:"varint,3,opt,name=broker_type,json=brokerType,proto3,enum=xstockstrat.common.v1.BrokerType" json:"broker_type,omitempty"`
-	// is_paper is derived from the deployment environment, not chosen per account.
+	// is_paper is chosen at registration and never changes.
 	IsPaper  bool   `protobuf:"varint,4,opt,name=is_paper,json=isPaper,proto3" json:"is_paper,omitempty"`
 	UserId   string `protobuf:"bytes,5,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	IsActive bool   `protobuf:"varint,6,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`
@@ -1402,12 +1403,15 @@ type BrokerAccount struct {
 	// currently halted by an automated safety mechanism, when, why, and which mechanism. False/unset
 	// means no automated halt is in effect; an operator may still have separately deactivated the
 	// account (is_active).
-	Halted        bool                   `protobuf:"varint,9,opt,name=halted,proto3" json:"halted,omitempty"`
-	HaltedAt      *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=halted_at,json=haltedAt,proto3" json:"halted_at,omitempty"`
-	HaltReason    string                 `protobuf:"bytes,11,opt,name=halt_reason,json=haltReason,proto3" json:"halt_reason,omitempty"`
-	HaltSource    HaltSource             `protobuf:"varint,12,opt,name=halt_source,json=haltSource,proto3,enum=xstockstrat.trading.v1.HaltSource" json:"halt_source,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Halted     bool                   `protobuf:"varint,9,opt,name=halted,proto3" json:"halted,omitempty"`
+	HaltedAt   *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=halted_at,json=haltedAt,proto3" json:"halted_at,omitempty"`
+	HaltReason string                 `protobuf:"bytes,11,opt,name=halt_reason,json=haltReason,proto3" json:"halt_reason,omitempty"`
+	HaltSource HaltSource             `protobuf:"varint,12,opt,name=halt_source,json=haltSource,proto3,enum=xstockstrat.trading.v1.HaltSource" json:"halt_source,omitempty"`
+	// broker_unreachable is true while the account is blocked because its broker did not answer; the
+	// block clears by itself when the broker answers again. Never true together with halted.
+	BrokerUnreachable bool `protobuf:"varint,13,opt,name=broker_unreachable,json=brokerUnreachable,proto3" json:"broker_unreachable,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *BrokerAccount) Reset() {
@@ -1524,13 +1528,19 @@ func (x *BrokerAccount) GetHaltSource() HaltSource {
 	return HaltSource_HALT_SOURCE_UNSPECIFIED
 }
 
+func (x *BrokerAccount) GetBrokerUnreachable() bool {
+	if x != nil {
+		return x.BrokerUnreachable
+	}
+	return false
+}
+
 type RegisterBrokerAccountRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	DisplayName string                 `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	BrokerType  v1.BrokerType          `protobuf:"varint,2,opt,name=broker_type,json=brokerType,proto3,enum=xstockstrat.common.v1.BrokerType" json:"broker_type,omitempty"`
-	// Deprecated: paper/live is owned by the deployment environment: the trading.broker.paper
-	// config key, seeded per environment, with APPLICATION_ENV as the fallback when the row is
-	// absent. The server derives is_paper from it and ignores this field.
+	// Deprecated and ignored by the server. It cannot carry the mode: an omitted bool reads as false,
+	// which would mean live. Use trading_mode (field 5).
 	//
 	// Deprecated: Marked as deprecated in trading/v1/trading.proto.
 	IsPaper bool `protobuf:"varint,3,opt,name=is_paper,json=isPaper,proto3" json:"is_paper,omitempty"`
@@ -1540,8 +1550,10 @@ type RegisterBrokerAccountRequest struct {
 	//          "signature_key":"<PEM RSA private key>","encryption_key":"<PEM RSA private key>",
 	//          "dh_prime":"<PEM DH parameters>"}
 	CredentialsJson string `protobuf:"bytes,4,opt,name=credentials_json,json=credentialsJson,proto3" json:"credentials_json,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// trading_mode is required: PAPER or LIVE. UNSPECIFIED is rejected with InvalidArgument.
+	TradingMode   v1.TradingMode `protobuf:"varint,5,opt,name=trading_mode,json=tradingMode,proto3,enum=xstockstrat.common.v1.TradingMode" json:"trading_mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RegisterBrokerAccountRequest) Reset() {
@@ -1601,6 +1613,13 @@ func (x *RegisterBrokerAccountRequest) GetCredentialsJson() string {
 		return x.CredentialsJson
 	}
 	return ""
+}
+
+func (x *RegisterBrokerAccountRequest) GetTradingMode() v1.TradingMode {
+	if x != nil {
+		return x.TradingMode
+	}
+	return v1.TradingMode(0)
 }
 
 type RegisterBrokerAccountResponse struct {
@@ -1787,8 +1806,10 @@ type GetTradingEnvironmentResponse struct {
 	TradingMode v1.TradingMode `protobuf:"varint,1,opt,name=trading_mode,json=tradingMode,proto3,enum=xstockstrat.common.v1.TradingMode" json:"trading_mode,omitempty"`
 	// application_env: "development" | "production".
 	ApplicationEnv string `protobuf:"bytes,2,opt,name=application_env,json=applicationEnv,proto3" json:"application_env,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// live_trading_enabled is true when this deployment may send orders for live broker accounts.
+	LiveTradingEnabled bool `protobuf:"varint,3,opt,name=live_trading_enabled,json=liveTradingEnabled,proto3" json:"live_trading_enabled,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GetTradingEnvironmentResponse) Reset() {
@@ -1833,6 +1854,13 @@ func (x *GetTradingEnvironmentResponse) GetApplicationEnv() string {
 		return x.ApplicationEnv
 	}
 	return ""
+}
+
+func (x *GetTradingEnvironmentResponse) GetLiveTradingEnabled() bool {
+	if x != nil {
+		return x.LiveTradingEnabled
+	}
+	return false
 }
 
 type ListBrokerAccountsRequest struct {
@@ -2469,7 +2497,7 @@ const file_trading_v1_trading_proto_rawDesc = "" +
 	"\rtime_in_force\x18\x05 \x01(\x0e2#.xstockstrat.trading.v1.TimeInForceH\x00R\vtimeInForce\x88\x01\x01\x12\x1b\n" +
 	"\auser_id\x18\x06 \x01(\tB\x02\x18\x01R\x06userId\x12\x14\n" +
 	"\x05trail\x18\a \x01(\x01R\x05trailB\x10\n" +
-	"\x0e_time_in_force\"\xb5\x04\n" +
+	"\x0e_time_in_force\"\xe4\x04\n" +
 	"\rBrokerAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12B\n" +
@@ -2486,13 +2514,15 @@ const file_trading_v1_trading_proto_rawDesc = "" +
 	"\vhalt_reason\x18\v \x01(\tR\n" +
 	"haltReason\x12C\n" +
 	"\vhalt_source\x18\f \x01(\x0e2\".xstockstrat.trading.v1.HaltSourceR\n" +
-	"haltSource\"\xcf\x01\n" +
+	"haltSource\x12-\n" +
+	"\x12broker_unreachable\x18\r \x01(\bR\x11brokerUnreachable\"\x96\x02\n" +
 	"\x1cRegisterBrokerAccountRequest\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12B\n" +
 	"\vbroker_type\x18\x02 \x01(\x0e2!.xstockstrat.common.v1.BrokerTypeR\n" +
 	"brokerType\x12\x1d\n" +
 	"\bis_paper\x18\x03 \x01(\bB\x02\x18\x01R\aisPaper\x12)\n" +
-	"\x10credentials_json\x18\x04 \x01(\tR\x0fcredentialsJson\"`\n" +
+	"\x10credentials_json\x18\x04 \x01(\tR\x0fcredentialsJson\x12E\n" +
+	"\ftrading_mode\x18\x05 \x01(\x0e2\".xstockstrat.common.v1.TradingModeR\vtradingMode\"`\n" +
 	"\x1dRegisterBrokerAccountResponse\x12?\n" +
 	"\aaccount\x18\x01 \x01(\v2%.xstockstrat.trading.v1.BrokerAccountR\aaccount\"q\n" +
 	"%UpdateBrokerAccountCredentialsRequest\x12\x1d\n" +
@@ -2501,10 +2531,11 @@ const file_trading_v1_trading_proto_rawDesc = "" +
 	"\x10credentials_json\x18\x02 \x01(\tR\x0fcredentialsJson\"i\n" +
 	"&UpdateBrokerAccountCredentialsResponse\x12?\n" +
 	"\aaccount\x18\x01 \x01(\v2%.xstockstrat.trading.v1.BrokerAccountR\aaccount\"\x1e\n" +
-	"\x1cGetTradingEnvironmentRequest\"\x8f\x01\n" +
+	"\x1cGetTradingEnvironmentRequest\"\xc1\x01\n" +
 	"\x1dGetTradingEnvironmentResponse\x12E\n" +
 	"\ftrading_mode\x18\x01 \x01(\x0e2\".xstockstrat.common.v1.TradingModeR\vtradingMode\x12'\n" +
-	"\x0fapplication_env\x18\x02 \x01(\tR\x0eapplicationEnv\"\x1b\n" +
+	"\x0fapplication_env\x18\x02 \x01(\tR\x0eapplicationEnv\x120\n" +
+	"\x14live_trading_enabled\x18\x03 \x01(\bR\x12liveTradingEnabled\"\x1b\n" +
 	"\x19ListBrokerAccountsRequest\"_\n" +
 	"\x1aListBrokerAccountsResponse\x12A\n" +
 	"\baccounts\x18\x01 \x03(\v2%.xstockstrat.trading.v1.BrokerAccountR\baccounts\"?\n" +
@@ -2689,47 +2720,48 @@ var file_trading_v1_trading_proto_depIdxs = []int32{
 	34, // 29: xstockstrat.trading.v1.BrokerAccount.halted_at:type_name -> google.protobuf.Timestamp
 	6,  // 30: xstockstrat.trading.v1.BrokerAccount.halt_source:type_name -> xstockstrat.trading.v1.HaltSource
 	36, // 31: xstockstrat.trading.v1.RegisterBrokerAccountRequest.broker_type:type_name -> xstockstrat.common.v1.BrokerType
-	17, // 32: xstockstrat.trading.v1.RegisterBrokerAccountResponse.account:type_name -> xstockstrat.trading.v1.BrokerAccount
-	17, // 33: xstockstrat.trading.v1.UpdateBrokerAccountCredentialsResponse.account:type_name -> xstockstrat.trading.v1.BrokerAccount
-	35, // 34: xstockstrat.trading.v1.GetTradingEnvironmentResponse.trading_mode:type_name -> xstockstrat.common.v1.TradingMode
-	17, // 35: xstockstrat.trading.v1.ListBrokerAccountsResponse.accounts:type_name -> xstockstrat.trading.v1.BrokerAccount
-	17, // 36: xstockstrat.trading.v1.ResumeAccountResponse.account:type_name -> xstockstrat.trading.v1.BrokerAccount
-	34, // 37: xstockstrat.trading.v1.SnapshotOfflinePositionsRequest.as_of:type_name -> google.protobuf.Timestamp
-	30, // 38: xstockstrat.trading.v1.SnapshotOfflinePositionsRequest.positions:type_name -> xstockstrat.trading.v1.PositionBaseline
-	32, // 39: xstockstrat.trading.v1.SnapshotOfflinePositionsResponse.rejected:type_name -> xstockstrat.trading.v1.RejectedBaselineRow
-	8,  // 40: xstockstrat.trading.v1.TradingService.PlaceOrder:input_type -> xstockstrat.trading.v1.PlaceOrderRequest
-	9,  // 41: xstockstrat.trading.v1.TradingService.CancelOrder:input_type -> xstockstrat.trading.v1.CancelOrderRequest
-	11, // 42: xstockstrat.trading.v1.TradingService.GetOrder:input_type -> xstockstrat.trading.v1.GetOrderRequest
-	13, // 43: xstockstrat.trading.v1.TradingService.ListOrders:input_type -> xstockstrat.trading.v1.ListOrdersRequest
-	15, // 44: xstockstrat.trading.v1.TradingService.StreamOrderUpdates:input_type -> xstockstrat.trading.v1.StreamOrderUpdatesRequest
-	16, // 45: xstockstrat.trading.v1.TradingService.ReplaceOrder:input_type -> xstockstrat.trading.v1.ReplaceOrderRequest
-	12, // 46: xstockstrat.trading.v1.TradingService.ConfirmOrder:input_type -> xstockstrat.trading.v1.ConfirmOrderRequest
-	18, // 47: xstockstrat.trading.v1.TradingService.RegisterBrokerAccount:input_type -> xstockstrat.trading.v1.RegisterBrokerAccountRequest
-	24, // 48: xstockstrat.trading.v1.TradingService.ListBrokerAccounts:input_type -> xstockstrat.trading.v1.ListBrokerAccountsRequest
-	26, // 49: xstockstrat.trading.v1.TradingService.DeregisterBrokerAccount:input_type -> xstockstrat.trading.v1.DeregisterBrokerAccountRequest
-	20, // 50: xstockstrat.trading.v1.TradingService.UpdateBrokerAccountCredentials:input_type -> xstockstrat.trading.v1.UpdateBrokerAccountCredentialsRequest
-	22, // 51: xstockstrat.trading.v1.TradingService.GetTradingEnvironment:input_type -> xstockstrat.trading.v1.GetTradingEnvironmentRequest
-	31, // 52: xstockstrat.trading.v1.TradingService.SnapshotOfflinePositions:input_type -> xstockstrat.trading.v1.SnapshotOfflinePositionsRequest
-	28, // 53: xstockstrat.trading.v1.TradingService.ResumeAccount:input_type -> xstockstrat.trading.v1.ResumeAccountRequest
-	7,  // 54: xstockstrat.trading.v1.TradingService.PlaceOrder:output_type -> xstockstrat.trading.v1.Order
-	10, // 55: xstockstrat.trading.v1.TradingService.CancelOrder:output_type -> xstockstrat.trading.v1.CancelOrderResponse
-	7,  // 56: xstockstrat.trading.v1.TradingService.GetOrder:output_type -> xstockstrat.trading.v1.Order
-	14, // 57: xstockstrat.trading.v1.TradingService.ListOrders:output_type -> xstockstrat.trading.v1.ListOrdersResponse
-	7,  // 58: xstockstrat.trading.v1.TradingService.StreamOrderUpdates:output_type -> xstockstrat.trading.v1.Order
-	7,  // 59: xstockstrat.trading.v1.TradingService.ReplaceOrder:output_type -> xstockstrat.trading.v1.Order
-	7,  // 60: xstockstrat.trading.v1.TradingService.ConfirmOrder:output_type -> xstockstrat.trading.v1.Order
-	19, // 61: xstockstrat.trading.v1.TradingService.RegisterBrokerAccount:output_type -> xstockstrat.trading.v1.RegisterBrokerAccountResponse
-	25, // 62: xstockstrat.trading.v1.TradingService.ListBrokerAccounts:output_type -> xstockstrat.trading.v1.ListBrokerAccountsResponse
-	27, // 63: xstockstrat.trading.v1.TradingService.DeregisterBrokerAccount:output_type -> xstockstrat.trading.v1.DeregisterBrokerAccountResponse
-	21, // 64: xstockstrat.trading.v1.TradingService.UpdateBrokerAccountCredentials:output_type -> xstockstrat.trading.v1.UpdateBrokerAccountCredentialsResponse
-	23, // 65: xstockstrat.trading.v1.TradingService.GetTradingEnvironment:output_type -> xstockstrat.trading.v1.GetTradingEnvironmentResponse
-	33, // 66: xstockstrat.trading.v1.TradingService.SnapshotOfflinePositions:output_type -> xstockstrat.trading.v1.SnapshotOfflinePositionsResponse
-	29, // 67: xstockstrat.trading.v1.TradingService.ResumeAccount:output_type -> xstockstrat.trading.v1.ResumeAccountResponse
-	54, // [54:68] is the sub-list for method output_type
-	40, // [40:54] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	35, // 32: xstockstrat.trading.v1.RegisterBrokerAccountRequest.trading_mode:type_name -> xstockstrat.common.v1.TradingMode
+	17, // 33: xstockstrat.trading.v1.RegisterBrokerAccountResponse.account:type_name -> xstockstrat.trading.v1.BrokerAccount
+	17, // 34: xstockstrat.trading.v1.UpdateBrokerAccountCredentialsResponse.account:type_name -> xstockstrat.trading.v1.BrokerAccount
+	35, // 35: xstockstrat.trading.v1.GetTradingEnvironmentResponse.trading_mode:type_name -> xstockstrat.common.v1.TradingMode
+	17, // 36: xstockstrat.trading.v1.ListBrokerAccountsResponse.accounts:type_name -> xstockstrat.trading.v1.BrokerAccount
+	17, // 37: xstockstrat.trading.v1.ResumeAccountResponse.account:type_name -> xstockstrat.trading.v1.BrokerAccount
+	34, // 38: xstockstrat.trading.v1.SnapshotOfflinePositionsRequest.as_of:type_name -> google.protobuf.Timestamp
+	30, // 39: xstockstrat.trading.v1.SnapshotOfflinePositionsRequest.positions:type_name -> xstockstrat.trading.v1.PositionBaseline
+	32, // 40: xstockstrat.trading.v1.SnapshotOfflinePositionsResponse.rejected:type_name -> xstockstrat.trading.v1.RejectedBaselineRow
+	8,  // 41: xstockstrat.trading.v1.TradingService.PlaceOrder:input_type -> xstockstrat.trading.v1.PlaceOrderRequest
+	9,  // 42: xstockstrat.trading.v1.TradingService.CancelOrder:input_type -> xstockstrat.trading.v1.CancelOrderRequest
+	11, // 43: xstockstrat.trading.v1.TradingService.GetOrder:input_type -> xstockstrat.trading.v1.GetOrderRequest
+	13, // 44: xstockstrat.trading.v1.TradingService.ListOrders:input_type -> xstockstrat.trading.v1.ListOrdersRequest
+	15, // 45: xstockstrat.trading.v1.TradingService.StreamOrderUpdates:input_type -> xstockstrat.trading.v1.StreamOrderUpdatesRequest
+	16, // 46: xstockstrat.trading.v1.TradingService.ReplaceOrder:input_type -> xstockstrat.trading.v1.ReplaceOrderRequest
+	12, // 47: xstockstrat.trading.v1.TradingService.ConfirmOrder:input_type -> xstockstrat.trading.v1.ConfirmOrderRequest
+	18, // 48: xstockstrat.trading.v1.TradingService.RegisterBrokerAccount:input_type -> xstockstrat.trading.v1.RegisterBrokerAccountRequest
+	24, // 49: xstockstrat.trading.v1.TradingService.ListBrokerAccounts:input_type -> xstockstrat.trading.v1.ListBrokerAccountsRequest
+	26, // 50: xstockstrat.trading.v1.TradingService.DeregisterBrokerAccount:input_type -> xstockstrat.trading.v1.DeregisterBrokerAccountRequest
+	20, // 51: xstockstrat.trading.v1.TradingService.UpdateBrokerAccountCredentials:input_type -> xstockstrat.trading.v1.UpdateBrokerAccountCredentialsRequest
+	22, // 52: xstockstrat.trading.v1.TradingService.GetTradingEnvironment:input_type -> xstockstrat.trading.v1.GetTradingEnvironmentRequest
+	31, // 53: xstockstrat.trading.v1.TradingService.SnapshotOfflinePositions:input_type -> xstockstrat.trading.v1.SnapshotOfflinePositionsRequest
+	28, // 54: xstockstrat.trading.v1.TradingService.ResumeAccount:input_type -> xstockstrat.trading.v1.ResumeAccountRequest
+	7,  // 55: xstockstrat.trading.v1.TradingService.PlaceOrder:output_type -> xstockstrat.trading.v1.Order
+	10, // 56: xstockstrat.trading.v1.TradingService.CancelOrder:output_type -> xstockstrat.trading.v1.CancelOrderResponse
+	7,  // 57: xstockstrat.trading.v1.TradingService.GetOrder:output_type -> xstockstrat.trading.v1.Order
+	14, // 58: xstockstrat.trading.v1.TradingService.ListOrders:output_type -> xstockstrat.trading.v1.ListOrdersResponse
+	7,  // 59: xstockstrat.trading.v1.TradingService.StreamOrderUpdates:output_type -> xstockstrat.trading.v1.Order
+	7,  // 60: xstockstrat.trading.v1.TradingService.ReplaceOrder:output_type -> xstockstrat.trading.v1.Order
+	7,  // 61: xstockstrat.trading.v1.TradingService.ConfirmOrder:output_type -> xstockstrat.trading.v1.Order
+	19, // 62: xstockstrat.trading.v1.TradingService.RegisterBrokerAccount:output_type -> xstockstrat.trading.v1.RegisterBrokerAccountResponse
+	25, // 63: xstockstrat.trading.v1.TradingService.ListBrokerAccounts:output_type -> xstockstrat.trading.v1.ListBrokerAccountsResponse
+	27, // 64: xstockstrat.trading.v1.TradingService.DeregisterBrokerAccount:output_type -> xstockstrat.trading.v1.DeregisterBrokerAccountResponse
+	21, // 65: xstockstrat.trading.v1.TradingService.UpdateBrokerAccountCredentials:output_type -> xstockstrat.trading.v1.UpdateBrokerAccountCredentialsResponse
+	23, // 66: xstockstrat.trading.v1.TradingService.GetTradingEnvironment:output_type -> xstockstrat.trading.v1.GetTradingEnvironmentResponse
+	33, // 67: xstockstrat.trading.v1.TradingService.SnapshotOfflinePositions:output_type -> xstockstrat.trading.v1.SnapshotOfflinePositionsResponse
+	29, // 68: xstockstrat.trading.v1.TradingService.ResumeAccount:output_type -> xstockstrat.trading.v1.ResumeAccountResponse
+	55, // [55:69] is the sub-list for method output_type
+	41, // [41:55] is the sub-list for method input_type
+	41, // [41:41] is the sub-list for extension type_name
+	41, // [41:41] is the sub-list for extension extendee
+	0,  // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_trading_v1_trading_proto_init() }

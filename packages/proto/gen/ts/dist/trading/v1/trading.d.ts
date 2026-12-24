@@ -160,7 +160,10 @@ export interface PlaceOrderRequest {
      */
     clientOrderId: string;
     requiresApproval: boolean;
-    /** If UNSPECIFIED, the service uses trading.broker.paper config key to determine mode. */
+    /**
+     * The order's mode is the routed account's. A value that contradicts the account is rejected with
+     * InvalidArgument. A live broker account requires TRADING_MODE_LIVE; paper and offline orders may omit it.
+     */
     tradingMode: TradingMode;
     /**
      * account_id routes the order to a specific broker account.
@@ -275,7 +278,7 @@ export interface BrokerAccount {
     id: string;
     displayName: string;
     brokerType: BrokerType;
-    /** is_paper is derived from the deployment environment, not chosen per account. */
+    /** is_paper is chosen at registration and never changes. */
     isPaper: boolean;
     userId: string;
     isActive: boolean;
@@ -293,14 +296,18 @@ export interface BrokerAccount {
     haltedAt?: Date | undefined;
     haltReason: string;
     haltSource: HaltSource;
+    /**
+     * broker_unreachable is true while the account is blocked because its broker did not answer; the
+     * block clears by itself when the broker answers again. Never true together with halted.
+     */
+    brokerUnreachable: boolean;
 }
 export interface RegisterBrokerAccountRequest {
     displayName: string;
     brokerType: BrokerType;
     /**
-     * Deprecated: paper/live is owned by the deployment environment: the trading.broker.paper
-     * config key, seeded per environment, with APPLICATION_ENV as the fallback when the row is
-     * absent. The server derives is_paper from it and ignores this field.
+     * Deprecated and ignored by the server. It cannot carry the mode: an omitted bool reads as false,
+     * which would mean live. Use trading_mode (field 5).
      *
      * @deprecated
      */
@@ -313,6 +320,8 @@ export interface RegisterBrokerAccountRequest {
      *          "dh_prime":"<PEM DH parameters>"}
      */
     credentialsJson: string;
+    /** trading_mode is required: PAPER or LIVE. UNSPECIFIED is rejected with InvalidArgument. */
+    tradingMode: TradingMode;
 }
 export interface RegisterBrokerAccountResponse {
     account?: BrokerAccount | undefined;
@@ -335,6 +344,8 @@ export interface GetTradingEnvironmentResponse {
     tradingMode: TradingMode;
     /** application_env: "development" | "production". */
     applicationEnv: string;
+    /** live_trading_enabled is true when this deployment may send orders for live broker accounts. */
+    liveTradingEnabled: boolean;
 }
 export interface ListBrokerAccountsRequest {
 }
@@ -536,8 +547,8 @@ export declare const TradingServiceService: {
         readonly responseDeserialize: (value: Buffer) => UpdateBrokerAccountCredentialsResponse;
     };
     /**
-     * GetTradingEnvironment reports the deployment-fixed trading mode. Users cannot
-     * switch between paper and live — the environment owns this decision.
+     * GetTradingEnvironment reports whether this deployment may trade live accounts
+     * (live_trading_enabled). Paper or live is a property of each broker account, not of the deployment.
      */
     readonly getTradingEnvironment: {
         readonly path: "/xstockstrat.trading.v1.TradingService/GetTradingEnvironment";
@@ -606,8 +617,8 @@ export interface TradingServiceServer extends UntypedServiceImplementation {
      */
     updateBrokerAccountCredentials: handleUnaryCall<UpdateBrokerAccountCredentialsRequest, UpdateBrokerAccountCredentialsResponse>;
     /**
-     * GetTradingEnvironment reports the deployment-fixed trading mode. Users cannot
-     * switch between paper and live — the environment owns this decision.
+     * GetTradingEnvironment reports whether this deployment may trade live accounts
+     * (live_trading_enabled). Paper or live is a property of each broker account, not of the deployment.
      */
     getTradingEnvironment: handleUnaryCall<GetTradingEnvironmentRequest, GetTradingEnvironmentResponse>;
     /**
@@ -673,8 +684,8 @@ export interface TradingServiceClient extends Client {
     updateBrokerAccountCredentials(request: UpdateBrokerAccountCredentialsRequest, metadata: Metadata, callback: (error: ServiceError | null, response: UpdateBrokerAccountCredentialsResponse) => void): ClientUnaryCall;
     updateBrokerAccountCredentials(request: UpdateBrokerAccountCredentialsRequest, metadata: Metadata, options: Partial<CallOptions>, callback: (error: ServiceError | null, response: UpdateBrokerAccountCredentialsResponse) => void): ClientUnaryCall;
     /**
-     * GetTradingEnvironment reports the deployment-fixed trading mode. Users cannot
-     * switch between paper and live — the environment owns this decision.
+     * GetTradingEnvironment reports whether this deployment may trade live accounts
+     * (live_trading_enabled). Paper or live is a property of each broker account, not of the deployment.
      */
     getTradingEnvironment(request: GetTradingEnvironmentRequest, callback: (error: ServiceError | null, response: GetTradingEnvironmentResponse) => void): ClientUnaryCall;
     getTradingEnvironment(request: GetTradingEnvironmentRequest, metadata: Metadata, callback: (error: ServiceError | null, response: GetTradingEnvironmentResponse) => void): ClientUnaryCall;

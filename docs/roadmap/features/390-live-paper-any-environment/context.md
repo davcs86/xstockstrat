@@ -626,7 +626,7 @@
   - Step 39: file name of the port's test is unknown until Precondition P merges — [x] pinned:
     `scripts/tests/test_homelab_release_env.py` (PR #1694)
   - Step 1: unverified — deprecating `trading_mode` may trip staticcheck SA1019 at `S:3185` before
-    Step 6 — [ ] unaddressed (watch the first CI run)
+    Step 6 — [x] confirmed in the container; owner: "Mark deprecated in unit 2" (Deviation Log, Step 1)
   - Step 19: unverified — the new background sync runs inside existing Alpaca registration tests whose
     harness may lack a portfolio client — [ ] unaddressed
   - Step 31: the `real_pg` test skips locally, so its red run is seen only in CI (P-06) — [ ] unaddressed
@@ -684,3 +684,43 @@
   copy of `feature/live-paper-any-environment` (pushed as `HEAD:feature/live-paper-any-environment`).
 - Units (from `**Lands with**`): {1,2,3} {4,5,6,7} {8,9} {10,11} {12,13,14,15} {16,17} {18} {19,20}
   {21} {22,23} {24} {25,26} {27,28} {29} {30,31} {32,33} {34,35} {36,37} {38,39,40} {41,42,43}.
+- Precondition P proven on staging: deploy run `51674157701`, job "Deploy to homelab staging / deploy"
+  succeeded; release `baf38f93e0a3-5167415770101` is current; on-VM comparison with the previous
+  release `8d048926cbcb-…`: 55 keys both, same order, no key added or removed, no value differing outside
+  the 13 `IMAGE_*` digests and 24 leaf certificate/key lines; `TRADING_MODE=paper`,
+  `APPLICATION_ENV=staging` unchanged; 12 containers healthy. Recorded in the spec's Precondition P.
+- Tooling setup (steps 1–3): codegen image `xstockstrat-codegen` ⬇ built in the container from
+  `Dockerfile.codegen` (buf lint, `buf breaking` against local `main-dev`, generation) · uv ✓ ·
+  agent deps ⬇ `uv sync --extra dev --frozen` · ruff ✓ (the `scripts` venv's 0.17.4; the agent's dev
+  extra has no ruff, CI installs it with pip) · go1.27.5 ✓ · golangci-lint 2.14.0 ✓ · pnpm 9.15.9 ✓.
+- **Standing authorization (owner, 2026-12-24): "Yes, fix and report (Recommended)"** — when a unit's
+  own change breaks a lint or test on a line outside its file list and the smallest fix is on that
+  line, fix it, log it in the Deviation Log and report it in the next progress update, without
+  stopping. Anything that changes behaviour, widens a unit's purpose, or touches a migration, proto
+  field or config key still stops and asks.
+- **Carried into unit {4,5,6,7}** (owner: "Mark deprecated in unit 2"): mark
+  `GetTradingEnvironmentResponse.trading_mode = 1` `[deprecated = true]` with the comment "always
+  TRADING_MODE_UNSPECIFIED; the mode belongs to the account", regenerate the stubs, and add
+  `packages/proto/trading/v1/trading.proto` + `packages/proto/gen/**` to that unit's staged files.
+
+### Step 1 — proto: mode, live-switch and block fields; old-rule comments [done]
+- Unit {1,2,3}. Added `BrokerAccount.broker_unreachable = 13`, `RegisterBrokerAccountRequest.trading_mode = 5`,
+  `GetTradingEnvironmentResponse.live_trading_enabled = 3`, `Portfolio.trading_mode = 18`,
+  `GetAttributionRequest.trading_mode = 4`, `QueryPnLPatternsRequest.trading_mode = 6`; rewrote the
+  old-rule comments; PROTO-2/PROTO-3 rows corrected. `buf lint` and `buf breaking` (against `main-dev`) pass.
+- Files modified: `packages/proto/{trading,portfolio,analysis,common,config}/v1/*.proto`, `packages/proto/docs/context-constitution.md`
+- Deviations: field 1 of `GetTradingEnvironmentResponse` is not yet marked deprecated — moved to unit {4,5,6,7} (Deviation Log). TDD: N/A.
+
+### Step 2 — proto-gen: regenerate Go, Python and TypeScript stubs [done]
+- Unit {1,2,3}. `./scripts/buf-gen.sh` inside the codegen image; 44 generated files changed; a second
+  run reproduces them (`git diff --exit-code packages/proto/gen/` empty). Trading and portfolio build;
+  UI typechecks; trading, portfolio and marketdata lint clean.
+- Files modified: `packages/proto/gen/**`
+- Deviations: none. TDD: N/A.
+
+### Step 3 — service: agent account projection carries `broker_unreachable` [done]
+- Unit {1,2,3}. AC-88 (projection half) red: `test_account_to_dict_covers_every_broker_account_field`
+  failed on the regenerated descriptor ("Extra items in the left set: 'broker_unreachable'", 1 failed,
+  10 passed) → green: 11 passed; whole agent suite 1048 passed, coverage 90.04%.
+- Files modified: `services/xstockstrat-agent/app/client.py`, `services/xstockstrat-agent/tests/test_broker_account_client.py`
+- Deviations: none.
