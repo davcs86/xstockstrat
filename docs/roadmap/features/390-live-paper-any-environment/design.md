@@ -226,8 +226,8 @@ exception to "commits are made in the container"; the merged tree is tested ther
 **Documents.** FR-9's list, the durable suites below, and the operator note
 `docs/runbooks/live-paper-accounts-rollout.md` with every item of `@AC-17` and `@AC-109`.
 
-**Follow-up feature** `broker-account-adoption-baseline`, created with `/sdd-story` after this
-approval: a stored baseline of open orders and positions at registration; IBKR accounts with outside
+**Follow-up feature** 392 `broker-account-adoption-baseline` (created with `/sdd-story` after this
+approval, on `origin/feature/broker-account-adoption-baseline`): a stored baseline of open orders and positions at registration; IBKR accounts with outside
 history; pre-registration orders still working; own-fills protection for symbols held before
 registration; a guard until the first sync has succeeded; automatic resolution of uncertain and
 rejected edits; lifting the two refused edits once Alpaca's behaviour is proven; a bracket only for an

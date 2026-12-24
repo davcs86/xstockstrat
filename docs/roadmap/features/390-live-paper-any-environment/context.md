@@ -500,8 +500,9 @@
 
 - [ ] Alpaca edit/cancel behaviour unproven — paper-account gate at rollout, before the live variable.
 - [ ] Seven defect reports to file, texts shown to the owner first — steps 6, 8, 10.
-- [ ] Follow-up feature `broker-account-adoption-baseline` — create with `/sdd-story` (owner asked for
-  it at the round-7 and round-9 gates).
+- [x] Follow-up feature created: **392 `broker-account-adoption-baseline`** (status `draft`), story files
+  on `origin/feature/broker-account-adoption-baseline` (commit `cad06ec8`). Not to start before 390 has
+  launched and its paper-account observations are recorded.
 - [ ] Config migration number — re-derive before the integration merge.
 - [ ] Feature 357 overlap on portfolio position listing — `/sdd-review impl-spec`.
 - [ ] Build container must be deleted and the "gone" checks run — end of rollout.
