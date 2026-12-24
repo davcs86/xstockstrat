@@ -1,0 +1,170 @@
+# Context: live-paper-any-environment
+
+**Feature**: `docs/roadmap/features/390-live-paper-any-environment/feature.md`
+**Product Spec**: `docs/roadmap/features/390-live-paper-any-environment/product-spec.md`
+**Implementation Spec**: `docs/roadmap/features/390-live-paper-any-environment/implementation-spec.md`
+
+---
+
+## Session 2026-12-24 — sdd-story
+
+- Created feature.md (status: draft), product-spec.md, acceptance.feature, context.md from user story.
+- **Owner mandate (verbatim)**: "Reverse a previously irrevocable decision: from now on, Live and Paper
+  accounts are going to run in any environment. The separation between environments
+  (staging/production) will be only the name and a different set of environment variables." The owner
+  accepts a breaking migration provided it is communicated, and stated the homelab is the only host
+  (DigitalOcean is deleted).
+- **Live state read 2026-12-24 (read-only SQL on the homelab `db` container)**: only the staging VM
+  runs (`HOMELAB_STAGING_ENABLED=true`, no production VM, `xstockstrat-production` has no schemas).
+  `xstockstrat-staging`: 2 broker accounts (1 Alpaca with credentials, 1 offline), both
+  `is_paper=true`; `trading.orders` is empty; `trading.broker.paper` rows are `true` (staging) /
+  `false` (production), both still carrying `system:config-migration-feature-321`;
+  `platform.trading_state` is `REDUCE_ONLY` on staging.
+- **Assumptions made by the author (not confirmed by the owner)** — each is restated in
+  product-spec.md § Open Questions for the design phase to confirm or overturn:
+  1. "Accounts run in any environment" means mode is per broker account, chosen at registration.
+  2. An account's mode is immutable after registration.
+  3. The config `environment` axis (`staging`/`production` rows) stays: it is "the name".
+  4. Standing up a homelab production environment is out of scope.
+
+## Session 2026-12-24 — sdd-review product-spec (attempt 1: FAIL) and owner decisions
+
+- `/sdd-review product-spec` attempt 1 returned **FAIL** (no Floor breach). Blockers: unchecked
+  open questions; no broker-type scope (IBKR does not route on `is_paper` — one host,
+  `internal/broker/ibkr.go`); the UI uses the deployment mode as the query filter on every
+  orders/positions/P&L read (`src/context/AccountContext.tsx` → trader pages,
+  `PerformanceDashboard.tsx`), offline registration is a second `RegisterBrokerAccount` path, and
+  the offline recompute stamps mode from the environment (`trading.go` offline recompute).
+  Overlap pass: no FAIL; provisional WARN with in-progress 357 in portfolio position listing.
+- **Owner decisions, asked and answered 2026-12-24 (verbatim answers):**
+  1. Live guard → "Env-var switch (Recommended)". Recorded as FR-11.
+  2. IBKR mode → "Combine approaches 2 and 1." (operator declares **and** the account-ID prefix is
+     checked). Recorded as FR-12. The `DU` prefix is unverified this session — design must source it.
+  3. Halt scope → "Reconciliation failures should block only the account with the problem."
+     Recorded as FR-13. This is narrower than either option offered: it removes the poller's
+     platform-wide escalation. The author assumes the **manual** `platform.trading_state` and
+     `maintenance_mode` switches stay shared by both modes (not stated by the owner).
+  4. Staging limits → "Leave and document (Recommended)". Recorded in FR-10.
+- **Live evidence for decision 3 (read-only SQL, 2026-12-24)**: staging `platform.trading_state` is
+  `REDUCE_ONLY`, `updated_by = trading-reconciliation-poller`, reason "reconciliation: 1/1 accounts
+  unreachable/unprotected this tick", set 2026-12-20 06:47 UTC. One paper account's failure reduced
+  the whole deployment. After FR-13 nothing sets it back automatically; the operator note (FR-10)
+  must say so.
+- Product spec and acceptance.feature rewritten: FR-11..13 added, FR-1/3/5/6/9/10 widened, safety
+  property table added, all open questions resolved or explicitly deferred to design, AC-18..35
+  appended, AC-11/AC-16/AC-17 tightened.
+- **IBKR `DU` prefix — evidence gathered 2026-12-24 (web search, not a live endpoint)**: no official
+  IBKR page found states "paper account IDs begin with DU" as a rule. Supporting evidence only:
+  IBKR's OAuth guide (`https://www.interactivebrokers.com/webtradingapi/oauth.pdf`, dated 2018) uses
+  the example paper account `DU216409` and documents an `is_paper` boolean returned with the access
+  token secret; third-party guides state the `DU` prefix outright. IBKR's own guidance for finding a
+  paper account number is the Client Portal settings page
+  (`https://www.interactivebrokers.com/docs/web-api/authentication/paper`). **Status: convention,
+  not a documented guarantee.** Design must treat the prefix check as a guard against an obvious
+  mislabel, never as proof of mode, and say so in the form and docs (FR-12 already requires this).
+
+## Session 2026-12-24 — sdd-review product-spec (attempt 2: FAIL) and spec fixes
+
+- Attempt 2 returned **FAIL** (no Floor breach), 2 blockers. Overlap delta scan: WARN only (shared
+  docs with 297/298/330, portfolio with 357; the 066 migration race with 330 is moot — 330's
+  migration is already on trunk as `055_analysis_live_enrich_ttl_reseed`).
+- **B1 fixed**: `UpdateBrokerAccountCredentials` only runs `validateIBKRCreds` (required fields), so
+  an IBKR paper account could be re-pointed at a live account ID. FR-2/FR-12 now bind every path
+  that sets an IBKR account ID; AC-37 added.
+- **B2 fixed — author's interpretation of owner decision 3, NOT yet confirmed by the owner**:
+  FR-13b says a sustained unreachable broker halts that account through the existing per-account
+  halt (owner alerted, cleared by `ResumeAccount`). Today that case halts nothing; it only feeds
+  `escalateSystemic`, which is also its only alert. The self-clearing alternative must be put to
+  the owner at the `/sdd-design` approval gate.
+- FR-11 made precise (a–e): switch off ⇒ live accounts read-only, no live broker contact, cancel
+  included, offline included. Author's decision; basis: the switch exists to make a non-homelab
+  deployment unable to touch real money, and one rule is easier to test than a per-RPC list.
+- `trading.reconciliation.systemic_threshold_pct` declared retired (its only reader goes with
+  FR-13).
+- Analysis opportunity ranking (`_drain_held_symbols`) sums held value across modes by design;
+  accepted and placed Out of Scope, to be listed in the operator note.
+- AC-36..46 appended; AC-27 strengthened; AC-16 search strings widened.
+
+## Session 2026-12-24 — sdd-review product-spec (attempt 3: FAIL) and spec fixes
+
+- Attempt 3 returned **FAIL**, 1 blocker (attempt-2 blockers confirmed resolved).
+- **B1 fixed**: the `/insights` performance dashboard has no account selector and computes its
+  figures from unfiltered `portfolio.position.closed` events (`PerformanceDashboard.tsx`,
+  `performanceMetrics.ts:closedTradesFromEvents`), so paper and live P&L would be summed. FR-5e now
+  gives the page a Paper / Live control (opens on Live when the user has a live account) and
+  restricts every figure to that mode; AC-32 rewritten with figures, AC-47 added. Author's decision.
+- FR-11 extended (e–g): with the switch off, credential update and resume on a live account are
+  rejected; deregistration is allowed. FR-13 extended (e–f): rejected credentials are not
+  "unreachable" (existing durable rule preserved); the poller's write grant on
+  `platform.trading_state` is removed.
+- FR-9 now names the durable scenarios deliberately changed (C-16), and excludes `docs/reports/`
+  as history.
+- **To put to the owner at the `/sdd-design` approval gate** (author's decisions, not the owner's):
+  (1) FR-13b: a sustained unreachable broker halts the account until `ResumeAccount`, versus a block
+  that clears itself; (2) FR-11b: cancel is rejected on a live account when the switch is off,
+  reversing "CancelOrder is never gated" for that case; (3) FR-5e: the performance dashboard's
+  default mode.
+- AC-48..51 appended; `LIVE_TRADING_ENABLED "true"` made explicit in AC-4, 7, 21, 27, 28, 29, 30,
+  31, 34, 40, 41.
+
+## Session 2026-12-24 — sdd-review product-spec (attempt 4: FAIL) and spec fixes
+
+- Attempt 4 returned **FAIL**, 2 blockers (attempt-3 blocker confirmed resolved).
+- **B1 fixed**: `/trader/portfolio` (`src/app/trader/portfolio/page.tsx`) calls
+  `usePortfolios(null)` and shows Combined equity / Cash / Buying power / Day P&L / Total P&L over
+  every account; the old AC-35 named no real page. FR-5d now lists the three cross-account views
+  and AC-35 targets `/trader/portfolio` with figures.
+- **B2 fixed**: FR-11c now names every background caller; AC-52 asserts zero requests to the live
+  host across boot and two cycles of each poller with the switch off.
+- FR-13e defines "cannot be reached" (no answer: network error, timeout, 5xx) and excludes rejected
+  credentials and rate-limit responses — author's decision, basis: a rate-limited broker answered,
+  and a manual resume per account after a 429 burst would be worse than today's behaviour.
+- FR-9's C-16 list extended with the config suites that mention the poller's write grant;
+  AC-50 corrected (credential status is a Given); AC-53..55 appended.
+
+## Session 2026-12-24 — sdd-review product-spec (attempt 5: FAIL) and spec fixes
+
+- Attempt 5 returned **FAIL**, 1 blocker (attempt-4 blockers confirmed resolved), found by the
+  explicit UI/agent mode-aggregation sweep the author asked the reviewer to run.
+- **B1 fixed — scope grows to `xstockstrat-analysis`**: `/insights/attribution` (`GetAttribution`)
+  and `/insights/pnl-patterns` (`QueryPnLPatterns`) aggregate every closed position regardless of
+  mode. Author's decision: **include, not defer** — `analysis.pnl_positions.trading_mode` already
+  exists (migration 016), so it is two additive request fields, two `WHERE` clauses and the same
+  Paper / Live control FR-5e already introduces; deferring would need a C-14 override and leave the
+  owner with wrong analytics the day a live account is funded. FR-5e widened; AC-56..58 added.
+- FR-3 now forbids any portfolio/P&L read returning one figure across modes (portfolio
+  `GetPortfolio` takes Day/Total P&L from every balance account; `GetPnL` with no mode sums both) —
+  AC-59 added; reject-or-per-mode is a design decision.
+- Accepted cross-mode behaviours, both Out of Scope and both in the operator note (FR-10, AC-17):
+  opportunity ranking weight (`_drain_held_symbols`) and the strategy "taken" count
+  (`GetStrategyAnalytics`).
+- AC-22 rewritten to a figure the UI actually shows (offline accounts' realized row in the
+  portfolio panel).
+- **Review-loop note**: five attempts, each failing on a different integration-completeness miss
+  (C-10) rather than on a repeat. The spec was written before recon; the misses are all surfaces a
+  full Phase-0 recon would have listed. Candidate ledger entry at design completion.
+
+## Session 2026-12-24 — sdd-review product-spec (attempt 6: PASS WITH WARNINGS)
+
+- Product spec approved. Status: draft → spec-ready. Tree: `claude/live-paper-env-flexibility-393494@bbd3b19 ≡ origin/main-dev`.
+- The reviewer's exhaustive sweep (UI pages, agent tools, portfolio/analysis/trading/notify/ledger
+  reads, every `trading_mode`/`is_paper` write) found no uncovered path that sums paper with live
+  money, mis-stamps a mode, or reaches a live broker with the switch off.
+- Warnings (all six folded into the spec after the verdict; not re-reviewed, they are additive):
+  W1 `GetPortfolio` with a mode and no account takes P&L from every balance account → AC-60;
+  W2 FR-5c had no scenario → AC-61..63 and the no-account-selected rule;
+  W3 no scenario for where the live variable is set → AC-10 extended;
+  W4 the cross-mode "held" state is displayed (screener badge, opportunity held rows) → Out of Scope
+  line widened, operator note item added;
+  W5 risk and approval alerts name no mode → new FR-14, AC-64..65;
+  W6 the existing offline account stays paper → operator note item added.
+- Overlap findings: no FAIL. WARN: shared docs with 297/298/330 (rebase only);
+  `scripts/config-wiring-stored.json` regeneration after any rebase; portfolio
+  `portfolio_service.go` with in-progress 357 (re-check at `/sdd-spec`).
+- Demoted-duplicate check: ten `demoted/canceled` features exist (017, 018, 024–028, 034–036); none
+  concerns paper/live or environments. Not a re-attempt.
+- Recommended design depth: **full** (proto change; config migration; seven affected services
+  including both consumer surfaces; warning-level overlaps).
+- **Pipeline authority**: the owner's session instruction (2026-12-24) grants autonomy to complete
+  the goal and asks for "a solid design and implementation plan"; the author runs `/sdd-design`
+  next on that basis. The design's approval gate remains the owner's.
