@@ -419,3 +419,28 @@
      history and/or positions, so the time filter is needed before live is usable and the rollout
      must check that account's open orders and positions.
   4. Next step → **"Run round 8 (Recommended)"** — not approved yet.
+
+## Session 2026-12-24 — sdd-design (Phase 1, round 8; asked for by the owner)
+
+- Scope: the two additions from the round-7 gate (Alpaca edit fix, order-history filter).
+- Proposer: one trading step, no proto/migration/config; edit fix with seven change items (id
+  adoption, lineage rule, persisted edit columns, poller adoption, un-reject, cancel-through) and
+  the time filter with a background position sync at registration. It found that positions held at
+  registration do **not** need closing first: the position check accepts portfolio's projection or
+  the platform's own fills.
+- Adversary verdict: **NEEDS WORK, no Floor breach**, everything foldable as text. Five majors:
+  the un-reject handling halts the account it means to save (O-51); the lineage rule hides a real
+  fill, the plain status rule is smaller and safe (O-52); cancel-through must adopt values and must
+  not send a second cancel (O-53); two unverified Alpaca edit cases become silent once the halt is
+  gone and should be refused (O-54); a fractional taken-over position never matches (`==` against
+  eight stored decimals) and would keep the owner's account halted (O-56).
+- Orchestrator checks in code: `reconcileNotCancelable` finalizes a non-terminal re-read as a stored
+  failure; `ReleasePendingIntent` exists with one caller; the position check uses `!=`/`==`;
+  portfolio `qty` is `NUMERIC(18,8)`; the replace status gate allows PARTIALLY_FILLED; a filled
+  order with a stop price reaches `createBracket`, which on Alpaca only records (empty) leg ids.
+- Settled: D-54 (edit link, minimum safe set + hard-gated paper proof), D-55 (filter, sync,
+  tolerance, rollout check for the owner's account), D-56 (FR-18/FR-19, AC-142..159, two new steps,
+  operator rows, seven defect reports, follow-up feature scope). Locked: R-19..R-22.
+- O-50 closed. O-49 stays open on two owner decisions: O-51 and O-54.
+- Note for the owner: the edit fix was described at the round-7 gate as "two small changes and one
+  scenario"; the minimum safe set is five changes (six with the refusal) and about nine scenarios.
