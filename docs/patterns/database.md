@@ -199,7 +199,7 @@ only after re-checking the ~22-slot cluster budget.
 The five direct Node `pg.Pool` callers (config, ledger, identity, notify, and the ui config-ui audit
 route) build their pool from `resolveDbConnection(DATABASE_URL, DATABASE_CA_CERT)` in `dbTls.ts`
 (`services/xstockstrat-{ledger,config,identity,notify}/src/dbTls.ts`,
-`services/xstockstrat-ui/src/lib/dbTls.ts`, byte-identical; feature 266). Rules, in order:
+`services/xstockstrat-ui/src/lib/server/dbTls.ts`, byte-identical; feature 266). Rules, in order:
 
 1. `DATABASE_URL` unset or unparseable → refuse.
 2. `sslmode` given more than once → refuse.

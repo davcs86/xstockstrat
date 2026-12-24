@@ -172,7 +172,7 @@ Each component inherits the global `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPOR
 
 Resource attributes (`service.name`, `deployment.environment`, `platform`, `host.provider`) are set at startup from each service's `SERVICE_NAME`, `APPLICATION_ENV` and `HOST_PROVIDER` env vars — do not set `OTEL_RESOURCE_ATTRIBUTES`; see `docs/patterns/observability.md`.
 
-**All runtimes (Go, Python, Node.js, Next.js) use OTLP/HTTP**, configured only by these env vars: the SDK appends `/v1/traces` to the gateway URL (`…/otlp` → `…/otlp/v1/traces`), uses TLS for the `https://` scheme, and sends the `Authorization` header. Never pass an endpoint/url option to an exporter in code — it overrides all three (feature 226).
+**All runtimes (Go, Python, Node.js, the SvelteKit UI) use OTLP/HTTP**, configured only by these env vars: the SDK appends `/v1/traces` to the gateway URL (`…/otlp` → `…/otlp/v1/traces`), uses TLS for the `https://` scheme, and sends the `Authorization` header. Never pass an endpoint/url option to an exporter in code — it overrides all three (feature 226).
 
 > **Secret format: just `Basic <token>`** — the same format as the local-dev `.env`. `scripts/do-render-app-spec.py` automatically prepends `Authorization=` before injecting the value into the DO app spec, so the OTel SDK (which expects `key=value` pairs) receives the correct `Authorization=Basic <token>` format. If the value already starts with `Authorization=` it is left as-is.
 
@@ -278,4 +278,4 @@ The memory limiter is set to 256 MiB. If your machine is under heavy load, the c
 
 ### Production services not sending telemetry
 
-Verify the `*_OTEL_EXPORTER_OTLP_HEADERS` GitHub secret is `Basic <base64(instanceId:apiKey)>` without surrounding quotes (the deploy workflow adds `Authorization=`). Export failures are logged by every service — Go: `traces export: …`; Python: `Failed to export span batch code: …`; Node/Next: `OTLPExporterError …` — and a Next.js boot logs `[otel] tracing enabled` when the hook is registered.
+Verify the `*_OTEL_EXPORTER_OTLP_HEADERS` GitHub secret is `Basic <base64(instanceId:apiKey)>` without surrounding quotes (the deploy workflow adds `Authorization=`). Export failures are logged by every service — Go: `traces export: …`; Python: `Failed to export span batch code: …`; Node and the UI: `OTLPExporterError …` — and the UI logs `[otel] tracing enabled` at boot when its telemetry started.

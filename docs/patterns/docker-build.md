@@ -9,7 +9,7 @@ of `docker-compose.yml` but provide hermetic CI/local environments.
 | Pattern | Language | Services | Use Case |
 |---|---|---|---|
 | [Node.js Backend](#nodejs-backend-pattern) | Node.js | ledger, identity, notify, config | gRPC services with `pnpm deploy` |
-| [Next.js Frontend](#nextjs-frontend-pattern) | Next.js | trader, insights, config-ui | Web apps with `.next/standalone` |
+| [SvelteKit Frontend](#sveltekit-frontend-pattern) | SvelteKit | ui | The web app: `adapter-node` build + `pnpm deploy --prod` |
 | [Python](#python-pattern) | Python | indicators, ingest, analysis, agent | gRPC services with `uv` |
 | [Go](#go-pattern) | Go | trading, portfolio, marketdata | gRPC services with distroless |
 | [Codegen](#codegen-container) | Multi-lang | `Dockerfile.codegen` | Proto stub generation (buf + all language plugins) |
@@ -81,63 +81,66 @@ After pnpm deploy --prod:     ~100MB (80% reduction)
 
 ---
 
-## Next.js Frontend Pattern
+## SvelteKit Frontend Pattern
 
 **Services:** xstockstrat-ui
 
 **Characteristics:**
 - Multi-stage: `base` → `deps` → `builder` → `runner`
 - Separates dependency installation from build (layer caching optimization)
-- Uses `--filter <service>` for faster workspace installs
-- Preserves Next.js `.next` output optimally
+- Uses `--filter xstockstrat-ui...` so only the UI and its workspace dependencies are installed
+- `@sveltejs/adapter-node` writes a self-contained server to `build/`; `pnpm deploy --prod` gives the runner its production `node_modules`
 
 ### Template
 
+The real file is `services/xstockstrat-ui/Dockerfile`:
+
 ```dockerfile
+ARG UI_THEME=staging
+
 FROM node:24-alpine AS base
 RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
 
 FROM base AS deps
 WORKDIR /workspace
-COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml .npmrc ./
 COPY packages/proto/gen/ts/ ./packages/proto/gen/ts/
-COPY services/xstockstrat-<service>/package.json ./services/xstockstrat-<service>/
-RUN pnpm install --frozen-lockfile --filter xstockstrat-<service>
+COPY services/xstockstrat-ui/package.json ./services/xstockstrat-ui/
+RUN pnpm install --frozen-lockfile --filter xstockstrat-ui...
 
 FROM base AS builder
 WORKDIR /workspace
 COPY --from=deps /workspace ./
-COPY services/xstockstrat-<service>/ ./services/xstockstrat-<service>/
-RUN pnpm --filter xstockstrat-<service> run build
+COPY services/xstockstrat-ui/ ./services/xstockstrat-ui/
+ARG UI_THEME
+RUN pnpm --filter xstockstrat-ui run build
+RUN pnpm --filter xstockstrat-ui deploy --prod /runtime
 
 FROM node:24-alpine AS runner
+ARG UI_THEME
+LABEL io.xstockstrat.ui-theme=$UI_THEME
 WORKDIR /app
-ENV NODE_ENV=production
-ENV PORT=30XX
-COPY --from=builder /workspace/services/xstockstrat-<service>/.next/standalone ./
-COPY --from=builder /workspace/services/xstockstrat-<service>/.next/static ./services/xstockstrat-<service>/.next/static
-EXPOSE 30XX
-CMD ["node", "services/xstockstrat-<service>/server.js"]
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 SHUTDOWN_TIMEOUT=8 BODY_SIZE_LIMIT=4M
+COPY --from=builder /runtime/node_modules ./node_modules
+COPY --from=builder /runtime/package.json ./package.json
+COPY --from=builder /workspace/services/xstockstrat-ui/build ./build
+USER node
+EXPOSE 3000
+CMD ["node", "build"]
 ```
 
 ### Key Points
 
-1. **Shared `base` stage**: Reduces redundant pnpm setup
-2. **Proto stubs early**: Copied in `deps` stage before any pnpm install
-3. **`--filter <service>`**: Only installs dependencies for the specific Next.js app (faster than full workspace install)
-4. **Workspace structure preserved in builder**: `COPY --from=deps /workspace ./` copies the full workspace including the root `node_modules/.pnpm/` virtual store AND service-specific `node_modules/`. pnpm places service binaries (e.g. `next`) in the service's own `node_modules/.bin/`, not the root — keeping the workspace context intact is required for `next build` to resolve correctly.
-5. **`pnpm --filter <service> run build`**: Runs `next build` from the workspace root with the correct service `node_modules/.bin` in PATH
-6. **Standalone output path**: Build output lands at `/workspace/services/<service>/.next/` — runner copies from there
-7. **`server.js` subdirectory**: pnpm workspace causes Next.js to mirror the full repo path inside `standalone/` — `server.js` lands at `standalone/services/xstockstrat-<service>/server.js`, **not** at the standalone root. The CMD and static COPY must use this subdirectory path (see Gotcha below).
-8. **Final `runner` stage**: Only production runtime, no source or build artifacts
-9. **Build-time UI theme (xstockstrat-ui, feature 307)**: a global `ARG UI_THEME=staging` is re-declared in `builder` (consumed by `next build`) and `runner`, which sets `LABEL io.xstockstrat.ui-theme=$UI_THEME`. The image is themed for one environment; deploy paths refuse a mismatched label (`scripts/ui-theme-label.sh`).
-
-### Size Comparison
-
-```
-With full node_modules: ~800MB
-After .next/standalone: ~80MB (90% reduction)
-```
+1. **Shared `base` stage**: Reduces redundant pnpm setup (and carries the npm retry settings — see npm Network Resilience)
+2. **Proto stubs early**: Copied in `deps` stage before any pnpm install; the build bundles the proto package's TypeScript sources through the `@xstockstrat/proto` alias in `vite.config.ts`
+3. **`--filter xstockstrat-ui...`**: Installs the UI and the workspace packages it depends on, not the whole workspace
+4. **Workspace structure preserved in builder**: `COPY --from=deps /workspace ./` copies the full workspace including the root `node_modules/.pnpm/` virtual store AND the service's own `node_modules/`, where pnpm places its binaries (`vite`, `svelte-kit`)
+5. **`pnpm --filter xstockstrat-ui run build`**: Runs `vite build`, then `src/styles/themes/checkThemeBundle.cjs` — a theme mismatch fails the image build
+6. **Build output**: `adapter-node` writes `/workspace/services/xstockstrat-ui/build/`; the runner copies it to `/app/build` and starts it with `node build`
+7. **Runtime dependencies stay external**: the server bundle does not inline its dependencies, so `pnpm --filter xstockstrat-ui deploy --prod /runtime` ships them, and only them
+8. **Runner environment**: `NODE_ENV=production` also makes the session cookies `Secure`; `HOST`/`PORT` bind the adapter's server; `SHUTDOWN_TIMEOUT` stays under the orchestrator's stop grace (an alert stream is open on every page); `BODY_SIZE_LIMIT` is above the largest Connect request. No `ORIGIN` is set: nothing reads the adapter's origin — the origin checks use `APP_URL`
+9. **Non-root**: the runner runs as `node`
+10. **Build-time UI theme (features 307 and 391)**: a global `ARG UI_THEME=staging` is re-declared in `builder` (consumed by `vite build`) and `runner`, which sets `LABEL io.xstockstrat.ui-theme=$UI_THEME`. The image is themed for one environment; deploy paths refuse a mismatched label (`scripts/ui-theme-label.sh`).
 
 ---
 
@@ -297,41 +300,12 @@ CMD ["python", "-m", "app.main"]
 
 ---
 
-## Critical Gotcha: Next.js Standalone server.js Path in pnpm Workspace
-
-**Problem:** In a pnpm workspace, Next.js mirrors the full repository path inside the standalone output directory. `server.js` is placed at `standalone/services/xstockstrat-<service>/server.js`, **not** at the standalone root. `CMD ["node", "server.js"]` from `WORKDIR /app` fails because `/app/server.js` doesn't exist. (Confirmed unchanged on Next.js 15.5.15 — same path behavior as Next.js 14.)
-
-**Error:**
-```
-Error: Cannot find module '/app/server.js'
-    code: 'MODULE_NOT_FOUND',
-    requireStack: []
-```
-
-**Solution:** Use the full subdirectory path in both CMD and the static COPY:
-
-```dockerfile
-# ✅ CORRECT — server.js and .next/ found at their actual location
-COPY --from=builder /workspace/services/xstockstrat-<service>/.next/standalone ./
-COPY --from=builder /workspace/services/xstockstrat-<service>/.next/static ./services/xstockstrat-<service>/.next/static
-CMD ["node", "services/xstockstrat-<service>/server.js"]
-
-# ❌ WRONG — server.js doesn't exist at /app/server.js; static files at wrong path
-COPY --from=builder /workspace/services/xstockstrat-<service>/.next/standalone ./
-COPY --from=builder /workspace/services/xstockstrat-<service>/.next/static ./.next/static
-CMD ["node", "server.js"]
-```
-
-This behavior is consistent across Next.js 14 and 15 when building in a pnpm workspace.
-
----
-
 ## Dependency Installation Flags & Strategies
 
 | Tool | Flag/Strategy | Pattern | Reason |
 |---|---|---|---|
 | **pnpm** | `--frozen-lockfile` | Node.js Backend, Frontend | Ensures reproducible builds; `pnpm-lock.yaml` must be valid and committed |
-| **pnpm** | `--filter <service>` | Next.js Frontend only | Installs only the specific service deps (faster); node services need full workspace |
+| **pnpm** | `--filter <service>...` | SvelteKit Frontend only | Installs only the service and its workspace dependencies (faster); node services need full workspace |
 | **pnpm** | `--no-frozen-lockfile` | ❌ (deprecated) | Allows mutations; unsafe in Docker |
 | **uv** | `--frozen` | Python | Ensures reproducible builds; `uv.lock` must be valid and committed |
 | **uv** | `--no-dev` | Python | Strips dev dependencies (smaller production image) |
@@ -384,11 +358,12 @@ Use the **Node.js Backend Pattern**:
 4. Ensure `pnpm-lock.yaml` is committed (enforced by CI)
 5. Reference `docs/patterns/docker-build.md` in service CLAUDE.md
 
-### Next.js Frontend
-Use the **Next.js Frontend Pattern**:
-1. Create `services/xstockstrat-<service>/Dockerfile` from the template above
-2. Replace `xstockstrat-<service>` placeholder **in all three places**: the builder COPY, the static COPY dest, and the CMD
-3. Set `PORT` env var and EXPOSE to correct port (30XX)
+### SvelteKit Frontend
+There is one frontend, `xstockstrat-ui`; a new segment is a directory of routes in it, not a new image.
+If a second SvelteKit service is ever added, start from the **SvelteKit Frontend Pattern**:
+1. Create `services/xstockstrat-<service>/Dockerfile` from `services/xstockstrat-ui/Dockerfile`
+2. Replace `xstockstrat-ui` in the `deps`, `builder` and `runner` stages
+3. Set `PORT` and EXPOSE to the service's port
 4. Ensure `pnpm-lock.yaml` is committed (enforced by CI)
 5. Reference `docs/patterns/docker-build.md` in service CLAUDE.md
 
@@ -436,12 +411,12 @@ Each service's CLAUDE.md should include a "Docker Build Pattern" section referen
 
 ```
 ## Docker Build Pattern
-[Node.js Backend|Next.js Frontend|Python|Go] pattern — see `docs/patterns/docker-build.md` for [relevant context].
+[Node.js Backend|SvelteKit Frontend|Python|Go] pattern — see `docs/patterns/docker-build.md` for [relevant context].
 ```
 
 Examples:
 - **ledger** (Node.js): "Backend pattern — see `docs/patterns/docker-build.md` for the base stage, proto stub timing, and `pnpm deploy` approach."
-- **trader** (Next.js): "Frontend pattern — see `docs/patterns/docker-build.md` for the base + deps + builder + runner stages, `--filter` usage, and `.next/standalone` optimization."
+- **ui** (SvelteKit): "Frontend pattern — see `docs/patterns/docker-build.md` for the base + deps + builder + runner stages, `--filter` usage, and the `adapter-node` build with `pnpm deploy --prod`."
 - **indicators** (Python): "Python pattern — see `docs/patterns/docker-build.md` for single-stage `uv` builds and proto namespace package setup."
 - **trading** (Go): "Go pattern — see `docs/patterns/docker-build.md` for multi-stage builder, static binary compilation, and distroless final images."
 
@@ -620,15 +595,17 @@ manual alternatives. NOT part of `docker-compose.yml`.
 
 **File:** `Dockerfile.e2e` (repo root)
 
-Hermetic Playwright E2E test environment — bakes Chromium, the Next.js build, all `node_modules`,
+Hermetic Playwright E2E test environment — bakes Chromium, the SvelteKit build, all `node_modules`,
 and the in-process mock gRPC backend into a single image. No real backend services, database, or
 browser install required on the host or CI runner.
 
 **Characteristics:**
-- Multi-stage: `base` (Debian bookworm-slim) → `deps` (pnpm install + Playwright Chromium) → `builder` (Next.js build) → `runner` (system libs + everything needed to execute tests)
+- Multi-stage: `base` (Debian bookworm-slim) → `deps` (pnpm install + Playwright Chromium) → `builder` (`pnpm --filter xstockstrat-ui run build`) → `runner` (system libs + everything needed to execute tests)
 - `node:24-bookworm-slim` base — Debian, not Alpine — because Playwright's Chromium requires glibc and X11 system libraries
 - Chromium + system dependencies installed in `deps` stage so the layer is cached when `package.json` is unchanged
-- Non-standalone Next.js build (`NEXT_DISABLE_STANDALONE=1`) so `next start` works (required by the Playwright `webServer` config)
+- The image is built once and holds the built server: `E2E_PREBUILT=1` makes the Playwright `webServer` run `pnpm start` (`node build`) instead of building again
+- `ARG UI_THEME=staging` selects the build theme, as in the service image, and is exported as `ENV UI_THEME` so the palette and theme specs assert against the theme the image was built with
+- The `runner` installs the `openssl` CLI: `e2e/helpers/devCerts.ts` mints the mutual-TLS dev certificates when `playwright.config.ts` loads
 - `ENTRYPOINT ["pnpm", "test:e2e"]` — pass Playwright args (e.g. `--shard=1/2`, `--grep "auth"`) directly as `docker run` arguments
 
 ### Usage
@@ -653,15 +630,17 @@ HTML report to `services/xstockstrat-ui/playwright-report/`, and cleans up the c
 the same egress-proxy CA passthrough pattern as `scripts/localenv-setup.py`.
 
 **CI (`.github/workflows/ci.yml`):**
-The `frontend-e2e` job builds the Docker image (with GitHub Actions layer cache), runs 2 shards in
-parallel, extracts the Playwright report via `docker cp`, and uploads it as an artifact. No separate
-build job or artifact upload/download for the `.next` bundle — the Dockerfile handles everything.
+The `e2e-build` job builds the Docker image once (with GitHub Actions layer cache) and uploads it as an
+artifact; `frontend-e2e` loads it, runs 2 shards in parallel, extracts the Playwright report via
+`docker cp`, and uploads it. `frontend-e2e-production` builds the same file with `UI_THEME=production`
+and runs `e2e/palette.spec.ts` and `e2e/theme.spec.ts`. The app is built inside the image — no job
+builds it on the runner.
 
 ### Key Points
 
 - **No Docker Compose** — the mock gRPC backend is an in-process Node.js `http2` server started by
   Playwright's `globalSetup`, not a container. The E2E container is fully self-contained.
-- **Layer caching** — the expensive layers (Chromium install, `pnpm install`, Next.js build) are
+- **Layer caching** — the expensive layers (Chromium install, `pnpm install`, the app build) are
   separate stages, so a code-only change rebuilds only the `builder` and `runner` stages.
 - **Report extraction** — Playwright writes its HTML report inside the container; `docker cp` or a
   bind-mount extracts it after the run.

@@ -78,7 +78,7 @@ Summarise what `bootstrap.py` will do:
 - If `.env` is missing: run `setup-env.py` interactively to create it (already done if Phase 2 was completed)
 - Re-run `check-prereqs.py` (confirms Docker is running)
 - If proto stubs are absent in `packages/proto/gen/`, run `localenv-setup.py` automatically to generate them inside a Docker container (takes a few minutes on first run)
-- If `pnpm` is installed: install Node.js deps for all 7 Node/Next.js services (enables local test/lint)
+- If `pnpm` is installed: install Node.js deps for the Node.js services and the SvelteKit UI (enables local test/lint)
 - If `python3` is installed: install Python deps for all 3 Python services (enables local test/lint)
 
 Language dep installs are conditional — bootstrap succeeds without them. TimescaleDB and DB migrations run automatically in Phase 4 via `docker compose`.
@@ -168,11 +168,9 @@ cd services/xstockstrat-notify   && pnpm run lint && pnpm run test:coverage
 cd services/xstockstrat-config   && pnpm run lint && pnpm run test:coverage
 ```
 
-**Next.js E2E** (if `pnpm` is present; requires services running first):
+**UI lint + E2E** (if `pnpm` is present; the suite builds the app and runs it against an in-process mock backend, so no service needs to be running — stop a running `xstockstrat-ui` container first, Playwright reuses whatever answers on port 3000):
 ```bash
-cd services/xstockstrat-trader     && pnpm run lint && pnpm exec playwright test
-cd services/xstockstrat-insights   && pnpm run lint && pnpm exec playwright test
-cd services/xstockstrat-config-ui  && pnpm run lint && pnpm exec playwright test
+cd services/xstockstrat-ui && pnpm run lint && pnpm test:e2e
 ```
 
 For any toolchain that is **absent**, note which services' tests/linters cannot run locally and remind the user to install that toolchain and re-run `python3 scripts/bootstrap.py` to get the deps installed.
