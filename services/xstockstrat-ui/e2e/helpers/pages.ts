@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { ALERT_DETAIL_ID } from '../fixtures/alerts';
 import { BROKER_ACCOUNT_ALPACA } from '../fixtures/accounts';
 import { ORDER_WORKING } from '../fixtures/orders';
+import { SOURCE_TEMPLATE_MCP_CLIENT } from '../fixtures/templates';
 import { addAdminCookie } from './auth';
 
 /** Pages no navigation entry leads to directly: detail pages and form pages, each with a fixture's id. */
@@ -16,6 +17,10 @@ export const EXTRA_PAGES: string[] = [
   '/insights/strategies/strat-edit-001/edit',
   '/insights/formulas/new',
   '/insights/backfills/new',
+  '/insights/watchlists/new',
+  '/insights/signal-sources/new',
+  '/insights/signal-sources/example_simple_email/edit',
+  `/insights/templates/${SOURCE_TEMPLATE_MCP_CLIENT.meta.templateId}/use`,
   '/config-ui/platform',
   '/config-ui/platform/log_level/edit?env=staging',
   '/config-ui/users/new',

@@ -541,9 +541,6 @@ importers:
       jose:
         specifier: ^5.0.0
         version: 5.10.0
-      lightweight-charts:
-        specifier: 5.2.1
-        version: 5.2.1
       monaco-editor:
         specifier: 0.58.0
         version: 0.58.0

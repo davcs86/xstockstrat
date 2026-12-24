@@ -3,11 +3,11 @@
   export type Column<T> = {
     key: string;
     header: string;
-    /** Makes the header a sort button: first tap ascending, second descending, third as given. */
+    /** Makes the header a sort button: a tap sorts, a second reverses, a third restores the given order. */
     sort?: (a: T, b: T) => number;
     /** The cell's text, for a column the table's `cell` snippet does not draw itself. */
     value?: (row: T) => string;
-    /** Numbers: right-aligned, tabular figures. */
+    /** Numbers: right-aligned, tabular figures, and sorted largest first on the first tap. */
     numeric?: boolean;
   };
 </script>
@@ -66,12 +66,13 @@
   );
 
   function sortBy(column: Column<T>) {
+    const first = Boolean(column.numeric);
     sorted =
       sorted?.key !== column.key
-        ? { key: column.key, descending: false }
-        : sorted.descending
-          ? null
-          : { key: column.key, descending: true };
+        ? { key: column.key, descending: first }
+        : sorted.descending === first
+          ? { key: column.key, descending: !first }
+          : null;
     pageIndex = 0;
   }
 
