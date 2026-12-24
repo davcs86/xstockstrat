@@ -21,7 +21,7 @@
           {#if item.href}
             <a
               href={item.href}
-              class="flex min-h-11 items-center font-semibold text-primary-ink hover:underline"
+              class="flex min-h-11 min-w-11 items-center font-semibold text-primary-ink hover:underline"
             >
               {item.label}
             </a>
