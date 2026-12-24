@@ -358,3 +358,22 @@
   4. Round 6 → **"Option 1. I override the design rounds cap, a clean design is more important
      here."** — explicit owner override of the skill's five-round cap (a Commandment-level process
      bound, not a Floor rule); recorded here as the sign-off.
+
+## Session 2026-12-24 — sdd-design (Phase 1, round 6; cap overridden by the owner)
+
+- Focused round on the watchdog stopgap, the build-container runbook and the final ledger.
+  Adversary verdict: **NEEDS WORK — text and commands only, no Floor breach, no further round
+  needed if folded.** F-05, F-02, F-03, F-08 confirmed satisfied. O-36 and O-39 closed.
+  Settled: D-49 (stopgap shape), D-50 (build-container bridge: edit on the host, patch in, test and
+  commit in the container, bundle out), D-51 (FR-1..FR-17; AC-66..AC-141; nine supersessions).
+- One major found and folded (O-48): the alert told the owner to act at the broker and then
+  resume; a broker-side order is unknown to the platform and halts the account again after each
+  resume. Verified by the orchestrator in `alpaca.go` `ListOrders`, the reconciliation tick and
+  `KnownBrokerOrderIDs`. The text now says: resume, then act through xstockstrat.
+- Read-only staging check (2026-12-24): `trading.order_brackets` has 0 rows, `trading.orders` 0,
+  2 accounts, none halted — the stopgap halts nothing on its first boot there. To be repeated just
+  before the integration merge.
+- Petition P-4 (pending owner): copy the repository into the build container instead of mounting
+  it. Still to be put to the owner at the approval gate: the stopgap's limits, the Docker storage
+  fallback, the open defect reports, pre-feature builds refused by the deploy workflow, the
+  `/insights` default.
