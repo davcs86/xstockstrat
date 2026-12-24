@@ -116,8 +116,8 @@
   </Alert.Root>
 {:else}
   <div class="flex flex-col gap-3">
-    <div class="flex items-center justify-between gap-4">
-      <div>
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="min-w-0 flex-1 basis-40">
         <p class="font-(--control-weight)">Push notifications</p>
         <p class="text-(length:--font-size-secondary) text-muted-foreground">
           {enabled

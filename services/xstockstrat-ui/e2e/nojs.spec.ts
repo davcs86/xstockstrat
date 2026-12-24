@@ -114,7 +114,8 @@ test.describe('without JavaScript', () => {
     await signInAsNewUser(page);
     await page.goto('/accounts/authorized-apps');
     const apps = page.getByRole('list', { name: 'Authorized apps' });
-    await expect(apps.getByText('Claude.ai (E2E)', { exact: true })).toBeVisible();
+    const title = apps.locator('[data-slot=row-list-text]').getByText('Claude.ai (E2E)');
+    await expect(title).toBeVisible();
     await expect(page.getByLabel('MCP connector URL')).toHaveValue('http://127.0.0.1:9099');
     // Copy is the one thing here that needs JavaScript, so it is not offered.
     await expect(page.getByRole('button', { name: 'Copy', exact: true })).toBeHidden();
@@ -123,7 +124,7 @@ test.describe('without JavaScript', () => {
     const question = page.getByRole('group', { name: 'Disconnect Claude.ai (E2E)?' });
     await expect(question).toContainText('It will lose access until you re-authorize it.');
     // Asking has revoked nothing.
-    await expect(apps.getByText('Claude.ai (E2E)', { exact: true })).toBeVisible();
+    await expect(title).toBeVisible();
 
     await question.getByRole('button', { name: 'Disconnect', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Claude.ai (E2E) disconnected');

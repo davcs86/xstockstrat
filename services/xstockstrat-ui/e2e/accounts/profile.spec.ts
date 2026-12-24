@@ -6,6 +6,7 @@ import {
   REFRESH_REVOKED_TOKEN,
   signExpiredTestJwt,
 } from '../helpers/auth';
+import { toast } from '../helpers/toast';
 import { PROFILE_EDITOR, TEST_USER_EMAIL, TEST_USER_ID, USER_PROFILE } from '../fixtures/users';
 
 /**
@@ -56,7 +57,7 @@ test.describe('Accounts — Profile', () => {
     await page.getByLabel('Metadata (JSON)').fill('{"desk":"options"}');
     await page.getByRole('button', { name: 'Save' }).click();
 
-    await expect(page.getByText('Profile updated')).toBeVisible();
+    await expect(toast(page, 'Profile updated')).toBeVisible();
     await page.reload();
     await expect(page.getByLabel('Display name')).toHaveValue(name);
     await expect(page.getByLabel('Phone')).toHaveValue('+15550100');

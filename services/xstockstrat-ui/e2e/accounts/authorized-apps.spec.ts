@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
 import { addAuthCookie, addCookieWithRoles, TEST_REFRESH_TOKEN } from '../helpers/auth';
 import { expectRowMenuSettled } from '../helpers/rowMenu';
+import { toast } from '../helpers/toast';
 import { APPS_REVOKE_FAILS } from '../fixtures/users';
 
 /**
@@ -22,6 +23,9 @@ async function signInAsNewUser(page: Page): Promise<void> {
 }
 
 const apps = (page: Page) => page.getByRole('list', { name: 'Authorized apps' });
+// The row's title; its Disconnect button names the app too, in words only a screen reader gets.
+const title = (page: Page) =>
+  apps(page).locator('[data-slot=row-list-text]').getByText(APP, { exact: true });
 const question = (page: Page) => page.getByRole('alertdialog', { name: `${DISCONNECT}?` });
 
 test.describe('Accounts — My Authorized Apps', () => {
@@ -38,7 +42,7 @@ test.describe('Accounts — My Authorized Apps', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'My Authorized Apps' })).toBeVisible();
     const row = apps(page).getByRole('listitem');
     await expect(row).toHaveCount(1);
-    await expect(row.getByText(APP, { exact: true })).toBeVisible();
+    await expect(title(page)).toBeVisible();
     await expect(row.getByText('oauthc_e2e')).toBeVisible();
     // "Last refreshed", not "Last used" (feature 051); the mock app was never refreshed.
     await expect(row.getByText('Last refreshed —')).toBeVisible();
@@ -56,7 +60,7 @@ test.describe('Accounts — My Authorized Apps', () => {
 
     await expect(page.getByText("haven't authorized any apps")).toBeVisible();
     await expect(apps(page)).toHaveCount(0);
-    await expect(page.getByText(`${APP} disconnected`)).toBeVisible();
+    await expect(toast(page, `${APP} disconnected`)).toBeVisible();
 
     // The revoke is stored: a new load shows no app.
     await page.reload();
@@ -88,7 +92,7 @@ test.describe('Accounts — My Authorized Apps', () => {
   test('no token/secret strings appear in the rendered page', async ({ page }) => {
     await addAuthCookie(page);
     await page.goto(PAGE);
-    await expect(apps(page).getByText(APP, { exact: true })).toBeVisible();
+    await expect(title(page)).toBeVisible();
 
     const html = await page.content();
     expect(html).not.toContain(TEST_REFRESH_TOKEN);

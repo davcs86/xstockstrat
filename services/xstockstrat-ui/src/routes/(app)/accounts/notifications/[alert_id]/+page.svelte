@@ -81,7 +81,7 @@
         <Card.Root>
           <Card.Content>
             <dl
-              class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-(length:--font-size-secondary)"
+              class="grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-4 gap-y-2 text-(length:--font-size-secondary) wrap-anywhere"
             >
               <dt class="text-muted-foreground">Source service</dt>
               <dd>{alert.sourceService}</dd>
@@ -90,7 +90,7 @@
               <dt class="text-muted-foreground">Status</dt>
               <dd data-testid="alert-read-state">{alert.read || markedRead ? 'Read' : 'Unread'}</dd>
               <dt class="text-muted-foreground">Correlation ID</dt>
-              <dd class="wrap-anywhere">{alert.correlationId || '—'}</dd>
+              <dd>{alert.correlationId || '—'}</dd>
             </dl>
           </Card.Content>
         </Card.Root>

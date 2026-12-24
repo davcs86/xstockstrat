@@ -1,5 +1,7 @@
+import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
-import { REFUSED_PASSWORD } from './helpers/auth';
+import { BASE_URL, REFUSED_PASSWORD } from './helpers/auth';
+import { EPSILON, MIN_TARGET, MIN_TEXT, TARGETS, measure, overflow } from './helpers/layoutFloor';
 import { TEST_USER_EMAIL } from './fixtures/users';
 
 /**
@@ -134,5 +136,49 @@ test.describe('OAuth login — Authorize', () => {
     const res = await page.request.get('/auth/oauth-login');
     expect(res.status()).toBe(200);
     expect((res.headers()['cache-control'] ?? '').toLowerCase()).toContain('no-store');
+  });
+});
+
+// Outside the shell, so the signed-in sweeps (a11y.spec.ts, targets.spec.ts) do not reach it.
+test.describe("OAuth login — the kit's floor", () => {
+  const PAGES = [pageFor(AGENT_CALLBACK), '/auth/oauth-login'];
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`passes axe in the ${theme} theme at 390 and 1280 px`, async ({ page, context }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await context.addCookies([{ name: 'tenantkit_theme', value: theme, url: BASE_URL }]);
+      for (const path of PAGES) {
+        for (const width of [390, 1280]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.goto(path);
+          const { violations } = await new AxeBuilder({ page }).analyze();
+          expect.soft(violations, `${path} at ${width} px`).toEqual([]);
+        }
+      }
+    });
+  }
+
+  test('at 390 px: targets 44 × 44 px, text 12 px, no sideways scroll at 100 and 200 % text', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const none = { page: 0, past: [] };
+    for (const path of PAGES) {
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      const floor = {
+        selector: TARGETS,
+        minTarget: MIN_TARGET,
+        minText: MIN_TEXT,
+        epsilon: EPSILON,
+      };
+      expect.soft(await page.evaluate(measure, { root: null, ...floor }), path).toEqual({
+        small: [],
+        tiny: [],
+      });
+      expect.soft(await page.evaluate(overflow, null), path).toEqual(none);
+      await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+      expect.soft(await page.evaluate(overflow, null), `${path} at 200 % text`).toEqual(none);
+    }
   });
 });
