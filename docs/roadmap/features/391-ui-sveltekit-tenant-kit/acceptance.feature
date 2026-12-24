@@ -11,7 +11,7 @@ Feature: ui-sveltekit-tenant-kit
     And none of "next", "react", "react-dom", "shadcn", "radix-ui", "@base-ui/react", "recharts" is listed
 
   @AC-2 @FR-2
-  Scenario Outline: Every page path of today still serves its page
+  Scenario Outline: A page path of today still serves its page (sample; the full list of 41 is the e2e page list)
     Given a person signed in with the admin scope
     When they open "<path>"
     Then the response status is 200
@@ -20,6 +20,7 @@ Feature: ui-sveltekit-tenant-kit
     Examples:
       | path                       | title          |
       | /trader                    | Trade          |
+      | /trader/accounts           | Accounts       |
       | /trader/orders             | Orders         |
       | /trader/positions          | Exposure       |
       | /trader/portfolio          | Portfolio      |
@@ -29,10 +30,10 @@ Feature: ui-sveltekit-tenant-kit
       | /insights/strategies       | Strategies     |
       | /insights/formulas         | Formulas       |
       | /insights/backfills        | Backfills      |
-      | /config-ui                 | Config         |
+      | /config-ui                 | Configuration  |
       | /config-ui/users           | Users          |
       | /config-ui/audit           | Audit log      |
-      | /accounts/profile          | Profile        |
+      | /accounts/profile          | My Profile     |
       | /accounts/notifications    | Notifications  |
 
   @AC-3 @FR-2
@@ -97,9 +98,9 @@ Feature: ui-sveltekit-tenant-kit
   @AC-10 @FR-5
   Scenario: The UI's own hue tokens pass on the surfaces they are drawn on, in both modes
     Given the UI built with UI_THEME="staging"
-    When "--buy", "--sell", "--paper" and "--warning" are measured as text on "--background" and on "--card"
+    When "--buy", "--sell", "--paper", "--warning" and "--info" are measured as text on "--background" and on "--card"
     Then each ratio is at least 4.5 in light and in dark
-    And each of "--series-1" to "--series-12" is at least 3 against "--card" in light and in dark
+    And each of "--series-1" to "--series-12" is at least 3 against "--card" and against "--background" in light and in dark
 
   @AC-11 @FR-5
   Scenario: The build theme is chosen at build time and cannot be mixed
@@ -171,8 +172,8 @@ Feature: ui-sveltekit-tenant-kit
   Scenario: Buy and sell are told apart without colour
     Given an order book with one buy order and one sell order
     When a signed-in person opens "/trader/orders"
-    Then the buy order's row reads "Buy" and the sell order's row reads "Sell" as text
-    And no badge on the page has a fill or text colour other than the kit badge's
+    Then the buy order's badge reads "Buy" and the sell order's badge reads "Sell" as text
+    And the "Buy" badge's text is the colour of "--buy" and the "Sell" badge's the colour of "--sell"
 
   @AC-21 @FR-10
   Scenario: Sign-in works with JavaScript off
@@ -243,3 +244,25 @@ Feature: ui-sveltekit-tenant-kit
     Given the root CLAUDE.md, services/xstockstrat-ui/CLAUDE.md, docs/patterns and the durable acceptance suites
     When they are searched for "Next.js", "next.config", "NextResponse", ".next/" and "shadcn"
     Then the only matches are in historical notes marked as removed or superseded by feature 391
+
+  @AC-30 @FR-4 @FR-10
+  Scenario: A save on an account page after the session ended is not reported as saved
+    Given a person on "/accounts/profile" whose access and refresh tokens have both been revoked
+    When they change "Display name" to "Dana" and choose Save
+    Then no toast says the profile was saved
+    And the form still shows "Dana" and offers a link "Sign in"
+    And the response to the save was a 303 redirect to "/login?redirect=%2Faccounts%2Fprofile"
+
+  @AC-31 @FR-10
+  Scenario: Sign out works with JavaScript off
+    Given a signed-in person with JavaScript off on "/accounts/profile"
+    When they choose "Sign out" in the navigation
+    Then the "access_token" and "refresh_token" cookies are cleared
+    And the browser lands on "/auth/login", not on a page of JSON
+
+  @AC-32 @FR-8
+  Scenario: A record form never puts what was typed in the address
+    Given a signed-in trader on "/trader/accounts/new" before the page's scripts have run
+    When they fill "API key" with "PK123" and press Enter
+    Then no request is sent whose URL contains "PK123"
+

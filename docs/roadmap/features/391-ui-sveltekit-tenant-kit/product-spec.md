@@ -40,7 +40,7 @@ callback, link and logout flows.
 FR-5. The palette is the UI's only visual input. For each build theme (`staging`, `production`) the 22 kit palette
 tokens have a light and a dark value, every pair of the kit's `CONTRAST_PAIRS` passes in both, and no kit fixed token
 is overridden. The dark values keep each theme's present identity (staging: warm neutral with an emerald accent;
-production: blue). The UI's own hue tokens (`--buy`, `--sell`, `--paper`, `--warning`, `--series-1` to `--series-12`)
+production: blue). The UI's own hue tokens (`--buy`, `--sell`, `--paper`, `--warning`, `--info`, `--series-1` to `--series-12`)
 have a light and a dark value and are checked against the surfaces they are drawn on. `UI_THEME` still selects the
 theme at build time.
 
@@ -87,8 +87,8 @@ internals (reworded with behaviour kept; C-16 sign-off recorded in `context.md`)
 - Replacing the identity service with the kit's Go API, the kit's session cookie, or the kit's user, role and token
   screens; `xstockstrat-identity` stays the authority.
 - Offline screens, the kit's outbox and its service worker.
-- New product capability on any page. Where a kit rule removes a look the UI has today (status-coloured badges,
-  Roboto, per-button buy and sell fills), the kit rule wins and the change is listed as a deviation from today's UI.
+- New product capability on any page. Where a kit rule removes a look the UI has today (Roboto,
+  per-button buy and sell fills, tooltips), the kit rule wins and the change is listed as a change from today's UI.
 - Publishing the kit release. The owner merges kit PR #128 and runs the kit's release workflow.
 
 ## Affected Services

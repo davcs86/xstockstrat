@@ -56,3 +56,15 @@ Decisions 4 to 6 landed in the kit as `davcs86/homelab-tenant-kit#128` (targets 
   10. Row action menus stay: a `Menu` component is added to the kit.
   11. "Remember me" stays: `LoginScreen` gains an optional `options` snippet in the kit.
   12. Design gate: not yet approved. The owner asked for one more adversarial round first.
+
+## Session 2026-12-24 — adversarial round 2
+
+- Round 2 (design-adversary, as the owner asked): not clear. 2 blockers, 7 majors, 2 minors; none a Floor breach;
+  O-5, O-7 and O-10 reopened. Resolutions in `debate.md` § Round 2. Verified by the adversary against
+  `@sveltejs/kit` 3.3.1 source: replacing `event.request` in a handle reaches handlers; `event.cookies` changes
+  reach the client only through `resolve` or a thrown redirect.
+- `design.md` gained § 3.1 (shell contents), the `recordForm` contract, the two-target sign-in redirect, `/logout`,
+  the e2e and coverage contracts; `acceptance.feature` gained AC-30, AC-31, AC-32 and corrected AC-2, AC-10, AC-20.
+- Kit PR #128 now also carries `Badge` tone, `Menu`, and `LoginScreen` `options` and `ssoOptions`.
+- Design gate still open: the completed list of durable scenarios that change is in `design.md` § Business Rules
+  Touched and awaits the owner.

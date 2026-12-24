@@ -24,3 +24,21 @@ work; no Floor breach. Each objection and its resolution:
 
 Not broken by the adversary: `createDispatch` is framework-neutral; one `QueryClient` (no colliding keys); UI-12 and
 UI-6; the kit `Chart` covers UI-11; in-place replacement.
+
+## Round 2 (design-adversary, 2026-12-24, on the revised design)
+
+Verdict: not clear; no Floor breach. Round-1 items O-5, O-7 and O-10 reopened with new evidence.
+
+| ID | Sev. | Objection | Resolution in design.md |
+|---|---|---|---|
+| N-1 | BLOCKER | The kit reads a signed-out save only from a redirect to literally `/login` (`save-failure.ts:62`, `load-again.ts:130`); a redirect to `/auth/login` would be toasted as saved | Form-action and data requests are redirected to `/login?redirect=…`, documents and API paths to `/auth/login`; AC-30 added; `loadAgain(load)` is not used (it calls `/api/session`) |
+| N-2 | MAJOR | A `Response` returned from `handle` loses `event.cookies` changes, so stale cookies would survive an API redirect | Every redirect is thrown |
+| N-3 | MAJOR | The mutation-form contract was undefined: `savedAs`, `once`, `saveFailure`, `postAction` need an action; a sheet's `page.params` are the list's; forms render outside segment layouts; a native GET submit could put a broker key in the URL | One `recordForm` helper; `+page.ts` params; account state above `AppShell`; `method="POST"` and a button disabled until hydrated; AC-32 added |
+| N-4 | BLOCKER | Durable scenarios that change were missing from the list | § Business Rules Touched completed; owner sign-off asked on that list |
+| N-5 | MAJOR | The 14-day choice beside the SSO button has no place in `LoginScreen` | `ssoOptions` snippet added to kit PR #128 |
+| N-6 | MAJOR | Header content had no home | § 3.1 Shell contents |
+| N-7 | MAJOR | The shell's Sign out posts a form; `/api/auth/logout` answers JSON | A `/logout` form route; AC-31 added |
+| N-8 | MAJOR | e2e, coverage and red-before-green contracts were not in the design; the `acorn` pin | § 7 and § 8 |
+| N-9 | MINOR | `--info` undefined; merged dark selectors; false leaks; unset `UI_THEME`; `theme-color` | § 5 |
+| N-10 | MINOR | `no-cache` on `sw.js` cannot come from a handle | Served by a route |
+| N-11 | MAJOR | AC-20 contradicted the badge decision; stale text; AC-2 titles | AC-20, AC-2, product-spec and the stale lines corrected |

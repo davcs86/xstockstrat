@@ -34,19 +34,26 @@ src/routes/api/auth/**, accounts/api/**, trader/api/ledger/export, config-ui/api
 - `src/middleware.ts` becomes the `session` handle in `hooks.server.ts`, in the same order: public exemptions, health
   paths, verify, refresh under 60 s, redirect to sign-in with the return path, strip `x-user-id`/`x-access-scope`, set
   `x-trace-id`. Rotated cookies are written once, through `event.cookies`; the request the handlers receive has its
-  `cookie` header rewritten with the new tokens, because `requireSession` reads that header (UI-13). Redirects are
-  `redirect(303)` for pages, form actions and data requests, and a plain redirect response for API paths. The verified claims are put on `event.locals.session`; handlers still re-verify through
+  `cookie` header rewritten with the new tokens, because `requireSession` reads that header (UI-13). Every redirect is a
+  thrown `redirect(303, …)`: SvelteKit attaches `event.cookies` changes only to what `resolve` returns or to a
+  thrown redirect, so a returned `Response` would leave a dead session's cookies in place (durable
+  `ui-middleware-nodejs-runtime` @AC-4). A document or API request goes to `/auth/login?redirect=…`; a form-action
+  or data request (`event.isDataRequest`, or the `x-sveltekit-action` header) goes to `/login?redirect=…`, because
+  the kit reads a signed-out save only from a redirect to literally `/login` and would otherwise report it as saved.
+  The handle replaces `event.request` by a new `Request` with the rewritten headers rather than mutating it. The verified claims are put on `event.locals.session`; handlers still re-verify through
   `requireSession` (UI-3: a handler never trusts a body or a header for identity).
-- From `@hom3lab/tenant-kit-server` only the generic exports are used: `safeReturnTo` for the sign-in return path
-  (replacing `safeRedirect.ts` where its rules are equal, else kept) and `toHttpError`. Its session cookie, API
+- From `@hom3lab/tenant-kit-server` only the generic `toHttpError` is used. `safeRedirect.ts` stays as it is (its
+  three-prefix rule is not the kit's `safeReturnTo`). Its session cookie, API
   client, `sessionHandle` and OIDC login assume the kit API and are not used; `locals.session` avoids its
   `locals.user` type.
 - SvelteKit's built-in origin check is turned off by its option, since it answers before any handler. One handle
   applies today's `isSameOrigin` to page form actions; SSO start and logout keep their own rules (durable
   `authelia-sso` @AC-58, @AC-59).
 - A small cookie adapter replaces the `NextRequest`/`NextResponse` cookie calls in `auth.ts`, `ssoErrors.ts`,
-  `ssoTxn.ts` and `restBackendHeaders.ts`. `next.config.js`'s `/` → `/trader` redirect and the `no-cache` header on
-  `sw.js` and the manifest become a route and a handle.
+  `ssoTxn.ts` and `restBackendHeaders.ts`. `next.config.js`'s `/` → `/trader` redirect becomes a route; `sw.js` and the
+  manifest are served by `+server.ts` routes with `Cache-Control: no-cache`, since the adapter serves `static/`
+  before any hook. A `/logout` form route runs the same function as `/api/auth/logout` and answers 303 to the
+  issuer or to `/auth/login`, so the shell's Sign out works without JavaScript; `/api/auth/logout` keeps its JSON.
 - Telemetry starts in `hooks.server.ts`'s `init`; an init error is logged and never stops the server (PLAT-N1).
 - The image sets `HOST=0.0.0.0` and `PORT=3000`. Its entrypoint sets `ORIGIN` from `APP_URL` only when
   `parseAppOrigin` accepts it, so no deployment spec gains a variable and a bad `APP_URL` cannot block sign-in.
@@ -74,13 +81,29 @@ stated reason; C-18). Defaults staleTime 5 s, retry 1. `@normy/react-query` is d
 a row action; the failure toast only for P3's own cases. UI-9's single banner and its `meta.errorHandled` opt-out go
 with the banner; the constitution entry is rewritten in step 1.
 
+### 3.1 Shell contents
+
+`AppShell` gets `homeHref="/insights/opportunities"` (today's home). Its `actions` snippet holds, on every page, the
+alert bell (`StreamAlerts`) and the copilot toggle; the copilot rail is a right `Sheet` on a phone. Its `header`
+snippet holds, on `/trader` pages, the account selector and the paper or live badge. The account state those and
+the order and account forms read is provided above `AppShell`, because a sheet's page renders in the shell's
+`DrawerHost`, outside any segment layout. Sign out is the shell's own entry (last in the side nav and in More). The
+row of actions is checked at 390 px and at 200 % text with every control present.
+
 ### 4. Forms
 
 An Add or an Edit of a record on a workspace page (order, order edit, fill confirmation, watchlist, watchlist
 symbol, signal source, backfill, broker account, user, config value, template instantiation) is a page of its own,
 opened in a `FormSheet` over its list by `drawerRoutes` (kit rule 1). It submits by a mutation over the existing
-Connect route, so each write keeps one server path with its guards, span and metrics; on success it invalidates the
-list's keys, closes the sheet and toasts; on failure it shows `failedSave` in the form. Sign-in and `/accounts`
+Connect route, so each write keeps one server path with its guards, span and metrics; one UI-owned helper (`recordForm`) carries the
+contract for all of them: it refuses a second submit while one runs; on success it invalidates the list's keys, then
+`closeDrawer()` in a sheet or `goto` the list on the page route, then toasts; on failure it maps the Connect code to
+the kit's `SaveFailure` and calls `failedSave`. A timeout or a lost connection on a write that must not repeat
+(placing an order) maps to the kit's `no-answer` ("Check before you try again"), never to a plain retry. The kit's
+`savedAs`, `once`, `saveFailure` and `postAction` need a form action and are used only on `/accounts`. An edit page
+gets its parameters from a `+page.ts` `load` (a sheet opens by a shallow navigation, so `page.params` is the
+list's). Every such form is `method="POST"` with its button disabled until hydrated, so a broker key can never be
+sent as a query string by a native submit. Sign-in and `/accounts`
 forms are SvelteKit actions, each wrapped in `withBffMetrics`. The strategy wizard and the formula workspace are
 pages, not records.
 
@@ -92,14 +115,18 @@ pages, not records.
   staging's dark `--primary` and keeping today's `--primary` as its light `--primary` and its dark `--toast-link`;
   borders and inputs become opaque. All four palettes pass all 21 kit pairs (measured, `context.md`).
 - `UI_THEME` selects the file at build time through a Vite alias imported from the root layout after the kit's
-  stylesheet. A build with any other value fails. The theme check is rewritten for the new CSS (the kit's own
+  stylesheet. Unset means `staging` (durable @AC-3); any other value fails the build. The theme check is rewritten for the new CSS (the kit's own
   default rules for the same names are expected, and there are four blocks, not one): (a) for each of the four
   selectors, the last declaration of each of our tokens equals the selected theme's value, compared as parsed
-  colours; (b) no value of a token that differs between the themes appears anywhere from the other theme. The web
-  manifest's colour stays each theme's dark `--background`, which does not change. The A → B → A
+  colours; (b) no value of a token that differs between the themes appears anywhere from the other theme. The check
+  splits selector lists and reads inside `@media` (a minifier may merge the identical dark blocks), and (b) skips a
+  value that equals a kit default or another token of the selected theme. The web manifest's colour and
+  `<meta name="theme-color">` stay each theme's dark `--background` (durable @AC-13), so a light page keeps dark
+  browser chrome; accepted. The series tokens stay equal across the two build themes, per mode. The colour-literal
+  scan of sources covers `.svelte` as well as `.ts`. The A → B → A
   build in one tree is a test (ledger 307).
 - Hue tokens are declared in plain `:root` blocks (read by `Chart` through `getComputedStyle`), named `--buy`,
-  `--sell`, `--paper`, `--warning`, `--series-1..12`. `--chart-1..5`, `--chart-grid` and `--sidebar-*` go: the kit's
+  `--sell`, `--paper`, `--warning`, `--info`, `--series-1..12`. `--chart-1..5`, `--chart-grid` and `--sidebar-*` go: the kit's
   `Chart` uses `--border` for its grid and the shell has no sidebar tokens. The series tokens get a light set of
   their own, found by feature 342's search under the same floors (3:1 on card and page; CIEDE2000 of 10 for
   adjacent and 5 for other pairs under deuteranopia and protanopia, 10 for all under normal vision); the floors are
@@ -118,6 +145,7 @@ pages, not records.
 | Dialog forms | `FormSheet` over a page (§4) |
 | Dropdown row actions | the kit's new `Menu` (owner decision 10), with the focus and key behaviour the durable scenarios pin |
 | Accordion | `Collapsible` |
+| Breadcrumb ("Position path", "Namespace path") | a UI-owned `nav` of links drawn from tokens (the kit has none; durable scenarios pin both) |
 | Tooltip | visible text (DESIGN principle 7); a `title` a durable scenario pins is kept |
 | Skeleton | a UI-owned still block drawn from `--muted` (the kit has none; no pulse, as the kit allows no new motion) |
 | Slider | native `input type="range"`, drawn from tokens |
@@ -132,6 +160,14 @@ pages, not records.
 
 - Vitest: the server and pure modules keep their tests (Node environment); React component-variant tests go with
   the components.
+- Red before green (P-06): a ported module's test file is moved first and shown failing on the missing module; a
+  page's mapped `@AC-*` spec is written first and shown failing.
+- `vitest.config.ts`'s coverage excludes are re-pointed at `src/lib/server/` in step 1, so the 40 % floor measures
+  what it measured before.
+- `playwright.config.ts` keeps the `setup`, `chromium` and `chromium-sso` projects, both CI shards, the
+  `playwright-report/` and `flaky-report/` directories and the readiness URL `/insights/api/health`; its
+  `webServer` runs the built server (`start` = `node build`) with `ORIGIN`, `HOST` and `PORT` in its `env`
+  (ledger `fails.md`: mock wiring updated but `webServer.env` missed). `Dockerfile.e2e` follows.
 - Playwright: `e2e/mock-backend.ts`, `global-setup.ts`, fixtures and the auth helper are kept. Specs are rewritten
   per page against accessible names (the kit's selector contract). Added from the kit's templates: `palette`,
   `a11y` (axe, both themes, 390/980/1280), `targets`, `shell`, `theme`, and a `no-js` project for sign-in, accounts
@@ -140,6 +176,8 @@ pages, not records.
 
 ### 8. Build, CI, deploy, guards
 
+- The kit's `acorn` 8.19.0 pin (8.19.1 breaks the parse of a kit dependency) goes in the workspace root's
+  `pnpm.overrides`, where pnpm reads it.
 - `Dockerfile`: Node 24, `pnpm --filter` build, `node build` as non-root, `UI_THEME` build arg and label kept.
 - `package.json` scripts keep the CI contract: `lint` (eslint + prettier check with the Svelte plugins),
   `typecheck` (`svelte-check`), `test:coverage`, `test:e2e`; `build` chains the theme check.
@@ -170,7 +208,9 @@ Each step ends green on `lint`, `typecheck`, unit tests and the e2e specs of wha
   two images in every deploy spec and an edge change in another repository, for a transition the SDD branch model
   already isolates.
 - **Keeping shadcn-style primitives re-written in Svelte.** A second design system beside the kit's (kit rule 2).
-- **Keeping `chart-*`/`sidebar-*` tokens and status badge variants.** They exist only for components that go.
+- **Keeping `chart-*`/`sidebar-*` tokens.** They exist only for components that go.
+- **A configurable sign-in path in the kit.** Cleaner at the source, but one more kit API; the two-target redirect
+  in the session handle is smaller.
 
 ## Open Risks
 
@@ -180,13 +220,12 @@ Each step ends green on `lint`, `typecheck`, unit tests and the e2e specs of wha
   `acceptance/*.feature` scenarios, not the old specs, are the checklist; each PRESERVE scenario is mapped to a new
   spec before its page's step closes.
 - O-3. Kit rules change familiar looks (R-2). Listed in the PR as changes from today's UI.
-- O-4. `@xstockstrat/proto`'s module format under Vite SSR is unverified until step 1.
 - O-5. Memory under the homelab limit is unmeasured until the image is built.
 
 ## Constitution Rules Touched
 
 - **C-10** (nav reachability): the shared nav becomes `src/lib/nav.ts`; the reachability test follows it; the
-  clause's `PLATFORM_SUBNAV` wording is updated in step 7.
+  clause's `PLATFORM_SUBNAV` wording is updated in step 1.
 - **C-12/C-13** (fixtures): `e2e/fixtures/` + `INVENTORY.md` are kept as the fixture home.
 - **C-16**: CHANGE scenarios as classed in `recon.md`, with the owner's sign-off.
 - **C-17** (UI consistency): rewritten to the kit's rules (tokens only, kit components, accessible names).
@@ -208,12 +247,21 @@ the skeleton placeholder.
 CHANGE, behaviour kept (owner sign-off of 2026-12-24, `context.md` item 8): scenarios that name Next.js internals
 (`ui-middleware-nodejs-runtime`, `ui-env-themed-bundles`'s build paths, `platform.feature`'s `.next/static/css`).
 
-CHANGE, behaviour changed, each needing the owner's sign-off before execution:
+CHANGE, each needing the owner's sign-off before execution:
 
 | Suite | Tags | Today | After |
 |---|---|---|---|
-| `fix-symbol-page-alerts-ui` | @AC-12 | open and close animation on dialog, menu, sheet and tooltip | the kit's sheet motion only, none under reduced motion |
-| `ui-env-themed-bundles` | @AC-2, 3, 5, 12, 17 | one dark `:root` per theme, staging values frozen, three fixed HSL values, `--chart-1` | light and dark per theme, the ported values, hue tokens per mode, the series tokens |
+| `ui-env-themed-bundles` | @AC-2, 3, 5, 12, 17 | one dark `:root` per theme, staging values frozen, three fixed HSL values, `--chart-1`, a `.ts`/`.tsx` literal scan | light and dark per theme, the ported values, hue tokens per mode, the series tokens, the scan over `.svelte` too |
+| `chart-series-palette` | @AC-1 | staging `--chart-1` to `--chart-5` unchanged | those five tokens are removed with the components that read them |
+| `fix-symbol-page-alerts-ui` | @AC-12 | open and close animation on dialog, menu, sheet and tooltip; a symbol list with no visible scrollbar | the kit's sheet motion only, none under reduced motion; no tooltips; the symbol type-ahead is a native list |
+| `authelia-sso` | @AC-54, 58, 65 and its SSO sign-in lines | the button "Sign in with SSO" | the kit's fixed words "Sign in with single sign-on" |
+| `authelia-sso` | @AC-62, 63 | Sign out is a button in the shared header | Sign out is the shell's entry: last in the side nav, and in More on a phone |
+| `backfilled-data-queryable`, `order-snapshots-pnl-patterns`, `private-by-default-templates`, `sparkline-ohlc-replacement`, `fix-dead-code-cleanup-batch`, `opportunities-pagination-drain`, `fix-otel-trace-export` | the lines that name `PLATFORM_SUBNAV`, `NAV_GROUPS`, "sidebar", recharts, React Query, `next build` or the Next.js hook | implementation names | the new names; behaviour kept |
+
+Visible changes that no durable scenario pins, listed in the PR: the phone's navigation (four group buttons and a
+menu today; three tabs and More after), Geist in place of Roboto, the kit's radii and control sizes, and an `h1` on
+`/trader` ("Trade"), which has none today. Every other page keeps today's `h1` text.
 
 The kit additions this design depends on, all in kit PR #128 for v1.8.0: navigation groups, the fluid workspace,
-`Chart`, `Badge` tones, `Menu`, and `LoginScreen`'s `options` snippet.
+`Chart`, `Badge` tones, `Menu`, and `LoginScreen`'s `options` and `ssoOptions` snippets ("Remember me" for the
+password form, and the 14-day choice beside the single sign-on button, which durable `authelia-sso` pins).
