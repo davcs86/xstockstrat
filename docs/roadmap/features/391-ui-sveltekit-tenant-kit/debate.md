@@ -90,3 +90,26 @@ Confirmed in this round: `/trader/orders/new` does not collide with `/trader/ord
 in SvelteKit and in `drawerRoutes`); every input the ticket takes can reach a sheet page once `from` is carried;
 `/accounts/api/sso*` fetches still redirect to `/auth/login`; the concrete values in AC-4, AC-7, AC-19, AC-21 and
 AC-22 match the code and the kit's fixed sentences.
+
+## Round 5 (design-adversary, 2026-12-24): completeness and implementability audit
+
+Verdict: **clear to approve**. No blocker, no major, no Floor breach; twelve one-sentence fixes, all applied in
+`design.md` § 4.2, § 4.1, § 7 and § 8.
+
+| ID | Finding | Where fixed |
+|---|---|---|
+| V-1 | `withBffMetrics` would record a successful sign-in as 500 when the action throws its redirect | § 4.2 Metrics on actions |
+| V-2 | Three of four clickable rows act in place; Exposure's detail sheet was not in the design | § 4.2 Rows that act in place |
+| V-3 | A config-value sheet would lose `env` and `user` and could write the global row | § 4.2 Scope in the address |
+| V-4 | Marking an alert read in a `load` would fire on hover preloading | § 4.2 Marking an alert read |
+| V-5 | `/auth/oauth-login` is an authorization step; cross-origin redirects need `external` | § 4.2 |
+| V-6 | "Remember me" lost with JavaScript on | § 4.2 |
+| V-7 | `no-store` on sign-in pages dropped | § 4.2 No caching of pages |
+| V-8 | `recordForm` needed a success target and a refresh on `no-answer` | § 4.2 |
+| V-9 | `deadlines` is imported by browser code | § 2 module list |
+| V-10 | `require` in telemetry under ES modules | § 4.2 Telemetry |
+| V-11 | Toolchain majors unnamed | § 8 |
+| V-12 | Chart series names could collide | § 4.2 Chart series |
+
+The audit found all 41 pages and 28 handlers accounted for; the gaps were widths for four pages, five missing
+forms, four constitution entries to reword, and the test count (108 files, about 45 needing rework).

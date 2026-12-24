@@ -96,3 +96,8 @@ Decisions 4 to 6 landed in the kit as `davcs86/homelab-tenant-kit#128` (targets 
 - Owner decisions, continued:
   18. UI changes on `main-dev` are frozen until this branch merges; `main-dev` is checked before the PR.
   19. Design gate: a fifth adversarial round first.
+
+## Session 2026-12-24 — adversarial round 5
+
+- Round 5 (completeness audit): clear to approve; 12 minors, applied. Recon's test count corrected: 108 Vitest
+  files, of which about 45 need rework.

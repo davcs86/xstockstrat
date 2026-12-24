@@ -22,7 +22,8 @@ e2e specs of the verification matrix) are written here from the kit's templates 
 ```
 src/hooks.server.ts            sequence(telemetry-safe init, session, theme)
 src/lib/server/                auth, session, bffShared, traderBff, insightsBff, configUiBff, connectClients,
-                               deadlines, oidc*, sso*, dbTls, telemetry, bffMetrics, serverLog  (moved from src/lib)
+                               oidc*, sso*, dbTls, telemetry, bffMetrics, serverLog  (moved from src/lib)
+src/lib/                       deadlines, headers, ssoErrorCodes, copilot and the pure modules both sides import
 src/routes/{trader,insights,config-ui}/api/[...connect]/+server.ts     GET, POST → createDispatch(router)
 src/routes/api/auth/**, accounts/api/**, trader/api/ledger/export, config-ui/api/audit, api/oauth/**,
            .well-known/**, manifest.webmanifest, */health, */api/health  +server.ts, one per handler of today
@@ -146,10 +147,55 @@ order id, the status, and the computed quantity and stop.
 |---|---|---|
 | `/trader` | fluid | today's 3/4/5-of-12 columns become equal columns; the chart and the tables take the row; the ticket is a sheet |
 | `/trader/positions/[symbol]` | fluid | the section nav stays above the grid as links; each tabbed panel group is one card holding kit `Tabs` |
-| `/trader/positions`, `/trader/orders`, `/trader/portfolio`, `/insights`, `/insights/screener`, `/insights/data-explorer`, `/insights/performance`, `/insights/backfills`, `/insights/strategies/[id]`, `/insights/formulas/*` | fluid | panels are cards; a table takes the row |
-| `/config-ui/[namespace]`, `/config-ui/users`, `/config-ui/audit` | fluid | a wide table in one card that takes the row |
-| `/insights/opportunities`, `/insights/watchlists`, `/insights/strategies`, `/insights/templates`, `/insights/signal-sources`, `/insights/pnl-patterns`, `/insights/attribution`, `/config-ui`, `/config-ui/templates`, `/config-ui/sources`, `/config-ui/fundamentals-scan`, `/accounts/**`, `/trader/accounts`, `/trader/orders/[id]` | list | one column, then the kit's two from 1280 px; opportunities stays a list of per-symbol cards, and its separate phone markup (`SectionRenderer`) goes, since the kit layout is one markup at every width |
+| `/trader/positions`, `/trader/orders`, `/trader/portfolio`, `/insights`, `/insights/screener`, `/insights/data-explorer`, `/insights/performance`, `/insights/backfills`, `/insights/strategies/[id]`, `/insights/formulas/new`, `/insights/formulas/[id]` (the workspace) | fluid | panels are cards; a table takes the row |
+| `/config-ui`, `/config-ui/[namespace]`, `/config-ui/users`, `/config-ui/audit` | fluid | a wide table in one card that takes the row |
+| `/insights/opportunities`, `/insights/watchlists`, `/insights/strategies`, `/insights/templates`, `/insights/signal-sources`, `/insights/pnl-patterns`, `/insights/attribution`, `/insights/formulas` (the list), `/insights/strategies/new`, `/insights/strategies/[id]/edit` (the wizard), `/config-ui/templates`, `/config-ui/sources`, `/config-ui/fundamentals-scan`, `/accounts/**` but the profile, `/trader/accounts`, `/trader/orders/[id]` | list | one column, then the kit's two from 1280 px; opportunities stays a list of per-symbol cards, and its separate phone markup (`SectionRenderer`) goes, since the kit layout is one markup at every width |
 | every form page, `/accounts/profile` | form | |
+
+### 4.2 What the completeness audit fixed (round 5)
+
+- **Metrics on actions.** `withBffMetrics` records the status of a returned `Response` and starts at 500, so it
+  wraps an inner function that returns a `Response`; the action (and `/logout`) turns that into `fail` or a thrown
+  `redirect` outside the wrapper. A successful sign-in is recorded as its real status.
+- **Rows that act in place.** A row that navigates has a link in its first cell. A row that opens or selects
+  something in place (Exposure's risk and fill-lineage detail, a backtest run, a live strategy's feed) has a button
+  there. Exposure's detail stays a kit `Sheet`, read-only (durable `fix-getpnl-source-service`).
+- **Scope in the address.** The config-value edit page's address carries `env` and `user`, read by its `load`; the
+  server clamp of `scope.ts` applies to it; the form names the scope it writes.
+- **Marking an alert read** on opening its page is a browser mutation after mount, never in a `load` (link
+  preloading would run it on hover). Every mark-read, including an action's enhanced result, calls
+  `invalidateAlertReadModels`, so the bell on the same page is right (durable `alert-detail-page` @AC-6).
+- **`/auth/oauth-login`** is an authorization step, not a sign-in: a UI-owned card of kit parts that keeps its
+  title and its "Authorize" button, and shows no form when `agent_cb`, `txn` or `state` is invalid. Its action runs
+  `resolveAgentCallback` again and redirects with `redirect`'s `external` allowance for the agent's origin; `/logout`
+  passes the issuer's origin the same way.
+- **"Remember me" with JavaScript on.** `LoginScreen` reports only the username and the password, so the page binds
+  its own checkboxes and adds their values in `onSubmit`; AC-21 runs with JavaScript on as well as off.
+- **No caching of pages.** The handle sets `Cache-Control: private, no-store` on every HTML page (today's
+  `/auth/*` guard, which the service notes say must not be removed).
+- **`recordForm`** takes an optional success target (using a template goes to the new object; a new watchlist is
+  selected), and invalidates the list's keys on `no-answer` too.
+- **Forms, completed.** Also record forms in sheets: config template New and Edit, Reset password and Edit roles
+  on Users, watchlist rename and default strategy. Not record forms, so they stay where they are: the reliability
+  weight editor in its row (durable `surface-signal-weight-decay-config`), the backfill range delete, the
+  screener's save and add-to-list, mute for a strategy, the copilot note; template instantiation is a form only for
+  an `mcp_client` source and one click otherwise. Every form that holds a secret (broker keys, signal-source and
+  MCP credentials, secret config values, new-user and reset passwords, the SSO confirm password) follows the
+  `method="POST"`, disabled-until-hydrated rule, and AC-32's check runs on each.
+- **Modules.** `opportunityShared` splits into a pure map module and an `EnumBadge.svelte`, so server code no
+  longer reaches a component; `screenCriteria` (React state) becomes a rune module; `queryClient` and `alertShared`
+  move to the Svelte query package; `chartColors` goes, while `seriesPalette` and `indicatorChart` stay.
+- **Telemetry.** `telemetry.ts` loads its packages with `require` inside a `try` that only warns; under an ES-module
+  server that would switch telemetry off silently. `require` becomes `import`, and the image smoke test of step 1
+  asserts the "tracing enabled" line.
+- **Chart series** are named `refName.series`, as today's readout labels are, so two indicators that both emit
+  "value" do not collide; "Not enough history" and "Couldn't compute this indicator" stay as notices under the chart.
+- **Service worker registration** moves to the root layout and so runs on sign-in too. `/accounts/notifications`'s
+  push switch needs JavaScript (a browser API), a second exception to FR-10 beside Link single sign-on.
+- **Return path.** The sign-in return path is `event.url`'s path and query without SvelteKit's own `?/action`
+  parameter.
+- **Constitution wording** reworded in step 1: UI-2, UI-5, UI-9, UI-10, UI-11 and UI-13 (they name
+  `PlatformHeader`, Next route handlers, `route.ts`, recharts and `resolveChartColor`).
 
 ### 5. Palette and themes
 
@@ -202,8 +248,11 @@ order id, the status, and the computed quantity and stop.
 
 ### 7. Tests
 
-- Vitest: the server and pure modules keep their tests (Node environment); React component-variant tests go with
-  the components.
+- Vitest: the server and pure modules keep their test **cases** (Node environment). Of 108 test files about 45
+  cannot run as they are: 14 build a `NextRequest` and get a web `Request` instead, `middleware.test.ts` asserts
+  307 where the handle now answers 303, and the 17 component, 2 hook, 6 theme-tooling, 3 instrumentation and 2
+  React Query files are rewritten or retired with what they test. Components and query modules live outside the
+  coverage `include`, so the 40 % floor still measures the server and pure modules.
 - Red before green (P-06): a ported module's test file is moved first and shown failing on the missing module; a
   page's mapped `@AC-*` spec is written first and shown failing.
 - `vitest.config.ts`'s coverage excludes are re-pointed at `src/lib/server/` in step 1, so the 40 % floor measures
@@ -225,7 +274,11 @@ order id, the status, and the computed quantity and stop.
 ### 8. Build, CI, deploy, guards
 
 - The kit's `acorn` 8.19.0 pin (8.19.1 breaks the parse of a kit dependency) goes in the workspace root's
-  `pnpm.overrides`, where pnpm reads it.
+  `pnpm.overrides`, where pnpm reads it, scoped to `acorn@^8` so the one package on acorn 7 is left alone.
+- Toolchain majors the UI moves to, as SvelteKit 3.3 and the kit require: TypeScript 6, Vite 8, ESLint 10 with
+  typescript-eslint 8 and the Svelte plugins, `@tanstack/svelte-query` 6 (the runes major; confirmed at install).
+  `@connectrpc/*` 2.3.0 and `@bufbuild/protobuf` 2.17.0 match the kit server package's pins, so `ConnectError` has
+  one copy.
 - The image keeps `NODE_ENV=production` (the cookies' `secure` flag depends on it) and sets `SHUTDOWN_TIMEOUT`
   below the container's stop grace, since an alert stream is open on every page.
 - `Dockerfile`: Node 24, `pnpm --filter` build, `node build` as non-root, `UI_THEME` build arg and label kept.

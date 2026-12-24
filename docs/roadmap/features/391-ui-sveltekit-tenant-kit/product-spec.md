@@ -60,7 +60,7 @@ crosshair, equity curves, score trends), with its summary, zoom buttons and Char
 only signal for buy and sell, gain and loss, or paper and live.
 
 FR-10. Sign in, sign out, the account pages (but for Link single sign-on, which calls its API from the browser as
-today) and error pages work without JavaScript. A workspace page (owner
+today, and the push-notification switch, which is a browser API) and error pages work without JavaScript. A workspace page (owner
 decision, 2026-12-24) needs JavaScript and says so in one notice when it is off.
 
 FR-11. The telemetry the UI produces is unchanged: one server span per Connect call, the metrics
