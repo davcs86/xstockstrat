@@ -366,3 +366,40 @@ Behaviour that changed and no scenario pins (also listed in the pull request):
   never did anything: the update mask has no `active`); the label "Tool Name" reads "MCP tool name".
 - Repeated row actions ("Review & add", Snooze, Dismiss) are outline buttons: the kit allows one filled button a
   screen. A muted opportunity keeps its dashed border and "Muted" badge, without the dimming.
+
+## Independent review of the server, auth and order code (2026-12-24)
+
+A read-only review by a fresh reviewer, told to ground every finding in the code and the framework's source. It
+found no way past the session gate, no open redirect, and no path for a typed secret into a URL, `history.state`,
+a toast, a query key or a log.
+
+Fixed on this branch (introduced or widened by the rewrite):
+
+- The order nonce was one module value for every ticket and rotated only on success: one refused or unanswered
+  order blocked every other order from the tab until a reload. It is now tied to the order's content
+  (`src/lib/client/orderNonce.ts`).
+- A failed write dropped the service's own words when its code read as an unknown outcome (trading reports a
+  broker's rejection and maintenance mode as `Unknown`). They are kept beside the kit's sentence.
+- The cross-site form check skipped a post with no content type, which SvelteKit's own (switched-off) check
+  covers. It covers it now (`isFormPost`).
+- The gate let a request through with no claims when a rotated token did not verify, and matched public entries
+  by string prefix. Both are tightened.
+- "1,000" typed as a quantity was read as 1. A comma is refused.
+
+**Predate the rewrite, not changed here: the owner decides.**
+
+1. and 2. Two findings about how tokens are accepted across the UI and the agent were reported to the owner
+   directly and are not described in the repository until they are fixed.
+3. A transient identity error, or two requests racing the same single-use refresh token, signs the person out and
+   clears the cookies, 14-day sessions included (`refreshSession` returns `null` for a refusal and for an error
+   alike).
+4. A signed-out Connect call gets a redirect to the sign-in page, not a 401, so the browser transport's "refresh,
+   then go to sign-in" path never runs; it reports `Unknown`.
+5. Trailing Stop sends `stopPrice`, never `trailPrice`, so trading refuses it every time.
+6. Orders that need approval (quantity over 500 or limit notional over 50,000) write no intent row, so the nonce
+   does not deduplicate them: a retry after a lost answer makes a second PENDING_APPROVAL order.
+7. An identical resubmit of an order the broker rejected returns the stored REJECTED order, and the ticket says
+   "Order placed: … (REJECTED)".
+8. With an invalid `APP_URL` the form check fails open for every form action (it failed open for sign-out only
+   before, when SvelteKit's own check covered the rest). This follows the design's "a bad `APP_URL` must not block
+   sign-in"; SSO routes still fail closed.
