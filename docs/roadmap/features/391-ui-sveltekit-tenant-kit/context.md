@@ -277,3 +277,37 @@ written. Left byte-identical until the owner decides.
 - `authelia-sso` and `fix-sso-review-hardening`, wherever the Link SSO confirmation is a dialog: it is a form in a
   sheet (role `dialog`, name "Confirm link").
 - `alert-read-unread-persistence` @AC-6: the unread state is a badge with the word "Unread", not a dot.
+
+## Config-ui, insights (engine) and the symbol page merged: what the owner should look at
+
+Durable scenarios whose wording no longer reads true, outside the signed-off table (left byte-identical):
+
+- `config-ui-usability` @AC-10, 11, 12: "the reason input / value input" of an inline row and "the edit inputs are
+  closed": the fields are in a sheet at `/config-ui/<ns>/<key>/edit?env=&user=`; "closed" is the sheet closed.
+- `fix-ui-gating-gaps`: "a row's Actions menu": the trigger is named "Actions for <fqn>".
+- `chart-series-palette` @AC-3: the Indicators legend's swatch beside "sma200 value" is the chart's "Series" legend
+  entry `sma200.value`.
+- `fix-symbol-page-alerts-ui` @AC-1, 2: "Research tab" and "chip row" are the Research section and the tabs of the
+  Opportunities card.
+- `fix-indicator-pane-warmup` @AC-2, 4: "the SMA200 pane shows 'Not enough history'": a notice in the Indicators
+  card; an indicator without data has no pane.
+- `watchlist-opportunity-signal-cues`: the firing cue's icon is decorative; the word "firing" says it.
+- `opportunity-live-market-enrichment` @AC-7: "the legend names target, stop and the signal bar": text under the
+  chart, and the kit's reference lines.
+
+Behaviour that changed and no scenario pins (also listed in the pull request):
+
+- **Trade markers are not drawn on the equity curve.** The kit's `Chart` has no markers; each trade is a row of a
+  table "Trades on the curve (N)" under the chart. Dots on the curve would be a kit change.
+- The performance chart's brush is the kit chart's Zoom in / Zoom out / Show all and dragging.
+- The backtest's day-by-day diagnostics are paged by 100 bars, not a virtualised scroll.
+- The symbol page's panel groups are tabs at every width (columns from 768 px before); Backtests and Backfill
+  coverage are two tabs on a wide screen too.
+- The symbol page's section nav is links with a native hash jump: no smooth scroll, and a history entry per jump.
+- Config templates: the three kinds' tables are all mounted, so three ListTemplates reads on open (one per opened
+  tab before).
+- The strategy wizard's formula and operand pickers are free text with suggestions; the left operand accepts text
+  that is not in the list.
+- The data explorer looks a symbol up only once it matches a listed one.
+- Authorized apps: the agent's status is probed on the server in `load`, bounded at 3 s; there is no "Checking…".
+- Busy buttons keep their label with `aria-busy` (no "Saving…", "Running…"), as the kit asks.
