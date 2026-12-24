@@ -98,7 +98,7 @@ its e2e specs, then the verification matrix over every page (7), the workflows (
 
 ### Step 3 — service: shell, sign-in, accounts, shared parts and the image
 
-**Status**: `pending`
+**Status**: `in-progress`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `UI/src/routes/(app)/+layout.svelte`, `+layout.server.ts`, `UI/src/lib/nav.ts`, `UI/src/routes/(app)/(workspace)/+layout.svelte`, `UI/src/routes/auth/login/**`, `UI/src/routes/auth/oauth-login/**`, `UI/src/routes/+error.svelte`, `UI/src/error.html`, `UI/src/routes/(app)/accounts/**` — create
