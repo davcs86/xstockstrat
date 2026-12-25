@@ -33,6 +33,8 @@ export async function verifySessionJwt(token: string): Promise<SessionJwtResult>
   if (!secret) return { ok: false, kind: 'no_secret' };
   try {
     const { payload } = await jwtVerify(token, new TextEncoder().encode(secret));
+    // Identity writes `aud` only on a token issued for another audience (IDENTITY-4): that is no session.
+    if (payload.aud !== undefined) return { ok: false, kind: 'invalid' };
     return { ok: true, payload: payload as unknown as JwtClaims };
   } catch (err) {
     // jose checks the signature before exp, so a JWTExpired payload is signature-valid (D-61).

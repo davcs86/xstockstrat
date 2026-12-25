@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { metrics } from '@opentelemetry/api';
+import { SignJWT } from 'jose';
 import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
 import { signTestJwt, TEST_JWT_SECRET } from '../../../e2e/helpers/auth';
 import {
@@ -117,6 +118,38 @@ describe('verifyAccessToken — auth events (feature 294)', () => {
     expect(events.map((p) => [p.attributes, p.value])).toEqual([
       [{ event: 'jwt_rejected', reason: 'no_secret' }, 1],
     ]);
+  });
+});
+
+describe('verifyAccessToken — a session token carries no audience', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  const signFor = (audience?: string) => {
+    const now = Math.floor(Date.now() / 1000);
+    const token = new SignJWT({
+      user_id: 'u1',
+      email: 'trader@example.com',
+      roles: ['trader'],
+      issued_at: now,
+      expires_at: now + 3600,
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setExpirationTime('1h');
+    if (audience !== undefined) token.setAudience(audience);
+    return token.sign(new TextEncoder().encode(TEST_JWT_SECRET));
+  };
+
+  it('accepts a first-party token, which has no aud claim', async () => {
+    vi.stubEnv('JWT_SECRET', TEST_JWT_SECRET);
+    await expect(verifyAccessToken(await signFor())).resolves.toMatchObject({ user_id: 'u1' });
+  });
+
+  it('refuses a validly signed token that was issued for an audience', async () => {
+    vi.stubEnv('JWT_SECRET', TEST_JWT_SECRET);
+    await expect(
+      verifyAccessToken(await signFor('https://agent.example.test/mcp')),
+    ).resolves.toBeNull();
+    await expect(verifyAccessToken(await signFor(''))).resolves.toBeNull();
   });
 });
 
