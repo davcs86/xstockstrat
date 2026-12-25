@@ -5,6 +5,7 @@ import {
   LIVE_OFF_REASON,
   ROLE_REASON,
   accountMode,
+  defaultResultsMode,
   liveBlockedReason,
   orderIsOffline,
   orderMode,
@@ -34,6 +35,21 @@ describe('accountMode (@AC-12)', () => {
 
   it('is unknown without an account', () => {
     expect(accountMode(undefined)).toBeNull();
+  });
+});
+
+describe('defaultResultsMode (@AC-47)', () => {
+  const paper = { isPaper: true, isActive: true };
+  const live = { isPaper: false, isActive: true };
+
+  it('is live when any active account is live', () => {
+    expect(defaultResultsMode([paper, live])).toBe('live');
+  });
+
+  it('is paper with no account, paper accounts only, or a live account that is not active', () => {
+    expect(defaultResultsMode([])).toBe('paper');
+    expect(defaultResultsMode([paper])).toBe('paper');
+    expect(defaultResultsMode([paper, { ...live, isActive: false }])).toBe('paper');
   });
 });
 

@@ -16,6 +16,13 @@ export function accountMode(account: { isPaper: boolean } | undefined): AccountM
   return account ? (account.isPaper ? 'paper' : 'live') : null;
 }
 
+/** What the insights pages open on: live as soon as one active account trades live. */
+export function defaultResultsMode(
+  accounts: readonly { isPaper: boolean; isActive: boolean }[],
+): AccountMode {
+  return accounts.some((account) => account.isActive && !account.isPaper) ? 'live' : 'paper';
+}
+
 /** The mode a stored order or portfolio states; `null` when it states none, which is never read as paper. */
 export function orderMode(tradingMode: PbTradingMode): AccountMode | null {
   return tradingMode === PbTradingMode.LIVE

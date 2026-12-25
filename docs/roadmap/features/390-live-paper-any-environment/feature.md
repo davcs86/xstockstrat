@@ -60,4 +60,4 @@ re-run /sdd-spec if the registry changes.)_
 
 ## Next Action
 
-`/sdd-execute live-paper-any-environment` — unit 46+47, then 48
+`/sdd-execute live-paper-any-environment` — Step 48

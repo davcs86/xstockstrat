@@ -2558,7 +2558,7 @@ grep -rn "Combined equity\|Environment mode\|registered in this mode" services/x
 
 ### Step 46 — service: UI `/insights` on SvelteKit — one Paper/Live control; `environmentMode` removed
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui` (consumer surface: **UI `/insights`**, C-14)
 **Files**:
 - `services/xstockstrat-ui/src/lib/client/accountState.svelte.ts` — modify (drop `environmentMode`, add `resultsMode`)
@@ -2599,7 +2599,7 @@ grep -rn "environmentMode\|getTradingEnvironment({})\|Paper Trading\|across all 
 
 ### Step 47 — test: UI `/insights` on SvelteKit — unit tests and Playwright specs
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui` (consumer surface: **UI `/insights`**)
 **Files**:
 - `services/xstockstrat-ui/src/lib/performanceMetrics.test.ts` — modify
@@ -2895,3 +2895,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: Chromium was installed in the build container (`playwright install --with-deps chromium`), so red and green are both real runs: the eight changed or new trader specs against the old pages (62 failed, 71 passed), then the whole `chromium` and `no-js` projects against the new ones (all passed). CI still runs all three projects on the unit's PR.
 **Reason**: a run is better evidence than a reading; the container is deleted at the end of the rollout.
 **Disposition**: recorded per P-03; no change to what is delivered.
+
+### Deviation: Step 46 — service: UI `/insights` on SvelteKit (the copied CSV writes P&L with two decimals)
+**Spec said**: the step does not mention the CSV's number format; `@AC-56` says "the copied CSV contains 250.00 and does not contain 350.00".
+**Actual**: `attribution/+page.svelte` writes the total P&L column with two decimals, as the table shows it. It wrote the raw number before ("250").
+**Reason**: the scenario cannot hold otherwise.
+**Disposition**: recorded per P-03 and reported to the owner; the other CSV columns are unchanged.

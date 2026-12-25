@@ -1,6 +1,5 @@
 import { getContext, onMount, setContext } from 'svelte';
 import { createQuery, type CreateQueryResult, type QueryClient } from '@tanstack/svelte-query';
-import { TradingMode } from '@xstockstrat/proto/common/v1/common_pb';
 import type {
   BrokerAccount,
   GetTradingEnvironmentResponse,
@@ -22,6 +21,8 @@ const NO_ACCOUNTS: BrokerAccount[] = [];
 /** The person's broker accounts, the one selected, and what may be done with a live one, for every /trader page and sheet. */
 export class AccountState {
   selectedAccountId = $state<string | null>(null);
+  /** Whose results the insights pages show; `null` until the first of them, or the person, chooses. */
+  resultsMode = $state<AccountMode | null>(null);
   #started = $state(false);
   #queryClient: QueryClient;
   #accounts: CreateQueryResult<BrokerAccount[]>;
@@ -118,12 +119,6 @@ export class AccountState {
 
   get liveBlockedReason(): string | null {
     return liveBlockedReason(this.liveTradingEnabled, this.canTrade);
-  }
-
-  /** Read by the performance page only. */
-  get environmentMode(): AccountMode | null {
-    const environment = this.#environment.data;
-    return environment ? (environment.tradingMode === TradingMode.LIVE ? 'live' : 'paper') : null;
   }
 
   /** Reads the list again and returns it; a failed read keeps, and returns, the last one. */
