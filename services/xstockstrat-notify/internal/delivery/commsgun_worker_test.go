@@ -145,6 +145,8 @@ func TestEmailOutcomes(t *testing.T) {
 		{"pinned, key unresolved", nil, provider(pinned), email.KeyUnknown, 0, []string{"Retry o-1 30 secret_unresolved"}, map[string]int64{"commsgun/secret_unresolved": 1}},
 		{"pinned, no app id", nil, merged(provider(pinned), map[string]any{"commsgun.app_id": ""}), "", 0,
 			[]string{"Alert", "Retry o-1 30 no_endpoint"}, map[string]int64{"commsgun/no_endpoint": 1}},
+		{"pinned, no URL", nil, merged(provider(pinned), map[string]any{"commsgun.enqueue_url": ""}), "", 0,
+			[]string{"Alert", "Retry o-1 30 no_endpoint"}, map[string]int64{"commsgun/no_endpoint": 1}},
 		{"pinned, http URL", nil, merged(provider(pinned), map[string]any{"commsgun.enqueue_url": "http://hub.example/v1"}), "", 0,
 			[]string{"Alert", "Retry o-1 30 no_endpoint"}, map[string]int64{"commsgun/no_endpoint": 1}},
 		{"hold", nil, nil, email.KeyUnknown, 0, nil, nil},
@@ -172,6 +174,22 @@ func TestEmailOutcomes(t *testing.T) {
 			noSecrets(t, logs, "AAPL", appKey, "hub.example", "app-1")
 		})
 	}
+}
+
+func TestEmailTimeout(t *testing.T) {
+	metrics := testutil.CaptureMetrics(t)
+	bubble(t, func(t *testing.T) func() <-chan struct{} {
+		r := newOutboxRig(t, hangs(), nil, mailRow("o-1", 0))
+		r.tick()
+		time.Sleep(10*time.Second - time.Millisecond)
+		synctest.Wait()
+		wantCalls(t, &r.store.callLog)
+		time.Sleep(time.Millisecond)
+		synctest.Wait()
+		wantCalls(t, &r.store.callLog, "Retry o-1 30 timeout")
+		return r.Stop
+	})
+	metrics.WantDeliveries(map[string]int64{"commsgun/timeout": 1})
 }
 
 func TestEmailRequest(t *testing.T) {

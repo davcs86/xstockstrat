@@ -225,7 +225,7 @@ func TestSeverityGateIsReadLive(t *testing.T) {
 func TestLookupFailure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		down := status.Error(codes.Unavailable, "no connection")
-		r := newRig(t, nil, down, down, down, down, errNoIdentity)
+		r := newRig(t, nil, down, down, down, status.Error(codes.Internal, "broken"), errNoIdentity)
 		const line = "push admin lookup failed — untargeted push skipped"
 		for i, wait := range []time.Duration{0, 30 * time.Second, 29 * time.Second} {
 			time.Sleep(wait)
@@ -245,9 +245,10 @@ func TestLookupFailure(t *testing.T) {
 		}
 		for i, want := range []map[string]any{
 			0: {"alertId": "a1", "channel": "push", "code": int64(14), "error": "14 UNAVAILABLE: no connection"},
+			1: {"alertId": "a1", "channel": "push", "code": int64(13), "error": "13 INTERNAL: broken"},
 			2: {"alertId": "a1", "channel": "push", "error": "IDENTITY_ENDPOINT unset"},
 		} {
-			if want != nil && (lines[i].Level != slog.LevelError || !reflect.DeepEqual(lines[i].Attrs, want)) {
+			if lines[i].Level != slog.LevelError || !reflect.DeepEqual(lines[i].Attrs, want) {
 				t.Errorf("line %d: %v %v", i, lines[i].Level, lines[i].Attrs)
 			}
 		}

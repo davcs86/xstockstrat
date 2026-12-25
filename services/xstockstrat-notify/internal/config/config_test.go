@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"context"
 	"log/slog"
 	"slices"
@@ -128,6 +129,25 @@ func TestWatcher_IntWidensToFloatWithoutWarn(t *testing.T) {
 	defer warns.mu.Unlock()
 	if warns.n != 0 {
 		t.Errorf("%d WARN(s) logged, want none", warns.n)
+	}
+}
+
+// A key that cannot be served is reported by its full name, once within the rate limit.
+func TestWatcher_WarnsOnceForAnUnusableKey(t *testing.T) {
+	var out bytes.Buffer
+	w := newTestWatcher(map[string]*configv1.ConfigValue{
+		"fanout.floor": {Value: &configv1.ConfigValue_StringVal{StringVal: "high"}},
+	}, WithLogger(slog.New(slog.NewJSONHandler(&out, &slog.HandlerOptions{Level: slog.LevelWarn}))))
+	for _, key := range []string{"fanout.floor", "fanout.absent"} {
+		out.Reset()
+		for range 2 {
+			if got := w.GetFloat(key, 1.5); got != 1.5 {
+				t.Errorf("%s = %v, want the default", key, got)
+			}
+		}
+		if n := strings.Count(out.String(), `"fqn":"notify.`+key+`"`); n != 1 || strings.Count(out.String(), "\n") != 1 {
+			t.Errorf("%s: log %q, want one WARN naming the key", key, out.String())
+		}
 	}
 }
 

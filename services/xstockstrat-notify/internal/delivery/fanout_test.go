@@ -200,6 +200,8 @@ func TestEmailRouting(t *testing.T) {
 		{"commsgun mode needs no key to queue", merged(sendgridKeys, commsgunKeys, map[string]any{"fanout.email_provider": "commsgun"}), email.KeyAbsent, "x", nil, 0, 1, map[string]int64{slackOK: 1, "commsgun/queued": 1}},
 		{"commsgun mode without the base", merged(sendgridKeys, map[string]any{"fanout.email_provider": "commsgun"}), email.KeyPresent, "x", nil, 0, 0, map[string]int64{slackOK: 1, "commsgun/unconfigured": 1}},
 		{"a commsgun alert is never emailed", merged(sendgridKeys, commsgunKeys), email.KeyPresent, "commsgun", nil, 0, 0, map[string]int64{slackOK: 1}},
+		{"a commsgun alert is never emailed, pinned to sendgrid", merged(sendgridKeys, commsgunKeys, map[string]any{"fanout.email_provider": "sendgrid"}), email.KeyPresent, "commsgun", nil, 0, 0, map[string]int64{slackOK: 1}},
+		{"a commsgun alert is never emailed, pinned to commsgun", merged(sendgridKeys, commsgunKeys, map[string]any{"fanout.email_provider": "commsgun"}), email.KeyPresent, "commsgun", nil, 0, 0, map[string]int64{slackOK: 1}},
 		{"a failed enqueue in auto falls back", merged(sendgridKeys, commsgunKeys), email.KeyPresent, "x", errBoom, 1, 0, map[string]int64{slackOK: 1, "commsgun/enqueue_error": 1, "sendgrid/sent": 1}},
 		{"a failed enqueue when pinned does not", merged(sendgridKeys, commsgunKeys, map[string]any{"fanout.email_provider": "commsgun"}), email.KeyPresent, "x", errBoom, 0, 0, map[string]int64{slackOK: 1, "commsgun/enqueue_error": 1}},
 	} {

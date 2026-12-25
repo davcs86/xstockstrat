@@ -460,6 +460,20 @@ func TestPostFollowPlainHTTP(t *testing.T) {
 	}
 }
 
+// A receiver that never sends the body it announced does not hold an answered request.
+func TestTheAnswerBodyIsNotAwaited(t *testing.T) {
+	ca := testutil.NewCA(t)
+	cert := ca.Leaf("a.example")
+	srv := newRawServer(t, &cert, func(int, rawRequest) string { return "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n" })
+	const limit = 5 * time.Second
+	h := newHarness(t, ca, func(string) string { return srv.ln.Addr().String() }, limit)
+	start := time.Now()
+	resp, err := h.fetch.Post(t.Context(), mustParse(t, "https://a.example/"), nil, []byte("{}"))
+	if err != nil || resp.Status != 200 || time.Since(start) > limit/2 {
+		t.Errorf("%+v, %v after %v", resp, err, time.Since(start))
+	}
+}
+
 func TestConnectionsAreReused(t *testing.T) {
 	ca := testutil.NewCA(t)
 	cert := ca.Leaf("a.example")

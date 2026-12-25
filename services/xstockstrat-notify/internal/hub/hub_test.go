@@ -34,6 +34,7 @@ func TestMatching(t *testing.T) {
 	}{
 		{"targeted at the subscriber", Filter{UserID: "u-7"}, alertFor("u-7", "trade", warning, ""), 1},
 		{"targeted at somebody else", Filter{UserID: "u-7"}, alertFor("u-8", "trade", warning, ""), 0},
+		{"targeted, and the subscriber has no id", Filter{}, alertFor("u-7", "trade", warning, ""), 0},
 		{"broadcast", Filter{UserID: "u-7"}, alertFor("", "trade", warning, ""), 1},
 		{"category in the filter", Filter{UserID: "u-7", Categories: []string{"risk", "trade"}}, alertFor("", "trade", warning, ""), 1},
 		{"category not in the filter", Filter{UserID: "u-7", Categories: []string{"trade"}}, alertFor("", "Trade", warning, ""), 0},

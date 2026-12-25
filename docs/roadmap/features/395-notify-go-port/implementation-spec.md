@@ -804,7 +804,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go   # PR #1718 is
 
 ### Step 24 — docs: Ported-case ledger
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `docs/roadmap/features/395-notify-go-port/ported-cases.tsv` — create

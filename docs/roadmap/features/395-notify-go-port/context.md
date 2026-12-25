@@ -196,3 +196,10 @@
   except the FR-10(n) default headers.
 - Found by comparing environment reads: Go did not trim `SLACK_WEBHOOK_URL` and `SENDGRID_API_KEY` as Node does. Fixed, with tests (DEV-3).
 - Red checks: altered golden values (message, attempts, millisecond flag, header, number text, push length) and both removed trims fail.
+
+
+## Session 2026-12-25 — step 24 (ported-case ledger)
+
+- `ported-cases.tsv`: 437 executed Node cases (host Node 22, which has the `openssl` binary the TLS cases need; the Alpine image lacks it): 398 ported, 2 changed (a, t), 37 not applicable. Every named test and subtest was matched against the PASS lines of a full `-tags dbtest` run.
+- Cases without a Go test got one: database handshake against a wrong CA, config dial (keepalive, pinned server name), WARN for an unusable config key, commsgun timeout and missing URL, commsgun-category alert in the two pinned modes, an answer whose body never arrives, an unconfirmed deliberate reroute in the sweep, an empty subscriber id, INTERNAL from the admin lookup, look-alike hosts and ports in the URL rule. All passed at once: no behavior was missing.
+- Assumption: the Node cases on a throwing meter are matched by a Go meter that returns an error, which is how the Go API reports it.

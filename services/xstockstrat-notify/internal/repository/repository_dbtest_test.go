@@ -209,7 +209,7 @@ func TestEmailOutbox(t *testing.T) {
 		}
 		return ids[0]
 	}
-	delivered, undelivered, noFallback, lost, sentReroute, pending := queue(), queue(), queue(), queue(), queue(), queue()
+	delivered, undelivered, noFallback, lost, unconfirmed, sentReroute, pending := queue(), queue(), queue(), queue(), queue(), queue(), queue()
 
 	must(t, r.EmailDelivered(ctx, delivered))
 	for _, c := range []struct {
@@ -222,7 +222,7 @@ func TestEmailOutbox(t *testing.T) {
 	if ended, err := r.EmailUndelivered(ctx, undelivered, "none", 1, "late"); err != nil || ended {
 		t.Errorf("a finished row ended again: %v, %v", ended, err)
 	}
-	for _, c := range []struct{ id, reason, fallback string }{{lost, "lost_config", "none"}, {sentReroute, "deliberate", "sendgrid"}} {
+	for _, c := range []struct{ id, reason, fallback string }{{lost, "lost_config", "none"}, {unconfirmed, "deliberate", "sendgrid"}, {sentReroute, "deliberate", "sendgrid"}} {
 		if ended, err := r.EmailRerouted(ctx, c.id, c.reason, c.fallback); err != nil || !ended {
 			t.Fatalf("EmailRerouted = %v, %v", ended, err)
 		}
@@ -235,6 +235,7 @@ func TestEmailOutbox(t *testing.T) {
 		undelivered: "undelivered 1 5xx sendgrid - cleared -",
 		noFallback:  "undelivered 1 5xx none - cleared -",
 		lost:        "rerouted 0 - none lost_config cleared -",
+		unconfirmed: "rerouted 0 - sendgrid deliberate cleared -",
 		sentReroute: "rerouted 0 - sendgrid deliberate cleared sent",
 		pending:     "pending 1 429 - - content -",
 	} {
@@ -256,6 +257,7 @@ func TestEmailOutbox(t *testing.T) {
 		undelivered: "undelivered sendgrid  1 5xx false",
 		noFallback:  "undelivered none  1 5xx false",
 		lost:        "rerouted none lost_config 0 unknown false",
+		unconfirmed: "rerouted sendgrid deliberate 0 unknown false",
 	}
 	if len(got) != len(want) {
 		t.Errorf("swept %d rows, want %d", len(got), len(want))
@@ -265,7 +267,7 @@ func TestEmailOutbox(t *testing.T) {
 			t.Errorf("swept %q, want %q", got[id], w)
 		}
 	}
-	must(t, r.StampEscalated(ctx, []string{undelivered, lost}))
+	must(t, r.StampEscalated(ctx, []string{undelivered, lost, unconfirmed}))
 	if left, err := r.SweepEmails(ctx, []string{noFallback}, 100); err != nil || len(left) != 0 {
 		t.Errorf("still needing an alert: %v, %v", left, err)
 	}
