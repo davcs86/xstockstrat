@@ -92,4 +92,4 @@ rolls back on its own if the release is not healthy. Setup and operation → hom
 
 - Go: excludes `cmd/`, `handler/`, `repository/`, `telemetry/`, `service/` packages from threshold.
 - Python ingest: pre-existing shortfall in infrastructure files (`http_server.py`, `main.py`, `telemetry.py`) offset by handler coverage.
-- Node.js leaves (config, identity, notify): tests run compiled (`tsc && c8 … node --test dist/__tests__/*.test.js`), and the c8 table has a non-zero row per impl module. `test:coverage` passes `--check-coverage --lines 40`, so a leaf below 40% lines fails locally and in `node-test`. c8 counts loaded files only, and an empty coverage map still passes, so check for non-zero impl rows when changing the harness.
+- Node.js leaves (config, identity): tests run compiled (`tsc && c8 … node --test dist/__tests__/*.test.js`), and the c8 table has a non-zero row per impl module. `test:coverage` passes `--check-coverage --lines 40`, so a leaf below 40% lines fails locally and in `node-test`. c8 counts loaded files only, and an empty coverage map still passes, so check for non-zero impl rows when changing the harness.

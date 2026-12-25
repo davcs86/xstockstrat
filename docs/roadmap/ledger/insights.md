@@ -5309,3 +5309,13 @@ reusing.
 - **Pattern**: The container memory limit was chosen by a **pass line fixed before measuring** (worst-case load: concurrent full replays, an export, a stalled subscriber, appends) and then confirmed inside a container at that limit. The measurement showed `GOMEMLIMIT` never binding and ~21 MiB of the resident peak being the file-backed binary — facts a guess would have missed — and the rule selected 128 MiB where the hoped-for 96 MiB missed by 0.2 MiB.
 - **Evidence**: `docs/roadmap/features/393-ledger-go-port/debate.md` (D-18), `context.md` (Step 13 table, Step 14 in-container run); `deploy/homelab/render-assert.jq` (ledger assertion).
 - **Rule it implies**: Decide a resource limit with a numeric rule written before the run, apply it as written, and assert the chosen value in the deploy oracle.
+
+### 2026-12-25 — notify-go-port — testing
+- **Pattern**: Matching the old test cases one by one did not catch a broken durable rule: the case "wrong CA is rejected with a verification error" was marked ported by a package test, while the running service logged `database unavailable` at boot. Re-reading each `@AC-*` scenario against what the built process prints, while editing the suite, found it.
+- **Evidence**: `docs/sdd/business-rules/platform.feature` (`@AC-2 @feature-266`), `services/xstockstrat-notify/cmd/server/main_test.go#TestBoot_UntrustedDatabaseCertificateIsNamed`, feature 395 `context.md`.
+- **Rule it implies**: In a port, check every PRESERVE scenario at the level its `Then` observes (process output, wire, database), not at the level of the nearest unit test.
+
+### 2026-12-25 — notify-go-port — perf
+- **Pattern**: A runtime change lowered idle memory but not the container limit. The limit follows the worst case, which here is data the service must hold (alerts queued for stalled subscribers, large outbound bodies), not the runtime. The pass line fixed beforehand selected the old limit, and it was kept.
+- **Evidence**: feature 395 `context.md` (step 25 table), `design.md` § Memory measurement, `deploy/homelab/render-assert.jq`.
+- **Rule it implies**: Estimate the bounded queues and body sizes first; they, not the language, decide whether a port can lower `mem_limit`.

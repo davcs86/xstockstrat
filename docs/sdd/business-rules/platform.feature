@@ -168,19 +168,21 @@ Feature: Platform-wide guarantees
     And each service still compiles, lints (golangci-lint), and passes its config-package tests
 
   # Changed by @feature-393 (ledger-go-port), operator-signed 2026-12-25: the ledger is Go.
+  # Changed by @feature-395 (notify-go-port), operator-signed 2026-12-25: notify is Go.
   @AC-2 @FR-2 @regression @item-6 @feature-175
   Scenario: The confirmed-dead propagation middleware is gone from the Node leaf services
-    Given the notify and config services
-    When their src trees are inspected and built
+    Given the config service
+    When its src tree is inspected and built
     Then src/middleware/propagation.ts no longer exists
-    And each service still builds (tsc) and passes its tests
+    And it still builds (tsc) and passes its tests
     And the identity service's propagation.ts is handled per the recorded design decision (deleted or
       documented as intentionally retained), never silently left in an undecided state
 
   # Changed by @feature-393 (ledger-go-port), operator-signed 2026-12-25: the ledger is Go.
+  # Changed by @feature-395 (notify-go-port), operator-signed 2026-12-25: notify is Go.
   @AC-3 @FR-3 @regression @item-7 @feature-175
   Scenario: The Node leaf type surface matches the Node 24 runtime
-    Given the three Node leaf services (notify, config, identity)
+    Given the two Node leaf services (config, identity)
     When their package.json and lockfiles are inspected
     Then @types/node resolves to a ^24 major
     And each service typechecks (tsc via its build script — not only its test runner) and builds against it
@@ -624,8 +626,9 @@ Feature: Platform-wide guarantees
   # Node backends and the UI audit route never connect to a TLS database without verifying the certificate. Provenance: @feature-266.
 
   # Changed by @feature-393: the ledger is Go; behavior unchanged (wording only, beyond the signed CHANGE list — session-approved).
+  # Changed by @feature-395: notify is Go; behavior unchanged (wording only, session-approved).
   @AC-1 @FR-1 @feature-266
-  Scenario Outline: A Node backend or the Go ledger refuses to boot against a TLS database with no CA configured
+  Scenario Outline: A Node backend, the Go ledger or the Go notify refuses to boot against a TLS database with no CA configured
     Given DATABASE_URL is "postgres://u:p@db.example:25060/xstockstrat?sslmode=require"
     And DATABASE_CA_CERT is unset
     When <service> starts
@@ -640,8 +643,9 @@ Feature: Platform-wide guarantees
       | xstockstrat-notify    |
 
   # Changed by @feature-393: the ledger is Go; behavior unchanged (wording only, beyond the signed CHANGE list — session-approved).
+  # Changed by @feature-395: notify is Go; behavior unchanged (wording only, session-approved).
   @AC-2 @FR-2 @feature-266
-  Scenario Outline: A Node backend or the Go ledger verifies the database certificate when a CA is configured
+  Scenario Outline: A Node backend, the Go ledger or the Go notify verifies the database certificate when a CA is configured
     Given DATABASE_URL is "postgres://u:p@db.example:25060/xstockstrat?sslmode=require"
     And DATABASE_CA_CERT holds a CA that did not sign the server's certificate
     When <service> starts
@@ -1108,6 +1112,7 @@ Feature: Platform-wide guarantees
     And xstockstrat-config has DATABASE_URL "postgresql://xstockstrat_staging:pw@db.ts.natanddavehouse.com:5432/xstockstrat-staging?sslmode=require" and no DB_PGBOUNCER
 
   # Extended by @feature-393: Examples row ledger.
+  # Extended by @feature-395: Examples row notify.
   @AC-6 @FR-5 @feature-279
   Scenario Outline: The Go healthcheck succeeds against its own SERVING health service over mTLS
     Given a <service> server on 127.0.0.1 presenting the "<service>" leaf and reporting SERVING
@@ -1120,8 +1125,10 @@ Feature: Platform-wide guarantees
       | xstockstrat-portfolio  |
       | xstockstrat-marketdata |
       | xstockstrat-ledger     |
+      | xstockstrat-notify     |
 
   # Extended by @feature-393: Examples row ledger.
+  # Extended by @feature-395: Examples row notify.
   @AC-7 @FR-5 @feature-279
   Scenario Outline: The Go healthcheck fails while the server reports NOT_SERVING
     Given a <service> server on 127.0.0.1 reporting NOT_SERVING
@@ -1134,6 +1141,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-portfolio  |
       | xstockstrat-marketdata |
       | xstockstrat-ledger     |
+      | xstockstrat-notify     |
 
   @AC-8 @FR-6 @feature-279
   Scenario: APP_ENV cannot override pipeline-generated values
@@ -1197,6 +1205,7 @@ Feature: Platform-wide guarantees
     Then the runner registers as "gha-xstockstrat-<run id>-<attempt>" and the "Leave the tailnet" step logs it out
 
   # Extended by @feature-393: Examples row ledger.
+  # Extended by @feature-395: Examples row notify.
   @AC-21 @FR-5 @feature-279
   Scenario Outline: The Go healthcheck fails when nothing listens on the service port
     Given nothing listening on 127.0.0.1:<port>
@@ -1209,6 +1218,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-portfolio  | 50052 |
       | xstockstrat-marketdata | 50053 |
       | xstockstrat-ledger     | 50057 |
+      | xstockstrat-notify     | 50059 |
 
   # Covered by scripts/tests/test_homelab_release_env.py.
   # Changed by @feature-332: homelab staging now renders APPLICATION_ENV "staging" (was "development"), matching DO dev's deployment.environment.
@@ -2125,6 +2135,7 @@ Feature: Platform-wide guarantees
     Then the line names key "engine.fundamentals_blend_strategy_id" under namespace "analysis"
     And the string "analysis.engine.fundamentals_blend_strategy_id" no longer appears in the file
 
+  # Extended by @feature-395: Examples row notify.
   @AC-17 @FR-2 @feature-304
   Scenario Outline: A canonical config double rejects a key spelled with a namespace prefix
     Given the <lang> canonical config double <double> for namespace "<ns>"
@@ -2146,6 +2157,7 @@ Feature: Platform-wide guarantees
       | Go     | marketdata fakeIntGetter                            | marketdata | read    | marketdata.any.key   |
       | Go     | portfolio config.MustSnapshotWatcher                | portfolio  | build   | portfolio.any.key    |
       | Go     | portfolio fakeConfig                                | portfolio  | read    | portfolio.any.key    |
+      | Go     | notify config.MustSnapshotWatcher                   | notify     | build   | notify.any.key       |
       | Python | analysis snapshot_watcher(namespace="analysis")     | analysis   | build   | analysis.any.key     |
       | Python | analysis snapshot_watcher(namespace="marketdata")   | marketdata | build   | marketdata.any.key   |
       | Python | indicators snapshot_watcher                         | indicators | build   | indicators.any.key   |
@@ -2502,6 +2514,7 @@ Feature: Platform-wide guarantees
     Then the datapoint has host.provider="unknown" and the resource has host.provider="unknown"
 
   # Changed by @feature-393, operator-signed 2026-12-25: the ledger uses the Go telemetry seam.
+  # Changed by @feature-395 (notify-go-port), operator-signed 2026-12-25: notify uses the Go telemetry seam.
   @AC-5 @FR-3 @feature-337
   Scenario Outline: A labeling failure never loses a batch
     Given <service>'s exporter wrapper with provider "homelab" around a fake inner exporter, each batch holding 2 datapoints, and <seam> on every export
@@ -2515,7 +2528,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-marketdata | the stamp function panics from its 2nd call |
       | xstockstrat-ledger     | the stamp function panics from its 2nd call |
       | xstockstrat-identity   | the scopeMetrics getter throws              |
-      | xstockstrat-notify     | the scopeMetrics getter throws              |
+      | xstockstrat-notify     | the stamp function panics from its 2nd call |
       | xstockstrat-config     | the scopeMetrics getter throws              |
       | xstockstrat-ui         | the scopeMetrics getter throws              |
       | xstockstrat-analysis   | _labelled raises                            |
@@ -2536,6 +2549,7 @@ Feature: Platform-wide guarantees
     Then it exits 0, and exits 1 with a "337-AC-9 P6" row when host_provider="homelab" or deployment_environment="staging" is removed from that selector, when a second label-tagged block is added, or when target_info is added, and with an "AC-17 P4" row when the stream exclusion is removed
 
   # Changed by @feature-393, operator-signed 2026-12-25: the ledger uses the Go telemetry seam.
+  # Changed by @feature-395 (notify-go-port), operator-signed 2026-12-25: notify uses the Go telemetry seam.
   @AC-13 @FR-1 @FR-6 @feature-337
   Scenario Outline: A datapoint that already carries host.provider ends with exactly one such key
     Given <service> records a counter with attributes {host.provider="x", outcome="ok"} and HOST_PROVIDER=homelab
@@ -2549,7 +2563,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-marketdata | homelab     |
       | xstockstrat-ledger     | homelab     |
       | xstockstrat-identity   | x           |
-      | xstockstrat-notify     | x           |
+      | xstockstrat-notify     | homelab     |
       | xstockstrat-config     | x           |
       | xstockstrat-ui         | x           |
       | xstockstrat-analysis   | x           |
@@ -2569,6 +2583,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-ui     |
 
   # Extended by @feature-393: Examples row ledger.
+  # Extended by @feature-395: Examples row notify.
   @AC-15 @FR-1 @feature-337
   Scenario Outline: The Go wrapper labels every data type
     Given a ResourceMetrics holding one datapoint each of Gauge, Sum, Histogram and ExponentialHistogram over int64 and float64
@@ -2581,6 +2596,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-portfolio  |
       | xstockstrat-marketdata |
       | xstockstrat-ledger     |
+      | xstockstrat-notify     |
 
   @AC-16 @FR-6 @feature-337
   Scenario Outline: The Python wrapper forwards shutdown with a timeout keyword
@@ -2975,9 +2991,10 @@ Feature: Platform-wide guarantees
 # Feature 324 (fix-ci-enforcement-gaps): CI enforcement gaps — Node-leaf c8 threshold and scripts/ ruff.
 
   # guards: docs/reports/2026-10-28-node-leaf-c8-check-coverage-unenforced-defect.md
+  # Changed by @feature-395 (notify-go-port), operator-signed 2026-12-25: the example moves to a service that is still Node.
   @AC-1 @regression @feature-324
   Scenario: A Node leaf below 40% line coverage fails its coverage run
-    Given services/xstockstrat-notify on a tree whose line coverage is below 40%
+    Given services/xstockstrat-identity on a tree whose line coverage is below 40%
     When pnpm run test:coverage runs as the CI node-test job does
     Then the command exits non-zero and the node-test job fails
 

@@ -989,7 +989,7 @@ LINT and COVERAGE (total ≥ 40%), because missing cases add Go tests here.
 
 ### Step 28 — docs: Docs, durable rules, behavior note, defect reports
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `CLAUDE.md` — modify
@@ -1069,7 +1069,7 @@ LINT and COVERAGE (total ≥ 40%), because missing cases add Go tests here.
 
 ### Step 29 — test: Pre-merge live verification
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `docs/roadmap/features/395-notify-go-port/context.md` — modify

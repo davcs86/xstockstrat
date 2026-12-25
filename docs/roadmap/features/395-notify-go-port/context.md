@@ -239,3 +239,18 @@ Scenario and decision rule: design.md § Memory measurement, unchanged. Load per
 - Node sources and manifests deleted; Dockerfile, compose files, app specs, CI matrices, registries and the lockfile follow.
 - RED: with `src/` gone the UI guard fails (`ENOENT … scandir services/xstockstrat-notify/src`); against the old oracle the three new `mem-limit:xstockstrat-notify` mutations fail. GREEN: UI 1,243 tests, scripts 701 tests, `pnpm install --frozen-lockfile`, actionlint, watcher copies, config wiring, produced signals all pass.
 - Image: the committed Dockerfile was built with its real base images; only the module download came from the local cache (`--network none`, `GOPROXY=off`). Healthy 5 s after start; `docker exec … /app/service healthcheck` exits 0, and 1 with `GRPC_PORT` at a closed port.
+
+## Session 2026-12-25 — step 28 (docs, reports, durable rules)
+
+- Constitution rows, patterns, runbooks, skills and agents that named notify's TypeScript files now cite Go. `platform.feature`: five Examples tables EXTENDED, five rules CHANGED as signed, two titles reworded. Eight defect reports open; behavior note covers FR-10 (a)–(v).
+
+## Session 2026-12-25 — step 29 (live checks before the merge)
+
+Subject: the image built from the committed Dockerfile, host network, fake config service, real PostgreSQL. Command: a temporary dbtest-tagged test, `go test -tags dbtest -run TestLive -v ./cmd/server` (not committed).
+
+| Check | Output |
+|---|---|
+| no config service | `exit 1 after 1m30s`; last line `Fatal: config snapshot timeout: 1m30s elapsed` |
+| client pings every 30 s for 3 minutes, no stream | `180 s, pings every 30 s: still READY` (no GOAWAY) |
+| database connections | `[1]` |
+| `docker stop` with a webhook request in flight | `132ms, exit=0 oom=false`; rows `k delivered 1`, `k2 pending 0` (the row in flight is left for the next start) |

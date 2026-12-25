@@ -196,12 +196,12 @@ only after re-checking the ~22-slot cluster budget.
 
 ## Node DB TLS (fail-closed)
 
-The four direct Node `pg.Pool` callers (config, identity, notify, and the ui config-ui audit
+The three direct Node `pg.Pool` callers (config, identity, and the ui config-ui audit
 route) build their pool from `resolveDbConnection(DATABASE_URL, DATABASE_CA_CERT)` in `dbTls.ts`
-(`services/xstockstrat-{config,identity,notify}/src/dbTls.ts`,
-`services/xstockstrat-ui/src/lib/server/dbTls.ts`, byte-identical; feature 266). The Go ledger applies
-the same rules in `services/xstockstrat-ledger/internal/dbtls` (`PoolConfig`/`ConnConfig`, the only
-constructors of its pool, listener and export configs; feature 393). Rules, in order:
+(`services/xstockstrat-{config,identity}/src/dbTls.ts`,
+`services/xstockstrat-ui/src/lib/server/dbTls.ts`, byte-identical; feature 266). The Go ledger and
+notify apply the same rules in `services/xstockstrat-{ledger,notify}/internal/dbtls` (`PoolConfig`/`ConnConfig`,
+the only constructors of their database configs; features 393 and 395). Rules, in order:
 
 1. `DATABASE_URL` unset or unparseable → refuse.
 2. `sslmode` given more than once → refuse.
@@ -209,7 +209,7 @@ constructors of its pool, listener and export configs; feature 393). Rules, in o
 4. `sslmode=disable` exactly → plaintext (local compose only). This carve-out is DB-only and never
    relaxes gRPC mTLS.
 5. Otherwise `DATABASE_CA_CERT` is required (refuse when absent); `sslmode` is stripped from the URL
-   and the pool gets `ssl: { rejectUnauthorized: true, ca }` (Go ledger: `sslmode` is forced to
+   and the pool gets `ssl: { rejectUnauthorized: true, ca }` (Go: `sslmode` is forced to
    `verify-full` with the CA as `RootCAs` on the config and every fallback host).
 
 A refusal makes the four backend services exit at boot naming the variable; the ui audit route logs

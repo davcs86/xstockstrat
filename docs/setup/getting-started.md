@@ -141,7 +141,7 @@ docker compose logs xstockstrat-config --tail=50
 
 Requires the language toolchains from the Prerequisites table. If `bootstrap.py` skipped the dep installs because the tools were absent at that time, install them and re-run `bootstrap.py` before proceeding.
 
-#### Go (trading, portfolio, marketdata, ledger)
+#### Go (trading, portfolio, marketdata, ledger, notify)
 
 CI always uses `GOWORK=off` — match this locally:
 
@@ -150,11 +150,13 @@ cd services/xstockstrat-trading    && GOWORK=off go test -race ./...
 cd services/xstockstrat-portfolio  && GOWORK=off go test -race ./...
 cd services/xstockstrat-marketdata && GOWORK=off go test -race ./...
 cd services/xstockstrat-ledger     && GOWORK=off go test -race ./...
+cd services/xstockstrat-notify     && GOWORK=off go test -race ./...
 
 cd services/xstockstrat-trading    && golangci-lint run
 cd services/xstockstrat-portfolio  && golangci-lint run
 cd services/xstockstrat-marketdata && golangci-lint run
 cd services/xstockstrat-ledger     && golangci-lint run
+cd services/xstockstrat-notify     && golangci-lint run
 ```
 
 #### Python (indicators, ingest, analysis)
@@ -165,11 +167,10 @@ cd services/xstockstrat-ingest     && pytest --cov && ruff check . && ruff forma
 cd services/xstockstrat-analysis   && pytest --cov && ruff check . && ruff format --check .
 ```
 
-#### Node.js (identity, notify, config)
+#### Node.js (identity, config)
 
 ```bash
 cd services/xstockstrat-identity && pnpm run lint && pnpm run test:coverage
-cd services/xstockstrat-notify   && pnpm run lint && pnpm run test:coverage
 cd services/xstockstrat-config   && pnpm run lint && pnpm run test:coverage
 ```
 
@@ -256,9 +257,9 @@ Start order in migrations: `config → ledger → identity → marketdata → tr
 
 | Language | Services | Why |
 |---|---|---|
-| Go 1.27 | trading, portfolio, marketdata, ledger | High-throughput order execution and data ingestion; small-footprint event store |
+| Go 1.27 | trading, portfolio, marketdata, ledger, notify | High-throughput order execution and data ingestion; small-footprint event store and alert delivery |
 | Python 3.13 | indicators, ingest, analysis | Formula sandboxing, numeric libraries (pandas, numpy) |
-| Node.js 24 | identity, notify, config | Event-driven I/O, streaming, JWT handling |
+| Node.js 24 | identity, config | Event-driven I/O, streaming, JWT handling |
 | SvelteKit 3 (Svelte 5) | ui | The web frontend and its BFF (Node.js 24 runtime) |
 
 ### SDD Development Workflow

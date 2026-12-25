@@ -70,7 +70,7 @@ module's `context-constitution-findings.md`.
 
 ## Open questions (unresolved *why* — needs a maintainer)
 
-- **Unguarded hand-kept copies of security/telemetry helpers** (found 2026-11-13): the mTLS peer-SAN parser `peerDnsSans` is copied verbatim in `services/xstockstrat-notify/src/grpc/notifyServiceImpl.ts#peerDnsSans`, `services/xstockstrat-identity/src/grpc/adminDirectory.ts#peerDnsSans` and `services/xstockstrat-config/src/grpc/authz.ts#peerDnsSans`, and `internal/telemetry/hostlabel.go` is hand-copied across trading/portfolio/marketdata — none is in `scripts/check-watcher-copies.py#COPIES`. A drifted SAN parser silently changes who is authorized. Should they join a byte-identity guard group? — status: **open**
+- **Unguarded hand-kept copies of security/telemetry helpers** (found 2026-11-13): the mTLS peer-SAN parser `peerDnsSans` is copied verbatim in `services/xstockstrat-identity/src/grpc/adminDirectory.ts#peerDnsSans` and `services/xstockstrat-config/src/grpc/authz.ts#peerDnsSans`, and `internal/telemetry/hostlabel.go` is hand-copied across trading/portfolio/marketdata/ledger/notify — none is in `scripts/check-watcher-copies.py#COPIES`. A drifted SAN parser silently changes who is authorized. Should they join a byte-identity guard group? — status: **open**
 
 ## Resolved
 
