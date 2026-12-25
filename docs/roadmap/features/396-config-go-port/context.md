@@ -105,9 +105,21 @@
     keys only (spec § dbtest isolation, Step 15.2).
   - `LOG_LEVEL` is read by the Node logger and by no Go service, and no deployment sets it: SPEC-2, open.
 
+## D-18 on the Node service (2026-12-25, Node build of BASE, local TimescaleDB)
+
+- Method: `config.config_values` locked `ACCESS EXCLUSIVE` for 7 s by another session; a second Node instance
+  started (`application_name=d18probe`, port 50160); while its boot reload waited on the lock,
+  `pg_terminate_backend` on its idle `LISTEN config_heartbeat` backend only.
+- Output: `config LISTEN connection lost {"error":"terminating connection due to administrator command"}` →
+  `Config service initialised, listening for config_changed notifications {"reconnected":false}` →
+  `Config gRPC service listening on port 50160`. 45 s later the instance held 0 LISTEN sessions, logged nothing
+  further and was alive.
+- Result: D-18 holds. The loss IS logged once (Step 9.1 expects only that no *reconnect* follows). Not observed
+  in this run: a later `SetConfig` reaching no subscriber, and the 300 s backstop refresh.
+
 ## Open Threads
 
-- [ ] Confirm D-18 on the Node service before coding the feed (target: feed step).
+- [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).
 - [ ] "Mutex = event loop" equivalence — independent check is the unfiltered golden `watch` file +
       AC-6/AC-8 counts (target: transcript step).
 - [ ] Unbounded subscriber queue, double-counted `client_error`, `trading_mode = -1`, `client_id`
