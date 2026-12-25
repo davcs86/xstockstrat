@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"log/slog"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -17,6 +16,7 @@ import (
 
 	commonv1 "github.com/xstockstrat/contracts/gen/go/common/v1"
 	configv1 "github.com/xstockstrat/contracts/gen/go/config/v1"
+	"github.com/xstockstrat/identity/internal/testdata"
 )
 
 func TestLoadFromEnv_Defaults(t *testing.T) {
@@ -318,10 +318,6 @@ func captureModeWarnings(t *testing.T) func() []string {
 
 // PLAT-23: the UI and the agent read the same vector file.
 func TestAuthMode_SharedVectors(t *testing.T) {
-	raw, err := os.ReadFile("../../../../scripts/testdata/oidc-issuer-vectors.json")
-	if err != nil {
-		t.Fatalf("read the shared vectors: %v", err)
-	}
 	var vectors struct {
 		Mode []struct {
 			Name     string
@@ -330,9 +326,7 @@ func TestAuthMode_SharedVectors(t *testing.T) {
 			Logs     bool
 		}
 	}
-	if err := json.Unmarshal(raw, &vectors); err != nil {
-		t.Fatalf("parse the shared vectors: %v", err)
-	}
+	testdata.Shared(t, "oidc-issuer-vectors.json", &vectors)
 	if len(vectors.Mode) == 0 {
 		t.Fatal("the shared file holds no mode vectors")
 	}

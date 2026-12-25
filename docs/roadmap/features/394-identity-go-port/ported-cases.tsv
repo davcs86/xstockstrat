@@ -11,6 +11,20 @@ configWatcher.test.ts	ConfigWatcher getters (FR-11) > before any snapshot arrive
 configWatcher.test.ts	ConfigWatcher seeded auth.mode → readAuthMode (feature 345) > a seeded value reaches the real reader; an empty one reads as local and WARNs once	github.com/xstockstrat/identity/internal/config	TestAuthMode_SharedVectors	ported
 configWatcher.test.ts	ConfigWatcher channel options > dials with client keepalive and the xstockstrat-config target override	github.com/xstockstrat/identity/internal/config	TestNewWatcher_DialsWithKeepaliveAndPinsTheConfigServerName	ported
 configWatcher.test.ts	ConfigWatcher watch request (@AC-1) > subscribes to its namespace with trading_mode left at UNSPECIFIED	github.com/xstockstrat/identity/internal/config	TestWatcher_SubscribesToIdentityNamespaceWithGoIdentityClientID	ported
+dbTls.test.ts	resolveDbConnection > sslmode=require with a CA verifies against it and strips ssl params	github.com/xstockstrat/identity/internal/dbtls	TestResolve_TLSModesVerifyAgainstTheCA	ported
+dbTls.test.ts	resolveDbConnection > AC-6: missing sslmode with a CA verifies against it and strips ssl params	github.com/xstockstrat/identity/internal/dbtls	TestResolve_TLSModesVerifyAgainstTheCA	ported
+dbTls.test.ts	resolveDbConnection > sslmode=verify-full with a CA verifies against it and strips ssl params	github.com/xstockstrat/identity/internal/dbtls	TestResolve_TLSModesVerifyAgainstTheCA	ported
+dbTls.test.ts	resolveDbConnection > AC-6: missing sslmode requires a CA	github.com/xstockstrat/identity/internal/dbtls	TestResolve_Errors	ported
+dbTls.test.ts	resolveDbConnection > sslmode=require with an empty CA throws	github.com/xstockstrat/identity/internal/dbtls	TestResolve_Errors	ported
+dbTls.test.ts	resolveDbConnection > sslmode=disabled is not treated as disable	github.com/xstockstrat/identity/internal/dbtls	TestResolve_Errors	ported
+dbTls.test.ts	resolveDbConnection > URL parameter ssl is refused	github.com/xstockstrat/identity/internal/dbtls	TestResolve_Errors	ported
+dbTls.test.ts	resolveDbConnection > URL parameter sslrootcert is refused	github.com/xstockstrat/identity/internal/dbtls	TestResolve_Errors	ported
+dbTls.test.ts	resolveDbConnection > URL parameter uselibpqcompat is refused	github.com/xstockstrat/identity/internal/dbtls	TestResolve_Errors	ported
+dbTls.test.ts	resolveDbConnection > repeated sslmode is refused	github.com/xstockstrat/identity/internal/dbtls	TestResolve_Errors	ported
+dbTls.test.ts	resolveDbConnection > sslmode=disable does not exempt an ssl parameter	github.com/xstockstrat/identity/internal/dbtls	TestResolve_Errors	ported
+dbTls.test.ts	resolveDbConnection > AC-3/AC-8: sslmode=disable connects without a CA	github.com/xstockstrat/identity/internal/dbtls	TestResolve_DisableConnectsWithoutACA	ported
+dbTls.test.ts	resolveDbConnection > invalid DATABASE_URL "" throws without echoing it	github.com/xstockstrat/identity/internal/dbtls	TestResolve_Errors	ported
+dbTls.test.ts	resolveDbConnection > invalid DATABASE_URL "not a url secretpw" throws without echoing it	github.com/xstockstrat/identity/internal/dbtls	TestResolve_Errors	ported
 mtls.test.ts	inter-service mTLS > @AC-4: fails closed when MTLS_* env is absent	github.com/xstockstrat/identity/internal/mtls	TestFailClosedWhenEnvAbsent	ported
 mtls.test.ts	inter-service mTLS > @AC-2 + @AC-5: mutual handshake succeeds and the trio propagates	github.com/xstockstrat/identity/internal/mtls	TestMutualHandshakeAndPropagation	ported
 mtls.test.ts	inter-service mTLS > @AC-1: a plaintext client is refused	github.com/xstockstrat/identity/internal/mtls	TestPlaintextClientRefused	ported
@@ -18,6 +32,12 @@ mtls.test.ts	inter-service mTLS > negative matrix (wrong-CA): a foreign-CA clien
 mtls.test.ts	inter-service mTLS > negative matrix (wrong-SAN): a valid-CA cert pinned to the wrong name is rejected	github.com/xstockstrat/identity/internal/mtls	TestWrongSANRejected	ported
 mtls.test.ts	ListAdminUserIds over a real mTLS socket (peer SAN gate) > @AC-10: a valid-CA peer with a non-notify SAN is denied before any DB access	github.com/xstockstrat/identity/internal/service	TestSANGates_RefuseEveryOtherPeer	ported
 mtls.test.ts	ListAdminUserIds over a real mTLS socket (peer SAN gate) > @AC-9: the xstockstrat-notify peer receives the active admin user IDs	github.com/xstockstrat/identity/internal/service	TestListAdminUserIds_NotifyPeerNeedsNoHeader	ported
+roleWire.test.ts	Role crosses the generated codec (feature 371) > @AC-1 ResolveExternalIdentity encodes stored {admin,trader} as the golden bytes	github.com/xstockstrat/identity/internal/wire	TestRoleWire_SharedVectors	ported
+roleWire.test.ts	Role crosses the generated codec (feature 371) > @AC-2 GetUser encodes stored {trader,viewer} as the golden bytes	github.com/xstockstrat/identity/internal/wire	TestRoleWire_SharedVectors	ported
+roleWire.test.ts	Role crosses the generated codec (feature 371) > FR-1 an unknown stored role string encodes as ROLE_UNSPECIFIED, never -1	github.com/xstockstrat/identity/internal/wire	TestRoles	ported
+roleWire.test.ts	Role crosses the generated codec (feature 371) > @AC-3 SetUserRoles stores the roles decoded from the golden request bytes	github.com/xstockstrat/identity/internal/wire	TestRoleWire_SharedVectors	ported
+roleWire.test.ts	Role crosses the generated codec (feature 371) > FR-2 ROLE_UNSPECIFIED and UNRECOGNIZED are never written	github.com/xstockstrat/identity/internal/wire	TestRoles	ported
+roleWire.test.ts	Role crosses the generated codec (feature 371) > @AC-4 CreateUser stores the roles decoded from the golden request bytes	github.com/xstockstrat/identity/internal/wire	TestRoleWire_SharedVectors	ported
 telemetry.export.test.ts	exports a span over OTLP/HTTP to <endpoint>/v1/traces with the Authorization header	github.com/xstockstrat/identity/internal/telemetry	TestInitExportsOverOTLPHTTP	ported
 telemetry.export.test.ts	logs a rejected export	github.com/xstockstrat/identity/internal/telemetry	TestInitLogsExportFailure	ported
 telemetry.export.test.ts	exports a recorded counter to /otlp/v1/metrics with auth and the resource trio	github.com/xstockstrat/identity/internal/telemetry	TestExportedMetricsCarryResource	ported

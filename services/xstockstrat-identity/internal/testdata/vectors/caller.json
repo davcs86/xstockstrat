@@ -1,0 +1,374 @@
+{
+ "provenance": {
+  "base_sha": "0db7a791",
+  "node_version": "v22.24.0",
+  "packages": {
+   "@grpc/grpc-js": "1.14.7"
+  },
+  "generated_on": "2026-12-25",
+  "how": "header lines sent over HTTP/2 to a Node http2 server and read with grpc-js Metadata.fromHttp2Headers(...).get(key)[0]; admin is hasAdminAccessScope of that value"
+ },
+ "cases": [
+  {
+   "lines": [],
+   "value": "",
+   "admin": false
+  },
+  {
+   "lines": [
+    "4"
+   ],
+   "value": "4",
+   "admin": true
+  },
+  {
+   "lines": [
+    "0"
+   ],
+   "value": "0",
+   "admin": false
+  },
+  {
+   "lines": [
+    "3"
+   ],
+   "value": "3",
+   "admin": false
+  },
+  {
+   "lines": [
+    "7"
+   ],
+   "value": "7",
+   "admin": true
+  },
+  {
+   "lines": [
+    "7abc"
+   ],
+   "value": "7abc",
+   "admin": true
+  },
+  {
+   "lines": [
+    "+4"
+   ],
+   "value": "+4",
+   "admin": true
+  },
+  {
+   "lines": [
+    "-4"
+   ],
+   "value": "-4",
+   "admin": true
+  },
+  {
+   "lines": [
+    "--4"
+   ],
+   "value": "--4",
+   "admin": false
+  },
+  {
+   "lines": [
+    "4.9"
+   ],
+   "value": "4.9",
+   "admin": true
+  },
+  {
+   "lines": [
+    "1e2"
+   ],
+   "value": "1e2",
+   "admin": false
+  },
+  {
+   "lines": [
+    "-0"
+   ],
+   "value": "-0",
+   "admin": false
+  },
+  {
+   "lines": [
+    "0x4"
+   ],
+   "value": "0x4",
+   "admin": false
+  },
+  {
+   "lines": [
+    "abc"
+   ],
+   "value": "abc",
+   "admin": false
+  },
+  {
+   "lines": [
+    "0,4"
+   ],
+   "value": "0,4",
+   "admin": false
+  },
+  {
+   "lines": [
+    "4,0"
+   ],
+   "value": "4,0",
+   "admin": true
+  },
+  {
+   "lines": [
+    "4 5"
+   ],
+   "value": "4 5",
+   "admin": true
+  },
+  {
+   "lines": [
+    "4294967300"
+   ],
+   "value": "4294967300",
+   "admin": true
+  },
+  {
+   "lines": [
+    "2147483652"
+   ],
+   "value": "2147483652",
+   "admin": true
+  },
+  {
+   "lines": [
+    "4294967295"
+   ],
+   "value": "4294967295",
+   "admin": true
+  },
+  {
+   "lines": [
+    "99999999999999999999"
+   ],
+   "value": "99999999999999999999",
+   "admin": false
+  },
+  {
+   "lines": [
+    "18446744073709551620"
+   ],
+   "value": "18446744073709551620",
+   "admin": false
+  },
+  {
+   "lines": [
+    "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+   ],
+   "value": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "admin": false
+  },
+  {
+   "lines": [
+    "012"
+   ],
+   "value": "012",
+   "admin": true
+  },
+  {
+   "lines": [
+    " 4"
+   ],
+   "value": "",
+   "admin": false
+  },
+  {
+   "lines": [
+    "4 "
+   ],
+   "value": "",
+   "admin": false
+  },
+  {
+   "lines": [
+    " 4 "
+   ],
+   "value": "",
+   "admin": false
+  },
+  {
+   "lines": [
+    "\t4"
+   ],
+   "value": "",
+   "admin": false
+  },
+  {
+   "lines": [
+    "4\t"
+   ],
+   "value": "",
+   "admin": false
+  },
+  {
+   "lines": [
+    ""
+   ],
+   "value": "",
+   "admin": false
+  },
+  {
+   "lines": [
+    "",
+    "4"
+   ],
+   "value": ", 4",
+   "admin": false
+  },
+  {
+   "lines": [
+    "4",
+    ""
+   ],
+   "value": "4, ",
+   "admin": true
+  },
+  {
+   "lines": [
+    "0",
+    "4"
+   ],
+   "value": "0, 4",
+   "admin": false
+  },
+  {
+   "lines": [
+    "4",
+    "0"
+   ],
+   "value": "4, 0",
+   "admin": true
+  },
+  {
+   "lines": [
+    "4",
+    "4"
+   ],
+   "value": "4, 4",
+   "admin": true
+  },
+  {
+   "lines": [
+    " 0",
+    "4"
+   ],
+   "value": "4",
+   "admin": true
+  },
+  {
+   "lines": [
+    "4",
+    " 0"
+   ],
+   "value": "4",
+   "admin": true
+  },
+  {
+   "lines": [
+    "4 ",
+    "4"
+   ],
+   "value": "4",
+   "admin": true
+  },
+  {
+   "lines": [
+    " ",
+    "4"
+   ],
+   "value": "4",
+   "admin": true
+  },
+  {
+   "lines": [
+    " "
+   ],
+   "value": "",
+   "admin": false
+  },
+  {
+   "lines": [
+    "a",
+    "b"
+   ],
+   "value": "a, b",
+   "admin": false
+  },
+  {
+   "lines": [
+    "a, b"
+   ],
+   "value": "a, b",
+   "admin": false
+  },
+  {
+   "lines": [
+    "a,b",
+    "c"
+   ],
+   "value": "a,b, c",
+   "admin": false
+  },
+  {
+   "lines": [
+    "a ,b"
+   ],
+   "value": "a ,b",
+   "admin": false
+  },
+  {
+   "lines": [
+    "é"
+   ],
+   "value": "",
+   "admin": false
+  },
+  {
+   "lines": [
+    "4",
+    "é"
+   ],
+   "value": "",
+   "admin": false
+  },
+  {
+   "lines": [
+    "a\tb"
+   ],
+   "value": "",
+   "admin": false
+  },
+  {
+   "lines": [
+    "4\u0001"
+   ],
+   "value": "",
+   "admin": false
+  },
+  {
+   "lines": [
+    "4",
+    "4\u0001"
+   ],
+   "value": "4",
+   "admin": true
+  },
+  {
+   "lines": [
+    ""
+   ],
+   "value": "",
+   "admin": false
+  }
+ ]
+}

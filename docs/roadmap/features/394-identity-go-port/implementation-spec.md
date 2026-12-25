@@ -406,7 +406,7 @@ else git show origin/claude/friendly-newton-lgk1l3:"$SRC" | cmp - services/xstoc
 
 ### Step 4 — test: Node-generated vectors for `token`, `credential`, `caller`, `wire`; `dbtls` rules and guard
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/internal/testdata/vectors.go` — create
