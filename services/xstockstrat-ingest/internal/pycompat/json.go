@@ -44,6 +44,14 @@ func (o *Object) Get(key string) any {
 	return o.values[key]
 }
 
+// Delete is dict.pop(key, None): a key set again later moves to the end.
+func (o *Object) Delete(key string) {
+	if _, ok := o.values[key]; ok {
+		delete(o.values, key)
+		o.keys = slices.DeleteFunc(o.keys, func(k string) bool { return k == key })
+	}
+}
+
 func (o *Object) Has(key string) bool {
 	_, ok := o.values[key]
 	return ok

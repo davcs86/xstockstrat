@@ -118,3 +118,7 @@
   offset is ignored; `int()` trims ASCII strings with C's `isspace`). GREEN on every vector, plus
   54,343 fuzzed timestamps and 100,000 fuzzed CSV/JSON payloads compared with Python 3.13 (session
   tooling, not committed). Counted coverage 95.3 %.
+- **Steps 5+6** done. RED: mutation run — 17 single-line mutations of the planner, merge, limiter,
+  denial, validation, health and result-selection rules; 14 were caught, one exposed a redundant
+  condition (removed) and three exposed missing assertions (added). GREEN against every vector, the
+  shared denial fixture and AC-9's literal values.

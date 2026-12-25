@@ -191,7 +191,7 @@ and are never committed (D-16, D-26).
 
 ### Step 5 — service: pure domain logic (`backfill` planner/results/limiter, `sources`, `poller` parsing)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `I/internal/backfill/{plan,results,limiter,cancel,request,job}.go` — create
@@ -214,7 +214,7 @@ and are never committed (D-16, D-26).
 
 ### Step 6 — test: pure domain logic against vectors
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `I/internal/testdata/vectors/{planner,symbolresults,sources,mcpresult,requests,mapping}.json` — create
