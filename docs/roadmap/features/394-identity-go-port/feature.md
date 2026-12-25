@@ -11,6 +11,7 @@
 | Date | Status | Updated by | Note |
 |---|---|---|---|
 | 2026-12-25 | `idea` → `draft` | /sdd-story | Product spec generated |
+| 2026-12-25 | `draft` → `spec-ready` | /sdd-review | Product spec approved (3 warnings) — approved by session under the operator's autonomy grant |
 
 ---
 
@@ -44,4 +45,4 @@ change types. Snapshot finalized at /sdd-spec time — re-run /sdd-spec if the r
 
 ## Next Action
 
-`/sdd-review identity-go-port product-spec` — AI review of product spec before running /sdd-spec
+`/sdd-design identity-go-port` — full design recommended (language rewrite of an auth service; cross-service wire contracts)

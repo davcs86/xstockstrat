@@ -17,8 +17,12 @@ Feature: identity-go-port
   Scenario: Login refusals keep their codes and messages
     When AuthenticateUser is called with email "" and password "x"
     Then the call fails with INVALID_ARGUMENT "email and password required"
-    When AuthenticateUser is called for an unknown email, an inactive user, or with a wrong password
-    Then each call fails with UNAUTHENTICATED "invalid credentials"
+    When AuthenticateUser is called with email "nobody@example.com" that matches no user
+    Then the call fails with UNAUTHENTICATED "invalid credentials"
+    When AuthenticateUser is called for inactive user "off@example.com" with its correct password
+    Then the call fails with UNAUTHENTICATED "invalid credentials"
+    When AuthenticateUser is called for active user "ada@example.com" with password "wrong"
+    Then the call fails with UNAUTHENTICATED "invalid credentials"
     When identity/auth.mode is "oidc" and AuthenticateUser is called with valid credentials
     Then the call fails with PERMISSION_DENIED "password login disabled"
 
@@ -79,9 +83,9 @@ Feature: identity-go-port
     Then client_id matches ^oauthc_[0-9a-f]{32}$
     When RegisterOAuthClient is called with redirect_uris ["http://app.example/cb"]
     Then the call fails with INVALID_ARGUMENT "redirect_uris must use https"
-    When IssueAuthCode is called for that client with code_challenge "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM" and resource "https://mcp.example"
+    When IssueAuthCode is called for that client with user_id of "ada@example.com", redirect_uri "https://app.example/cb", code_challenge "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM" and resource "https://mcp.example"
     Then code matches ^[0-9a-f]{64}$ and identity.oauth_auth_codes stores its SHA-256 hex
-    When ExchangeAuthCode is called with that code and code_verifier "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+    When ExchangeAuthCode is called with that code, the same client_id, redirect_uri "https://app.example/cb" and code_verifier "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
     Then token_type is "Bearer", expires_in is 900 and the access token payload has aud "https://mcp.example"
 
   @AC-10 @FR-5
@@ -169,10 +173,11 @@ Feature: identity-go-port
 
   @AC-17 @FR-7
   Scenario: Admin mutations are audited to the ledger before the reply, best-effort
+    Given user "u-1" has email "ada@example.com"
     When SetUserActive is called by admin "a-1" for user "u-1" with active false, x-access-scope "4" and x-trace-id "t-9"
     Then the ledger receives AppendEvent with event_type "identity.user.deactivated", source_service "xstockstrat-identity", stream_key "user:u-1", correlation_id "t-9" and idempotency_key "identity.user.deactivated:u-1:t-9"
     And the outbound call carries x-user-id "a-1", x-access-scope "4" and x-trace-id "t-9"
-    And the payload is {"acting_admin_user_id":"a-1","target_user_id":"u-1","target_email":<email>,"active":false}
+    And the payload is {"acting_admin_user_id":"a-1","target_user_id":"u-1","target_email":"ada@example.com","active":false}
     Given the ledger is unreachable
     When SetUserActive is called again with active true
     Then the call succeeds, the user is active, and identity.audit.failures{event_type="identity.user.activated"} increases by 1
@@ -216,9 +221,9 @@ Feature: identity-go-port
 
   @AC-22 @FR-12
   Scenario: Every old test case and every difference is accounted for
-    Given the 188 test cases of the Node suite
+    Given the test cases `node --test` reports for the Node suite at the base commit (count N in recon.md)
     When ported-cases.tsv is read
-    Then it has 188 rows, each with disposition "ported", "changed:<letter>" or "not-applicable:<reason>"
+    Then it has N rows, each with disposition "ported", "changed:<letter>" or "not-applicable:<reason>"
     And every "changed" letter exists in FR-12
     And the golden transcripts recorded from the Node service replay against the Go service with no difference outside FR-12
 

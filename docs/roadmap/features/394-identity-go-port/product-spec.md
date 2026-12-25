@@ -15,7 +15,7 @@ services. Identity needs nothing Node-specific, so its footprint is runtime over
 
 As the platform operator, I want `xstockstrat-identity` reimplemented in Go with behavior identical
 to the Node.js implementation, so that its memory footprint and homelab memory limit drop without
-any caller, operator runbook, issued token or stored row changing.
+any caller, issued token or stored row changing (the one operator-visible change is FR-12(n)).
 
 ## Functional Requirements
 
@@ -53,7 +53,7 @@ DNS SAN only, before any header or database access.
 
 FR-7. Outbound behavior is unchanged: one `WatchConfig` subscription for namespace `identity`
 (`jwt.access_ttl_seconds`, `jwt.refresh_ttl_seconds`, `auth.mode`, each read per use); best-effort
-ledger `AppendEvent` audit for the six admin mutations (awaited before the reply) and for
+ledger `AppendEvent` audit for the five mutating admin RPCs — six event types — (awaited before the reply) and for
 `LinkExternalIdentity` (sent after the reply), forwarding `x-user-id`/`x-access-scope`/`x-trace-id`,
 with `stream_key = user:<target>`, the same safe-field payloads and idempotency key, and never
 failing or rolling back the mutation.
@@ -79,7 +79,8 @@ change so all CI gates stay green: CI job matrix (Go lint/test/coverage and a Go
 FR-11. The homelab memory limit for identity drops from 160 MiB to the value the recorded load
 measurement selects (rule fixed in design before measuring): `mem_limit: 96m` with
 `GOMEMLIMIT: 72MiB` when the scenario peaks at ≤ 80 MiB resident, otherwise `128m` with `96MiB`
-when it peaks at ≤ 108 MiB. The selected literal pair is written here and into AC-20 once measured,
+when it peaks at ≤ 108 MiB; above that the limit stays `160m` (with `GOMEMLIMIT: 120MiB`) and the
+excess is reported as a defect of this feature. The selected literal pair is written here and into AC-20 once measured,
 is asserted by `render-assert.jq`, and the stack total still holds. **Selected: _pending measurement_**
 
 FR-12. Deliberate differences are closed and enumerated; anything else that differs from Node is a
@@ -103,8 +104,10 @@ defect of this feature. The set (extended only through the implementation spec's
   (m) **`DATABASE_URL` lexical edges at boot**: `;` or a malformed `%` escape in the query and an
   upper-case scheme are rejected; a multi-host URL with ports is accepted (fully verified).
   (n) **The container image ships only the service binary.** Python and
-  `/app/scripts/manage-users.py` leave the image; the script is run from a checkout with `uv run`
-  (as `docs/runbooks/authelia-sso-cutover.md` already does).
+  `/app/scripts/manage-users.py` leave the image, so the `docker exec` path that
+  `services/xstockstrat-identity/docs/operations.md` mentions is gone; the script is run from a
+  checkout with `uv run` (as `docs/runbooks/authelia-sso-cutover.md` already does). This is the one
+  operator-visible change; the docs are updated in this feature.
   (o) **Status text of calls cut at the shutdown deadline** is the Go runtime's.
 Each caller-visible item is reported as a behavior note under `docs/reports/`; no existing bug is
 fixed. Known findings that are preserved: a deactivated user can redeem an auth code inside its 60 s
@@ -142,11 +145,11 @@ Exact service names from CLAUDE.md Service Registry:
 
 The three existing keys are unchanged (namespace `identity`, stored key namespace-relative, C-05):
 
-| Stored key | Type | Code default | Reader today | Live mechanism |
-|---|---|---|---|---|
-| `jwt.access_ttl_seconds` | int | `900` | `src/grpc/identityServiceImpl.ts:accessTtlSeconds` | read per mint from the watcher |
-| `jwt.refresh_ttl_seconds` | int | `2592000` | `src/grpc/identityServiceImpl.ts:refreshTtlSeconds` | read per refresh-token insert |
-| `auth.mode` | string | `local` | `src/authMode.ts:readAuthMode` | read per login / link / SSO call and on every watcher update |
+| Stored key | Type | Code default | Seed migration | Reader today | Live mechanism |
+|---|---|---|---|---|---|
+| `jwt.access_ttl_seconds` | int | `900` | config `041` (made namespace-relative by `044`/`045`, feature 296) | `src/grpc/identityServiceImpl.ts:accessTtlSeconds` | read per mint from the watcher |
+| `jwt.refresh_ttl_seconds` | int | `2592000` | config `041` (same) | `src/grpc/identityServiceImpl.ts:refreshTtlSeconds` | read per refresh-token insert |
+| `auth.mode` | string | `local` | config `060` | `src/authMode.ts:readAuthMode` | read per login / link / SSO call and on every watcher update |
 
 The Go readers keep the same per-use read (PLAT-6); their `path:symbol` is fixed in design.
 `scripts/config-wiring.json` receiver entries for identity's TypeScript readers move to the Go
@@ -173,19 +176,23 @@ See `acceptance.feature` (scenarios `@AC-*`) — the single source of acceptance
 
 ## Open Questions
 
-- [ ] `ValidateToken` on a correctly signed token whose claims have unexpected JSON types (the agent
-  signs other blobs with `JWT_SECRET`): design must record what Node answers (by running it) and
-  either reproduce it or add an FR-12 letter.
-- [ ] Parameter typing: node-pg sends every parameter as untyped text, so a malformed UUID is rejected
-  by the server with its own message (code 13). Design must pick the pgx mode that keeps this
-  (FR-12(b) covers only what cannot be kept).
-- [ ] Inbound metadata edges (`x-user-id`/`x-access-scope` with a comma, duplicate values or
-  surrounding space): design records Node's observed reading and reproduces it or adds a letter.
-- [ ] `first`-wins on client cancellation: a Node handler runs to completion after the client
-  cancels; design must keep mutations and audit from being cut short by cancellation.
+All four are closed as decision rules the design must apply (answers recorded in recon.md / debate.md):
+
+- [x] `ValidateToken` on a correctly signed token whose claims have unexpected JSON types (the agent
+  signs other blobs with `JWT_SECRET`). Rule: design records what Node answers by running it; the Go
+  service reproduces every answer that is a normal reply or status, and any answer Go cannot
+  reproduce takes an FR-12 letter through the Deviation Log.
+- [x] Parameter typing. node-pg sends every parameter as untyped text, so a malformed UUID is
+  rejected by the server with its own message (code 13). Rule: design picks the pgx execution mode
+  that keeps server-side typing; FR-12(b) covers only what cannot be kept.
+- [x] Inbound metadata edges (`x-user-id`/`x-access-scope` with a comma, duplicate values or
+  surrounding space). Rule: as for the first item — observe Node, reproduce, letter the remainder.
+- [x] Client cancellation. A Node handler runs to completion after the client cancels. Rule: the Go
+  handlers run their database work and audit detached from request cancellation.
 - [x] Source of shared Go files — byte-identical per-service copies (`mtls.go`, `watchcore.go`,
   telemetry core, the ledger's `dbtls`), as feature 393 decided; a shared module was rejected in
   feature 347.
 - [x] Known trap (`docs/roadmap/ledger/fails.md`, 2026-09-06 `mcp-user-profile-roles` and 2026-10-20
   `fix-identity-ledger-test-suites`): identity's node:test suite once ran zero assertions. The Go
-  suite must fail when the subject is absent; the ported-case ledger accounts for all 188 old cases.
+  suite must fail when the subject is absent. The unit of the ported-case ledger is one case as
+  reported by `node --test` at the base commit (loops expanded); the count is recorded in recon.md.

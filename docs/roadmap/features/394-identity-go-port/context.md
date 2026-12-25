@@ -31,3 +31,16 @@ grant" rests on this.
 - Ledger read (P-05): `fails.md` 2026-09-06 / 2026-10-20 entries on identity's vacuous node:test suite
   (strip-types) — the Go suite replaces that harness; no trap carries over. Feature 393's four insights
   (closed difference list, golden transcripts, beside-then-cutover ordering, measured limit) are adopted.
+
+## Session 2026-12-25T07:30Z — sdd-review product-spec
+
+- First pass FAIL (3 blockers: no seed-migration column, test-case count 188 not matching the code and
+  without a unit, four open questions unresolved). Fixed in the spec; second pass PASS WITH WARNINGS.
+- Product spec approved by session under the operator's autonomy grant. Status: draft → spec-ready.
+- Warnings: (1) FR-11/AC-20 literal pair pending the measurement — filled at the measurement step;
+  (2) AC-9 IssueAuthCode lacked redirect_uri — fixed; (3) C-16: design must check the durable identity
+  suites, in particular `fix-identity-ledger-test-suites` AC-1.
+- Overlap findings: none (live set 297, 298, 320, 330, 333, 357 does not touch identity). Sibling ports
+  (393 ledger, notify, ingest, config) share only the cross-service registry files — merge-time.
+- Recommended design depth: full (language rewrite of the auth service; wire contracts with UI and agent).
+- Tree: claude/identity-go-port @ cd881f8 (based on origin/main-dev 0db7a79).
