@@ -530,7 +530,7 @@ grep -rn "err.Error()" services/xstockstrat-identity/internal/repository/*.go | 
 
 ### Step 6 — test: `repository` unit suite, real-Postgres suite, `identity-db-test`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/internal/testdata/db.go` — create (`//go:build dbtest`)

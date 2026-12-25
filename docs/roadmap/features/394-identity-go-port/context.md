@@ -138,3 +138,11 @@ grant" rests on this.
 ## Session 2026-12-25T08:01Z — sdd-execute, step 5 — repository (pool, SQL, the two transactions, link insert)
 
 - Six files; SQL text as in `identityServiceImpl.ts` (the last-admin guard, written twice there, is one constant). Deviation: DEV-3 (result conventions). TDD: RED/GREEN in step 6.
+
+## Session 2026-12-25T08:13Z — sdd-execute, step 6 — repository unit suite, real-Postgres suite, identity-db-test
+
+- pgxmock: every statement compared with the SQL text of the Node source (whitespace aside), its argument types, its no-row and error results; both transactions; `InsertLink` in 11 constraint/owner sequences.
+- Real PostgreSQL (`identity-db-test`, one database per test, dropped at cleanup): 18 tests. TDD red: claim and insert on pool connections without a transaction → both races time out (8 open transactions wait for a third connection) and a failed successor consumes the token and the code; without the single-use conditions → **8 of 8** callers win → green: exactly 1 of 8, three rounds.
+- The race tests carry a 15 s deadline so such a regression fails instead of hanging.
+- AC-1, 5, 8, 9, 10, 11, 13, 14, 16 covered at this level. `ported-cases.tsv`: +13 rows.
+- Deviations: none beyond the recorded database use.

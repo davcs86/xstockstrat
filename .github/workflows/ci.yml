@@ -1148,6 +1148,48 @@ jobs:
           PORTFOLIO_DB_TEST_URL: postgres://xstockstrat:ci-only@localhost:5432/xstockstrat?sslmode=disable
         run: go test -tags dbtest -race -count=1 ./internal/repository/... ./internal/service/...
 
+  # Real-Postgres tests (//go:build dbtest); excluded from the go-lint coverage run. No migrator: each
+  # test creates its own database from the service's migrations.
+  identity-db-test:
+    name: Identity DB test (PostgreSQL)
+    needs: changes
+    if: >-
+      contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-identity') ||
+      contains(fromJson(needs.changes.outputs.matched), 'migrations') ||
+      contains(fromJson(needs.changes.outputs.matched), 'proto') ||
+      contains(fromJson(needs.changes.outputs.matched), 'ci') ||
+      contains(fromJson(needs.changes.outputs.matched), 'go-shared')
+    runs-on: ubuntu-latest
+    services:
+      timescaledb:
+        image: timescale/timescaledb:latest-pg16
+        env:
+          POSTGRES_USER: xstockstrat
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: xstockstrat
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U xstockstrat"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+          cache-dependency-path: services/xstockstrat-identity/go.sum
+
+      - name: go test -tags dbtest
+        working-directory: services/xstockstrat-identity
+        env:
+          GOWORK: "off"
+          CI: "true"
+          IDENTITY_DB_TEST_URL: postgres://xstockstrat:ci-only@localhost:5432/xstockstrat?sslmode=disable
+        run: go test -tags dbtest -race -count=1 -p 1 ./internal/...
+
   # Real-Postgres repository tests (//go:build dbtest); excluded from the go-lint coverage run.
   marketdata-db-test:
     name: Marketdata DB test (TimescaleDB)
@@ -1542,6 +1584,7 @@ jobs:
       - migration-order-gate
       - ledger-db-test
       - portfolio-db-test
+      - identity-db-test
       - marketdata-db-test
       - trading-db-test
       - homelab-render
@@ -1577,6 +1620,7 @@ jobs:
           echo "migration-order-gate: ${{ needs.migration-order-gate.result }}"
           echo "ledger-db-test:  ${{ needs.ledger-db-test.result }}"
           echo "portfolio-db-test: ${{ needs.portfolio-db-test.result }}"
+          echo "identity-db-test: ${{ needs.identity-db-test.result }}"
           echo "marketdata-db-test: ${{ needs.marketdata-db-test.result }}"
           echo "trading-db-test: ${{ needs.trading-db-test.result }}"
           echo "homelab-render:  ${{ needs.homelab-render.result }}"
