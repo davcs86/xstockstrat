@@ -28,9 +28,6 @@ func TestLoadFromEnv_Defaults(t *testing.T) {
 	if cfg.ConfigEndpoint != "xstockstrat-config:50060" {
 		t.Errorf("ConfigEndpoint default: got %q", cfg.ConfigEndpoint)
 	}
-	if cfg.LedgerEndpoint != "xstockstrat-ledger:50057" {
-		t.Errorf("LedgerEndpoint default: got %q", cfg.LedgerEndpoint)
-	}
 	if cfg.DatabaseURL != "" {
 		t.Errorf("DatabaseURL default: got %q, want empty", cfg.DatabaseURL)
 	}
@@ -48,7 +45,6 @@ func TestLoadFromEnv_Overrides(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://db.test/identity")
 	t.Setenv("DATABASE_CA_CERT", "ca-pem")
 	t.Setenv("CONFIG_ENDPOINT", "config.test:1")
-	t.Setenv("LEDGER_ENDPOINT", "ledger.test:2")
 
 	cfg := LoadFromEnv()
 
@@ -61,8 +57,8 @@ func TestLoadFromEnv_Overrides(t *testing.T) {
 	if cfg.DatabaseURL != "postgres://db.test/identity" {
 		t.Errorf("DatabaseURL override: got %q", cfg.DatabaseURL)
 	}
-	if cfg.ConfigEndpoint != "config.test:1" || cfg.LedgerEndpoint != "ledger.test:2" {
-		t.Errorf("endpoint overrides: got %q and %q", cfg.ConfigEndpoint, cfg.LedgerEndpoint)
+	if cfg.ConfigEndpoint != "config.test:1" {
+		t.Errorf("ConfigEndpoint override: got %q", cfg.ConfigEndpoint)
 	}
 	if cfg.DatabaseCACert != "ca-pem" {
 		t.Errorf("DatabaseCACert override: got %q", cfg.DatabaseCACert)

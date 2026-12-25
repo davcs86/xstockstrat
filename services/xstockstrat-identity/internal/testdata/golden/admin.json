@@ -5,8 +5,7 @@
   "rules": [
    "dist/index.js ran with NODE_ENV=production and OTEL_ENABLED=true against a fresh database, a scripted config source and a fake ledger, all over mTLS",
    "symbols, relative times and token structure are defined in internal/service/golden_compare_test.go",
-   "log lines of config:watcher and of boot are left out; histograms count by samples",
-   "a (u) override is what the same Node build sent once the map its request omits was filled in; only the error of an unreachable ledger is worded by grpc-go"
+   "log lines of config:watcher and of boot are left out; histograms count by samples"
   ],
   "versions": {
    "@grpc/grpc-js": "1.14.7",
@@ -639,40 +638,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-trace-id": [
-         "trace-1"
-        ],
-        "x-user-id": [
-         "admin-1"
-        ]
-       },
-       "request": {
-        "correlation_id": "trace-1",
-        "event_type": "identity.user.created",
-        "idempotency_key": "identity.user.created:$uuid.2:trace-1",
-        "payload": {
-         "acting_admin_user_id": "admin-1",
-         "target_email": "ada@example.com",
-         "target_user_id": "$uuid.2"
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:$uuid.2"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "login after create",
@@ -755,35 +721,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-user-id": [
-         "admin-1"
-        ]
-       },
-       "request": {
-        "event_type": "identity.user.created",
-        "payload": {
-         "acting_admin_user_id": "admin-1",
-         "target_email": "bob@example.com",
-         "target_user_id": "$uuid.3"
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:$uuid.3"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "login bob",
@@ -869,40 +807,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-trace-id": [
-         "trace-1"
-        ],
-        "x-user-id": [
-         "admin-1"
-        ]
-       },
-       "request": {
-        "correlation_id": "trace-1",
-        "event_type": "identity.user.created",
-        "idempotency_key": "identity.user.created:$uuid.4:trace-1",
-        "payload": {
-         "acting_admin_user_id": "admin-1",
-         "target_email": "eve@example.com",
-         "target_user_id": "$uuid.4"
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:$uuid.4"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "login: 72 bytes decide",
@@ -1071,40 +976,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-trace-id": [
-         "trace-1"
-        ],
-        "x-user-id": [
-         "admin-1"
-        ]
-       },
-       "request": {
-        "correlation_id": "trace-1",
-        "event_type": "identity.user.created",
-        "idempotency_key": "identity.user.created:$uuid.5:trace-1",
-        "payload": {
-         "acting_admin_user_id": "admin-1",
-         "target_email": "rep@example.com",
-         "target_user_id": "$uuid.5"
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:$uuid.5"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "users",
@@ -1433,40 +1305,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-trace-id": [
-         "trace-1"
-        ],
-        "x-user-id": [
-         "admin-1"
-        ]
-       },
-       "request": {
-        "correlation_id": "trace-1",
-        "event_type": "identity.user.password_updated",
-        "idempotency_key": "identity.user.password_updated:00000000-0000-4000-8000-000000000010:trace-1",
-        "payload": {
-         "acting_admin_user_id": "admin-1",
-         "target_email": "last@example.com",
-         "target_user_id": "00000000-0000-4000-8000-000000000010"
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:00000000-0000-4000-8000-000000000010"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "old password",
@@ -1666,32 +1505,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ]
-       },
-       "request": {
-        "event_type": "identity.user.password_updated",
-        "payload": {
-         "acting_admin_user_id": "",
-         "target_email": "last@example.com",
-         "target_user_id": "00000000-0000-4000-8000-000000000010"
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:00000000-0000-4000-8000-000000000010"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "login p2",
@@ -1778,44 +1592,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-trace-id": [
-         "trace-1"
-        ],
-        "x-user-id": [
-         "admin-1"
-        ]
-       },
-       "request": {
-        "correlation_id": "trace-1",
-        "event_type": "identity.user.roles_updated",
-        "idempotency_key": "identity.user.roles_updated:00000000-0000-4000-8000-000000000010:trace-1",
-        "payload": {
-         "acting_admin_user_id": "admin-1",
-         "roles": [
-          "admin",
-          "trader"
-         ],
-         "target_email": "last@example.com",
-         "target_user_id": "00000000-0000-4000-8000-000000000010"
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:00000000-0000-4000-8000-000000000010"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "no role",
@@ -1853,41 +1630,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-trace-id": [
-         "trace-1"
-        ],
-        "x-user-id": [
-         "admin-1"
-        ]
-       },
-       "request": {
-        "correlation_id": "trace-1",
-        "event_type": "identity.user.roles_updated",
-        "idempotency_key": "identity.user.roles_updated:00000000-0000-4000-8000-000000000010:trace-1",
-        "payload": {
-         "acting_admin_user_id": "admin-1",
-         "roles": [],
-         "target_email": "last@example.com",
-         "target_user_id": "00000000-0000-4000-8000-000000000010"
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:00000000-0000-4000-8000-000000000010"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "unknown role only",
@@ -1927,41 +1670,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-trace-id": [
-         "trace-1"
-        ],
-        "x-user-id": [
-         "admin-1"
-        ]
-       },
-       "request": {
-        "correlation_id": "trace-1",
-        "event_type": "identity.user.roles_updated",
-        "idempotency_key": "identity.user.roles_updated:00000000-0000-4000-8000-000000000010:trace-1",
-        "payload": {
-         "acting_admin_user_id": "admin-1",
-         "roles": [],
-         "target_email": "last@example.com",
-         "target_user_id": "00000000-0000-4000-8000-000000000010"
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:00000000-0000-4000-8000-000000000010"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "roles of nobody",
@@ -2135,43 +1844,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-trace-id": [
-         "trace-1"
-        ],
-        "x-user-id": [
-         "admin-1"
-        ]
-       },
-       "request": {
-        "correlation_id": "trace-1",
-        "event_type": "identity.user.roles_updated",
-        "idempotency_key": "identity.user.roles_updated:00000000-0000-4000-8000-000000000011:trace-1",
-        "payload": {
-         "acting_admin_user_id": "admin-1",
-         "roles": [
-          "admin"
-         ],
-         "target_email": "other@example.com",
-         "target_user_id": "00000000-0000-4000-8000-000000000011"
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:00000000-0000-4000-8000-000000000011"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "last admin: activate",
@@ -2212,41 +1885,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-trace-id": [
-         "trace-1"
-        ],
-        "x-user-id": [
-         "admin-1"
-        ]
-       },
-       "request": {
-        "correlation_id": "trace-1",
-        "event_type": "identity.user.activated",
-        "idempotency_key": "identity.user.activated:00000000-0000-4000-8000-000000000011:trace-1",
-        "payload": {
-         "acting_admin_user_id": "admin-1",
-         "active": true,
-         "target_email": "other@example.com",
-         "target_user_id": "00000000-0000-4000-8000-000000000011"
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:00000000-0000-4000-8000-000000000011"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "deactivate",
@@ -2286,41 +1925,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-trace-id": [
-         "trace-1"
-        ],
-        "x-user-id": [
-         "admin-1"
-        ]
-       },
-       "request": {
-        "correlation_id": "trace-1",
-        "event_type": "identity.user.deactivated",
-        "idempotency_key": "identity.user.deactivated:00000000-0000-4000-8000-000000000010:trace-1",
-        "payload": {
-         "acting_admin_user_id": "admin-1",
-         "active": false,
-         "target_email": "last@example.com",
-         "target_user_id": "00000000-0000-4000-8000-000000000010"
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:00000000-0000-4000-8000-000000000010"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "login deactivated",
@@ -2392,36 +1997,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-user-id": [
-         "admin-1"
-        ]
-       },
-       "request": {
-        "event_type": "identity.user.deactivated",
-        "payload": {
-         "acting_admin_user_id": "admin-1",
-         "active": false,
-         "target_email": "last@example.com",
-         "target_user_id": "00000000-0000-4000-8000-000000000010"
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:00000000-0000-4000-8000-000000000010"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "activate",
@@ -2462,41 +2038,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-trace-id": [
-         "trace-1"
-        ],
-        "x-user-id": [
-         "admin-1"
-        ]
-       },
-       "request": {
-        "correlation_id": "trace-1",
-        "event_type": "identity.user.activated",
-        "idempotency_key": "identity.user.activated:00000000-0000-4000-8000-000000000010:trace-1",
-        "payload": {
-         "acting_admin_user_id": "admin-1",
-         "active": true,
-         "target_email": "last@example.com",
-         "target_user_id": "00000000-0000-4000-8000-000000000010"
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:00000000-0000-4000-8000-000000000010"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "login reactivated",
@@ -2655,43 +2197,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-trace-id": [
-         "trace-1"
-        ],
-        "x-user-id": [
-         "a, b"
-        ]
-       },
-       "request": {
-        "correlation_id": "trace-1",
-        "event_type": "identity.user.roles_updated",
-        "idempotency_key": "identity.user.roles_updated:{00000000-0000-4000-8000-000000000010}:trace-1",
-        "payload": {
-         "acting_admin_user_id": "a, b",
-         "roles": [
-          "trader"
-         ],
-         "target_email": "last@example.com",
-         "target_user_id": "{00000000-0000-4000-8000-000000000010}"
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:{00000000-0000-4000-8000-000000000010}"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "users at the end",
@@ -2829,15 +2335,5 @@
   "identity.login.failures{reason=bad_password}": 2,
   "identity.login.failures{reason=unknown_or_inactive}": 1,
   "identity.refresh.rejections{kind=first_party}": 2
- },
- "go": {
-  "letter": "u",
-  "absent": [
-   "identity.audit.failures{event_type=identity.user.activated}",
-   "identity.audit.failures{event_type=identity.user.created}",
-   "identity.audit.failures{event_type=identity.user.deactivated}",
-   "identity.audit.failures{event_type=identity.user.password_updated}",
-   "identity.audit.failures{event_type=identity.user.roles_updated}"
-  ]
  }
 }

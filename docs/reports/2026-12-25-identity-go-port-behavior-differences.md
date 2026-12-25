@@ -10,18 +10,20 @@ keys, and the token and password formats unchanged. The port's rule (product-spe
 of differences: anything that differs from the Node.js service and is not listed here is a defect of the port.
 `I/` stands for `services/xstockstrat-identity/`.
 
-**Two items need an operator's attention: (u), audit events now reach the ledger, and (n), the `docker exec`
-path for `manage-users.py` is gone.**
+**One item needs an operator's attention: (n), the `docker exec` path for `manage-users.py` is gone. One defect
+needs the owner's decision: no audit event reaches the ledger, before or after the port.**
 
 ## How parity was checked
 
 - **Golden transcripts.** 376 calls in ten transcripts were recorded from the running Node.js service and are
   replayed against the Go service by `TestGoldenReplay_*` in the `identity-db-test` CI job. Status, message,
-  reply, database rows, log lines, counters and audit requests are compared. Every difference falls under
-  (b), (p), (q) or (u).
-- **Both implementations side by side.** A token minted by either one validates on the other, `jsonwebtoken`
-  accepts the Go token, and Go, Node.js and Python verify a `$2b$10$` hash written by Go.
-- **Ported tests.** 228 cases of the Node.js suite: 206 ported, 1 changed under (a), 21 not applicable
+  reply, database rows, log lines and counters are compared. The two differing steps fall under (p) and (q).
+- **Both implementations side by side**, in both directions: a token minted by either one validates on the other; a
+  first-party or OAuth refresh token, an authorization code and an SSO link or session made by one is accepted by the
+  other, and a used one is refused by both with the same answer. `jsonwebtoken` accepts the Go token, and Go,
+  Node.js and Python verify a `$2b$10$` hash written by Go.
+- **Ported tests.** 228 cases of the Node.js suite: 203 ported, 1 ported without its audit payload, 1 changed under (a), 23 not
+  applicable
   (`docs/roadmap/features/394-identity-go-port/ported-cases.tsv`).
 - **Memory** (the reason for the port), native processes, 2026-12-25. Idle resident memory 60 s after boot:
   24.4–25.1 MiB (Node.js: 77.5 MiB). Highest peak of three load runs: 73.8 MiB (Node.js, one run without the
@@ -36,12 +38,12 @@ file), or **spec** (stated from how the Go runtime works; no committed test exer
 | | Difference | What a caller or operator can observe | Basis |
 |---|---|---|---|
 | (a) | **Log lines are `slog` JSON** (`time`, `level`, `msg`), not winston JSON (`timestamp`, `level`, `message`, `service`). Lines of the shared config watcher and telemetry copies take the Go services' wording. | A log query on identity's `message` or `timestamp` field, or on a lower-case level text, no longer matches. Filter on `detected_level`. | code `I/cmd/server/main.go`; test `TestGoldenReplay_*` (messages and fields) |
-| (b) | **Database and transport error text.** Server-raised database errors keep PostgreSQL's primary message; client-side and connection errors are worded by the Go drivers. The audit failure log keeps its `<code> <NAME>:` prefix. Codes are unchanged. | A caller matching the text of a connection-level INTERNAL sees other words. | golden `errors.json`, `ledger_down.json`; test `TestMalformedUserID_AnswersTheServerText` |
+| (b) | **Database and transport error text.** Server-raised database errors keep PostgreSQL's primary message; client-side and connection errors are worded by the Go drivers. Codes are unchanged. | A caller matching the text of a connection-level INTERNAL sees other words. | golden `errors.json`; test `TestMalformedUserID_AnswersTheServerText` |
 | (c) | **Invalid UTF-8 in a string field is rejected** by the gRPC runtime. | The request fails before the handler runs; Node.js accepted it. | spec |
 | (d) | **A database server certificate without a subjectAltName is rejected.** | The service does not boot against such a server. **Open check, see the note on (d).** | spec |
 | (e) | **The gRPC health service is served.** | Additive; the container healthcheck uses it. | test `TestServer_ServesHealthOverMTLSAndOnlyTheIdentityService` |
 | (f) | **An error on an idle database connection is recovered in-process.** | No process restart for it. | spec |
-| (g) | **Keepalive**: the server pings every 30 s and closes a connection whose peer does not answer within 10 s; the audit client pings too. | A vanished client is released within about 40 s, and a vanished ledger host fails an audit call after about 40 s instead of at the TCP timeout. | test `TestKeepalive_AcceptsIdlePingsAndSetsNoIdleLimit` (values) |
+| (g) | **Keepalive**: the server pings every 30 s and closes a connection whose peer does not answer within 10 s. | A vanished client is released within about 40 s. | test `TestKeepalive_AcceptsIdlePingsAndSetsNoIdleLimit` (values) |
 | (h) | **`DB_POOL_MAX` empty, `0` or not a plain positive integer gives 2.** The Node.js driver fell back to 10, or read `3abc` as 3. | Identity never opens more than 2 connections unless told to. | test `TestNewPool_MaxConns` |
 | (i) | **Config `client_id`** is `go-identity-<pid>` (was `node-identity-<pid>`). | Visible only where the config service reports its watchers. | test `TestWatcher_SubscribesToIdentityNamespaceWithGoIdentityClientID` |
 | (j) | **Idle pooled connections stay open** instead of closing after about 10 s. | `pg_stat_activity` shows identity at up to 2 connections steadily. The budget row (2) is unchanged. | code `I/internal/repository/pool.go` |
@@ -55,25 +57,18 @@ file), or **spec** (stated from how the Go runtime works; no committed test exer
 | (r) | **Compression**: deflate requests are refused; replies to gzip requests are gzip-compressed. | No platform client compresses. | test `TestServer_AcceptsACompressedRequest` (gzip); deflate: spec |
 | (s) | **Runtime-worded statuses** for an unknown method or undecodable bytes: same codes, Go wording. | Only the wording differs. | spec |
 | (t) | **A `$2a$` hash checked against a password of 255 bytes or more**: Go cuts at 72 bytes; Node.js wrapped the length at 8 bits. | Only for a very long password on a hash neither identity nor `manage-users.py` writes. | spec |
-| (u) | **Audit events reach the ledger.** The Node.js service never delivered one. | See the note on (u). | golden (all (u) overrides); test `TestAppend_RequestAndHeaders`; observed end to end |
 
-(p)–(t) come from the design debate, (u) was found while porting (implementation-spec.md § Deviation Log,
-DEV-7). A letter (v), DEBUG log export, was withdrawn before the merge: feature 399 fixed it (DEV-9).
+(p)–(t) come from the design debate. Two letters were withdrawn before the merge (implementation-spec.md §
+Deviation Log): (u), audit events reach the ledger, because the port keeps the defect (DEV-10), and (v), DEBUG log
+export, because feature 399 fixed it (DEV-9).
 
-### Note on (u) — audit events now arrive
+### Not a difference — audit events are still not delivered
 
-The Node.js client left a required map out of its request, so its encoder refused every event before sending
-it. The Go service sends the event Node.js built. After the rollout:
-
-- Seven event types appear in `ledger.events` under `user:<id>`: the six `identity.user.*` types and
-  `identity.external.linked`. **All `identity.user.*` payloads except `metadata_updated` carry the target's
-  e-mail address**, as the Node.js code intended. They are visible to anyone who can read the ledger.
-- `identity.audit.failures` stops counting successful mutations. An alert or panel that treated its old level
-  as normal should be re-read: any increase is now a real failure.
-- An admin reply waits for a ledger round trip. A ledger that is down only costs a failed call; one that
-  accepts and never answers holds the reply until the caller's deadline
-  (`2026-12-25-identity-audit-stalled-ledger-parks-handlers-defect.md`).
-- Admin changes made before the rollout have no event in the ledger, and none can be reconstructed there.
+The Node.js client left a required map out of its request, so its encoder refused every event before sending it. The
+Go service logs the same ERROR line, moves the same counter and histogram, and sends nothing. So
+`identity.audit.failures` keeps counting every successful admin change and SSO link; its level is not a sign of a
+ledger problem. Turning delivery on, with or without the target's e-mail address in the payload, is the owner's
+decision (`2026-12-25-identity-audit-events-never-delivered-defect.md`).
 
 ### Note on (n) — user management
 
@@ -90,8 +85,8 @@ it applies to identity in the same way.
 
 | Report | Status at recording |
 |---|---|
-| `2026-12-25-identity-audit-events-never-delivered-defect.md` | resolved by (u) |
-| `2026-12-25-identity-audit-stalled-ledger-parks-handlers-defect.md` | open; became real with (u) |
+| `2026-12-25-identity-audit-events-never-delivered-defect.md` | open; preserved; **owner decision** |
+| `2026-12-25-identity-audit-stalled-ledger-parks-handlers-defect.md` | open; latent while no event is sent |
 | `2026-12-25-identity-auth-code-redeemable-after-deactivation-defect.md` | open; preserved |
 | `2026-12-25-identity-refresh-oauth-empty-audience-defect.md` | open; preserved |
 | `2026-12-25-identity-update-password-revoke-failure-unaudited-defect.md` | open; preserved |

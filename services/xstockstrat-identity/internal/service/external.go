@@ -8,6 +8,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	identityv1 "github.com/xstockstrat/contracts/gen/go/identity/v1"
+	"github.com/xstockstrat/identity/internal/audit"
 	"github.com/xstockstrat/identity/internal/caller"
 	"github.com/xstockstrat/identity/internal/config"
 	"github.com/xstockstrat/identity/internal/repository"
@@ -160,10 +161,7 @@ func (s *Server) LinkExternalIdentity(ctx context.Context, req *identityv1.LinkE
 	default:
 		return nil, refuse("already_linked_issuer", refusal)
 	}
-	// Unlike the admin events, a slow ledger must not hold back the user who is linking.
-	go s.audit.Append(ctx, "identity.external.linked", req.UserId, headers(ctx), map[string]any{
-		"user_id": req.UserId, "issuer": req.Issuer, "outcome": "linked",
-	})
+	audit.Append(ctx, "identity.external.linked")
 	return &identityv1.LinkExternalIdentityResponse{}, nil
 }
 

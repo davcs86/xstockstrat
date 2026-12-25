@@ -5,8 +5,7 @@
   "rules": [
    "dist/index.js ran with NODE_ENV=production and OTEL_ENABLED=true against a fresh database, a scripted config source and a fake ledger, all over mTLS",
    "symbols, relative times and token structure are defined in internal/service/golden_compare_test.go",
-   "log lines of config:watcher and of boot are left out; histograms count by samples",
-   "a (u) override is what the same Node build sent once the map its request omits was filled in; only the error of an unreachable ledger is worded by grpc-go"
+   "log lines of config:watcher and of boot are left out; histograms count by samples"
   ],
   "versions": {
    "@grpc/grpc-js": "1.14.7",
@@ -682,43 +681,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-trace-id": [
-         "trace-1"
-        ],
-        "x-user-id": [
-         "admin-1"
-        ]
-       },
-       "request": {
-        "correlation_id": "trace-1",
-        "event_type": "identity.user.metadata_updated",
-        "idempotency_key": "identity.user.metadata_updated:00000000-0000-4000-8000-000000000002:trace-1",
-        "payload": {
-         "acting_admin_user_id": "admin-1",
-         "target_user_id": "00000000-0000-4000-8000-000000000002",
-         "updated_fields": [
-          "displayName",
-          "metadata"
-         ]
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:00000000-0000-4000-8000-000000000002"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "admin update: phone, no trace",
@@ -759,37 +722,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-user-id": [
-         "admin-1"
-        ]
-       },
-       "request": {
-        "event_type": "identity.user.metadata_updated",
-        "payload": {
-         "acting_admin_user_id": "admin-1",
-         "target_user_id": "00000000-0000-4000-8000-000000000002",
-         "updated_fields": [
-          "phone"
-         ]
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:00000000-0000-4000-8000-000000000002"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "admin update: no scope",
@@ -953,42 +886,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "audits": [
-      {
-       "headers": {
-        "x-access-scope": [
-         "4"
-        ],
-        "x-trace-id": [
-         "t,1"
-        ],
-        "x-user-id": [
-         "admin-1"
-        ]
-       },
-       "request": {
-        "correlation_id": "t,1",
-        "event_type": "identity.user.metadata_updated",
-        "idempotency_key": "identity.user.metadata_updated:{00000000-0000-4000-8000-000000000002}:t,1",
-        "payload": {
-         "acting_admin_user_id": "admin-1",
-         "target_user_id": "{00000000-0000-4000-8000-000000000002}",
-         "updated_fields": [
-          "phone"
-         ]
-        },
-        "source_service": "xstockstrat-identity",
-        "stream_key": "user:{00000000-0000-4000-8000-000000000002}"
-       }
-      }
-     ],
-     "logs": []
-    }
-   }
+   "audits": []
   },
   {
    "id": "after the admin updates",
@@ -1053,11 +951,5 @@
  "counters": {
   "identity.audit.append.duration": 3,
   "identity.audit.failures{event_type=identity.user.metadata_updated}": 3
- },
- "go": {
-  "letter": "u",
-  "absent": [
-   "identity.audit.failures{event_type=identity.user.metadata_updated}"
-  ]
  }
 }

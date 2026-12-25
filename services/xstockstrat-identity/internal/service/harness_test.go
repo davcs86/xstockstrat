@@ -18,7 +18,6 @@ import (
 
 	configv1 "github.com/xstockstrat/contracts/gen/go/config/v1"
 	identityv1 "github.com/xstockstrat/contracts/gen/go/identity/v1"
-	"github.com/xstockstrat/identity/internal/audit"
 	"github.com/xstockstrat/identity/internal/config"
 	"github.com/xstockstrat/identity/internal/mtls"
 	"github.com/xstockstrat/identity/internal/repository"
@@ -44,7 +43,6 @@ type harness struct {
 	lis     *bufconn.Listener
 	server  *Server
 	cfg     *config.Watcher
-	ledger  *testdata.FakeLedger
 	logs    *testdata.Logs
 	metrics testdata.Metrics
 	now     time.Time
@@ -62,9 +60,9 @@ func newHarness(t *testing.T, store Store, settings map[string]any) *harness {
 	}
 	h := &harness{
 		t: t, lis: bufconn.Listen(1 << 20), cfg: config.MustSnapshotWatcher("identity", configValues(settings)),
-		ledger: testdata.NewFakeLedger(t), now: time.Unix(unixNow, 987654321), conns: map[string]*grpc.ClientConn{},
+		now: time.Unix(unixNow, 987654321), conns: map[string]*grpc.ClientConn{},
 	}
-	h.server = New(store, h.cfg, audit.NewWithClient(h.ledger.Client()), func() time.Time { return h.now })
+	h.server = New(store, h.cfg, func() time.Time { return h.now })
 	grpcServer, _ := NewGRPCServer(creds, h.server)
 	go func() { _ = grpcServer.Serve(h.lis) }()
 	t.Cleanup(grpcServer.Stop)
@@ -155,14 +153,17 @@ func eventually(t *testing.T, done func() bool) {
 	}
 }
 
-func (h *harness) waitForAppends(n int) []testdata.Append {
+// auditFailed is the line and the counter of one audit event: none has ever reached the ledger.
+func auditFailed(event string) ([]testdata.LogLine, map[string]int64) {
+	const refused = "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object"
+	return []testdata.LogLine{logLine("ERROR", "ledger audit append failed (best-effort)", "eventType", event, "error", refused)},
+		map[string]int64{"identity.audit.failures{event_type=" + event + "}": 1}
+}
+
+func (h *harness) waitForAudit(event string) {
 	h.t.Helper()
-	eventually(h.t, func() bool { return len(h.ledger.Appends()) >= n })
-	appends := h.ledger.Appends()
-	if len(appends) != n {
-		h.t.Fatalf("%d audit events, want %d: %v", len(appends), n, appends)
-	}
-	return appends
+	_, counted := auditFailed(event)
+	eventually(h.t, func() bool { return reflect.DeepEqual(h.totals(), counted) })
 }
 
 func wantStatus(t *testing.T, err error, code int, message string) {
@@ -371,7 +372,7 @@ type rpcCase struct {
 	calls    []string
 	metrics  map[string]int64
 	logs     []testdata.LogLine
-	events   []string
+	audited  string // the event type; its log line and counter are added to logs and metrics
 	reply    proto.Message
 }
 
@@ -396,16 +397,14 @@ func runCases(t *testing.T, cases []rpcCase) {
 				wantProto(t, got, tc.reply)
 			}
 			wantEqual(t, "store calls", store.calls, tc.calls)
+			if tc.audited != "" {
+				tc.logs, tc.metrics = auditFailed(tc.audited)
+			}
 			if tc.metrics == nil {
 				tc.metrics = map[string]int64{}
 			}
 			wantEqual(t, "metrics", h.totals(), tc.metrics)
 			wantEqual(t, "logs", h.serviceLogs(), tc.logs)
-			var events []string
-			for _, a := range h.waitForAppends(len(tc.events)) {
-				events = append(events, a.Request.EventType)
-			}
-			wantEqual(t, "audit events", events, tc.events)
 		})
 	}
 }

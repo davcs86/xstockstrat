@@ -72,16 +72,13 @@ func replay(t *testing.T, name string) {
 	if tr.Env.NoSecret {
 		t.Setenv("JWT_SECRET", "")
 	}
-	if tr.Env.NoLedger {
-		h.ledger.Stop()
-	}
 	exec, rows := onDatabase(t, openPool(t, url))
 	p := &player{syms: newSymbols(), target: target{
-		conn: h.conn, exec: exec, rows: rows, configure: h.configure, logs: h.serviceLogs, audits: h.ledger.Appends,
+		conn: h.conn, exec: exec, rows: rows, configure: h.configure, logs: h.serviceLogs,
 	}}
-	p.settle = func(logs, audits int) {
+	p.settle = func(logs int) {
 		deadline := time.Now().Add(5 * time.Second)
-		for len(h.serviceLogs()) < logs || len(h.ledger.Appends()) < audits {
+		for len(h.serviceLogs()) < logs {
 			if time.Now().After(deadline) {
 				return // the comparison says what is missing
 			}
@@ -101,16 +98,12 @@ func replay(t *testing.T, name string) {
 			t.Errorf("%s: %s", s.ID, strings.TrimPrefix(d, "."))
 		}
 	}
-	// A line or event that came late belongs to no step.
+	// A line that came late belongs to no step.
 	time.Sleep(50 * time.Millisecond)
-	if extra := h.serviceLogs()[p.logs:]; len(extra) > 0 || len(h.ledger.Appends()) != p.audits {
-		t.Errorf("after the last step: logs %v, %d audit events of %d compared", extra, len(h.ledger.Appends()), p.audits)
+	if extra := h.serviceLogs()[p.logs:]; len(extra) > 0 {
+		t.Errorf("after the last step: logs %v", extra)
 	}
-	counters, err := tr.wantCounters()
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantEqual(t, "counters", h.goldenCounters(), counters)
+	wantEqual(t, "counters", h.goldenCounters(), tr.Counters)
 }
 
 // goldenCounters are totals with the audit duration, by count.

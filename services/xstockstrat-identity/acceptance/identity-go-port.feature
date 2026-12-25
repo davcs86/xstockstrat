@@ -1,6 +1,7 @@
 # Promoted from docs/roadmap/features/394-identity-go-port/acceptance.feature (C-16). Scenarios verbatim.
 # Not promoted here: @AC-5, @AC-10, @AC-15, @AC-23 (already guaranteed by features 319, 265, 242/345 and 294); @AC-3, @AC-21, @AC-22
-# (one-time checks against the Node service and its removal); @AC-11 (pins the empty audience, an open defect); @AC-20 is in platform.feature.
+# (one-time checks against the Node service and its removal); @AC-11 and @AC-17 (they describe open defects:
+# the empty audience, the undelivered audit events); @AC-20 is in platform.feature.
 # In @AC-6 the Node and Python verification of a Go hash was a one-time run; the committed tests pin the hash format and stored Node hashes.
 Feature: identity-go-port (identity)
 
@@ -127,17 +128,6 @@ Feature: identity-go-port (identity)
     Then the call fails with FAILED_PRECONDITION "invalid credentials"
     When ResolveExternalIdentity is called for an issuer and subject with no link
     Then the call fails with FAILED_PRECONDITION "not linked"
-
-  @AC-17 @FR-7 @feature-394
-  Scenario: Admin mutations are audited to the ledger before the reply, best-effort
-    Given user "u-1" has email "ada@example.com"
-    When SetUserActive is called by admin "a-1" for user "u-1" with active false, x-access-scope "4" and x-trace-id "t-9"
-    Then the ledger receives AppendEvent with event_type "identity.user.deactivated", source_service "xstockstrat-identity", stream_key "user:u-1", correlation_id "t-9" and idempotency_key "identity.user.deactivated:u-1:t-9"
-    And the outbound call carries x-user-id "a-1", x-access-scope "4" and x-trace-id "t-9"
-    And the payload is {"acting_admin_user_id":"a-1","target_user_id":"u-1","target_email":"ada@example.com","active":false}
-    Given the ledger is unreachable
-    When SetUserActive is called again with active true
-    Then the call succeeds, the user is active, and identity.audit.failures{event_type="identity.user.activated"} increases by 1
 
   @AC-18 @FR-7 @feature-394
   Scenario: Token lifetimes and the login mode follow live config

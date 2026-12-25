@@ -5,8 +5,7 @@
   "rules": [
    "dist/index.js ran with NODE_ENV=production and OTEL_ENABLED=true against a fresh database, a scripted config source and a fake ledger, all over mTLS",
    "symbols, relative times and token structure are defined in internal/service/golden_compare_test.go",
-   "log lines of config:watcher and of boot are left out; histograms count by samples",
-   "a (u) override is what the same Node build sent once the map its request omits was filled in; only the error of an unreachable ledger is worded by grpc-go"
+   "log lines of config:watcher and of boot are left out; histograms count by samples"
   ],
   "versions": {
    "@grpc/grpc-js": "1.14.7",
@@ -68,13 +67,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "logs.0.fields.error": "14 UNAVAILABLE: connection error: desc = \"transport: Error while dialing: closed\""
-    }
-   }
+   "audits": []
   },
   {
    "id": "login new",
@@ -147,13 +140,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "logs.0.fields.error": "14 UNAVAILABLE: connection error: desc = \"transport: Error while dialing: closed\""
-    }
-   }
+   "audits": []
   },
   {
    "id": "login",
@@ -238,13 +225,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "logs.0.fields.error": "14 UNAVAILABLE: connection error: desc = \"transport: Error while dialing: closed\""
-    }
-   }
+   "audits": []
   },
   {
    "id": "deactivate",
@@ -283,13 +264,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "logs.0.fields.error": "14 UNAVAILABLE: connection error: desc = \"transport: Error while dialing: closed\""
-    }
-   }
+   "audits": []
   },
   {
    "id": "activate",
@@ -329,13 +304,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "logs.0.fields.error": "14 UNAVAILABLE: connection error: desc = \"transport: Error while dialing: closed\""
-    }
-   }
+   "audits": []
   },
   {
    "id": "metadata",
@@ -374,13 +343,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "logs.0.fields.error": "14 UNAVAILABLE: connection error: desc = \"transport: Error while dialing: closed\""
-    }
-   }
+   "audits": []
   },
   {
    "id": "link",
@@ -411,13 +374,7 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": [],
-   "go": {
-    "letter": "u",
-    "set": {
-     "logs.0.fields.error": "14 UNAVAILABLE: connection error: desc = \"transport: Error while dialing: closed\""
-    }
-   }
+   "audits": []
   },
   {
    "id": "users",

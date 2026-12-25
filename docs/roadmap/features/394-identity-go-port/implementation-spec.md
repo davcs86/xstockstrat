@@ -1454,6 +1454,8 @@ grep -n "login HTTP 200\|session page HTTP\|OOMKilled=" "$C"                    
 **Actual**: FR-12 gains (u). `ledgerAudit.ts:48-57` builds its request without `metadata` and casts it (`req as never`); ts-proto's encoder calls `Object.entries(message.metadata)` and throws, so each event was logged as failed and never sent. The Go service sends it. In the golden files a (u) override holds what the same Node build sent once only that map was filled in; counters get an `absent` list (audit failures only).
 **Reason**: AC-17 and `@AC-8 @feature-043` (`services/xstockstrat-identity/acceptance/user-management-ui.feature:62`) require the event, no logic in the Node source asks for the failure, and reproducing it would take code written to fail. Reported as a defect in Step 16. Observed end to end on 2026-12-25 against the Node ledger: one `CreateUser` on each service, only the Go one is in `ledger.events`.
 
+**Reversed before the merge** — DEV-10.
+
 ### DEV-8: Step 11 — comparator tests in their own file
 **Spec said**: `golden_compare_test.go` holds the comparator and its `TestGoldenCompare*` tests; steps of a transcript bind values with `bind`.
 **Actual**: the player and comparator are in `golden_compare_test.go`, their tests in `golden_rules_test.go`. There is no `bind`: a value gets its symbol when it first appears, and an access token one per reply (two logins within a second mint identical bytes).
@@ -1463,4 +1465,9 @@ grep -n "login HTTP 200\|session page HTTP\|OOMKilled=" "$C"                    
 **Spec said**: FR-12 lists every difference from the Node service, (a)–(u).
 **Actual**: FR-12 gains (v). `internal/telemetry/logbridge.go` hands every level to the OTLP handler; winston exported INFO and above (`logger.ts` `level: process.env.LOG_LEVEL ?? 'info'` at `0db7a791`).
 **Reason**: the file is a byte-identical copy shared by the Go services, and the open defect report says to fix all copies together. Identity is added to that report. The golden replay cannot see it: its comparison leaves out the config watcher's lines.
-**Withdrawn** (close-out, 2026-12-25): feature 399 (#1735) gave the shared `logbridge.go` an INFO floor. Identity took that file and its test byte-identically (RED without the floor: 3 DEBUG records exported, want 0), so the difference no longer exists and FR-12 ends at (u).
+**Withdrawn** (close-out, 2026-12-25): feature 399 (#1735) gave the shared `logbridge.go` an INFO floor. Identity took that file and its test byte-identically (RED without the floor: 3 DEBUG records exported, want 0), so the difference no longer exists.
+
+### DEV-10: close-out — DEV-7 reversed: letter (u) withdrawn, audit events stay undelivered
+**Spec said**: Steps 7–10 build an `audit.Client` that sends `AppendEvent`; DEV-7 listed the arriving events as (u).
+**Actual**: `internal/audit` has one function that writes the Node service's ERROR line, counts the failure and records the duration. There is no ledger client, no payload and no `LEDGER_ENDPOINT` read; `internal/testdata/ledger.go` is gone. The (u) overrides are removed, so the golden replay compares with the unmodified recording. The variable stays in the compose and `.do` files. FR-12 has 20 items, (a)–(t).
+**Reason**: the owner's instruction for the ports is to preserve the logic and report bugs, not fix them. Starting to write admin actions, five event types of them with the target's e-mail address, into an append-only store is a change of behavior the owner has to decide. DEV-7's argument (the durable rule `@AC-8 @feature-043` asks for the event) explains why it is a defect, not who may fix it here.

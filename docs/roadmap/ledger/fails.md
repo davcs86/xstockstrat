@@ -4672,5 +4672,5 @@ ambiguity is logged here).
 
 ### 2026-12-25 — identity-go-port — assumption
 - **Mistake**: A best-effort call was broken in production from the start and nobody noticed. The Node identity service left the `metadata` map out of its `AppendEvent` request, so the ts-proto encoder refused every audit event; the failure was swallowed by design, and the unit tests used a fake client that never encodes. Same root as feature 371 (role enums): a fake client bypasses the codec.
-- **Evidence**: `docs/reports/2026-12-25-identity-audit-events-never-delivered-defect.md`; `docs/roadmap/features/394-identity-go-port/implementation-spec.md` DEV-7; `services/xstockstrat-identity/acceptance/fix-identity-role-enum.feature`.
+- **Evidence**: `docs/reports/2026-12-25-identity-audit-events-never-delivered-defect.md`; `docs/roadmap/features/394-identity-go-port/implementation-spec.md` DEV-7, DEV-10 (kept, not fixed, by the port); `services/xstockstrat-identity/acceptance/fix-identity-role-enum.feature`.
 - **Rule it implies**: A best-effort outbound call needs one test through the real client and serializer to a real (in-process) server that asserts what arrived, and its failure counter needs a first-deploy check that it stays flat on success.

@@ -15,8 +15,7 @@ services. Identity needs nothing Node-specific, so its footprint is runtime over
 
 As the platform operator, I want `xstockstrat-identity` reimplemented in Go with behavior identical
 to the Node.js implementation, so that its memory footprint and homelab memory limit drop without
-any caller, issued token or stored row changing (the operator-visible changes are FR-12(n) and
-FR-12(u)).
+any caller, issued token or stored row changing (the operator-visible change is FR-12(n)).
 
 ## Functional Requirements
 
@@ -53,11 +52,12 @@ from the body; `ListAdminUserIds` and the four external-identity RPCs authorize 
 DNS SAN only, before any header or database access.
 
 FR-7. Outbound behavior is unchanged: one `WatchConfig` subscription for namespace `identity`
-(`jwt.access_ttl_seconds`, `jwt.refresh_ttl_seconds`, `auth.mode`, each read per use); best-effort
-ledger `AppendEvent` audit for the five mutating admin RPCs — six event types — (awaited before the reply) and for
-`LinkExternalIdentity` (sent after the reply), forwarding `x-user-id`/`x-access-scope`/`x-trace-id`,
-with `stream_key = user:<target>`, the same safe-field payloads and idempotency key, and never
-failing or rolling back the mutation.
+(`jwt.access_ttl_seconds`, `jwt.refresh_ttl_seconds`, `auth.mode`, each read per use). The five
+mutating admin RPCs — six event types — and `LinkExternalIdentity` report an audit event that never
+fails or rolls back the change. The Node service delivered none of them (its encoder refused each one
+before sending); the port keeps that: the same ERROR line, `identity.audit.failures{event_type}` +1,
+one `identity.audit.append.duration` sample, and no `AppendEvent` call. Whether delivery is turned on
+is an owner decision (`docs/reports/2026-12-25-identity-audit-events-never-delivered-defect.md`).
 
 FR-8. Boot and platform contracts are unchanged: fail-closed mTLS from `MTLS_CERT`/`MTLS_KEY`/
 `MTLS_CA_CERT`; the fail-closed DB TLS rules for `DATABASE_URL` + `DATABASE_CA_CERT`; config
@@ -90,16 +90,13 @@ defect of this feature. The set (extended only through the implementation spec's
   JSON (`timestamp`,`level`,`message`,`service`). The service's own messages and field names are kept;
   lines emitted by the shared config-watcher and telemetry copies take the shared Go form.
   (b) **Database and transport error text**: server-raised database errors keep the server's primary
-  message (same text as Node); client-side and connection-level errors are worded by pgx; the audit
-  failure log keeps the `<code> <NAME>: ` prefix with transport details worded by grpc-go. Codes are
+  message (same text as Node); client-side and connection-level errors are worded by pgx. Codes are
   unchanged.
   (c) **Invalid UTF-8 in a string field** is rejected by the gRPC runtime.
   (d) **A database server certificate without a subjectAltName** is rejected (Go ignores the CN).
   (e) **The gRPC health service** is served (additive; used by the exec healthcheck).
   (f) **An idle database connection error** is recovered in-process instead of ending the process.
-  (g) **Keepalive** (30 s ping, 10 s timeout) closes server connections to peers that vanished; the
-  audit client pings too, so a vanished ledger peer fails the audit call after ~40 s instead of at
-  the TCP timeout.
+  (g) **Keepalive** (30 s ping, 10 s timeout) closes server connections to peers that vanished.
   (h) **`DB_POOL_MAX` empty, `0` or not a plain positive integer** yields 2 (node-pg would fall
   back to 10 or accept a numeric prefix such as `3abc`).
   (i) **Config `client_id`** is `go-identity-<pid>` instead of `node-identity-<pid>`.
@@ -126,16 +123,10 @@ defect of this feature. The set (extended only through the implementation spec's
   (s) **Runtime-worded statuses** (unknown method, undecodable request bytes): same codes, Go wording.
   (t) **A `$2a$` hash checked against a password of 255 bytes or more**: Go truncates at 72 bytes;
   Node's length wrapped as an 8-bit value.
-  (u) **Audit events reach the ledger.** The Node service left the required `metadata` map out of its
-  `AppendEvent` request, so its own encoder refused every audit event before sending it
-  (`13 INTERNAL: Request message serialization failure: …`, logged and counted as a failed audit). The
-  Go service sends the event Node built, as FR-7 and `@AC-8 @feature-043` require; Go's encoder has no
-  such failure to reproduce. Consequences: the seven audit event types (which carry the target's
-  e-mail address) appear in the ledger, `identity.audit.failures` stops counting successful mutations,
-  and an admin reply now waits for a real ledger round trip.
-  (Letter (v), DEBUG log export, was withdrawn before the merge: feature 399 gave the shared log bridge an
-  INFO floor and identity carries it — implementation-spec.md DEV-9.)
-  ((u) was found in Step 11 — DEV-7. (p)–(t) and the widened (a), (b), (g) were added by the design debate — debate.md.)
+  Letters withdrawn before the merge: (u), audit events reach the ledger — the undelivered events are an
+  existing defect, kept and reported instead of fixed (implementation-spec.md DEV-10); (v), DEBUG log
+  export — feature 399 gave the shared log bridge an INFO floor and identity carries it (DEV-9).
+  ((p)–(t) and the widened (a), (b), (g) were added by the design debate — debate.md.)
 Each caller-visible item is reported as a behavior note under `docs/reports/`; no existing bug is
 fixed. Known findings that are preserved: a deactivated user can redeem an auth code inside its 60 s
 window; `RefreshOAuthToken` mints `aud: ""` when `resource` is omitted.

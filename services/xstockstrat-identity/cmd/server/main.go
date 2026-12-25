@@ -10,7 +10,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/xstockstrat/identity/internal/audit"
 	"github.com/xstockstrat/identity/internal/config"
 	"github.com/xstockstrat/identity/internal/dbtls"
 	"github.com/xstockstrat/identity/internal/mtls"
@@ -83,15 +82,11 @@ func run(ctx context.Context) error {
 	}
 	slog.InfoContext(ctx, "Database connected")
 
-	ledger, err := audit.New(cfg.LedgerEndpoint)
-	if err != nil {
-		return err
-	}
 	creds, err := mtls.ServerConfig()
 	if err != nil {
 		return err
 	}
-	server, healthServer := service.NewGRPCServer(creds, service.New(repository.New(pool), watcher, ledger, time.Now))
+	server, healthServer := service.NewGRPCServer(creds, service.New(repository.New(pool), watcher, time.Now))
 	lis, err := net.Listen("tcp", ":"+cfg.GRPCPort)
 	if err != nil {
 		return fmt.Errorf("bind gRPC server: %w", err)

@@ -1,27 +1,24 @@
-# Defect: A ledger that accepts and never answers holds admin replies and their handlers
+# Defect: Once audit events are sent, a ledger that never answers will hold admin replies and their handlers
 
 **Recorded**: 2026-12-25
 **Severity**: SEV-3
 **Impact type**: availability
-**Environment**: dev (branch claude/identity-go-port, Go service). Not reachable in effect on the Node.js service at 0db7a791, see Observed
+**Environment**: dev (a build of branch claude/identity-go-port that sent audit events, commit 0635aa7). **Latent**: neither the Node.js service nor the merged Go service sends any
 **Affected service(s)**: xstockstrat-identity
 **Config-only fix possible**: no
 
 ## Observed
 
-The audit `AppendEvent` call has no deadline, and the six admin mutations wait for it before they reply. When
-the ledger accepts the call and never answers, each caller waits until its own deadline although the change is
-already stored. Handlers run detached from their caller, so the handler stays parked after the caller has left,
-until the ledger answers or its connection dies.
+The Node.js source gives the audit `AppendEvent` call no deadline, and the six admin event types are awaited before
+the reply. It has no effect today: no event is ever sent
+(`2026-12-25-identity-audit-events-never-delivered-defect.md`), so nothing waits. It becomes real on the day
+delivery is turned on with the same shape: when the ledger accepts the call and never answers, each caller waits
+until its own deadline although the change is already stored, and the handler stays parked after the caller has left.
 
-Measured on 2026-12-25 (feature 394, step 13): 64 admin mutations against such a ledger. 64 of 64 callers
-waited to their own 8-second deadline and 64 events were parked at the ledger. Resident memory did not grow
-measurably from 64 parked handlers. A ledger that is down (connection refused) does not cause this: the call
-fails at once. A ledger host that vanished is detected by the client keepalive after about 40 seconds.
-
-The Node.js source had the same missing deadline, but no audit call ever left the process
-(`2026-12-25-identity-audit-events-never-delivered-defect.md`), so the same run answered all 64 callers within
-117 ms. **The exposure became real with the Go port.**
+Measured on 2026-12-25 (feature 394, step 13) with a build that sent the events: 64 admin mutations against such a
+ledger. 64 of 64 callers waited to their own 8-second deadline and 64 events were parked at the ledger. Resident
+memory did not grow measurably. The Node.js service answered all 64 callers within 117 ms in the same run. A ledger
+that is down (connection refused) does not cause this: the call fails at once.
 
 `LinkExternalIdentity` is not affected for its caller: it reports after replying.
 
@@ -33,13 +30,13 @@ durable business rule says the audit call has no deadline (`@AC-24 @feature-294`
 
 ## Reproduction
 
-1. Point `LEDGER_ENDPOINT` at an mTLS gRPC server whose `AppendEvent` never returns.
+1. Build identity from commit `0635aa7` (pull request #1736) and point `LEDGER_ENDPOINT` at an mTLS gRPC server
+   whose `AppendEvent` never returns.
 2. Call `CreateUser` with admin scope and an 8-second deadline: DEADLINE_EXCEEDED, and the user exists.
 
 ## Evidence
 
-- `services/xstockstrat-identity/internal/audit/audit.go` `append`: `context.WithoutCancel(ctx)`, no timeout.
-- `services/xstockstrat-identity/internal/service/admin.go` `auditAdmin`: waits for the ledger.
+- `git show 0db7a791:services/xstockstrat-identity/src/grpc/ledgerAudit.ts`: `appendEvent` without a deadline.
 - `docs/roadmap/features/394-identity-go-port/context.md`, step 13.
 
 ## Root cause hypothesis
@@ -48,4 +45,4 @@ The rule to leave the call without a deadline was written when it could not have
 
 ## Confidence
 
-High: measured.
+High: measured on the build that sent events.

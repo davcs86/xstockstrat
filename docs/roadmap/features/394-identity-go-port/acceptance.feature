@@ -172,15 +172,13 @@ Feature: identity-go-port
     Then the call fails with FAILED_PRECONDITION "not linked"
 
   @AC-17 @FR-7
-  Scenario: Admin mutations are audited to the ledger before the reply, best-effort
+  Scenario: An audit event that cannot be delivered is logged and counted, and the change stands
     Given user "u-1" has email "ada@example.com"
     When SetUserActive is called by admin "a-1" for user "u-1" with active false, x-access-scope "4" and x-trace-id "t-9"
-    Then the ledger receives AppendEvent with event_type "identity.user.deactivated", source_service "xstockstrat-identity", stream_key "user:u-1", correlation_id "t-9" and idempotency_key "identity.user.deactivated:u-1:t-9"
-    And the outbound call carries x-user-id "a-1", x-access-scope "4" and x-trace-id "t-9"
-    And the payload is {"acting_admin_user_id":"a-1","target_user_id":"u-1","target_email":"ada@example.com","active":false}
-    Given the ledger is unreachable
-    When SetUserActive is called again with active true
-    Then the call succeeds, the user is active, and identity.audit.failures{event_type="identity.user.activated"} increases by 1
+    Then the call succeeds and the user is inactive
+    And identity logs ERROR "ledger audit append failed (best-effort)" with eventType "identity.user.deactivated" and error "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object"
+    And identity.audit.failures{event_type="identity.user.deactivated"} increases by 1 and identity.audit.append.duration records 1 sample
+    And no AppendEvent call is sent to the ledger, as on the Node service
 
   @AC-18 @FR-7
   Scenario: Token lifetimes and the login mode follow live config

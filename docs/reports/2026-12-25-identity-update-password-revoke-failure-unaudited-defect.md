@@ -28,7 +28,7 @@ INTERNAL is returned, and `AuthenticateUser` accepts only the new password.
 ## Evidence
 
 `services/xstockstrat-identity/internal/service/admin.go` `UpdatePassword`: `UpdatePasswordHash`, then
-`RevokeRefreshTokens` with an early return on error, then `auditAdmin`.
+`RevokeRefreshTokens` with an early return on error, then `audit.Append`.
 
 ## Root cause hypothesis
 

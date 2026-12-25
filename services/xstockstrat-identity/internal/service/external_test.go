@@ -10,20 +10,11 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	identityv1 "github.com/xstockstrat/contracts/gen/go/identity/v1"
-	ledgerv1 "github.com/xstockstrat/contracts/gen/go/ledger/v1"
 	"github.com/xstockstrat/identity/internal/repository"
 	"github.com/xstockstrat/identity/internal/testdata"
 )
 
 const issuer = "https://auth.example"
-
-func auditRequest(event, target, trace string) *ledgerv1.AppendEventRequest {
-	r := &ledgerv1.AppendEventRequest{EventType: event, SourceService: "xstockstrat-identity", StreamKey: "user:" + target, CorrelationId: trace}
-	if trace != "" {
-		r.IdempotencyKey = event + ":" + target + ":" + trace
-	}
-	return r
-}
 
 func listAdmins(ctx context.Context, c identityv1.IdentityServiceClient) (proto.Message, error) {
 	return c.ListAdminUserIds(ctx, &identityv1.ListAdminUserIdsRequest{})
@@ -187,32 +178,12 @@ func TestLinkExternalIdentity(t *testing.T) {
 		{name: "second link to the issuer", settings: both, rows: stored(passwordUser(), "already linked to this issuer"), call: call, code: 9, message: "already linked to this issuer", calls: insert, metrics: failure("already_linked_issuer")},
 		{name: "insert fails", settings: both, rows: stored(passwordUser()), errs: map[string]error{"InsertLink": errBoom}, call: call, code: 13, message: "link failed", calls: insert, metrics: failure("internal"), logs: failedLog("linkExternalIdentity", "boom")},
 		{name: "a duplicate the retry could not explain", settings: both, rows: stored(passwordUser()), errs: map[string]error{"InsertLink": duplicate}, call: call, code: 13, message: "link failed", calls: insert, metrics: failure("internal"), logs: failedLog("linkExternalIdentity", duplicate.Message)},
-		{name: "linked", settings: both, rows: stored(passwordUser()), call: call, calls: insert, reply: &identityv1.LinkExternalIdentityResponse{}, events: []string{"identity.external.linked"}},
+		{name: "linked", settings: both, rows: stored(passwordUser()), call: call, calls: insert, reply: &identityv1.LinkExternalIdentityResponse{}, audited: "identity.external.linked"},
 	}
 	for name, settings := range map[string]map[string]any{"absent": nil, "local": {"auth.mode": "local"}, "oidc": {"auth.mode": "oidc"}} {
 		cases = append(cases, rpcCase{name: "mode " + name, settings: settings, rows: stored(passwordUser()), call: call, code: 9, message: "link disabled", metrics: failure("link_disabled")})
 	}
 	runCases(t, cases)
-}
-
-// AC-17: this event carries no subject, and the user does not wait for it.
-func TestLinkExternalIdentity_AuditFollowsTheReply(t *testing.T) {
-	h := newHarness(t, &fakeStore{rows: map[string]any{"PasswordUserByID": passwordUser()}}, map[string]any{"auth.mode": "both"})
-	release := make(chan struct{})
-	h.ledger.Answer(func(context.Context) error { <-release; return status.Error(codes.Unavailable, "down") })
-	if _, err := link(ada.ID, issuer, "sub", password)(with("x-user-id", ada.ID), h.as(peerUI)); err != nil {
-		t.Fatalf("the audit held the reply back or failed it: %v", err)
-	}
-	got := h.waitForAppends(1)[0]
-	close(release)
-	wantEqual(t, "payload", got.Request.Payload.AsMap(), map[string]any{"user_id": ada.ID, "issuer": issuer, "outcome": "linked"})
-	got.Request.Payload = nil
-	wantProto(t, got.Request, auditRequest("identity.external.linked", ada.ID, ""))
-	wantEqual(t, "x-user-id", got.Headers.Get("x-user-id"), []string{ada.ID})
-
-	want := map[string]int64{"identity.audit.failures{event_type=identity.external.linked}": 1}
-	eventually(t, func() bool { return len(h.totals()) > 0 })
-	wantEqual(t, "metrics", h.totals(), want)
 }
 
 func TestGetExternalIdentityLinks(t *testing.T) {

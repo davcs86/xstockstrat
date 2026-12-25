@@ -71,7 +71,10 @@ grant" rests on this.
 - [ ] DigitalOcean database certificate SAN unverified (FR-12(d)) — PR note; the owner checks it before the
       production promotion.
 - [x] Memory limit pair — `mem_limit: 96m`, `GOMEMLIMIT=72MiB` (Steps 13–14, 17).
-- [x] Stalled-ledger handler accumulation — measured; `docs/reports/2026-12-25-identity-audit-stalled-ledger-parks-handlers-defect.md`.
+- [ ] **Owner decision:** turn audit delivery on, and with or without `target_email` —
+      `docs/reports/2026-12-25-identity-audit-events-never-delivered-defect.md`.
+- [x] Stalled-ledger handler accumulation — measured on the build that sent events; latent while none is sent;
+      `docs/reports/2026-12-25-identity-audit-stalled-ledger-parks-handlers-defect.md`.
 - [x] Shared copies re-synced with `main-dev`, last at `96e4fab` (log bridge INFO floor).
 - [x] Preserved findings reported — four `docs/reports/2026-12-25-identity-*-defect.md`, read from the code, not reproduced.
 - [ ] Not exercised before the merge: the unmodified Dockerfile build and compose `depends_on` start order —
@@ -314,5 +317,27 @@ OOMKilled=false Running=true Restarts=0 Memory=100663296
   subject deleted → exit 1 with `# pass 0`, a WARN inside a span exported with the span's trace id.
 - The mutation named in `@AC-1 @252` was run: `TestRotateRefreshToken_OneOfEightConcurrentCallersWins` fails.
 - **Letter (v) withdrawn**: `main-dev` gained the log bridge INFO floor (feature 399); identity took it (DEV-9).
-  The closed list is (a)–(u), 21 items.
+  The closed list was then (a)–(u); (u) was withdrawn later, see the next session.
 - Status: in-progress → code-completed.
+
+## Session 2026-12-25 — close-out, letter (u) withdrawn and cross-build replays
+
+- **Decision reversed: audit events stay undelivered** (DEV-10). Step 11 had decided, under the autonomy grant, to
+  send them. The orchestrating session held the pull request for it: the owner's instruction is to preserve the logic
+  and report bugs. FR-12 has 20 items, (a)–(t); the defect report is open with the decision the owner has to take.
+- RED: with the (u) overrides removed, the replay failed on every audited step of `admin`, `external`, `metadata`,
+  `production` and `ledger_down`. GREEN: 10 of 10 transcripts against the unmodified recording; the binary no longer
+  depends on the ledger contract (`go list -deps ./cmd/server`).
+- `@AC-17` now describes the failure and is not promoted: like `@AC-11` it would make an open defect a guarantee.
+  `@AC-8 @feature-043` ("every user-management action writes a ledger audit event") is **not** satisfied, before or
+  after this port.
+- `ported-cases.tsv`: 203 ported, 1 ported without its payload assertion, 1 changed under (a), 23 not applicable.
+- **Cross-build replays, both directions** (Node `dist/index.js` at `0db7a791` and the Go binary, one database, one
+  `JWT_SECRET`, `auth.mode` `both`, 34 of 34 checks passed; 17 per direction):
+  - first-party refresh token issued by one build, rotated by the other, and its successor rotated back;
+  - OAuth client and code created on one build, code exchanged on the other, refresh token rotated both ways;
+  - SSO link written by one build and resolved by the other; `IssueSessionForUser` session validated and refreshed on
+    the other, and refreshed back;
+  - a rotated token and a redeemed code are refused by both with the same status and message;
+  - access tokens from each path validate on the other build.
+- Test users, clients and tokens were removed and `auth.mode` restored to `local`.

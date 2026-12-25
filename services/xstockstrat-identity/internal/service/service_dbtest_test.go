@@ -181,7 +181,7 @@ func TestCancelledCaller_StillCommits(t *testing.T) {
 	for _, conn := range held {
 		conn.Release()
 	}
-	h.waitForAppends(1)
+	h.waitForAudit("identity.user.deactivated")
 	if n := h.count(`SELECT count(*) FROM identity.users WHERE user_id = $1 AND NOT is_active`, ada.ID); n != 1 {
 		t.Error("the deactivation was lost with its caller")
 	}
