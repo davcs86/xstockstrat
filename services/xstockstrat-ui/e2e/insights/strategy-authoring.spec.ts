@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie, addAdminCookie } from '../helpers/auth';
 import { FORMULAS, STRATEGY_DEFINITIONS, STRATEGY_DEF_LIVE } from '../fixtures';
 import {
@@ -19,7 +20,8 @@ import {
  *
  * Strategy RPCs are mocked on port 9092 (mock-backend.ts). ListFormulas (IndicatorsService
  * is not mocked on 9092) is stubbed at the browser level via page.route(), as in
- * formulas.spec.ts.
+ * formulas.spec.ts. The wizard's closed choices are native selects, and its formula and operand
+ * fields are text fields with the browser's own list of suggestions.
  */
 
 async function stubListFormulas(page: Page): Promise<void> {
@@ -215,14 +217,15 @@ test.describe('Strategy authoring — UI', () => {
   test('admin sees the New Strategy button; read-only user does not (AC-5)', async ({ page }) => {
     await addAdminCookie(page);
     await page.goto('/insights/strategies');
-    await expect(page.getByRole('button', { name: 'New Strategy' })).toBeVisible({
-      timeout: 10000,
-    });
+    await expect(page.getByRole('link', { name: 'New Strategy' })).toHaveAttribute(
+      'href',
+      '/insights/strategies/new',
+    );
 
     await addAuthCookie(page);
     await page.goto('/insights/strategies');
     await expect(page.getByRole('heading', { name: 'Strategies' })).toBeVisible({ timeout: 10000 });
-    await expect(page.getByRole('button', { name: 'New Strategy' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'New Strategy' })).toHaveCount(0);
   });
 
   test('wizard gates Next per step and only submits on the Review step (ACs 1, 11, 12)', async ({
@@ -347,10 +350,12 @@ test.describe('Strategy authoring — UI', () => {
     await page.getByRole('button', { name: 'Add component' }).click();
     await page.getByLabel('ref name').fill('pe');
     // Switch the component kind to Fundamental, then pick the eps metric (feature 198).
-    await page.getByRole('combobox', { name: 'component kind' }).click();
-    await page.getByRole('option', { name: 'Fundamental metric' }).click();
-    await page.getByRole('combobox', { name: 'fundamental metric' }).click();
-    await page.getByRole('option', { name: /eps — EPS/ }).click();
+    await page
+      .getByRole('combobox', { name: 'component kind' })
+      .selectOption({ label: 'Fundamental metric' });
+    await page
+      .getByRole('combobox', { name: 'fundamental metric' })
+      .selectOption({ label: 'eps — EPS' });
 
     await next.click(); // → Step 3 Rules
     const jsonButtons = page.getByRole('tab', { name: 'JSON' });
@@ -430,17 +435,21 @@ test.describe('Strategy authoring — UI', () => {
 
     await page.getByRole('button', { name: 'Add component' }).click();
     // Switch the component kind to Custom formula to reveal the picker.
-    await page.getByLabel('component kind').click();
-    await page.getByRole('option', { name: 'Custom formula' }).click();
+    await page.getByLabel('component kind').selectOption({ label: 'Custom formula' });
 
-    // Open the type-ahead formula combobox; both formulas listed.
-    await page.getByLabel('formula', { exact: true }).click();
-    await expect(page.getByText('RSI Divergence')).toBeVisible();
-    await expect(page.getByText('MACD Cross')).toBeVisible();
-    // Typing filters the list by substring.
-    await page.getByLabel('formula', { exact: true }).fill('RSI');
-    await expect(page.getByText('RSI Divergence')).toBeVisible();
-    await expect(page.getByText('MACD Cross')).toHaveCount(0);
+    // The formula field suggests every formula by name.
+    const formula = page.getByRole('combobox', { name: 'Formula', exact: true });
+    const suggestions = page.getByTestId('component').locator('datalist option');
+    await expect(suggestions).toHaveCount(FORMULAS.length);
+    await expect(page.locator('datalist option[value="RSI Divergence"]')).toBeAttached();
+    await expect(page.locator('datalist option[value="MACD Cross"]')).toBeAttached();
+    // Typing narrows the suggestions to the names that contain it.
+    await formula.fill('RSI');
+    await expect(suggestions).toHaveCount(1);
+    await expect(page.locator('datalist option[value="MACD Cross"]')).toHaveCount(0);
+    // A whole name chooses the formula: its id stands under the field.
+    await formula.fill('RSI Divergence');
+    await expect(page.getByText('Formula ID: f-rsi')).toBeVisible();
   });
 
   test('fundamentals-input formula shows the read-only hint; an ordinary formula does not (feature 200)', async ({
@@ -460,19 +469,17 @@ test.describe('Strategy authoring — UI', () => {
     await next.click(); // → Step 2 Components
 
     await page.getByRole('button', { name: 'Add component' }).click();
-    await page.getByLabel('component kind').click();
-    await page.getByRole('option', { name: 'Custom formula' }).click();
+    await page.getByLabel('component kind').selectOption({ label: 'Custom formula' });
 
     const hint = page.getByText(/Fundamentals input —/);
+    const formula = page.getByRole('combobox', { name: 'Formula', exact: true });
 
     // Pick the fundamentals-declaring formula → the read-only hint appears.
-    await page.getByLabel('formula', { exact: true }).click();
-    await page.getByText('Value Quality').click();
+    await formula.fill('Value Quality');
     await expect(hint).toBeVisible();
 
     // Switch to an ordinary (RSI) formula → no hint (fundamentalInputs empty).
-    await page.getByLabel('formula', { exact: true }).click();
-    await page.getByText('RSI Divergence').click();
+    await formula.fill('RSI Divergence');
     await expect(hint).toHaveCount(0);
   });
 });

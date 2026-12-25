@@ -398,6 +398,7 @@ class Gauge(_Bound):
 
 # Label keys; every attribute written by the helpers below uses one of these.
 KEY_EXIT_REASON = "exit_reason"
+KEY_PATH = "path"
 KEY_OUTCOME = "outcome"
 KEY_SERVICE = "service"
 
@@ -469,11 +470,13 @@ _MEMORY_WATCHDOG_OBSERVABLE = Gauge(
 )
 
 
-def record_sandbox_execution(exit_reason: str, seconds: float) -> None:
-    """exit_reason: success | timeout | memory_exceeded | runtime_error | import_blocked | other."""
-    attrs = {KEY_EXIT_REASON: exit_reason}
-    _SANDBOX_EXECUTIONS.add(1, attrs)
-    _SANDBOX_DURATION.record(seconds, attrs)
+def record_sandbox_execution(exit_reason: str, seconds: float, path: str) -> None:
+    """exit_reason: success | timeout | memory_exceeded | runtime_error | import_blocked | other.
+
+    path: warm | cold — labels the executions counter only; duration keeps {exit_reason}.
+    """
+    _SANDBOX_EXECUTIONS.add(1, {KEY_EXIT_REASON: exit_reason, KEY_PATH: path})
+    _SANDBOX_DURATION.record(seconds, {KEY_EXIT_REASON: exit_reason})
 
 
 def record_sandbox_queue_wait(seconds: float) -> None:

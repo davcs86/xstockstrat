@@ -15,15 +15,21 @@ cluster (`db-s-1vcpu-1gb`, 10 GiB) hosts both the `xstockstrat-production` and
 | `xstockstrat-config` | `basic-s` (1 vCPU / 2 GB) | `basic-s` |
 | Go services (`trading`, `portfolio`, `marketdata`) | `basic-xs` (1 vCPU / 1 GB) | `basic-xxs` (512 MB) |
 | Node services (`ledger`, `identity`, `notify`) | `basic-xs` | `basic-xxs` |
-| `xstockstrat-indicators` | `basic-s` (1 vCPU / 2 GB) | `basic-s` |
+| `xstockstrat-indicators` | `basic-s` (1 vCPU / 2 GB) | `apps-d-4vcpu-8gb` (4 dedicated vCPU / 8 GB) |
 | Python services (`ingest`, `analysis`, `agent`) | `basic-xs` | `basic-xs` |
-| Next.js `ui` | `basic-xs` | `basic-xs` |
+| SvelteKit `ui` | `basic-xs` | `basic-xs` |
 | `db-migrator` (PRE_DEPLOY job) | `basic-xs` | `basic-xs` |
 
 Sizing rules to preserve:
 
 - **`config` must stay `*-s` or larger.** The `WatchConfig` streaming RPC needs
   the raised idle timeout; `*-xs` severs long-lived subscriber streams.
+- **Staging `indicators` keeps one dedicated vCPU per `sandbox.max_concurrent` slot (4).**
+  Each `ExecuteFormula` runs in a fresh child that imports numpy/pandas, so sandbox
+  throughput is CPU-bound. On `basic-s` (1 shared vCPU) four concurrent runs took
+  ~6 s each and the analysis `legacy_opportunity` parity compute (~800 calls) hit
+  its 300 s budget every session; the feature-386 warm pool hides latency only and
+  cannot fix this. Before shrinking, re-check `indicators_sandbox_duration_seconds`.
 - **Don't shrink Python or `ui` below `basic-xs`** without DO Insights metrics —
   they will OOM under load. The 512 MB `basic-xxs` tier is only safe for the Go
   and Node backends, which idle well under that.

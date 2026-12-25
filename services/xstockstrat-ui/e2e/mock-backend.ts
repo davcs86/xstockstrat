@@ -36,7 +36,14 @@ import {
 } from './fixtures/alerts';
 import { PortfolioService } from '@xstockstrat/proto/portfolio/v1/portfolio_pb';
 import { TradingService } from '@xstockstrat/proto/trading/v1/trading_pb';
-import { REFRESH_STALL_TOKEN, signTestJwt, TEST_REFRESH_TOKEN } from './helpers/auth';
+import type { JsonObject } from '@bufbuild/protobuf';
+import {
+  REFRESH_REVOKED_TOKEN,
+  REFRESH_STALL_TOKEN,
+  REFUSED_PASSWORD,
+  signTestJwt,
+  TEST_REFRESH_TOKEN,
+} from './helpers/auth';
 import {
   HEADER_ACCESS_SCOPE,
   HEADER_INTERNAL_CALLER,
@@ -44,7 +51,7 @@ import {
   HEADER_USER_ID,
 } from '../src/lib/headers';
 import { ssoStubRecord, ssoStubState } from './helpers/stubIdp';
-import { ADMIN_SCOPE } from '../src/lib/auth';
+import { ADMIN_SCOPE } from '../src/lib/server/auth';
 import {
   TEST_USER_ID,
   TEST_USER_EMAIL,
@@ -88,8 +95,9 @@ import {
   SSO_LINK_PASSWORD,
   SSO_WEB_CLIENT_SECRET,
 } from './fixtures';
-import { USER_VIEWS, LAST_ADMIN_USER_ID } from './fixtures/users';
+import { USER_VIEWS, LAST_ADMIN_USER_ID, USER_PROFILE } from './fixtures/users';
 import { PLATFORM_TRADING_STATE_VALUES } from './fixtures/configKeys';
+import { APPS_REVOKE_FAILS } from './fixtures/users';
 import { Role } from '@xstockstrat/proto/identity/v1/identity_pb';
 import {
   LEDGER_EXPORT_EVENTS,
@@ -225,6 +233,29 @@ function callerUserId(ctx: { requestHeader: Headers }): string {
   return ctx.requestHeader.get(HEADER_USER_ID) ?? '';
 }
 
+type MockProfile = {
+  userId: string;
+  email: string;
+  phone: string;
+  displayName: string;
+  metadata: JsonObject;
+};
+const profiles = new Map<string, MockProfile>();
+
+function profileOf(ctx: { requestHeader: Headers }): MockProfile {
+  const userId = callerUserId(ctx);
+  let profile = profiles.get(userId);
+  if (!profile) {
+    const email = userId === TEST_USER_ID ? TEST_USER_EMAIL : `${userId}@example.com`;
+    profile = { userId, email, ...structuredClone(USER_PROFILE) };
+    profiles.set(userId, profile);
+  }
+  return profile;
+}
+
+// Feature 391 — the users whose one authorized app was revoked.
+const revokedApps = new Set<string>();
+
 function callerIsAdmin(ctx: { requestHeader: Headers }): boolean {
   return (Number(ctx.requestHeader.get(HEADER_ACCESS_SCOPE) ?? '0') & ADMIN_SCOPE) !== 0;
 }
@@ -297,9 +328,12 @@ export async function startMockBackend(): Promise<void> {
     if (detail) throw new ConnectError(detail, Code.FailedPrecondition);
   };
   const identityHandlers = {
-    async authenticateUser() {
+    async authenticateUser(req: { password: string }) {
       if (ssoStubState.mode === 'oidc') {
         throw new ConnectError('password login disabled', Code.PermissionDenied);
+      }
+      if (req.password === REFUSED_PASSWORD) {
+        throw new ConnectError('invalid credentials', Code.Unauthenticated);
       }
       return {
         accessToken: testAccessToken,
@@ -312,6 +346,9 @@ export async function startMockBackend(): Promise<void> {
       if (req.refreshToken === REFRESH_STALL_TOKEN) {
         await new Promise<void>((resolve) => ctx.signal.addEventListener('abort', () => resolve()));
         throw new ConnectError('aborted by caller', Code.Canceled);
+      }
+      if (req.refreshToken === REFRESH_REVOKED_TOKEN) {
+        throw new ConnectError('refresh token revoked', Code.Unauthenticated);
       }
       return {
         accessToken: testAccessToken,
@@ -351,9 +388,25 @@ export async function startMockBackend(): Promise<void> {
         issuers: ssoStubRecord.links.filter((l) => l.userId === req.userId).map((l) => l.issuer),
       };
     },
+    // Feature 391 — the caller's own profile, kept per calling user.
+    async getUserMetadata(_req: unknown, ctx: { requestHeader: Headers }) {
+      return { userMetadata: profileOf(ctx) };
+    },
+    async updateUserMetadata(
+      req: { phone?: string; displayName?: string; metadata?: JsonObject },
+      ctx: { requestHeader: Headers },
+    ) {
+      const profile = profileOf(ctx);
+      if (req.phone !== undefined) profile.phone = req.phone;
+      if (req.displayName !== undefined) profile.displayName = req.displayName;
+      if (req.metadata !== undefined) profile.metadata = req.metadata;
+      return { userMetadata: profile };
+    },
     // Feature 051 — authorized-apps management. Returns one app (no token/secret fields)
     // so the /accounts page renders a deterministic row through the real BFF→gRPC path.
-    async listAuthorizedApps() {
+    async listAuthorizedApps(_req: unknown, ctx: { requestHeader: Headers }) {
+      // Feature 391 — the page is loaded on the server, so a revoke is remembered, per calling user.
+      if (revokedApps.has(callerUserId(ctx))) return { apps: [] };
       return {
         apps: [
           {
@@ -365,7 +418,11 @@ export async function startMockBackend(): Promise<void> {
         ],
       };
     },
-    async revokeAuthorizedApp() {
+    async revokeAuthorizedApp(_req: unknown, ctx: { requestHeader: Headers }) {
+      if (callerUserId(ctx) === APPS_REVOKE_FAILS.id) {
+        throw new ConnectError('revoke failed', Code.Internal);
+      }
+      revokedApps.add(callerUserId(ctx));
       return { success: true };
     },
     // ── User management (admin-gated, feature 043) ──────────────────────────

@@ -44,7 +44,7 @@ No exceptions for small or obvious tasks — honoring the letter while dodging t
 - `scripts/` — codegen, bootstrap, and CI helpers
 - Root-level config governance documentation (this file)
 
-All services live as siblings under `services/`. They consume generated code from `packages/proto/` and coordinate via gRPC (HTTP/2 with protobuf). Backend services expose **gRPC only**; the Next.js frontends and the MCP agent reach them over gRPC (via `@connectrpc/connect-node` gRPC transport / native gRPC stubs) and re-expose HTTP to browsers/external clients themselves.
+All services live as siblings under `services/`. They consume generated code from `packages/proto/` and coordinate via gRPC (HTTP/2 with protobuf). Backend services expose **gRPC only**; the SvelteKit frontend and the MCP agent reach them over gRPC (via `@connectrpc/connect-node` gRPC transport / native gRPC stubs) and re-expose HTTP to browsers/external clients themselves.
 
 ---
 
@@ -54,11 +54,11 @@ This file covers always-needed platform conventions. For larger reference sectio
 
 | Task | Read |
 |---|---|
-| Building or modifying a Next.js frontend | `docs/patterns/frontend-auth.md` |
-| Other Next.js patterns (basePath, BFF connect-web call chain + handler-map basePath gotcha, browser typed-client data shape, BFF route verification, Suspense fallbacks, Radix hydration, middleware matcher, app icons) | `docs/patterns/nextjs-frontends.md` |
-| UI/UX consistency (design tokens + no-hardcoded-color rule, shadcn component/variant governance, shared shell/nav contract, loading/empty/error state primitives, accessibility baseline, durable-acceptance coverage audit + deviation backlog) | `docs/patterns/ui-ux-governance.md` |
+| Building or modifying the SvelteKit frontend's auth (session handle, sign-in, SSO, BFF session and header forwarding) | `docs/patterns/frontend-auth.md` |
+| Other SvelteKit frontend patterns (segment paths, BFF connect-web call chain + handler-map prefix gotcha, browser typed-client data shape, BFF route verification, loading states, the session handle's public-path list, app icons and manifest) | `docs/patterns/nextjs-frontends.md` |
+| UI/UX consistency (design tokens + no-hardcoded-color rule, kit-components-only governance, shared shell/nav contract, loading/empty/error state primitives, accessibility baseline, durable-acceptance coverage audit + deviation backlog) | `docs/patterns/ui-ux-governance.md` |
 | Adding a new backend service (any language) | `docs/patterns/header-propagation.md` |
-| Docker build patterns (Node.js, Next.js, Python, Go), service healthchecks, `WAIT_FOR` entrypoint, `depends_on` conditions | `docs/patterns/docker-build.md` |
+| Docker build patterns (Node.js, SvelteKit, Python, Go), service healthchecks, `WAIT_FOR` entrypoint, `depends_on` conditions | `docs/patterns/docker-build.md` |
 | Config key naming, scoping, startup wiring | `docs/patterns/config-governance.md` |
 | Config service startup readiness (90s timeout, healthcheck, per-language) | `docs/patterns/config-startup.md` |
 | DB schema map, migration tooling, run order | `docs/patterns/database.md` |
@@ -106,7 +106,7 @@ to the frontends and the agent.
 | xstockstrat-identity | Node.js | Auth, API keys, JWT | 50058 | — |
 | xstockstrat-notify | Node.js | gRPC streaming alert delivery | 50059 | — |
 | xstockstrat-config | Node.js | Live config WatchConfig stream | 50060 | — |
-| xstockstrat-ui | Next.js | Consolidated UI: trader dashboard, insights analytics, config management | — | 3000 |
+| xstockstrat-ui | SvelteKit | Consolidated UI: trader dashboard, insights analytics, config management | — | 3000 |
 | xstockstrat-agent | Python | MCP server — AI agent tools for signal ingestion, alerting, backtesting | 50061 (internal tool catalog, UI certificate only) | 9000 (Streamable HTTP) |
 
 ---
@@ -117,15 +117,16 @@ to the frontends and the agent.
 |---|---|---|
 | Go | 1.27 | `go.work` workspace file at repo root |
 | Python | 3.13 | Dependencies managed by `uv`; `uv sync --extra dev` to install |
-| Node.js | 24 | All Node/Next services |
+| Node.js | 24 | All Node services and the SvelteKit UI |
 | pnpm | 9.15.9 | Workspace manager (`pnpm-workspace.yaml`); `npm install -g pnpm@9.15.9` |
 | buf | 1.72.0 | Proto toolchain; installed by `scripts/bootstrap.py` |
 | golang-migrate | latest | DB migrations; installed by `scripts/bootstrap.py` |
 | golangci-lint | v2.14.0 | Go lint; run via `golangci-lint-action@v9` |
 | ruff | latest | Python lint + format |
 | Playwright | — | E2E tests for the consolidated `xstockstrat-ui` (all three segments) |
-| Vitest | ^3 | Unit (logic) tests for `xstockstrat-ui` — node-environment `src/**/*.test.ts`, coverage scoped to `src/lib/**` (feature 065); complements Playwright e2e |
-| Tailwind | 4 | `xstockstrat-ui` only — see `services/xstockstrat-ui/CLAUDE.md` § Styling |
+| Vitest | 5 | Unit (logic) tests for `xstockstrat-ui` — node-environment `src/**/*.test.ts`, coverage scoped to `src/lib/**` (feature 065); complements Playwright e2e |
+| SvelteKit | 3 (Svelte 5) | `xstockstrat-ui` only — Vite build, `@sveltejs/adapter-node` (feature 391) |
+| Tailwind | 4 | `xstockstrat-ui` only — see `services/xstockstrat-ui/CLAUDE.md` § Design system |
 
 **Python uv lock rule**: After any change to a Python service's `pyproject.toml` (adding, removing, or updating a dependency), run `uv lock` inside that service directory and commit the updated `uv.lock` in the same PR. Never leave `uv.lock` out of sync with `pyproject.toml` — the `python-lint` job runs `uv lock --check` per service.
 
@@ -183,7 +184,7 @@ All inter-service connection env vars follow these patterns. **Never invent new 
 **Rules:**
 
 - All backend services are gRPC-only, so all inter-service connection vars use the `_ENDPOINT` (gRPC `host:port`) form. The legacy `<SERVICE>_HTTP_ENDPOINT` form was removed when the backend HTTP/Connect-RPC (80xx) servers were deleted — do not reintroduce it (test-only Playwright mocks may still set it, but no runtime code reads it).
-- No `XSTOCKSTRAT_` prefix on inter-service connection vars (the only historical exception, the nginx `PRIVATE_URL` vars, was removed with nginx — see above).
+- No `XSTOCKSTRAT_` prefix on inter-service connection vars.
 - No `_URL` suffix on inter-service connection vars — always `_ENDPOINT`.
 - When a new service introduces connection env vars, check `docker-compose.yml` first — the var may already exist in another service's block and only needs to be added to the new service's block with the same value.
 - Removed — do not reintroduce: `N8N_WEBHOOK_SECRET`, `MCP_AGENT_SECRET` (the agent signs its OAuth `txn` blob with `JWT_SECRET`), and the vendor keys `ALPACA_API_KEY`/`ALPACA_API_SECRET`/`FMP_API_KEY`/`FINNHUB_API_KEY` (now encrypted `marketdata.*` config rows resolved via `GetSecret`).
@@ -223,7 +224,7 @@ locks — theirs is the real backend-slot budget. Full rationale, the direct-vs-
 | xstockstrat-identity | Node | direct `:25060` | 2 | |
 | xstockstrat-config | Node | direct `:25060` | 2 | |
 | xstockstrat-notify | Node | direct `:25060` | 1 | Light DB use (alert history, the webhook delivery queue and the email outbox) |
-| xstockstrat-ui | Next.js | direct `:25060` | 1 | config-ui audit route only |
+| xstockstrat-ui | SvelteKit | direct `:25060` | 1 | config-ui audit route only |
 | **Direct backend total** | | | **8** | Real cluster connections held by the direct services (per environment) |
 | **Pooled (PgBouncer)** | | | **pool `size` (5)** | The six services above multiplex onto ≤ the pool size, regardless of their client-pool maxes |
 
@@ -235,7 +236,7 @@ budget — that was the point of the PgBouncer split.
 
 ## Observability
 
-OTel SDK → OTLP → Grafana Cloud. Toggle: `OTEL_ENABLED=true`. OTel init errors must never prevent startup. Each service has `internal/telemetry/` (Go), `app/telemetry.py` (Python), or `src/telemetry.ts` (Node.js).
+OTel SDK → OTLP → Grafana Cloud. Toggle: `OTEL_ENABLED=true`. OTel init errors must never prevent startup.
 
 **Env var table, local vs. prod endpoints, and per-language patterns** → `docs/patterns/observability.md`.
 
@@ -249,15 +250,9 @@ OTel SDK → OTLP → Grafana Cloud. Toggle: `OTEL_ENABLED=true`. OTel init erro
 
 ## Frontend Authentication Pattern
 
-The `xstockstrat-ui` service implements JWT auth via `src/lib/auth.ts` (Edge Runtime, `jose`), `src/middleware.ts` (route protection + trace ID injection), per-segment `/api/auth/{login,refresh,logout}` routes, and forwards `x-user-id` / `x-access-scope` / `x-trace-id` on all outbound calls. Required env vars: `JWT_SECRET`, `IDENTITY_ENDPOINT` (gRPC `host:port`).
+The `xstockstrat-ui` service implements JWT auth via `src/lib/server/auth.ts` (`jose`), the session handle `src/lib/server/sessionHandle.ts` run from `src/hooks.server.ts` (route protection, in-process refresh, trace ID injection), one set of `/api/auth/{login,refresh,logout}` routes, and forwards `x-user-id` / `x-access-scope` / `x-trace-id` on all outbound calls. Required env vars: `JWT_SECRET`, `IDENTITY_ENDPOINT` (gRPC `host:port`).
 
 **Full pattern, required files, and code snippets** → read `docs/patterns/frontend-auth.md`. Reference implementation: `services/xstockstrat-ui/src/`.
-
----
-
-## Generating Proto Stubs
-
-Run `./scripts/buf-gen.sh` — generates TypeScript, Python, and Go stubs and compiles the TS package. For manual `buf` commands and BSR publishing → `docs/runbooks/proto-versioning.md`.
 
 ---
 
@@ -315,7 +310,7 @@ xstockstrat-ui, xstockstrat-agent → external HTTPS (the OIDC issuer: discovery
 
 ## Header Propagation Convention
 
-Every backend service **that makes outbound per-request gRPC calls** must propagate `x-user-id`, `x-access-scope`, and `x-trace-id` from the inbound request to those calls. The `xstockstrat-ui` middleware injects/strips them at the edge after auth, so platform-internal values are trusted. Node-leaf outbound sites and the recorded feature-224 `system` exception → `docs/context-constitution.md` **PLAT-4**.
+Every backend service **that makes outbound per-request gRPC calls** must propagate `x-user-id`, `x-access-scope`, and `x-trace-id` from the inbound request to those calls. The `xstockstrat-ui` session handle strips the inbound identity headers at the edge and its BFF sets them from the verified session, so platform-internal values are trusted. Node-leaf outbound sites and the recorded feature-224 `system` exception → `docs/context-constitution.md` **PLAT-4**.
 
 **Language-specific patterns (Go interceptor, Python per-method, Node.js AsyncLocalStorage), code snippets, and reference implementations** → read `docs/patterns/header-propagation.md`.
 
@@ -401,9 +396,7 @@ SDD skills: `/sdd-story` → `/sdd-review product-spec` → `/sdd-design` (recon
 | Generated Go stubs (never Read/Grep — checked-in codegen output; read the `.proto` source instead) | `packages/proto/gen/go/` |
 | Generated Python stubs (never Read/Grep — checked-in codegen output; read the `.proto` source instead) | `packages/proto/gen/python/` |
 | Generated TS stubs (never Read/Grep — checked-in codegen output; read the `.proto` source instead) | `packages/proto/gen/ts/` (compiled JS in `gen/ts/dist/`) |
-| Feature-number allocator (reserves `NNN` via the `sdd/feature-cursor` ref) | `scripts/sdd-allocate-feature-number.py`, `scripts/tests/test_sdd_allocate_feature_number.py` |
 | User management script | `scripts/manage-users.py` — Typer CLI; run via `uv run scripts/manage-users.py` |
-| Frontend test-data inventory (fixtures + catalog) | `services/xstockstrat-ui/e2e/fixtures/`, `services/xstockstrat-ui/e2e/fixtures/INVENTORY.md` |
 | Approval flow | `docs/runbooks/approval-flow.md` |
 | Reviewer registry | `docs/runbooks/reviewer-registry.md` |
 | Feature merge order | `docs/roadmap/features/merge-order.md` |

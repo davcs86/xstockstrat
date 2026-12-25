@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 import {
   ALERT_DETAIL,
@@ -76,6 +77,11 @@ test.describe('alert page (feature 344)', () => {
     await expect(rows).toHaveCount(Object.keys(ALERT_DETAIL.context).length);
     await expect(rows.filter({ hasText: 'job_id' })).toContainText('67276d1f');
     await expect(page.getByTestId('alert-read-state')).toHaveText('Read');
+    // The alert's title is the page's one h1, and the way back is a link.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(ALERT_DETAIL.title);
+    await expect(
+      page.getByRole('link', { name: 'Notifications', exact: true }).first(),
+    ).toBeVisible();
   });
 
   test('@AC-9 an alert targeted at the caller opens', async ({ page }) => {
@@ -102,7 +108,7 @@ test.describe('alert page (feature 344)', () => {
   test('@AC-2 an alert the caller cannot see shows "Alert not found"', async ({ page }) => {
     await addAuthCookie(page);
     await page.goto(ALERT_PAGE + ALERT_DETAIL_UNKNOWN_ID);
-    await expect(page.getByTestId('empty-state')).toContainText('Alert not found', {
+    await expect(page.getByTestId('alert-detail')).toContainText('Alert not found', {
       timeout: 30000,
     });
     await expect(page.getByTestId('alert-read-state')).toHaveCount(0);
@@ -116,7 +122,7 @@ test.describe('alert page (feature 344)', () => {
       JSON.stringify({ code: 'not_found', message: 'something else entirely' }),
     );
     await page.goto(ALERT_PAGE + ALERT_DETAIL_ID);
-    await expect(page.getByTestId('empty-state')).toContainText('Alert not found', {
+    await expect(page.getByTestId('alert-detail')).toContainText('Alert not found', {
       timeout: 30000,
     });
   });
@@ -124,7 +130,7 @@ test.describe('alert page (feature 344)', () => {
   test('a malformed id in the URL shows "Alert not found"', async ({ page }) => {
     await addAuthCookie(page);
     await page.goto(ALERT_PAGE + 'a1f3');
-    await expect(page.getByTestId('empty-state')).toContainText('Alert not found', {
+    await expect(page.getByTestId('alert-detail')).toContainText('Alert not found', {
       timeout: 30000,
     });
   });
@@ -138,9 +144,10 @@ test.describe('alert page (feature 344)', () => {
     });
     await fulfilGetAlert(page, 500, JSON.stringify({ code: 'internal', message: 'db down' }));
     await page.goto(ALERT_PAGE + ALERT_DETAIL_ID);
-    await expect(page.getByTestId('empty-state')).toContainText('Could not load alert', {
-      timeout: 30000,
-    });
+    await expect(page.getByTestId('alert-detail').getByRole('alert')).toContainText(
+      'Could not load alert',
+      { timeout: 30000 },
+    );
     expect(markReadSent).toBe(false);
   });
 

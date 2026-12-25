@@ -4644,3 +4644,28 @@ ambiguity is logged here).
 - **Mistake**: Un-gating a path that had been dead for 90 days was treated as a one-line fix rather than a first launch. Round 1 of the quick-mode design (inline, as in the 380 entry above) settled a wrong load model ("the overlap skip and cap bound load", although the lock can never see an overlap and the loop is serial), accepted intraday durable exits and left the apply half unbounded. Three independent adversary passes were needed (O-6..O-23).
 - **Evidence**: `docs/roadmap/features/382-fix-live-loop-evaluates/debate.md@a47de0e9` (§ Rounds; D-5, O-6, O-11, O-19); `docs/roadmap/features/382-fix-live-loop-evaluates/context.md@a47de0e9:31-80`.
 - **Rule it implies**: A fix that turns on a long-dead path gets a first-launch checklist: a load model derived from the code, every side-effecting call bounded, the durable state that newly firing transitions will write, and post-deploy load checks with thresholds and a rollback ladder. Recurrence of insights.md:3944 (audit everything downstream of a silently empty path as never run).
+
+### 2026-12-02 — eval-parity-opportunities — design
+- **Mistake**: The parity comparator was designed to compare the projection (evaluated at session close) with the legacy opportunity queue as stored next morning. Each adversary pass then found a new drift class between the two instants — stale users, rows the rotation carried, healed rows, rows recomputed after midnight, a `computed_at` column with a different meaning than assumed — and each needed a new bucket, a ruling and an amendment to 381's binding text. That took four passes before the model changed.
+- **Evidence**: `docs/roadmap/features/385-eval-parity-opportunities/debate.md` D-16, D-25, D-26 (superseded) → D-28; O-14…O-54.
+- **Rule it implies**: A parity comparator computes both sides at the same instant from the same inputs: in-process, read-only, and returning the inputs it used. It does not compare one side against the other's stored output at a later time. Any remaining input gap is guarded by drift buckets derived from those returned inputs.
+
+### 2026-12-09 — indicators-warm-sandbox-pool — design
+- **Mistake**: The first draft awaited a readiness future with a bare `await` / `asyncio.wait_for`. A cancelled request then cancelled the shared future, and a reader callback in the same loop iteration raised `InvalidStateError` mid-retire, or retired twice and leaked a limiter slot. A later draft released the slot of a retired child before it was reaped, which broke the live-children bound.
+- **Evidence**: `docs/roadmap/features/386-indicators-warm-sandbox-pool/debate.md` R-9, D-20, D-22 (P-5..P-8).
+- **Rule it implies**: Wait on a future that other callbacks also resolve with `asyncio.wait({fut}, timeout=…)` and resolve it with a guarded `if not fut.done(): set_result`, never `wait_for`. Release a slot that bounds live subprocesses only after that process's single reaper (`communicate()`) has returned, and name exactly one releaser per state transition.
+
+### 2026-12-24 — ui-sveltekit-tenant-kit — assumption
+- **Mistake**: The fix for a round-1 objection (redirect signed-out requests to the existing sign-in address) was written without reading how the design system's form helpers detect a signed-out save. They match one literal path, so the fix would have toasted "saved" for a save that never happened. The same round's "ported unchanged" claim missed that a helper read the raw `cookie` header, which a framework cookie API does not rewrite.
+- **Evidence**: `docs/roadmap/features/391-ui-sveltekit-tenant-kit/debate.md` O-1, O-5, N-1.
+- **Rule it implies**: When a design moves a path, a header or a cookie that a library also reads, grep the library for the literal before writing the resolution, and state which side reads it.
+
+### 2026-12-24 — ui-sveltekit-tenant-kit — test
+- **Mistake**: Browser specs for server-rendered pages typed, chose options and clicked sheet links as soon as the heading was visible. Before the page's scripts ran, hydration put a typed value back, dropped a chosen option, and a click on a sheet's link followed the link. Each branch passed alone; three specs failed only in the full run under load, and one had already been "fixed" locally by three different ad hoc waits.
+- **Evidence**: `services/xstockstrat-ui/e2e/helpers/test.ts`; `services/xstockstrat-ui/src/routes/+layout.svelte` (`data-hydrated`); `docs/roadmap/features/391-ui-sveltekit-tenant-kit/context.md` (first full run: 793 passed, 5 failed; after the fixture: 809 passed).
+- **Rule it implies**: For a server-rendered app, give the test fixture one wait for "the page's scripts run" after every navigation before the first spec is written, and mark that moment in the app; do not let each spec invent its own.
+
+### 2026-12-24 — ui-sveltekit-tenant-kit — assumption
+- **Mistake**: Three new files named an indexed local collection `values`. `scripts/check-config-wiring.mjs` reads any `values[` in the UI as a dynamic config read, so the merged tree failed the guard although every branch had passed it before those files existed together.
+- **Evidence**: `scripts/check-config-wiring.mjs` (`INDEX_RE`); `services/xstockstrat-ui/src/lib/indexChart.ts`, `src/lib/components/insights/IndexChart.svelte`, `src/lib/components/config-ui/TemplateForm.svelte`.
+- **Rule it implies**: In `xstockstrat-ui`, do not index a local named `values`; and run `node scripts/check-config-wiring.mjs --final` on the merged tree, not only per branch.

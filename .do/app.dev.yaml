@@ -196,7 +196,8 @@ services:
     internal_ports:
       - 50054
     instance_count: 1
-    instance_size_slug: basic-s
+    # One dedicated vCPU per sandbox.max_concurrent slot: sandbox runs are CPU-bound (runbook infra-cost-reduction.md).
+    instance_size_slug: apps-d-4vcpu-8gb
     envs:
       # Feature 210: inter-service mutual TLS. CA + leaf are public; the private key is a
       # SECRET. Fail-closed — the service refuses to boot if any is empty. Set real DEV

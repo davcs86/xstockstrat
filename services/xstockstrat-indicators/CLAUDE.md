@@ -43,7 +43,7 @@ the column keeps `DEFAULT FALSE` and is dropped by a later contract.
 
 Python pattern — see `docs/patterns/docker-build.md` for single-stage `uv` builds, `--frozen --no-dev` flags, and proto namespace package setup.
 
-The image installs `libseccomp2` (runtime, kept) plus `libseccomp-dev`+`gcc` (build-only, purged after `uv sync`) so the `pyseccomp` binding compiles and loads — the formula sandbox loads a seccomp-BPF filter in each child (feature 209). Runs as root on purpose (INDICATORS-6). The single-stage `uv` pattern is otherwise unchanged.
+Runs as root on purpose (INDICATORS-6).
 
 ## Dependencies
 
@@ -84,6 +84,7 @@ may print the FQN `indicators.<key>`.
 | `sandbox.allowed_imports` | string | `numpy,pandas,math,statistics` | Comma-separated allowed Python imports. A configured `""` is honoured: it denies all imports rather than reverting to this permissive default (feature 173) |
 | `sandbox.max_concurrent` | int | `4` | Semaphore bound on concurrent off-loop sandbox `subprocess.run` spawns in `ExecuteFormula` (feature 176, FR-5). Read once in `IndicatorsServicer.__init__` via `ConfigWatcher.sandbox_max_concurrent()`, which clamps through `int_positive`: a stored ≤ 0 reads as the default. |
 | `sandbox.startup_grace_ms` | int | `5000` | Wall-clock allowance (ms) added to the formula timeout for interpreter + numpy/pandas startup (feature 295; was the fixed `SANDBOX_STARTUP_GRACE_MS`). Read per `ExecuteFormula` via `ConfigWatcher.sandbox_startup_grace_ms()` (`int_positive`: a stored ≤ 0 reads as the default). Seeded by config migration `041` |
+| `sandbox.warm_pool_enabled` | bool | `false` | Feature 386. When `true`, at most one single-use sandbox child is pre-started (imports done, UID dropped) and handed the next `ExecuteFormula`. Read fresh before each pre-start and hand-off; `false` or a missing row means every call is cold. Turning it off, or changing `allowed_imports` / `memory_bytes`, retires ready and pre-starting children without a restart. Seeded `false` by config migration `065`; opt in per environment after the DO staging soak |
 
 ## Seeded Formulas
 
@@ -123,6 +124,7 @@ pinned to 1. The order is load-bearing — mechanics in the `app/services/sandbo
   overshoot)` — about 1-1.4 GiB at the defaults and more at homelab's `max_concurrent` 24, so a formula
   burst can OOM-kill the whole service (risk accepted by the operator). Re-check it whenever the live
   `sandbox.max_concurrent` or `sandbox.memory_bytes` change (owned follow-up; there is no sizing WARN).
+- **Warm pool (feature 386)**: a pooled child runs phase A (imports through the UID drop and the `pyseccomp` import) before the request; lockdown and exec stay per request and the child is single use (INDICATORS-16).
 - **Import whitelist + builtin filter** (unchanged): only `allowed_imports` may be imported; `open`/
   `exec`/`eval`/`__import__`-override removed via a fresh `__builtins__` (INDICATORS-4).
 
@@ -191,7 +193,7 @@ reference a formula series as `<ref_name>.<series>` and lets the sandbox enforce
 ## Observability (feature 294-signal-map-instrumentation)
 
 - No `loop tick ok`: the config watcher is a reconnect loop, not a tick loop.
-- Instruments: `indicators.sandbox.executions{exit_reason}` and `indicators.sandbox.duration{exit_reason}` (success|timeout|memory_exceeded|runtime_error|import_blocked|other; parameter errors are not counted), `indicators.sandbox.queue_wait`, gauge `indicators.config.snapshot_age`, `template.instantiate{service, outcome}`.
+- Instruments: `indicators.sandbox.executions{exit_reason, path}` (`path` warm|cold) and `indicators.sandbox.duration{exit_reason}` (success|timeout|memory_exceeded|runtime_error|import_blocked|other; parameter errors are not counted), `indicators.sandbox.queue_wait`, gauge `indicators.config.snapshot_age`, `template.instantiate{service, outcome}`.
 - Memory watchdog and startup probe (feature 300): label-free gauges `indicators.sandbox.memory_cap_enforced`
   (1 only when all three probe legs are refused) and `indicators.sandbox.memory_watchdog_observable` (0
   means R1 is blind). One INFO `sandbox memory probe` line at boot (uname, `/proc/version`, cgroup
@@ -216,7 +218,7 @@ APPLICATION_ENV=development         # development | production
 ## Running Tests
 
 ```bash
-uv run pytest --cov=app --cov-fail-under=50  # with coverage
+uv run pytest --cov=app  # with coverage
 ```
 
 ## Maintenance

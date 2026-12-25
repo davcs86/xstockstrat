@@ -46,6 +46,7 @@ from app.admin_audit import audit_admin_read
 from app.config.live_limits import ResizableLimiter
 from app.config.watcher import ConfigWatcher, float_positive, int_positive, str_nonempty
 from app.engine.durable_schedule import DurableSchedule, seconds_until_hour_utc
+from app.engine.legacy_opportunity_port import Observation
 from app.identity import SYSTEM_IDENTITY, owner_metadata
 from app.repositories.backtest_details import BacktestDetailsRepository
 from app.repositories.backtest_run_symbols import BacktestRunSymbolsRepository
@@ -5699,8 +5700,8 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
         return _lookup
 
     async def _compute_opportunities(
-        self, user_id: str, propagation_meta
-    ) -> tuple[list[dict], str | None]:
+        self, user_id: str, propagation_meta, *, observe_only: bool = False
+    ) -> tuple[list[dict], "str | None | Observation"]:
         """Build the user's opportunity Universe and return persistable row dicts (feature 097).
 
         Universe = active signals (QuerySignals) ∪ held positions (ListPositions) ∪ watchlist
@@ -5714,11 +5715,16 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
         contributes to a candidate exactly once, on the separate ``signal_axis`` — never folded
         into readiness (FR-3/AC-4). Multiple origins for one ``(symbol, strategy)`` collapse into
         a single row whose ``provenance`` lists them all (FR-4/AC-2).
+
+        ``observe_only`` (feature 385 parity) returns ``(rows, Observation)``: no shortfall log, no
+        shared component semaphore, and drain degradation recorded; callers write nothing.
         """
+        degraded: list[str] = []
+        drain_kw = {"degraded": degraded} if observe_only else {}
         signals, held_value_by_symbol, bindings, source_weights = await asyncio.gather(
-            self._drain_active_signals(propagation_meta),
+            self._drain_active_signals(propagation_meta, **drain_kw),
             self._drain_held_symbols(user_id, propagation_meta),
-            self._drain_watchlist_bindings(propagation_meta),
+            self._drain_watchlist_bindings(propagation_meta, **drain_kw),
             self._drain_source_weights(propagation_meta),
         )
         # One reference instant per compute pass, captured AFTER asyncio.gather — prevents
@@ -5897,7 +5903,8 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
             chunk, new_cursor = _rotation_chunk(
                 pool, (state or {}).get("live_only_cursor"), max_live_only
             )
-            self._log_live_only_shortfall(user_id, len(pool), max_live_only, cycle_days)
+            if not observe_only:
+                self._log_live_only_shortfall(user_id, len(pool), max_live_only, cycle_days)
             stored = (
                 await self._opportunities_repo.read_attributed_rows(user_id)
                 if self._opportunities_repo is not None
@@ -6045,7 +6052,9 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
         # session date (for valid_until) is the newest bar seen across the whole compute.
         # Interactive opportunity path: per-component fan-out bounded by the shared component sem.
         evaluator = StrategyEvaluator(
-            self._indicators, propagation_meta, component_sem=self._component_series_sem
+            self._indicators,
+            propagation_meta,
+            component_sem=None if observe_only else self._component_series_sem,
         )
         range_msg = _recent_range(_READINESS_LOOKBACK_DAYS)
         strategy_defs: dict[str, object] = {}  # strategy_id → StrategyDefinition | None (cache)
@@ -6420,6 +6429,26 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
             )
             for r in sym_rows:
                 r["symbol_score"] = score
+        if observe_only:
+            best_signal = {}
+            for sym, sigs in signals_by_symbol.items():
+                conv, direction = -1.0, ""
+                for sig in sigs:
+                    if sig.conviction > conv:
+                        conv, direction = sig.conviction, sig.direction
+                best_signal[sym] = (conv, direction)
+            return rows, Observation(
+                signal_symbols=frozenset(signals_by_symbol),
+                best_signal=best_signal,
+                held=frozenset(held_norm),
+                bindings=frozenset((_normalize_symbol(sym), strat) for sym, strat in bindings),
+                live_by_symbol_capped={s: tuple(_capped_live(s)) for s in live_by_symbol},
+                pool=tuple(pool),
+                chunk=tuple(chunk),
+                range_start=range_msg.start.seconds,
+                session_end_seconds=session_end_seconds,
+                drain_degraded=bool(degraded),
+            )
         return rows, new_cursor
 
     async def _load_strategy_definition(self, user_id: str, strategy_id: str, cache: dict):
@@ -6440,7 +6469,9 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
         cache[strategy_id] = definition
         return definition
 
-    async def _drain_watchlist_bindings(self, propagation_meta) -> list[tuple[str, str]]:
+    async def _drain_watchlist_bindings(
+        self, propagation_meta, *, degraded=None
+    ) -> list[tuple[str, str]]:
         """Drain the user's watchlist ``(symbol, strategy_id)`` bindings across all watchlists
         (paginated). Ownership is taken from the propagated ``x-user-id`` header server-side
         (never from the wire). Best-effort: a portfolio failure yields no bindings.
@@ -6462,6 +6493,8 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
                     metadata=propagation_meta,
                 )
             except grpc.RpcError as e:
+                if degraded is not None:
+                    degraded.append("bindings")
                 log.warning("_compute_opportunities: ListWatchlists failed: %s", e)
                 return out
             for wl in resp.watchlists:
@@ -6832,7 +6865,7 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
             await context.abort(grpc.StatusCode.UNAVAILABLE, "failed to persist opportunity action")
         return analysis_pb2.SetOpportunityActionResponse()
 
-    async def _drain_active_signals(self, propagation_meta) -> list:
+    async def _drain_active_signals(self, propagation_meta, *, degraded=None) -> list:
         """Drain all currently-active ingest signals (paginated). Best-effort: an ingest
         failure yields an empty queue rather than aborting."""
         window = _recent_range(0)  # [now, now] — signals whose validity covers now
@@ -6850,6 +6883,8 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
                     metadata=propagation_meta,
                 )
             except grpc.RpcError as e:
+                if degraded is not None:
+                    degraded.append("signals")
                 log.warning("ListOpportunities: QuerySignals failed: %s", e)
                 return out
             out.extend(resp.signals)

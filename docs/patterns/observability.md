@@ -6,7 +6,7 @@
 - **Production**: Services push OTLP directly to Grafana Cloud OTLP gateway (no collector needed on DO App Platform).
 - **Toggle**: `OTEL_ENABLED=true` env var on each service, read once at init — changing it needs a restart. There is no live switch: `platform.otel.enabled` is not a config key and no code reads it.
 - **Non-fatal**: OTel init errors must never prevent service startup.
-- **Env-only exporters**: every runtime constructs its OTLP/HTTP trace, metric and log exporters with **no** endpoint/url/insecure argument, so the SDK appends `/v1/traces`, `/v1/metrics` and `/v1/logs` to `OTEL_EXPORTER_OTLP_ENDPOINT`, derives TLS from the scheme, and reads `OTEL_EXPORTER_OTLP_HEADERS` itself. Export failures are logged (Go/Python logging; Node/Next via a WARN `diag` logger).
+- **Env-only exporters**: every runtime constructs its OTLP/HTTP trace, metric and log exporters with **no** endpoint/url/insecure argument, so the SDK appends `/v1/traces`, `/v1/metrics` and `/v1/logs` to `OTEL_EXPORTER_OTLP_ENDPOINT`, derives TLS from the scheme, and reads `OTEL_EXPORTER_OTLP_HEADERS` itself. Export failures are logged (Go/Python logging; Node and the UI via a WARN `diag` logger).
 
 ## Exported signals
 
@@ -41,7 +41,7 @@ filter on it (`| detected_level="error"`).
 - **Failure behaviour:** SDK and exporter failures stay on stdout (the OTel diag logger and the `opentelemetry*`
   Python loggers are never bridged to the log exporter), so a failing export cannot recurse into itself.
 - **Flush on shutdown:** Go, Python and Node flush on SIGTERM (`StopServer`, interpreter `atexit`,
-  `shutdownTelemetry()`); the UI's flush is best-effort because Next.js owns the process lifecycle. Go's
+  `shutdownTelemetry()`); the UI's flush is best-effort: its SIGTERM handler starts `sdk.shutdown()` without awaiting it, and the adapter's server owns the process lifecycle. Go's
   `os.Exit(1)` paths and Node's cancelled streams can lose the last points.
 - **Cost (dev, 2026-10-31):** about 1,200 active series across the three duration families (marketdata 270,
   ui 198, identity 126, analysis 126, agent 90, ingest 90, portfolio 90, indicators 72, trading 54, ledger 36,
@@ -160,6 +160,6 @@ Each service's `CLAUDE.md` § Observability lists only its own loops, instrument
 | Go | `internal/telemetry/` | `otel.go` (providers + `rpc.server.duration` view), `logbridge.go` (`slog` → OTLP), `shutdown.go` (`StopServer`: flush, then bounded stop) |
 | Python | `app/telemetry.py` | `init_telemetry()` — no-op when `OTEL_ENABLED != "true"`; span-derived `rpc.server.duration` recorder, cancel/deadline interceptor, `logging` handler (agent: `app/tool_metrics.py` for `mcp.tool.duration`) |
 | Node.js | `src/telemetry.ts`, `src/services/logger.ts` | Same no-op guard; `RpcDurationProcessor`, awaited `shutdownTelemetry()`, `winston` → OTLP transport |
-| Next.js | `src/telemetry.ts` + `src/instrumentation.ts`, `src/lib/bffMetrics.ts`, `src/lib/serverLog.ts` | `initTelemetry()` via the Next.js instrumentation hook, which must live in `src/` (a `src/` project ignores a root-level hook) — no-op when `OTEL_ENABLED != "true"`; `http.server.duration` and log bridge |
+| SvelteKit | `src/lib/server/telemetry.ts`, `src/lib/server/bffMetrics.ts`, `src/lib/server/serverLog.ts` | `initTelemetry()` called from `src/hooks.server.ts` `init` — no-op when `OTEL_ENABLED != "true"`, and an init failure only warns; `http.server.duration` and log bridge |
 
 The modules above are the current per-language patterns; Phase 7 of `docs/roadmap/implementation-roadmap.md` is historical (its gRPC `:4317` / `--otlp-insecure` setup predates the OTLP/HTTP `:4318` contract). For Grafana Cloud wiring: `docs/setup/grafana-cloud.md`.

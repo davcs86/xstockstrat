@@ -8,10 +8,6 @@
 
 Node.js gRPC service implementing an **append-only event store**. Every service in the platform writes domain events here. Events are **immutable** — no UPDATE or DELETE is permitted at the database level (enforced via PostgreSQL **triggers**, `deny_mutation`; rules aren't supported on hypertables). Supports live streaming via pg LISTEN/NOTIFY.
 
-## Language
-
-Node.js 24 + TypeScript
-
 ## Docker Build Pattern
 
 Backend pattern — see `docs/patterns/docker-build.md` for the base stage, proto stub timing, and `pnpm deploy` approach.
@@ -76,15 +72,8 @@ instead of inserting a duplicate. An empty key preserves the prior behavior (eve
 inserts). Dedup is backed by the `ledger.idempotency_keys` table — claim-key and event
 insert happen in one transaction, so a key is only recorded if its event was stored.
 
-`ledger.idempotency_keys` is a **regular table, not a hypertable**, on purpose: it needs a
-real `PRIMARY KEY (idempotency_key)`, which the `ledger.events` hypertable cannot provide
-(a unique index on a hypertable must include the partition column `recorded_at`, defeating
-dedup).
-
 ## Database
 
-- Schema: `ledger`
-- Table: `ledger.idempotency_keys` — caller-supplied `AppendEvent` dedup map (`idempotency_key` PK → `event_id`); migration `002_idempotency_keys`
 - Compression / retention: **not implemented** — no migration or script adds a Timescale compression or
   retention policy, and no config key controls either
 - Live streaming: `pg_notify('ledger_stream_{stream_key}', ...)` fires on every insert

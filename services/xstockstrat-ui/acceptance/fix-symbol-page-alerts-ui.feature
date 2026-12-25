@@ -8,7 +8,7 @@ Feature: fix-symbol-page-alerts-ui (bug fix)
   Scenario Outline: A large market cap fits its Fundamentals tile at mobile width
     Given the symbol page for "LYFT" at a 384px-wide viewport
     And fundamentals with a market cap of <market_cap> and a P/E of 41.2
-    When the Research tab is shown
+    When the Research section is shown
     Then the market cap value is displayed wholly inside the "Market cap" tile
     And the market cap value does not overlap the P/E value
     And each Fundamentals tile shows its label above its value
@@ -19,11 +19,11 @@ Feature: fix-symbol-page-alerts-ui (bug fix)
       | 3450000000000.00 |
 
   @AC-2 @FR-4 @regression @feature-339
-  Scenario: A strategy-less opportunity chip is labelled by its source
+  Scenario: A strategy-less opportunity tab is labelled by its source
     Given opportunities for "LYFT" from strategy "dip_buyer_vol_stop" and one with an empty strategy id and source "fundamentals"
-    When the Research tab is shown at mobile width
-    Then the chip row shows "dip_buyer_vol_stop" and "Fundamentals"
-    And no chip is labelled "LYFT"
+    When the Research section is shown at mobile width
+    Then the tabs of the Opportunities card show "dip_buyer_vol_stop" and "Fundamentals"
+    And no tab is labelled "LYFT"
 
   @AC-3 @FR-5 @FR-8 @regression @feature-339
   Scenario: The Alerts drawer shows a stored unread alert that was not streamed
@@ -103,8 +103,8 @@ Feature: fix-symbol-page-alerts-ui (bug fix)
     Examples:
       | component                          | state      | styling                                                 |
       | "Strategy" tab on Config templates | selected   | a background the unselected "Formula" tab does not have |
-      | dialog, menu, sheet or tooltip     | opening    | its opening animation                                   |
-      | dialog, menu, sheet or tooltip     | closing    | its closing animation                                   |
+      | sheet                              | opening    | the kit's sheet motion, and none under reduced motion   |
+      | sheet                              | closing    | no motion: the kit animates nothing on close            |
       | separator                          | horizontal | a line 1 pixel high across its container                |
       | separator                          | vertical   | a line 1 pixel wide down its container                  |
-      | option list of a combobox          | scrollable | no visible scrollbar                                    |
+      | symbol type-ahead                  | suggesting | the browser's own list of the matching options          |

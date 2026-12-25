@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 import { EXPORT_DISABLED_SENTINEL } from '../fixtures/ledgerEvents';
 
@@ -95,13 +96,14 @@ test.describe('ledger event export (feature 021)', () => {
   });
 
   test('AC-6: an unauthenticated request never streams events', async ({ page }) => {
-    // No auth cookie → the middleware auth gate redirects to /auth/login; the export never runs.
+    // No auth cookie: the session handle redirects to /auth/login (303 since feature 391), so the export
+    // never runs.
     const res = await page.request.get(
       exportUrl({ start: ISO(daysAgo(30)), end: ISO(new Date()) }),
       { maxRedirects: 0 },
     );
-    expect([401, 307]).toContain(res.status());
-    if (res.status() === 307) {
+    expect([401, 303]).toContain(res.status());
+    if (res.status() === 303) {
       expect(res.headers()['location']).toContain('/auth/login');
     }
     expect(res.headers()['content-type'] ?? '').not.toContain('application/x-ndjson');
@@ -112,6 +114,8 @@ test.describe('ledger event export (feature 021)', () => {
   }) => {
     await addAuthCookie(page);
     await page.goto('/trader/portfolio');
+    // The figures come from the browser's own read: once they show, the button acts.
+    await expect(page.getByText('Combined equity')).toBeVisible();
 
     const requestPromise = page.waitForRequest((r) =>
       r.url().includes('/trader/api/ledger/export'),
@@ -140,6 +144,8 @@ test.describe('ledger event export (feature 021)', () => {
       route.fulfill({ status: 500, body: 'boom' }),
     );
     await page.goto('/trader/portfolio');
+    // The figures come from the browser's own read: once they show, the button acts.
+    await expect(page.getByText('Combined equity')).toBeVisible();
 
     await page.getByRole('button', { name: 'Export events' }).click();
 
@@ -157,6 +163,8 @@ test.describe('ledger event export (feature 021)', () => {
     await addAuthCookie(page);
     await page.route('**/trader/api/ledger/export**', (route) => route.abort('failed'));
     await page.goto('/trader/portfolio');
+    // The figures come from the browser's own read: once they show, the button acts.
+    await expect(page.getByText('Combined equity')).toBeVisible();
 
     await page.getByRole('button', { name: 'Export events' }).click();
 

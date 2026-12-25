@@ -10,22 +10,22 @@ Feature: Per-environment themed UI bundles in xstockstrat-ui
   @AC-1 @FR-1 @FR-2 @FR-4 @feature-307
   Scenario: Production build compiles only the production palette
     Given the UI is built with UI_THEME="production"
-    When the emitted CSS under .next/static/css is inspected
+    When the emitted CSS under .svelte-kit/output/client/_app/immutable/assets is inspected
     Then it contains the production --primary color oklch(0.63 0.16 262)
     And it does not contain the Nocturne --primary color oklch(0.432 0.095 166.913)
 
   @AC-2 @FR-1 @FR-2 @FR-3 @feature-307
   Scenario: Staging build compiles exactly the Nocturne palette
     Given the UI is built with UI_THEME="staging"
-    When the emitted CSS under .next/static/css is inspected
-    Then every Nocturne :root token value from main-dev@9eaf04f globals.css:87-125 (for example --primary oklch(0.432 0.095 166.913) and --background oklch(0.147 0.004 49.25)) is present as the same color
+    When the emitted CSS under .svelte-kit/output/client/_app/immutable/assets is inspected
+    Then in each of the four theme blocks (light, and the three dark blocks) every token of src/styles/themes/staging.css is last declared with that file's value for the block, as the same color (for example the dark --background oklch(0.147 0.004 49.25))
     And no color that exists only in src/styles/themes/production.css is present
 
   @AC-3 @FR-7 @feature-307
   Scenario: Unset UI_THEME defaults to staging
     Given UI_THEME is not set
     When the UI is built
-    Then the emitted CSS contains the Nocturne --primary color oklch(0.432 0.095 166.913)
+    Then the emitted CSS carries the staging theme's values in each of its four theme blocks (for example the dark --background oklch(0.147 0.004 49.25))
 
   @AC-4 @FR-7 @feature-307
   Scenario: Unknown UI_THEME fails the build
@@ -36,8 +36,8 @@ Feature: Per-environment themed UI bundles in xstockstrat-ui
   @AC-5 @FR-5 @feature-307
   Scenario: Order-side semantic colors are identical across themes
     Given a staging bundle and a production bundle
-    When the resolved --color-buy, --color-sell and --color-paper values are compared
-    Then they equal hsl(159 52% 54%), hsl(359 63% 67%) and hsl(43 41% 64%) in both bundles
+    When the resolved --buy, --sell and --paper values are compared, in light and in dark
+    Then in each mode they are the same color in both bundles, and in dark they equal hsl(159 52% 54%), hsl(359 63% 67%) and hsl(43 41% 64%)
 
   @AC-7 @FR-8 @FR-11 @feature-307
   Scenario: Bundles differ only in theme tokens
@@ -50,13 +50,13 @@ Feature: Per-environment themed UI bundles in xstockstrat-ui
   Scenario: Production theme meets the contrast baseline and charts render
     Given the UI is built with UI_THEME="production"
     When the /trader page with a price chart is loaded
-    Then foreground/background and primary-foreground/primary token pairs have contrast ratio >= 4.5:1 (foreground/background 18.07:1, primary-foreground/primary 5.46:1, within ±0.05)
+    Then foreground/background and primary-foreground/primary token pairs have contrast ratio >= 4.5:1 (in the dark theme: foreground/background 18.07:1, primary-foreground/primary 5.46:1, within ±0.05)
     And the chart canvas renders without a "Failed to parse color" error
 
   @AC-9 @FR-1 @feature-307
   Scenario: Docker image build honours the UI_THEME build arg
     Given `docker build --build-arg UI_THEME=production -f services/xstockstrat-ui/Dockerfile .`
-    When the image's services/xstockstrat-ui/.next/static/css is inspected
+    When the image's /app/build/client/_app/immutable/assets is inspected
     Then it contains the production --primary value and not the Nocturne --primary value
 
   @AC-10 @FR-10 @feature-307
@@ -75,8 +75,8 @@ Feature: Per-environment themed UI bundles in xstockstrat-ui
   Scenario: /insights charts follow the selected theme
     Given a production build and a staging build
     When /insights/strategies/<id> renders the equity curve
-    Then the first series stroke resolves to that build's --chart-1 color
-    And no non-comment line in src/**/*.ts or src/**/*.tsx outside src/components/ui and *.test.ts matches /hsl\(\s*\d|oklch\(|#[0-9a-fA-F]{6}\b/
+    Then the first series stroke resolves to that build's --series-1 color for the page's mode (light or dark)
+    And no non-comment line in src/**/*.ts, src/**/*.svelte or src/**/*.css outside src/styles/themes and *.test.ts matches /hsl\(\s*\d|oklch\(|#[0-9a-fA-F]{6}\b/
 
   @AC-13 @FR-12 @feature-307
   Scenario: PWA chrome color follows the theme
@@ -92,9 +92,9 @@ Feature: Per-environment themed UI bundles in xstockstrat-ui
     Then each text pair is >= 4.5:1 and ring on background is >= 3:1
 
   @AC-17 @FR-13 @feature-307
-  Scenario: Staging contrast shortfalls are recorded, not fixed
+  Scenario: Staging contrast shortfalls are fixed, with none left to record
     Given docs/patterns/ui-ux-governance.md §5 and src/styles/themes/staging.css
     When the §5 known-deviations list is read
-    Then it names every staging pair below its threshold with its ratio to one decimal place, including primary as text on background (2.6:1)
-    And it states that staging values are frozen per FR-3
-    And the set of staging pairs below threshold computed from src/styles/themes/staging.css equals the set named in §5, with no pair missing and none extra
+    Then it names no staging pair below its threshold: primary as text on background (2.6:1 before) passes in light and in dark
+    And it does not state that staging values are frozen
+    And the set of staging pairs below threshold computed from src/styles/themes/staging.css, in light and in dark, equals the set named in §5: both are empty

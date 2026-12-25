@@ -165,6 +165,25 @@ def test_sandbox_getters_resolve_relative_rows(key, stored, prop, resolved):
     assert getattr(w, prop) == resolved
 
 
+@pytest.mark.parametrize(
+    ("rows", "expected"),
+    [
+        ({}, False),
+        ({"sandbox.warm_pool_enabled": True}, True),
+        ({"sandbox.warm_pool_enabled": False}, False),
+    ],
+)
+def test_warm_pool_switch_defaults_false_and_reads_stored_relative_row(rows, expected):
+    # AC-11 (feature 386): no stored row reads False.
+    assert snapshot_watcher(**rows).sandbox_warm_pool_enabled() is expected
+
+
+def test_warm_pool_switch_ignores_a_namespace_prefixed_row():
+    w = snapshot_watcher()
+    w._snapshot.values["indicators.sandbox.warm_pool_enabled"].bool_val = True
+    assert w.sandbox_warm_pool_enabled() is False
+
+
 # ---------------------------------------------------------------------------
 # Feature 295 — watcher-core fakes. The core takes its clock from `_clock` (monotonic, async
 # sleep, async wait_for), so every timer below runs on virtual time that only advance() moves.

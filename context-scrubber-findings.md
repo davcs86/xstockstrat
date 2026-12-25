@@ -1,450 +1,339 @@
 # Context Scrub — Findings
 
-Low-signal context surfaced by `/context-scrubber` (mode `apply`) on 2026-11-13 from branch
-`ccr-7e428591-3j2he0` at commit `52f6d5a` (= `origin/main-dev`) — the repo state this audit reflects. It
-**replaces** the 2026-11-04 report (commit `2f34666`, ~1,170 changed lines stale): every seed row was re-verified
-against `52f6d5a` (HOLDS / CHANGED / GONE) and every audited file was re-classified fresh. Each row is a line in an
-**auto-loaded** context file (CLAUDE.md, context-constitution*.md) or an opted-in doc (`README.md`,
-`docs/patterns/ui-ux-governance.md`) that an agent would find for free, that no longer resolves, that is duplicated,
-or that the code now contradicts. Every row cites both the context line and the evidence it fails.
+Low-signal context surfaced by `/context-scrubber` (mode `scan`) on 2026-12-02 from branch `ccr-0ad176f2-oqusnc` at commit `5423b01` — the repo state this audit reflects. Each row is a line in an **auto-loaded** context file (CLAUDE.md, AGENTS.md, context-constitution.md, …) or an opted-in `scrubberExtraTargets` doc that an agent would find for free, that no longer resolves, that is duplicated, or that the code now contradicts. This is a report for triage; trimming is **gated** (`/context-scrubber apply`), never automatic. Every row cites both the context line and the evidence it fails. Re-run `/context-scrubber` to re-audit; run `/context-constitution` to add the knowledge that *passes*.
 
-**How the rows were produced.** Seven read-only `context-auditor` passes (root+docs, Go services, Python services,
-agent, Node services, UI, packages+skills) classified the 56-file audit set. The orchestrator re-opened the
-evidence for every contradicted-by-code row it routes (agent `_metadata`, trading `StreamOrderUpdates`, marketdata
-`fundamentals.provider`, UI `vitest.config.ts`, analysis `resolve_universe`, root PLAT-14 `bash …py`,
-`approval-flow.md` headings, UI `middleware.ts` runtime) and found each to hold. Rows not individually re-opened by
-the orchestrator rest on the auditor's cited evidence, named in the row. Auditor `chars` figures are **estimates**
-(the auditors had no `wc`); the measured figures are the file sizes below and the post-apply diff in the PR.
-
-> Rows touching an authz/authn/secret/tenant boundary carry a **⚠**. `Apply` = the Phase-2 disposition
-> (owner gate 2026-11-13: H+M confidence, JIT moves create their destination verbatim, webhooks-mcp restatement →
-> pointer). `defer` rows stay as report rows with the reason given.
-
-## Orchestrator rulings (applied across all rows)
-
-1. **CI-pinned literals are untouchable**: agent `CLAUDE.md` "registers forty-five tools"
-   (`services/xstockstrat-agent/tests/test_tools_endpoint.py#test_every_tool_count_surface_states_the_catalog_size`);
-   root `CLAUDE.md` "`**Direct backend total** | | | **8**`" (`…/tests/test_deployment_env_vars.py`); config
-   `CONFIG-9` row keeps the three rule sentences (`scripts/check-config-wiring.mjs#DOC_RULE_SENTENCES`). The
-   auditor's "trim CONFIG-9 to the PLAT-14 one-liner" is therefore **deferred**.
-2. **"Docker Build Pattern" sections stay** — mandated by root `CLAUDE.md` § Dockerfile Update Workflow (prior-run
-   ruling, re-confirmed).
-3. **Resolved / struck rows and "Filed as defect reports" tables in findings logs stay** — they are
-   `/context-constitution`'s triage ledger (prior-run ruling). Only rows that now state something *false* are
-   corrected.
-4. **Two-way CLAUDE ↔ constitution duplicates**: the constitution is the keeper for invariants; the CLAUDE side is
-   trimmed to a pointer. The constitution counterpart rows are deferred.
-5. **Contradicted-by-code lines are never trimmed** (CF-N9), even when the same line is also a duplication row.
-6. **Sentinel blocks are skipped** (CF-N11) — see the last section.
+> **Scope of this pass.** 55 auto-loaded files + 2 `scrubberExtraTargets` (`README.md`, `docs/patterns/ui-ux-governance.md`), audited by 7 read-only `context-auditor` clusters; the orchestrator re-ran the grounding checks for every Stale and Contradicted row and for the cross-service duplicates (rows marked "auditor-verified" were not re-opened). `packages/proto/gen/` was never read. Related low-confidence items are grouped into one row with every site named, so nothing grounded is dropped (**CF-N8**).
 
 ## Summary
 
-Row counts are the orchestrator's tally of the seven auditor digests (≈, rows grouped in the tables below); the
-measured effect is the per-file `git diff` in the PR.
+Savings are **measured** — lines and characters counted directly from the files by script, never estimated. No tokenizer was available this run, so no token count is given (at most `≈ chars ÷ 4`). `n/m` = a grounded finding whose exact span was not isolated (a clause inside a longer line, or a sub-finding inside a span already measured in another row); it carries no savings claim. "Span; upper bound" = the whole flagged passage; a trim / move leaves a pointer or heuristic behind, so the real saving is smaller.
 
-| Category | Rows (≈) | Apply (H/M) (≈) | Defer (≈) | Note |
-|---|---|---|---|---|
-| Stale citations | 8 | 8 | 0 | re-grounds, not deletions |
-| Restated (agent reads for free) | 79 | 68 | 11 | L rows deferred |
-| Cross-file duplication | 147 | 121 | 26 | ruling 1/4 deferrals + L |
-| Contradicted by code (routed, never trimmed) | 51 | 0 | 51 | ⚠ 5 — logged in the module findings files |
-| Should be just-in-time | 37 | 31 | 6 | destinations created verbatim |
-| Brittle / over-specified | 14 | 7 | 7 | L rows deferred |
-| Bloat / low-value prose | 71 | 44 | 27 | ruling 3 + L rows deferred |
-| Keep-but-verify | 27 | — | 27 | questions, never applied |
-
-**Audit set (measured, `wc -lc`):** 56 files · 6,374 lines · 959,651 characters. No tokenizer ran; any token
-figure is only `≈ chars ÷ 4` (≈ 239,913 for the whole set). The measured lines/characters actually removed are
-reported per file in the PR description (from `git diff`), not estimated here.
+| Category | Findings | Measured lines | Measured characters | of which removable outright | Unmeasured rows |
+|---|---|---|---|---|---|
+| Stale citations | 17 | 28 | 6,038 | 6,038 | 5 |
+| Restated (agent reads for free) | 26 | 236 | 15,174 | 1,959 | 6 |
+| Cross-file duplication | 28 | 72 | 8,397 | 4,266 | 17 |
+| Contradicted by code | 36 | — | — | — (never `apply`-deleted) | — |
+| Should be just-in-time | 19 | 719 | 103,646 | 0 | 2 |
+| Brittle / over-specified | 5 | 38 | 4,714 | 0 | 3 |
+| Bloat / low-value prose | 7 | 70 | 15,831 | 210 | 3 |
+| **Removable / relocatable total** (excludes keep-but-verify + contradicted) | 102 | 1,163 | 153,800 (≈ 38,450 tokens, `chars ÷ 4` approximation) | 12,473 | 36 |
+| Keep-but-verify (unconfirmed) | 32 | — | — | — | — |
 
 ## Stale citations
 
-| Context line | Citation | Reality | Action | Conf · Apply |
+Citations whose **content anchor** no longer resolves (**CF-N13**). Drifted `~L` hints are not listed.
+
+| Context line | Evidence it fails | Why | Suggested action | Measured |
 |---|---|---|---|---|
-| `services/xstockstrat-config/CLAUDE.md#Ports` — "config-ui reaches it over gRPC `50060` (`app/lib/connectClients.ts`)" | `app/lib/connectClients.ts` | resolves only at `services/xstockstrat-ui/src/lib/connectClients.ts` | re-ground to the UI path | H · apply |
-| `services/xstockstrat-config/CLAUDE.md#Config Keys Managed` — "See `migrations/001_config_tables.up.sql` for the canonical seed list" | `001` as canonical seeds | seeds span `migrations/003…048`; reader↔seed baseline is `scripts/config-wiring.json` | re-ground | M · apply |
-| `services/xstockstrat-ledger/docs/context-constitution.md#Gotchas` — "the CLAUDE.md wording "PostgreSQL rules" is wrong (findings)" | ledger CLAUDE wording | ledger `CLAUDE.md#Role` now says "triggers"; findings row RESOLVED | remove bullet | H · apply |
-| `services/xstockstrat-agent/docs/context-constitution.md#Pointers` — "`CLAUDE.md` `agent.opportunities.read_timeout_seconds` row" | FQN row key | CLAUDE row is keyed `opportunities.read_timeout_seconds` (feature 296) | re-ground | H · apply |
-| `services/xstockstrat-agent/docs/context-constitution.md#Pointers` — OAuth routes "\| `CLAUDE.md` §OAuth" | CLAUDE §OAuth | that section only points onward to `docs/oauth.md` | re-point to `docs/oauth.md` | M · apply |
-| `services/xstockstrat-ui/docs/context-constitution.md#Pointers` — "CLAUDE.md § The Edge-runtime trap (HISTORICAL)" | UI CLAUDE § | resolves only in `docs/patterns/frontend-auth.md` | re-point | H · apply |
-| `services/xstockstrat-analysis/docs/context-constitution.md#Gotchas` — "(see the SEV-1 scar below)" | SEV-1 scar row | the scar row was removed; nothing below | drop clause | H · apply |
-| `docs/context-constitution-findings.md` — "(regenerate with `scripts/config-wiring-stored.sh`)" | `.sh` script | ported to `scripts/config-wiring-stored.py` | re-ground | H · apply |
+| `docs/context-constitution-findings.md#Filed as defect reports` — links to `opportunity-sparkline-removal-residue-defect.md`, `orphaned-code-defect.md`, `proto-contract-hygiene-defect.md`, `telemetry-startup-log-raw-endpoint-defect.md`, `trading-listorders-body-user-id-filter-defect.md`, `trading-mode-axis-retained-defect.md` | `docs/reports/` — `ls \| grep` for each name: zero files | report files are gone (pruned) but the rows still link them | remove the rows, or re-ground to the `(pruned; git show <sha>:…)` form sibling rows use | 6 L / 1,240 ch |
+| `packages/proto/docs/context-constitution-findings.md#Filed as defect reports` — links to `proto-contract-hygiene-defect.md`, `trading-listorders-body-user-id-filter-defect.md` | `docs/reports/` — `ls \| grep` for each name: zero files | report files are gone (pruned) but the rows still link them; the section's "a row stays here until its report is resolved" is unanchored | remove the rows, or re-ground to the `(pruned; git show <sha>:…)` form sibling rows use | 2 L / 478 ch |
+| `services/xstockstrat-agent/docs/context-constitution-findings.md#Filed as defect reports` — links to `agent-mcp-transport-stdio-fallthrough-defect.md`, `orphaned-code-defect.md` | `docs/reports/` — `ls \| grep` for each name: zero files | report files are gone (pruned) but the rows still link them | remove the rows, or re-ground to the `(pruned; git show <sha>:…)` form sibling rows use | 2 L / 428 ch |
+| `services/xstockstrat-analysis/docs/context-constitution-findings.md#Filed as defect reports` — links to `analysis-pnl-compose-system-owner-raises-defect.md`, `orphaned-code-defect.md` | `docs/reports/` — `ls \| grep` for each name: zero files | report files are gone (pruned) but the rows still link them | remove the rows, or re-ground to the `(pruned; git show <sha>:…)` form sibling rows use | 2 L / 386 ch |
+| `services/xstockstrat-config/docs/context-constitution-findings.md#Filed as defect reports` — links to `orphaned-code-defect.md` | `docs/reports/` — `ls \| grep` for each name: zero files | report files are gone (pruned) but the rows still link them | remove the rows, or re-ground to the `(pruned; git show <sha>:…)` form sibling rows use | 1 L / 159 ch |
+| `services/xstockstrat-ledger/docs/context-constitution-findings.md#Filed as defect reports` — links to `orphaned-code-defect.md` | `docs/reports/` — `ls \| grep` for each name: zero files | report files are gone (pruned) but the rows still link them | remove the rows, or re-ground to the `(pruned; git show <sha>:…)` form sibling rows use | 1 L / 159 ch |
+| `services/xstockstrat-indicators/docs/context-constitution-findings.md#Filed as defect reports` — links to `sandbox-exit-reason-stderr-substring-defect.md`, `sandbox-memory-used-bytes-always-zero-defect.md` | `docs/reports/` — `ls \| grep` for each name: zero files | report files are gone (pruned) but the rows still link them | remove the rows, or re-ground to the `(pruned; git show <sha>:…)` form sibling rows use | 2 L / 461 ch |
+| `services/xstockstrat-ingest/docs/context-constitution-findings.md#Filed as defect reports` — links to `ingest-mcp-loop-ledger-events-ownerless-defect.md`, `orphaned-code-defect.md` | `docs/reports/` — `ls \| grep` for each name: zero files | report files are gone (pruned) but the rows still link them | remove the rows, or re-ground to the `(pruned; git show <sha>:…)` form sibling rows use | 2 L / 370 ch |
+| `services/xstockstrat-marketdata/docs/context-constitution-findings.md#Filed as defect reports` — links to `marketdata-claude-md-drift-defect.md`, `orphaned-code-defect.md` | `docs/reports/` — `ls \| grep` for each name: zero files | report files are gone (pruned) but the rows still link them | remove the rows, or re-ground to the `(pruned; git show <sha>:…)` form sibling rows use | 2 L / 396 ch |
+| `services/xstockstrat-portfolio/docs/context-constitution-findings.md#Filed as defect reports` — links to `orphaned-code-defect.md`, `portfolio-concentration-logged-as-drawdown`, `portfolio-default-identity-fallback` | `docs/reports/` — `ls \| grep` for each name: zero files | report files are gone (pruned) but the rows still link them | remove the rows, or re-ground to the `(pruned; git show <sha>:…)` form sibling rows use | 3 L / 864 ch |
+| `services/xstockstrat-notify/docs/context-constitution-findings.md#Filed as defect reports` — links to `notify-listalerts-owner-fallback-unscoped-defect.md`, `notify-severities-type-runtime-mismatch-defect.md`, `notify-stream-ignores-backpressure-defect.md`, `orphaned-code-defect.md` | `docs/reports/` — `ls \| grep` for each name: zero files | report files are gone (pruned) but the rows still link them | remove the rows, or re-ground to the `(pruned; git show <sha>:…)` form sibling rows use | 4 L / 938 ch |
+| `services/xstockstrat-ui/docs/context-constitution-findings.md#Filed as defect reports` — links to `orphaned-code-defect.md` | `docs/reports/` — `ls \| grep` for each name: zero files | report files are gone (pruned) but the rows still link them | remove the rows, or re-ground to the `(pruned; git show <sha>:…)` form sibling rows use | 1 L / 159 ch |
+| `services/xstockstrat-agent/docs/context-constitution.md#Gotchas & scars` — "`app/tool_metrics.py#_BUCKETS_MS` must match `scripts/testdata/rpc-status-vectors.json`" | `services/xstockstrat-agent/app/telemetry.py#RPC_DURATION_BUCKETS_MS` | symbol moved; `tool_metrics.py` only uses `telemetry.RPC_DURATION_BUCKETS_MS` | re-ground to `app/telemetry.py#RPC_DURATION_BUCKETS_MS` (refresh job) | n/m |
+| `services/xstockstrat-analysis/docs/context-constitution.md#Gotchas & scars` — "`resolve_environment`/`resolve_trading_mode` are hand-mirrored across three Python services" | grep `resolve_trading_mode\|TRADING_MODE` over `services/xstockstrat-analysis/app`: zero files | the `resolve_trading_mode` half no longer exists in any Python service | re-ground to `resolve_environment` only (refresh job) | n/m |
+| `services/xstockstrat-analysis/docs/context-constitution.md#ANALYSIS-7` and `services/xstockstrat-analysis/docs/context-constitution-findings.md#Latent bugs` — cite `docs/reports/2026-08-07-disabled-strategies-usable.md` / `2026-11-05-…readiness-batch-loss…-defect` | `docs/reports/` — zero files for either name | report files pruned | re-ground to `(pruned; git show)` or drop the cite | n/m |
+| `services/xstockstrat-marketdata/docs/context-constitution.md#MARKETDATA-7` — "`resolveTradingMode` is now vestigial: `Watcher.tradingMode` is assigned … never read" | grep `resolveTradingMode` over `services/xstockstrat-marketdata` `*.go`: zero hits | the vestigial code was deleted; only the `resolveEnvironment` half resolves | drop the vestigial sentence + its evidence cite (refresh job) | n/m |
+| `services/xstockstrat-marketdata/CLAUDE.md#Config Keys Consumed` row `stream.bar_ingest_backoff_ms` — "(see the `StartBarIngestPoller` bullet)" | `services/xstockstrat-marketdata/CLAUDE.md` — `StartBarIngestPoller` occurs once (this mention); the bullet now lives in `services/xstockstrat-marketdata/docs/alpaca-integration.md` | dangling intra-file reference left by the 2026-11-13 section move | re-ground to `docs/alpaca-integration.md` | n/m |
 
-Seed rows **GONE**: trading `_tasks/x-approval-flow.md` (no longer cited).
+## Restated (agent reads for free)
 
-## Restated facts (agent reads for free) — fails CF-N4
+Lines that repeat what is plain in the file an agent would edit, a manifest, or a doc/CI file it already loads.
 
-| Context line | Free-to-read source | Action | Conf · Apply |
-|---|---|---|---|
-| root `CLAUDE.md#Language Versions` — "(That gate was added 2026-07-27; before then this sentence claimed…" | `.github/workflows/ci.yml` `uv lock --check` | drop the parenthetical history | H · apply |
-| root `CLAUDE.md#Language Versions` Go/Python Notes cells ("use `GOWORK=off`…", "`uv lock` after any…") | same file's Go build note / uv lock rule | trim cells | M · apply |
-| root `CLAUDE.md#Language Versions` buf row "— bump all three together" tail | `Dockerfile.codegen` `BUF_VERSION` comment | trim | M · apply |
-| root `CLAUDE.md#Version Bump Workflow` proto-plugin paragraph | `Dockerfile.codegen` + `ci.yml` "pins duplicated" comments | trim to one sentence | M · apply |
-| root `CLAUDE.md#Repository Bootstrap` | `README.md` Bootstrap; `docs/setup/getting-started.md` | trim to pointer | M · apply |
-| root `CLAUDE.md#CI/CD Overview` coverage-threshold clause | `docs/patterns/ci-overview.md` | drop clause | M · apply |
-| root `CLAUDE.md#Branch Strategy` "To enforce this… Settings → Branches…" | `scripts/setup-branch-protection.py` | remove | L · defer |
-| root `CLAUDE.md#Project Overview` root-owns bullets | directory tree | trim | L · defer |
-| root `CLAUDE.md#Key File Paths` self-describing rows | filenames | drop; keep never-Read/Grep + allocator rows | M · apply |
-| root `CLAUDE.md#Feature Roadmap` "SDD skills: `/sdd-story` → …" | skill descriptions | trim | L · defer |
-| `docs/roadmap/CLAUDE.md` per-phase deviation summaries | `phase[3-7]-deviations.md` | trim | M · apply |
-| `docs/sdd/business-rules/CLAUDE.md` recon paragraph | `.claude/agents/scenario-recon.md` | trim | L · defer |
-| `docs/CLAUDE.md` `reports/` row (Issues disabled / `.status`) | `.claude/skills/sdd-qa/reference/defect-filing.md` | trim | M · apply |
-| agent `CLAUDE.md#Environment Variables` 9 `*_ENDPOINT` lines | `docker-compose.yml` agent block | drop the unannotated lines | H · apply |
-| agent `CLAUDE.md#Running Tests` "**CI (feature 065):**…" | `ci.yml` python-lint/test matrix | remove | H · apply |
-| agent `CLAUDE.md#Management-tool authorization` "The old hardcoded `_admin_metadata()`… **removed** by feature 092." | history | remove | H · apply |
-| agent `CLAUDE.md#Config Keys Consumed` "(`SNAPSHOT_WAIT_TIMEOUT_S` = 90 s…)", "`_LONG_RPC_TIMEOUT_S` = 45 s" | `app/config/watch_core.py`, `app/client.py` | drop value clauses | M · apply |
-| agent `CLAUDE.md` `opportunities.read_timeout_seconds` row narrative | `app/tools.py#_POLICY_READ_TIMEOUT_S`; config bounds | trim cell | M · apply |
-| agent `CLAUDE.md#Observability` instrument inventory | `app/telemetry.py` | replace with pointer | M · apply |
-| agent constitution AGENT-1 "72 `mtls.secure_channel` opens…" count | self-admits drift | drop clause | L · defer |
-| trading/portfolio/marketdata `CLAUDE.md#Language` "Go 1.27" | `go.mod` | remove section | H · apply |
-| trading/portfolio/marketdata Ports table + "former HTTP server removed" | root Service Registry | remove | H · apply |
-| trading `CLAUDE.md#Running Locally` | root bootstrap | remove | M · apply |
-| trading/portfolio/marketdata env blocks (plain `getEnv` lines) | `internal/config/config.go`; `docker-compose.yml` | trim; keep `BROKER_ACCOUNTS_ENCRYPTION_KEY` hint | M · apply |
-| portfolio `CLAUDE.md` "All emissions go through `emitEvent`… GOAWAY… keepalive" | `portfolio_service.go#emitEventAs` comments | trim to one line | H · apply |
-| marketdata constitution "Never set `Accept-Encoding` on SEC EDGAR requests." | `internal/edgar/edgar_client.go` comment | remove | M · apply |
-| marketdata constitution "`4c91465` — int32-truncation fix" | `internal/repository/pool.go` | remove | M · apply |
-| marketdata `CLAUDE.md` chunk-widening history | `docs/runbooks/ohlcv-lock-budget-tuning.md` | trim | H · apply |
-| marketdata `CLAUDE.md` remediation_003 / symbol_classification detail | migrations 003/009 | trim | M · apply |
-| trading `CLAUDE.md` order_brackets states / snapshot columns | trading migrations | trim | M · apply |
-| portfolio `CLAUDE.md` per-migration column lists | portfolio migrations | trim | M · apply |
-| marketdata `CLAUDE.md` ETF-filler constants | `internal/service/etf_flags.go` | trim | H · apply |
-| ledger/identity/notify/config `CLAUDE.md#Running Locally` | `package.json` `dev`; root bootstrap | remove ×4 | H · apply |
-| notify `CLAUDE.md` "**Tests run compile-first**…" | notify `package.json` `test` | remove | H · apply |
-| notify / ledger / identity / config `CLAUDE.md#Ports` RPC lists + removed-HTTP history | `src/index.ts`; protos; root registry | trim | M · apply |
-| ledger `CLAUDE.md#Database` "Hypertable… chunk = 1 day" | migration `001` | remove | H · apply |
-| ledger `CLAUDE.md#Live Streaming` "`QueryEvents` pages by an opaque…" | `ledgerServiceImpl.ts#queryEvents`; LEDGER-9 | remove | M · apply |
-| config `CLAUDE.md#WatchConfig Flow` audit-trigger lines | migrations 001/010 | remove | M · apply |
-| identity `CLAUDE.md#Environment Variables` "Source: hardcoded in docker-compose…" | `docker-compose.yml`; `.env.example` | remove | M · apply |
-| ledger/identity/notify/config `CLAUDE.md#Language` "Node.js 24 + TypeScript" | root tables | remove ×4 | L · defer |
-| analysis `CLAUDE.md` `_BOOT_RECOMPUTE_MAX_PAIRS` = 50, `_INTENT_*` = 300/900 values | `app/handlers/servicer.py` | drop values | H · apply |
-| analysis `CLAUDE.md#Shared durable scheduler` "`_LOOP_ERROR_BACKOFF_SECONDS` = 30…" | `app/supervision.py` | trim | H · apply |
-| analysis `CLAUDE.md#P&L pattern consumer` "Per-event retry and park" six constants | `pnl_pattern_consumer.py` | trim to heuristic | H · apply |
-| analysis `CLAUDE.md#Decide-surface RPCs` `_READ_DB_BACKSTOP_GRACE_S`/`_RELEASE_FLOOR_S` sentence | `app/repositories/read_budget.py` | drop sentence | H · apply |
-| analysis `CLAUDE.md#Fundamentals availability guard` "**Fixed invariants**… `_FUND_PAGE_SIZE`…" | `servicer.py` | trim | H · apply |
-| indicators `CLAUDE.md#Database` "Pool: `asyncpg.create_pool(…`" | `app/main.py`; root pool table | remove | H · apply |
-| indicators `CLAUDE.md#Sandbox Security Model` lockdown bullets | `app/services/sandbox.py` docstring; INDICATORS-6..11 | trim to overview | M · apply |
-| indicators `CLAUDE.md#Database` migrations enumeration | `migrations/` | remove | M · apply |
-| indicators `CLAUDE.md` parameter/output caps | `app/services/parameters.py` | trim | M · apply |
-| indicators `CLAUDE.md#Seeded Formulas` UUID + upsert mechanics | `seed_formulas.py` | trim | M · apply |
-| indicators/ingest/analysis env blocks (plain lines) | `app/main.py`; `docker-compose.yml` | trim | M · apply |
-| indicators/ingest/analysis Running Tests/Locally | `pyproject.toml`; root | trim; keep analysis `real_pg` paragraph | M · apply |
-| ingest `CLAUDE.md#Database` bare migration filenames | `migrations/` | remove | M · apply |
-| ingest constitution INGEST-1 "Full rationale in the… module docstrings" | `backfill_jobs.py` docstring | trim to exception | H · apply |
-| ingest constitution INGEST-2 | `_UPDATABLE_COLUMNS` comment | remove | M · apply |
-| indicators constitution INDICATORS-10 | `sandbox.py` import comment | trim to "never lazy" | H · apply |
-| UI `CLAUDE.md#Environment Variables` `*_ENDPOINT`/OTEL lines + "Per the root naming convention…" | `docker-compose.yml`; root | trim | H · apply |
-| UI `CLAUDE.md#Dependencies` table | root registry; `connectClients.ts` | **defer** — same line is contradicted (Used-by drift) | H · defer (ruling 5) |
-| UI `CLAUDE.md#Running Locally` | `package.json#scripts` | trim to e2e line | H · apply |
-| UI `CLAUDE.md#Segments` redirect line + segments table | `next.config.js`; same-file `## Role` | remove | H/M · apply |
-| UI `CLAUDE.md#Auth + BFF` middleware row; `auth/layout.tsx` row; `auth.ts` row | in-file comments | trim | H/M · apply |
-| UI `CLAUDE.md#Styling` `globals.css` scan line; `checkThemeBundle` (a)(b)(c); CI `ui-theme` filter sentence; `sidebar.tsx` `data-active` explanation | in-file comments; `ci.yml` | trim/remove | H/M · apply |
-| UI `CLAUDE.md#Docker Build Pattern` | Dockerfile | **defer** (ruling 2) | M · defer |
-| UI `CLAUDE.md#PWA` `public/` COPY line; matcher/headers line | Dockerfile; middleware/next.config comments | remove | H · apply |
-| UI `CLAUDE.md#Observability` feature-294 label enum list | `bffMetrics.ts`; `bffAllowlist.test.ts` | trim to pointer | H · apply |
-| UI `CLAUDE.md#Testing` chromium/sharding; jsdom-out-of-scope clauses | `playwright.config.ts`; `vitest.config.ts` | remove | M · apply |
-| UI `CLAUDE.md#Browser typed clients` transport-factory mechanism | `browserClients/transport.ts`; UI-2 | trim | M · apply |
-| UI `CLAUDE.md#Key File Paths` rows already listed in-file | same file | trim | M · apply |
-| proto `CLAUDE.md` carve-out "It is dependency-free…", "(the feature-056 dual-source fix)", "(`1e-9`, feature 240)" | `packages/proto/pnl/pnl.go`; PLAT-12 | trim | H · apply |
+| Context line | Evidence it fails | Why | Suggested action | Measured |
+|---|---|---|---|---|
+| `CLAUDE.md#Generating Proto Stubs` — "Run `./scripts/buf-gen.sh` — generates TypeScript, Python, and Go stubs…" | `CLAUDE.md#Proto Contract Governance` ("Run `./scripts/buf-gen.sh` before committing") + `#Context Guide` row "Proto / buf changes" | third statement of the same instruction in one file | remove the section | 6 L / 218 ch |
+| `CLAUDE.md#Repository Bootstrap` — one-line pointer to `docs/setup/getting-started.md` | `CLAUDE.md#Language Versions & Tooling` Notes column ("installed by `scripts/bootstrap.py`") | a whole section for one pointer | fold into a `#Context Guide` row | 6 L / 142 ch (span; upper bound) |
+| `CLAUDE.md#Key File Paths Reference` — rows "Approval flow", "Feature-number allocator", "Frontend test-data inventory" | `CLAUDE.md#Approval Flow`, `CLAUDE.md#Feature Roadmap` ("reserved only by `scripts/sdd-allocate-feature-number.py`"), `#Context Guide` row "Test mocks / dummy data" | each path is already stated in the same file | remove the three rows (keep the "never Read/Grep generated stubs" rows — behavioural) | 3 L / 377 ch |
+| `CLAUDE.md#Frontend Authentication Pattern` — "The `xstockstrat-ui` service implements JWT auth via `src/lib/auth.ts` (Edge Runtime, `jose`), …" | `services/xstockstrat-ui/CLAUDE.md#Auth + BFF`; `docs/patterns/frontend-auth.md` (first `#Context Guide` row) | file/route/env inventory an agent gets from the UI CLAUDE.md; also wrong on the runtime (see Contradicted) | trim to the pointer line | 1 L / 366 ch (span; upper bound) |
+| `CLAUDE.md#Observability` — "Each service has `internal/telemetry/` (Go), `app/telemetry.py` (Python), or `src/telemetry.ts` (Node.js)." | any service tree; `#Context Guide` row "OTel setup" | visible in the tree | remove the sentence (keep "OTel init errors must never prevent startup") | 0 L / 106 ch |
+| `services/xstockstrat-{agent,analysis,indicators,ingest}/CLAUDE.md#Running Tests` — "`uv run pytest --cov=app --cov-fail-under=40`" (50 for indicators) | `.github/workflows/ci.yml#coverage_threshold` (matrix values 50 / 40 / 40 / 40, applied as `--cov-fail-under=${{ matrix.coverage_threshold }}`) | CI owns the threshold; four hand-copies drift | remove the threshold literal (keep `uv run pytest`) | 4 L / 227 ch |
+| `services/xstockstrat-indicators/docs/context-constitution.md#Pointers` — "Coverage ≥50% …; ruff `E,F,I,UP` line-length 100" | `services/xstockstrat-indicators/pyproject.toml#line-length`, `.github/workflows/ci.yml#coverage_threshold` | a pointer row restating a manifest | remove the row | 1 L / 111 ch |
+| `services/xstockstrat-{config,identity,ledger,notify}/CLAUDE.md#Language` — "Node.js 24 + TypeScript" | each `Dockerfile#FROM node:24-alpine`; `CLAUDE.md#Service Registry` / `#Language Versions & Tooling` | restates the root registry and the Dockerfile | remove the four sections | 16 L / 152 ch |
+| `services/xstockstrat-{config,identity,ledger}/CLAUDE.md#Environment Variables` — `GRPC_PORT=<port>`, `CONFIG_ENDPOINT=xstockstrat-config:50060` | each `src/index.ts` (`process.env.GRPC_PORT ?? …`, `process.env.CONFIG_ENDPOINT ?? …`); `CLAUDE.md#Service Registry` | defaults are in the entrypoint and the root registry | remove the lines (low value, low risk) | n/m |
+| `services/xstockstrat-ledger/CLAUDE.md#Idempotent Append` — "`ledger.idempotency_keys` is a **regular table, not a hypertable**, on purpose…" | `services/xstockstrat-ledger/migrations/002_idempotency_keys.up.sql#This is a regular table (NOT a hypertable) on purpose` | the migration comment says exactly this | remove the paragraph | 1 L / 91 ch (span; upper bound) |
+| `services/xstockstrat-ledger/CLAUDE.md#Database` — "Schema: `ledger`", "Table: `ledger.idempotency_keys` — … migration `002_idempotency_keys`" | `services/xstockstrat-ledger/migrations/002_idempotency_keys.up.sql`; `services/xstockstrat-ledger/CLAUDE.md#Dependencies`, `#Idempotent Append` | restated in the same file and the migration | remove both bullets | n/m |
+| `services/xstockstrat-identity/CLAUDE.md#Database / Migrations` — seven-bullet per-migration list (`000_schema` … `007_external_identities`) | `services/xstockstrat-identity/migrations/*.up.sql` (self-describing names; the section's own closing line points there) | list drifted once already (findings log) | condense to the two non-obvious facts (seed admin refused in production until rotated; OAuth refresh tokens reuse `identity.refresh_tokens`) | 18 L / 1,157 ch (span; upper bound) |
+| `services/xstockstrat-config/CLAUDE.md#Critical Invariants` #7 and #5 — grant tuple/direction restriction; error strings + `boundReadUserId` mechanics | `services/xstockstrat-config/src/grpc/authz.ts#INTERNAL_CALLER_ALLOWLIST`, `#ADMIN_SCOPE_ERROR`, `#PER_USER_SCOPE_ERROR` (docblocks state the same rules); root `docs/context-constitution.md#PLAT-9` | mechanics restated from the one file an agent editing authz has open | trim each to the decision + pointer (keep the `caller_identity`/`changed_by` audit semantics and the "reads deliberately open" why) | n/m |
+| `services/xstockstrat-indicators/CLAUDE.md#Docker Build Pattern` — "The image installs `libseccomp2` (runtime, kept) plus `libseccomp-dev`+`gcc` (build-only, purged…)" | `services/xstockstrat-indicators/Dockerfile` (comment "libseccomp: libseccomp2 (runtime, kept)") | the Dockerfile comment says the same | trim to "runs as root on purpose (INDICATORS-6)" | 1 L / 332 ch (span; upper bound) |
+| `services/xstockstrat-ingest/CLAUDE.md#Database` — narratives for applied migrations `013`/`014`/`016`/`017`; `signal_dedup_claims` SQL quote; `backfill_chunks` verify-pass detail | `services/xstockstrat-ingest/migrations/013_…up.sql` … `017_…`; `services/xstockstrat-ingest/app/handlers/servicer.py#_ingest_external_signal` | applied migrations are immutable — an agent never edits them; SQL is in the handler | trim to the forward-looking facts (PK `(user_id, slug)`, PLAT-19 pointer, SEC placeholder User-Agent, fixed-730 lookback) | 70 L / 6,149 ch (span; upper bound) |
+| `services/xstockstrat-{indicators,ingest}/CLAUDE.md#Config Keys Consumed` — "A stored ≤ 0 reads as the default" repeated per row (×12) | root `docs/context-constitution.md` (`int_positive`/`float_positive`/`str_nonempty` rule); `app/config/watcher.py#int_positive` call sites | one rule repeated twelve times | one line above each table | n/m |
+| `services/xstockstrat-marketdata/CLAUDE.md#Environment Variables` — `ALPACA_BASE_URL=https://paper-api.alpaca.markets`, `ALPACA_DATA_URL=https://data.alpaca.markets` | `services/xstockstrat-marketdata/internal/config/config.go#LoadFromEnv` (the line above already points there) | defaults live in the loader | remove | 2 L / 93 ch |
+| `services/xstockstrat-marketdata/CLAUDE.md#Dependencies` — config / ledger / notify rows | `CLAUDE.md#Inter-Service Dependencies` ("All services → config / ledger / notify") | restates the root tree (lower confidence) | keep only the Alpaca row | 10 L / 422 ch (span; upper bound) |
+| `services/xstockstrat-analysis/CLAUDE.md#Backtesting Strategy` — "Default: SMA crossover (fast=20, slow=50) … 95% of current equity …" | `services/xstockstrat-analysis/app/handlers/servicer.py#_run_backtest` (`params.get("fast_period", 20)`, `state.equity * 0.95`) | defaults readable at the one function (lower confidence) | trim to one line | n/m |
+| `services/xstockstrat-ui/CLAUDE.md#Key File Paths Reference` — "Dockerfile \| `Dockerfile`", "Next config \| `next.config.js`", "E2E \| `e2e/`, `playwright.config.ts`" … | repo tree; `services/xstockstrat-ui/CLAUDE.md#Observability`, `#Database`, `#Opportunities-first shell` (same paths) | glob-discoverable or already stated above in the file | remove the section (keep at most Eyebrow/PageBreadcrumb) | 14 L / 675 ch |
+| `services/xstockstrat-ui/CLAUDE.md#Testing` — script names (`test:unit`, `test:unit:watch`, `test:coverage`, `test:e2e`, `test:e2e:ui`) | `services/xstockstrat-ui/package.json#scripts` | the manifest lists them | trim to the non-obvious lines (`chromium-sso` serialization, `e2e-testing.md` pointer) | 21 L / 1,541 ch (span; upper bound) |
+| `services/xstockstrat-ui/CLAUDE.md#Docker Build Pattern` — stages, standalone output, `UI_THEME`, label | `docs/patterns/docker-build.md` ("Build-time UI theme", `#E2E Test Container`) | restates the pattern doc | shrink to a one-line pointer (the section itself must stay — root `#Dockerfile Update Workflow`) | 14 L / 880 ch (span; upper bound) |
+| `services/xstockstrat-ui/CLAUDE.md#Styling` — `combobox.tsx` bullet ("see its 3 call sites") | `services/xstockstrat-ui/src/components/ui/combobox.tsx` and its importers | the content is those files | remove | n/m |
+| `services/xstockstrat-trading/CLAUDE.md#Per-broker replaceable-field matrix` | `services/xstockstrat-trading/internal/broker/alpaca.go`, `ibkr.go` replace adapters | field mapping readable in the adapters (lower confidence) | move-to-`docs/ibkr.md` or remove | 13 L / 571 ch (span; upper bound) |
+| `services/xstockstrat-notify/CLAUDE.md#Ports` — gRPC 50059 | `CLAUDE.md#Service Registry`; `services/xstockstrat-notify/Dockerfile#EXPOSE 50059` | restates the registry | trim to "the trader UI bridges `StreamAlerts` to browser SSE" | 8 L / 191 ch (span; upper bound) |
+| `docs/roadmap/features/CLAUDE.md#Bulk Status Reads — Use egrep, Never a Read-Loop` — the two `egrep` blocks + Case 1 skill list | `.claude/skills/promote/SKILL.md`, `.claude/skills/sdd-qa/SKILL.md`, `.claude/skills/sdd-sync/SKILL.md` (each carries its own `egrep -l '^<status>$'`) | the skills that run the scans already embed them (also brittle — see below; counted once here) | trim to the one-line rule: "more than one status → one `egrep` over `*/status.md`, never a Read loop" | 27 L / 1,373 ch (span; upper bound) |
 
-## Cross-file duplication — CF-N3
+## Cross-file duplication
 
-| Context line | Duplicate site(s) → keeper | Action | Conf · Apply |
-|---|---|---|---|
-| Inter-service mTLS banner ×12 (every service `CLAUDE.md#Environment Variables`) | root `CLAUDE.md#Environment Variable Naming Convention` mTLS bullet; `docs/patterns/inter-service-mtls.md` → root | trim each to one pointer line; keep service deltas (agent client dial, UI lazy fail-closed) | H · apply |
-| "> **Rule (C-05, CONFIG-9):** the stored key is namespace-relative…" in agent/ledger/identity/notify/config/UI (and others) `CLAUDE.md` | root `CLAUDE.md#Config Governance Rules` → root | remove; config keeps its `SetConfig` prefix-reject / migration `045` clause | H · apply |
-| `DATABASE_CA_CERT` comment ×4 (ledger/identity/notify/config) | `docs/patterns/database.md` → pattern doc | trim to pointer comment | H · apply |
-| Observability preamble "Any fixed value below… code constant… Label values are closed sets" ×N + "INFO `loop tick ok` carries…" lead-in ×3 | `docs/patterns/observability.md` (does **not** hold it) | move one verbatim copy to `observability.md`, delete the copies | M · apply (dest created) |
-| agent `CLAUDE.md#MCP Tools` prompt paragraph | `docs/runbooks/mcp-tools.md` L6-10 → runbook | trim; **keep "registers forty-five tools"** | H · apply |
-| agent `CLAUDE.md` `set_config` secrets paragraph | root Config Governance; runbook → root | trim to agent-specific clause | H · apply |
-| agent `CLAUDE.md` user-admin paragraph | runbook; constitution Gotchas → constitution | trim | M · apply |
-| agent `CLAUDE.md` `manage_strategy`/`set_strategy_live` paragraph + Role L34-36 | runbook | trim | M · apply |
-| agent `CLAUDE.md` watchlist paragraph | runbook | **defer** — same paragraph is contradicted (⚠ "forward **only**") | M · defer (ruling 5) |
-| agent `CLAUDE.md` score-trailer meta sentence "A second trailer contract would justify…" | — | drop sentence | M · apply |
-| agent `CLAUDE.md` `EmitAlert` ungated paragraph | notify `CLAUDE.md` (owner) → notify | remove | M · apply |
-| agent `CLAUDE.md#Role` propagation-trio mechanism | AGENT-4 → constitution | trim | H · apply |
-| agent constitution AGENT-4 / AGENT-3 / AGENT-6 mechanism+history | CLAUDE / docstrings | **defer** (ruling 4: constitution keeper; CLAUDE side trimmed instead) | H · defer |
-| agent `CLAUDE.md#OAuth 2.1` stateless narrative | `docs/oauth.md` (holds it) | trim to 2-line summary + pointer | M · apply |
-| agent `CLAUDE.md#Config Keys Consumed` snapshot-read mechanism | AGENT-9 | trim | M · apply |
-| agent `CLAUDE.md#Role` "`MCP_TRANSPORT=sse` remains accepted…" | runbook; env block comments | drop clause | M · apply |
-| agent constitution Gotchas `_require_admin` first clause | CLAUDE; runbook | trim to `manage_account resume` inline-check note | M · apply |
-| trading/portfolio `CLAUDE.md` "Caller identity comes from the `x-user-id` header…" | root PLAT-11 | trim to per-RPC list + filter exception | M · apply |
-| portfolio `CLAUDE.md` "Internal callers with no inbound header…" | trading `CLAUDE.md` | drop clause | M · apply |
-| trading constitution TRADING-N1 (SUPERSEDED) | root PLAT-11 | trim to one-line tombstone | H · apply |
-| trading/portfolio constitution "SEV-1 scar (root PLAT-8)" | root PLAT-8 | trim to pointer | H · apply |
-| trading constitution AdminScope parity gotcha | root PLAT-5 | trim | M · apply |
-| trading constitution TRADING-2 enum half | root PLAT-F1 | trim | M · apply |
-| trading `CLAUDE.md` L25 bracket history vs config row | same file | drop clause | H · apply |
-| trading `CLAUDE.md` `reconcileTick` throttle sentence vs row | same file | remove | H · apply |
-| portfolio `CLAUDE.md` quote-bounded reads; `ListAllWatchlistSymbols`; servability filter; expiry prune; `positionsMu` sentences; `account.positions.synced` row tails; offline valuation | PORTFOLIO-1/8/10/14/16/17/18/19 → constitution | trim CLAUDE side to pointers | H/M · apply |
-| portfolio constitution PORTFOLIO-1/3/11 tails | CLAUDE | defer (ruling 4) | M · defer |
-| marketdata `CLAUDE.md` feature-147 credential story ×5 | root vendor-credential bullet | keep secret rows; trim the rest | H · apply |
-| marketdata `CLAUDE.md` timeframe vocabulary (L17) | MARKETDATA-1/-2 | trim (keep contradicted InvalidArgument clause untouched) | H · apply |
-| marketdata `CLAUDE.md` `GetBars` dual-mode / `GetLatestQuotes` cache narrative | MARKETDATA-3/8/14/17 | **defer** — the `GetBars` line also carries a contradicted claim; moved verbatim with the Alpaca section instead (JIT) | H · defer |
-| marketdata `CLAUDE.md` Derivation versioning vs MARKETDATA-13 | both | defer (pick-one needs owner call) | H · defer |
-| marketdata `CLAUDE.md` "Gate scope — warm-add sites only." | MARKETDATA-16 | trim to pointer + residuals | M · apply |
-| marketdata/portfolio findings in-file duplicate questions | same file | merge | H · apply |
-| ledger `CLAUDE.md#Live Streaming` portfolio-subscriptions + oversize-NOTIFY lines | LEDGER-2/3/8; root pool table | trim/remove | M · apply |
-| ledger constitution LEDGER-2/3 enumerations | CLAUDE | defer (ruling 4) | M · defer |
-| identity `CLAUDE.md#Database` seed-admin narrative | `isBlockedDefaultAdmin`; findings Resolved | trim | H · apply |
-| identity `CLAUDE.md#OAuth 2.1 backend` mechanism | IDENTITY-2/4/13; code | trim | M · apply |
-| identity `CLAUDE.md#Ports` `ListAdminUserIds` SAN detail | IDENTITY-12 | trim to pointer | M · apply |
-| identity constitution IDENTITY-6 / `revokeToken` / metadata-size gotchas | PLAT-11; findings; IDENTITY-11 | trim/remove | M · apply |
-| notify `CLAUDE.md` Web Push / External fanout / `alert_reads` / One-instance / `FanoutWebhook` gate / URL-rule-in-config-row | NOTIFY-3/6/7/8/10; same file | trim to pointers | H/M · apply |
-| notify constitution NOTIFY-1 "(Instance of root PLAT-F1/PLAT-2.)" | root | trim | M · apply |
-| notify constitution backpressure / `severities` gotchas | notify findings | remove from constitution | H · apply |
-| config `CLAUDE.md` Invariant #6 secrets; scope model ×3; Invariant #4 backoff; existence gate | root Config Governance; CONFIG-6; same file | trim | H/M · apply |
-| config constitution `x-internal-caller` gotcha; `GetSecret` allow-list gotcha; Pointers secret row; CONFIG-2; CONFIG-4; `#884` gotcha | CLAUDE #6/#7; root PLAT-6/9; CONFIG-7 | trim/remove | H/M · apply |
-| config constitution CONFIG-9 | root; PLAT-14 | **defer** (ruling 1 — CI-pinned sentences) | M · defer |
-| PLAT-19 system-templates rule restated in indicators/ingest/analysis `CLAUDE.md` | root `docs/context-constitution.md#PLAT-19` | trim to pointer + local deltas | H · apply |
-| analysis `CLAUDE.md` `identity.users` cross-schema sentence | root `CLAUDE.md#Database` | drop | H · apply |
-| analysis `CLAUDE.md` "no new pool (budget stays 2)" ×5 | root pool table | keep one | H · apply |
-| analysis/ingest/indicators `system`-grant narrative | root Header Propagation | trim to local grant map | M · apply |
-| analysis `CLAUDE.md` fundamentals-operand section; availability-guard exclusion; semaphore narrative; "A configured `0` is honoured" ×N | ANALYSIS-3/8/12; constitution L40 | trim | H/M · apply |
-| analysis constitution config-zero gotcha | root | trim | M · apply |
-| indicators `CLAUDE.md` vs INDICATORS-1/4/5/6/7/8 + seed-id + declared-outputs | constitution | trim CLAUDE side; remove the two verbatim constitution copies (L25, L35) | H · apply |
-| indicators `CLAUDE.md` "runs as **root**" ×3 | INDICATORS-6 | trim | H · apply |
-| indicators `CLAUDE.md` memory-watchdog R1/R2 residuals | INDICATORS-2 | trim to 2 lines (residuals move to indicators `docs/sandbox.md`) | M · apply |
-| ingest `CLAUDE.md` webhook hand-off / once-per-job | INGEST-12 | trim to pointer | H · apply |
-| ingest `CLAUDE.md` L24-28 timeframe + constitution gotcha | constitution | trim both | M · apply |
-| analysis `CLAUDE.md#Dependencies` feature parentheticals + "New dependency…" | root edges; same table | trim | M · apply |
-| analysis constitution best-effort-writes gotcha | root PLAT-N1 | trim | M · apply |
-| UI `CLAUDE.md` C-05 rule + "Keys are listed and read as namespace-relative…" | root | remove | H · apply |
-| UI `CLAUDE.md#Frontend gotchas` 6 bullets | `docs/patterns/nextjs-frontends.md`, `frontend-auth.md` | keep pointer + handler-map bullet | H · apply |
-| UI `CLAUDE.md` Non-happy states; Mobile offcanvas; Copilot rail; Enum render maps; combobox history | `ui-ux-governance.md`; UI-3; constitution | trim | H/M · apply |
-| UI `CLAUDE.md` Nav-grouping; theme-bundle trap | `ui-ux-governance.md` → UI CLAUDE is keeper | trim the **governance** side instead | M · apply |
-| UI constitution UI-5 deviant sentence | UI findings | drop | M · apply |
-| root `CLAUDE.md#Header Propagation Convention` paragraph | root PLAT-4 → constitution (feature-225 clause moved into PLAT-4 first) | trim | M · apply |
-| root `CLAUDE.md#Config Governance Rules` secrets mechanism | `docs/patterns/config-governance.md` (holds it) | trim to summary + pointer | H · apply |
-| root `CLAUDE.md` "Per-feature registered keys live in…" second sentence | same section | remove | H · apply |
-| root `CLAUDE.md` mTLS bullet; vendor-credential + removed-secret bullets | `inter-service-mtls.md`; `config-governance.md` | trim | M · apply |
-| root `CLAUDE.md#Service-to-Service Calls` | same file Project Overview / Service Registry | remove section | M · apply |
-| root `CLAUDE.md#Generating Proto Stubs` / bootstrap buf-gen clauses | Proto Contract Governance | drop clauses | M · apply |
-| root `CLAUDE.md#Context Guide` two `docker-build.md` rows | same table | merge | H · apply |
-| root `CLAUDE.md#Key File Paths` rows duplicating the Context Guide; nginx rows | Context Guide; tombstone | remove | H/M · apply |
-| `docs/roadmap/CLAUDE.md` phase-status copy; Ledger + Features sections | root; nested CLAUDE.md files | trim | M · apply |
-| root `CLAUDE.md#Feature Roadmap` per-dir file list + status-SSOT prose | `docs/roadmap/features/CLAUDE.md` | trim to pointer | M · apply |
-| `docs/roadmap/features/CLAUDE.md` numbering rule; rules 1/3/4; bug-fields table; SDD Skills table | root; same file | trim/remove | H/M · apply |
-| `docs/patterns/CLAUDE.md` index rows (all in root Context Guide) | root | trim | M · apply |
-| `docs/runbooks/CLAUDE.md` 9 rows in root Context Guide | root | drop those 9 | M · apply |
-| `docs/setup/CLAUDE.md` DO/Grafana rows | root | trim | L · defer |
-| `docs/sdd/CLAUDE.md` `business-rules/` row | nested CLAUDE.md | trim | M · apply |
-| root constitution PLAT-2 (= PLAT-F1); PLAT-1 (→ F2); SEV-1 scar gotcha; ts-proto gotcha | same file | remove/merge/trim | H/M · apply |
-| proto constitution `user_id` inventory; PROTO-9 defect clause; `owner_only` gotcha; PROTO-13 fail-open; free-text + RPC-shape candidates; PROTO-7 enumerations | root PLAT-11; proto findings; ledger CLAUDE; PORTFOLIO-19; root candidate | trim/remove | H/M · apply |
-| proto findings duplicate asymmetry bullet | same file | remove | H · apply |
-| otel constitution `:4318` gotcha; `config.read_key` gotcha; otel findings resolved-under-open row | root PLAT-3; root gotcha; same file | remove/trim | H · apply |
-| `docs/patterns/ui-ux-governance.md` §1 theme trap; §2 preset/combobox; Cross-references | UI CLAUDE; header bullets | trim | M · apply |
-| root findings struck zero-trap row | same file Resolved | defer (ruling 3) | L · defer |
+The same rule/fact in more than one context file (or twice in one). Keep the copy highest in the tree.
 
-## Contradicted by code — routed to the findings logs, never trimmed (CF-N9)
+| Context line | Evidence it fails | Why | Suggested action | Measured |
+|---|---|---|---|---|
+| `docs/patterns/CLAUDE.md` — whole "read when" table (13 of 14 rows) | `CLAUDE.md#Context Guide` (same file → trigger routing, near-identical wording) | keep root; the copy has already drifted (omits `dry-guard-rail.md`, `strat-lab-plugin.md`, `inter-service-mtls.md`, `client-api-pattern.md`) | reduce to the one-line pointer the way `docs/runbooks/CLAUDE.md` does | 14 L / 2,278 ch |
+| `CLAUDE.md#Harness Default Branch` — "All `claude/*` and `ccr-*` branches must be based on `main-dev`, not `main`…" | `CLAUDE.md#Branch Strategy` (`claude/*`, `ccr-*` row) + `#Merge Strategy` first row | same rule twice in one file; keep the Branch Strategy row | remove the paragraph | 1 L / 286 ch |
+| `CLAUDE.md#Frontend Ingress` — "The nginx reverse proxy was removed by feature 045 (`ui-consolidation-nextjs`)." + `#Environment Variable Naming Convention` bullet parenthetical | `CLAUDE.md#Environment Variable Naming Convention` ("Removed (historical)" blockquote) | "nginx was removed" stated three times in the root file | keep the one "do not reintroduce" blockquote | 0 L / 176 ch |
+| `CLAUDE.md#Environment Variable Naming Convention` — "All backend services are gRPC-only, so all inter-service connection vars use the `_ENDPOINT` … form. The legacy `<SERVICE>_HTTP_ENDPOINT` form was removed…" | `CLAUDE.md#Service Registry` intro; `CLAUDE.md#Project Overview`; `README.md#Service Registry` | "backend is gRPC-only; HTTP ports removed" stated three times in root | trim to the `_HTTP_ENDPOINT` "do not reintroduce" clause | 1 L / 337 ch (span; upper bound) |
+| `README.md#Service Registry` — re-lists the twelve services, then points to root | `CLAUDE.md#Service Registry` | duplicate registry (publish-facing — low priority) | trim to the pointer | 8 L / 522 ch (span; upper bound) |
+| `services/*/CLAUDE.md#Environment Variables` — "mTLS: requires `MTLS_CERT`/`MTLS_KEY`/`MTLS_CA_CERT` (fail-closed)…" (11 service files) | `CLAUDE.md#Environment Variable Naming Convention` ("every service fails closed without them (feature 210)") | identical pointer line in every service; keep root (owner may prefer to keep it — fail-closed-relevant) | remove from the service files | 11 L / 1,526 ch |
+| `services/xstockstrat-{agent,analysis,indicators,ingest,marketdata,portfolio,trading}/CLAUDE.md#Config Keys Consumed` — "Keys are listed and read as namespace-relative …; logs and errors may print the FQN" | `CLAUDE.md#Config Governance Rules` ("the stored key is namespace-relative; the FQN is display-only") | same rule in seven service files; keep root | trim each to "Namespace: `<x>`" | 8 L / 904 ch (span; upper bound) |
+| `services/xstockstrat-config/CLAUDE.md#Config Keys Managed` — "`SetConfig`, `create_key` and `GetSecret` reject a key that begins with its namespace…"; `services/xstockstrat-config/docs/context-constitution.md#CONFIG-9` / `CONFIG-8` | `CLAUDE.md#Config Governance Rules`; root `docs/context-constitution.md#PLAT-14` | key-prefix rejection stated four times; keep root | drop the service blockquote; reduce CONFIG-9 to its local delta (the `045` CHECK, `relative_keys_v1`, `authz.ts#canonical`) | n/m |
+| `services/xstockstrat-config/CLAUDE.md#Critical Invariants` #2 + `#Role` — "all services call WatchConfig at startup and block on SNAPSHOT"; `services/xstockstrat-config/docs/context-constitution.md#Pointers` + `services/xstockstrat-identity/docs/context-constitution.md#Pointers` 90 s rows | `CLAUDE.md#Config Governance Rules` ("all services subscribe at startup"); root `docs/context-constitution.md#Pointers` (90s snapshot gate) | three service-level restatements of one root pointer | remove the service-level copies | n/m |
+| `services/xstockstrat-ledger/CLAUDE.md` — pool split 1 + 1 (`#Live Streaming Architecture`, `#Environment Variables` comment), `services/xstockstrat-ledger/docs/context-constitution.md#Pointers` row 1, LEDGER-5 Why | `CLAUDE.md#Connection Pool Budget` ledger row | stated five times; keep root + one service statement | drop the constitution Pointers row; trim the env-block comment | n/m |
+| `services/xstockstrat-ledger/CLAUDE.md#Role` + `#Critical Invariants` #1/#3/#5 vs `services/xstockstrat-ledger/docs/context-constitution.md#Gotchas & scars` (triggers-not-rules), `#Stream Key Conventions`, `#LEDGER-6` (`owner_only` fails open) | `services/xstockstrat-ledger/CLAUDE.md#Critical Invariants` | each invariant restated in the constitution or a sibling section | keep the CLAUDE.md invariant; reduce the others to a cross-reference | n/m |
+| `services/xstockstrat-identity/CLAUDE.md#Ports` (SAN-gated RPC list), `#Config Keys Consumed` blockquote (JWT secret env-only), `services/xstockstrat-identity/docs/context-constitution-findings.md#Resolved (2026-09-16 security audit)` seed-admin bullet | `services/xstockstrat-identity/docs/context-constitution.md#IDENTITY-12`; `services/xstockstrat-identity/src/grpc/externalIdentity.ts#EXTERNAL_IDENTITY_PEER_SANS`; `services/xstockstrat-identity/docs/context-constitution.md#Gotchas & scars` | same facts in 2–3 places in one service | keep the constitution rows; remove the duplicates | n/m |
+| `services/xstockstrat-config/CLAUDE.md#Ports` trailer, `services/xstockstrat-ledger/CLAUDE.md#Ports` — "This service is **gRPC-only**…", "All callers connect over gRPC `50057`" | `CLAUDE.md#Service Registry` | restates root | drop the gRPC-only sentences; keep the RPC lists | n/m |
+| `services/xstockstrat-agent/CLAUDE.md#Role` ("`CallerPropagationMiddleware` forwards the … trio"), `#OAuth 2.1 edge auth` (`txn` blob / `JWT_SECRET`), `#SSO` + `#Observability` (WARN "Dropped unknown role number" twice) | `services/xstockstrat-agent/docs/context-constitution.md#AGENT-4`, `#AGENT-6`; `CLAUDE.md#Environment Variable Naming Convention` ("the agent signs its OAuth `txn` blob with `JWT_SECRET`") | constitution + root already carry each | cut to the `AGENT-*` pointers; keep one WARN mention | n/m |
+| `services/xstockstrat-agent/CLAUDE.md#Management-tool authorization` — "`manage_strategy` / `set_strategy_live` are now ownership-gated, not admin-gated (feature 133)…" (also in `#Role`) | `services/xstockstrat-analysis/CLAUDE.md#Strategy Ownership (feature 133)` (owning service) | owner states it; the agent repeats it twice (⊂ the JIT span below) | keep one sentence in the agent file | n/m |
+| `services/xstockstrat-analysis/CLAUDE.md#Fail-closed identity & contract` ("Outbound owner metadata is built only by `app/identity.owner_metadata`…") ↔ `services/xstockstrat-analysis/docs/context-constitution.md#Pointers` row 2 | each points at the other | circular pointer pair | keep one | n/m |
+| `services/xstockstrat-analysis/CLAUDE.md#Config Keys Consumed` rows `scoring.shrinkage_days`, `opportunity.max_concurrent_bars_fetches`, `readiness_materializer.max_concurrent_bars_fetches`; `#Backtest Auto-Scoring` | `services/xstockstrat-analysis/docs/context-constitution.md#ANALYSIS-2`, `#ANALYSIS-8` | row prose restates the constitution rule (⊂ the JIT table span below) | rows shrink to key/default/bounds + `ANALYSIS-*` pointer | n/m |
+| `services/xstockstrat-indicators/CLAUDE.md#Sandbox Security Model` — "**Deterministic termination**: `Popen(start_new_session=True)` + `killpg(SIGKILL)`…" | `services/xstockstrat-indicators/docs/context-constitution.md#INDICATORS-9` (near-verbatim) | invariant lives in the constitution (the pointer block says so) | reduce to "see INDICATORS-9" | 1 L / 105 ch (span; upper bound) |
+| `services/xstockstrat-indicators/CLAUDE.md#Role` (identity gate / admin audited read-only / SAN-bound grants), `#Seeded Formulas`; `services/xstockstrat-ingest/CLAUDE.md#Ownership (feature 224)`; both `#Database` "System templates are read-only (PLAT-19)" | `services/xstockstrat-indicators/docs/context-constitution.md#INDICATORS-5`, `#Gotchas & scars`; `services/xstockstrat-ingest/docs/context-constitution.md#INGEST-11`; root `docs/context-constitution.md#PLAT-15`, `#PLAT-19` | mechanism names duplicated between CLAUDE.md and the constitutions | CLAUDE.md keeps the behaviour summary; drop the mechanism restatement | n/m |
+| `services/xstockstrat-indicators/docs/context-constitution.md#Candidate rules (unverified)` — "Sandbox failure class is carried by the per-run nonce status line…" | `services/xstockstrat-indicators/CLAUDE.md#Declared Formula Outputs` ("Result contract (feature 310)"); `docs/roadmap/features/310-fix-sandbox-result-contract/context.md` | already ruled (O-3) and stated as fact in CLAUDE.md — no longer a candidate | promote to a rule or delete the candidate (refresh job) | 6 L / 720 ch (span; upper bound) |
+| `services/xstockstrat-marketdata/CLAUDE.md` — "vendor credentials are encrypted config secrets resolved via `GetSecret`, no longer env vars" (`#Role`, `#Config Keys Consumed` intro + 4 rows, `#Environment Variables`) | `CLAUDE.md#Environment Variable Naming Convention` ("Removed — do not reintroduce…"); `services/xstockstrat-marketdata/docs/alpaca-integration.md` | stated four times in the file and again at root | delete the `#Environment Variables` paragraph; trim `#Role` | n/m |
+| `services/xstockstrat-marketdata/CLAUDE.md#Role` Timeframe-vocabulary paragraph; `#Asset-set servability` gate scope; `#Ledger Events Emitted` trailing paragraph | `services/xstockstrat-marketdata/docs/context-constitution.md#MARKETDATA-1`, `#MARKETDATA-2`, `#MARKETDATA-16`; `services/xstockstrat-marketdata/CLAUDE.md#Delisted-symbol detection` ("Data-stage calls (feature 368)") | constitution/sibling section carries each | reduce to one line + the unique migration-001/003 note | n/m |
+| `services/xstockstrat-trading/CLAUDE.md` — paper/live environment derivation (`#Role` "Paper vs live", `#Role` "Broker account registration mode", `broker.paper` row) | `CLAUDE.md#Config Governance Rules` ("Paper/live is derived from environment") | three in-file statements + root | keep one service-specific statement | n/m |
+| `services/xstockstrat-ui/CLAUDE.md#Dependencies` table (gRPC port column) | `CLAUDE.md#Service Registry` | ports duplicated; "Used by" column is separately logged as wrong | drop the table or the port column | 19 L / 1,099 ch (span; upper bound) |
+| `services/xstockstrat-ui/CLAUDE.md` — vitest scope (`#Testing`), BFF handler-map basePath (`#Frontend gotchas`), `#Browser typed clients` first paragraph, "Enum render maps", `scripts/run-e2e.py` (×3 sections) | `CLAUDE.md#Language Versions & Tooling` (Vitest row); `docs/patterns/nextjs-frontends.md` ("#1 BFF footgun"); `services/xstockstrat-ui/docs/context-constitution.md#UI-2`, `#Gotchas & scars` | each rule has a higher/elsewhere home | leave one pointer line each | n/m |
+| `services/xstockstrat-notify/CLAUDE.md#Key Design` ("Per-user read state… header-only…"), `services/xstockstrat-notify/docs/context-constitution-findings.md#Resolved` (`WEBPUSH_HTTP_TIMEOUT_MS`), `services/xstockstrat-ui/docs/context-constitution.md#Candidate rules` row 4 | `services/xstockstrat-notify/docs/context-constitution.md#NOTIFY-5`, `#NOTIFY-7`, `#Gotchas & scars`; `services/xstockstrat-ui/docs/context-constitution.md#UI-10` | constitution carries each | keep the constitution rows | n/m |
+| `docs/roadmap/features/CLAUDE.md` intro ("Git branch names use only the slug"), `#Key Rules` 1 / 3 / 4, `docs/roadmap/CLAUDE.md#Feature Implementations` | `CLAUDE.md#Feature Roadmap`, `#Feature Status — Single Source of Truth`, `#Key File Paths Reference` | naming, read-context.md-first, status-only-in-status.md and allocator rules all restate root | keep root; keep one local line ("never re-add `**Lifecycle Status**` to `feature.md`") | 3 L / 444 ch (span; upper bound) |
+| `packages/proto/CLAUDE.md` ("no CI job runs `go test` inside `packages/proto/`" ×2); `packages/otel/CLAUDE.md` ↔ `packages/otel/docs/context-constitution.md` ("local-dev only — production pushes OTLP straight to Grafana Cloud" ×3) | same file / sibling file | small in-module repeats | say each once | n/m |
 
-Each row is (or now is) logged in the named module's `context-constitution-findings.md` § Documentation that lies;
-the implement-vs-fix-the-doc call stays with a human. None is an `apply` candidate.
+## Contradicted by code
 
-| Context line | Contradicting site | Logged in |
-|---|---|---|
-| ⚠ agent `CLAUDE.md` "`manage_formula` is different — it forwards **no** admin scope (plain `_metadata()`)" | `app/client.py#_metadata` emits the caller's `x-access-scope` whenever a caller is bound (PR #994) | agent findings (added) |
-| ⚠ agent `CLAUDE.md` watchlist tools "forward **only** the caller's own `x-user-id`… never an admin `x-access-scope`" | same `_metadata` (trio always sent) | agent findings (added) |
-| ⚠ root `CLAUDE.md#Frontend Authentication Pattern` "`src/lib/auth.ts` (Edge Runtime, `jose`)" | `services/xstockstrat-ui/src/middleware.ts` `runtime: 'nodejs'` (feature 128) | root findings (added) |
-| root `CLAUDE.md#Approval Flow` points change-governance roles at `docs/runbooks/approval-flow.md` | that runbook is the **order**-approval flow; roles live in `docs/runbooks/reviewer-registry.md` | root findings (added) |
-| root `CLAUDE.md#Inter-Service Dependencies` "All services → notify / ledger" | `NOTIFY_ENDPOINT`/`LEDGER_ENDPOINT` read by a subset only; analysis→portfolio/trading edges missing | root findings (added) |
-| root `CLAUDE.md` Vitest `^3`; "all three segments" ×3; pnpm 9.15.9 vs UI 9.15.0 | UI `package.json`; `src/app/accounts/` | root findings (already logged) |
-| root constitution PLAT-14 "`bash scripts/config-wiring-stored.py`" | `ci.yml#config-wiring-stored` runs `python3` | root findings (added) |
-| root findings row "defect report … status `open`" (portfolio live-fold sell sign) | `.status` = `triaged` → feature 311 | root findings (corrected in place) |
-| `ui-ux-governance.md` §8 "holds only **two** files" + "none" rows; §9 row d `CardNotice` | 59 `services/xstockstrat-ui/acceptance/*.feature`; `CardNotice.tsx` `role="alert"` | root findings (already logged) |
-| `docs/CLAUDE.md` "Four subdirectories"; n8n mentions in `docs/CLAUDE.md`/`docs/setup/CLAUDE.md`/`docs/runbooks/CLAUDE.md`; `docs/patterns/CLAUDE.md` nginx row; `docs/roadmap/CLAUDE.md` "read `feature.md`" for status | `docs/` has 6 subdirs; `n8n.md` "No Longer in Use"; `nginx-routing.md` deprecated; status lives in `status.md` | root findings (added/already) |
-| ⚠ `README.md` "fill in ALPACA_API_KEY, ALPACA_API_SECRET"; "`feature.md` (lifecycle status)"; `docs/setup/CLAUDE.md` alpaca row | `.env.example` (feature 147); `status.md` | root findings (already logged) |
-| trading `CLAUDE.md` "the initial snapshot already applied this filter" | served `handler/trading.go#StreamOrderUpdates` sends no snapshot | trading findings (added) |
-| trading `CLAUDE.md` `broker_call_timeout` "Read at account-client construction" | per-request closure in `instantiateBrokerLocked` | trading findings (already) |
-| trading `CLAUDE.md` "A successful replace persists the order" | `UpsertOrder` `DO UPDATE SET` omits qty/prices/TIF | trading findings (already) |
-| trading `CLAUDE.md` Ledger Events table missing `order.broker_call_uncertain`, `account.deregistered` | `trading.go` emit sites | trading findings (already) |
-| trading `CLAUDE.md` `trading_state` Default `ACTIVE` | code default `HALTED` | trading findings (added) |
-| trading constitution TRADING-4 "`recordOfflineOrder`… persist before the cache write" | `recordOfflineOrder` writes the cache first (auditor-cited; not orchestrator-reopened) | trading findings (already suggests correcting) |
-| ⚠ portfolio `CLAUDE.md` "`GetSnapshot` returns `PermissionDenied`…" | handler maps every error to `NotFound` | portfolio findings (already) |
-| marketdata `CLAUDE.md` `fundamentals.provider` "Read once at boot"/"boot-frozen" ×3 | `cmd/server/main.go#fundamentalsProvider` live read | marketdata findings (already) |
-| marketdata `CLAUDE.md` `alpaca.feed`/`adjustment`/`backfill.*` "Read at startup." | per-request closure | marketdata findings (already) |
-| marketdata `CLAUDE.md` non-`1d` → `InvalidArgument` | handler wraps as `CodeInternal` | marketdata findings (already) |
-| marketdata `CLAUDE.md` ETF skip reasons omit `not_wired` | `etf_flags.go#etfFillGate` | marketdata findings (already) |
-| marketdata `CLAUDE.md` "TRADING_MODE is no longer used"; secrets "resolved at startup" | `main.go` still reads `TRADING_MODE`; `liveSecrets.bindRefresh` | marketdata findings (already) |
-| ⚠ analysis `CLAUDE.md` owner-scoped universe "deferred to feature 132" | `app/engine/live_loop.py#resolve_universe` shipped | analysis findings (already) |
-| analysis `CLAUDE.md` five limits "Read once in `AnalysisServicer.__init__`"; indicators sandbox semaphore "Read once" | `servicer.py#_live_limit` / `ResizableLimiter` (PLAT-16) | analysis + indicators findings (already) |
-| analysis `CLAUDE.md` "Code-default only"/"No seed migration" clauses | config migration `041` seeds them | analysis findings (added) |
-| analysis Ledger Events missing `snapshot.captured/.degraded`, `pattern.sealed`; ingest missing `backfill.canceled` | `pnl_pattern_consumer.py`; ingest `servicer.py` | analysis (added) / ingest (already) |
-| ingest findings Resolved entry claiming reads "carry the full prefix" | same file feature-304 row (reads are bare) | ingest findings (corrected) |
-| ledger `CLAUDE.md` `pg_notify('ledger_stream_{stream_key}'…)`; `TRADING_MODE=paper` ×3 (ledger/identity/notify); config `APPLICATION_ENV` "default environment scope" | migration `001` sanitises + `_all`; `configWatcher.ts`; `telemetry.ts` | ledger/identity/notify/config findings (already) |
-| UI `CLAUDE.md` "`coverage.all: false`" | `vitest.config.ts#coverage` has no `all` key | UI findings (added) |
-| UI `CLAUDE.md#Dependencies` Used-by ledger/config | `traderBff.ts`/`insightsBff.ts` | UI findings (added) |
-| UI `CLAUDE.md` "(Edge bundle)" reason; recharts consumer list incomplete | `middleware.ts` `runtime: 'nodejs'`; grep `from 'recharts'` | UI findings (added) |
+Context claims the code now disproves — **defects (CF-N9), not scrub targets**. Every row is routed to `/context-constitution`'s findings log / refresh and carried as `keep-but-verify`; excluded from the removable total; **`apply` never deletes it**. ⚠ = touches an authz/authn/secret boundary. Rows that sit in a `context-constitution-findings.md` describe an *open defect the code has since fixed* — the remedy is a `/context-constitution refresh` retiring them to `## Resolved` (**CF-N12**).
 
-## Should be just-in-time (pre-loaded → pointer)
+| Context line | Evidence it fails | Why | Suggested action | Measured |
+|---|---|---|---|---|
+| ⚠ `services/xstockstrat-agent/CLAUDE.md#Management-tool authorization` — "`manage_formula` … forwards **no** admin scope (plain `_metadata()`)"; watchlist tools "forward **only** the caller's own `x-user-id` … never an admin `x-access-scope`" | `services/xstockstrat-agent/app/client.py#_metadata` (emits the caller trio incl. `x-access-scope` from the bound caller context); `services/xstockstrat-agent/app/tools.py#CallerPropagationMiddleware`; contradicts `services/xstockstrat-agent/docs/context-constitution.md#AGENT-3`/`AGENT-4` | the scope rides on every call | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| ⚠ `services/xstockstrat-analysis/CLAUDE.md#Strategy Ownership (feature 133)` — "the owner-scoped firing universe union is deferred to feature 132's `resolve_universe` (this feature is identity-only)" | `services/xstockstrat-analysis/app/engine/live_loop.py#resolve_universe` exists and the loop builds owner headers via `owner_metadata` | describes shipped behaviour as deferred | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| ⚠ `services/xstockstrat-portfolio/CLAUDE.md#Role` (H-3) — "`GetSnapshot` returns `PermissionDenied` unless `portfolio_id == caller`" | `services/xstockstrat-portfolio/internal/handler/portfolio_handler.go#GetSnapshot` (`connect.NewError(connect.CodeNotFound, err)`) | access is denied, but the wire code is NotFound | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| ⚠ `services/xstockstrat-identity/docs/context-constitution-findings.md#Open questions` — "`revokeToken` decodes the token **without verifying the signature** … status: open"; "`jwt.verify(token, secret)` pins no `algorithms` list … open"; `services/xstockstrat-identity/docs/context-constitution.md#Gotchas & scars` ("sidestepping `revokeToken`'s unverified JWT decode") | `services/xstockstrat-identity/src/grpc/identityServiceImpl.ts#revokeToken` (`verify(token, secret, { ignoreExpiration: true, algorithms: ['HS256'] })`), `#validateToken` (`{ algorithms: ['HS256'] }`) | both defects are fixed (feature 319); rows are stale-open (sidecar `…identity-revoketoken…​.status` still `triaged`) | re-run `/context-constitution refresh` → retire to `## Resolved` (CF-N12); never `apply`-deleted | — |
+| ⚠ `CLAUDE.md#Frontend Authentication Pattern` — "`src/lib/auth.ts` (Edge Runtime, `jose`)"; `services/xstockstrat-ui/CLAUDE.md#Browser typed clients` — "never imported from `middleware.ts`/`auth.ts` (Edge bundle)" | `services/xstockstrat-ui/src/middleware.ts#runtime: 'nodejs'` | middleware runs on Node (feature 128); the UI file's own `#Auth + BFF` says so | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `services/xstockstrat-marketdata/CLAUDE.md#Role` + `alpaca.api_key` row — "resolved at startup via the `GetSecret` RPC" (secret-rotation behaviour) | `services/xstockstrat-marketdata/cmd/server/main.go#liveSecrets` (`bindRefresh`/`refresh` re-resolve after config changes) | doc-lie by omission | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `services/xstockstrat-marketdata/CLAUDE.md#Config Keys Consumed` — `alpaca.feed`, `alpaca.adjustment` "Read at startup"; `backfill.batch_size` "Read at startup and clamped"; `fundamentals.provider` "Read **once at boot** … requires a restart" | `services/xstockstrat-marketdata/internal/alpaca/client.go#NewLiveClient` ("re-reads settings on every request"); `services/xstockstrat-marketdata/cmd/server/main.go#fundamentalsProvider` ("reads … live"); contradicts `services/xstockstrat-marketdata/docs/context-constitution.md#Pointers` ("a switch needs no restart") | all four keys are live-read | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted (narrow the logged row: `backfill.rate_limit_rps` is already corrected) | — |
+| `services/xstockstrat-analysis/CLAUDE.md#Config Keys Consumed` — five rows "Read once in `AnalysisServicer.__init__`" (`series.max_concurrent_components`, `opportunity.max_concurrent_*`, `compute.max_worker_threads`, `readiness_materializer.max_concurrent_bars_fetches`) | `services/xstockstrat-analysis/app/handlers/servicer.py#_live_limit` (returns a `ResizableLimiter` woken by `on_change`); `services/xstockstrat-analysis/docs/context-constitution.md#ANALYSIS-8` | limits are live-resizable | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `services/xstockstrat-analysis/CLAUDE.md#Config Keys Consumed` — `scoring.composite_*`, `symbol_score_decay`, `strategy_weight_floor` "Code-default only (not config-ui-seeded)"; `compute.max_worker_threads` "No seed migration" | `services/xstockstrat-config/migrations/041_heal_config_keys_to_reader_catalog.up.sql` (seeds these keys) | keys are seeded | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `services/xstockstrat-indicators/CLAUDE.md#Config Keys Consumed` row `sandbox.max_concurrent` — "Read once in `IndicatorsServicer.__init__`" | `services/xstockstrat-indicators/app/handlers/servicer.py#__init__` (`ResizableLimiter(config_watcher.sandbox_max_concurrent)` + `on_change(self._sandbox_sem.wake)`) | live-resizable; also contradicts root constitution ("never an `asyncio.Semaphore(n)` built once") | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `services/xstockstrat-ingest/CLAUDE.md#Ledger Events Emitted` — omits `ingest.backfill.canceled` | `services/xstockstrat-ingest/app/handlers/servicer.py#CancelBackfill` emits it | table lacks an emitted event | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `services/xstockstrat-trading/CLAUDE.md#Dependencies` — "xstockstrat-indicators \| gRPC read \| Validate signal before execution"; `CLAUDE.md#Inter-Service Dependencies` (`trading → indicators (gRPC)`) | `services/xstockstrat-trading/internal/config/config.go#IndicatorsEndpoint` — declared and env-read only; no indicators client or call anywhere in non-test Go | **new** — fictional dependency edge (implement-or-remove is a human call) | route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `services/xstockstrat-trading/CLAUDE.md#Config Keys Consumed` — `trading_state` default `ACTIVE` | `services/xstockstrat-trading/internal/service/trading.go#currentTradingState` (`GetString("trading_state", "HALTED")`) | code default is `HALTED` (fail-closed) | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `services/xstockstrat-trading/CLAUDE.md#Ledger Events Emitted` — omits `order.broker_call_uncertain`, `account.deregistered` | `services/xstockstrat-trading/internal/service/trading.go` emits both | table lacks two emitted events | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `services/xstockstrat-trading/docs/context-constitution.md#TRADING-4` — "`recordOfflineOrder` and `ConfirmOrder` persist to the DB *before* the cache write" | `services/xstockstrat-trading/internal/service/trading.go#recordOfflineOrder` (`s.orders[orderID] = order` precedes the "persist offline order" failure return) | cache write happens first | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `services/xstockstrat-trading/CLAUDE.md#Role` ("the initial snapshot applies the same filter"); `#Config Keys Consumed` `reconciliation.halted_poll_interval_ms` ("matching `interval_ms`'s own convention") | `services/xstockstrat-trading/internal/handler/trading.go#StreamOrderUpdates`; poller reset guard `if intervalMs > 0` | auditor-verified, not re-opened by the orchestrator | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `services/xstockstrat-ui/CLAUDE.md#Styling` — re-apply bullets name only Button/Badge variants + one `sidebar.tsx` edit as `// app-specific` | `services/xstockstrat-ui/src/components/ui/tabs.tsx` (×3), `alert.tsx`, `progress.tsx`, `toggle.tsx`, `sidebar.tsx` (×3) all carry `// app-specific` | **new (widens a logged row)** — a preset re-apply clobbers markers the doc doesn't list | route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `services/xstockstrat-ui/CLAUDE.md#Testing` — "scoped to `src/lib/**` with `coverage.all: false`" | `services/xstockstrat-ui/vitest.config.ts#coverage` (no `all` key) | option no longer set | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `services/xstockstrat-ui/CLAUDE.md#Styling` — `recharts`/`ui/chart.tsx` "remain for their other consumers" (three listed) | six files under `services/xstockstrat-ui/src` import `recharts` | consumer list is incomplete | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `services/xstockstrat-ledger/CLAUDE.md#Database` — "`pg_notify('ledger_stream_{stream_key}', ...)` fires on every insert"; `#Stream Key Conventions` omits `user:{owner}` | `services/xstockstrat-ledger/src/services/eventNotifier.ts` (`opts.channel ?? 'ledger_stream_all'`); `services/xstockstrat-{analysis,ingest,indicators}/app/admin_audit.py` (`stream_key=f"user:{stream_owner}"`) | channel name and stream-key table both drifted | already an open row in the service findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `CLAUDE.md#Language Versions & Tooling` — Vitest `^3`; pnpm `9.15.9` for all Node tooling; Playwright row + `#Frontend Ingress` "all three segments" | `services/xstockstrat-ui/package.json#"vitest"` (`^5.0.3`), `#packageManager` (`pnpm@9.15.0`); `services/xstockstrat-ui/src/app/accounts/` (fourth segment; `docs/patterns/ui-ux-governance.md` says "all four segments") | version table and segment count drifted | already open in the root findings log; still reproduces — route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `CLAUDE.md#Approval Flow` — points change-governance approvals at `docs/runbooks/approval-flow.md` | `docs/runbooks/approval-flow.md` H1 `# Order Approval Flow Runbook` (order approvals only) | pointer targets the wrong doc | already logged; route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `docs/context-constitution.md#PLAT-8` — "`resolveTradingMode`/`w.tradingMode` linger but are no longer put in the request"; `#PLAT-14` — "`bash scripts/config-wiring-stored.py`" | grep `resolveTradingMode\|w.tradingMode` over `services/*/internal` `*.go`: zero hits; `scripts/config-wiring-stored.py` is a Python script | the lingering code is gone; the invocation is wrong | re-run `/context-constitution refresh` → correct the rule text (CF-N12); never `apply`-deleted | — |
+| `docs/context-constitution-findings.md#Latent bugs` — "Portfolio's live fold treats every trading sell fill as a buy … branches on `fill.Qty > 0`" (also `services/xstockstrat-portfolio/docs/context-constitution-findings.md#Latent bugs`) | `services/xstockstrat-portfolio/internal/service/portfolio_service.go#processOrderFill` (`signedQty(side, math.Abs(fill.Qty))`); grep `fill.Qty > 0`: zero hits | defect fixed (feature 311); rows stale-open | re-run `/context-constitution refresh` → retire to `## Resolved` (CF-N12); never `apply`-deleted | — |
+| `docs/context-constitution-findings.md#Documentation that lies` — `@AC-8` "calls BatchGetBars once for all 30 symbols (sparkline)" row; `TRADING_MODE` row (cites `resolveTradingMode`, `resolve_trading_mode`) | `services/xstockstrat-analysis/acceptance/opportunities-latency-fix.feature` (no `BatchGetBars once`); zero `resolveTradingMode`/`resolve_trading_mode` hits in any service config code | both defects fixed | re-run `/context-constitution refresh` → retire to `## Resolved` (CF-N12); never `apply`-deleted | — |
+| `docs/context-constitution-findings.md#Latent bugs` — "Telemetry startup logs print the raw endpoint env var" (Node evidence) | `services/xstockstrat-ledger/src/telemetry.ts` (`process.env.OTEL_EXPORTER_OTLP_ENDPOINT \|\| 'SDK default'`) | Node half fixed; Python half still holds per the auditor | narrow the row to Python (refresh job) | — |
+| `TRADING_MODE` "env block still lists it" rows in the service findings logs — analysis (`#Open questions`), identity, indicators, ingest (×2), ledger (×2), notify (×3), marketdata (`NewWatcher` comment, `cfg.TradingMode`, `Watcher.tradingMode` dead-code rows), portfolio, trading (`#Open questions`) | grep `TRADING_MODE\|resolve_trading_mode` over each Python `app/`: zero files; zero `TRADING_MODE` lines in the ledger/identity/notify/indicators/ingest `CLAUDE.md` env blocks; zero `TradingMode` hits in any Go `internal/config` or `cmd` | the `trading_mode` axis was fully removed; ~15 rows across 9 findings files are stale-open | re-run `/context-constitution refresh` → retire to `## Resolved` (CF-N12); never `apply`-deleted | — |
+| `services/xstockstrat-analysis/docs/context-constitution-findings.md` — `PnLPatternConsumer._compose` `ValueError` escape; "`entry_backfill.py` re-types the SQL literal … still open"; `services/xstockstrat-agent/docs/context-constitution-findings.md` — "`app/telemetry.py` module docstring: the agent dials 'ingest/notify/…'" | `services/xstockstrat-analysis/app/engine/pnl_pattern_consumer.py#_compose` (`owner_metadata(owner) if is_real_owner(owner) else ()`); `services/xstockstrat-analysis/app/engine/entry_backfill.py#run_once` (`StrategiesRepository(db_pool).list_live_enabled()`) | defects fixed (feature 327); rows stale-open (the agent docstring half is auditor-verified only) | re-run `/context-constitution refresh` → retire to `## Resolved` (CF-N12); never `apply`-deleted | — |
+| `services/xstockstrat-marketdata/docs/context-constitution-findings.md` — "`toGRPCError` maps only six connect codes"; "Migration numbering … the next migration must be `010`"; `services/xstockstrat-portfolio/docs/context-constitution-findings.md` — "`CreateWatchlist` collapses a duplicate-name collision to `CodeInternal`"; restart double-count; `"default"`/`"alpaca-default"` identity fallbacks | `services/xstockstrat-marketdata/internal/handler/marketdata_handler.go#toGRPCError` (`codes.Code(connectErr.Code())`); `services/xstockstrat-marketdata/migrations/010_symbol_profile.up.sql` exists; `services/xstockstrat-portfolio/internal/service/portfolio_service.go#classifyWatchlistWriteErr`, `#processOrderFill` (`FillApplied` pre-check); zero `"default"`/`"alpaca-default"` literals in non-test Go | defects fixed (features 311/326); rows stale-open | re-run `/context-constitution refresh` → retire to `## Resolved` (CF-N12); never `apply`-deleted | — |
+| `services/xstockstrat-trading/docs/context-constitution-findings.md#Documentation that lies` — "`broker.timeout_ms` is 'Read at account-client construction…'"; `services/xstockstrat-ui/docs/context-constitution-findings.md#Documentation that lies` — "`OTEL_EXPORTER_OTLP_ENDPOINT` with no value or note" | `services/xstockstrat-trading/CLAUDE.md#Config Keys Consumed` ("Read live before every request"); `services/xstockstrat-ui/CLAUDE.md#Environment Variables` ("required when OTEL_ENABLED=true; unset ⇒ SDK default") | the docs were corrected; the findings rows are stale-open | re-run `/context-constitution refresh` → retire to `## Resolved` (CF-N12); never `apply`-deleted | — |
+| `packages/proto/docs/context-constitution-findings.md` — stalled-timeframe-migration row; `Opportunity.sparkline` ("still calls it a READ-TIME live-market field"); `ListOrdersRequest.user_id` "stay un-deprecated"; notify `user_id` "still live body fields"; `SnapshotOfflinePositionsRequest.user_id`; `packages/proto/docs/context-constitution.md#Gotchas & scars` ("`indicators ComputeIndicatorRequest.timeframe` is a plain non-deprecated `string`") | `packages/proto/indicators/v1/indicators.proto` (`string timeframe = 6 [deprecated = true]`); `packages/proto/analysis/v1/analysis.proto` (`sparkline = 17 [deprecated = true]`); `packages/proto/trading/v1/trading.proto` + `packages/proto/notify/v1/notify.proto` (every cited `user_id` is `[deprecated = true]`) | five proto findings rows + one constitution gotcha describe fields the proto has since deprecated (the header still says "none resolved") | re-run `/context-constitution refresh` → retire to `## Resolved` (CF-N12); never `apply`-deleted | — |
+| `docs/patterns/ui-ux-governance.md#8. Coverage audit` — UI durable suite "holds only **two** files, both partial" (24-row table); `#9` row d — "No `role=\"alert\"`… on …`CardNotice`" | `services/xstockstrat-ui/acceptance/*.feature` — 77 files; `services/xstockstrat-ui/src/components/shared/CardNotice.tsx` (`role={variant === 'error' ? 'alert' : undefined}`); the doc's own `#4` says the error variant sets `role="alert"` | a dated point-in-time audit embedded in a normative doc has gone stale | already logged; route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted (the audit table itself is also a JIT row below) | — |
+| `docs/patterns/CLAUDE.md` row `nginx-routing.md` ("Adding a new frontend to the nginx reverse proxy"); `docs/runbooks/CLAUDE.md` row `approval-flow.md` ("API / n8n / UI"); `docs/CLAUDE.md` ("Four subdirectories, each with its own CLAUDE.md index"; "n8n setup") | `docs/patterns/nginx-routing.md` ("Deprecated as of feature 045"); `docs/runbooks/approval-flow.md` (zero `n8n` hits); `docs/CLAUDE.md` table lists five dirs | doc indexes route agents to dead procedures / miscount | already logged; route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `README.md#Bootstrap` — "fill in ALPACA_API_KEY, ALPACA_API_SECRET, JWT_SECRET"; `README.md` — "every … feature has a `feature.md` (lifecycle status), `product-spec.md`, `implementation-spec.md`"; `README.md#Service Registry` — "config keys → `CLAUDE.md` § Service Registry" | `CLAUDE.md#Environment Variable Naming Convention` ("Removed — do not reintroduce"); `CLAUDE.md#Feature Status — Single Source of Truth`; `docs/roadmap/features/001-add-ikbr-account-support/` holds only `context.md`, `feature.md`, `status.md` (archived) | publish-facing README contradicts the context files (the archived-examples half is **new**) | route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `services/xstockstrat-agent/docs/context-constitution.md#AGENT-8` — "the two lifespan `WatchConfig` watchers" | `services/xstockstrat-agent/app/config/watcher.py#WATCHED_NAMESPACES` = `("agent", "indicators", "identity")`; `AGENT-1`/`AGENT-9` say three | internal count drift (**new**) | route to findings log — fix the claim or the code (via `/context-constitution`); never `apply`-deleted | — |
+| `#Filed as defect reports` intros in the findings logs — "status sidecar `open` … A row stays here until its report is resolved" | `docs/reports/*.status` sidecars read `resolved` / `triaged` (e.g. `…identity-revoketoken…​.status` = `triaged`, ref feature 319) | by the sections' own rule most rows should be gone | re-run `/context-constitution refresh` → retire to `## Resolved` (CF-N12); never `apply`-deleted | — |
 
-Owner gate: destinations that do not exist are **created in this PR with the section moved verbatim**; the
-source keeps a one-line pointer.
+## Should be just-in-time
 
-| Section | Destination (holds it before?) | Conf · Apply |
-|---|---|---|
-| agent `CLAUDE.md#MCP Tools` 45-row table | `docs/runbooks/mcp-tools.md` (**yes**) | H · apply (pointer + "registers forty-five tools" kept) |
-| agent constitution AGENT-8 fixture inventory | `tests/conftest.py` (**yes**) | M · apply |
-| indicators `CLAUDE.md#Maintenance` | `docs/runbooks/legacy-formula-authors.md` (**yes**) | H · apply |
-| marketdata `CLAUDE.md#Quote retention` G1–G4 sentence | feature 229 `context.md` (**yes**) | H · apply |
-| analysis `CLAUDE.md` Decide-surface RPCs (ListOpportunities … GetWatchlistReadiness) | `services/xstockstrat-analysis/docs/opportunities.md` (no → created) | H · apply |
-| analysis `CLAUDE.md#P&L pattern consumer` | `…/analysis/docs/pnl-consumer.md` (created) | H · apply |
-| analysis `CLAUDE.md#Fundamentals availability guard` | `…/analysis/docs/fundamentals-guard.md` (created; constitution Pointers re-pointed) | H · apply |
-| analysis `CLAUDE.md#Fundamentals Signal Producer` | `…/analysis/docs/fundsignal.md` (created) | H · apply |
-| analysis `CLAUDE.md#Owner-keyed evidence` | `…/analysis/docs/ownership-and-templates.md` (created) | M · apply |
-| analysis `CLAUDE.md#Strategy Score Persistence` | `…/analysis/docs/scoring.md` (partial → appended) | M · apply |
-| analysis `CLAUDE.md#Benchmark operand` | `…/analysis/docs/warmup.md` (partial → appended) | M · apply |
-| analysis `CLAUDE.md#Backtest Fill Model` | `…/analysis/docs/backtest-fill-model.md` (created) | M · apply |
-| analysis `CLAUDE.md#Per-sector overrides` | `…/analysis/docs/sector-overrides.md` (created) | M · apply |
-| analysis `CLAUDE.md#Config Keys Consumed` narrative tails | `docs/patterns/config-governance.md` (partial) | M · defer — ~26k chars of per-row edits; needs per-key owner review |
-| trading `CLAUDE.md#Broker State Reconciliation` + Order Status Reconciliation | `services/xstockstrat-trading/docs/reconciliation.md` (created) | H/M · apply |
-| trading `CLAUDE.md#Order Replace` per-broker matrix | `…/trading/docs/ibkr.md` | M · defer — section also carries a contradicted claim (ruling 5) |
-| trading `CLAUDE.md` credential-health / offline block | `…/trading/docs/offline-accounts.md` (created) | M · apply |
-| trading `CLAUDE.md#Position & Balance Sync Observability` | `…/trading/docs/reconciliation.md` | M · apply |
-| portfolio `CLAUDE.md` `position.closed` producer contract | `services/xstockstrat-portfolio/docs/position-closed-contract.md` (created) | M · apply |
-| portfolio/marketdata `CLAUDE.md#Observability` | `docs/patterns/observability.md` shared sentence only | M · apply (shared lead-in only) |
-| marketdata `CLAUDE.md#Fundamentals Integration` | `services/xstockstrat-marketdata/docs/fundamentals.md` (created; constitution Pointers re-pointed) | M · apply — contradicted sentences move verbatim, unchanged |
-| marketdata `CLAUDE.md#Alpaca Integration` | `…/marketdata/docs/alpaca-integration.md` (created) | M · apply — contradicted sentences move verbatim, unchanged |
-| marketdata `CLAUDE.md#Asset-set servability` | `…/marketdata/docs/` | L · defer |
-| notify `CLAUDE.md` Requeue SQL | `services/xstockstrat-notify/docs/operations.md` (created) | M · apply |
-| notify `CLAUDE.md` VAPID/Slack/SendGrid deploy-wiring note | `docs/runbooks/sops-secrets.md` (cited) | M · apply |
-| config `CLAUDE.md` "Known limitations (feature 258)" | config findings | M · apply |
-| UI `CLAUDE.md` fundamentals-skip / formula-unreadable test-ID bullets | `services/xstockstrat-ui/docs/opportunities-shell.md` (created) | M · apply |
-| UI `CLAUDE.md#PWA & Push Notifications` | `…/xstockstrat-ui/docs/pwa-push.md` (created) | M · apply |
-| UI `CLAUDE.md` positions-page cross-segment exception | UI constitution UI-2 exception | M · apply |
-| UI `CLAUDE.md` lightweight-charts history | — (trim in place) | M · apply |
-| indicators `CLAUDE.md#Observability` probe fields | — | L · defer |
-| root `CLAUDE.md` pooled rows; Observability module list | `docs/patterns/database.md`, `observability.md` | L · defer |
-| root `CLAUDE.md` Vitest/Tailwind notes; numbering-rule detail | UI CLAUDE; `feature-workflow.md` (**yes**) | M · apply |
+Accurate content that is auto-loaded but belongs behind a pointer. Relocate + leave a pointer; never a bare delete.
 
-## Brittle / over-specified (anti-altitude)
+| Context line | Evidence it fails | Why | Suggested action | Measured |
+|---|---|---|---|---|
+| `services/xstockstrat-analysis/CLAUDE.md#Config Keys Consumed` — 84-row table with multi-sentence design narrative per row (incl. the "Feature-131 fan-out worst case" blockquote, per-row seed-migration/feature provenance, the six `pipeline.*` rows repeating the same reader sentence) | root rule mandates key/type/default only (`CLAUDE.md#Config Governance Rules`); mechanism homes exist: `services/xstockstrat-analysis/docs/opportunities.md`, `scoring.md`, `fundsignal.md`, `fundamentals-guard.md`, `pipeline-jobs.md` | largest single span in the repo's context; loaded on every analysis task | move-to service `docs/` + leave key / type / default / one-clause trap per row | 102 L / 29,483 ch (span; upper bound) |
+| `services/xstockstrat-marketdata/CLAUDE.md#Config Keys Consumed` — 53-row table; Description column carries per-key mechanism + feature history | `services/xstockstrat-marketdata/docs/alpaca-integration.md` (stream/bars/quotes), `docs/fundamentals.md` (fmp/finnhub/edgar) | 47% of the file; mechanism relevant only inside one subsystem | move-to the two service docs + one clause per row (keep asymmetric `<=0` semantics) | 62 L / 18,732 ch (span; upper bound) |
+| `services/xstockstrat-marketdata/CLAUDE.md#Delisted-symbol detection (feature 352)` — H1–H5 statement order, `alert_state` table, caller check, backfill outcomes | only `services/xstockstrat-marketdata/internal/service/delisting.go` / `delisting_sync.go` / `authz.go` work needs it; precedent: the 2026-11-13 move of the Fundamentals/Alpaca sections | narrow + also brittle (ordered-statement enumeration) | move-to new `docs/delisting.md` + 2–3 line stub ("hook is the only writer of `symbol_profile` state; the two RPCs need header + mTLS SAN") | 56 L / 4,302 ch (span; upper bound) |
+| `#Observability (feature 294-signal-map-instrumentation)` instrument / label / log-string inventories — analysis, marketdata, portfolio, notify, config, identity, ledger | instrument names are declared in each `telemetry` module; analysis bullets already end "What to watch → `docs/…`"; trading already moved its equivalent to `docs/reconciliation.md` | needed only when changing instrumentation or building dashboards | move-to service `docs/` (or `docs/patterns/observability.md`) + keep the non-obvious lines (`loop tick ok` contract; "no token/secret is ever logged"; `identity.revoke.unverifiable` is not a forgery signal) | 54 L / 13,328 ch (span; upper bound) |
+| `services/xstockstrat-agent/CLAUDE.md#Management-tool authorization` — per-tool gate detail and return shapes | `docs/runbooks/mcp-tools.md` (named in the same section as "the full per-tool parameter/return/error reference") | loaded on every agent task; reference material | move-to `docs/runbooks/mcp-tools.md` + keep the two rules (derive scope/identity via `_caller_access_scope`/`_caller_user_id`, never from params) | 70 L / 5,423 ch (span; upper bound) |
+| `services/xstockstrat-ui/CLAUDE.md#Opportunities-first shell (feature 083)` — Decide screens, single-position detail, mobile companion/offcanvas prose | `services/xstockstrat-ui/docs/opportunities-shell.md` (exists) | relevant only to those pages | move-to `docs/opportunities-shell.md` + keep the `NAV_GROUPS` import-cycle trap | 42 L / 3,521 ch (span; upper bound) |
+| `services/xstockstrat-trading/CLAUDE.md#Adaptive rate limit (Alpaca, feature 347)` — B table + outcomes (a)–(g) | narrow to `services/xstockstrat-trading/internal/broker/alpaca.go#do` and `order_intent.go#rateLimitBudget`; the table restates `B = max(T, S − 2T)` | narrow + brittle (see below) | move-to `docs/reconciliation.md` (or new `docs/rate-limit.md`) + 2 lines (fail-fast; `ErrRateLimited` is definite) + TRADING-8 pointer | 40 L / 2,876 ch (span; upper bound) |
+| `services/xstockstrat-analysis/CLAUDE.md#Composable Strategy Rules — Operands & Output Series`; `#Backtest Auto-Scoring & Run History`; `#Shared durable scheduler (feature 158)` | `services/xstockstrat-analysis/app/services/evaluator.py#_INDICATOR_SERIES`, `services/xstockstrat-analysis/docs/context-constitution.md#ANALYSIS-5`; `services/xstockstrat-analysis/docs/scoring.md`; sibling sections are already 2–8-line pointers | design narrative relevant to one subsystem each | move-to service `docs/` + pointer (keep the `supervision.spawn` rule) | 94 L / 6,225 ch (span; upper bound) |
+| `CLAUDE.md#Connection Pool Budget` — twelve-row per-service table + three prose paragraphs | `docs/patterns/database.md` § Connection pooling (PgBouncer) (the section already points there) | relevant only when adding a DB-backed service or changing a pool; highest-cost span in root | move-to `docs/patterns/database.md` + 3-line rule. **Constraint:** `services/xstockstrat-agent/tests/test_deployment_env_vars.py` asserts the literal `**Direct backend total** \| \| \| **8**` in root `CLAUDE.md` — repoint the test in the same PR | 36 L / 2,946 ch (span; upper bound) |
+| `CLAUDE.md#Language Versions & Tooling` — macOS/Homebrew block (`brew install`, BSD/GNU flags, `python3 -m pip`) | `docs/patterns/script-tooling.md` (already cited for the `.sh` freeze) | applies only when writing docs or shell | move-to `docs/patterns/script-tooling.md` (keep "Never add a new `.sh` file" at root) | 4 L / 541 ch (span; upper bound) |
+| `CLAUDE.md#Implementation Roadmap Status`; `CLAUDE.md#Merge Strategy` ("To enforce this, disable squash and rebase merging … Settings → Branches …") | `docs/roadmap/CLAUDE.md`; `docs/runbooks/feature-workflow.md` | historical status / one-time GitHub UI step | move-to those docs | 8 L / 610 ch (span; upper bound) |
+| `docs/patterns/ui-ux-governance.md#8. Coverage audit — durable acceptance vs. e2e (read-only)`; `#9. Known deviations / convergence backlog` | `docs/reports/` (dated report) or `/sdd-qa gaps` output | a dated audit table and a backlog inside a normative pattern doc that root routes for every UI change (and now stale — see Contradicted) | move-to `docs/reports/` (keep the two "intentional — decision record" rows f, g) | 61 L / 6,352 ch (span; upper bound) |
+| `docs/roadmap/features/CLAUDE.md#Metadata Fields in feature.md` — field-by-field template | `.claude/skills/sdd-story/`, `.claude/skills/sdd-triage/reference/track-c-sdd.md`, `.claude/skills/promote/SKILL.md` (already carry the fields) | template detail relevant to the skills that write it | move-to the skill templates + pointer | 23 L / 1,020 ch (span; upper bound) |
+| `services/xstockstrat-indicators/CLAUDE.md#Declared Formula Outputs` (no-output failure / result contract / `memory_used_bytes` bullets); `#Sandbox Security Model` ("Container limit and sizing (feature 300)"); `#Observability` watchdog/probe log inventory | `services/xstockstrat-indicators/docs/sandbox.md` (exists) | sandbox internals relevant only when editing `app/services/sandbox.py` | move-to `docs/sandbox.md` + pointer | 41 L / 3,382 ch (span; upper bound) |
+| `services/xstockstrat-ingest/CLAUDE.md#Config Keys Consumed` — "`mcp_client` bearer secret (feature 166; per-user since feature 224)" blockquote | `docs/runbooks/add-data-source.md`; `services/xstockstrat-ingest/docs/context-constitution.md#INGEST-7` | credential-wiring detail | move-to the runbook / constitution | 1 L / 99 ch (span; upper bound) |
+| `services/xstockstrat-marketdata/CLAUDE.md#Adaptive rate limit — fixed invariants`, `#Quote retention (feature 229)`, `#Asset-set servability` invariants paragraph | `services/xstockstrat-marketdata/docs/alpaca-integration.md` (its adaptive bullet currently points back here — the pointer must flip) | each tied to one file (lower confidence: "operator-approved constants, not config keys" is a real directive — keep that sentence) | move-to `docs/alpaca-integration.md` + one sentence | 14 L / 1,787 ch (span; upper bound) |
+| `services/xstockstrat-portfolio/CLAUDE.md#Ledger Events Consumed` — `order.filled`, `order.partially_filled`, `account.positions.synced`, `account.deregistered` row mechanics; `#Role` "Offline valuation (feature 240)", "Delisted symbols (feature 352)" | `services/xstockstrat-portfolio/docs/context-constitution.md#PORTFOLIO-3`/`9`/`10`/`14` | mechanism already governed by constitution rows | keep event → consumer → one-clause effect | 11 L / 3,019 ch (span; upper bound) |
+| `services/xstockstrat-trading/CLAUDE.md#Role` caller-identity paragraph + brackets paragraph; `#Database` (`offline_snapshot_headers`, `offline_position_baselines`, `bracket_legs`); `services/xstockstrat-notify/CLAUDE.md#Config Keys Consumed` "Outbound webhooks" bullets; `services/xstockstrat-ui/CLAUDE.md#Auth + BFF` SSO rows; `services/xstockstrat-ui/CLAUDE.md#Observability` first paragraph | root `docs/context-constitution.md#PLAT-11`; `services/xstockstrat-trading/docs/offline-accounts.md`, `docs/reconciliation.md`; `services/xstockstrat-notify/docs/operations.md`; `docs/runbooks/authelia-sso-cutover.md` | subsystem detail with an existing on-demand home (lower confidence) | move-to those docs + pointer (keep the `ssoErrors.ts` / `'use client'` and `instrumentation.ts`-in-`src/` traps) | n/m |
+| `services/xstockstrat-config/docs/context-constitution.md#Gotchas & scars` third bullet — seed = code default + exceptions `029`, `049`, `031` | `docs/patterns/config-governance.md` | exception narratives matter only when writing a seed migration | move-to the pattern doc + keep the one-line rule | n/m |
 
-| Context line | Heuristic it becomes | Conf · Apply |
-|---|---|---|
-| agent `CLAUDE.md#Role` caller-identity builder enumeration (already incomplete: `snapshot_offline_positions`) | "Identity travels only in `x-user-id`; set a body `user_id` only as a target/scope selector…" | M · apply |
-| analysis `CLAUDE.md#P&L pattern consumer` five-step sequence | moved with the section (JIT) | M · apply |
-| analysis constitution ANALYSIS-12 "8+ sites" | "Pass the gate to BOTH loader and `assess`." | M · apply |
-| UI constitution 30 s deadline gotcha; exhaustive render-map file list | one-line heuristics | M · apply |
-| proto constitution PROTO-7 site enumerations | sibling-flag heuristic | M · apply |
-| trading bracket step-by-step; marketdata `bar_ingest_timeframe` row; config-row clamp tails; ingest INGEST-10 evidence; UI UI-8/9/10 counts; UI `timestampFromDate` site list; analysis bare `fails.md:` refs | heuristics | L · defer |
+## Brittle / over-specified
+
+Instruction blocks that steer the agent too rigidly. Keep the intent as a heuristic.
+
+| Context line | Evidence it fails | Why | Suggested action | Measured |
+|---|---|---|---|---|
+| `services/xstockstrat-ingest/CLAUDE.md#Authorization` — eight ordered self-serve condition → denial-token rows | `services/xstockstrat-ingest/app/handlers/servicer.py` (ordered token tuple); pinned by `services/xstockstrat-ingest/tests/fixtures/self_serve_denial.json` | enumerates cases the fixture pins | trim to a heuristic: "non-admin `TriggerBackfill` is accepted only inside the self-serve envelope; denial tokens and order are a wire contract pinned by the fixture — change fixture, UI and agent together" | 37 L / 2,215 ch (span; upper bound) |
+| `docs/context-constitution.md#PLAT-13` — hard-coded numeric deadline chains ("2+1+0.05s … ≈27.05s … ≤ 44 …") + verbatim `SCALAR_BOUNDS_REGISTRY` comment | `services/xstockstrat-config/src/grpc/configServiceImpl.ts#SCALAR_BOUNDS_REGISTRY`, `#CROSS_KEY_ORDERING` | today's numbers frozen into a rule (lower confidence) | trim to a heuristic: "each hop's worst case stays inside its caller's deadline; orderings are enforced by `CROSS_KEY_ORDERING`; current numbers live in the registry" | 1 L / 2,499 ch (span; upper bound) |
+| `services/xstockstrat-agent/docs/context-constitution.md#AGENT-1` ("72 `mtls.secure_channel` opens: 70 in `app/client.py`, 2 in `app/auth.py`"); `services/xstockstrat-analysis/docs/context-constitution.md#ANALYSIS-16` (ten bare `~L` hints); `services/xstockstrat-trading/docs/context-constitution.md#Gotchas & scars` (`broker_type` — twelve `~L` hints) | the rows themselves note the counts drift; `GetBacktest` is already ~100 lines off its hint | counts and line lists that rot on every edit | trim to a heuristic: cite the pattern once (`mtls.secure_channel`; grep `store unavailable`; `commonv1.BrokerType(`) | n/m |
+| `services/xstockstrat-config/docs/context-constitution.md#CONFIG-11` evidence (per-feature enumeration of bounded keys); `services/xstockstrat-ledger/docs/context-constitution.md#LEDGER-3` Why (names all five portfolio consumers); `services/xstockstrat-identity/docs/context-constitution.md#IDENTITY-3` (every code number) | `services/xstockstrat-config/src/grpc/configServiceImpl.ts#SCALAR_BOUNDS_REGISTRY`; `services/xstockstrat-portfolio/internal/service/portfolio_service.go#consumeEventStream` | enumerations that need an edit on every new key/consumer (LEDGER-3's list already drifted once) — lower confidence | trim each to a heuristic ("every registry entry is full-dotted"; "every `StreamEvents` consumer resumes from `sequence + 1`"; "match the raw-numeric-code style of `identityServiceImpl.ts`") | n/m |
+| `services/xstockstrat-marketdata/CLAUDE.md#Adaptive rate limit` — "window 60 s; … 65 s ahead (5 s slack); spread when `Remaining × 10 < Limit`; 1 s doubling to 8 s cap; jitter under 500 ms…"; `services/xstockstrat-trading/CLAUDE.md#Adaptive rate limit` outcomes (a)–(g) | `services/xstockstrat-marketdata/internal/alpaca/client.go#do`; `services/xstockstrat-trading/internal/broker/alpaca.go#do` | constants/outcomes restated from one function (⊂ the JIT spans above) | trim to a heuristic: "pacing constants are operator-approved — never config keys, never changed without sign-off; `ErrRateLimited` is a definite non-processing" | n/m |
 
 ## Bloat / low-value prose
 
-| Context line | Action | Conf · Apply |
-|---|---|---|
-| Constitution preambles (root, agent, trading, portfolio, marketdata, ledger, identity, notify, config, ui, indicators, ingest, analysis, proto) — multi-refresh changelog run-ons | trim to "Derived 2026-07-24; last refreshed 2026-11-10 @ `3b0fa6ab`." (refresh re-stamps) | M · apply |
-| Findings-log header changelogs (all modules) | trim to one line | L/M · apply where M |
-| trading constitution refuted fill-poller candidate; portfolio struck gotcha "Original note:" | remove | M · apply |
-| portfolio findings "GetPnL wire-code changes are intended" | remove | M · apply |
-| proto constitution "the former `UpdateStrategyRequest` no longer exists"; otel OTEL-2 history parenthetical | drop clauses | L/M · apply where M |
-| otel findings dead "Filed as defect reports" section | remove | M · apply |
-| identity constitution IDENTITY-14 (restates header comment); bcrypt-parity gotcha | remove / trim | H/M · apply |
-| ledger `CLAUDE.md` "**All services write here.**" | remove | L · defer |
-| analysis constitution `bef4258` story; feature 144/245/246 changelog; post-147 residual | trim | M · apply |
-| ingest `CLAUDE.md` "As of Phase 3…"; feature-092 gate parenthetical; migration-005 parenthetical; "## Ports" heading holding only Authorization (rename) | trim; rename heading | M/H · apply |
-| ingest constitution struck INGEST-9 row | remove | H · apply |
-| analysis `CLAUDE.md` "Before 193…" config-cell history | drop | M · apply |
-| UI `CLAUDE.md#Role` feature-045 history; Styling feature-119 history; `HALT_SOURCE` parenthetical; constitution `#901/#884` `trading_mode` half; `63a3655` story | trim | H/M · apply |
-| `docs/roadmap/features/CLAUDE.md` "These tracking fields make production audits easy…" | remove | M · apply |
-| `docs/patterns/ui-ux-governance.md` icon counts; literal colour values | trim | M · apply |
-| `docs/sdd/CLAUDE.md` meta paragraph; `docs/roadmap/ledger/CLAUDE.md` "See also" | remove | L · defer |
-| Resolved / struck rows inside findings tables (agent, trading, portfolio, marketdata, indicators, ingest, notify, UI) | — | defer (ruling 3) |
+Filler/history that shapes no agent action.
 
-## webhooks-mcp seam (cross-repo)
+| Context line | Evidence it fails | Why | Suggested action | Measured |
+|---|---|---|---|---|
+| Refresh-changelog header blocks ("refreshed 2026-09-02 (branch … @ sha); re-verified 2026-10-14 …") in all 15 `context-constitution-findings.md` files | git log / PR history | per-refresh branch/SHA narration with no directive; git holds it | trim each to one "last refreshed <date> @ <sha>" stamp (refresh job — the header is `/context-constitution`'s) | 56 L / 13,616 ch (span; upper bound) |
+| `packages/otel/docs/context-constitution.md` header (six chained "refreshed <date> …" clauses); `services/xstockstrat-config/docs/context-constitution.md` header ("last refreshed 2026-11-27 (feature 323 — …)") | git log | provenance history | trim to one stamp | 12 L / 2,005 ch (span; upper bound) |
+| `docs/context-constitution-findings.md#Filed as defect reports (2026-10-19)` — 15 rows: 7 "(pruned …)" pointers, 6 dead links, 2 resolved | `docs/reports/` (see Stale citations); sidecars `resolved` | no open report remains behind this table | trim to open reports only, or drop the section (span overlaps the dead-link row under Stale citations — not double-counted) | n/m |
+| `services/xstockstrat-marketdata/CLAUDE.md#Environment Variables` — "# TRADING_MODE is no longer used for config scope (feature 147 removed the trading_mode axis…)" | zero `TRADING_MODE` readers in non-test Go; `CLAUDE.md#Config Governance Rules` ("Paper/live is derived from environment") | a historical note with nothing left to guard | remove | 1 L / 134 ch |
+| `docs/setup/CLAUDE.md` — setup-order step 5 "`n8n.md` — **Deprecated**" | `docs/setup/n8n.md#n8n — No Longer in Use` | an ordered setup step for a dead tool | remove the step (the table row already says deprecated) | 1 L / 76 ch |
+| Feature-number / before-after history clauses — `services/xstockstrat-agent/CLAUDE.md` ("left unchanged by feature 092", "legacy HTTP+SSE transport … removed by feature 079"), `services/xstockstrat-analysis/CLAUDE.md` ("dropped by migration `027`"), `services/xstockstrat-trading/CLAUDE.md` (`risk.bracket_orders_enabled` "Production was seeded `false`… pre-189 config bug"), `services/xstockstrat-marketdata/CLAUDE.md` / `services/xstockstrat-portfolio/CLAUDE.md` ("The default changed from `vendor` in feature 368", "Previously both returned…"), `services/xstockstrat-indicators/CLAUDE.md` ("(unchanged)"), `services/xstockstrat-config/docs/context-constitution.md` ("the old `MODE_MAP` is gone"), `services/xstockstrat-trading/docs/context-constitution.md` (TRADING-N1 "Retired 2026-09-02"), `services/xstockstrat-agent/docs/context-constitution.md#Pointers` ("n8n … left no residue") | `CLAUDE.md#How to Act` rule 5 (history goes to the commit/PR or `context.md`) | history, not constraint (lower confidence) | trim when the surrounding rows are next edited | n/m |
+| `docs/roadmap/features/CLAUDE.md#Metadata Fields` ("duplicating it in `feature.md` would just reintroduce the two-source drift…"); `docs/patterns/ui-ux-governance.md#1` ("> Why role tokens, not raw values" blockquote); `packages/proto/docs/context-constitution-findings.md#Asymmetries worth triage` ("`packages/proto/CLAUDE.md` does not mention … PROTO-10") | — | rationale / non-defect with no directive | trim | n/m |
 
-Owner gate: the listener contract (frozen C1–C9) lives in `docs/contracts.md` of the `davcs86/webhooks-mcp`
-repository; xstockstrat files point there instead of restating it. **No value is changed.**
+## Context budget (file-level)
 
-| Context line | Action |
-|---|---|
-| `services/xstockstrat-notify/CLAUDE.md#Outbound webhooks` Worker bullet — "POSTs `{event_name, payload: {source_service, environment, occurred_at, data}}` with an `Idempotency-Key` header" | wire-format clause → pointer to `davcs86/webhooks-mcp` `docs/contracts.md`; sender policy (retry classes, `redirect: 'manual'`, dead letter) kept |
-| `services/xstockstrat-notify/docs/context-constitution.md#NOTIFY-10` — "the receiver dedups on `Idempotency-Key`" | receiver-semantics clause → same pointer |
+Whole context files whose **measured** size strains attention. Advisory — a prompt to review/split, never an automatic removal. Soft budget ~2,000 characters per auto-loaded file. Biggest first.
 
-No other audited file restates ports 9100/9101, `/hooks`, the 201/200/404/413/422/503 codes or the wire format.
+| File | Measured lines | Measured characters | Over soft budget? |
+|---|---|---|---|
+| `services/xstockstrat-analysis/CLAUDE.md` | 390 | 54,004 | yes |
+| `docs/context-constitution.md` | 93 | 42,686 | yes |
+| `docs/context-constitution-findings.md` | 115 | 39,364 | yes |
+| `services/xstockstrat-marketdata/CLAUDE.md` | 246 | 37,439 | yes |
+| `CLAUDE.md` | 417 | 31,824 | yes |
+| `services/xstockstrat-analysis/docs/context-constitution.md` | 65 | 28,634 | yes |
+| `services/xstockstrat-portfolio/docs/context-constitution.md` | 54 | 28,214 | yes |
+| `services/xstockstrat-trading/CLAUDE.md` | 245 | 28,088 | yes |
+| `services/xstockstrat-ui/CLAUDE.md` | 297 | 26,386 | yes |
+| `services/xstockstrat-marketdata/docs/context-constitution.md` | 64 | 24,933 | yes |
+| `services/xstockstrat-ui/docs/context-constitution.md` | 71 | 24,674 | yes |
+| `docs/patterns/ui-ux-governance.md` | 283 | 22,144 | yes |
+| `services/xstockstrat-notify/docs/context-constitution.md` | 53 | 21,364 | yes |
+| `services/xstockstrat-trading/docs/context-constitution-findings.md` | 82 | 21,342 | yes |
+| `packages/proto/docs/context-constitution.md` | 52 | 18,805 | yes |
+| `services/xstockstrat-portfolio/CLAUDE.md` | 149 | 18,100 | yes |
+| `services/xstockstrat-agent/docs/context-constitution.md` | 46 | 17,883 | yes |
+| `services/xstockstrat-ingest/CLAUDE.md` | 220 | 17,565 | yes |
+| `services/xstockstrat-marketdata/docs/context-constitution-findings.md` | 74 | 17,442 | yes |
+| `services/xstockstrat-indicators/CLAUDE.md` | 224 | 17,403 | yes |
+| `services/xstockstrat-analysis/docs/context-constitution-findings.md` | 70 | 17,312 | yes |
+| `services/xstockstrat-agent/docs/context-constitution-findings.md` | 99 | 16,953 | yes |
+| `services/xstockstrat-ui/docs/context-constitution-findings.md` | 70 | 16,127 | yes |
+| `services/xstockstrat-config/docs/context-constitution.md` | 51 | 15,948 | yes |
+| `services/xstockstrat-notify/docs/context-constitution-findings.md` | 80 | 15,752 | yes |
+| `services/xstockstrat-identity/docs/context-constitution.md` | 48 | 15,480 | yes |
+| `services/xstockstrat-indicators/docs/context-constitution-findings.md` | 66 | 15,421 | yes |
+| `services/xstockstrat-config/docs/context-constitution-findings.md` | 63 | 15,067 | yes |
+| `services/xstockstrat-agent/CLAUDE.md` | 178 | 14,656 | yes |
+| `services/xstockstrat-portfolio/docs/context-constitution-findings.md` | 70 | 13,710 | yes |
+| `services/xstockstrat-notify/CLAUDE.md` | 146 | 13,406 | yes |
+| `services/xstockstrat-ingest/docs/context-constitution-findings.md` | 71 | 13,369 | yes |
+| `services/xstockstrat-ingest/docs/context-constitution.md` | 45 | 13,325 | yes |
+| `services/xstockstrat-indicators/docs/context-constitution.md` | 51 | 13,168 | yes |
+| `services/xstockstrat-trading/docs/context-constitution.md` | 52 | 12,016 | yes |
+| `services/xstockstrat-ledger/docs/context-constitution-findings.md` | 65 | 11,446 | yes |
+| `services/xstockstrat-config/CLAUDE.md` | 122 | 10,627 | yes |
+| `services/xstockstrat-identity/docs/context-constitution-findings.md` | 65 | 10,498 | yes |
+| `services/xstockstrat-ledger/docs/context-constitution.md` | 38 | 9,689 | yes |
+| `packages/proto/docs/context-constitution-findings.md` | 53 | 9,531 | yes |
+| `services/xstockstrat-ledger/CLAUDE.md` | 121 | 7,551 | yes |
+| `services/xstockstrat-identity/CLAUDE.md` | 103 | 7,016 | yes |
+| `docs/roadmap/features/CLAUDE.md` | 113 | 7,000 | yes |
+| `README.md` | 73 | 6,193 | yes |
+| `packages/otel/docs/context-constitution-findings.md` | 27 | 4,902 | yes |
+| `packages/otel/docs/context-constitution.md` | 33 | 4,308 | yes |
+| `docs/sdd/business-rules/CLAUDE.md` | 52 | 3,507 | yes |
+| `docs/runbooks/CLAUDE.md` | 16 | 3,165 | yes |
+| `docs/patterns/CLAUDE.md` | 20 | 2,559 | yes |
+| `docs/sdd/CLAUDE.md` | 16 | 1,817 | no |
+| `packages/proto/CLAUDE.md` | 16 | 1,614 | no |
+| `docs/setup/CLAUDE.md` | 19 | 1,592 | no |
+| `docs/CLAUDE.md` | 15 | 1,303 | no |
+| `docs/roadmap/CLAUDE.md` | 23 | 1,278 | no |
+| `docs/roadmap/ledger/CLAUDE.md` | 16 | 1,188 | no |
+| `packages/otel/CLAUDE.md` | 11 | 1,107 | no |
 
-## Context budget (file-level, measured `wc -lc`, biggest first; soft budget ~2,000 chars)
-
-| File | Lines | Characters |
-|---|---|---|
-| `services/xstockstrat-analysis/CLAUDE.md` | 695 | 86,653 |
-| `services/xstockstrat-marketdata/CLAUDE.md` | 290 | 46,509 |
-| `docs/context-constitution.md` | 105 | 42,440 |
-| `CLAUDE.md` | 463 | 39,062 |
-| `services/xstockstrat-ui/CLAUDE.md` | 447 | 37,963 |
-| `services/xstockstrat-trading/CLAUDE.md` | 311 | 34,774 |
-| `docs/context-constitution-findings.md` | 101 | 30,516 |
-| `services/xstockstrat-portfolio/docs/context-constitution.md` | 61 | 30,172 |
-| `services/xstockstrat-analysis/docs/context-constitution.md` | 67 | 29,744 |
-| `services/xstockstrat-marketdata/docs/context-constitution.md` | 69 | 26,836 |
-| `services/xstockstrat-portfolio/CLAUDE.md` | 215 | 25,807 |
-| `services/xstockstrat-agent/CLAUDE.md` | 255 | 25,532 |
-| `services/xstockstrat-ui/docs/context-constitution.md` | 68 | 25,052 |
-| `services/xstockstrat-indicators/CLAUDE.md` | 286 | 24,178 |
-| `packages/proto/docs/context-constitution.md` | 59 | 23,204 |
-| … every other audited file except `packages/proto/CLAUDE.md`, `packages/otel/CLAUDE.md`, `docs/CLAUDE.md`, `docs/setup/CLAUDE.md`, `docs/roadmap/ledger/CLAUDE.md` is also over budget | | |
+49 of 56 audited files exceed the soft budget; total audited context = 867,895 characters.
 
 ## Silent skills (weak trigger surface)
 
-None. 19 repo skills scanned (`.claude/skills/*`, `.agents/skills/*`, `plugins/strat-lab/skills/backtest`);
-0 excluded as symlinked-out (`.claude/skills/{shadcn,migrate-radix-to-base}` are in-repo symlinks to
-`.agents/skills/*`). `backtest` is `disable-model-invocation: true` (command-only, has a human cue).
+*None.* Scanned: `21` (`.claude/skills/*`, `.agents/skills/*`, `plugins/strat-lab/skills/backtest`) · excluded as symlinked-out: `0`. Every `description` carries a when-to-use clause, user phrasings or named artifacts/commands; `backtest` is command-only (`disable-model-invocation: true`) and its description gives a clear human cue.
 
 ## Keep-but-verify (unconfirmed — CF-1)
 
-- ⚠ trading `CLAUDE.md` "`ListOrders` and `StreamOrderUpdates` keep their body `user_id`… (empty = all users, for trusted internal callers)" — what restricts an empty selector to internal callers? No gate found in `internal/middleware`.
-- ingest `CLAUDE.md` "`TriggerBackfill` also rejects any timeframe other than `1d`" — should it say "bar backfills only" (FUNDAMENTALS skips the reject, `servicer.py`)?
-- analysis `CLAUDE.md` "Feature-131 fan-out worst case = 200" — anything enforcing the compound ceiling?
-- indicators/ingest/analysis/ledger/identity/notify env `TRADING_MODE=paper` — remove after the open root findings row is ruled on?
-- indicators `CLAUDE.md` ATR/VWAP close-only parenthetical — restated by `INDICATOR_REGISTRY` descriptions?
-- indicators `CLAUDE.md` container-sizing "Re-check it whenever…" — runbook material?
-- indicators constitution stderr-classification candidate vs findings — is the 2026-10-19 report still open?
-- agent `Running Tests` `--cov-fail-under=40`; agent telemetry allowlist test existence; `_BUCKETS_MS` parity test.
-- UI copilot "forces `event_type`" on reads too? UI-1 "THREE sanctioned forms"; PWA "SYNCHRONOUSLY" gotcha vs `PushToggle.tsx` comment; "Next 16 / Turbopack" advice.
-- proto findings `Watchlist.symbols` asymmetry vs constitution sentence; root findings `owner_only` row type.
-- notify `webhook.*` config rows vs `config-governance.md` copy — which copy is trimmed?
-- notify Key Design 3-line overview; ledger/identity/notify/config instrument lists vs pinned tests; CONFIG-12 pinned by AC-26?
-- root Language table "soft source of truth" policy; `ui-ux-governance.md` "zero orphans today" / §9 row e; "Edge-runtime safety" wording; business-rules promotion lifecycle vs `scenario-promoter.md`; Context Guide gaps (`client-api-pattern.md`, `inter-service-mtls.md`, `sops-secrets.md`, `operator-db-access.md`, `infra-cost-reduction.md`).
+Suspected low-signal, but not grounded by evidence in this pass (or an owner decision is needed). Never trimmed by `apply`.
+
+- All `## Resolved` sections and struck-through `~~…~~ RESOLVED` rows left inside *open* tables of the 15 findings logs (≈40–50% of several files per the auditors) — suspected bloat; but **CF-N12** keeps resolved rows in the file, dated. What would confirm: owner decision whether `/sdd-archiver` should prune resolved findings history (struck rows still in open tables should at least move to `## Resolved` on the next `/context-constitution refresh`) — status: **unverified**
+- `services/*/CLAUDE.md#Docker Build Pattern` — pointer-only sections ("Go/Python/Node pattern — see `docs/patterns/docker-build.md`") in 11 services — suspected duplication of root `#Context Guide`; but root `#Dockerfile Update Workflow` names this section as a required update target. What would confirm: owner decision on whether a pointer-only section satisfies that workflow — status: **unverified**
+- `services/*/CLAUDE.md#Environment Variables` — `APPLICATION_ENV=development  # development | production` (≈10 files) — suspected contradicted (root says config environments are `production`/`staging`) or filler. What would confirm: the accepted values in each `resolve_environment` / `configWatcher.ts` mapping — status: **unverified**
+- `services/*/CLAUDE.md#Config Keys Consumed` tables (key/type/default columns) and `#Dependencies` tables — defaults are free in code, but root `#Config Governance Rules` mandates "defaults declared in each service's `CLAUDE.md`", and several service dependency edges are absent from the root tree (analysis→portfolio/trading/notify). Keep; what would confirm trimming: accepting `scripts/config-wiring-stored.json` as the canonical key catalog — status: **unverified**
+- `CLAUDE.md#Language Versions & Tooling` version table — suspected restated from `go.work`, `Dockerfile.codegen`, CI; but `#Version Bump Workflow` names it the "soft source of truth". What would confirm: owner decision on which side is authoritative — status: **unverified**
+- `CLAUDE.md#Inter-Service Dependencies` — "All services → xstockstrat-ledger / xstockstrat-notify" — logged as doc-lies (2026-11-13), not re-verified per service. What would confirm: grep each service for `LEDGER_ENDPOINT` / `NOTIFY_ENDPOINT` readers — status: **unverified**
+- `CLAUDE.md#Config Governance Rules` paragraph — suspected duplication of `docs/patterns/config-governance.md` + PLAT-6/PLAT-14, but arguably needed on every task. What would confirm: a side-by-side diff — status: **unverified**
+- `CLAUDE.md#Context Guide` — Task cells that enumerate the target doc's contents (Next.js patterns, UI/UX consistency, strat-lab rows) — suspected brittle; may be deliberate retrieval hooks. What would confirm: owner intent — status: **unverified**
+- `CLAUDE.md#Dockerfile Update Workflow`; `#Feature Roadmap` "SDD skills:" pipeline line — suspected just-in-time / restated by the harness skill listing. What would confirm: that `docs/patterns/docker-build.md` carries the same rule; that the skill listing conveys ordering — status: **unverified**
+- `docs/context-constitution.md#Rules` PLAT-1 / PLAT-2 tombstones ("Merged into PLAT-F2 / PLAT-F1") — suspected dead rows; but `services/xstockstrat-identity/docs/context-constitution.md` still references these IDs. What would confirm: re-pointing the inbound references first — status: **unverified**
+- `README.md#Agentic Development`, `#What's checked in` (skills list omits `sdd-archiver`, `sdd-distill`, `sdd-qa`, `form4-enhanced-ingest`) — narrative / incomplete, publish-facing. What would confirm: whether the README is in scope for trimming — status: **unverified**
+- `docs/context-constitution-findings.md#Latent bugs` — "seeded live-enrich memo TTL" marked resolved while its report sidecar does not read `resolved`. What would confirm: read the sidecar — status: **unverified**
+- `docs/roadmap/features/CLAUDE.md#Metadata Fields` — "`**GitHub Issue**` — link to the originating GitHub issue" — suspected contradicted (Issues are disabled on this repo per `docs/CLAUDE.md` and `/sdd-triage`). What would confirm: what recent bug `feature.md` files put in the field — status: **unverified**
+- `packages/proto/CLAUDE.md` — "likewise tested from the consuming services" (marketsession) while `packages/proto/marketsession/marketsession_test.go` exists in-module. What would confirm: whether that test is intentionally unrun — status: **unverified**
+- `packages/proto/docs/context-constitution.md#Gotchas & scars` — "legacy `string timeframe [deprecated]` … 6 sites" (auditor counts 7 + indicators); `PROTO-6`/`PROTO-7` cite `SparklinePoint` as a live example though its only user is deprecated. What would confirm: a recount on re-grounding — status: **unverified**
+- `docs/runbooks/infra-cost-reduction.md` is routed by neither `docs/runbooks/CLAUDE.md` nor root `#Context Guide`; `docs/setup/CLAUDE.md` row `alpaca.md` ("wire credentials into dev and prod environments") likely stale vs the encrypted-config-row model. What would confirm: read `docs/setup/alpaca.md` — status: **unverified**
+- `docs/patterns/ui-ux-governance.md#5. Accessibility baseline` item 8 (CIEDE2000 floors, staging contrast ratios) — suspected just-in-time (enforced by `services/xstockstrat-ui/src/styles/themes/themes.test.ts`); sits in a machine-maintained `307:staging-contrast-deviations` fence. What would confirm: owner of the fence — status: **unverified**
+- `services/xstockstrat-agent/CLAUDE.md#OAuth 2.1 edge auth` / `#SSO` — suspected duplication of `services/xstockstrat-agent/docs/oauth.md`; `#Config Keys Consumed` budget arithmetic vs `docs/patterns/config-governance.md`; `#MCP Tools` "forty-five tools" (true today, drifting count). What would confirm: side-by-side reads — status: **unverified**
+- `services/xstockstrat-analysis/docs/context-constitution.md#Candidate rules (unverified)` (two candidates) and `services/xstockstrat-config/docs/context-constitution.md#Candidate rules` (migration `029`, CONFIG-12) — unverified by design; standing load until a maintainer rules — status: **unverified**
+- `services/xstockstrat-analysis/docs/context-constitution.md#ANALYSIS-3` (one ~3.5K-char cell spanning features 065/215/327) and `services/xstockstrat-portfolio/docs/context-constitution.md#PORTFOLIO-3` (one ~1.9K-char sentence, five consumers) — suspected over-dense; every clause is a distinct invariant. What would confirm: owner agrees to split without losing clauses — status: **unverified**
+- `services/xstockstrat-identity/CLAUDE.md#SSO (feature 345)` — candidate just-in-time move to `docs/runbooks/authelia-sso-cutover.md`; the mode→refusal mapping is behaviour-shaping. What would confirm: whether non-SSO tasks need it — status: **unverified**
+- `services/xstockstrat-config/docs/context-constitution-findings.md` — rows on stored description `[30,55]` vs enforced `[30,44]`, `043` rollback, pre-assigned seed-migration numbers (sidecar `triaged` → feature 318), `form-mismatch` evidence vs PLAT-14 ("the gate has no `form-mismatch` kind"). What would confirm: read `057_mcp_deadline_budget.up.sql`, `044…down.sql`, `scripts/config-wiring.json` — status: **unverified**
+- `services/xstockstrat-config/CLAUDE.md#WatchConfig Flow` — "reconnect with backoff (1 s → 30 s cap)" — constants not located. What would confirm: read `configServiceImpl.ts#connectListener` — status: **unverified**
+- `services/xstockstrat-indicators/docs/context-constitution-findings.md#Latent bugs` — "Native-kernel exposure … open — fix in 300 until launch" (watchdog is in tree); `#Open questions` — `_flt.add_rule` failures swallowed. What would confirm: feature 300 `status.md`; the image-level check the code comment refers to — status: **unverified**
+- `services/xstockstrat-indicators/CLAUDE.md#Database` column list, `#Typed Formula Parameters`, `#Declared Formula Outputs` intro — suspected restated from migrations `002`–`006` / the proto. What would confirm: the proto field comments — status: **unverified**
+- `services/xstockstrat-ingest/docs/context-constitution.md#Pointers` — five rows pointing at root PLAT-4/5/7/15 — duplication by design? What would confirm: whether `## Pointers` rows that only restate inherited root rules are wanted — status: **unverified**
+- `services/xstockstrat-marketdata/CLAUDE.md#Database` — "Compression policy planned, not yet applied" (×2), "Planned, not yet implemented: continuous aggregate `marketdata.ohlcv_1h`" — describes absent things. What would confirm: whether the plan is still live — status: **unverified**
+- `services/xstockstrat-portfolio/CLAUDE.md#Config Keys Consumed` `exposure.factor_map` — "marketdata exposes no sector" — suspected contradicted (marketdata now serves `GetCurrentSector`). What would confirm: whether portfolio calls any sector RPC — status: **unverified**
+- `services/xstockstrat-portfolio/docs/context-constitution-findings.md` — `emitEvent` fresh-UUID row (suspected partly resolved); "Handlers re-wrap … `ListPositions`" (half fixed — narrow, don't remove). What would confirm: list `emitEvent` call sites passing no key — status: **unverified**
+- `services/xstockstrat-notify/CLAUDE.md#Environment Variables` — "All optional; an unset value disables that channel" sits under a block containing required vars — suspected self-contradiction. `services/xstockstrat-trading/CLAUDE.md#Role` — "sole integration point for Alpaca's broker/order APIs" while the file documents IBKR and OFFLINE. `services/xstockstrat-ui/docs/context-constitution.md#UI-1` — "THREE sanctioned forms" but two named. What would confirm: owner wording — status: **unverified**
+- `docs/reports/*.status` sidecars read `triaged` for defects the findings logs mark resolved (features 319/321/325/326/327) — sidecar drift, outside scrub scope. What would confirm: the sidecar lifecycle in `.claude/skills/sdd-qa/reference/defect-filing.md` — status: **unverified**
+- Constitution-pointer blurbs inside protected blocks name defects since resolved — `packages/proto/CLAUDE.md` ("stalled timeframe migration"), `services/xstockstrat-marketdata/CLAUDE.md` ("fictional CAGG/compression docs"), `services/xstockstrat-portfolio/CLAUDE.md` ("P&L/equity/risk parity break"), `services/xstockstrat-notify/CLAUDE.md` ("config-as-startup-gate-only" vs NOTIFY-3). Protected (CF-N11) — re-run `/context-constitution`, never trimmed here — status: **unverified**
 
 ## Protected blocks (reported, never trimmed)
 
+Sentinel-wrapped blocks owned by `/context-constitution` — excluded from the audit and from trimming (**CF-N11**).
+
 | Block | Location | Marker |
 |---|---|---|
-| behavioral contract | `CLAUDE.md` L1-28 | `context-forge:behavioral-contract` |
-| constitution pointer | L3-5 of every `services/*/CLAUDE.md` (12) and `packages/{proto,otel}/CLAUDE.md` | `context-forge:constitution-pointer` |
-| machine-managed fence (not context-forge; treated as protected) | `docs/patterns/ui-ux-governance.md` | `307:staging-contrast-deviations:begin/end` |
-
-
-## Scoped re-audit — 2026-11-15 (`claude/context-constitution-parity-zggeq3` @ `5931284`)
-
-The rows above are the full 2026-11-13 audit at `52f6d5a` and stay authoritative. This addendum audits only the five
-context files whose *content* changed since then: feature 338 and the 2026-11-15 refresh. Those files are root
-`CLAUDE.md`, `services/xstockstrat-notify/CLAUDE.md`, `services/xstockstrat-config/CLAUDE.md`, and the notify
-constitution and findings. Every other change in the window is a header restamp or an anchor re-ground. One
-`context-auditor` pass did the audit. The orchestrator re-opened every row carried here and dropped one
-unverifiable duplication (the "Light DB use" parenthetical claimed for the notify constitution's Pointers is not
-there). Every NOTIFY-13..17 anchor resolves, including the commsgun-repo ones.
-
-| Category | Context line | Evidence | Suggested action |
-|---|---|---|---|
-| Stale citation | NOTIFY-14 Why: "`docs/email-providers.md` document[s] the commsgun schedule separately" | `services/xstockstrat-notify/docs/email-providers.md` says only "retried with the backoff above", and nothing above it states a backoff; the schedule lives in the `commsgun.backoff_*` CLAUDE.md rows and the migration-049 seeds | re-ground at the step-3 refresh |
-| Contradicted by code | notify `CLAUDE.md#Config Keys Consumed`, `fanout.sendgrid_{from,to}_email` rows: "email disabled until both from/to are set **and** `SENDGRID_API_KEY` is present" | `src/fanout/fanout.ts#sendEmail` queues a commsgun outbox row with neither | route to notify findings (extends the feature-020 row) |
-| Contradicted by code | notify `CLAUDE.md#Environment Variables`: "`SENDGRID_API_KEY=` … empty ⇒ email fanout disabled" | same | route to notify findings |
-| Cross-file duplication (H) | notify `CLAUDE.md#Email providers`: "A qualifying alert produces at most one email." and "Email is at-most-once, alerts about it … are at-least-once (NOTIFY-13)." | verbatim in `docs/email-providers.md` (top of file); invariant in NOTIFY-13 | trim both sentences; the paragraph's pointers stay |
-| Restated (M) | notify `CLAUDE.md#Config Keys Consumed` narrative tails on the 9 `commsgun.*` / `fanout.email_provider` rows ("A stored ≤ 0 reads as the default" ×5, "clamped to [1,60]", per-environment seed values) | `services/xstockstrat-config/migrations/049_notify_commsgun_channel_keys.up.sql`, `src/fanout/commsgunWorker.ts#maxAttempts`, `src/fanout/commsgunClient.ts#requestTimeoutMs` | owner: trim the cells to type/default/one clause (the rows themselves are required by root config governance) |
-| Restated (M, ⚠ secret boundary) | config `CLAUDE.md#Critical Invariants` #6: the `GetSecret` grant enumeration | `services/xstockstrat-config/src/grpc/authz.ts#SECRET_CALLER_ALLOWLIST` | owner: keep "peerSan on every grant; header alone never suffices" plus a pointer |
-| Restated (M) | config `CLAUDE.md#Observability`: the denial-reason list and "truncated to 64 characters (`LOG_ID_MAX`)" | `src/grpc/authz.ts#secretDenialReason`, `src/grpc/configServiceImpl.ts#LOG_ID_MAX` | owner: trim |
-| JIT / brittle (M) | notify `CLAUDE.md#Observability`: the six commsgun log lines and the `notify.delivery` outcome enumeration | `src/telemetry.ts#DeliveryOutcome` (closed set), `recordDelivery(` call sites; no test pins the text | owner: move to `docs/email-providers.md`, leaving "outcomes are the closed set `telemetry.ts#DeliveryOutcome`" |
-| Bloat → false claim (H) | notify findings `#Documentation that lies`: "_None currently open_ — …" | the same file's "additions" section has three open doc-lie rows | correct at the step-3 refresh |
-| Restated (L) | NOTIFY-3 Why restates its own Rule and Evidence | the row itself | trim Why to the consequence ("a config push retunes fanout/push/commsgun with no restart") |
-
-Keep-but-verify: (1) notify `#Dependencies` "unreachable from DigitalOcean, where `auto` stays on SendGrid" holds only
-while no DO environment sets `commsgun.enqueue_url` (seed `''`). (2) NOTIFY-17 "429/503 retried with `Retry-After`":
-the consumer retries all 5xx (`commsgunClient.ts#classifyStatus`). Clarify that 429/503 are the producer's Retry-After
-set. (3) The `commsgun.app_key` row omits the re-resolve-after-failure path (`commsgunSecret.ts#createCommsgunSecret`
-`lastFailed`), which is probably harmless.
-
-Protected blocks found: the root behavioral contract and the notify/config constitution pointers, none trimmed.
-Measured sizes: root `CLAUDE.md` 411 lines, notify `CLAUDE.md` 147, config `CLAUDE.md` 117, notify constitution 52,
-notify findings 73 (all over the ~2,000-char soft budget, as in the full report).
+| behavioral contract | `CLAUDE.md#How to Act` (root) | `context-forge:behavioral-contract` |
+| constitution pointer | `services/xstockstrat-agent/CLAUDE.md` (top of file) | `context-forge:constitution-pointer` |
+| constitution pointer | `services/xstockstrat-analysis/CLAUDE.md` (top of file) | `context-forge:constitution-pointer` |
+| constitution pointer | `services/xstockstrat-config/CLAUDE.md` (top of file) | `context-forge:constitution-pointer` |
+| constitution pointer | `services/xstockstrat-identity/CLAUDE.md` (top of file) | `context-forge:constitution-pointer` |
+| constitution pointer | `services/xstockstrat-indicators/CLAUDE.md` (top of file) | `context-forge:constitution-pointer` |
+| constitution pointer | `services/xstockstrat-ingest/CLAUDE.md` (top of file) | `context-forge:constitution-pointer` |
+| constitution pointer | `services/xstockstrat-ledger/CLAUDE.md` (top of file) | `context-forge:constitution-pointer` |
+| constitution pointer | `services/xstockstrat-marketdata/CLAUDE.md` (top of file) | `context-forge:constitution-pointer` |
+| constitution pointer | `services/xstockstrat-notify/CLAUDE.md` (top of file) | `context-forge:constitution-pointer` |
+| constitution pointer | `services/xstockstrat-portfolio/CLAUDE.md` (top of file) | `context-forge:constitution-pointer` |
+| constitution pointer | `services/xstockstrat-trading/CLAUDE.md` (top of file) | `context-forge:constitution-pointer` |
+| constitution pointer | `services/xstockstrat-ui/CLAUDE.md` (top of file) | `context-forge:constitution-pointer` |
+| constitution pointer | `packages/proto/CLAUDE.md` (top of file) | `context-forge:constitution-pointer` |
+| constitution pointer | `packages/otel/CLAUDE.md` (top of file) | `context-forge:constitution-pointer` |
 
 ---
-_Surfaced by [context-forge](https://github.com/davcs86/agent-plugins). These are low-signal lines to trim, not rules to keep — nothing grounded is dropped (**CF-N8**). Re-run `/context-scrubber` to re-audit._
+*Surfaced by [context-forge](https://github.com/davcs86/agent-plugins). These are low-signal lines to trim, not rules to keep — nothing grounded is dropped (**CF-N8**). Re-run `/context-scrubber` to re-audit.*

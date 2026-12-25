@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 
 /**
@@ -28,5 +29,34 @@ test.describe('P&L Patterns (insights)', () => {
 
     // FR-5 snapshot timeline placeholder present.
     await expect(page.getByTestId('pnl-timeline-placeholder')).toBeVisible();
+  });
+
+  test('the symbol is upper-cased as typed and read again from the service', async ({ page }) => {
+    const asked: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/QueryPnLPatterns')) asked.push(request.postDataJSON().symbol);
+    });
+    await addAuthCookie(page);
+    await page.goto('/insights/pnl-patterns');
+    await expect(page.getByTestId('pnl-positive').getByText('RSI').first()).toBeVisible();
+    await page.getByLabel('Symbol').fill('msft');
+    await expect(page.getByLabel('Symbol')).toHaveValue('MSFT');
+    await expect.poll(() => asked.includes('MSFT')).toBe(true);
+  });
+
+  test('a failed read is said on the page', async ({ page }) => {
+    await page.route('**/xstockstrat.analysis.v1.AnalysisService/QueryPnLPatterns', (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'internal', message: 'boom' }),
+      }),
+    );
+    await addAuthCookie(page);
+    await page.goto('/insights/pnl-patterns');
+    await expect(page.getByTestId('pnl-patterns-error')).toContainText(
+      'Failed to load P&L patterns.',
+      { timeout: 15000 },
+    );
   });
 });

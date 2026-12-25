@@ -248,6 +248,8 @@ async def serve():
 
         # ── Pipeline job graph (feature 367) ──
         from app.engine.evaluation_ensure import EvaluationEnsure, EvaluationRuns
+        from app.engine.legacy_opportunity_port import LegacyOpportunityPort
+        from app.engine.legacy_readiness_port import LegacyReadinessPort
         from app.jobs import build_registry, evaluation
         from app.repositories.pipeline_jobs import PipelineJobsRepository
 
@@ -262,6 +264,8 @@ async def serve():
             ingest=servicer._ingest,
             indicators=servicer._indicators,
             cfg=cfg_watcher,
+            legacy_opportunity=LegacyOpportunityPort(servicer),
+            legacy_readiness=LegacyReadinessPort(servicer),
         )
         evaluation_ensure = EvaluationEnsure(
             pipeline_repo, EvaluationRuns(db_pool, pipeline_repo), pipeline_settings

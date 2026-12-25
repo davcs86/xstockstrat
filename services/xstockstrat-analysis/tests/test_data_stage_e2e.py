@@ -102,7 +102,11 @@ class _Stage:
             repo, DataStageRuns(pool), self.marketdata, self.settings, monotonic=lambda: self._mono
         )
         registry = build_registry(
-            self.settings, marketdata=self.marketdata, portfolio=portfolio, ingest=ingest
+            self.settings,
+            marketdata=self.marketdata,
+            portfolio=portfolio,
+            ingest=ingest,
+            cfg=self.watcher,
         )
         self.worker = JobGraphWorker(
             repo,

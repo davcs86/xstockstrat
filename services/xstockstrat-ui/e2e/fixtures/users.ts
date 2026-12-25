@@ -63,3 +63,22 @@ export const USER_VIEWS = [
   USER_VIEW_INACTIVE,
   USER_VIEW_LAST_ADMIN,
 ];
+
+// ── Own profile (feature 391 — /accounts/profile is loaded on the server) ────
+// Shape source: xstockstrat.identity.v1.UserMetadata. The mock keeps one per calling user, so a spec that
+// saves signs in as PROFILE_EDITOR and never changes what another spec reads.
+export const USER_PROFILE = {
+  phone: '+1234567890',
+  displayName: 'Test Admin',
+  metadata: { desk: 'equities' },
+};
+export const PROFILE_EDITOR = { id: 'test-user-profile-editor', email: 'editor@example.com' };
+
+// ── Account pages that answer by calling user (feature 391 — loaded on the server, so no page.route stub) ────
+// The mock refuses this user's RevokeAuthorizedApp with INTERNAL, and remembers every other user's revokes.
+export const APPS_REVOKE_FAILS = {
+  id: 'test-user-apps-revoke-fails',
+  email: 'no-revoke@example.com',
+};
+// The mock agent answers this user's ListTools with UNAVAILABLE.
+export const MCP_TOOLS_UNREACHABLE = { id: 'test-user-no-agent', email: 'no-agent@example.com' };

@@ -16,4 +16,3 @@ Local environment bootstrap and external service setup. Start with `getting-star
 2. `alpaca.md` — credentials needed by all trading services
 3. `digitalocean.md` — cloud deployment
 4. `grafana-cloud.md` — observability
-5. `n8n.md` — **Deprecated** — see 009-agent-mcp-server for the replacement

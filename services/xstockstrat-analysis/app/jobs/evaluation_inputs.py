@@ -1,5 +1,6 @@
 """Symbol-level inputs of the evaluation symbol job (feature 369): one read, shared by all users."""
 
+import hashlib
 import logging
 import time
 from collections import OrderedDict
@@ -21,6 +22,7 @@ BARS_PAGE_SIZE = 1000
 RPC_TIMEOUT_S = 30
 SECTOR_TIMEOUT_S = 10
 BENCHMARK_CACHE_SIZE = 64
+IDENTITY_KEY = "input_identity"
 
 _SECTOR_WARNED = False
 
@@ -124,6 +126,25 @@ async def load_primary_bars(marketdata, symbol, day_start, day_end, meta) -> lis
 
 def has_session_bar(bars, day_start, day_end) -> bool:
     return bool(bars) and day_start <= _bar_time(bars[-1]) <= day_end
+
+
+def _series_identity(series) -> dict:
+    text = "".join(f"{b.time.seconds}|{b.close.hex()}\n" for b in series)
+    return {
+        "digest": hashlib.sha256(text.encode()).hexdigest(),
+        "last_epoch": series[-1].time.seconds,
+        "last_close": series[-1].close,
+    }
+
+
+def input_identity(symbol, bars, benchmark_bars) -> dict:
+    """Per-series digest of the bars a readiness was computed from. The projection and the legacy
+    port must hash the same series in the same received order, or equal inputs read as differing."""
+    identity = {"P": _series_identity(bars)}
+    for src, series in sorted((benchmark_bars or {}).items()):
+        if series:
+            identity[f"B:{src}"] = _series_identity(series)
+    return identity
 
 
 async def load_filings(marketdata, symbol, meta) -> list:

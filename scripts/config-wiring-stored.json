@@ -2473,6 +2473,30 @@
             "consuming_service": "xstockstrat-indicators"
         },
         {
+            "key": "sandbox.warm_pool_enabled",
+            "file": "065_indicators_sandbox_warm_pool_key.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "indicators",
+            "value_type": "bool",
+            "description": "Kill switch of the sandbox warm pool (feature 386). When true, at most one single-use sandbox child is pre-started (numpy and pandas imported, UID dropped) and handed the next formula; when false or when the row is missing every ExecuteFormula takes the cold path. Read fresh before each pre-start and hand-off; turning it off retires ready and pre-starting children without a restart.",
+            "environment": "production",
+            "default_value": "false",
+            "consuming_service": "xstockstrat-indicators"
+        },
+        {
+            "key": "sandbox.warm_pool_enabled",
+            "file": "065_indicators_sandbox_warm_pool_key.up.sql",
+            "global": true,
+            "is_secret": false,
+            "namespace": "indicators",
+            "value_type": "bool",
+            "description": "Kill switch of the sandbox warm pool (feature 386). When true, at most one single-use sandbox child is pre-started (numpy and pandas imported, UID dropped) and handed the next formula; when false or when the row is missing every ExecuteFormula takes the cold path. Read fresh before each pre-start and hand-off; turning it off retires ready and pre-starting children without a restart.",
+            "environment": "staging",
+            "default_value": "false",
+            "consuming_service": "xstockstrat-indicators"
+        },
+        {
             "key": "backfill.chunk_max_bars",
             "file": "041_heal_config_keys_to_reader_catalog.up.sql",
             "global": true,
@@ -5689,5 +5713,5 @@
             "consuming_service": "xstockstrat-ui"
         }
     ],
-    "inputs_sha256": "af3bf79207e483adf86198ee6f7bc8a1304eec20ee57557c27c678c3e0bccb10"
+    "inputs_sha256": "3298bbe4f35e6630ad5fd07d8a0873f0ca275877b4f61cf49c31cb1729771901"
 }

@@ -8,10 +8,6 @@
 
 Node.js gRPC service that is the **central configuration authority** for the entire platform. Provides a `WatchConfig` server-streaming RPC that all services subscribe to at startup. Config changes propagate live to all subscribers via the persistent gRPC stream.
 
-## Language
-
-Node.js 24 + TypeScript
-
 ## Docker Build Pattern
 
 Backend pattern — see `docs/patterns/docker-build.md` for the base stage, proto stub timing, and `pnpm deploy` approach.

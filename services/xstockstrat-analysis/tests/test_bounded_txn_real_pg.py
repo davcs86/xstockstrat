@@ -112,6 +112,79 @@ async def test_cancel_inside_an_open_transaction_terminates_without_rollback(loc
         await pool.close()
 
 
+async def _terminate_when_active(dsn, pid):
+    admin = await asyncpg.connect(dsn)
+    try:
+        q = "SELECT state FROM pg_stat_activity WHERE pid = $1"
+        while await admin.fetchval(q, pid) != "active":
+            await asyncio.sleep(0.02)
+        await admin.fetchval("SELECT pg_terminate_backend($1)", pid)
+    finally:
+        await admin.close()
+
+
+def _bounded_txn_records(caplog):
+    return [r for r in caplog.records if r.name == "app.repositories.read_budget"]
+
+
+async def test_peer_closed_connection_logs_one_warn_and_reraises_the_original(local_pg, caplog):
+    pool = await _pool(local_pg, 1)
+    try:
+        pid = await _pid(pool)
+        hooks, raised = [], []
+
+        async def run():
+            async with bounded_txn(pool, 5.0, on_terminate=lambda: hooks.append(1)) as tx:
+                try:
+                    await tx.fetch("SELECT pg_sleep(5)")
+                except BaseException as e:
+                    raised.append(e)
+                    raise
+
+        caplog.set_level("WARNING", logger="app.repositories.read_budget")
+        task = asyncio.create_task(run())
+        await asyncio.wait_for(_terminate_when_active(local_pg, pid), _HANG_GUARD_S)
+        with pytest.raises(apg.ConnectionDoesNotExistError) as info:
+            await asyncio.wait_for(task, _HANG_GUARD_S)
+        assert info.value is raised[0]
+        messages = [r.getMessage() for r in _bounded_txn_records(caplog)]
+        assert not [m for m in messages if "rollback failed" in m or "terminate failed" in m]
+        lost = [m for m in messages if "connection lost" in m]
+        assert len(lost) == 1 and "ConnectionDoesNotExistError" in lost[0], messages
+        assert hooks == [1]
+        assert await asyncio.wait_for(_pid(pool), _HANG_GUARD_S) != pid
+    finally:
+        await pool.close()
+
+
+async def test_cancel_on_a_detached_connection_stays_silent(local_pg, caplog):
+    pool = await _pool(local_pg, 1)
+    try:
+        pid = await _pid(pool)
+        hooks, lost = [], asyncio.Event()
+
+        async def run():
+            async with bounded_txn(pool, 5.0, on_terminate=lambda: hooks.append(1)) as tx:
+                try:
+                    await tx.fetch("SELECT pg_sleep(5)")
+                except apg.ConnectionDoesNotExistError:
+                    lost.set()
+                    await asyncio.sleep(_HANG_GUARD_S)
+
+        caplog.set_level("WARNING", logger="app.repositories.read_budget")
+        task = asyncio.create_task(run())
+        await asyncio.wait_for(_terminate_when_active(local_pg, pid), _HANG_GUARD_S)
+        await asyncio.wait_for(lost.wait(), _HANG_GUARD_S)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(task, _HANG_GUARD_S)
+        assert _bounded_txn_records(caplog) == []
+        assert hooks == [1]
+        assert await asyncio.wait_for(_pid(pool), _HANG_GUARD_S) != pid
+    finally:
+        await pool.close()
+
+
 async def test_commit_that_returns_rollback_raises(local_pg):
     pool = await _pool(local_pg, 1)
     try:

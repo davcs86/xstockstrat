@@ -1513,6 +1513,12 @@ export type Opportunity = Message<"xstockstrat.analysis.v1.Opportunity"> & {
      * @generated from field: bool formula_unreadable = 25;
      */
     formulaUnreadable: boolean;
+    /**
+     * feature 385 — the as-of session of the row's evaluation, "YYYY-MM-DD"; empty on legacy rows.
+     *
+     * @generated from field: string session_date = 26;
+     */
+    sessionDate: string;
 };
 /**
  * Describes the message xstockstrat.analysis.v1.Opportunity.

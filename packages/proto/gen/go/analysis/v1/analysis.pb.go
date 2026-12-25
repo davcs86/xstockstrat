@@ -4008,8 +4008,10 @@ type Opportunity struct {
 	// (NOT_FOUND / PERMISSION_DENIED); derived at read from the "formula_unreadable" provenance
 	// marker (no column). Mutually exclusive with data_unavailable / fundamentals_unavailable.
 	FormulaUnreadable bool `protobuf:"varint,25,opt,name=formula_unreadable,json=formulaUnreadable,proto3" json:"formula_unreadable,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// feature 385 — the as-of session of the row's evaluation, "YYYY-MM-DD"; empty on legacy rows.
+	SessionDate   string `protobuf:"bytes,26,opt,name=session_date,json=sessionDate,proto3" json:"session_date,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Opportunity) Reset() {
@@ -4216,6 +4218,13 @@ func (x *Opportunity) GetFormulaUnreadable() bool {
 		return x.FormulaUnreadable
 	}
 	return false
+}
+
+func (x *Opportunity) GetSessionDate() string {
+	if x != nil {
+		return x.SessionDate
+	}
+	return ""
 }
 
 // One recent daily-bar close for the Decide-surface sparkline (feature 095). Explicit presence — an
@@ -6605,7 +6614,8 @@ const file_analysis_v1_analysis_proto_rawDesc = "" +
 	"\x0edeferred_count\x18\x05 \x01(\x05R\rdeferredCount\x12\x16\n" +
 	"\x06status\x18\x06 \x01(\tR\x06status\x12;\n" +
 	"\vfinished_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"finishedAt\"\xe5\t\n" +
+	"finishedAt\"\x88\n" +
+	"\n" +
 	"\vOpportunity\x12\x16\n" +
 	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12E\n" +
 	"\x06action\x18\x02 \x01(\x0e2-.xstockstrat.analysis.v1.OpportunityActionTagR\x06action\x12\x1e\n" +
@@ -6643,7 +6653,8 @@ const file_analysis_v1_analysis_proto_rawDesc = "" +
 	"\fsymbol_score\x18\x16 \x01(\x01H\x06R\vsymbolScore\x88\x01\x01\x129\n" +
 	"\x18fundamentals_unavailable\x18\x17 \x01(\bR\x17fundamentalsUnavailable\x12S\n" +
 	"\x10fundamentals_gap\x18\x18 \x01(\x0e2(.xstockstrat.analysis.v1.FundamentalsGapR\x0ffundamentalsGap\x12-\n" +
-	"\x12formula_unreadable\x18\x19 \x01(\bR\x11formulaUnreadableB\r\n" +
+	"\x12formula_unreadable\x18\x19 \x01(\bR\x11formulaUnreadable\x12!\n" +
+	"\fsession_date\x18\x1a \x01(\tR\vsessionDateB\r\n" +
 	"\v_live_priceB\r\n" +
 	"\v_change_pctB\x0f\n" +
 	"\r_target_priceB\r\n" +

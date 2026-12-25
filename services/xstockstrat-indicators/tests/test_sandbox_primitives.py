@@ -6,6 +6,7 @@ child-side `_HANDOFF` snippet executed against a canned `/proc/self/status`.
 
 import ast
 import io
+import json
 import logging
 import os
 
@@ -135,23 +136,25 @@ def test_wrapper_text_is_unchanged_by_the_shared_setuid_snippet(monkeypatch):
     sandbox.execute_formula(
         "result = 1", {}, ["numpy"], timeout_ms=1000, memory_bytes=64 * _MIB, grace_ms=1000
     )
-    wrapped = captured["wrapped"]
+    script = captured["script"]
     setuid_block = (
         "if os.geteuid() == 0:\n    os.setgid(65534)\n    os.setgroups([])\n    os.setuid(65534)\n"
     )
-    assert setuid_block in wrapped
-    assert sandbox._DROP_UID + "\n" in wrapped
-    assert "_cap = min(_baseline + 67108864, 2**63 - 1)" in wrapped
+    assert setuid_block in script
+    assert sandbox._DROP_UID + "\n" in script
+    assert "_cap = min(_baseline + _hdr['hr'], 2**63 - 1)" in script
+    assert json.loads(captured["wrapped"].split("\n", 1)[0])["hr"] == 67108864
     order = [
         "os.setuid(65534)",
         "import pyseccomp",
+        "sys.stdin.read()",
         "VmData:",
         "setrlimit(resource.RLIMIT_DATA",
-        "json.loads(",
+        "_p = json.loads(",
         "_flt.load()",
         "exec(",
     ]
-    positions = [wrapped.index(token) for token in order]
+    positions = [script.index(token) for token in order]
     assert positions == sorted(positions)
 
 

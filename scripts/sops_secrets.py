@@ -44,7 +44,7 @@ KEYS = (
 
 OWN = {DO: "digitalocean", HOMELAB: "homelab"}
 # CI-only: exported on their own, not part of the APP_ENV blob.
-# DB_CA_CERT still reaches the VM .env, as DATABASE_CA_CERT, via homelab-release-env.sh.
+# DB_CA_CERT still reaches the VM .env, as DATABASE_CA_CERT, via homelab-release-env.py.
 HOMELAB_EXPORTS = (
     "TS_AUTHKEY",
     "TS_AUTHKEY_EXPIRES",

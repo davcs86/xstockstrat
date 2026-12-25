@@ -40,6 +40,7 @@ const PY_A = 'services/xstockstrat-analysis/app'
 const PY_I = 'services/xstockstrat-ingest/app'
 const GO_MD = 'services/xstockstrat-marketdata/internal'
 const TS_UI = 'services/xstockstrat-ui/src/lib/index_reads.ts'
+const SVELTE_UI = 'services/xstockstrat-ui/src/routes/desk/+page.svelte'
 const FWD_PY = { [`${PY_I}/config/watcher.py:int_positive`]: { keyArg: 1 } }
 const FWD_GO = { [`${GO_MD}/service/forwarder.go:resolvePositiveInt`]: { keyArg: 1 } }
 const DYN = { [`${PY_A}/dynamic_fstring.py:is_enabled`]: ['analysis.breakout.enabled', 'analysis.momentum.enabled'] }
@@ -57,6 +58,12 @@ test('a Python multi-line call, plain literal, same-file constant and values ind
     'marketdata.fundamentals.provider',
   ])
   assert.deepEqual(dynSites(res, `${PY_A}/literal_and_const.py`), [])
+})
+
+test('feature 391 @AC-27 a read in a .svelte file\'s script is found as a .ts read is', () => {
+  const res = cw.extractReads(READERS, reg())
+  assert.deepEqual(readKeys(res, SVELTE_UI), ['chart.indicator_history_bars'])
+  assert.deepEqual(dynSites(res, SVELTE_UI), [])
 })
 
 test('b Python f-string key with a parameter is exactly one dynamic entry', () => {
@@ -678,7 +685,7 @@ const globRe = (g) => new RegExp(`^${g.split(/(\*\*\/|\*\*|\*)/).map((p) =>
 
 test('baseline 5 @AC-7 the CI config-wiring filter covers every file the extractors read', () => {
   const globs = ciFilterGlobs('config-wiring')
-  for (const g of ['services/**/*.go', 'services/*/app/**/*.py', 'services/*/src/**/*.ts', 'services/*/src/**/*.tsx',
+  for (const g of ['services/**/*.go', 'services/*/app/**/*.py', 'services/*/src/**/*.ts', 'services/*/src/**/*.tsx', 'services/*/src/**/*.svelte',
     'services/xstockstrat-config/migrations/**']) assert.ok(globs.includes(g), `filter lacks ${g}`)
   const { reads, dynamic } = cw.extractReads(REPO)
   const files = [...new Set([...reads, ...dynamic].map((r) => r.file))]

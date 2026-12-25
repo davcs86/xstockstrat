@@ -1,4 +1,5 @@
-import { test, expect, type Page, type Route } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
+import { test } from '../helpers/test';
 import { readFileSync } from 'node:fs';
 import { addAuthCookie } from '../helpers/auth';
 import {
@@ -18,7 +19,7 @@ import {
  * `page.route()` (like backfills/formulas specs) so pagination, empty results, and the missing-metric
  * case are deterministic. Timestamps in the fulfilled bodies are RFC3339 strings — the Connect-JSON
  * wire shape the browser client parses back to `{seconds,nanos}` (see backtest-coverage.spec.ts).
- * The page auto-selects the first listed asset (AAPL), so no combobox interaction is needed.
+ * The page opens on the first listed asset (AAPL), so most cases never touch the symbol field.
  */
 
 const MarketDataPath = (m: string) => `**/xstockstrat.marketdata.v1.MarketDataService/${m}`;
@@ -74,7 +75,9 @@ test.describe('Data Explorer — OHLCV tab', () => {
     }
     await expect(table).toContainText('2024-01-03');
     await expect(table).toContainText('188.1');
-    await expect(page.getByTestId('de-bars-chart').locator('svg')).toBeVisible();
+    const chart = page.getByTestId('de-bars-chart');
+    await expect(chart.getByRole('img', { name: 'Daily close of AAPL' })).toBeVisible();
+    await expect(chart.locator('canvas').first()).toBeVisible();
 
     // AC-11: last-refreshed reflects the newest bar time in the page.
     await expect(page.getByTestId('de-bars-refreshed')).toContainText('2024-01-03');
@@ -160,8 +163,13 @@ test.describe('Data Explorer — Fundamentals tab', () => {
     await expect(table).toContainText('Q1-2024');
     await expect(table).toContainText('Q2-2024');
 
-    // AC-15: the time-series chart renders.
-    await expect(page.getByTestId('de-hist-chart').locator('svg')).toBeVisible();
+    // AC-15: the chart's data is there; one period with a P/E is no line yet (Q1-2024 has none).
+    const chart = page.getByTestId('de-hist-chart');
+    await expect(chart).toContainText('There is not enough data to draw a chart yet.');
+    await chart.getByText('Chart data', { exact: true }).click();
+    const chartData = chart.getByRole('region', { name: /^Chart data: P\/E of AAPL/ });
+    await expect(chartData.getByRole('row', { name: /Q2-2024/ })).toContainText('30.2');
+    await expect(chartData.getByRole('row', { name: /Q1-2024/ })).toContainText('—');
 
     // AC-22: the Q1-2024 period is missing pe_ratio → its cell renders `—`.
     const q1Row = table.locator('tr', { hasText: 'Q1-2024' });
@@ -173,13 +181,14 @@ test.describe('Data Explorer — Fundamentals tab', () => {
     await expect(table).not.toContainText('FY2023');
     await page.getByTestId('de-hist-loadmore').click();
     await expect(table).toContainText('FY2023');
+    // With a second period that has a P/E the line is drawn.
+    await expect(chart.getByRole('img', { name: /^P\/E of AAPL/ })).toBeVisible();
     expect(caps.hist).toBeGreaterThan(0);
     expect(caps.hist).toBeLessThanOrEqual(50);
 
     // AC-17: the historical fundamentals CSV is named <symbol>_fundamentals_<periodType>.csv and
     // carries the expected columns. Selecting a period type re-queries (back to page 1).
-    await page.getByLabel('Period type').click();
-    await page.getByRole('option', { name: 'Quarterly' }).click();
+    await page.getByLabel('Period type').selectOption({ label: 'Quarterly' });
     await expect(table).toContainText('Q1-2024');
     const [download] = await Promise.all([
       page.waitForEvent('download'),
@@ -250,18 +259,41 @@ test.describe('Data Explorer — enriched metrics + currency + source (feature 2
   });
 });
 
-test.describe('Data Explorer — navigation (AC-10)', () => {
-  test('reachable from the insights Section nav', async ({ page }) => {
+test.describe('Data Explorer — symbol field', () => {
+  test('suggests the listed symbols and looks up only a listed one', async ({ page }) => {
     await addAuthCookie(page);
-    // No route stubs — the insights mock backend serves the page on navigation.
+    const caps: Caps = { bars: 0, hist: 0 };
+    await setupRoutes(page, caps);
+    const asked: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/GetBars')) asked.push(request.postDataJSON().symbol);
+    });
+    await page.goto('/insights/data-explorer');
+    const field = page.locator('#de-symbol');
+    await expect(field).toHaveValue('AAPL');
+    // The list offers what matches the text: the one symbol shown, and every symbol for none.
+    await expect(page.locator('datalist option')).toHaveCount(1);
+    await field.fill('');
+    await expect(page.locator('datalist option')).toHaveCount(DE_ASSETS_WIRE.assets.length);
+    const other = DE_ASSETS_WIRE.assets[1].symbol;
+    await field.fill(other.slice(0, 2).toLowerCase());
+    await field.fill(other.toLowerCase());
+    await expect.poll(() => asked.at(-1)).toBe(other);
+    // Half a symbol was never asked for.
+    expect(asked.every((symbol) => symbol === 'AAPL' || symbol === other)).toBe(true);
+  });
+});
+
+test.describe('Data Explorer — navigation (AC-10)', () => {
+  test('reachable from the navigation', async ({ page }) => {
+    await addAuthCookie(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/insights/strategies');
-    const sectionNav = page.getByRole('navigation', { name: 'Section' });
-    const link = sectionNav.getByRole('link', { name: 'Data Explorer' });
-    await expect(link).toBeVisible({ timeout: 20000 });
+    const link = page.getByRole('link', { name: 'Data Explorer' }).first();
+    await expect(link).toBeVisible();
     await link.click();
     await expect(page).toHaveURL(/\/insights\/data-explorer/);
-    await expect(page.getByRole('heading', { name: 'Data Explorer' })).toBeVisible({
-      timeout: 20000,
-    });
+    await expect(page.getByRole('heading', { level: 1, name: 'Data Explorer' })).toBeVisible();
+    await expect(link).toHaveAttribute('aria-current', 'page');
   });
 });

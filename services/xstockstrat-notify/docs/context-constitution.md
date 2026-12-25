@@ -1,6 +1,6 @@
 # xstockstrat-notify — Constitution
 
-Derived by `/context-constitution` (context-forge) on 2026-07-24; last refreshed 2026-11-15 (`claude/context-constitution-parity-zggeq3` @ `d600cf3`). There is no NOTIFY-2 (historical removal). Captures the **non-obvious** local
+Derived by `/context-constitution` (context-forge) on 2026-07-24; last refreshed 2026-12-02 (`ccr-0ad176f2-oqusnc` @ `4d1acf3`). There is no NOTIFY-2 (historical removal). Captures the **non-obvious** local
 invariants of the notify service (gRPC server-streaming alert fan-out + history, gRPC 50059). Does not
 restate documented/CI-enforced rules (see `## Pointers`).
 

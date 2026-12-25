@@ -10,6 +10,8 @@ from app.jobs.evaluation import (
     CLOSE_KIND,
     CLOSE_ROUNDS,
     DISPATCH_KIND,
+    LEGACY_OPPORTUNITY_KIND,
+    LEGACY_READINESS_KIND,
     PARITY_KIND,
     PASSES,
     RETENTION_KIND,
@@ -35,19 +37,46 @@ ENSURE_DB_BUDGET_S = 5
 
 _FINISHED_SQL = "(" + ", ".join(f"'{s}'" for s in FINISHED_STATES) + ")"
 
-_WINDOW_SQL = """
+# Feature 385 legacy parity windows: opportunity [closed_at, +3 h), readiness [S+1 07:00, 13:00)
+# New York; each skip WARN only within 24 h after its window ends.
+_READY_START = "((d.session_date + 1) + time '07:00') AT TIME ZONE 'America/New_York'"
+_READY_END = "((d.session_date + 1) + time '13:00') AT TIME ZONE 'America/New_York'"
+_LEGACY_ROW = (
+    "EXISTS (SELECT 1 FROM analysis.evaluation_legacy_parity l "
+    "WHERE l.session_date = d.session_date AND l.aspect = '{aspect}')"
+)
+
+_WINDOW_SQL = f"""
 SELECT d.session_date, e.session_date IS NOT NULL AS has_run, e.pass, e.pass_created_at,
        e.done_at, e.unevaluated, e.close_round, e.closed_at,
        EXISTS (SELECT 1 FROM analysis.evaluation_parity q
-                WHERE q.session_date = d.session_date) AS parity
+                WHERE q.session_date = d.session_date) AS parity,
+       {_LEGACY_ROW.format(aspect="opportunity")} AS legacy_opportunity,
+       {_LEGACY_ROW.format(aspect="readiness")} AS legacy_readiness,
+       COALESCE(now() < e.closed_at + interval '3 hours', false) AS opp_window,
+       COALESCE(now() >= e.closed_at + interval '3 hours'
+                AND now() < e.closed_at + interval '27 hours', false) AS opp_skip,
+       now() >= {_READY_START} AND now() < {_READY_END} AS ready_window,
+       now() >= {_READY_END} AND now() < {_READY_END} + interval '24 hours' AS ready_skip
   FROM analysis.data_stage_runs d
   LEFT JOIN analysis.evaluation_runs e ON e.session_date = d.session_date
  WHERE d.done_at >= now() - interval '7 days'
    AND (e.session_date IS NULL OR e.done_at IS NULL OR e.closed_at IS NULL
         OR NOT EXISTS (SELECT 1 FROM analysis.evaluation_parity q
-                        WHERE q.session_date = d.session_date))
+                        WHERE q.session_date = d.session_date)
+        OR (SELECT count(*) FROM analysis.evaluation_legacy_parity l
+             WHERE l.session_date = d.session_date) < 2)
  ORDER BY d.session_date
 """
+_LEGACY_FLAGS = (
+    "parity",
+    "legacy_opportunity",
+    "legacy_readiness",
+    "opp_window",
+    "opp_skip",
+    "ready_window",
+    "ready_skip",
+)
 
 _STAGE_NOT_DONE_SQL = """
 SELECT session_date FROM analysis.data_stage_runs
@@ -141,7 +170,8 @@ class EvaluationRuns:
             for r in await tx.fetch(_WINDOW_SQL):
                 run = {k: r[k] for k in _RUN_COLUMNS.split(", ")} if r["has_run"] else None
                 sessions.append(
-                    {"session_date": r["session_date"], "run": run, "parity": r["parity"]}
+                    {"session_date": r["session_date"], "run": run}
+                    | {k: r[k] for k in _LEGACY_FLAGS}
                 )
             facts = {}
             for name, sql in (
@@ -230,8 +260,11 @@ class EvaluationRuns:
         return True
 
     async def enqueue_parity(self, session) -> None:
+        await self.enqueue_aux(PARITY_KIND, session)
+
+    async def enqueue_aux(self, kind, session) -> None:
         async with bounded_txn(self._pool, ENSURE_DB_BUDGET_S) as tx:
-            await self._enqueue(tx, aux_job(PARITY_KIND, session))
+            await self._enqueue(tx, aux_job(kind, session))
 
     async def first_bar_at(self, session):
         async with bounded_txn(self._pool, ENSURE_DB_BUDGET_S) as tx:
@@ -286,7 +319,7 @@ class EvaluationEnsure:
             await self._work(open_["session_date"], open_["run"], gate)
         for s in window["sessions"]:
             if s["run"] is not None and s["run"]["done_at"] is not None:
-                await self._closing(s["session_date"], s["run"], s["parity"])
+                await self._closing(s["session_date"], s["run"], s)
 
     async def _work(self, session, run, gate) -> None:
         if run is None:
@@ -336,14 +369,36 @@ class EvaluationEnsure:
         ]
         return max(finished, default=None)
 
-    async def _closing(self, session, run, parity) -> None:
+    async def _closing(self, session, run, s) -> None:
         if run["closed_at"] is None:
             r = run["close_round"]
             _, unfinished = await self._repo.count_by_run(close_run_id(session, r))
             if unfinished == 0 and r < CLOSE_ROUNDS:
                 await self._runs.next_close_round(session, r)
             return
-        if parity:
+        for kind, aspect, prefix in (
+            (LEGACY_OPPORTUNITY_KIND, "opportunity", "opp"),
+            (LEGACY_READINESS_KIND, "readiness", "ready"),
+        ):
+            if s[f"legacy_{aspect}"]:
+                continue
+            total, unfinished = await self._repo.count_by_run(aux_run_id(kind, session))
+            if total == 0 and s[f"{prefix}_window"]:
+                await self._runs.enqueue_aux(kind, session)
+                self._enqueued.add((kind, session))
+            elif total == 0 and s[f"{prefix}_skip"]:
+                self._warn_once(
+                    ("legacy_skip", aspect),
+                    "legacy parity skipped: outside window: session=%s aspect=" + aspect,
+                    session,
+                )
+            elif total > 0 and unfinished == 0:
+                self._warn_once(
+                    ("legacy_not_written", aspect),
+                    "evaluation legacy parity not written: session=%s aspect=" + aspect,
+                    session,
+                )
+        if s["parity"]:
             return
         total, unfinished = await self._repo.count_by_run(aux_run_id(PARITY_KIND, session))
         if total == 0:

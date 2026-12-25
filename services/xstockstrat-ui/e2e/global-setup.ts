@@ -1,11 +1,12 @@
 import { chromium } from '@playwright/test';
 import { resolveChromiumExecutable } from './helpers/browser-resolution';
+import { startMockAgent } from './mock-agent';
 import { startMockBackend } from './mock-backend';
 import { startStubIdp } from './helpers/stubIdp';
 
 /**
  * Starts the mock gRPC backend before the Playwright test suite.
- * The Next.js dev server (started by webServer in playwright.config.ts) is
+ * The built server (started by webServer in playwright.config.ts) is
  * configured to dial these mocks via *_ENDPOINT env vars set in playwright.config.ts webServer.env.
  */
 export default async function globalSetup() {
@@ -28,6 +29,7 @@ export default async function globalSetup() {
   }
 
   await startMockBackend();
+  await startMockAgent();
   // Same process as the mock backend, which reads the stub's state (feature 345).
   await startStubIdp();
 }

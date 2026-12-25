@@ -1,11 +1,19 @@
 """bounded_txn cleanup branches on a fake connection and an injected clock; no database."""
 
 import asyncio
+import logging
 import re
 
 import pytest
+from asyncpg.pool import PoolConnectionProxy
 
-from app.repositories.read_budget import DbBudgetExceeded, TxnNotCommitted, bounded_txn
+from app.repositories.read_budget import (
+    BoundedTxn,
+    DbBudgetExceeded,
+    TxnNotCommitted,
+    _detached,
+    bounded_txn,
+)
 
 
 class _Clock:
@@ -161,3 +169,31 @@ async def test_on_acquired_failure_terminates_before_begin():
         async with bounded_txn(_Pool(con, clock), 2.0, monotonic=clock, on_acquired=_refuse):
             pass
     assert con.sent == [] and con.terminated == 1
+
+
+# ── detached (peer-closed) proxy guards, feature 386 FR-9 ───────────────────────────────────────
+def _detached_proxy():
+    proxy = PoolConnectionProxy.__new__(PoolConnectionProxy)
+    proxy._con = None
+    return proxy
+
+
+def test_a_plain_connection_is_never_detached():
+    assert _detached(_Con(_Clock())) is False
+
+
+def test_terminate_on_a_detached_proxy_skips_the_call_and_fires_the_hook(caplog):
+    hooks = []
+    txn = BoundedTxn(_detached_proxy(), 200.0, _Clock(), lambda: hooks.append(1))
+    with caplog.at_level(logging.WARNING, logger="app.repositories.read_budget"):
+        txn._terminate()
+        txn._terminate()
+    assert txn.terminated is True and hooks == [1]
+    assert caplog.records == []
+
+
+def test_expire_on_a_detached_proxy_does_nothing():
+    hooks = []
+    txn = BoundedTxn(_detached_proxy(), 200.0, _Clock(), lambda: hooks.append(1))
+    txn._expire()
+    assert txn.expired is False and txn.terminated is False and hooks == []

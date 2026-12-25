@@ -171,6 +171,8 @@ To make the next run re-check a symbol's holes:
 | `data_stage_runs` | session | below S − max(30, `pipeline.retention_days`) |
 | `data_stage_users` | session × snapshotted user (the marker) | same |
 | `data_stage_universe` | session × user × symbol | same |
+| `data_stage_signals` | session × user × symbol (best active signal; feature 385) | same |
+| `data_stage_bindings` | session × user × watchlist (symbol, strategy) binding (feature 385) | same |
 | `symbol_coverage` | symbol × session | same |
 | `symbol_bar` | covered symbol × session | same |
 | `data_stage_finality` | sampled symbol × session | same |
@@ -183,6 +185,14 @@ benchmark symbol once under the reserved list name `benchmark` (held false). `be
 identity: it has no `data_stage_users` row, so a query that joins `data_stage_users` excludes it.
 The migration has no foreign key and no job-table reference.
 
+Feature 385 (migration `034`): the universe job also folds each owner's (and the system scope's)
+active signals into `data_stage_signals` (best conviction, its direction and headline, and whether
+the fundamentals signal source is among them) and the owner's watchlist bindings into
+`data_stage_bindings`. They are written, in chunks, before the `data_stage_users` marker of the same
+attempt, so a snapshotted user always has them. A signal drain that hits its page cap, or a system
+drain that fails on the last attempt, is soft-truncated: the folded prefix is kept and the row carries
+`data_stage_users.signals_truncated = true` (the system row stays snapshotted, its symbol set kept).
+
 ## Telemetry
 
 No symbol, user or run labels.
@@ -194,6 +204,7 @@ No symbol, user or run labels.
 | `analysis.data_stage.backfills` | `kind` history\|final, `outcome` | a coverage row is inserted |
 | `analysis.data_stage.filings` | `outcome` | a filings call was committed |
 | `analysis.data_stage.snapshot_users` | `outcome` ok\|failed | after the marker block |
+| `analysis.data_stage.signal_snapshot` | `outcome` ok\|truncated\|failed | per owner, after the users commit |
 | `analysis.data_stage.holes_confirmed` | `kind` short\|long | per hole run written |
 | `analysis.data_stage.fetch_deferred` | `reason` rpc\|symbol\|budget | a pass 1–3 defer |
 | `analysis.data_stage.finality` | `result` match\|drift\|adjusted\|unavailable | a finality row is committed |

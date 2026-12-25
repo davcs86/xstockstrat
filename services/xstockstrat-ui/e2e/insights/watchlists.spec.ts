@@ -1,5 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
+import { toast } from '../helpers/toast';
 import { mockWatchlists, MOCK_UNSERVABLE, type MockWatchlist } from '../helpers/watchlistMock';
 
 /**
@@ -8,26 +10,33 @@ import { mockWatchlists, MOCK_UNSERVABLE, type MockWatchlist } from '../helpers/
  * Select; readiness evaluates each symbol against its own bound strategy (unbound → not evaluated).
  */
 async function createList(page: Page, name: string) {
-  // Creation now happens in a modal opened from the header "New watchlist" button.
-  await page.getByRole('button', { name: 'New watchlist' }).click();
-  await page.getByPlaceholder('e.g. Tech Large-Cap').fill(name);
-  await page.getByRole('button', { name: 'Create' }).click();
+  // The header's link; an empty page shows a second one in its empty state.
+  await page.getByRole('link', { name: 'New watchlist' }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'New watchlist' });
+  await sheet.getByLabel('Watchlist name').fill(name);
+  await sheet.getByRole('button', { name: 'Create' }).click();
+  await expect(sheet).toBeHidden();
   await expect(page.getByRole('heading', { name })).toBeVisible({ timeout: 5000 });
 }
 
-async function addSymbols(page: Page, entry: string) {
-  await page.getByPlaceholder('Add symbols (e.g. AAPL MSFT)').fill(entry);
-  await page.getByRole('button', { name: 'Add' }).click();
+/** Opens "Add symbols" over the watchlist; `strategy` picks the add-time strategy by its name. */
+async function addSymbols(page: Page, entry: string, strategy?: string) {
+  await page.getByRole('link', { name: 'Add symbols' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add symbols' });
+  await sheet.getByLabel('Symbols', { exact: true }).fill(entry);
+  if (strategy)
+    await sheet.getByLabel('Strategy for new symbols').selectOption({ label: strategy });
+  await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(sheet).toBeHidden();
 }
 
-/** Bind a symbol's inline strategy Select to a strategy (persisted via UpdateWatchlist).
- * Waits for the mutation+refetch round-trip (the trigger reflects the selection) before returning,
- * so binding several symbols in a row can't send a stale binding set that resets an earlier one. */
+const chosen = (select: Locator) => select.locator('option:checked');
+
+/** Binds a symbol's strategy in its row and waits until the row shows the stored binding. */
 async function bindStrategy(page: Page, symbol: string, optionName = 'Live Test Strategy') {
   const select = page.getByTestId(`readiness-row-${symbol}`).getByLabel(`Strategy for ${symbol}`);
-  await select.click();
-  await page.getByRole('option', { name: optionName }).click();
-  await expect(select).toContainText(optionName, { timeout: 5000 });
+  await select.selectOption({ label: optionName });
+  await expect(chosen(select)).toHaveText(optionName, { timeout: 5000 });
 }
 
 test.describe('Watchlists (insights)', () => {
@@ -49,10 +58,11 @@ test.describe('Watchlists (insights)', () => {
     await expect(page.getByTestId('readiness-row-AAPL')).toHaveCount(0, { timeout: 5000 });
     await expect(page.getByTestId('readiness-row-MSFT')).toBeVisible();
 
-    // Delete the list — opens an AlertDialog (feature 121, FR-4) rather than a native
-    // window.confirm — click the trigger, then the dialog's own Confirm action.
+    // Delete asks first (feature 121, FR-4), with its question kept.
     await page.getByRole('button', { name: 'Delete My List' }).click();
-    await page.getByRole('button', { name: 'Confirm' }).click();
+    const question = page.getByRole('alertdialog', { name: 'Delete watchlist' });
+    await expect(question).toContainText('Delete watchlist "My List"? This cannot be undone.');
+    await question.getByRole('button', { name: 'Confirm' }).click();
     await expect(page.getByRole('heading', { name: 'My List' })).toHaveCount(0, { timeout: 5000 });
     await expect(
       page.getByText('No watchlists yet. Use “New watchlist” to create one.'),
@@ -92,10 +102,8 @@ test.describe('Watchlists (insights)', () => {
     expect(box).not.toBeNull();
 
     // Alignment regression guard: the "in queue" badge on this row must NOT push the row's
-    // controls (Select + Remove X) off the right edge of the readiness card. `toBeVisible()`
-    // above does not catch overflow-clipping, so assert the Remove button's right edge stays
-    // within the card's own right edge — the horizontal-scroll container the row lives in.
-    const cardBox = await readiness.locator('.overflow-x-auto').boundingBox();
+    // controls (the select and Remove) past the right edge of the readiness list.
+    const cardBox = await readiness.boundingBox();
     const removeBox = await row.getByLabel('Remove AAPL').boundingBox();
     expect(cardBox).not.toBeNull();
     expect(removeBox).not.toBeNull();
@@ -114,27 +122,21 @@ test.describe('Watchlists (insights)', () => {
 
     await createList(page, 'Picker List');
 
-    // Bound add: choose a strategy in the add-time picker before adding — the symbol should land
-    // already evaluated, proving the single-call add-already-bound path (no separate rebind step).
-    const addStrategySelect = page.getByLabel('Strategy for new symbols', { exact: true });
-    await addStrategySelect.click();
-    await page.getByRole('option', { name: 'Live Test Strategy' }).click();
-    await page.getByPlaceholder('Add symbols (e.g. AAPL MSFT)').fill('AAPL');
-    await page.getByRole('button', { name: 'Add' }).click();
+    // Bound add: the strategy is chosen in the form, so the symbol lands already evaluated by one call.
+    await addSymbols(page, 'AAPL', 'Live Test Strategy');
     await expect(page.getByTestId('readiness-row-AAPL')).toBeVisible({ timeout: 5000 });
     await expect(page.getByTestId('unbound-AAPL')).toHaveCount(0);
 
-    // Default unbound add: the picker is explicitly reset to "Unbound" — it is NOT reset
-    // automatically after a successful add (design.md §3: a repeat add keeps the active choice) —
-    // reproduces today's default only when the user actually leaves/sets it to Unbound.
-    await addStrategySelect.click();
-    await page.getByRole('option', { name: 'Unbound' }).click();
-    await page.getByPlaceholder('Add symbols (e.g. AAPL MSFT)').fill('MSFT');
-    await page.getByRole('button', { name: 'Add' }).click();
+    // The form opens on "Unbound" each time: an add without a choice is unbound.
+    await page.getByRole('link', { name: 'Add symbols' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Add symbols' });
+    await expect(chosen(sheet.getByLabel('Strategy for new symbols'))).toHaveText('Unbound');
+    await sheet.getByLabel('Symbols', { exact: true }).fill('MSFT');
+    await sheet.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByTestId('unbound-MSFT')).toBeVisible({ timeout: 5000 });
   });
 
-  test('inline rename + watchlist-switch resets local state (FR-4, AC-3)', async ({ page }) => {
+  test('rename in a sheet + watchlist-switch resets local state (FR-4, AC-3)', async ({ page }) => {
     await addAuthCookie(page);
     await mockWatchlists(page);
     await page.goto('/insights/watchlists');
@@ -144,44 +146,53 @@ test.describe('Watchlists (insights)', () => {
     await bindStrategy(page, 'AAPL');
 
     // A rename is a masked name-only update: stored bindings are never resent or dropped.
-    await page.getByRole('button', { name: /^Rename /i }).click();
-    const nameField = page.getByLabel('Watchlist name', { exact: true });
+    await page.getByRole('link', { name: /^Rename /i }).click();
+    const sheet = page.getByRole('dialog', { name: 'Rename watchlist' });
+    const nameField = sheet.getByLabel('Watchlist name', { exact: true });
+    await expect(nameField).toHaveValue('Original Name');
     await nameField.fill('Renamed List');
     const renameReqP = page.waitForRequest((r) => r.url().endsWith('/UpdateWatchlist'));
     await nameField.press('Enter');
     const renameBody = JSON.parse((await renameReqP).postData() ?? '{}');
     expect(renameBody.updateMask).toBe('name');
     expect(renameBody.bindings).toBeUndefined();
+    await expect(sheet).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Renamed List' })).toBeVisible({
       timeout: 5000,
     });
     await expect(page.getByTestId('readiness-row-AAPL')).toBeVisible();
 
-    // Cancel: open the rename control again, type a different draft, press Escape — no mutation.
-    await page.getByRole('button', { name: /^Rename /i }).click();
-    await page.getByLabel('Watchlist name', { exact: true }).fill('Should Not Save');
-    await page.getByLabel('Watchlist name', { exact: true }).press('Escape');
+    // Cancel: open the form again, type another name, press Escape: nothing is written.
+    let renames = 0;
+    page.on('request', (r) => {
+      if (r.url().endsWith('/UpdateWatchlist')) renames += 1;
+    });
+    await page.getByRole('link', { name: /^Rename /i }).click();
+    await sheet.getByLabel('Watchlist name', { exact: true }).fill('Should Not Save');
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Renamed List' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Should Not Save' })).toHaveCount(0);
+    expect(renames).toBe(0);
 
-    // Switch-reset: create a second list (selects it), pick a strategy in its add-time picker
-    // without adding, then switch back to the first list — the rename control must be back in
-    // display mode (not stuck mid-edit) and the add-time picker back to "Unbound" (the
-    // key={selected.watchlistId} remount closes both leaks in one mechanism, design.md §4).
+    // Switch-reset: in a second list (opened by its creation) a strategy is chosen in "Add symbols"
+    // without adding; back in the first list no form is open and "Add symbols" starts at "Unbound".
     await createList(page, 'Second List');
-    await page.getByLabel('Strategy for new symbols', { exact: true }).click();
-    await page.getByRole('option', { name: 'Live Test Strategy' }).click();
+    await page.getByRole('link', { name: 'Add symbols' }).click();
+    const add = page.getByRole('dialog', { name: 'Add symbols' });
+    await add.getByLabel('Strategy for new symbols').selectOption({ label: 'Live Test Strategy' });
+    await add.getByRole('button', { name: 'Cancel' }).click();
+    await expect(add).toBeHidden();
 
     const master = page.getByTestId('watchlist-master');
-    await master.getByRole('button', { name: /Renamed List/ }).click();
+    await master.getByRole('link', { name: /Renamed List/ }).click();
     await expect(page.getByRole('heading', { name: 'Renamed List' })).toBeVisible({
       timeout: 5000,
     });
-    await expect(page.getByRole('button', { name: /^Rename /i })).toBeVisible();
-    await expect(page.getByLabel('Watchlist name', { exact: true })).toHaveCount(0);
-    await expect(page.getByLabel('Strategy for new symbols', { exact: true })).toHaveText(
-      'Unbound',
-    );
+    await expect(page.getByRole('link', { name: /^Rename /i })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Add symbols' }).click();
+    await expect(chosen(add.getByLabel('Strategy for new symbols'))).toHaveText('Unbound');
   });
 
   test('concurrency guard disables controls while a write is in flight (Layers 1 and 2)', async ({
@@ -220,30 +231,27 @@ test.describe('Watchlists (insights)', () => {
     );
 
     const master = page.getByTestId('watchlist-master');
-    await master.getByRole('button', { name: /Concurrency List/ }).click();
+    await master.getByRole('link', { name: /Concurrency List/ }).click();
+    await expect(page.getByRole('heading', { name: 'Concurrency List' })).toBeVisible();
 
-    // Layer 1: trigger a rebind (don't await its internal round-trip assertion) — while the
-    // UpdateWatchlist request is held, the add-row's Input and the bound row's remove button must
-    // both be disabled.
+    // Layer 1: trigger a rebind (without waiting for its answer): while the request is held, the
+    // "Add symbols" link and the bound row's remove button must both be disabled.
     const select = page.getByTestId('readiness-row-AAPL').getByLabel('Strategy for AAPL');
-    await select.click();
-    await page.getByRole('option', { name: 'Live Test Strategy' }).click();
+    await select.selectOption({ label: 'Live Test Strategy' });
 
-    await expect(page.getByPlaceholder('Add symbols (e.g. AAPL MSFT)')).toBeDisabled();
+    const addLink = page.getByRole('link', { name: 'Add symbols' });
+    await expect(addLink).toBeDisabled();
     await expect(page.getByLabel('Remove AAPL')).toBeDisabled();
 
-    // Layer 2: the master-list's *other* watchlist-select button must also be disabled while the
-    // write and its refetch are settling — the ancestor (page.tsx) sees it even though it never
-    // remounts.
-    const otherButton = master.getByRole('button', { name: /Other List/ });
+    // Layer 2: the *other* watchlist's link must also be disabled while the write settles: the page
+    // sees it, though it is never built again.
+    const otherButton = master.getByRole('link', { name: /Other List/ });
     await expect(otherButton).toBeDisabled();
 
     // Release the delayed response — both layers must re-enable once the write and its refetch
     // (the isFetching clause) resolve.
     releaseResponse();
-    await expect(page.getByPlaceholder('Add symbols (e.g. AAPL MSFT)')).toBeEnabled({
-      timeout: 5000,
-    });
+    await expect(addLink).toBeEnabled({ timeout: 5000 });
     await expect(page.getByLabel('Remove AAPL')).toBeEnabled();
     await expect(otherButton).toBeEnabled({ timeout: 5000 });
   });
@@ -259,10 +267,9 @@ test.describe('Watchlists (insights)', () => {
     await addSymbols(page, 'AAPL');
 
     const select = page.getByTestId('readiness-row-AAPL').getByLabel('Strategy for AAPL');
-    await select.click();
-    await expect(page.getByRole('option', { name: 'Live Test Strategy' })).toBeVisible();
+    await expect(select.locator('option', { hasText: 'Live Test Strategy' })).toHaveCount(1);
     // "Inactive Strategy" (liveEnabled: false in the fixture) must not be a selectable option.
-    await expect(page.getByRole('option', { name: 'Inactive Strategy' })).toHaveCount(0);
+    await expect(select.locator('option', { hasText: 'Inactive Strategy' })).toHaveCount(0);
   });
 
   test('master-detail: selecting a list swaps the detail pane (feature 098)', async ({ page }) => {
@@ -276,7 +283,7 @@ test.describe('Watchlists (insights)', () => {
 
     // The master column lists both; selecting Alpha swaps the detail heading back.
     const master = page.getByTestId('watchlist-master');
-    await master.getByRole('button', { name: /Alpha/ }).click();
+    await master.getByRole('link', { name: /Alpha/ }).click();
     await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible({ timeout: 5000 });
 
     // "Build from screener" resolves to the registered same-segment route (C-10(a)).
@@ -352,15 +359,15 @@ test.describe('Watchlists (insights)', () => {
     // Select the seeded system list from the master column.
     await page
       .getByTestId('watchlist-master')
-      .getByRole('button', { name: /Signals/ })
+      .getByRole('link', { name: /Signals/ })
       .click();
     await expect(page.getByRole('heading', { name: 'Signals' })).toBeVisible({ timeout: 5000 });
 
     // AC-7 (UI half): the destructive delete affordance is absent, while rename + add-symbol +
     // per-row remove stay available (an empty system list is fine; only delete is protected).
     await expect(page.getByRole('button', { name: 'Delete Signals' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Rename /i })).toBeVisible();
-    await expect(page.getByPlaceholder('Add symbols (e.g. AAPL MSFT)')).toBeEnabled();
+    await expect(page.getByRole('link', { name: /^Rename /i })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Add symbols' })).toBeEnabled();
     await expect(page.getByTestId('readiness-row-NVDA').getByLabel('Remove NVDA')).toBeEnabled();
 
     // AC-8: the SIGNAL-sourced NVDA row shows the provenance badge; the MANUAL MSFT row does not.
@@ -393,14 +400,14 @@ test.describe('Watchlists (insights)', () => {
 
     await page
       .getByTestId('watchlist-master')
-      .getByRole('button', { name: /Signals/ })
+      .getByRole('link', { name: /Signals/ })
       .click();
     await expect(page.getByRole('heading', { name: 'Signals' })).toBeVisible({ timeout: 5000 });
 
     await expect(page.getByText('No symbols')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Delete Signals' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Rename /i })).toBeVisible();
-    await expect(page.getByPlaceholder('Add symbols (e.g. AAPL MSFT)')).toBeEnabled();
+    await expect(page.getByRole('link', { name: /^Rename /i })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Add symbols' })).toBeEnabled();
   });
 
   // feature 155 (FR-1/FR-2) — color + icon state cues, the in-queue cue, and the firing-row jump.
@@ -420,9 +427,7 @@ test.describe('Watchlists (insights)', () => {
     // AC-1 firing (3/3): buy/green cue icon + "firing" text (icon never the sole differentiator).
     const ready = readiness.getByTestId('readiness-row-READY1');
     await expect(ready.getByTestId('readiness-cue-firing')).toBeVisible({ timeout: 5000 });
-    await expect(
-      ready.getByTestId('readiness-cue-firing').getByRole('img', { name: 'firing' }),
-    ).toBeVisible();
+    await expect(ready.getByTestId('readiness-cue-firing').locator('svg')).toBeVisible();
     await expect(ready.getByTestId('readiness-cue-firing')).toContainText('firing');
 
     // AC-2 watching (1/3): paper/amber cue icon + the dynamic "2 away" text.
@@ -435,9 +440,7 @@ test.describe('Watchlists (insights)', () => {
     const quiet = readiness.getByTestId('readiness-row-QUIET1');
     await expect(quiet.getByTestId('readiness-cue-quiet')).toBeVisible();
     await expect(quiet.getByTestId('readiness-cue-quiet')).toContainText('quiet');
-    await expect(
-      quiet.getByTestId('readiness-cue-quiet').getByRole('img', { name: 'quiet' }),
-    ).toBeVisible();
+    await expect(quiet.getByTestId('readiness-cue-quiet').locator('svg')).toBeVisible();
 
     // AC-4 no-data (0/0): cue icon + "no data" text.
     const nodata = readiness.getByTestId('readiness-row-NODATA1');
@@ -461,7 +464,7 @@ test.describe('Watchlists (insights)', () => {
     await expect(badge).toBeVisible({ timeout: 5000 });
     await expect(badge).toContainText('in queue');
     // Same IN_QUEUE_CUE render the Opportunities surface uses (Step 6) — the icon is present.
-    await expect(badge.getByRole('img', { name: 'in queue' })).toBeVisible();
+    await expect(badge.locator('svg')).toBeVisible();
   });
 
   test('firing row jumps to the symbol detail; non-firing does not (AC-5/6)', async ({ page }) => {
@@ -529,21 +532,21 @@ test.describe('Watchlists (insights)', () => {
     // Both bound rows show their initial strategy.
     const msftSelect = page.getByTestId('readiness-row-MSFT').getByLabel('Strategy for MSFT');
     const aaplSelect = page.getByTestId('readiness-row-AAPL').getByLabel('Strategy for AAPL');
-    await expect(msftSelect).toContainText('Live Test Strategy', { timeout: 5000 });
-    await expect(aaplSelect).toContainText('Live Test Strategy');
+    await expect(chosen(msftSelect)).toHaveText('Live Test Strategy', { timeout: 5000 });
+    await expect(chosen(aaplSelect)).toHaveText('Live Test Strategy');
     const baseline = listCalls;
 
     // Rebind MSFT to the OTHER live strategy via the targeted single-row RPC.
     await bindStrategy(page, 'MSFT', 'Deny List Strategy');
 
     // The MSFT row shows the new strategy…
-    await expect(msftSelect).toContainText('Deny List Strategy');
+    await expect(chosen(msftSelect)).toHaveText('Deny List Strategy');
     // …via exactly one UpdateWatchlistBinding request…
     expect(bindCalls).toBe(1);
     // …with NO ListWatchlists refetch after the rebind (the cache was patched, not invalidated)…
     expect(listCalls).toBe(baseline);
     // …and a sampled other row is untouched.
-    await expect(aaplSelect).toContainText('Live Test Strategy');
+    await expect(chosen(aaplSelect)).toHaveText('Live Test Strategy');
   });
 
   // ── feature 170: bulk operations + default strategy ─────────────────────────
@@ -564,7 +567,7 @@ test.describe('Watchlists (insights)', () => {
   const openList = async (page: Page, name: string) => {
     await page
       .getByTestId('watchlist-master')
-      .getByRole('button', { name: new RegExp(name) })
+      .getByRole('link', { name: new RegExp(name) })
       .click();
     await expect(page.getByRole('heading', { name })).toBeVisible({ timeout: 5000 });
   };
@@ -576,8 +579,8 @@ test.describe('Watchlists (insights)', () => {
     await openList(page, 'Momentum');
     await expect(page.getByTestId('readiness-row-AAPL')).toBeVisible({ timeout: 5000 });
 
-    await page.getByTestId('select-MSFT').click();
-    await page.getByTestId('select-TSLA').click();
+    await page.getByTestId('select-MSFT').check();
+    await page.getByTestId('select-TSLA').check();
     await expect(page.getByTestId('bulk-selection-count')).toHaveText('2 selected');
 
     const reqP = page.waitForRequest((r) => r.url().endsWith('/RemoveWatchlistSymbols'));
@@ -601,10 +604,11 @@ test.describe('Watchlists (insights)', () => {
     await page.goto('/insights/watchlists');
     await openList(page, 'Momentum');
 
-    await page.getByTestId('select-AAPL').click();
-    await page.getByTestId('select-MSFT').click();
-    await page.getByLabel('Strategy for selected symbols').click();
-    await page.getByRole('option', { name: 'Live Test Strategy' }).click();
+    await page.getByTestId('select-AAPL').check();
+    await page.getByTestId('select-MSFT').check();
+    await page
+      .getByLabel('Strategy for selected symbols')
+      .selectOption({ label: 'Live Test Strategy' });
 
     const reqP = page.waitForRequest((r) => r.url().endsWith('/UpdateWatchlistBindings'));
     await page.getByTestId('bulk-apply-strategy').click();
@@ -623,11 +627,10 @@ test.describe('Watchlists (insights)', () => {
     await page.goto('/insights/watchlists');
     await openList(page, 'Momentum');
 
-    await page.getByTestId('select-AAPL').click();
-    await page.getByTestId('select-MSFT').click();
+    await page.getByTestId('select-AAPL').check();
+    await page.getByTestId('select-MSFT').check();
     // The bulk Select defaults to "Unbound"; pick it explicitly to prove the sentinel → '' path.
-    await page.getByLabel('Strategy for selected symbols').click();
-    await page.getByRole('option', { name: 'Unbound' }).click();
+    await page.getByLabel('Strategy for selected symbols').selectOption({ label: 'Unbound' });
 
     const reqP = page.waitForRequest((r) => r.url().endsWith('/UpdateWatchlistBindings'));
     await page.getByTestId('bulk-apply-strategy').click();
@@ -646,20 +649,29 @@ test.describe('Watchlists (insights)', () => {
     await openList(page, 'Momentum');
 
     const control = page.getByTestId('default-strategy-control');
-    await control.getByLabel('Default strategy for new symbols').click();
+    await expect(control).toContainText('None');
+    await control.getByRole('link', { name: 'Change the default strategy' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Default strategy' });
+    await sheet
+      .getByLabel('Default strategy for new symbols')
+      .selectOption({ label: 'Live Test Strategy' });
     const defReqP = page.waitForRequest((r) => r.url().endsWith('/UpdateWatchlist'));
-    await page.getByRole('option', { name: 'Live Test Strategy' }).click();
+    await sheet.getByRole('button', { name: 'Save' }).click();
     const defBody = JSON.parse((await defReqP).postData() ?? '{}');
     // A masked partial update: FieldMask serializes to a canonical comma-joined camelCase STRING.
     expect(typeof defBody.updateMask).toBe('string');
     expect(defBody.updateMask).toContain('defaultStrategyId');
     expect(defBody.defaultStrategyId).toBe('strat-live-001');
+    expect(defBody.bindings).toBeUndefined();
     // After the round-trip the control reflects the persisted default.
+    await expect(sheet).toBeHidden();
     await expect(control).toContainText('Live Test Strategy', { timeout: 5000 });
 
     // A rename is masked to name only: it carries neither bindings nor defaultStrategyId.
-    await page.getByRole('button', { name: /^Rename / }).click();
-    const nameInput = page.getByLabel('Watchlist name');
+    await page.getByRole('link', { name: /^Rename / }).click();
+    const nameInput = page
+      .getByRole('dialog', { name: 'Rename watchlist' })
+      .getByLabel('Watchlist name');
     await nameInput.fill('Momentum 2');
     const renameReqP = page.waitForRequest((r) => r.url().endsWith('/UpdateWatchlist'));
     await nameInput.press('Enter');
@@ -689,8 +701,8 @@ test.describe('Watchlists (insights)', () => {
     ]);
     await page.goto('/insights/watchlists');
     await openList(page, 'Momentum');
-    await page.getByTestId('select-AAPL').click();
-    await page.getByTestId('select-MSFT').click();
+    await page.getByTestId('select-AAPL').check();
+    await page.getByTestId('select-MSFT').check();
     await expect(page.getByTestId('bulk-action-bar')).toBeVisible();
 
     // Switch to the other list — the detail remounts (key={watchlistId}), so selection resets.
@@ -789,8 +801,10 @@ test.describe('Watchlists (insights)', () => {
     await page.goto('/insights/watchlists');
     await openList(page, 'Core Holdings');
 
-    await page.getByRole('button', { name: /^Rename / }).click();
-    const nameField = page.getByLabel('Watchlist name', { exact: true });
+    await page.getByRole('link', { name: /^Rename / }).click();
+    const nameField = page
+      .getByRole('dialog', { name: 'Rename watchlist' })
+      .getByLabel('Watchlist name', { exact: true });
     await nameField.fill('Core Renamed');
     const renameReqP = page.waitForRequest((r) => r.url().endsWith('/UpdateWatchlist'));
     await nameField.press('Enter');
@@ -935,5 +949,121 @@ test.describe('Watchlists (insights)', () => {
     const last = page.getByTestId('readiness-row-ZLAST');
     await expect(last.getByTestId('readiness-cue-watching')).toBeVisible({ timeout: 5000 });
     await expect(page.locator('[data-testid^="delisted-badge-"]')).toHaveCount(0);
+  });
+
+  // ── feature 391: the forms are pages of their own, opened in a sheet over the list ──
+
+  test('@AC-18 New watchlist opens in a sheet over the list, and is a page in a new tab', async ({
+    page,
+    context,
+  }) => {
+    await addAuthCookie(page);
+    await mockWatchlists(page, [seedMomentum]);
+    await page.goto('/insights/watchlists');
+    await expect(page.getByRole('heading', { name: 'Momentum' })).toBeVisible({ timeout: 5000 });
+
+    await page.getByRole('link', { name: 'New watchlist' }).click();
+    const sheet = page.getByRole('dialog', { name: 'New watchlist' });
+    await expect(sheet).toBeVisible();
+    await expect(page).toHaveURL('/insights/watchlists/new');
+    // The list is still under the sheet.
+    await expect(page.getByTestId('watchlist-master')).toBeAttached();
+    await expect(page.getByTestId('readiness-row-AAPL')).toBeAttached();
+    await sheet.getByRole('button', { name: 'Cancel' }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL('/insights/watchlists');
+
+    const tab = await context.newPage();
+    await tab.goto('/insights/watchlists/new');
+    await expect(tab.getByRole('heading', { level: 1, name: 'New watchlist' })).toBeVisible();
+    await expect(tab.getByLabel('Watchlist name')).toBeVisible();
+    await expect(tab.getByRole('button', { name: 'Create' })).toBeVisible();
+  });
+
+  test('a new watchlist is the open one after it is created, and its address says so', async ({
+    page,
+  }) => {
+    await addAuthCookie(page);
+    await mockWatchlists(page, [seedMomentum]);
+    await page.goto('/insights/watchlists');
+    await expect(page.getByRole('heading', { name: 'Momentum' })).toBeVisible({ timeout: 5000 });
+
+    await createList(page, 'Fresh List');
+    await expect(page).toHaveURL(/\/insights\/watchlists\?list=wl-2$/);
+    const master = page.getByTestId('watchlist-master');
+    await expect(master.getByRole('link', { name: /Fresh List/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await expect(master.getByRole('link', { name: /Momentum/ })).not.toHaveAttribute(
+      'aria-current',
+    );
+    await expect(toast(page, 'Watchlist created')).toBeVisible();
+  });
+
+  test('a form without what it needs is not sent and says what is missing', async ({ page }) => {
+    await addAuthCookie(page);
+    await mockWatchlists(page, [seedMomentum]);
+    let writes = 0;
+    page.on('request', (r) => {
+      if (/\/(CreateWatchlist|AddWatchlistSymbols)$/.test(r.url())) writes += 1;
+    });
+    await page.goto('/insights/watchlists');
+
+    await page.getByRole('link', { name: 'New watchlist' }).click();
+    const create = page.getByRole('dialog', { name: 'New watchlist' });
+    await create.getByRole('button', { name: 'Create' }).click();
+    await expect(create.getByText('Enter a name')).toBeVisible();
+    await create.getByRole('button', { name: 'Cancel' }).click();
+    await expect(create).toBeHidden();
+
+    await page.getByRole('link', { name: 'Add symbols' }).click();
+    const add = page.getByRole('dialog', { name: 'Add symbols' });
+    await add.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(add.getByText('Enter at least one symbol')).toBeVisible();
+    expect(writes).toBe(0);
+  });
+
+  test('a failed save stays in the sheet with the reason and keeps what was typed', async ({
+    page,
+  }) => {
+    await addAuthCookie(page);
+    await mockWatchlists(page, [seedMomentum]);
+    await page.route('**/xstockstrat.portfolio.v1.PortfolioService/CreateWatchlist', (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'already_exists', message: 'watchlist name already in use' }),
+      }),
+    );
+    await page.goto('/insights/watchlists');
+    await page.getByRole('link', { name: 'New watchlist' }).click();
+    const sheet = page.getByRole('dialog', { name: 'New watchlist' });
+    await sheet.getByLabel('Watchlist name').fill('Momentum');
+    await sheet.getByRole('button', { name: 'Create' }).click();
+    await expect(sheet.getByRole('alert')).toContainText('watchlist name already in use');
+    await expect(sheet.getByLabel('Watchlist name')).toHaveValue('Momentum');
+  });
+
+  test('the address opens the watchlist it names; an unknown one opens the first', async ({
+    page,
+  }) => {
+    await addAuthCookie(page);
+    await mockWatchlists(page, [
+      seedMomentum,
+      { ...seedMomentum, watchlistId: 'wl-b2', name: 'Breakouts' },
+    ]);
+    await page.goto('/insights/watchlists?list=wl-b2');
+    await expect(page.getByRole('heading', { name: 'Breakouts' })).toBeVisible({ timeout: 5000 });
+    // A sheet over the list leaves the open watchlist as it is.
+    await page.getByRole('link', { name: 'Rename Breakouts' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Rename watchlist' });
+    await expect(sheet.getByLabel('Watchlist name')).toHaveValue('Breakouts');
+    await expect(page.locator('h2', { hasText: 'Breakouts' })).toBeAttached();
+    await expect(page.locator('h2', { hasText: 'Momentum' })).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page).toHaveURL('/insights/watchlists?list=wl-b2');
+    await page.goto('/insights/watchlists?list=gone');
+    await expect(page.getByRole('heading', { name: 'Momentum' })).toBeVisible({ timeout: 5000 });
   });
 });

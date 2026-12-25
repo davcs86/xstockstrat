@@ -196,3 +196,114 @@ async def test_drain_positions_paged_timeout_keyword():
     )
     await _drain_positions_paged(stub, "u-1", _META, timeout=10)
     assert _timeouts(stub, "ListPositions") == [10, 10]
+
+
+# ── feature 385 — folding drains (Step 6/7; AC-1, AC-6, AC-7) ────────────────────────────────────
+
+
+def _sig(symbol, conviction, headline, source="news", direction="buy"):
+    return ingest_pb2.ExternalSignal(
+        symbol=symbol, conviction=conviction, headline=headline, source=source, direction=direction
+    )
+
+
+def _sig_responder(pages_of_signals, *, pending=False):
+    def respond(req):
+        i = int(req.page.page_token or 0)
+        last = i == len(pages_of_signals) - 1
+        token = str(i + 1) if (not last or pending) else ""
+        return SimpleNamespace(signals=pages_of_signals[i], page=_page(token))
+
+    return respond
+
+
+async def test_signal_snapshot_folds_max_conviction_first_seen_and_fundsignal():
+    from app.engine.universe_reads import Best, drain_signal_snapshot
+
+    pages = [
+        [_sig("aapl", 0.4, "A"), _sig("AAPL", 0.7, "B", direction="sell")],
+        [_sig("AAPL", 0.7, "C", source="fundamentals"), _sig("msft", 0.2, "M", "fundamentals")],
+    ]
+    stub = RecordingStub({"QuerySignals": _sig_responder(pages)})
+    folded, truncated = await drain_signal_snapshot(
+        stub, _META, _SCOPE, fundsignal_slug="fundamentals"
+    )
+    assert truncated is False
+    assert folded["AAPL"] == Best(0.7, "sell", "B", True)
+    assert folded["MSFT"] == Best(0.2, "buy", "M", True)
+
+
+async def test_signal_snapshot_page_cap_returns_partial_truncated(monkeypatch):
+    from app.engine.universe_reads import drain_signal_snapshot
+
+    monkeypatch.setattr(universe_reads, "DRAIN_PAGES", 2)
+    pages = [[_sig("A", 0.1, "a")], [_sig("B", 0.2, "b")], [_sig("C", 0.3, "c")]]
+    stub = RecordingStub({"QuerySignals": _sig_responder(pages)})
+    folded, truncated = await drain_signal_snapshot(stub, _META, _SCOPE, fundsignal_slug="f")
+    assert truncated is True
+    assert set(folded) == {"A", "B"}
+
+
+async def test_signal_snapshot_rpc_error_carries_partial_fold():
+    from app.engine.universe_reads import drain_signal_snapshot
+
+    pages = [[_sig("A", 0.1, "a")], [_sig("B", 0.2, "b")]]
+    inner = _sig_responder(pages)
+    calls = {"n": 0}
+
+    def respond(req):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("ingest down")
+        return inner(req)
+
+    stub = RecordingStub({"QuerySignals": respond})
+    with pytest.raises(UniverseReadError) as exc:
+        await drain_signal_snapshot(stub, _META, _SCOPE, fundsignal_slug="f")
+    assert exc.value.reason == "rpc"
+    assert set(exc.value.partial) == {"A"}
+
+
+def _wl(bindings=(), symbols=()):
+    return SimpleNamespace(bindings=list(bindings), symbols=list(symbols))
+
+
+def _wb(symbol, strategy_id, delisted=False):
+    return SimpleNamespace(
+        symbol=symbol, strategy_id=strategy_id, HasField=lambda f: delisted and f == "delisted"
+    )
+
+
+async def test_bindings_normalized_and_deduplicated_across_watchlists():
+    from app.engine.universe_reads import drain_watchlist_bindings
+
+    w1 = _wl([_wb("aapl", "sma-cross"), _wb("DEAD", "x", delisted=True)])
+    w2 = _wl([_wb("AAPL", "sma-cross"), _wb("tsla", "")])
+    stub = RecordingStub(
+        {"ListWatchlists": lambda req: SimpleNamespace(watchlists=[w1, w2], page=_page(""))}
+    )
+    symbols, bindings = await drain_watchlist_bindings(stub, _META)
+    assert bindings == {("AAPL", "sma-cross"), ("TSLA", "")}
+    assert symbols == {"AAPL", "TSLA"}
+
+
+async def test_watchlist_without_bindings_stores_unbound_symbols():
+    from app.engine.universe_reads import drain_watchlist_bindings
+
+    stub = RecordingStub(
+        {
+            "ListWatchlists": lambda req: SimpleNamespace(
+                watchlists=[_wl(symbols=["NVDA", "amd"])], page=_page("")
+            )
+        }
+    )
+    symbols, bindings = await drain_watchlist_bindings(stub, _META)
+    assert bindings == {("NVDA", ""), ("AMD", "")}
+    assert symbols == {"NVDA", "AMD"}
+
+
+async def test_set_drains_unchanged_by_folding_drains():
+    sig = RecordingStub({"QuerySignals": _sig_pages(2)})
+    wl = RecordingStub({"ListWatchlists": _wl_pages(2)})
+    assert await drain_signals(sig, _META, _SCOPE) == {"S0", "S1"}
+    assert await drain_watchlist(wl, _META) == {"W0", "W1"}

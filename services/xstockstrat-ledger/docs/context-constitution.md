@@ -1,6 +1,6 @@
 # xstockstrat-ledger — Constitution
 
-Derived by `/context-constitution` (context-forge) on 2026-07-24; last refreshed 2026-11-15 (`claude/context-constitution-parity-zggeq3` @ `d5de836`). Captures the **non-obvious** local
+Derived by `/context-constitution` (context-forge) on 2026-07-24; last refreshed 2026-12-02 (`ccr-0ad176f2-oqusnc` @ `4d1acf3`). Captures the **non-obvious** local
 invariants of the ledger service (append-only event store over TimescaleDB, gRPC 50057). Does not
 restate documented/CI-enforced rules (see `## Pointers`).
 

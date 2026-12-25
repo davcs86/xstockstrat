@@ -1,88 +1,54 @@
 # Frontend Authentication Pattern
 
-The `xstockstrat-ui` consolidated Next.js service implements this auth pattern. Reference implementation: `services/xstockstrat-ui/src/`.
+The `xstockstrat-ui` consolidated SvelteKit service implements this auth pattern. Reference implementation: `services/xstockstrat-ui/src/`.
 
-This doc covers the **auth-specific** rules. For general Next.js patterns (basePath, middleware matcher, Suspense fallbacks, Radix hydration, app icons), read `docs/patterns/nextjs-frontends.md`.
+This doc covers the **auth-specific** rules. For general SvelteKit patterns (segment paths, the BFF call chain, the session handle's public-path list, loading states, app icons), read `docs/patterns/nextjs-frontends.md`.
 
 ---
 
 ## Required files
 
-| File | Runtime | Purpose |
+All of these are server-only unless marked **Browser**. Server-only modules live under `src/lib/server/`, which SvelteKit refuses to bundle for the browser.
+
+| File | Runs in | Purpose |
 |---|---|---|
-| `src/lib/auth.ts` | **Edge-safe** | JWT verification, cookie helpers, role bitmap, trace IDs |
-| `src/lib/identity.ts` | **Node-only** | `refreshSession`, `revokeToken` — calls `identityClient` |
-| `src/lib/connectClients.ts` | **Node-only** | Typed gRPC clients (`createGrpcTransport`) + `connectCodeToHttp`; used **only inside `connectBff.ts`** |
-| `src/lib/connectBff.ts` | **Node-only** | `createConnectRouter` impls (each calls `requireSession` + forwards headers) + `dispatchConnect`; handler map keyed on **`'/api'`** (basePath-relative — see `nextjs-frontends.md §10`) |
-| `src/app/api/[...connect]/route.ts` | Node | BFF catch-all — `export GET/POST = dispatchConnect` |
-| `src/lib/connectTransport.ts` | **Browser** | `browserTransport` — connect-web to BFF (`baseUrl: '/<basePath>/api'`) |
-| `src/lib/browserClients.ts` | **Browser** | typed connect-web clients on `browserTransport` — the only client import allowed in Client Components |
-| `src/middleware.ts` | **Node.js runtime** (`config.runtime = 'nodejs'`, feature 128) | Auth gate, redirects to `/auth/login`, near-expiry refresh — calls `identity.ts` `refreshSession()` **in-process** |
-| `src/app/auth/login/page.tsx` | Browser | **Unified** login form, served at the domain root (outside every basePath). The former per-basePath `src/app/<segment>/login/page.tsx` files were removed by feature 019. |
-| `src/app/auth/oauth-login/page.tsx` + `OAuthLoginForm.tsx` | Server page + Browser form | OAuth agent login (separate from operator login). The server page resolves `${AGENT_PUBLIC_URL}/oauth/callback` at request time; the form renders — and on success redirects there with `txn` + `state` — only when the `agent_cb` query value equals it exactly, never the client-supplied URL |
-| `src/app/api/auth/login/route.ts` | Node | **Single consolidated** `AuthenticateUser` → sets cookies (one set of `/api/auth/{login,logout,refresh}` for all basePaths) |
-| `src/app/api/auth/refresh/route.ts` | Node | `RefreshToken` (calls `identity.ts`) |
-| `src/app/api/auth/logout/route.ts` | Node | `RevokeToken` + clears cookies (calls `identity.ts`) |
+| `src/hooks.server.ts` | Server | `init` starts telemetry; `handle` = form-origin check → session handle → theme and `no-store` on every page |
+| `src/lib/server/sessionHandle.ts` | Server | Auth gate: public-path list, redirect to sign-in, near-expiry refresh **in-process** (`identity.ts` `refreshSession()`), strips inbound identity headers, sets `x-trace-id` |
+| `src/lib/server/auth.ts` | Server | JWT verification (`jose`), cookie helpers, role bitmap, trace IDs |
+| `src/lib/server/identity.ts` | Server | `refreshSession`, `revokeToken` — calls `identityClient` |
+| `src/lib/server/http.ts` | Server | `Reply` (a `Response` with a cookie jar), `passCookies`, request-cookie parsing |
+| `src/lib/server/connectClients.ts` | Server | Typed gRPC clients (`createGrpcTransport`, mutual TLS) + `connectCodeToHttp` |
+| `src/lib/server/bffShared.ts` | Server | Shared BFF plumbing: `requireSession`, `backendHeaders`, `forward`/`forwardAdmin`, `createBffRouter`, `createDispatch` |
+| `src/lib/server/{traderBff,insightsBff,configUiBff}.ts` | Server | Per-segment Connect routers; each exports `dispatchConnect = createDispatch(router, '/<segment>/api')` (see `nextjs-frontends.md §10`) |
+| `src/routes/<segment>/api/[...connect]/+server.ts` | Server | BFF catch-all — `GET`/`POST` call the segment's `dispatchConnect` |
+| `src/lib/browserClients/transport.ts` | **Browser** | `makeBrowserTransport(baseUrl)` — connect-web to the BFF, with the refresh-then-redirect guard |
+| `src/lib/browserClients/*.ts` | **Browser** | One typed connect-web client per (service × segment) on `makeBrowserTransport` |
+| `src/lib/authRedirect.ts` | **Browser** | `handleUnauthorized` (refresh first, then redirect to sign-in) and `apiFetch` for the REST routes |
+| `src/routes/auth/login/+page.svelte` + `+page.server.ts` | Page + server | **Unified** sign-in page on the kit's `LoginScreen`. Its form action calls the same function as `POST /api/auth/login`, so it works with JavaScript off |
+| `src/lib/server/oauthCallback.ts` | Server | OAuth agent login (separate from operator sign-in): resolves `${AGENT_PUBLIC_URL}/oauth/callback` at request time; `/auth/oauth-login` shows its form — and on success redirects there with `txn` + `state` — only when the `agent_cb` query value equals it exactly, never the client-supplied URL |
+| `src/routes/api/auth/login/+server.ts` | Server | **Single consolidated** `AuthenticateUser` → sets cookies (one set of `/api/auth/{login,logout,refresh}` for all segments) |
+| `src/routes/api/auth/refresh/+server.ts` | Server | `RefreshToken` (calls `identity.ts`) |
+| `src/routes/api/auth/logout/+server.ts` | Server | `RevokeToken` + clears cookies (calls `identity.ts`); `src/routes/logout/+server.ts` is the same sign-out for a plain form post |
 
-> Browser data calls go through the BFF via `browserClients.ts` (connect-web), **not** bespoke JSON `/api/*` routes. The only hand-written routes are `auth/{login,refresh,logout}` and `health`; everything else is the `[...connect]` catch-all. See `nextjs-frontends.md §10` for the call chain, the handler-map basePath gotcha, the typed-message data shape, and how to verify a BFF route resolves.
+> Browser data calls go through the BFF via `src/lib/browserClients/` (connect-web), **not** bespoke JSON `/api/*` routes. The hand-written routes are `api/auth/**`, the `/accounts/api/**` REST handlers, the ledger export, the config-ui audit route and `health`; everything else is the `[...connect]` catch-all. See `nextjs-frontends.md §10` for the call chain, the handler-map prefix gotcha, the typed-message data shape, and how to verify a BFF route resolves.
 
----
-
-## The Edge-runtime trap (HISTORICAL — superseded by feature 128)
-
-> **As of feature 128, `middleware.ts` runs in the Node.js runtime** (`export const config = { runtime:
-> 'nodejs' }`, stable since Next.js 15.5.0). It imports `@/lib/identity` (`refreshSession()`) directly
-> and refreshes near-expiry tokens **in-process** — there is no Edge bundle for the middleware chunk, so
-> the constraint below is **no longer current**. The standalone Docker build (`output: 'standalone'`)
-> resolves `@connectrpc/connect-node` in the Node-runtime middleware chunk with no bundler error
-> (feature 128 `@AC-6`). The section is kept as a scar: it explains why the old self-`fetch()` loopback
-> (`buildInternalRefreshUrl`, PR #925) existed and why the `api/auth/refresh` matcher exclusion is still
-> kept (it now guards a live browser caller, `src/lib/authRedirect.ts`, not a middleware self-call).
-
-**Historically (the Edge era):** `src/lib/auth.ts` MUST NOT statically import anything that pulls in
-`@connectrpc/connect-node` or any other Node-only API — because `middleware.ts` statically imported
-`auth.ts` and Next.js bundled `middleware.ts` for the **Edge runtime** (`next-on-edge`). The Edge
-bundler could not resolve Node-only modules (`node:http`, `net`, `tls`, `child_process`, …). If it saw
-them, the entire app failed to build with:
-
-```
-Module not found: Can't resolve 'node:http'
-Import trace for requested module:
-  ./src/lib/connectClients.ts
-  ./src/lib/auth.ts
-  ./src/middleware.ts
-> Build failed because of webpack errors
-```
-
-This happened on PRs #409 and #410 in the Connect-client migration. The Edge-era fix was to split
-Edge-safe helpers from Node-only ones:
-
-| Stays in `lib/auth.ts` (Edge-safe) | Lives in `lib/identity.ts` (Node-only) |
-|---|---|
-| `JwtClaims` interface | `refreshSession(refreshToken)` |
-| `ACCESS_TOKEN_REFRESH_THRESHOLD_SECONDS` | `revokeToken(token)` |
-| `verifyAccessToken(token)` (uses `jose`) | |
-| `getSessionFromRequest(req)` | |
-| `setSessionCookies` / `clearSessionCookies` | |
-| `rolesToAccessScope(roles)` | |
-| `generateTraceId()` | |
-
-**No longer a constraint (feature 128):** the Edge era's rule "only `lib/auth.ts` may be imported from
-`middleware.ts`" no longer holds — the Node.js-runtime `middleware.ts` imports `lib/identity.ts`
-(`refreshSession()`) directly, alongside `app/api/auth/refresh/route.ts` and
-`app/api/auth/logout/route.ts`. Keeping `lib/auth.ts` free of heavy Node dependencies can remain a
-sensible preference (it stays a small, fast, widely-imported module), but it is **no longer an
-Edge-bundling hard requirement**, and a new Node-only import in `middleware.ts` is fine.
+A route handler exports its logic as `_GET`/`_POST` (taking a `Request`, returning a `Response`) with the SvelteKit verb beside it, so a page's `load` or a form action calls the same function the endpoint runs (`src/routes/auth/login/+page.server.ts` imports `_POST` from `src/routes/api/auth/login/+server.ts`).
 
 ---
 
-## `lib/auth.ts` — required exports
+## The Edge-runtime trap (superseded by feature 391)
 
-Edge-runtime compatible. Uses `jose` for JWT (Edge-compatible Web Crypto under the hood). No `@connectrpc/connect-node`, no `node:*` imports.
+There is no Edge runtime: every server module runs in Node under `@sveltejs/adapter-node`, and the server-only boundary is the `src/lib/server/` directory.
+
+---
+
+## `lib/server/auth.ts` — required exports
+
+Uses `jose` for JWT. It stays free of the Connect client so it is cheap to import everywhere; `refreshSession` / `revokeToken` live in `identity.ts`.
 
 ```ts
 import { jwtVerify } from 'jose';
-import type { NextRequest, NextResponse } from 'next/server';
+import { requestCookie, type CookieSink } from '@/lib/server/http';
 
 export interface JwtClaims {
   user_id: string;
@@ -95,23 +61,22 @@ export interface JwtClaims {
 export const ACCESS_TOKEN_REFRESH_THRESHOLD_SECONDS = 60;
 
 export async function verifyAccessToken(token: string): Promise<JwtClaims | null> { /* jose */ }
-export async function getSessionFromRequest(req: NextRequest): Promise<JwtClaims | null>;
-export function setSessionCookies(res: NextResponse, accessToken: string, refreshToken: string): void;
-export function clearSessionCookies(res: NextResponse): void;
+export async function getSessionFromRequest(req: Request): Promise<JwtClaims | null>;
+export function setSessionCookies(cookies: CookieSink, accessToken: string, refreshToken: string, opts?: { maxAge?: number }): void;
+export function rememberMeOptsFromRequest(req: Request): { maxAge: number } | undefined;
+export function clearSessionCookies(cookies: CookieSink): void;
 export function rolesToAccessScope(roles: string[]): number;  // bitmap: READ=1, WRITE=2, ADMIN=4, TRADING=8
 export function generateTraceId(): string;                    // crypto.randomUUID()
 ```
 
-## `lib/identity.ts` — Node-only helpers
+A `CookieSink` is anything with `set(name, value, opts)`: a `Reply`'s own jar (`response.cookies`) in a route handler, or SvelteKit's `event.cookies` in the session handle and in form actions.
+
+## `lib/server/identity.ts` — identity helpers
 
 ```ts
-/**
- * Server-only (Node.js) identity helpers. These wrap the Node-only Connect client
- * (@connectrpc/connect-node). Imported by the Node.js-runtime middleware.ts
- * (refreshSession) and the auth route handlers.
- */
-import { identityClient } from '@/lib/connectClients';
-import type { JwtClaims } from '@/lib/auth';
+// Wraps the Connect client. Imported by the session handle (refreshSession) and the auth route handlers.
+import { identityClient } from '@/lib/server/connectClients';
+import type { JwtClaims } from '@/lib/server/auth';
 
 export async function refreshSession(refreshToken: string): Promise<{ accessToken: string; refreshToken: string; claims: JwtClaims } | null>;
 export async function revokeToken(token: string): Promise<void>;
@@ -119,34 +84,37 @@ export async function revokeToken(token: string): Promise<void>;
 
 ---
 
-## `middleware.ts` — required behaviour
+## The session handle — required behaviour
 
-- Protect all routes **except** `/auth/login`, `/auth/oauth-login`, `/api/auth/login`, `/api/health`, `/health`, and Next.js asset paths.
-- **Matcher must include `/` explicitly** — the regex `/((?!...).*)` does not match the bare root. See `docs/patterns/nextjs-frontends.md` for the canonical matcher.
-- Every pass-through (public paths included) **deletes inbound `x-user-id` / `x-access-scope`** from the forwarded
-  request (feature 370): UI handlers never see a client-sent identity header. Identity comes from the session cookie.
-- If `getSessionFromRequest` returns claims → allow request, inject `x-trace-id` upstream.
-- If access token is within `ACCESS_TOKEN_REFRESH_THRESHOLD_SECONDS` of expiry → read the `refresh_token` cookie and call `refreshSession()` from `@/lib/identity` **in-process** (Node.js runtime, feature 128), then set the rotated cookies on the returned `NextResponse` via `setSessionCookies` **and** rewrite the forwarded request's `cookie` header to the rotated tokens, so the handler never sees the refresh token identity just revoked (feature 370); on a null result, redirect to `/auth/login` and `clearSessionCookies`. Do **not** self-`fetch` `/api/auth/refresh` — that loopback (`buildInternalRefreshUrl`, PR #925) was removed by feature 128.
-- Otherwise → redirect to `/auth/login?redirect=<encoded pathname>`. The redirect target is the **unified** login page at the domain root, so build it with `new URL('/auth/login', req.url)` — do **not** clone `req.nextUrl` and set `pathname`, because `req.nextUrl` carries the basePath and would yield `/trader/auth/login`.
+`src/lib/server/sessionHandle.ts`, sequenced in `src/hooks.server.ts` after the form-origin check.
+
+- Protect all routes **except** the public-path list (`PUBLIC_PREFIXES`: built assets under `_app/`, the icons, `sw.js`, the manifest, `auth/login`, `auth/oauth-login`, `login`, `api/auth/login`, `api/auth/refresh`, `.well-known`, `api/oauth`), the exact health paths (`PUBLIC_HEALTH_PATHS`) and the SSO start/callback (`SSO_PUBLIC_PATHS`). `/` itself is gated. See `docs/patterns/nextjs-frontends.md §2` for the list's rules.
+- Every pass-through (public paths included) **deletes inbound `x-user-id` / `x-access-scope`** from the request the handlers receive (feature 370, `forwardedRequest`): UI handlers never see a client-sent identity header. Identity comes from the session cookie.
+- If `getSessionFromRequest` returns claims → allow the request, set `x-trace-id` on it, and put the claims on `event.locals.session`. Handlers still re-verify through `requireSession` / `getSessionFromRequest`; they never trust a header or a body for identity.
+- If the access token is missing, expired or within `ACCESS_TOKEN_REFRESH_THRESHOLD_SECONDS` of expiry → read the `refresh_token` cookie and call `refreshSession()` from `@/lib/server/identity` **in-process**, then set the rotated cookies through `event.cookies` via `setSessionCookies` (passing `rememberMeOptsFromRequest`) **and** rewrite the forwarded request's `cookie` header to the rotated tokens, so the handler never sees the refresh token identity just revoked (feature 370); on a null result, clear the cookies and redirect to sign-in. Do **not** self-`fetch` `/api/auth/refresh`.
+- Otherwise → redirect to sign-in with the return path (`signInTarget`: the page's path and query, without SvelteKit's own `?/action` parameter). A page or API request goes to `/auth/login?redirect=<encoded path>`; a form action or a data request goes to `/login?redirect=…`, because the kit reads a signed-out save only from a redirect to literally `/login` (`src/routes/login/+server.ts` then answers 303 to `/auth/login`).
+- **Every redirect is thrown** (`redirect(303, …)`), never a returned `Response`: SvelteKit attaches `event.cookies` changes only to what `resolve` returns or to a thrown redirect, so a returned one would leave a dead session's cookies in place.
+
+SvelteKit's built-in origin check is off (`csrf.trustedOrigins: ['*']` in `vite.config.ts`) because it answers before any handler. `src/hooks.server.ts` `formOrigin` refuses a cross-origin form post instead (`isSameOrigin(request, 'if_present')`, so a missing `Origin` or an invalid `APP_URL` cannot block sign-in); the paths in `OWN_ORIGIN_RULE` apply their own rule.
 
 ---
 
 ## SSO (feature 345)
 
 One global key, `identity` / `auth.mode` (`local` | `both` | `oidc`), drives the login surfaces; the UI reads it per
-request with `GetConfig` (`src/lib/oidcConfig.ts` `loadAuthMode`; unreadable → the `local` login). The web client
+request with `GetConfig` (`src/lib/server/oidcConfig.ts` `loadAuthMode`; unreadable → the `local` login). The web client
 comes from `ui/oidc.issuer`, `ui/oidc.client_id` and the secret `ui/oidc.client_secret` (`GetSecret` with
 `x-internal-caller: ui`); `ui/oidc.mcp_client_id*` feed `/accounts/authorized-apps`; `agent/oidc.issuer` feeds the
 UI's protected-resource document in `oidc`. `APP_URL` is the exact browser origin. Lifecycle →
 `docs/runbooks/authelia-sso-cutover.md`.
 
-- **Login page** (`src/app/auth/login/page.tsx`, a server component): `local` → password form; `both` → "Sign in with
-  SSO" (`SsoSignInForm`, a native POST) plus the password form; `oidc` → SSO only.
+- **Login page** (`src/routes/auth/login/+page.server.ts` `load`): `local` → password form; `both` → "Sign in with
+  single sign-on" (a native POST to the start route) plus the password form; `oidc` → single sign-on only.
 - **Start / callback.** `POST /api/auth/sso/start` (POST-only, `Origin` must equal `APP_URL`) seals a transaction
   (PKCE verifier, state, nonce, redirect) into an `sso_txn_<sha256(state)>` cookie (JWE keyed from `JWT_SECRET`,
   path `/api/auth/sso/callback`, 600 s) and 303s to the issuer. `GET /api/auth/sso/callback` exchanges the code
-  (`src/lib/oidcClient.ts`), then calls `ResolveExternalIdentity` and `IssueSessionForUser` with one `x-trace-id`
-  and sets the normal session cookies. Sign-in failures redirect to `/auth/login?error=<code>` (`src/lib/ssoErrors.ts`);
+  (`src/lib/server/oidcClient.ts`), then calls `ResolveExternalIdentity` and `IssueSessionForUser` with one `x-trace-id`
+  and sets the normal session cookies. Sign-in failures redirect to `/auth/login?error=<code>` (`src/lib/server/ssoErrors.ts`);
   every failure after the transaction cookie is opened expires it (feature 370). Identity refuses both RPCs in `local`
   (FAILED_PRECONDITION `sso disabled`).
 - **Link SSO** (`both` only): `/accounts/sso` calls `GET /accounts/api/sso`, `POST /accounts/api/sso/link` and
@@ -159,72 +127,74 @@ UI's protected-resource document in `oidc`. `APP_URL` is the exact browser origi
   the live `refresh_token` in constant time and sends the user's password to `LinkExternalIdentity` (feature 370).
 - **Logout** (`/api/auth/logout`): step 0 refuses a present `Origin` that is not `APP_URL` with 403 (no cookie
   change); then `verifyAccessTokenForLogout`, `RevokeToken` only for a verified token, and in `both`/`oidc` the
-  issuer logout URL (`src/lib/ssoLogout.ts`); it clears the session and `sso_link` cookies and answers
-  `{ok: true[, redirect]}`. The header `SignOutButton` follows `redirect`.
-- **Middleware sets** (`src/middleware.ts`): `SSO_PUBLIC_PATHS` (start, callback) skip the session check;
-  `COOKIE_GATED_PATHS` (logout) pass when either session cookie is present.
+  issuer logout URL (`src/lib/server/ssoLogout.ts`); it clears the session and `sso_link` cookies and answers
+  `{ok: true[, redirect]}`. The shell's Sign out posts a form to `/logout` (`src/routes/logout/+server.ts`), which runs
+  the same sign-out and answers 303 to `redirect` or to `/auth/login`.
+- **Session-handle sets** (`src/lib/server/sessionHandle.ts`): `SSO_PUBLIC_PATHS` (start, callback) skip the session
+  check; `COOKIE_GATED_PATHS` (`/api/auth/logout`, `/logout`) pass when either session cookie is present.
 
 ## Session + header forwarding (where it lives now)
 
-**Backend data calls are not made from per-route handlers anymore — they go through the BFF.** The `connectBff.ts` router does this once for every RPC: each service-impl method calls `requireSession(ctx)` (reads the `access_token` cookie, verifies it) and forwards `x-user-id` / `x-access-scope` / `x-trace-id` to the gRPC client via a `Headers` object. Browser components call those RPCs through `browserClients.ts`; there are no bespoke `/api/orders`, `/api/portfolio`, … routes to gate individually.
+**Backend data calls are not made from per-route handlers — they go through the BFF.** The segment routers do this once for every RPC: each method is a `forward(...)` (or an explicit body) that calls `requireSession(ctx)` (reads the `access_token` cookie, verifies it) and passes `backendHeaders(claims, ctx)` — `x-user-id` / `x-access-scope` / `x-trace-id` plus the W3C `traceparent` — to the gRPC client. Browser code calls those RPCs through `src/lib/browserClients/`; there are no bespoke `/api/orders`, `/api/portfolio`, … routes to gate individually.
 
-The pattern below is the **reference for the surviving hand-written routes** (`auth/*`) and for the BFF interceptor itself. Any outbound call to a backend service must:
-1. Use the typed client (the gRPC `connectClients.ts` clients **inside the BFF**; never raw `fetch`).
-2. Forward the three propagation headers as a `Headers` object on the call options.
+The pattern below is the **reference for the hand-written REST routes** (`/accounts/api/**`, the ledger export). Any outbound call to a backend service must:
+1. Use the typed client from `connectClients.ts` (never raw `fetch`).
+2. Forward the three propagation headers as a `Headers` object on the call options — `restBackendHeaders(req, userId, roles)` (`src/lib/server/restBackendHeaders.ts`) builds them; never inline the header names (DRY guard rail).
 3. Catch `ConnectError` and map to HTTP status via `connectCodeToHttp`.
+4. Be wrapped in `withBffMetrics(segment, path, handler)` (`src/lib/server/bffMetrics.ts`).
 
-> Do **not** add new `/api/<resource>` JSON routes for backend data. Register the RPC on the BFF router and call it from `browserClients.ts`. See `nextjs-frontends.md §10`.
+> Do **not** add new `/api/<resource>` JSON routes for backend data. Register the RPC on the segment's BFF router and call it from a browser client. See `nextjs-frontends.md §10`.
 
 ```ts
-import { NextRequest, NextResponse } from 'next/server';
+// src/routes/accounts/api/profile/+server.ts (GET)
 import { ConnectError } from '@connectrpc/connect';
-import { connectCodeToHttp, tradingClient } from '@/lib/connectClients';
-import { getSessionFromRequest, rolesToAccessScope, generateTraceId } from '@/lib/auth';
+import { getSessionFromRequest } from '@/lib/server/auth';
+import { withBffMetrics } from '@/lib/server/bffMetrics';
+import { identityClient, connectCodeToHttp } from '@/lib/server/connectClients';
+import { Reply } from '@/lib/server/http';
+import { restBackendHeaders } from '@/lib/server/restBackendHeaders';
+import type { RequestHandler } from './$types';
 
-// Next 15 — params is a Promise. See nextjs-frontends.md §9.
-export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function getHandler(req: Request) {
   const claims = await getSessionFromRequest(req);
-  if (!claims) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-  const { id } = await params;
-  const headers = new Headers({
-    'x-user-id':      claims.user_id,
-    'x-access-scope': String(rolesToAccessScope(claims.roles)),
-    'x-trace-id':     req.headers.get('x-trace-id') ?? generateTraceId(),
-  });
+  if (!claims) return Reply.json({ error: 'Unauthorized' }, { status: 401 });
   try {
-    const order = await tradingClient.getOrder({ orderId: id }, { headers });
-    return NextResponse.json(order);
+    const headers = restBackendHeaders(req, claims.user_id, claims.roles);
+    const data = await identityClient.getUserMetadata({}, { headers });
+    return Reply.json(toProfileJson(data.userMetadata));
   } catch (err) {
-    if (err instanceof ConnectError) {
-      return NextResponse.json({ error: err.rawMessage }, { status: connectCodeToHttp(err.code) });
-    }
-    return NextResponse.json({ error: (err as Error).message }, { status: 500 });
+    const ce = ConnectError.from(err);
+    return Reply.json(
+      { error: ce.rawMessage || 'Failed to fetch profile' },
+      { status: connectCodeToHttp(ce.code) },
+    );
   }
 }
+
+export const _GET = withBffMetrics('accounts', '/accounts/api/profile', getHandler);
+export const GET: RequestHandler = ({ request }) => _GET(request);
 ```
+
+A business refusal from a REST route is never 401: `apiFetch` treats any 401 as "session dead → refresh → retry once" (UI constitution UI-12).
 
 ### `connectClients.ts` conventions
 
 - Import service descriptors from `@xstockstrat/proto/<service>/v1/<service>_pb` — the `GenService` runtime values produced by protobuf-es v2. **Never use hand-rolled descriptor objects** (`typeName: '...'`, `I: {} as any`).
-- Use `createGrpcTransport({ baseUrl: \`http://\${endpoint}\` })` from `@connectrpc/connect-node`. This is H2C (cleartext HTTP/2) to the gRPC ports (50xxx). **Never use `createConnectTransport`** — HTTP/1.1 on the 80xx ports is reserved for the MCP agent and webhook callers, not server-side route handlers.
-- Read endpoints from `process.env.*_ENDPOINT` in `host:port` format (no protocol). Never read `*_HTTP_ENDPOINT` from frontend `connectClients.ts`.
+- Use `createGrpcTransport` from `@connectrpc/connect-node` through the module's `makeTransport(endpoint, targetService)`: mutual TLS from `MTLS_CERT`/`MTLS_KEY`/`MTLS_CA_CERT`, the server identity pinned to the target **service name**, and the transport built lazily on the first RPC so `pnpm build` works without the certificates (`docs/patterns/inter-service-mtls.md`). **Never use `createConnectTransport`** server-side — it is for browser code only.
+- Read endpoints from `process.env.*_ENDPOINT` in `host:port` format (no protocol). Never read `*_HTTP_ENDPOINT`.
 - Export one typed `Client<ServiceDescriptor>` per service. No `UntypedClient` cast: connect v2 + protobuf-es v2 `GenService` descriptors give fully-typed clients whose methods accept `MessageInitShape<I>` (a partial plain object), so plain object inputs pass the type-checker without any cast.
 - Export the shared `connectCodeToHttp` helper.
 
 ```ts
 import { createClient } from '@connectrpc/connect';
-import { createGrpcTransport } from '@connectrpc/connect-node';
 import { TradingService } from '@xstockstrat/proto/trading/v1/trading_pb';
 
 const TRADING_ENDPOINT = process.env.TRADING_ENDPOINT ?? 'xstockstrat-trading:50051';
 
-function makeTransport(endpoint: string) {
-  return createGrpcTransport({ baseUrl: `http://${endpoint}` });
-}
-
-export const tradingClient = createClient(TradingService, makeTransport(TRADING_ENDPOINT));
+export const tradingClient = createClient(
+  TradingService,
+  makeTransport(TRADING_ENDPOINT, 'xstockstrat-trading'),
+);
 ```
 
 ### The `connectCodeToHttp` helper
@@ -257,17 +227,22 @@ It runs **before** the user has a session, so it does not propagate `x-user-id` 
 import { ConnectError, Code } from '@connectrpc/connect';
 
 try {
-  const data = await identityClient.authenticateUser({ email, password });
-  const response = NextResponse.json({ ok: true });
-  setSessionCookies(response, data.accessToken, data.refreshToken);
+  const data = await identityClient.authenticateUser({ email: body.email, password: body.password });
+  const response = Reply.json({ ok: true });
+  setSessionCookies(response.cookies, data.accessToken, data.refreshToken,
+    body.rememberMe ? { maxAge: REMEMBER_ME_MAX_AGE_SECONDS } : undefined);
   return response;
 } catch (err) {
-  if (err instanceof ConnectError && err.code === Code.Unauthenticated) {
-    return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+  const code = ConnectError.from(err).code;
+  if (code === Code.PermissionDenied) {   // identity refuses password login in auth.mode oidc
+    return Reply.json({ error: 'login_disabled' }, { status: 403 });
   }
-  // Service failure — log internally, return generic 503 (not 401)
-  console.error('[login] identity service error:', err);
-  return NextResponse.json(
+  if (code === Code.Unauthenticated) {
+    return Reply.json({ error: 'Invalid credentials' }, { status: 401 });
+  }
+  // Service failure — log the Connect code only, return generic 503 (not 401)
+  serverLog.error('[login] identity service error', { code: Code[code] });
+  return Reply.json(
     { error: 'Authentication service unavailable. Please try again.' },
     { status: 503 },
   );
@@ -276,18 +251,20 @@ try {
 
 **Why not a catch-all 401?** Mapping every error to 401 "Invalid credentials" masks service-level failures (identity down, JWT_SECRET not set, network error). On DigitalOcean, the first symptom of a missing `JWT_SECRET` was users being shown "Invalid credentials" even with correct passwords — the real cause was a 503 from the identity service that got swallowed. `Code.Unauthenticated` is the only code the identity service returns for a bad password; anything else is a service-level problem that should surface as 503.
 
+The sign-in page's form action maps the same statuses to the kit's fixed sentences (`SENTENCES.wrongCredentials`, `SENTENCES.serverError`) and never sends the password back.
+
 ### Auth gate on every authenticated API route
 
-Every API route under `/api/*` (except `/api/auth/login`, `/api/auth/refresh` which use the cookie, `/api/health`) **must** start with:
+Every hand-written route that is not on the session handle's public list **must** start with:
 
 ```ts
 const claims = await getSessionFromRequest(req);
 if (!claims) {
-  return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  return Reply.json({ error: 'Unauthorized' }, { status: 401 });
 }
 ```
 
-Middleware only catches **browser navigations**, not direct `curl` calls. The `/api/portfolio/accounts`, `/api/accounts`, and `/api/accounts/[id]` routes shipped without this check and leaked broker accounts to any unauthenticated caller — fixed in PR #411. Don't add a route without the gate.
+The session handle redirects a request without a session, but a handler must not depend on it: it re-verifies the cookie itself, as every BFF method does through `requireSession`. The `/api/portfolio/accounts`, `/api/accounts`, and `/api/accounts/[id]` routes once shipped without this check and leaked broker accounts to any unauthenticated caller — fixed in PR #411. Don't add a route without the gate.
 
 ---
 
@@ -295,7 +272,7 @@ Middleware only catches **browser navigations**, not direct `curl` calls. The `/
 
 | Variable | Where set | Notes |
 |---|---|---|
-| `JWT_SECRET` | `docker-compose.yml`, `.do/app.dev.yaml`, `.do/app.yaml` | ≥32 chars; same value across all frontends and the identity service |
+| `JWT_SECRET` | `docker-compose.yml`, `.do/app.dev.yaml`, `.do/app.yaml` | ≥32 chars; same value in the UI and the identity service |
 | `IDENTITY_ENDPOINT` | Same | `host:port` format (no protocol). DO: `${xstockstrat-identity.PRIVATE_DOMAIN}:50058`; local: `xstockstrat-identity:50058` |
 
 `auth.ts` does **not** read `IDENTITY_ENDPOINT` directly — it's consumed by `connectClients.ts` for the `identityClient` gRPC transport.
@@ -304,20 +281,21 @@ Middleware only catches **browser navigations**, not direct `curl` calls. The `/
 
 ```json
 "jose": "^5.x.x",
-"@connectrpc/connect": "^x.x.x",
-"@connectrpc/connect-node": "^x.x.x",
-"@bufbuild/protobuf": "^x.x.x"
+"@connectrpc/connect": "x.x.x",
+"@connectrpc/connect-node": "x.x.x",
+"@connectrpc/connect-web": "x.x.x",
+"@bufbuild/protobuf": "x.x.x"
 ```
 
 ---
 
 ## Adding a new segment to `xstockstrat-ui` — checklist
 
-1. Reference `services/xstockstrat-ui/src/` — `auth.ts`, `identity.ts`, `connectClients.ts`, and `middleware.ts` are shared across all segments; do not duplicate them.
-2. Add segment-specific gRPC clients to `src/lib/browserClients/<service>Client.ts` and wire them in the segment's BFF file (`src/lib/<segment>Bff.ts`). Use `createGrpcTransport` + `*_ENDPOINT` vars. See `docs/patterns/nextjs-frontends.md` §10 for the hard transport rule.
+1. Reference `services/xstockstrat-ui/src/` — `auth.ts`, `identity.ts`, `connectClients.ts`, and `sessionHandle.ts` (all under `src/lib/server/`) are shared across all segments; do not duplicate them.
+2. Add the segment's router as `src/lib/server/<segment>Bff.ts` (built on `bffShared.ts`), its catch-all at `src/routes/<segment>/api/[...connect]/+server.ts`, and its browser clients as `src/lib/browserClients/<service>Client.ts` on `makeBrowserTransport('/<segment>/api')`. See `docs/patterns/nextjs-frontends.md` §10 for the hard transport rule.
 3. New env vars go into `docker-compose.yml`, `.do/app.dev.yaml`, `.do/app.yaml` under the `xstockstrat-ui` block. Add `http2_ports: [<port>]` to the identity/backend service block in both DO app specs.
-4. Every new API route under `/<segment>/api/*` calls `getSessionFromRequest` + 401-on-null before touching a backend.
+4. Every new hand-written route calls `getSessionFromRequest` + 401-on-null before touching a backend; every BFF method goes through `forward`/`requireSession`.
 5. Every outbound call uses the typed gRPC client with `Headers` propagation and `connectCodeToHttp` on `ConnectError`.
 6. DO App Platform ingress routes are configured in `.do/app.yaml` and `.do/app.dev.yaml` — no nginx involved.
-7. Login is **unified** (feature 019): there is a single `app/auth/login/page.tsx` at the domain root and a single consolidated `app/api/auth/{login,logout,refresh}/route.ts`. The unified page `fetch('/api/auth/login', ...)` — this is correct because `/auth/login` lives outside every basePath, so the bare path resolves against the consolidated route. Do **not** recreate per-basePath `app/<segment>/login/page.tsx` or `app/<segment>/api/auth/*` routes.
-8. **Run `pnpm --filter xstockstrat-ui build` locally before opening a PR.** The Edge-runtime trap is invisible in source review — only a build catches it.
+7. Login is **unified** (feature 019): there is a single sign-in page at `/auth/login` and a single consolidated `src/routes/api/auth/{login,logout,refresh}/+server.ts`. Do **not** create per-segment login pages or `/<segment>/api/auth/*` routes.
+8. Register the segment's pages in `src/lib/nav.ts` (Constitution C-10).

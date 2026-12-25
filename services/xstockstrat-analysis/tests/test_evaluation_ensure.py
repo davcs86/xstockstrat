@@ -2,7 +2,8 @@
 
 import asyncio
 import logging
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -17,6 +18,8 @@ from app.engine.job_graph import JobGraphSettings
 from app.jobs.evaluation import (
     CLOSE_KIND,
     DISPATCH_KIND,
+    LEGACY_OPPORTUNITY_KIND,
+    LEGACY_READINESS_KIND,
     PARITY_KIND,
     RETENTION_KIND,
     RUN_KIND,
@@ -39,6 +42,7 @@ S = date(2026, 11, 27)
 S25 = date(2026, 11, 25)
 S30 = date(2026, 11, 30)
 T0 = datetime(2026, 11, 27, 22, 0, tzinfo=UTC)
+NEW_YORK = ZoneInfo("America/New_York")
 
 
 class FakeEvaluationRuns:
@@ -50,6 +54,7 @@ class FakeEvaluationRuns:
         self.stage: dict = {}
         self.runs: dict = {}
         self.parity: set = set()
+        self.legacy: set = set()  # (session, aspect) rows of analysis.evaluation_legacy_parity
         self.pending_value = 0
         self.first_bar = None
         self.calls: list[str] = []
@@ -98,6 +103,7 @@ class FakeEvaluationRuns:
                 or run["done_at"] is None
                 or run["closed_at"] is None
                 or s not in self.parity
+                or len({a for d, a in self.legacy if d == s}) < 2
             )
             if keep:
                 sessions.append(
@@ -105,6 +111,7 @@ class FakeEvaluationRuns:
                         "session_date": s,
                         "run": dict(run) if run else None,
                         "parity": s in self.parity,
+                        **self._legacy_flags(s, run, now),
                     }
                 )
         not_closed = []
@@ -137,6 +144,20 @@ class FakeEvaluationRuns:
                 and s not in self.runs
             ],
             "not_closed": not_closed,
+        }
+
+    def _legacy_flags(self, s, run, now):
+        closed = run["closed_at"] if run else None
+        start = datetime.combine(s + timedelta(days=1), time(7), tzinfo=NEW_YORK)
+        end = datetime.combine(s + timedelta(days=1), time(13), tzinfo=NEW_YORK)
+        return {
+            "legacy_opportunity": (s, "opportunity") in self.legacy,
+            "legacy_readiness": (s, "readiness") in self.legacy,
+            "opp_window": closed is not None and now < closed + timedelta(hours=3),
+            "opp_skip": closed is not None
+            and closed + timedelta(hours=3) <= now < closed + timedelta(hours=27),
+            "ready_window": start <= now < end,
+            "ready_skip": end <= now < end + timedelta(hours=24),
         }
 
     async def data_stage_running(self):
@@ -198,6 +219,10 @@ class FakeEvaluationRuns:
     async def enqueue_parity(self, session):
         self.calls.append("enqueue_parity")
         await self._enqueue(aux_job(PARITY_KIND, session))
+
+    async def enqueue_aux(self, kind, session):
+        self.calls.append("enqueue_aux")
+        await self._enqueue(aux_job(kind, session))
 
     async def first_bar_at(self, session):
         return self.first_bar
@@ -498,6 +523,69 @@ async def test_ac41_ac70_parity_is_enqueued_only_once_the_run_is_closed(virtual_
     assert len(dep.jobs(PARITY_KIND)) == 1
 
 
+S16 = date(2026, 12, 16)
+CLOSED16 = datetime(2026, 12, 16, 22, 10, tzinfo=UTC)
+
+
+def _closed_session(dep, session=S16, closed_at=CLOSED16):
+    _done_stage(dep, session, age=timedelta(hours=1))
+    dep.runs.seed_run(session, done=True, closed=True)
+    dep.runs.runs[session]["closed_at"] = closed_at
+    dep.runs.parity.add(session)
+
+
+async def test_ac17_each_aspect_is_enqueued_once_inside_its_window(virtual_time):
+    dep = _Deployment(virtual_time, start=CLOSED16 + timedelta(minutes=1))
+    _closed_session(dep)
+    ensure = dep.ensure()
+    await dep.tick(ensure)
+    await dep.tick(ensure)
+    (opp,) = dep.jobs(LEGACY_OPPORTUNITY_KIND)
+    assert opp["run_id"] == "evaluation_legacy_parity_opportunity:2026-12-16"
+    assert dep.jobs(LEGACY_READINESS_KIND) == []
+
+    morning = datetime(2026, 12, 17, 7, tzinfo=NEW_YORK)
+    await dep.vt.advance((morning - dep.wall()).total_seconds())
+    await dep.tick(ensure)
+    await dep.tick(ensure)
+    (ready,) = dep.jobs(LEGACY_READINESS_KIND)
+    assert ready["run_id"] == "evaluation_legacy_parity_readiness:2026-12-16"
+    assert len(dep.jobs(LEGACY_OPPORTUNITY_KIND)) == 1
+
+
+async def test_ac42_a_worker_down_past_both_windows_logs_each_skip_once(virtual_time, caplog):
+    dep = _Deployment(virtual_time, start=datetime(2026, 12, 17, 14, tzinfo=NEW_YORK))
+    _closed_session(dep)
+    ensure = dep.ensure()
+    with caplog.at_level(logging.WARNING):
+        await dep.tick(ensure)
+        await dep.tick(ensure)
+    assert dep.jobs(LEGACY_OPPORTUNITY_KIND) == [] and dep.jobs(LEGACY_READINESS_KIND) == []
+    skips = sorted(
+        r.getMessage() for r in caplog.records if "legacy parity skipped" in r.getMessage()
+    )
+    assert skips == [
+        "legacy parity skipped: outside window: session=2026-12-16 aspect=opportunity",
+        "legacy parity skipped: outside window: session=2026-12-16 aspect=readiness",
+    ]
+
+
+async def test_a_finished_legacy_job_without_its_row_is_logged_once(virtual_time, caplog):
+    dep = _Deployment(virtual_time, start=CLOSED16 + timedelta(minutes=1))
+    _closed_session(dep)
+    ensure = dep.ensure()
+    await dep.tick(ensure)
+    dep.finish(LEGACY_OPPORTUNITY_KIND)
+    with caplog.at_level(logging.WARNING):
+        await dep.tick(ensure)
+        await dep.tick(ensure)
+    lines = [
+        r.getMessage() for r in caplog.records if "legacy parity not written" in r.getMessage()
+    ]
+    assert lines == ["evaluation legacy parity not written: session=2026-12-16 aspect=opportunity"]
+    assert len(dep.jobs(LEGACY_OPPORTUNITY_KIND)) == 1
+
+
 @pytest.mark.parametrize("pruned", [False, True])
 async def test_ac67_a_finished_round_without_closing_starts_the_next(virtual_time, pruned):
     dep = _Deployment(virtual_time)
@@ -588,11 +676,39 @@ async def test_the_window_keeps_open_unclosed_and_unreported_sessions(evaluation
     await evaluation_pg.execute(
         "INSERT INTO analysis.evaluation_parity (session_date, report) VALUES ($1, '{}')", s[5]
     )
+    await _legacy_rows(evaluation_pg, s[5], "opportunity", "readiness")
     w = await (await _runs(evaluation_pg)).window()
     assert [x["session_date"] for x in w["sessions"]] == s[1:5]
     assert w["sessions"][0]["run"] is None
     assert w["sessions"][2]["run"]["done_at"] is not None
     assert w["sessions"][3]["parity"] is False
+    assert w["sessions"][3]["opp_window"] is True and w["sessions"][3]["opp_skip"] is False
+    assert w["sessions"][3]["legacy_opportunity"] is False
+
+
+async def _legacy_rows(pool, session, *aspects):
+    for aspect in aspects:
+        await pool.execute(
+            "INSERT INTO analysis.evaluation_legacy_parity (session_date, aspect, counts, report) "
+            "VALUES ($1, $2, false, '{}')",
+            session,
+            aspect,
+        )
+
+
+@pytest.mark.real_pg
+async def test_a_session_stays_in_the_window_until_both_legacy_rows_exist(evaluation_pg):
+    s = date(2026, 11, 23)
+    await _seed(evaluation_pg, s, stage_pass_age_s=DAY, eval_done_age_s=60, eval_closed=True)
+    await evaluation_pg.execute(
+        "INSERT INTO analysis.evaluation_parity (session_date, report) VALUES ($1, '{}')", s
+    )
+    await _legacy_rows(evaluation_pg, s, "opportunity")
+    (kept,) = (await (await _runs(evaluation_pg)).window())["sessions"]
+    assert kept["legacy_opportunity"] is True and kept["legacy_readiness"] is False
+
+    await _legacy_rows(evaluation_pg, s, "readiness")
+    assert (await (await _runs(evaluation_pg)).window())["sessions"] == []
 
 
 @pytest.mark.real_pg
@@ -732,3 +848,16 @@ async def test_data_stage_running_is_a_stage_run_not_done_within_3_hours(evaluat
     assert not await runs.data_stage_running()
     await _seed(evaluation_pg, S30, done=False, stage_pass_age_s=HOUR, eval_pass=None)
     assert await runs.data_stage_running()
+
+
+@pytest.mark.real_pg
+async def test_the_readiness_window_is_07_to_13_new_york_on_the_next_day(evaluation_pg):
+    from app.engine import evaluation_ensure
+
+    sql = (
+        f"SELECT {evaluation_ensure._READY_START} AS start, {evaluation_ensure._READY_END} AS end "
+        "FROM (SELECT $1::date AS session_date) d"
+    )
+    row = await evaluation_pg.fetchrow(sql, S16)
+    assert row["start"] == datetime(2026, 12, 17, 7, tzinfo=NEW_YORK)
+    assert row["end"] == datetime(2026, 12, 17, 13, tzinfo=NEW_YORK)

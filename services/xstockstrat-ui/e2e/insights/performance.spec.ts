@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 import {
   CLOSED_POSITION_ROWS,
@@ -16,7 +17,7 @@ import {
  * most scenarios just navigate. AC-6 (60s poll) and AC-10 (live) override at the browser boundary
  * via page.route, reusing the SAME centralized fixture (C-12) — no inline domain literals here.
  *
- * Covers: AC-1, AC-4 (placeholder), AC-6, AC-7, AC-8, AC-9, AC-10.
+ * Covers: AC-1, AC-4 (placeholder), AC-6, AC-7 (the kit chart's zoom), AC-8, AC-9, AC-10.
  */
 
 const QUERY_EVENTS = '**/xstockstrat.ledger.v1.LedgerService/QueryEvents';
@@ -48,7 +49,9 @@ test.describe('performance dashboard', () => {
     await expect(summary(page).getByText('$850', { exact: true })).toBeVisible();
   });
 
-  test('AC-9: shows the "Paper Trading" label in a paper (staging) deployment', async ({ page }) => {
+  test('AC-9: shows the "Paper Trading" label in a paper (staging) deployment', async ({
+    page,
+  }) => {
     // Mock default GetTradingEnvironment → paper.
     await gotoPerformance(page);
     await expect(page.getByTestId('paper-trading-label')).toBeVisible();
@@ -94,21 +97,22 @@ test.describe('performance dashboard', () => {
     await expect(page.getByTestId('sharpe-na')).not.toContainText('NaN');
   });
 
-  test('AC-7: dragging the equity-curve brush zooms without leaving the page', async ({ page }) => {
+  test('AC-7: the equity curve zooms in place, and its data stands in a table', async ({
+    page,
+  }) => {
     await gotoPerformance(page);
-    await expect(page.getByTestId('equity-curve-chart')).toBeVisible({ timeout: 15000 });
-    const traveller = page.locator('.recharts-brush-traveller').first();
-    await expect(traveller).toBeVisible();
-    const box = await traveller.boundingBox();
-    expect(box).not.toBeNull();
-    // Drag the left traveller rightward to narrow the brush window.
-    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box!.x + 120, box!.y + box!.height / 2, { steps: 8 });
-    await page.mouse.up();
-    // Still on the dashboard (the brush is in-page zoom, not navigation) and the chart survives.
+    const chart = page.getByTestId('equity-curve-chart');
+    await expect(chart.getByRole('img', { name: 'Cumulative realized P&L' })).toBeVisible();
+    await expect(chart.locator('canvas').first()).toBeVisible({ timeout: 15000 });
+    await chart.getByRole('button', { name: 'Zoom in' }).click();
+    await chart.getByRole('button', { name: 'Show all' }).click();
+    // Still on the dashboard (zoom is in the page, not a navigation) and the chart survives.
     await expect(page).toHaveURL(/\/insights\/performance/);
-    await expect(page.getByTestId('equity-curve-chart')).toBeVisible();
+    await expect(chart.locator('canvas').first()).toBeVisible();
+    // Every point of the curve is in the Chart data table; the last is the total.
+    await chart.getByText('Chart data', { exact: true }).click();
+    const data = chart.getByRole('region', { name: 'Chart data: Cumulative realized P&L' });
+    await expect(data.getByRole('row').last()).toContainText('$850');
   });
 
   test('AC-6: the 60s poll refreshes metrics in place when a new close lands', async ({ page }) => {

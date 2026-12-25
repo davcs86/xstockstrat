@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 import {
   OPPORTUNITIES,
@@ -271,8 +272,8 @@ test.describe('Opportunities queue', () => {
   test('an in-queue card shows the shared in-queue cue icon (AC-3)', async ({ page }) => {
     const badge = card(page, 'CAPR').getByTestId('opportunity-in-queue');
     await expect(badge).toBeVisible();
-    await expect(badge).toContainText('in queue');
-    await expect(badge.getByRole('img', { name: 'in queue' })).toBeVisible();
+    await expect(badge).toHaveText('in queue');
+    await expect(badge.locator('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
   // feature 155/190 (FR-5) — the source filter reflects and applies the current selection.
@@ -311,8 +312,7 @@ test.describe('Opportunities queue', () => {
   test('the action filter narrows to a single action (AC-6/AC-7)', async ({ page }) => {
     await expect(card(page, 'AAPL')).toBeVisible(); // ENTER
     await expect(card(page, 'TSLA')).toBeVisible(); // REDUCE
-    await page.getByLabel('action filter').click();
-    await page.getByRole('option', { name: 'Reduce' }).click();
+    await page.getByLabel('action filter').selectOption({ label: 'Reduce' });
     await expect(card(page, 'TSLA')).toBeVisible();
     await expect(card(page, 'AAPL')).toBeHidden(); // ENTER filtered out server-side
   });
@@ -349,8 +349,7 @@ test.describe('Opportunities queue', () => {
     // The symbol-score value is NOT shown under the default (conviction) sort.
     await expect(card(page, 'AAPL').getByTestId('symbol-score-AAPL')).toHaveCount(0);
 
-    await page.getByLabel('sort').click();
-    await page.getByRole('option', { name: 'Sort · Symbol score' }).click();
+    await page.getByLabel('sort', { exact: true }).selectOption({ label: 'Sort · Symbol score' });
 
     // Server-returned order (symbol_score DESC NULLS LAST): AAPL (1.2) group precedes MSFT (1.0);
     // the client renders the server order and never re-sorts locally (@AC-8/@AC-15).
@@ -530,7 +529,7 @@ test.describe('Opportunities queue', () => {
     await expect(page.getByTestId('opportunities-computing-desktop')).toBeVisible({
       timeout: 8000,
     });
-    await expect(page.getByTestId('empty-state')).toHaveCount(0); // not the plain empty state
+    await expect(page.locator('[data-slot="empty-state"]')).toHaveCount(0); // not the plain empty state
   });
 
   test('feature 185: a persistently-failed compute renders a terminal error (FR-4 @AC-7)', async ({
@@ -556,9 +555,8 @@ test.describe('Opportunities queue', () => {
   });
 });
 
-// feature 155 (FR-4) — mobile Opportunities parity: signals grouped by symbol like the desktop, and
-// the strategy/source/expiry tags the flat mobile row used to omit. Runs on a phone viewport so the
-// `sm:hidden` mobile SectionRenderer tree is active (the desktop grid is hidden).
+// feature 155 (FR-4) — a phone shows the same cards as a wide window (feature 391: one markup at every
+// width), so the grouping and the strategy/source/expiry tags are asserted on them.
 test.describe('Opportunities mobile parity (feature 155)', () => {
   test.use({ viewport: { width: 375, height: 800 } });
 
@@ -566,11 +564,13 @@ test.describe('Opportunities mobile parity (feature 155)', () => {
     await addAuthCookie(page);
     await mockOpportunities(page);
     await page.goto('/insights/opportunities');
-    await expect(page.getByTestId('mobile-sections')).toBeVisible({ timeout: 8000 });
+    await expect(page.getByTestId('opportunity-card').first()).toBeVisible({ timeout: 8000 });
   });
 
+  const caprCard = (page: Page) => page.getByTestId('opportunity-card').filter({ hasText: 'CAPR' });
+
   test('AC-9: groups a multi-strategy symbol into one mobile card', async ({ page }) => {
-    const group = page.getByTestId('mobile-group-CAPR');
+    const group = caprCard(page);
     await expect(group).toBeVisible();
     // Both CAPR signals live inside the ONE grouped card — not two separate top-level rows.
     await expect(group).toContainText('2 signals');
@@ -580,17 +580,17 @@ test.describe('Opportunities mobile parity (feature 155)', () => {
   });
 
   test('AC-10: mobile signal shows strategy id, source chip, and expiry', async ({ page }) => {
-    const group = page.getByTestId('mobile-group-CAPR');
+    const group = caprCard(page);
     const capr = OPPORTUNITIES.find((o) => o.symbol === 'CAPR')!;
     const expiry = new Date(Number(capr.validUntil.seconds) * 1000).toTimeString().slice(0, 5);
     await expect(group.getByText('quality-dip-buy', { exact: true })).toBeVisible(); // strategy id tag
     await expect(group.getByText('watchlist', { exact: true }).first()).toBeVisible(); // source chip
-    await expect(group.getByText(`exp ${expiry}`).first()).toBeVisible(); // expiry tag
+    await expect(group.getByText(`expires ${expiry}`).first()).toBeVisible(); // expiry tag
   });
 
   // feature 188 — previous-day OHLC visible in mobile card header, underneath the symbol name.
   test('feature 188: mobile card shows previous-day OHLC block', async ({ page }) => {
-    const ohlc = page.getByTestId('mobile-ohlc-CAPR');
+    const ohlc = page.getByTestId('opp-ohlc-CAPR').first();
     await expect(ohlc).toBeVisible();
     await expect(ohlc).toContainText('O $');
     await expect(ohlc).toContainText('H $');
@@ -600,7 +600,7 @@ test.describe('Opportunities mobile parity (feature 155)', () => {
 
   // feature 185 FR-2 — the mobile companion row also renders the explicit unavailable cue (not 0/0).
   test('feature 185: a data-unavailable row shows the mobile unavailable cue', async ({ page }) => {
-    await expect(page.getByTestId('opportunity-unavailable-mobile-PLTR')).toBeVisible();
+    await expect(page.getByTestId('opportunity-unavailable-PLTR')).toBeVisible();
   });
 });
 
@@ -706,7 +706,7 @@ test.describe('Opportunities — fundamentals skip row, mobile (feature 215)', (
     await routeWithSkipRow(page);
     await page.goto('/insights/opportunities');
 
-    const badge = page.getByTestId('mobile-fundamentals-unavailable-SCHD');
+    const badge = page.getByTestId('fundamentals-unavailable-SCHD');
     await expect(badge).toBeVisible({ timeout: 15000 });
     await expect(badge).toHaveText('Fundamentals unavailable (ETF)');
   });
@@ -778,7 +778,7 @@ test.describe('Opportunities — formula not readable (feature 289)', () => {
     await expect(card(page)).toBeVisible({ timeout: 15000 });
     await expect(card(page).getByText('Reduce', { exact: true })).toBeVisible();
     // Header cue beside the action badge + the readiness-cell cue.
-    await expect(card(page).getByRole('img', { name: 'formula not readable' })).toHaveCount(2);
+    await expect(card(page).getByText('formula not readable', { exact: true })).toHaveCount(2);
     await expect(page.getByTestId('opportunity-formula-unreadable-MYSZ')).toBeVisible();
     await expect(page.getByTestId('opportunity-unavailable-MYSZ')).toHaveCount(0);
   });
@@ -809,12 +809,12 @@ test.describe('Opportunities — evaluation failed, mobile (feature 308)', () =>
     await routeWithUnreadableRow(page, MYSZ_EVALUATION_FAILED_OPPORTUNITY);
     await page.goto('/insights/opportunities');
 
-    const cue = page.getByTestId('opportunity-evaluation-failed-mobile-MYSZ');
+    const cue = page.getByTestId('opportunity-evaluation-failed-MYSZ');
     await expect(cue).toBeVisible({ timeout: 15000 });
     await expect(cue).toContainText('evaluation failed');
     await expect(cue).toHaveAttribute('aria-label', 'Evaluation failed for MYSZ');
-    await expect(page.getByTestId('opportunity-formula-unreadable-mobile-MYSZ')).toHaveCount(0);
-    await expect(page.getByTestId('opportunity-unavailable-mobile-MYSZ')).toHaveCount(0);
+    await expect(page.getByTestId('opportunity-formula-unreadable-MYSZ')).toHaveCount(0);
+    await expect(page.getByTestId('opportunity-unavailable-MYSZ')).toHaveCount(0);
   });
 });
 
@@ -828,9 +828,94 @@ test.describe('Opportunities — formula not readable, mobile (feature 289)', ()
     await routeWithUnreadableRow(page, MYSZ_FORMULA_UNREADABLE_OPPORTUNITY);
     await page.goto('/insights/opportunities');
 
-    const cue = page.getByTestId('opportunity-formula-unreadable-mobile-MYSZ');
+    const cue = page.getByTestId('opportunity-formula-unreadable-MYSZ');
     await expect(cue).toBeVisible({ timeout: 15000 });
     await expect(cue).toContainText('formula not readable');
-    await expect(page.getByTestId('opportunity-unavailable-mobile-MYSZ')).toHaveCount(0);
+    await expect(page.getByTestId('opportunity-unavailable-MYSZ')).toHaveCount(0);
+  });
+});
+
+// From the old top-level mobile.spec.ts: a phone gets the cards themselves, not a second markup.
+test.describe('Opportunities on a phone (feature 083, FR-16)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('the queue renders its conviction cards at phone width without scrolling sideways', async ({
+    page,
+  }) => {
+    await addAuthCookie(page);
+    await page.goto('/insights/opportunities');
+    const aapl = page.getByTestId('opportunity-card').filter({ hasText: 'AAPL' });
+    await expect(aapl).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('mobile-sections')).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+  });
+});
+
+// From the old top-level non-happy-states.spec.ts (feature 083, FR-17/18).
+test.describe('Opportunities — non-happy states', () => {
+  const LIST_OPPS = '**/xstockstrat.analysis.v1.AnalysisService/ListOpportunities';
+
+  test.beforeEach(async ({ page }) => {
+    await addAuthCookie(page);
+  });
+
+  test('shows a loading skeleton before data arrives', async ({ page }) => {
+    await page.route(LIST_OPPS, async (route) => {
+      await new Promise((r) => setTimeout(r, 800));
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          opportunities: [
+            {
+              symbol: 'AAPL',
+              action: 1,
+              conviction: 0.8,
+              passingConditions: 3,
+              totalConditions: 4,
+              thesis: 'x',
+              strategyId: '',
+              source: 'screener',
+            },
+          ],
+        }),
+      });
+    });
+    await page.goto('/insights/opportunities');
+    await expect(page.getByTestId('opportunities-loading-desktop')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByTestId('opportunity-card').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('opportunities-loading-desktop')).toBeHidden();
+  });
+
+  test('shows the empty state when no opportunities match', async ({ page }) => {
+    await page.route(LIST_OPPS, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ opportunities: [] }),
+      }),
+    );
+    await page.goto('/insights/opportunities');
+    const empty = page.locator('[data-slot="empty-state"]');
+    await expect(empty).toBeVisible({ timeout: 10000 });
+    await expect(empty).toContainText('No opportunities match the filter');
+  });
+
+  test('shows an error when the RPC fails', async ({ page }) => {
+    await page.route(LIST_OPPS, (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'internal', message: 'boom' }),
+      }),
+    );
+    await page.goto('/insights/opportunities');
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Failed to load opportunities.' }),
+    ).toBeVisible({ timeout: 15000 });
   });
 });

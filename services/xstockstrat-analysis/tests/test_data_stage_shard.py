@@ -68,7 +68,9 @@ async def _through_the_worker(pool):
     registry = HandlerRegistry()
     registry.register(
         UNIVERSE_KIND,
-        make_universe_handler(settings, portfolio=RecordingStub(), ingest=RecordingStub()),
+        make_universe_handler(
+            settings, portfolio=RecordingStub(), ingest=RecordingStub(), cfg=snapshot_watcher()
+        ),
         child_kinds=(SHARD_KIND,),
     )
     registry.register(SHARD_KIND, make_shard_handler(), child_kinds=(SYMBOL_KIND,))

@@ -70,7 +70,12 @@ _STAGE_KINDS = {UNIVERSE_KIND, SHARD_KIND, SYMBOL_KIND, FINALITY_KIND}
 def test_build_registry_registers_the_stage_kinds_only_with_all_three_stubs():
     settings = JobGraphSettings(snapshot_watcher())
     assert build_registry(settings).kinds() == (PRUNE_KIND,)
-    stubs = {"marketdata": RecordingStub(), "portfolio": RecordingStub(), "ingest": RecordingStub()}
+    stubs = {
+        "marketdata": RecordingStub(),
+        "portfolio": RecordingStub(),
+        "ingest": RecordingStub(),
+        "cfg": snapshot_watcher(),
+    }
     full = build_registry(settings, **stubs)
     assert set(full.kinds()) == {PRUNE_KIND, *_STAGE_KINDS}
     assert full.child_kinds(UNIVERSE_KIND) == (SHARD_KIND,)

@@ -13,16 +13,20 @@ runner may be non-root and its glibc/syscall ABI can differ from the deployed im
 `docker run --rm <indicators-image> python -m pytest tests/test_sandbox_isolation.py`.
 """
 
+import json
 import math
 import os
+import select
 
 import pytest
 
+from app.services import sandbox
 from app.services.sandbox import (
     _SECCOMP_ALLOW,
     _sandbox_env,
     execute_formula,
 )
+from tests.conftest import pid_gone, proc_uids
 
 # Fixed price series for the frozen numeric goldens (@AC-4).
 _PRICES = [
@@ -75,6 +79,8 @@ def _fake_popen(captured, returncode=0, stdout="__OUTPUT__:{}", stderr=""):
 
     def factory(*args, **kwargs):
         captured["kwargs"] = kwargs
+        if args and args[0][1] == "-c":
+            captured["script"] = args[0][2]
         return _FakeProc()
 
     return factory
@@ -381,23 +387,28 @@ class TestLimitsConfigured:
             max_concurrent=3,
             grace_ms=5000,
         )
-        wrapped = captured["wrapped"]
+        script = captured["script"]
+        header = json.loads(captured["wrapped"].split("\n", 1)[0])
         cpu = math.ceil((10000 + 5000) / 1000) + 2
-        assert f"resource.setrlimit(resource.RLIMIT_CPU, ({cpu}, {cpu}))" in wrapped
-        assert "resource.setrlimit(resource.RLIMIT_NPROC, (48, 48))" in wrapped  # 3 * 16
-        assert "VmData:" in wrapped
-        assert "_cap = min(_baseline + 67108864, 2**63 - 1)" in wrapped
-        assert "resource.setrlimit(resource.RLIMIT_DATA, (_cap, _cap))" in wrapped
-        assert "RLIMIT_DATA, (67108864, 67108864)" not in wrapped
+        assert header["cpu"] == cpu
+        assert header["nproc"] == 48  # 3 * 16
+        assert header["memory_bytes"] == header["hr"] == 67108864
+        assert "resource.setrlimit(resource.RLIMIT_CPU, (_hdr['cpu'], _hdr['cpu']))" in script
+        assert "resource.setrlimit(resource.RLIMIT_NPROC, (_hdr['nproc'], _hdr['nproc']))" in script
+        assert "VmData:" in script
+        assert "_cap = min(_baseline + _hdr['hr'], 2**63 - 1)" in script
+        assert "resource.setrlimit(resource.RLIMIT_DATA, (_cap, _cap))" in script
+        assert "67108864" not in script
         order = [
             "import pyseccomp",
+            "sys.stdin.read()",
             "VmData:",
             "setrlimit(resource.RLIMIT_DATA",
-            "json.loads(",
+            "_p = json.loads(",
             "_flt.load()",
             "exec(",
         ]
-        idx = [wrapped.index(s) for s in order]
+        idx = [script.index(s) for s in order]
         assert idx == sorted(idx) and len(set(idx)) == len(idx), list(zip(order, idx))
 
     def test_no_new_config_leaf_introduced(self):
@@ -446,6 +457,15 @@ class TestSeccompImportOrder:
             "setrlimit(resource.RLIMIT_NPROC"
         )
 
+    def test_header_parsed_before_baseline(self, monkeypatch):
+        """D-1: the request header (cap, rlimits, nonce) is parsed before the VmData baseline."""
+        captured = {}
+        monkeypatch.setattr("app.services.sandbox.subprocess.Popen", _fake_popen(captured))
+        _run("result = {}", allowed=(), timeout_ms=1000)
+        script = captured["script"]
+        assert script.index("_hdr = json.loads(") < script.index("VmData:")
+        assert "result = {}" not in script and "__STATUS__:" in script
+
 
 # ── Filesystem read after lockdown (2026-10-03 sandbox-os-escape defect) ────────────────────────
 class TestFilesystemReadBlocked:
@@ -468,3 +488,107 @@ class TestFilesystemReadBlocked:
             timeout_ms=8000,
         )
         assert res.success is False, f"directory listing escaped the sandbox: {res.output}"
+
+
+# ── two-phase single-use child (feature 386) ────────────────────────────────────────────────────
+def _retire(child):
+    sandbox._killpg(child.proc)
+    child.proc.communicate()
+    for fd in (child.handoff_r, child.ready_r):
+        if fd >= 0:
+            os.close(fd)
+
+
+def _wait_ready(child, timeout=30.0):
+    readable, _, _ = select.select([child.ready_r], [], [], timeout)
+    assert readable, "pooled child never signalled ready"
+    assert os.read(child.ready_r, 1) == b"R"
+
+
+class TestTwoPhaseChild:
+    def test_cold_child_is_single_use(self, monkeypatch):
+        """AC-2 (cold leg): a global set by one formula never reaches the next."""
+        pids = []
+        real = sandbox.prestart
+
+        def spy(*args, **kwargs):
+            child = real(*args, **kwargs)
+            pids.append(child.proc.pid)
+            return child
+
+        monkeypatch.setattr(sandbox, "prestart", spy)
+        first = _run("LEAK = 42\nresult = {'v': 1}", allowed=("math",), timeout_ms=8000)
+        assert first.success, first.error
+        assert pid_gone(pids[0])
+        second = _run("result = {'v': LEAK}", allowed=("math",), timeout_ms=8000)
+        assert second.success is False
+        assert second.exit_reason == "runtime_error"
+        assert "LEAK" in second.stderr
+        assert pids[0] != pids[1]
+
+    @pytest.mark.parametrize(
+        ("src", "kw", "reason"),
+        [
+            (
+                "import numpy\n_os = numpy.lib._datasource.os\n"
+                "fd = _os.open('/proc/1/environ', _os.O_RDONLY)\nresult = {'v': 1}",
+                {"timeout_ms": 8000},
+                "runtime_error",
+            ),
+            ("import socket\nresult = {'v': 1}", {"timeout_ms": 8000}, "import_blocked"),
+            (
+                "import numpy as np\na = np.ones(64 * 1024 * 1024)\nresult = {'v': 1}",
+                {"timeout_ms": 8000, "memory_bytes": 134217728},
+                "memory_exceeded",
+            ),
+            ("while True:\n    pass", {"timeout_ms": 1000}, "timeout"),
+        ],
+        ids=["proc-environ", "socket", "alloc-512mib", "infinite-loop"],
+    )
+    def test_cold_attack_matrix(self, src, kw, reason):
+        """AC-3 (cold leg): each attack ends with its own exit reason."""
+        res = _run(src, **kw)
+        assert res.success is False
+        assert res.exit_reason == reason, (res.error, res.stderr[-300:])
+
+    @pytest.mark.skipif(os.geteuid() != 0, reason="distinct-UID drop needs root (AC-4 phase A)")
+    def test_prestarted_child_has_dropped_uid_before_handoff(self):
+        """AC-4 (phase A): an idle prestarted child already runs as nobody."""
+        child = sandbox.prestart(["numpy", "pandas"], 128 * _MIB, pooled=True)
+        try:
+            _wait_ready(child)
+            assert proc_uids(child.proc.pid) == [str(sandbox._SANDBOX_UID)] * 2
+        finally:
+            _retire(child)
+
+    def test_empty_stdin_runs_nothing(self):
+        child = sandbox.prestart(["math"], 128 * _MIB, pooled=True)
+        try:
+            _wait_ready(child)
+            out, _ = child.proc.communicate()
+            assert child.proc.returncode == 0
+            assert "__STATUS__" not in out
+        finally:
+            _retire(child)
+
+    def test_pooled_child_holds_only_its_own_fds(self):
+        """300 @AC-12: a prestarted child never holds another child's H1 or ready write end."""
+        a = sandbox.prestart(["math"], 128 * _MIB, pooled=True)
+        b = sandbox.prestart(["math"], 128 * _MIB, pooled=True)
+        try:
+            for child in (a, b):
+                _wait_ready(child)
+
+            def pipes(child):
+                return {f"pipe:[{os.fstat(fd).st_ino}]" for fd in (child.handoff_r, child.ready_r)}
+
+            def held(child):
+                base = f"/proc/{child.proc.pid}/fd"
+                return {os.readlink(f"{base}/{n}") for n in os.listdir(base)}
+
+            assert not held(a) & pipes(b)
+            assert not held(b) & pipes(a)
+            assert pipes(a) & held(a)
+        finally:
+            _retire(a)
+            _retire(b)

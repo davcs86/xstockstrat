@@ -24,6 +24,7 @@ const BACKEND_SERVICES = [
   'xstockstrat-ingest',
   'xstockstrat-indicators',
   'xstockstrat-ledger',
+  'xstockstrat-agent',
 ];
 
 export interface DevCerts {

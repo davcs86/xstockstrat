@@ -10,21 +10,27 @@ import pytest
 from gen.indicators.v1 import indicators_pb2
 
 from app.engine.job_graph import JobGraphSettings, Succeeded
+from app.handlers.servicer import _row_to_strategy_definition
 from app.identity import SYSTEM_READ_META
 from app.jobs.evaluation import SYMBOL_KIND
-from app.jobs.evaluation_symbol import make_symbol_handler
+from app.jobs.evaluation_inputs import IDENTITY_KEY
+from app.jobs.evaluation_strategy import StrategyOutcome
+from app.jobs.evaluation_symbol import _column, make_symbol_handler
 from tests import test_telemetry
 from tests.conftest import (
+    BAC_20261203_IDENTITY,
     StageJob,
     aio_rpc_error,
     daily_bars,
     eval_indicators_stub,
     eval_marketdata_stub,
+    eval_strategy_row,
     seed_result,
     seed_session,
     seed_strategy,
     snapshot_watcher,
 )
+from tests.test_legacy_readiness_port import _port
 from tests.test_live_loop_telemetry import metric_sum
 
 pytestmark = pytest.mark.real_pg
@@ -128,6 +134,77 @@ async def test_ac4_every_active_strategy_gets_a_row_and_the_marker_completes(eva
     assert [r["strategy_id"] for r in rows] == ["S1", "S2"]
     assert all(r["decision"] == "entry" for r in rows)
     assert (await _marker(evaluation_pg))["complete"] is True
+
+
+def _json(value):
+    return json.loads(value) if isinstance(value, str) else value
+
+
+async def test_ac4_ac11_both_paths_read_the_session_bar_and_hash_it_alike(evaluation_pg):
+    day = date(2026, 12, 3)
+    px = dict(SMA, ref_name="px")
+    rule = {"fn": "<", "lhs": "px", "rhs": 50}
+    bars = daily_bars(day, 2, closes=[47.17, 47.49])
+    await seed_session(
+        evaluation_pg, day, users=["u1"], universe=[("u1", "BAC", False)], bars=["BAC"]
+    )
+    await seed_strategy(
+        evaluation_pg, "u1", "dip_buyer_vol_stop", _definition(entry=rule, components=(px,))
+    )
+    handler = _handler(md=eval_marketdata_stub(bars={"BAC": bars}))
+    result, _ = await _run(evaluation_pg, handler, "BAC", epoch="2026-12-03#1")
+    assert result == Succeeded()
+
+    (row,) = await _results(evaluation_pg, symbol="BAC", bar_date=day)
+    stored = _json(row["entry_readiness"])
+    assert stored["conditions"][0]["lhs_value"] == 47.49
+    assert stored[IDENTITY_KEY] == BAC_20261203_IDENTITY
+
+    run = await evaluation_pg.fetchrow(
+        "SELECT day_start, day_end FROM analysis.data_stage_runs WHERE session_date = $1", day
+    )
+    port, _ = _port({"BAC": bars})
+    definition = _row_to_strategy_definition(
+        eval_strategy_row("dip_buyer_vol_stop", "u1", components=[px], entry_rule=rule)
+    )
+    legacy = await port.compute(
+        "u1",
+        definition,
+        "BAC",
+        "entry",
+        fingerprint="fp",
+        strategy_id="dip_buyer_vol_stop",
+        day_start=run["day_start"],
+        day_end=run["day_end"],
+        trace="t",
+    )
+    assert legacy["conditions"][0]["lhs_value"] == 47.49
+    assert legacy[IDENTITY_KEY] == stored[IDENTITY_KEY]
+
+
+async def test_a_failed_or_empty_trace_stores_no_identity(evaluation_pg):
+    await _session(evaluation_pg)
+    await seed_strategy(evaluation_pg, "u1", "S1", _definition(components=(SMA, FORMULA)))
+    stub = eval_indicators_stub(
+        compute=_identity, formulas={"F1": aio_rpc_error(grpc.StatusCode.PERMISSION_DENIED)}
+    )
+    result, _ = await _run(evaluation_pg, _handler(stub=stub))
+    assert result == Succeeded()
+    (row,) = await _results(evaluation_pg)
+    assert row["failure"] == "formula_unreadable"
+    assert IDENTITY_KEY not in _json(row["entry_readiness"])
+    assert IDENTITY_KEY not in _json(row["exit_readiness"])
+
+    empty = StrategyOutcome(
+        user_id="u1",
+        strategy_id="S1",
+        fingerprint="f",
+        def_fingerprint="f",
+        outcome="ok",
+        entry_readiness={},
+        input_identity={"P": {"digest": "d", "last_epoch": 1, "last_close": 1.0}},
+    )
+    assert _column(empty, "entry_readiness") == "{}"
 
 
 async def test_ac27_the_bars_are_read_once_for_all_users(evaluation_pg):

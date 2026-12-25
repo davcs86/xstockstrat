@@ -10,11 +10,12 @@ const isComment = (line: string) => /^(\/\/|\/\*|\*)/.test(line.trim());
 
 const sourceFiles = readdirSync(SRC, { recursive: true })
   .map(String)
-  .filter((f) => /\.tsx?$/.test(f) && !f.endsWith('.test.ts'))
-  .filter((f) => !f.split(path.sep).join('/').startsWith('components/ui/'));
+  .filter((f) => /\.(ts|svelte|css)$/.test(f) && !f.endsWith('.test.ts'))
+  // The palette's own files are where colours are written (kit PALETTE.md §1).
+  .filter((f) => !f.split(path.sep).join('/').startsWith('styles/themes/'));
 
 describe('no hardcoded colours outside the theme tokens (AC-12)', () => {
-  it('finds no colour literal on a non-comment line of src/**/*.ts(x)', () => {
+  it('finds no colour literal on a non-comment line of src/**/*.{ts,svelte,css}', () => {
     const hits: string[] = [];
     for (const rel of sourceFiles) {
       readFileSync(path.join(SRC, rel), 'utf8')
@@ -24,10 +25,5 @@ describe('no hardcoded colours outside the theme tokens (AC-12)', () => {
         });
     }
     expect(hits, hits.join('\n')).toEqual([]);
-  });
-
-  it('keeps the sidebar shadow on the oklch token, not an hsl() wrapper', () => {
-    const sidebar = readFileSync(path.join(SRC, 'components', 'ui', 'sidebar.tsx'), 'utf8');
-    expect(sidebar).not.toContain('hsl(var(--sidebar-border))');
   });
 });

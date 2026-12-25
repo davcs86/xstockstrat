@@ -844,6 +844,8 @@ export interface Opportunity {
      * marker (no column). Mutually exclusive with data_unavailable / fundamentals_unavailable.
      */
     formulaUnreadable: boolean;
+    /** feature 385 — the as-of session of the row's evaluation, "YYYY-MM-DD"; empty on legacy rows. */
+    sessionDate: string;
 }
 /**
  * One recent daily-bar close for the Decide-surface sparkline (feature 095). Explicit presence — an

@@ -6,6 +6,7 @@ import time
 from contextlib import asynccontextmanager
 
 import asyncpg.exceptions as apg
+from asyncpg.pool import PoolConnectionProxy
 
 log = logging.getLogger(__name__)
 
@@ -149,6 +150,12 @@ class TxnNotCommitted(Exception):
     """COMMIT returned another tag: the server rolled the transaction back; transient."""
 
 
+# A peer-closed connection detaches its pool proxy; every proxy method then raises, so this reads
+# the slot and never calls into the proxy.
+def _detached(con) -> bool:
+    return isinstance(con, PoolConnectionProxy) and con._con is None
+
+
 class BoundedTxn:
     """Handle of one `bounded_txn`; single-task, statements strictly sequential."""
 
@@ -171,10 +178,11 @@ class BoundedTxn:
         if self.terminated:
             return
         self.terminated = True
-        try:
-            self._con.terminate()
-        except Exception as e:  # noqa: BLE001 — terminate is the last resort; never raise from it
-            log.warning("bounded_txn: terminate failed (%s: %s)", type(e).__name__, e)
+        if not _detached(self._con):
+            try:
+                self._con.terminate()
+            except Exception as e:  # noqa: BLE001 — terminate is the last resort; never raise
+                log.warning("bounded_txn: terminate failed (%s: %s)", type(e).__name__, e)
         if self._on_terminate is not None:
             try:
                 self._on_terminate()
@@ -182,6 +190,8 @@ class BoundedTxn:
                 log.exception("bounded_txn: on_terminate hook failed")
 
     def _expire(self) -> None:
+        if _detached(self._con):
+            return
         if not self.terminated:
             self.expired = True
             self._terminate()
@@ -239,6 +249,10 @@ async def bounded_txn(
         except BaseException as e:
             if txn.expired:
                 raise DbBudgetExceeded("bounded transaction cut at its deadline") from e
+            if _detached(con) and not txn.terminated and not isinstance(e, asyncio.CancelledError):
+                log.warning("bounded_txn: connection lost (%s: %s)", type(e).__name__, e)
+                txn.abort()
+                raise
             if not txn.terminated:
                 if isinstance(e, asyncio.CancelledError) or stage == "commit":
                     txn.abort()

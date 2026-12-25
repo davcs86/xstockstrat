@@ -9,7 +9,7 @@ Feature: chart-series-palette
     Given the staging and production theme bundles
     When the categorical series palette tokens are read
     Then each theme defines exactly 12 series color tokens
-    And the staging values of "--chart-1" through "--chart-5" are unchanged
+    And neither theme defines "--chart-1" through "--chart-5"
 
   @AC-2 @FR-2 @feature-342
   Scenario: Five series across four indicators get five different colors
@@ -22,9 +22,9 @@ Feature: chart-series-palette
   @AC-3 @FR-3 @feature-342
   Scenario: Each legend swatch matches its line
     Given the indicator chart for "LYFT" with the "dip_buyer_vol_stop" set
-    When the Indicators legend is shown
-    Then the swatch beside "sma200 value" has the same color as the SMA200 line
-    And the swatch beside "vts stop_line" has the same color as the "vts.stop_line" line
+    When the chart's "Series" legend is shown
+    Then the swatch beside "sma200.value" has the same color as the SMA200 line
+    And the swatch beside "vts.stop_line" has the same color as the "vts.stop_line" line
 
   @AC-4 @FR-4 @feature-342
   Scenario: Every series color meets the contrast floor in both themes
