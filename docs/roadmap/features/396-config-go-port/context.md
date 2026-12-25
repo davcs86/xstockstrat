@@ -160,6 +160,11 @@
 - Files modified: `services/xstockstrat-config/internal/{mtls,dbtls,telemetry}/*_test.go`
 - Deviations: none
 
+### Step 3 — `jsvalue` (JavaScript number, string and JSON semantics) [done]
+- `ParseInt`, `ParseFloat`, `Number`, `ToInt32`, `FormatNumber`, `AppendNumber`, `AppendString`, `StructJSON`, `CompareUTF16`, `PropertyOrder`; no `encoding/json`.
+- Files modified: `services/xstockstrat-config/internal/jsvalue/{number,json,order}.go`
+- Deviations: none
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).

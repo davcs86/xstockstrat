@@ -238,7 +238,7 @@ for f in dbtls_test.go guard_test.go; do cmp services/xstockstrat-ledger/interna
 
 ### Step 3 — service: `jsvalue` (JavaScript number, string and JSON semantics)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/internal/jsvalue/number.go` — create
