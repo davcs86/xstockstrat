@@ -122,8 +122,8 @@ jobs:
       - name: Check out the images' own commit
         run: |
           git checkout --quiet --detach "$SRC_SHA"
-          if [ ! -f deploy/homelab/compose.yml ] || [ ! -f scripts/homelab-release-env.sh ]; then
-            echo "::error::$IMAGE_TAG predates the homelab deploy; it has no deploy/homelab/compose.yml"; exit 1
+          if [ ! -f deploy/homelab/compose.yml ] || [ ! -f scripts/homelab-release-env.py ]; then
+            echo "::error::$IMAGE_TAG predates the Python release builder; it has no deploy/homelab/compose.yml or scripts/homelab-release-env.py"; exit 1
           fi
 
       - name: Resolve every image tag to its digest; the VM pulls by digest only
@@ -157,7 +157,7 @@ jobs:
 
       - name: Build the release .env (pipeline-owned keys replace any APP_ENV copy)
         run: |
-          bash scripts/homelab-release-env.sh "$IMAGES_ENV" "$RUNNER_TEMP/release.env"
+          python3 scripts/homelab-release-env.py "$IMAGES_ENV" "$RUNNER_TEMP/release.env"
           echo "RELEASE_ENV=$RUNNER_TEMP/release.env" >>"$GITHUB_ENV"
 
       - name: Compose file must render, and the render must match the target

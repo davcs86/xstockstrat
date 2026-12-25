@@ -101,6 +101,7 @@ jobs:
             homelab:
               - 'deploy/homelab/**'
               - 'scripts/homelab-*'
+              - 'scripts/tests/test_homelab_release_env.py'
               - 'scripts/gen-dev-certs.sh'
               - 'scripts/mtls-provision.sh'
               - '.github/workflows/deploy-homelab.yml'
@@ -1386,8 +1387,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: install uv
+        run: pip install uv
+
+      - name: install dev dependencies
+        working-directory: scripts
+        run: uv sync --extra dev --frozen
+
       - name: Build and render staging/production, override, mTLS and broken-render cases
-        run: bash scripts/homelab-render.test.sh
+        working-directory: scripts
+        run: uv run --no-sync pytest tests/test_homelab_release_env.py
 
   sops-secrets:
     name: SOPS deploy-secret tooling + workflow static rules

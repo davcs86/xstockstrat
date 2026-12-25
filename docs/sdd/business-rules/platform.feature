@@ -1177,13 +1177,15 @@ Feature: Platform-wide guarantees
     Then "Deploy to prod" (DigitalOcean) runs immediately and "Deploy to homelab production" waits for approval
 
   # Changed by @feature-307 (ui-env-themed-bundles), operator-signed 2026-11-10
+  # Example changed with the Python port of the release builder (feature 390 precondition), operator-signed 2026-12-24:
+  # a commit older than scripts/homelab-release-env.py is no longer a redeploy target.
   @AC-19 @FR-7 @feature-279
   Scenario: A manual run redeploys an already-built SHA whose UI theme label matches the target environment
-    Given images tagged "98c78d3" exist for all 13 repositories
-    And the xstockstrat-ui:98c78d3 image carries io.xstockstrat.ui-theme="staging"
-    When "Deploy homelab" is dispatched with environment "staging" and image_tag "98c78d3"
-    Then every IMAGE_* line in the run summary is the digest of the "98c78d3" tag
-    And the shipped compose.yml and release scripts are those of commit 98c78d3, and the release name starts with its 12-character SHA
+    Given images tagged "<sha7>", the 7-character SHA of a commit that contains scripts/homelab-release-env.py, exist for all 13 repositories
+    And the xstockstrat-ui:<sha7> image carries io.xstockstrat.ui-theme="staging"
+    When "Deploy homelab" is dispatched with environment "staging" and image_tag "<sha7>"
+    Then every IMAGE_* line in the run summary is the digest of the "<sha7>" tag
+    And the shipped compose.yml and release scripts are those of that commit, and the release name starts with its 12-character SHA
 
   @AC-20 @FR-6 @feature-279
   Scenario: The runner joins the tailnet as an ephemeral CI node and leaves it afterwards
@@ -1203,7 +1205,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-portfolio  | 50052 |
       | xstockstrat-marketdata | 50053 |
 
-  # Covered by scripts/homelab-render.test.sh.
+  # Covered by scripts/tests/test_homelab_release_env.py.
   # Changed by @feature-332: homelab staging now renders APPLICATION_ENV "staging" (was "development"), matching DO dev's deployment.environment.
   @AC-22 @FR-6 @feature-279
   Scenario: APP_ENV cannot change the mode, environment or database names
@@ -1248,11 +1250,11 @@ Feature: Platform-wide guarantees
     When the ahead check runs with version "9" and then with version "10"
     Then it exits 0 for "9" and 10 for "10"
 
-  # Covered by scripts/homelab-render.test.sh.
+  # Covered by scripts/tests/test_homelab_release_env.py.
   @AC-28 @FR-6 @feature-279
   Scenario: Building the release .env leaves no CA key behind and prints no secret
     Given a target "qa", or an MTLS_CA that is not valid base64, or a CA key that does not match its certificate
-    When homelab-release-env.sh runs
+    When homelab-release-env.py runs
     Then it exits non-zero, writes no .env, leaves no file in its temp directory, and its stderr contains no input value
 
   @AC-29 @FR-6 @feature-279
@@ -1268,7 +1270,7 @@ Feature: Platform-wide guarantees
     When CI inspects /repo/scripts in the image
     Then migration-dirty-guard.sh is executable and migration-ahead-check.sh is present
 
-  # Covered by scripts/homelab-render.test.sh.
+  # Covered by scripts/tests/test_homelab_release_env.py.
   @AC-31 @FR-6 @feature-279
   Scenario: A line compose cannot parse fails the render without printing the .env
     Given APP_ENV contains the line "BAD!KEY=SECRETPROBE"
@@ -1281,7 +1283,7 @@ Feature: Platform-wide guarantees
     When homelab-render-check.sh renders the release
     Then it exits 1 and its output contains neither "SECRETPROBE" nor "PRIVATE KEY"
 
-  # Covered by scripts/homelab-render.test.sh.
+  # Covered by scripts/tests/test_homelab_release_env.py.
   @AC-35 @FR-3 @feature-279
   Scenario: The database user and database name are distinct and checked separately
     Given the production render
@@ -1307,7 +1309,7 @@ Feature: Platform-wide guarantees
     When the job starts
     Then it fails with "production deploys run only from main" before any secret is loaded
 
-  # Covered by scripts/homelab-render.test.sh.
+  # Covered by scripts/tests/test_homelab_release_env.py.
   @AC-43 @FR-3 @feature-279
   Scenario: Every app service waits on the migrator
     Given a homelab compose render where xstockstrat-config no longer depends on db-migrator
@@ -1543,7 +1545,7 @@ Feature: Platform-wide guarantees
   @AC-9 @FR-3 @feature-302
   Scenario: The release .env built from the flat keys still renders under compose
     Given the resolver output from AC-2 with the lines OTEL_EXPORTER_OTLP_ENDPOINT='https://otlp.example.test/otlp' and OTEL_EXPORTER_OTLP_HEADERS='Authorization=Basic dGVzdA==' appended, and a CA bundle for staging
-    When scripts/homelab-release-env.sh builds the release .env and "docker compose config" renders deploy/homelab/compose.yml with it
+    When scripts/homelab-release-env.py builds the release .env and "docker compose config" renders deploy/homelab/compose.yml with it
     Then compose exits 0 with no missing-variable error
     And db-migrator receives SEED_USER_ID="80880990-2b79-4d85-8761-d8d9102c2efb"
 
@@ -2147,7 +2149,7 @@ Feature: Platform-wide guarantees
       | Python | agent install_watcher                               | indicators | build   | indicators.any.key   |
 
   # Promoted from docs/roadmap/features/300-fix-sandbox-memory-cap/acceptance.feature (C-16); backed by
-  # scripts/homelab-render.test.sh (the mem-limit mutations next to the other render-oracle cases).
+  # scripts/tests/test_homelab_release_env.py (the mem-limit mutations next to the other render-oracle cases).
   # Value changed 2147483648 -> 805306368 with operator sign-off 2026-11-25 (C-16; 300 context.md).
   @AC-9 @FR-3 @regression @feature-300
   Scenario: The homelab render oracle asserts the indicators memory limit
@@ -2294,7 +2296,7 @@ Feature: Platform-wide guarantees
 
   @AC-6 @FR-3 @FR-6 @feature-332
   Scenario: Rendered homelab compose enables telemetry for every service
-    Given a release .env built by scripts/homelab-release-env.sh from an APP_ENV carrying OTEL_EXPORTER_OTLP_ENDPOINT='https://otlp.example.test/otlp' and OTEL_EXPORTER_OTLP_HEADERS='Authorization=Basic dGVzdA=='
+    Given a release .env built by scripts/homelab-release-env.py from an APP_ENV carrying OTEL_EXPORTER_OTLP_ENDPOINT='https://otlp.example.test/otlp' and OTEL_EXPORTER_OTLP_HEADERS='Authorization=Basic dGVzdA=='
     When scripts/homelab-render-check.sh renders deploy/homelab/compose.yml
     Then for each of the 12 runtime services (every service except db-migrator) OTEL_ENABLED is "true", HOST_PROVIDER is "homelab", OTEL_EXPORTER_OTLP_ENDPOINT is non-empty and OTEL_EXPORTER_OTLP_HEADERS starts with "Authorization=", and the failed-check list is []
 
@@ -2369,7 +2371,7 @@ Feature: Platform-wide guarantees
   @AC-18 @FR-3 @feature-332
   Scenario: Homelab staging reports the staging environment
     Given TARGET_ENV=staging
-    When scripts/homelab-release-env.sh builds the release .env and scripts/homelab-render-check.sh renders it
+    When scripts/homelab-release-env.py builds the release .env and scripts/homelab-render-check.sh renders it
     Then all 12 app services have APPLICATION_ENV "staging" and TRADING_MODE "paper"
 
   # Extended by @feature-336: Examples rows analysis, ingest, indicators and agent.
