@@ -75,3 +75,13 @@ grant" rests on this.
 - [ ] Preserved findings to report at step 9: deactivated user can redeem an auth code; `aud: ""` on
       RefreshOAuthToken without `resource`; UpdatePassword leaves the password changed and unaudited when
       the token revocation fails; LinkExternalIdentity owner comparison is raw text (upper-case UUID).
+
+## Session 2026-12-25T07:45Z — sdd-spec
+
+- Generated implementation-spec.md with 17 steps. Status → implementation-ready.
+- The forked /sdd-spec run stopped on a model usage limit after writing the whole spec; this session read
+  it end to end and completed the lifecycle bookkeeping (status, feature.md, this entry).
+- PR #1718 (ledger port) merged as `a2fca281`; `main-dev` merged into this branch (6d11bff).
+- Key codebase findings: the six shared Go files are byte-identical across portfolio/trading/marketdata;
+  `check-config-wiring.mjs` attributes a Go read only as `<recv>.GetInt("literal", …)`; the UI guard test
+  and `test_bootstrap.py` pin the cutover, hence the atomic unit of Steps 14+15.

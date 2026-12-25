@@ -13,6 +13,7 @@
 | 2026-12-25 | `idea` → `draft` | /sdd-story | Product spec generated |
 | 2026-12-25 | `draft` → `spec-ready` | /sdd-review | Product spec approved (3 warnings) — approved by session under the operator's autonomy grant |
 | 2026-12-25 | `spec-ready` → `design-approved` | /sdd-design | Design debated (2 rounds, full) and approved by session under the operator's autonomy grant; recon.md + debate.md + design.md written |
+| 2026-12-25 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 17 steps |
 
 ---
 
@@ -23,7 +24,7 @@
 - [Recon](recon.md) — grounded codebase dossier
 - [Debate Register](debate.md) — settled decisions, rejected alternatives, objections
 - [Design](design.md) — approved architecture and behavior tables
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec identity-go-port`_
+- [Implementation Spec](implementation-spec.md) — numbered steps with codebase evidence
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---
@@ -49,4 +50,4 @@ change types. Snapshot finalized at /sdd-spec time — re-run /sdd-spec if the r
 
 ## Next Action
 
-`/sdd-spec identity-go-port` — generate implementation spec from the approved design
+`/sdd-review identity-go-port impl-spec` — validate implementation spec, then `/sdd-execute identity-go-port`
