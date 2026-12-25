@@ -338,7 +338,7 @@ tail -n +2 "$F" | cut -f5 | grep -Ev '^(ported|changed:[a-t]|not-applicable:.+)$
 
 ### Step 3 — service: `token`, `credential`, `caller`, `wire` (pure logic) and `dbtls`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/internal/token/token.go` — create
@@ -1419,4 +1419,13 @@ grep -n "login HTTP 200\|session page HTTP\|OOMKilled=" "$C"                    
 
 ## Deviation Log
 
-_Populated by /sdd-execute as implementation proceeds._
+### DEV-1: Step 3 — `wire.NodePgTime` is not needed
+**Spec said**: "`NodePgTime(t time.Time) time.Time` (D-13: the microsecond fraction as node-pg reads it, `1000 * parseFloat("0.<fraction>")` in float64 without fused multiply-add, truncated to the millisecond)".
+**Actual**: one helper, `wire.Millis` (`t.Truncate(time.Millisecond)`), serves every timestamp; no `NodePgTime` exists. `wire.Timestamp` holds the reply form (milliseconds split toward zero).
+**Reason**: `Math.trunc(1000 * parseFloat(fraction))` equals the plain millisecond truncation for all 1,000,000 microsecond fractions (enumerated in Node 22 on 2026-12-25), so the float form would be code without an effect (C-18). The 281 `pg` vectors recorded from node-pg's own parser pin the equality. Later steps that name `NodePgTime` use `Millis`.
+
+### DEV-2: Steps 3 and 4 — names and one rule added
+**Spec said**: `ClaimRoles([]*string)`; `First` "drop values with a leading or trailing space, join the rest with `", "`".
+**Actual**: `internal/credential/opaque.go` (+ `_test.go`) replaces `secrets.go`, which the repository's `.gitignore` excludes. The helper is `wire.NonNull` (it serves `redirect_uris` too, D-27). `First` also reads a header holding any byte outside printable ASCII as absent, and drops a line holding a control character.
+**Reason**: observed Node behavior (`caller.json`, recorded through a real HTTP/2 server): grpc-js refuses such a value, so `["4", "é"]` is denied; keeping the bytes would have granted the admin bit.
+

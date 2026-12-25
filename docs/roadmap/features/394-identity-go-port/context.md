@@ -122,3 +122,8 @@ grant" rests on this.
 - TDD red (stubbed `config.go`/`otel.go`: clamped TTLs, no log-once, no OnChange, wrong client id and port, no event-type allow-list, no seconds buckets, wrong service name): `TestTokenTTLs`, `TestAuthMode_SharedVectors/empty`, `TestAuthMode_InvalidValueWarnsOncePerValue`, `TestWatchAuthMode_*`, `TestWatcher_SubscribesTo…`, `TestLoadFromEnv_Defaults`, `TestRecordAuditFailure_*`, `TestAuditAppendDuration_*`, `TestServiceNameDefaultsToIdentity` failed → green: all pass; coverage 95.2 %.
 - AC-18, AC-19 (config gate, mTLS, telemetry), AC-23 (names, labels) covered here. `ported-cases.tsv` started: 59 rows (43 ported, 1 changed:a, 15 not-applicable). The row 'a throwing meter, instrument or observe callback' covers meters and instruments; identity registers no gauge, so the callback half has no subject in either implementation's instruments.
 - Deviations: none.
+
+## Session 2026-12-25T07:58Z — sdd-execute, step 3 — token, credential, caller, wire and dbtls
+
+- `token` (hand-rolled HS256), `credential`, `caller`, `wire`, and the ledger's `dbtls.go` (copied from the tree at a2fca281). `golang.org/x/crypto` v0.62.0 added; pgx pinned at the siblings' v5.9.2.
+- Deviations: DEV-1 (no `NodePgTime`), DEV-2 (`NonNull`; header character rule).
