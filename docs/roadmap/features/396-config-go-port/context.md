@@ -346,7 +346,46 @@ RED evidence, by the Go package that holds the ported cases (details in the step
 - `internal/dbtls/dbtls.go` joined the `go-dbtls` group of `scripts/check-watcher-copies.py` (identity added the group; the config copy is identical).
 - `scripts/tests/test_bootstrap.py`: git merged equal edits into one, so the pnpm counts were one too high (now 4 and 1).
 - Removed the `collectingReader.ts` candidate row of the root constitution: one copy is left.
-- Pending: PR #1737 (feature 390) empties the internal write grant. After it merges, this port follows it and re-records the affected transcripts from the changed Node service.
+
+### Feature 390 (PR #1737): what the Go service needs, in either merge order
+
+#1737 changes the Node service that this port deletes. Only one behavior changes: `INTERNAL_CALLER_ALLOWLIST` becomes empty,
+so `trading-reconciliation-poller` can no longer write `platform/trading_state`. The matching rule stays, as in #1737.
+
+| File (lines at `3c23a23`) | Change |
+|---|---|
+| `services/xstockstrat-config/internal/authz/authz.go:35-44` | `internalWriteGrants` becomes `[]writeGrant{}`. The only production change; `InternalWriteGranted` and `internal/rules/decision.go:131` stay |
+| `internal/authz/authz_test.go:82-86`, `:98` | the pinned table is empty; the matching rule is tested on a grant that exists only in the test |
+| `internal/rules/order_test.go:216` | comment only |
+| `internal/service/service_dbtest_test.go:285-320` | `TestDB_ThePollerEscalatesTheTradingState` → `TestDB_OnlyAnAdminWritesTheTradingState` |
+| `internal/rules/testdata/node-registry.json` | 3 of 85 decisions: `scope: poller HALTED`, `scope: poller with user`, `scope: admin and granted poller` |
+| `internal/testdata/golden/write.json` | the step `the poller halts` is refused; the three steps after it follow. The other five transcripts are equal |
+| `acceptance.feature` and `services/xstockstrat-config/acceptance/config-go-port.feature` | `@AC-13` |
+| `ported-cases.tsv` | 9 renamed cases, 1 new |
+| root and config constitutions, `config-governance.md`, config `CLAUDE.md`, root findings | #1737's wording with the Go names |
+
+- `feature-390.patch` in this directory holds all of it, with both data files recorded on 2026-12-25 from the Node service of #1737
+  (`43986172`) with migrations 001-067. **It cannot be recorded again once the Node service is gone**; delete the file when it is applied.
+- Tested on the merge of #1737's head into `3c23a23` (local, not pushed): Go suite with `-tags dbtest -race` green, lint 0, coverage 97.7,
+  129 migration checks, 794 script tests, the four gate scripts. With the old grant put back, six named tests fail.
+- Steps for #1737 when this port merges first (simulated; the result is byte-equal to the tested tree):
+  1. Merge `main-dev`. Take `main-dev`'s version (`git checkout --theirs`) of the five conflicting docs.
+  2. `git rm -r` `services/xstockstrat-config/src` and `services/xstockstrat-trading/internal/testdata/caller_ids.go`.
+  3. Keep `tradingAccountModeKeysMigration.test.ts` under `migration-checks/` and import `./migrationSql.ts` (with the suffix).
+  4. `git add -A`, then `git apply --index --3way docs/roadmap/features/396-config-go-port/feature-390.patch`.
+- When #1737 merges first, this branch merges `main-dev` with the same steps (`--ours` for the five docs).
+- What the port cannot take over by itself: the three changed Node test files and `src/grpc/authz.ts` (replaced by the rows above), and the
+  `src/` paths in feature 390's own spec and context, which are that feature's record. Migrations 066 and 067 need nothing.
+
+### Clients checked against the Go service
+
+- **UI**: it has no `WatchConfig` stream (`services/xstockstrat-ui/CLAUDE.md`), so there is no watcher to reconnect. Its real modules
+  (`connectClients.ts`, `oidcConfig.ts`) over mTLS: `SetConfig`, `ListKeys` (secret redacted), `GetConfig` and `GetSecret` of `ui/oidc.client_secret`;
+  after a restart, with and without a 1.5 s outage, the first call succeeds. The Node service gives the same result.
+- **`GetSecret`**: the real watcher code of marketdata (this branch) and of the Go ingest (#1738, `72aa7039`) with their own certificates reads
+  `alpaca.api_key` and `mcp_credential.<id>`, reconnects after a restart and reads again; an unset key answers `found=false`, a key outside the grant and
+  ingest's key with notify's certificate answer `PERMISSION_DENIED`. No secret value is in the log.
+- Temporary probes, removed afterwards; not run on staging.
 
 ## Session 2026-12-25 — sdd-execute (all complete)
 
@@ -399,7 +438,9 @@ $ go test ./internal/service/ -run TestLive_ -count=1 -v -timeout 400s
 - [x] Unbounded subscriber queue, double-counted `client_error`, `trading_mode = -1`, `client_id`
       never read, stale emptied namespace, listener-loss-at-boot: five defect reports and the behavior note, `docs/reports/2026-12-25-config-*` (docs step).
 - [x] Memory limit selection — `96m` / `72MiB` (Steps 18–19).
-- [ ] DigitalOcean DB cert SAN note in the PR.
+- [ ] **Condition for promotion to `main`:** check that the DigitalOcean PostgreSQL certificate has a subjectAltName for the database host.
+      Go refuses a certificate that has only a Common Name (FR-13 letter (g)); staging does not use that database, so it proves nothing here.
+- [ ] Feature 390 (PR #1737): apply `feature-390.patch` in whichever PR merges second.
 - [x] Re-sync with `main-dev` once ledger PR #1718 merges — merged 2026-12-25; `S/src` unchanged since BASE.
 - [x] SPEC-2: `LOG_LEVEL` ignored by the Go service — FR-13 letter (t), approved by session under the operator's
       autonomy grant (2026-12-25; no deployment sets it, no Go service reads it).

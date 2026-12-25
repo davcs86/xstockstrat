@@ -1,0 +1,533 @@
+diff --git a/docs/context-constitution-findings.md b/docs/context-constitution-findings.md
+index 6f54d9ef..b2383b9e 100644
+--- a/docs/context-constitution-findings.md
++++ b/docs/context-constitution-findings.md
+@@ -16,7 +16,7 @@ module's `context-constitution-findings.md`.
+ 
+ | What the docs say | What the code does | Evidence | Suggested action |
+ |---|---|---|---|
+-| `CLAUDE.md` of analysis/config/identity/indicators/ingest/ledger/marketdata/notify/portfolio/trading list `TRADING_MODE` (and root says the `trading_mode` config axis was removed by feature 147) | The `trading_mode` request scoping is **partly retained in code**: `configWatcher.ts` (config/identity/ledger/notify), `app/config/watcher.py` (analysis/indicators/ingest) and `internal/config/config.go` (marketdata/portfolio/trading) still resolve `TRADING_MODE`; the Go `Watcher`s no longer put it in the request (trading/portfolio persist `trading_mode` columns), and marketdata `main.go` still derives the Alpaca `Paper` flag from it (a field nothing reads); trading no longer uses it as the fallback for `trading.broker.paper` (feature 321: `trading.go#environmentIsPaper` falls back to `APPLICATION_ENV`). Docs and code disagree on whether the axis is gone. (2026-11-04: ledger/notify `configWatcher.ts#startWatch` now send only `TradingMode.TRADING_MODE_UNSPECIFIED` and no identity/ledger/notify `src/` code reads the env var — there it is pure dead config; indicators/ingest/analysis `watcher.py#resolve_trading_mode` still sends the deprecated field, and marketdata's `Paper` flag has no reader; the documented `marketdata.alpaca.paper` key was deleted by feature 305.) | `services/xstockstrat-identity/src/services/configWatcher.ts#startWatch`; `services/xstockstrat-trading/internal/config/config.go#resolveTradingMode`; `services/xstockstrat-marketdata/cmd/server/main.go#cfg.TradingMode == "paper"` (~L99) | Decide: finish the removal (drop the env var + resolver) or document the retained legacy scoping; then fix the eight service CLAUDE.md env blocks that still list `TRADING_MODE=paper` together (config/marketdata already mark it unused) — filed as `2026-10-19-trading-mode-axis-retained-defect` **Narrowed 2026-12-02:** the code half is fixed (feature 322): no non-test code reads `TRADING_MODE`, and the service env blocks no longer list it. What remains: it is a dead env var still set and enforced in deploy specs — `docker-compose.yml`, `.do/app.yaml` / `.do/app.dev.yaml` (`key: TRADING_MODE`), `deploy/homelab/compose.yml` and `deploy/homelab/render-assert.jq#trading-mode:` — and docs/skills still call it the paper/live safety switch (see the new rows below). |
++| `CLAUDE.md` of analysis/config/identity/indicators/ingest/ledger/marketdata/notify/portfolio/trading list `TRADING_MODE` (and root says the `trading_mode` config axis was removed by feature 147) | The `trading_mode` request scoping is **partly retained in code**: `configWatcher.ts` (config/identity/ledger/notify), `app/config/watcher.py` (analysis/indicators/ingest) and `internal/config/config.go` (marketdata/portfolio/trading) still resolve `TRADING_MODE`; the Go `Watcher`s no longer put it in the request (trading/portfolio persist `trading_mode` columns), and marketdata `main.go` still derives the Alpaca `Paper` flag from it (a field nothing reads); trading no longer uses it as the fallback for `trading.broker.paper` (feature 321: `trading.go#environmentIsPaper` falls back to `APPLICATION_ENV`). Docs and code disagree on whether the axis is gone. (2026-11-04: ledger/notify `configWatcher.ts#startWatch` now send only `TradingMode.TRADING_MODE_UNSPECIFIED` and no identity/ledger/notify `src/` code reads the env var — there it is pure dead config; indicators/ingest/analysis `watcher.py#resolve_trading_mode` still sends the deprecated field, and marketdata's `Paper` flag has no reader; the documented `marketdata.alpaca.paper` key was deleted by feature 305.) | `services/xstockstrat-identity/src/services/configWatcher.ts#startWatch`; `services/xstockstrat-trading/internal/config/config.go#resolveTradingMode`; `services/xstockstrat-marketdata/cmd/server/main.go#cfg.TradingMode == "paper"` (~L99) | Decide: finish the removal (drop the env var + resolver) or document the retained legacy scoping; then fix the eight service CLAUDE.md env blocks that still list `TRADING_MODE=paper` together (config/marketdata already mark it unused) — filed as `2026-10-19-trading-mode-axis-retained-defect` **Narrowed 2026-12-02:** the code half is fixed (feature 322): no non-test code reads `TRADING_MODE`, and the service env blocks no longer list it. What remains: it is a dead env var still set and enforced in deploy specs — `docker-compose.yml`, `.do/app.yaml` / `.do/app.dev.yaml` (`key: TRADING_MODE`), `deploy/homelab/compose.yml` and `deploy/homelab/render-assert.jq#trading-mode:` — and docs/skills still call it the paper/live safety switch (see the new rows below). **Narrowed 2026-12-24:** feature 390 removed it from `docker-compose.yml` and `deploy/homelab/compose.yml`; the release builder drops a copy found in `APP_ENV` (`scripts/homelab-release-env.py#OWNED`), `deploy/homelab/render-assert.jq#legacy-trading-mode:` fails a render in which a service carries it, and the SDD skill criteria, `docs/runbooks/feature-workflow.md` and `docs/setup/alpaca.md` no longer name it. What remains: `key: TRADING_MODE` in `.do/app.yaml` / `.do/app.dev.yaml` (read by no code), and `docs/setup/digitalocean.md` and `docs/launch-pdfs/` still describe it (DigitalOcean-era records, left as they are). |
+ | `packages/proto/analysis/v1/analysis.proto#dry_run` (~L555) comments `RunFundamentalsScanRequest.dry_run` as "score + report but do not emit or spend cache calls" (found 2026-10-28, feature 246) | `run_once` returns before scoring when `dry_run` is set — it reports only the universe size | `services/xstockstrat-analysis/app/engine/fundsignal_loop.py#run_once` (`if dry_run:` ~L230-236) vs `packages/proto/analysis/v1/analysis.proto#dry_run` (~L555) + generated TS copies under `packages/proto/gen/ts/` | Fix the comment in the next PR that already touches `analysis.proto` (agent `tools.py` docstring and `mcp-tools.md` fixed by feature 246) |
+ | `CLAUDE.md` Language table: "Vitest \| ^3" (found 2026-11-04) | `services/xstockstrat-ui/package.json` pins `"vitest": "^5.0.3"` | `services/xstockstrat-ui/package.json#vitest` vs `CLAUDE.md#Language Versions & Tooling` | Fix the table (or bump the pin) |
+ | `CLAUDE.md` says the UI serves "all three" segments (Playwright row; § Frontend Ingress) (found 2026-11-04) | A fourth segment `/accounts` ships (OAuth authorized-apps, MCP tool catalog); `services/xstockstrat-ui/CLAUDE.md` and `ui-ux-governance.md` both say four | `services/xstockstrat-ui/src/app/accounts/layout.tsx`, `services/xstockstrat-ui/CLAUDE.md#Role` | Say four segments |
+@@ -37,8 +37,8 @@ module's `context-constitution-findings.md`.
+ | `docs/patterns/ui-ux-governance.md` § 1 Charts: charts consume `--chart-*` "via `src/lib/chartColors.ts`" (found 2026-11-13) | Only the three lightweight-charts (canvas) sites resolve colours through `chartColors.ts#resolveChartColor`; the five recharts consumers pass `var(--chart-*)` straight through `ChartConfig` | `services/xstockstrat-ui/src/hooks/useCandlestickChart.ts#resolveChartColor`, `src/components/trader/IndicatorPanels.tsx#resolveChartColor`, `src/app/trader/positions/[symbol]/page.tsx#resolveChartColor`; recharts `src/app/insights/page.tsx#SCORE_TREND_CONFIG`, `src/app/insights/data-explorer/page.tsx#CHART_CONFIG`, `src/components/insights/PerformanceDashboard.tsx#CHART_CONFIG`, `src/components/insights/FormulaRunResult.tsx#SPARKLINE_CONFIG`, `src/components/insights/EquityCurveChart.tsx#LINE_COLORS` | State both paths (canvas → `resolveChartColor`; SVG → `ChartConfig` `var(--…)`) |
+ | `docs/runbooks/operator-db-access.md` § Homelab database (~L59-64) lists a homelab `xstockstrat-production` database, role `xstockstrat_production` and `secrets/production.enc.yaml` (found 2026-11-27, feature 328) | `docs/runbooks/config-rollout.md` § Homelab: self-serve backfill capacity (~L370-371) says "the homelab has no production instance"; the two runbooks disagree on whether a homelab production database exists | `docs/runbooks/operator-db-access.md#xstockstrat-production`; `docs/runbooks/config-rollout.md#no production instance` | Operator to state which is current, then fix the other runbook (not resolved by feature 328, whose sweep targets staging only) |
+ | `scripts/migration-rerun.py` docstring and log lines: the dirty guard "blocks `force 0` above the contract floor" / "refuses the automatic force 0 (contract floor 40)" / "db-migrate.sh up refuses force 0" (found 2026-11-20, feature 318) | `db-migrate.sh up` has no `force 0` arm and the dirty guard has no contract floor: it refuses every dirty state and prints the state-keyed recovery | `scripts/migration-rerun.py` (~L7, ~L735, ~L1067-1068, ~L1079); `scripts/migration-dirty-guard.sh`; `scripts/db-migrate.sh` | Reword when that script is next edited (out of scope for 318) |
+-| SDD spec/review criteria require a `TRADING_MODE` check or gate and name "all three" deployment files (found 2026-12-02): `.claude/skills/sdd-spec/reference/step-constraints.md#Trading mode gate`, `.claude/skills/sdd-review/reference/impl-spec-criteria.md#Trading mode gate`, `product-spec-criteria.md#Trading mode (Paper vs Live)`, `sdd-spec/reference/discovery-checklist.md` | No runtime code can read `TRADING_MODE` (feature 322), and homelab is a fourth deploy surface (PLAT-24) | zero non-test readers of `TRADING_MODE` in any service; `deploy/homelab/render-assert.jq` | rewrite the gates around `environment` (PLAT-8) and add homelab |
+-| Paper/live safety docs (found 2026-12-02): `docs/runbooks/feature-workflow.md` (`TRADING_MODE`, `ALPACA_PAPER`, `ALPACA_BASE_URL` "are set at the app-spec level"), `docs/setup/digitalocean.md#TRADING_MODE=paper`, `docs/setup/alpaca.md`, `docs/launch-pdfs/{infra-ci,product-features}.md` | `.do/app*.yaml` has zero `ALPACA_PAPER`/`ALPACA_BASE_URL` hits and no code reads them; paper/live is derived from the environment | `services/xstockstrat-trading/CLAUDE.md#Role` ("Paper vs live") | correct the docs |
++| SDD spec/review criteria require a `TRADING_MODE` check or gate and name "all three" deployment files (found 2026-12-02): `.claude/skills/sdd-spec/reference/step-constraints.md#Trading mode gate`, `.claude/skills/sdd-review/reference/impl-spec-criteria.md#Trading mode gate`, `product-spec-criteria.md#Trading mode (Paper vs Live)`, `sdd-spec/reference/discovery-checklist.md` | No runtime code can read `TRADING_MODE` (feature 322), and homelab is a fourth deploy surface (PLAT-24) | zero non-test readers of `TRADING_MODE` in any service; `deploy/homelab/render-assert.jq` | rewrite the gates around `environment` (PLAT-8) and add homelab **Narrowed 2026-12-24:** the `TRADING_MODE` half is fixed (feature 390): no criterion in the four files asks for a `TRADING_MODE` check; they require the paper/live mode to come from the routed broker account (never the environment or a request default), paper and live to stay separate in any sum, and live paths to stay behind `LIVE_TRADING_ENABLED` and the trading scope, and the parity example is `APPLICATION_ENV`. What remains: the parity criteria still name "all three" deployment files and omit homelab (`.claude/skills/sdd-review/reference/impl-spec-criteria.md#Docker Compose ↔ DO value parity`, `product-spec-criteria.md#C-1`, `.claude/skills/sdd-spec/reference/step-constraints.md#Docker Compose ↔ DO value parity`). |
++| Paper/live safety docs (found 2026-12-02): `docs/runbooks/feature-workflow.md` (`TRADING_MODE`, `ALPACA_PAPER`, `ALPACA_BASE_URL` "are set at the app-spec level"), `docs/setup/digitalocean.md#TRADING_MODE=paper`, `docs/setup/alpaca.md`, `docs/launch-pdfs/{infra-ci,product-features}.md` | `.do/app*.yaml` has zero `ALPACA_PAPER`/`ALPACA_BASE_URL` hits; no code reads `TRADING_MODE` or `ALPACA_PAPER`, and only marketdata reads `ALPACA_BASE_URL` (Alpaca asset list, not order routing); paper/live is a property of the broker account, and a deployment trades live only with `LIVE_TRADING_ENABLED=true` | `services/xstockstrat-trading/CLAUDE.md#Role` ("Paper vs live"); `services/xstockstrat-trading/internal/service/trading.go#RegisterBrokerAccount`; `services/xstockstrat-trading/internal/config/config.go#LiveTradingEnabled`; `services/xstockstrat-marketdata/internal/config/config.go#ALPACA_BASE_URL` | correct the docs **Narrowed 2026-12-24:** `docs/runbooks/feature-workflow.md` and `docs/setup/alpaca.md` are corrected (feature 390): both state the mode as a property of the broker account and the `LIVE_TRADING_ENABLED` switch, and neither names `TRADING_MODE` or `ALPACA_PAPER`. What remains: `docs/setup/digitalocean.md` and `docs/launch-pdfs/{infra-ci,product-features}.md` (DigitalOcean-era records, left as they are). |
+ | The header of the shared config-watcher cores names a stale copy set (found 2026-12-25, feature 393): `watchcore.go:3` says "Byte-identical in xstockstrat-{trading,portfolio,marketdata}/internal/config; edit all three" | There are five Go copies (the ledger's was added by feature 393, identity's by feature 394); `scripts/check-watcher-copies.py#COPIES` group `go` holds the real set. The Node half of this row is fixed (feature 394): notify's is the only copy left and its header says so | `services/xstockstrat-{trading,portfolio,marketdata,ledger,identity}/internal/config/watchcore.go:3`; `scripts/check-watcher-copies.py#COPIES` | Reword the header (every copy in the same change — the files are byte-identity-guarded), or point it at `check-watcher-copies.py` instead of naming a count |
+ | `docs/patterns/config-startup.md` (intro, Go and Python sections, checklist) says every watcher retries the WatchConfig stream "every 2 s", and its Go sample waits on `w.snapshotCh` (found 2026-12-25) | Reconnects back off from 1 s doubling to 30 s with jitter, and a silent stream is redialled after 30 s; `watchcore.go` has no `snapshotCh` | `services/xstockstrat-portfolio/internal/config/watchcore.go#backoffInitial`, `#backoffMax`, `#livenessDeadline` vs `docs/patterns/config-startup.md` | Rewrite the retry statements and the Go sample |
+ | `docs/patterns/docker-build.md` says `WAIT_TIMEOUT` defaults to 60 and `WAIT_INTERVAL` to 2 (found 2026-12-25) | The defaults are 150 and 15 | `scripts/wait-for-deps.sh#TIMEOUT`, `#INTERVAL` vs `docs/patterns/docker-build.md` | Fix the two values |
+@@ -66,7 +66,7 @@ module's `context-constitution-findings.md`.
+ | What | Why it looks dead | Evidence |
+ |---|---|---|
+ | The `services/xstockstrat-notify/pnpm-lock.yaml` file (identity's and config's left with features 394 and 396) is vestigial and now stale against their manifests (new 2026-11-27, feature 323) | The leaf `Dockerfile:13` copies only the root `pnpm-lock.yaml` (`pnpm install --frozen-lockfile` at `:17`), so the per-service lock is not build input; feature 323 regenerated only the root lock, so it still lists the removed `node-pg-migrate` (and, in notify, `jsonwebtoken`/`bcrypt`). Not touched by 323 (D-11). | `services/xstockstrat-notify/pnpm-lock.yaml` vs `services/xstockstrat-notify/Dockerfile`; action: delete the file or regenerate it, in a feature of their own |
+-| `TRADING_MODE` env var + the `deploy/homelab/render-assert.jq#trading-mode:` assertion (found 2026-12-02) | the render fails when the value differs from the target mode, though nothing consumes it — ask: keep as an operator-visible label, or remove with the env var? | `deploy/homelab/render-assert.jq#trading-mode:`; `docker-compose.yml`; `.do/app.yaml` |
++| `TRADING_MODE` env var + the `deploy/homelab/render-assert.jq#trading-mode:` assertion (found 2026-12-02) | the render fails when the value differs from the target mode, though nothing consumes it — ask: keep as an operator-visible label, or remove with the env var? **Narrowed 2026-12-24:** removed (feature 390): `docker-compose.yml` and `deploy/homelab/compose.yml` no longer set the variable, and the `trading-mode:` assertion is gone — `deploy/homelab/render-assert.jq#legacy-trading-mode:` now fails a render in which a service still carries it. What remains: `key: TRADING_MODE` in `.do/app.yaml` / `.do/app.dev.yaml`, read by no code (DigitalOcean-era specs, left as they are). | `deploy/homelab/render-assert.jq#trading-mode:`; `docker-compose.yml`; `.do/app.yaml` |
+ 
+ ## Open questions (unresolved *why* — needs a maintainer)
+ 
+diff --git a/docs/context-constitution.md b/docs/context-constitution.md
+index 1eaa0ad3..67299948 100644
+--- a/docs/context-constitution.md
++++ b/docs/context-constitution.md
+@@ -29,8 +29,8 @@ already say or CI already enforces (see `## Pointers`). Refresh by re-running `/
+ | **PLAT-5** | **`x-access-scope` is a bitmask** — READ `0x01`, WRITE `0x02`, ADMIN `0x04`, TRADING `0x08` — produced by the UI from roles and gated by backends via `scope & 0x04`. Keep the bit meanings in parity across the UI producer and every backend consumer. | The value is computed in one place (UI) and interpreted everywhere; a divergence silently grants or denies admin. | producer `services/xstockstrat-ui/src/lib/auth.ts#ADMIN_SCOPE` (~L84), `#rolesToAccessScope` (~L86); consumers `marketdata_service.go#resolveDeletePlan` (`scope&0x04` ~L555), `indicators servicer.py#_has_admin_scope` (~L120-127), `ingest servicer.py#_has_admin_scope` (~L346-357), `analysis servicer.py#_has_admin_scope` (~L655) | `services/xstockstrat-ui/src/lib/auth.ts#rolesToAccessScope` (~L86) |
+ | **PLAT-6** | **Config is read fresh from the `Watcher`/`ConfigWatcher` getters at each use with an inline literal default — never cached in a field, never sourced from the DB `default_value` column.** An unset key resolves to the *reading code's* literal, not the DB default. | This is what makes a live config change take effect immediately; caching it defeats `WatchConfig`. (Secrets are **not** an exception to living in config — feature 147 stores them as encrypted config rows read via `GetSecret`, see root `CLAUDE.md` §Config Governance; PLAT-6 governs only the read-fresh-with-literal-default pattern.) | `services/xstockstrat-portfolio/internal/service/portfolio_service.go#s.cfg.GetFloat("risk.max_drawdown_pct", 0.10)` (~L1280); `services/xstockstrat-notify/src/services/configWatcher.ts#getInt` (~L209) | `services/xstockstrat-notify/src/services/configWatcher.ts#getInt` (~L209) |
+ | **PLAT-7** | **Under PgBouncer transaction-mode pooling (`DB_PGBOUNCER=true`/`1`), disable server-side prepared/named statements** — Go (pgx): `cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec`; Python (asyncpg): `statement_cache_size=0`. | Transaction pooling multiplexes clients across backend connections, so a named/prepared statement created on one backend is absent on the next — intermittent `prepared statement "…" does not exist` under load. The six pooled Go/Python services (`:25061`) set this in parallel; the direct-pool services (Node, ui) don't. | Go `internal/repository/pool.go#QueryExecModeExec` (~L32 in trading + portfolio + marketdata, identical block); Python `app/main.py#statement_cache_size` (analysis ~L61, indicators ~L60, ingest ~L62) | `services/xstockstrat-trading/internal/repository/pool.go#QueryExecModeExec` (~L32) |
+-| **PLAT-8** | **Every `WatchConfig` client (Go `Watcher`, Python `ConfigWatcher`) must resolve `APPLICATION_ENV` into the request's `environment` field before subscribing** — never leave it at the proto zero-value. | Omitting it doesn't error; the server just serves the `ENVIRONMENT_UNSPECIFIED`→`staging`-scoped config regardless of real deployment, so a `production`-tagged config row (e.g. a tighter risk limit) is silently unreachable. This shipped broken in all six backend services and was fixed as a SEV-1 hotfix (see Gotchas). **The `trading_mode` half is retired**: feature 147 dropped the `trading_mode` request field (the Go builder now sets `Environment` only; `resolveTradingMode`/`w.tradingMode` were deleted by feature 322 (`45889bb`)), because paper/live is derived from environment. | Go req builder `services/xstockstrat-trading/internal/config/config.go#newWatcher` (`Environment: env` ~L90, comment "trading_mode is deprecated and ignored …" ~L91; the stream loop itself is `internal/config/watchcore.go#streamOnce` ~L236), `#resolveEnvironment` (~L100); Python `services/xstockstrat-analysis/app/config/watcher.py#resolve_environment` (~L17, set into the request ~L62); commits `1413399`/`d7d185f` | `services/xstockstrat-trading/internal/config/config.go#newWatcher` (~L90-91) |
+-| **PLAT-9** | **`x-internal-caller` is a second, structurally separate propagation channel from `x-access-scope`**, used only for automated/background callers. **Write direction:** a hardcoded per-caller allowlist of `{callerID, namespace, key, allowedTargetValues, peerSan}` that is direction-restricted (can only move a value *toward* restriction) and fails closed; the `trading-reconciliation-poller` grant requires the mTLS peer cert to carry DNS SAN `xstockstrat-trading`, exactly as the read direction does (feature 319). **Cross-module contract:** the grant's `peerSan` literal (`services/xstockstrat-config/internal/authz/authz.go#internalWriteGrants`) must equal the leaf DNS SAN emitted by `scripts/gen-dev-certs.sh` (`subjectAltName = DNS:${svc}`); an FQDN SAN or a hand-minted leaf silently denies the poller's escalation, and there is no CI guard. **Read direction (feature 147):** `GetSecret` has its own `secretGrants` list (caller, namespace, exact keys or key prefix, peer SAN); a grant that sets `peerSan` also requires the mTLS peer cert to carry that DNS SAN, because the header alone is spoofable. The same header discriminates the reserved `system` identity (PLAT-4 exception). Never conflate it with or extend it via `x-access-scope`. | An automated writer (e.g. a risk-halt poller) needs narrower, auditable authority than any human role scope grants — the config service persists the caller id separately (`caller_identity` column) rather than widening the bitmask. | Producer `services/xstockstrat-trading/internal/config/config.go#SetConfig` (`x-internal-caller` ~L136-140); consumer/allowlist `services/xstockstrat-config/internal/authz/authz.go#internalWriteGrants`, check `#InternalWriteGranted`, read channel `#secretGrants`, `#SecretDenialReason`; leaf SAN generator `scripts/gen-dev-certs.sh#subjectAltName` (~L50); audit column `services/xstockstrat-config/migrations/014_config_caller_identity.up.sql#ADD COLUMN IF NOT EXISTS caller_identity` (~L9/~L12) | `services/xstockstrat-config/internal/authz/authz.go#InternalWriteGranted` |
++| **PLAT-8** | **Every `WatchConfig` client (Go `Watcher`, Python `ConfigWatcher`) must resolve `APPLICATION_ENV` into the request's `environment` field before subscribing** — never leave it at the proto zero-value. | Omitting it doesn't error; the server just serves the `ENVIRONMENT_UNSPECIFIED`→`staging`-scoped config regardless of real deployment, so a `production`-tagged config row (e.g. a tighter risk limit) is silently unreachable. This shipped broken in all six backend services and was fixed as a SEV-1 hotfix (see Gotchas). **The `trading_mode` half is retired**: feature 147 dropped the `trading_mode` request field (the Go builder now sets `Environment` only; `resolveTradingMode`/`w.tradingMode` were deleted by feature 322 (`45889bb`)); paper/live is not a config scope — it is a property of each broker account. | Go req builder `services/xstockstrat-trading/internal/config/config.go#newWatcher` (`Environment: env` ~L85, comment "trading_mode is deprecated and ignored …" ~L86; the stream loop itself is `internal/config/watchcore.go#streamOnce` ~L236), `#resolveEnvironment` (~L95); Python `services/xstockstrat-analysis/app/config/watcher.py#resolve_environment` (~L17, set into the request ~L62); commits `1413399`/`d7d185f` | `services/xstockstrat-trading/internal/config/config.go#newWatcher` (~L85-86) |
++| **PLAT-9** | **`x-internal-caller` is a second, structurally separate propagation channel from `x-access-scope`**, used only for automated/background callers. **Write direction:** a hardcoded per-caller allowlist of `{callerID, namespace, key, allowedTargetValues, peerSan}` that fails closed. **It is empty: no internal caller holds a write grant**, so a `SetConfig` carrying only this header is denied. A grant added later must be direction-restricted (it may only move a value *toward* restriction) and carry a `peerSan`, exactly as the read direction does (feature 319). **Cross-module contract:** a grant's `peerSan` literal (`services/xstockstrat-config/internal/authz/authz.go#internalWriteGrants`) must equal the leaf DNS SAN emitted by `scripts/gen-dev-certs.sh` (`subjectAltName = DNS:${svc}`); an FQDN SAN or a hand-minted leaf silently denies the caller, and there is no CI guard. **Read direction (feature 147):** `GetSecret` has its own `secretGrants` list (caller, namespace, exact keys or key prefix, peer SAN); a grant that sets `peerSan` also requires the mTLS peer cert to carry that DNS SAN, because the header alone is spoofable. The same header discriminates the reserved `system` identity (PLAT-4 exception). Never conflate it with or extend it via `x-access-scope`. | An automated writer (e.g. a risk-halt poller) needs narrower, auditable authority than any human role scope grants — the config service persists the caller id separately (`caller_identity` column) rather than widening the bitmask. | Consumer/allowlist `services/xstockstrat-config/internal/authz/authz.go#internalWriteGrants` (empty), check `#InternalWriteGranted`, read channel `#secretGrants`, `#SecretDenialReason`; leaf SAN generator `scripts/gen-dev-certs.sh#subjectAltName` (~L50); audit column `services/xstockstrat-config/migrations/014_config_caller_identity.up.sql#ADD COLUMN IF NOT EXISTS caller_identity` (~L9/~L12) | `services/xstockstrat-config/internal/authz/authz.go#InternalWriteGranted` |
+ | **PLAT-10** | **Run `buf breaking` from the `packages/proto` module with `--against '<repo-root>/.git#…,subdir=packages/proto'`** — the `subdir=` qualifier is mandatory. The proto module lives under `packages/proto` while `.git` is at the repo root; without `subdir=`, buf can't resolve `common/v1` imports in the against-snapshot and reports **false compile errors instead of a clean diff** (feature 125). | Omitting it makes `buf breaking` fail spuriously on every proto PR, not detect a real break; every real invocation (CI, codegen, promote) carries the qualifier. | `.github/workflows/ci.yml#subdir=packages/proto` (~L198/205); `scripts/buf-gen.sh#subdir=packages/proto` (~L41); `.github/workflows/promote.yml#subdir=packages/proto` (~L68); skill `.claude/skills/sdd-spec/SKILL.md#subdir=packages/proto` (~L89) | `.github/workflows/ci.yml#subdir=packages/proto` (~L198) |
+ | **PLAT-11** | **Caller identity / ownership comes from the propagated `x-user-id` metadata header, never a request-body `user_id`.** Across trading/portfolio/analysis/indicators the body `user_id` on mutation RPCs is `[deprecated = true]` and the server MUST ignore it; new RPCs omit it entirely. **Landmine:** a *few* messages still carry a **live** body `user_id` that IS read — but as a *filter/selector or explicit owner-stamp*, not caller identity: ledger `AppendEvent.user_id` (else falls back to metadata), trading `SnapshotOfflinePositions.user_id`, and identity `ListAuthorizedApps/RevokeAuthorizedApp`. Distinct from PLAT-4 (which is about *forwarding* the header, not ignoring the field). **⟳ Refreshed 2026-12-02:** `SnapshotOfflinePositions.user_id` is no longer a live selector — `packages/proto/trading/v1/trading.proto#SnapshotOfflinePositionsRequest` marks it `[deprecated = true]` ("body value ignored", feature 312 `d5bfdef`); ledger `AppendEvent.user_id` is still live. | The edge injects/strips `x-user-id` after auth, so it is unspoofable platform-internal identity; a browser can set any body field. Reading body `user_id` for ownership is a cross-user data leak / auth bypass. | Producer proto: `packages/proto/trading/v1/trading.proto#user_id [deprecated = true]` (~L121/144/164/201), `portfolio/v1/portfolio.proto` (~L184/189/195/209/221), `analysis/v1/analysis.proto` (~L308) (all `[deprecated]` "resolved from the x-user-id header; body value ignored"); consumers `services/xstockstrat-trading/internal/service/trading.go#Ownership gate` (~L477), `services/xstockstrat-identity/internal/caller/caller.go#UserID` | `packages/proto/trading/v1/trading.proto#user_id [deprecated = true]` (~L121) |
+ | **PLAT-12** | **Realized P&L has exactly ONE implementation — the shared `github.com/xstockstrat/contracts/pnl` fold (`packages/proto/pnl/pnl.go`: `RealizedDelta`/`Fold`/`FoldFrom`); trading and portfolio route through it and never recompute average-cost realized P&L inline.** `pnl.Fold` is **incremental and NOT safe for offline/baseline accounts** — those must use `pnl.FoldFrom` seeded from the stored baseline. **⟳ Refreshed 2026-12-02:** the portfolio evidence anchor `portfolio_service.go#pnl.RealizedDelta` is gone: the live fold is `services/xstockstrat-portfolio/internal/service/portfolio_service.go#foldOrderFill` → `pnl.FoldFrom` seeded from the locked row, and `GetPnL` folds via `pnl.Fold` fed by `#signedQty`. The rule holds (`packages/proto/pnl/pnl.go#RealizedDelta`/`#Fold`/`#FoldFrom`). | Re-deriving realized P&L inline in trading or portfolio (as feature 056 did) reintroduces the two-formulas-that-disagree drift that feature 157 closed. | Authoritative `packages/proto/pnl/pnl.go` (`RealizedDelta`/`Fold`/`FoldFrom`); consumers `services/xstockstrat-portfolio/internal/service/portfolio_service.go#pnl.RealizedDelta` (~L442), `#pnl.Fold` (~L1054), `services/xstockstrat-trading/internal/service/trading.go#pnl.FoldFrom` (~L1037-1054; `FoldFrom` for offline ~L1051, `Fold` ~L1054) | `packages/proto/pnl/pnl.go` |
+diff --git a/docs/patterns/config-governance.md b/docs/patterns/config-governance.md
+index 5bbf5593..eeb5dccf 100644
+--- a/docs/patterns/config-governance.md
++++ b/docs/patterns/config-governance.md
+@@ -7,7 +7,7 @@ All runtime configuration is served by **xstockstrat-config** via `WatchConfig`
+ 1. **No hardcoded config values** in service source code. All env-specific values must be registered in the config service.
+ 2. **Config key naming**: `<service-short-name>.<category>.<key>` — e.g., `indicators.sandbox.timeout_ms`
+ 3. **All services subscribe to xstockstrat-config at startup** before accepting traffic, passing `environment` (and, where a per-user value is needed, an optional `user_id`) in the WatchConfig request. The `trading_mode` field is deprecated (feature 147) and ignored by the server.
+-4. **Config values are scoped** by two dimensions (feature 147): `environment` (`production`/`staging`) × `global`/per-user (`user_id`, NULL = global). A per-user value overrides the global value on both `GetConfig` and `WatchConfig`. Paper/live is **derived** from environment (production = live, staging = paper) — the former `trading_mode` (`paper`/`live`/`all`) axis was removed. The deprecated `ENVIRONMENT_DEV` maps to the `staging` scope. **Write authorization is scope-aware (PR #994):** a **global** write requires the ADMIN bit (or an authorized internal caller); a **per-user** write is **self-service** — only the owner (propagated `x-user-id` == target `user_id`) may write their own row, and an admin earns **no** override for another user's per-user row (admins reach globals + their own rows only). Secrets may be **per-user** too (feature 224 — an operator override of feature 147, which allowed global secrets only): an owner writes their own `is_secret` row under the same self-service gate.
++4. **Config values are scoped** by two dimensions (feature 147): `environment` (`production`/`staging`) × `global`/per-user (`user_id`, NULL = global). A per-user value overrides the global value on both `GetConfig` and `WatchConfig`. Paper/live is **not** a config scope — the former `trading_mode` (`paper`/`live`/`all`) axis was removed, and the mode is a property of each broker account (chosen at registration, never changed); a deployment trades live only when the boot variable `LIVE_TRADING_ENABLED` is exactly `true`. The deprecated `ENVIRONMENT_DEV` maps to the `staging` scope. **Write authorization is scope-aware (PR #994):** a **global** write requires the ADMIN bit (or an authorized internal caller); a **per-user** write is **self-service** — only the owner (propagated `x-user-id` == target `user_id`) may write their own row, and an admin earns **no** override for another user's per-user row (admins reach globals + their own rows only). Secrets may be **per-user** too (feature 224 — an operator override of feature 147, which allowed global secrets only): an owner writes their own `is_secret` row under the same self-service gate.
+ 5. **Config changes flow**: agent or webhook caller → config webhook handler → config service → WatchConfig stream → all subscribers.
+ 6. **Secrets ARE stored in config now, encrypted at rest (feature 147 — reversing feature 076's
+    ban, with explicit operator sign-off recorded in the feature's `context.md`).** Feature 076
+@@ -130,14 +130,14 @@ edge, `GetSecret` allow-list, `is_secret` row-authoritative on write).
+ `SetConfigRequest.author` is deprecated and ignored (feature 241). `xstockstrat-config` sets an audit
+ row's `changed_by` from the request's propagated identity: a human write is credited to its
+ `x-user-id`; an automated write is credited to the `callerID` of the `internalWriteGrants`
+-grant that authorized it (`services/xstockstrat-config/internal/authz/authz.go`) and also carries
+-`caller_identity IS NOT NULL` — the column that tells "an operator clicked Save" apart from "an
+-automated process wrote this" (fails.md 2026-07-01). A write with neither is rejected
+-`INVALID_ARGUMENT`.
++grant that authorized it (`services/xstockstrat-config/internal/authz/authz.go`; the list is empty, so no
++automated write is authorized today) and also carries `caller_identity IS NOT NULL` — the column
++that tells "an operator clicked Save" apart from "an automated process wrote this" (fails.md
++2026-07-01). A write with neither is rejected `INVALID_ARGUMENT`.
+ 
+ | `changed_by` / sentinel | Service | Writer |
+ |---|---|---|
+-| `trading-reconciliation-poller` | `xstockstrat-trading` → `xstockstrat-config` | The broker-state-reconciliation poller's rare systemic escalation of `platform.trading_state` (feature 102); `changed_by` = `caller_identity`. Audit rows written before feature 241 keep the old free-text `system:reconciliation-poller`, so the `/config-ui` audit "By" column shows both spellings |
++| `trading-reconciliation-poller` | none (audit history only) | No writer: the poller's escalation of `platform.trading_state` and its grant are removed (feature 390), and `internalWriteGrants` is empty. Existing audit rows keep this `changed_by` (`caller_identity` set); rows from before feature 241 keep the free-text `system:reconciliation-poller`, so the `/config-ui` audit "By" column shows both spellings |
+ | `system` | `xstockstrat-indicators` | Not a config write: the `Formula.author` ownership sentinel on the seeded fundamentals-scoring formula, set from the module's `AUTHOR` constant (`app/formulas/fundamentals_value_quality.py`), never from a request body |
+ | `system:config-migration-<NNN>` | `xstockstrat-config` (SQL migration) | A config migration's raw-SQL data write sets `updated_by` to this sentinel and `caller_identity` to NULL (not a SetConfig write); first used by 031 (feature 243) |
+ | `system:config-migration-feature-<slug>` | `xstockstrat-config` (SQL migration) | A number-free actor sentinel for a config migration whose content must not carry its number, so a merge-time renumber renames files only; first used by feature 305 |
+@@ -152,6 +152,26 @@ Append-only log — one entry per feature that registered new keys. Newest first
+ 
+ Stored keys are namespace-relative from migration `044` (feature 296): the key names in the entries below are the stored (relative) key under the entry's namespace unless an entry says otherwise; older entries that print the prefixed spelling describe the reader's string at the time.
+ 
++### feature 390 — live-paper-any-environment (`xstockstrat-config` / `xstockstrat-trading`)
++
++Two `trading` keys are **retired** and one is **seeded**. Paper or live is a property of each broker
++account, so `broker.paper` has no reader: config migration `066_trading_account_mode_keys` deletes its
++rows (every environment and `user_id`). A failed broker read blocks only its own account, so
++`reconciliation.systemic_threshold_pct` has no reader: `067_trading_reconciliation_unreachable_ticks`
++deletes its rows and seeds `reconciliation.unreachable_ticks` at its code default (staging +
++production, global, int `10`, relative key), with the number-free actor sentinel
++`system:config-migration-feature-390`. This entry supersedes the `broker.paper` part of the
++feature-321 entry, the `systemic_threshold_pct` row and the platform-wide escalation of the
++feature-102 entry, and the feature-147 entry's statement that the environment decides paper or live;
++those entries stay unedited. The live-trading switch `LIVE_TRADING_ENABLED` is a boot environment
++variable, never a config key. Approval: owner + config team.
++
++| Namespace | Key | Type | Default | Reader | Notes |
++|---|---|---|---|---|---|
++| `trading` | `reconciliation.unreachable_ticks` | int | `10` | `internal/service/trading.go:reconcileOnce` | Consecutive reconciliation ticks with a failed broker read before new and replaced orders on that account are refused. Read live; the effective value is at least `1 + reconciliation.grace_ticks`. |
++| `trading` | `broker.paper` | — | retired | none | Deleted by `066`. |
++| `trading` | `reconciliation.systemic_threshold_pct` | — | retired | none | Deleted by `067`. |
++
+ ### feature 386 — indicators-warm-sandbox-pool (`xstockstrat-config` / `xstockstrat-indicators`)
+ 
+ The opt-in switch of the warm sandbox pool. The key is **seeded** at its code default (staging +
+diff --git a/docs/roadmap/features/396-config-go-port/acceptance.feature b/docs/roadmap/features/396-config-go-port/acceptance.feature
+index 45524b54..e5a17be7 100644
+--- a/docs/roadmap/features/396-config-go-port/acceptance.feature
++++ b/docs/roadmap/features/396-config-go-port/acceptance.feature
+@@ -92,16 +92,14 @@ Feature: config-go-port
+     When SetConfig is called with x-access-scope "4", x-user-id "u-1" and user_id "u-2"
+     Then the call fails with PERMISSION_DENIED "per-user config is self-service: you may only write your own user_id"
+ 
+-  @AC-13 @FR-6
+-  Scenario: The internal caller may only escalate the trading state from the trading peer
++  @AC-13 @FR-6 @feature-390
++  Scenario: No internal caller may write the trading state, from the trading peer included
+     Given the mTLS peer certificate carries DNS SAN "xstockstrat-trading"
++    And the staging row "platform" / "trading_state" holds "ACTIVE"
+     When SetConfig is called with x-internal-caller "trading-reconciliation-poller" for namespace "platform" key "trading_state" with string_val "HALTED"
+-    Then the write succeeds and the stored row has updated_by and caller_identity "trading-reconciliation-poller"
+-    When the same caller writes string_val "ACTIVE"
+-    Then the call fails with PERMISSION_DENIED "admin scope required"
+-    Given the mTLS peer certificate carries DNS SAN "xstockstrat-notify"
+-    When the same caller writes string_val "HALTED"
+-    Then the call fails with PERMISSION_DENIED "admin scope required"
++    Then the call fails with PERMISSION_DENIED "admin scope required" and the row still holds "ACTIVE"
++    When the same call carries x-access-scope "7" and x-user-id "admin-7"
++    Then the write succeeds with updated_by "admin-7" and a NULL caller_identity
+ 
+   @AC-14 @FR-6
+   Scenario: Cross-key ordering and write coercions
+diff --git a/docs/roadmap/features/396-config-go-port/ported-cases.tsv b/docs/roadmap/features/396-config-go-port/ported-cases.tsv
+index 761b91d0..fc77bbbd 100644
+--- a/docs/roadmap/features/396-config-go-port/ported-cases.tsv
++++ b/docs/roadmap/features/396-config-go-port/ported-cases.tsv
+@@ -137,10 +137,10 @@ src/__tests__/indicatorsWarmPoolSeedMigration.test.ts	the stored key is namespac
+ src/__tests__/indicatorsWarmPoolSeedMigration.test.ts	the up is one insert-if-absent INSERT into config.config_values	-	-	kept:migration-checks
+ src/__tests__/internalCallerAuthz.test.ts	306 @AC-3 denies the prefixed `platform.trading_state` spelling (exact key equality)	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+ src/__tests__/internalCallerAuthz.test.ts	@AC-1 (319) denies the poller when the peer SAN is xstockstrat-notify	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+-src/__tests__/internalCallerAuthz.test.ts	@AC-25 authorizes the bare `trading_state` key (exact match)	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+-src/__tests__/internalCallerAuthz.test.ts	authorizes the allow-listed caller for an allowed target value (REDUCE_ONLY)	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+-src/__tests__/internalCallerAuthz.test.ts	authorizes the same caller for a second allowed target value (HALTED)	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+-src/__tests__/internalCallerAuthz.test.ts	authorizes when xstockstrat-trading appears anywhere in a comma-separated SAN list	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
++src/__tests__/internalCallerAuthz.test.ts	@AC-25 denies the bare `trading_state` key: no grant is left to match it	github.com/xstockstrat/config/internal/authz	TestNoInternalCallerMayWrite	ported
++src/__tests__/internalCallerAuthz.test.ts	denies the former poller identity writing REDUCE_ONLY	github.com/xstockstrat/config/internal/authz	TestNoInternalCallerMayWrite	ported
++src/__tests__/internalCallerAuthz.test.ts	denies the former poller identity writing HALTED	github.com/xstockstrat/config/internal/authz	TestNoInternalCallerMayWrite	ported
++src/__tests__/internalCallerAuthz.test.ts	denies when xstockstrat-trading appears in a comma-separated SAN list	github.com/xstockstrat/config/internal/authz	TestNoInternalCallerMayWrite	ported
+ src/__tests__/internalCallerAuthz.test.ts	denies an unlisted caller id even for an otherwise-allowed value	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+ src/__tests__/internalCallerAuthz.test.ts	denies the same caller writing ACTIVE — direction restriction (Open Risk #4)	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+ src/__tests__/internalCallerAuthz.test.ts	fails closed on absent metadata	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+@@ -148,14 +148,15 @@ src/__tests__/internalCallerAuthz.test.ts	fails closed when the call has no getA
+ src/__tests__/internalCallerAuthz.test.ts	fails closed when the peer presents no SAN	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+ src/__tests__/internalCallerAuthz.test.ts	scopes the allow-list to (namespace, key), not just callerID	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+ src/__tests__/internalCallerSetConfig.test.ts	306 @AC-3 a prefixed poller key is INVALID_ARGUMENT and writes nothing	github.com/xstockstrat/config/internal/rules	TestAPrefixedKeyIsRefusedForEveryCaller	ported
+-src/__tests__/internalCallerSetConfig.test.ts	@AC-1 (319) denies the poller header from a peer without the trading SAN, and writes nothing	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_poller_wrong_peer	ported
+-src/__tests__/internalCallerSetConfig.test.ts	@AC-2 accepts an internal-caller write of REDUCE_ONLY, with no admin scope, attributed to the caller	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+-src/__tests__/internalCallerSetConfig.test.ts	accepts the same caller writing HALTED	github.com/xstockstrat/config/internal/service	TestDB_ThePollerEscalatesTheTradingState	ported
++src/__tests__/internalCallerSetConfig.test.ts	@AC-1 (319) denies the poller header from any peer, the trading leaf included, and writes nothing	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
++src/__tests__/internalCallerSetConfig.test.ts	@AC-2 390 @AC-51 denies the former poller writing REDUCE_ONLY without admin scope, and writes nothing	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
++src/__tests__/internalCallerSetConfig.test.ts	denies the same caller writing HALTED, and writes nothing	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
+ src/__tests__/internalCallerSetConfig.test.ts	an admin write carrying a forged x-internal-caller is attributed to the admin, caller_identity unset	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_admin_sends_the_poller_header	ported
+ src/__tests__/internalCallerSetConfig.test.ts	an ordinary admin write to a different key leaves caller_identity unset	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/exists:_create	ported
+ src/__tests__/internalCallerSetConfig.test.ts	rejects a call with neither admin scope nor an internal-caller header (pre-existing behavior unaffected)	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_none	ported
+ src/__tests__/internalCallerSetConfig.test.ts	rejects an unlisted internal-caller id, and writes nothing	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_unlisted_internal_caller	ported
+ src/__tests__/internalCallerSetConfig.test.ts	rejects the same caller writing ACTIVE — direction restriction — and writes nothing	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_poller_ACTIVE	ported
++src/__tests__/internalCallerSetConfig.test.ts	an admin still writes trading_state, attributed to the admin	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
+ src/__tests__/listKeysCurrentValue.test.ts	SELECTs value_data alongside default_value	github.com/xstockstrat/config/internal/service	TestListKeys	ported
+ src/__tests__/listKeysCurrentValue.test.ts	currentValue reflects value_data even when it has diverged from defaultValue	github.com/xstockstrat/config/internal/service	TestListKeys	ported
+ src/__tests__/listKeysDedup.test.ts	de-dups per key via DISTINCT ON (key)	github.com/xstockstrat/config/internal/repository	TestDB_KeysListsOneRowPerKey	ported
+@@ -409,9 +410,9 @@ src/__tests__/setConfigSpelling.test.ts	@AC-1 the poller exception does not cove
+ src/__tests__/setConfigSpelling.test.ts	@AC-2 a double-prefixed key is refused and writes no row	github.com/xstockstrat/config/internal/rules	TestAPrefixedKeyIsRefusedForEveryCaller	ported
+ src/__tests__/setConfigSpelling.test.ts	@AC-2 a relative SetConfig updates exactly the stored row and writes no prefixed twin	github.com/xstockstrat/config/internal/service	TestGoldenReplay	ported
+ src/__tests__/setConfigSpelling.test.ts	@AC-25 an admin write of opportunity.max_universe_size = 0 hits the [1, 1000] bound	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+-src/__tests__/setConfigSpelling.test.ts	@AC-25 the internal-caller grant matches the relative trading_state spelling	github.com/xstockstrat/config/internal/service	TestDB_ThePollerEscalatesTheTradingState	ported
++src/__tests__/setConfigSpelling.test.ts	@AC-25 no internal-caller grant is left for the relative trading_state spelling	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
+ src/__tests__/setConfigSpelling.test.ts	@AC-3 a prefixed poller key is INVALID_ARGUMENT, writes nothing and logs no rewrite	github.com/xstockstrat/config/internal/rules	TestAPrefixedKeyIsRefusedForEveryCaller	ported
+-src/__tests__/setConfigSpelling.test.ts	@AC-3 the poller sending the relative key succeeds, and still cannot write ACTIVE	github.com/xstockstrat/config/internal/service	TestDB_ThePollerEscalatesTheTradingState	ported
++src/__tests__/setConfigSpelling.test.ts	@AC-3 the former poller sending the relative key is denied, for REDUCE_ONLY and for ACTIVE	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
+ src/__tests__/setConfigSpelling.test.ts	@AC-31 bounds analysis/compute.max_worker_threads to [1, 16]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+ src/__tests__/setConfigSpelling.test.ts	@AC-31 bounds indicators/sandbox.startup_grace_ms to [1000, 10000]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+ src/__tests__/setConfigSpelling.test.ts	@AC-31 bounds indicators/sandbox.timeout_ms to [100, 33000]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+diff --git a/services/xstockstrat-config/CLAUDE.md b/services/xstockstrat-config/CLAUDE.md
+index 553ddb66..f44f8467 100644
+--- a/services/xstockstrat-config/CLAUDE.md
++++ b/services/xstockstrat-config/CLAUDE.md
+@@ -61,26 +61,20 @@ CONFIG_DB_TEST_URL=<migrated database URL> GOWORK=off go test -tags dbtest -race
+ 
+    Reads are open but **bound** (feature 263): on `GetConfig`/`ListKeys`, a non-admin caller that propagates `x-user-id` and asks for a different non-empty body `user_id` is read at its own `x-user-id` instead (`BoundReadUserID`, `internal/authz/authz.go`) — bound, not refused. Admins and header-less callers keep the body id; an empty body id stays global. `WatchConfig` and `GetSecret` are **unbound**. A future internal reader must therefore not forward a user's `x-user-id` while asking about another user — send it header-less or admin-scoped.
+ 6. **Secrets are encrypted at rest (feature 147)** per root `CLAUDE.md` § Config Governance Rules (AES-256-GCM `is_secret` rows, redacted at every read edge, plaintext only via `GetSecret`, `is_secret` row-authoritative on write). Service-specific: the service **fails to boot** without `CONFIG_SECRETS_ENCRYPTION_KEY`. `GetSecret` is gated by `secretGrants` (`internal/authz/authz.go`, the grant list): every grant carries a `peerSAN`, so the header alone never suffices (`SecretDenialReason`).
+-7. **`SetConfig` also accepts an internal-caller write, additive to the admin-scope gate** (feature
+-   102): a background/automated process (e.g. `xstockstrat-trading`'s reconciliation poller) may
+-   write a normally human-operator-gated key by propagating `x-internal-caller`
+-   (`headerInternalCaller`, `internal/authz/caller.go`) instead of `x-access-scope`. This is a **structurally separate**
+-   metadata channel — never an extension of `x-access-scope`'s human-role bitmap — checked against
+-   a hardcoded `internalWriteGrants` list of caller, namespace, key, allowed target values and `peerSAN`
+-   grants. Fails closed (an absent header, an unlisted `callerID`, or a `targetValue` outside that
+-   caller's allowed set are all denied) and is **direction-restricted per grant** — e.g.
+-   `trading-reconciliation-poller` (namespace `platform`, key `trading_state`, matched by exact
+-   equality) may only write `REDUCE_ONLY`/`HALTED`, never back to `ACTIVE`, so a bug or compromised caller cannot silently clear a
+-   human-set halt. The `trading-reconciliation-poller` grant also requires the mTLS peer certificate
+-   to carry DNS SAN `xstockstrat-trading` (`peerSAN`, checked by `InternalWriteGranted`
+-   against the verified peer certificate), so the header alone never suffices. An authorized internal-caller write
+-   also persists `caller_identity` (the propagated `x-internal-caller` value) on both
+-   `config.config_values` and `config.config_audit`; it is `NULL` whenever the internal-caller grant
+-   did not authorize the write, even if the header was sent (every ordinary human/admin write), so an
+-   investigator can `WHERE`-filter "an automated process
+-   wrote this" instead of grepping `reason`; with no propagated `x-user-id`, the audit `changed_by` is
+-   the grant `callerID` (feature 241) (see the Author-sentinel conventions
+-   table in `docs/patterns/config-governance.md`).
++7. **`SetConfig` has an internal-caller write path, additive to the admin-scope gate, and no caller
++   holds a grant on it.** A background process would propagate `x-internal-caller`
++   (`headerInternalCaller`, `internal/authz/caller.go`) instead of `x-access-scope`. This is a
++   **structurally separate** metadata channel — never an extension of `x-access-scope`'s human-role
++   bitmap — checked against a hardcoded `internalWriteGrants` list of caller, namespace,
++   key, allowed target values and `peerSAN`. **The list is empty**, so
++   `InternalWriteGranted` denies every caller and a global write needs the ADMIN bit. The
++   denial path stays: an absent header, an unlisted `callerID`, a target value outside the grant's
++   set and (for a grant with `peerSAN`) an mTLS peer without that DNS SAN all fail closed. A grant
++   added later must be direction-restricted (never back toward a looser value, so a bug or
++   compromised caller cannot clear a human-set halt) and carry a `peerSAN`, so the header alone
++   never suffices. `caller_identity` on `config.config_values` and `config.config_audit` is set only
++   by a write the grant list authorized and is `NULL` otherwise, even if the header was sent; older
++   rows keep it (see the Author-sentinel conventions table in `docs/patterns/config-governance.md`).
+ 
+ ## Dependencies
+ 
+diff --git a/services/xstockstrat-config/acceptance/config-go-port.feature b/services/xstockstrat-config/acceptance/config-go-port.feature
+index c9a15267..829f14be 100644
+--- a/services/xstockstrat-config/acceptance/config-go-port.feature
++++ b/services/xstockstrat-config/acceptance/config-go-port.feature
+@@ -86,16 +86,14 @@ Feature: config-go-port (config)
+     When SetConfig is called with x-access-scope "4", x-user-id "u-1" and user_id "u-2"
+     Then the call fails with PERMISSION_DENIED "per-user config is self-service: you may only write your own user_id"
+ 
+-  @AC-13 @FR-6 @feature-396
+-  Scenario: The internal caller may only escalate the trading state from the trading peer
++  @AC-13 @FR-6 @feature-396 @feature-390
++  Scenario: No internal caller may write the trading state, from the trading peer included
+     Given the mTLS peer certificate carries DNS SAN "xstockstrat-trading"
++    And the staging row "platform" / "trading_state" holds "ACTIVE"
+     When SetConfig is called with x-internal-caller "trading-reconciliation-poller" for namespace "platform" key "trading_state" with string_val "HALTED"
+-    Then the write succeeds and the stored row has updated_by and caller_identity "trading-reconciliation-poller"
+-    When the same caller writes string_val "ACTIVE"
+-    Then the call fails with PERMISSION_DENIED "admin scope required"
+-    Given the mTLS peer certificate carries DNS SAN "xstockstrat-notify"
+-    When the same caller writes string_val "HALTED"
+-    Then the call fails with PERMISSION_DENIED "admin scope required"
++    Then the call fails with PERMISSION_DENIED "admin scope required" and the row still holds "ACTIVE"
++    When the same call carries x-access-scope "7" and x-user-id "admin-7"
++    Then the write succeeds with updated_by "admin-7" and a NULL caller_identity
+ 
+   @AC-14 @FR-6 @feature-396
+   Scenario: Cross-key ordering and write coercions
+diff --git a/services/xstockstrat-config/docs/context-constitution.md b/services/xstockstrat-config/docs/context-constitution.md
+index f741669b..69e0b163 100644
+--- a/services/xstockstrat-config/docs/context-constitution.md
++++ b/services/xstockstrat-config/docs/context-constitution.md
+@@ -13,13 +13,13 @@ rules (see `## Pointers`).
+ |---|---|---|---|---|
+ | **CONFIG-1** | **A "DELTA" broadcast carries the ENTIRE namespace, not just changed keys** — see `CLAUDE.md` § WatchConfig Flow for the wire mechanism. | Emitting a true partial delta (changed keys only) would make the consumer silently drop every unchanged key on the wholesale replace. The full-namespace-per-DELTA is load-bearing. | producer `internal/value/namespace.go#Message` (`changed_keys` = every key), sent by `internal/feed/queue.go#broadcast`; the same producer serves the resync after a LISTEN reconnect (`#resync`) and the catch-up of a pending subscriber (`internal/feed/subscriber.go#catchUp`); consumer (wholesale replace) in every watcher copy, e.g. `services/xstockstrat-ledger/internal/config/watchcore.go` | `internal/value/namespace.go#Message` |
+ | **CONFIG-2** | **A snapshot value is built only from `value_data` (and redacts secret rows); `default_value` is ListKeys metadata only** — runtime defaults follow root PLAT-6. | An agent assuming an unset key resolves to the DB `default_value` is wrong. | `internal/value/namespace.go#parse` (also redacts secret rows), `internal/rules/keymeta.go#KeyMeta` (the only reader of `default_value`); getters in every watcher copy | `internal/value/namespace.go#parse` |
+-| **CONFIG-3** | **The proto `Environment` enum wire number is hand-mapped to a DB scope string** (production → `production`, every other number → `staging`). Renumbering the enum without updating the map silently mis-scopes config. | There is only the **environment** axis now — feature 147 removed the `trading_mode` axis. Config scope is `environment × global/per-user(user_id)`; paper/live is *derived* from environment. | `internal/value/row.go#Environment` (inverse: `#EnvironmentEnum`) | `internal/value/row.go#Environment` |
++| **CONFIG-3** | **The proto `Environment` enum wire number is hand-mapped to a DB scope string** (production → `production`, every other number → `staging`). Renumbering the enum without updating the map silently mis-scopes config. | There is only the **environment** axis now — feature 147 removed the `trading_mode` axis. Config scope is `environment × global/per-user(user_id)`; paper/live is not a config scope (it is a property of each broker account). | `internal/value/row.go#Environment` (inverse: `#EnvironmentEnum`) | `internal/value/row.go#Environment` |
+ | **CONFIG-4** | **A `config_changed` payload MUST carry `environment` (and `user_id`)** — the handler defaults a missing `environment` to `'staging'` and reloads that bucket. Unparseable JSON and a payload without a non-empty string `namespace` are dropped; only `environment` is defaulted and unvalidated. | A writer (or DB trigger) firing `config_changed` with only `{namespace,key}` reloads the wrong scope. | producer `internal/rules/decision.go#ChangePayload`, sent by `internal/repository/config.go#Announce`; handler `internal/feed/notification.go#decodeNotification` | `internal/feed/notification.go#decodeNotification` |
+ | **CONFIG-5** | _Retired by feature 396 (the ID is not reused)._ It covered ts-proto's string enum constants; the Go service decodes the enum number (CONFIG-3). | — | — | — |
+ | **CONFIG-6** | **`SetConfig`'s exact-scope existence `SELECT` and upsert key on `(namespace, key, environment, COALESCE(user_id,''))`** — a global row is `user_id IS NULL`; a per-user row is scoped to its `user_id`. **When a per-user write finds no exact-scope row, `SetConfig` intentionally falls back to the global (`user_id IS NULL`) row** for (a) registration — a first per-user override of a registered global key needs no `create_key` — and (b) row-authoritative `is_secret` inheritance; it then INSERTs the per-user row. Keep that fallback as a separate second query; never widen the exact-scope `SELECT` itself to ignore `user_id`. | Widening the exact-scope `SELECT` would make the existing-row `is_secret` and registration answers come from the wrong scope; dropping the fallback would force `create_key` on every first per-user override and let a per-user write to a secret key land plaintext. The `ON CONFLICT` target is the 4-tuple with `COALESCE(user_id,'')`. | `internal/repository/config.go#SecretFlag` (exact scope, then the global row), `internal/rules/decision.go#Resolve` (registration and `is_secret` precedence), `internal/repository/config.go#upsertSQL` (`ON CONFLICT` target) | `internal/rules/decision.go#Resolve` |
+ | **CONFIG-7** | **`ListKeys` de-dupes by `SELECT DISTINCT ON (key) … WHERE (user_id IS NULL OR user_id = $3) ORDER BY key, (user_id = $3) DESC NULLS LAST`, so a per-user overlay row wins over the global row for the same key** — a caller editing the returned row must echo back *that row's own* `(environment, user_id)` on the subsequent `SetConfig`, never the scope it was viewing under. | Post-147 the dedup is a single SQL statement (per-user overlay beats global), not the old `trading_mode='all'`-vs-shadow logic; the `#884` own-scope-echo discipline (send the row's registered scope, not the viewed filter) still applies to `user_id`. | `internal/repository/config.go#keysSQL`; tested in `internal/repository/config_dbtest_test.go` and the golden file `listkeys.json` | `internal/repository/config.go#keysSQL` |
+-| **CONFIG-8** | **`platform.trading_state`'s write-time value is restricted to a hardcoded 3-literal allowlist (`ACTIVE`/`REDUCE_ONLY`/`HALTED`)** — a deliberate deferral rather than a proto enum. It is scoped by environment like every other key (production=live, staging=paper); do not reintroduce per-`trading_mode` seeding. | Migration `011` originally seeded it per `trading_mode`, but feature 147's migration `017` dropped the `trading_mode` column and collapsed rows to one per `(namespace,key,environment)`, so "seeded per-mode" is no longer the resting state — paper/live is derived from environment. | `internal/rules/decision.go#tradingStates`, `#tradingStateViolation`; the stored key is the relative `trading_state` (migration `044_config_keys_relative` renamed the prefixed seed); the internal-caller grant in `internal/authz/authz.go#internalWriteGrants` matches the exact key `trading_state`, and a prefixed key is `INVALID_ARGUMENT` for every caller including the reconciliation poller — a mismatch silently stops kill-switch escalation; collapse `migrations/017_config_secrets_and_scoping.up.sql` | `internal/rules/decision.go#tradingStates` |
+-| **CONFIG-9** | **Config key naming: the stored key is namespace-relative; the FQN is display-only; every read key is seeded by a config migration (feature 295 seeded every read key; feature 296 renamed the stored rows and added the `config_values_key_relative_check` CHECK; feature 306 removed the transitional alias).** A seed migration's `key` column is namespace-relative (`<category>.<key>` under the service namespace). The server serves one spelling (the stored relative key); the marker row `relative_keys_v1` stays as history and nothing reads it. The wiring gate reports a prefixed read of a seeded relative key as a blocking `prefixed-read`. `SetConfig`, `create_key` and `GetSecret` reject a prefixed key with `INVALID_ARGUMENT` for every caller, including the reconciliation poller. Secrets are relative because `GetSecret` keys are namespace-relative (`internal/authz/authz.go#secretGrants`). The seed author writes the relative key; the dead and unreadable remainder was closed by features 305 and 306 (`scripts/config-wiring.json` baseline; PLAT-14). | A getter string that does not match the stored key returns the code default with no error. | seed sites `migrations/044_config_keys_relative.up.sql` (rename), `045_config_keys_relative_check.up.sql` (CHECK), `internal/authz/authz.go#Relative` | `services/xstockstrat-config/migrations/044_config_keys_relative.up.sql` |
++| **CONFIG-8** | **`platform.trading_state`'s write-time value is restricted to a hardcoded 3-literal allowlist (`ACTIVE`/`REDUCE_ONLY`/`HALTED`)** — a deliberate deferral rather than a proto enum. It is scoped by environment like every other key and applies to paper and live accounts alike; do not reintroduce per-`trading_mode` seeding. | Migration `011` originally seeded it per `trading_mode`, but feature 147's migration `017` dropped the `trading_mode` column and collapsed rows to one per `(namespace,key,environment)`, so "seeded per-mode" is no longer the resting state. | `internal/rules/decision.go#tradingStates`, `#tradingStateViolation`; the stored key is the relative `trading_state` (migration `044_config_keys_relative` renamed the prefixed seed); no internal caller may write it (`internal/authz/authz.go#internalWriteGrants` is empty), and a prefixed key is `INVALID_ARGUMENT` for every caller; collapse `migrations/017_config_secrets_and_scoping.up.sql` | `internal/rules/decision.go#tradingStates` |
++| **CONFIG-9** | **Config key naming: the stored key is namespace-relative; the FQN is display-only; every read key is seeded by a config migration (feature 295 seeded every read key; feature 296 renamed the stored rows and added the `config_values_key_relative_check` CHECK; feature 306 removed the transitional alias).** A seed migration's `key` column is namespace-relative (`<category>.<key>` under the service namespace). The server serves one spelling (the stored relative key); the marker row `relative_keys_v1` stays as history and nothing reads it. The wiring gate reports a prefixed read of a seeded relative key as a blocking `prefixed-read`. `SetConfig`, `create_key` and `GetSecret` reject a prefixed key with `INVALID_ARGUMENT` for every caller. Secrets are relative because `GetSecret` keys are namespace-relative (`internal/authz/authz.go#secretGrants`). The seed author writes the relative key; the dead and unreadable remainder was closed by features 305 and 306 (`scripts/config-wiring.json` baseline; PLAT-14). | A getter string that does not match the stored key returns the code default with no error. | seed sites `migrations/044_config_keys_relative.up.sql` (rename), `045_config_keys_relative_check.up.sql` (CHECK), `internal/authz/authz.go#Relative` | `services/xstockstrat-config/migrations/044_config_keys_relative.up.sql` |
+ | **CONFIG-10** | **A seed row's `value_type` must match the reader's native getter arm (`int`/`bool`/`float`/`string`) — the "migration-016 value_type trap": a `string`-typed row read by `getInt`/`getBool` returns the code default, not the stored value.** Getters preserve the native oneof arm via `?? default`. | Seeding a numeric/boolean key as `'string'` (the "safe" catch-all) makes every subscriber silently run on the code default. | seed sites (all cite the trap) `migrations/021_notify_push_min_severity.up.sql#migration-016 value_type trap (~L16)`, `022_ledger_export_keys.up.sql#value_type MUST be the native reader type (~L11)`, `025_ingest_mcp_client_keys.up.sql#migration-016 value_type trap (~L18)`, `026_analysis_engine_blend_keys.up.sql#must match` (`value_type 'bool'/'string' must match` ~L20-21) | `services/xstockstrat-config/migrations/021_notify_push_min_severity.up.sql#migration-016 value_type trap (~L16)` |
+ | **CONFIG-11** | **`ScalarBounds` is keyed by the FULL dotted key and is enforced at write time only; `BoundsFor` does a single lookup of `<namespace>.<key>` (since feature 306).** Register a new bounded key full-dotted. The lower bound follows the reader: a key whose Python reader clamps a stored ≤ 0 to the default (`int_positive`/`float_positive`, root gotcha) gets lower `1`; lower `0` only where `0` is a legitimate value. **⟳ Refreshed 2026-12-02:** local mechanics of `internal/rules/crosskey.go#crossKeyRules` that root PLAT-13 does not state: every member must also be in `ScalarBounds`; the check runs for GLOBAL writes only, against stored global siblings; an absent or non-numeric sibling is skipped with a WARN ("ordering check skipped"), so ordering is unenforced until both rows are seeded; there is no two-key atomic write — the rejection's "Remedy" dictates the write order (`#OrderingViolation`). | A bare-key registration is never matched; a `min 0` bound on a clamped key promises a value the reader silently replaces with its default. | `internal/rules/registry.go#ScalarBounds` (authoritative), `#BoundsFor`, `internal/rules/decision.go#boundsViolation`, `internal/rules/keymeta.go#KeyMeta` (validation hint) | `internal/rules/registry.go#ScalarBounds` |
+ | **CONFIG-12** | **A snapshot's `version` is a content hash, and NOTIFY / backstop broadcasts skip a subscriber whose last version is unchanged** (promoted from the candidate row). A reconnect resync and direct calls always deliver. Never add a broadcast path without `skipUnchanged`, and never derive the snapshot `version` from a timestamp. | Without the dedupe every subscriber sees a phantom change on each 5-minute backstop and each no-op reload. Root PLAT-20 covers only the 10 s liveness re-send. | `internal/value/namespace.go#hash`; `internal/feed/queue.go#broadcast` (`skipUnchanged`): `#changed` and `#backstop` pass true, `#resync` false. Pinned by `internal/feed` tests, `internal/service/golden_dbtest_test.go` (`watch.json`) and `acceptance/fix-config-keys-drift.feature`. | `internal/feed/queue.go#broadcast` |
+@@ -33,7 +33,7 @@ rules (see `## Pointers`).
+ ## Gotchas & scars
+ 
+ - **Grant dynamic per-source secrets via a key prefix, never exact keys** — exact keys cannot enumerate per-user `mcp_credential.<uuid>`, so such a grant fails closed on every read (grants/`peerSan`: `CLAUDE.md` § Critical Invariants #6). Evidence: `internal/authz/authz.go#secretGrants`, `#covers`.
+-- **Seed values must equal the code default so a seed migration is a runtime no-op.** Migration `029` is a deliberate single-site exception: it flips the production `trading.risk.bracket_orders_enabled` seed from `'false'` to `'true'` (its header cites an operator sign-off in feature 189). Whether that belongs as a rule is an open question (see Candidate rules). Migration `049_notify_commsgun_channel_keys` is another deliberate exception: it seeds `notify` / `commsgun.app_id` as `xstockstrat` (production) and `xstockstrat-staging` (staging) while the code default is `''` — one commsgun subscriber app per environment, an operator decision (feature 338, FR-12); alone it changes nothing, because commsgun is used only once the URL and the recipient are set too. Migration `031_heal_indicators_sandbox_keys_full_dotted` is a further exception: it overwrites `value_data` and `default_value` of the global bare `indicators.sandbox.*` rows with hardcoded literals (5000 / 134217728 / `numpy,pandas,math,statistics`) and leaves `config.config_values_premigration_031` behind as a permanent snapshot table (open question in findings). Evidence: `migrations/029_heal_config_keys_full_dotted.up.sql`, `migrations/031_heal_indicators_sandbox_keys_full_dotted.up.sql`, `migrations/030_*.up.sql`. **⟳ Refreshed 2026-12-02:** two more deliberate exceptions: `migrations/059_trading_broker_paper_per_environment.up.sql` seeds `trading`/`broker.paper` as `'true'` (staging) and `'false'` (production); `migrations/055_analysis_live_enrich_ttl_reseed.up.sql` moves a seeded `'10'` to `'20'`. Also: `migrations/057_mcp_deadline_budget.up.sql` says its clamp "must stay a verbatim copy of PREPARE mdb_clamp in `scripts/migration-assertions/config-mcp-deadline-budget.sql`" — a twin a migration author would not see.
++- **Seed values must equal the code default so a seed migration is a runtime no-op.** Migration `029` is a deliberate single-site exception: it flips the production `trading.risk.bracket_orders_enabled` seed from `'false'` to `'true'` (its header cites an operator sign-off in feature 189). Whether that belongs as a rule is an open question (see Candidate rules). Migration `049_notify_commsgun_channel_keys` is another deliberate exception: it seeds `notify` / `commsgun.app_id` as `xstockstrat` (production) and `xstockstrat-staging` (staging) while the code default is `''` — one commsgun subscriber app per environment, an operator decision (feature 338, FR-12); alone it changes nothing, because commsgun is used only once the URL and the recipient are set too. Migration `031_heal_indicators_sandbox_keys_full_dotted` is a further exception: it overwrites `value_data` and `default_value` of the global bare `indicators.sandbox.*` rows with hardcoded literals (5000 / 134217728 / `numpy,pandas,math,statistics`) and leaves `config.config_values_premigration_031` behind as a permanent snapshot table (open question in findings). Evidence: `migrations/029_heal_config_keys_full_dotted.up.sql`, `migrations/031_heal_indicators_sandbox_keys_full_dotted.up.sql`, `migrations/030_*.up.sql`. **⟳ Refreshed 2026-12-02:** two more deliberate exceptions: `migrations/059_trading_broker_paper_per_environment.up.sql` seeded `trading`/`broker.paper` as `'true'` (staging) and `'false'` (production) — the key is retired, `migrations/066_trading_account_mode_keys.up.sql` deletes it; `migrations/055_analysis_live_enrich_ttl_reseed.up.sql` moves a seeded `'10'` to `'20'`. Also: `migrations/057_mcp_deadline_budget.up.sql` says its clamp "must stay a verbatim copy of PREPARE mdb_clamp in `scripts/migration-assertions/config-mcp-deadline-budget.sql`" — a twin a migration author would not see.
+ 
+ ## Candidate rules (unverified)
+ 
+diff --git a/services/xstockstrat-config/internal/authz/authz.go b/services/xstockstrat-config/internal/authz/authz.go
+index 334c3846..d3976b22 100644
+--- a/services/xstockstrat-config/internal/authz/authz.go
++++ b/services/xstockstrat-config/internal/authz/authz.go
+@@ -32,16 +32,8 @@ type writeGrant struct {
+ 	peerSAN string
+ }
+ 
+-var internalWriteGrants = []writeGrant{
+-	{
+-		callerID:  "trading-reconciliation-poller",
+-		namespace: "platform",
+-		key:       "trading_state",
+-		targets:   []string{"REDUCE_ONLY", "HALTED"},
+-		// Must equal the leaf SAN scripts/gen-dev-certs.sh mints; any other form denies the escalation.
+-		peerSAN: "xstockstrat-trading",
+-	},
+-}
++// Empty: no internal caller may write. A peerSAN must equal the leaf SAN scripts/gen-dev-certs.sh mints.
++var internalWriteGrants = []writeGrant{}
+ 
+ // InternalWriteGranted needs both the x-internal-caller value and the grant's exact peer SAN: the
+ // header alone is spoofable (PLAT-21).
+diff --git a/services/xstockstrat-config/internal/authz/authz_test.go b/services/xstockstrat-config/internal/authz/authz_test.go
+index 8d989bd5..e9e78dbf 100644
+--- a/services/xstockstrat-config/internal/authz/authz_test.go
++++ b/services/xstockstrat-config/internal/authz/authz_test.go
+@@ -80,10 +80,8 @@ func TestBoundReadUserID(t *testing.T) { // AC-15
+ 
+ // The two grant tables are pinned literally: a new grant must be a reviewed test change too.
+ func TestGrantTablesArePinned(t *testing.T) {
+-	if want := []writeGrant{{
+-		"trading-reconciliation-poller", "platform", "trading_state", []string{"REDUCE_ONLY", "HALTED"}, "xstockstrat-trading",
+-	}}; !reflect.DeepEqual(internalWriteGrants, want) {
+-		t.Errorf("internal write grants = %+v", internalWriteGrants)
++	if len(internalWriteGrants) != 0 {
++		t.Errorf("internal write grants = %+v, want none", internalWriteGrants)
+ 	}
+ 	if want := []secretGrant{
+ 		{"marketdata", "marketdata", []string{"alpaca.api_key", "alpaca.api_secret", "fmp.api_key", "finnhub.api_key"}, nil, "xstockstrat-marketdata"},
+@@ -95,7 +93,21 @@ func TestGrantTablesArePinned(t *testing.T) {
+ 	}
+ }
+ 
+-func TestInternalWriteGranted(t *testing.T) { // AC-13
++// Feature 390: the former poller identity holds no grant, from the trading peer included.
++func TestNoInternalCallerMayWrite(t *testing.T) {
++	poller := Caller{Internal: "trading-reconciliation-poller", SANs: []string{"localhost", "xstockstrat-trading"}}
++	for _, target := range []string{"REDUCE_ONLY", "HALTED", "ACTIVE"} {
++		if poller.InternalWriteGranted("platform", "trading_state", target) {
++			t.Errorf("%s was granted", target)
++		}
++	}
++}
++
++// The matching rule a later grant would rely on, on a grant that exists only in this test.
++func TestInternalWriteGranted(t *testing.T) {
++	saved := internalWriteGrants
++	t.Cleanup(func() { internalWriteGrants = saved })
++	internalWriteGrants = []writeGrant{{"trading-reconciliation-poller", "platform", "trading_state", []string{"REDUCE_ONLY", "HALTED"}, "xstockstrat-trading"}}
+ 	poller := Caller{Internal: "trading-reconciliation-poller", SANs: []string{"localhost", "xstockstrat-trading"}}
+ 	if !poller.InternalWriteGranted("platform", "trading_state", "HALTED") || !poller.InternalWriteGranted("platform", "trading_state", "REDUCE_ONLY") {
+ 		t.Error("the poller may escalate")
+diff --git a/services/xstockstrat-config/internal/rules/order_test.go b/services/xstockstrat-config/internal/rules/order_test.go
+index 7e96af30..d924c722 100644
+--- a/services/xstockstrat-config/internal/rules/order_test.go
++++ b/services/xstockstrat-config/internal/rules/order_test.go
+@@ -213,7 +213,7 @@ func TestDecisionsMatchNode(t *testing.T) {
+ 	}
+ }
+ 
+-// Features 296, 306: no caller and no target may send a prefixed key, the write grant included.
++// Features 296, 306: no caller and no target may send a prefixed key.
+ func TestAPrefixedKeyIsRefusedForEveryCaller(t *testing.T) {
+ 	poller := authz.Caller{Internal: "trading-reconciliation-poller", SANs: []string{"xstockstrat-trading"}}
+ 	for name, tc := range map[string]struct {
+diff --git a/services/xstockstrat-config/internal/rules/testdata/node-registry.json b/services/xstockstrat-config/internal/rules/testdata/node-registry.json
+index 0a81a801..14fbcb15 100644
+--- a/services/xstockstrat-config/internal/rules/testdata/node-registry.json
++++ b/services/xstockstrat-config/internal/rules/testdata/node-registry.json
+@@ -1,5 +1,5 @@
+ {
+-"provenance": {"base_sha":"0db7a79182ab9b90c5a58cde52fd59fe27877f00","node_version":"v22.24.0","recorded_on":"2026-12-25","command":"session tooling, not committed: the two rule tables of configServiceImpl, and ConfigServiceImpl.setConfig over a fake pool answering with db"},
++"provenance": {"base_sha":"439861723c4c705e94eb8a526f2006d9bcf614f8","node_version":"v22.24.0","recorded_on":"2026-12-25","command":"session tooling, not committed: the two rule tables of configServiceImpl, and ConfigServiceImpl.setConfig over a fake pool answering with db"},
+ "bounds": {
+   "analysis.scoring.signal_decay_half_life_hours": {"min": 0, "max": 8760},
+   "analysis.readiness.stale_after_seconds": {"min": 0, "max": 86399},
+@@ -71,10 +71,10 @@
+   {"name":"scope: poller int value","request":{"namespace":"platform","key":"trading_state","value":{"intVal":5}},"metadata":{"x-internal-caller":"trading-reconciliation-poller"},"sans":["xstockstrat-trading"],"db":{},"result":{"code":7,"message":"admin scope required","calls":[],"logs":[{"level":"error","msg":"SetConfig denied — global write without admin scope or internal-caller authority","fields":{"namespace":"platform","key":"trading_state","reason":"no_admin_or_internal_grant","targetState":"","internalCaller":"trading-reconciliation-poller","hadPeerSan":true,"peerSan":"xstockstrat-trading"}}]}},
+   {"name":"scope: poller wrong peer","request":{"namespace":"platform","key":"trading_state","value":{"stringVal":"HALTED"}},"metadata":{"x-internal-caller":"trading-reconciliation-poller"},"sans":["xstockstrat-notify"],"db":{},"result":{"code":7,"message":"admin scope required","calls":[],"logs":[{"level":"error","msg":"SetConfig denied — global write without admin scope or internal-caller authority","fields":{"namespace":"platform","key":"trading_state","reason":"no_admin_or_internal_grant","targetState":"HALTED","internalCaller":"trading-reconciliation-poller","hadPeerSan":true,"peerSan":"xstockstrat-notify"}}]}},
+   {"name":"scope: poller no peer","request":{"namespace":"platform","key":"trading_state","value":{"stringVal":"HALTED"}},"metadata":{"x-internal-caller":"trading-reconciliation-poller"},"sans":[],"db":{},"result":{"code":7,"message":"admin scope required","calls":[],"logs":[{"level":"error","msg":"SetConfig denied — global write without admin scope or internal-caller authority","fields":{"namespace":"platform","key":"trading_state","reason":"no_admin_or_internal_grant","targetState":"HALTED","internalCaller":"trading-reconciliation-poller","hadPeerSan":false,"peerSan":""}}]}},
+-  {"name":"scope: poller HALTED","request":{"namespace":"platform","key":"trading_state","value":{"stringVal":"HALTED"},"reason":"r"},"metadata":{"x-internal-caller":"trading-reconciliation-poller"},"sans":["xstockstrat-trading"],"db":{"exact":false},"result":{"upsert":["platform","trading_state","string","HALTED",null,false,"trading-reconciliation-poller","r","staging",null,"trading-reconciliation-poller"],"notify":"{\"namespace\":\"platform\",\"key\":\"trading_state\",\"environment\":\"staging\",\"user_id\":null}","code":0,"message":"","calls":["exact","upsert","notify"],"logs":[]}},
+-  {"name":"scope: poller with user","request":{"namespace":"platform","key":"trading_state","value":{"stringVal":"HALTED"}},"metadata":{"x-internal-caller":"trading-reconciliation-poller","x-user-id":"u-1"},"sans":["xstockstrat-trading"],"db":{"exact":false},"result":{"upsert":["platform","trading_state","string","HALTED",null,false,"u-1","","staging",null,"trading-reconciliation-poller"],"notify":"{\"namespace\":\"platform\",\"key\":\"trading_state\",\"environment\":\"staging\",\"user_id\":null}","code":0,"message":"","calls":["exact","upsert","notify"],"logs":[]}},
++  {"name":"scope: poller HALTED","request":{"namespace":"platform","key":"trading_state","value":{"stringVal":"HALTED"},"reason":"r"},"metadata":{"x-internal-caller":"trading-reconciliation-poller"},"sans":["xstockstrat-trading"],"db":{"exact":false},"result":{"code":7,"message":"admin scope required","calls":[],"logs":[{"level":"error","msg":"SetConfig denied — global write without admin scope or internal-caller authority","fields":{"namespace":"platform","key":"trading_state","reason":"no_admin_or_internal_grant","targetState":"HALTED","internalCaller":"trading-reconciliation-poller","hadPeerSan":true,"peerSan":"xstockstrat-trading"}}]}},
++  {"name":"scope: poller with user","request":{"namespace":"platform","key":"trading_state","value":{"stringVal":"HALTED"}},"metadata":{"x-internal-caller":"trading-reconciliation-poller","x-user-id":"u-1"},"sans":["xstockstrat-trading"],"db":{"exact":false},"result":{"code":7,"message":"admin scope required","calls":[],"logs":[{"level":"error","msg":"SetConfig denied — global write without admin scope or internal-caller authority","fields":{"namespace":"platform","key":"trading_state","reason":"no_admin_or_internal_grant","targetState":"HALTED","internalCaller":"trading-reconciliation-poller","hadPeerSan":true,"peerSan":"xstockstrat-trading"}}]}},
+   {"name":"scope: admin sends the poller header","request":{"namespace":"platform","key":"trading_state","value":{"stringVal":"ACTIVE"}},"metadata":{"x-access-scope":"4","x-user-id":"u-1","x-internal-caller":"trading-reconciliation-poller"},"sans":["xstockstrat-trading"],"db":{"exact":false},"result":{"upsert":["platform","trading_state","string","ACTIVE",null,false,"u-1","","staging",null,null],"notify":"{\"namespace\":\"platform\",\"key\":\"trading_state\",\"environment\":\"staging\",\"user_id\":null}","code":0,"message":"","calls":["exact","upsert","notify"],"logs":[]}},
+-  {"name":"scope: admin and granted poller","request":{"namespace":"platform","key":"trading_state","value":{"stringVal":"HALTED"}},"metadata":{"x-access-scope":"4","x-user-id":"u-1","x-internal-caller":"trading-reconciliation-poller"},"sans":["xstockstrat-trading"],"db":{"exact":false},"result":{"upsert":["platform","trading_state","string","HALTED",null,false,"u-1","","staging",null,"trading-reconciliation-poller"],"notify":"{\"namespace\":\"platform\",\"key\":\"trading_state\",\"environment\":\"staging\",\"user_id\":null}","code":0,"message":"","calls":["exact","upsert","notify"],"logs":[]}},
++  {"name":"scope: admin and granted poller","request":{"namespace":"platform","key":"trading_state","value":{"stringVal":"HALTED"}},"metadata":{"x-access-scope":"4","x-user-id":"u-1","x-internal-caller":"trading-reconciliation-poller"},"sans":["xstockstrat-trading"],"db":{"exact":false},"result":{"upsert":["platform","trading_state","string","HALTED",null,false,"u-1","","staging",null,null],"notify":"{\"namespace\":\"platform\",\"key\":\"trading_state\",\"environment\":\"staging\",\"user_id\":null}","code":0,"message":"","calls":["exact","upsert","notify"],"logs":[]}},
+   {"name":"scope: per-user no identity","request":{"namespace":"acme","key":"free.key","userId":"u-1","value":{"stringVal":"x"}},"metadata":{},"sans":[],"db":{},"result":{"code":7,"message":"per-user config is self-service: you may only write your own user_id","calls":[],"logs":[{"level":"warn","msg":"SetConfig denied — per-user write must target the caller's own user_id","fields":{"namespace":"acme","key":"free.key","target_user_id":"u-1","caller_user_id":null,"reason":"not_owner"}}]}},
+   {"name":"scope: per-user other","request":{"namespace":"acme","key":"free.key","userId":"u-2","value":{"stringVal":"x"}},"metadata":{"x-user-id":"u-1"},"sans":[],"db":{},"result":{"code":7,"message":"per-user config is self-service: you may only write your own user_id","calls":[],"logs":[{"level":"warn","msg":"SetConfig denied — per-user write must target the caller's own user_id","fields":{"namespace":"acme","key":"free.key","target_user_id":"u-2","caller_user_id":"u-1","reason":"not_owner"}}]}},
+   {"name":"scope: per-user poller","request":{"namespace":"platform","key":"trading_state","userId":"u-1","value":{"stringVal":"HALTED"}},"metadata":{"x-internal-caller":"trading-reconciliation-poller"},"sans":["xstockstrat-trading"],"db":{},"result":{"code":7,"message":"per-user config is self-service: you may only write your own user_id","calls":[],"logs":[{"level":"warn","msg":"SetConfig denied — per-user write must target the caller's own user_id","fields":{"namespace":"platform","key":"trading_state","target_user_id":"u-1","caller_user_id":null,"reason":"not_owner"}}]}},
+diff --git a/services/xstockstrat-config/internal/service/service_dbtest_test.go b/services/xstockstrat-config/internal/service/service_dbtest_test.go
+index 2c56a4ca..5b2812a9 100644
+--- a/services/xstockstrat-config/internal/service/service_dbtest_test.go
++++ b/services/xstockstrat-config/internal/service/service_dbtest_test.go
+@@ -282,10 +282,12 @@ func TestDB_WritesAreStoredAsNodeStoredThem(t *testing.T) { // AC-14
+ 	wantStatus(t, err, codes.Internal, `invalid byte sequence for encoding "UTF8": 0x00`)
+ }
+ 
+-// AC-13 needs the seeded platform/trading_state row; it is put back as it was.
+-func TestDB_ThePollerEscalatesTheTradingState(t *testing.T) {
++// Feature 390: the former poller writes nothing, from the trading peer included; an admin still does.
++// It needs the seeded platform/trading_state row; it is put back as it was.
++func TestDB_OnlyAnAdminWritesTheTradingState(t *testing.T) {
+ 	r := newDBRig(t, feed.Options{DisableTick: true})
+ 	const scope = ` WHERE namespace = 'platform' AND key = 'trading_state' AND environment = 'staging' AND user_id IS NULL`
++	const poller = "trading-reconciliation-poller"
+ 	var data, updatedBy, reason, identity *string
+ 	if err := r.admin.QueryRow(context.Background(), `SELECT value_data, updated_by, update_reason, caller_identity FROM config.config_values`+scope).
+ 		Scan(&data, &updatedBy, &reason, &identity); err != nil {
+@@ -294,24 +296,36 @@ func TestDB_ThePollerEscalatesTheTradingState(t *testing.T) {
+ 	t.Cleanup(func() {
+ 		r.exec(`UPDATE config.config_values SET value_data = $1, updated_by = $2, update_reason = $3, caller_identity = $4`+scope, data, updatedBy, reason, identity)
+ 	})
+-	const poller = "trading-reconciliation-poller"
+-	send := func(san, state string) error {
+-		_, err := r.client(san).SetConfig(with(t, "x-internal-caller", poller),
+-			&configv1.SetConfigRequest{Namespace: "platform", Key: "trading_state", Value: text(state), Reason: "drift"})
++	read := func(sql string) (got string) {
++		if err := r.admin.QueryRow(context.Background(), sql).Scan(&got); err != nil {
++			t.Fatal(err)
++		}
++		return got
++	}
++	const rowSQL = `SELECT concat_ws('|', value_data, updated_by, coalesce(caller_identity, 'NULL'), update_reason) FROM config.config_values` + scope
++	const auditSQL = `SELECT count(*)::text FROM config.config_audit WHERE changed_by = '` + poller + `' OR caller_identity = '` + poller + `'`
++	row, audit := read(rowSQL), read(auditSQL)
++	send := func(ctx context.Context, san, state string) error {
++		_, err := r.client(san).SetConfig(ctx, &configv1.SetConfigRequest{Namespace: "platform", Key: "trading_state", Value: text(state), Reason: "drift"})
+ 		return err
+ 	}
+-	if err := send("xstockstrat-trading", "HALTED"); err != nil {
+-		t.Fatal(err)
++	for _, san := range []string{"xstockstrat-trading", "xstockstrat-notify"} {
++		for _, state := range []string{"REDUCE_ONLY", "HALTED", "ACTIVE"} {
++			wantStatus(t, send(with(t, "x-internal-caller", poller), san, state), codes.PermissionDenied, "admin scope required")
++		}
+ 	}
+-	var row string
+-	if err := r.admin.QueryRow(context.Background(), `SELECT concat_ws('|', value_data, updated_by, caller_identity, update_reason) FROM config.config_values`+scope).Scan(&row); err != nil {
++	if got := read(rowSQL); got != row {
++		t.Errorf("row %s, want %s", got, row)
++	}
++	if got := read(auditSQL); got != audit {
++		t.Errorf("%s audit rows name the poller, want %s", got, audit)
++	}
++	if err := send(with(t, "x-access-scope", "7", "x-user-id", "admin-7", "x-internal-caller", poller), "xstockstrat-trading", "HALTED"); err != nil {
+ 		t.Fatal(err)
+ 	}
+-	if want := "HALTED|" + poller + "|" + poller + "|drift"; row != want {
+-		t.Errorf("row %s, want %s", row, want)
++	if got := read(rowSQL); got != "HALTED|admin-7|NULL|drift" {
++		t.Errorf("row %s", got)
+ 	}
+-	wantStatus(t, send("xstockstrat-trading", "ACTIVE"), codes.PermissionDenied, "admin scope required")
+-	wantStatus(t, send("xstockstrat-notify", "HALTED"), codes.PermissionDenied, "admin scope required")
+ }
+ 
+ func (r *dbRig) connections() (total, listening int) {
+diff --git a/services/xstockstrat-config/internal/testdata/golden/write.json b/services/xstockstrat-config/internal/testdata/golden/write.json
+index 53df8427..584286ea 100644
+--- a/services/xstockstrat-config/internal/testdata/golden/write.json
++++ b/services/xstockstrat-config/internal/testdata/golden/write.json
+@@ -1,6 +1,6 @@
+ {
+   "provenance": {
+-    "base_sha": "0db7a79182ab9b90c5a58cde52fd59fe27877f00",
++    "base_sha": "439861723c4c705e94eb8a526f2006d9bcf614f8",
+     "node_version": "v22.24.0",
+     "postgres": "PostgreSQL 16.16, timescaledb 2.32.3 (timescale/timescaledb:latest-pg16) with the repository's migrations applied",
+     "recorded_on": "2026-12-25",
+@@ -625,16 +625,13 @@
+         "xstockstrat-trading"
+       ],
+       "node": {
+-        "code": 0,
+-        "message": "",
+-        "response": {
+-          "updated_at": "$now",
+-          "version": "$millis"
+-        }
++        "code": 7,
++        "message": "admin scope required",
++        "response": null
+       }
+     },
+     {
+-      "id": "halted",
++      "id": "not halted",
+       "kind": "call",
+       "rpc": "GetConfig",
+       "request": {
+@@ -658,7 +655,7 @@
+               "default_value": "",
+               "description": "",
+               "is_secret": false,
+-              "string_val": "HALTED"
++              "string_val": "ACTIVE"
+             }
+           },
+           "version": "$version.1"
+@@ -666,14 +663,14 @@
+       }
+     },
+     {
+-      "id": "an admin releases",
++      "id": "an admin halts",
+       "kind": "call",
+       "rpc": "SetConfig",
+       "request": {
+         "key": "trading_state",
+         "namespace": "platform",
+         "value": {
+-          "string_val": "ACTIVE"
++          "string_val": "HALTED"
+         }
+       },
+       "metadata": [
+@@ -696,7 +693,7 @@
+       }
+     },
+     {
+-      "id": "released",
++      "id": "halted",
+       "kind": "call",
+       "rpc": "GetConfig",
+       "request": {
+@@ -720,7 +717,7 @@
+               "default_value": "",
+               "description": "",
+               "is_secret": false,
+-              "string_val": "ACTIVE"
++              "string_val": "HALTED"
+             }
+           },
+           "version": "$version.2"
