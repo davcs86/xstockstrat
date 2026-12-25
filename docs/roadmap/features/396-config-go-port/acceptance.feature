@@ -24,13 +24,13 @@ Feature: config-go-port
   @AC-3 @FR-3
   Scenario: The snapshot version matches the Node service for the same rows
     Given the version vectors recorded from the Node implementation, including keys that sort differently by UTF-16 code unit and by code point, float values "1e21" and "0.1", and a secret row updated at "2026-01-02T03:04:05.678Z"
-    When the Go version function is applied to each vector's values
-    Then each result equals the recorded 16-character version
+    When GetConfig is served by the Go service for each vector's rows
+    Then the response version equals the 16-character version the Node service returned for the same rows
 
   @AC-4 @FR-4 @FR-5
   Scenario: A committed change reaches subscribers as a full-namespace DELTA
     Given a WatchConfig subscriber on namespace "acme" that has received its SNAPSHOT
-    When SetConfig writes "limits.max" = int_val 7 in namespace "acme" with admin scope
+    When SetConfig writes "limits.max" = int_val 7 in namespace "acme" with x-access-scope "4" and x-user-id "u-1"
     Then the subscriber receives a message with update_type DELTA whose values hold int_val 7 for "limits.max" and every other key of the namespace
     And its version differs from the SNAPSHOT's version
 
@@ -71,7 +71,8 @@ Feature: config-go-port
     When a notification "not json" arrives on config_changed
     And a notification "{\"key\":\"x\"}" arrives on config_changed
     And a heartbeat "00000000-0000-4000-8000-000000000000:1" from another instance arrives on config_heartbeat
-    Then no reload runs and the listener heartbeat age is not reset
+    Then no subscriber receives a message because of them
+    And when no own heartbeat returns for 30 seconds the service logs "config LISTEN connection lost" with error "change feed heartbeat missed"
 
   @AC-11 @FR-6
   Scenario: SetConfig checks run in the contract order
@@ -105,10 +106,11 @@ Feature: config-go-port
   @AC-14 @FR-6
   Scenario: Cross-key ordering and write coercions
     Given global staging row "quotes.batch_timeout_ms" = "2000" in namespace "marketdata"
-    When SetConfig writes namespace "portfolio" key "marketdata.quote_timeout_ms" with float_val 1500 and admin scope
+    When SetConfig writes namespace "portfolio" key "marketdata.quote_timeout_ms" with float_val 1500, x-access-scope "4" and x-user-id "u-1"
     Then the call fails with INVALID_ARGUMENT and a message starting "portfolio.marketdata.quote_timeout_ms (1500) must be greater than marketdata.quotes.batch_timeout_ms (stored: 2000)"
-    When SetConfig writes an existing string key with float_val 5.0
-    Then the stored value_data is "5" and the row's value_type is unchanged
+    Given global staging row "limits.label" with value_type "string" in namespace "acme"
+    When SetConfig writes namespace "acme" key "limits.label" with float_val 5.0, x-access-scope "4" and x-user-id "u-1"
+    Then the stored value_data is "5" and the stored value_type is still "string"
 
   @AC-15 @FR-7
   Scenario: A non-admin read of another user's scope is bound to the caller
@@ -151,7 +153,7 @@ Feature: config-go-port
   Scenario: Repository gates and the homelab budget hold
     When the CI gates run on the change
     Then config-wiring, otel produced-signals, homelab-render, the UI unit tests, the agent tests and the migration-SQL checks pass
-    And deploy/homelab/compose.yml sets the config mem_limit and GOMEMLIMIT to the pair selected by FR-12
+    And deploy/homelab/compose.yml sets the config mem_limit and GOMEMLIMIT to the pair selected by FR-12 (or mem_limit "160m" with no GOMEMLIMIT when FR-12 selects none)
     And render-assert.jq fails when either value is changed
 
   @AC-20 @FR-9
@@ -199,3 +201,18 @@ Feature: config-go-port
     Given the Go config service is running in the compose stack
     When xstockstrat-ledger, a Go service and a Python service start
     Then each logs its config snapshot within 90 seconds and reports healthy
+
+  @AC-26 @FR-5
+  Scenario: The re-send stops while the ordered queue is wedged
+    Given a WatchConfig subscriber on namespace "acme" that received its SNAPSHOT
+    When a reload has been running for more than 30 seconds
+    Then the service logs "config serial chain stalled" once
+    And the subscriber receives no re-sent DELTA until the queue drains
+
+  @AC-27 @FR-8
+  Scenario: GetSecret refuses a prefixed key first and never falls back across scopes
+    When GetSecret is called without x-internal-caller for namespace "marketdata" key "marketdata.alpaca.api_key"
+    Then the call fails with INVALID_ARGUMENT "config key must be namespace-relative: send \"alpaca.api_key\" with namespace \"marketdata\" (got \"marketdata.alpaca.api_key\")"
+    Given a global secret "alpaca.api_key" = "PK123" in namespace "marketdata" and no row for user "u-7"
+    When the allow-listed marketdata peer calls GetSecret for "alpaca.api_key" with user_id "u-7"
+    Then the response is value "" and found false

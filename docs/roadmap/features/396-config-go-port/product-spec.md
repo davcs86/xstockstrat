@@ -50,7 +50,9 @@ broadcast failure ends only that subscriber, with INTERNAL `Internal error: <cau
 FR-5. The change feed and liveness contract (PLAT-20) is unchanged: one LISTEN connection on
 `config_changed` and `config_heartbeat`, issued before the boot reload; reloads and broadcasts
 strictly ordered; every 10 s a heartbeat NOTIFY on the listener connection and a re-send of each
-subscriber's last payload as a DELTA (skipped for a pending or backpressured subscriber); a listener
+subscriber's last payload as a DELTA (skipped for a pending or backpressured subscriber, and for
+every subscriber from the moment the head of the ordered reload/broadcast queue has been running for
+more than 30 s until that queue is empty again, so that clients redial a wedged server); a listener
 whose own heartbeat has not returned for 30 s is dropped; reconnect backoff 1 s doubling to 30 s
 without jitter, followed by a full reload and an unconditional re-broadcast; a full backstop reload
 every 300 s; a malformed notification or one without a namespace is ignored; a notification
@@ -81,7 +83,9 @@ service refuses to boot without a key that decodes to 32 bytes under the Node de
 `value_data` of a secret row is `[redacted]`; plaintext leaves only through `GetSecret`, for a caller
 whose `x-internal-caller` is on the secret allow-list for that namespace and key and whose mTLS peer
 certificate carries the grant's exact DNS SAN; an unset secret answers `found=false`, a decrypt
-failure INTERNAL `secret decrypt failed`. No secret value is ever logged.
+failure INTERNAL `secret decrypt failed`. A prefixed key is refused INVALID_ARGUMENT before the
+allow-list is consulted; `user_id` selects an exact scope (empty = the global row only, never a
+fallback from a user's row to the global one). No secret value is ever logged.
 
 FR-9. Boot and platform contracts are unchanged: fail-closed mTLS from `MTLS_CERT`/`MTLS_KEY`/
 `MTLS_CA_CERT`; the fail-closed DB TLS rules for `DATABASE_URL` + `DATABASE_CA_CERT`; no
@@ -106,7 +110,13 @@ migration-SQL checks that live in this service's Node test suite today keep runn
 FR-12. The homelab memory limit for the service drops from 160 MiB to the value a recorded load
 measurement selects, by a rule fixed before measuring: `mem_limit: 96m` with `GOMEMLIMIT: 72MiB` when
 the worst-case scenario peaks at ≤ 80 MiB resident, otherwise `128m` with `96MiB` when it peaks at
-≤ 108 MiB. The selected pair is written here and into AC-19 once measured, is asserted by
+≤ 108 MiB; a peak above 108 MiB selects nothing — the limit stays 160 MiB, the cause is
+investigated and the result recorded as a failed objective; in that case `GOMEMLIMIT` is not set and
+AC-19 asserts `160m`. The scenario is fixed in design before
+any run (subscribers × namespace size × change rate × stalled readers, plus the idle figure).
+`GOMEMLIMIT` is set only in `deploy/homelab/compose.yml`, the one deployment with a container memory
+limit (as for the other Go services); local compose and the DigitalOcean specs do not set it. The
+selected pair is written here and into AC-19 once measured, is asserted by
 `render-assert.jq`, and the 3072 MiB stack total still holds. **Selected: _pending measurement_.**
 
 FR-13. Deliberate differences are closed and enumerated; anything else that differs from Node is a
@@ -197,17 +207,25 @@ See `acceptance.feature` (scenarios `@AC-*`) — the single source of acceptance
 
 ## Open Questions
 
-- [ ] `int` rows whose `value_data` does not parse (`parseInt` → NaN) and values beyond 2^53: what
-  the Node service puts on the wire must be established by running it; the Go service reproduces it
-  or the case takes a letter.
-- [ ] Backpressure: Node skips the 10 s re-send for a subscriber whose last write returned false and
-  otherwise buffers without bound. Design must state the Go equivalent (per-subscriber queue, what
-  "backpressured" means) and whether an unbounded queue is kept (as in feature 393) and reported.
-- [ ] Home of the ~21 migration-SQL text checks once the Node test runner leaves the service.
-- [ ] Source of truth for the bounds registry read by the agent tests after `configServiceImpl.ts`
-  is deleted.
-- [ ] Known trap (`docs/roadmap/ledger/fails.md`, 074-fix-config-write-authz): tests that never
-  execute their cases. The ported-case ledger must show each old case ran RED before GREEN.
+Each item is closed here or handed to `/sdd-design` with its decision rule; none is left undecided.
+
+- [x] `int` rows whose `value_data` does not parse (`parseInt` → NaN) and values beyond 2^53 —
+  deferred to design (owner: this session). Rule: the Node service is run against such rows and what
+  it puts on the wire (or how the call ends) is recorded; the Go service reproduces that outcome, and
+  only where the Go runtime cannot does the case take an FR-13 letter through the Deviation Log.
+- [x] Backpressure — deferred to design. Rule: Node buffers writes without bound and skips only the
+  10 s re-send while a write is undrained; the Go design must keep "a slow subscriber never blocks
+  the ordered queue or another subscriber" and "the re-send is skipped while undelivered data is
+  queued for that subscriber"; any bound that Node does not have needs a letter. Unbounded growth, if
+  kept, is reported as a defect, not fixed.
+- [x] Home of the ~21 migration-SQL text checks — deferred to design. Rule: they keep running in CI
+  on every change to `services/xstockstrat-config/migrations/**`, with the same assertions; the
+  runner may change, the checks may not be dropped (ported-case ledger rows).
+- [x] Source of truth for the bounds registry read by the agent tests — deferred to design. Rule:
+  one registry (the Go source), and the agent tests keep failing when a bound they depend on changes.
+- [x] Known trap (`docs/roadmap/ledger/fails.md`, 074-fix-config-write-authz: tests that never
+  execute their cases) — decided: every ported case is shown RED against a naive implementation
+  before GREEN, recorded in context.md, and the ported-case ledger accounts for every old case.
 - [x] Lenient hex key decoding — decided: reproduced, not lettered (context.md assumption 3).
 - [x] Shared Go files — decided: byte-identical per-service copies of `mtls.go`, the telemetry core
   and the ledger's `internal/dbtls`; no `watchcore.go` (no self-subscription).
