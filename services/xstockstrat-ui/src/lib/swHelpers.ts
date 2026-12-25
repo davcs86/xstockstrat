@@ -1,6 +1,6 @@
 /**
- * Pure, unit-testable logic MIRRORED inside `public/sw.js` — the service worker is a standalone static
- * script that can't import from the Next bundle, so it inlines a copy. Keep the two in sync.
+ * Pure, unit-testable logic MIRRORED inside `src/routes/sw.js/worker.js` — the service worker is a standalone
+ * script that can't import from the app bundle, so it inlines a copy. Keep the two in sync.
  */
 
 export interface PushNotificationData {

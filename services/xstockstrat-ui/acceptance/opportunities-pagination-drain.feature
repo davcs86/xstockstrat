@@ -41,7 +41,7 @@ Feature: opportunities-pagination-drain (UI guarantees)
     Given the CopilotRail component is rendered
     When it reads opportunities data
     Then it uses the useOpportunities(0) hook
-    And it shares the React Query cache with the opportunities page
+    And it shares the TanStack Query cache with the opportunities page
 
   @AC-8 @FR-8 @feature-187
   Scenario: Headline stat grid is removed from the opportunities page

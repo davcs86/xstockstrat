@@ -16,10 +16,10 @@ following the format in `docs/runbooks/bug-triage.md#hotfix-log-format`.
 - **Root cause**: The UI's session check (`verifySessionJwt`) accepted any token identity had signed, also one issued for another audience (`aud`), although identity writes `aud` only on tokens that are not first-party sessions (IDENTITY-4).
 - **Fix summary**: `verifySessionJwt` treats a token that carries an `aud` claim as invalid, so only a first-party token is a UI session.
 - **PR**: https://github.com/davcs86/xstockstrat/pull/1711
-- **Platform-lead approver**: _pending_
-- **Back-merge commit**: _pending_
+- **Platform-lead approver**: davcs86 (asked for the merge, 2026-12-25)
+- **Back-merge commit**: 6db2a9b90ead0df6df3baee7f21c5953c2956814
 - **Maintenance mode applied**: no
-- **Status**: in-progress
+- **Status**: deployed
 
 ## 2026-11-05T08:34:14Z — hotfix/ci-gate-promotion-skip
 

@@ -16,7 +16,7 @@ Feature: fix-indicator-pane-warmup (bug fix)
   Scenario: An indicator without enough history says so instead of drawing a dot
     Given "LYFT" has 150 ingested daily bars
     When the indicator set containing SMA with period 200 is shown
-    Then the SMA200 pane shows "Not enough history" and draws no series
+    Then the Indicators card shows "Not enough history" for SMA200, and the chart draws no pane and no series for it
 
   @AC-3 @FR-1 @feature-341
   Scenario: History equal to the lookback yields a value on the last charted bar only
@@ -32,5 +32,5 @@ Feature: fix-indicator-pane-warmup (bug fix)
     Given "LYFT" has 150 ingested daily bars
     And the indicator chart window covers the latest 100 bars
     When the indicator set containing SMA with period 200 and SMA with period 20 is shown
-    Then the SMA200 pane shows "Not enough history" and draws no series
+    Then the Indicators card shows "Not enough history" for SMA200, and the chart draws no pane and no series for it
     And the SMA20 series has a value on each of the 100 charted bars

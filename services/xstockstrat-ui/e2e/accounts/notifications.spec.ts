@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 import { TEST_USER_ID } from '../fixtures/users';
 import { ALERT_LIST_WITH_READ_STATE, ALERT_UNREAD } from '../fixtures/alerts';
@@ -56,13 +57,13 @@ test.describe('push subscription BFF (IDOR guard)', () => {
   test('unauthenticated register is redirected to login (auth guard preserved)', async ({
     page,
   }) => {
-    // No auth cookie — the middleware redirects the data call to /auth/login before it reaches notify.
+    // No auth cookie — the session handle redirects the data call to /auth/login before it reaches notify.
     const res = await page.request.post(REGISTER, {
       headers: CONNECT_HEADERS,
       data: { endpoint: 'https://push.example/e2e', p256dh: 'p', auth: 'a' },
       maxRedirects: 0,
     });
-    expect(res.status()).toBe(307);
+    expect(res.status()).toBe(303);
     expect(res.headers()['location']).toContain('/auth/login');
   });
 });
@@ -87,6 +88,64 @@ test.describe('push notifications page', () => {
     await expect(page.getByRole('heading', { name: 'Push notifications' })).toBeVisible();
     // The control carries a unique accessible name (C-17).
     await expect(page.getByRole('switch', { name: 'Enable push notifications' })).toBeVisible();
+    // The state is in words beside the switch, never the switch alone (kit COMPONENTS §3).
+    await expect(
+      page.getByText('Off — turn on to receive alerts when the app is closed.'),
+    ).toBeVisible();
+  });
+
+  test('a blocked permission says so in place of the switch', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(Notification, 'permission', {
+        configurable: true,
+        get: () => 'denied',
+      });
+    });
+    await addAuthCookie(page);
+    await page.goto('/accounts/notifications');
+    await expect(page.getByText('Notifications are blocked for this site.')).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Enable push notifications' })).toHaveCount(0);
+  });
+
+  test('turning the switch on subscribes this device and registers it through the BFF', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(Notification, 'permission', {
+        configurable: true,
+        get: () => 'granted',
+      });
+      Notification.requestPermission = () => Promise.resolve('granted');
+      const subscription = {
+        endpoint: 'https://push.example/e2e',
+        toJSON: () => ({ keys: { p256dh: 'p', auth: 'a' } }),
+      };
+      Object.defineProperty(ServiceWorkerContainer.prototype, 'ready', {
+        configurable: true,
+        get: () =>
+          Promise.resolve({
+            pushManager: {
+              getSubscription: () => Promise.resolve(null),
+              subscribe: () => Promise.resolve(subscription),
+            },
+          }),
+      });
+    });
+    await addAuthCookie(page);
+    await page.goto('/accounts/notifications');
+    const toggle = page.getByRole('switch', { name: 'Enable push notifications' });
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+
+    const registered = page.waitForRequest((r) => r.url().endsWith(REGISTER));
+    await toggle.click();
+    expect((await registered).postDataJSON()).toMatchObject({
+      endpoint: 'https://push.example/e2e',
+      p256dh: 'p',
+      auth: 'a',
+    });
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByText('Enabled on this device.')).toBeVisible();
+    await expect(page.getByText("You'll receive alerts on this device.")).toBeVisible();
   });
 
   async function thumbAndTrackCentres(page: Page) {
@@ -163,8 +222,10 @@ test.describe('alert inbox (feature 203)', () => {
     await expect(page.getByTestId('alert-body').first()).toBeVisible();
     // A severity badge is rendered (level).
     await expect(page.locator('span[data-slot="badge"]').first()).toBeVisible();
-    // An unread alert shows the unread dot indicator.
-    await expect(page.getByLabel('Unread', { exact: true }).first()).toBeVisible();
+    // An unread alert says so in a word (a badge, not a dot: the kit never signals by colour alone).
+    await expect(
+      page.getByTestId('alert-row').getByText('Unread', { exact: true }).first(),
+    ).toBeVisible();
   });
 
   test('@AC-6 displays the server-side unread count', async ({ page }) => {
@@ -216,6 +277,7 @@ test.describe('alert inbox (feature 203)', () => {
       await expect(
         row.getByRole('button', { name: `Mark notification ${a.title} read` }),
       ).toHaveCount(a.read ? 0 : 1);
+      await expect(row.getByText('Unread', { exact: true })).toHaveCount(a.read ? 0 : 1);
     }
     await expect(page.locator('a button')).toHaveCount(0);
   });

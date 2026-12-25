@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAdminCookie, addAuthCookie } from '../helpers/auth';
 import { BACKTEST_SEED_SPAN_RESULT, FORMULAS, SECTOR_PARAM_OVERRIDE_FSCORE } from '../fixtures';
 
@@ -44,16 +45,13 @@ test('wizard authors a per-sector override and submits it with the definition', 
 
   await page.getByRole('button', { name: 'Add component' }).click();
   await page.getByLabel('ref name').fill('rsi');
-  await page.getByLabel('indicator name').click();
-  await page.getByRole('option', { name: /^RSI/ }).click();
+  await page.getByLabel('indicator name').selectOption('RSI');
 
   await page.getByRole('button', { name: 'Add sector override' }).click();
-  await page.getByLabel('override 1 component').click();
-  await page.getByRole('option', { name: 'rsi' }).click();
+  await page.getByLabel('override 1 component').selectOption('rsi');
   await page.getByLabel('override 1 default value').fill('14');
   await page.getByRole('button', { name: 'Add sector', exact: true }).click();
-  await page.getByLabel('override 1 sector 1').click();
-  await page.getByRole('option', { name: 'Financials' }).click();
+  await page.getByLabel('override 1 sector 1').selectOption({ label: 'Financials' });
   await page.getByLabel('override 1 Financials value').fill('21');
 
   await next.click(); // → Step 3 — Rules

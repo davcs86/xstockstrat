@@ -70,8 +70,8 @@ Feature: Watchlist & Opportunities signal cues (color + icon coding, nav/mobile/
   @AC-11 @FR-5 @feature-155
   Scenario: Selecting a source filter immediately narrows the queue
     Given the Opportunities queue contains rows from sources "watchlist" and "screener"
-    When the trader selects only the "watchlist" source pill
-    Then the "watchlist" pill shows as active and only "watchlist"-sourced rows remain visible
+    When the trader ticks only "watchlist" in the source filter menu
+    Then the source filter reads "1 source" with "watchlist" ticked, and only "watchlist"-sourced rows remain visible
 
   @AC-12 @FR-5 @feature-155
   Scenario: A source that vanishes on refetch does not silently strand the queue

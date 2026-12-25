@@ -49,12 +49,12 @@ the host. **Single-spec iteration and `flake` hunting stay host-native** (`pnpm 
 test <spec>`): Chromium is pre-provisioned, so rebuilding the app image per spec would only add
 latency — **never run `playwright install`**.
 
-**Adding a route?** Register it in `ROUTES` in `e2e/warmup.setup.ts`. The `setup` project pre-warms
-every route so SSR/JIT compilation does not surface as a first-hit timeout. An unregistered new route
-is a reliable source of flake.
+**Adding a route?** Nothing to register: the suite runs against the built server (`node build`), so no
+route is compiled on first hit. Add the page to `EXTRA_PAGES` in `e2e/helpers/pages.ts` when no navigation
+entry leads to it, so the accessibility and target-size sweeps cover it.
 
 CI runs **chromium only**, sharded 2×, `retries: 1`, `maxFailures: 10`. Firefox runs locally only —
-the suite tests BFF call chains and React logic, not browser-specific rendering.
+the suite tests BFF call chains and UI logic, not browser-specific rendering.
 
 ## Reserved sentinels
 

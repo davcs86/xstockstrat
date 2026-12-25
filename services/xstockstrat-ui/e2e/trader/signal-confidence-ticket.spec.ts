@@ -1,17 +1,13 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
-import { BROKER_ACCOUNT_ALPACA } from '../fixtures';
+import { openSymbol, openTicket } from '../helpers/symbolPage';
+import { toast } from '../helpers/toast';
+import { BROKER_ACCOUNT_ALPACA, BROKER_ACCOUNT_OFFLINE } from '../fixtures';
 
-/**
- * feature 110 — the scoped signal-detail confidence ticket. On `/trader/positions/[symbol]` the
- * OrderForm receives `Opportunity.signal_confidence`: a blank quantity coerces to 0 (never NaN) and
- * `PlaceOrder` carries `confidence`, routing into feature 023's qty≤0 auto-sizing. The plain
- * `/trader` + `/trader/orders` forms mount the same component WITHOUT the prop and keep a required
- * quantity (FR-3). Confidence is the raw ExternalSignal value — NOT the ordinal conviction (AC-4).
- */
+// The symbol page's ticket (features 110 and 391) sends the raw signal confidence, never the ordinal conviction,
+// and lets the quantity stay blank so the service sizes the order. Any other ticket requires a quantity.
 
-// A minimal enriched Opportunity (Connect-JSON camelCase; validUntil is an RFC3339 string on the
-// wire, NOT {seconds,nanos}). signalConfidence drives the ticket affordance.
 function opp(symbol: string, signalConfidence: number, conviction = 0.7) {
   return {
     symbol,
@@ -29,148 +25,229 @@ function opp(symbol: string, signalConfidence: number, conviction = 0.7) {
   };
 }
 
-async function mockAccount(page: Page) {
-  await page.route('**/xstockstrat.trading.v1.TradingService/ListBrokerAccounts', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ accounts: [BROKER_ACCOUNT_ALPACA] }),
-    }),
-  );
-}
+const json = (body: unknown) => ({
+  status: 200,
+  contentType: 'application/json',
+  body: JSON.stringify(body),
+});
 
-async function mockOpps(page: Page, opportunities: unknown[]) {
-  await page.route('**/xstockstrat.analysis.v1.AnalysisService/ListOpportunities', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ opportunities }),
-    }),
+const mockAccounts = (page: Page, accounts: unknown[]) =>
+  page.route('**/xstockstrat.trading.v1.TradingService/ListBrokerAccounts', (route) =>
+    route.fulfill(json({ accounts })),
   );
-}
 
-// Capture every PlaceOrder request body; return a plausible auto-sized success response.
-async function capturePlaceOrder(page: Page, sink: Array<Record<string, unknown>>) {
+const mockOpps = (page: Page, opportunities: unknown[]) =>
+  page.route('**/xstockstrat.analysis.v1.AnalysisService/ListOpportunities', (route) =>
+    route.fulfill(json({ opportunities })),
+  );
+
+/** Every PlaceOrder body, each answered as an order the service sized itself. */
+async function capturePlaceOrder(page: Page): Promise<Record<string, unknown>[]> {
+  const sent: Record<string, unknown>[] = [];
   await page.route('**/xstockstrat.trading.v1.TradingService/PlaceOrder', (route) => {
-    sink.push(route.request().postDataJSON() as Record<string, unknown>);
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ orderId: 'mock-order-001', status: 3, qty: 5, stopPrice: 0 }),
-    });
+    sent.push(route.request().postDataJSON() as Record<string, unknown>);
+    return route.fulfill(json({ orderId: 'mock-order-001', status: 3, qty: 5, stopPrice: 0 }));
   });
+  return sent;
 }
 
-const submit = (page: Page, symbol: string) =>
-  page.getByRole('button', { name: `BUY ${symbol}`, exact: true });
+const HINT = (percent: number) => `Leave quantity blank to auto-size at ${percent}% confidence.`;
 
-test.describe('signal-confidence ticket (feature 110)', () => {
-  test('AC-3/AC-8: a blank quantity on the symbol page auto-sizes with confidence', async ({
-    page,
-  }) => {
-    const orders: Array<Record<string, unknown>> = [];
+test.describe('signal-confidence ticket', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await addAuthCookie(page);
-    await mockAccount(page);
-    await mockOpps(page, [opp('CAPR', 0.82)]);
-    await capturePlaceOrder(page, orders);
-    await page.goto('/trader/positions/CAPR');
-
-    // The qty field is optional here (the confidence hint proves the affordance is active).
-    await expect(page.getByTestId('signal-confidence-hint')).toBeVisible({ timeout: 30000 });
-    await submit(page, 'CAPR').click();
-
-    await expect.poll(() => orders.length).toBe(1);
-    const req = orders[0];
-    // Connect-JSON omits a proto3 default 0, so a coerced-0 qty is absent (never NaN) — never > 0.
-    expect(Number(req.qty ?? 0)).toBeLessThanOrEqual(0);
-    expect(req.confidence).toBe(0.82); // routed into 023's qty≤0 auto-sizing (AC-8)
+    await mockAccounts(page, [BROKER_ACCOUNT_ALPACA]);
   });
 
-  test('AC-4: the confidence sent is the raw signal value, not the ordinal conviction', async ({
+  test('@AC-1 @AC-3 a blank quantity in the symbol page ticket is sized by the signal confidence', async ({
     page,
   }) => {
-    const orders: Array<Record<string, unknown>> = [];
-    await addAuthCookie(page);
-    await mockAccount(page);
-    // Ordinal conviction 0.95, but the raw signal confidence is 0.30 — the ticket must send 0.30.
+    await mockOpps(page, [opp('CAPR', 0.82)]);
+    const orders = await capturePlaceOrder(page);
+    await openSymbol(page, '/trader/positions/CAPR');
+    const sheet = await openTicket(page);
+    // Nothing of the signal is carried in the address.
+    await expect(page).toHaveURL('/trader/orders/new?symbol=CAPR&from=symbol');
+    await expect(sheet.getByLabel('Symbol')).toHaveValue('CAPR');
+    await expect(sheet.getByLabel('Symbol')).not.toBeEditable();
+    await expect(sheet.getByText(HINT(82))).toBeVisible();
+    await expect(sheet.getByLabel('Quantity')).toHaveValue('');
+    await sheet.getByRole('button', { name: 'BUY CAPR', exact: true }).click();
+
+    await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL('/trader/positions/CAPR');
+    await expect(toast(page, 'Order placed:')).toContainText('qty 5');
+    expect(orders).toHaveLength(1);
+    // Connect-JSON leaves a 0 out: the quantity is absent, never NaN and never above 0.
+    expect(Number(orders[0].qty ?? 0)).toBeLessThanOrEqual(0);
+    expect(orders[0].confidence).toBe(0.82);
+    expect(orders[0].symbol).toBe('CAPR');
+  });
+
+  test('@AC-4 the confidence sent is the raw signal value, not the ordinal conviction', async ({
+    page,
+  }) => {
     await mockOpps(page, [opp('CAPR', 0.3, 0.95)]);
-    await capturePlaceOrder(page, orders);
-    await page.goto('/trader/positions/CAPR');
-    await expect(page.getByTestId('signal-confidence-hint')).toBeVisible({ timeout: 30000 });
-    await submit(page, 'CAPR').click();
-
+    const orders = await capturePlaceOrder(page);
+    await openSymbol(page, '/trader/positions/CAPR');
+    // The ordinal keeps its own rendering on the page.
+    await expect(page.getByText('2/3 conditions')).toBeVisible();
+    const sheet = await openTicket(page);
+    await expect(sheet.getByText(HINT(30))).toBeVisible();
+    await sheet.getByRole('button', { name: 'BUY CAPR', exact: true }).click();
     await expect.poll(() => orders.length).toBe(1);
-    expect(orders[0].confidence).toBe(0.3); // the ExternalSignal value, NOT the 0.95 ordinal
+    expect(orders[0].confidence).toBe(0.3);
   });
 
-  test('AC-7: an explicit quantity overrides auto-sizing', async ({ page }) => {
-    const orders: Array<Record<string, unknown>> = [];
-    await addAuthCookie(page);
-    await mockAccount(page);
+  test('@AC-7 a typed quantity wins over the sizing', async ({ page }) => {
     await mockOpps(page, [opp('CAPR', 0.82)]);
-    await capturePlaceOrder(page, orders);
-    await page.goto('/trader/positions/CAPR');
-    await expect(page.getByTestId('signal-confidence-hint')).toBeVisible({ timeout: 30000 });
-    await page.getByPlaceholder('Quantity').fill('50');
-    await submit(page, 'CAPR').click();
-
+    const orders = await capturePlaceOrder(page);
+    await openSymbol(page, '/trader/positions/CAPR');
+    const sheet = await openTicket(page);
+    await expect(sheet.getByText(HINT(82))).toBeVisible();
+    await sheet.getByLabel('Quantity').fill('50');
+    await sheet.getByRole('button', { name: 'BUY CAPR', exact: true }).click();
     await expect.poll(() => orders.length).toBe(1);
-    expect(Number(orders[0].qty)).toBe(50); // explicit qty wins — no auto-size
+    expect(orders[0].qty).toBe(50);
+    expect(orders[0].confidence).toBe(0.82);
   });
 
-  test('AC-2: distinct confidences reach the auto-size path per symbol', async ({ page }) => {
-    const orders: Array<Record<string, unknown>> = [];
-    await addAuthCookie(page);
-    await mockAccount(page);
-    await capturePlaceOrder(page, orders);
-
-    await mockOpps(page, [opp('CAPR', 0.9)]);
-    await page.goto('/trader/positions/CAPR');
-    await expect(page.getByTestId('signal-confidence-hint')).toBeVisible({ timeout: 30000 });
-    await submit(page, 'CAPR').click();
-    await expect.poll(() => orders.length).toBe(1);
-
-    await mockOpps(page, [opp('NVDA', 0.3)]);
-    await page.goto('/trader/positions/NVDA');
-    await expect(page.getByTestId('signal-confidence-hint')).toBeVisible({ timeout: 30000 });
-    await submit(page, 'NVDA').click();
-    await expect.poll(() => orders.length).toBe(2);
-
-    expect(orders[0].confidence).toBe(0.9);
-    expect(orders[1].confidence).toBe(0.3);
+  test('@AC-2 each symbol is sized by its own confidence', async ({ page }) => {
+    test.slow();
+    const orders = await capturePlaceOrder(page);
+    for (const [symbol, confidence] of [
+      ['CAPR', 0.9],
+      ['NVDA', 0.3],
+    ] as const) {
+      await page.unroute('**/xstockstrat.analysis.v1.AnalysisService/ListOpportunities');
+      await mockOpps(page, [opp(symbol, confidence)]);
+      await openSymbol(page, `/trader/positions/${symbol}`);
+      const sheet = await openTicket(page);
+      await expect(sheet.getByText(HINT(confidence * 100))).toBeVisible();
+      await sheet.getByRole('button', { name: `BUY ${symbol}`, exact: true }).click();
+      await expect(sheet).toBeHidden();
+    }
+    expect(orders.map((order) => order.confidence)).toEqual([0.9, 0.3]);
   });
 
-  test('AC-5: the plain /trader form still requires a quantity (no auto-size)', async ({
+  test('@AC-10 R:R and the suggested size are shown only: neither is put in the order', async ({
     page,
   }) => {
-    const orders: Array<Record<string, unknown>> = [];
-    await addAuthCookie(page);
-    await mockAccount(page);
-    await capturePlaceOrder(page, orders);
-    await page.goto('/trader');
+    const orders = await capturePlaceOrder(page);
+    await openSymbol(page, '/trader/positions/CAPR');
+    const sheet = await openTicket(page);
+    await expect(sheet.getByTestId('rr-ratio')).toHaveText('2.0:1');
+    await expect(sheet.getByTestId('suggested-shares')).toBeVisible();
+    await expect(sheet.getByLabel('Quantity')).toHaveValue('');
+    await sheet.getByLabel('Quantity').fill('3');
+    await sheet.getByRole('button', { name: 'BUY CAPR', exact: true }).click();
+    await expect.poll(() => orders.length).toBe(1);
+    expect(Object.keys(orders[0]).sort()).toEqual(
+      [
+        'accountId',
+        'clientOrderId',
+        'confidence',
+        'orderType',
+        'qty',
+        'side',
+        'symbol',
+        'timeInForce',
+        'tradingMode',
+      ].sort(),
+    );
+    expect(orders[0].qty).toBe(3);
+  });
 
-    // No signalConfidence prop → the qty field is required; a blank submit is blocked by HTML5
-    // validation and NO PlaceOrder is sent (never a silent max-risk auto-size).
-    const qty = page.getByPlaceholder('Quantity');
-    await expect(qty).toBeVisible({ timeout: 30000 });
-    await expect(qty).toHaveAttribute('required', '');
-    await page.getByRole('button', { name: /^BUY/ }).click();
-    await page.waitForTimeout(500);
+  test('a symbol with no signal keeps the quantity required in its ticket', async ({ page }) => {
+    await mockOpps(page, []);
+    const orders = await capturePlaceOrder(page);
+    await openSymbol(page, '/trader/positions/CAPR');
+    const sheet = await openTicket(page);
+    await expect(sheet.getByText(/auto-size/)).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'BUY CAPR', exact: true }).click();
+    await expect(sheet.getByText('Enter a quantity greater than 0')).toBeVisible();
     expect(orders).toHaveLength(0);
   });
 
-  test('AC-6: the /trader/orders form keeps the required-quantity behavior', async ({ page }) => {
-    const orders: Array<Record<string, unknown>> = [];
-    await addAuthCookie(page);
-    await mockAccount(page);
-    await capturePlaceOrder(page, orders);
-    await page.goto('/trader/orders');
+  test('the ticket of the Trade card is the same ticket', async ({ page }) => {
+    await mockOpps(page, [opp('CAPR', 0.82)]);
+    await openSymbol(page, '/trader/positions/CAPR');
+    await page.locator('#trade').getByRole('link', { name: 'Place order' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Place order' });
+    await expect(sheet.getByText(HINT(82))).toBeVisible();
+    await sheet.getByRole('button', { name: 'Cancel' }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL('/trader/positions/CAPR');
+  });
 
-    const qty = page.getByPlaceholder('Quantity');
-    await expect(qty).toBeVisible({ timeout: 30000 });
-    await expect(qty).toHaveAttribute('required', '');
-    await page.getByRole('button', { name: /^BUY/ }).click();
-    await page.waitForTimeout(500);
+  test('its own page sizes the same way, and goes back to the symbol page', async ({ page }) => {
+    await mockOpps(page, [opp('CAPR', 0.82)]);
+    const orders = await capturePlaceOrder(page);
+    await page.goto('/trader/orders/new?symbol=CAPR&from=symbol');
+    await expect(page.getByRole('link', { name: 'CAPR', exact: true })).toHaveAttribute(
+      'href',
+      '/trader/positions/CAPR',
+    );
+    await expect(page.getByText(HINT(82))).toBeVisible();
+    await page.getByRole('button', { name: 'BUY CAPR', exact: true }).click();
+    await expect(page).toHaveURL('/trader/positions/CAPR');
+    expect(orders[0].confidence).toBe(0.82);
+  });
+
+  test('@AC-5 @AC-6 a ticket that is not the symbol page one requires a quantity, signal or not', async ({
+    page,
+  }) => {
+    await mockOpps(page, [opp('CAPR', 0.82)]);
+    const orders = await capturePlaceOrder(page);
+    // The ticket "Place order" opens over /trader and /trader/orders, prefilled or not.
+    for (const address of ['/trader/orders/new?symbol=CAPR', '/trader/orders/new']) {
+      await page.goto(address);
+      await expect(page.getByRole('heading', { level: 1, name: 'Place order' })).toBeVisible();
+      // The button is disabled until the page's scripts run; a value typed before that would be lost.
+      await expect(page.getByRole('button', { name: /^BUY/ })).toBeEnabled();
+      await expect(page.getByLabel('Symbol')).toBeEditable();
+      await page.getByLabel('Symbol').fill('CAPR');
+      await expect(page.getByText(/auto-size/)).toHaveCount(0);
+      await page.getByRole('button', { name: 'BUY CAPR', exact: true }).click();
+      await expect(page.getByText('Enter a quantity greater than 0')).toBeVisible();
+    }
     expect(orders).toHaveLength(0);
+  });
+});
+
+test.describe('the ticket and an offline account', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await addAuthCookie(page);
+    await mockAccounts(page, [BROKER_ACCOUNT_OFFLINE]);
+  });
+
+  test('feature 162 @AC-1 the symbol page ticket stays the broker ticket: it never records', async ({
+    page,
+  }) => {
+    await openSymbol(page, '/trader/positions/AAPL');
+    const sheet = await openTicket(page);
+    await expect(sheet.getByTestId('ticket-account')).toContainText(
+      BROKER_ACCOUNT_OFFLINE.displayName,
+    );
+    await expect(sheet.getByRole('button', { name: 'BUY AAPL', exact: true })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: /Record/ })).toHaveCount(0);
+    await expect(sheet.getByLabel('Order type')).toBeVisible();
+    await expect(sheet.getByLabel('Fill price (optional)')).toHaveCount(0);
+  });
+
+  test('feature 159 @AC-1 any other ticket records the order instead of routing it', async ({
+    page,
+  }) => {
+    const orders = await capturePlaceOrder(page);
+    await page.goto('/trader/orders/new?symbol=HONA');
+    const record = page.getByRole('button', { name: 'Record BUY HONA', exact: true });
+    await expect(record).toBeEnabled();
+    await expect(page.getByLabel('Order type')).toHaveCount(0);
+    await page.getByLabel('Quantity').fill('1');
+    await record.click();
+    await expect(toast(page, 'Order recorded:')).toBeVisible();
+    expect(orders[0]).toMatchObject({ symbol: 'HONA', qty: 1, orderType: 'ORDER_TYPE_MARKET' });
   });
 });

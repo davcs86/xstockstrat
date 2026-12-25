@@ -1,8 +1,8 @@
 # Client API Pattern
 
-The `xstockstrat-ui` consolidated Next.js frontend uses this pattern for all client-side data access. All reads go through `useQuery` hooks; all writes go through `useMutation` hooks. Components never import browser client files directly.
+The `xstockstrat-ui` consolidated SvelteKit frontend uses this pattern for the client-side data access of its workspace pages (`/trader`, `/insights`, `/config-ui`). All reads go through `createQuery` modules; all writes go through `createMutation` modules or a record form. Account pages (`/accounts/**`) are loaded on the server and saved by form actions instead — see `services/xstockstrat-ui/CLAUDE.md` § Writing a page.
 
-This follows feature `044-client-api-pattern`.
+This follows feature `044-client-api-pattern`, ported to Svelte by feature 391.
 
 ---
 
@@ -10,42 +10,40 @@ This follows feature `044-client-api-pattern`.
 
 | Library | Version | Role |
 |---|---|---|
-| `@tanstack/react-query` | `^5.62.0` | Query + mutation management, caching, refetch intervals |
-| `@normy/react-query` | `^0.21.0` | Automatic entity propagation via normalization keys |
+| `@tanstack/svelte-query` | `6.4.12` | Query + mutation management, caching, refetch intervals (`createQuery`, `createMutation`) |
+| `@tanstack/query-core` | `5.108.9` | The framework-free core the pure modules import (`queryClient.ts`, `alertShared.ts`), so their tests need no Svelte compiler |
 | `@connectrpc/connect-web` | existing | Typed browser clients (unchanged) |
 
-`@connectrpc/connect-query` is **not** used directly — hooks call `browserClients.ts` Connect clients inside `queryFn`/`mutationFn`. The Connect clients were already in place; this pattern only adds the TanStack Query wrapper layer.
+`@connectrpc/connect-query` is **not** used — query modules call the `src/lib/browserClients/` Connect clients inside `queryFn`/`mutationFn`. Cache normalization (`@normy/react-query`) is superseded by feature 391: a mutation invalidates the keys it affects.
 
 ---
 
 ## Directory Structure
 
-`xstockstrat-ui` uses a single `src/` tree. Shared hooks (used across segments) live in `src/hooks/`; segment-specific hooks co-locate with their segment under `src/app/<segment>/hooks/`.
+`xstockstrat-ui` uses a single `src/` tree. Every query and mutation module lives in `src/lib/client/`, whichever segment uses it.
 
 ```
 src/
-  hooks/                        # shared cross-segment hooks
-    useOrders.ts
-    usePortfolio.ts
-    usePlaceOrder.ts
-    useStrategies.ts
-    useAccountPortfolios.ts
-    useBacktest.ts
-  app/
-    trader/                     # trader segment
-    insights/                   # insights segment
-    config-ui/
-      hooks/                    # config-ui segment hooks (co-located)
-        useConfigKeys.ts
-        useSetConfig.ts
-        useAuditLog.ts
-        useSignalSources.ts
-        useSignalSourceMutations.ts
-    providers.tsx               # 'use client' — QueryClientProvider + QueryNormalizerProvider
-    layout.tsx                  # Server Component — renders <Providers>{children}</Providers>
   lib/
-    queryClient.ts              # createQueryClient() + normalizerConfig
-    browserClients/             # per-service Connect clients (never imported from components)
+    client/                     # browser state: queries, mutations, forms, streams
+      useOrders.ts
+      usePortfolio.ts
+      usePlaceOrder.ts
+      useStrategies.ts
+      useAccountPortfolios.ts
+      useBacktest.ts
+      useConfigKeys.ts
+      useSetConfig.ts
+      useAuditLog.ts
+      useSignalSources.ts
+      useSignalSourceMutations.ts
+      useInvalidatingMutation.ts  # the one "call an RPC, then read keys again" factory
+      recordForm.svelte.ts        # the contract of every Add and Edit form
+      stream.svelte.ts            # reconnectingStream
+    queryClient.ts              # createQueryClient()
+    mutationErrorStore.ts       # the fallback report of a failed write
+    browserClients/             # per-(service × segment) Connect clients
+      transport.ts
       tradingClient.ts
       portfolioClient.ts
       analysisClient.ts
@@ -53,27 +51,29 @@ src/
       ingestClient.ts
       marketDataClient.ts
       notifyClient.ts
+  routes/
+    (app)/+layout.svelte        # creates the QueryClient and renders QueryClientProvider
 ```
 
 ---
 
 ## Shared Provider/Config Template
 
-### `src/lib/queryClient.ts` (or `app/lib/queryClient.ts`)
+### `src/lib/queryClient.ts`
 
 ```ts
-import { QueryClient } from '@tanstack/react-query';
-
-export const normalizerConfig = {
-  getNormalizationObjectKey: (obj: Record<string, unknown>) => {
-    if (typeof obj.orderId === 'string' && obj.orderId) return `order:${obj.orderId}`;
-    if (typeof obj.strategyId === 'string' && obj.strategyId) return `strategy:${obj.strategyId}`;
-    return undefined;
-  },
-};
+import { MutationCache, QueryClient } from '@tanstack/query-core';
+import { errMessage } from '@/lib/errMessage';
+import { reportMutationError, shouldReportMutationError } from '@/lib/mutationErrorStore';
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
+    mutationCache: new MutationCache({
+      onError: (error, _vars, _ctx, mutation) => {
+        if (shouldReportMutationError(mutation.options.meta))
+          reportMutationError(errMessage(error));
+      },
+    }),
     defaultOptions: {
       queries: { staleTime: 5_000, retry: 1 },
     },
@@ -81,137 +81,86 @@ export function createQueryClient(): QueryClient {
 }
 ```
 
-### `src/app/providers.tsx` (or `app/providers.tsx`)
+### `src/routes/(app)/+layout.svelte`
 
-```tsx
-'use client';
-import { useState } from 'react';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { QueryNormalizerProvider } from '@normy/react-query';
-import { normalizerConfig, createQueryClient } from '@/lib/queryClient';
+```svelte
+<script lang="ts">
+  import { QueryClientProvider } from '@tanstack/svelte-query';
+  import { createQueryClient } from '@/lib/queryClient';
 
-export function Providers({ children }: { children: React.ReactNode }) {
-  const [queryClient] = useState(() => createQueryClient());
-  return (
-    <QueryClientProvider client={queryClient}>
-      <QueryNormalizerProvider queryClient={queryClient} normalizerConfig={normalizerConfig}>
-        {children}
-      </QueryNormalizerProvider>
-    </QueryClientProvider>
-  );
-}
+  let { data, children } = $props();
+  const queryClient = createQueryClient();
+</script>
+
+<QueryClientProvider client={queryClient}>
+  <!-- AppShell … -->
+  {@render children()}
+</QueryClientProvider>
 ```
 
-`QueryNormalizerProvider` must be **nested inside** `QueryClientProvider` and must receive the same `queryClient` instance.
-
-### `src/app/layout.tsx`
-
-```tsx
-import { Providers } from './providers';
-
-// inside the body/main element:
-<Providers>{children}</Providers>
-```
-
-`layout.tsx` is a Server Component — the `'use client'` directive goes in `providers.tsx`, not here.
+The client is created **inside the layout component**, one per browser session — never as a module singleton, which on the server would share one person's cache with another. There is one cache for the whole signed-in app, so a segment change keeps it.
 
 ---
 
-## Query Hook Example
+## Query Module Example
 
-Reference implementation: `services/xstockstrat-ui/src/hooks/useStrategies.ts`
+Reference implementation: `services/xstockstrat-ui/src/lib/client/useStrategies.ts`
 
 ```ts
-import { useQuery } from '@tanstack/react-query';
-import { analysisClient } from '@/lib/browserClients';
-import type { ListStrategiesResponse } from '@xstockstrat/proto/analysis/v1/analysis_pb';
+import { createQuery } from '@tanstack/svelte-query';
+import { analysisClient } from '@/lib/browserClients/analysisClient';
 
-export function useStrategies(): {
-  data: ListStrategiesResponse | undefined;
-  isLoading: boolean;
-  error: Error | null;
-} {
-  return useQuery({
+export function useStrategies() {
+  return createQuery(() => ({
     queryKey: ['analysis-strategies'],
     queryFn: () => analysisClient.listStrategies({ page: { pageSize: 50 } }),
     refetchInterval: 30_000,
-  });
+  }));
 }
 ```
 
 Key rules:
-- `queryKey` is a stable array — include all variables that affect the query result (e.g. `[key, mode, accountId]`)
-- `queryFn` calls a `browserClients.ts` export directly
-- Return type is explicit; `error` is `Error | null` (not `unknown`)
-- Use proto-generated response types for `data` — never `any`
+- `createQuery` takes a **function** returning the options, so they follow reactive state. An argument that changes is passed to the `use*` function as a function too: `useOrder(() => data.orderId)`, `useOrders(() => ({ mode, selectedAccountId, filters }))`.
+- `queryKey` is a stable array — include all variables that affect the query result (e.g. `['orders', mode, selectedAccountId, filters]`). Keep an existing key as it is: other pages invalidate it.
+- `queryFn` calls a `src/lib/browserClients/` export directly
+- The result type comes from the client (`Awaited<ReturnType<typeof client.method>>` where it must be named) — never `any`
+- A proto message kept in component state goes in `$state.raw`, never `$state`
 
 ---
 
-## Mutation Hook Example
+## Mutation Module Example
 
-Reference implementation: `services/xstockstrat-ui/src/hooks/usePlaceOrder.ts`
+Reference implementation: `services/xstockstrat-ui/src/lib/client/usePlaceOrder.ts`
 
 ```ts
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { tradingClient } from '@/lib/browserClients';
 import type { Order } from '@xstockstrat/proto/trading/v1/trading_pb';
-import { ConnectError } from '@connectrpc/connect';
+import { tradingClient } from '@/lib/browserClients/tradingClient';
+import { useInvalidatingMutation } from './useInvalidatingMutation';
 
 type PlaceOrderInput = Parameters<typeof tradingClient.placeOrder>[0];
 
 export function usePlaceOrder() {
-  const queryClient = useQueryClient();
-  return useMutation<Order, Error, PlaceOrderInput>({
-    mutationFn: (req) => tradingClient.placeOrder(req),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
-    },
-    onError: (err) => {
-      if (err instanceof ConnectError) return err;
-      return err;
-    },
-  });
+  return useInvalidatingMutation<PlaceOrderInput, Order>(
+    (req) => tradingClient.placeOrder(req),
+    [['orders']],
+    { meta: { errorHandled: true } },
+  );
 }
 ```
 
 Key rules:
 - Use `Parameters<typeof client.method>[0]` for the input type — **not** the proto message class directly. Proto message classes extend `Message<...>` (protobuf-es v2) and require a `$typeName` field, making plain object literals incompatible. `Parameters<...>[0]` resolves to the accepted type from the Connect client.
-- `onSuccess` invalidates the relevant query keys so dependent `useQuery` calls refetch automatically
+- Build on `useInvalidatingMutation(mutationFn, invalidateKeys, options?)` (`src/lib/client/useInvalidatingMutation.ts`): its `onSuccess` invalidates the keys so dependent queries read again. `invalidateKeys` may be a function of the input and the result (`useCancelOrder` adds `['order', req.orderId]`).
+- **A failed write is never silent.** The `MutationCache`'s `onError` reports any failure to `mutationErrorStore`, and the shell toasts it (`toast.failure` in `src/routes/(app)/+layout.svelte`). A write that tells its own failure where it happened sets `meta: { errorHandled: true }` so the fallback stays quiet; a per-call `onError` or a `try`/`catch` does not (UI constitution UI-9).
 - `ConnectError` carries `rawMessage` and `code`; handle it explicitly when callers need the gRPC status
 
----
+### Record forms
 
-## Cache Normalization Extension Guide
+An Add or an Edit of a record is a page of its own, and `recordForm(() => ({ save, invalidate, saved, back, … }))` (`src/lib/client/recordForm.svelte.ts`) carries its contract: one submit at a time, the list's keys read again, the sheet closed or the page left, the toast, and the failure shown in the form by the kit's words. Its `save` calls the browser client. `once: true` marks a write that must not repeat (placing an order): an unknown outcome is reported as "no answer", never as "try again".
 
-Normy propagates entity updates across all cached queries that contain a matching entity. When a mutation returns an entity that shares a normalization key with a cached query response, all affected queries are updated automatically — no manual `invalidateQueries` needed for those entities.
+### Streams
 
-### Current normalized keys
-
-Defined in `src/lib/queryClient.ts` in `xstockstrat-ui`:
-
-| Field | Key prefix | Example |
-|---|---|---|
-| `orderId` | `order:` | `order:abc-123` |
-| `strategyId` | `strategy:` | `strategy:def-456` |
-
-### Adding a new key
-
-1. Open `services/xstockstrat-ui/src/lib/queryClient.ts`
-2. Add a branch to `getNormalizationObjectKey`:
-
-```ts
-if (typeof obj.portfolioId === 'string' && obj.portfolioId) return `portfolio:${obj.portfolioId}`;
-```
-
-### Deferred fields
-
-These fields were considered and deferred — add them only when the normalization benefit is confirmed:
-
-| Field | Reason deferred |
-|---|---|
-| `symbol` | Too generic — could match across unrelated entity types causing cross-entity collisions |
-| `key` | Used in config entries — field name too common to normalize safely |
-| `portfolioId` | Deferred until portfolio pages exist in both trader and insights |
+A server stream uses `reconnectingStream(key, open, onItem)` (`src/lib/client/stream.svelte.ts`): backoff on a retryable error, a `terminal` message on one that is not.
 
 ---
 
@@ -219,13 +168,13 @@ These fields were considered and deferred — add them only when the normalizati
 
 These rules enforce FR-3, FR-4, and FR-10 of feature `044-client-api-pattern`.
 
-1. **No direct `browserClients.ts` imports in components.** All data access goes through a named hook in `src/hooks/` (or `app/hooks/` for config-ui). If a component needs data, create a hook for it.
+1. **A read is a named `use*` function in `src/lib/client/`.** If a component needs data, create or reuse a query module for it; do not build a `createQuery` inline in a page. A write goes through a `use*` mutation or a record form's `save`.
 
-2. **No `useSWR` or direct `useEffect`+`fetch` for data loading.** Use `useQuery` for reads and `useMutation` for writes. `useEffect`+`fetch` is only acceptable for auth form submissions (login page) — not for data loading.
+2. **No direct `$effect`+`fetch` for data loading.** Use `createQuery` for reads and `createMutation` for writes. Nothing is fetched on the server for a workspace page.
 
-3. **No `any` on hook public surfaces.** Hook return types must be fully typed. `any` is banned from: hook file exported function signatures, `queryFn` return types, and `mutationFn` parameters. Internal type-guard bodies are exempt.
+3. **No `any` on a module's public surface.** Return types must be fully typed. `any` is banned from: exported function signatures, `queryFn` return types, and `mutationFn` parameters. Internal type-guard bodies are exempt.
 
-4. **One hook file per domain.** Group related queries and mutations for the same entity domain in one file (e.g. `useOrders.ts` exports both `useOrders` and `useOrder`). Do not mix domains.
+4. **One file per domain.** Group related queries and mutations for the same entity domain in one file (e.g. `useOrders.ts` exports both `useOrders` and `useOrder`). Do not mix domains.
 
 5. **Query keys must include all variables.** If the result changes when `mode`, `accountId`, or any other param changes, those params must be in the `queryKey` array. Missing query key segments cause stale-cache bugs.
 
@@ -235,7 +184,7 @@ These rules enforce FR-3, FR-4, and FR-10 of feature `044-client-api-pattern`.
 
 | Location | Purpose |
 |---|---|
-| `services/xstockstrat-ui/src/hooks/` | Shared hooks (orders, portfolio, strategies, backtest, account portfolios) |
-| `services/xstockstrat-ui/src/app/config-ui/hooks/` | Config-UI segment hooks (config keys, audit log, signal sources) |
-| `services/xstockstrat-ui/src/lib/queryClient.ts` | `createQueryClient()` + `normalizerConfig` |
-| `services/xstockstrat-ui/src/app/providers.tsx` | `QueryClientProvider` + `QueryNormalizerProvider` wrapper |
+| `services/xstockstrat-ui/src/lib/client/` | Query and mutation modules, `recordForm`, `reconnectingStream`, account state |
+| `services/xstockstrat-ui/src/lib/queryClient.ts` | `createQueryClient()` with the `MutationCache` fallback |
+| `services/xstockstrat-ui/src/lib/mutationErrorStore.ts` | The slot the fallback failure is reported through |
+| `services/xstockstrat-ui/src/routes/(app)/+layout.svelte` | `QueryClientProvider` and the fallback toast |

@@ -1,4 +1,5 @@
-import { test, expect, type Page, type Request } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 import { mockWatchlists } from '../helpers/watchlistMock';
 import { TEST_USER_ID, membershipQueueRows } from '../fixtures';

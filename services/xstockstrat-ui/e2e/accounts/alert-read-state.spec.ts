@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 import { badgeOf, bellOf, stubNotify } from '../helpers/alertReadState';
 import { DRAWER_ALERT_CLEAR_A, DRAWER_ALERT_STORED_UNREAD } from '../fixtures/alerts';
@@ -9,6 +10,8 @@ import { DRAWER_ALERT_CLEAR_A, DRAWER_ALERT_STORED_UNREAD } from '../fixtures/al
  */
 
 const ALERT = DRAWER_ALERT_STORED_UNREAD;
+// Any page under the shell: the bell is the shell's.
+const SHELL_PAGE = '/accounts/profile';
 const ALERT_PAGE = '/accounts/notifications/' + ALERT.alertId;
 
 test.describe('alert read state (feature 344)', () => {
@@ -80,7 +83,7 @@ test.describe('alert read state (feature 344)', () => {
     await markFailed;
     await expect(page.getByTestId('alert-detail')).toContainText(ALERT.title, { timeout: 10000 });
     await expect(page.getByTestId('alert-read-state')).toHaveText('Unread');
-    // Next's route announcer is an empty role="alert"; the global error banner has text.
+    // The shell tells an unhandled write's failure in an alert toast; this one is silent on purpose.
     await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
   });
 });
@@ -91,7 +94,7 @@ test.describe('alert drawer link (feature 344)', () => {
   }) => {
     const notify = await stubNotify(page, [ALERT], 'held');
     await addAuthCookie(page);
-    await page.goto('/trader');
+    await page.goto(SHELL_PAGE);
     await expect(badgeOf(page)).toHaveText('1', { timeout: 10000 });
     await bellOf(page).click();
     await page.getByRole('dialog').getByRole('link', { name: ALERT.title }).click();
@@ -104,7 +107,7 @@ test.describe('alert drawer link (feature 344)', () => {
     await expect(page.getByRole('dialog').getByText('No alerts')).toBeVisible({ timeout: 10000 });
   });
 
-  test('the drawer closes on /accounts, where the header does not remount', async ({ page }) => {
+  test('the drawer closes when its row leads to the alert page', async ({ page }) => {
     await stubNotify(page, [ALERT], 'held');
     await addAuthCookie(page);
     await page.goto('/accounts/notifications');
@@ -119,7 +122,7 @@ test.describe('alert drawer link (feature 344)', () => {
   test('the drawer row link nests no button and keeps the row "Mark read"', async ({ page }) => {
     await stubNotify(page, [ALERT], 'held');
     await addAuthCookie(page);
-    await page.goto('/trader');
+    await page.goto(SHELL_PAGE);
     await expect(badgeOf(page)).toHaveText('1', { timeout: 10000 });
     await bellOf(page).click();
     const drawer = page.getByRole('dialog');

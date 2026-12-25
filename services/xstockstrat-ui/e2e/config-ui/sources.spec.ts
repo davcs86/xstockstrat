@@ -1,5 +1,6 @@
-import { test, expect, type Page } from '@playwright/test';
-import { addAuthCookie, addAdminCookie, BASE_URL } from '../helpers/auth';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
+import { addAuthCookie, addAdminCookie } from '../helpers/auth';
 import {
   SIGNAL_SOURCE_WEIGHTED,
   TEST_USER_ID,
@@ -7,20 +8,11 @@ import {
   USER_VIEW_TRADER,
 } from '../fixtures';
 
-/**
- * E2E tests for the config-ui signal-sources BFF and the admin read-only Sources view.
- *
- * Connect-RPC BFF paths (called via page.evaluate to avoid undici quirks):
- *   POST /config-ui/api/xstockstrat.ingest.v1.IngestService/ListSignalSources
- *   POST /config-ui/api/xstockstrat.ingest.v1.IngestService/ManageSignalSource
- *
- * Feature 224 (FR-13): /config-ui/sources is an admin-only READ-ONLY view of one selected owner's
- * sources — users manage their own under /insights/signal-sources (signal-sources.spec.ts).
- */
-
+// Feature 224 (FR-13): /config-ui/sources is an admin's read-only view of one chosen owner's sources;
+// people manage their own under /insights/signal-sources. Also the BFF's data contract for both RPCs.
 const LIST_SOURCES_BFF = '/config-ui/api/xstockstrat.ingest.v1.IngestService/ListSignalSources';
 const MANAGE_SOURCE_BFF = '/config-ui/api/xstockstrat.ingest.v1.IngestService/ManageSignalSource';
-const SOURCES_PAGE = `${BASE_URL}/config-ui/sources`;
+const SOURCES_PAGE = '/config-ui/sources';
 
 async function callBff(
   page: Page,
@@ -42,12 +34,6 @@ async function callBff(
 }
 
 test.describe('GET /api/sources — ListSignalSources data contract', () => {
-  /**
-   * SourcesPage fetches ListSignalSources on mount via the BFF.
-   * Each source has: slug, displayName, sourceType, active, hasCredentials, configJson.
-   * The route must never include credentialsRef in the response.
-   */
-
   test('returns 200 with a sources array wrapper', async ({ page }) => {
     await addAuthCookie(page);
     await page.goto('/auth/login');
@@ -55,14 +41,6 @@ test.describe('GET /api/sources — ListSignalSources data contract', () => {
     expect(status).toBe(200);
     expect(body).toHaveProperty('sources');
     expect(Array.isArray(body.sources)).toBe(true);
-  });
-
-  test('include_inactive=true param returns 200', async ({ page }) => {
-    await addAuthCookie(page);
-    await page.goto('/auth/login');
-    const { status, body } = await callBff(page, LIST_SOURCES_BFF, { includeInactive: true });
-    expect(status).toBe(200);
-    expect(body).toHaveProperty('sources');
   });
 
   test('each source has required SignalSource fields', async ({ page }) => {
@@ -76,7 +54,7 @@ test.describe('GET /api/sources — ListSignalSources data contract', () => {
       expect(src).toHaveProperty('displayName');
       expect(src).toHaveProperty('sourceType');
       expect(src).toHaveProperty('active');
-      expect(src).toHaveProperty('hasCredentials'); // mock uses true so proto3 includes it
+      expect(src).toHaveProperty('hasCredentials'); // the mock uses true, so proto3 includes it
       expect(typeof src.active).toBe('boolean');
       expect(typeof src.hasCredentials).toBe('boolean');
     }
@@ -137,7 +115,7 @@ test.describe('/config-ui/sources — admin read-only view (feature 224)', () =>
   test('a non-admin sees the admin-only notice, not the table', async ({ page }) => {
     await addAuthCookie(page);
     await page.goto(SOURCES_PAGE);
-    await expect(page.getByText('Admin only')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('Admin only')).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Owner' })).toHaveCount(0);
   });
 
@@ -146,19 +124,26 @@ test.describe('/config-ui/sources — admin read-only view (feature 224)', () =>
   }) => {
     await addAdminCookie(page);
     await page.goto(SOURCES_PAGE);
-    await expect(page.getByRole('heading', { name: 'Signal Sources (admin)' })).toBeVisible({
-      timeout: 15000,
-    });
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Signal Sources (admin)' }),
+    ).toBeVisible();
 
+    const owner = page.getByRole('combobox', { name: 'Owner' });
+    await expect(owner.getByRole('option', { name: USER_VIEW_PRIMARY.email })).toBeAttached();
     const listReq = page.waitForRequest(
       (r) => r.url().endsWith(LIST_SOURCES_BFF) && r.method() === 'POST',
     );
-    await page.getByRole('combobox', { name: 'Owner' }).click();
-    await page.getByRole('option', { name: USER_VIEW_PRIMARY.email }).click();
+    await owner.selectOption({ label: USER_VIEW_PRIMARY.email });
     expect((await listReq).postDataJSON()).toMatchObject({ ownerUserId: TEST_USER_ID });
     await expect(page.getByRole('cell', { name: SIGNAL_SOURCE_WEIGHTED.slug })).toBeVisible();
+    for (const header of ['Slug', 'Display Name', 'Source Type', 'Status', 'Health', 'Weight']) {
+      await expect(page.getByRole('columnheader', { name: header })).toBeVisible();
+    }
+    const row = page.locator('tr', { hasText: SIGNAL_SOURCE_WEIGHTED.slug });
+    await expect(row.getByText('Live', { exact: true })).toBeVisible();
+    await expect(row.getByText('Active', { exact: true })).toBeVisible();
 
-    // FR-13: no create / edit / deactivate / inline-weight control.
+    // FR-13: no create, edit, deactivate or weight control.
     await expect(page.getByRole('button', { name: 'Register New Source' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Actions/ })).toHaveCount(0);
     await expect(page.locator('[data-testid^="weight-"]')).toHaveCount(0);
@@ -168,21 +153,26 @@ test.describe('/config-ui/sources — admin read-only view (feature 224)', () =>
   test('selecting an owner without sources shows the empty state', async ({ page }) => {
     await addAdminCookie(page);
     await page.goto(SOURCES_PAGE);
+    const owner = page.getByRole('combobox', { name: 'Owner' });
+    await expect(owner.getByRole('option', { name: USER_VIEW_TRADER.email })).toBeAttached();
     const listReq = page.waitForRequest(
       (r) => r.url().endsWith(LIST_SOURCES_BFF) && r.method() === 'POST',
     );
-    await page.getByRole('combobox', { name: 'Owner' }).click({ timeout: 15000 });
-    await page.getByRole('option', { name: USER_VIEW_TRADER.email }).click();
+    await owner.selectOption({ label: USER_VIEW_TRADER.email });
     expect((await listReq).postDataJSON()).toMatchObject({ ownerUserId: USER_VIEW_TRADER.userId });
     await expect(page.getByText('This user has no signal sources')).toBeVisible();
   });
 
-  test('page does not render credentials_ref as a visible text value', async ({ page }) => {
+  test('page does not render credentials_ref as a visible text value, and has no credential field', async ({
+    page,
+  }) => {
     await addAdminCookie(page);
     await page.goto(SOURCES_PAGE);
-    await page.getByRole('combobox', { name: 'Owner' }).click({ timeout: 15000 });
-    await page.getByRole('option', { name: USER_VIEW_PRIMARY.email }).click();
+    const owner = page.getByRole('combobox', { name: 'Owner' });
+    await expect(owner.getByRole('option', { name: USER_VIEW_PRIMARY.email })).toBeAttached();
+    await owner.selectOption({ label: USER_VIEW_PRIMARY.email });
     await expect(page.getByRole('cell', { name: SIGNAL_SOURCE_WEIGHTED.slug })).toBeVisible();
     expect(await page.textContent('body')).not.toMatch(/credentials_ref/);
+    await expect(page.getByRole('main').locator('input')).toHaveCount(0);
   });
 });

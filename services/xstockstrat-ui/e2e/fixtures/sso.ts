@@ -4,7 +4,7 @@
  */
 import { TEST_USER_EMAIL, TEST_USER_ID } from './users';
 
-/** Fixed port beside the 9091–9093 mocks (9094 and 9099 are deliberately dead endpoints). */
+/** Fixed port beside the 9091–9094 mocks (9099 is deliberately a dead endpoint). */
 export const STUB_IDP_PORT = 9096;
 
 /** D-91: a loopback http issuer, which the issuer grammar accepts. Never a trailing slash. */

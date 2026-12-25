@@ -1,25 +1,24 @@
-import { test, expect } from '@playwright/test';
-import { addAdminCookie, BASE_URL } from '../helpers/auth';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
+import { addAdminCookie } from '../helpers/auth';
+import { openConfigEdit } from '../helpers/configEdit';
 
-const PLATFORM_NAMESPACE_PAGE = `${BASE_URL}/config-ui/platform?env=staging`;
+const PLATFORM_NAMESPACE_PAGE = '/config-ui/platform?env=staging';
 
 test.describe('Feature 100 — config-ui reason capture', () => {
-  test('a typed reason for platform.log_level is forwarded instead of the hardcoded default', async ({
+  test('a typed reason for platform.log_level is forwarded instead of the default one', async ({
     page,
   }) => {
     await addAdminCookie(page);
     await page.goto(PLATFORM_NAMESPACE_PAGE);
-    await page.getByText('platform.log_level').waitFor();
 
-    const row = page.locator('tr', { hasText: 'platform.log_level' });
-    await row.getByRole('button', { name: 'Actions' }).click();
-    await page.getByRole('menuitem', { name: 'Edit' }).click();
-    await row.getByPlaceholder('Reason for this change').fill('routine debug toggle — TICKET-999');
+    const sheet = await openConfigEdit(page, 'platform.log_level');
+    await sheet.getByLabel('Reason for this change').fill('routine debug toggle — TICKET-999');
 
     const reqPromise = page.waitForRequest(
       (r) => r.url().includes('/SetConfig') && r.method() === 'POST',
     );
-    await row.getByRole('button', { name: 'Save' }).click();
+    await sheet.getByRole('button', { name: 'Save' }).click();
     const body = (await reqPromise).postData() ?? '';
     expect(body).toContain('routine debug toggle');
     expect(body).not.toContain('Updated via config-ui');
@@ -30,41 +29,35 @@ test.describe('Feature 100 — config-ui reason capture', () => {
   }) => {
     await addAdminCookie(page);
     await page.goto(PLATFORM_NAMESPACE_PAGE);
-    await page.getByText('platform.log_level').waitFor();
 
-    const row = page.locator('tr', { hasText: 'platform.log_level' });
-    await row.getByRole('button', { name: 'Actions' }).click();
-    await page.getByRole('menuitem', { name: 'Edit' }).click();
-    // Leave the reason field blank.
-
+    const sheet = await openConfigEdit(page, 'platform.log_level');
     const reqPromise = page.waitForRequest(
       (r) => r.url().includes('/SetConfig') && r.method() === 'POST',
     );
-    await row.getByRole('button', { name: 'Save' }).click();
+    await sheet.getByRole('button', { name: 'Save' }).click();
     const body = (await reqPromise).postData() ?? '';
     expect(body).toContain('Updated via config-ui');
   });
 
-  test('platform.trading_state requires a non-empty reason before Save is allowed to call SetConfig', async ({
+  test('platform.trading_state requires a non-empty reason before Save calls SetConfig', async ({
     page,
   }) => {
     await addAdminCookie(page);
     await page.goto(PLATFORM_NAMESPACE_PAGE);
-    await page.getByText('platform.trading_state').waitFor();
 
-    const row = page.locator('tr', { hasText: 'platform.trading_state' });
-    await row.getByRole('button', { name: 'Actions' }).click();
-    await page.getByRole('menuitem', { name: 'Edit' }).click();
-    // Leave the reason field blank.
-
+    const sheet = await openConfigEdit(page, 'platform.trading_state');
     let sawSetConfig = false;
     page.on('request', (r) => {
       if (r.url().includes('/SetConfig')) sawSetConfig = true;
     });
-    await row.getByRole('button', { name: 'Save' }).click();
+    await sheet.getByRole('button', { name: 'Save' }).click();
     await expect(
-      page.getByText('A reason is required when changing platform.trading_state'),
+      sheet.getByText('A reason is required when changing platform.trading_state'),
     ).toBeVisible();
+    await expect(sheet.getByLabel('Reason for this change')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
     expect(sawSetConfig).toBe(false);
   });
 });

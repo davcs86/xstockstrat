@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 
 /**
@@ -13,7 +14,7 @@ test.describe('Strategy analytics', () => {
     await page.goto('/insights/strategies/strat-high-001');
 
     const analytics = page.getByTestId('strategy-analytics');
-    await expect(analytics).toBeVisible({ timeout: 8000 });
+    await expect(analytics).toBeVisible();
     await expect(analytics).toContainText('Expectancy');
     await expect(analytics).toContainText('0.35'); // expectancy
     await expect(analytics).toContainText('62%'); // blended hit rate
@@ -29,7 +30,7 @@ test.describe('Strategy analytics', () => {
     await page.goto('/insights/strategies/strat-high-001');
 
     const def = page.getByTestId('strategy-definition');
-    await expect(def).toBeVisible({ timeout: 8000 });
+    await expect(def).toBeVisible();
     await expect(def).toContainText('sma_fast'); // component ref name
     await expect(def).toContainText('SMA'); // indicator
     await expect(def).toContainText('Entry rule');

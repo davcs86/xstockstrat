@@ -1,8 +1,5 @@
-// Shared client-side "Unauthorized -> refresh-first, then redirect to login" core.
-//
-// BROWSER-ONLY. Never import from `middleware.ts` or `auth.ts` (Edge bundle) — this references
-// `window`/`fetch` and (via transport.ts) the connect-web client. Consumers: transport.ts and the
-// `/accounts` REST call sites (via `apiFetch`).
+// The browser's "Unauthorized: refresh first, then go to sign-in". Browser-only (it reads `window`); no server
+// module may import it. Used by the Connect transport and, through `apiFetch`, by the /accounts pages.
 
 /** The unified login page path (domain root, outside every segment basePath). */
 const LOGIN_PATH = '/auth/login';
@@ -17,7 +14,7 @@ export function shouldRedirectToLogin(pathname: string): boolean {
 
 /**
  * Build the login redirect URL, preserving the current location so the user returns after signing in.
- * Matches the shape `middleware.ts` produces for server-side navigation redirects.
+ * The same shape the session handle gives a page request (`src/lib/server/sessionHandle.ts`).
  */
 export function buildLoginRedirect(pathname: string, search: string): string {
   return `${LOGIN_PATH}?redirect=${encodeURIComponent(pathname + search)}`;

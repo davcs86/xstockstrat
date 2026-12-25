@@ -2,7 +2,7 @@
  *  across the notifications inbox and the trader bell badge. */
 
 import type { JsonObject } from '@bufbuild/protobuf';
-import type { QueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/query-core';
 import { timestampToDate, type ProtoTimestamp } from './protoTime';
 
 // AlertSeverity enum: 1=INFO, 2=WARNING, 3=ERROR, 4=CRITICAL
@@ -13,11 +13,12 @@ export const severityLabel: Record<number, string> = {
   4: 'CRITICAL',
 };
 
-export const severityVariant: Record<number, 'info' | 'warning' | 'destructive'> = {
-  1: 'info',
-  2: 'warning',
-  3: 'destructive',
-  4: 'destructive',
+/** The badge tone class of a severity (`layout.css`); the word is `severityLabel`. */
+export const severityTone: Record<number, string> = {
+  1: 'tone-info',
+  2: 'tone-warning',
+  3: 'tone-destructive',
+  4: 'tone-destructive',
 };
 
 export function formatWhen(createdAt: ProtoTimestamp | undefined): string {

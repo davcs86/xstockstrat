@@ -49,7 +49,7 @@ cd xstockstrat
 |---|---|---|---|
 | `.env` | **No** (secrets) | compose interpolation | Secrets and credential-linked vars: `POSTGRES_PASSWORD`, `ALPACA_*`, `JWT_SECRET`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` |
 | `.env.local` | Yes | all 13 containers | Structural non-secrets: `APPLICATION_ENV`, `NODE_ENV` |
-| `.env.fe.local` | Yes | 3 Next.js containers only | Frontend-only non-secrets: `APP_URL` |
+| `.env.fe.local` | Yes | the `xstockstrat-ui` container only | Frontend-only non-secrets: `APP_URL` |
 
 You only need to create and configure `.env`. The other two files are pre-populated and committed.
 
@@ -95,7 +95,7 @@ This script:
 1. **Creates `.env` file** (if it doesn't exist) — calls `setup-env.py` interactively to collect secrets
 2. Verifies Docker is installed and the daemon is running (exits on failure)
 3. Generates proto stubs inside Docker via `localenv-setup.py` — skipped if stubs already exist
-4. **If pnpm is installed:** installs Node.js dependencies for all 7 Node/Next.js services
+4. **If pnpm is installed:** installs Node.js dependencies for the Node.js services and the SvelteKit UI
 5. **If python3 is installed:** installs Python dependencies for all 3 Python services
 
 Steps 4 and 5 are optional — services run fine via Docker without them. Install the language toolchains and re-run `bootstrap.py` any time you want to enable local test and lint runs.
@@ -172,12 +172,13 @@ cd services/xstockstrat-notify   && pnpm run lint && pnpm run test:coverage
 cd services/xstockstrat-config   && pnpm run lint && pnpm run test:coverage
 ```
 
-#### Next.js frontend — lint + E2E (xstockstrat-ui)
+#### SvelteKit frontend — lint + E2E (xstockstrat-ui)
 
-E2E tests require all services running (`docker compose up -d` first):
+E2E tests build the app and run it against an in-process mock gRPC backend, so no service needs to be running.
+Stop a running `xstockstrat-ui` container first: outside CI, Playwright reuses whatever already answers on port 3000.
 
 ```bash
-cd services/xstockstrat-ui && pnpm run lint && pnpm exec playwright test
+cd services/xstockstrat-ui && pnpm run lint && pnpm test:e2e
 ```
 
 ### Step 7 — Next steps
@@ -192,7 +193,7 @@ cd services/xstockstrat-ui && pnpm run lint && pnpm exec playwright test
 
 ### Architecture Overview
 
-**xstockstrat** (Cross Stock Strategies) is a stock strategy platform with real-time data ingestion, indicator computation, backtesting, order execution, and a live trading UI. The backend is 10 gRPC services; the frontend is 3 Next.js apps.
+**xstockstrat** (Cross Stock Strategies) is a stock strategy platform with real-time data ingestion, indicator computation, backtesting, order execution, and a live trading UI. The backend is 10 gRPC services; the frontend is one SvelteKit app.
 
 **This repo is the Spine.** It owns:
 
@@ -216,7 +217,7 @@ If you change a `.proto` file locally, always run `./scripts/buf-gen.sh` before 
 Services expose **two ports each**: a gRPC port (50051–50060) and an HTTP Connect-RPC port (8051–8060).
 
 - **gRPC** (50XXX): used for internal service-to-service calls over HTTP/2. High throughput, binary encoding.
-- **Connect-RPC** (80XX): used by browser clients (Next.js frontends) and n8n webhooks. Works over plain HTTP/1.1 with JSON, so no special proxy is needed.
+- **Connect-RPC** (80XX): used by browser clients (the UI) and n8n webhooks. Works over plain HTTP/1.1 with JSON, so no special proxy is needed.
 
 Both ports speak the same proto-defined contracts. The Connect-RPC handler is thin wrapper around the same gRPC implementation.
 
@@ -257,7 +258,7 @@ Start order in migrations: `config → ledger → identity → marketdata → tr
 | Go 1.27 | trading, portfolio, marketdata | High-throughput order execution and data ingestion |
 | Python 3.13 | indicators, ingest, analysis | Formula sandboxing, numeric libraries (pandas, numpy) |
 | Node.js 24 | ledger, identity, notify, config | Event-driven I/O, streaming, JWT handling |
-| Next.js 14 | trader, insights, config-ui | React frontends with SSR (Node.js 24 runtime) |
+| SvelteKit 3 (Svelte 5) | ui | The web frontend and its BFF (Node.js 24 runtime) |
 
 ### SDD Development Workflow
 

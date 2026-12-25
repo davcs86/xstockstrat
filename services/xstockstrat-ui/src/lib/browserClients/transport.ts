@@ -1,7 +1,5 @@
-// Shared browser (connect-web) transport factory. Every `browserClients/*.ts` client uses this so the
-// "Unauthorized -> refresh-first, then redirect to login" guard covers ALL data calls — don't call
-// `createConnectTransport` directly. BROWSER-ONLY (references `window` via connect-web + authRedirect);
-// never reachable from middleware.ts/auth.ts (Edge bundle).
+// Every browser client is built on this transport, never on `createConnectTransport` itself: it carries the
+// "Unauthorized: refresh first, then go to sign-in" guard. Browser-only; no server module may import it.
 
 import { createConnectTransport } from '@connectrpc/connect-web';
 import { Code, ConnectError, type Interceptor } from '@connectrpc/connect';

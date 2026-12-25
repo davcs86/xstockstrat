@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 import { mockWatchlists, MOCK_UNSERVABLE } from '../helpers/watchlistMock';
 import {
@@ -39,6 +40,15 @@ function mockScreen(
  * score-ordered, one INSUFFICIENT_DATA). The screener page must render the ranked table and
  * surface the loading + insufficient-data states.
  */
+// Creates the list the screener's "Add top N" targets, in the watchlists page's own sheet.
+async function createTargetList(page: Page) {
+  await page.getByRole('link', { name: 'New watchlist' }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'New watchlist' });
+  await sheet.getByLabel('Watchlist name').fill('Target List');
+  await sheet.getByRole('button', { name: 'Create' }).click();
+  await expect(page.getByRole('heading', { name: 'Target List' })).toBeVisible({ timeout: 5000 });
+}
+
 test.describe('Screener', () => {
   test('runs a scan and renders a ranked results table', async ({ page }) => {
     await addAuthCookie(page);
@@ -281,20 +291,15 @@ test.describe('Screener', () => {
       },
     );
     await page.goto('/insights/watchlists');
-    // Pre-create a target list so the screener's target-list picker has an option. Creation now
-    // happens in a modal opened from the header "New watchlist" button.
-    await page.getByRole('button', { name: 'New watchlist' }).click();
-    await page.getByPlaceholder('e.g. Tech Large-Cap').fill('Target List');
-    await page.getByRole('button', { name: 'Create' }).click();
-    await expect(page.getByRole('heading', { name: 'Target List' })).toBeVisible({ timeout: 5000 });
+    // Pre-create a target list so the screener's target-list picker has an option.
+    await createTargetList(page);
 
     await page.goto('/insights/screener');
     await page.getByTestId('run-screen').click();
     await expect(page.getByTestId('screen-results')).toBeVisible({ timeout: 10000 });
 
     // Pick the target list, then add the top-N (3 results here → all three).
-    await page.getByLabel('Target watchlist').click();
-    await page.getByRole('option', { name: 'Target List' }).click();
+    await page.getByLabel('Target watchlist').selectOption({ label: 'Target List' });
     await page.getByTestId('add-top-n').click();
 
     await expect.poll(() => addReq.symbols).toEqual(['AAA', 'BBB', 'CCC']);
@@ -311,7 +316,7 @@ test.describe('Screener', () => {
     await page.goto('/insights/watchlists');
     await page
       .getByTestId('watchlist-master')
-      .getByRole('button', { name: new RegExp(listName) })
+      .getByRole('link', { name: new RegExp(listName) })
       .click();
     await expect(page.getByTestId('readiness-row-MSFT')).toBeVisible({ timeout: 5000 });
     await expect(page.getByTestId('readiness-row-CRTD')).toHaveCount(0);
@@ -344,16 +349,12 @@ test.describe('Screener', () => {
     await mockScreen(page, {}, refusalResults);
     await mockWatchlists(page, [], {}, MOCK_UNSERVABLE);
     await page.goto('/insights/watchlists');
-    await page.getByRole('button', { name: 'New watchlist' }).click();
-    await page.getByPlaceholder('e.g. Tech Large-Cap').fill('Target List');
-    await page.getByRole('button', { name: 'Create' }).click();
-    await expect(page.getByRole('heading', { name: 'Target List' })).toBeVisible({ timeout: 5000 });
+    await createTargetList(page);
 
     await page.goto('/insights/screener');
     await page.getByTestId('run-screen').click();
     await expect(page.getByTestId('screen-results')).toBeVisible({ timeout: 10000 });
-    await page.getByLabel('Target watchlist').click();
-    await page.getByRole('option', { name: 'Target List' }).click();
+    await page.getByLabel('Target watchlist').selectOption({ label: 'Target List' });
     await page.getByTestId('add-top-n').click();
 
     const notice = page.getByTestId('watchlist-refused-notice');
@@ -369,18 +370,13 @@ test.describe('Screener', () => {
     await addAuthCookie(page);
     await page.goto('/insights/screener');
 
-    // Default seeded criterion is Fundamental (page.tsx newCriterion()) — its metric control is now
-    // a Radix Select trigger, not a native <select> or free-text <input>. Scope through the row
-    // wrapper per design.md's Open Risks note (a second, Technical-kind row would otherwise collide
-    // on the shared aria-label="metric").
+    // The default criterion is Fundamental; its metric is a select of the catalog, scoped through
+    // the row (a second row has a "metric" of its own).
     const row = page.getByTestId('criterion-row').first();
-    const metricTrigger = row.getByLabel('metric');
-    await expect(metricTrigger).toContainText('pe_ratio');
-
-    await metricTrigger.click();
-    await expect(page.getByRole('option')).toHaveCount(11);
-    await expect(page.getByRole('option', { name: /pe_ratio — P\/E ratio/ })).toBeVisible();
-    await page.keyboard.press('Escape');
+    const metric = row.getByLabel('metric');
+    await expect(metric).toHaveValue('pe_ratio');
+    await expect(metric.locator('option')).toHaveCount(11);
+    await expect(metric.locator('option:checked')).toHaveText('pe_ratio — P/E ratio');
   });
 
   test('selecting a different Fundamental metric updates metricName and is what gets sent on scan (FR-1/FR-2)', async ({
@@ -392,9 +388,8 @@ test.describe('Screener', () => {
     await page.goto('/insights/screener');
 
     const row = page.getByTestId('criterion-row').first();
-    await row.getByLabel('metric').click();
-    await page.getByRole('option', { name: /market_cap — Market cap/ }).click();
-    await expect(row.getByLabel('metric')).toContainText('market_cap');
+    await row.getByLabel('metric').selectOption({ label: 'market_cap — Market cap' });
+    await expect(row.getByLabel('metric')).toHaveValue('market_cap');
 
     await page.getByTestId('run-screen').click();
     await expect(page.getByTestId('screen-results')).toBeVisible({ timeout: 10000 });
@@ -415,9 +410,10 @@ test.describe('Screener — criteria presets (feature 189)', () => {
     await expect(page.getByTestId('criterion-row')).toHaveCount(1);
 
     // @AC-1: the preset selector lists the Fundamentals Signal preset with its description.
-    await page.getByTestId('preset-selector').click();
-    await expect(page.getByRole('option', { name: /Fundamentals Signal/ })).toBeVisible();
-    await page.getByTestId('preset-fundamentals-signal').click();
+    await expect(page.getByTestId('preset-fundamentals-signal')).toHaveText(
+      'Fundamentals Signal — PE, PB, ROE, D/E bands + EPS gate',
+    );
+    await page.getByTestId('preset-selector').selectOption('fundamentals-signal');
 
     // @AC-4: loading replaces all prior criteria with exactly the preset's 5 rows.
     const rows = page.getByTestId('criterion-row');
@@ -432,8 +428,10 @@ test.describe('Screener — criteria presets (feature 189)', () => {
     await expect(rows.nth(3)).toContainText('debt_to_equity < 2');
     await expect(rows.nth(4)).toContainText('eps > 0');
     // @AC-2: the eps row is a hard filter (the others rank).
-    await expect(rows.nth(4).getByLabel('hard filter')).toHaveAttribute('data-state', 'on');
-    await expect(rows.nth(0).getByLabel('rank only')).toHaveAttribute('data-state', 'on');
+    await expect(rows.nth(4).getByRole('radio', { name: 'hard filter' })).toBeChecked();
+    await expect(rows.nth(0).getByRole('radio', { name: 'rank only' })).toBeChecked();
+    // Loading a preset leaves the selector ready for the next one.
+    await expect(page.getByTestId('preset-selector')).toHaveValue('');
   });
 
   test('preset rows stay fully editable after loading — edit a threshold, remove a row, add a row (@AC-3)', async ({
@@ -441,8 +439,7 @@ test.describe('Screener — criteria presets (feature 189)', () => {
   }) => {
     await addAuthCookie(page);
     await page.goto('/insights/screener');
-    await page.getByTestId('preset-selector').click();
-    await page.getByTestId('preset-fundamentals-signal').click();
+    await page.getByTestId('preset-selector').selectOption('fundamentals-signal');
     const rows = page.getByTestId('criterion-row');
     await expect(rows).toHaveCount(5);
 
@@ -463,16 +460,21 @@ test.describe('Screener — criteria presets (feature 189)', () => {
 });
 
 test.describe('Screener — background data-readiness polling (feature 118)', () => {
+  const FIRST_POLL_HELD_MS = 1500;
+
   // Every response after the first (i.e. every poll attempt — including the immediate one that
   // fires the instant polling is enabled, which page.clock does NOT gate; page.clock virtualizes
   // page timers only, not how fast a mocked page.route handler resolves in real Node time) is
   // delayed `delayMs` in real Node time. This is what makes the "still checking" transient state
   // deterministically observable by Playwright's assertions instead of racing a near-instant
   // mocked round trip.
+  // `firstPollDelayMs` holds the first poll's answer back longer, for a test that asserts what the page
+  // shows before it: 150 ms is too short a window when the suite runs in parallel.
   function mockScreenSequence(
     page: Page,
     responses: Array<Record<string, unknown>>,
     delayMs = 150,
+    firstPollDelayMs = delayMs,
   ) {
     const state = { calls: 0 };
     const routed = page.route(
@@ -480,7 +482,8 @@ test.describe('Screener — background data-readiness polling (feature 118)', ()
       async (route) => {
         const call = state.calls;
         state.calls += 1;
-        if (call > 0) await new Promise((r) => setTimeout(r, delayMs));
+        if (call > 0)
+          await new Promise((r) => setTimeout(r, call === 1 ? firstPollDelayMs : delayMs));
         const body = responses[Math.min(call, responses.length - 1)];
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
       },
@@ -492,6 +495,7 @@ test.describe('Screener — background data-readiness polling (feature 118)', ()
     page: Page,
     initialBody: Record<string, unknown>,
     delayMs = 150,
+    firstPollDelayMs = delayMs,
   ) {
     const state = { calls: 0 };
     page.route('**/xstockstrat.analysis.v1.AnalysisService/ScreenSymbols', async (route) => {
@@ -505,7 +509,7 @@ test.describe('Screener — background data-readiness polling (feature 118)', ()
         });
         return;
       }
-      await new Promise((r) => setTimeout(r, delayMs));
+      await new Promise((r) => setTimeout(r, call === 1 ? firstPollDelayMs : delayMs));
       route.fulfill({ status: 500, contentType: 'text/plain', body: 'boom' });
     });
     return state;
@@ -515,10 +519,15 @@ test.describe('Screener — background data-readiness polling (feature 118)', ()
     page,
   }) => {
     await page.clock.install();
-    const { state } = mockScreenSequence(page, [
-      { results: [fundamentalsPendingRow('AAA')], coverageGaps: [] },
-      { results: [resolvedRow('AAA', 0.8)], coverageGaps: [] },
-    ]);
+    const { state } = mockScreenSequence(
+      page,
+      [
+        { results: [fundamentalsPendingRow('AAA')], coverageGaps: [] },
+        { results: [resolvedRow('AAA', 0.8)], coverageGaps: [] },
+      ],
+      150,
+      FIRST_POLL_HELD_MS,
+    );
     await addAuthCookie(page);
     await page.goto('/insights/screener');
     await page.getByTestId('run-screen').click();
@@ -582,20 +591,25 @@ test.describe('Screener — background data-readiness polling (feature 118)', ()
     page,
   }) => {
     await page.clock.install();
-    const { state } = mockScreenSequence(page, [
-      {
-        results: [fundamentalsPendingRow('AAA'), barsInsufficientRow('BBB')],
-        coverageGaps: [],
-      },
-      {
-        results: [resolvedRow('AAA', 0.8), barsInsufficientRow('BBB')],
-        coverageGaps: [],
-      },
-      {
-        results: [resolvedRow('AAA', 0.8), resolvedRow('BBB', 0.6)],
-        coverageGaps: [],
-      },
-    ]);
+    const { state } = mockScreenSequence(
+      page,
+      [
+        {
+          results: [fundamentalsPendingRow('AAA'), barsInsufficientRow('BBB')],
+          coverageGaps: [],
+        },
+        {
+          results: [resolvedRow('AAA', 0.8), barsInsufficientRow('BBB')],
+          coverageGaps: [],
+        },
+        {
+          results: [resolvedRow('AAA', 0.8), resolvedRow('BBB', 0.6)],
+          coverageGaps: [],
+        },
+      ],
+      150,
+      FIRST_POLL_HELD_MS,
+    );
     await addAuthCookie(page);
     await page.goto('/insights/screener');
     await page.getByTestId('run-screen').click();
@@ -650,19 +664,20 @@ test.describe('Screener — background data-readiness polling (feature 118)', ()
     page,
   }) => {
     await page.clock.install();
-    const state = mockScreenInitialThenErroring(page, {
-      results: [fundamentalsPendingRow('AAA')],
-      coverageGaps: [],
-    });
+    const state = mockScreenInitialThenErroring(
+      page,
+      { results: [fundamentalsPendingRow('AAA')], coverageGaps: [] },
+      150,
+      FIRST_POLL_HELD_MS,
+    );
     await addAuthCookie(page);
     await page.goto('/insights/screener');
     await page.getByTestId('run-screen').click();
 
     await expect(page.getByTestId('screener-checking')).toBeVisible();
     await expect(page.getByTestId('screener-checking')).toContainText('attempt 1 of 5');
-    // Attempt 1 fires immediately on enable in REAL Node time (see the comment in the cap test
-    // above) — let it actually land before fast-forwarding past its scheduled retry.
-    await page.waitForTimeout(300);
+    // Attempt 1 fires at once, in real time: it has landed (and failed) once the page counts it.
+    await expect(page.getByTestId('screener-checking')).toContainText('attempt 2 of 5');
 
     for (let i = 0; i < 4; i++) {
       await page.clock.fastForward(60_000);

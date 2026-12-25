@@ -1,5 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
+import { toast } from '../helpers/toast';
 import {
   SIGNAL_SOURCE_MEDIATED_LEGACY,
   SIGNAL_SOURCE_SYSTEM,
@@ -49,6 +51,23 @@ async function openPage(page: Page) {
   });
 }
 
+/** Opens the register form in its sheet over the list. */
+async function openRegister(page: Page) {
+  await page.getByRole('link', { name: 'Register New Source' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Register New Source' });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** Opens a source's edit form from its row menu, in its sheet over the list. */
+async function openEdit(page: Page, slug: string) {
+  await page.getByRole('button', { name: `Actions for ${slug}` }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  const sheet = page.getByRole('dialog', { name: `Edit: ${slug}` });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
 test.describe('Own signal sources — list', () => {
   test('lists the caller’s sources and the system source with health + fed counts', async ({
     page,
@@ -96,17 +115,20 @@ test.describe('Own signal sources — edits through the real BFF', () => {
     page,
   }) => {
     await openPage(page);
-    await page.getByRole('button', { name: `Actions for ${SIGNAL_SOURCE_WEIGHTED.slug}` }).click();
-    await page.getByRole('menuitem', { name: 'Edit' }).click();
-    await page.getByPlaceholder('Display name').fill('Renamed Source');
+    const sheet = await openEdit(page, SIGNAL_SOURCE_WEIGHTED.slug);
+    await expect(page).toHaveURL(`${PAGE}/${SIGNAL_SOURCE_WEIGHTED.slug}/edit`);
+    await expect(sheet.getByLabel('Display Name')).toHaveValue(SIGNAL_SOURCE_WEIGHTED.displayName);
+    await sheet.getByLabel('Display Name').fill('Renamed Source');
     const req = page.waitForRequest((r) => isManage(r.url()) && r.method() === 'POST');
     const res = page.waitForResponse((r) => isManage(r.url()));
-    await page.getByRole('button', { name: 'Save' }).click();
+    await sheet.getByRole('button', { name: 'Save' }).click();
     const body = ((await req).postData() ?? '').toLowerCase();
     expect(body).toContain('update');
     expect(body).toContain('displayname');
     expect(body).not.toContain('credentialsref');
     expect((await res).status()).toBe(200);
+    await expect(sheet).toBeHidden();
+    await expect(toast(page, 'Source saved')).toBeVisible();
   });
 
   test('@AC-6 a failed deactivate shows an error', async ({ page }) => {
@@ -169,16 +191,17 @@ test.describe('Feature 161 — reliability_weight guidance (re-homed by feature 
     page,
   }) => {
     await openPage(page);
-    await page.getByRole('button', { name: 'Register New Source' }).click();
-    await expect(page.getByText(/Higher weights rank this source/)).toBeVisible();
+    const sheet = await openRegister(page);
+    await expect(page).toHaveURL(`${PAGE}/new`);
+    await expect(sheet.getByText(/Higher weights rank this source/)).toBeVisible();
 
-    await page.getByPlaceholder('e.g. unusual_whales').fill('insider-buys');
-    await page.getByPlaceholder('Display name').fill('Insider Buys');
-    await page.getByLabel('Reliability weight').fill('0.6');
+    await sheet.getByPlaceholder('e.g. unusual_whales').fill('insider-buys');
+    await sheet.getByPlaceholder('Display name').fill('Insider Buys');
+    await sheet.getByLabel('Reliability weight').fill('0.6');
 
     const req = page.waitForRequest((r) => isManage(r.url()) && r.method() === 'POST');
     const res = page.waitForResponse((r) => isManage(r.url()));
-    await page.getByRole('button', { name: 'Register', exact: true }).click();
+    await sheet.getByRole('button', { name: 'Register', exact: true }).click();
     const body = (await req).postData() ?? '';
     expect(body).toContain('register');
     expect(body).toContain('reliabilityWeight');
@@ -189,6 +212,23 @@ test.describe('Feature 161 — reliability_weight guidance (re-homed by feature 
     };
     expect(created.source.userId).toBe(TEST_USER_ID);
     expect(created.source.reliabilityWeight).toBe(0.6);
+    await expect(sheet).toBeHidden();
+    await expect(toast(page, 'Source registered')).toBeVisible();
+  });
+
+  test('a reliability weight outside [0,1] blocks the form and is said at its field', async ({
+    page,
+  }) => {
+    await openPage(page);
+    const sheet = await openRegister(page);
+    await sheet.getByLabel('Reliability weight').fill('1.5');
+    let sawManage = false;
+    page.on('request', (r) => {
+      if (isManage(r.url()) && r.method() === 'POST') sawManage = true;
+    });
+    await sheet.getByRole('button', { name: 'Register', exact: true }).click();
+    await expect(sheet.getByText('Reliability weight must be a number in [0, 1]')).toBeVisible();
+    expect(sawManage).toBe(false);
   });
 
   test('@feature-161 @AC-5 the inline weight editor shows guidance text', async ({ page }) => {
@@ -201,23 +241,29 @@ test.describe('Feature 161 — reliability_weight guidance (re-homed by feature 
 test.describe('mcp_client bearer — per-user secret (feature 224)', () => {
   const TOKEN = 'sk-live-abc123';
 
+  // `scope` is the sheet, or the page when the form is opened at its own address.
+  async function fillMcpSource(scope: Page | Locator, slug: string) {
+    await scope.getByPlaceholder('e.g. unusual_whales').fill(slug);
+    await scope.getByPlaceholder('Display name').fill('Acme MCP');
+    await scope.getByLabel('Source Type').selectOption('mcp_client');
+    await scope.getByLabel('MCP endpoint').fill('https://mcp.acme.example/mcp');
+    await scope.getByLabel('MCP tool name').fill('get_signals');
+    await scope.getByLabel('Bearer token').fill(TOKEN);
+  }
+
   test('registering writes the bearer to mcp_credential.<uuid> as a secret, then credentials_ref', async ({
     page,
   }) => {
+    const urls: string[] = [];
+    page.on('request', (r) => urls.push(r.url()));
     await openPage(page);
-    await page.getByRole('button', { name: 'Register New Source' }).click();
-    await page.getByPlaceholder('e.g. unusual_whales').fill('acme-mcp');
-    await page.getByPlaceholder('Display name').fill('Acme MCP');
-    await page.getByRole('combobox').click();
-    await page.getByRole('option', { name: 'mcp_client' }).click();
-    await page.getByLabel('MCP endpoint').fill('https://mcp.acme.example/mcp');
-    await page.getByLabel('MCP tool name').fill('get_signals');
-    await page.getByLabel('Bearer token').fill(TOKEN);
+    const sheet = await openRegister(page);
+    await fillMcpSource(sheet, 'acme-mcp');
 
     const setConfigReq = page.waitForRequest((r) => r.url().endsWith('/SetConfig'));
     const setConfigRes = page.waitForResponse((r) => r.url().endsWith('/SetConfig'));
     const manageReq = page.waitForRequest((r) => isManage(r.url()) && r.method() === 'POST');
-    await page.getByRole('button', { name: 'Register', exact: true }).click();
+    await sheet.getByRole('button', { name: 'Register', exact: true }).click();
 
     const sc = (await setConfigReq).postDataJSON() as {
       namespace: string;
@@ -247,6 +293,46 @@ test.describe('mcp_client bearer — per-user secret (feature 224)', () => {
 
     await expect(page.getByLabel('Bearer token')).toHaveCount(0);
     expect(await page.textContent('body')).not.toContain(TOKEN);
+    // The bearer travels in a request body only, never in an address.
+    expect(urls.filter((url) => url.includes(TOKEN))).toEqual([]);
+  });
+
+  test('the register form has its own page, and a typed bearer is never put in an address', async ({
+    page,
+  }) => {
+    const urls: string[] = [];
+    page.on('request', (r) => urls.push(r.url()));
+    await addAuthCookie(page);
+    await page.goto(`${PAGE}/new`);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Register New Source' }),
+    ).toBeVisible();
+    const form = page.locator('form:has(input[name="slug"])');
+    await expect(form).toHaveAttribute('method', 'POST');
+    await fillMcpSource(page, 'page-mcp');
+    const manageReq = page.waitForRequest((r) => isManage(r.url()) && r.method() === 'POST');
+    await page.getByLabel('Bearer token').press('Enter');
+    await manageReq;
+    await expect(page).toHaveURL(PAGE);
+    expect(urls.filter((url) => url.includes(TOKEN))).toEqual([]);
+  });
+
+  test('registering an MCP client without a bearer is blocked and says so at the field', async ({
+    page,
+  }) => {
+    let setConfigCalls = 0;
+    page.on('request', (r) => {
+      if (r.url().endsWith('/SetConfig')) setConfigCalls += 1;
+    });
+    await openPage(page);
+    const sheet = await openRegister(page);
+    await fillMcpSource(sheet, 'no-bearer');
+    await sheet.getByLabel('Bearer token').fill('');
+    await sheet.getByRole('button', { name: 'Register', exact: true }).click();
+    await expect(
+      sheet.getByText('A bearer token is required to register an MCP client source'),
+    ).toBeVisible();
+    expect(setConfigCalls).toBe(0);
   });
 
   test('@feature-328 @AC-3 a failed mcp_client register shows the error and writes exactly one secret', async ({
@@ -267,21 +353,16 @@ test.describe('mcp_client bearer — per-user secret (feature 224)', () => {
       }),
     );
     await openPage(page);
-    await page.getByRole('button', { name: 'Register New Source' }).click();
-    await page.getByPlaceholder('e.g. unusual_whales').fill('dup-src');
-    await page.getByPlaceholder('Display name').fill('Acme MCP');
-    await page.getByRole('combobox').click();
-    await page.getByRole('option', { name: 'mcp_client' }).click();
-    await page.getByLabel('MCP endpoint').fill('https://mcp.acme.example/mcp');
-    await page.getByLabel('MCP tool name').fill('get_signals');
-    await page.getByLabel('Bearer token').fill(TOKEN);
-    await page.getByRole('button', { name: 'Register', exact: true }).click();
+    const sheet = await openRegister(page);
+    await fillMcpSource(sheet, 'dup-src');
+    await sheet.getByRole('button', { name: 'Register', exact: true }).click();
 
-    // Cold dev-server compile of the secret-first SetConfig BFF route can exceed the default expect timeout.
-    await expect(
-      page.getByRole('main').getByText('signal source dup-src already exists'),
-    ).toBeVisible({ timeout: 30000 });
-    await expect(page.getByLabel('Bearer token')).toHaveCount(1);
+    // The failure is told in the form, which stays open with what was typed.
+    await expect(sheet.getByRole('alert')).toContainText('signal source dup-src already exists', {
+      timeout: 30000,
+    });
+    await expect(sheet.getByLabel('Bearer token')).toHaveCount(1);
+    await expect(sheet.getByPlaceholder('e.g. unusual_whales')).toHaveValue('dup-src');
     expect(setConfigCalls).toBe(1);
     expect(await page.textContent('body')).not.toContain(TOKEN);
   });
@@ -330,9 +411,8 @@ test.describe('Extraction instructions (feature 355)', () => {
 
   async function openNewForm(page: Page, sourceType: string) {
     await openPage(page);
-    await page.getByRole('button', { name: 'Register New Source' }).click();
-    await page.getByRole('combobox').click();
-    await page.getByRole('option', { name: sourceType, exact: true }).click();
+    const sheet = await openRegister(page);
+    await sheet.getByLabel('Source Type').selectOption(sourceType);
   }
 
   async function fillEmailSource(page: Page, slug: string) {
@@ -365,10 +445,7 @@ test.describe('Extraction instructions (feature 355)', () => {
       }),
     );
     await openPage(page);
-    await page
-      .getByRole('button', { name: `Actions for ${SIGNAL_SOURCE_MEDIATED_LEGACY.slug}` })
-      .click();
-    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    await openEdit(page, SIGNAL_SOURCE_MEDIATED_LEGACY.slug);
   }
 
   test('@AC-11 a mediated type shows Extraction instructions and no Extractor Module', async ({
