@@ -282,5 +282,7 @@ One-off run (not committed: it needs the deleted Node sources). The real Node wo
 | resent keys (4 answered 503 and 4 in flight, in each queue) | 16; URL and body identical to Node's in all of them (unusual JSON, U+2028, emoji, control characters) |
 | missing alerts | the 4 were raised once each; SendGrid fallback not repeated (4 by Node, 0 by Go) |
 
+**Revert** (Go fills, drains and is stopped the same way; Node drains the rest): the same counts, 72 of 72 accepted once, 16 resent with identical URL and body, 4 missing alerts raised by Node, no fallback repeated, 3 of 3 push subscriptions intact. So a revert of the PR needs no data step.
+
 - Limit, unchanged from Node: delivery is at least once. If a receiver acts on a request that was in flight at the stop, it gets the same request again with the same `Idempotency-Key`.
 - `platform.feature`: `@AC-3..6 @feature-252` and the winston row of `@AC-11 @feature-274` moved to config, the last Node service. Checked on config: AC-3 exit 2; AC-4 97% and 100% lines, 94% in total; AC-6 exit 1 with `# pass 0`.
