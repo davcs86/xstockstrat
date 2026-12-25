@@ -1183,7 +1183,7 @@ grep -c "^## " docs/reports/*-trading-stray-stop-price-opens-bracket-defect.md  
 
 ### Step 19 — service: history filter, registration sync, position tolerance
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/service/trading.go` — modify
@@ -1228,7 +1228,7 @@ grep -n "WithoutCancel" services/xstockstrat-trading/internal/service/trading.go
 
 ### Step 20 — test: history filter, registration sync, tolerance
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/service/trading_register_sync_test.go` — create
@@ -2469,3 +2469,15 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: `TestReplaceOrder_EditedValuesAreWritten_F390_AC144` puts a recording database (`upsertArgsDB`, embedding the existing `execOnlyDB`) under the real `repository.TradingRepo` and asserts the bind arguments of the edit's `INSERT INTO trading.orders … ON CONFLICT` write: broker order id "b-2", quantity 7, limit price 99.5, time in force "gtc".
 **Reason**: `TradingService.repo` is the concrete `*repository.TradingRepo`; the package has no in-memory fake of it, only fakes of the database underneath (`execOnlyDB`, `ctxCapturingDB`). The reload itself needs PostgreSQL and is the CI-only `trading_repo_edit_dbtest_test.go`.
 **Disposition**: recorded per P-03. Together with `fullUpdateSet` (the columns the conflict branch updates) the container run covers both halves of the write; CI covers the reload.
+
+### Deviation: Step 20 — test: history filter, registration sync, tolerance (a test file outside the step's list)
+**Spec said**: the step's files are `trading_register_sync_test.go` (new) and `trading_reconciliation_test.go`.
+**Actual**: `services/xstockstrat-trading/internal/service/trading_account_mode_test.go` is changed too. Three tests that register an Alpaca account through the swapped HTTP transport (`TestRegisterBrokerAccount_ModeComesFromTheRequest_AC1_AC2_AC8_AC18`, `TestPlaceOrder_GoesToTheAccountsHost_AC120_AC8`, `TestRegisterLiveAccount_LeavesARecordAndTellsTheOwner_AC134`) now wait for the registration sync's positions read (`awaitFirstSync`) before they end; two of them swap `refuseBrokerHTTP` for the recording wire `syncWire`, which refuses every request the same way.
+**Reason**: Step 19's detached first sync outlived those tests. The race detector reported its read of `http.DefaultTransport` against the test cleanup that restores it, and after the restore the sync could have sent a real request to Alpaca's host. This is the effect the impl-spec review item on Step 19 asked about; its guess (a missing portfolio client) did not apply, because the sync writes ledger events and calls no portfolio client.
+**Disposition**: fixed under the owner's standing rule for a unit that breaks a test outside its file list; what the three tests assert is unchanged. Reported in the next progress update.
+
+### Deviation: Step 20 — test: history filter, registration sync, tolerance (tests beyond the step's list)
+**Spec said**: instructions 1–2 name the scenarios AC-149..AC-156 and AC-158 and the three "no sync" cases.
+**Actual**: three additions. (1) `TestBrokerPool_CarriesTheRegistrationTime_F390` asserts `registeredAt` on the pool entry after boot, after boot of a live account with live trading off, after registration and after a credential update. (2) `TestIgnorableUnmatchedOrder_NeedsBothTimes_F390` calls the predicate with a missing creation time and with a missing registration time. (3) AC-152 reads its orders through the real Alpaca adapter over the fake transport and has a third, dated row that must not halt.
+**Reason**: Step 19's instruction 1 (the build sites) and the "both non-zero" half of instruction 2 had no scenario; without (1) and (2) removing either leaves every listed test green. AC-152's values (`""`, `"not-a-date"`) are wire values, which only the adapter turns into a missing time; the dated row shows the same wire is ignored once the time parses.
+**Disposition**: recorded per P-03; tests only, inside the step's two files.

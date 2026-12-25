@@ -280,7 +280,8 @@ func TestRegisterBrokerAccount_ModeComesFromTheRequest_AC1_AC2_AC8_AC18(t *testi
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			refuseBrokerHTTP(t)
+			wire := &syncWire{}
+			swapDefaultTransport(t, wire)
 			repo := &modeAccountRepo{}
 			svc := registrationSvc(tc.env, repo)
 			acct, err := svc.RegisterBrokerAccount(callerCtx(t, tc.mode == modeLive), &tradingv1.RegisterBrokerAccountRequest{
@@ -290,6 +291,7 @@ func TestRegisterBrokerAccount_ModeComesFromTheRequest_AC1_AC2_AC8_AC18(t *testi
 			if err != nil {
 				t.Fatalf("RegisterBrokerAccount: %v", err)
 			}
+			awaitFirstSync(t, tc.bt, wire.calls)
 			if acct.IsPaper != tc.wantPaper || acct.BrokerType != tc.bt {
 				t.Errorf("returned is_paper=%v broker_type=%v, want %v %v", acct.IsPaper, acct.BrokerType, tc.wantPaper, tc.bt)
 			}
@@ -545,6 +547,7 @@ func TestPlaceOrder_GoesToTheAccountsHost_AC120_AC8(t *testing.T) {
 			if err != nil {
 				t.Fatalf("RegisterBrokerAccount: %v", err)
 			}
+			awaitFirstSync(t, alpacaBT, wire.calls)
 			req := placeReq()
 			req.AccountId, req.TradingMode = acct.Id, tc.mode
 			got, err := svc.PlaceOrder(callerCtx(t, tc.mode == modeLive), req)
@@ -1165,7 +1168,8 @@ func TestRegisterLiveAccount_LeavesARecordAndTellsTheOwner_AC134(t *testing.T) {
 	creds := map[commonv1.BrokerType]string{alpacaBT: alpacaCredsJSON, ibkrBT: ibkrBlobWithID("U7654321"), offlineBT: ""}
 	for bt, blob := range creds {
 		t.Run(bt.String(), func(t *testing.T) {
-			refuseBrokerHTTP(t)
+			wire := &syncWire{}
+			swapDefaultTransport(t, wire)
 			ledger, notify := &recordingLedger{}, &fakeNotifyClient{}
 			svc := registrationSvc("staging", &modeAccountRepo{})
 			svc.ledger, svc.notify = ledger, notify
@@ -1175,6 +1179,7 @@ func TestRegisterLiveAccount_LeavesARecordAndTellsTheOwner_AC134(t *testing.T) {
 			if err != nil {
 				t.Fatalf("RegisterBrokerAccount: %v", err)
 			}
+			awaitFirstSync(t, bt, wire.calls)
 			waitUntil(t, "the live-registration record", func() bool {
 				return len(ledger.requestsByType("account.live_registered")) > 0 && len(alertsTitled(notify, "Live account registered")) > 0
 			})

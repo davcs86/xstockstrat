@@ -1607,3 +1607,225 @@ func TestReconcileTick_RejectedReplacementOfAFilledOriginalHalts_F390_AC157(t *t
 
 	wantHaltedForUnknown(t, svc, ledger, notify, "b-1")
 }
+
+// historyHarness is acct-1, registered at a scenario time, whose broker lists `listed` and whose
+// platform side knows none of those orders.
+type historyHarness struct {
+	svc    *TradingService
+	ledger *recordingLedgerClient
+	notify *fakeNotifyClient
+	listed []broker.BrokerOrder
+}
+
+func scenarioTime(t *testing.T, rfc3339 string) time.Time {
+	t.Helper()
+	at, err := time.Parse(time.RFC3339, rfc3339)
+	if err != nil {
+		t.Fatalf("scenario time %q: %v", rfc3339, err)
+	}
+	return at
+}
+
+func historySvc(t *testing.T, bt commonv1.BrokerType, registeredAt string, listed ...broker.BrokerOrder) *historyHarness {
+	t.Helper()
+	h := &historyHarness{ledger: &recordingLedgerClient{}, notify: &fakeNotifyClient{}, listed: listed}
+	fb := &fakeReconciliationBroker{isPaper: true, listOrdersFn: func(context.Context) ([]broker.BrokerOrder, error) { return h.listed, nil }}
+	repo := haltStoringRepo{&modeAccountRepo{recs: map[string]*repository.BrokerAccountRecord{"acct-1": {
+		ID: "acct-1", UserID: "u-1", BrokerType: int32(bt), IsPaper: true, IsActive: true,
+	}}}}
+	h.svc = newTestReconciliationService(map[string]brokerPoolEntry{"acct-1": {
+		client: fb, brokerType: int32(bt), userID: "u-1", isPaper: true, displayName: "Paper", registeredAt: scenarioTime(t, registeredAt),
+	}}, &fakeReconciliationPortfolioClient{}, h.ledger, h.notify, repo)
+	return h
+}
+
+func (h *historyHarness) run(ticks int) {
+	for range ticks {
+		h.svc.reconcileTick(context.Background(), 1, 10)
+	}
+}
+
+func (h *historyHarness) wantActive(t *testing.T) {
+	t.Helper()
+	if h.svc.isAccountHalted("acct-1") || len(eventsOfType(h.ledger, "reconciliation.mismatch_found")) != 0 {
+		t.Fatalf("halted = %v (%q), want the account active with no reconciliation.mismatch_found", h.svc.isAccountHalted("acct-1"), h.svc.haltReason("acct-1"))
+	}
+}
+
+// @AC-149: a finished order from before the registration is ignored.
+func TestReconcileTick_FinishedOrderFromBeforeTheRegistrationIsIgnored_F390_AC149(t *testing.T) {
+	for _, status := range []string{"filled", "canceled", "expired", "replaced", "rejected"} {
+		t.Run(status, func(t *testing.T) {
+			h := historySvc(t, alpacaBT, "2026-12-24T15:00:00Z",
+				broker.BrokerOrder{BrokerOrderID: "old-1", Status: status, CreatedAt: scenarioTime(t, "2026-12-20T15:00:00Z")})
+
+			h.run(3)
+
+			h.wantActive(t)
+		})
+	}
+}
+
+// @AC-150: an order from before the registration that is not finished halts; once it is canceled at
+// the broker and the account is resumed, the account stays active.
+func TestReconcileTick_UnfinishedOrderFromBeforeTheRegistrationHalts_F390_AC150(t *testing.T) {
+	for _, status := range []string{"new", "partially_filled", "held", "done_for_day", "suspended"} {
+		t.Run(status, func(t *testing.T) {
+			h := historySvc(t, alpacaBT, "2026-12-24T15:00:00Z",
+				broker.BrokerOrder{BrokerOrderID: "old-2", Status: status, CreatedAt: scenarioTime(t, "2026-12-20T15:00:00Z")})
+
+			h.run(2)
+			wantHaltedForUnknown(t, h.svc, h.ledger, h.notify, "old-2")
+
+			h.listed = []broker.BrokerOrder{{BrokerOrderID: "old-2", Status: "canceled", CreatedAt: scenarioTime(t, "2026-12-20T15:00:00Z")}}
+			if _, err := h.svc.ResumeAccountSvc(adminCtx(), "acct-1", "canceled at the broker", "admin-1"); err != nil {
+				t.Fatalf("ResumeAccountSvc: %v", err)
+			}
+			h.run(3)
+
+			if h.svc.isAccountHalted("acct-1") {
+				t.Fatalf("halted again (%q) after the order was canceled and the account resumed", h.svc.haltReason("acct-1"))
+			}
+		})
+	}
+}
+
+// @AC-151: a finished order created at or after the registration halts — no clock margin.
+func TestReconcileTick_FinishedOrderFromTheRegistrationOnHalts_F390_AC151(t *testing.T) {
+	for _, created := range []string{"2026-12-24T15:00:00Z", "2026-12-24T15:00:01Z"} {
+		t.Run(created, func(t *testing.T) {
+			h := historySvc(t, alpacaBT, "2026-12-24T15:00:00Z",
+				broker.BrokerOrder{BrokerOrderID: "new-1", Status: "filled", CreatedAt: scenarioTime(t, created)})
+
+			h.run(2)
+
+			wantHaltedForUnknown(t, h.svc, h.ledger, h.notify, "new-1")
+		})
+	}
+}
+
+// @AC-152: an order whose creation time is missing or unparsable still halts. Read through the Alpaca
+// adapter; the dated row proves the same wire is ignored once the time parses.
+func TestReconcileTick_OrderWithoutAUsableCreationTimeHalts_F390_AC152(t *testing.T) {
+	cases := []struct {
+		createdAt string
+		wantHalt  bool
+	}{
+		{"", true},
+		{"not-a-date", true},
+		{"2026-12-20T15:00:00Z", false},
+	}
+	for _, tc := range cases {
+		t.Run("created_at="+tc.createdAt, func(t *testing.T) {
+			wire := &syncWire{}
+			wire.on("/v2/orders", fixedAnswer(200, fmt.Sprintf(`[{"id":"old-3","status":"filled","created_at":%q}]`, tc.createdAt)))
+			wire.on(alpacaPositionsPath, fixedAnswer(200, `[]`))
+			swapDefaultTransport(t, wire)
+			h := historySvc(t, alpacaBT, "2026-12-24T15:00:00Z")
+			client, err := h.svc.instantiateBrokerLocked(&repository.BrokerAccountRecord{BrokerType: int32(alpacaBT), IsPaper: true}, []byte(alpacaCredsJSON))
+			if err != nil {
+				t.Fatalf("build the Alpaca client: %v", err)
+			}
+			entry := h.svc.brokers["acct-1"]
+			entry.client = client
+			h.svc.brokers["acct-1"] = entry
+
+			h.run(2)
+
+			if !tc.wantHalt {
+				h.wantActive(t)
+				return
+			}
+			wantHaltedForUnknown(t, h.svc, h.ledger, h.notify, "old-3")
+		})
+	}
+}
+
+// @AC-153: IBKR lists carry no creation time, so its unknown finished order halts as before.
+func TestReconcileTick_IBKRUnknownOrderStillHalts_F390_AC153(t *testing.T) {
+	h := historySvc(t, ibkrBT, "2026-12-24T15:00:00Z", broker.BrokerOrder{BrokerOrderID: "555", Status: "filled"})
+
+	h.run(2)
+
+	wantHaltedForUnknown(t, h.svc, h.ledger, h.notify, "555")
+}
+
+// @AC-156: acct-1 is the second registration of a broker account; the order its first registration
+// placed is finished and older, so it is ignored.
+func TestReconcileTick_ReRegisteredAccountIgnoresItsEarlierFinishedOrders_F390_AC156(t *testing.T) {
+	h := historySvc(t, alpacaBT, "2026-12-24T15:00:00Z", broker.BrokerOrder{
+		BrokerOrderID: "first-reg-1", ClientOrderID: "ord-of-the-first-registration", Status: "filled",
+		Qty: 10, FilledQty: 10, CreatedAt: scenarioTime(t, "2026-12-23T15:00:00Z"),
+	})
+
+	h.run(3)
+
+	h.wantActive(t)
+}
+
+// countingQtyLookup knows no fills and counts how often the position check asks.
+type countingQtyLookup struct{ calls int }
+
+func (c *countingQtyLookup) NetFilledQtyBySymbol(context.Context, string, []string) (map[string]float64, error) {
+	c.calls++
+	return map[string]float64{}, nil
+}
+
+// @AC-158: a fractional position taken over at registration matches a projection stored with 8
+// decimals; a projection of 0 still halts (@AC-2 @feature-206).
+func TestReconcileTick_FractionalPositionWithinTolerance_F390_AC158(t *testing.T) {
+	cases := []struct {
+		name      string
+		projected []*portfoliov1.Position
+		wantHalt  bool
+	}{
+		{"projection rounded to 8 decimals", []*portfoliov1.Position{{Symbol: "AAPL", Qty: 0.12345679}}, false},
+		{"projection of 0", nil, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := historySvc(t, alpacaBT, "2026-12-24T15:00:00Z")
+			h.svc.brokers["acct-1"].client.(*fakeReconciliationBroker).getPositionsFn = func(context.Context) ([]broker.BrokerPosition, error) {
+				return []broker.BrokerPosition{{Symbol: "AAPL", Quantity: 0.123456789}}, nil
+			}
+			h.svc.portfolio = &syncPortfolio{held: tc.projected}
+			lookups := &countingQtyLookup{}
+			h.svc.reconcilePositionLookup = lookups
+
+			h.run(3)
+
+			if !tc.wantHalt {
+				h.wantActive(t)
+				if lookups.calls != 0 {
+					t.Fatalf("order lookups = %d, want none for a projection that matches", lookups.calls)
+				}
+				return
+			}
+			if want := mismatchClassQuantityDiscrepancy + ": AAPL"; h.svc.haltReason("acct-1") != want {
+				t.Fatalf("halt reason = %q, want %q", h.svc.haltReason("acct-1"), want)
+			}
+		})
+	}
+}
+
+// The history filter needs both times: without one of them a finished order still halts.
+func TestIgnorableUnmatchedOrder_NeedsBothTimes_F390(t *testing.T) {
+	registered := scenarioTime(t, "2026-12-24T15:00:00Z")
+	cases := []struct {
+		name         string
+		createdAt    time.Time
+		registeredAt time.Time
+		want         bool
+	}{
+		{"both set, order older", scenarioTime(t, "2026-12-20T15:00:00Z"), registered, true},
+		{"no creation time", time.Time{}, registered, false},
+		{"no registration time, order dated before year 1", scenarioTime(t, "0000-06-01T00:00:00Z"), time.Time{}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ignorableUnmatchedOrder(broker.BrokerOrder{Status: "filled", CreatedAt: tc.createdAt}, tc.registeredAt); got != tc.want {
+				t.Fatalf("ignorable = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

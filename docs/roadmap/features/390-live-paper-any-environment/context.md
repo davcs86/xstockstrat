@@ -628,7 +628,9 @@
   - Step 1: unverified — deprecating `trading_mode` may trip staticcheck SA1019 at `S:3185` before
     Step 6 — [x] confirmed in the container; owner: "Mark deprecated in unit 2" (Deviation Log, Step 1)
   - Step 19: unverified — the new background sync runs inside existing Alpaca registration tests whose
-    harness may lack a portfolio client — [ ] unaddressed
+    harness may lack a portfolio client — [x] no portfolio client is involved (the sync writes ledger
+    events); the real effect was a race with the transport restore in three tests, fixed in unit 8
+    (Deviation Log, Step 20)
   - Step 31: the `real_pg` test skips locally, so its red run is seen only in CI (P-06) — [ ] unaddressed
   - Steps 18/24/29: defect report file names take the filing date — [ ] unaddressed
   - Steps 30–36 leave the two insights pages failing at runtime on the feature branch until Step 36
@@ -1073,3 +1075,71 @@
   outside the list: `service/trading_fill_side_test.go`
 - Deviations: one test file outside the step's list; the service-layer half of AC-144 uses a
   recording database (Deviation Log).
+
+### Step 19 — service: history filter, registration sync, position tolerance [done]
+- Lands with Step 20 as unit 8, commit "steps 19+20", branch
+  `feature-steps/live-paper-any-environment-step-19-20`. Unit 7 (Step 18, the three defect reports)
+  is not filed yet: the drafts wait for the owner's answer (P-04), so unit 8 lands before it.
+- `brokerPoolEntry.registeredAt` is the account row's `created_at`. It is set on three lines: boot
+  (one line builds both the broker entry and the live entry without a client), registration and
+  credential update (which re-reads the record, so the original time is kept). Offline entries do
+  not carry it; offline accounts are not reconciled.
+- `ignorableUnmatchedOrder(bo, registeredAt)`: besides the replaced half of an edit, an unmatched
+  order is skipped when both times are set, the order was created strictly before the registration
+  and its raw status is `filled`, `canceled`, `expired` or `rejected`. No clock margin.
+- Registration sync: after the pool insert and the credential check, a non-IBKR account whose
+  credentials are not known invalid gets one `syncAccountPositions` in the background on
+  `context.WithoutCancel(ctx)`. A failure is logged by the sync itself
+  ("syncPositions: GetPositions failed"). No sync after a credential update.
+- Position check: the diverging-symbol test and the accept test both use `qtyApproxEqual`.
+- Spec instruction 6 speaks of "the portfolio client path of `syncAccountPositions`": the function
+  calls no portfolio client; it writes `account.positions.synced` and `account.balance.synced`, which
+  portfolio folds. Nothing new was added.
+- Verification greps: `registeredAt` 8 lines (comment, field, three build sites, the predicate's
+  signature and body, the call site); `qtyApproxEqual(` 3 lines (definition, the diverging test, and
+  the accept line, which holds two calls); `WithoutCancel` includes the new sync line.
+- TDD: red-green required — captured with Step 20 (below).
+- Files modified: `services/xstockstrat-trading/internal/service/trading.go`
+- Deviations: none in this step (Step 20 has two).
+
+### Step 20 — test: history filter, registration sync, tolerance [done]
+- `service/trading_reconciliation_test.go`: `historySvc` (acct-1 with an explicit registration time
+  and a halt-storing account repo) and AC-149 (five finished statuses), AC-150 (five unfinished
+  statuses; then canceled at the broker, resumed, three clean runs), AC-151 (equal and later time),
+  AC-152 (through the Alpaca adapter: `""`, `"not-a-date"`, and a dated control row), AC-153 (IBKR),
+  AC-156, AC-158 (8-decimal projection: no halt and no order lookup; projection 0: halt), and the
+  predicate test for a missing time.
+- `service/trading_register_sync_test.go` (new): `syncWire` (a recording fake transport that answers
+  by path and honours the request context), AC-154, AC-155, the three "no sync" cases and the pool
+  test. These run in `testing/synctest` bubbles (first use in the repo; standard library since Go
+  1.25): `synctest.Wait()` returns when the detached sync has finished or is blocked in the fake
+  transport, so "synced once", "still waiting after the registration returned" and "no sync at all"
+  are asserted without sleeps. AC-155 also ends the request context right after the RPC returns.
+- TDD red (new tests; `service/trading.go` as before the unit plus only the new struct field, so the
+  tests compile): `internal/service` FAIL — AC-149 (`filled`, `canceled`, `expired`, `rejected`),
+  AC-150 (all five rows, at the runs after the resume), AC-152 (the dated row), AC-154, AC-155,
+  AC-156, AC-158 (the 8-decimal row), and the three adapted registration tests (they wait for a sync
+  that does not exist yet). AC-151, AC-153, AC-149 `replaced`, AC-152's two halting rows, AC-158's
+  zero row and the "no sync" cases pass before and after: they pin behaviour the design keeps.
+- TDD green: `go test ./... -race -count=1` — 8 packages ok, total 87.1%; `golangci-lint` 0 issues;
+  `gofmt -l` empty; `go vet` and `go vet -tags dbtest ./internal/repository/...` clean;
+  the unit's tests pass 6 runs in a row with the race detector.
+- Guard by guard: 20 one-guard mutations over the unit's change (each half of the "both times set"
+  rule, the equal-time boundary, `canceled`, the finished-status test, the call site's time, the
+  IBKR and invalid-credentials guards of the sync, a synchronous sync, a sync tied to the request
+  context, no sync, two syncs, a sync after a credential update, each of the two tolerance
+  comparisons, and `registeredAt` at each of the three build sites). Each turns a named test red.
+  One had no working test at first: the IBKR "no sync" case used a blob whose secret does not
+  decode, so the credential check read invalid and the invalid-credentials guard hid the IBKR guard;
+  the case now uses the vector credentials (status unknown under an outage) and every case asserts
+  its credential status.
+- C-13: creation and registration times are scenario literals at the call sites (`scenarioTime`
+  only parses them); nothing is shared across files beyond the helpers named above.
+- Candidate for `docs/roadmap/ledger/insights.md` at feature end: a detached call added to an RPC
+  outlives every test that swaps a process-wide value (`http.DefaultTransport`); `testing/synctest`
+  gives such tests a deterministic "the background work is done".
+- Files modified (all under `services/xstockstrat-trading/internal/service/`):
+  `trading_register_sync_test.go` (new), `trading_reconciliation_test.go`; outside the list:
+  `trading_account_mode_test.go`
+- Deviations: one test file outside the step's list; three tests beyond the step's list
+  (Deviation Log).

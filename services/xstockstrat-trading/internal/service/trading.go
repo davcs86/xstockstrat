@@ -75,6 +75,8 @@ type brokerPoolEntry struct {
 	// isPaper is the account row's is_paper: the only source of paper/live for this account.
 	isPaper     bool
 	displayName string
+	// registeredAt is the account row's created_at; zero turns the history filter off (every unknown order halts).
+	registeredAt time.Time
 }
 
 func (e brokerPoolEntry) mode() commonv1.TradingMode {
@@ -413,7 +415,7 @@ func (s *TradingService) LoadBrokerPool(ctx context.Context) error {
 		} else {
 			loaded = "LoadBrokerPool: live trading is not enabled, loaded live account without a broker client"
 		}
-		s.brokers[rec.ID] = brokerPoolEntry{client: b, brokerType: rec.BrokerType, userID: rec.UserID, isPaper: rec.IsPaper, displayName: rec.DisplayName}
+		s.brokers[rec.ID] = brokerPoolEntry{client: b, brokerType: rec.BrokerType, userID: rec.UserID, isPaper: rec.IsPaper, displayName: rec.DisplayName, registeredAt: rec.CreatedAt}
 		s.credStatusMu.Lock()
 		s.credStatus[rec.ID] = rec.CredentialStatus
 		s.credStatusMu.Unlock()
@@ -2601,7 +2603,7 @@ const (
 
 // qtyApproxEqual reports whether two share quantities are equal within a small absolute epsilon.
 // Whole and typical fractional share counts are exact in float64; the epsilon only absorbs summation
-// drift (~1e-9) from NetFilledQtyBySymbol, well below any broker's minimum fractional increment.
+// drift (~1e-9) from NetFilledQtyBySymbol and the projection's 8-decimal rounding.
 func qtyApproxEqual(a, b float64) bool {
 	return math.Abs(a-b) < 1e-6
 }
@@ -2623,10 +2625,16 @@ func finishedBrokerStatus(raw string) bool {
 	return raw == "filled" || raw == "expired" || raw == "rejected"
 }
 
-// ignorableUnmatchedOrder reports a listed broker order that is only the replaced half of an edit;
-// its successor is matched (or flagged) under its own id.
-func ignorableUnmatchedOrder(bo broker.BrokerOrder, _ time.Time) bool {
-	return bo.Status == "replaced" || bo.Status == "pending_replace"
+// ignorableUnmatchedOrder reports a listed broker order that is the replaced half of an edit, or one
+// that finished before the account was registered. No clock margin: an equal or missing time halts.
+func ignorableUnmatchedOrder(bo broker.BrokerOrder, registeredAt time.Time) bool {
+	if bo.Status == "replaced" || bo.Status == "pending_replace" {
+		return true
+	}
+	if bo.CreatedAt.IsZero() || registeredAt.IsZero() || !bo.CreatedAt.Before(registeredAt) {
+		return false
+	}
+	return bo.Status == "canceled" || finishedBrokerStatus(bo.Status)
 }
 
 // reconcileDefaultIntervalMs is reconciliation.interval_ms's code default.
@@ -2992,7 +3000,7 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks, unreacha
 			if knownBrokerIDs[boID] {
 				continue
 			}
-			if ignorableUnmatchedOrder(bo, time.Time{}) {
+			if ignorableUnmatchedOrder(bo, entry.registeredAt) {
 				s.clearReconciliationCandidate(accountID + ":order:" + boID)
 				continue
 			}
@@ -3059,7 +3067,7 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks, unreacha
 		// account for is a genuine foreign position and halts. Lookup is scoped to the diverging symbols.
 		var divergingSymbols []string
 		for _, bp := range brokerPositions {
-			if platformBySymbol[bp.Symbol] != bp.Quantity {
+			if !qtyApproxEqual(platformBySymbol[bp.Symbol], bp.Quantity) {
 				divergingSymbols = append(divergingSymbols, bp.Symbol)
 			}
 		}
@@ -3084,7 +3092,7 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks, unreacha
 				key := accountID + ":pos:" + bp.Symbol
 				platformQty := platformBySymbol[bp.Symbol]
 				// Matches portfolio's projection, or is fully explained by the platform's own fills.
-				if platformQty == bp.Quantity || qtyApproxEqual(platformNetBySymbol[bp.Symbol], bp.Quantity) {
+				if qtyApproxEqual(platformQty, bp.Quantity) || qtyApproxEqual(platformNetBySymbol[bp.Symbol], bp.Quantity) {
 					s.clearReconciliationCandidate(key)
 					continue
 				}
@@ -3490,11 +3498,15 @@ func (s *TradingService) RegisterBrokerAccount(ctx context.Context, req *trading
 		slog.WarnContext(ctx, "RegisterBrokerAccount: broker instantiation failed", "account_id", accountID, "error", err)
 	} else {
 		s.brokersMu.Lock()
-		s.brokers[accountID] = brokerPoolEntry{client: b, brokerType: int32(req.BrokerType), userID: userID, isPaper: rec.IsPaper, displayName: rec.DisplayName}
+		s.brokers[accountID] = brokerPoolEntry{client: b, brokerType: int32(req.BrokerType), userID: userID, isPaper: rec.IsPaper, displayName: rec.DisplayName, registeredAt: rec.CreatedAt}
 		s.brokersMu.Unlock()
 		// Validate immediately so the UI gets an accurate status without waiting
 		// for the next health poll. Best-effort: failures only affect status.
 		rec.CredentialStatus, rec.CredentialCheckedAt = s.validateAndRecordCredential(ctx, accountID, b)
+		// Positions held at registration must reach portfolio before reconciliation compares them.
+		if req.BrokerType != commonv1.BrokerType_BROKER_TYPE_IBKR && !credentialsKnownInvalid(rec.CredentialStatus) {
+			go s.syncAccountPositions(context.WithoutCancel(ctx), accountID, b, userID)
+		}
 	}
 
 	return s.protoAccount(rec), nil
@@ -3590,7 +3602,7 @@ func (s *TradingService) UpdateBrokerAccountCredentials(ctx context.Context, acc
 		slog.WarnContext(ctx, "UpdateBrokerAccountCredentials: broker instantiation failed", "account_id", accountID, "error", err)
 	} else {
 		s.brokersMu.Lock()
-		s.brokers[accountID] = brokerPoolEntry{client: b, brokerType: rec.BrokerType, userID: rec.UserID, isPaper: rec.IsPaper, displayName: rec.DisplayName}
+		s.brokers[accountID] = brokerPoolEntry{client: b, brokerType: rec.BrokerType, userID: rec.UserID, isPaper: rec.IsPaper, displayName: rec.DisplayName, registeredAt: rec.CreatedAt}
 		s.brokersMu.Unlock()
 		// Deregistration writes the row before it leaves the pool: an update that raced it must not revive the entry.
 		if cur, gErr := s.accountRepo.GetBrokerAccount(ctx, accountID); gErr == nil && cur != nil && !cur.IsActive {
