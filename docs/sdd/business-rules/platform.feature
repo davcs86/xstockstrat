@@ -3052,3 +3052,10 @@ Feature: Platform-wide guarantees
     Then check-watcher-copies, config-wiring, otel produced-signals, homelab-render and the UI unit tests pass
     And deploy/homelab/compose.yml sets the ledger mem_limit to "128m" and GOMEMLIMIT to "96MiB"
     And render-assert.jq fails when either value is changed
+
+  # ─── Go log export level (feature 399) ───
+  @AC-1 @FR-1 @feature-399
+  Scenario: A Go service does not export DEBUG log records
+    Given a Go service with OTEL_ENABLED=true and the OTLP log bridge installed
+    When it logs one DEBUG and one INFO line through the default logger, a With logger and a WithGroup logger
+    Then the OTLP receiver gets 0 DEBUG records and 3 INFO records

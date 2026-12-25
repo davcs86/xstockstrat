@@ -10,7 +10,22 @@ import (
 	"go.opentelemetry.io/otel"
 )
 
-// WrapLogHandler fans every record out to base (stdout, unchanged) and to the OTLP log pipeline.
+// infoFloor drops records below INFO. otelslog has no level option, so without it DEBUG is exported.
+type infoFloor struct{ slog.Handler }
+
+func (h infoFloor) Enabled(ctx context.Context, l slog.Level) bool {
+	return l >= slog.LevelInfo && h.Handler.Enabled(ctx, l)
+}
+
+func (h infoFloor) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return infoFloor{h.Handler.WithAttrs(attrs)}
+}
+
+func (h infoFloor) WithGroup(name string) slog.Handler {
+	return infoFloor{h.Handler.WithGroup(name)}
+}
+
+// WrapLogHandler fans records out to base (stdout, unchanged) and, from INFO up, to the OTLP log pipeline.
 // It returns base untouched when telemetry is disabled or no LoggerProvider was installed.
 //
 // Once slog.SetDefault runs, the stdlib log package (the default OTel error sink) routes into the
@@ -27,5 +42,5 @@ func WrapLogHandler(base slog.Handler) slog.Handler {
 		rec := slog.NewRecord(time.Now(), slog.LevelError, err.Error(), 0)
 		_ = base.Handle(context.Background(), rec)
 	}))
-	return slog.NewMultiHandler(base, otelslog.NewHandler(serviceName()))
+	return slog.NewMultiHandler(base, infoFloor{otelslog.NewHandler(serviceName())})
 }
