@@ -488,7 +488,8 @@ func TestReplaceOrder_Alpaca(t *testing.T) {
 		gotURL = r.URL.Path
 		_ = json.NewDecoder(r.Body).Decode(&gotBody)
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(broker.AlpacaOrder{ID: "alpaca-order-123", Status: "new"})
+		// Alpaca answers an edit with a new order; the old one becomes "replaced".
+		_ = json.NewEncoder(w).Encode(broker.AlpacaOrder{ID: "alpaca-order-456", Status: "new", Qty: "5", LimitPrice: "101"})
 	})
 	defer srv.Close()
 
@@ -526,11 +527,85 @@ func TestReplaceOrder_Alpaca(t *testing.T) {
 	if _, ok := gotBody["time_in_force"]; ok {
 		t.Errorf("time_in_force should be omitted when empty, got %v", gotBody["time_in_force"])
 	}
-	if order.BrokerOrderID != "alpaca-order-123" {
-		t.Errorf("expected broker order ID alpaca-order-123, got %s", order.BrokerOrderID)
+	if order.BrokerOrderID != "alpaca-order-456" {
+		t.Errorf("expected the new broker order ID alpaca-order-456, got %s", order.BrokerOrderID)
 	}
 	if order.Status != "new" {
 		t.Errorf("expected status new, got %s", order.Status)
+	}
+	if order.Qty != 5 || order.LimitPrice != 101 {
+		t.Errorf("replaced order qty/limit = %v/%v, want 5/101", order.Qty, order.LimitPrice)
+	}
+}
+
+// Feature 390 (D-54, D-58.3): replace, single read and list build their BrokerOrder the same way.
+func TestAlpacaOrder_NormalizedMapping_F390(t *testing.T) {
+	const replacedOrder = `{"id":"b-1","client_order_id":"c-1","status":"replaced","qty":"10","filled_qty":"2",` +
+		`"filled_avg_price":"99.5","limit_price":"100","stop_price":"95","created_at":%q,"replaced_by":"b-2",` +
+		`"legs":[{"id":"leg-stop","type":"stop"},{"id":"leg-tp","type":"limit"}]}`
+	created := time.Date(2026, 12, 23, 14, 30, 0, 500_000_000, time.UTC)
+	calls := map[string]func(c *broker.Client) (broker.BrokerOrder, error){
+		"replace": func(c *broker.Client) (broker.BrokerOrder, error) {
+			o, err := c.ReplaceOrder(context.Background(), "b-0", broker.OrderRequest{Qty: 10})
+			if err != nil {
+				return broker.BrokerOrder{}, err
+			}
+			return *o, nil
+		},
+		"single read": func(c *broker.Client) (broker.BrokerOrder, error) {
+			o, err := c.GetOrder(context.Background(), "b-1")
+			if err != nil {
+				return broker.BrokerOrder{}, err
+			}
+			return *o, nil
+		},
+		"list": func(c *broker.Client) (broker.BrokerOrder, error) {
+			os, err := c.ListOrders(context.Background())
+			if err != nil || len(os) != 1 {
+				return broker.BrokerOrder{}, fmt.Errorf("list = %d orders, err %v", len(os), err)
+			}
+			return os[0], nil
+		},
+	}
+	for name, call := range calls {
+		for _, tc := range []struct {
+			createdAt string
+			want      time.Time
+		}{
+			{"2026-12-23T14:30:00.5Z", created},
+			{"yesterday", time.Time{}},
+			{"", time.Time{}},
+		} {
+			t.Run(name+"/created_at="+tc.createdAt, func(t *testing.T) {
+				srv := makeTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+					body := fmt.Sprintf(replacedOrder, tc.createdAt)
+					if r.URL.Path == "/v2/orders" {
+						body = "[" + body + "]"
+					}
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = io.WriteString(w, body)
+				})
+				defer srv.Close()
+				c := broker.NewClient(broker.ClientConfig{APIKey: "k", APISecret: "s", PaperURL: srv.URL, Paper: true})
+
+				got, err := call(c)
+				if err != nil {
+					t.Fatalf("call: %v", err)
+				}
+				want := broker.BrokerOrder{
+					BrokerOrderID: "b-1", ClientOrderID: "c-1", Status: "replaced", ReplacedBy: "b-2",
+					FilledQty: 2, FilledAvgPrice: 99.5, Qty: 10, LimitPrice: 100, StopPrice: 95,
+					StopLegOrderID: "leg-stop", TakeProfitLegOrderID: "leg-tp", CreatedAt: tc.want,
+				}
+				if !got.CreatedAt.Equal(want.CreatedAt) {
+					t.Fatalf("CreatedAt = %v, want %v", got.CreatedAt, want.CreatedAt)
+				}
+				got.CreatedAt = want.CreatedAt
+				if got != want {
+					t.Fatalf("order = %+v\nwant    %+v", got, want)
+				}
+			})
+		}
 	}
 }
 

@@ -265,10 +265,13 @@ func TestCancelOrder_PartiallyFilled_FinalWriteFailureLogged_AC3(t *testing.T) {
 	runCancelWriteFailure(t, tradingv1.OrderStatus_ORDER_STATUS_PARTIALLY_FILLED)
 }
 
-func runReplaceWriteFailure(t *testing.T, status tradingv1.OrderStatus) {
+func runReplaceWriteFailure(t *testing.T, status tradingv1.OrderStatus, brokerType commonv1.BrokerType) {
 	records := captureLogs(t)
 	ledger := &recordingLedgerClient{}
 	svc := auditSvc(failingExecDB(), replaceOKBroker{&fakeBroker{}}, ledger, workingOrder(status))
+	entry := svc.brokers["acct-1"]
+	entry.brokerType = int32(brokerType)
+	svc.brokers["acct-1"] = entry
 
 	if _, err := svc.ReplaceOrder(ctxAsUser("u-1"), &tradingv1.ReplaceOrderRequest{OrderId: "o-1", LimitPrice: 101.00}); err != nil {
 		t.Fatalf("ReplaceOrder: %v", err)
@@ -278,11 +281,12 @@ func runReplaceWriteFailure(t *testing.T, status tradingv1.OrderStatus) {
 }
 
 func TestReplaceOrder_FinalWriteFailureLogged_AC6(t *testing.T) {
-	runReplaceWriteFailure(t, tradingv1.OrderStatus_ORDER_STATUS_NEW)
+	runReplaceWriteFailure(t, tradingv1.OrderStatus_ORDER_STATUS_NEW, commonv1.BrokerType_BROKER_TYPE_ALPACA)
 }
 
+// A partly filled order is editable on IBKR only (feature 390, D-57b).
 func TestReplaceOrder_PartiallyFilled_FinalWriteFailureLogged_AC6(t *testing.T) {
-	runReplaceWriteFailure(t, tradingv1.OrderStatus_ORDER_STATUS_PARTIALLY_FILLED)
+	runReplaceWriteFailure(t, tradingv1.OrderStatus_ORDER_STATUS_PARTIALLY_FILLED, commonv1.BrokerType_BROKER_TYPE_IBKR)
 }
 
 // assertWriteCtx checks the last Exec (the D-04 site's write) kept the trace and was not cancelled.
