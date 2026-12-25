@@ -34,9 +34,17 @@ class PnLPatternSamplesRepository:
             )
 
     async def query(
-        self, *, user_id: str, symbol: str, strategy_id: str = "", from_ts=None, to_ts=None
+        self,
+        *,
+        user_id: str,
+        symbol: str,
+        trading_mode: str,
+        strategy_id: str = "",
+        from_ts=None,
+        to_ts=None,
     ) -> list[dict]:
-        """The caller's samples for a symbol (optionally narrowed by strategy/time)."""
+        """The caller's samples for a symbol from positions of one trading mode (its stored enum
+        name), optionally narrowed by strategy/time."""
         conds = ["symbol=$1"]
         args = [symbol]
         if strategy_id:
@@ -48,10 +56,10 @@ class PnLPatternSamplesRepository:
         if to_ts is not None:
             args.append(to_ts)
             conds.append(f"closed_at <= ${len(args)}")
-        args.append(user_id)
+        args += [user_id, trading_mode]
         conds.append(
             "position_id IN (SELECT position_id FROM analysis.pnl_positions WHERE user_id = "
-            f"${len(args)} AND symbol = $1)"
+            f"${len(args) - 1} AND symbol = $1 AND trading_mode = ${len(args)}::text)"
         )
         rows = await self._db.fetch(
             "SELECT factor_name, factor_type, indicator_value, signal_present, realized_pnl "

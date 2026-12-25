@@ -631,7 +631,7 @@
     harness may lack a portfolio client — [x] no portfolio client is involved (the sync writes ledger
     events); the real effect was a race with the transport restore in three tests, fixed in unit 8
     (Deviation Log, Step 20)
-  - Step 31: the `real_pg` test skips locally, so its red run is seen only in CI (P-06) — [ ] unaddressed
+  - Step 31: the `real_pg` test skips locally, so its red run is seen only in CI (P-06) — [x] landed with Step 31; its red was not run anywhere (Deviation Log), its green is the CI job
   - Steps 18/24/29: defect report file names take the filing date — [x] filed 2026-12-24 (Steps 18, 24, 29)
   - Steps 30–36 leave the two insights pages failing at runtime on the feature branch until Step 36
     (harmless before integration) — noted
@@ -1385,3 +1385,44 @@
 - Files modified (new): `docs/reports/2026-12-24-portfolio-stop-lookup-never-matches-defect.md`,
   `docs/reports/2026-12-24-portfolio-stop-lookup-never-matches-defect.status`
 - Deviations: none
+
+### Step 30 — service: analysis attribution and P&L patterns require a mode [done]
+- Unit 15, commit "steps 30+31", branch `feature-steps/live-paper-any-environment-step-30-31`.
+- `GetAttribution` and `QueryPnLPatterns` call `_required_trading_mode` as the first statement of
+  the body (after `@owner_scoped`, before the no-database empty answer): anything but PAPER or LIVE
+  aborts `INVALID_ARGUMENT` "trading_mode must be TRADING_MODE_PAPER or TRADING_MODE_LIVE".
+- The mode goes to the repositories as its enum name, the form `pnl_pattern_consumer` stores.
+  `list_closed_for_attribution` adds `trading_mode=$2::text` to its WHERE;
+  `PnLPatternSamplesRepository.query` adds `trading_mode = $n::text` inside the `pnl_positions`
+  subquery. `trading_mode` is a required keyword on both. No ordering, time or sampling change.
+- A position stored with an empty mode is returned for neither mode.
+- Behaviour change for callers: both RPCs fail with `INVALID_ARGUMENT` when no mode is sent. The
+  UI pages and the agent tools that call them send a mode from Steps 32–37 on.
+- Verification: both greps hit; V-ANALYSIS `pytest --cov=app --cov-fail-under=40` exit 0 (2535
+  passed, 410 skipped, total 83.54%); `ruff check .` and `ruff format --check .` clean (ruff 0.17.8
+  through `uvx`; the service's dev extra does not install ruff).
+- Files modified (under `services/xstockstrat-analysis/app/`): `handlers/servicer.py`,
+  `repositories/pnl_positions.py`, `repositories/pnl_pattern_samples.py`
+- Deviations: none
+
+### Step 31 — test: analysis mode filter [done]
+- Every request in the three files carries a mode; both fakes record the mode of each call and
+  return only rows of that mode.
+- New cases: AC-58 on both RPCs (UNSPECIFIED and the unknown value 99 are `INVALID_ARGUMENT`, the
+  message names `trading_mode`, the repository is never called, and the refusal comes before the
+  no-database empty answer); AC-56 (100.00 live, 250.00 paper, never one figure; the fake saw the
+  two enum names in order); AC-97 (`rsi_14` positive 100.00 for LIVE, negative -300.00 for PAPER,
+  one sample each); the typed mode parameter in both repository queries.
+- `test_pnl_mode_filter_real_pg.py` (8 cases, CI only): both repository reads for each mode, with
+  and without the optional filters, over a live, a paper and a no-mode position.
+- TDD red (new tests, old service code): 24 failed, 33 passed, 13 skipped. The four AC-58 cases
+  fail on `DID NOT RAISE` or on the wrong abort; the two repository SQL tests on `got an unexpected
+  keyword argument 'trading_mode'`; the others because the handlers do not pass the mode
+  (`missing 1 required keyword-only argument: 'trading_mode'`).
+- TDD green: 57 passed, 13 skipped in the four files; whole suite 2535 passed.
+- Mutations: 14 of 14 caught (`u15-mut.py`).
+- Files modified (under `services/xstockstrat-analysis/tests/`): `test_get_attribution.py`,
+  `test_query_pnl_patterns.py`, `test_owner_header_guard.py`, `test_pnl_mode_filter_real_pg.py`
+  (new), `conftest.py`
+- Deviations: `conftest.py` beyond the file list; one test beyond the list; the real-database
+  test's red was not run (Deviation Log).
