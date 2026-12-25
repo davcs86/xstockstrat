@@ -209,7 +209,7 @@ Feature: identity-go-port
   Scenario: The homelab memory limit is the measured one
     Given the load measurement recorded in context.md
     When deploy/homelab/compose.yml is rendered
-    Then xstockstrat-identity has the mem_limit and GOMEMLIMIT pair FR-11 selected
+    Then xstockstrat-identity has mem_limit "96m" and GOMEMLIMIT "72MiB"
     And the sum of all mem_limit values is at most 3072 MiB
 
   @AC-21 @FR-10

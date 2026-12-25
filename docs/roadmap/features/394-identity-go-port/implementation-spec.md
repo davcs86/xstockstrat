@@ -948,7 +948,7 @@ git diff --numstat 44322c3 -- "$D/design.md"                                    
 
 ### Step 13 — docs: memory measurement and limit selection
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/roadmap/features/394-identity-go-port/`
 **Files**:
 - `docs/roadmap/features/394-identity-go-port/product-spec.md` — modify

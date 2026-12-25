@@ -229,3 +229,21 @@ grant" rests on this.
 
 - The case list regenerated from the Node tree equals column 1–2 of `ported-cases.tsv`: 228 cases, one row each, after one row whose suite name was missing was corrected (its Go test was right); per-file counts as in the spec. No missing Go test, so no test was added and TDD is N/A.
 - 206 `ported`, 1 `changed:a`, 21 `not-applicable` (§ Ported-case dispositions). design.md: one pointer line added, nothing else changed since its approval.
+
+## Session 2026-12-25T09:15Z — sdd-execute, step 13 — memory measured, 96m/72MiB selected
+
+- **Selected: `mem_limit: 96m`, `GOMEMLIMIT: 72MiB`** — highest VmHWM of three runs 73.8 MiB (≤ 80 MiB, FR-11). The 96 MiB fallback runs were not needed.
+- Scenario (D-24): native binary built as in the Dockerfile, `GOMEMLIMIT=72MiB`, `DB_POOL_MAX=2`, `OTEL_ENABLED=true` against a local OTLP sink, the real Node config service, a fresh database with all migrations and 1,000 users of about 8 KiB metadata each. Load generator: `@grpc/grpc-js` over mTLS. All calls answered without error in every run.
+
+| Phase | Run 1 VmRSS / VmHWM | Run 2 | Run 3 | Node, one run |
+|---|---|---|---|---|
+| idle 60 s | 24.4 / 24.4 | 25.1 / 25.1 | 25.1 / 25.1 | 77.5 / 92.2 |
+| 64 callers, 20,000 Validate/Refresh | 34.2 / 34.8 | 34.0 / 35.1 | 32.7 / 35.7 | 138.4 / 138.4 |
+| 16 callers, 500 logins | 31.9 / 34.8 | 32.8 / 35.1 | 32.5 / 35.7 | 139.1 / 139.1 |
+| 16 callers, 500 ListUsers (8 MB replies) | 68.4 / 73.4 | 69.3 / 72.0 | 70.5 / 73.8 | 209.9 / 209.9 |
+| 200 admin mutations, ledger down | 68.4 / 73.4 | 69.4 / 72.0 | 70.5 / 73.8 | 210.4 / 210.4 |
+| 64 admin mutations, ledger accepts and never answers | 63.5 / 73.4 | 69.4 / 72.0 | 70.5 / 73.8 | 108.8 / 210.6 |
+| idle again 60 s | 63.5 / 73.4 | 69.4 / 72.0 | 70.6 / 73.8 | 109.0 / 210.6 |
+
+  (MiB. Node ran without the homelab's `--max-old-space-size=96`, so its peak is not what the homelab container reached; its idle figure is comparable.) After a ListUsers burst Go keeps the memory it reached: the limit is not crossed, but idle RSS after such a burst is about 70 MiB, not 25.
+- **Stalled ledger — correction to the design's Open Risk.** Go: 64 events parked at the ledger, 64 of 64 callers waited until their own 8 s deadline; no measurable memory growth from 64 parked handlers. Node, same phase: 0 events reached the ledger and all 64 callers were answered within 117 ms, because every audit event failed in serialization before it was sent (FR-12(u)). So "a stalled ledger parks admin handlers" is what the Node code was written to do (no deadline, `@AC-52 @294`) but not what it did: the exposure becomes real with this port. It is reported that way in the Step 16 defect report, not as preserved behavior.

@@ -82,7 +82,7 @@ measurement selects (rule fixed in design before measuring): `mem_limit: 96m` wi
 `GOMEMLIMIT: 72MiB` when the scenario peaks at ≤ 80 MiB resident, otherwise `128m` with `96MiB`
 when it peaks at ≤ 108 MiB; above that the limit stays `160m` (with `GOMEMLIMIT: 120MiB`) and the
 excess is reported as a defect of this feature. The selected literal pair is written here and into AC-20 once measured,
-is asserted by `render-assert.jq`, and the stack total still holds. **Selected: _pending measurement_**
+is asserted by `render-assert.jq`, and the stack total still holds. **Selected: `mem_limit: 96m`, `GOMEMLIMIT: 72MiB`** (measured 2026-12-25, context.md)
 
 FR-12. Deliberate differences are closed and enumerated; anything else that differs from Node is a
 defect of this feature. The set (extended only through the implementation spec's Deviation Log):
