@@ -268,6 +268,46 @@ func mustStruct(t *testing.T, m map[string]any) *structpb.Struct {
 
 func ptr[T any](v T) *T { return &v }
 
+// Clients, the seeded templates and stored rows carry this text, so it is spelled out here.
+func TestEveryMediatedTypeStoresTheNoopLabel(t *testing.T) {
+	const label = "app.extractors.noop"
+	mediated := 0
+	for sourceType, fields := range requiredConfig {
+		if !isMediated(sourceType) {
+			continue
+		}
+		mediated++
+		config := map[string]any{}
+		for _, f := range fields {
+			config[f] = "v"
+			if strings.HasSuffix(f, "s") {
+				config[f] = []any{"v"}
+			}
+		}
+		src := &ingestv1.SignalSource{SourceType: sourceType, ExtractorModule: "mine", ConfigJson: mustStruct(t, config), ExtractionInstructions: "do"}
+		ref := ""
+		if credentialTypes[sourceType] {
+			ref = "ingest.k"
+		}
+		w, invalid, err := Register(src, ref)
+		if err != nil || invalid != "" || w.ExtractorModule != label {
+			t.Errorf("%s: register stores %q (%q, %v)", sourceType, w.ExtractorModule, invalid, err)
+		}
+		stored := &Row{SourceType: sourceType, ExtractorModule: "", ConfigJSON: w.ConfigJSON, CredentialsRef: w.CredentialsRef, ExtractionInstructions: "do"}
+		w, invalid, err = Update(stored, &ingestv1.ManageSignalSourceRequest{Source: &ingestv1.SignalSource{DisplayName: "N"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"display_name"}}})
+		if err != nil || invalid != "" || w.ExtractorModule != label {
+			t.Errorf("%s: update stores %q (%q, %v)", sourceType, w.ExtractorModule, invalid, err)
+		}
+		stored.ExtractorModule = label
+		if out, err := Proto(stored, nil); err != nil || out.GetExtractorModule() != label {
+			t.Errorf("%s: a stored row reads back %q, %v", sourceType, out.GetExtractorModule(), err)
+		}
+	}
+	if mediated != 5 {
+		t.Errorf("%d mediated types, want 5", mediated)
+	}
+}
+
 func TestRegister(t *testing.T) {
 	mcp := mustStruct(t, map[string]any{"mcp_endpoint": "https://m", "mcp_tool": "t", "n": 3})
 	w, invalid, err := Register(&ingestv1.SignalSource{Slug: "s", SourceType: "mcp_client", ExtractorModule: "x", ConfigJson: mcp}, "ingest.k")

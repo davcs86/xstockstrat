@@ -33,7 +33,7 @@ before is in git history (`a2fca28`).
 
 - **The `config_json` allow-list is a deliberate superset of the DB CHECK constraint** on `source_type`: tightening it to match a single migration wrongly rejects valid mediated types. Evidence: `internal/sources/validate.go`.
 - **A stored `15m`/`1h` timeframe must keep resolving** (feature 143): old rows still set `timeframe_enum` although only `1d` is servable. Evidence: `internal/backfill/request.go#timeframeEnums`.
-- **The stored label `app.extractors.noop` names no code.** Ingest writes it for every `mediated_*` source; nothing resolves it (feature 397 deleted the Python module, reversing operator ruling O-2 of feature 323). Rows and seeded templates carry it, so the text stays.
+- **The stored label `app.extractors.noop` names no code.** Ingest writes it for every `mediated_*` source; nothing resolves it (feature 397 deleted the Python module, superseding operator ruling O-2 of feature 323; the text is pinned by `internal/sources/sources_test.go#TestEveryMediatedTypeStoresTheNoopLabel`). Rows and seeded templates carry it, so the text stays.
 - **The golden transcripts in `internal/testdata/golden/` were recorded from the Python service and cannot be recorded again.** A deliberate change of behavior edits the affected step by hand and says so in the feature that makes it.
 
 ## Pointers (already documented or CI-enforced — not restated here)

@@ -144,3 +144,20 @@
 - **Steps 19** done. done together with Step 18. RED on the Step 18 tree: `check-watcher-copies` and `check-otel-produced-signals` exit 1, agent `test_unavailable_pass_strings_match_backend_sources` and `test_peer_identity_copies_exist_and_are_identical` fail (`config-wiring` passes: it ignores entries of files that are gone). GREEN: all gates exit 0; scripts pytest 701 passed (three new `mem-limit:xstockstrat-ingest` mutations included), agent pytest 1048 passed, UI `backtestBackfill.test.ts` 33 passed, config-wiring node tests 76 passed, ingest dbtest and unit suites, coverage 96.4 %, lint 0. `actionlint` is not installed here; CI runs it.
 - **Steps 20** done. done. Suites edited under the C-16 sign-off recorded in § sdd-design; 19 scenarios promoted to `services/xstockstrat-ingest/acceptance/ingest-go-port.feature`. Seven defects filed (`docs/reports/2026-12-25-ingest-*-defect.md`): a restart loses the chunk in flight and the job reports COMPLETED (SEV-2); resumed jobs ignore the job limit; cancel does not stop the remaining chunks; page request not validated; case-sensitive duplicate check; backfill without symbols completes; inverted validity window stored. `check-context-map` exits 0; the remaining `xstockstrat-ingest/app/` mentions are the frozen migration 041 and its catalog, test fixtures of the wiring gate, history rows and dated reports.
 - **Steps 21** done. done, on the merged tree with the local config service and dev certificates. `healthcheck`: 1 while stopped, 0 while serving; inside the rebuilt container (`--memory=96m`, `GOMEMLIMIT=72MiB`) `docker exec … /app/service healthcheck` → 0, against a closed port → 1; `docker stop` exits 0. SIGTERM with a resumed job in its retry wait: exit 0 in 4 ms, job row 2 (RUNNING) before and after. Idle client with 30 s keepalive: READY for 200 s, no GOAWAY. `CONFIG_ENDPOINT=localhost:1`: exit 1 after 90 s (`config snapshot timeout: 1m30s elapsed`), port 50055 never bound (sampled each second; the detector reports the port when the service does serve).
+
+## Session 2026-12-25 — before the merge
+
+- **`noop.py` sign-off, corrected.** The orchestrating session objected that the autonomy grant does not cover
+  reversing a named operator ruling (O-2 of feature 323), asked the operator, and relayed the answer: "yes, noop.py
+  can go, keep going". Terms: the Python file goes, the stored label `app.extractors.noop` stays, and a Go test
+  pins it (`TestEveryMediatedTypeStoresTheNoopLabel`: all five mediated types, register, update and read). This
+  replaces the "decided under the grant" wording in § sdd-design. This session saw the answer only as relayed.
+- **The other 25 lettered differences** were checked against the operator rulings recorded in the context logs
+  and suites that name ingest, backfill, sources or telemetry: none contradicts one.
+- **Handover from a running Python service** (session tooling: Python at `main-dev` stopped mid-run, then Python
+  or Go started on the same database; SIGTERM and SIGKILL). Go did what a Python restart does, in all four runs:
+  - Backfill, 9 chunks, stopped with 2 done, 3 in flight, 4 pending: the 4 pending chunks are fetched once, no chunk
+    twice. **The 3 in flight are never fetched and the job ends COMPLETED** — the kept defect
+    `ingest-resume-skips-chunk-left-running`. The rollout itself is such a restart, so merge while no backfill runs.
+  - `mcp_client` poll stopped after 4 of 6 signals: 6 rows, 6 distinct, one event each.
+  - A mediated signal sent again after the switch: `deduplicated`, same id, one row.

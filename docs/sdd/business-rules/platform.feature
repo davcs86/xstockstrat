@@ -2839,7 +2839,7 @@ Feature: Platform-wide guarantees
 
   # guards: docs/reports/2026-10-19-orphaned-code-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-orphaned-code-defect.md`)
   # Then amended 2026-11-26 (operator ruling): noop.py and signal_extraction.md are kept, not deleted.
-  # Changed by @feature-397 (ingest-go-port), signed by the session under the operator's autonomy grant 2026-12-25: reverses operator ruling O-2 of 323. noop.py left with the Python service; the stored label "app.extractors.noop" stays.
+  # Changed by @feature-397 (ingest-go-port), operator sign-off 2026-12-25 as relayed by the orchestrating session ("yes, noop.py can go, keep going"): supersedes operator ruling O-2 of 323. noop.py left with the Python service; the stored label "app.extractors.noop" stays.
   @AC-2 @regression @feature-323
   Scenario: Orphaned modules, scripts and dependencies are gone
     Given the orphaned items listed in the report (config configWatcher.ts, the ledger, config, identity and notify node-pg-migrate migrate script and devDependency, notify jsonwebtoken and bcrypt, marketdata AlpacaAsset, ingest example_simple_email.py and noop.py, agent signal_extraction.md)

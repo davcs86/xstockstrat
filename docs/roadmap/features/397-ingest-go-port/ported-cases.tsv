@@ -426,7 +426,7 @@ tests/test_mtls.py	test_plaintext_client_refused	github.com/xstockstrat/ingest/i
 tests/test_mtls.py	test_wrong_ca_rejected	github.com/xstockstrat/ingest/internal/mtls	TestWrongCARejected	ported
 tests/test_mtls.py	test_wrong_san_rejected	github.com/xstockstrat/ingest/internal/mtls	TestWrongSANRejected	ported
 tests/test_noop_extractor.py	test_noop_is_a_base_extractor	-	-	not-applicable:Python class hierarchy; Go has no extractor classes
-tests/test_noop_extractor.py	test_stored_mediated_label_resolves_to_noop_extractor	-	-	not-applicable:Python module import by label; in Go the label is an opaque stored string
+tests/test_noop_extractor.py	test_stored_mediated_label_resolves_to_noop_extractor	github.com/xstockstrat/ingest/internal/sources	TestEveryMediatedTypeStoresTheNoopLabel	ported
 tests/test_noop_extractor.py	test_noop_extracts_nothing	-	-	not-applicable:the no-op extractor is never invoked; the poller handles only mcp_client sources
 tests/test_telemetry.py	test_build_resource_omits_trading_mode	github.com/xstockstrat/ingest/internal/telemetry	TestNewResourceOmitsTradingMode	ported
 tests/test_telemetry.py	test_init_exports_over_otlp_http	github.com/xstockstrat/ingest/internal/telemetry	TestInitExportsOverOTLPHTTP	ported
