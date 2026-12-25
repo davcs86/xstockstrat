@@ -20,7 +20,7 @@ def project: (if type == "object" and (.services | type) == "object" then .servi
   ports: [(.ports // [])[] | (.published | tostring)],
   mem: (.mem_limit | tostring),
   swap: (.memswap_limit | tostring),
-  env: ((.environment // {}) | {APPLICATION_ENV, TRADING_MODE, OTEL_ENABLED, HOST_PROVIDER, HOSTNAME, DB_PGBOUNCER, AGENT_ENDPOINT, GRPC_PORT, pool: .DB_POOL_MAX,
+  env: ((.environment // {}) | {APPLICATION_ENV, TRADING_MODE, OTEL_ENABLED, HOST_PROVIDER, HOSTNAME, DB_PGBOUNCER, AGENT_ENDPOINT, GRPC_PORT, GOMEMLIMIT, pool: .DB_POOL_MAX,
         otlp: ((.OTEL_EXPORTER_OTLP_ENDPOINT | type == "string" and length > 0) and (.OTEL_EXPORTER_OTLP_HEADERS | authz)),
         db: (.DATABASE_URL | dsn), mtls: ((.MTLS_CERT | pem) and (.MTLS_KEY | pem)), dbca: (.DATABASE_CA_CERT | pem)})
 });
@@ -49,6 +49,8 @@ project as $s | want as $w | ($s | keys - ["db-migrator"]) as $apps | [
   (pooled[] as $k | if $s[$k].env.pool != null then "pool-budget:\($k)" else empty end),
   (if ($s["xstockstrat-indicators"].mem != "805306368" or $s["xstockstrat-indicators"].swap != "805306368")
    then "mem-limit:xstockstrat-indicators" else empty end),
+  (if ($s["xstockstrat-ledger"].mem != "134217728" or $s["xstockstrat-ledger"].env.GOMEMLIMIT != "96MiB")
+   then "mem-limit:xstockstrat-ledger" else empty end),
   # Every app is capped and the caps total <= 3 GiB (4 GiB VM less ~0.9 GiB of host daemons; no swap).
   ($apps[] | select(($s[.].mem | tonumber? // 0) <= 0) | "mem-limit:\(.)"),
   (if ([$apps[] | $s[.].mem | tonumber? // 0] | add // 0) > 3221225472 then "mem-budget" else empty end),
