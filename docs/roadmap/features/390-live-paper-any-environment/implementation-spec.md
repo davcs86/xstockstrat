@@ -1265,7 +1265,7 @@ grep -c "func Test" services/xstockstrat-trading/internal/service/trading_regist
 
 ### Step 21 — service: trading handler returns `Unavailable` and resume codes to the client (OD-2)
 
-**Status**: `pending`
+**Status**: `done`
 **Blocked on**: open decision OD-2 (§ Step Dependencies) — runs only under option 1
 **Service**: `xstockstrat-trading`
 **Files**:
@@ -2481,3 +2481,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: three additions. (1) `TestBrokerPool_CarriesTheRegistrationTime_F390` asserts `registeredAt` on the pool entry after boot, after boot of a live account with live trading off, after registration and after a credential update. (2) `TestIgnorableUnmatchedOrder_NeedsBothTimes_F390` calls the predicate with a missing creation time and with a missing registration time. (3) AC-152 reads its orders through the real Alpaca adapter over the fake transport and has a third, dated row that must not halt.
 **Reason**: Step 19's instruction 1 (the build sites) and the "both non-zero" half of instruction 2 had no scenario; without (1) and (2) removing either leaves every listed test green. AC-152's values (`""`, `"not-a-date"`) are wire values, which only the adapter turns into a missing time; the dated row shows the same wire is ignored once the time parses.
 **Disposition**: recorded per P-03; tests only, inside the step's two files.
+
+### Deviation: Step 21 — service: trading handler returns `Unavailable` and resume codes to the client (shape of the pass-through test)
+**Spec said**: one test that a resume refusal with `FailedPrecondition` and a cancel answer with `Unavailable` keep their code and message through the handler, through an exported-for-test seam in `export_test.go` when `TradingHandler` holds the concrete `*service.TradingService`.
+**Actual**: no `export_test.go`. `TestResumeAccount_RefusalKeepsItsCode` calls the real handler and its gRPC adapter over an empty `service.TradingService`; the refusal it gets is the admin-scope one (`PermissionDenied`), not `FailedPrecondition`. `TestServiceStatus_KeepsCodeAndMessageThroughBothMappers` passes a service status with the cancel message through `connectCodeFromErr` and `toGRPCError` in the order a handler method and its adapter apply them, for all five codes. `FailedPrecondition` itself is a row of both mapper tables.
+**Reason**: `TradingHandler` holds the concrete service, and the handler package cannot set the service's unexported fields, so a seam in the handler package cannot make the service answer `FailedPrecondition` (a halted live account with live trading off) or `Unavailable` (a broker refusal). The admin-scope refusal is the one refusal the service gives before it reads any state. The other route is a test in the `service_test` package (as `trading_owner_scope_test.go` does), a file outside this step's list.
+**Disposition**: recorded per P-03; tests only, inside the step's two files. The red run shows the resume refusal arriving as `Internal` before the change.
