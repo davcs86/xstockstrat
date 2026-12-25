@@ -10,7 +10,8 @@
 `services/xstockstrat-portfolio`; `L/` = `services/xstockstrat-ledger` as Go code (feature 393, PR
 #1718). Line numbers of `S/`, `N`, `P/` and shared files were read on
 `Tree: claude/config-go-port-k7m2q9@5d55d66 ≡ origin/claude/config-go-port-k7m2q9` (`origin/main-dev`@0db7a79
-is an ancestor); `L/` citations on `claude/friendly-newton-lgk1l3@ccb967f`, which is not merged yet.
+is an ancestor); `L/` citations on `claude/friendly-newton-lgk1l3@ccb967f`, since merged (PR #1718) and in this
+branch.
 `BASE` = `0db7a791` (`git merge-base HEAD origin/main-dev`): the commit whose Node sources are the
 reference implementation. `D-n`/`R-n`/`O-n` refer to `debate.md`; "fact n" to recon.md § Node runtime facts.
 
@@ -77,11 +78,11 @@ Run from the repo root. `GOWORK=off` is written on every `go` command.
 # LINT — the go-lint job's command
 (cd services/xstockstrat-config && GOWORK=off golangci-lint run --modules-download-mode=mod)
 
-# COVERAGE — the go-lint job's command; total must be >= 40.0%
+# COVERAGE — the go-lint job's command; exits non-zero below 40.0%
 (cd services/xstockstrat-config \
   && COVERPKGS=$(GOWORK=off go list ./... | grep -Ev '/(cmd|handler|repository|telemetry|service)(/|$)' | tr '\n' ',' | sed 's/,$//') \
   && GOWORK=off go test ./... -race -count=1 -coverprofile=coverage.out -covermode=atomic -coverpkg="${COVERPKGS}" \
-  && GOWORK=off go tool cover -func=coverage.out | grep "^total:")
+  && GOWORK=off go tool cover -func=coverage.out | awk '/^total:/ {sub("%","",$3); print "total", $3; ok=($3>=40)} END {exit !ok}')
 
 # DBTEST — needs a migrated TimescaleDB; CI=true turns an unset URL into a failure, never a skip
 test -n "$CONFIG_DB_TEST_URL"
@@ -107,8 +108,8 @@ namespace, because later migrations add keys.
 
 ## Step Dependencies
 
-- **Precondition of Step 1**: PR #1718 is merged into `main-dev` and `main-dev` is merged into this branch
-  (context.md § Open Threads). Steps 1–2 copy files that exist only after that merge. If the identity,
+- **Precondition of Step 1** (met 2026-12-25): PR #1718 is merged into `main-dev` and `main-dev` is merged into
+  this branch. Steps 1–2 copy files that exist only after that merge. If the identity,
   notify or ingest port merges later, re-merge `main-dev` before Step 19 and re-read every shared-file line
   cited in Steps 19–21: those ports edit the same lists.
 - Step 2 covers Step 1, 4 covers 3, 6 covers 5, 8 covers 7, 10 covers 9, 12 covers 11, 14 covers 13. Each
@@ -117,7 +118,7 @@ namespace, because later migrations add keys.
 - Step 5 requires Step 3 (`jsvalue`). Step 7 requires Step 5 (`authz.Caller`, `value.ExtractValueData`).
   Step 9 requires Steps 1, 5. Step 11 requires Steps 1, 5, 9 (it implements `feed.Conn` and `feed.Source`).
   Step 13 requires Steps 1–12.
-- Step 9 starts with an experiment on the Node service (D-18); its result can send D-18 back to the gate.
+- Step 9 starts by completing the D-18 observation on the Node service; its result can send D-18 back to the gate.
 - Step 15 requires Step 14 and the Node non-test sources unchanged since `BASE`.
 - Step 16 is independent of the Go code; it precedes Step 17 because the ledger names the moved files.
 - Step 17 requires Steps 2–16. Step 18 requires Step 13 (the binary).
@@ -503,7 +504,10 @@ jq -e '(.bounds | length) == 46 and (.cross_key | length) == 2' services/xstocks
 **Covers**: —
 
 **Instructions**:
-1. **Confirm D-18 on the Node service first.** Start the built Node service against the local database with `config.config_values` locked `ACCESS EXCLUSIVE` by another session, so the boot reload blocks; terminate only the listener's backend (`pg_stat_activity.query LIKE 'LISTEN%'`); release the lock within the 15 s statement timeout. Expected: boot completes, the port serves, no `config LISTEN connection lost` reconnect follows, and a later `SetConfig` reaches no subscriber until the 300 s backstop. Record commands and output in context.md. If Node behaves differently, stop and return D-18 to the gate; do not code either variant on a guess.
+1. **D-18 is already confirmed on the Node service** (context.md § D-18 on the Node service, 2026-12-25): the loss
+   is logged once, boot completes, no reconnect follows. Two consequences were not observed there; before coding,
+   repeat that run and record both in the same section: a `SetConfig` after boot reaches no open subscriber, and the
+   300 s backstop delivers it. If Node behaves differently, stop and return D-18 to the gate.
 2. `feed.go` — interfaces consumed here: `Source{Globals(ctx) ([]value.Row, error); Namespace(ctx, ns, env string) ([]value.Row, error); User(ctx, ns, env, userID string) ([]value.Row, error)}`; `Conn{Listen(ctx, channel string) error; Wait(ctx, until time.Time) (*Notification, bool, error); Notify(ctx, channel, payload string) error; Close()}`; `Acquire func(ctx) (Conn, error)`. `New(source, acquire, Options) *Feed`; `Start(ctx) error`; `Stop()`; `Resolve(ctx, ns, env, userID) (*value.Namespace, error)` (for `GetConfig`); `Watch(ctx, Request, send func(*configv1.ConfigSnapshot) error) error`. `Options{DisableTick bool}` is a test seam for the counted dbtests (D-23); `cmd/server` passes the zero value. The package imports no pgx.
 3. One mutex `mu` stands in for Node's event loop (D-20): held where Node is synchronous, released exactly at the I/O awaits above. Every critical section is a closure with a deferred unlock. Never held across a `Source`, `Conn` or `send` call. Logs and metrics are emitted after unlock. State this rule in the package comment.
 4. `queue.go` — one worker drains an unbounded FIFO of jobs (notification, resync/boot reload, backstop) with `queued`, `headStartedAt`, `stalled`; the latch clears only when `queued` returns to 0. Each job runs under `recover` and logs the Node message (`config_changed handling failed`, `config backstop reload failed`) with the bookkeeping kept correct.
@@ -511,7 +515,7 @@ jq -e '(.bounds | length) == 46 and (.cross_key | length) == 2' services/xstocks
    - `Watch`: a global subscriber registers, resolves and appends its SNAPSHOT in one critical section; a per-user one registers pending, reads unlocked, appends, then loops on `missed` (D-7) before it drains `out`.
    - `lastVersion`/`last` are set at append time. A broadcast re-checks registration after each per-user read.
    - Backpressure (D-9): on from 16 queued messages behind an unfinished send until the queue is empty and no send is in flight; it pauses only the 10 s re-send.
-   - Endings (D-8): client gone → INFO `Subscriber disconnected`, no metric, `ctx.Err()`; server failure → deregister once, discard `out`, ERROR `WatchConfig subscriber terminated` (`subId, clientId, traceId, error`), count `server_error`, WARN `WatchConfig subscriber error`, count `client_error`, return `*EndError{Cause}`; unserializable at send → `value.ErrUnserializable`, INFO `Subscriber disconnected`, no metric.
+   - Endings (D-8): client gone — the request context is done **or any `send` call returns an error** — → INFO `Subscriber disconnected`, no metric, that error returned; server failure → deregister once, discard `out`, ERROR `WatchConfig subscriber terminated` (`subId, clientId, traceId, error`), count `server_error`, WARN `WatchConfig subscriber error`, count `client_error`, return `*EndError{Cause}`; unserializable at send → `value.ErrUnserializable`, INFO `Subscriber disconnected`, no metric.
 6. `listener.go` — the state machine of D-21 on one goroutine: acquire → session current and `lastBeatAt = now` → LISTEN `config_changed`, `config_heartbeat` (15 s each) → drain buffered notifications → enqueue the reload/resync job → serve: wait until the next 10 s beat, send `config_heartbeat` with `<instance uuid>:<seq>` on the same connection; `expired` comes from the goroutine's own deadline, never from the error text. Drop acts only on the current session. Backoff 1 s→30 s, no jitter, reset after a successful resync. The tick goroutine runs deadline check, stall latch and re-send in one critical section under `recover` (`config liveness tick failed`); a beat unanswered after 15 s logs `config heartbeat send failed`.
 7. `Start` failure modes (D-18): acquire, LISTEN or boot reload failing → error; loss of only the listener during the boot reload → `Start` succeeds and the feed stays without a listener. Message texts and field names are Node's (FR-13(b)).
 8. `notification.go` — `decodeNotification(payload string) (namespace, environment string, ok bool)`: `null`/absent environment → `staging`; any other string is used as is; a non-string environment takes its JavaScript string form.
@@ -521,7 +525,7 @@ jq -e '(.bounds | length) == 46 and (.cross_key | length) == 2' services/xstocks
 # BUILD and LINT (§ Common commands), then:
 grep -rn "jackc/pgx" services/xstockstrat-config/internal/feed/          # no output
 grep -rnE "\.Unlock\(\)" services/xstockstrat-config/internal/feed/ --include=*.go | grep -v _test.go | grep -v defer   # no output: every unlock is deferred
-grep -n "D-18" docs/roadmap/features/396-config-go-port/context.md       # the Node confirmation is recorded
+sed -n '/^## D-18 on the Node service/,/^## /p' docs/roadmap/features/396-config-go-port/context.md | grep -c "backstop delivered"   # >= 1: the second observation is recorded
 ```
 
 ---
@@ -549,7 +553,7 @@ grep -n "D-18" docs/roadmap/features/396-config-go-port/context.md       # the N
 
 **Instructions**:
 1. `fakes_test.go` — a scripted `Source` whose reads block on channels, a scripted `Conn`/`Acquire` (notifications, losses, silent peer, slow `Notify`), a recording `send`, a log capture. First write one trivial bubble test and run it under `-race` and the linter; if `synctest` cannot be used, log a deviation and inject a clock instead.
-2. `watch_test.go` — AC-6: a change broadcast during an in-flight per-user read gives SNAPSHOT + exactly one DELTA, and two changes during it still give one; AC-7: at 10 s a DELTA with the same version and values; AC-8: unchanged version → nothing sent; AC-24: a failed snapshot read returns `*EndError` with the cause, two same-scope subscribers in one instant both get a SNAPSHOT; endings table of D-8 with exact log order and metric counts (`server_error` 1 and `client_error` 1 on a server failure, none on a disconnect); ends once on two failures; a row turned unserializable delivers earlier queued messages first; a subscriber cancelled during catch-up gets nothing more; a reader that never returns from `send` does not delay the queue or another subscriber; backpressure on at 16, off only when drained, broadcasts still queued; resync always delivers; a per-user subscriber on a pair with an unchanged global version is still re-read by the backstop.
+2. `watch_test.go` — AC-6: a change broadcast during an in-flight per-user read gives SNAPSHOT + exactly one DELTA, and two changes during it still give one; AC-7: at 10 s a DELTA with the same version and values; AC-8: unchanged version → nothing sent; AC-24: a failed snapshot read returns `*EndError` with the cause, two same-scope subscribers in one instant both get a SNAPSHOT; endings table of D-8 with exact log order and metric counts (`server_error` 1 and `client_error` 1 on a server failure, none on a disconnect, none when `send` fails while the context is still live); ends once on two failures; a row turned unserializable delivers earlier queued messages first; a subscriber cancelled during catch-up gets nothing more; a reader that never returns from `send` does not delay the queue or another subscriber; backpressure on at 16, off only when drained, broadcasts still queued; resync always delivers; a per-user subscriber on a pair with an unchanged global version is still re-read by the backstop.
 3. `listener_test.go` — AC-9: loss → reconnect after 1 s, unconditional resync with the same version, reconnect counter +1; backoff sequence 1, 2, 4, 8, 16, 30, 30 s and its reset; LISTEN order before the reload; notifications buffered during LISTEN run before the resync, those during the resync after it; AC-10: malformed JSON, a payload without namespace, a foreign heartbeat change nothing, and 30 s without an own beat logs `config LISTEN connection lost` with `change feed heartbeat missed`; an own beat keeps the session; a dropped session's late events are ignored; `listener_up` stays 0 when the client is lost mid-resync; the four `Start` failure modes of D-18.
 4. `queue_test.go` — AC-26: a head running > 30 s logs `config serial chain stalled` once and stops re-sends until the queue is empty, not merely until the head finishes; a panic in a job or in the tick is logged, leaves `mu` unlocked and the next job runs; `reloadAll` keeps an emptied namespace's snapshot, `reloadNamespace` replaces it; backstop at 300 s.
 5. `notification_test.go` — the decode table, incl. `{"Namespace":"x"}` ignored (case-sensitive), `null`, `[]`, `5`, `""`, a numeric environment.
@@ -670,7 +674,8 @@ grep -rn "t.Parallel()" services/xstockstrat-config/internal/repository/    # no
 **Instructions**:
 1. `config.go` — `Server` embedding `UnimplementedConfigServiceServer`, built by `New(feed Feed, repo Repo, now func() time.Time)` over small interfaces. `WatchConfig` → `feed.Watch` on the handler goroutine after INFO `New WatchConfig subscriber`; `GetConfig` → bound user id, `feed.Resolve`, `Current()`; `ListKeys` → bound user id, `repo.Keys`, `rules.KeyMeta`; `GetSecret` → `rules.AdmitSecret`, `repo.SecretBlob`, empty blob → `found=false`, `secret.LoadKey` + `Decrypt`, failure → INTERNAL `secret decrypt failed`.
 2. `write.go` — `SetConfig` as straight-line orchestration of `rules.Decision`: `Admit` → siblings read + `Order` (only when `Siblings()` is non-empty) → `ExactFlag` → `GlobalFlag` (per-user only) → `Resolve` → encrypt (value data becomes `[redacted]`) → `Upsert` → `NotifyChanged` → response. No decision logic in this file: `service` is outside the coverage gate.
-3. `status.go` — error mapping: `*feed.EndError` → INTERNAL `Internal error: <text>`; `value.ErrUnserializable` → INTERNAL `Error serializing response`; repository errors → INTERNAL with `repository.Text`, or INVALID_ARGUMENT when `CallerError` on the upsert/notify path; context errors pass through.
+3. `status.go` — error mapping: `*feed.EndError` → INTERNAL `Internal error: <text>`; `value.ErrUnserializable` → INTERNAL `Error serializing response`; repository errors → INTERNAL with `repository.Text`, or INVALID_ARGUMENT when `CallerError` on the upsert/notify path; a key-load or encryption failure on a write → INTERNAL `secret encryption failed: <cause>` (`N:940`); context errors pass through.
+   Error logs keep Node's text and fields: `getConfig failed` (`N:671`), `setConfig cross-key sibling read failed` (`N:855`), `setConfig cross-key sibling absent or non-numeric — ordering check skipped` (WARN per skipped sibling, `N:867`), `setConfig existence gate failed` (`N:907`), and the three `GetSecret` lines.
 4. `cmd/server/main.go` — `main` (healthcheck subcommand first), `run(ctx) error` in D-13's order with Node's log texts, `newServer` with the ledger's keepalive variables and no `MaxConnectionIdle`, health service registered NOT_SERVING and set SERVING only after `feed.Start` and the bind; `GRPC_PORT` default `50060`; no reflection, no interceptor. Shutdown: `Shutting down config service...`, health down, `StopServer(2s, 3s)`, then `feed.Stop`, then the pool with a 1 s bound.
 5. Header propagation: no outbound per-request gRPC call exists, so no propagation interceptor (PLAT-4).
 
@@ -712,12 +717,12 @@ grep -rnE "\"(admin scope required|must be a number|not registered)" services/xs
 
 **Instructions**:
 1. `internal/testdata/pki.go` — a throwaway CA and leaf minter with a chosen DNS SAN (consumers: this package and `cmd/server`). `harness_test.go` — bufconn server with mTLS from that CA, clients per SAN, a recording fake repository (ordered call list), a scripted feed or the real `feed` over fakes, log capture.
-2. `write_test.go` — AC-11, AC-12, AC-13, AC-14 end to end with exact codes and texts; **zero repository calls** for every `Admit` refusal; the exact call list `siblings, exact, [global], upsert, notify`; a ruled key always reads its siblings; each read failing → INTERNAL and nothing written; 23514/23505 → INVALID_ARGUMENT, other → INTERNAL; a notify failure after the upsert → INTERNAL; `int_val` 2^53 → INTERNAL `Error deserializing request`; the denial log lines.
+2. `write_test.go` — AC-11, AC-12, AC-13, AC-14 end to end with exact codes and texts; **zero repository calls** for every `Admit` refusal; the exact call list `siblings, exact, [global], upsert, notify`; a ruled key always reads its siblings; each read failing → INTERNAL and nothing written; 23514/23505 → INVALID_ARGUMENT, other → INTERNAL; a notify failure after the upsert → INTERNAL; `int_val` 2^53 → INTERNAL `Error deserializing request`; with the master key unset after boot a registered secret key → INTERNAL starting `secret encryption failed: ` and nothing written, an unregistered one → NOT_FOUND; the denial log lines and the five error/WARN lines of Step 13.3.
 3. `read_test.go` — AC-1, AC-2, AC-3 (a sample of the Step 6 vectors through `GetConfig`), AC-5, AC-15, AC-16; environment mapping for all enum values; an unserializable row → INTERNAL `Error serializing response`.
 4. `secret_test.go` — AC-17 (stored sentinel), AC-18, AC-27 with peers of different SANs; no log line contains the plaintext, the key or the blob.
 5. `watch_test.go` — AC-24 (status received by the client), a failed broadcast's status, disconnect logging, a non-reading client over a real HTTP/2 connection: another subscriber keeps receiving and the re-send pauses (D-9; FR-13(r)).
 6. `service_dbtest_test.go` (`//go:build dbtest`), real repository, feed and gRPC:
-   - tick disabled: AC-4; AC-6 (the per-user read is held by a row lock) and AC-8, counting **all** messages up to a 2 s quiet window; AC-10 with raw `pg_notify` payloads; AC-14's stored values; AC-13's stored `updated_by` and `caller_identity`;
+   - tick disabled: AC-4; AC-6 (the real repository wrapped in a `feed.Source` decorator whose `User` blocks on a channel — a row lock would not block a plain `SELECT`; the test asserts the block was reached, commits the change, waits until a second, global subscriber received it, then releases) and AC-8, counting **all** messages up to a 2 s quiet window; AC-10 with raw `pg_notify` payloads; AC-14's stored values; AC-13's stored `updated_by` and `caller_identity`;
    - tick enabled: AC-9 — terminate only this server's listener backend (by `application_name`), DELTA with the same version within 5 s; AC-21 — 3 subscribers, 30 s, `pg_stat_activity` for this `application_name` never above 2 and one of them the listener;
    - `DB_POOL_MAX=1`: `Start` does not return (Node blocks the same way).
 7. `cmd/server/main_test.go` — AC-20: missing or short key, TLS URL without CA, missing `MTLS_CERT` each return an error, never bind the port, and the first two never open a database connection; the wrong-CA and right-CA database stub cases; `sslmode=disable` sends a StartupMessage first; a failed telemetry init does not stop boot. AC-22: the keepalive values, health SERVING, no reflection service, `healthcheck()` 0 while serving and 1 after stop; health stays unreachable while the boot reload is blocked.
@@ -746,6 +751,7 @@ docker exec xstockstrat-db psql -U xstockstrat -Atc "select count(*) from config
 - `services/xstockstrat-config/internal/testdata/golden/letters.json` — create
 - `services/xstockstrat-config/internal/service/golden_compare_test.go` — create
 - `services/xstockstrat-config/internal/service/golden_dbtest_test.go` — create
+- `services/xstockstrat-config/internal/{jsvalue,value,authz,secret,rules,feed,repository,service}/*.go` — modify (only files a replay difference proves wrong, each named in the Deviation Log with its regression test)
 
 **Reviewers**: Service owner — `xstockstrat-config` — config key naming, environment / global-per-user scoping, secret encryption + redaction, WatchConfig stream stability
 
@@ -763,7 +769,7 @@ docker exec xstockstrat-db psql -U xstockstrat -Atc "select count(*) from config
 1. Confirm the reference: `git diff --quiet 0db7a791 -- services/xstockstrat-config/src ':!services/xstockstrat-config/src/__tests__'` exits 0.
 2. Format: `{"provenance": {…}, "steps": [{id, kind, …, node, go?}]}` with kinds `sql`, `call`, `open`, `await(n)`, `quiet(ms)`, `close`.
    - Every namespace, user id and key of a free namespace starts with `{{run}}`; a fresh prefix per run, restored in results.
-   - A **fixed** namespace is allowed only in (a) a call that Node refuses, (b) a `sql` step that names the rows it sets and is undone by the file's `teardown` list, or (c) a `ListKeys`/`GetConfig` step with `only_keys`, which reduces both the recorded and the replayed result to the named keys. The loader rejects any other use, so a new seed migration cannot break a replay.
+   - A **fixed** namespace is allowed only in (a) a call that Node refuses, (b) a `sql` step that names the rows it sets and is undone by the file's `teardown` list, or (c) a `ListKeys`/`GetConfig` step with `only_keys`, which reduces `values`, `keys` and `changed_keys` of both the recorded and the replayed result to the named keys and binds `version` to a symbol (it hashes the whole namespace). The loader rejects any other use, so a new seed migration cannot break a replay.
    - Explicit `updated_at` in `sql` steps; a version that depends on `NOW()` binds to a symbol; `SetConfig.version` is checked as 13 digits and `updated_at` as millisecond-exact. `changed_keys` compares in order.
 3. Record with scratchpad tooling (not committed): a Go client over mTLS, peers with the SANs a step names. For stream steps a probe subscriber learns the Node tick phase; each scenario starts just after a tick, must end within 8 s, and is discarded if the probe received anything meanwhile.
 4. Contents, at least: `read` — every value type, zero values, prefix parsing, overlays, unknown namespace, production vs staging vs DEV, unserializable row, NUL user id, bound reads, header rule cases; `write` — each check's refusal, the overlapping-violation requests of Step 8 (D-22), create, update with unchanged `value_type`, coercions of fact 5, per-user first override, internal caller, prefixed key, `int_val` at 2^53; `secret` — all denial paths, unset, set, wrong scope, corrupt blob; `listkeys` — dedup, redaction, bounds, timestamps; `watch` — SNAPSHOT then DELTAs for global and per-user subscribers, an unchanged write (`quiet`), a raw notification without environment, a row turned unserializable; `letters` — one step per FR-13 letter a client can observe in one call: (a), (c), (f), (m), (n), (o), (q).
@@ -817,8 +823,9 @@ jq -r '[.steps[] | select(has("go")) | .go.letter] | unique | join(",")' "$G"/*.
 **Verification**:
 ```bash
 node --test services/xstockstrat-config/migration-checks/*.test.ts | grep -E "^. (tests|pass|fail) "      # tests 125, pass 125, fail 0
-git diff HEAD -M --stat -- services/xstockstrat-config | tail -1
-git diff HEAD -M -- services/xstockstrat-config/migration-checks | grep -E "^[-+][^-+]" | grep -vE "from '\./|import\.meta\.dirname|__dirname|/scripts/" # only the new relativeKeysMarkerMigration file's lines
+git add -A services/xstockstrat-config      # renames are detected only with both sides staged
+git diff --cached -M --name-status -- services/xstockstrat-config | grep -c '^R'     # 25
+git diff --cached -M -- services/xstockstrat-config | grep -E "^[-+][^-+]" | grep -vE "from '\./|import\.meta\.dirname|__dirname|/scripts/" # only relativeKeysMarkerMigration's added lines and the case and imports removed from dormantAlias
 # the checks can fail: change one seeded value in a scratch copy, never in the repo
 T="$(mktemp -d)"; mkdir -p "$T/services/xstockstrat-config" "$T/scripts"
 cp -R services/xstockstrat-config/migrations services/xstockstrat-config/migration-checks "$T/services/xstockstrat-config/"
@@ -829,7 +836,7 @@ f = next(pathlib.Path(sys.argv[1], "services/xstockstrat-config/migrations").glo
 f.write_text(f.read_text().replace("'staging'", "'stagingx'"))
 E
 (cd "$T" && node --test services/xstockstrat-config/migration-checks/analysisEvaluationKeysSeedMigration.test.ts | grep -E "^. fail ")   # fail >= 1
-pnpm run check:dup            # no new clone from the two helpers
+npx jscpd --config .jscpd.json --threshold 100 services/xstockstrat-config/migration-checks   # no clone reported in this directory (check:dup over all of services/ fails on pre-existing per-service copies)
 # NODE and GATES (§ Common commands) still pass
 ```
 
@@ -842,6 +849,8 @@ pnpm run check:dup            # no new clone from the two helpers
 **Files**:
 - `docs/roadmap/features/396-config-go-port/ported-cases.tsv` — create
 - `docs/roadmap/features/396-config-go-port/context.md` — modify (new section `## Ported-case dispositions`)
+- `services/xstockstrat-config/internal/**/*_test.go`, `services/xstockstrat-config/cmd/server/*_test.go` — modify (only for a case found without a Go test)
+- `services/xstockstrat-config/internal/{jsvalue,value,authz,secret,rules,feed,repository,service}/*.go` — modify (only if such an added test exposes a defect, named in the Deviation Log)
 
 **Reviewers**: none
 
@@ -869,6 +878,7 @@ tail -n +2 "$F" | cut -f5 | grep -Ev '^(ported|changed:[a-t]|kept:migration-chec
 T="$(mktemp)"; (cd services/xstockstrat-config && GOWORK=off go test -tags dbtest -list '.*' ./... 2>/dev/null | grep '^Test' | sort -u) > "$T"
 tail -n +2 "$F" | awk -F'\t' '$5 ~ /^(ported|changed)/ {print $4}' | sort -u | while read -r t; do grep -qx "${t%%/*}" "$T" || echo "missing: $t"; done   # no output
 grep -c "^## Ported-case dispositions" docs/roadmap/features/396-config-go-port/context.md             # 1
+# BUILD, LINT, COVERAGE and DBTEST (§ Common commands): the named and the added tests run and pass
 ```
 
 ---
@@ -905,7 +915,8 @@ grep -c "^## Ported-case dispositions" docs/roadmap/features/396-config-go-port/
 D=docs/roadmap/features/396-config-go-port
 grep -n "pending measurement" $D/product-spec.md                                   # no output
 grep -nE "\*\*Selected: (\`mem_limit: (96m|128m)\`, \`GOMEMLIMIT: (72MiB|96MiB)\`|none)" $D/product-spec.md   # 1 hit
-grep -n "mem_limit" $D/acceptance.feature                                          # literal values
+grep -cE 'mem_limit "(96m|128m|160m)"' $D/acceptance.feature                       # 1
+grep -n "selected by FR-12\|when FR-12 selects" $D/acceptance.feature               # no output
 grep -c "VmHWM" $D/context.md                                                      # >= 1
 ```
 
@@ -955,19 +966,20 @@ grep -c "VmHWM" $D/context.md                                                   
 **Covers**: —
 
 **Instructions**:
-1. Merge `origin/main-dev` first and re-read every line cited above: the identity, notify and ingest ports edit the same files.
+1. Merge `origin/main-dev` first and re-read every line cited above: the identity, notify and ingest ports edit the same files. Then compare the Node sources with the reference: `git diff --stat 0db7a791 origin/main-dev -- services/xstockstrat-config/src`. Any output is a change the deletion would lose without a conflict: port it first (registry, allow-lists, vectors, golden files, `migration-checks/`, `ported-cases.tsv`), re-run Steps 15–17's verification, and record it in the Deviation Log.
 2. `git rm -r services/xstockstrat-config/src` and the five manifests; remove local untracked `dist/`, `node_modules/`, `coverage/`. What stays: `CLAUDE.md`, `Dockerfile`, `acceptance/`, `docs/`, `migrations/`, `migration-checks/`, `.pre-commit-config.yaml` and the Go tree.
 3. `S/Dockerfile` from the ledger template (`EXPOSE 50060`); `S/.pre-commit-config.yaml` from `P/`.
 4. `pnpm-lock.yaml`: `pnpm install --lockfile-only`; only the config importer and packages it alone used may go.
 5. `docker-compose.yml`: `test: ["CMD", "/app/service", "healthcheck"]`; nothing else.
 6. `deploy/homelab/compose.yml`: the pair selected in Step 18; remove `NODE_OPTIONS`; exec healthcheck; keep `DB_POOL_MAX: "2"`.
 7. `render-assert.jq`: one check beside the ledger's that prints `mem-limit:xstockstrat-config` unless `mem` and `GOMEMLIMIT` equal the selected pair (`96m` = `100663296`, `128m` = `134217728`, `160m` = `167772160` with `GOMEMLIMIT` null).
-8. `ci.yml`: add config to go-lint (`if:` and matrix, threshold 40); remove it from node-lint and node-test; add job `config-db-test` after the ledger job (env `CONFIG_DB_TEST_URL`, `CI: "true"`, `GOWORK: "off"`, packages `./internal/repository/... ./internal/service/...`) and list it in `ci-gate`'s `needs` and echo lines; config filter → `services/xstockstrat-config/**`, `services/xstockstrat-agent/app/client.py`, `services/xstockstrat-agent/app/tools.py` (read by Step 8's ported budget case); agent filter gains `services/xstockstrat-config/internal/rules/registry.go` (D-16).
+8. `ci.yml`: add config to go-lint (`if:` and matrix, threshold 40); remove it from node-lint and node-test; add job `config-db-test` after the ledger job (env `CONFIG_DB_TEST_URL`, `CI: "true"`, `GOWORK: "off"`, packages `./internal/repository/... ./internal/service/...`; `if:` as in `ledger-db-test`: config, `migrations`, `proto`, `ci`, `go-shared`) and list it in `ci-gate`'s `needs` and echo lines; config filter → `services/xstockstrat-config/**`, `services/xstockstrat-agent/app/client.py`, `services/xstockstrat-agent/app/tools.py` (read by Step 8's ported budget case); agent filter gains `services/xstockstrat-config/internal/rules/registry.go` (D-16).
 9. `scripts/config-wiring.json`: remove the `contentVersion` entry; add no Go entry. `produced-signals.tsv`: path `services/xstockstrat-config/internal/telemetry/otel.go`, literal `return "config"`. `scripts/bootstrap.py`: remove `"xstockstrat-config"`. `.gitleaks.toml`: update the site comment only.
 10. Build and start the image and run the healthcheck (F-05). If the build cannot reach a registry or the module proxy, use **Verification fallback**.
 
 **Verification**:
 ```bash
+git diff --stat 0db7a791 origin/main-dev -- services/xstockstrat-config/src     # no output, or the port of it is in the Deviation Log
 test ! -e services/xstockstrat-config/src && test ! -e services/xstockstrat-config/package.json
 # BUILD, LINT, COVERAGE, DBTEST and GATES (§ Common commands) — coverage total >= 40.0%
 node --test services/xstockstrat-config/migration-checks/*.test.ts | grep -E "^. (pass|fail) "       # pass 125, fail 0
@@ -980,6 +992,10 @@ c = yaml.safe_load(open('.github/workflows/ci.yml'))['jobs']
 m = lambda j: [e['service'] for e in c[j]['strategy']['matrix'].get('include', [])] + list(c[j]['strategy']['matrix'].get('service', []))
 assert 'xstockstrat-config' in m('go-lint') and 'xstockstrat-config' not in m('node-lint') + m('node-test')
 assert 'config-db-test' in c and 'config-db-test' in c['ci-gate']['needs']
+assert all(t in c['config-db-test']['if'] for t in ('xstockstrat-config', 'migrations', 'proto', 'ci', 'go-shared'))
+t = open('.github/workflows/ci.yml').read()
+for f in ('services/xstockstrat-agent/app/client.py', 'services/xstockstrat-agent/app/tools.py', 'services/xstockstrat-config/internal/rules/registry.go'):
+    assert f in t, f
 print('ci ok')
 E
 git ls-files services/xstockstrat-config | grep -E '\.ts$' | grep -v '^services/xstockstrat-config/migration-checks/'   # no output
@@ -1122,23 +1138,25 @@ ls docs/reports/*config-go-port-behavior-differences.md; cat docs/reports/*-conf
 **Covers**: `AC-21, AC-22, AC-25`
 
 **Instructions**:
-1. `live_test.go`: `TestLive_KeepaliveIdlePings` (AC-22, 180 s); `TestLive_TwoDatabaseConnections` (AC-21: `CONFIG_LIVE_APP_NAME` in `pg_stat_activity` with 3 subscribers, polled for 30 s, never above 2); `TestLive_VersionsMatch` (reads a JSON file of `namespace/env → version` and compares `GetConfig`). `t.Skip` only on a missing endpoint, `t.Fatal` on any other missing variable.
-2. Version equality: at `BASE` run the Node service on the migrated database and write every namespace × environment version to a scratch file; run the Go service on the same database and compare.
-3. AC-25: with the Go config container (or the natively started binary, if Step 19 used its fallback) start `xstockstrat-ledger`, `xstockstrat-portfolio` and `xstockstrat-indicators`; each logs its snapshot within 90 s and reports healthy (portfolio has no local compose healthcheck: use `/app/service healthcheck`). If images cannot be built here, start the three processes natively and record that.
-4. In-container run at the selected limit (D-17): drive Step 18's scenario against a container with the chosen `--memory` and `GOMEMLIMIT`; no OOM kill. If no image exists, record it as an Open Thread.
+1. `live_test.go`: `TestLive_KeepaliveIdlePings` (AC-22, 180 s); `TestLive_TwoDatabaseConnections` (AC-21: `CONFIG_LIVE_APP_NAME` in `pg_stat_activity` with 3 subscribers, polled for 30 s, never above 2; the server under test gets the name from `DATABASE_URL`'s `application_name` parameter, `config-live`); `TestLive_VersionsMatch` (reads a JSON file of `namespace/env → version` and compares `GetConfig`). `t.Skip` only on a missing endpoint, `t.Fatal` on any other missing variable.
+2. Version equality: `git worktree add --detach "$SCRATCH/node-base" 0db7a791`, `pnpm install --frozen-lockfile` and `pnpm run build` there, run that Node service on the migrated database and write every namespace × environment version to a scratch file; run the Go service on the same database and compare.
+3. AC-25: with the Go config container (Step 19's image, unmodified or fallback form) start `xstockstrat-ledger`, `xstockstrat-portfolio` and `xstockstrat-indicators`; each logs its snapshot within 90 s and reports healthy (portfolio has no local compose healthcheck: use `/app/service healthcheck`). If images cannot be built here, start the three processes natively and record that.
+4. In-container run at the selected limit (D-17): drive Step 18's scenario against a container with the chosen `--memory` and `GOMEMLIMIT`; no OOM kill. Mandatory: Step 19 does not pass without an image. (When FR-12 selected none, run it at `160m`.)
 5. Paste every command and output into context.md. A `SKIP` is not evidence. Add a `## Post-merge rollout check` list there for the staging deploy: all twelve containers healthy; versions equal before and after; `GetSecret served` for marketdata, ingest, notify and ui; `config.listener_up` = 1; one staging write seen as a DELTA. Rollback is reverting the PR.
 
 **Verification**:
 ```bash
 # BUILD and LINT (§ Common commands), then:
 (cd services/xstockstrat-config && GOWORK=off go test ./internal/service/ -run 'TestLive_' -count=1 -v | grep -c "^--- SKIP")   # 3 without the endpoint
+export APP=config-live VERSIONS="$SCRATCH/node-versions.json"   # written by instruction 2
 source scripts/mtls-dev-env.sh; export MTLS_CERT="$CONFIG_MTLS_CERT" MTLS_KEY="$CONFIG_MTLS_KEY"
 docker compose exec xstockstrat-config /app/service healthcheck; echo "container healthcheck exit=$?"      # exit=0 (binary form when there is no image)
 (cd services/xstockstrat-config && CONFIG_LIVE_ENDPOINT=127.0.0.1:50060 CONFIG_LIVE_APP_NAME="$APP" CONFIG_LIVE_VERSIONS="$VERSIONS" CONFIG_DB_TEST_URL="$CONFIG_DB_TEST_URL" \
   GRPC_GO_LOG_SEVERITY_LEVEL=error GOWORK=off go test ./internal/service/ -run 'TestLive_' -count=1 -v -timeout 400s | tee /dev/stderr | grep -c "^--- PASS")   # 3; no too_many_pings in the output
 C=docs/roadmap/features/396-config-go-port/context.md
 grep -c "PASS: TestLive_" "$C"                          # 3
-grep -n "Config snapshot received\|OOMKilled=" "$C"     # the AC-25 record and the limit run, or the recorded reason
+grep -c "Config snapshot received" "$C"                 # >= 1: the AC-25 record
+grep -c "OOMKilled=false" "$C"                          # >= 1: the in-container run at the selected limit
 grep -c "^## Post-merge rollout check" "$C"             # 1
 ```
 
@@ -1154,6 +1172,7 @@ _Populated by /sdd-execute as implementation proceeds. The two entries below wer
   design.md, D-15) counts source-level `it(`/`test(` calls. The steps use the measured numbers.
 - `.do/app.yaml` and `.do/app.dev.yaml` are listed in FR-11 and recon as language-coupled; the config component
   contains nothing runtime-specific, so no step edits them.
+- `.jscpd.json` (FR-11) needs no edit: it lists the `watchcore.go`/`pace.go` copies, and this service has neither.
 
 ### SPEC-2 — `LOG_LEVEL` is not read by the Go service (**decided: FR-13 letter (t)**)
 

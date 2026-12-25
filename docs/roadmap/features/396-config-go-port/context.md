@@ -117,6 +117,31 @@
 - Result: D-18 holds. The loss IS logged once (Step 9.1 expects only that no *reconnect* follows). Not observed
   in this run: a later `SetConfig` reaching no subscriber, and the 300 s backstop refresh.
 
+## Session 2026-12-25T07:55:00Z — sdd-review impl-spec (advisory)
+
+- Result: 4 high (1 Floor risk, F-08), 6 medium, 4 low (advisory). All 14 fixed in implementation-spec.md before
+  execution; none is carried into execution:
+  - [x] 1 (F-08): Steps 15/17 may change files outside their Files list
+  - [x] 2: Step 16 check:dup cannot pass repo-wide
+  - [x] 3 (C-10): Step 19 could delete upstream Node changes silently
+  - [x] 4: Step 14 AC-6 staged with a row lock tests nothing
+  - [x] 5 (C-08): COVERAGE never failed
+  - [x] 6: Step 9.1 stale, vacuous grep
+  - [x] 7: Step 18 vacuous AC-19 check
+  - [x] 8: Step 15 only_keys vs whole-namespace version
+  - [x] 9: Step 22 undefined variables, optional limit run
+  - [x] 10 (FR-1): unassigned Node error texts/logs
+  - [x] 11: Step 19 config-db-test trigger and ci assertions
+  - [x] 12: Step 16 rename diff
+  - [x] 13: Step 9.5 Send error = client gone
+  - [x] 14: .jscpd.json note
+- Overlap findings: `ci.yml` also with 357 (merge-only); `docs/patterns/config-governance.md` and
+  `docs/context-constitution-findings.md` with 330, `docs/context-constitution.md` with 320 (different rows,
+  merge-only). The scan's 330-vs-`src/__tests__` deletion is not a collision: 330's
+  `liveEnrichTtlReseedMigration.test.ts` is on `main-dev` since #1592 and is one of Step 16's 25 moved files. No
+  merge-order.md entry is needed; Step 19.1 catches any later change to `S/src`.
+- SPEC-2 gate: FR-13 letter (t) accepted (session, operator's autonomy grant).
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).
@@ -125,6 +150,6 @@
 - [ ] Unbounded subscriber queue, double-counted `client_error`, `trading_mode = -1`, `client_id`
       never read, stale emptied namespace, listener-loss-at-boot: defect reports (target: docs step).
 - [ ] Memory limit selection (target: measurement step); DigitalOcean DB cert SAN note in the PR.
-- [ ] Re-sync with `main-dev` once ledger PR #1718 merges, before any Go code is written.
+- [x] Re-sync with `main-dev` once ledger PR #1718 merges — merged 2026-12-25; `S/src` unchanged since BASE.
 - [x] SPEC-2: `LOG_LEVEL` ignored by the Go service — FR-13 letter (t), approved by session under the operator's
       autonomy grant (2026-12-25; no deployment sets it, no Go service reads it).
