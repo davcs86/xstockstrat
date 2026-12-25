@@ -123,12 +123,15 @@ defect of this feature. The set (extended only through the implementation spec's
   order varies per process.
   (j) **MCP client wire details.** `User-Agent`, `clientInfo` and advertised capabilities are the Go
   SDK's; no standalone GET stream, no `tools/list`, no output-schema validation; a result without a
-  `content` member is accepted (Python fails the source). The offered protocol version is unchanged.
+  `content` member is accepted (Python fails the source). Object key order inside `structuredContent`
+  is not kept (visible only in a drop log's item excerpt, or when `tags` is an object). The offered
+  protocol version is unchanged.
   (k) **Runtime metrics, SDK resource attributes and server span names/attributes** are Go's;
   registered signal names are unchanged.
   (l) **Interleaving of concurrent work** (chunk completion, audit appends, resume tasks) follows
   goroutine scheduling; per-item results and final state are unchanged.
-  (m) **Timestamp edges.** A `Timestamp` outside year 1–9999 is refused only where it is read.
+  (m) **Timestamp edges.** A `Timestamp` outside year 1–9999 is refused only where it is read; a chunk
+  window that would pass year 9999 is clamped to the range end instead of failing the job.
   (n) **The compose `WAIT_FOR` port wait is dropped**; the config-snapshot gate and `depends_on`
   health conditions order boot.
   (o) **Absent identity headers.** When at least one of `x-user-id`, `x-access-scope`, `x-trace-id` is
@@ -138,7 +141,8 @@ defect of this feature. The set (extended only through the implementation spec's
   arrives; Python falls back to the default on the next message.
   (r) **Unicode edges.** Non-ASCII digits in `page_token` and `x-access-scope` are not digits; UTF-16/32
   JSON in `NormalizeRawData` returns an `errors` entry; upper-casing may differ for code points on
-  which the two Unicode tables disagree.
+  which the two Unicode tables disagree; a lone surrogate escape inside `structuredContent` reads as
+  U+FFFD instead of failing that item.
   (s) **A bare `NaN`/`Infinity` in the MCP response envelope** (including `structuredContent`) fails
   that source's poll: outcome `error`, `last_error` set, none of its items ingested; Python drops only
   the affected item. JSON inside a text block behaves as in Python.

@@ -87,3 +87,12 @@
 - [ ] FR-12 memory pair — measurement step; write it into product-spec FR-12 and AC-16.
 - [ ] `QueryExecModeExec` against real PgBouncer — staging, after merge.
 - [ ] Shared-file conflicts with the parallel ports (identity, notify #1727, config #1726).
+
+## Session 2026-12-25 — sdd-spec
+
+- Generated implementation-spec.md with 21 steps (written inline in this session, which holds the
+  design context, instead of in a forked agent). Status → implementation-ready.
+- Key codebase findings: the ledger port gives the exact cutover file list and the `ledger-db-test` job
+  to copy; seven sibling files are byte-identical by hash; dbtests can reset the `ingest` tables
+  (unlike the append-only ledger), so golden ids are deterministic.
+- FR-10 (j), (m), (r) gained three edges found while fixing package APIs, before any code was written.
