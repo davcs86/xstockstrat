@@ -102,7 +102,7 @@ python3 scripts/check-watcher-copies.py && node scripts/check-config-wiring.mjs 
 
 ### Step 1 — service: Go module, byte-identical shared copies, config watcher and telemetry core
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-notify/go.mod` — create

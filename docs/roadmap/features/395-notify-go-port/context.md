@@ -127,3 +127,6 @@
   `claude/notify-go-port-n7k2`, one integration PR (#1727).
 - `origin/main-dev@a2fca28` merged before Step 1 (merge `948978e`, no conflicts; no notify file changed
   upstream; `ledger-guard.py --own-slug notify-go-port`: clean).
+- Step 1 done — Go module, seven byte-identical copies, `config.go` (whole-snapshot stream wrapper, `Version`,
+  `ResolveSecret`), `otel.go` with the three instruments; `go.work`, watcher group, `.jscpd.json`, go-lint
+  matrix row. BUILD + LINT clean, copies compared, both gates pass.
