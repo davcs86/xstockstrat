@@ -277,7 +277,7 @@ node scripts/check-config-wiring.mjs --final        # exit 0: the copied watchco
 
 ### Step 3 — service: `dbtls` (fail-closed DB TLS) and `event` (pure conversions)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ledger`
 **Files**:
 - `services/xstockstrat-ledger/internal/dbtls/dbtls.go` — create
@@ -1212,3 +1212,27 @@ grep -n "export HTTP 400\|export HTTP 403\|OOMKilled=" "$C"                     
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### DEV-1 — Steps 3/4: three more Node/Go differences found while porting the conversions (2026-12-25)
+
+- **What**: generating the Step 4 vectors by running the Node code surfaced differences that FR-10
+  (a)–(q) does not name. Decision (session, under the operator's gate delegation): they are added
+  to FR-10 as (r), (s), (t) rather than reproduced, because reproducing them means re-implementing
+  JavaScript runtime quirks in Go:
+  - (r) a payload or metadata key named `__proto__` is silently dropped by the Node decoder; the Go
+    service stores it.
+  - (s) timestamp edges: `seconds` beyond ±2^53 makes Node's request decode throw (the RPC fails),
+    the Go service treats the value as absent and applies the server-time fallback; Node encodes
+    pre-1970 timestamps with negative `nanos`, Go emits the normalized form.
+  - (t) `DATABASE_URL` lexical edges at boot: Go rejects `;` or a malformed `%` escape in the query
+    and an upper-case scheme that Node accepts; Go accepts a multi-host URL with ports that Node
+    rejects. All fail closed or connect with full verification.
+- **Why not a step change**: no step body changed; the Step 3/4 instructions were followed.
+- **Follow-up**: product-spec FR-10 amended in the same commit; the behavior note of Step 16 lists
+  (r)–(t); `__proto__` is also reported there as a latent data-loss defect of the Node services
+  that share the decoder.
+- **Minor implementation choices** (no behavior effect): `event.Columns` is a comma-joined constant;
+  `testdata.MakeEventRow` takes functional overrides; event tests live in package `event_test`;
+  `StructJSON` writes object keys sorted (JSONB normalizes key order); two new fail-closed boot
+  errors (`DATABASE_CA_CERT holds no PEM certificate`, `TLS cannot be applied to every DATABASE_URL
+  host`).

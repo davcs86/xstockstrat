@@ -99,6 +99,12 @@ delegation; the others follow from the runtime. The set:
   (o) **The idle pooled connection stays open** instead of closing after ~10 s idle.
   (p) **Runtime metrics and SDK resource attributes** are Go's; registered signal names are unchanged.
   (q) **Status text of streams cut at the shutdown deadline** is the Go runtime's.
+  (r) **A payload or metadata key named `__proto__`** is stored; the Node decoder drops it.
+  (s) **Timestamp edges**: `seconds` beyond ±2^53 falls back to the server time instead of failing
+  the call; pre-1970 timestamps are emitted in normalized form (non-negative `nanos`).
+  (t) **`DATABASE_URL` lexical edges at boot**: `;` or a malformed `%` escape in the query and an
+  upper-case scheme are rejected; a multi-host URL with ports is accepted (fully verified).
+  ((r)–(t) were added during execution — implementation-spec.md § Deviation Log DEV-1.)
 Each caller-visible item is reported as a behavior note or defect under `docs/reports/`; no other
 existing bug is fixed.
 
