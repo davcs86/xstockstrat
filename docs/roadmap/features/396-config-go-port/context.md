@@ -200,6 +200,12 @@
 - Files modified: `services/xstockstrat-config/internal/feed/{feed,queue,subscriber,listener,notification}.go`, `services/xstockstrat-config/go.mod`
 - Deviations: DEV-3
 
+### Step 10 — `feed` with fakes under `testing/synctest` [done]
+- AC-6, AC-7, AC-8, AC-9, AC-10, AC-24, AC-26. `testing/synctest` works under `-race` and the linter with go1.27.5 (design's open risk closed). 20 consecutive race runs pass; coverage 97.6%.
+- RED: 37 wrong feeds; 36 make the suite fail (e.g. broadcast ignoring `pending`, latch cleared per job, no `skipUnchanged`, foreign beats counted, no drain after LISTEN, lock not released on panic). Survivor: installing a notified namespace and broadcasting it in two sections — not observable from outside because `skipUnchanged` hides it; the single section stays as written. The mutants found one real gap (a client leaving during a broadcast read), now tested.
+- Files modified: `services/xstockstrat-config/internal/feed/*_test.go`
+- Deviations: none
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).

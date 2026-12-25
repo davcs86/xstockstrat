@@ -532,7 +532,7 @@ sed -n '/^## D-18 on the Node service/,/^## /p' docs/roadmap/features/396-config
 
 ### Step 10 — test: `feed` with fakes under `testing/synctest`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/internal/feed/fakes_test.go` — create
