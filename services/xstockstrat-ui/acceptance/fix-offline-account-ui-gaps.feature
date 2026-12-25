@@ -10,7 +10,7 @@ Feature: offline-account UI correctness (promoted from feature 159)
   Scenario: an offline account cannot place a broker-routed order through the order ticket
     Given an offline account "Schwab 4737" is selected in /trader
     When the user chooses "Place order" and attempts a HONA BUY 1 market order
-    Then the broker order ticket is replaced by an offline "Record order" control
+    Then the ticket records the order instead of routing it to a broker: its button reads "Record BUY HONA", and it has a "Fill price (optional)" field and no "Order type" field
     And the order the user records is persisted NEW (awaiting a hand-confirmed fill),
       never CANCELED by a broker path
 

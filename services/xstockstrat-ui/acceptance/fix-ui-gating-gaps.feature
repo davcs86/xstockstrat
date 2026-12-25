@@ -8,7 +8,7 @@ Feature: fix-ui-gating-gaps (bug fix)
   @AC-1 @regression @feature-325
   Scenario: A non-admin sees no working Edit affordance in the config-ui namespace editor
     Given a logged-in viewer user without admin scope
-    When they open /config-ui/<namespace> and a row's Actions menu
+    When they open /config-ui/<namespace> and look for a row's "Actions for <namespace>.<key>" menu
     Then no Edit action is offered, or an "Admin only" notice is shown as on config-ui/sources
     And they never reach a "Save error: Admin scope required" message
 

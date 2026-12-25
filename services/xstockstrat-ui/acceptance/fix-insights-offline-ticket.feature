@@ -10,4 +10,4 @@ Feature: fix-insights-offline-ticket (regression guard)
     Given the only registered account is an offline account and it is auto-selected
     When an operator opens the insights Signal-detail page /insights/market/AAPL and chooses "Place order"
     Then the order ticket opens in a sheet over the page under the "Place order" heading
-    And no "Record Offline Order" control is present (the insights mount forces allowOfflineRecord=false)
+    And no "Record BUY AAPL" button and no "Fill price (optional)" field is present (the insights mount forces allowOfflineRecord=false)

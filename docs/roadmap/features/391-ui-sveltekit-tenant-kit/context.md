@@ -331,8 +331,9 @@ Behaviour that changed and no scenario pins (also listed in the pull request):
 - `/trader?symbol=X` no longer prefills a ticket (the ticket is not inline); "Trade" on Exposure opens
   `/trader/orders/new?symbol=X` in a sheet.
 - A confirm-fill, an order edit or a ticket answered `unavailable` shows the kit's fixed "Couldn't save…"
-  sentence; the old dialogs showed the service's own words (for a confirm-fill: "positions not published;
-  re-confirm to retry"). Refusals (`failed_precondition`, `invalid_argument`, …) still show the service's words.
+  sentence followed by "The service said: …" with the service's own words (for a confirm-fill: "positions not
+  published; re-confirm to retry"). Refusals (`failed_precondition`, `invalid_argument`, …) show the service's
+  words alone.
 - The dashboard chart's symbol is free text that becomes the chart's symbol once it equals a listed one, so typing
   "AAPL" can read "A", "AA", "AAP" on the way if those are listed.
 - Account forms: required fields are said under the field in words, a save toasts ("Account added", "Keys
@@ -386,20 +387,80 @@ Fixed on this branch (introduced or widened by the rewrite):
   by string prefix. Both are tightened.
 - "1,000" typed as a quantity was read as 1. A comma is refused.
 
-**Predate the rewrite, not changed here: the owner decides.**
+**Predate the rewrite. The owner's decisions of 2026-12-25 are applied:**
 
-1. and 2. Two findings about how tokens are accepted across the UI and the agent were reported to the owner
-   directly and are not described in the repository until they are fixed.
-3. A transient identity error, or two requests racing the same single-use refresh token, signs the person out and
-   clears the cookies, 14-day sessions included (`refreshSession` returns `null` for a refusal and for an error
-   alike).
-4. A signed-out Connect call gets a redirect to the sign-in page, not a 401, so the browser transport's "refresh,
-   then go to sign-in" path never runs; it reports `Unknown`.
-5. Trailing Stop sends `stopPrice`, never `trailPrice`, so trading refuses it every time.
-6. Orders that need approval (quantity over 500 or limit notional over 50,000) write no intent row, so the nonce
-   does not deduplicate them: a retry after a lost answer makes a second PENDING_APPROVAL order.
-7. An identical resubmit of an order the broker rejected returns the stored REJECTED order, and the ticket says
-   "Order placed: … (REJECTED)".
-8. With an invalid `APP_URL` the form check fails open for every form action (it failed open for sign-out only
-   before, when SvelteKit's own check covered the rest). This follows the design's "a bad `APP_URL` must not block
-   sign-in"; SSO routes still fail closed.
+1. A session token carries no audience: fixed on this branch (`verifySessionJwt`, with tests). The Next.js UI on
+   `main` is not changed by this branch.
+2. One finding about the agent's authorization step was reported to the owner directly and is not described in
+   the repository until it is fixed.
+
+The other six are bug reports, to be triaged by `docs/runbooks/bug-triage.md`:
+
+| Issue | Finding |
+|---|---|
+| #1700 | A failed session refresh signs the person out, also when identity only had an error |
+| #1701 | A signed-out Connect call is answered with a redirect to the sign-in page, not 401 |
+| #1702 | A Trailing Stop order is always refused: the ticket sends `stop_price`, the service needs `trail_price` |
+| #1703 | An order that needs approval is not deduplicated on a retry |
+| #1704 | Resubmitting an order the broker rejected is reported as "Order placed" |
+| #1705 | With an invalid `APP_URL` the cross-site form check lets every form post through |
+
+## Owner answers, 2026-12-25
+
+- **Token fix:** apply it on this branch (done, above).
+- **Row menus are preferred; reword the scenarios.** Authorized apps has its row menu again ("Actions for
+  <app>" → Disconnect → the page's dialog; without JavaScript each row keeps a Disconnect form). The scenarios the
+  ported pages made untrue are reworded: table below. The SSO button text in the identity suite and
+  `platform.feature`, and the five changed titles, stand.
+- **Trade markers:** the table under the equity curve is accepted for the rollout. Follow-up: vertical markers
+  (a line at a time, not dots) on the kit's `Chart`, for kit v1.9.0; then the insights page draws them.
+- **The pre-existing findings:** raised as bugs (table above).
+
+Assumption of mine, not an answer: the about 40 lines that were stale before this feature (section "Durable
+scenarios that look stale but are outside the sign-off") are left for a separate pass, as I had recommended.
+
+## Durable scenarios reworded after the owner's second sign-off (2026-12-25)
+
+Wording only (C-16), from the four "merged" sections above. Every line was checked against the page's source and
+the Playwright spec that carries its tag. No tag, order or scenario count changed. All suites are under
+`services/xstockstrat-ui/acceptance/`.
+
+| suite | @AC | old wording (short) | new wording (short) |
+|---|---|---|---|
+| `fix-row-menu-stays-open` | @AC-9 | authorized apps row: "the disconnect fails" | "the disconnect fails and the user dismisses the dialog" |
+| `fix-row-menu-stays-open` | @AC-9 | same row: "Failed to disconnect (500)" shown above the table | the dialog showed "Something went wrong on our side. Try again in a moment." |
+| `config-ui-usability` | @AC-12 | "the edit inputs are closed" | "the edit sheet is closed" |
+| `fix-ui-gating-gaps` | @AC-1 | open "a row's Actions menu" | `look for a row's "Actions for <namespace>.<key>" menu` |
+| `chart-series-palette` | @AC-3 | "the Indicators legend is shown" | "the chart's "Series" legend is shown" |
+| `chart-series-palette` | @AC-3 | swatch beside "sma200 value", "vts stop_line" (2 lines) | beside "sma200.value", "vts.stop_line" |
+| `fix-symbol-page-alerts-ui` | @AC-1 | "the Research tab is shown" | "the Research section is shown" |
+| `fix-symbol-page-alerts-ui` | @AC-2 | title: "opportunity chip"; "the Research tab … at mobile width" | "opportunity tab"; "the Research section …" |
+| `fix-symbol-page-alerts-ui` | @AC-2 | "the chip row shows …"; "no chip is labelled "LYFT"" | "the tabs of the Opportunities card show …"; "no tab …" |
+| `fix-indicator-pane-warmup` | @AC-2, @AC-4 | "the SMA200 pane shows "Not enough history" and draws no series" | "the Indicators card shows … for SMA200, and the chart draws no pane and no series for it" |
+| `watchlist-opportunity-signal-cues` | @AC-11 | "selects only the "watchlist" source pill" | "ticks only "watchlist" in the source filter menu" |
+| `watchlist-opportunity-signal-cues` | @AC-11 | "the "watchlist" pill shows as active" | "the source filter reads "1 source" with "watchlist" ticked" |
+| `fix-offline-account-ui-gaps` | @AC-1 | "replaced by an offline "Record order" control" | records, not routes: button "Record BUY HONA", "Fill price (optional)", no "Order type" |
+| `fix-insights-offline-ticket` | @AC-1 | "no "Record Offline Order" control is present" | "no "Record BUY AAPL" button and no "Fill price (optional)" field is present" |
+
+In `fix-row-menu-stays-open` @AC-9 the other three rows of the table gained or lost padding only. @AC-4 and @AC-6
+are untouched: authorized apps has its row menu again (`Actions for <app name>`, "Disconnect").
+
+Listed in those sections and left byte-identical:
+
+- **True as written, so nothing to reword:** `authelia-sso` and `fix-sso-review-hardening` (no line calls the link
+  confirmation a dialog; they say "the confirmation"); `alert-read-unread-persistence` @AC-6 ("an unread
+  indicator": the "Unread" badge is one); `config-ui-usability` @AC-10 and @AC-11 (the reason and value inputs
+  exist, in the sheet); `watchlist-opportunity-signal-cues` @AC-1, 4, 13 (the firing icon is still drawn, with the
+  word); `fix-getpnl-source-service` ("opens the "AAPL" position"); `fix-ui-trader-feedback` @AC-10 (no line names
+  a "Dismiss error" button); `watchlist-bulk-default-strategy` @AC-6 (still set via UpdateWatchlist);
+  `fix-row-menu-stays-open` @AC-4.
+- **No 302 or 307 anywhere:** no suite under `services/xstockstrat-ui/acceptance` and no line of
+  `platform.feature` states a redirect's status; `ledger-event-export` @AC-6 says "401 (or redirected to the
+  login route)".
+- **`opportunity-live-market-enrichment` @AC-7, for the owner:** its line ends "and the legend names target, stop,
+  and the signal bar". Nothing on the page names a signal bar, now or on `main-dev` before the rewrite (the text
+  under the chart reads "target $14.00" and "signal stop $11.50"). Making the line true would drop an assertion,
+  so it is not a rewording.
+- **Same stale word in scenarios the sections do not name:** `watchlist-opportunity-signal-cues` @AC-12 (lines 78
+  and 80, "source pill", "no active pill") and @AC-10 (line 68, "source chip"). The e2e spec also notes that
+  "watchlist" is a marker the source filter never offers (feature 190); the @AC-11 example keeps it.
