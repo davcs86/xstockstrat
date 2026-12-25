@@ -141,3 +141,6 @@
 - Step 6 done — covers AC-10, AC-14. TDD: red with `net/url` and byte lengths (hundreds of verdicts differ, e.g.
   `HOOKS.example.com`, `0x7f.1`) → green on 3,100+ Node verdicts, over 500 of them accepted URLs with `href` and origin.
 - Step 7 done — `internal/outbound` (`Fetch`, `Push`, error classes, backoff, 82 blocked ports). BUILD + LINT clean.
+- Step 8 done — covers AC-12, AC-14, AC-20. TDD: red with a naive transport (request line `/a%25zz%7Cx`, blocked port
+  dialed, `Authorization` kept across origins, 20 KiB of headers accepted, tie read as a connect timeout) → green,
+  `-race -count=3`. Eleven failure classes come from real sockets. `testutil/pki.go` added (test CA for later steps).
