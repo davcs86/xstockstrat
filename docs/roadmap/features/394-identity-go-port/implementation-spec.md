@@ -688,7 +688,7 @@ grep -rn "type FakeLedger" --include="*.go" services/xstockstrat-identity | grep
 
 ### Step 9 — service: gRPC `service` (26 handlers) and `cmd/server`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/internal/service/server.go` — create
@@ -1438,3 +1438,8 @@ grep -n "login HTTP 200\|session page HTTP\|OOMKilled=" "$C"                    
 **Spec said**: Files: `internal/testdata/ledger.go`, `internal/audit/audit_test.go`.
 **Actual**: also `internal/testdata/telemetry.go` (`CaptureMetrics`, `CaptureLogs`).
 **Reason**: the audit tests, the service tests (Step 10) and the golden replay (Step 11) assert the same counters and log lines; one capture serves the three (C-13).
+
+### DEV-5: Step 9 — where the log-once flag lives
+**Spec said**: "ERROR `ValidateToken: JWT secret missing` once per process — a package-level `sync.Once`".
+**Actual**: a `sync.Once` field of `Server`. The process builds one `Server`, so the line still appears once per process.
+**Reason**: a package variable would leak between tests (each builds its own server) and make the log-once assertion order-dependent.

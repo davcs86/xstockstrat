@@ -156,3 +156,8 @@ grant" rests on this.
 - `testdata.FakeLedger` (LedgerService over bufconn: records requests and headers, can fail, stall, stop), `testdata.CaptureMetrics`/`CaptureLogs` (DEV-4).
 - TDD red (first raw header value sent even when empty, the caller's context, `status.Error` text, an idempotency key without a trace): `TestAppend_AbsentAndRepeatedHeaders`, `TestAppend_FailuresAre…/{status,unlisted event type}`, `TestAppend_OutlivesItsCaller` failed → green. (A first attempt did not compile and was discarded as evidence.)
 - AC-17 (client half), `@AC-52 @294` (no deadline). `ported-cases.tsv`: +3 rows; the two OTLP log cases point at step 10 tests.
+
+## Session 2026-12-25T08:18Z — sdd-execute, step 9 — gRPC service (26 handlers) and cmd/server
+
+- 26 handlers written from design § Per-RPC entries 1–26; server options, keepalive, gzip and health in `service.NewGRPCServer` (D-1). `cmd/server` boots in the D-19 order. Deviation: DEV-5 (`secretMissing` is a `Server` field).
+- Gates: config wiring exit 0 with no identity `unattributed`; no config read outside `internal/config`; no reflection, no `MaxConnectionIdle`; 26 RPC methods.
