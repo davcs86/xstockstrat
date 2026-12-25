@@ -111,6 +111,8 @@ delegation; the others follow from the runtime. The set:
   drops it (owner NULL).
   (w) **A panic inside a gauge's observe callback** is not contained by the telemetry accessors
   (Node contained a throwing callback); instrument creation and registration errors are still dropped.
+  (x) **DEBUG log records are exported over OTLP** (about 8,700 lines a day instead of about 100);
+  found on staging after the merge, see context.md.
   ((r)–(t) were added during execution — implementation-spec.md § Deviation Log DEV-1; (u) — DEV-3; (v) — DEV-4; (w) — DEV-6.)
 Each caller-visible item is reported as a behavior note or defect under `docs/reports/`; no other
 existing bug is fixed.
