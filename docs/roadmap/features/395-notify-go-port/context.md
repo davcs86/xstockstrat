@@ -169,3 +169,10 @@
   - Correction: the step 16 commit (`35e351c`) landed first and does not build alone. The gate had refused step 15 over a
     flaky outbound test (a connection reused while returning to the idle pool), and the two commits were not chained. The
     test now uses one transport per case (25 repeats under `-race`); the helper refuses a step whose predecessor is open.
+- Step 17 done — `runner`, `WebhookWorker`, `CommsgunWorker`; receivers `webhook.go:w.cfg` and `commsgun_worker.go:w.cfg`
+  registered, wiring gate exit 0. `Stop()` returns a channel that closes when all work has ended, so that `main` can stop
+  both workers first and then wait for them under one deadline.
+- Step 18 done — covers AC-12, AC-14, AC-15, AC-21. TDD: red by mutation, 25 mutants killed; two had survived (the claim
+  context, a commsgun statement failing during stop) and got assertions. 117 alert vectors from the Node workers match in
+  text and order. The real tables run at `MaxConns=1` with four concurrent terminal steps. As in DEV-1, no CI change and no
+  `internal/testdata/deliveries.go`: the fixtures have one consumer.
