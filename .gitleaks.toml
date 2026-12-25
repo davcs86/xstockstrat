@@ -20,8 +20,7 @@ useDefault = true
 # obviously-fake bearer literal (`sk-live-abc123`) to exercise the secret-first write path,
 # the `Authorization: Bearer` header build, and the never-echoed redaction assertions. It is a
 # test constant committed on purpose, not a real credential. Scoped to that exact literal so any
-# real `sk-live-`-shaped key is still detected. Sites: services/xstockstrat-ingest/tests/
-# {test_mcp_client,test_mcp_client_loop}.py, services/xstockstrat-agent/tests/test_tools.py,
+# real `sk-live-`-shaped key is still detected. Sites: services/xstockstrat-agent/tests/test_tools.py,
 # services/xstockstrat-ui/e2e/config-ui/sources.spec.ts.
 #
 # False positive (comment audit, 2026-09-04): the Finnhub client's response-shape comment names

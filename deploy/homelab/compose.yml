@@ -202,7 +202,7 @@ services:
   xstockstrat-ingest:
     <<: *svc
     image: ${IMAGE_INGEST:?IMAGE_INGEST is required}
-    mem_limit: 192m
+    mem_limit: 96m
     environment:
       <<: [*common-env, *db-pooled]
       MTLS_CERT: ${INGEST_MTLS_CERT:?INGEST_MTLS_CERT is required}
@@ -212,12 +212,11 @@ services:
       LEDGER_ENDPOINT: xstockstrat-ledger:50057
       NOTIFY_ENDPOINT: xstockstrat-notify:50059
       MARKETDATA_ENDPOINT: xstockstrat-marketdata:50053
-      WAIT_FOR: "xstockstrat-config:50060 xstockstrat-ledger:50057 xstockstrat-identity:50058"
       SERVICE_NAME: ingest
-      MALLOC_ARENA_MAX: "2"
+      GOMEMLIMIT: 72MiB
     healthcheck:
       <<: *hc
-      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/50055"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       xstockstrat-identity:
         condition: service_healthy

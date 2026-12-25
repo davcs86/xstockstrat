@@ -62,7 +62,7 @@ jobs:
             xstockstrat-indicators: ['services/xstockstrat-indicators/**']
             xstockstrat-ingest:     ['services/xstockstrat-ingest/**']
             xstockstrat-analysis:   ['services/xstockstrat-analysis/**', 'services/xstockstrat-indicators/migrations/*_seed_formula_templates.up.sql', 'scripts/local_pg.py']
-            xstockstrat-agent:      ['services/xstockstrat-agent/**', 'services/xstockstrat-analysis/app/handlers/servicer.py', 'services/xstockstrat-trading/internal/service/trading.go', 'services/xstockstrat-ingest/app/handlers/servicer.py', 'services/xstockstrat-ingest/tests/fixtures/self_serve_denial.json', 'docs/runbooks/mcp-tools.md', 'services/xstockstrat-ingest/app/peer_identity.py', 'services/xstockstrat-indicators/app/peer_identity.py', 'scripts/testdata/oidc-issuer-vectors.json', 'scripts/testdata/identity-role-wire-vectors.json']
+            xstockstrat-agent:      ['services/xstockstrat-agent/**', 'services/xstockstrat-analysis/app/handlers/servicer.py', 'services/xstockstrat-trading/internal/service/trading.go', 'services/xstockstrat-ingest/internal/service/backfill.go', 'services/xstockstrat-ingest/tests/fixtures/self_serve_denial.json', 'docs/runbooks/mcp-tools.md', 'services/xstockstrat-indicators/app/peer_identity.py', 'scripts/testdata/oidc-issuer-vectors.json', 'scripts/testdata/identity-role-wire-vectors.json']
             xstockstrat-config:     ['services/xstockstrat-config/**', 'scripts/config-heal/mcp-credential-orphan-sweep*.sql']
             xstockstrat-ledger:     ['services/xstockstrat-ledger/**']
             xstockstrat-identity:   ['services/xstockstrat-identity/**', 'scripts/testdata/oidc-issuer-vectors.json', 'scripts/testdata/identity-role-wire-vectors.json']
@@ -331,6 +331,7 @@ jobs:
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-marketdata') ||
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-portfolio') ||
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-ledger') ||
+      contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-ingest') ||
       contains(fromJson(needs.changes.outputs.matched), 'proto') ||
       contains(fromJson(needs.changes.outputs.matched), 'go-shared') ||
       contains(fromJson(needs.changes.outputs.matched), 'ci')
@@ -346,6 +347,8 @@ jobs:
           - service: xstockstrat-portfolio
             coverage_threshold: 40
           - service: xstockstrat-ledger
+            coverage_threshold: 40
+          - service: xstockstrat-ingest
             coverage_threshold: 40
     defaults:
       run:
@@ -421,7 +424,6 @@ jobs:
     needs: changes
     if: >-
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-indicators') ||
-      contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-ingest') ||
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-analysis') ||
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-agent') ||
       contains(fromJson(needs.changes.outputs.matched), 'proto') ||
@@ -432,7 +434,6 @@ jobs:
       matrix:
         service:
           - xstockstrat-indicators
-          - xstockstrat-ingest
           - xstockstrat-analysis
           - xstockstrat-agent
     defaults:
@@ -468,7 +469,6 @@ jobs:
     needs: changes
     if: >-
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-indicators') ||
-      contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-ingest') ||
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-analysis') ||
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-agent') ||
       contains(fromJson(needs.changes.outputs.matched), 'proto') ||
@@ -480,9 +480,6 @@ jobs:
         include:
           - service: xstockstrat-indicators
             coverage_threshold: 50
-            cov_source: app
-          - service: xstockstrat-ingest
-            coverage_threshold: 40
             cov_source: app
           - service: xstockstrat-analysis
             coverage_threshold: 40
@@ -1100,6 +1097,57 @@ jobs:
           LEDGER_DB_TEST_URL: postgres://xstockstrat:ci-only@localhost:5432/xstockstrat?sslmode=disable
         run: go test -tags dbtest -race -count=1 -p 1 ./internal/repository/... ./internal/service/...
 
+  # Real-Postgres repository tests and golden replays (//go:build dbtest); excluded from the go-lint coverage run.
+  ingest-db-test:
+    name: Ingest DB test (TimescaleDB)
+    needs: changes
+    if: >-
+      contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-ingest') ||
+      contains(fromJson(needs.changes.outputs.matched), 'migrations') ||
+      contains(fromJson(needs.changes.outputs.matched), 'proto') ||
+      contains(fromJson(needs.changes.outputs.matched), 'ci') ||
+      contains(fromJson(needs.changes.outputs.matched), 'go-shared')
+    runs-on: ubuntu-latest
+    services:
+      timescaledb:
+        image: timescale/timescaledb:latest-pg16
+        env:
+          POSTGRES_USER: xstockstrat
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: xstockstrat
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U xstockstrat"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+          cache-dependency-path: services/xstockstrat-ingest/go.sum
+
+      - name: Build migrator image (migrate + psql + envsubst)
+        run: docker build -f scripts/Dockerfile.migrate -t xstockstrat-migrate-ci .
+
+      - name: Apply migrations
+        run: |
+          docker run --rm --network host \
+            -e DATABASE_URL="postgres://xstockstrat:ci-only@localhost:5432/xstockstrat?sslmode=disable" \
+            -e SEED_USER_ID="00000000-0000-4000-8000-0000000000c1" \
+            xstockstrat-migrate-ci
+
+      - name: go test -tags dbtest
+        working-directory: services/xstockstrat-ingest
+        env:
+          GOWORK: "off"
+          CI: "true"
+          INGEST_DB_TEST_URL: postgres://xstockstrat:ci-only@localhost:5432/xstockstrat?sslmode=disable
+        run: go test -tags dbtest -race -count=1 -p 1 ./internal/repository/... ./cmd/server/...
+
   # Real-Postgres repository tests (//go:build dbtest); excluded from the go-lint coverage run.
   portfolio-db-test:
     name: Portfolio DB test (TimescaleDB)
@@ -1544,6 +1592,7 @@ jobs:
       - migration-contract-gate
       - migration-order-gate
       - ledger-db-test
+      - ingest-db-test
       - portfolio-db-test
       - marketdata-db-test
       - trading-db-test
@@ -1579,6 +1628,7 @@ jobs:
           echo "migration-contract-gate: ${{ needs.migration-contract-gate.result }}"
           echo "migration-order-gate: ${{ needs.migration-order-gate.result }}"
           echo "ledger-db-test:  ${{ needs.ledger-db-test.result }}"
+          echo "ingest-db-test:  ${{ needs.ingest-db-test.result }}"
           echo "portfolio-db-test: ${{ needs.portfolio-db-test.result }}"
           echo "marketdata-db-test: ${{ needs.marketdata-db-test.result }}"
           echo "trading-db-test: ${{ needs.trading-db-test.result }}"

@@ -28,7 +28,6 @@ NODE_SERVICES = (
 )
 PYTHON_SERVICES = (
     "xstockstrat-indicators",
-    "xstockstrat-ingest",
     "xstockstrat-analysis",
 )
 

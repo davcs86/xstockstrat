@@ -11,9 +11,6 @@
       "services/xstockstrat-indicators/app/config/watcher.py:int_positive": {
         "keyArg": 1
       },
-      "services/xstockstrat-ingest/app/config/watcher.py:int_positive": {
-        "keyArg": 1
-      },
       "services/xstockstrat-analysis/app/config/watcher.py:float_positive": {
         "keyArg": 1
       },
@@ -47,7 +44,6 @@
       "services/xstockstrat-config/src/grpc/configServiceImpl.ts:contentVersion": [],
       "services/xstockstrat-identity/src/services/configWatcher.ts:lookup": [],
       "services/xstockstrat-indicators/app/config/watch_core.py:WatchCore._lookup": [],
-      "services/xstockstrat-ingest/app/config/watch_core.py:WatchCore._lookup": [],
       "services/xstockstrat-marketdata/cmd/server/main.go:liveSecrets.accessor": [],
       "services/xstockstrat-marketdata/internal/service/marketdata_service.go:MarketDataService.GetFundamentalsMulti": [
         "finnhub.cache_ttl_hours",
@@ -102,9 +98,6 @@
       "services/xstockstrat-identity/src/grpc/identityServiceImpl.ts:this.config": "identity",
       "services/xstockstrat-indicators/app/config/watcher.py:int_positive": "indicators",
       "services/xstockstrat-indicators/app/config/watcher.py:self": "indicators",
-      "services/xstockstrat-ingest/app/config/watcher.py:int_positive": "ingest",
-      "services/xstockstrat-ingest/app/config/watcher.py:self": "ingest",
-      "services/xstockstrat-ingest/app/engine/mcp_client_loop.py:int_positive": "ingest",
       "services/xstockstrat-ingest/internal/config/config.go:intPositive": "ingest",
       "services/xstockstrat-ingest/internal/config/config.go:w": "ingest",
       "services/xstockstrat-ledger/internal/config/config.go:w": "ledger",

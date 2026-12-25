@@ -477,7 +477,7 @@ Both print nothing.
 
 ### Step 18 — service: atomic cutover — sources and runtime
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `I/app/` (every file), `I/tests/*.py` (27 test files, `conftest.py`, `_helpers.py`, `__init__.py`), `I/pyproject.toml`, `I/uv.lock`, `I/.python-version`, `I/.pre-commit-config.yaml` — delete (the last replaced by the Go sibling's)
@@ -511,7 +511,7 @@ unmodified Dockerfile is then the post-merge `Deploy dev` run.
 
 ### Step 19 — test: atomic cutover — CI, registries and cross-service guards
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`, `xstockstrat-agent`, repository tooling
 **Files**:
 - `.github/workflows/ci.yml` — modify (agent filter; `go-lint` `if` and matrix row; `python-lint` and `python-test` rows and `if`; new `ingest-db-test`; `ci-gate` needs and echo)
