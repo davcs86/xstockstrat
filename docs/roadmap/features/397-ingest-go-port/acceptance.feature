@@ -64,25 +64,32 @@ Feature: ingest-go-port
     Given owner "system" holds source "fundamentals"
     When owner "u-7" registers a source with slug "fundamentals"
     Then the call fails with ALREADY_EXISTS "source 'fundamentals' already exists"
-    When owner "u-7" registers an mcp_client source "mcp-a" without credentials_ref
+    When owner "u-7" registers an mcp_client source "mcp-a" with config_json {"mcp_endpoint": "https://mcp.example.com/mcp", "mcp_tool": "get_signals"} and no credentials_ref
     Then the call fails with INVALID_ARGUMENT "mcp_client source requires credentials_ref"
-    When owner "u-7" updates source "mcp-a" with update_mask paths "active"
+    Given owner "u-7" holds the mcp_client source "mcp-b" with credentials_ref "ingest.mcp_credential.k1"
+    When owner "u-7" updates source "mcp-b" with update_mask paths "active"
     Then the call fails with INVALID_ARGUMENT "cannot update column-authoritative field(s) ['active'] via update_mask; use reactivate/deactivate for `active`"
 
   @AC-8 @FR-4
   Scenario: Template instantiate stamps origin and reads either implementation's payload
-    Given the system template "sec-form4" at version 1 written by the Python service
-    When owner "u-7" calls InstantiateTemplate with template_id "sec-form4" and slug "my-form4"
-    Then the returned source has origin template_id "sec-form4", template_version 1 and update_available false
-    When ManageTemplate UPDATE is called for "sec-form4" by an admin
-    Then the call fails with PERMISSION_DENIED "system template 'sec-form4' is read-only"
+    Given the system template "tpl-sec_edgar_form4" at version 1 seeded by ingest migrations 016 and 017
+    When owner "u-7" calls InstantiateTemplate with template_id "tpl-sec_edgar_form4" and slug "my-form4"
+    Then the returned source has origin template_id "tpl-sec_edgar_form4", template_version 1 and update_available false
+    When ManageTemplate UPDATE is called for "tpl-sec_edgar_form4" by an admin
+    Then the call fails with PERMISSION_DENIED "system template 'tpl-sec_edgar_form4' is read-only"
+    Given admin "u-1" created template "my-tpl" through the Python service
+    When owner "u-7" calls ListTemplates on the Go service
+    Then "my-tpl" is returned with the same meta and payload fields the Python service returned for it
+    Given admin "u-1" created template "go-tpl" through the Go service
+    When the Python service lists templates on the same database
+    Then "go-tpl" is returned with the same meta and payload fields the Go service returned for it
 
   @AC-9 @FR-5
   Scenario: Chunk planning matches the Python planner
     Given symbols "AAPL","MSFT","NVDA", a range 2024-01-01T00:00:00Z to 2024-07-01T00:00:00Z, chunk_window_days 90 and chunk_max_bars 100
     When the job is planned
-    Then the chunks have the same symbols, range_start and range_end, in the same order, as the Python plan_chunks output for those inputs
-    And bars_total equals the Python estimate_bars value for those chunks
+    Then 7 chunks are planned in this order: "AAPL", "MSFT", "NVDA" each for 2024-01-01..2024-03-31, then each for 2024-03-31..2024-06-29, then one chunk "AAPL","MSFT","NVDA" for 2024-06-29..2024-07-01
+    And bars_total is 393
 
   @AC-10 @FR-5
   Scenario: A chunked job ends PARTIAL with per-symbol results
@@ -105,9 +112,12 @@ Feature: ingest-go-port
 
   @AC-12 @FR-5
   Scenario: symbol_results written by Python are merged by Go
-    Given a backfill_jobs row whose symbol_results is {"c1": {"AAPL": {"outcome": 2, "reason": "r1"}}, "gaps_only": {"AAPL": {"outcome": 5, "reason": "missing sessions 2024-01-02..2024-01-05"}}}
+    Given a backfill_jobs row whose symbol_results is {"c1": {"AAPL": {"outcome": 1, "reason": "r1"}}, "gaps_only": {"AAPL": {"outcome": 4, "reason": "missing sessions 2024-01-02..2024-01-05"}}}
     When GetBackfillStatus is called for that job
-    Then symbol_results holds exactly 1 entry for "AAPL" with the outcome and reason the Python _merged_symbol_results returns for that stored value
+    Then symbol_results holds exactly 1 entry for "AAPL" with outcome INCOMPLETE and reason "missing sessions 2024-01-02..2024-01-05"
+    Given a job whose symbol_results was written by the Go service for a chunk result FAILED "boom" on "MSFT"
+    When the Python job_row_to_proto reads that row
+    Then it returns exactly 1 entry for "MSFT" with outcome FAILED and reason "boom"
 
   @AC-13 @FR-6
   Scenario: Webhook hand-off happens once and follows notify's status code
@@ -164,3 +174,37 @@ Feature: ingest-go-port
     Given owner "u-7" holds an active source "newsletter-a"
     When a signal with direction "long" is ingested
     Then the call fails with INVALID_ARGUMENT "direction must be one of {'buy', 'sell', 'hold', 'watchlist'}"
+
+  @AC-19 @FR-12
+  Scenario: The measured peak fits the selected memory limit
+    Given the worst-case load fixed in design runs against the native Go binary
+    When peak resident memory (VmHWM) is recorded
+    Then the recorded peak is at or below the pass line of the selected mem_limit (80 MiB for "96m", 108 MiB for "128m")
+
+  @AC-20 @FR-2
+  Scenario: An admin read of another owner is audited or refused
+    Given admin "u-1" with x-access-scope "7" and owner "u-7" holding sources "a" and "b"
+    When ListSignalSources is called by "u-1" with owner_user_id "u-7"
+    Then sources "a" and "b" are returned
+    And the ledger receives 2 "audit.admin_read" events: one on stream_key "user:u-1" and one on "user:u-7", each with object_ids "a","b"
+    Given the ledger is unreachable
+    When the same call is made
+    Then the call fails with UNAVAILABLE and a message starting "audit.admin_read append failed: "
+
+  @AC-21 @FR-3 @FR-4
+  Scenario: A fresh signal emits one ledger event and feeds source health
+    Given owner "u-7" holds an active source "newsletter-a" that never fed a signal
+    When a signal for symbol "aapl", direction "buy" is ingested
+    Then the ledger receives 1 "ingest.signal.ingested" event with stream_key "signal:newsletter-a:aapl", user_id "u-7" and payload symbol "aapl"
+    And ListSignalSources returns "newsletter-a" with health LIVE and signals_fed 1
+    When owner "u-7" updates "newsletter-a" with update_mask paths "display_name" and display_name "News A"
+    Then the returned source has display_name "News A" and the same source_type, extractor_module, config_json, reliability_weight, extraction_instructions and active as before
+
+  @AC-22 @FR-5
+  Scenario: A GAPS_ONLY job with a session still missing ends PARTIAL without an alert
+    Given marketdata GetDataCoverage reports for "AAPL" the gaps 2024-01-02..2024-01-05 and 2024-02-01..2024-02-03 before and after the chunks run
+    And marketdata BackfillBars succeeds with no failed_symbols
+    When an admin triggers a GAPS_ONLY 1d backfill for "AAPL" over 2024-01-01..2024-03-01
+    Then the job ends PARTIAL with a symbol_results entry for "AAPL" with outcome INCOMPLETE and a reason starting "missing sessions "
+    And the "ingest.backfill.completed" payload lists incomplete_symbols "AAPL"
+    And notify receives no alert for the job

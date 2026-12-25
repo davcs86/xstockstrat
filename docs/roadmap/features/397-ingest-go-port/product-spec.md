@@ -25,7 +25,10 @@ port 50055 — `TriggerBackfill`, `GetBackfillStatus`, `ListBackfillJobs`, `Canc
 `NormalizeRawData`, `IngestSignal`, `QuerySignals`, `ListSignalSources`, `ManageSignalSource`,
 `ListTemplates`, `ManageTemplate`, `InstantiateTemplate` — with the same status codes, status
 messages, defaults, ordering and pagination as the Python service (`page_token` is an integer offset;
-an unparsable token reads as 0, INGEST-3). gRPC server reflection stays served.
+an unparsable token reads as 0, INGEST-3). `NormalizeRawData` only counts: `csv` → data rows after
+the header, `json`/`alpaca_v2` → array length or 1, anything else → `errors` = `Unknown format: <f>`
+with `rows_normalized` 0; a parse failure is returned in `errors`, never as a status. gRPC server
+reflection stays served.
 
 FR-2. Authorization is unchanged: the ADMIN bit (`0x04`) of `x-access-scope` gates `CancelBackfill`
 and `ManageTemplate`; `TriggerBackfill` is admin or the eight-condition self-serve envelope with the
@@ -37,7 +40,9 @@ a covering `x-internal-caller` grant and a verified mTLS peer SAN `xstockstrat-a
 slugs, foreign-owner NOT_FOUND, system-source PERMISSION_DENIED and the admin `owner_user_id`
 selector with its fail-closed `audit.admin_read` (1 + K events) keep their codes and messages.
 
-FR-3. Signal ingestion keeps its write semantics: validation order and messages; symbol upper-cased;
+FR-3. Signal ingestion keeps its write semantics: validation order and messages; symbol upper-cased
+in the stored rows, the dedup claim and queries (the ledger payload and stream key keep the symbol as
+sent);
 `conviction` stored NULL only when not provided and zero, NaN rejected (INGEST-4); the speculative
 `newsletter_signals` insert plus the `signal_dedup_claims` claim in one transaction that rolls the
 insert back on a duplicate; `deduplicated=true` with the existing `signal_id`; source health
@@ -58,7 +63,7 @@ FR-5. The backfill engine keeps its state machine: QUEUED → RUNNING under the 
 `backfill.max_concurrent_jobs` limiter; `1d`-only gate; fundamentals jobs as one
 `BackfillFundamentals` call; density-aware chunk planning (`_weekdays`, `plan_chunks`,
 `estimate_bars`) with identical chunk boundaries; GAPS_ONLY planning from `GetDataCoverage` and the
-post-chunk verify pass with the 730-day head probe; per-chunk retry with 2/4/8 s backoff bounded by
+post-chunk verify pass with the 730-day head probe; per-chunk retry with `2^attempt` s backoff (2, 4, 8, …) bounded by
 `backfill.max_retry_attempts` (0 honoured) and `backfill.retry_on_failure`, INVALID_ARGUMENT
 non-retryable; `backfill.max_concurrent_chunks` parallelism read once per run; progress written after
 each chunk; COMPLETED / PARTIAL / FAILED finalization; the in-memory cancel set (INGEST-10);
@@ -101,15 +106,21 @@ Deviation Log):
   load-bearing logs are kept.
   (b) **Embedded exception text.** Where Python stores or returns `str(exception)` — the job `error`
   column, chunk `error`, `symbol_results` reasons, `last_error`, the `ingest.backfill.failed` payload,
-  alert context, `database error: …` INTERNAL details — the text of a database error is pgx's and the
+  alert context, `database error: …` INTERNAL details, the `audit.admin_read append failed: …`
+  UNAVAILABLE detail — the text of a database error is pgx's and the
   text of a failed outbound RPC is grpc-go's (`rpc error: code = … desc = …`) instead of asyncpg's
   and grpc-python's (`<AioRpcError of RPC that terminated with: …>`, which embeds a peer address and
-  a timestamp). Fixed literals and the `<CODE> — <details>` alert detail are unchanged.
+  a timestamp). The same holds for `NormalizeRawData` `errors[]` entries, which carry the text of the
+  Go CSV/JSON/UTF-8 decoder error. Fixed literals and the `<CODE> — <details>` alert detail are
+  unchanged.
   (c) **Unhandled-exception status text.** An error Python lets escape a handler (e.g. a malformed
   `job_id` UUID, a NaN inside `config_json`) is still UNKNOWN; the message is the Go error text
   instead of `Unexpected <class …>: …`.
   (d) **The gRPC health service** is served (additive; used by the exec healthcheck).
-  (e) **Server keepalive** (30 s ping, 10 s timeout) closes connections to peers that vanished.
+  (e) **Server keepalive** (30 s ping, 10 s timeout) closes connections to peers that vanished, and
+  the ping enforcement policy is set explicitly (min interval 10 s, pings without a stream permitted)
+  so the 30 s client pings are accepted (design verifies what the Python server does today; if it
+  rejects them, this is a deliberate difference).
   (f) **Invalid UTF-8 in a string field** is rejected by the gRPC runtime.
   (g) **Config `client_id`** is `go-ingest-<pid>` instead of `ingest-<object id>`.
   (h) **`DB_POOL_MAX` that is not a plain positive integer** yields 2 instead of failing boot.
@@ -123,6 +134,8 @@ Deviation Log):
   (m) **Timestamp edges**: a `Timestamp` outside year 1–9999 fails the call in Python (UNKNOWN); the
   Go service treats it the same way only where it is read; sub-microsecond digits are dropped as in
   Python.
+  (n) **The compose `WAIT_FOR` port wait is dropped** with the shell entrypoint; the config-snapshot
+  gate and `depends_on` health conditions order boot.
 Each caller-visible item is reported as a behavior note under `docs/reports/`; no existing bug is
 fixed.
 
@@ -131,14 +144,20 @@ change so all CI gates stay green: CI matrices (Go lint/test/coverage and a Go `
 removal from the Python matrices), `go.work`, the service `uv.lock`/`pyproject.toml`,
 `docker-compose.yml`, `deploy/homelab/compose.yml` + `render-assert.jq`, `.do/app*.yaml`,
 `scripts/check-watcher-copies.py` (groups `go`, `py`, `py-limits`), `scripts/config-wiring.json`,
-`packages/otel/produced-signals.tsv`, `scripts/bootstrap.py`, `.jscpd.json`, the agent tests that
-read ingest source files (`test_tool_errors.py`, `test_peer_identity_parity.py`), the UI test that
-reads `tests/fixtures/self_serve_denial.json`, and the docs that describe ingest as Python.
+`packages/otel/produced-signals.tsv`, `scripts/bootstrap.py`, `.jscpd.json`, `.gitleaks.toml` (its ingest test-file sites), the agent tests
+that read ingest files (`test_tool_errors.py`, `test_peer_identity_parity.py`, and
+`test_tools_endpoint.py` for the fixture), the UI test that reads
+`tests/fixtures/self_serve_denial.json` together with the `ci.yml` path filters naming that fixture
+and the ingest servicer, the root `CLAUDE.md` registry and pool rows, and the docs that describe
+ingest as Python.
 
 FR-12. The homelab memory limit for ingest drops from 192 MiB to the value a recorded load
 measurement selects, with the pass line fixed before measuring: `mem_limit: 96m` with
 `GOMEMLIMIT: 72MiB` when the worst-case scenario peaks at ≤ 80 MiB resident, otherwise `128m` with
-`96MiB` when it peaks at ≤ 108 MiB. The selected pair is written here and into AC-16 once measured,
+`96MiB` when it peaks at ≤ 108 MiB; above 108 MiB the feature does not ship without the deviation
+recorded in `context.md` and reported to the program orchestrator. The worst-case load (concurrent
+jobs × chunks, signal ingest rate, `mcp_client` sources) is fixed in design before measuring. The
+selected pair is written here and into AC-16 once measured,
 is asserted by `render-assert.jq`, and the stack total still holds. **Selected: _pending
 measurement_.**
 
@@ -159,12 +178,14 @@ measurement_.**
 Exact service names from CLAUDE.md Service Registry:
 - `xstockstrat-ingest` — reimplemented in Go.
 - `xstockstrat-agent` — test-only: `tests/test_tool_errors.py` and
-  `tests/test_peer_identity_parity.py` read ingest Python sources by path and are repointed.
+  `tests/test_peer_identity_parity.py` read ingest Python sources by path and are repointed;
+  `tests/test_tools_endpoint.py` reads the `self_serve_denial.json` fixture.
 - `xstockstrat-ui` — test-only: the unit test that reads
   `services/xstockstrat-ingest/tests/fixtures/self_serve_denial.json` (fixture path kept or the test
   repointed in the same step).
-- `xstockstrat-indicators`, `xstockstrat-analysis` — no code change; they leave copy groups
-  (`watch_core.py`, `live_limits.py`, `admin_audit.py`, `peer_identity.py`) that ingest exits.
+- `xstockstrat-indicators`, `xstockstrat-analysis` — no code change; ingest exits the copy groups they stay
+  in (`watch_core.py`, `live_limits.py`, `admin_audit.py`; `peer_identity.py` is shared with
+  indicators and agent).
 
 ## Consumer Surface(s)
 
@@ -183,21 +204,23 @@ Exact service names from CLAUDE.md Service Registry:
 
 The eleven existing keys are unchanged (namespace `ingest`, stored key namespace-relative, C-05):
 
-| Stored key | Type | Code default | Zero handling | Reader today | Live mechanism |
-|---|---|---|---|---|---|
-| `backfill.max_concurrent_jobs` | int | `3` | ≤ 0 → default | `app/config/watcher.py:backfill_max_concurrent_jobs` | read per admission; change wakes waiters |
-| `backfill.retry_on_failure` | bool | `true` | — | `…:backfill_retry_on_failure` | read once per chunk run |
-| `backfill.max_retry_attempts` | int | `3` | `0` honoured | `…:backfill_max_retry_attempts` | read once per chunk run |
-| `backfill.chunk_max_bars` | int | `200000` | ≤ 0 → default | `…:backfill_chunk_max_bars` | read per plan |
-| `backfill.chunk_window_days` | int | `90` | ≤ 0 → default | `…:backfill_chunk_window_days` | read per plan |
-| `backfill.max_concurrent_chunks` | int | `3` | ≤ 0 → default | `…:backfill_max_concurrent_chunks` | read once per chunk run |
-| `backfill.webhook_sweep_interval_seconds` | int | `60` | ≤ 0 → default | `…:backfill_webhook_sweep_interval_seconds` | read per loop wait |
-| `backfill.self_serve_max_range_days` | int | `730` | ≤ 0 → default | `…:backfill_self_serve_max_range_days` | read per call |
-| `signals.dedup_window_hours` | int | `24` | `0` honoured | `…:dedup_window_hours` | read per ingest |
-| `mcp_client.poll_interval_seconds` | int | `300` | ≤ 0 → default | `app/engine/mcp_client_loop.py:run_mcp_client_loop` | read per loop sleep |
-| `mcp_client.request_timeout_seconds` | int | `30` | ≤ 0 → default | `app/engine/mcp_client_loop.py:run_one_cycle` | read per cycle |
+| Stored key | Type | Code default | Zero handling | Seed (config migration) | Reader today | Live mechanism |
+|---|---|---|---|---|---|---|
+| `backfill.max_concurrent_jobs` | int | `3` | ≤ 0 → default | `041` | `app/config/watcher.py:backfill_max_concurrent_jobs` | read per admission; a change wakes waiters |
+| `backfill.retry_on_failure` | bool | `true` | — | `041` | `app/config/watcher.py:backfill_retry_on_failure` | read once per chunk run |
+| `backfill.max_retry_attempts` | int | `3` | `0` honoured | `041` | `app/config/watcher.py:backfill_max_retry_attempts` | read once per chunk run |
+| `backfill.chunk_max_bars` | int | `200000` | ≤ 0 → default | `005` | `app/config/watcher.py:backfill_chunk_max_bars` | read per plan |
+| `backfill.chunk_window_days` | int | `90` | ≤ 0 → default | `005` | `app/config/watcher.py:backfill_chunk_window_days` | read per plan |
+| `backfill.max_concurrent_chunks` | int | `3` | ≤ 0 → default | `005` | `app/config/watcher.py:backfill_max_concurrent_chunks` | read once per chunk run |
+| `backfill.webhook_sweep_interval_seconds` | int | `60` | ≤ 0 → default | `048` | `app/config/watcher.py:backfill_webhook_sweep_interval_seconds` | read per loop wait |
+| `backfill.self_serve_max_range_days` | int | `730` | ≤ 0 → default | `051` | `app/config/watcher.py:backfill_self_serve_max_range_days` | read per call |
+| `signals.dedup_window_hours` | int | `24` | `0` honoured | `041` | `app/config/watcher.py:dedup_window_hours` | read per ingest |
+| `mcp_client.poll_interval_seconds` | int | `300` | ≤ 0 → default | `025` | `app/engine/mcp_client_loop.py:run_mcp_client_loop` | read per loop sleep |
+| `mcp_client.request_timeout_seconds` | int | `30` | ≤ 0 → default | `025` | `app/engine/mcp_client_loop.py:run_one_cycle` | read per cycle |
 
-Seed migrations are the existing config migrations (unchanged). The Go readers keep the same
+Seed migrations are the existing config migrations, unchanged (`005_ingest_backfill_chunking`,
+`025_ingest_mcp_client_keys`, `041_heal_config_keys_to_reader_catalog`,
+`048_webhook_fanout_callback_keys`, `051_ingest_backfill_self_serve_keys`). The Go readers keep the same
 per-use read (PLAT-6); their `path:symbol` is fixed in design. `scripts/config-wiring.json` entries
 for the Python readers move to the Go files. `scripts/config-heal/catalog.tsv` and applied config
 migration `041` cite the Python reader paths and stay as they are (frozen catalog; F-01).
@@ -235,5 +258,12 @@ See `acceptance.feature` (scenarios `@AC-*`) — the single source of acceptance
 - [x] Known trap (`docs/roadmap/ledger/fails.md`, "stale spec vs Phase-3 code", "assumption"
   entries for ingest): expected values are generated by running the Python implementation, never by
   hand; the dedup SQL and advisory locks get their first real-database tests in this feature.
-- [ ] Log-based alerts or queries that match an ingest log line by its Python shape — to be
-  enumerated in design recon (FR-10(a)).
+- [x] Log-shape consumers — decided: FR-10(a) stands; design recon enumerates every alert, query and
+  registry entry that matches an ingest log line, and each one found is updated in the same change
+  (FR-11).
+- [x] `WAIT_FOR` boot ordering in the compose files — decided: dropped with the shell entrypoint
+  (distroless image), as in feature 393; the config-snapshot gate (90 s) and `depends_on` health
+  conditions carry the ordering. Design confirms per compose file.
+- [x] `page_token` lexical edges (`" 5 "`, `"+5"`, `"1_000"` parse in Python `int()`; a negative
+  offset fails in SQL) — design generates the vector by running Python and either matches it or
+  letters the difference.
