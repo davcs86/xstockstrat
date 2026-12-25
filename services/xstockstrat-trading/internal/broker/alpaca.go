@@ -226,6 +226,7 @@ type AlpacaOrder struct {
 	StopPrice      string `json:"stop_price"`
 	CreatedAt      string `json:"created_at"`
 	UpdatedAt      string `json:"updated_at"`
+	ReplacedBy     string `json:"replaced_by"`
 	// Legs carries a bracket order's child (stop-loss/take-profit) order IDs on the
 	// entry order's own submit response.
 	Legs []struct {
@@ -372,6 +373,30 @@ func (c *Client) CancelOrder(ctx context.Context, brokerOrderID string) error {
 	return nil
 }
 
+// normalized is the BrokerOrder of a replace, a single read and a list row. The leg ids are needed
+// by the fill poller for a bracket entry that fills after its submit; a bad created_at stays zero.
+func (o AlpacaOrder) normalized() BrokerOrder {
+	num := func(s string) float64 {
+		v, _ := strconv.ParseFloat(s, 64)
+		return v
+	}
+	out := BrokerOrder{
+		BrokerOrderID: o.ID, ClientOrderID: o.ClientOrderID, Status: o.Status, ReplacedBy: o.ReplacedBy,
+		FilledQty: num(o.FilledQty), FilledAvgPrice: num(o.FilledAvgPrice),
+		Qty: num(o.Qty), LimitPrice: num(o.LimitPrice), StopPrice: num(o.StopPrice),
+	}
+	out.CreatedAt, _ = time.Parse(time.RFC3339, o.CreatedAt)
+	for _, leg := range o.Legs {
+		switch leg.Type {
+		case "stop":
+			out.StopLegOrderID = leg.ID
+		case "limit":
+			out.TakeProfitLegOrderID = leg.ID
+		}
+	}
+	return out
+}
+
 // ReplaceOrder modifies a working order via PATCH /v2/orders/{order_id}. Only changed fields
 // are sent; a zero Qty/LimitPrice/StopPrice or empty TimeInForce is omitted (left unchanged).
 func (c *Client) ReplaceOrder(ctx context.Context, brokerOrderID string, req OrderRequest) (*BrokerOrder, error) {
@@ -432,7 +457,8 @@ func (c *Client) ReplaceOrder(ctx context.Context, brokerOrderID string, req Ord
 	if err := json.Unmarshal(respBody, &alpacaResp); err != nil {
 		return nil, fmt.Errorf("decode replace response: %w", err)
 	}
-	return &BrokerOrder{BrokerOrderID: alpacaResp.ID, Status: alpacaResp.Status}, nil
+	out := alpacaResp.normalized()
+	return &out, nil
 }
 
 // GetOrder fetches a broker order's current state via GET /v2/orders/{order_id}.
@@ -468,26 +494,8 @@ func (c *Client) GetOrder(ctx context.Context, brokerOrderID string) (*BrokerOrd
 	if err := json.Unmarshal(respBody, &alpacaResp); err != nil {
 		return nil, fmt.Errorf("decode order response: %w", err)
 	}
-	var filledAvgPrice float64
-	if alpacaResp.FilledAvgPrice != "" {
-		filledAvgPrice, _ = strconv.ParseFloat(alpacaResp.FilledAvgPrice, 64)
-	}
-	var filledQty float64
-	if alpacaResp.FilledQty != "" {
-		filledQty, _ = strconv.ParseFloat(alpacaResp.FilledQty, 64)
-	}
-	out := &BrokerOrder{BrokerOrderID: alpacaResp.ID, Status: alpacaResp.Status, FilledQty: filledQty, FilledAvgPrice: filledAvgPrice}
-	// A bracket entry's status response also nests its child leg IDs under "legs" — needed so the
-	// fill poller can record them for an entry that fills asynchronously (not on SubmitOrder).
-	for _, leg := range alpacaResp.Legs {
-		switch leg.Type {
-		case "stop":
-			out.StopLegOrderID = leg.ID
-		case "limit":
-			out.TakeProfitLegOrderID = leg.ID
-		}
-	}
-	return out, nil
+	out := alpacaResp.normalized()
+	return &out, nil
 }
 
 // ListOrdersLimit is the Alpaca bulk-list ceiling; a list holding this many rows may be truncated.
@@ -523,18 +531,7 @@ func (c *Client) ListOrders(ctx context.Context) ([]BrokerOrder, error) {
 	}
 	orders := make([]BrokerOrder, 0, len(alpacaOrders))
 	for _, o := range alpacaOrders {
-		var filledAvgPrice float64
-		if o.FilledAvgPrice != "" {
-			filledAvgPrice, _ = strconv.ParseFloat(o.FilledAvgPrice, 64)
-		}
-		var filledQty float64
-		if o.FilledQty != "" {
-			filledQty, _ = strconv.ParseFloat(o.FilledQty, 64)
-		}
-		orders = append(orders, BrokerOrder{
-			BrokerOrderID: o.ID, ClientOrderID: o.ClientOrderID, Status: o.Status,
-			FilledQty: filledQty, FilledAvgPrice: filledAvgPrice,
-		})
+		orders = append(orders, o.normalized())
 	}
 	return orders, nil
 }

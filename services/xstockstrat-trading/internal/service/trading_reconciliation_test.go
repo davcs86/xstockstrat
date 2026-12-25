@@ -1488,3 +1488,122 @@ func TestReconciliationAlerts_NameTheAccountAndMode_AC100(t *testing.T) {
 		}
 	}
 }
+
+// ── Feature 390 FR-18: the replaced half of an edit in the unknown-order step ────────────────
+
+// editReconBroker lists a fixed set of broker orders and answers single reads from the same set.
+type editReconBroker struct {
+	*fakeReconciliationBroker
+	orders []broker.BrokerOrder
+}
+
+func (b editReconBroker) GetOrder(_ context.Context, id string) (*broker.BrokerOrder, error) {
+	for i := range b.orders {
+		if b.orders[i].BrokerOrderID == id {
+			return &b.orders[i], nil
+		}
+	}
+	return nil, errors.New("order not found")
+}
+
+// editReconSvc tracks "ord-1" under trackedAs on acct-1, whose broker lists listed.
+func editReconSvc(trackedAs string, qty float64, listed ...broker.BrokerOrder) (*TradingService, *recordingLedgerClient, *fakeNotifyClient) {
+	fb := editReconBroker{orders: listed, fakeReconciliationBroker: &fakeReconciliationBroker{
+		listOrdersFn: func(context.Context) ([]broker.BrokerOrder, error) { return listed, nil }, isPaper: true,
+	}}
+	ledger, notify := &recordingLedgerClient{}, &fakeNotifyClient{}
+	svc := newTestReconciliationService(
+		map[string]brokerPoolEntry{"acct-1": {client: fb, brokerType: int32(alpacaBT), userID: "u-1", isPaper: true, displayName: "Alpaca paper"}},
+		&fakeReconciliationPortfolioClient{}, ledger, notify, noopAccountRepo{},
+	)
+	svc.repo, svc.bracketRepo = repository.NewTradingRepoWithDB(execOnlyDB{}), &fakeBracketRepo{}
+	svc.orders["ord-1"] = &tradingv1.Order{
+		OrderId: "ord-1", UserId: "u-1", AccountId: "acct-1", BrokerOrderId: trackedAs, Symbol: "AAPL",
+		Status: tradingv1.OrderStatus_ORDER_STATUS_NEW, OrderType: tradingv1.OrderType_ORDER_TYPE_LIMIT, Qty: qty, LimitPrice: 100,
+	}
+	return svc, ledger, notify
+}
+
+func mismatchOrderIDs(l *recordingLedgerClient) []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var ids []string
+	for _, e := range l.events {
+		if e.EventType == "reconciliation.mismatch_found" {
+			ids = append(ids, e.Payload.GetFields()["order_id"].GetStringValue())
+		}
+	}
+	return ids
+}
+
+// @AC-143: the order an edit replaced does not halt the account.
+func TestReconcileTick_ReplacedHalfOfAnEditIsIgnored_F390_AC143(t *testing.T) {
+	for _, status := range []string{"replaced", "pending_replace"} {
+		t.Run(status, func(t *testing.T) {
+			svc, ledger, notify := editReconSvc("b-2", 7,
+				broker.BrokerOrder{BrokerOrderID: "b-1", Status: status}, broker.BrokerOrder{BrokerOrderID: "b-2", Status: "new"})
+			// "b-1" was seen unmatched on the tick before the edit's answer was stored.
+			svc.reconcileCandidates["acct-1:order:b-1"] = 1
+
+			for range 3 {
+				svc.reconcileTick(context.Background(), 1, 10)
+			}
+
+			if svc.isAccountHalted("acct-1") || len(mismatchOrderIDs(ledger)) != 0 {
+				t.Fatalf("halted = %v, mismatches = %v; want no halt and no reconciliation.mismatch_found", svc.isAccountHalted("acct-1"), mismatchOrderIDs(ledger))
+			}
+			notify.mu.Lock()
+			alerts := len(notify.calls)
+			notify.mu.Unlock()
+			if _, counted := svc.reconcileCandidates["acct-1:order:b-1"]; counted || alerts != 0 {
+				t.Fatalf("b-1 still counted = %v, alerts = %d; want its count cleared and no alert", counted, alerts)
+			}
+		})
+	}
+}
+
+// wantHaltedForUnknown asserts the account halted on exactly one unknown broker order and paged its owner.
+func wantHaltedForUnknown(t *testing.T, svc *TradingService, ledger *recordingLedgerClient, notify *fakeNotifyClient, brokerOrderID string) {
+	t.Helper()
+	if !svc.isAccountHalted("acct-1") || svc.haltReason("acct-1") != "unknown_broker_order: "+brokerOrderID {
+		t.Fatalf("halted = %v, reason = %q; want a halt for unknown_broker_order: %s", svc.isAccountHalted("acct-1"), svc.haltReason("acct-1"), brokerOrderID)
+	}
+	if ids := mismatchOrderIDs(ledger); len(ids) != 1 || ids[0] != brokerOrderID {
+		t.Fatalf("reconciliation.mismatch_found order ids = %v, want [%s]", ids, brokerOrderID)
+	}
+	alert := alertByCategory(t, notify, "halt")
+	if alert.Severity != notifyv1.AlertSeverity_ALERT_SEVERITY_CRITICAL || alert.TargetUserId != "u-1" {
+		t.Fatalf("halt alert = %+v, want CRITICAL to u-1", alert)
+	}
+}
+
+// @AC-147: an order edited at the broker's own site still halts through its unknown replacement.
+func TestReconcileTick_EditAtTheBrokerStillHalts_F390_AC147(t *testing.T) {
+	svc, ledger, notify := editReconSvc("b-1", 10,
+		broker.BrokerOrder{BrokerOrderID: "b-1", Status: "replaced", ReplacedBy: "b-9"}, broker.BrokerOrder{BrokerOrderID: "b-9", Status: "new"})
+
+	svc.reconcileTick(context.Background(), 1, 10)
+	if svc.isAccountHalted("acct-1") {
+		t.Fatal("halted after one observation, want the grace tick first")
+	}
+	svc.reconcileTick(context.Background(), 1, 10)
+
+	wantHaltedForUnknown(t, svc, ledger, notify, "b-9")
+}
+
+// @AC-157: a rejected replacement whose original filled is not handled automatically — the account halts.
+func TestReconcileTick_RejectedReplacementOfAFilledOriginalHalts_F390_AC157(t *testing.T) {
+	svc, ledger, notify := editReconSvc("b-2", 7,
+		broker.BrokerOrder{BrokerOrderID: "b-1", Status: "filled", Qty: 10, FilledQty: 10},
+		broker.BrokerOrder{BrokerOrderID: "b-2", Status: "rejected", ReplacedBy: ""})
+
+	svc.pollFills(context.Background())
+	if got := orderSnapshot(svc, "ord-1").Status; got != tradingv1.OrderStatus_ORDER_STATUS_REJECTED {
+		t.Fatalf("ord-1 status after the fill poll = %v, want REJECTED", got)
+	}
+	for range 2 {
+		svc.reconcileTick(context.Background(), 1, 10)
+	}
+
+	wantHaltedForUnknown(t, svc, ledger, notify, "b-1")
+}

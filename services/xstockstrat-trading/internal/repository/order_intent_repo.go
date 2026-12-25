@@ -50,7 +50,8 @@ type OrderIntentRepository interface {
 	// state=Unknown. resolved=false means it was no longer UNKNOWN — a safe no-op, not an error.
 	ResolveUnknownIntent(ctx context.Context, intentID string, newState int16, response []byte) (resolved bool, err error)
 	// ReleasePendingIntent deletes a dedup row only while PENDING and only after a definite broker
-	// non-processing (broker.ErrRateLimited). released=false means the row was already reclaimed.
+	// non-processing: broker.ErrRateLimited, or a cancel the broker refused while the order is still
+	// working or was replaced. released=false means the row was already reclaimed.
 	ReleasePendingIntent(ctx context.Context, intentID string) (released bool, err error)
 }
 

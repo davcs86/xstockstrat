@@ -1027,7 +1027,7 @@ grep -c "func Test" services/xstockstrat-trading/internal/service/trading_broker
 
 ### Step 16 — service: an edited order stays linked to its broker order; stop-order guard
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/broker/broker.go` — modify
@@ -1084,7 +1084,7 @@ grep -n "cancel it and place a new order" services/xstockstrat-trading/internal/
 
 ### Step 17 — test: edit link, cancel link, refused edits, stop-order guard
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/service/trading_replace_id_test.go` — create
@@ -2445,3 +2445,27 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: two more test files each have one line changed: `trading_live_switch_test.go` (`svc.reconcileTick(context.Background(), 1, 10)`) and `trading_account_mode_test.go` (`recordToProtoAccount(rec, false).IsPaper`).
 **Reason**: Step 14 changes the signatures of `reconcileTick` and `recordToProtoAccount`; both lines stopped compiling. Both files were written by units {10,11} and {4–7}, after the spec's count of call sites.
 **Disposition**: fixed under the owner's standing rule for a unit that breaks a test outside its file list (smallest fix on the broken lines, logged, reported in the next progress update). No assertion changed.
+
+### Deviation: Step 16 — service: an edited order stays linked to its broker order; stop-order guard (a refused cancel of a partly filled order records the fill first)
+**Spec said**: instruction 5 — "… → `finishedBrokerStatus` (`filled`, `expired`, `rejected`: unchanged, stored "not canceled") → every other status: *release*."
+**Actual**: when the re-read status is raw `partially_filled`, the cancel path first applies the broker status as it did before this feature (the fill is recorded and `order.partially_filled` is emitted), then releases the cancel intent and answers `Unavailable` "cancel again". Every other status in that branch is released without a status change, as the spec says.
+**Reason**: a plain release drops durable rule `@AC-10 @feature-251` (`services/xstockstrat-trading/acceptance/fix-getpnl-source-service.feature`), whose `partially_filled` row requires the fill found on the not-cancelable path to be emitted with side, source and fees. Recon and D-54 had classed that rule PRESERVE ("Durable rules: none change"); the conflict showed when `TestFillEmit251_AC10_CarriesSideSourceAndFees` failed against the spec's branch order.
+**Disposition**: owner decision of 2026-12-24, "Record fill, then retry" (context.md, Step 16 entry; P-04). The rule's outcome holds for both of its rows; only the answer of that cancel changes, from "not canceled" to "cancel again". Pinned by `TestCancelOrder_RefusedPartlyFilledRecordsTheFillThenRetries_F390`.
+
+### Deviation: Step 16 — service: an edited order stays linked to its broker order; stop-order guard (the verification grep's spacing)
+**Spec said**: verification `grep -n "limit_price = EXCLUDED.limit_price\|time_in_force = EXCLUDED.time_in_force" …/trading_repo.go`.
+**Actual**: the four new lines are aligned with the nine that were there (`limit_price       = EXCLUDED.limit_price,`), so the literal grep matches nothing; the check was run as `grep -nE "limit_price += EXCLUDED.limit_price|time_in_force += EXCLUDED.time_in_force"` and matches both lines.
+**Reason**: the existing `ON CONFLICT` set is column-aligned; single-space lines would be the only unaligned ones in the statement.
+**Disposition**: recorded per P-03. The column list itself is pinned by `fullUpdateSet` in `trading_repo_test.go`, which tolerates any spacing.
+
+### Deviation: Step 17 — test: edit link, cancel link, refused edits, stop-order guard (a test file outside the step's list)
+**Spec said**: the step's files are the nine listed.
+**Actual**: `services/xstockstrat-trading/internal/service/trading_fill_side_test.go` is changed too: each row of `TestFillEmit251_AC10_CarriesSideSourceAndFees` names the answer it expects from the cancel (`filled` → OK, `partially_filled` → `Unavailable`), and the file imports `codes` and `grpcstatus` for that.
+**Reason**: Step 16 changes the answer of a refused cancel whose re-read is `partially_filled`; the test asserted "no error" for both rows. What it asserts about the fill event (side, source, fees) is unchanged.
+**Disposition**: fixed under the owner's decision above and the standing rule for a unit that breaks a test outside its file list; reported in the next progress update.
+
+### Deviation: Step 17 — test: edit link, cancel link, refused edits, stop-order guard (the service-layer half of AC-144)
+**Spec said**: instruction 8 — "The same scenario is asserted at the service layer with the in-memory repo fake so the container run covers it."
+**Actual**: `TestReplaceOrder_EditedValuesAreWritten_F390_AC144` puts a recording database (`upsertArgsDB`, embedding the existing `execOnlyDB`) under the real `repository.TradingRepo` and asserts the bind arguments of the edit's `INSERT INTO trading.orders … ON CONFLICT` write: broker order id "b-2", quantity 7, limit price 99.5, time in force "gtc".
+**Reason**: `TradingService.repo` is the concrete `*repository.TradingRepo`; the package has no in-memory fake of it, only fakes of the database underneath (`execOnlyDB`, `ctxCapturingDB`). The reload itself needs PostgreSQL and is the CI-only `trading_repo_edit_dbtest_test.go`.
+**Disposition**: recorded per P-03. Together with `fullUpdateSet` (the columns the conflict branch updates) the container run covers both halves of the write; CI covers the reload.

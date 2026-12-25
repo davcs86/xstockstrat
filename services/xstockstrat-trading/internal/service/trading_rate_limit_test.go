@@ -579,7 +579,7 @@ func TestCancelOrder_RateLimitedAfterReclaimIsUnknown_F347_AC30(t *testing.T) {
 	req := &tradingv1.CancelOrderRequest{OrderId: "ord-1"}
 
 	_, err := h.svc.CancelOrder(ctxAsUser("user-1"), req)
-	rlWantUnavailable(t, err, "could not be released; verify with the broker before retrying")
+	rlWantUnavailable(t, err, "cancel on order ord-1 was refused by the broker rate limit and its cancel intent could not be released; verify with the broker before retrying")
 	order := h.svc.orders["ord-1"]
 	if order.Status != tradingv1.OrderStatus_ORDER_STATUS_NEW || order.IntentState != tradingv1.IntentState_INTENT_STATE_UNKNOWN {
 		t.Fatalf("order = %v / %v, want still NEW with intent state UNKNOWN", order.Status, order.IntentState)

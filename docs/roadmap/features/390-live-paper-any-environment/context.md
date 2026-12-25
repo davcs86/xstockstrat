@@ -992,3 +992,84 @@
   3 passed.
 - Before this commit that run failed three jobs, all from the stale stored set: "Config stored-set
   freshness", "Config key wiring (whole-tree)" and "Scripts Python lint and test".
+
+### Step 16 — service: an edited order stays linked to its broker order; stop-order guard [done]
+- Adapter: `BrokerOrder` carries `CreatedAt`, `ReplacedBy`, `Qty`, `LimitPrice`, `StopPrice`;
+  `AlpacaOrder.normalized()` builds it for replace, single read and list (`SubmitOrder` keeps its own
+  mapping; IBKR leaves the new fields zero). `UpsertOrder`'s conflict branch now also writes `qty`,
+  `limit_price`, `stop_price`, `time_in_force`; all six callers pass the whole order.
+- `ReplaceOrder`: a non-empty id in the broker's answer becomes the order's broker order id; the
+  final write, the stored replay response and `order.replaced` (`broker_order_id`,
+  `previous_broker_order_id`) carry it. On a non-IBKR account, after the time-in-force check and
+  before the intent id: a PARTIALLY_FILLED order, and a MARKET or LIMIT order with a stop price, are
+  refused with `FailedPrecondition` "… cancel it and place a new order" (no intent row, no broker call).
+- Reconciliation: `ignorableUnmatchedOrder` (status clause only: raw `replaced` / `pending_replace`)
+  skips the replaced half of an edit in the unknown-order step and clears its candidate. The
+  `registeredAt` argument is passed as the zero time until Step 19.
+- `CancelOrder`, not-cancelable path: re-read error and raw `canceled` unchanged; raw `replaced` links
+  to the successor (`linkReplacedOrder`: id, non-zero quantity and limit, stop only for STOP and
+  STOP_LIMIT, only while the tracked broker id is still the one read; written with reason
+  `cancel_link`) and is released; `filled` / `expired` / `rejected` are stored "not canceled" as
+  before; every other status is released. Released → the earlier intent state and `Unavailable`
+  "…cancel again"; not released → UNKNOWN and "…refused by the broker and its cancel intent could not
+  be released…". `releaseMutationIntent` is the shared core; the rate-limit refusal keeps its texts.
+- **Owner decision (P-04), 2026-12-24.** The spec's branch order would have released a
+  `partially_filled` re-read without recording the fill, which drops durable rule
+  `@AC-10 @feature-251` (recon and D-54 had it as PRESERVE). Asked through `AskUserQuestion` how a
+  refused cancel of a partly filled order should behave; the owner chose **"Record fill, then retry
+  (Recommended)"**: the fill is recorded and `order.partially_filled` is emitted as before, then the
+  cancel intent is released and the answer is "cancel again". Deviation Log has the entry.
+- Stop-order guard: `maybeSubmitBracket` returns for a STOP, STOP_LIMIT or TRAILING_STOP order whose
+  broker order carries no leg id. All three callers pass a non-nil broker order.
+- Files modified (all under `services/xstockstrat-trading/internal/`): `broker/broker.go`,
+  `broker/alpaca.go`, `repository/trading_repo.go`, `repository/order_intent_repo.go` (interface
+  comment), `service/trading.go`
+- Deviations: the `partially_filled` branch (owner decision); the verification grep's spacing
+  (Deviation Log).
+
+### Step 17 — test: edit link, cancel link, refused edits, stop-order guard [done]
+- New `service/trading_replace_id_test.go`: AC-142 (id "b-2" adopted, stored replay and
+  `order.replaced` carry "b-2" / "b-1", the fill poll reads "b-2", the cancel is sent for "b-2"),
+  AC-148 (same id, empty id, no order: "777" kept on IBKR), AC-146 (four refusal rows, paper and
+  live), the edits that stay allowed (Alpaca STOP / STOP_LIMIT / TRAILING_STOP with a stop price,
+  Alpaca LIMIT and MARKET without one, IBKR partly filled, IBKR MARKET with a stop price), AC-144 at
+  the service layer. New CI-only `repository/trading_repo_edit_dbtest_test.go` (AC-144 reload through
+  `ListSubmittedOrders`, the start-up load).
+- `trading_cancel_not_cancelable_test.go`: AC-145; the link's value table (D-58.1); AC-159 for
+  `accepted`, `pending_replace`, `replaced`, `pending_cancel`, `done_for_day`, `stopped`; the
+  owner-decision case for `partially_filled`; both not-released paths (row reclaimed, release
+  errored); `filled` / `expired` / `rejected` stored "not canceled" and replayed.
+- `trading_reconciliation_test.go`: AC-143, AC-147, AC-157. `trading_bracket_test.go`: AC-160 and
+  the guard's boundaries (D-59); `fakeOrderIntentRepo` gains `ReleasePendingIntent`.
+  `trading_order_state_audit_test.go`: the partly filled replace test runs on an IBKR entry.
+  `trading_rate_limit_test.go`: the AC-30 case asserts the full rate-limit wording.
+  `broker/alpaca_test.go`: the PATCH fixture answers with a new id; `TestAlpacaOrder_NormalizedMapping_F390`.
+  `repository/trading_repo_test.go`: `fullUpdateSet` has the four columns.
+- TDD red (new tests, `service/trading.go` and `repository/trading_repo.go` as before the unit):
+  `internal/service` FAIL — AC-142, AC-143, AC-145, AC-148, AC-159, AC-160, the link table, the stop
+  guard boundaries, the partly filled case, the reclaimed-intent case and
+  `TestFillEmit251_AC10_CarriesSideSourceAndFees` fail, and AC-146 panics in the broker fake (the edit
+  reaches the broker), which ends the package run; AC-144 fails when run alone ("written broker id …
+  = [b-1 7 99.5 gtc], want [b-2 7 99.5 gtc]"). `internal/repository` FAIL —
+  `TestUpsertOrder_RequiresApprovalFromStatus_F321_AC3`. AC-147 and AC-157 pass before and after:
+  they pin behaviour the design keeps.
+- TDD green: `go test ./... -race -count=1` — 8 packages ok, total 86.8%; `golangci-lint` 0 issues;
+  `gofmt -l` empty; `go vet` and `go vet -tags dbtest ./internal/repository/...` clean; the F390
+  tests pass 8 runs in a row with the race detector.
+- Guard by guard: 58 one-guard mutations over the unit's change (adapter mapping, the four upsert
+  columns, id adoption and the event fields, both refusals and their broker and order-type limits,
+  the ignorable statuses and the cleared candidate, the finished statuses, the link and each value
+  it adopts, the release and both of its answers, the stop guard and its order types and leg ids).
+  Each turns a named test red. One had no test at first (a release that returns an error is not a
+  release); `TestCancelOrder_RefusedAndReleaseErrored_F390` was added for it.
+- Not run here: `trading_repo_edit_dbtest_test.go` needs PostgreSQL; it compiles under the `dbtest`
+  tag and runs in CI job `trading-db-test`.
+- C-13: no order fixture is built the same way in two files, so nothing moved to `internal/testdata`.
+- Files modified (all under `services/xstockstrat-trading/internal/`):
+  `service/trading_replace_id_test.go` (new), `repository/trading_repo_edit_dbtest_test.go` (new),
+  `service/trading_cancel_not_cancelable_test.go`, `service/trading_reconciliation_test.go`,
+  `service/trading_bracket_test.go`, `service/trading_order_state_audit_test.go`,
+  `service/trading_rate_limit_test.go`, `broker/alpaca_test.go`, `repository/trading_repo_test.go`;
+  outside the list: `service/trading_fill_side_test.go`
+- Deviations: one test file outside the step's list; the service-layer half of AC-144 uses a
+  recording database (Deviation Log).
