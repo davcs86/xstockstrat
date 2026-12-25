@@ -53,3 +53,25 @@
   - `web-push` 3.6.7 sends with `https.request` (no `User-Agent`, no redirect following, socket
     inactivity timeout), parses the endpoint with legacy `url.parse`, and always speaks TLS.
 - Baseline: idle RSS of the Node notify service 77 MiB (program measurement, telemetry on).
+
+## Session 2026-12-25T07:40Z — sdd-review product-spec
+
+- Tree: `claude/notify-go-port-n7k2@0ec19fd` (the artifacts exist only on this branch;
+  `origin/main-dev@0db7a79` is its parent, tracked tree clean).
+- First pass FAIL (criterion 6: config table lacked seed migration, reader and live mechanism) with
+  13 warnings. Spec revised: full per-key config table; FR-3 `MarkAlertRead` header-only on the wire;
+  FR-4 tag fallback, no `User-Agent`/`Accept-Encoding`, no redirects; FR-5 exact character set; FR-6
+  3 s Slack/SendGrid timeout and the full secret re-resolve rules; FR-7 `rpc.server.duration`,
+  `host.provider` and shutdown; FR-8 `xstockstrat.code-workspace`, `.gitleaks.toml`, NOTIFY-7;
+  FR-9 thresholds; FR-10(n) `connection` header, (p) closed class list; AC-3/6/10/12/17 reworded,
+  AC-20 gains `DB_POOL_MAX`, AC-21 (shutdown) appended.
+- Second pass PASS WITH WARNINGS; the three warnings were folded in: FR-9 outcome above 108 MiB;
+  the 10 s connect limit of Node's `fetch` (FR-5, `UND_ERR_CONNECT_TIMEOUT` in FR-10(p) — to be
+  verified by a probe in design); AC-17 literals are written by the measurement step.
+- Product spec approved by session under the operator's autonomy grant. Status: draft → spec-ready.
+- Overlap findings: no config, proto or migration collision. Rebase-only file overlaps: `ci.yml`
+  (297, 298), root `CLAUDE.md` (298), `produced-signals.tsv` (297), and the shared files of the
+  sibling Go ports (393 ledger, identity, ingest, config). Launched 324 wires notify into the Node
+  coverage gate — removed with the Node matrices at cutover.
+- Recommended design depth: full (2 affected services; WHATWG URL rule and Web Push crypto are
+  security-relevant re-implementations).

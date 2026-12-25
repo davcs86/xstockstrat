@@ -43,16 +43,18 @@ delays another subscriber or the emitting call.
 FR-3. Read-side ownership is unchanged: `ListAlerts`, `GetAlert`, `AcknowledgeAlert`,
 `StreamAlerts` and `RegisterPushSubscription` take the owner only from `x-user-id`
 (INVALID_ARGUMENT when absent); visibility is "targeted at the caller or untargeted";
-`MarkAlertRead` is idempotent and keeps the first `read_at`; timestamps read from the database are
+`MarkAlertRead` is header-only over gRPC as well (its request message has no user field, so the
+Node body fallback is unreachable on the wire and is not ported), is idempotent and keeps the first
+`read_at`; timestamps read from the database are
 returned truncated to the millisecond.
 
 FR-4. Web Push is wire-compatible with the `web-push` 3.6.7 library as notify uses it: payload
-`{"title","body","icon":"/icon-192.png","tag","url":"/accounts/notifications/<alert_id>"}`
-encrypted with `aes128gcm` (RFC 8291, record size 4096, no padding beyond the delimiter), VAPID
+`{"title","body","icon":"/icon-192.png","tag","url":"/accounts/notifications/<alert_id>"}` (`tag`
+is the category, or `xstockstrat` when the category is empty) encrypted with `aes128gcm` (RFC 8291, record size 4096, no padding beyond the delimiter), VAPID
 `Authorization: vapid t=<ES256 JWT {aud: endpoint scheme and host, exp: now + 12 h, sub}>, k=<public key>`,
 headers `TTL: 3600`, `Urgency: normal`, `Content-Encoding: aes128gcm`,
-`Content-Type: application/octet-stream`; a 10 s socket-inactivity timeout; any non-2xx is a
-failure; 404 and 410 delete the subscription by endpoint. Gating (`push.min_severity`, read per
+`Content-Type: application/octet-stream`, and no `User-Agent` or `Accept-Encoding` header; a 10 s
+socket-inactivity timeout; redirects are not followed; any non-2xx is a failure; 404 and 410 delete the subscription by endpoint. Gating (`push.min_severity`, read per
 dispatch), the audience (the target user's subscriptions, or for an untargeted alert the
 subscriptions of the admins returned by a live, uncached, single-flight identity
 `ListAdminUserIds` with a 2 s deadline and the forwarded header trio; a failed lookup skips the
@@ -66,19 +68,21 @@ FR-5. Outbound webhooks are unchanged. `FanoutWebhook` is authorized only by the
 text), then `INSERT … ON CONFLICT (idempotency_key) DO NOTHING` (INTERNAL
 `webhook delivery could not be stored` on failure). The URL rule gives, for every input string,
 the same verdict, reason class, canonical origin and normalized request URL as the Node
-implementation's WHATWG `URL` parser (https only, ≤ 2048 UTF-16 code units, no whitespace or
-control characters, no userinfo, no trailing-dot host, host:port exactly equal to an entry of
+implementation's WHATWG `URL` parser (https only, ≤ 2048 UTF-16 code units, no code unit ≤ U+0020 and
+no U+007F — other Unicode spaces and controls are left to the parser —, no userinfo, no trailing-dot host, host:port exactly equal to an entry of
 `webhook.allowed_origins`), and runs on accept and before every attempt. The worker (5 s tick, at
 most 4 in flight, no overlapping ticks, no database connection held across a request) POSTs the
 body `{"event_name","payload":{"source_service","environment","occurred_at","data"}}` byte for
 byte as Node serializes it, with `Content-Type: application/json` and `Idempotency-Key`, never
-follows a redirect, classifies 2xx / 408, 429, 5xx, timeout, network error / anything else as
+follows a redirect, gives up connecting (TCP and TLS) after 10 s like Node's `fetch` even when the
+request timeout is longer (the commsgun, Slack and SendGrid requests likewise), classifies 2xx / 408, 429, 5xx, timeout, network error / anything else as
 delivered / retry / dead, backs off `min(base·2^(n−1), max)` without jitter, writes every state
 change with the `state = 'pending'` guard and raises exactly one dead-letter alert per dead row.
 
 FR-6. External fan-out is unchanged: the severity and conviction gates (`Number()` coercion of
 `context.conviction`), the content-hash dedup window, the Slack message text and JSON body, the
-SendGrid v3 request, the email renderer (subject ≤ 998 code points without CR/LF; text cut to the
+SendGrid v3 request, the fixed 3 s timeout of the Slack and SendGrid requests (redirects followed,
+at most 20), the email renderer (subject ≤ 998 code points without CR/LF; text cut to the
 JSON-escaped byte budget), the provider routing table (`auto` / `commsgun` / `sendgrid`), and the
 commsgun outbox worker: one row per alert, body exactly `{"channel":"email","to":[…],"subject","text"}`
 with `X-Commsgun-App`, `Authorization: Bearer` and `Idempotency-Key: alert:<uuid>`, a retry
@@ -87,7 +91,9 @@ byte-identical to the first attempt (also for rows queued by the Node service be
 terminal UPDATE deciding outcome and fallback before any alert or SendGrid send, the escalation
 sweep, the drain alerts, the two standing-incident alerts (repeat every 24 h), the reserved
 `commsgun` category never emailed, and the app key resolved through config `GetSecret`
-(`x-internal-caller: notify`, 2 s deadline) at boot and when the snapshot version changes. Every
+(`x-internal-caller: notify`, 2 s deadline) at boot, on a snapshot update whose version differs
+from the last resolved one, on any snapshot update after a failed resolve, and once more when an
+update arrived while a resolve was running. Every
 config key is read at the same moment as today (per dispatch, per tick or per attempt).
 
 FR-7. Boot and platform contracts are unchanged: the boot order DB-TLS resolution → config snapshot
@@ -95,8 +101,12 @@ for namespace `notify` (90 s) → database check → dispatchers → bind → wo
 fail-closed mTLS from `MTLS_CERT`/`MTLS_KEY`/`MTLS_CA_CERT`; the fail-closed DB TLS rules; direct
 database route with `DB_POOL_MAX` default 1; OTel off unless `OTEL_ENABLED=true` and never fatal;
 the `notify.delivery`, `notify.stream.evictions` and `notify.stream.subscribers` instruments with
-the same attribute keys and values at the same transitions; the load-bearing log lines keep their
-message text and field names. The container exposes readiness through an exec-form healthcheck
+the same attribute keys and values at the same transitions, plus the platform's
+`rpc.server.duration` histogram and `host.provider` label as the other Go services emit them; the
+load-bearing log lines keep their message text and field names. On SIGTERM/SIGINT the workers stop
+ticking, in-flight webhook and commsgun requests are aborted with their rows left `pending` and the
+attempt not counted, a commsgun terminal step already under way completes before the pool closes,
+and open streams are cut after 5 s. The container exposes readiness through an exec-form healthcheck
 (`/app/service healthcheck`, gRPC health over mTLS) in every compose file and accepts the 30 s
 keepalive pings existing clients send without a stream.
 
@@ -105,12 +115,17 @@ change so all CI gates stay green: CI job matrix (Go lint/test/coverage and a Go
 `go.work`, the pnpm workspace lockfile, `docker-compose.yml`, `deploy/homelab/compose.yml` +
 `render-assert.jq`, `.do/app.yaml`, `.do/app.dev.yaml`, `scripts/check-watcher-copies.py`,
 `scripts/config-wiring.json`, `packages/otel/produced-signals.tsv`, `scripts/bootstrap.py`, the UI
-`dbTlsPlatformGuard` test, `.jscpd.json`, `scripts/migration-assertions/` comments that cite the
-TypeScript workers, and the docs that describe notify as Node.js.
+`dbTlsPlatformGuard` test, `.jscpd.json`, `xstockstrat.code-workspace`, `.gitleaks.toml` (paths of
+deleted test files), `scripts/migration-assertions/` comments that cite the TypeScript workers, and
+the docs that describe notify as Node.js (including NOTIFY-7's body-fallback wording).
 
 FR-9. The homelab memory limit for notify drops from 160 MiB to the value a recorded load
-measurement selects by a pass line fixed in design before measuring: `mem_limit: 96m` with
-`GOMEMLIMIT: 72MiB`, otherwise `128m` with `96MiB`. The selected literal pair is written here and
+measurement selects by a pass line fixed before measuring: `mem_limit: 96m` with
+`GOMEMLIMIT: 72MiB` when the native process's peak resident size (VmHWM) under the worst-case load
+scenario stays ≤ 80 MiB, otherwise `128m` with `96MiB` when it stays ≤ 108 MiB (the thresholds of
+feature 393 D-18). The load scenario is fixed in `design.md` before any measurement and the choice
+is confirmed once in a container at the chosen limit. A peak above 108 MiB keeps `160m` (with
+`GOMEMLIMIT: 128MiB`), is recorded as a finding and reported to the program before the cutover. The selected literal pair is written here and
 into AC-17 once measured, is asserted by `render-assert.jq`, and the stack total still holds.
 
 FR-10. Deliberate differences are closed and enumerated; anything else that differs from Node is a
@@ -136,14 +151,16 @@ delegation; the others follow from the runtime. The set:
   (n) **Default request headers of the fetch-based outbound calls** (webhook, commsgun, Slack,
   SendGrid) are Go's: `User-Agent: Go-http-client/1.1` and `Accept-Encoding: gzip` instead of
   `user-agent: node`, `accept: */*`, `accept-language: *`, `sec-fetch-mode: cors`,
-  `accept-encoding: gzip, deflate`. Method, URL, the headers the service sets, and the body bytes
+  `accept-encoding: gzip, deflate`, and no `connection: keep-alive` header is sent on any outbound
+request (connections stay persistent). Method, URL, the headers the service sets, and the body bytes
   are identical; HTTP/1.1 is kept; `HTTP(S)_PROXY` stays ignored.
   (o) **A push subscription endpoint that is not a well-formed absolute URL** fails its send (WARN,
   outcome `error`); Node's legacy `url.parse` repairs some such strings before connecting.
   (p) **Network error classes** stored in `last_error` and alert text are mapped from Go errors to
   the Node strings (`network: ECONNREFUSED`, `ECONNRESET`, `ENOTFOUND`, `EAI_AGAIN`, `ETIMEDOUT`,
-  `EHOSTUNREACH`, `ENETUNREACH`, `EPIPE`, `UND_ERR_SOCKET`, the certificate classes design lists);
-  an error with no mapping reads `network: error`. Free-text client error messages in WARN logs
+  `EHOSTUNREACH`, `ENETUNREACH`, `EPIPE`, `UND_ERR_SOCKET` for a connection closed before the
+  response, `UND_ERR_CONNECT_TIMEOUT` for the 10 s connect limit FR-5 keeps, `CERT_HAS_EXPIRED`, `ERR_TLS_CERT_ALTNAME_INVALID`); any other error, including the
+  other certificate-verification failures, reads `network: error`. Free-text client error messages in WARN logs
   are worded by Go.
   (q) **Connection establishment** (DNS resolver, address-family order, TLS library and trust
   store) is the Go runtime's; the trust anchors are the image's system roots.
@@ -197,24 +214,32 @@ Exact service names from CLAUDE.md Service Registry:
 - [x] No new config keys
 
 The existing keys are unchanged (namespace `notify`, stored key namespace-relative, C-05). Seed
-migrations are in `services/xstockstrat-config/migrations/`; the Go reader `path:symbol` of each is
-fixed in design, with the same read moment as today:
+migrations are in `services/xstockstrat-config/migrations/`:
 
-| Stored key | Type | Code default | Read moment today |
-|---|---|---|---|
-| `fanout.min_severity` | int | `2` (clamped 0–4) | per dispatch |
-| `fanout.min_confidence_threshold` | float | `0.7` | per dispatch |
-| `fanout.dedup_window_seconds` | int | `300` | per dispatch |
-| `fanout.sendgrid_from_email`, `fanout.sendgrid_to_email` | string | `''` | per SendGrid decision |
-| `fanout.email_provider` | string | `auto` | per dispatch and per worker tick |
-| `push.min_severity` | int | `2` (clamped 0–4) | per dispatch |
-| `webhook.allowed_origins` | string | `''` | per accept and per attempt |
-| `webhook.max_attempts`, `webhook.backoff_base_seconds`, `webhook.backoff_max_seconds` | int | `8`, `30`, `3600` (≤ 0 → default) | per retry decision |
-| `webhook.request_timeout_seconds` | int | `10` (≤ 0 → default, clamped 1–60) | per attempt |
-| `commsgun.enqueue_url`, `commsgun.app_id`, `commsgun.to_email` | string | `''` | per dispatch, per tick and per attempt |
-| `commsgun.max_attempts`, `commsgun.backoff_base_seconds`, `commsgun.backoff_max_seconds` | int | `8`, `30`, `3600` (≤ 0 → default) | per retry decision |
-| `commsgun.request_timeout_seconds` | int | `10` (≤ 0 → default, clamped 1–60) | per attempt |
-| `commsgun.app_key` | string (secret) | — | `GetSecret` at boot and on a snapshot version change |
+| Stored key | Type | Code default | Seed migration | Reader today (`src/`) | Read moment / live mechanism |
+|---|---|---|---|---|---|
+| `fanout.min_severity` | int | `2` (clamped 0–4) | config `018` | `fanout/fanout.ts:dispatch` | per dispatch, from the watcher |
+| `fanout.min_confidence_threshold` | float | `0.7` | config `018` | `fanout/fanout.ts:dispatch` | per dispatch, from the watcher |
+| `fanout.dedup_window_seconds` | int | `300` | config `018` | `fanout/fanout.ts:dispatch` | per dispatch, from the watcher |
+| `fanout.sendgrid_from_email` | string | `''` | config `018` | `fanout/sendgridSender.ts:target` | per SendGrid decision, from the watcher |
+| `fanout.sendgrid_to_email` | string | `''` | config `018` | `fanout/sendgridSender.ts:target` | per SendGrid decision, from the watcher |
+| `fanout.email_provider` | string | `auto` | config `049` | `fanout/emailProvider.ts:emailMode` | per dispatch and per worker tick, from the watcher |
+| `push.min_severity` | int | `2` (clamped 0–4) | config `021` | `fanout/webPush.ts:dispatch` | per dispatch, from the watcher |
+| `webhook.allowed_origins` | string | `''` | config `048` | `fanout/webhookUrlRule.ts:checkCallbackUrlAgainstConfig` | per accept and per attempt, from the watcher |
+| `webhook.max_attempts` | int | `8` (≤ 0 → default) | config `048` | `fanout/webhookWorker.ts:maxAttempts` | per retry decision, from the watcher |
+| `webhook.backoff_base_seconds` | int | `30` (≤ 0 → default) | config `048` | `fanout/webhookWorker.ts:backoffBaseSeconds` | per retry decision, from the watcher |
+| `webhook.backoff_max_seconds` | int | `3600` (≤ 0 → default) | config `048` | `fanout/webhookWorker.ts:backoffMaxSeconds` | per retry decision, from the watcher |
+| `webhook.request_timeout_seconds` | int | `10` (≤ 0 → default, clamped 1–60) | config `048` | `fanout/webhookWorker.ts:requestTimeoutMs` | per attempt, from the watcher |
+| `commsgun.enqueue_url` | string | `''` | config `049` | `fanout/emailProvider.ts:commsgunSettings` | per dispatch, per tick and per attempt, from the watcher |
+| `commsgun.app_id` | string | `''` | config `049` | `fanout/emailProvider.ts:commsgunSettings` | per dispatch, per tick and per attempt, from the watcher |
+| `commsgun.to_email` | string | `''` | config `049` | `fanout/emailProvider.ts:commsgunSettings` | per dispatch and per tick, from the watcher |
+| `commsgun.max_attempts` | int | `8` (≤ 0 → default) | config `049` | `fanout/commsgunWorker.ts:maxAttempts` | per retry decision, from the watcher |
+| `commsgun.backoff_base_seconds` | int | `30` (≤ 0 → default) | config `049` | `fanout/commsgunWorker.ts:backoffBaseSeconds` | per retry decision, from the watcher |
+| `commsgun.backoff_max_seconds` | int | `3600` (≤ 0 → default) | config `049` | `fanout/commsgunWorker.ts:backoffMaxSeconds` | per retry decision, from the watcher |
+| `commsgun.request_timeout_seconds` | int | `10` (≤ 0 → default, clamped 1–60) | config `049` | `fanout/commsgunClient.ts:requestTimeoutMs` | per attempt, from the watcher |
+| `commsgun.app_key` | string (secret) | — (unset = not ready) | config `049` (row without a value) | `services/commsgunSecret.ts:resolveCommsgunAppKey` | `GetSecret`, at the moments FR-6 lists; never in the snapshot |
+
+The Go readers keep the same per-use read (PLAT-6, NOTIFY-3); their `path:symbol` is fixed in design.
 
 `scripts/config-wiring.json` holds per-file receiver entries for notify's TypeScript readers; they
 move to the Go files in the step that adds each read. `scripts/config-heal/catalog.tsv` and applied

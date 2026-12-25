@@ -22,7 +22,7 @@ Feature: notify-go-port
     Given a StreamAlerts subscriber with x-user-id "u-7", categories ["trade"] and severities [ALERT_SEVERITY_WARNING]
     When EmitAlert is called with category "trade", severity ALERT_SEVERITY_WARNING and target_user_id "u-7"
     Then the subscriber receives the alert with read false and no read_at
-    And the alert was handed to the subscriber before the EmitAlert response was sent
+    And in the server-side order of events the alert is queued for the subscriber before the EmitAlert response is returned
     When EmitAlert is called with category "risk" for target_user_id "u-7", and with category "trade" for target_user_id "u-8"
     Then the subscriber receives neither alert
 
@@ -42,7 +42,7 @@ Feature: notify-go-port
 
   @AC-6 @FR-1 @FR-3
   Scenario: Read-side RPCs keep owner rules, codes and quirks
-    Given alerts A (targeted at "u-7"), B (untargeted) and C (targeted at "u-8")
+    Given alerts A (targeted at "u-7"), then B (untargeted, created after A) and C (targeted at "u-8")
     When ListAlerts is called by x-user-id "u-7" with limit 0, categories ["none"] and page_token "x"
     Then alerts B and A are returned newest first, without context, with next_page_token "" and unread_count 2
     When GetAlert is called by "u-7" for C, for "00000000-0000-4000-8000-000000000000" and for "not-a-uuid"
@@ -94,7 +94,8 @@ Feature: notify-go-port
     And "https://user@hooks.example.com/a" is rejected with reason "userinfo"
     And "http://hooks.example.com/a" is rejected with reason "scheme"
     And "https://hooks.example.com.evil.test/a" is rejected with reason "origin_not_allowed"
-    And "https://0x7f.1/a" is rejected with reason "origin_not_allowed" after resolving to host "127.0.0.1"
+    Given webhook.allowed_origins is "127.0.0.1"
+    Then "https://0x7f.1/a" is accepted with origin "127.0.0.1:443" and request URL "https://127.0.0.1/a"
     And every entry of the Node-generated vector file yields the same verdict, reason, origin and request URL
 
   @AC-11 @FR-5
@@ -114,16 +115,19 @@ Feature: notify-go-port
 
   @AC-12 @FR-5
   Scenario: Webhook delivery bytes, retry schedule and dead letter
-    Given a pending delivery with event_name "backfill.done", created_at 2026-12-25T06:55:07.148293Z and payload {"b": "<&>\u2028", "10": 1, "9": 2, "a": 1e21}
+    Given a pending delivery with event_name "backfill.done", source_service "xstockstrat-ingest", created_at 2026-12-25T06:55:07.148293Z and payload {"b": "<&>\u2028", "10": 1, "9": 2, "a": 1e21}
     When the worker attempts it in environment "staging"
     Then the request body is exactly {"event_name":"backfill.done","payload":{"source_service":"xstockstrat-ingest","environment":"staging","occurred_at":"2026-12-25T06:55:07.148Z","data":{"9":2,"10":1,"a":1e+21,"b":"<&>\u2028"}}} with the U+2028 character unescaped
     And the request carries Idempotency-Key equal to the row's idempotency_key and Content-Type "application/json"
-    When the receiver answers 503 on the first attempt with webhook.backoff_base_seconds 30
+    Given a second pending delivery with attempts 0 and webhook.backoff_base_seconds 30
+    When the receiver answers 503 on its first attempt
     Then attempts is 1, last_error is "http 503" and next_attempt_at is 30 seconds ahead
+    Given a third pending delivery
     When the receiver answers 302
     Then the row is dead with last_error "redirect not followed" and no request is sent to the Location
     And exactly one WARNING alert with category "webhook" names the event, the origin and the idempotency key
-    When the receiver refuses the connection
+    Given a fourth pending delivery whose receiver refuses the connection
+    When the worker attempts it
     Then last_error is "network: ECONNREFUSED"
 
   @AC-13 @FR-6
@@ -186,7 +190,7 @@ Feature: notify-go-port
   Scenario: Repository gates and the homelab budget hold
     When the CI gates run on the change
     Then check-watcher-copies, config-wiring, otel produced-signals, homelab-render and the UI unit tests pass
-    And deploy/homelab/compose.yml sets the notify mem_limit and GOMEMLIMIT to the pair FR-9 selected
+    And deploy/homelab/compose.yml sets the notify mem_limit and GOMEMLIMIT to the pair FR-9 selected (literal values written here by the measurement step, before the integration PR)
     And render-assert.jq fails when either value is changed
 
   @AC-18 @FR-1 @FR-10 @FR-11
@@ -210,3 +214,16 @@ Feature: notify-go-port
     Then the request uses HTTP/1.1, carries User-Agent "Go-http-client/1.1" and ignores HTTPS_PROXY
     When a push subscription endpoint is "not a url"
     Then the send fails with outcome "error" and the subscription row is kept
+    Given DB_POOL_MAX is "", "0" or "3abc"
+    When the service starts
+    Then the query pool holds at most 1 connection
+
+  @AC-21 @FR-7
+  Scenario: Shutdown leaves queued work intact
+    Given a webhook delivery and a commsgun email whose requests are in flight, and one open StreamAlerts subscriber
+    When the service receives SIGTERM
+    Then both requests are aborted, both rows stay pending and their attempts are unchanged
+    And no further worker tick runs
+    And the process exits within 6 seconds with the stream ended
+    Given a commsgun row whose terminal UPDATE has just been written when SIGTERM arrives
+    Then its alert and its SendGrid fallback complete before the database pool closes
