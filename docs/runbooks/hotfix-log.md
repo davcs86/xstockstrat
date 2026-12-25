@@ -15,7 +15,7 @@ following the format in `docs/runbooks/bug-triage.md#hotfix-log-format`.
 - **Affected service(s)**: xstockstrat-ui
 - **Root cause**: The UI's session check (`verifySessionJwt`) accepted any token identity had signed, also one issued for another audience (`aud`), although identity writes `aud` only on tokens that are not first-party sessions (IDENTITY-4).
 - **Fix summary**: `verifySessionJwt` treats a token that carries an `aud` claim as invalid, so only a first-party token is a UI session.
-- **PR**: _pending_
+- **PR**: https://github.com/davcs86/xstockstrat/pull/1711
 - **Platform-lead approver**: _pending_
 - **Back-merge commit**: _pending_
 - **Maintenance mode applied**: no
