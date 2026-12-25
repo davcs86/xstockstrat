@@ -294,6 +294,25 @@ RED evidence, by the Go package that holds the ported cases (details in the step
 - Files modified: `ported-cases.tsv`, `services/xstockstrat-config/internal/feed/listener_test.go`, `services/xstockstrat-config/internal/rules/{order,rules}_test.go`
 - Deviations: DEV-8
 
+### Step 18 — Memory measurement and limit selection [done]
+- Scenario D-17, run twice on the stripped release build (`CGO_ENABLED=0 go build -ldflags="-s -w"`) outside a container, `GOMEMLIMIT=72MiB`, `DB_POOL_MAX` unset, OTel on with a local OTLP receiver (151 posts, 281 KB per run). Namespace `analysis`/staging: 85 keys, 3,445 bytes on the wire; the changing key was added to it and removed afterwards.
+
+| Reading (MiB) | Run 1 VmHWM | Run 1 VmRSS | Run 2 VmHWM | Run 2 VmRSS |
+|---|---|---|---|---|
+| idle, 60 s after boot, no subscriber | 23.2 | 23.2 | 22.7 | 22.7 |
+| 24 subscribers attached | 27.8 | 27.8 | 27.4 | 27.4 |
+| t = 30 s | 33.5 | 33.5 | 33.8 | 33.8 |
+| t = 60 s, listener backend terminated | 35.3 | 35.3 | 35.9 | 35.9 |
+| t = 90 s | 37.4 | 37.4 | 37.3 | 37.3 |
+| t = 120 s | 38.9 | 38.9 | 38.4 | 38.4 |
+| end | **39.1** | 39.1 | 38.6 | 38.6 |
+
+- In both runs all 22 reading subscribers ended on the final value, 660 `GetConfig` calls had no error, and the listener reconnected once. Rule: 39.1 ≤ 80 and 23.2 ≤ 40 → `96m` / `72MiB`. The Node baseline idles at 76 MiB (product-spec).
+- A subscriber that never reads retains about 29 KB per change for this namespace (heap per snapshot, mean of 1,000 built from the database; stalled subscribers share the same snapshot). Two of them for 120 s cost about 3.5 MB together; the run does not bound a longer stall (R-4, open risk 5).
+- The one in-container confirmation at the chosen limit (D-17) follows in Step 19, when an image exists.
+- Files modified: `product-spec.md`, `acceptance.feature`
+- Deviations: none
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).

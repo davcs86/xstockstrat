@@ -117,7 +117,8 @@ any run (subscribers × namespace size × change rate × stalled readers, plus t
 `GOMEMLIMIT` is set only in `deploy/homelab/compose.yml`, the one deployment with a container memory
 limit (as for the other Go services); local compose and the DigitalOcean specs do not set it. The
 selected pair is written here and into AC-19 once measured, is asserted by
-`render-assert.jq`, and the 3072 MiB stack total still holds. **Selected: _pending measurement_.**
+`render-assert.jq`, and the 3072 MiB stack total still holds. **Selected: `mem_limit: 96m`, `GOMEMLIMIT: 72MiB`**
+(measured 2026-12-25: peak 39.1 MiB, idle 23.2 MiB; readings in context.md, Step 18).
 
 FR-13. Deliberate differences are closed and enumerated; anything else that differs from Node is a
 defect of this feature. (l), (r), (s) and (t) contain session choices made under the operator's gate

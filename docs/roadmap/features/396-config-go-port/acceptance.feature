@@ -153,7 +153,7 @@ Feature: config-go-port
   Scenario: Repository gates and the homelab budget hold
     When the CI gates run on the change
     Then config-wiring, otel produced-signals, homelab-render, the UI unit tests, the agent tests and the migration-SQL checks pass
-    And deploy/homelab/compose.yml sets the config mem_limit and GOMEMLIMIT to the pair selected by FR-12 (or mem_limit "160m" with no GOMEMLIMIT when FR-12 selects none)
+    And deploy/homelab/compose.yml sets the config mem_limit "96m" and GOMEMLIMIT "72MiB"
     And render-assert.jq fails when either value is changed
 
   @AC-20 @FR-9

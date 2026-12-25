@@ -885,7 +885,7 @@ grep -c "^## Ported-case dispositions" docs/roadmap/features/396-config-go-port/
 
 ### Step 18 — docs: memory measurement and limit selection
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/roadmap/features/396-config-go-port/`
 **Files**:
 - `docs/roadmap/features/396-config-go-port/product-spec.md` — modify
