@@ -1911,3 +1911,11 @@ today's `main-dev`; see below.
 - My own wording: "The results appear here once a mode is chosen." and "The factors appear here once a mode is chosen." beside the designed "Choose Paper or Live".
 - Files modified: the lists of Steps 46 and 47. Deviations: one (CSV decimals).
 - **Next**: Step 48.
+
+### Step 48 — docs: the UI documents and the two reworded rules [done]
+- `ui-ux-governance.md`, the UI `CLAUDE.md` and the operator note say what the new UI does; the two When lines are reworded exactly as D-69.
+- A first draft of the operator note said that Cancel on a broker order works while live is off. The trading service refuses it (`trading.go#CancelOrder`, `requireLiveTrading`); the note now says so.
+- TDD: N/A (documents). Checks: `test_live_paper_docs_wording.py` 44 passed; `check-config-wiring.mjs --doc-check` exit 0; both greps 1.
+- All steps done: `check-config-wiring.mjs --final` exit 0; its two `REPORTED` lines (`fundamentals.provider`, `trading_state`: readers disagree) do not block. Status → code-completed.
+- Files modified: the step's list. Deviations: none.
+- **Next**: merge `main-dev` (feature 393, the ledger in Go) into the feature branch, then the integration PR.
