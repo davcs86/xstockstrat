@@ -341,3 +341,7 @@ OOMKilled=false Running=true Restarts=0 Memory=100663296
   - a rotated token and a redeemed code are refused by both with the same status and message;
   - access tokens from each path validate on the other build.
 - Test users, clients and tokens were removed and `auth.mode` restored to `local`.
+- **CI secret scan**: gitleaks reported 213 findings, all in the generated `vectors/{jwt_mint,jwt_verify,bcrypt}.json`.
+  Checked before allowlisting: no token is signed with a platform key, the test keys and passwords stand in the same
+  files, and the rest are deliberately invalid. `.gitleaks.toml` names the three files by exact path; the same token
+  in a sibling file is still reported (gitleaks 8.24.3, the CI version).
