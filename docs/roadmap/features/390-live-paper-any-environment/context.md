@@ -1930,3 +1930,7 @@ today's `main-dev`; see below.
 - C-16 promotion → **"Add all 132 (Recommended)"**. Of 160 scenarios: 132 promoted (trading 83, ui 30, portfolio 7, agent 6, platform 5, analysis 1), 14 already stated by a durable scenario, 14 one-off or out of scope. No contradiction found. Text copied by script, unchanged, with `@feature-390` added; no existing scenario edited.
 - Resolved defect reports → **"Close both (Recommended)"**: `2026-11-06-trading-broker-paper-env-derived-default-unseedable-defect` (the key is retired) and `2026-10-20-config-setconfig-internal-caller-no-peersan-defect` (no internal caller can write). The seven reports of this feature stay `open`: it ships stopgaps for them.
 - Merge-order gate: no entry for this feature.
+
+## Session 2026-12-25 — second main-dev merge
+- Integration PR 1737 opened. `main-dev` had gained tenant-kit 1.9.0 (PR 1728) and feature 399 (Go services export no DEBUG logs); merged again. One conflict, `platform.feature`: both features' new scenarios kept.
+- Feature 399 and this one: the boot line `live trading switch resolved` is INFO, so it still reaches Grafana.

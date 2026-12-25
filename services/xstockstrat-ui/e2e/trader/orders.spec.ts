@@ -149,7 +149,7 @@ test.describe('Trader — Orders', () => {
     await sheet.getByLabel('Symbol').fill('NVDA');
     await sheet.getByLabel('Quantity').fill('5');
     await sheet.getByRole('button', { name: 'BUY NVDA' }).click();
-    await expect(sheet.getByRole('alert')).toContainText("Couldn't save. account is halted");
+    await expect(sheet.getByRole('alert')).toContainText('Couldn’t save. account is halted');
   });
 
   test('Edit opens the order form in a sheet from the row menu and returns focus to it', async ({

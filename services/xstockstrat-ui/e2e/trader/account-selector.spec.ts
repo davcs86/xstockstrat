@@ -252,7 +252,7 @@ test.describe('Broker accounts', () => {
     await sheet.getByLabel('API Key').fill('test-key-123');
     await sheet.getByLabel('API Secret').fill('test-secret-456');
     await sheet.getByRole('button', { name: 'Add Account' }).click();
-    await expect(sheet.getByRole('alert')).toContainText("Couldn't save. broker rejected the keys");
+    await expect(sheet.getByRole('alert')).toContainText('Couldn’t save. broker rejected the keys');
     await expect(sheet.getByLabel('Display name')).toHaveValue('Test Account');
   });
 
