@@ -71,3 +71,19 @@
 - **Gate after round 2 — REOPEN D-13 accepted** (session under the operator's autonomy grant):
   petition P-1 cites evidence not on record (Python stamps cancelled/expired RPCs 1/4, not UNKNOWN).
   D-13 is reopened; round 3 settles its replacement and the final FR-10 text (O-20, O-28).
+- Phase 1 round 3 (narrow): D-31 replaces D-13; D-32..D-34; R-17; every objection closed; no Floor
+  breach.
+- **Gate after round 3 — design approved by session under the operator's autonomy grant.** Status:
+  spec-ready → design-approved.
+- **C-16 sign-off.** The CHANGE rows in design.md § Business Rules Touched follow from the operator's
+  instruction to migrate ingest to Go. One of them, `@AC-2 @feature-323`, reverses an explicit operator
+  ruling (O-2, "keep `noop.py`"): the file cannot outlive the Python service, the stored label stays.
+  This session decided it under the grant; it is named in the final report so the operator can object.
+- `main-dev` merged after the ledger port (#1718) landed; the Go template is now in tree.
+
+## Open Threads
+
+- [ ] MCP interop beyond the scripted servers — poller step, then staging.
+- [ ] FR-12 memory pair — measurement step; write it into product-spec FR-12 and AC-16.
+- [ ] `QueryExecModeExec` against real PgBouncer — staging, after merge.
+- [ ] Shared-file conflicts with the parallel ports (identity, notify #1727, config #1726).

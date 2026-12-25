@@ -99,43 +99,61 @@ gRPC health over mTLS) in every compose file, and accepts the 30 s keepalive pin
 send without a stream.
 
 FR-10. Deliberate differences are closed and enumerated; anything else that differs from Python is a
-defect of this feature. The initial set (extended only through design and the implementation spec's
-Deviation Log):
-  (a) **Log line shape** is slog JSON (`time`,`level`,`msg`) like the other Go services, not the
-  Python `%(asctime)s %(levelname)s %(name)s %(message)s` text line. Message texts of the
-  load-bearing logs are kept.
-  (b) **Embedded exception text.** Where Python stores or returns `str(exception)` — the job `error`
-  column, chunk `error`, `symbol_results` reasons, `last_error`, the `ingest.backfill.failed` payload,
-  alert context, `database error: …` INTERNAL details, the `audit.admin_read append failed: …`
-  UNAVAILABLE detail — the text of a database error is pgx's and the
-  text of a failed outbound RPC is grpc-go's (`rpc error: code = … desc = …`) instead of asyncpg's
-  and grpc-python's (`<AioRpcError of RPC that terminated with: …>`, which embeds a peer address and
-  a timestamp). The same holds for `NormalizeRawData` `errors[]` entries, which carry the text of the
-  Go CSV/JSON/UTF-8 decoder error. Fixed literals and the `<CODE> — <details>` alert detail are
-  unchanged.
-  (c) **Unhandled-exception status text.** An error Python lets escape a handler (e.g. a malformed
-  `job_id` UUID, a NaN inside `config_json`) is still UNKNOWN; the message is the Go error text
-  instead of `Unexpected <class …>: …`.
-  (d) **The gRPC health service** is served (additive; used by the exec healthcheck).
-  (e) **Server keepalive** (30 s ping, 10 s timeout) closes connections to peers that vanished, and
-  the ping enforcement policy is set explicitly (min interval 10 s, pings without a stream permitted)
-  so the 30 s client pings are accepted (design verifies what the Python server does today; if it
-  rejects them, this is a deliberate difference).
-  (f) **Invalid UTF-8 in a string field** is rejected by the gRPC runtime.
-  (g) **Config `client_id`** is `go-ingest-<pid>` instead of `ingest-<object id>`.
-  (h) **`DB_POOL_MAX` that is not a plain positive integer** yields 2 instead of failing boot.
-  (i) **The `direction` validation message** lists the four values in one fixed order; Python prints
-  a `set`, whose order varies per process.
-  (j) **MCP client wire details** (protocol revision offered, `User-Agent`, session headers) are the
-  Go SDK's; the endpoint, tool, arguments, bearer header and result handling are unchanged.
-  (k) **Runtime metrics and SDK resource attributes** are Go's; registered signal names are unchanged.
-  (l) **Interleaving of concurrent work** (chunk completion order, the 1 + K audit appends, resume
-  tasks) follows goroutine scheduling; per-item results and final state are unchanged.
-  (m) **Timestamp edges**: a `Timestamp` outside year 1–9999 fails the call in Python (UNKNOWN); the
-  Go service treats it the same way only where it is read; sub-microsecond digits are dropped as in
-  Python.
-  (n) **The compose `WAIT_FOR` port wait is dropped** with the shell entrypoint; the config-snapshot
-  gate and `depends_on` health conditions order boot.
+defect of this feature. The set (extended only through the implementation spec's Deviation Log):
+  (a) **Log shape** is slog JSON (`time`,`level`,`msg`) instead of a text line. Ingest-authored lines
+  keep their level and message text, with the slug or job id inline in `msg`; an exception traceback
+  becomes an `error` attribute; the `loop tick ok` fields also appear on stdout; the config-watcher
+  lines use the Go siblings' text.
+  (b) **Embedded exception text.** Where Python stores or returns `str(exception)` — job and chunk
+  `error`, `symbol_results` reasons, `last_error`, the `ingest.backfill.failed` payload, alert context,
+  `database error: …`, `audit.admin_read append failed: …`, `NormalizeRawData` `errors[]` — the text of
+  a database, RPC, MCP or decoder error is the Go library's. Fixed literals, fixed prefixes and the
+  `<CODE> — <details>` alert detail are unchanged; database user and name are never included.
+  (c) **Unhandled-error text.** Still UNKNOWN, with the Go error text instead of
+  `Unexpected <class …>: …`; includes a peer's status and a recovered panic.
+  (d) **The gRPC health service** is served (NOT_SERVING once shutdown starts).
+  (e) **Keepalive.** The server pings every 30 s (10 s timeout) and accepts idle client pings at least
+  10 s apart; Python answers 30 s idle pings with GOAWAY `too_many_pings` after ~90 s.
+  (f) **An undecodable request** (malformed bytes, invalid UTF-8) is INTERNAL with the runtime's text;
+  Python answers UNKNOWN.
+  (g) **Config `client_id`** is `ingest-<pid>`; the suffix was an object id.
+  (h) **Environment spelling.** A `DB_POOL_MAX` that is not a plain positive integer yields 2 instead
+  of failing boot; `OTEL_ENABLED` must be exactly `true` (Python ignores case).
+  (i) **The `direction` message** always lists `{'buy', 'sell', 'hold', 'watchlist'}`; Python's set
+  order varies per process.
+  (j) **MCP client wire details.** `User-Agent`, `clientInfo` and advertised capabilities are the Go
+  SDK's; no standalone GET stream, no `tools/list`, no output-schema validation; a result without a
+  `content` member is accepted (Python fails the source). The offered protocol version is unchanged.
+  (k) **Runtime metrics, SDK resource attributes and server span names/attributes** are Go's;
+  registered signal names are unchanged.
+  (l) **Interleaving of concurrent work** (chunk completion, audit appends, resume tasks) follows
+  goroutine scheduling; per-item results and final state are unchanged.
+  (m) **Timestamp edges.** A `Timestamp` outside year 1–9999 is refused only where it is read.
+  (n) **The compose `WAIT_FOR` port wait is dropped**; the config-snapshot gate and `depends_on`
+  health conditions order boot.
+  (o) **Absent identity headers.** When at least one of `x-user-id`, `x-access-scope`, `x-trace-id` is
+  present, the absent ones are forwarded empty; every peer reads empty as absent.
+  (p) **Duplicate identity headers.** Only the last value is forwarded; authorization already uses it.
+  (q) **A deleted config key** keeps its old value until the config stream reconnects or a RELOAD
+  arrives; Python falls back to the default on the next message.
+  (r) **Unicode edges.** Non-ASCII digits in `page_token` and `x-access-scope` are not digits; UTF-16/32
+  JSON in `NormalizeRawData` returns an `errors` entry; upper-casing may differ for code points on
+  which the two Unicode tables disagree.
+  (s) **A bare `NaN`/`Infinity` in the MCP response envelope** (including `structuredContent`) fails
+  that source's poll: outcome `error`, `last_error` set, none of its items ingested; Python drops only
+  the affected item. JSON inside a text block behaves as in Python.
+  (t) **Reflection** serves `v1` and `v1alpha` and also lists the health service.
+  (u) **Trace and deadline propagation.** Calls to marketdata, ledger and notify create client spans and
+  carry `traceparent`/`baggage` when telemetry is on, and request-path calls carry the caller's
+  remaining deadline.
+  (v) **Extra `rpc.server.duration` series**: health probes (code 0), requests refused at decode (13) or
+  for size (8); a response the client no longer reads records 1/4 instead of 0.
+  (w) **Database TLS** follows the DSN's `sslmode` (absent → may fall back to plaintext, `verify-*` →
+  verified); Python forces unverified TLS unless `sslmode=disable`. The deployed DSNs behave the same.
+  (x) **Idle pooled connections** close after pgxpool's defaults instead of asyncpg's 300 s.
+  (y) **Transport limits and texts.** Larger request metadata is accepted; UNIMPLEMENTED and oversize
+  errors keep their codes with grpc-go text.
+  (z) **Shutdown grace.** In-flight RPCs get 3 s before a forced stop; Python gives 5 s.
 Each caller-visible item is reported as a behavior note under `docs/reports/`; no existing bug is
 fixed.
 
@@ -156,7 +174,7 @@ measurement selects, with the pass line fixed before measuring: `mem_limit: 96m`
 `GOMEMLIMIT: 72MiB` when the worst-case scenario peaks at ≤ 80 MiB resident, otherwise `128m` with
 `96MiB` when it peaks at ≤ 108 MiB; above 108 MiB the feature does not ship without the deviation
 recorded in `context.md` and reported to the program orchestrator. The worst-case load (concurrent
-jobs × chunks, signal ingest rate, `mcp_client` sources) is fixed in design before measuring. The
+jobs × chunks, signal ingest rate, `mcp_client` sources) is fixed in design (debate.md D-21) before measuring. The
 selected pair is written here and into AC-16 once measured,
 is asserted by `render-assert.jq`, and the stack total still holds. **Selected: _pending
 measurement_.**
@@ -254,7 +272,7 @@ See `acceptance.feature` (scenarios `@AC-*`) — the single source of acceptance
   consumer that parses such text (agent error allow-lists, UI) and show none depends on the Python
   wording.
 - [x] MCP client — decided: the official Go SDK client, with interop proven against a real
-  Streamable-HTTP MCP server in a test; wire-level differences are FR-10(j).
+  Streamable-HTTP MCP server in a test; wire-level differences are FR-10(j) and (s).
 - [x] Known trap (`docs/roadmap/ledger/fails.md`, "stale spec vs Phase-3 code", "assumption"
   entries for ingest): expected values are generated by running the Python implementation, never by
   hand; the dedup SQL and advisory locks get their first real-database tests in this feature.
