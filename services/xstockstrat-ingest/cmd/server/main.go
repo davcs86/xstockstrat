@@ -47,7 +47,7 @@ func run(ctx context.Context) error {
 	if err != nil {
 		slog.WarnContext(ctx, fmt.Sprintf("OTel init failed — continuing without tracing: %s", err))
 	} else {
-		slog.SetDefault(slog.New(telemetry.InfoFloor(telemetry.WrapLogHandler(logger.Handler()))))
+		slog.SetDefault(slog.New(telemetry.WrapLogHandler(logger.Handler())))
 		telemetry.LogInitialised(ctx)
 		defer func() {
 			if deadline.IsZero() {

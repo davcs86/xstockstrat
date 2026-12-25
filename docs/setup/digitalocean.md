@@ -250,7 +250,7 @@ Keep the **App ID** (`$DO_DEV_APP_ID`) for the manual commands below; retrieve i
 | `ALPACA_BASE_URL` | `https://paper-api.alpaca.markets` |
 | Instance size (Go/Node services) | `basic-xxs` (512 MB — `trading`, `portfolio`, `marketdata`, `ledger`, `ingest`, `identity`, `notify`) |
 | Instance size (Python/UI services) | `basic-xs` (1 GB — `analysis`, `agent`, `ui`); `basic-s` (2 GB) for `indicators` |
-| xstockstrat-config instance size | `basic-s` (WatchConfig streaming needs more headroom) |
+| xstockstrat-config instance size | `basic-xxs` (512 MB; profile in `docs/runbooks/infra-cost-reduction.md`) |
 | Database | Managed PostgreSQL attached as `xstockstrat` (and its VPC, via `vpc:`) |
 
 Inter-service routing uses DigitalOcean private networking: `${xstockstrat-config.PRIVATE_URL}`, `${xstockstrat-ledger.PRIVATE_URL}`, etc. These resolve automatically within the App Platform private network — no manual configuration needed.
@@ -259,7 +259,7 @@ Inter-service routing uses DigitalOcean private networking: `${xstockstrat-confi
 
 ## Step 6 — Create the Prod App (Live Trading)
 
-The prod app deploys from `main`, runs all services in `TRADING_MODE=live`, and uses `basic-xs` instances (`basic-s` for `xstockstrat-config`, which needs the raised idle timeout for `WatchConfig` streaming, and for `xstockstrat-indicators`, whose 2 GB bounds the formula sandbox's memory).
+The prod app deploys from `main`, runs all services in `TRADING_MODE=live`, and uses `basic-xs` instances (`basic-xxs` for `xstockstrat-config`; `basic-s` for `xstockstrat-indicators`, whose 2 GB bounds the formula sandbox's memory).
 
 > **Prerequisite:** Ensure CI has pushed images to GHCR from the `main` branch before creating the prod app. Check `https://github.com/davcs86?tab=packages` or the `docker-build` workflow run. The first CI push happens automatically when `main-dev` is promoted via the `/promote` workflow.
 
@@ -284,10 +284,10 @@ bash scripts/do-db-cluster.sh trust "$CLUSTER_ID" "$DO_PROD_APP_ID"
 | `ALPACA_PAPER` | `false` |
 | `ALPACA_BASE_URL` | `https://api.alpaca.markets` |
 | Instance size (most services) | `basic-xs` |
-| xstockstrat-config instance size | `basic-s` (WatchConfig streaming above 60s idle timeout requirement) |
+| xstockstrat-config instance size | `basic-xxs` (512 MB; profile in `docs/runbooks/infra-cost-reduction.md`) |
 | Database | Managed PostgreSQL (production-tier cluster) |
 
-> **Why `basic-s` for xstockstrat-config?** The `WatchConfig` gRPC streaming RPC holds long-lived connections. App Platform's HTTP proxy enforces a 60-second idle timeout on `*-xs` plans; the `*-s` sizes raise this limit, preventing premature stream termination for subscribers.
+> **Why `basic-xxs` for xstockstrat-config?** It peaks at 120 MiB under load, and `WatchConfig` sends every subscriber a message each 10 s, so its streams are never idle long enough to hit a 60 s proxy timeout.
 
 ---
 
@@ -578,7 +578,7 @@ Check public URLs for each service in: **DO console → App → service componen
 ## Troubleshooting
 
 ### WatchConfig subscribers disconnect immediately
-The xstockstrat-config instance size is too small. It must be a `*-s` size (`basic-s`) so the App Platform proxy's idle timeout is raised above 60s; an `*-xs` size will sever long-lived `WatchConfig` streams. See `.do/app.yaml` for the correct size.
+Instance size is not the cause: `WatchConfig` streams carry a message every 10 s and the service uses about a quarter of `basic-xxs`. Check the `xstockstrat-config` logs for restarts and the subscriber's logs for the stream error.
 
 ### `${xstockstrat.DATABASE_URL}` not resolving
 The managed database is not attached to the app. See Step 8 — attach the DB cluster and redeploy.

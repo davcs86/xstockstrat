@@ -332,19 +332,3 @@ func RecordTemplateInstantiate(ctx context.Context, code codes.Code) {
 	}
 	templateInstantiate.Add(ctx, 1, attribute.String(KeyService, "ingest"), attribute.String(KeyOutcome, outcome))
 }
-
-// infoFloor drops records below INFO before the log bridge, which has no level gate of its own.
-type infoFloor struct{ slog.Handler }
-
-// InfoFloor keeps DEBUG records out of both stdout and the OTLP export.
-func InfoFloor(h slog.Handler) slog.Handler { return infoFloor{h} }
-
-func (h infoFloor) Enabled(ctx context.Context, l slog.Level) bool {
-	return l >= slog.LevelInfo && h.Handler.Enabled(ctx, l)
-}
-
-func (h infoFloor) WithAttrs(attrs []slog.Attr) slog.Handler {
-	return infoFloor{h.Handler.WithAttrs(attrs)}
-}
-
-func (h infoFloor) WithGroup(name string) slog.Handler { return infoFloor{h.Handler.WithGroup(name)} }

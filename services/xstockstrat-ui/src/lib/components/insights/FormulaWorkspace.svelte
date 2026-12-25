@@ -253,7 +253,7 @@
 
 {#if saveError}
   <Alert.Root variant="destructive">
-    <Alert.Title>Couldn't save.</Alert.Title>
+    <Alert.Title>Couldn’t save.</Alert.Title>
     <Alert.Description>{saveError}</Alert.Description>
   </Alert.Root>
 {/if}

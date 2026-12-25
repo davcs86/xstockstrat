@@ -936,7 +936,7 @@ func TestTickFieldsAreExported(t *testing.T) {
 	_, forceFlush := startTelemetry(t, rc.url(), rawHeaders)
 	prev := slog.Default()
 	t.Cleanup(func() { slog.SetDefault(prev) })
-	slog.SetDefault(slog.New(InfoFloor(WrapLogHandler(slog.DiscardHandler))))
+	slog.SetDefault(slog.New(WrapLogHandler(slog.DiscardHandler)))
 	LogTickOK(context.Background(), LoopMCPClient, 1500*time.Millisecond, "idle")
 	flush(t, forceFlush)
 

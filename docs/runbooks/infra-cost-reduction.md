@@ -12,8 +12,9 @@ cluster (`db-s-1vcpu-1gb`, 10 GiB) hosts both the `xstockstrat-production` and
 
 | Component | Prod (`.do/app.yaml`) | Staging (`.do/app.dev.yaml`) |
 |---|---|---|
-| `xstockstrat-config` | `basic-s` (1 vCPU / 2 GB) | `basic-s` |
-| Go services (`trading`, `portfolio`, `marketdata`, `ledger`, `ingest`) | `basic-xs` (1 vCPU / 1 GB) | `basic-xxs` (512 MB) |
+| `xstockstrat-config` | `basic-xxs` (1 vCPU / 512 MB) | `basic-xxs` |
+| Go services (`trading`, `portfolio`, `marketdata`, `ledger`) | `basic-xs` (1 vCPU / 1 GB) | `basic-xxs` (512 MB) |
+| `xstockstrat-ingest` (Go) | `basic-xxs` | `basic-xxs` |
 | Node services (`identity`, `notify`) | `basic-xs` | `basic-xxs` |
 | `xstockstrat-indicators` | `basic-s` (1 vCPU / 2 GB) | `apps-d-4vcpu-8gb` (4 dedicated vCPU / 8 GB) |
 | Python services (`analysis`, `agent`) | `basic-xs` | `basic-xs` |
@@ -22,8 +23,9 @@ cluster (`db-s-1vcpu-1gb`, 10 GiB) hosts both the `xstockstrat-production` and
 
 Sizing rules to preserve:
 
-- **`config` must stay `*-s` or larger.** The `WatchConfig` streaming RPC needs
-  the raised idle timeout; `*-xs` severs long-lived subscriber streams.
+- **`config` fits `basic-xxs`.** Profiled 2026-12-25 (Node service, 512 MB cap, one CPU, telemetry on):
+  120 MiB peak with today's 14 `WatchConfig` streams under load, 180 MiB with 420. Every stream gets a
+  message each 10 s, so a 60 s idle timeout never applies.
 - **Staging `indicators` keeps one dedicated vCPU per `sandbox.max_concurrent` slot (4).**
   Each `ExecuteFormula` runs in a fresh child that imports numpy/pandas, so sandbox
   throughput is CPU-bound. On `basic-s` (1 shared vCPU) four concurrent runs took

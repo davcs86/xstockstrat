@@ -311,14 +311,3 @@ func TestRecordTemplateInstantiateOutcomes(t *testing.T) {
 		}
 	}
 }
-
-// The log bridge has no level gate: without the floor a DEBUG record would be exported.
-func TestInfoFloorDropsDebugOnly(t *testing.T) {
-	var buf bytes.Buffer
-	log := slog.New(InfoFloor(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))).With("a", 1).WithGroup("g")
-	log.Debug("hidden")
-	log.Info("shown")
-	if out := buf.String(); strings.Contains(out, "hidden") || !strings.Contains(out, "shown") {
-		t.Errorf("output = %s", out)
-	}
-}

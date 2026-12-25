@@ -625,3 +625,5 @@ Outputs are recorded in `context.md`.
   `hostlabel.go` logs `host_provider labelling failed; exporting metrics without it` with the cause in an
   attribute, where Python wrote `…; exporting without it: <cause>`. The sibling's text is kept: the copies must
   stay equal. The label exporter changes the batch in place instead of copying it; nothing reads the batch after it.
+- **DEV-7 (merge of `main-dev`, structure only).** Feature 399 put the INFO floor of the log export into the shared
+  `logbridge.go`. Ingest takes that file and its test unchanged and drops its own `InfoFloor`.
