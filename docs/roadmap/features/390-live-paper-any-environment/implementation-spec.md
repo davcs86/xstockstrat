@@ -2059,7 +2059,7 @@ CI-only: the production e2e build.
 ---
 ### Step 38 — service: release builder writes the switch; deploy guard helper
 
-**Status**: `pending`
+**Status**: `done`
 **Blocked on**: Precondition P (§ Preconditions)
 **Service**: `root` (`scripts/`)
 **Files**:
@@ -2101,7 +2101,7 @@ python3 scripts/check-live-trading-gate.py "$(git rev-parse HEAD)"; echo "exit=$
 
 ### Step 39 — test: release builder, deploy guard, render and workflow order
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `root` (`scripts/`)
 **Files**:
 - `scripts/tests/test_homelab_release_env.py` — modify (created by Precondition P, PR #1694: the builder-contract tests and the render assertions that were `scripts/homelab-render.test.sh`)
@@ -2141,7 +2141,7 @@ The render test needs `docker compose` and `jq` in the container (D-46); if eith
 
 ### Step 40 — config: compose files, render assertions, deploy workflow, CI path filters
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `root` (`deploy/`, `.github/`)
 **Files**:
 - `deploy/homelab/compose.yml` — modify
@@ -2547,3 +2547,15 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: (a) `e2e/fixtures/accounts.ts` gains `BROKER_ACCOUNT_LIVE_INACTIVE` (the `@AC-47` case: a live account that is not active). `e2e/helpers/tradingMock.ts` gains `stubAccountsOutage` (accounts list failed / never answered, for `@AC-95`), `watchRpc` (records request bodies and lets the call through) and the `analysisRpc` / `ledgerRpc` route globs. (b) the shared mock backend answers attribution and P&L patterns by the request's mode and rejects a request without one (`InvalidArgument`), but it does not page the ledger: the two-page case (`@AC-96`) and the exact per-mode values of `@AC-56` / `@AC-97` are served per test with `page.route` from the same fixtures (`closedPositionPagesWire`, `NEWSLETTER_A_ATTRIBUTION`, `PNL_PATTERNS_RSI_14`).
 **Reason**: (a) C-12 puts account literals in the fixture file, and the outage and request-recording helpers are shared by three specs (DRY guard rail). (b) the mock backend is one process for the whole run and holds no per-test state; a 502-event default would slow every other dashboard test.
 **Disposition**: recorded per P-03; no behaviour difference.
+
+### Deviation: Step 39 — test: release builder, deploy guard, render and workflow order (full scripts run in the build container)
+**Spec said**: V-SCRIPTS: `( cd scripts && uv run --no-sync pytest && … )` passes.
+**Actual**: in the build container the full run is 738 passed and 3 errors: the three `test_manage_users_real_pg.py` cases need PostgreSQL binaries, which the container does not have. The step's own three files pass (189), and `ruff check` / `ruff format --check` pass.
+**Reason**: no database is installed or started to verify a step (HARD CONSTRAINT); those three tests are untouched by this unit.
+**Disposition**: the `scripts-python` CI job installs PostgreSQL and runs the full suite on the unit's PR.
+
+### Deviation: Step 40 — config: compose files, render assertions, deploy workflow, CI path filters (projection keeps a flag; one more filter line)
+**Spec said**: (a) instruction 2: "add `LIVE_TRADING_ENABLED` to the projection at `:23` and remove `TRADING_MODE` from it … a check that no service carries `TRADING_MODE`". (b) instruction 5: "the `homelab` filter gains `services/xstockstrat-trading/internal/config/config.go` (the guard test's input) and `docker-compose.yml`"; "the filter that runs the wording test of Step 43 gains the documents it reads".
+**Actual**: (a) the projection no longer carries the value of `TRADING_MODE`; it carries one boolean, `legacy_mode` (is the variable present), which the new check reports as `legacy-trading-mode:<service>`. The `live-trading:<service>` check covers every service of the render, `db-migrator` included. (b) `config.go` is added to the `scripts` filter as well as the `homelab` one. The Step 43 part is left to Step 43, whose own file list has `ci.yml`.
+**Reason**: (a) the oracle only sees what the projection keeps, so a check on `TRADING_MODE` needs something there; a presence flag keeps the value out, as the file's header requires. (b) the guard's own tests (`test_check_live_trading_gate.py`, which checks this repository's commit) run in `scripts-python`, selected by the `scripts` filter; `homelab-render` runs only `test_homelab_release_env.py`, so the `homelab` line alone would not rerun them when `config.go` changes. Filters only; no job logic changed.
+**Disposition**: recorded per P-03; no behaviour difference from the design.

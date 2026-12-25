@@ -124,11 +124,13 @@ class Kit:
             "DB_CA_CERT": self.db_ca_in if db_ca is None else db_ca,
         }
 
-    def build(self, target, app_env, out, drop=(), images=None, **inputs):
+    def build(self, target, app_env, out, drop=(), images=None, live=None, **inputs):
         """Run the builder from another directory with only its documented inputs; `drop` unsets variables."""
         env = self.environ(target, app_env, **inputs)
         for name in drop:
             del env[name]
+        if live is not None:
+            env["LIVE_TRADING_ENABLED"] = live
         return subprocess.run(
             [sys.executable, str(BUILDER), str(images or self.images), str(out)],
             env=env,
@@ -139,9 +141,9 @@ class Kit:
             stdin=subprocess.DEVNULL,
         )
 
-    def built(self, target, app_env, name):
+    def built(self, target, app_env, name, live=None):
         out = self.work / name
-        res = self.build(target, app_env, out)
+        res = self.build(target, app_env, out, live=live)
         assert res.returncode == 0, res.stderr
         return out
 
@@ -290,20 +292,19 @@ def test_app_env_that_is_not_utf8_is_refused_without_a_traceback(kit):
 
 
 @pytest.mark.parametrize(
-    ("target", "db", "role", "appenv", "mode"),
+    ("target", "db", "role", "appenv"),
     [
-        ("staging", "xstockstrat-staging", "xstockstrat_staging", "staging", "paper"),
+        ("staging", "xstockstrat-staging", "xstockstrat_staging", "staging"),
         (
             "production",
             "xstockstrat-production",
             "xstockstrat_production",
             "production",
-            "live",
         ),
     ],
 )
 def test_a_release_file_is_owner_only_ordered_and_names_the_target(
-    kit, target, db, role, appenv, mode
+    kit, target, db, role, appenv
 ):
     out = kit.work / f"contract-{target}.env"
     res = kit.build(target, kit.base_env, out)
@@ -318,7 +319,7 @@ def test_a_release_file_is_owner_only_ordered_and_names_the_target(
         f"DB_NAME={db}",
         f"DB_USER={role}",
         f"APPLICATION_ENV={appenv}",
-        f"TRADING_MODE={mode}",
+        "LIVE_TRADING_ENABLED=false",
         *kit.images.read_text().splitlines(),
     ]
     lines = out.read_text().splitlines()
@@ -332,6 +333,54 @@ def test_a_release_file_is_owner_only_ordered_and_names_the_target(
     assert len(leaves) == 2 * (kit.image_count - 1)
 
 
+def live_lines(out):
+    lines = out.read_text().splitlines()
+    return [line for line in lines if "LIVE_TRADING_ENABLED" in line]
+
+
+@pytest.mark.parametrize("live", [None, ""])
+def test_live_trading_is_written_off_when_the_job_sets_nothing(kit, live):
+    """@AC-66."""
+    out = kit.built("staging", kit.base_env, "live-unset.env", live=live)
+    lines = out.read_text().splitlines()
+    assert live_lines(out) == ["LIVE_TRADING_ENABLED=false"]
+    assert "APPLICATION_ENV=staging" in lines
+    assert not [line for line in lines if line.startswith("TRADING_MODE=")]
+
+
+@pytest.mark.parametrize("live", ["true", "false"])
+def test_live_trading_is_written_as_the_job_says(kit, live):
+    """@AC-67."""
+    out = kit.built("staging", kit.base_env, "live-set.env", live=live)
+    assert live_lines(out) == [f"LIVE_TRADING_ENABLED={live}"]
+
+
+@pytest.mark.parametrize("value", ["1", "TRUE", "yes", " true", PROBE])
+def test_an_unclear_live_trading_value_stops_the_release(kit, value):
+    """@AC-68."""
+    out = kit.work / "live-unclear.env"
+    res = kit.build("staging", kit.base_env, out, live=value)
+    assert res.returncode == 1
+    assert (
+        res.stderr == f"{hre.NAME}: LIVE_TRADING_ENABLED must be true, false or unset\n"
+    )
+    assert_nothing_written(kit, out, res)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "LIVE_TRADING_ENABLED=true",
+        "export LIVE_TRADING_ENABLED=true",
+        "LIVE_TRADING_ENABLED: true",
+    ],
+)
+def test_app_env_cannot_turn_live_trading_on(kit, line):
+    """@AC-69."""
+    out = kit.built("staging", f"{kit.base_env}\n{line}", "live-appenv.env")
+    assert live_lines(out) == ["LIVE_TRADING_ENABLED=false"]
+
+
 OWNED_KEYS = [
     "DB_HOST",
     "DB_NAME",
@@ -339,6 +388,7 @@ OWNED_KEYS = [
     "DATABASE_CA_CERT",
     "APPLICATION_ENV",
     "TRADING_MODE",
+    "LIVE_TRADING_ENABLED",
     "IMAGE_UI",
     "IMAGE_DB_MIGRATOR",
     "MTLS_CA_CERT",
@@ -448,10 +498,13 @@ def apps(doc):
     return [s for s in doc["services"] if s != "db-migrator"]
 
 
-def assert_mode_all(doc, appenv, mode):
+def assert_env_all(doc, appenv, live="false"):
     for s in apps(doc):
         assert envv(doc, s, "APPLICATION_ENV") == appenv, s
-        assert envv(doc, s, "TRADING_MODE") == mode, s
+    for s in doc["services"]:
+        assert envv(doc, s, "TRADING_MODE") == "MISSING", s
+        want = live if s == "xstockstrat-trading" else "MISSING"
+        assert envv(doc, s, "LIVE_TRADING_ENABLED") == want, s
 
 
 def db_url(target, port):
@@ -484,7 +537,7 @@ def test_staging_renders_its_database_routes_and_mode(staging):
     assert envv(doc, "xstockstrat-trading", "DB_PGBOUNCER") == "true"
     assert envv(doc, "xstockstrat-config", "DATABASE_URL") == db_url("staging", 5432)
     assert envv(doc, "xstockstrat-config", "DB_PGBOUNCER") == "MISSING"
-    assert_mode_all(doc, "staging", "paper")
+    assert_env_all(doc, "staging")
 
 
 def test_staging_exports_telemetry_as_homelab(staging):
@@ -541,7 +594,17 @@ def test_staging_render_shape(staging):
 def test_production_renders_its_database_and_mode(production):
     _, doc = production
     assert envv(doc, "xstockstrat-config", "DATABASE_URL") == db_url("production", 5432)
-    assert_mode_all(doc, "production", "live")
+    assert_env_all(doc, "production")
+
+
+def test_only_the_trading_service_receives_the_live_trading_switch(rk):
+    """@AC-70."""
+    env_file = rk.built("staging", rk.base_env, "live-render.env", live="true")
+    res = check(env_file, "staging")
+    assert res.returncode == 0, res.stderr
+    assert_env_all(render(env_file), "staging", live="true")
+    local = (REPO / "docker-compose.yml").read_text()
+    assert "LIVE_TRADING_ENABLED" not in local and "TRADING_MODE" not in local
 
 
 def test_app_env_cannot_override_pipeline_owned_values_in_the_render(rk):
@@ -554,6 +617,7 @@ def test_app_env_cannot_override_pipeline_owned_values_in_the_render(rk):
             f"IMAGE_UI={EVIL}",
             f"APPLICATION_ENV={EVIL}",
             "export TRADING_MODE=paper",
+            "LIVE_TRADING_ENABLED=true",
             f"DB_HOST: {EVIL}.example.test",
             "OTEL_ENABLED=false",
             "HOST_PROVIDER=digitalocean",
@@ -570,7 +634,7 @@ def test_app_env_cannot_override_pipeline_owned_values_in_the_render(rk):
     assert envv(doc, "xstockstrat-config", "DATABASE_URL") == db_url("production", 5432)
     ui_image = f"ghcr.io/davcs86/xstockstrat/xstockstrat-ui@sha256:{HEX}"
     assert doc["services"]["xstockstrat-ui"]["image"] == ui_image
-    assert_mode_all(doc, "production", "live")
+    assert_env_all(doc, "production")
     for s in apps(doc):
         assert envv(doc, s, "OTEL_ENABLED") == "true", s
         assert envv(doc, s, "HOST_PROVIDER") == "homelab", s
@@ -650,7 +714,20 @@ MUTATIONS = [
         "agent-endpoint",
         '.services["xstockstrat-agent"].environment.GRPC_PORT = "50062"',
     ),
-    ("trading-mode:xstockstrat-trading", f'{TRD}.environment.TRADING_MODE = "paper"'),
+    (
+        "live-trading:xstockstrat-trading",
+        f'{TRD}.environment.LIVE_TRADING_ENABLED = "yes"',
+    ),
+    (
+        "live-trading:xstockstrat-trading",
+        f"del({TRD}.environment.LIVE_TRADING_ENABLED)",
+    ),
+    ("live-trading:xstockstrat-ui", f'{UI}.environment.LIVE_TRADING_ENABLED = "true"'),
+    (
+        "live-trading:db-migrator",
+        '.services["db-migrator"].environment.LIVE_TRADING_ENABLED = "false"',
+    ),
+    ("legacy-trading-mode:xstockstrat-ui", f'{UI}.environment.TRADING_MODE = "paper"'),
     (
         "image:xstockstrat-config",
         f'{CFG}.image = "ghcr.io/davcs86/xstockstrat/xstockstrat-config:latest"',
