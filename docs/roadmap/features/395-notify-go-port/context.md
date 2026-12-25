@@ -164,3 +164,8 @@
 - Step 16 done — covers AC-13, AC-14, AC-15. TDD: red by mutation, 14 mutants killed. One first survived (retry after a
   failure at an already resolved version) and got its own test. Status classes 100–700, `Retry-After` and the commsgun
   body come from Node vectors.
+- Step 15 done — `internal/delivery` (admission, Slack, SendGrid, commsgun client, secret, channels line); three receivers
+  registered; wiring gate exit 0. `outbound.NewResponse` added for stub transports.
+  - Correction: the step 16 commit (`35e351c`) landed first and does not build alone. The gate had refused step 15 over a
+    flaky outbound test (a connection reused while returning to the idle pool), and the two commits were not chained. The
+    test now uses one transport per case (25 repeats under `-race`); the helper refuses a step whose predecessor is open.

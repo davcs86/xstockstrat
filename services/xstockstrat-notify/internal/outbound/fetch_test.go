@@ -182,7 +182,6 @@ func TestPostSendsTheTargetHeadersAndBodyByteForByte(t *testing.T) {
 	ca := testutil.NewCA(t)
 	cert := ca.Leaf("hooks.example.com")
 	srv := newRawServer(t, &cert, func(int, rawRequest) string { return ok200 })
-	h := newHarness(t, ca, func(string) string { return srv.ln.Addr().String() }, time.Second)
 	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:1")
 
 	for _, c := range []struct{ raw, line, host, addr string }{
@@ -192,8 +191,8 @@ func TestPostSendsTheTargetHeadersAndBodyByteForByte(t *testing.T) {
 		{"https://hooks.example.com//x|y", "POST https://hooks.example.com//x|y HTTP/1.1", "hooks.example.com", "hooks.example.com:443"},
 	} {
 		before := len(srv.seen())
-		h.takeDialed()
-		h.fetch.transport.CloseIdleConnections()
+		// A transport of its own: a connection still on its way back to the idle pool would be reused.
+		h := newHarness(t, ca, func(string) string { return srv.ln.Addr().String() }, time.Second)
 		resp, err := h.fetch.Post(t.Context(), mustParse(t, c.raw), map[string]string{"Content-Type": "application/json", "Idempotency-Key": " kéy "}, []byte(`{"a":"<>"}`))
 		if err != nil || resp.Status != 200 {
 			t.Fatalf("%s: %+v, %v", c.raw, resp, err)

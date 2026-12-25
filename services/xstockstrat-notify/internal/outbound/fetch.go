@@ -104,6 +104,11 @@ type Response struct {
 	header http.Header
 }
 
+// NewResponse builds the answer a stub transport gives.
+func NewResponse(status int, retryAfter ...string) Response {
+	return Response{Status: status, header: http.Header{"Retry-After": retryAfter}}
+}
+
 // RetryAfter is the header as fetch's Headers.get returns it.
 func (r Response) RetryAfter() string { return strings.Join(r.header.Values("Retry-After"), ", ") }
 
