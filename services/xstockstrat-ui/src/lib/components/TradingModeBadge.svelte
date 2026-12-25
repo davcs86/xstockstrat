@@ -1,16 +1,16 @@
 <script lang="ts">
   import { Badge } from '@hom3lab/tenant-kit-ui';
-  import type { EnvironmentMode } from '@/lib/tradingMode';
+  import type { AccountMode } from '@/lib/tradingMode';
 
-  // The deployment's fixed mode. Nothing is drawn while it is unknown: it never says Paper by default.
-  let { mode }: { mode: EnvironmentMode | null } = $props();
+  // The mode of an account or an order. An unknown one never reads as Paper: it draws nothing, or says so
+  // where a stored record has none.
+  let { mode, sayUnknown = false }: { mode: AccountMode | null; sayUnknown?: boolean } = $props();
 </script>
 
 {#if mode}
-  <Badge
-    class={mode === 'paper' ? 'tone-paper' : 'tone-buy'}
-    title="This environment routes all orders to the {mode} broker. The mode is fixed and cannot be switched."
-  >
+  <Badge class={mode === 'paper' ? 'tone-paper' : 'tone-buy'}>
     {mode === 'paper' ? 'Paper' : 'Live'}
   </Badge>
+{:else if sayUnknown}
+  <Badge class="tone-warning">Mode unknown</Badge>
 {/if}

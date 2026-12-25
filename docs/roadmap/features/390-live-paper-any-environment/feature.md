@@ -17,6 +17,8 @@
 | 2026-12-24 | `implementation-ready` → `in-progress` | /sdd-execute | Steps 1–3 done (proto contract, generated stubs, agent projection); owner approved the 43-step plan once, unit PRs into the feature branch |
 | 2026-12-24 | `in-progress` → `code-completed` | /sdd-execute | All 43 steps done in 20 unit PRs; `check-config-wiring.mjs --final` exit 0 |
 | 2026-12-24 | `code-completed` → `in-progress` | /sdd-execute | Feature 391 rewrote the UI on `main-dev`; owner chose to port Steps 34–37 to the SvelteKit UI inside this feature (recon + one design round first) |
+| 2026-12-24 | `in-progress` (unchanged) | /sdd-design | UI port designed in rounds 10–11 (quick; second round at the owner's request) and approved; recon.md, debate.md (D-61…D-75) and design.md addendum written |
+| 2026-12-24 | `in-progress` (unchanged) | /sdd-spec, /sdd-review | Steps 44–48 (UI port) written and reviewed (advisory); every finding resolved in the step text |
 
 ---
 
@@ -58,4 +60,4 @@ re-run /sdd-spec if the registry changes.)_
 
 ## Next Action
 
-`/sdd-design live-paper-any-environment quick` — recon of the SvelteKit UI and one round on the UI surface; then `/sdd-spec` for the replacement steps (44 onward)
+`/sdd-execute live-paper-any-environment` — unit 46+47, then 48

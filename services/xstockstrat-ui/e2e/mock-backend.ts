@@ -496,7 +496,7 @@ export async function startMockBackend(): Promise<void> {
           const resp = {
             orderId: 'mock-order-001',
             status: 3,
-            tradingMode: 1,
+            tradingMode: req.tradingMode,
             qty: 5,
             stopPrice: 148.25,
             // Concrete TIF (DAY) — after the TimeInForce enum change an omitted field defaults to
@@ -564,7 +564,7 @@ export async function startMockBackend(): Promise<void> {
           return { account: BROKER_ACCOUNT_ALPACA };
         },
         async getTradingEnvironment() {
-          return { tradingMode: 1, applicationEnv: 'development' };
+          return { tradingMode: 1, applicationEnv: 'development', liveTradingEnabled: false };
         },
         // Feature 179 — succeed UNCONDITIONALLY: a PermissionDenied must originate ONLY from the
         // BFF forwardAdmin gate (Step 3), never the backend, so the non-admin e2e isolates that gate.

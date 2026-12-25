@@ -11,7 +11,12 @@
  *
  * Registered in e2e/fixtures/INVENTORY.md — update it when this file changes.
  */
-import { BROKER_ACCOUNT_ALPACA } from './accounts';
+import {
+  BROKER_ACCOUNT_ALPACA,
+  BROKER_ACCOUNT_LIVE,
+  BROKER_ACCOUNT_OFFLINE,
+  BROKER_ACCOUNT_OFFLINE_LIVE,
+} from './accounts';
 
 /** A fully-filled AAPL buy — terminal, so the ticket page shows no Edit/Cancel. */
 export const ORDER_FILLED = {
@@ -78,6 +83,52 @@ export const ORDER_UNKNOWN_INTENT = {
   brokerOrderId: 'brk-msft-0003',
   tradingMode: 1, // PAPER
   intentState: 4, // UNKNOWN
+};
+
+/**
+ * Feature 390 (AC-119, AC-123 to AC-127): working orders by mode and account. `page.route` bodies only, so
+ * enums are Connect-JSON names; none is in ORDERS.
+ */
+export const ORDER_LIVE_WORKING = {
+  ...ORDER_WORKING,
+  orderId: 'live-order-001',
+  symbol: 'AAPL',
+  side: 'ORDER_SIDE_BUY',
+  qty: 10,
+  limitPrice: 176.0,
+  timeInForce: 'TIME_IN_FORCE_DAY',
+  accountId: BROKER_ACCOUNT_LIVE.id,
+  brokerType: 'BROKER_TYPE_ALPACA',
+  tradingMode: 'TRADING_MODE_LIVE',
+};
+
+/** On an account the person no longer has. */
+export const ORDER_LIVE_GONE_ACCOUNT = {
+  ...ORDER_LIVE_WORKING,
+  orderId: 'live-order-gone',
+  accountId: 'acct-gone',
+};
+
+/** Records of an offline account, by hand: no broker ever sees them. */
+export const ORDER_OFFLINE_LIVE = {
+  ...ORDER_LIVE_WORKING,
+  orderId: 'offline-live-order-001',
+  accountId: BROKER_ACCOUNT_OFFLINE_LIVE.id,
+  brokerType: 'BROKER_TYPE_OFFLINE',
+};
+
+export const ORDER_OFFLINE_PAPER = {
+  ...ORDER_OFFLINE_LIVE,
+  orderId: 'offline-paper-order-001',
+  accountId: BROKER_ACCOUNT_OFFLINE.id,
+  tradingMode: 'TRADING_MODE_PAPER',
+};
+
+/** States no mode, as an order stored before modes were kept: it may be live. */
+export const ORDER_MODE_UNKNOWN = {
+  ...ORDER_LIVE_WORKING,
+  orderId: 'unknown-order-001',
+  tradingMode: 'TRADING_MODE_UNSPECIFIED',
 };
 
 /** The orders the mock ListOrders returns (Orders list / per-symbol Orders & fills). */

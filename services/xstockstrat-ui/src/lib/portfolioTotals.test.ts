@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { sumPortfolioTotals } from './portfolioTotals';
+import { TradingMode } from '@xstockstrat/proto/common/v1/common_pb';
+import { groupByMode, sumPortfolioTotals } from './portfolioTotals';
 
 describe('sumPortfolioTotals', () => {
   it('sums day/total over every account and realized/fees over offline accounts only (AC-30)', () => {
@@ -89,5 +90,48 @@ describe('sumPortfolioTotals', () => {
     );
     expect(totals.realizedSince).toBe(0);
     expect(totals.feesLifetime).toBe(0);
+  });
+});
+
+describe('groupByMode (@AC-22, @AC-35, @AC-111)', () => {
+  const figures = (accountId: string, equity: number, tradingMode?: TradingMode) => ({
+    accountId,
+    equity,
+    cash: 0,
+    buyingPower: 0,
+    dayPnl: 0,
+    totalPnl: 0,
+    tradingMode,
+  });
+
+  it('keeps live, paper and unknown portfolios in separate groups, live first', () => {
+    const groups = groupByMode([
+      figures('paper-1', 100000, TradingMode.PAPER),
+      figures('live-1', 1000, TradingMode.LIVE),
+      figures('gone-1', 7, TradingMode.UNSPECIFIED),
+      figures('paper-2', 5, TradingMode.PAPER),
+      figures('gone-2', 1),
+    ]);
+    expect(groups.map((g) => [g.mode, g.label, g.portfolios.map((p) => p.accountId)])).toEqual([
+      ['live', 'Live', ['live-1']],
+      ['paper', 'Paper', ['paper-1', 'paper-2']],
+      ['unknown', 'Mode unknown', ['gone-1', 'gone-2']],
+    ]);
+  });
+
+  it('never yields one total across modes', () => {
+    const groups = groupByMode([
+      figures('paper-1', 100000, TradingMode.PAPER),
+      figures('live-1', 1000, TradingMode.LIVE),
+    ]);
+    const equities = groups.map((g) => sumPortfolioTotals(g.portfolios, () => false).equity);
+    expect(equities).toEqual([1000, 100000]);
+  });
+
+  it('leaves out a group with no portfolio', () => {
+    expect(groupByMode([figures('paper-1', 1, TradingMode.PAPER)]).map((g) => g.mode)).toEqual([
+      'paper',
+    ]);
+    expect(groupByMode([])).toEqual([]);
   });
 });

@@ -279,3 +279,174 @@ Advisory step boundaries, in dependency order:
 10. UI `/insights`: Paper/Live control on three pages, grouped home totals
 11. Deploy tooling: `TRADING_MODE` removed, live variable wired for homelab staging, render assertions
 12. Docs and durable suites (FR-9), operator note (FR-10)
+
+---
+
+## Addendum (2026-12-24) — the UI after feature 391 (SvelteKit)
+
+Tree: `feature/live-paper-any-environment` merged with `main-dev` @ `4f2da264`. This addendum replaces
+the `xstockstrat-ui` rows of the Codebase Map and of Patterns to REUSE above; the backend, agent and
+deploy parts of this dossier stand. Alias: `U` = `services/xstockstrat-ui/src`,
+`T` = `U/routes/(app)/(workspace)/trader`, `I` = `U/routes/(app)/(workspace)/insights`,
+`E` = `services/xstockstrat-ui/e2e`. Evidence is from three read-only passes (trader surface,
+insights/auth/harness, rule suites); kit exports were read from the installed package.
+
+### Objective of the port
+Redo Steps 34–37 on the SvelteKit UI: the same acceptance scenarios (AC-11, 12, 22, 29, 35, 46, 47,
+56, 61–63, 85–87, 89–97, 111, 119, 123–127, 137, 139) and the same settled decisions (D-16, D-21,
+D-26, D-30, D-38, D-41, D-43), mapped onto pages, sheets and kit components instead of React
+components and dialogs.
+
+### Codebase map — what the new UI does today
+- **One deployment mode.** `U/lib/client/accountState.svelte.ts:9-14,40-47`: `accounts`,
+  `selectedAccountId`, `environmentMode` read once from `getTradingEnvironment`; anything not LIVE
+  becomes `'paper'` (`:43`), and on this backend the field is always UNSPECIFIED
+  (`packages/proto/trading/v1/trading.proto:298-299`), so every account reads as paper.
+  `live_trading_enabled` (`trading.proto:303`) is never read. No polling, no loading or failed flag
+  (`:29-31,44-46`); first active account auto-selected (`:28`). Provided once for every signed-in page
+  at `U/routes/(app)/+layout.svelte:25`, so `/insights` already has it.
+- **`environmentMode` consumers.** Label: `(app)/+layout.svelte:48-52` (header badge on `/trader`),
+  `U/lib/components/trader/OrderTicket.svelte:145`, `T/accounts/+page.svelte:141-147`,
+  `I/performance/+page.svelte:103-110`. Empty text: `OrderBook.svelte:48`, `symbol/SymbolView.svelte:349`,
+  `T/orders/+page.svelte:20,43`, `T/positions/+page.svelte:45,338`. Request field: `OrderTicket.svelte:116`.
+  Request field and query key: `OrderBook.svelte:14`, `T/orders/+page.svelte:13`, `SymbolView.svelte:46`,
+  `SignalTicket.svelte:16`, `T/portfolio/+page.svelte:22`, `T/positions/+page.svelte:60`,
+  `PositionSheet.svelte:33`.
+- **Mode type.** `U/lib/tradingMode.ts:4` `EnvironmentMode`, `:7-13` `toPbTradingMode` (null →
+  UNSPECIFIED); importers `useOrders.ts:8`, `usePortfolio.ts:5`, `positionLineage.ts:3-4`,
+  `usePositionLineage.ts:5`, `OrderTicket.svelte:26`, `accountState.svelte.ts:6`, `TradingModeBadge.svelte:3`.
+- **Badge.** `U/lib/components/TradingModeBadge.svelte:9-16` (`tone-paper` / `tone-buy`, words
+  "Paper"/"Live"; title `:12` says the mode is fixed for the environment).
+- **Selector and accounts list.** `U/lib/components/AccountSelector.svelte:22-27,31-44,55-60`
+  (a `NativeSelect` of active accounts, " · keys invalid" / " · halted", a red issue dot; no mode, no
+  unreachable marker). `T/accounts/+page.svelte:207-226` rows (`RowList.Row`: broker badge, Disabled,
+  credential status, `HaltBadge` with reason); row menu `:90-128` — "Edit keys" (hidden for OFFLINE),
+  "Resume" (admin and halted, behind a confirm), "Remove" (destructive confirm). **No snapshot action
+  exists in this UI.**
+- **Registration.** `T/accounts/new/+page.svelte:38-56` on `recordForm`; request `:47-51`
+  `{displayName, brokerType, credentialsJson}` — no mode. Offline is the same form
+  (`U/lib/accountCredentials.ts:51-53,70-72`). `T/accounts/[id]/credentials/` updates keys, shows no mode.
+- **Order entry.** `OrderTicket.svelte:104-124` builds the request (`tradingMode` from
+  `environmentMode`, `accountId`), then `clientOrderId = orderNonce.for(JSON.stringify(order))`
+  (`U/lib/client/orderNonce.ts:5-14`: same content → same id, cleared on success). Submit disabled only
+  on `!form.ready || !selectedAccountId` (`:239`); a refusal shows the server's message through
+  `saveFailure.ts:54-68`. Mounted only at `T/orders/new/+page.svelte:23-28` (`SignalTicket` when
+  `from=symbol`), opened as a sheet by `data-drawer="Place order"` links (`T/+page.svelte:15`,
+  `T/orders/+page.svelte:28`, `T/positions/+page.svelte:407-413`, `SymbolView.svelte:166,230,307`).
+- **Order edit and detail.** `T/orders/[id]/edit/+page.svelte:57-64` (`replaceOrder`; shows the symbol
+  only; a page of its own, so no cross-order state). `T/orders/[id]/+page.svelte:124` prints LIVE or
+  PAPER from the order (UNSPECIFIED reads PAPER), account as raw id (`:130`); Edit and Cancel only while
+  working and not offline (`:36-40`). `OrdersTable.svelte:114-143` row menu Edit / Cancel.
+  `T/orders/[id]/confirm/` records an **offline fill**; it is not a pre-submit confirm.
+- **Totals.** `U/lib/portfolioTotals.ts:35-69` `sumPortfolioTotals(portfolios, isOffline)` — no mode
+  split. Mixed-mode sums today: `T/portfolio/+page.svelte:19,30,134-156` ("Combined equity"),
+  `PortfolioPanel.svelte:20,143-171` ("All accounts"), `U/lib/components/insights/AccountPortfolioSelector.svelte:22-30,83-93`.
+  `usePortfolio.ts:9-84` (10 s), `useAccountPortfolios.ts:11-24` (30 s, no mode).
+- **Exposure.** `T/positions/+page.svelte:110-123` reads `platform.trading_state` (30 s); banners
+  `:234-252`; `healthyAt` `:124-128` ignores `brokerUnreachable`.
+- **Insights.** Performance: one ledger page of 500 with no token loop and no mode filter
+  (`I/performance/+page.svelte:43-53`; `U/lib/performanceMetrics.ts:56-77`); the ledger orders by
+  sequence ascending, so past 500 closes the newest are dropped. Attribution and P&L patterns send no
+  `tradingMode` and attribution has no `enabled` (`U/lib/client/useSignalAttribution.ts:13-25`,
+  `usePnLPatterns.ts:11-13`); both are required by the server (`analysis.proto:909,922`).
+- **Roles.** `U/routes/api/auth/me/+server.ts:12-15` returns `{userId, isAdmin}`;
+  `U/routes/(app)/+layout.server.ts:6-10` returns `isAdmin`, `theme`. `TRADING = 0x08` is a local
+  constant in `U/lib/server/auth.ts:110-121`. No trading flag reaches the browser; client gating is
+  admin only (`useIsAdmin`, `U/lib/client/useLiveStrategies.ts:63-70`).
+- **Old-rule text left in code** (not in the wording test's roots): `accountState.svelte.ts:8,12`,
+  `AccountSelector.svelte:9`, `TradingModeBadge.svelte:5,12`, `T/accounts/+page.svelte:145-147`
+  (user-visible "Environment mode: … new accounts are registered in this mode."),
+  `T/accounts/new/+page.svelte:26`, `T/orders/+page.svelte:9`; `docs/patterns/ui-ux-governance.md:101`.
+
+### Patterns to REUSE (new UI)
+| Need | Reuse | Where |
+|---|---|---|
+| Confirm before a write | kit `AlertDialog` — the app's only confirm pattern ("A destructive confirm is the kit's `AlertDialog`", `docs/patterns/ui-ux-governance.md:130`) | `U/lib/components/RowMenu.svelte:66-89`; `T/orders/[id]/+page.svelte:88,167-186` |
+| Paper/Live choice in a form | kit `RadioGroup.Root legend=… bind:value` + `Field error=` | `OrderTicket.svelte:162-165`; `T/accounts/new/+page.svelte:67` |
+| One Paper/Live control on a page | kit `ToggleGroup` single, deselect guarded | `I/screener/+page.svelte:334-347` |
+| Mode badge | `TradingModeBadge` (new input and title) | `U/lib/components/TradingModeBadge.svelte` |
+| "Broker unreachable" badge | shape of `HaltBadge` (`tone-warning`, the word says the state) | `U/lib/components/HaltBadge.svelte:8` |
+| Record form contract (one submit, list reread, failure in the form) | `recordForm`, `once: true`, `validate()` | `U/lib/client/recordForm.svelte.ts:29-82` |
+| Idempotent retry of one order | `orderNonce` | `U/lib/client/orderNonce.ts:5-14` |
+| 30 s refetch | `createQuery` with `refetchInterval` | `useAccountPortfolios.ts:23`, `useLiveStrategies.ts:9` |
+| Drain a paged RPC | token loop | `U/lib/client/useOpportunities.ts:64-83` |
+| Roles in the browser | `/api/auth/me` + `useIsAdmin` | `U/routes/api/auth/me/+server.ts:12-15` |
+| Disabled with a visible reason | no component; one muted line beside the control | `OrderTicket.svelte:143` with `:239`; `Field hint=` |
+| Test fixtures (C-12) | `E/fixtures/{accounts,portfolios,orders,ledgerEvents}.ts`, `INVENTORY.md:10` row format | no live account, no portfolio `tradingMode`, closed rows without a mode exist today |
+
+### Test harness
+- Unit: vitest, node environment, `src/**/*.test.ts`; coverage 40% over `src/lib/**` excluding
+  `components/**`, `client/**`, `browserClients/**`. `.svelte.ts` state classes are unit-testable
+  (`U/lib/client/listEditor.test.ts:2`); no test mounts a `.svelte` component.
+- Playwright projects `chromium`, `no-js`, `chromium-sso` (`playwright.config.ts:94-140`). Mock backend
+  `E/mock-backend.ts`: `placeOrder:487` (always PAPER), `replaceOrder:514`, `listBrokerAccounts:554`,
+  `registerBrokerAccount:557`, `getTradingEnvironment:566`, `getPortfolio:578`, `listPortfolios:592`,
+  `queryEvents:631` (no `trading_mode`, ignores paging), `queryPnLPatterns:1553`, `getAttribution:1557`.
+  It records no requests: specs capture with `page.on('request')` or `page.route`.
+  `E/helpers/auth.ts:75` `addCookieWithRoles`.
+- Specs that assert the old rule: `E/insights/performance.spec.ts:52-73`,
+  `E/trader/account-selector.spec.ts:187-188` ("No paper flag is sent"), `E/trader/order-form.spec.ts:170-240`,
+  `E/trader/orders.spec.ts:56,68,146`. `E/nojs.spec.ts` `@AC-32` pins `/trader/accounts/new`
+  (POST form, submit disabled without JavaScript).
+
+### Existing business rules — UI suites after 391 (C-16 read side)
+Headline: no untagged UI scenario states one mode for the whole deployment -> no new CHANGE to sign off.
+
+## Already @feature-390 — wording vs the SvelteKit interaction model
+- STALE: 270 @AC-3 (U/fix-ui-trader-feedback.feature:23) "enters … order on /trader and clicks submit" assumes an inline form; ticket now opens from "Place order" in a sheet.
+- MOSTLY: 095 @AC-10 (U/opportunity-live-market-enrichment.feature:66) names the "Place live order?" dialog + Confirm but not the "Place order" action/sheet its sibling @AC-9 (:60) names.
+- Fit as written: 270 @AC-12 (:84); 240 @AC-30 (offline-account-full-pnl:32); 042 @AC-4 (order-snapshots-pnl-patterns:10); 029 @AC-2/@AC-8 (signal-performance-attribution:14,23); 031 @AC-1,5,11,12,13,6,9,10 (strategy-performance-dashboard:8,40,48,55,63,71,92,99).
+- Platform: 279 @AC-22/@AC-29 (P:1211,1261) constrain the UI: only trading may carry LIVE_TRADING_ENABLED; adding it to `ui` fails the render check -> the UI learns the switch from the backend.
+
+## Other scenarios the port touches
+Order ticket / confirm / tables
+- EXTEND 110 @AC-3,@AC-8 (P:107,113): blank-quantity symbol-page submit sends PlaceOrder qty<=0 + confidence; a live confirm adds a step, same payload.
+- PRESERVE 110 @AC-1,4,7 (U/wire-signal-confidence-to-position-sizing:7,14,33); 110 @AC-5,@AC-6 (:21,27) blank qty on /trader or /trader/orders shows "quantity required", 0 PlaceOrder -> validate before any confirm.
+- PRESERVE 202 @AC-5 (order-time-in-force-enum:5) TIF sent as name string; 095 @AC-9 (opportunity-live-market-enrichment:60) sheet ticket shows R:R + suggested size.
+- PRESERVE 162 @AC-1 (fix-insights-offline-ticket:8) insights keeps the broker ticket in a sheet headed "Place order" for an offline-only account.
+- PRESERVE 159 @AC-1 (fix-offline-account-ui-gaps:9) offline ticket reads "Record BUY HONA", "Fill price (optional)", no "Order type".
+- PRESERVE 350 @AC-7 (fix-row-menu-stays-open:84): choosing "Edit" asks no confirmation and opens the edit form at once -> live confirm belongs on save.
+- PRESERVE 350 @AC-1,2,3,5,8,9,6 (same:8,20,36,62,91,97,69): Cancel, Resume, Remove open ONE confirmation, close the menu, keep focus/keyboard; 350 @AC-10 (:111) "Deregister account" dialog opens with focus on "Cancel".
+- PRESERVE 270 @AC-1,8,2,10 (fix-ui-trader-feedback:7,55,14,71): newest status wins, dropped stream shown, failed mutations never silent.
+Accounts / totals / halts
+- EXTEND 157 @AC-3 (offline-account-portfolios:12) selector lists offline + broker accounts (+ mode badge).
+- PRESERVE 157/240 @AC-13 (:20); 240 @AC-14,15,16,31,32 (offline-account-full-pnl:11,18,24,42,52).
+- EXTEND 159 @AC-3, 159/240 @AC-4 (fix-offline-account-ui-gaps:24,31): combined views exclude offline cash/buying power, offline card separate; mode grouping on top. PRESERVE 159/240 @AC-2 (:18).
+- EXTEND 179 @AC-1 (ui-resume-halted-account:9) halted indicator + RECONCILIATION badge (+ "Broker unreachable" beside it). PRESERVE 179 @AC-2,3,4,6 (:16,23,31,44) Resume only on halted, behind a confirmation; 179 @AC-5 (:37) non-admin gets no actionable Resume.
+- PRESERVE P:54 (157 @AC-15), P:62 (163 @AC-18), P:2833 (312 @AC-2).
+Insights / roles
+- PRESERVE 031 @AC-2,3,4,7,8 (strategy-performance-dashboard:17,24,32,79,86) over the selected mode only; 042 @AC-5 (:19) nav; 325 @AC-1 (fix-ui-gating-gaps:8) non-admin no working Edit; 251 @AC-3,19,21,22 (fix-getpnl-source-service:4,13,20,27); 263 @AC-1,2,3,7 (fix-edge-owner-scope:14,21,29,40).
+Shell / theme / config
+- PRESERVE 344 @AC-10 (alert-detail-page:57) header bell; 307 @AC-5 (ui-env-themed-bundles:36) --buy/--sell/--paper equal across themes; 307 @AC-7 (:42) staging and production builds have identical visible text and a11y trees; 295 @AC-9 (fix-config-keys-drift:8); 384 @AC-1..4; P:2985 (322 @AC-1).
+
+## Notes
+- 251 wording "in /trader/positions in paper mode" could read as a page-wide mode (kept PRESERVE; maybe reword).
+- 110 @AC-3/@AC-8 still say "OrderForm" (pre-391 name).
+- No scenario says whether a live OFFLINE account record needs the live confirm (D-21 already: offline records send at once).
+- No durable scenario pins the registration form labels/ARIA/request counts, the edit-order fields, no-JS behaviour, or a trading-role disabled state.
+- 391's own rules are not promoted yet (no @feature-391 in any suite) but constrain the build: docs/roadmap/features/391-ui-sveltekit-tenant-kit/acceptance.feature @AC-18 (:154 add-record opens in a sheet at a /new URL), @AC-22 (:185 workspace pages need JavaScript), @AC-20 (:171 state told by text, not colour).
+- Coverage: keyword-screened 77 UI files / 339 tags + platform 378; not every scenario read in full.
+
+### Risks / Not found
+- No snapshot action in the new UI: D-26's "snapshot … disabled on live rows" has nothing to attach to.
+- The edit form is a page per order, so D-43's "reset when the order id changes" is met by construction;
+  it still needs a test.
+- `accountState` is a plain state class, not a query: the 30 s refetch of D-30 means either a timer or a
+  move onto `createQuery`, and `refreshAccounts` / `applyAccountUpdate` callers are affected.
+- A confirm dialog opened from inside a sheet has no precedent here (every existing `AlertDialog` opens
+  from a page or a row menu).
+- 391's own scenarios are not promoted yet but bind the build: add-record forms open in a sheet at a
+  `/new` URL (`@AC-18`), workspace pages need JavaScript (`@AC-22`), state is told by text, not colour
+  (`@AC-20`); 307 `@AC-7` requires identical visible text across the two build themes.
+- The Next.js implementation of Steps 34–37 is in history (`d64e8f3f`), with its pure helpers
+  (`portfolioTotals.ts` grouping, `performanceMetrics.ts` mode filter, `tradingMode.ts`) and their unit
+  tests as the reference for the port.
+
+### Recommended scope
+1. `/trader` state and forms: account state (mode per account, list status, live switch, `canTrade`,
+   block reason), badges, registration choice, ticket and edit confirm, grouped totals, blocked state.
+2. `/trader` tests: unit tests of the state class and helpers; Playwright specs and fixtures.
+3. `/insights`: one Paper/Live control, mode-filtered and fully paged performance, required
+   `tradingMode` on attribution and patterns, grouped home totals; `environmentMode` removed.
+4. `/insights` tests.
+5. Documents: UI `CLAUDE.md`, `ui-ux-governance.md:101`, the three reworded rule scenarios, inventory.
