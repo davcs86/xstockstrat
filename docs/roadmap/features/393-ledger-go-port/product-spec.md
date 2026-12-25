@@ -107,7 +107,9 @@ delegation; the others follow from the runtime. The set:
   upper-case scheme are rejected; a multi-host URL with ports is accepted (fully verified).
   (u) **A trimmed-row read interrupted by the loss of the listener connection** ends its subscriber
   with UNAVAILABLE instead of OK; the client replays from its last sequence either way.
-  ((r)–(t) were added during execution — implementation-spec.md § Deviation Log DEV-1; (u) — DEV-3.)
+  (v) **An `x-user-id` header with a leading or trailing space** is used as sent; the Node runtime
+  drops it (owner NULL).
+  ((r)–(t) were added during execution — implementation-spec.md § Deviation Log DEV-1; (u) — DEV-3; (v) — DEV-4.)
 Each caller-visible item is reported as a behavior note or defect under `docs/reports/`; no other
 existing bug is fixed.
 

@@ -213,3 +213,26 @@
   DigitalOcean deploy step fails on every push (defect report
   `docs/reports/…deploy-workflows-fail-at-the-digitalocean-step…`, PR #1719) while "Deploy to homelab
   staging" succeeds — the homelab job is the rollout to watch.
+
+## Session 2026-12-25T08:00Z — sdd-execute (sequential), continued
+
+- Step 9 done — `internal/service` (five RPCs mapping repository/notifier results to the Node
+  statuses) and `cmd/server` (boot order, mTLS, keepalive enforcement 10 s + 30 s/10 s server pings
+  with no idle limit, health service, no reflection, `healthcheck` subcommand, 5 s shutdown);
+  readers `internal/service/streams.go` (`export.enabled`, `export.max_window_days`) registered in
+  `scripts/config-wiring.json`. BUILD + LINT + `check-config-wiring --final` clean on the
+  Step-9-only tree (without the receiver the gate exits 1 with two `unattributed` lines).
+- Step 10 done — covers AC-1..AC-5, AC-9..AC-12, AC-15..AC-17. TDD: red against a naive
+  implementation (20 failing; AC-16 `error = <nil>, want InvalidArgument "window exceeds
+  ledger.export.max_window_days"`; AC-2 `stored owner = "", want "u-7"`; AC-11 `run = mtls config: …,
+  want the db-tls DATABASE_CA_CERT error`; AC-12 `keepaliveParams = {MaxConnectionIdle:1m0s …}`;
+  D-10 `query from T+400µs = []`) → green: 45 unit PASS (`-race -count=5`), dbtest-tagged run 84
+  PASS, 0 skipped. Coverage total 94.0%. 33 hand mutations all killed.
+  - Smoke run of the built binary (port 50157, real config service + database): `Config snapshot
+    received`, `Database connected`, `Event notifier started`, `Ledger gRPC service listening on
+    port 50157`; `healthcheck` exit 0 while serving, 1 after SIGTERM; SIGTERM exit 0 in 9 ms idle and
+    3.0 s with an open stream; ExportEvents with no start → INVALID_ARGUMENT in 10 ms; with OTel on
+    and an unreachable collector it serves and holds 2 database connections.
+  - Port ledger (Step 12 input): 67 runtime rows of `ledgerServiceImpl`/`dbTlsBoot`/
+    `db/queryPagination` → 58 `ported`, 6 `changed:a`, 3 `not-applicable`.
+- DEV-4 logged: FR-10 gains (v).

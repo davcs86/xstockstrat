@@ -570,7 +570,7 @@ grep -rn "Begin(" services/xstockstrat-ledger/internal/repository/listenconn.go 
 
 ### Step 9 — service: gRPC `service` and `cmd/server`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ledger`
 **Files**:
 - `services/xstockstrat-ledger/internal/service/ledger.go` — create
@@ -1315,4 +1315,23 @@ _Populated by /sdd-execute as implementation proceeds._
   is below one already delivered is skipped for good (out-of-order commits); `Stop` drops
   subscribers without ending their streams; a stream ended by a reconnect stays in fan-out until it
   unsubscribes; no resync on the first successful connect (D-20).
+
+### DEV-4 — Steps 9/10: service and server details (2026-12-25)
+
+- **What**: (1) Repeated `x-user-id` metadata values are joined with `", "` (what the Node service
+  receives — probed against the running Node service). (2) An `x-user-id` with a leading or trailing
+  space is kept; the Node runtime drops that header, leaving the owner NULL — added to FR-10 as
+  **(v)**. (3) A caller that has already gone gets its own context status (CANCELLED /
+  DEADLINE_EXCEEDED) on Query/Get/replay/export instead of INTERNAL, and a cancelled export is not
+  logged as failed — invisible to the caller that left. (4) A bind failure is reported as `Fatal
+  error` with `bind gRPC server: …` instead of Node's `Failed to bind gRPC server` (FR-10(b)).
+  (5) Closing the pool at shutdown waits at most 1 s. (6) `event_type` subsets are trimmed with
+  JavaScript's whitespace set.
+- **Test-data duplication**: `notifyBody` exists in both the notifier and service test packages;
+  centralizing it needs `internal/testdata/events.go`, which is outside Step 10's Files (F-08) — left
+  as is and noted for the DRY report.
+- **Coverage gap, closed by Step 17**: the keepalive options' wiring into `newServer` and the
+  shutdown order have no committed unit test (a real ping run takes ~1 min); a one-off run showed
+  the default policy sending GOAWAY `too_many_pings` on the 4th idle ping while `newServer`
+  acknowledged all five. Step 17's env-gated live test is the committed proof.
 
