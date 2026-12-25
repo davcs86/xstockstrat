@@ -192,7 +192,6 @@ services:
       GRPC_PORT: "50058"
       CONFIG_ENDPOINT: xstockstrat-config:50060
       LEDGER_ENDPOINT: xstockstrat-ledger:50057
-      WAIT_FOR: "xstockstrat-config:50060 xstockstrat-ledger:50057"
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET is required - copy .env.example to .env (run: openssl rand -hex 32)}"
       SERVICE_NAME: identity
       DB_POOL_MAX: "2"
@@ -201,7 +200,7 @@ services:
       - "50058:50058"
     healthcheck:
       <<: *hc-defaults
-      test: ["CMD", "nc", "-z", "localhost", "50058"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       timescaledb:
         condition: service_healthy

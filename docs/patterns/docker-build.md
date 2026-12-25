@@ -8,10 +8,10 @@ of `docker-compose.yml` but provide hermetic CI/local environments.
 
 | Pattern | Language | Services | Use Case |
 |---|---|---|---|
-| [Node.js Backend](#nodejs-backend-pattern) | Node.js | identity, notify, config | gRPC services with `pnpm deploy` |
+| [Node.js Backend](#nodejs-backend-pattern) | Node.js | notify, config | gRPC services with `pnpm deploy` |
 | [SvelteKit Frontend](#sveltekit-frontend-pattern) | SvelteKit | ui | The web app: `adapter-node` build + `pnpm deploy --prod` |
 | [Python](#python-pattern) | Python | indicators, ingest, analysis, agent | gRPC services with `uv` |
-| [Go](#go-pattern) | Go | trading, portfolio, marketdata, ledger | gRPC services with distroless |
+| [Go](#go-pattern) | Go | trading, portfolio, marketdata, ledger, identity | gRPC services with distroless |
 | [Codegen](#codegen-container) | Multi-lang | `Dockerfile.codegen` | Proto stub generation (buf + all language plugins) |
 | [E2E Tests](#e2e-test-container) | Node.js | `Dockerfile.e2e` | Playwright E2E suite with baked Chromium |
 
@@ -19,7 +19,7 @@ of `docker-compose.yml` but provide hermetic CI/local environments.
 
 ## Node.js Backend Pattern
 
-**Services:** xstockstrat-identity, xstockstrat-notify, xstockstrat-config
+**Services:** xstockstrat-notify, xstockstrat-config
 
 **Characteristics:**
 - Multi-stage: `base` → `builder` → `runner`
@@ -415,7 +415,7 @@ Each service's CLAUDE.md should include a "Docker Build Pattern" section referen
 ```
 
 Examples:
-- **identity** (Node.js): "Backend pattern — see `docs/patterns/docker-build.md` for the base stage, proto stub timing, and `pnpm deploy` approach."
+- **notify** (Node.js): "Backend pattern — see `docs/patterns/docker-build.md` for the base stage, proto stub timing, and `pnpm deploy` approach."
 - **ui** (SvelteKit): "Frontend pattern — see `docs/patterns/docker-build.md` for the base + deps + builder + runner stages, `--filter` usage, and the `adapter-node` build with `pnpm deploy --prod`."
 - **indicators** (Python): "Python pattern — see `docs/patterns/docker-build.md` for single-stage `uv` builds and proto namespace package setup."
 - **trading** (Go): "Go pattern — see `docs/patterns/docker-build.md` for multi-stage builder, static binary compilation, and distroless final images."
@@ -533,7 +533,7 @@ x-hc-defaults: &hc-defaults
 |---|---|---|
 | `xstockstrat-config` | ✅ (Node.js, port 50060) | timescaledb |
 | `xstockstrat-ledger` | ✅ (Go, `/app/service healthcheck`, port 50057) | config |
-| `xstockstrat-identity` | ✅ (Node.js, port 50058) | config, ledger |
+| `xstockstrat-identity` | ✅ (Go, `/app/service healthcheck`, port 50058) | config, ledger |
 | `xstockstrat-notify` | ✅ (Node.js, port 50059) | config, ledger |
 | `xstockstrat-indicators` | ✅ (Python, port 50054) | config, ledger |
 | `xstockstrat-ingest` | ✅ (Python, port 50055) | config, ledger, identity |

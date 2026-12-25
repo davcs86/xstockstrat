@@ -1,30 +1,35 @@
 # xstockstrat-identity — Constitution Findings
 
 Defects and drift surfaced by `/context-constitution` on 2026-07-24; refreshed 2026-09-02 (branch
-`claude/loaded-plugins-list-d120nl` @ `82a0549`); re-verified 2026-10-14 (branch `ccr-fe84109f-0lwin8` @ `09ec8d9`); refreshed 2026-10-19 (branch `ccr-c386317f-6vt6t6` @ `a914f69` — line hints re-stamped; all findings re-checked still open); refreshed 2026-11-04 (branch `ccr-d09db3b6-ao7ybn` @ `9892b61` — refresh-rotation row resolved (hotfix #1262), +2 latent bugs (no `is_active` check on the auth-code path, empty `aud` on refresh), `eleven methods` row narrowed, impl-test report's identity half closed); refreshed 2026-11-04 (branch `ccr-d09db3b6-ao7ybn` @ `0a3d508` — +1 doc-lie (JWT secret attributed to config), 1 row resolved); refreshed 2026-11-10 (branch `main-dev` @ `3b0fa6ab` — 5 doc-lie rows resolved (CLAUDE.md Dependencies/Migrations, `package.json`, `authz.ts` header), banner/env row narrowed to the env block; line hints re-stamped); last refreshed 2026-12-02 (`ccr-0ad176f2-oqusnc` @ `4d1acf3`). For triage/fixing, not
+`claude/loaded-plugins-list-d120nl` @ `82a0549`); re-verified 2026-10-14 (branch `ccr-fe84109f-0lwin8` @ `09ec8d9`); refreshed 2026-10-19 (branch `ccr-c386317f-6vt6t6` @ `a914f69` — line hints re-stamped; all findings re-checked still open); refreshed 2026-11-04 (branch `ccr-d09db3b6-ao7ybn` @ `9892b61` — refresh-rotation row resolved (hotfix #1262), +2 latent bugs (no `is_active` check on the auth-code path, empty `aud` on refresh), `eleven methods` row narrowed, impl-test report's identity half closed); refreshed 2026-11-04 (branch `ccr-d09db3b6-ao7ybn` @ `0a3d508` — +1 doc-lie (JWT secret attributed to config), 1 row resolved); refreshed 2026-11-10 (branch `main-dev` @ `3b0fa6ab` — 5 doc-lie rows resolved (CLAUDE.md Dependencies/Migrations, `package.json`, `authz.ts` header), banner/env row narrowed to the env block; line hints re-stamped); last refreshed 2026-12-02 (`ccr-0ad176f2-oqusnc` @ `4d1acf3`); open rows re-pointed to the Go service 2026-12-25 (feature 394; paths under `src/` in the resolved and older entries are the Node.js service's, last present at `0db7a791`). For triage/fixing, not
 governance. Repeated defects (dead `middleware/propagation.ts`, Node-20 drift) live in the root
 findings log.
 
 ## Documentation that lies (docs claim behavior the code lacks)
 
-| What the docs say | What the code does | Evidence | Suggested action |
-|---|---|---|---|
-| `CLAUDE.md` Environment Variables lists `TRADING_MODE` and omits `LEDGER_ENDPOINT` / `DB_POOL_MAX` (narrowed 2026-11-10: the banner no longer says "fictional ledger audit") | `LEDGER_ENDPOINT` is read for the ledger audit (`ledgerAudit.ts`) and `DB_POOL_MAX` by the pool; `TRADING_MODE` is part of the repo-wide docs-vs-code disagreement logged in the root findings | `services/xstockstrat-identity/CLAUDE.md` env block (`TRADING_MODE=paper` ~L106); `src/grpc/ledgerAudit.ts`; `src/index.ts#DB_POOL_MAX` (~L31); root findings log | Fix the env block **Narrowed 2026-12-02:** `TRADING_MODE` is gone from the env block and from non-test `src`; the block still omits `LEDGER_ENDPOINT` (read at `src/grpc/ledgerAudit.ts#createLedgerAudit`) and `DB_POOL_MAX` (`src/index.ts`). |
+*None open.* The env-block row (`LEDGER_ENDPOINT`, `DB_POOL_MAX` missing) was resolved 2026-12-25 by feature 394.
 
 ## Latent bugs (looks broken, not merely non-obvious)
 
 | Issue | Impact | Evidence |
 |---|---|---|
-| **A user deactivated inside the 60 s auth-code window can still redeem the code** (found 2026-11-04): `is_active` is enforced in `authenticateUser` and `rotateRefreshToken` only; `exchangeAuthCode` joins `identity.users` without it, and `redeemAuthCode` / `issueAuthCode` never check it. (`validateToken` ignores `is_active` too, which is expected for stateless JWTs.) | A just-deactivated account receives an access token and a refresh token. Action: add `u.is_active = true` to the claim, or accept the 60 s window and document it. | `src/grpc/identityServiceImpl.ts#exchangeAuthCode`, `#redeemAuthCode`; contrast `#authenticateUser` (`is_active` ~L158) and `#rotateRefreshToken` (~L364) |
-| **`refreshOAuthToken` mints `aud: ""` when `resource` is absent** (found 2026-11-04): `exchangeAuthCode` falls back to the code's stored `row.resource`; the refresh has no stored resource to fall back to. | A client that omits `resource` on refresh gets a token the agent edge (`aud == AGENT_PUBLIC_URL`) rejects, forcing a pointless re-auth. Action: fail loudly, or inherit the originally granted resource. | `#refreshOAuthToken` (~L587) vs `#exchangeAuthCode` (~L551); `services/xstockstrat-agent/app/oauth_server.py` (`refresh_token` grant ~L280) |
+| **A user deactivated inside the 60 s auth-code window can still redeem the code** (found 2026-11-04) — [`auth-code-redeemable-after-deactivation`](../../../docs/reports/2026-12-25-identity-auth-code-redeemable-after-deactivation-defect.md) | A just-deactivated account receives an access token and a refresh token. | `internal/repository/oauth.go#AuthCode`, `internal/repository/sessions.go#RedeemAuthCode` (no `is_active`); contrast `#RotateRefreshToken` |
+| **`RefreshOAuthToken` mints `aud: ""` when `resource` is absent** (found 2026-11-04) — [`refresh-oauth-empty-audience`](../../../docs/reports/2026-12-25-identity-refresh-oauth-empty-audience-defect.md) | A client that omits `resource` on refresh gets a token the agent edge rejects. | `internal/service/oauth.go#RefreshOAuthToken` vs `#ExchangeAuthCode` |
+| **`UpdatePassword` leaves the new password in place, unaudited, when the session revocation fails** (found 2026-12-25) — [`update-password-revoke-failure-unaudited`](../../../docs/reports/2026-12-25-identity-update-password-revoke-failure-unaudited-defect.md) | The admin sees INTERNAL, the password has changed, old sessions stay valid and no event records it. | `internal/service/admin.go#UpdatePassword` |
+| **`LinkExternalIdentity` compares the owner as raw text** (found 2026-12-25) — [`link-owner-raw-text-comparison`](../../../docs/reports/2026-12-25-identity-link-owner-raw-text-comparison-defect.md) | An upper-case UUID of the account that owns the link is answered `account already linked`. | `internal/repository/links.go#InsertLink` |
+| **No admin or SSO-link audit event reaches the ledger** (found 2026-12-25; preserved by feature 394; owner decision) — [`audit-events-never-delivered`](../../../docs/reports/2026-12-25-identity-audit-events-never-delivered-defect.md) | Admin user changes have no audit trail; `identity.audit.failures` counts every successful one. `@AC-8 @feature-043` is not met. | `internal/audit/audit.go#Append` |
+| **Once audit events are sent, a ledger that never answers will hold admin replies and their handlers** (found 2026-12-25; latent) — [`audit-stalled-ledger-parks-handlers`](../../../docs/reports/2026-12-25-identity-audit-stalled-ledger-parks-handlers-defect.md) | None while nothing is sent. | `internal/service/server.go#Detach`; `@AC-24 @feature-294` |
 
 ## Open questions (unresolved *why* — needs a maintainer)
 
-- `adminGate` returns `code:13` "missing metadata" when `call.metadata` is absent (also `getUserMetadata`/`updateUserMetadata`) — intended, or should it be UNAUTHENTICATED/INVALID_ARGUMENT? `src/grpc/identityServiceImpl.ts#adminGate` — status: **open**
-- Should `adminUpdateUserMetadata` get `setUserActive`'s last-admin / token-revoke semantics? It has neither — status: **open**
-- `refreshOAuthToken` bumps `last_used_at` then immediately revokes the row, and `issueRefreshToken` does not copy it to the new token — intended? — status: **open**
-- `IssueSessionForUser` mints a first-party session for any body `userId` with no server-side proof of a prior `ResolveExternalIdentity`, and does not apply `isBlockedDefaultAdmin` (Link does, through `#verifyPassword`) — is "UI SAN = full impersonation authority" the accepted trust model? (found 2026-12-02; `src/grpc/identityServiceImpl.ts#issueSessionForUser`) — status: **open**
-- In `auth.mode = oidc` the built-in OAuth backend (`#issueAuthCode`, `#exchangeAuthCode`, `#refreshOAuthToken`, `#registerOAuthClient`) and first-party `#refreshToken` have no mode check — is enforcement agent-side only, and is refresh deliberately left open so SSO-minted sessions can refresh? (found 2026-12-02) — status: **open**
+- Should `AdminUpdateUserMetadata` get `SetUserActive`'s last-admin / token-revoke semantics? It has neither — status: **open**
+- `RefreshOAuthToken` bumps `last_used_at` then immediately revokes the row, and the successor does not copy it to the new token — intended? — status: **open**
+- `IssueSessionForUser` mints a first-party session for any body `userId` with no server-side proof of a prior `ResolveExternalIdentity`, and does not apply `BlockedDefaultAdmin` (Link does, through `checkPassword`) — is "UI SAN = full impersonation authority" the accepted trust model? (found 2026-12-02; `internal/service/external.go#IssueSessionForUser`) — status: **open**
+- In `auth.mode = oidc` the built-in OAuth backend (`IssueAuthCode`, `ExchangeAuthCode`, `RefreshOAuthToken`, `RegisterOAuthClient`) and first-party `RefreshToken` have no mode check — is enforcement agent-side only, and is refresh deliberately left open so SSO-minted sessions can refresh? (found 2026-12-02) — status: **open**
+
+## Resolved
+
+- **Resolved 2026-12-25 (feature 394)** — `adminGate`'s INTERNAL "missing metadata" question is moot: grpc-go always gives the handler metadata.
 
 ## Resolved (2026-09-16 security audit)
 
@@ -35,8 +40,7 @@ findings log.
   carrying the committed seed hash when `APPLICATION_ENV === 'production'` (`isBlockedDefaultAdmin`),
   forcing an operator to rotate it via `scripts/manage-users.py reset-password` before the default
   admin can log in. Dev/staging keep the convenience login. Covered by
-  `src/__tests__/identityServiceImpl.test.ts` ("default seed-admin lockout"). `identityServiceImpl.ts`
-  (`SEED_ADMIN_PASSWORD_HASH` / `isBlockedDefaultAdmin` + the `authenticateUser` guard).
+  `internal/credential/password_test.go`; the guard is `internal/credential/password.go#BlockedDefaultAdmin`.
 - **RESOLVED 2026-11-04 — `CLAUDE.md` Ports "exposes all **eleven** methods" and lists 11.** The claim is gone: `CLAUDE.md` now says the server exposes "every `IdentityService` method, including …" (`grep -c eleven` = 0 in the file now and at both prior commits).
 - **RESOLVED 2026-11-10 — `CLAUDE.md` Dependencies table had no ledger row.** It now lists `xstockstrat-ledger` (`gRPC AppendEvent` via `LEDGER_ENDPOINT`, best-effort admin-mutation audit, `src/grpc/ledgerAudit.ts`).
 - **RESOLVED 2026-11-10 — `CLAUDE.md` Database/Migrations stopped at `005_drop_api_keys`.** `CLAUDE.md` now lists `006_user_metadata` (`phone`, `display_name`, `metadata` JSONB).

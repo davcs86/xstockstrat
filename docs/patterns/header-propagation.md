@@ -122,13 +122,11 @@ async def _background_task(self, arg, propagation_meta=()):
 Backend Node.js services are **gRPC-only** (`@grpc/grpc-js`). Use `AsyncLocalStorage` to carry
 the three headers from the inbound gRPC call's metadata to any outbound gRPC clients.
 
-Two Node leaves make outbound per-request gRPC calls, and both use **explicit inbound-metadata
+One Node leaf makes an outbound per-request gRPC call, and it uses **explicit inbound-metadata
 threading** instead of the store: the handler passes `call.metadata` down, and the client copies the
 trio into a fresh `grpc.Metadata` through an inline `PROPAGATED_HEADERS` const. This is an accepted
 Node form beside the AsyncLocalStorage template below:
 
-- identity → ledger admin-audit writes: `services/xstockstrat-identity/src/grpc/ledgerAudit.ts`
-  (`PROPAGATED_HEADERS` `:14`, copy loop `:40-44`);
 - notify → identity `ListAdminUserIds`: `services/xstockstrat-notify/src/services/adminDirectory.ts`
   (`PROPAGATED_HEADERS` `:11`, copy loop `:42-46`; feature 242).
 
@@ -181,5 +179,5 @@ propagation path. Recent additions:
 - **`xstockstrat-notify` → `xstockstrat-identity`** (feature 242): an untargeted alert's Web Push
   resolves its audience with `ListAdminUserIds` (`IDENTITY_ENDPOINT`). notify forwards the emitting
   producer's trio, but the RPC is **header-blind**: identity authorizes it by the exact mTLS peer SAN
-  `xstockstrat-notify` alone (`services/xstockstrat-identity/src/grpc/adminDirectory.ts`), so a
+  `xstockstrat-notify` alone (`services/xstockstrat-identity/internal/service/external.go`), so a
   forwarded `x-access-scope` confers nothing. The edge is non-cyclic (identity never calls notify).
