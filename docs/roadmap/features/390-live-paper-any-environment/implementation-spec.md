@@ -1640,7 +1640,7 @@ head -1 docs/reports/*-portfolio-stop-lookup-never-matches-defect.status    # op
 
 ### Step 30 — service: analysis attribution and P&L patterns require a mode
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/app/handlers/servicer.py` — modify
@@ -1681,7 +1681,7 @@ grep -n "INVALID_ARGUMENT" services/xstockstrat-analysis/app/handlers/servicer.p
 
 ### Step 31 — test: analysis mode filter
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-analysis`
 **Files**:
 - `services/xstockstrat-analysis/tests/test_get_attribution.py` — modify
@@ -2511,3 +2511,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: (a) `services/xstockstrat-portfolio/internal/testdata/balances.go` is created (the column lists of the three reads that now return the mode, and the offline-listing SQL matcher; used by four test files). It is named by instruction 6 but not in `**Files**`. (b) `portfolio_mode_scope_test.go` has 16 tests: the eleven scenarios plus a failed scope read is an error, rows stored with no mode are answered alone, `ListPortfolios` carries each account's mode (all accounts, one account), and the `enrichRisk` regression. (c) `portfolio_repo_test.go` checks the stored mode on five reads, not only the position scan. (d) AC-22 is checked at the service (two offline accounts through `GetPortfolio`, fills through `GetPnL`); its `/trader` panel half belongs to the UI steps.
 **Reason**: 31 mutations of the step-27 code were run; the extra tests are the ones that catch the mutants the listed scenarios do not.
 **Disposition**: recorded per P-03; tests and test data only.
+
+### Deviation: Step 31 — test: analysis mode filter (one file beyond the list; one test beyond the list; the real-database red)
+**Spec said**: four test files; instruction 5 — a row builder needed by both test files goes to `tests/conftest.py`; TDD red-green for every test.
+**Actual**: (a) `services/xstockstrat-analysis/tests/conftest.py` is modified: the two stored mode names, the two refused request values and `rows_of_mode` (what a mode-filtered fake returns), used by three test files. It is named by instruction 5 but not in `**Files**`. (b) `test_get_attribution.py` has one test beyond the listed cases: the attribution repository binds the mode as typed text (the same check the samples repository already had). (c) `test_pnl_mode_filter_real_pg.py` skips where there are no PostgreSQL binaries, so neither its red nor its green was run in the build container. Its red is inferred: the two repository SQL tests make the same calls and fail on the old code with `got an unexpected keyword argument 'trading_mode'`. Its green is the CI job of the unit's PR. (d) AC-56 is checked at the service (the mode control and CSV of `/insights/attribution` belong to the UI steps).
+**Reason**: (a) C-13. (b) one of 14 mutations (the mode predicate dropped from the attribution query) is caught only by it outside CI. (c) no database is started to verify a step.
+**Disposition**: recorded per P-03 and P-06; tests and test data only.
