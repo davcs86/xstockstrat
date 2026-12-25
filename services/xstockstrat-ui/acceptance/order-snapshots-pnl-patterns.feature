@@ -19,5 +19,5 @@ Feature: Insights P&L Patterns view
   @AC-5 @FR-5 @feature-042
   Scenario: The P&L Patterns view is reachable from the insights sub-nav
     Given the insights segment is served
-    When a user reads the PLATFORM_SUBNAV in PlatformHeader
+    When a user reads the navigation the shell renders from NAV (src/lib/nav.ts)
     Then a "P&L Patterns" entry linking to /insights/pnl-patterns is present and navigable

@@ -1,25 +1,10 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie, BASE_URL } from '../helpers/auth';
-import { NEWSLETTER_A_ATTRIBUTION, SOURCE_ATTRIBUTION } from '../fixtures/attribution';
-import { BROKER_ACCOUNT_ALPACA, BROKER_ACCOUNT_ALPACA_LIVE } from '../fixtures';
-import {
-  analysisRpc,
-  captureRpc,
-  stubAccounts,
-  stubAccountsOutage,
-  watchRpc,
-  type AccountsOutage,
-} from '../helpers/tradingMock';
+import { SOURCE_ATTRIBUTION } from '../fixtures/attribution';
 
-// Feature 029 — the /insights Signal Attribution table. Signed in as a normal user with paper
-// accounts only, so the page opens on Paper and the mock AnalysisService.getAttribution answers
-// SOURCE_ATTRIBUTION (news win-rate 0.40, form4 0.65). Feature 390: one mode at a time.
-
-const GET_ATTRIBUTION = analysisRpc('GetAttribution');
-
-function modeOption(page: Page, name: 'Paper' | 'Live') {
-  return page.getByRole('radiogroup', { name: 'Trading mode' }).getByRole('radio', { name });
-}
+// Feature 029 — the /insights Signal Attribution table. Signed in as a normal user; the mock
+// AnalysisService.getAttribution returns SOURCE_ATTRIBUTION (news win-rate 0.40, form4 0.65).
 
 const ATTRIBUTION_PAGE = `${BASE_URL}/insights/attribution`;
 
@@ -45,8 +30,10 @@ test.describe('insights Signal Attribution (feature 029)', () => {
     // Initial order mirrors the response: Newsletter (win rate 0.40) first.
     await expect(firstDataRow()).toContainText('Newsletter');
 
-    // Sort by win rate (numeric → descending on the first click): form4 (0.65) rises to the top.
+    // A numeric column sorts largest first on the first tap: form4 (0.65) rises to the top.
+    const winRate = page.getByRole('columnheader', { name: 'Win rate' });
     await page.getByRole('button', { name: 'Win rate' }).click();
+    await expect(winRate).toHaveAttribute('aria-sort', 'descending');
     await expect(firstDataRow()).toContainText('Form 4 Insider');
   });
 
@@ -66,72 +53,48 @@ test.describe('insights Signal Attribution (feature 029)', () => {
     expect(clipboard).toContain('Newsletter');
   });
 
-  test('@AC-56: never mixes paper and live — table, request and copied CSV follow the control', async ({
-    page,
-    context,
-  }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await addAuthCookie(page);
-    await stubAccounts(page, [BROKER_ACCOUNT_ALPACA, BROKER_ACCOUNT_ALPACA_LIVE]);
-    const requests = await captureRpc(page, GET_ATTRIBUTION, (request) => ({
-      body:
-        request.tradingMode === 'TRADING_MODE_LIVE'
-          ? NEWSLETTER_A_ATTRIBUTION.live
-          : NEWSLETTER_A_ATTRIBUTION.paper,
-    }));
-    await page.goto(ATTRIBUTION_PAGE);
-
-    await expect(modeOption(page, 'Live')).toBeChecked({ timeout: 30000 });
-    const row = page.getByTestId('attribution-table').getByRole('row').nth(1);
-    await expect(row).toContainText('Newsletter A');
-    await expect(row.getByRole('cell').nth(1)).toHaveText('1');
-    await expect(row.getByRole('cell').nth(4)).toHaveText('100.00');
-
-    await modeOption(page, 'Paper').click();
-    await expect(row.getByRole('cell').nth(4)).toHaveText('250.00');
-    await expect(row.getByRole('cell').nth(1)).toHaveText('1');
-    expect(requests.map((r) => r.tradingMode)).toEqual(['TRADING_MODE_LIVE', 'TRADING_MODE_PAPER']);
-
-    await page.getByTestId('attribution-copy').click();
-    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
-    expect(clipboard).toContain('250');
-    expect(clipboard).not.toContain('350');
-    expect(clipboard).not.toContain('100');
-  });
-
-  for (const outage of ['failed', 'loading'] satisfies AccountsOutage[]) {
-    test(`@AC-95: accounts list ${outage} — no mode is preselected, nothing is requested, Paper works by hand`, async ({
-      page,
-    }) => {
-      await addAuthCookie(page);
-      await stubAccountsOutage(page, outage);
-      const requests = await watchRpc(page, GET_ATTRIBUTION);
-      await page.goto(ATTRIBUTION_PAGE);
-
-      if (outage === 'failed') {
-        await expect(page.getByText('Choose Paper or Live')).toBeVisible({ timeout: 30000 });
-      }
-      await expect(modeOption(page, 'Paper')).not.toBeChecked({ timeout: 30000 });
-      await expect(modeOption(page, 'Live')).not.toBeChecked();
-      expect(requests).toHaveLength(0);
-
-      await modeOption(page, 'Paper').click();
-      await expect(page.getByText('Form 4 Insider')).toBeVisible({ timeout: 15000 });
-      expect(requests.map((r) => r.tradingMode)).toEqual(['TRADING_MODE_PAPER']);
-    });
-  }
-
   test('AC/C-10(a): Attribution is reachable from the rendered shell nav', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
     await addAuthCookie(page);
-    // Start on a sibling Engine-group page so the desktop Row-2 "Section" nav lists Engine's items
-    // (including Attribution) — guards the "link renders but never routes" failure (060/058).
+    // From a sibling page, by the navigation's own link: guards "the link renders but never routes".
     await page.goto(`${BASE_URL}/insights/pnl-patterns`);
     const link = page
-      .getByRole('navigation', { name: 'Section' })
-      .getByRole('link', { name: 'Attribution' });
+      .getByRole('navigation', { name: 'Primary' })
+      .first()
+      .getByRole('link', { name: 'Attribution', exact: true });
     await expect(link).toBeVisible();
     await link.click();
     await expect(page).toHaveURL(/\/insights\/attribution$/);
     await expect(page.getByRole('heading', { name: 'Signal Attribution' })).toBeVisible();
+    await expect(link).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('an empty window says so, and offers nothing to copy', async ({ page }) => {
+    await page.route('**/xstockstrat.analysis.v1.AnalysisService/GetAttribution', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }),
+    );
+    await addAuthCookie(page);
+    await page.goto(ATTRIBUTION_PAGE);
+    await expect(page.getByText('No attribution yet.')).toBeVisible();
+    await expect(page.getByTestId('attribution-copy')).toBeDisabled();
+  });
+
+  test('the date and source filters are sent to the service', async ({ page }) => {
+    const seen: Record<string, unknown>[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/GetAttribution')) seen.push(request.postDataJSON());
+    });
+    await addAuthCookie(page);
+    await page.goto(ATTRIBUTION_PAGE);
+    await expect(page.getByText('Form 4 Insider')).toBeVisible();
+    await page.getByLabel('From').fill('2026-01-02');
+    await page.getByLabel('Source filter').fill('form4');
+    await expect
+      .poll(() =>
+        seen.some(
+          (body) => body.sourceId === 'form4' && String(body.start).startsWith('2026-01-02'),
+        ),
+      )
+      .toBe(true);
   });
 });

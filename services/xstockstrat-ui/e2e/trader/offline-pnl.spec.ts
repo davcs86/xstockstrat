@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 import {
   BROKER_ACCOUNT_ALPACA,
@@ -9,78 +10,75 @@ import {
   POSITION_MSFT,
   POSITION_OFFLINE_AAPL,
   POSITION_OFFLINE_AAPL_DEGRADED,
-  POSITION_OFFLINE_TSLA_SHORT,
   POSITION_OFFLINE_XYZ,
   POSITION_OFFLINE_ZZZZ,
 } from '../fixtures';
 
 /**
- * E2E for the feature-240 offline P&L surfaces (AC-14/15/16/20/30/31/32). Each test injects its own
- * responses with page.route() on the BFF Connect paths, so the shared mock-backend defaults stay
- * untouched. Domain objects come from e2e/fixtures/ (C-12); auth from e2e/helpers/auth.ts.
+ * The offline P&L surfaces of feature 240 (AC-14, 15, 16, 20, 30, 32) and the degraded state of feature 256.
+ * Each test stubs its own answers on the BFF Connect paths. The symbol page's scenarios (AC-31, and 256's
+ * position page) are in the symbol page's spec.
  */
 
 const LIST_ACCOUNTS = '**/xstockstrat.trading.v1.TradingService/ListBrokerAccounts';
 const LIST_PORTFOLIOS = '**/xstockstrat.portfolio.v1.PortfolioService/ListPortfolios';
 const LIST_POSITIONS = '**/xstockstrat.portfolio.v1.PortfolioService/ListPositions';
-const GET_POSITION = '**/xstockstrat.portfolio.v1.PortfolioService/GetPosition';
+const UNAVAILABLE = 'P&L unavailable';
 
-async function routeJson(page: Page, path: string, body: unknown) {
-  await page.route(path, async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(body),
-    });
-  });
-}
+const routeJson = (page: Page, path: string, body: unknown) =>
+  page.route(path, (route) =>
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) }),
+  );
+
+// By its heading: the positions table's Account column names accounts too, and must not match.
+const cardOf = (page: Page, title: string) =>
+  page.locator('[data-slot="card"]').filter({ has: page.getByRole('heading', { name: title }) });
 
 async function openOfflinePanel(page: Page, portfolio: object = PORTFOLIO_OFFLINE_FULL_PNL) {
   await routeJson(page, LIST_ACCOUNTS, {
     accounts: [BROKER_ACCOUNT_ALPACA, BROKER_ACCOUNT_OFFLINE],
   });
   await routeJson(page, LIST_PORTFOLIOS, { portfolios: [portfolio] });
-  await addAuthCookie(page);
   await page.goto('/trader');
-  await page.getByRole('combobox').first().click();
-  await page.getByRole('option', { name: /Offline Book/ }).click();
-  return page.locator('[data-slot="card"]', { hasText: 'Offline Book' });
+  await page.getByRole('combobox', { name: 'Account' }).selectOption(BROKER_ACCOUNT_OFFLINE.id);
+  return cardOf(page, 'Offline Book');
 }
 
-/** An Exposure table row (rows are clickable, so their role is button, not row). */
-function positionRow(page: Page, symbol: string) {
-  return page.locator('tbody tr', { has: page.getByRole('link', { name: symbol, exact: true }) });
-}
+/** The Exposure table's row of a symbol. */
+const positionRow = (page: Page, symbol: string) =>
+  page.locator('tbody tr', { has: page.getByRole('link', { name: symbol, exact: true }) });
 
-/** The value cell beside a Stat label, as one normalized string. */
-async function statValue(card: ReturnType<Page['locator']>, label: string) {
-  const row = card.locator('div', { has: card.page().getByText(label, { exact: true }) }).last();
-  return (await row.innerText()).replace(/\s+/g, ' ');
-}
+/** The value beside a label of a card's list of figures. */
+const statValue = (card: Locator, label: string) =>
+  card
+    .locator('div', { has: card.page().getByText(label, { exact: true }) })
+    .last()
+    .locator('span')
+    .last();
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await addAuthCookie(page);
+});
 
 test.describe('Offline account full P&L (feature 240)', () => {
-  test('@AC-14 the trader card shows Day, Total, realized gross/net and both fee scopes', async ({
+  test('@AC-14 @AC-20 the dashboard card shows Day, Total, realized gross and net, and both fee scopes', async ({
     page,
   }) => {
     const card = await openOfflinePanel(page);
-    await expect(card.getByText('Day P&L', { exact: true })).toBeVisible({ timeout: 8000 });
-    expect(await statValue(card, 'Day P&L')).toContain('+$300.00');
-    expect(await statValue(card, 'Total P&L')).toContain('+$1,300.00 (+12.38%)');
-    expect(await statValue(card, 'Realized (since snapshot)')).toContain('+$600.00 (net +$597.00)');
-    expect(await statValue(card, 'Realized (lifetime)')).toContain('+$900.00 (net +$895.50)');
-    expect(await statValue(card, 'Fees (since snapshot)')).toContain('$3.00');
-    expect(await statValue(card, 'Fees (lifetime)')).toContain('$4.50');
+    await expect(statValue(card, 'Day P&L')).toContainText('+$300.00');
+    await expect(statValue(card, 'Total P&L')).toHaveText('+$1,300.00 (+12.38%)');
+    await expect(statValue(card, 'Realized (since snapshot)')).toHaveText(
+      '+$600.00 (net +$597.00)',
+    );
+    await expect(statValue(card, 'Realized (lifetime)')).toHaveText('+$900.00 (net +$895.50)');
+    await expect(statValue(card, 'Fees (since snapshot)')).toHaveText('$3.00');
+    await expect(statValue(card, 'Fees (lifetime)')).toHaveText('$4.50');
     await expect(card.getByText('Cash')).toHaveCount(0);
     await expect(card.getByText('Buying Power')).toHaveCount(0);
   });
 
-  test('@AC-20 realized since snapshot is shown gross with its net of fees', async ({ page }) => {
-    const card = await openOfflinePanel(page);
-    await expect(card.getByText('Realized (since snapshot)')).toBeVisible({ timeout: 8000 });
-    expect(await statValue(card, 'Realized (since snapshot)')).toContain('+$600.00 (net +$597.00)');
-  });
-
-  test('@AC-15 the Book offline card shows Day and Total P&L beside Equity and positions', async ({
+  test('@AC-15 the Portfolio page’s offline card shows Day and Total P&L beside Equity and positions', async ({
     page,
   }) => {
     await routeJson(page, LIST_ACCOUNTS, {
@@ -89,21 +87,19 @@ test.describe('Offline account full P&L (feature 240)', () => {
     await routeJson(page, LIST_PORTFOLIOS, {
       portfolios: [PORTFOLIO_ALPACA_AC30, PORTFOLIO_OFFLINE_FULL_PNL],
     });
-    await addAuthCookie(page);
     await page.goto('/trader/portfolio');
 
-    const card = page.locator('[data-slot="card"]', { hasText: 'Offline Book' });
-    await expect(card).toBeVisible({ timeout: 8000 });
+    const card = cardOf(page, 'Offline Book');
     await expect(card.getByText('Equity')).toBeVisible();
     await expect(card.getByText('+$300.00')).toBeVisible();
     await expect(card.getByText('+$1,300.00 (+12.38%)')).toBeVisible();
     await expect(card.getByText('1 open')).toBeVisible();
   });
 
-  test('@AC-30 the combined panel sums every account and labels the offline-only rows', async ({
+  test('@AC-30 with no account selected the dashboard sums every account and labels the offline-only rows', async ({
     page,
   }) => {
-    // The combined panel renders only when no account is auto-selected (none active).
+    // No account is active, so none is selected.
     await routeJson(page, LIST_ACCOUNTS, {
       accounts: [
         { ...BROKER_ACCOUNT_ALPACA, isActive: false },
@@ -113,32 +109,28 @@ test.describe('Offline account full P&L (feature 240)', () => {
     await routeJson(page, LIST_PORTFOLIOS, {
       portfolios: [PORTFOLIO_OFFLINE_FULL_PNL, PORTFOLIO_ALPACA_AC30],
     });
-    await addAuthCookie(page);
     await page.goto('/trader');
 
-    const summary = page.getByTestId('portfolio-group-paper');
-    await expect(summary).toBeVisible({ timeout: 8000 });
-    expect(await statValue(summary, 'Day P&L')).toContain('+$420.00');
-    expect(await statValue(summary, 'Total P&L')).toContain('+$1,800.00');
-    expect(await statValue(summary, 'Realized (since snapshot)')).toContain('+$600.00');
-    expect(await statValue(summary, 'Realized (lifetime)')).toContain('+$900.00');
+    const summary = cardOf(page, 'All accounts');
+    await expect(statValue(summary, 'Day P&L')).toHaveText('+$420.00');
+    await expect(statValue(summary, 'Total P&L')).toHaveText('+$1,800.00');
+    await expect(statValue(summary, 'Realized (since snapshot)')).toHaveText('+$600.00');
+    await expect(statValue(summary, 'Realized (lifetime)')).toHaveText('+$900.00');
     await expect(summary.getByText('Offline accounts only')).toBeVisible();
+    await expect(cardOf(page, 'Offline Book').getByText('1 position')).toBeVisible();
   });
 
-  test.describe('positions list', () => {
+  test.describe('Exposure list', () => {
     test.beforeEach(async ({ page }) => {
       await routeJson(page, LIST_ACCOUNTS, { accounts: [BROKER_ACCOUNT_OFFLINE] });
       await routeJson(page, LIST_POSITIONS, {
         positions: [POSITION_OFFLINE_AAPL, POSITION_OFFLINE_XYZ, POSITION_OFFLINE_ZZZZ],
       });
-      await addAuthCookie(page);
       await page.goto('/trader/positions');
     });
 
     test("@AC-16 shows Today's P/L and a last-close stale-price badge", async ({ page }) => {
-      const aapl = positionRow(page, 'AAPL');
-      await expect(aapl).toBeVisible({ timeout: 8000 });
-      await expect(aapl.getByText('+$300.00')).toBeVisible();
+      await expect(positionRow(page, 'AAPL').getByText('+$300.00')).toBeVisible();
       await expect(positionRow(page, 'XYZ').getByText('Last close 2026-10-16')).toBeVisible();
     });
 
@@ -146,48 +138,30 @@ test.describe('Offline account full P&L (feature 240)', () => {
       page,
     }) => {
       const zzzz = positionRow(page, 'ZZZZ');
-      await expect(zzzz).toBeVisible({ timeout: 8000 });
       await expect(zzzz.getByText('No price')).toBeVisible();
       await expect(zzzz.getByRole('cell', { name: '5', exact: true })).toBeVisible();
-      // No fabricated $0 value: price, market value, Today's P/L and Total P/L cells are dashes.
+      // No made-up $0: the market value, both Today's P/L and both Total P/L cells are dashes.
       await expect(zzzz.getByText('$0.00')).toHaveCount(0);
-      expect(
-        await zzzz.getByRole('cell', { name: '—', exact: true }).count(),
-      ).toBeGreaterThanOrEqual(5);
+      await expect
+        .poll(() => zzzz.getByRole('cell', { name: '—', exact: true }).count())
+        .toBeGreaterThanOrEqual(5);
     });
-  });
-
-  test('@AC-31 the position page shows Day P&L, the signed short % and mark provenance', async ({
-    page,
-  }) => {
-    await routeJson(page, LIST_ACCOUNTS, { accounts: [BROKER_ACCOUNT_OFFLINE] });
-    await routeJson(page, GET_POSITION, POSITION_OFFLINE_TSLA_SHORT);
-    await addAuthCookie(page);
-    await page.goto('/trader/positions/TSLA');
-
-    await expect(page.getByText('Last close 2026-10-16').first()).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText('+$50.00').first()).toBeVisible();
-    await expect(page.getByText('+$200.00').first()).toBeVisible();
-    await expect(page.getByText('+10.00%').first()).toBeVisible();
   });
 });
 
 test.describe('Offline state unavailable (feature 256)', () => {
-  const UNAVAILABLE = 'P&L unavailable';
-
-  test('@AC-3 the trader card shows P&L unavailable, never the zeroed or unrealized-only figure', async ({
+  test('@AC-3 the dashboard card shows P&L unavailable, never the zeroed or unrealized-only figure', async ({
     page,
   }) => {
     const card = await openOfflinePanel(page, PORTFOLIO_OFFLINE_DEGRADED);
-    await expect(card.getByText('Day P&L', { exact: true })).toBeVisible({ timeout: 8000 });
-    expect(await statValue(card, 'Day P&L')).toContain(UNAVAILABLE);
-    expect(await statValue(card, 'Total P&L')).toContain(UNAVAILABLE);
+    await expect(statValue(card, 'Day P&L')).toHaveText(UNAVAILABLE);
+    await expect(statValue(card, 'Total P&L')).toHaveText(UNAVAILABLE);
     await expect(card.getByText('Offline P&L temporarily unavailable')).toBeVisible();
     await expect(card.getByText('+$1,300.00')).toHaveCount(0);
     await expect(card.getByText('+$0.00')).toHaveCount(0);
   });
 
-  test('@AC-3 the combined panel shows P&L unavailable; the broker card keeps its Day P&L', async ({
+  test('@AC-3 the combined cards show P&L unavailable; the broker card keeps its Day P&L', async ({
     page,
   }) => {
     await routeJson(page, LIST_ACCOUNTS, {
@@ -199,20 +173,16 @@ test.describe('Offline state unavailable (feature 256)', () => {
     await routeJson(page, LIST_PORTFOLIOS, {
       portfolios: [PORTFOLIO_ALPACA_AC30, PORTFOLIO_OFFLINE_DEGRADED],
     });
-    await addAuthCookie(page);
     await page.goto('/trader');
 
-    const summary = page.getByTestId('portfolio-group-paper');
-    await expect(summary).toBeVisible({ timeout: 8000 });
-    expect(await statValue(summary, 'Day P&L')).toContain(UNAVAILABLE);
-    expect(await statValue(summary, 'Total P&L')).toContain(UNAVAILABLE);
-    const broker = page.locator('[data-slot="card"]', { hasText: 'Alpaca Paper' });
-    expect(await statValue(broker, 'Day P&L')).toContain('+$120.00');
-    const offline = page.locator('[data-slot="card"]', { hasText: 'Offline Book' }).first();
-    expect(await statValue(offline, 'Day P&L')).toContain(UNAVAILABLE);
+    const summary = cardOf(page, 'All accounts');
+    await expect(statValue(summary, 'Day P&L')).toHaveText(UNAVAILABLE);
+    await expect(statValue(summary, 'Total P&L')).toHaveText(UNAVAILABLE);
+    await expect(statValue(cardOf(page, 'Alpaca Paper'), 'Day P&L')).toHaveText('+$120.00');
+    await expect(statValue(cardOf(page, 'Offline Book'), 'Day P&L')).toHaveText(UNAVAILABLE);
   });
 
-  test('@AC-3 the Book page combined and per-account cards and positions table show P&L unavailable', async ({
+  test('@AC-3 the Portfolio page’s combined figures, account card and positions table show P&L unavailable', async ({
     page,
   }) => {
     await routeJson(page, LIST_ACCOUNTS, {
@@ -224,49 +194,31 @@ test.describe('Offline state unavailable (feature 256)', () => {
     await routeJson(page, LIST_POSITIONS, {
       positions: [POSITION_OFFLINE_AAPL_DEGRADED, POSITION_MSFT],
     });
-    await addAuthCookie(page);
     await page.goto('/trader/portfolio');
 
-    const offline = page.locator('[data-slot="card"]', { hasText: 'Offline Book' });
-    await expect(offline).toBeVisible({ timeout: 8000 });
-    await expect(offline.getByText(UNAVAILABLE)).toHaveCount(2);
-    const broker = page.locator('[data-slot="card"]', { hasText: 'Alpaca Paper' });
-    await expect(broker.getByText('+$120.00 (+0.30%)')).toBeVisible();
-    // Combined Day + Total tiles, the offline card's Day + Total, and the degraded AAPL row.
+    await expect(cardOf(page, 'Offline Book').getByText(UNAVAILABLE)).toHaveCount(2);
+    await expect(cardOf(page, 'Alpaca Paper').first().getByText('+$120.00 (+0.30%)')).toBeVisible();
+    // The combined Day and Total figures, the offline card's Day and Total, and the degraded AAPL row.
     await expect(page.getByText(UNAVAILABLE)).toHaveCount(5);
     await expect(positionRow(page, 'AAPL').getByText(UNAVAILABLE)).toBeVisible();
     await expect(positionRow(page, 'MSFT')).toBeVisible();
   });
 
-  test('@AC-3 the positions table and detail sheet show P&L unavailable; a broker row stays', async ({
+  test('@AC-3 the Exposure table and its detail sheet show P&L unavailable; a broker row stays', async ({
     page,
   }) => {
     await routeJson(page, LIST_ACCOUNTS, { accounts: [BROKER_ACCOUNT_OFFLINE] });
     await routeJson(page, LIST_POSITIONS, {
       positions: [POSITION_OFFLINE_AAPL_DEGRADED, POSITION_MSFT],
     });
-    await addAuthCookie(page);
     await page.goto('/trader/positions');
 
     const aapl = positionRow(page, 'AAPL');
-    await expect(aapl).toBeVisible({ timeout: 8000 });
     await expect(aapl.getByText(UNAVAILABLE)).toHaveCount(2);
     await expect(aapl.getByText('+$0.00')).toHaveCount(0);
     await expect(positionRow(page, 'MSFT')).toBeVisible();
 
-    await aapl.getByRole('cell', { name: '100', exact: true }).click();
-    await expect(page.getByRole('dialog').getByText(UNAVAILABLE)).toBeVisible({ timeout: 5000 });
-  });
-
-  test('@AC-3 the position page shows P&L unavailable for the degraded offline position', async ({
-    page,
-  }) => {
-    await routeJson(page, LIST_ACCOUNTS, { accounts: [BROKER_ACCOUNT_OFFLINE] });
-    await routeJson(page, GET_POSITION, POSITION_OFFLINE_AAPL_DEGRADED);
-    await addAuthCookie(page);
-    await page.goto('/trader/positions/AAPL');
-
-    await expect(page.getByText(UNAVAILABLE).first()).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText('+$0.00')).toHaveCount(0);
+    await aapl.getByRole('button', { name: 'Details for AAPL' }).click();
+    await expect(page.getByRole('dialog', { name: 'AAPL' }).getByText(UNAVAILABLE)).toBeVisible();
   });
 });

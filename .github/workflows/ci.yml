@@ -132,20 +132,18 @@ jobs:
               - 'secrets/**'
             ui-theme:
               - 'services/xstockstrat-ui/src/styles/**'
-              - 'services/xstockstrat-ui/src/app/globals.css'
-              - 'services/xstockstrat-ui/src/app/layout.tsx'
-              - 'services/xstockstrat-ui/src/app/manifest.webmanifest/**'
-              - 'services/xstockstrat-ui/src/app/insights/**'
-              - 'services/xstockstrat-ui/src/components/insights/**'
-              - 'services/xstockstrat-ui/src/components/ui/sidebar.tsx'
-              - 'services/xstockstrat-ui/src/lib/chartColors.ts'
-              - 'services/xstockstrat-ui/src/hooks/useCandlestickChart.ts'
-              - 'services/xstockstrat-ui/next.config.js'
-              - 'services/xstockstrat-ui/postcss.config.js'
+              - 'services/xstockstrat-ui/src/routes/layout.css'
+              - 'services/xstockstrat-ui/src/routes/+layout.svelte'
+              - 'services/xstockstrat-ui/src/routes/manifest.webmanifest/**'
+              - 'services/xstockstrat-ui/src/app.html'
+              - 'services/xstockstrat-ui/src/hooks.server.ts'
+              - 'services/xstockstrat-ui/src/**/*.svelte'
+              - 'services/xstockstrat-ui/vite.config.ts'
               - 'services/xstockstrat-ui/package.json'
               - 'services/xstockstrat-ui/Dockerfile'
               - 'services/xstockstrat-ui/playwright.config.ts'
-              - 'services/xstockstrat-ui/e2e/theme/**'
+              - 'services/xstockstrat-ui/e2e/palette.spec.ts'
+              - 'services/xstockstrat-ui/e2e/theme.spec.ts'
               - 'services/xstockstrat-ui/e2e/helpers/**'
               - 'services/xstockstrat-ui/e2e/fixtures/**'
               - 'services/xstockstrat-ui/e2e/mock-backend.ts'
@@ -181,6 +179,7 @@ jobs:
               - 'services/*/app/**/*.py'
               - 'services/*/src/**/*.ts'
               - 'services/*/src/**/*.tsx'
+              - 'services/*/src/**/*.svelte'
               - 'scripts/check-config-wiring.mjs'
               - 'scripts/config-wiring-py-reads.py'
               - 'scripts/config-wiring.json'
@@ -648,12 +647,12 @@ jobs:
             xstockstrat-e2e:ci \
             --shard=${{ matrix.shard }}/2
 
-      - name: AC-10 staging theme under each APPLICATION_ENV
+      - name: the build theme is served under each APPLICATION_ENV
         if: matrix.shard == 1
         run: |
           for env in staging production; do
-            echo "AC-10 run with APPLICATION_ENV=$env"
-            docker run --rm -e E2E_APPLICATION_ENV="$env" xstockstrat-e2e:ci e2e/theme/theme-bundle.spec.ts --grep @AC-10 || exit 1
+            echo "run with APPLICATION_ENV=$env"
+            docker run --rm -e E2E_APPLICATION_ENV="$env" xstockstrat-e2e:ci e2e/palette.spec.ts --grep "build theme's own values" || exit 1
           done
 
       - name: extract playwright report
@@ -718,12 +717,12 @@ jobs:
             type=gha,scope=e2e-build-production
           cache-to: type=gha,scope=e2e-build-production,mode=max
 
-      - name: run production-theme e2e (theme specs; AC-10 excluded)
+      - name: run production-theme e2e (palette and theme specs)
         run: |
           docker run \
             --name e2e-production \
             xstockstrat-e2e:prod \
-            e2e/theme/ --grep-invert @AC-10
+            e2e/palette.spec.ts e2e/theme.spec.ts
 
       - name: extract playwright report
         if: always()
@@ -774,7 +773,7 @@ jobs:
         run: |
           [ "$(docker inspect -f '{{ index .Config.Labels "io.xstockstrat.ui-theme" }}' xstockstrat-ui:prod-ci)" = production ] || { echo "::error::ui-theme label is not production"; exit 1; }
           cid=$(docker create xstockstrat-ui:prod-ci)
-          docker cp "$cid:/app/services/xstockstrat-ui/.next/static/css" "$RUNNER_TEMP/ui-css"
+          docker cp "$cid:/app/build/client/_app/immutable/assets" "$RUNNER_TEMP/ui-css"
           docker rm "$cid" >/dev/null
           UI_THEME=production node services/xstockstrat-ui/src/styles/themes/checkThemeBundle.cjs --css-dir "$RUNNER_TEMP/ui-css"
 

@@ -7,7 +7,7 @@ Feature: fix-dead-code-cleanup-batch
 
   @AC-4 @FR-3 @regression @item-7 @feature-175
   Scenario: The xstockstrat-ui type surface builds against the Node 24 types
-    Given the xstockstrat-ui service (whose only type gate is `next build` — next.config.js sets no typescript.ignoreBuildErrors)
+    Given the xstockstrat-ui service (whose type gate is `pnpm typecheck`: `svelte-check --fail-on-warnings` over tsconfig.json)
     When its package.json and the workspace lockfile are inspected and the app is built
     Then @types/node resolves to a ^24 major
-    And `next build` succeeds against the Node 24 types across ui's full tsconfig include set (src plus the e2e Playwright specs)
+    And `pnpm typecheck` succeeds against the Node 24 types across ui's full tsconfig include set (src plus the e2e Playwright specs)

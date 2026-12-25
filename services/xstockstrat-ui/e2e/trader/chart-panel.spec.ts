@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 
 /**
@@ -115,149 +116,120 @@ test.describe('Connect BFF — MarketDataService/ListAssets data contract', () =
   });
 });
 
-test.describe('ChartPanel component — trading dashboard', () => {
+test.describe('Chart panel — trading dashboard', () => {
+  const GET_BARS = '**/xstockstrat.marketdata.v1.MarketDataService/GetBars';
+  const plot = (page: Page) =>
+    page.getByTestId('chart-container').locator('[data-slot=chart-plot]');
+
   test.beforeEach(async ({ page }) => {
     await addAuthCookie(page);
-    await page.goto('/trader/');
+    await page.goto('/trader');
   });
 
-  test('renders ChartPanel card on the dashboard', async ({ page }) => {
-    // The ChartPanel renders inside a Card — look for its heading
-    await expect(page.getByRole('heading', { name: /chart/i })).toBeVisible({ timeout: 10000 });
-  });
-
-  test('renders no timeframe selector (single 1d-only support, feature 143)', async ({ page }) => {
-    // Chart panel loads with the chart card visible but no tab-role timeframe switcher —
-    // only 1d is supported platform-wide, so the selector was removed entirely (not left
-    // disabled with a single option).
-    await expect(page.getByRole('heading', { name: /chart/i })).toBeVisible({ timeout: 10000 });
+  test('renders the Chart card on the dashboard, with no timeframe selector', async ({ page }) => {
+    // Only 1d is supported platform-wide (feature 143): there is no timeframe choice at all.
+    await expect(page.getByRole('heading', { name: 'Chart', exact: true })).toBeVisible();
     await expect(page.getByRole('tab')).toHaveCount(0);
   });
 
-  test('renders bar count selector with 50 / 100 / 200 options', async ({ page }) => {
-    // ChartPanel uses Radix Select for bar count — the trigger shows "100 bars" by default.
-    // Radix hides the underlying native <select> (aria-hidden); verify the trigger is present.
-    const trigger = page.getByText('100 bars', { exact: true });
-    await expect(trigger).toBeVisible({ timeout: 10000 });
+  test('offers 50, 100 and 200 bars, 100 by default', async ({ page }) => {
+    const bars = page.getByLabel('Bars');
+    await expect(bars).toHaveValue('100');
+    await expect(bars.getByRole('option')).toHaveText(['50 bars', '100 bars', '200 bars']);
   });
 
-  test('renders chart container after data loads', async ({ page }) => {
-    // The chart mounts into the stable container div (data-testid); lightweight-charts then
-    // injects a .tv-lightweight-charts child whose inline style also contains the 320 height,
-    // so a style-based selector matches 1-or-2 elements by timing (strict-mode flake). Target
-    // the container id, which is exactly one element whether or not the chart has drawn yet.
-    const chartDiv = page.getByTestId('chart-container');
-    await expect(chartDiv).toBeVisible({ timeout: 10000 });
+  test('draws the candles of the first listed symbol, with their data in a table', async ({
+    page,
+  }) => {
+    await expect(page.getByLabel('Chart symbol')).toHaveValue('AAPL');
+    await expect(plot(page)).toHaveAttribute('data-state', 'ready');
+    await expect(page.getByRole('img', { name: 'AAPL daily candles' })).toBeVisible();
+    const chart = page.getByTestId('chart-container');
+    await expect(chart.getByText(/AAPL: \d+ daily bars, the last closing at/)).toBeVisible();
+    await chart.getByText('Chart data').click();
+    await expect(
+      chart.getByRole('region', { name: 'Chart data: AAPL daily candles' }),
+    ).toContainText('AAPL close');
+  });
+
+  test('a listed symbol typed in the symbol field becomes the chart’s symbol', async ({ page }) => {
+    const seen: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/GetBars')) seen.push(request.postDataJSON().symbol);
+    });
+    await expect(plot(page)).toHaveAttribute('data-state', 'ready');
+    await page.getByLabel('Chart symbol').fill('msft');
+    await expect.poll(() => seen).toContain('MSFT');
+    await expect(page.getByRole('img', { name: 'MSFT daily candles' })).toBeVisible();
+    // What is not a listed symbol changes nothing.
+    await page.getByLabel('Chart symbol').fill('ZZ');
+    await expect(page.getByRole('img', { name: 'MSFT daily candles' })).toBeVisible();
+    expect(seen).not.toContain('ZZ');
   });
 
   test('sends timeframeEnum on the outbound GetBars request (AC-8)', async ({ page }) => {
-    // Intercept in-process — proves the CLIENT populates timeframeEnum on its GetBars call. The
-    // timeframe tab is gone (feature 143), so instead of clicking a tab we trigger a deterministic
-    // fetch via the still-present bar-count selector (barCount is a fetchBars effect dependency).
-    // 'TIMEFRAME_1DAY' is hardcoded in the intercept assertion, never derived from TIMEFRAME_ENUM,
-    // so this can never assert the map against itself (feature 080 AC-8).
-    let capturedBody: Record<string, unknown> | undefined;
-    await page.route('**/xstockstrat.marketdata.v1.MarketDataService/GetBars', async (route) => {
-      capturedBody = route.request().postDataJSON() as Record<string, unknown>;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          bars: [
-            {
-              symbol: 'AAPL',
-              open: 188.0,
-              high: 190.5,
-              low: 187.2,
-              close: 189.8,
-              volume: '45000000',
-              vwap: 189.1,
-              tradeCount: 120000,
-              timeframe: '1d',
-              timeframeEnum: 'TIMEFRAME_1DAY',
-              source: 'alpaca',
-            },
-          ],
-        }),
-      });
+    // 'TIMEFRAME_1DAY' is written out here, never read from TIMEFRAME_ENUM, so this cannot assert the
+    // map against itself (feature 080 AC-8).
+    const bodies: Record<string, unknown>[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/GetBars')) bodies.push(request.postDataJSON());
     });
+    await expect(plot(page)).toHaveAttribute('data-state', 'ready');
+    await page.getByLabel('Bars').selectOption('200');
+    await expect
+      .poll(() => bodies.find((body) => (body.page as { pageSize?: number })?.pageSize === 200))
+      .toMatchObject({ symbol: 'AAPL', timeframeEnum: 'TIMEFRAME_1DAY' });
+  });
 
-    // Re-navigate with the route registered so it is active for every GetBars this page makes.
-    // Cookies persist across the goto, so no re-auth is needed.
-    await page.goto('/trader/');
-
-    // Wait for the chart to finish its async lightweight-charts import before triggering a fetch:
-    // until the series exists, ChartPanel.fetchBars early-returns and the effect sends no GetBars
-    // (seriesRef is not an effect dep, so a mount fetch that raced ahead of the series is not
-    // retried). The injected .tv-lightweight-charts child signals the series is ready.
-    await expect(
-      page.locator('[data-testid="chart-container"] .tv-lightweight-charts'),
-    ).toBeVisible({ timeout: 15000 });
-
-    // Change the bar count (100 → 200) to deterministically trigger a fresh GetBars now that the
-    // series is ready — the tab click the original test used no longer exists.
-    await page.getByText('100 bars', { exact: true }).click();
-    await page.getByRole('option', { name: '200 bars' }).click();
-
-    await expect.poll(() => capturedBody?.timeframeEnum, { timeout: 10000 }).toBe('TIMEFRAME_1DAY');
+  test('a failed read says why in the card', async ({ page }) => {
+    await page.route(GET_BARS, (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'unavailable', message: 'bars unavailable' }),
+      }),
+    );
+    await expect(page.getByLabel('Chart symbol')).toHaveValue('AAPL');
+    await page.getByLabel('Bars').selectOption('50');
+    await expect(page.getByTestId('chart-container').getByRole('alert')).toContainText(
+      'bars unavailable',
+    );
   });
 });
 
-test.describe('ChartPanel — daily auto-refresh (feature 140, FR-1)', () => {
-  test('re-fetches GetBars after the daily poll interval elapses', async ({ page }) => {
-    // The default timeframe is 1Day. Before feature 140 the daily view never auto-refreshed, so a
-    // left-open chart went stale. Virtualize the clock (before navigation, so the component's
-    // setInterval is faked) and assert a second GetBars fires after the 5-min poll interval, with
-    // no manual reload. Uses a stub GetBars so the assertion is on call COUNT, not data.
+test('Chart panel: with no symbol list the card says so', async ({ page }) => {
+  await addAuthCookie(page);
+  await page.route('**/xstockstrat.marketdata.v1.MarketDataService/ListAssets', (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 'unavailable', message: 'assets down' }),
+    }),
+  );
+  await page.goto('/trader');
+  await expect(page.getByTestId('chart-container').getByRole('alert')).toHaveText(
+    'Symbol list unavailable',
+    { timeout: 15000 },
+  );
+  await expect(page.getByLabel('Chart symbol')).toHaveCount(0);
+});
+
+test.describe('Chart panel — daily auto-refresh (feature 140, FR-1)', () => {
+  test('reads GetBars again after the daily poll interval, with no reload', async ({ page }) => {
+    // The clock is virtual from before the page loads, so the poll's timer is a fake one.
     await page.clock.install();
     await addAuthCookie(page);
-
-    let getBarsCalls = 0;
-    await page.route('**/xstockstrat.marketdata.v1.MarketDataService/GetBars', async (route) => {
-      getBarsCalls++;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          bars: [
-            {
-              symbol: 'AAPL',
-              open: 188.0,
-              high: 190.5,
-              low: 187.2,
-              close: 189.8,
-              volume: '45000000',
-              vwap: 189.1,
-              tradeCount: 120000,
-              timeframe: '1d',
-              timeframeEnum: 'TIMEFRAME_1DAY',
-              source: 'alpaca',
-            },
-          ],
-        }),
-      });
+    let calls = 0;
+    page.on('request', (request) => {
+      if (request.url().endsWith('/GetBars')) calls++;
     });
+    await page.goto('/trader');
+    await expect(page.getByLabel('Chart symbol')).toHaveValue('AAPL');
+    await expect.poll(() => calls).toBeGreaterThan(0);
+    const before = calls;
 
-    await page.goto('/trader/');
-
-    // Wait for the chart series to finish its async lightweight-charts import. Until the series
-    // exists, ChartPanel.fetchBars early-returns, and because seriesRef is NOT an effect dependency,
-    // a mount fetch that raced ahead of the series is dropped and never retried — so we deliberately
-    // do NOT assert on the initial mount fetch (it may or may not have landed). We assert on the
-    // poll-driven fetch below, which fires once the series is ready.
-    await expect(
-      page.locator('[data-testid="chart-container"] .tv-lightweight-charts'),
-    ).toBeVisible({ timeout: 15000 });
-
-    // The Combobox only renders once ListAssets resolves and a symbol is selected — the same state
-    // change that registers the daily-poll interval effect. Waiting for it makes the interval's
-    // presence deterministic before we advance the (virtualized) clock.
-    await expect(page.getByLabel('Chart symbol')).toBeVisible({ timeout: 10000 });
-    const beforePoll = getBarsCalls;
-
-    // Advance past the 5-minute daily poll interval (DAILY_POLL_MS = 300_000ms). The interval fires
-    // fetchBars with the series now ready, so a fresh GetBars lands with no manual reload.
+    // Past the 5-minute poll interval.
     await page.clock.fastForward('05:10');
-    await expect.poll(() => getBarsCalls, { timeout: 10000 }).toBeGreaterThan(beforePoll);
+    await expect.poll(() => calls, { timeout: 10000 }).toBeGreaterThan(before);
   });
 });

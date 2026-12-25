@@ -198,19 +198,92 @@ function colorLiterals(value, valueOffset = 0) {
   return out;
 }
 
-/** The custom properties of the single `:root{}` block in `css`, in declaration order. */
-function parseRootTokens(css) {
-  const src = blankComments(css);
-  const open = src.search(/:root\s*\{/);
-  if (open === -1) throw new Error('no :root block');
-  const start = src.indexOf('{', open);
-  const close = src.indexOf('}', start);
-  const map = new Map();
-  for (const d of cssDeclarations(src)) {
-    if (d.valueOffset > start && d.valueOffset < close && d.name.startsWith('--'))
-      map.set(d.name, d.value);
+/** Index of the `}` matching the `{` at `open`, skipping strings and escapes. */
+function matchBrace(s, open) {
+  let depth = 0;
+  for (let j = open; j < s.length; j++) {
+    const ch = s[j];
+    if (ch === '"' || ch === "'") j = skipString(s, j) - 1;
+    else if (ch === '\\') j += 1;
+    else if (ch === '{') depth += 1;
+    else if (ch === '}' && --depth === 0) return j;
   }
-  return map;
+  return s.length;
+}
+
+// The four places a theme token is declared (the kit's tokens.css and PALETTE.md §1): light, a dark choice, the
+// script's resolution of auto, and auto without JavaScript.
+const THEME_BLOCKS = ['light', 'dark-choice', 'dark-resolved', 'dark-auto'];
+const squash = (s) => s.replace(/\s+/g, '').replace(/["']/g, '');
+const ROOT_SELECTORS = {
+  ':root': { light: true },
+  ':root[data-theme=dark]': { 'dark-choice': true },
+  ':root[data-resolved=dark]': { 'dark-resolved': true },
+};
+const AUTO_SELECTOR = ':root:not([data-theme=light])';
+const DARK_MEDIA = /prefers-color-scheme:dark/;
+
+/** The theme block a rule is, or undefined: its selector, and whether a dark media query holds it. */
+function themeBlockOf(selector, media) {
+  const sel = squash(selector);
+  if (media.some((m) => DARK_MEDIA.test(squash(m)))) {
+    return sel === AUTO_SELECTOR && media.length === 1 ? 'dark-auto' : undefined;
+  }
+  if (media.length > 0) return undefined;
+  return Object.keys(ROOT_SELECTORS[sel] ?? {})[0];
+}
+
+/**
+ * Every custom-property declaration that stands in a theme block, in source order, as
+ * {block, name, value, valueOffset}. A selector list is split, so `a, b {}` counts for a and for b; rules
+ * inside @media and @layer are read, with their media conditions.
+ */
+function themeDeclarations(css) {
+  const src = blankComments(css);
+  const out = [];
+  const walk = (from, to, media) => {
+    let i = from;
+    while (i < to) {
+      const open = src.indexOf('{', i);
+      const semi = src.indexOf(';', i);
+      if (open === -1 || open >= to) return;
+      // A statement at-rule (@import, @charset) ends at its semicolon and has no block.
+      if (semi !== -1 && semi < open) {
+        i = semi + 1;
+        continue;
+      }
+      const prelude = src.slice(i, open).trim();
+      const close = matchBrace(src, open);
+      if (/^@media\b/i.test(prelude)) {
+        walk(open + 1, close, [...media, prelude.slice(6)]);
+      } else if (/^@(layer|supports|container)\b/i.test(prelude)) {
+        walk(open + 1, close, media);
+      } else if (!prelude.startsWith('@')) {
+        const blocks = splitTopLevel(prelude)
+          .map((part) => themeBlockOf(part.text, media))
+          .filter(Boolean);
+        if (blocks.length > 0) {
+          const body = src.slice(open, close + 1);
+          for (const d of cssDeclarations(body)) {
+            if (!d.name.startsWith('--')) continue;
+            for (const block of blocks) {
+              out.push({ block, name: d.name, value: d.value, valueOffset: open + d.valueOffset });
+            }
+          }
+        }
+      }
+      i = close + 1;
+    }
+  };
+  walk(0, src.length, []);
+  return out;
+}
+
+/** A theme file's tokens: Map(block → Map(token → value)), the last declaration of a token winning. */
+function parseThemeTokens(css) {
+  const blocks = new Map(THEME_BLOCKS.map((b) => [b, new Map()]));
+  for (const d of themeDeclarations(css)) blocks.get(d.block).set(d.name, d.value);
+  return blocks;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -307,9 +380,10 @@ function themeCssPath(theme) {
   return path.join(__dirname, `${resolveUiTheme(theme)}.css`);
 }
 
-/** The theme's `--background` as lowercase `#rrggbb` (PWA chrome colour, FR-12). */
+/** The theme's dark `--background` as lowercase `#rrggbb` (PWA chrome colour, feature 307 @AC-13). */
 function themeBackgroundHex(theme) {
-  const bg = parseRootTokens(fs.readFileSync(themeCssPath(theme), 'utf8')).get('--background');
+  const css = fs.readFileSync(themeCssPath(theme), 'utf8');
+  const bg = parseThemeTokens(css).get('dark-choice').get('--background');
   const { r, g, b } = cssColorToSrgb(bg, themeCssPath(theme));
   return '#' + [r, g, b].map((c) => Math.round(c).toString(16).padStart(2, '0')).join('');
 }
@@ -342,7 +416,9 @@ function colorsEqual(x, y) {
 
 module.exports = {
   resolveUiTheme,
-  parseRootTokens,
+  THEME_BLOCKS,
+  themeDeclarations,
+  parseThemeTokens,
   cssDeclarations,
   colorLiterals,
   cssColorToSrgb,

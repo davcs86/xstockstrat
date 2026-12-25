@@ -1,251 +1,167 @@
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SERIES_PALETTE } from '../../lib/seriesPalette';
+import { CONTRAST_PAIRS, FIXED_TOKENS, PALETTE_TOKENS } from '@hom3lab/tenant-kit-ui/palette';
 
-type Srgb = { r: number; g: number; b: number; a: number };
 const req = createRequire(import.meta.url);
 const ui = req('./uiTheme.cjs') as {
-  parseRootTokens: (css: string) => Map<string, string>;
-  cssDeclarations: (css: string) => { name: string; value: string }[];
+  THEME_BLOCKS: string[];
+  parseThemeTokens: (css: string) => Map<string, Map<string, string>>;
+  cssColorToSrgb: (text: string) => { r: number; g: number; b: number; a: number };
   contrastRatio: (x: string, y: string) => number;
-  colorsEqual: (x: string | Srgb, y: string | Srgb) => boolean;
+  colorsEqual: (x: string, y: string) => boolean;
+  themeCssPath: (theme: string) => string;
+};
+const palette = req('./palette.cjs') as {
+  KIT_TOKENS: string[];
+  HUE_TOKENS: string[];
+  SERIES_TOKENS: string[];
+  TOKENS: string[];
+  themeTokens: (theme: string, mode: string) => Map<string, string>;
+  renderThemeCss: (theme: string) => string;
 };
 const cv = req('./colorVision.cjs') as {
   pairDistances: (
     colors: string[],
-    sim: 'deuteranopia' | 'protanopia' | 'normal',
+    sim: 'normal' | 'deuteranopia' | 'protanopia',
   ) => { i: number; j: number; adjacent: boolean; dE: number }[];
 };
 const bundle = req('./checkThemeBundle.cjs') as {
-  nonSharedTokens: (t: {
-    staging: Map<string, string>;
-    production: Map<string, string>;
-  }) => { theme: string; name: string; color: Srgb }[];
+  nonSharedTokens: () => { theme: string; mode: string; name: string; color: object }[];
 };
-const SERIES_TOKENS = SERIES_PALETTE.map((p) => p.token);
 
-const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const stagingCss = read('./staging.css');
-const productionCss = read('./production.css');
-const staging = ui.parseRootTokens(stagingCss);
-const production = ui.parseRootTokens(productionCss);
-const GOVERNANCE = '../../../../../docs/patterns/ui-ux-governance.md';
+const THEMES = ['staging', 'production'] as const;
+const MODES = ['light', 'dark'] as const;
+const CASES = THEMES.flatMap((theme) => MODES.map((mode) => [theme, mode] as const));
+const read = (theme: string) => readFileSync(ui.themeCssPath(theme), 'utf8');
 
-// Nocturne `:root` from globals.css:88-124 at 9eaf04f, before the split (FR-3: frozen).
-const NOCTURNE: [string, string][] = [
-  ['--background', 'oklch(0.147 0.004 49.25)'],
-  ['--foreground', 'oklch(0.985 0.001 106.423)'],
-  ['--card', 'oklch(0.216 0.006 56.043)'],
-  ['--card-foreground', 'oklch(0.985 0.001 106.423)'],
-  ['--popover', 'oklch(0.216 0.006 56.043)'],
-  ['--popover-foreground', 'oklch(0.985 0.001 106.423)'],
-  ['--primary', 'oklch(0.432 0.095 166.913)'],
-  ['--primary-foreground', 'oklch(0.979 0.021 166.113)'],
-  ['--secondary', 'oklch(0.274 0.006 286.033)'],
-  ['--secondary-foreground', 'oklch(0.985 0 0)'],
-  ['--muted', 'oklch(0.268 0.007 34.298)'],
-  ['--muted-foreground', 'oklch(0.709 0.01 56.259)'],
-  ['--accent', 'oklch(0.268 0.007 34.298)'],
-  ['--accent-foreground', 'oklch(0.985 0.001 106.423)'],
-  ['--destructive', 'oklch(0.704 0.191 22.216)'],
-  ['--border', 'oklch(1 0 0 / 10%)'],
-  ['--input', 'oklch(1 0 0 / 15%)'],
-  ['--ring', 'oklch(0.553 0.013 58.071)'],
-  ['--radius', '0.45rem'],
-  ['--chart-1', 'oklch(0.869 0.005 56.366)'],
-  ['--chart-2', 'oklch(0.553 0.013 58.071)'],
-  ['--chart-3', 'oklch(0.444 0.011 73.639)'],
-  ['--chart-4', 'oklch(0.374 0.01 67.558)'],
-  ['--chart-5', 'oklch(0.268 0.007 34.298)'],
-  ['--chart-grid', 'oklch(0.42 0.01 56.043 / 0.55)'],
-  ['--sidebar', 'oklch(0.216 0.006 56.043)'],
-  ['--sidebar-foreground', 'oklch(0.985 0.001 106.423)'],
-  ['--sidebar-primary', 'oklch(0.696 0.17 162.48)'],
-  ['--sidebar-primary-foreground', 'oklch(0.262 0.051 172.552)'],
-  ['--sidebar-accent', 'oklch(0.268 0.007 34.298)'],
-  ['--sidebar-accent-foreground', 'oklch(0.985 0.001 106.423)'],
-  ['--sidebar-border', 'oklch(1 0 0 / 10%)'],
-  ['--sidebar-ring', 'oklch(0.553 0.013 58.071)'],
-];
+describe('the theme files are what palette.cjs writes', () => {
+  it.each(THEMES)('%s.css is up to date (run `pnpm themes` after editing palette.cjs)', (theme) => {
+    expect(read(theme)).toBe(palette.renderThemeCss(theme));
+  });
 
-type Pair = { fg: string; bg: string; min: number };
-const text = (fg: string, bg: string): Pair => ({ fg, bg, min: 4.5 });
-const nonText = (fg: string, bg: string): Pair => ({ fg, bg, min: 3 });
-// ui-ux-governance.md §5 item 8: the documented contrast baseline.
-const PAIRS: Pair[] = [
-  text('foreground', 'background'),
-  ...[
-    'card',
-    'popover',
-    'primary',
-    'secondary',
-    'muted',
-    'accent',
-    'sidebar',
-    'sidebar-primary',
-    'sidebar-accent',
-  ].map((x) => text(`${x}-foreground`, x)),
-  ...['primary', 'muted-foreground', 'destructive'].flatMap((x) => [
-    text(x, 'background'),
-    text(x, 'card'),
-  ]),
-  nonText('ring', 'background'),
-  ...[1, 2, 3, 4, 5].flatMap((n) => [
-    nonText(`chart-${n}`, 'card'),
-    nonText(`chart-${n}`, 'background'),
-  ]),
-  ...SERIES_TOKENS.flatMap((t) => [nonText(t.slice(2), 'card'), nonText(t.slice(2), 'background')]),
-];
-const ratio = (tokens: Map<string, string>, p: Pair) =>
-  ui.contrastRatio(tokens.get(`--${p.fg}`)!, tokens.get(`--${p.bg}`)!);
-const label = (p: Pair) => `${p.fg}/${p.bg}`;
+  it.each(THEMES)('%s: the three dark blocks are identical, as the kit requires', (theme) => {
+    const blocks = ui.parseThemeTokens(read(theme));
+    const dark = [...blocks.get('dark-choice')!.entries()];
+    expect(dark).toHaveLength(palette.TOKENS.length);
+    expect([...blocks.get('dark-resolved')!.entries()]).toEqual(dark);
+    expect([...blocks.get('dark-auto')!.entries()]).toEqual(dark);
+    expect([...blocks.get('light')!.keys()]).toEqual(dark.map(([name]) => name));
+  });
 
-describe('theme files', () => {
-  it.each([
-    ['staging', stagingCss],
-    ['production', productionCss],
-  ])('%s.css is exactly one :root block of custom properties', (_name, css) => {
-    const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(stripped.match(/\{/g)).toHaveLength(1);
-    expect(stripped.trim().startsWith(':root')).toBe(true);
-    expect(ui.cssDeclarations(css).every((d) => d.name.startsWith('--'))).toBe(true);
-  });
-  it('declares the same token names in both themes', () => {
-    expect([...production.keys()].sort()).toEqual([...staging.keys()].sort());
-  });
-  it('keeps the staging Nocturne tokens byte-identical (AC-2, FR-3; feature 342 AC-1)', () => {
-    expect([...staging.entries()].filter(([k]) => !SERIES_TOKENS.includes(k))).toEqual(NOCTURNE);
-  });
-  it('declares exactly the Nocturne tokens plus the 12 series tokens in staging', () => {
-    expect([...staging.keys()].sort()).toEqual(
-      [...NOCTURNE.map(([k]) => k), ...SERIES_TOKENS].sort(),
-    );
-  });
-  it('keeps the shared order-side colours out of both theme files (FR-5)', () => {
-    for (const tokens of [staging, production]) {
-      for (const role of ['buy', 'sell', 'paper', 'warning'])
-        expect(tokens.has(`--color-${role}`)).toBe(false);
-    }
-  });
-  it('gives production a different background from staging', () => {
-    expect(ui.colorsEqual(production.get('--background')!, staging.get('--background')!)).toBe(
-      false,
-    );
+  it('declares the kit palette tokens, in the kit order, and no fixed kit token', () => {
+    expect(palette.KIT_TOKENS).toEqual([...PALETTE_TOKENS]);
+    for (const fixed of FIXED_TOKENS) expect(palette.TOKENS, fixed).not.toContain(fixed);
   });
 });
 
-describe('production contrast', () => {
-  it('pins the AC-8 ratios', () => {
-    expect(ratio(production, text('foreground', 'background'))).toBeCloseTo(18.07, 1);
-    expect(
-      Math.abs(ratio(production, text('foreground', 'background')) - 18.07),
-    ).toBeLessThanOrEqual(0.05);
-    expect(
-      Math.abs(ratio(production, text('primary-foreground', 'primary')) - 5.46),
-    ).toBeLessThanOrEqual(0.05);
+describe("the kit's contrast pairs (feature 391 @AC-9)", () => {
+  it.each(CASES)('%s %s passes every pair', (theme, mode) => {
+    const tokens = palette.themeTokens(theme, mode);
+    const failed = CONTRAST_PAIRS.map(([text, surface, min]) => ({
+      pair: `${text} on ${surface}`,
+      min,
+      // The kit's ratio ignores alpha, so a token with alpha would pass on paper and fail on screen.
+      ratio: ui.contrastRatio(tokens.get(text)!, tokens.get(surface)!),
+    })).filter((p) => p.ratio < p.min);
+    expect(failed).toEqual([]);
   });
-  it.each(PAIRS.map((p) => [label(p), p] as const))('%s meets the baseline (AC-14)', (_l, p) => {
-    expect(ratio(production, p)).toBeGreaterThanOrEqual(p.min);
+
+  it.each(CASES)('%s %s: only --overlay has alpha', (theme, mode) => {
+    const translucent = [...palette.themeTokens(theme, mode)]
+      .filter(([, value]) => ui.cssColorToSrgb(value).a < 1)
+      .map(([name]) => name);
+    expect(translucent).toEqual(['--overlay']);
   });
-  it('contains no Nocturne primary anywhere (AC-1)', () => {
-    for (const v of production.values()) {
-      if (v.startsWith('oklch'))
-        expect(ui.colorsEqual(v, 'oklch(0.432 0.095 166.913)')).toBe(false);
+});
+
+describe("the UI's own hue tokens (feature 391 @AC-10)", () => {
+  it.each(CASES)('%s %s: each reads as text on the page and on a card (4.5:1)', (theme, mode) => {
+    const tokens = palette.themeTokens(theme, mode);
+    for (const hue of palette.HUE_TOKENS) {
+      for (const surface of ['--background', '--card']) {
+        expect(
+          ui.contrastRatio(tokens.get(hue)!, tokens.get(surface)!),
+          `${hue} on ${surface}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it.each(MODES)('%s: hue and series tokens are the same in both build themes', (mode) => {
+    const [staging, production] = THEMES.map((t) => palette.themeTokens(t, mode));
+    for (const name of [...palette.HUE_TOKENS, ...palette.SERIES_TOKENS]) {
+      expect(ui.colorsEqual(staging.get(name)!, production.get(name)!), name).toBe(true);
     }
   });
 });
 
-describe('staging contrast deviations (AC-17)', () => {
-  const doc = read(GOVERNANCE);
-  const begin = doc.indexOf('<!-- 307:staging-contrast-deviations:begin -->');
-  const end = doc.indexOf('<!-- 307:staging-contrast-deviations:end -->');
-
-  it('documents the frozen staging deviations in ui-ux-governance.md §5', () => {
-    expect(begin, `${GOVERNANCE}: missing begin fence`).toBeGreaterThan(-1);
-    expect(end, `${GOVERNANCE}: missing end fence`).toBeGreaterThan(begin);
-    expect(doc).toContain('frozen per feature 307 FR-3');
-  });
-
-  it('lists exactly the staging pairs below the baseline, with their ratios', () => {
-    const startLine = doc.slice(0, begin).split('\n').length;
-    const listed = new Map<string, string>();
-    doc
-      .slice(begin, end)
-      .split('\n')
-      .slice(1)
-      .forEach((line, i) => {
-        if (line.trim() === '') return;
-        const m = /^- ([a-z0-9-]+)\/([a-z0-9-]+): ([0-9]+\.[0-9])$/.exec(line);
+describe('series palette (feature 342, now per mode)', () => {
+  it.each(CASES)('%s %s: 12 series colours at 3:1 on card and page', (theme, mode) => {
+    const tokens = palette.themeTokens(theme, mode);
+    expect(palette.SERIES_TOKENS).toHaveLength(12);
+    for (const t of palette.SERIES_TOKENS) {
+      for (const surface of ['--card', '--background']) {
         expect(
-          m,
-          `${GOVERNANCE}:${startLine + i + 1}: expected '- <fg>/<bg>: <ratio>'`,
-        ).not.toBeNull();
-        listed.set(`${m![1]}/${m![2]}`, m![3]);
-      });
-    const failing = new Map(
-      PAIRS.filter((p) => ratio(staging, p) < p.min).map((p) => [
-        label(p),
-        ratio(staging, p).toFixed(1),
-      ]),
-    );
-    expect(Object.fromEntries(listed)).toEqual(Object.fromEntries(failing));
-  });
-});
-
-describe('series palette (feature 342)', () => {
-  const THEMES = [
-    ['staging', staging],
-    ['production', production],
-  ] as const;
-  const values = SERIES_TOKENS.map((t) => staging.get(t)!);
-
-  it.each(THEMES)('%s defines exactly 12 series tokens (AC-1)', (_name, tokens) => {
-    const declared = [...tokens.keys()].filter((k) => k.startsWith('--series-'));
-    expect(declared).toEqual(SERIES_TOKENS);
-    expect(declared).toHaveLength(12);
-  });
-
-  it('keeps every series token equal across themes', () => {
-    // Equal values keep the series tokens outside check (b) (checkThemeBundle.cjs nonSharedTokens)
-    // and keep feature-307 @AC-2 true.
-    for (const t of SERIES_TOKENS)
-      expect(ui.colorsEqual(staging.get(t)!, production.get(t)!), t).toBe(true);
-  });
-
-  it.each(THEMES)('%s series colours meet 3:1 on card and background (AC-4)', (_name, tokens) => {
-    for (const t of SERIES_TOKENS) {
-      for (const bg of ['--card', '--background'])
-        expect(
-          ui.contrastRatio(tokens.get(t)!, tokens.get(bg)!),
-          `${t}/${bg}`,
+          ui.contrastRatio(tokens.get(t)!, tokens.get(surface)!),
+          `${t} on ${surface}`,
         ).toBeGreaterThanOrEqual(3);
+      }
     }
   });
 
-  it.each([
-    ['deuteranopia', true, 10],
-    ['protanopia', true, 10],
-    ['deuteranopia', false, 5],
-    ['protanopia', false, 5],
-    ['normal', null, 10],
-  ] as const)('%s pairs (adjacent: %s) differ by at least %s (AC-5)', (sim, adjacent, floor) => {
-    const rows = cv
-      .pairDistances(values, sim)
-      .filter((r) => adjacent === null || r.adjacent === adjacent);
-    const worst = rows.reduce((a, b) => (b.dE < a.dE ? b : a));
-    expect(
-      worst.dE,
-      `worst pair ${worst.i}-${worst.j}: dE ${worst.dE.toFixed(2)} under ${sim}`,
-    ).toBeGreaterThanOrEqual(floor);
+  describe.each(MODES)('%s set', (mode) => {
+    const values = palette.SERIES_TOKENS.map((t) => palette.themeTokens('staging', mode).get(t)!);
+
+    it.each([
+      ['deuteranopia', true, 10],
+      ['protanopia', true, 10],
+      ['deuteranopia', false, 5],
+      ['protanopia', false, 5],
+      ['normal', null, 10],
+    ] as const)('%s pairs (adjacent: %s) differ by at least %s', (sim, adjacent, floor) => {
+      const rows = cv
+        .pairDistances(values, sim)
+        .filter((r) => adjacent === null || r.adjacent === adjacent);
+      const worst = rows.reduce((a, b) => (b.dE < a.dE ? b : a));
+      expect(
+        worst.dE,
+        `worst pair ${worst.i}-${worst.j}: dE ${worst.dE.toFixed(2)} under ${sim}`,
+      ).toBeGreaterThanOrEqual(floor);
+    });
+
+    it('no series colour equals a colour only one build theme has', () => {
+      for (const v of values) {
+        for (const n of bundle.nonSharedTokens()) {
+          expect(
+            ui.colorsEqual(v, n.color as unknown as string),
+            `${v} vs ${n.theme} ${n.mode} ${n.name}`,
+          ).toBe(false);
+        }
+      }
+    });
+  });
+});
+
+describe('each build theme keeps its identity', () => {
+  it('staging is the warm neutral with an emerald accent; production is blue', () => {
+    const hueOf = (value: string) => Number(/oklch\([\d.]+ [\d.]+ ([\d.]+)/.exec(value)![1]);
+    for (const mode of MODES) {
+      const emerald = hueOf(palette.themeTokens('staging', mode).get('--primary')!);
+      const blue = hueOf(palette.themeTokens('production', mode).get('--primary')!);
+      expect(emerald, `staging ${mode}`).toBeGreaterThan(150);
+      expect(emerald, `staging ${mode}`).toBeLessThan(180);
+      expect(blue, `production ${mode}`).toBeGreaterThan(250);
+      expect(blue, `production ${mode}`).toBeLessThan(275);
+    }
   });
 
-  it('no series colour equals a theme-specific token', () => {
-    const N = bundle.nonSharedTokens({ staging, production });
-    for (const v of values) {
-      for (const n of N)
-        expect(ui.colorsEqual(v, n.color), `${v} vs ${n.theme} ${n.name}`).toBe(false);
-    }
+  it("the dark page and card are today's (feature 307), so the installed app's chrome colour holds", () => {
+    expect(palette.themeTokens('staging', 'dark').get('--background')).toBe(
+      'oklch(0.147 0.004 49.25)',
+    );
+    expect(palette.themeTokens('production', 'dark').get('--background')).toBe(
+      'oklch(0.16 0.022 262)',
+    );
   });
 });

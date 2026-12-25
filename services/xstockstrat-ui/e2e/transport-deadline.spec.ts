@@ -1,6 +1,7 @@
 // BFF transport deadline against a real socket (feature 271, @AC-1 / @AC-6). A secure h2 server that
 // accepts the mTLS handshake but never answers stands in for a hung backend. Browserless.
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './helpers/test';
 import * as http2 from 'node:http2';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { devCerts } from './helpers/devCerts';
@@ -9,7 +10,7 @@ import { DEFAULT_UNARY_TIMEOUT_MS } from '../src/lib/deadlines';
 
 let server: http2.Http2SecureServer;
 const serverSessions = new Set<http2.ServerHttp2Session>();
-let configClient: typeof import('../src/lib/connectClients').configClient;
+let configClient: typeof import('../src/lib/server/connectClients').configClient;
 
 test.beforeAll(async () => {
   server = http2.createSecureServer(tlsOptions(), () => {});
@@ -25,7 +26,7 @@ test.beforeAll(async () => {
   process.env.MTLS_CA_CERT = ca;
   // connectClients reads *_ENDPOINT at module load, so the env must be set before the import.
   process.env.CONFIG_ENDPOINT = `127.0.0.1:${port}`;
-  ({ configClient } = await import('../src/lib/connectClients'));
+  ({ configClient } = await import('../src/lib/server/connectClients'));
 });
 
 test.afterAll(async () => {

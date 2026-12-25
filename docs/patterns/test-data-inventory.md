@@ -77,7 +77,7 @@ signing or re-declare the secret.
 
   | Language | Canonical home | Status today |
   |---|---|---|
-  | Next.js | `e2e/fixtures/*.ts` + `INVENTORY.md`; auth `e2e/helpers/auth.ts` | Materialized |
+  | SvelteKit (ui) | `e2e/fixtures/*.ts` + `INVENTORY.md`; auth `e2e/helpers/auth.ts` | Materialized |
   | Python | `tests/conftest.py` | Exists in all four services |
   | Go | `internal/testdata/` | Materialized in trading, marketdata, portfolio (feature 231) |
   | Node | `src/__tests__/fixtures/` | Materialized in ledger (feature 248) and identity (feature 371): `src/__tests__/fixtures/` + `INVENTORY.md`; other Node services on second consumer only |

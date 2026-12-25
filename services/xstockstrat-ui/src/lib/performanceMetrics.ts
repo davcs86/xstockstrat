@@ -7,7 +7,6 @@ import type { JsonObject } from '@bufbuild/protobuf';
 import type { LedgerEvent } from '@xstockstrat/proto/ledger/v1/ledger_pb';
 import type { ConfigValue } from '@xstockstrat/proto/config/v1/config_pb';
 import { timestampToMillis } from './protoTime';
-import type { AccountMode } from './tradingMode';
 
 const MS_PER_DAY = 86_400_000;
 const TRADING_DAYS_PER_YEAR = 252;
@@ -50,23 +49,16 @@ export interface SummaryStats {
   avgHoldTimeDays: number | null;
 }
 
-/** `trading_mode` as the portfolio service writes it on a `portfolio.position.closed` payload. */
-const PAYLOAD_TRADING_MODE: Record<AccountMode, string> = {
-  paper: 'TRADING_MODE_PAPER',
-  live: 'TRADING_MODE_LIVE',
-};
-
 /**
- * Map one mode's `portfolio.position.closed` events → normalized ClosedTrade[], sorted ascending by
- * close time. An event whose payload states no `trading_mode` belongs to neither mode.
+ * Map `portfolio.position.closed` events → normalized ClosedTrade[], sorted ascending by close time.
+ * Reads `realized_pnl` / optional `cost_basis` / optional `opened_at` from the payload.
  */
-export function closedTradesFromEvents(events: LedgerEvent[], mode: AccountMode): ClosedTrade[] {
+export function closedTradesFromEvents(events: LedgerEvent[]): ClosedTrade[] {
   const trades: ClosedTrade[] = [];
   for (const e of events) {
     const occurredAtMs = timestampToMillis(e.occurredAt);
     if (occurredAtMs === undefined) continue;
     const p = (e.payload ?? {}) as JsonObject;
-    if (p.trading_mode !== PAYLOAD_TRADING_MODE[mode]) continue;
     const trade: ClosedTrade = {
       occurredAtMs,
       realizedPnl: Number(p.realized_pnl ?? 0),

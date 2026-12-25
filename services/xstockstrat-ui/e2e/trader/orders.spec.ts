@@ -1,52 +1,248 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
-import { BROKER_ACCOUNT_ALPACA } from '../fixtures';
 import {
   expectFocusOnMarkedTrigger,
   expectRowMenuSettled,
   openMarkedRowMenu,
 } from '../helpers/rowMenu';
+import { toast } from '../helpers/toast';
+import { ORDER_FILLED, ORDER_WORKING } from '../fixtures/orders';
 
-/**
- * E2E tests for the /trader/orders management page (feature 055).
- *
- * All trading RPCs are intercepted via page.route on the BFF Connect paths so the test
- * is paper-safe and never reaches a live broker. ListOrders returns four orders spanning
- * the editable (NEW / PARTIALLY_FILLED) and terminal (FILLED) states plus PENDING_APPROVAL.
- * StreamOrderUpdates is failed fast; the live-feed hook retries it with backoff behind the
- * disconnected indicator (feature 270), which these tests do not assert on.
- */
+const PLACE = '**/trader/api/xstockstrat.trading.v1.TradingService/PlaceOrder';
+const REPLACE = '**/trader/api/xstockstrat.trading.v1.TradingService/ReplaceOrder';
+const CANCEL = '**/trader/api/xstockstrat.trading.v1.TradingService/CancelOrder';
 
-const ORDERS = [
-  {
-    orderId: 'ord-new',
-    symbol: 'AAPL',
-    side: 1,
-    orderType: 2,
-    status: 1,
-    qty: 10,
-    filledQty: 0,
-    limitPrice: 150,
-    stopPrice: 0,
-    filledAvgPrice: 0,
-    timeInForce: 1,
-    accountId: 'alpaca-default',
-    brokerType: 1,
-  },
+test.describe('Trader — Orders', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await addAuthCookie(page);
+    await page.goto('/trader/orders');
+    await expect(page.getByRole('heading', { level: 1, name: 'Orders' })).toBeVisible();
+  });
+
+  test('lists the orders, each symbol a link to its order', async ({ page }) => {
+    const row = page.getByTestId(`order-row-${ORDER_WORKING.orderId}`);
+    await expect(row.getByRole('link', { name: 'TSLA' })).toHaveAttribute(
+      'href',
+      `/trader/orders/${ORDER_WORKING.orderId}`,
+    );
+    await expect(row.getByText('SELL')).toBeVisible();
+    await expect(row.getByText('NEW')).toBeVisible();
+    await expect(page.getByTestId(`order-origin-${ORDER_FILLED.orderId}`)).toHaveText(
+      ORDER_FILLED.strategyId,
+    );
+    await expect(page.getByRole('link', { name: 'Orders', exact: true }).first()).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  test('a terminal order cannot be edited or canceled', async ({ page }) => {
+    await page.getByRole('button', { name: `Actions for order ${ORDER_FILLED.orderId}` }).click();
+    await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeDisabled();
+    await expect(page.getByRole('menuitem', { name: 'Cancel' })).toBeDisabled();
+  });
+
+  test('@AC-18 Place order opens the ticket in a sheet over the list, at its own address', async ({
+    page,
+  }) => {
+    await page.getByRole('link', { name: 'Place order' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Place order' });
+    await expect(sheet).toBeVisible();
+    await expect(page).toHaveURL('/trader/orders/new');
+    await expect(page.getByTestId(`order-row-${ORDER_WORKING.orderId}`)).toBeAttached();
+    // The sheet covers the header, so the ticket names its account and mode.
+    await expect(sheet.getByTestId('ticket-account')).toContainText('Paper');
+
+    await sheet.getByRole('button', { name: 'Cancel' }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL('/trader/orders');
+  });
+
+  test('placing an order sends it once, closes the sheet and says what was placed', async ({
+    page,
+  }) => {
+    const sent: Record<string, unknown>[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/PlaceOrder')) sent.push(request.postDataJSON());
+    });
+    await page.getByRole('link', { name: 'Place order' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Place order' });
+    await sheet.getByLabel('Symbol').fill('nvda');
+    await sheet.getByLabel('Quantity').fill('5');
+    await sheet.getByRole('button', { name: 'BUY NVDA' }).click();
+
+    await expect(sheet).toBeHidden();
+    await expect(toast(page, 'Order placed:')).toContainText('qty 5, stop 148.25');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ symbol: 'NVDA', qty: 5, side: 'ORDER_SIDE_BUY' });
+    expect(String(sent[0].clientOrderId)).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  test('an empty ticket is not sent and names what is missing', async ({ page }) => {
+    let posted = false;
+    await page.route(PLACE, (route) => {
+      posted = true;
+      return route.abort();
+    });
+    await page.getByRole('link', { name: 'Place order' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Place order' });
+    await sheet.getByRole('button', { name: /^BUY/ }).click();
+    await expect(sheet.getByText('Enter a symbol')).toBeVisible();
+    await expect(sheet.getByText('Enter a quantity greater than 0')).toBeVisible();
+    expect(posted).toBe(false);
+  });
+
+  test('a lost connection while placing is "No answer", never a plain retry, and keeps the nonce', async ({
+    page,
+  }) => {
+    const nonces: string[] = [];
+    await page.route(PLACE, (route) => {
+      nonces.push(route.request().postDataJSON().clientOrderId);
+      return route.abort('connectionreset');
+    });
+    await page.getByRole('link', { name: 'Place order' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Place order' });
+    await sheet.getByLabel('Symbol').fill('NVDA');
+    await sheet.getByLabel('Quantity').fill('5');
+    await sheet.getByRole('button', { name: 'BUY NVDA' }).click();
+
+    await expect(sheet.getByRole('alert')).toContainText('Check before you try again');
+    await expect(sheet.getByLabel('Quantity')).toHaveValue('5');
+
+    // Closed and opened again, a second try is still the same order to the service.
+    await sheet.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('link', { name: 'Place order' }).click();
+    await sheet.getByLabel('Symbol').fill('NVDA');
+    await sheet.getByLabel('Quantity').fill('5');
+    await sheet.getByRole('button', { name: 'BUY NVDA' }).click();
+    await expect(sheet.getByRole('alert')).toBeVisible();
+    expect(nonces).toHaveLength(2);
+    expect(nonces[1]).toBe(nonces[0]);
+  });
+
+  test('a refusal of the service is shown in the ticket in its own words', async ({ page }) => {
+    await page.route(PLACE, (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'failed_precondition', message: 'account is halted' }),
+      }),
+    );
+    await page.getByRole('link', { name: 'Place order' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Place order' });
+    await sheet.getByLabel('Symbol').fill('NVDA');
+    await sheet.getByLabel('Quantity').fill('5');
+    await sheet.getByRole('button', { name: 'BUY NVDA' }).click();
+    await expect(sheet.getByRole('alert')).toContainText("Couldn't save. account is halted");
+  });
+
+  test('Edit opens the order form in a sheet from the row menu and returns focus to it', async ({
+    page,
+  }) => {
+    let replaced: Record<string, unknown> | undefined;
+    page.on('request', (request) => {
+      if (request.url().endsWith('/ReplaceOrder')) replaced = request.postDataJSON();
+    });
+    const trigger = page.getByRole('button', {
+      name: `Actions for order ${ORDER_WORKING.orderId}`,
+    });
+    await openMarkedRowMenu(trigger);
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+
+    const sheet = page.getByRole('dialog', { name: 'Edit order TSLA' });
+    await expect(sheet).toBeVisible();
+    await expect(page).toHaveURL(`/trader/orders/${ORDER_WORKING.orderId}/edit`);
+    await expect(sheet.getByText('Current: 5')).toBeVisible();
+    await expect(sheet.getByLabel('Time in force')).toHaveValue('2');
+
+    await sheet.getByLabel('Quantity').fill('7');
+    await sheet.getByRole('button', { name: 'Save changes' }).click();
+    await expect(sheet).toBeHidden();
+    await expect(toast(page, 'Order updated')).toBeVisible();
+    expect(replaced).toMatchObject({ orderId: ORDER_WORKING.orderId, qty: 7 });
+    await expectFocusOnMarkedTrigger(page);
+  });
+
+  test('Cancel asks first, with the menu closed, and cancels on Confirm', async ({ page }) => {
+    let canceled = 0;
+    await page.route(CANCEL, (route) => {
+      canceled++;
+      return route.fulfill({ contentType: 'application/json', body: '{"success":true}' });
+    });
+    const trigger = page.getByRole('button', {
+      name: `Actions for order ${ORDER_WORKING.orderId}`,
+    });
+    await openMarkedRowMenu(trigger);
+    await page.getByRole('menuitem', { name: 'Cancel' }).click();
+
+    const dialog = page.getByRole('alertdialog', { name: 'Cancel order' });
+    await expect(dialog).toContainText('Cancel this TSLA order?');
+    await expect(page.locator('[role="menu"]')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Dismiss' }).click();
+    await expectRowMenuSettled(page);
+    expect(canceled).toBe(0);
+
+    await openMarkedRowMenu(trigger);
+    await page.getByRole('menuitem', { name: 'Cancel' }).click();
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+    await expectRowMenuSettled(page);
+    await expect.poll(() => canceled).toBe(1);
+    await expectFocusOnMarkedTrigger(page);
+  });
+
+  test('the ticket has its own page, and no typed value is ever put in the address', async ({
+    page,
+  }) => {
+    const urls: string[] = [];
+    page.on('request', (request) => urls.push(request.url()));
+    await page.goto('/trader/orders/new?symbol=capr');
+    await expect(page.getByRole('heading', { level: 1, name: 'Place order' })).toBeVisible();
+    await expect(page.getByLabel('Symbol')).toHaveValue('CAPR');
+    await page.getByLabel('Quantity').fill('31337');
+    await page.getByLabel('Quantity').press('Enter');
+    await expect(toast(page, 'Order placed:')).toBeVisible();
+    await expect(page).toHaveURL('/trader/orders');
+    expect(urls.filter((url) => url.includes('31337'))).toEqual([]);
+  });
+
+  test('the symbol page ticket locks the symbol', async ({ page }) => {
+    await page.goto('/trader/orders/new?symbol=CAPR&from=symbol');
+    await expect(page.getByLabel('Symbol')).toHaveValue('CAPR');
+    await expect(page.getByLabel('Symbol')).not.toBeEditable();
+  });
+
+  test('filters are sent to the service', async ({ page }) => {
+    const seen: Record<string, unknown>[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/ListOrders')) seen.push(request.postDataJSON());
+    });
+    // A listed row shows that the page's scripts run: a choice made before that would be lost.
+    await expect(page.getByTestId(`order-row-${ORDER_WORKING.orderId}`)).toBeVisible();
+    await page.getByLabel('Filter by side').selectOption({ label: 'Sell' });
+    await expect.poll(() => seen.some((body) => body.side === 'ORDER_SIDE_SELL')).toBe(true);
+    await page.getByLabel('Filter by symbol').fill('tsla');
+    await page.getByLabel('Filter by symbol').press('Enter');
+    await expect.poll(() => seen.some((body) => body.symbol === 'TSLA')).toBe(true);
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page.getByLabel('Filter by symbol')).toHaveValue('');
+  });
+});
+
+// A set of orders of its own, in every state the list tells apart: working (NEW, PARTIALLY_FILLED), terminal
+// (FILLED) and PENDING_APPROVAL. Every trading call is stubbed, so nothing reaches a broker.
+const STATE_ORDERS = [
+  { orderId: 'ord-new', symbol: 'AAPL', orderType: 2, status: 1, qty: 10, limitPrice: 150 },
   {
     orderId: 'ord-partial',
     symbol: 'MSFT',
-    side: 1,
     orderType: 2,
     status: 2,
     qty: 20,
     filledQty: 5,
     limitPrice: 300,
-    stopPrice: 0,
     filledAvgPrice: 299,
-    timeInForce: 1,
-    accountId: 'alpaca-default',
-    brokerType: 1,
   },
   {
     orderId: 'ord-filled',
@@ -56,134 +252,66 @@ const ORDERS = [
     status: 3,
     qty: 3,
     filledQty: 3,
-    limitPrice: 0,
-    stopPrice: 0,
     filledAvgPrice: 250,
-    timeInForce: 1,
-    accountId: 'alpaca-default',
-    brokerType: 1,
   },
-  {
-    orderId: 'ord-pending',
-    symbol: 'NVDA',
-    side: 1,
-    orderType: 1,
-    status: 7,
-    qty: 1000,
-    filledQty: 0,
-    limitPrice: 0,
-    stopPrice: 0,
-    filledAvgPrice: 0,
-    timeInForce: 1,
-    accountId: 'alpaca-default',
-    brokerType: 1,
-  },
-];
+  { orderId: 'ord-pending', symbol: 'NVDA', orderType: 1, status: 7, qty: 1000 },
+].map((order) => ({
+  side: 1,
+  filledQty: 0,
+  limitPrice: 0,
+  stopPrice: 0,
+  filledAvgPrice: 0,
+  timeInForce: 1,
+  accountId: 'alpaca-default',
+  brokerType: 1,
+  ...order,
+}));
 
-test.describe('Orders management page', () => {
-  let listOrdersCount = 0;
-  let accountScopedLists = 0;
-  let cancelRequested = false;
+test.describe('Trader — Orders, by state', () => {
+  let lists = 0;
+  let scoped = 0;
+  let cancels = 0;
 
   test.beforeEach(async ({ page }) => {
-    listOrdersCount = 0;
-    accountScopedLists = 0;
-    cancelRequested = false;
-
+    lists = 0;
+    scoped = 0;
+    cancels = 0;
+    await page.setViewportSize({ width: 1440, height: 900 });
     await addAuthCookie(page);
-
-    await page.route(
-      '**/xstockstrat.trading.v1.TradingService/ListBrokerAccounts',
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ accounts: [BROKER_ACCOUNT_ALPACA] }),
-        });
-      },
-    );
-
-    await page.route('**/xstockstrat.trading.v1.TradingService/ListOrders', async (route) => {
-      listOrdersCount += 1;
-      if ((route.request().postData() ?? '').includes(BROKER_ACCOUNT_ALPACA.id)) {
-        accountScopedLists += 1;
-      }
-      await route.fulfill({
-        status: 200,
+    await page.route('**/trader/api/xstockstrat.trading.v1.TradingService/ListOrders', (route) => {
+      lists += 1;
+      if (route.request().postDataJSON().accountId) scoped += 1;
+      return route.fulfill({
         contentType: 'application/json',
         body: JSON.stringify({
-          orders: ORDERS,
-          page: { totalCount: ORDERS.length, nextPageToken: '' },
+          orders: STATE_ORDERS,
+          page: { totalCount: STATE_ORDERS.length, nextPageToken: '' },
         }),
       });
     });
-
-    await page.route('**/xstockstrat.trading.v1.TradingService/CancelOrder', async (route) => {
-      cancelRequested = true;
-      await route.fulfill({
-        status: 200,
+    await page.route(CANCEL, (route) => {
+      cancels += 1;
+      return route.fulfill({
         contentType: 'application/json',
-        body: JSON.stringify({ success: true, order: { ...ORDERS[0], status: 4 } }),
+        body: JSON.stringify({ success: true, order: { ...STATE_ORDERS[0], status: 4 } }),
       });
     });
-
-    await page.route('**/xstockstrat.trading.v1.TradingService/ReplaceOrder', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ ...ORDERS[0], qty: 99 }),
-      });
-    });
-
-    // Fail the live stream fast; useOrderUpdates retries with backoff behind the disconnected indicator.
-    await page.route(
-      '**/xstockstrat.trading.v1.TradingService/StreamOrderUpdates',
-      async (route) => {
-        await route.fulfill({
-          status: 400,
-          contentType: 'application/connect+json',
-          body: JSON.stringify({ code: 'unavailable', message: 'no stream in test' }),
-        });
-      },
-    );
-
     await page.goto('/trader/orders');
+    // The list is read again once the selected account is known: a menu opened before that would be closed.
+    await expect.poll(() => scoped).toBeGreaterThan(0);
+    await expect(page.getByTestId('order-row-ord-new')).toBeVisible();
   });
 
-  test('renders the mocked orders list', async ({ page }) => {
-    await expect(page.getByRole('link', { name: 'AAPL' })).toBeVisible({ timeout: 10000 });
-    await expect(page.getByRole('link', { name: 'MSFT' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'TSLA' })).toBeVisible();
-    expect(listOrdersCount).toBeGreaterThan(0);
-  });
+  const dialogButton = (page: import('@playwright/test').Page, name: string) =>
+    page.getByRole('alertdialog').getByRole('button', { name, exact: true });
 
-  test('create form offers all 5 order types with correct price fields', async ({ page }) => {
-    const form = page.locator('form');
-    await form.getByRole('combobox').first().click();
-    await expect(page.getByRole('option', { name: 'Market', exact: true })).toBeVisible();
-    await expect(page.getByRole('option', { name: 'Limit', exact: true })).toBeVisible();
-    await expect(page.getByRole('option', { name: 'Stop', exact: true })).toBeVisible();
-    await expect(page.getByRole('option', { name: 'Stop Limit', exact: true })).toBeVisible();
-    await expect(page.getByRole('option', { name: 'Trailing Stop', exact: true })).toBeVisible();
-
-    // Stop Limit → both limit and stop price inputs appear.
-    await page.getByRole('option', { name: 'Stop Limit', exact: true }).click();
-    await expect(page.getByPlaceholder('Limit price')).toBeVisible();
-    await expect(page.getByPlaceholder('Stop price')).toBeVisible();
-
-    // Trailing Stop → a trail amount input appears.
-    await form.getByRole('combobox').first().click();
-    await page.getByRole('option', { name: 'Trailing Stop', exact: true }).click();
-    await expect(page.getByPlaceholder('Trail amount')).toBeVisible();
-  });
-
-  test('Edit is enabled for NEW/PARTIALLY_FILLED and disabled for FILLED', async ({ page }) => {
-    // Actions are consolidated behind a per-row kebab menu (FR-2) — open each row's menu before
-    // checking its item state.
+  test('Edit and Cancel are enabled for NEW and PARTIALLY_FILLED and disabled for FILLED; PENDING_APPROVAL is shown', async ({
+    page,
+  }) => {
     const edit = page.getByRole('menuitem', { name: 'Edit', exact: true });
     const cancel = page.getByRole('menuitem', { name: 'Cancel', exact: true });
     await page.getByTestId('actions-ord-new').click();
-    await expect(edit).toBeEnabled({ timeout: 10000 });
+    await expect(edit).toBeEnabled();
     await expect(cancel).toBeEnabled();
     await page.keyboard.press('Escape');
 
@@ -195,91 +323,62 @@ test.describe('Orders management page', () => {
     await expect(edit).toBeDisabled();
     await expect(cancel).toBeDisabled();
     await page.keyboard.press('Escape');
+
+    await expect(page.getByTestId('order-row-ord-pending')).toContainText('PENDING_APPROVAL');
   });
 
-  test('Cancel requires a confirmation step then issues CancelOrder', async ({ page }) => {
-    // The trigger opens a dialog rather than toggling its own text (Alert Dialog swap,
-    // feature 120) — assert two distinct elements (trigger, then the dialog's confirm
-    // action), not a single element's changing text. Actions are behind a kebab menu (FR-2).
-    await page.getByTestId('actions-ord-new').click({ timeout: 10000 });
-    await page.getByRole('menuitem', { name: 'Cancel', exact: true }).click();
-    const dialog = page.getByRole('alertdialog', { name: 'Cancel order' });
-    await expect(dialog.getByText('Cancel this AAPL order?')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
-    await expect.poll(() => cancelRequested).toBe(true);
+  test('the ticket offers all 5 order types, each with its price fields', async ({ page }) => {
+    await page.getByRole('link', { name: 'Place order' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Place order' });
+    const type = sheet.getByLabel('Order type');
+    await expect(type.getByRole('option')).toHaveText([
+      'Market',
+      'Limit',
+      'Stop',
+      'Stop Limit',
+      'Trailing Stop',
+    ]);
+    await type.selectOption({ label: 'Stop Limit' });
+    await expect(sheet.getByLabel('Limit price')).toBeVisible();
+    await expect(sheet.getByLabel('Stop price')).toBeVisible();
+    await type.selectOption({ label: 'Trailing Stop' });
+    await expect(sheet.getByLabel('Trail amount')).toBeVisible();
+    await expect(sheet.getByLabel('Limit price')).toHaveCount(0);
   });
 
-  test('@AC-10 a failed cancel with no per-call handler shows the global error', async ({
+  test('@AC-10 a cancel that fails, with no handler of its own, is told by the shell', async ({
     page,
   }) => {
     const pageErrors: Error[] = [];
     page.on('pageerror', (err) => pageErrors.push(err));
-    await page.route('**/xstockstrat.trading.v1.TradingService/CancelOrder', (route) =>
+    await page.unroute(CANCEL);
+    await page.route(CANCEL, (route) =>
       route.fulfill({
         status: 503,
         contentType: 'application/json',
         body: JSON.stringify({ code: 'unavailable', message: 'cancel unavailable' }),
       }),
     );
-    await page.getByTestId('actions-ord-new').click({ timeout: 10000 });
+    await page.getByTestId('actions-ord-new').click();
     await page.getByRole('menuitem', { name: 'Cancel', exact: true }).click();
-    await page
-      .getByRole('alertdialog')
-      .getByRole('button', { name: 'Confirm', exact: true })
-      .click();
+    await dialogButton(page, 'Confirm').click();
 
-    const alert = page.getByRole('alert').filter({ hasText: 'cancel unavailable' });
-    await expect(alert).toBeVisible();
+    await expect(toast(page, 'cancel unavailable')).toBeVisible();
     await expect(page.locator('[role="menu"]')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Dismiss error' }).click();
-    await expect(alert).toHaveCount(0);
     expect(pageErrors).toEqual([]);
   });
 
-  test('PENDING_APPROVAL is surfaced in the list', async ({ page }) => {
-    await expect(page.getByText('PENDING_APPROVAL')).toBeVisible({ timeout: 10000 });
-  });
-
-  test('changing a filter re-issues a server-side ListOrders request', async ({ page }) => {
-    await expect(page.getByRole('link', { name: 'AAPL' })).toBeVisible({ timeout: 10000 });
-    const before = listOrdersCount;
-    // Select a status filter — the first filter combobox in the filters panel.
-    await page.getByLabel('Filter by status').click();
-    await page.getByRole('option', { name: 'Filled', exact: true }).click();
-    await expect.poll(() => listOrdersCount).toBeGreaterThan(before);
-  });
-
   test.describe('Row menu confirm flow (feature 350)', () => {
-    const dialogButton = (page: Page, name: string) =>
-      page.getByRole('alertdialog').getByRole('button', { name, exact: true });
-
-    // The table remounts once when the selected account resolves and the list query is re-keyed;
-    // a row menu opened before that would be closed by the remount.
-    test.beforeEach(async () => {
-      await expect.poll(() => accountScopedLists).toBeGreaterThan(0);
-    });
-
-    async function chooseCancel(page: Page) {
-      const trigger = page.getByTestId('actions-ord-new');
-      await openMarkedRowMenu(trigger);
-      await page.getByRole('menuitem', { name: 'Cancel', exact: true }).click();
-    }
-
-    async function expectOtherRowMenuOpensOnOneClick(page: Page) {
+    async function expectOtherRowMenuOpensOnOneClick(page: import('@playwright/test').Page) {
       await page.getByTestId('actions-ord-partial').click();
       await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeVisible();
     }
 
-    test('@AC-1 choosing Cancel closes the row menu and shows the dialog', async ({ page }) => {
-      await chooseCancel(page);
-      await expect(page.getByRole('alertdialog', { name: 'Cancel order' })).toBeVisible();
-      await expect(page.locator('[role="menu"]')).toHaveCount(0);
-    });
-
-    test('@AC-2 @AC-3 dismissing Cancel leaves the page usable and focus on the trigger', async ({
+    test('@AC-2 @AC-3 dismissing Cancel leaves the page usable: another row’s menu opens on one click', async ({
       page,
     }) => {
-      await chooseCancel(page);
+      await openMarkedRowMenu(page.getByTestId('actions-ord-new'));
+      await page.getByRole('menuitem', { name: 'Cancel', exact: true }).click();
       await dialogButton(page, 'Dismiss').click();
 
       await expectRowMenuSettled(page);
@@ -287,24 +386,24 @@ test.describe('Orders management page', () => {
       await expectOtherRowMenuOpensOnOneClick(page);
     });
 
-    test('@AC-2 @AC-3 @AC-8 confirming Cancel needs no further input before the page is usable', async ({
+    test('@AC-2 @AC-3 @AC-8 confirming Cancel reads the list again and needs no further input', async ({
       page,
     }) => {
-      await chooseCancel(page);
-      const listsBefore = listOrdersCount;
+      await openMarkedRowMenu(page.getByTestId('actions-ord-new'));
+      await page.getByRole('menuitem', { name: 'Cancel', exact: true }).click();
+      const before = lists;
       await dialogButton(page, 'Confirm').click();
-      await expect.poll(() => cancelRequested).toBe(true);
-      await expect.poll(() => listOrdersCount).toBeGreaterThan(listsBefore);
+      await expect.poll(() => cancels).toBe(1);
+      await expect.poll(() => lists).toBeGreaterThan(before);
 
-      await expect(page.locator('[role="menu"]')).toHaveCount(0);
       await expectRowMenuSettled(page);
       await expectFocusOnMarkedTrigger(page);
       await expectOtherRowMenuOpensOnOneClick(page);
     });
 
-    test('@AC-5 the confirmation flow works from the keyboard alone', async ({ page }) => {
+    test('@AC-5 the confirmation works from the keyboard alone', async ({ page }) => {
       const trigger = page.getByTestId('actions-ord-new');
-      await trigger.focus({ timeout: 10000 });
+      await trigger.focus();
       await page.keyboard.press('Enter');
       await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeFocused();
       await page.keyboard.press('ArrowDown');
@@ -318,12 +417,11 @@ test.describe('Orders management page', () => {
       await expect(trigger).toBeFocused();
     });
 
-    test('@AC-7 Edit still opens at once and closes the row menu', async ({ page }) => {
-      await page.getByTestId('actions-ord-new').click({ timeout: 10000 });
+    test('@AC-7 Edit opens at once and closes the row menu', async ({ page }) => {
+      await page.getByTestId('actions-ord-new').click();
       await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
-
-      await expect(page.getByRole('dialog', { name: 'Edit order AAPL' })).toBeVisible();
       await expect(page.locator('[role="menu"]')).toHaveCount(0);
+      await expect(page.getByRole('dialog', { name: 'Edit order AAPL' })).toBeVisible();
     });
   });
 });

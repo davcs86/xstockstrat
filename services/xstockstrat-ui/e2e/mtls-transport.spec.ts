@@ -12,7 +12,8 @@
 //   • pinning the authority to a name the server cert does NOT carry is rejected (the pin is real).
 // No browser or Next build is needed — this is the transport-layer contract, run under the Playwright
 // runner for CI co-location.
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './helpers/test';
 import * as http2 from 'node:http2';
 import { checkServerIdentity, type PeerCertificate } from 'node:tls';
 import { devCerts } from './helpers/devCerts';

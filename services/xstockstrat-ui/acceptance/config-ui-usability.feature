@@ -83,7 +83,7 @@ Feature: xstockstrat-ui — config-ui namespace editor usability
     When the operator sets the value to "halted" and clicks "Save"
     Then the row for "platform.trading_state" shows value "halted"
     And the last-updated cell for "platform.trading_state" has title "2026-10-02T09:00:00.000Z"
-    And the edit inputs are closed
+    And the edit sheet is closed
 
   @AC-14 @FR-2 @feature-219
   Scenario: Namespace page keeps the env switcher, scope control and a non-link breadcrumb

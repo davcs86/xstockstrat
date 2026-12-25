@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie, addCookieWithRoles } from '../helpers/auth';
 import { TEST_USER_B_ID, TEST_USER_B_EMAIL } from '../fixtures/users';
 
@@ -15,7 +16,7 @@ import { TEST_USER_B_ID, TEST_USER_B_EMAIL } from '../fixtures/users';
  * seeded, so B can neither see nor mutate A's strategies. These tests prove the BFF forwards
  * identity and the backend gates on it — the exact seam Step 13 changed.
  *
- * BFF calls go through browser-level `fetch` (`page.evaluate`) to dodge the Next.js dev-server
+ * BFF calls go through browser-level `fetch` (`page.evaluate`) to dodge the dev-server
  * Transfer-Encoding quirk that breaks Playwright's undici-based APIRequestContext (see api-smoke).
  */
 
@@ -53,14 +54,12 @@ test.describe('feature 133 — cross-user strategy ownership isolation', () => {
     // through the mock can be slow on a cold dev server, so allow the loading state to resolve.
     await addAuthCookie(page);
     await page.goto('/insights/strategies');
-    await expect(page.getByText('Live Test Strategy')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('Live Test Strategy')).toBeVisible();
 
     // User B — a distinct identity owns nothing seeded, so the list is empty.
     await loginAsUserB(page);
     await page.goto('/insights/strategies');
-    await expect(page.getByText('No strategies registered yet.', { exact: false })).toBeVisible({
-      timeout: 15000,
-    });
+    await expect(page.getByText('No strategies registered yet.', { exact: false })).toBeVisible();
     await expect(page.getByText('Live Test Strategy')).toHaveCount(0);
   });
 

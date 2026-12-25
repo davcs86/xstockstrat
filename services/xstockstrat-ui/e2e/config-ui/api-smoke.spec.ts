@@ -1,21 +1,11 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie, addAdminCookie } from '../helpers/auth';
 import { setConfigPayload } from '../fixtures/configKeys';
 import { STRATEGY_TEMPLATE_MEANREV } from '../fixtures/templates';
 
-/**
- * BFF smoke tests for the Connect-RPC gateway in xstockstrat-config-ui.
- *
- * The mock backend (started in globalSetup on port 9093) handles ListKeys and
- * SetConfig and returns pre-configured keys.  These tests call the BFF via
- * browser-level fetch (page.evaluate) to avoid the Next.js dev-server
- * Transfer-Encoding quirk that breaks Playwright's undici-based APIRequestContext.
- *
- * Auth cookie is injected directly so the middleware allows the BFF call through.
- *
- * The tests assert on the exact shape that [namespace]/page.tsx (NamespacePage)
- * consumes so that any backend-to-UI contract mismatch is caught here first.
- */
+// The config-ui BFF against the mock backend, called with the browser's own fetch so the session cookie
+// and the session handle are in the path. Pins the shape the namespace table and its edit form read.
 
 const CONFIG_BFF = '/config-ui/api/xstockstrat.config.v1.ConfigService/ListKeys';
 const SET_CONFIG_BFF = '/config-ui/api/xstockstrat.config.v1.ConfigService/SetConfig';
@@ -41,18 +31,8 @@ async function callBff(
 }
 
 test.describe('GET /api/config — namespace config table data contract', () => {
-  /**
-   * [namespace]/NamespaceEditor.tsx accesses:
-   *   data.keys                       → array iteration (data.keys ?? [])
-   *   k.key                           → TableCell font-mono, row key prop
-   *   k.currentValue                  → displayed in Value column + edit-prefill (secrets show '[secret]' and the editor starts BLANK, feature 147)
-   *   k.defaultValue                  → seed metadata only (CONFIG-2); NOT read for display
-   *   k.description                   → under the key (clamped, title tooltip)
-   *   k.isSecret                      → masks the displayed value as '[secret]'; Edit IS allowed (admin-gated backend), the editor opens blank and stores a fresh encrypted value (feature 147)
-   *   k.consumingService              → (not rendered, but part of ConfigKey interface)
-   *   k.environment                   → number (not rendered in table, but part of ListKeys response)
-   *   k.tradingMode                   → number (not rendered in table, but part of ListKeys response)
-   */
+  // Read of a key: `key` (shown as the FQN), `currentValue` (a secret shows '[secret]'), `description`,
+  // `isSecret`, `validation`, `environment`, `updatedAt`. `defaultValue` is seed metadata, never shown.
   test('returns { keys: [] } wrapper matching the ListKeysResponse interface', async ({ page }) => {
     await addAuthCookie(page);
     await page.goto('/auth/login');
@@ -128,10 +108,8 @@ test.describe('GET /api/config — namespace config table data contract', () => 
   test('a value freshly written by SetConfig is what the next ListKeys reports as currentValue', async ({
     page,
   }) => {
-    // Regression coverage for the config-ui "editing configs" bug (docs/reports/
-    // 2026-08-07-config-ui-value-not-updating-defect.md, pruned; `git show 2ce8de0a:<path>`):
-    // ListKeys used to expose only the seed defaultValue, which a SetConfig write never touches,
-    // so a saved edit was invisible to any caller of this RPC — not just the NamespaceEditor UI.
+    // ListKeys once exposed only the seed defaultValue, which a SetConfig write never touches, so a saved
+    // edit was invisible to every caller of this RPC.
     await addAdminCookie(page);
     await page.goto('/auth/login');
     await callBff(page, SET_CONFIG_BFF, setConfigPayload());
@@ -166,11 +144,8 @@ test.describe('GET /api/config — namespace config table data contract', () => 
   });
 });
 
-test.describe('POST /api/config — inline edit save flow', () => {
-  /**
-   * NamespacePage handleSave() sends SetConfig via the browser configClient.
-   * Verifies the BFF accepts the payload and returns a success response.
-   */
+test.describe("POST /api/config — the edit form's save", () => {
+  // The edit form sends SetConfig through the browser configClient: the BFF accepts that payload.
   test('accepts a valid SetConfig payload and returns 200', async ({ page }) => {
     // Admin cookie: config writes require the ADMIN scope bit (feature 074).
     await addAdminCookie(page);
@@ -192,9 +167,7 @@ test.describe('POST /api/config — inline edit save flow', () => {
   });
 
   test('SetConfig is denied for a non-admin session', async ({ page }) => {
-    // A signed-in viewer/trader must not be able to write config — this is the
-    // SEV-1 the feature closes (any authenticated user could previously set
-    // platform.maintenance_mode or the trading.approval.* thresholds).
+    // Feature 074: before it, any signed-in person could set platform.maintenance_mode.
     await addAuthCookie(page);
     await page.goto('/auth/login');
     const { status, body } = await callBff(
