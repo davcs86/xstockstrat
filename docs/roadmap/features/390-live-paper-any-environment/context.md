@@ -1143,3 +1143,29 @@
   `trading_account_mode_test.go`
 - Deviations: one test file outside the step's list; three tests beyond the step's list
   (Deviation Log).
+
+### Step 21 — service: trading handler returns `Unavailable` and resume codes to the client [done]
+- Unit 9, commit "step 21", branch `feature-steps/live-paper-any-environment-step-21`.
+- `handler/trading.go`: `toGRPCError` and `connectCodeFromErr` each gain the `Unavailable` case;
+  `ResumeAccount` wraps the service error with `connectCodeFromErr` like the other Connect methods
+  (it used `toGRPCError`, which only unwraps a Connect error, so every resume refusal read `Internal`).
+- Effect for clients: `Unavailable` from the service now reaches them from every RPC of this handler
+  — a cancel or edit the broker did not confirm, a rate-limited cancel or edit, `ConfirmOrder`'s
+  "positions not published; re-confirm to retry", the trading-state check. The agent already expects
+  it (`services/xstockstrat-agent/app/tools.py`); neither the agent nor the UI retries on it
+  automatically (checked by grep for retry policies: none). Resume refusals reach the client as
+  `PermissionDenied`, `NotFound` or `FailedPrecondition`.
+- `handler/trading_test.go` (new, first test of the package): both mapper tables (five codes, and the
+  `Internal` default for another code and for a plain error), the two mappers in sequence for the
+  cancel message, and a resume refusal through the real handler and gRPC adapter.
+- Verification: `grep -c "Unavailable" handler/trading.go` = 4; V-TRADING all 9 packages ok (the
+  handler package now has tests), total 87.1%; `golangci-lint` 0 issues; `gofmt -l` empty; `go vet` clean.
+- TDD red (test file only, mapping unchanged): `internal/handler` FAIL — `TestConnectCodeFromErr`
+  ("Unavailable maps to internal"), `TestToGRPCError`, `TestServiceStatus_KeepsCodeAndMessageThroughBothMappers`
+  ("came out as Internal"), `TestResumeAccount_RefusalKeepsItsCode` ("came out as Internal ...
+  PermissionDenied desc = admin scope required").
+- TDD green: the four tests pass. Guard by guard: 3 one-line mutations (each new case removed, the
+  resume mapping put back), each turns a named test red.
+- Files modified: `services/xstockstrat-trading/internal/handler/trading.go`,
+  `services/xstockstrat-trading/internal/handler/trading_test.go` (new)
+- Deviations: the pass-through test's shape (Deviation Log).
