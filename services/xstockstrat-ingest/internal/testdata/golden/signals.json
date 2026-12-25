@@ -1,0 +1,1546 @@
+{
+ "provenance": {
+  "implementation": "the Python service, app.main.serve() in its own process",
+  "base_sha": "a2fca281b9c083353390630a66cce4bd0af0aa11",
+  "python": "3.13",
+  "recorded": "2026-12-25"
+ },
+ "seed": [
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'news', 'S', 'derived', 'x', TRUE, 1, NULL, NULL, '2024-01-01Z'::timestamptz + interval '23 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'off', 'S', 'derived', 'x', FALSE, 1, NULL, NULL, '2024-01-01Z'::timestamptz + interval '24 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-9', 'theirs', 'S', 'derived', 'x', TRUE, 1, NULL, NULL, '2024-01-01Z'::timestamptz + interval '25 minutes')"
+ ],
+ "peers": [
+  {
+   "method": "AppendEvent",
+   "match": "LOST",
+   "code": "UNAVAILABLE",
+   "message": "ledger is down"
+  }
+ ],
+ "steps": [
+  {
+   "id": "ingest",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "news",
+     "symbol": "aapl",
+     "direction": "buy",
+     "conviction": 0.7,
+     "valid_from": "2024-01-02T03:04:05.678901Z",
+     "headline": "H",
+     "raw_url": "https://n.example/1",
+     "tags": [
+      "a",
+      "b"
+     ],
+     "valid_until": "2099-01-01T00:00:00Z"
+    }
+   },
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "1",
+       "x-trace-id": "t-7",
+       "x-user-id": "u-7"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "buy",
+        "signal_id": 1,
+        "source": "news",
+        "symbol": "aapl",
+        "user_id": "u-7"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:news:aapl",
+       "user_id": "u-7"
+      }
+     }
+    ],
+    "code": "OK",
+    "response": {
+     "signal_id": "1"
+    },
+    "rows": [
+     {
+      "conviction": 0.700,
+      "direction": "buy",
+      "headline": "H",
+      "id": 1,
+      "ingested_at": "{{now}}",
+      "raw_url": "https://n.example/1",
+      "source": "news",
+      "symbol": "AAPL",
+      "table": "newsletter_signals",
+      "tags": [
+       "a",
+       "b"
+      ],
+      "user_id": "u-7",
+      "valid_from": "2024-01-02T03:04:05.678901+00:00",
+      "valid_until": "2099-01-01T00:00:00+00:00"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 0.700,
+      "direction": "buy",
+      "signal_id": 1,
+      "source": "news",
+      "symbol": "AAPL",
+      "table": "signal_dedup_claims",
+      "user_id": "u-7",
+      "valid_until": "2099-01-01T00:00:00+00:00"
+     },
+     {
+      "active": true,
+      "created_at": "2024-01-01T00:23:00+00:00",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 1,
+      "slug": "news",
+      "source_type": "derived",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "repeat",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "news",
+     "symbol": "aapl",
+     "direction": "buy",
+     "conviction": 0.7,
+     "valid_from": "2024-01-02T03:04:05.678901Z",
+     "valid_until": "2099-01-01T00:00:00Z"
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "deduplicated": true,
+     "signal_id": "1"
+    },
+    "rows": [
+     {
+      "active": true,
+      "created_at": "2024-01-01T00:23:00+00:00",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 1,
+      "slug": "news",
+      "source_type": "derived",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "new_conviction",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "news",
+     "symbol": "aapl",
+     "direction": "buy",
+     "conviction": 0.8,
+     "valid_from": "2024-01-02T03:04:05.678901Z",
+     "valid_until": "2099-01-01T00:00:00Z"
+    }
+   },
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "1",
+       "x-trace-id": "t-7",
+       "x-user-id": "u-7"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "buy",
+        "signal_id": 3,
+        "source": "news",
+        "symbol": "aapl",
+        "user_id": "u-7"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:news:aapl",
+       "user_id": "u-7"
+      }
+     }
+    ],
+    "code": "OK",
+    "response": {
+     "signal_id": "3"
+    },
+    "rows": [
+     {
+      "conviction": 0.800,
+      "direction": "buy",
+      "id": 3,
+      "ingested_at": "{{now}}",
+      "source": "news",
+      "symbol": "AAPL",
+      "table": "newsletter_signals",
+      "tags": [],
+      "user_id": "u-7",
+      "valid_from": "2024-01-02T03:04:05.678901+00:00",
+      "valid_until": "2099-01-01T00:00:00+00:00"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 0.800,
+      "direction": "buy",
+      "signal_id": 3,
+      "source": "news",
+      "symbol": "AAPL",
+      "table": "signal_dedup_claims",
+      "user_id": "u-7",
+      "valid_until": "2099-01-01T00:00:00+00:00"
+     },
+     {
+      "active": true,
+      "created_at": "2024-01-01T00:23:00+00:00",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 2,
+      "slug": "news",
+      "source_type": "derived",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "no_conviction",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "news",
+     "symbol": "MSFT",
+     "direction": "buy",
+     "conviction": 0,
+     "valid_from": null
+    }
+   },
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "1",
+       "x-trace-id": "t-7",
+       "x-user-id": "u-7"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "buy",
+        "signal_id": 4,
+        "source": "news",
+        "symbol": "MSFT",
+        "user_id": "u-7"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:news:MSFT",
+       "user_id": "u-7"
+      }
+     }
+    ],
+    "code": "OK",
+    "response": {
+     "signal_id": "4"
+    },
+    "rows": [
+     {
+      "direction": "buy",
+      "id": 4,
+      "ingested_at": "{{now}}",
+      "source": "news",
+      "symbol": "MSFT",
+      "table": "newsletter_signals",
+      "tags": [],
+      "user_id": "u-7",
+      "valid_from": "1970-01-01T00:00:00+00:00"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "direction": "buy",
+      "signal_id": 4,
+      "source": "news",
+      "symbol": "MSFT",
+      "table": "signal_dedup_claims",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "created_at": "2024-01-01T00:23:00+00:00",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 3,
+      "slug": "news",
+      "source_type": "derived",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "zero_conviction",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "news",
+     "symbol": "MSFT",
+     "direction": "sell",
+     "conviction": 0,
+     "valid_from": "2024-01-02T03:04:05.678901Z",
+     "conviction_provided": true
+    }
+   },
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "1",
+       "x-trace-id": "t-7",
+       "x-user-id": "u-7"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "sell",
+        "signal_id": 5,
+        "source": "news",
+        "symbol": "MSFT",
+        "user_id": "u-7"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:news:MSFT",
+       "user_id": "u-7"
+      }
+     }
+    ],
+    "code": "OK",
+    "response": {
+     "signal_id": "5"
+    },
+    "rows": [
+     {
+      "conviction": 0.000,
+      "direction": "sell",
+      "id": 5,
+      "ingested_at": "{{now}}",
+      "source": "news",
+      "symbol": "MSFT",
+      "table": "newsletter_signals",
+      "tags": [],
+      "user_id": "u-7",
+      "valid_from": "2024-01-02T03:04:05.678901+00:00"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 0.000,
+      "direction": "sell",
+      "signal_id": 5,
+      "source": "news",
+      "symbol": "MSFT",
+      "table": "signal_dedup_claims",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "created_at": "2024-01-01T00:23:00+00:00",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 4,
+      "slug": "news",
+      "source_type": "derived",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ledger_down",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "news",
+     "symbol": "LOST",
+     "direction": "buy",
+     "conviction": 0.7,
+     "valid_from": "2024-01-02T03:04:05.678901Z"
+    }
+   },
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "1",
+       "x-trace-id": "t-7",
+       "x-user-id": "u-7"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "buy",
+        "signal_id": 6,
+        "source": "news",
+        "symbol": "LOST",
+        "user_id": "u-7"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:news:LOST",
+       "user_id": "u-7"
+      }
+     }
+    ],
+    "code": "OK",
+    "response": {
+     "signal_id": "6"
+    },
+    "rows": [
+     {
+      "conviction": 0.700,
+      "direction": "buy",
+      "id": 6,
+      "ingested_at": "{{now}}",
+      "source": "news",
+      "symbol": "LOST",
+      "table": "newsletter_signals",
+      "tags": [],
+      "user_id": "u-7",
+      "valid_from": "2024-01-02T03:04:05.678901+00:00"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 0.700,
+      "direction": "buy",
+      "signal_id": 6,
+      "source": "news",
+      "symbol": "LOST",
+      "table": "signal_dedup_claims",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "created_at": "2024-01-01T00:23:00+00:00",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 5,
+      "slug": "news",
+      "source_type": "derived",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "system",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "system",
+    "x-internal-caller": "analysis-fundsignal"
+   },
+   "request": {
+    "signal": {
+     "source": "fundamentals",
+     "symbol": "SYS",
+     "direction": "buy",
+     "conviction": 0.7,
+     "valid_from": "2024-01-02T03:04:05.678901Z"
+    }
+   },
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-user-id": "system"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "buy",
+        "signal_id": 7,
+        "source": "fundamentals",
+        "symbol": "SYS",
+        "user_id": "system"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:fundamentals:SYS",
+       "user_id": "system"
+      }
+     }
+    ],
+    "code": "OK",
+    "response": {
+     "signal_id": "7"
+    },
+    "rows": [
+     {
+      "conviction": 0.700,
+      "direction": "buy",
+      "id": 7,
+      "ingested_at": "{{now}}",
+      "source": "fundamentals",
+      "symbol": "SYS",
+      "table": "newsletter_signals",
+      "tags": [],
+      "user_id": "system",
+      "valid_from": "2024-01-02T03:04:05.678901+00:00"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 0.700,
+      "direction": "buy",
+      "signal_id": 7,
+      "source": "fundamentals",
+      "symbol": "SYS",
+      "table": "signal_dedup_claims",
+      "user_id": "system"
+     },
+     {
+      "active": true,
+      "created_at": "{{now}}",
+      "display_name": "Fundamentals Signal Producer",
+      "extraction_instructions": "",
+      "extractor_module": "app.extractors.noop",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 1,
+      "slug": "fundamentals",
+      "source_type": "derived",
+      "table": "signal_sources",
+      "user_id": "system"
+     }
+    ]
+   }
+  },
+  {
+   "id": "no_source",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "",
+     "symbol": "aapl",
+     "direction": "buy",
+     "conviction": 0.7,
+     "valid_from": "2024-01-02T03:04:05.678901Z"
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "source, symbol, and direction are required"
+   }
+  },
+  {
+   "id": "no_symbol",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "news",
+     "symbol": "",
+     "direction": "buy",
+     "conviction": 0.7,
+     "valid_from": "2024-01-02T03:04:05.678901Z"
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "source, symbol, and direction are required"
+   }
+  },
+  {
+   "id": "no_direction",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "news",
+     "symbol": "aapl",
+     "direction": "",
+     "conviction": 0.7,
+     "valid_from": "2024-01-02T03:04:05.678901Z"
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "source, symbol, and direction are required"
+   }
+  },
+  {
+   "id": "bad_direction",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "news",
+     "symbol": "aapl",
+     "direction": "long",
+     "conviction": 0.7,
+     "valid_from": "2024-01-02T03:04:05.678901Z"
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "direction must be one of {'watchlist', 'buy', 'hold', 'sell'}"
+   },
+   "go": [
+    {
+     "letter": "i",
+     "path": "message",
+     "value": "direction must be one of {'buy', 'sell', 'hold', 'watchlist'}"
+    }
+   ]
+  },
+  {
+   "id": "bad_conviction",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "news",
+     "symbol": "aapl",
+     "direction": "buy",
+     "conviction": 1.2,
+     "valid_from": "2024-01-02T03:04:05.678901Z"
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "conviction must be between 0.0 and 1.0"
+   }
+  },
+  {
+   "id": "nan_conviction",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "news",
+     "symbol": "aapl",
+     "direction": "buy",
+     "conviction": "NaN",
+     "valid_from": "2024-01-02T03:04:05.678901Z"
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "conviction must be between 0.0 and 1.0"
+   }
+  },
+  {
+   "id": "bad_window",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "news",
+     "symbol": "aapl",
+     "direction": "buy",
+     "conviction": 0.7,
+     "valid_from": "2024-01-02T03:04:05.678901Z",
+     "valid_until": "2024-01-01T00:00:00Z"
+    }
+   },
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "1",
+       "x-trace-id": "t-7",
+       "x-user-id": "u-7"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "buy",
+        "signal_id": 8,
+        "source": "news",
+        "symbol": "aapl",
+        "user_id": "u-7"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:news:aapl",
+       "user_id": "u-7"
+      }
+     }
+    ],
+    "code": "OK",
+    "response": {
+     "signal_id": "8"
+    },
+    "rows": [
+     {
+      "conviction": 0.700,
+      "direction": "buy",
+      "id": 8,
+      "ingested_at": "{{now}}",
+      "source": "news",
+      "symbol": "AAPL",
+      "table": "newsletter_signals",
+      "tags": [],
+      "user_id": "u-7",
+      "valid_from": "2024-01-02T03:04:05.678901+00:00",
+      "valid_until": "2024-01-01T00:00:00+00:00"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 0.700,
+      "direction": "buy",
+      "signal_id": 8,
+      "source": "news",
+      "symbol": "AAPL",
+      "table": "signal_dedup_claims",
+      "user_id": "u-7",
+      "valid_until": "2024-01-01T00:00:00+00:00"
+     },
+     {
+      "active": true,
+      "created_at": "2024-01-01T00:23:00+00:00",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 6,
+      "slug": "news",
+      "source_type": "derived",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "unknown_source",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "gone",
+     "symbol": "aapl",
+     "direction": "buy",
+     "conviction": 0.7,
+     "valid_from": "2024-01-02T03:04:05.678901Z"
+    }
+   },
+   "python": {
+    "code": "NOT_FOUND",
+    "message": "source 'gone' not found"
+   }
+  },
+  {
+   "id": "inactive_source",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "off",
+     "symbol": "aapl",
+     "direction": "buy",
+     "conviction": 0.7,
+     "valid_from": "2024-01-02T03:04:05.678901Z"
+    }
+   },
+   "python": {
+    "code": "NOT_FOUND",
+    "message": "source 'off' not found"
+   }
+  },
+  {
+   "id": "foreign_source",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "theirs",
+     "symbol": "aapl",
+     "direction": "buy",
+     "conviction": 0.7,
+     "valid_from": "2024-01-02T03:04:05.678901Z"
+    }
+   },
+   "python": {
+    "code": "NOT_FOUND",
+    "message": "source 'theirs' not found"
+   }
+  },
+  {
+   "id": "foreign_row",
+   "do": "sql",
+   "name": "INSERT INTO ingest.newsletter_signals (user_id, source, symbol, direction, conviction, valid_from, ingested_at) VALUES ('u-9', 'theirs', 'TSLA', 'buy', 0.5, '2024-01-02Z', '2024-01-02Z')",
+   "python": {
+    "rows": [
+     {
+      "conviction": 0.500,
+      "direction": "buy",
+      "id": 9,
+      "ingested_at": "2024-01-02T00:00:00+00:00",
+      "source": "theirs",
+      "symbol": "TSLA",
+      "table": "newsletter_signals",
+      "tags": [],
+      "user_id": "u-9",
+      "valid_from": "2024-01-02T00:00:00+00:00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "query",
+   "rpc": "QuerySignals",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {},
+   "python": {
+    "code": "OK",
+    "response": {
+     "page": {
+      "total_count": 7
+     },
+     "signals": [
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "AAPL",
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z",
+       "valid_until": "2024-01-01T00:00:00Z"
+      },
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "fundamentals",
+       "symbol": "SYS",
+       "user_id": "system",
+       "valid_from": "2024-01-02T03:04:05.678901Z"
+      },
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "LOST",
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z"
+      },
+      {
+       "conviction_provided": true,
+       "direction": "sell",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "MSFT",
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z"
+      },
+      {
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "MSFT",
+       "user_id": "u-7",
+       "valid_from": "1970-01-01T00:00:00Z"
+      },
+      {
+       "conviction": 0.8,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "AAPL",
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z",
+       "valid_until": "2099-01-01T00:00:00Z"
+      },
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "headline": "H",
+       "ingested_at": "{{now}}",
+       "raw_url": "https://n.example/1",
+       "source": "news",
+       "symbol": "AAPL",
+       "tags": [
+        "a",
+        "b"
+       ],
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z",
+       "valid_until": "2099-01-01T00:00:00Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "query_fields",
+   "rpc": "QuerySignals",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "source": "news",
+    "symbol": "msft",
+    "direction": "sell"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "page": {
+      "total_count": 1
+     },
+     "signals": [
+      {
+       "conviction_provided": true,
+       "direction": "sell",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "MSFT",
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "query_own",
+   "rpc": "QuerySignals",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "scope": "SIGNAL_SCOPE_OWN"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "page": {
+      "total_count": 6
+     },
+     "signals": [
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "AAPL",
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z",
+       "valid_until": "2024-01-01T00:00:00Z"
+      },
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "LOST",
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z"
+      },
+      {
+       "conviction_provided": true,
+       "direction": "sell",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "MSFT",
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z"
+      },
+      {
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "MSFT",
+       "user_id": "u-7",
+       "valid_from": "1970-01-01T00:00:00Z"
+      },
+      {
+       "conviction": 0.8,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "AAPL",
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z",
+       "valid_until": "2099-01-01T00:00:00Z"
+      },
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "headline": "H",
+       "ingested_at": "{{now}}",
+       "raw_url": "https://n.example/1",
+       "source": "news",
+       "symbol": "AAPL",
+       "tags": [
+        "a",
+        "b"
+       ],
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z",
+       "valid_until": "2099-01-01T00:00:00Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "query_system",
+   "rpc": "QuerySignals",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "scope": "SIGNAL_SCOPE_SYSTEM"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "page": {
+      "total_count": 1
+     },
+     "signals": [
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "fundamentals",
+       "symbol": "SYS",
+       "user_id": "system",
+       "valid_from": "2024-01-02T03:04:05.678901Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "query_window",
+   "rpc": "QuerySignals",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "active_window": {
+     "start": "2098-01-01T00:00:00Z",
+     "end": "2098-02-01T00:00:00Z"
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "page": {
+      "total_count": 6
+     },
+     "signals": [
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "fundamentals",
+       "symbol": "SYS",
+       "user_id": "system",
+       "valid_from": "2024-01-02T03:04:05.678901Z"
+      },
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "LOST",
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z"
+      },
+      {
+       "conviction_provided": true,
+       "direction": "sell",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "MSFT",
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z"
+      },
+      {
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "MSFT",
+       "user_id": "u-7",
+       "valid_from": "1970-01-01T00:00:00Z"
+      },
+      {
+       "conviction": 0.8,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "AAPL",
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z",
+       "valid_until": "2099-01-01T00:00:00Z"
+      },
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "headline": "H",
+       "ingested_at": "{{now}}",
+       "raw_url": "https://n.example/1",
+       "source": "news",
+       "symbol": "AAPL",
+       "tags": [
+        "a",
+        "b"
+       ],
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z",
+       "valid_until": "2099-01-01T00:00:00Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "query_window_after",
+   "rpc": "QuerySignals",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "active_window": {
+     "start": "2099-06-01T00:00:00Z"
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "page": {
+      "total_count": 4
+     },
+     "signals": [
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "fundamentals",
+       "symbol": "SYS",
+       "user_id": "system",
+       "valid_from": "2024-01-02T03:04:05.678901Z"
+      },
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "LOST",
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z"
+      },
+      {
+       "conviction_provided": true,
+       "direction": "sell",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "MSFT",
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z"
+      },
+      {
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "MSFT",
+       "user_id": "u-7",
+       "valid_from": "1970-01-01T00:00:00Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "query_page",
+   "rpc": "QuerySignals",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "page": {
+     "page_size": 2,
+     "page_token": "1"
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "page": {
+      "next_page_token": "3",
+      "total_count": 2
+     },
+     "signals": [
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "fundamentals",
+       "symbol": "SYS",
+       "user_id": "system",
+       "valid_from": "2024-01-02T03:04:05.678901Z"
+      },
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "LOST",
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "query_bad_token",
+   "rpc": "QuerySignals",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "page": {
+     "page_token": "x",
+     "page_size": 1
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "page": {
+      "next_page_token": "1",
+      "total_count": 1
+     },
+     "signals": [
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "news",
+       "symbol": "AAPL",
+       "user_id": "u-7",
+       "valid_from": "2024-01-02T03:04:05.678901Z",
+       "valid_until": "2024-01-01T00:00:00Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "query_foreign",
+   "rpc": "QuerySignals",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "owner_user_id": "u-9"
+   },
+   "unordered": true,
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "audit.admin_read",
+       "payload": {
+        "admin_id": "u-1",
+        "object_ids": [
+         "9"
+        ],
+        "object_kind": "signal"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "user:u-1",
+       "user_id": "u-1"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "audit.admin_read",
+       "payload": {
+        "admin_id": "u-1",
+        "object_ids": [
+         "9"
+        ],
+        "object_kind": "signal"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "user:u-9",
+       "user_id": "u-9"
+      }
+     }
+    ],
+    "code": "OK",
+    "response": {
+     "page": {
+      "total_count": 1
+     },
+     "signals": [
+      {
+       "conviction": 0.5,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "2024-01-02T00:00:00Z",
+       "source": "theirs",
+       "symbol": "TSLA",
+       "user_id": "u-9",
+       "valid_from": "2024-01-02T00:00:00Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "query_foreign_not_admin",
+   "rpc": "QuerySignals",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "owner_user_id": "u-9",
+    "scope": "SIGNAL_SCOPE_OWN",
+    "symbol": "tsla"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "page": {}
+    }
+   }
+  },
+  {
+   "id": "query_negative_offset",
+   "rpc": "QuerySignals",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "page": {
+     "page_token": "-1"
+    }
+   },
+   "python": {
+    "code": "INTERNAL",
+    "message": "database error: OFFSET must not be negative"
+   },
+   "go": [
+    {
+     "letter": "b",
+     "path": "message",
+     "value": "database error: ERROR: OFFSET must not be negative (SQLSTATE 2201X)"
+    }
+   ]
+  },
+  {
+   "id": "query_as_system",
+   "rpc": "QuerySignals",
+   "headers": {
+    "x-user-id": "system",
+    "x-internal-caller": "analysis-system-read"
+   },
+   "request": {
+    "scope": "SIGNAL_SCOPE_OWN"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "page": {
+      "total_count": 1
+     },
+     "signals": [
+      {
+       "conviction": 0.7,
+       "conviction_provided": true,
+       "direction": "buy",
+       "ingested_at": "{{now}}",
+       "source": "fundamentals",
+       "symbol": "SYS",
+       "user_id": "system",
+       "valid_from": "2024-01-02T03:04:05.678901Z"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

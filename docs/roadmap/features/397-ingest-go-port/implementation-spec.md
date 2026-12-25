@@ -409,7 +409,7 @@ and are never committed (D-16, D-26).
 
 ### Step 15 — test: golden transcripts recorded from Python, replayed against Go
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `I/internal/testdata/golden/*.json` — create
@@ -613,3 +613,11 @@ Outputs are recorded in `context.md`.
   step is not built: every ingest caller names exactly one owner, so K is always 1 and that code could
   never run. The gate order inside `missingSource` drops a check for a `system` caller that no input can
   tell apart. No observable difference.
+- **DEV-5 (Step 15, method only).** Recorder and replay are one Go harness: it serves the scripted peers, runs
+  the steps and dumps the tables, and only the subject differs (the Python `app.main.serve()` in a child
+  process per boot, or the Go app). Only the Python driver stays out of the repository. AC-8 and AC-12 ask
+  that Python can read what Go wrote; the replay proves the stronger fact that the rows are equal, with
+  `config_json` and `payload` compared as `jsonb::text`, so what Python returned for its own rows is what it
+  returns for Go's. `symbol_results` is compared as a decoded value: PostgreSQL orders its keys by their
+  random chunk ids. Letter (o) is built into the comparison (an empty identity header reads as absent) and
+  letter (j) limits the MCP comparison to `tools/call`.

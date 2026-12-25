@@ -11,6 +11,7 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/protobuf/proto"
 
 	configv1 "github.com/xstockstrat/contracts/gen/go/config/v1"
 	ledgerv1 "github.com/xstockstrat/contracts/gen/go/ledger/v1"
@@ -32,7 +33,8 @@ type platform struct {
 	*testdata.Peers
 	ca       *testdata.CA
 	settings map[string]*configv1.ConfigValue
-	secrets  map[string]string // "<user>/<key>"
+	secrets  map[string]string                                                            // "<user>/<key>"
+	script   func(ctx context.Context, fullMethod string, req proto.Message) (any, error) // answers instead, when set
 
 	mu    sync.Mutex
 	calls []peerCall
@@ -75,6 +77,9 @@ func newPlatform(t *testing.T) *platform {
 }
 
 func (p *platform) record(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+	if p.script != nil {
+		return p.script(ctx, info.FullMethod, req.(proto.Message))
+	}
 	md, _ := metadata.FromIncomingContext(ctx)
 	var headers []string
 	for _, k := range []string{"x-access-scope", "x-internal-caller", "x-trace-id", "x-user-id"} {

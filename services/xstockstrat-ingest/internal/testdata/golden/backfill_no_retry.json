@@ -1,0 +1,459 @@
+{
+ "provenance": {
+  "implementation": "the Python service, app.main.serve() in its own process",
+  "base_sha": "a2fca281b9c083353390630a66cce4bd0af0aa11",
+  "python": "3.13",
+  "recorded": "2026-12-25"
+ },
+ "config": {
+  "backfill.max_concurrent_chunks": {
+   "int_val": "1"
+  },
+  "backfill.retry_on_failure": {
+   "bool_val": false
+  },
+  "backfill.chunk_window_days": {
+   "int_val": "10"
+  },
+  "backfill.chunk_max_bars": {
+   "int_val": "20"
+  }
+ },
+ "peers": [
+  {
+   "method": "BackfillBars",
+   "times": 1,
+   "reply": {
+    "bars_written": "4"
+   }
+  },
+  {
+   "method": "BackfillBars",
+   "times": 1,
+   "code": "UNAVAILABLE",
+   "message": "try again"
+  },
+  {
+   "method": "BackfillBars",
+   "reply": {
+    "bars_written": "5"
+   }
+  }
+ ],
+ "steps": [
+  {
+   "id": "trigger",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "symbols": [
+     "A",
+     "B",
+     "C"
+    ],
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-01-25T00:00:00Z"
+    }
+   },
+   "async": true,
+   "python": {
+    "code": "OK",
+    "response": {
+     "job_id": "{{id:1}}",
+     "status": "BACKFILL_STATUS_QUEUED"
+    }
+   }
+  },
+  {
+   "id": "run",
+   "do": "idle",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.queued",
+       "payload": {
+        "data_kind": "BARS",
+        "job_id": "{{id:1}}",
+        "symbols": [
+         "A",
+         "B",
+         "C"
+        ],
+        "timeframe": "1d"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:1}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.running",
+       "payload": {
+        "job_id": "{{id:1}}",
+        "symbols": [
+         "A",
+         "B",
+         "C"
+        ]
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:1}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillBars",
+      "request": {
+       "range": {
+        "end": "2024-01-11T00:00:00Z",
+        "start": "2024-01-01T00:00:00Z"
+       },
+       "symbols": [
+        "A",
+        "B"
+       ],
+       "timeframe": "1d",
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillBars",
+      "request": {
+       "range": {
+        "end": "2024-01-11T00:00:00Z",
+        "start": "2024-01-01T00:00:00Z"
+       },
+       "symbols": [
+        "C"
+       ],
+       "timeframe": "1d",
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillBars",
+      "request": {
+       "range": {
+        "end": "2024-01-21T00:00:00Z",
+        "start": "2024-01-11T00:00:00Z"
+       },
+       "symbols": [
+        "A",
+        "B"
+       ],
+       "timeframe": "1d",
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillBars",
+      "request": {
+       "range": {
+        "end": "2024-01-21T00:00:00Z",
+        "start": "2024-01-11T00:00:00Z"
+       },
+       "symbols": [
+        "C"
+       ],
+       "timeframe": "1d",
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillBars",
+      "request": {
+       "range": {
+        "end": "2024-01-25T00:00:00Z",
+        "start": "2024-01-21T00:00:00Z"
+       },
+       "symbols": [
+        "A",
+        "B",
+        "C"
+       ],
+       "timeframe": "1d",
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.completed",
+       "payload": {
+        "bars_written": 19,
+        "failed_symbols": [
+         "C"
+        ],
+        "incomplete_symbols": [],
+        "job_id": "{{id:1}}"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:1}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "EmitAlert",
+      "request": {
+       "body": "Backfill job {{id:1}} partial: some chunks/symbols failed to backfill",
+       "category": "backfill",
+       "context": {
+        "error": "some chunks/symbols failed to backfill",
+        "failed_symbols": [
+         "C"
+        ],
+        "job_id": "{{id:1}}"
+       },
+       "severity": "ALERT_SEVERITY_WARNING",
+       "source_service": "xstockstrat-ingest",
+       "tags": [
+        "job_id:{{id:1}}"
+       ],
+       "title": "Backfill {{id:1}} partial"
+      }
+     }
+    ],
+    "rows": [
+     {
+      "attempt_count": 1,
+      "bars_written": 4,
+      "chunk_id": "{{id:2}}",
+      "completed_at": "{{now}}",
+      "data_kind": "BARS",
+      "job_id": "{{id:1}}",
+      "range_end": "2024-01-11T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbols": [
+       "A",
+       "B"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "attempt_count": 1,
+      "bars_written": 0,
+      "chunk_id": "{{id:3}}",
+      "completed_at": "{{now}}",
+      "data_kind": "BARS",
+      "error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"try again\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"try again\", grpc_status:14}\"\n>",
+      "job_id": "{{id:1}}",
+      "range_end": "2024-01-11T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 4,
+      "symbols": [
+       "C"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "attempt_count": 1,
+      "bars_written": 5,
+      "chunk_id": "{{id:4}}",
+      "completed_at": "{{now}}",
+      "data_kind": "BARS",
+      "job_id": "{{id:1}}",
+      "range_end": "2024-01-21T00:00:00+00:00",
+      "range_start": "2024-01-11T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbols": [
+       "A",
+       "B"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "attempt_count": 1,
+      "bars_written": 5,
+      "chunk_id": "{{id:5}}",
+      "completed_at": "{{now}}",
+      "data_kind": "BARS",
+      "job_id": "{{id:1}}",
+      "range_end": "2024-01-21T00:00:00+00:00",
+      "range_start": "2024-01-11T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbols": [
+       "C"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "attempt_count": 1,
+      "bars_written": 5,
+      "chunk_id": "{{id:6}}",
+      "completed_at": "{{now}}",
+      "data_kind": "BARS",
+      "job_id": "{{id:1}}",
+      "range_end": "2024-01-25T00:00:00+00:00",
+      "range_start": "2024-01-21T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbols": [
+       "A",
+       "B",
+       "C"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "bars_processed": 19,
+      "bars_total": 54,
+      "chunks_completed": 4,
+      "chunks_total": 5,
+      "completed_at": "{{now}}",
+      "created_at": "{{now}}",
+      "data_kind": "BARS",
+      "error": "",
+      "failed_symbols": [
+       "C"
+      ],
+      "job_id": "{{id:1}}",
+      "range_end": "2024-01-25T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 5,
+      "symbol_results": {
+       "{{id:2}}": {},
+       "{{id:3}}": {
+        "C": {
+         "outcome": 3,
+         "reason": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"try again\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"try again\", grpc_status:14}\"\n>"
+        }
+       },
+       "{{id:4}}": {},
+       "{{id:5}}": {},
+       "{{id:6}}": {}
+      },
+      "symbols": [
+       "A",
+       "B",
+       "C"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d"
+     }
+    ]
+   },
+   "go": [
+    {
+     "letter": "b",
+     "path": "rows.1.error",
+     "value": "rpc error: code = Unavailable desc = try again"
+    },
+    {
+     "letter": "b",
+     "path": "rows.5.symbol_results.{{id:3}}.C.reason",
+     "value": "rpc error: code = Unavailable desc = try again"
+    }
+   ]
+  },
+  {
+   "id": "status",
+   "rpc": "GetBackfillStatus",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "job_id": "{{id:1}}"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "bars_processed": "19",
+     "bars_total": "54",
+     "chunks_completed": 4,
+     "chunks_total": 5,
+     "completed_at": "{{now}}",
+     "data_kind": "BACKFILL_DATA_KIND_BARS",
+     "failed_symbols": [
+      "C"
+     ],
+     "job_id": "{{id:1}}",
+     "range": {
+      "end": "2024-01-25T00:00:00Z",
+      "start": "2024-01-01T00:00:00Z"
+     },
+     "started_at": "{{now}}",
+     "status": "BACKFILL_STATUS_PARTIAL",
+     "symbol_results": [
+      {
+       "outcome": "BACKFILL_SYMBOL_OUTCOME_FAILED",
+       "reason": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"try again\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"try again\", grpc_status:14}\"\n>",
+       "symbol": "C"
+      }
+     ],
+     "symbols": [
+      "A",
+      "B",
+      "C"
+     ],
+     "timeframe_enum": "TIMEFRAME_1DAY"
+    }
+   },
+   "go": [
+    {
+     "letter": "b",
+     "path": "response.symbol_results.0.reason",
+     "value": "rpc error: code = Unavailable desc = try again"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1168 @@
+{
+ "provenance": {
+  "implementation": "the Python service, app.main.serve() in its own process",
+  "base_sha": "a2fca281b9c083353390630a66cce4bd0af0aa11",
+  "python": "3.13",
+  "recorded": "2026-12-25"
+ },
+ "steps": [
+  {
+   "id": "instantiate_system",
+   "rpc": "InstantiateTemplate",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "template_id": "tpl-sec_edgar_form4",
+    "slug": "my-form4"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "active": true,
+     "config_json": {
+      "notes": "Latest Form 4 insider-transaction filings (Atom feed), filed within 2 business days of the trade. request_headers satisfies SEC fair-access policy (declared User-Agent), honored by the agent once PR #770 deploys.",
+      "request_headers": {
+       "User-Agent": "xstockstrat-agent/1.0 (contact@example.com)"
+      },
+      "scrape_selector": "entry",
+      "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=4&company=&dateb=&owner=include&count=100&output=atom"
+     },
+     "display_name": "SEC EDGAR — Form 4 Insider Transactions",
+     "extraction_instructions": "Source content: SEC EDGAR's latest Form 4 (insider transacti... sha256:ab7b22e123a5d3a940591002286be543837e3b60e757bdb5b2e6bd5ee0873817",
+     "extractor_module": "app.extractors.noop",
+     "origin": {
+      "latest_version": 1,
+      "template_id": "tpl-sec_edgar_form4",
+      "template_version": 1
+     },
+     "reliability_weight": 1,
+     "slug": "my-form4",
+     "source_type": "mediated_simple_website",
+     "user_id": "u-7"
+    },
+    "rows": [
+     {
+      "active": true,
+      "config_json": "{\"url\": \"https://www.sec.gov/cgi-bin/browse-edgar?action=get... sha256:14f1cc6eacd1a14ae3fb2235da8c7a58aee7378d7302f329fa96864e746d196a",
+      "created_at": "{{now}}",
+      "display_name": "SEC EDGAR — Form 4 Insider Transactions",
+      "extraction_instructions": "Source content: SEC EDGAR's latest Form 4 (insider transacti... sha256:ab7b22e123a5d3a940591002286be543837e3b60e757bdb5b2e6bd5ee0873817",
+      "extractor_module": "app.extractors.noop",
+      "health": "unspecified",
+      "origin_template_id": "tpl-sec_edgar_form4",
+      "origin_template_version": 1,
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "my-form4",
+      "source_type": "mediated_simple_website",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "update_system",
+   "rpc": "ManageTemplate",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "operation": "TEMPLATE_OPERATION_UPDATE",
+    "template": {
+     "meta": {
+      "template_id": "tpl-sec_edgar_form4"
+     },
+     "payload": {
+      "slug": "mail",
+      "display_name": "Mail",
+      "source_type": "mediated_simple_email",
+      "extractor_module": "ignored",
+      "config_json": {
+       "sender_patterns": [
+        "a@x.example"
+       ],
+       "subject_patterns": [
+        "*"
+       ],
+       "n": 1.5,
+       "deep": {
+        "b": [
+         1,
+         true,
+         null
+        ]
+       }
+      },
+      "extraction_instructions": "  Read it.\r\nThen send.  "
+     }
+    }
+   },
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "system template 'tpl-sec_edgar_form4' is read-only"
+   }
+  },
+  {
+   "id": "retire_system",
+   "rpc": "ManageTemplate",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "operation": "TEMPLATE_OPERATION_RETIRE",
+    "template": {
+     "meta": {
+      "template_id": "tpl-sec_edgar_form4"
+     }
+    }
+   },
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "system template 'tpl-sec_edgar_form4' is read-only"
+   }
+  },
+  {
+   "id": "create",
+   "rpc": "ManageTemplate",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "operation": "TEMPLATE_OPERATION_CREATE",
+    "template": {
+     "meta": {
+      "template_id": "my-tpl",
+      "name": "Mine",
+      "description": "D"
+     },
+     "payload": {
+      "slug": "mail-tpl",
+      "display_name": "Mail",
+      "source_type": "mediated_simple_email",
+      "extractor_module": "ignored",
+      "config_json": {
+       "sender_patterns": [
+        "a@x.example"
+       ],
+       "subject_patterns": [
+        "*"
+       ],
+       "n": 1.5,
+       "deep": {
+        "b": [
+         1,
+         true,
+         null
+        ]
+       }
+      },
+      "extraction_instructions": "  Read it.\r\nThen send.  ",
+      "reliability_weight": 0.25
+     }
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "meta": {
+      "created_at": "{{now}}",
+      "description": "D",
+      "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+      "name": "Mine",
+      "template_id": "my-tpl",
+      "updated_at": "{{now}}",
+      "version": 1
+     },
+     "payload": {
+      "config_json": {
+       "deep": {
+        "b": [
+         1,
+         true,
+         null
+        ]
+       },
+       "n": 1.5,
+       "sender_patterns": [
+        "a@x.example"
+       ],
+       "subject_patterns": [
+        "*"
+       ]
+      },
+      "display_name": "Mail",
+      "extraction_instructions": "  Read it.\r\nThen send.  ",
+      "extractor_module": "ignored",
+      "reliability_weight": 0.25,
+      "slug": "mail-tpl",
+      "source_type": "mediated_simple_email"
+     }
+    },
+    "rows": [
+     {
+      "created_at": "{{now}}",
+      "created_by": "u-1",
+      "description": "D",
+      "name": "Mine",
+      "payload": "{\"slug\": \"mail-tpl\", \"config_json\": {\"n\": 1.5, \"deep\": {\"b\": [1.0, true, null]}, \"sender_patterns\": [\"a@x.example\"], \"subject_patterns\": [\"*\"]}, \"source_type\": \"mediated_simple_email\", \"display_name\": \"Mail\", \"extractor_module\": \"ignored\", \"reliability_weight\": 0.25, \"extraction_instructions\": \"  Read it.\\r\\nThen send.  \"}",
+      "table": "source_templates",
+      "template_id": "my-tpl",
+      "updated_at": "{{now}}",
+      "version": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "create_plain",
+   "rpc": "ManageTemplate",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "operation": "TEMPLATE_OPERATION_CREATE",
+    "template": {
+     "meta": {
+      "template_id": "plain",
+      "name": "Plain"
+     },
+     "payload": {
+      "source_type": "derived",
+      "config_json": {}
+     }
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "meta": {
+      "created_at": "{{now}}",
+      "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+      "name": "Plain",
+      "template_id": "plain",
+      "updated_at": "{{now}}",
+      "version": 1
+     },
+     "payload": {
+      "config_json": {},
+      "source_type": "derived"
+     }
+    },
+    "rows": [
+     {
+      "created_at": "{{now}}",
+      "created_by": "u-1",
+      "description": "",
+      "name": "Plain",
+      "payload": "{\"config_json\": {}, \"source_type\": \"derived\"}",
+      "table": "source_templates",
+      "template_id": "plain",
+      "updated_at": "{{now}}",
+      "version": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "create_again",
+   "rpc": "ManageTemplate",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "operation": "TEMPLATE_OPERATION_CREATE",
+    "template": {
+     "meta": {
+      "template_id": "my-tpl",
+      "name": "Mine"
+     },
+     "payload": {
+      "slug": "mail",
+      "display_name": "Mail",
+      "source_type": "mediated_simple_email",
+      "extractor_module": "ignored",
+      "config_json": {
+       "sender_patterns": [
+        "a@x.example"
+       ],
+       "subject_patterns": [
+        "*"
+       ],
+       "n": 1.5,
+       "deep": {
+        "b": [
+         1,
+         true,
+         null
+        ]
+       }
+      },
+      "extraction_instructions": "  Read it.\r\nThen send.  "
+     }
+    }
+   },
+   "python": {
+    "code": "ALREADY_EXISTS",
+    "message": "template 'my-tpl' already exists"
+   }
+  },
+  {
+   "id": "create_without_id",
+   "rpc": "ManageTemplate",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "operation": "TEMPLATE_OPERATION_CREATE",
+    "template": {
+     "meta": {
+      "template_id": ""
+     },
+     "payload": {
+      "slug": "mail",
+      "display_name": "Mail",
+      "source_type": "mediated_simple_email",
+      "extractor_module": "ignored",
+      "config_json": {
+       "sender_patterns": [
+        "a@x.example"
+       ],
+       "subject_patterns": [
+        "*"
+       ],
+       "n": 1.5,
+       "deep": {
+        "b": [
+         1,
+         true,
+         null
+        ]
+       }
+      },
+      "extraction_instructions": "  Read it.\r\nThen send.  "
+     }
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "template_id required"
+   }
+  },
+  {
+   "id": "create_invalid",
+   "rpc": "ManageTemplate",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "operation": "TEMPLATE_OPERATION_CREATE",
+    "template": {
+     "meta": {
+      "template_id": "bad"
+     },
+     "payload": {
+      "source_type": "rss"
+     }
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "unsupported source_type 'rss'"
+   }
+  },
+  {
+   "id": "unknown_operation",
+   "rpc": "ManageTemplate",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "template": {
+     "meta": {
+      "template_id": "my-tpl"
+     }
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "unknown operation: must be create, update, or retire"
+   }
+  },
+  {
+   "id": "not_admin",
+   "rpc": "ManageTemplate",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation": "TEMPLATE_OPERATION_RETIRE",
+    "template": {
+     "meta": {
+      "template_id": "my-tpl"
+     }
+    }
+   },
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "admin scope required"
+   }
+  },
+  {
+   "id": "list",
+   "rpc": "ListTemplates",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {},
+   "python": {
+    "code": "OK",
+    "response": {
+     "templates": [
+      {
+       "meta": {
+        "created_at": "2026-12-25T06:59:48.535535Z",
+        "description": "Replace the request User-Agent contact with your own before use (SEC fair-access policy).",
+        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+        "name": "SEC EDGAR — 8-K Current Filings",
+        "read_only": true,
+        "template_id": "tpl-sec_edgar_8k",
+        "updated_at": "2026-12-25T06:59:48.556652Z",
+        "version": 1
+       },
+       "payload": {
+        "config_json": {
+         "notes": "Latest 8-K material-event filings across all issuers (Atom feed). Event-shaped disclosures filed within 4 business days; scope deliberately excludes 10-K/10-Q sentiment (see demoted feature 035). request_headers satisfies SEC fair-access policy (declared User-Agent), honored by the agent once PR #770 deploys.",
+         "request_headers": {
+          "User-Agent": "xstockstrat-agent/1.0 (contact@example.com)"
+         },
+         "scrape_selector": "entry",
+         "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&company=&dateb=&owner=include&count=100&output=atom"
+        },
+        "display_name": "SEC EDGAR — 8-K Current Filings",
+        "extraction_instructions": "Source content: SEC EDGAR's latest 8-K filings as an Atom XM... sha256:c5bd2d9552934235ea4fd20581c6e142f0aaf8a2a83bd4a0dae116c6903b1089",
+        "reliability_weight": 1,
+        "slug": "sec_edgar_8k",
+        "source_type": "mediated_simple_website"
+       }
+      },
+      {
+       "meta": {
+        "created_at": "2026-12-25T06:59:48.535535Z",
+        "description": "Replace the request User-Agent contact with your own before use (SEC fair-access policy).",
+        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+        "name": "SEC EDGAR — Form 4 Insider Transactions",
+        "read_only": true,
+        "template_id": "tpl-sec_edgar_form4",
+        "updated_at": "2026-12-25T06:59:48.556652Z",
+        "version": 1
+       },
+       "payload": {
+        "config_json": {
+         "notes": "Latest Form 4 insider-transaction filings (Atom feed), filed within 2 business days of the trade. request_headers satisfies SEC fair-access policy (declared User-Agent), honored by the agent once PR #770 deploys.",
+         "request_headers": {
+          "User-Agent": "xstockstrat-agent/1.0 (contact@example.com)"
+         },
+         "scrape_selector": "entry",
+         "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=4&company=&dateb=&owner=include&count=100&output=atom"
+        },
+        "display_name": "SEC EDGAR — Form 4 Insider Transactions",
+        "extraction_instructions": "Source content: SEC EDGAR's latest Form 4 (insider transacti... sha256:ab7b22e123a5d3a940591002286be543837e3b60e757bdb5b2e6bd5ee0873817",
+        "reliability_weight": 1,
+        "slug": "sec_edgar_form4",
+        "source_type": "mediated_simple_website"
+       }
+      },
+      {
+       "meta": {
+        "created_at": "2026-12-25T06:59:48.535535Z",
+        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+        "name": "PR Newswire — Latest News Releases",
+        "read_only": true,
+        "template_id": "tpl-prnewswire_releases",
+        "updated_at": "2026-12-25T06:59:48.556652Z",
+        "version": 1
+       },
+       "payload": {
+        "config_json": {
+         "notes": "Issuer-direct press releases (earnings, M&A, guidance, FDA/contract announcements). Promotional framing — weight below regulatory sources.",
+         "scrape_selector": "a.newsreleaseconsolidatelink",
+         "url": "https://www.prnewswire.com/news-releases/news-releases-list/"
+        },
+        "display_name": "PR Newswire — Latest News Releases",
+        "extraction_instructions": "Source content: PR Newswire's latest news-releases list page... sha256:7f12daa4a08a3fda2054a53b334bb27265371e081616dd60f8899879dd21ccc3",
+        "reliability_weight": 1,
+        "slug": "prnewswire_releases",
+        "source_type": "mediated_simple_website"
+       }
+      },
+      {
+       "meta": {
+        "created_at": "2026-12-25T06:59:48.535535Z",
+        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+        "name": "Robinhood snacks newsletter",
+        "read_only": true,
+        "template_id": "tpl-robinhood_snacks",
+        "updated_at": "2026-12-25T06:59:48.556652Z",
+        "version": 1
+       },
+       "payload": {
+        "config_json": {
+         "sender_patterns": [
+          "hello@snacks.robinhood.com"
+         ],
+         "subject_patterns": [
+          "*"
+         ]
+        },
+        "display_name": "Robinhood snacks newsletter",
+        "extraction_instructions": "Source content: the Robinhood Snacks daily newsletter email.... sha256:bfe27028a3d8589353606db18787db87a962216d2954d69294725b32dc6cfa30",
+        "reliability_weight": 1,
+        "slug": "robinhood_snacks",
+        "source_type": "mediated_simple_email"
+       }
+      },
+      {
+       "meta": {
+        "created_at": "{{now}}",
+        "description": "D",
+        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+        "name": "Mine",
+        "template_id": "my-tpl",
+        "updated_at": "{{now}}",
+        "version": 1
+       },
+       "payload": {
+        "config_json": {
+         "deep": {
+          "b": [
+           1,
+           true,
+           null
+          ]
+         },
+         "n": 1.5,
+         "sender_patterns": [
+          "a@x.example"
+         ],
+         "subject_patterns": [
+          "*"
+         ]
+        },
+        "display_name": "Mail",
+        "extraction_instructions": "  Read it.\r\nThen send.  ",
+        "extractor_module": "ignored",
+        "reliability_weight": 0.25,
+        "slug": "mail-tpl",
+        "source_type": "mediated_simple_email"
+       }
+      },
+      {
+       "meta": {
+        "created_at": "{{now}}",
+        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+        "name": "Plain",
+        "template_id": "plain",
+        "updated_at": "{{now}}",
+        "version": 1
+       },
+       "payload": {
+        "config_json": {},
+        "source_type": "derived"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "instantiate",
+   "rpc": "InstantiateTemplate",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "template_id": "my-tpl"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "active": true,
+     "config_json": {
+      "deep": {
+       "b": [
+        1,
+        true,
+        null
+       ]
+      },
+      "n": 1.5,
+      "sender_patterns": [
+       "a@x.example"
+      ],
+      "subject_patterns": [
+       "*"
+      ]
+     },
+     "display_name": "Mail",
+     "extraction_instructions": "  Read it.\r\nThen send.  ",
+     "extractor_module": "app.extractors.noop",
+     "origin": {
+      "latest_version": 1,
+      "template_id": "my-tpl",
+      "template_version": 1
+     },
+     "reliability_weight": 0.25,
+     "slug": "mail-tpl",
+     "source_type": "mediated_simple_email",
+     "user_id": "u-7"
+    },
+    "rows": [
+     {
+      "active": true,
+      "config_json": "{\"n\": 1.5, \"deep\": {\"b\": [1.0, true, null]}, \"sender_patterns\": [\"a@x.example\"], \"subject_patterns\": [\"*\"]}",
+      "created_at": "{{now}}",
+      "display_name": "Mail",
+      "extraction_instructions": "  Read it.\r\nThen send.  ",
+      "extractor_module": "app.extractors.noop",
+      "health": "unspecified",
+      "origin_template_id": "my-tpl",
+      "origin_template_version": 1,
+      "reliability_weight": 0.25,
+      "signals_fed": 0,
+      "slug": "mail-tpl",
+      "source_type": "mediated_simple_email",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "instantiate_again",
+   "rpc": "InstantiateTemplate",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "template_id": "my-tpl"
+   },
+   "python": {
+    "code": "ALREADY_EXISTS",
+    "message": "source 'mail-tpl' already exists"
+   }
+  },
+  {
+   "id": "instantiate_no_slug",
+   "rpc": "InstantiateTemplate",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "template_id": "plain"
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "slug is required"
+   }
+  },
+  {
+   "id": "instantiate_missing",
+   "rpc": "InstantiateTemplate",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "template_id": "gone",
+    "slug": "x"
+   },
+   "python": {
+    "code": "NOT_FOUND",
+    "message": "template 'gone' not found"
+   }
+  },
+  {
+   "id": "update",
+   "rpc": "ManageTemplate",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "operation": "TEMPLATE_OPERATION_UPDATE",
+    "template": {
+     "meta": {
+      "template_id": "my-tpl",
+      "name": "Newer"
+     },
+     "payload": {
+      "source_type": "derived",
+      "slug": "now-derived"
+     }
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "meta": {
+      "created_at": "{{now}}",
+      "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+      "name": "Newer",
+      "template_id": "my-tpl",
+      "updated_at": "{{now}}",
+      "version": 2
+     },
+     "payload": {
+      "slug": "now-derived",
+      "source_type": "derived"
+     }
+    },
+    "rows": [
+     {
+      "created_at": "{{now}}",
+      "created_by": "u-1",
+      "description": "",
+      "name": "Newer",
+      "payload": "{\"slug\": \"now-derived\", \"source_type\": \"derived\"}",
+      "table": "source_templates",
+      "template_id": "my-tpl",
+      "updated_at": "{{now}}",
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "id": "update_missing",
+   "rpc": "ManageTemplate",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "operation": "TEMPLATE_OPERATION_UPDATE",
+    "template": {
+     "meta": {
+      "template_id": "gone"
+     },
+     "payload": {
+      "source_type": "derived"
+     }
+    }
+   },
+   "python": {
+    "code": "NOT_FOUND",
+    "message": "template 'gone' not found"
+   }
+  },
+  {
+   "id": "instances",
+   "rpc": "ListSignalSources",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {},
+   "python": {
+    "code": "OK",
+    "response": {
+     "sources": [
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "Fundamentals Signal Producer",
+       "extractor_module": "app.extractors.noop",
+       "reliability_weight": 1,
+       "slug": "fundamentals",
+       "source_type": "derived",
+       "user_id": "system"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "notes": "Latest Form 4 insider-transaction filings (Atom feed), filed within 2 business days of the trade. request_headers satisfies SEC fair-access policy (declared User-Agent), honored by the agent once PR #770 deploys.",
+        "request_headers": {
+         "User-Agent": "xstockstrat-agent/1.0 (contact@example.com)"
+        },
+        "scrape_selector": "entry",
+        "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=4&company=&dateb=&owner=include&count=100&output=atom"
+       },
+       "display_name": "SEC EDGAR — Form 4 Insider Transactions",
+       "extraction_instructions": "Source content: SEC EDGAR's latest Form 4 (insider transacti... sha256:ab7b22e123a5d3a940591002286be543837e3b60e757bdb5b2e6bd5ee0873817",
+       "extractor_module": "app.extractors.noop",
+       "origin": {
+        "latest_version": 1,
+        "template_id": "tpl-sec_edgar_form4",
+        "template_version": 1
+       },
+       "reliability_weight": 1,
+       "slug": "my-form4",
+       "source_type": "mediated_simple_website",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "deep": {
+         "b": [
+          1,
+          true,
+          null
+         ]
+        },
+        "n": 1.5,
+        "sender_patterns": [
+         "a@x.example"
+        ],
+        "subject_patterns": [
+         "*"
+        ]
+       },
+       "display_name": "Mail",
+       "extraction_instructions": "  Read it.\r\nThen send.  ",
+       "extractor_module": "app.extractors.noop",
+       "origin": {
+        "latest_version": 2,
+        "template_id": "my-tpl",
+        "template_version": 1,
+        "update_available": true
+       },
+       "reliability_weight": 0.25,
+       "slug": "mail-tpl",
+       "source_type": "mediated_simple_email",
+       "user_id": "u-7"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "retire",
+   "rpc": "ManageTemplate",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "operation": "TEMPLATE_OPERATION_RETIRE",
+    "template": {
+     "meta": {
+      "template_id": "my-tpl"
+     }
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "meta": {
+      "created_at": "{{now}}",
+      "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+      "name": "Newer",
+      "retired": true,
+      "template_id": "my-tpl",
+      "updated_at": "{{now}}",
+      "version": 2
+     },
+     "payload": {
+      "slug": "now-derived",
+      "source_type": "derived"
+     }
+    },
+    "rows": [
+     {
+      "created_at": "{{now}}",
+      "created_by": "u-1",
+      "description": "",
+      "name": "Newer",
+      "payload": "{\"slug\": \"now-derived\", \"source_type\": \"derived\"}",
+      "retired_at": "{{now}}",
+      "table": "source_templates",
+      "template_id": "my-tpl",
+      "updated_at": "{{now}}",
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "id": "retire_again",
+   "rpc": "ManageTemplate",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "operation": "TEMPLATE_OPERATION_RETIRE",
+    "template": {
+     "meta": {
+      "template_id": "my-tpl"
+     }
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "meta": {
+      "created_at": "{{now}}",
+      "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+      "name": "Newer",
+      "retired": true,
+      "template_id": "my-tpl",
+      "updated_at": "{{now}}",
+      "version": 2
+     },
+     "payload": {
+      "slug": "now-derived",
+      "source_type": "derived"
+     }
+    },
+    "rows": [
+     {
+      "created_at": "{{now}}",
+      "created_by": "u-1",
+      "description": "",
+      "name": "Newer",
+      "payload": "{\"slug\": \"now-derived\", \"source_type\": \"derived\"}",
+      "retired_at": "{{now}}",
+      "table": "source_templates",
+      "template_id": "my-tpl",
+      "updated_at": "{{now}}",
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "id": "update_retired",
+   "rpc": "ManageTemplate",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "operation": "TEMPLATE_OPERATION_UPDATE",
+    "template": {
+     "meta": {
+      "template_id": "my-tpl"
+     },
+     "payload": {
+      "source_type": "derived"
+     }
+    }
+   },
+   "python": {
+    "code": "NOT_FOUND",
+    "message": "template 'my-tpl' not found"
+   }
+  },
+  {
+   "id": "retire_unnamed",
+   "rpc": "ManageTemplate",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "operation": "TEMPLATE_OPERATION_RETIRE",
+    "template": {
+     "meta": {
+      "template_id": ""
+     }
+    }
+   },
+   "python": {
+    "code": "NOT_FOUND",
+    "message": "template '' not found"
+   }
+  },
+  {
+   "id": "instantiate_retired",
+   "rpc": "InstantiateTemplate",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "template_id": "my-tpl",
+    "slug": "y"
+   },
+   "python": {
+    "code": "NOT_FOUND",
+    "message": "template 'my-tpl' not found"
+   }
+  },
+  {
+   "id": "list_after",
+   "rpc": "ListTemplates",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {},
+   "python": {
+    "code": "OK",
+    "response": {
+     "templates": [
+      {
+       "meta": {
+        "created_at": "2026-12-25T06:59:48.535535Z",
+        "description": "Replace the request User-Agent contact with your own before use (SEC fair-access policy).",
+        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+        "name": "SEC EDGAR — 8-K Current Filings",
+        "read_only": true,
+        "template_id": "tpl-sec_edgar_8k",
+        "updated_at": "2026-12-25T06:59:48.556652Z",
+        "version": 1
+       },
+       "payload": {
+        "config_json": {
+         "notes": "Latest 8-K material-event filings across all issuers (Atom feed). Event-shaped disclosures filed within 4 business days; scope deliberately excludes 10-K/10-Q sentiment (see demoted feature 035). request_headers satisfies SEC fair-access policy (declared User-Agent), honored by the agent once PR #770 deploys.",
+         "request_headers": {
+          "User-Agent": "xstockstrat-agent/1.0 (contact@example.com)"
+         },
+         "scrape_selector": "entry",
+         "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&company=&dateb=&owner=include&count=100&output=atom"
+        },
+        "display_name": "SEC EDGAR — 8-K Current Filings",
+        "extraction_instructions": "Source content: SEC EDGAR's latest 8-K filings as an Atom XM... sha256:c5bd2d9552934235ea4fd20581c6e142f0aaf8a2a83bd4a0dae116c6903b1089",
+        "reliability_weight": 1,
+        "slug": "sec_edgar_8k",
+        "source_type": "mediated_simple_website"
+       }
+      },
+      {
+       "meta": {
+        "created_at": "2026-12-25T06:59:48.535535Z",
+        "description": "Replace the request User-Agent contact with your own before use (SEC fair-access policy).",
+        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+        "name": "SEC EDGAR — Form 4 Insider Transactions",
+        "read_only": true,
+        "template_id": "tpl-sec_edgar_form4",
+        "updated_at": "2026-12-25T06:59:48.556652Z",
+        "version": 1
+       },
+       "payload": {
+        "config_json": {
+         "notes": "Latest Form 4 insider-transaction filings (Atom feed), filed within 2 business days of the trade. request_headers satisfies SEC fair-access policy (declared User-Agent), honored by the agent once PR #770 deploys.",
+         "request_headers": {
+          "User-Agent": "xstockstrat-agent/1.0 (contact@example.com)"
+         },
+         "scrape_selector": "entry",
+         "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=4&company=&dateb=&owner=include&count=100&output=atom"
+        },
+        "display_name": "SEC EDGAR — Form 4 Insider Transactions",
+        "extraction_instructions": "Source content: SEC EDGAR's latest Form 4 (insider transacti... sha256:ab7b22e123a5d3a940591002286be543837e3b60e757bdb5b2e6bd5ee0873817",
+        "reliability_weight": 1,
+        "slug": "sec_edgar_form4",
+        "source_type": "mediated_simple_website"
+       }
+      },
+      {
+       "meta": {
+        "created_at": "2026-12-25T06:59:48.535535Z",
+        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+        "name": "PR Newswire — Latest News Releases",
+        "read_only": true,
+        "template_id": "tpl-prnewswire_releases",
+        "updated_at": "2026-12-25T06:59:48.556652Z",
+        "version": 1
+       },
+       "payload": {
+        "config_json": {
+         "notes": "Issuer-direct press releases (earnings, M&A, guidance, FDA/contract announcements). Promotional framing — weight below regulatory sources.",
+         "scrape_selector": "a.newsreleaseconsolidatelink",
+         "url": "https://www.prnewswire.com/news-releases/news-releases-list/"
+        },
+        "display_name": "PR Newswire — Latest News Releases",
+        "extraction_instructions": "Source content: PR Newswire's latest news-releases list page... sha256:7f12daa4a08a3fda2054a53b334bb27265371e081616dd60f8899879dd21ccc3",
+        "reliability_weight": 1,
+        "slug": "prnewswire_releases",
+        "source_type": "mediated_simple_website"
+       }
+      },
+      {
+       "meta": {
+        "created_at": "2026-12-25T06:59:48.535535Z",
+        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+        "name": "Robinhood snacks newsletter",
+        "read_only": true,
+        "template_id": "tpl-robinhood_snacks",
+        "updated_at": "2026-12-25T06:59:48.556652Z",
+        "version": 1
+       },
+       "payload": {
+        "config_json": {
+         "sender_patterns": [
+          "hello@snacks.robinhood.com"
+         ],
+         "subject_patterns": [
+          "*"
+         ]
+        },
+        "display_name": "Robinhood snacks newsletter",
+        "extraction_instructions": "Source content: the Robinhood Snacks daily newsletter email.... sha256:bfe27028a3d8589353606db18787db87a962216d2954d69294725b32dc6cfa30",
+        "reliability_weight": 1,
+        "slug": "robinhood_snacks",
+        "source_type": "mediated_simple_email"
+       }
+      },
+      {
+       "meta": {
+        "created_at": "{{now}}",
+        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+        "name": "Plain",
+        "template_id": "plain",
+        "updated_at": "{{now}}",
+        "version": 1
+       },
+       "payload": {
+        "config_json": {},
+        "source_type": "derived"
+       }
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
