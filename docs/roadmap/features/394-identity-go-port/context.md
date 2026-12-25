@@ -44,3 +44,34 @@ grant" rests on this.
   (393 ledger, notify, ingest, config) share only the cross-service registry files — merge-time.
 - Recommended design depth: full (language rewrite of the auth service; wire contracts with UI and agent).
 - Tree: claude/identity-go-port @ cd881f8 (based on origin/main-dev 0db7a79).
+
+## Session 2026-12-25T10:30Z — sdd-design
+
+- Phase 0 Recon: wrote recon.md (services: identity, ui test file). Node behavior was measured against the
+  running service (bcrypt, JWT mint/verify, metadata parsing, UUID error text, SAN gates, gzip). Old suite:
+  228 cases by `node --test` (N for AC-22). Node idle RSS, OTel off: 72 MiB (VmHWM 74.6 MiB).
+  Key reuse: feature 393's port template (dbtls, StructJSON, golden mechanism); Go siblings' shared copies.
+- Phase 1 Grilling: 2 rounds (full). Chosen approach: hand-rolled HS256 + bcrypt wrapper pinned by
+  Node-generated vectors; per-handler behavior table (design.md) as the coding source; golden transcripts
+  with per-step logs/audits and per-file counters. Rejected: JWT library, ts-proto coercions, generic
+  propagation interceptor, exec mode, request-context cancellation, no gzip, late CI rows, per-transcript logs.
+- Gate decisions taken by the session under the operator's autonomy grant:
+  - Design approved (round 2; no Floor breach; all 26 objections closed).
+  - Reopen P-1 accepted: D-20 superseded by D-25 (shared watcher/telemetry copies log in the Go form).
+  - FR-12 extended with (p)–(t) and widened (a), (b), (g); the product spec's first open question was
+    amended accordingly (letter (p) refuses non-minted claim types instead of reproducing coercions).
+  - C-16 CHANGE sign-off: `@AC-1 @252` (identity suite), `@AC-3,4,5,6 @252`, `@AC-3 @175`, `@AC-11 @274`,
+    `@AC-5,13 @337` (platform.feature) — each follows necessarily from replacing the Node runtime.
+- Constitution rules touched: C-01, C-03, C-05, C-08, C-10, C-13, C-14, C-15, C-16, C-18, P-04, P-06,
+  F-01, F-04, F-05, F-06, F-07, F-08. Floor breaches: none.
+- Status: spec-ready → design-approved.
+
+## Open Threads
+
+- [ ] DigitalOcean database certificate SAN unverified (FR-12(d)) — PR note, step 9.
+- [ ] Memory limit pair pending measurement — step 7 (fills FR-11, AC-20).
+- [ ] Stalled-ledger handler accumulation (existing behavior) — measure step 7, defect report step 9.
+- [ ] Re-sync shared copies with `main-dev` after PR #1718 merges — before step 1 code / before cutover.
+- [ ] Preserved findings to report at step 9: deactivated user can redeem an auth code; `aud: ""` on
+      RefreshOAuthToken without `resource`; UpdatePassword leaves the password changed and unaudited when
+      the token revocation fails; LinkExternalIdentity owner comparison is raw text (upper-case UUID).

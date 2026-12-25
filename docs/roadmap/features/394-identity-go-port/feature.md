@@ -12,6 +12,7 @@
 |---|---|---|---|
 | 2026-12-25 | `idea` → `draft` | /sdd-story | Product spec generated |
 | 2026-12-25 | `draft` → `spec-ready` | /sdd-review | Product spec approved (3 warnings) — approved by session under the operator's autonomy grant |
+| 2026-12-25 | `spec-ready` → `design-approved` | /sdd-design | Design debated (2 rounds, full) and approved by session under the operator's autonomy grant; recon.md + debate.md + design.md written |
 
 ---
 
@@ -19,6 +20,9 @@
 
 - [Product Spec](product-spec.md) — requirements and governance
 - [Acceptance Scenarios](acceptance.feature) — Gherkin `@AC-*` scenarios (single source of acceptance truth, C-15)
+- [Recon](recon.md) — grounded codebase dossier
+- [Debate Register](debate.md) — settled decisions, rejected alternatives, objections
+- [Design](design.md) — approved architecture and behavior tables
 - [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec identity-go-port`_
 - [Context Log](context.md) — session history, decisions, deviations
 
@@ -45,4 +49,4 @@ change types. Snapshot finalized at /sdd-spec time — re-run /sdd-spec if the r
 
 ## Next Action
 
-`/sdd-design identity-go-port` — full design recommended (language rewrite of an auth service; cross-service wire contracts)
+`/sdd-spec identity-go-port` — generate implementation spec from the approved design

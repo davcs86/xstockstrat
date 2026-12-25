@@ -86,15 +86,19 @@ is asserted by `render-assert.jq`, and the stack total still holds. **Selected: 
 FR-12. Deliberate differences are closed and enumerated; anything else that differs from Node is a
 defect of this feature. The set (extended only through the implementation spec's Deviation Log):
   (a) **Log line shape** is slog JSON (`time`,`level`,`msg`) like the other Go services, not winston
-  JSON (`timestamp`,`level`,`message`,`service`). Messages and field names are kept.
-  (b) **Database error text** in INTERNAL messages: server-raised errors keep the server's primary
-  message (same text as Node); client-side and connection-level errors are worded by pgx. Codes are
+  JSON (`timestamp`,`level`,`message`,`service`). The service's own messages and field names are kept;
+  lines emitted by the shared config-watcher and telemetry copies take the shared Go form.
+  (b) **Database and transport error text**: server-raised database errors keep the server's primary
+  message (same text as Node); client-side and connection-level errors are worded by pgx; the audit
+  failure log keeps the `<code> <NAME>: ` prefix with transport details worded by grpc-go. Codes are
   unchanged.
   (c) **Invalid UTF-8 in a string field** is rejected by the gRPC runtime.
   (d) **A database server certificate without a subjectAltName** is rejected (Go ignores the CN).
   (e) **The gRPC health service** is served (additive; used by the exec healthcheck).
   (f) **An idle database connection error** is recovered in-process instead of ending the process.
-  (g) **Server keepalive** (30 s ping, 10 s timeout) closes connections to peers that vanished.
+  (g) **Keepalive** (30 s ping, 10 s timeout) closes server connections to peers that vanished; the
+  audit client pings too, so a vanished ledger peer fails the audit call after ~40 s instead of at
+  the TCP timeout.
   (h) **`DB_POOL_MAX` empty, `0` or not a plain positive integer** yields 2 (node-pg would fall
   back to 10 or accept a numeric prefix such as `3abc`).
   (i) **Config `client_id`** is `go-identity-<pid>` instead of `node-identity-<pid>`.
@@ -109,6 +113,19 @@ defect of this feature. The set (extended only through the implementation spec's
   checkout with `uv run` (as `docs/runbooks/authelia-sso-cutover.md` already does). This is the one
   operator-visible change; the docs are updated in this feature.
   (o) **Status text of calls cut at the shutdown deadline** is the Go runtime's.
+  (p) **Correctly signed tokens whose claims have a JSON type identity never mints**: ValidateToken
+  answers UNAUTHENTICATED `invalid or expired token` (Node coerced them through its encoder);
+  RevokeToken with a truthy non-string `user_id` answers INTERNAL `invalid user_id claim`. No signer in
+  the platform produces such a token.
+  (q) **Stored values no RPC can write** (hand-written SQL only): a `users.metadata` that is not a
+  JSON object reads as `{}`; a NULL element inside `roles` or `redirect_uris` is dropped from the token
+  `roles` claim, the session claims and `redirect_uris` replies.
+  (r) **Compression**: deflate-compressed requests are refused (grpc-go has no deflate codec); replies
+  to gzip-compressed requests are gzip-compressed.
+  (s) **Runtime-worded statuses** (unknown method, undecodable request bytes): same codes, Go wording.
+  (t) **A `$2a$` hash checked against a password of 255 bytes or more**: Go truncates at 72 bytes;
+  Node's length wrapped as an 8-bit value.
+  ((p)–(t) and the widened (a), (b), (g) were added by the design debate — debate.md.)
 Each caller-visible item is reported as a behavior note under `docs/reports/`; no existing bug is
 fixed. Known findings that are preserved: a deactivated user can redeem an auth code inside its 60 s
 window; `RefreshOAuthToken` mints `aud: ""` when `resource` is omitted.
@@ -180,8 +197,8 @@ All four are closed as decision rules the design must apply (answers recorded in
 
 - [x] `ValidateToken` on a correctly signed token whose claims have unexpected JSON types (the agent
   signs other blobs with `JWT_SECRET`). Rule: design records what Node answers by running it; the Go
-  service reproduces every answer that is a normal reply or status, and any answer Go cannot
-  reproduce takes an FR-12 letter through the Deviation Log.
+  service reproduces every answer for claim types identity mints; other types are refused —
+  FR-12(p), decided in design (debate.md D-6, D-7, R-2) and signed off in context.md.
 - [x] Parameter typing. node-pg sends every parameter as untyped text, so a malformed UUID is
   rejected by the server with its own message (code 13). Rule: design picks the pgx execution mode
   that keeps server-side typing; FR-12(b) covers only what cannot be kept.
