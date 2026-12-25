@@ -243,7 +243,7 @@ rows still carrying it and the seed value (the secret row only while its ciphert
 
 | Namespace | Key | Type | Default | Reader | Live mechanism |
 |---|---|---|---|---|---|
-| `identity` | `auth.mode` | string | `local` | identity `src/authMode.ts` `readAuthMode`; UI `src/lib/oidcConfig.ts` `loadAuthMode`; agent `app/sso_mode.py` `current_auth_mode` | identity and agent: `WatchConfig` (identity re-parses on every update); UI: `GetConfig` per request. Not `local`/`both`/`oidc` → `local` + WARN `auth_mode_invalid` once per value |
+| `identity` | `auth.mode` | string | `local` | identity `internal/config/config.go` `AuthMode`; UI `src/lib/oidcConfig.ts` `loadAuthMode`; agent `app/sso_mode.py` `current_auth_mode` | identity and agent: `WatchConfig` (identity re-parses on every update); UI: `GetConfig` per request. Not `local`/`both`/`oidc` → `local` + WARN `auth_mode_invalid` once per value |
 | `ui` | `oidc.issuer` | string | `""` | UI `loadOidcConfig` | `GetConfig` per request |
 | `ui` | `oidc.client_id` | string | `""` | UI `loadOidcConfig` | `GetConfig` per request |
 | `ui` | `oidc.client_secret` | secret (`is_secret`, NULL ciphertext) | unset (`found=false`) | UI `loadOidcClientSecret` (`GetSecret`, `x-internal-caller: ui`) | `GetSecret` per request |

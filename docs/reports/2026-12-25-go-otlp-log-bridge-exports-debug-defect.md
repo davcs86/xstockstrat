@@ -4,7 +4,7 @@
 **Severity**: SEV-3
 **Impact type**: observability
 **Environment**: staging (homelab); production has the same code
-**Affected service(s)**: xstockstrat-trading, xstockstrat-portfolio, xstockstrat-marketdata, xstockstrat-ledger
+**Affected service(s)**: xstockstrat-trading, xstockstrat-portfolio, xstockstrat-marketdata, xstockstrat-ledger, xstockstrat-identity
 **Config-only fix possible**: no
 
 ## Observed
@@ -24,7 +24,7 @@ Lines in 24 hours on staging (2026-12-25), from Loki:
 The Node.js ledger shipped about 100 lines a day in total. After its Go port (feature 393, live on
 staging since 2026-12-25 08:48 UTC) it ships this line every 10 seconds, so about 8,700 a day. The
 port's list of deliberate differences missed this; it is recorded there now as (x). Each further
-service ported with the shared telemetry copy adds the same volume.
+service ported with the shared telemetry copy adds the same volume. Identity is the next one (feature 394, difference (v)).
 
 ## Expected
 
@@ -38,10 +38,10 @@ The OTLP log pipeline applies the same minimum level as stdout.
 
 ## Evidence
 
-`services/xstockstrat-ledger/internal/telemetry/logbridge.go` (`WrapLogHandler`), byte-identical in the four services
+`services/xstockstrat-ledger/internal/telemetry/logbridge.go` (`WrapLogHandler`), byte-identical in the five services
 > return slog.NewMultiHandler(base, otelslog.NewHandler(serviceName()))
 
-`services/xstockstrat-ledger/internal/config/watchcore.go`, byte-identical in the four services
+`services/xstockstrat-ledger/internal/config/watchcore.go`, byte-identical in the five services
 > c.logger().Debug("config snapshot received", "namespace", ns, "update_type", upd.GetUpdateType())
 
 `base` is `slog.NewJSONHandler(os.Stdout, nil)`, whose default level is INFO. The otelslog handler has

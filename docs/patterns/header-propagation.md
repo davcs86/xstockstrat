@@ -127,8 +127,8 @@ threading** instead of the store: the handler passes `call.metadata` down, and t
 trio into a fresh `grpc.Metadata` through an inline `PROPAGATED_HEADERS` const. This is an accepted
 Node form beside the AsyncLocalStorage template below:
 
-- identity → ledger admin-audit writes: `services/xstockstrat-identity/src/grpc/ledgerAudit.ts`
-  (`PROPAGATED_HEADERS` `:14`, copy loop `:40-44`);
+- identity → ledger admin-audit writes: `services/xstockstrat-identity/internal/audit/audit.go`
+  (`append` — a Go service, but it builds the outgoing metadata itself: non-empty headers only, no interceptor);
 - notify → identity `ListAdminUserIds`: `services/xstockstrat-notify/src/services/adminDirectory.ts`
   (`PROPAGATED_HEADERS` `:11`, copy loop `:42-46`; feature 242).
 
@@ -181,5 +181,5 @@ propagation path. Recent additions:
 - **`xstockstrat-notify` → `xstockstrat-identity`** (feature 242): an untargeted alert's Web Push
   resolves its audience with `ListAdminUserIds` (`IDENTITY_ENDPOINT`). notify forwards the emitting
   producer's trio, but the RPC is **header-blind**: identity authorizes it by the exact mTLS peer SAN
-  `xstockstrat-notify` alone (`services/xstockstrat-identity/src/grpc/adminDirectory.ts`), so a
+  `xstockstrat-notify` alone (`services/xstockstrat-identity/internal/service/external.go`), so a
   forwarded `x-access-scope` confers nothing. The edge is non-cyclic (identity never calls notify).

@@ -257,3 +257,10 @@ grant" rests on this.
 - `scripts/check-watcher-copies.py`: `ruff format` puts the now single-file `node` group on one line.
 - Correction of a citation used in design.md, debate.md and earlier entries: the durable rule "the AppendEvent call still has no deadline" is `@AC-24 @feature-294`, not `@AC-52 @294`.
 - Local dev certificates were regenerated: an earlier listing of environment variables had printed fragments of the container-local identity key (git-ignored, throwaway CA, never deployed).
+
+## Session 2026-12-25T09:27Z — sdd-execute, step 16 — docs, constitution, behavior note and defect reports
+
+- Docs re-pointed to the Go service (platform constitution and patterns, setup, runbooks, `.claude`, identity's CLAUDE.md, constitution and findings; IDENTITY-18..22 added). Behavior note and six defect reports written under `docs/reports/2026-12-25-identity-*`: five open, one resolved by this feature (audit events never delivered).
+- **Found: letter (v).** The shared Go log bridge exports DEBUG to Grafana Cloud, which the Node service did not. Added to FR-12 (DEV-9) and to the existing open report for the other Go services. The closed list is now (a)–(v), 22 items.
+- The auth-code, audience, password and link reports rest on reading the code; their reproductions were not run. The stalled-ledger and undelivered-audit reports are measured.
+- Checks: `check-context-map` OK; `check-config-wiring --doc-check`, `check-otel-produced-signals`, `check-watcher-copies` exit 0; markdownlint 0 errors on the changed identity files; the leftover-path greps match Resolved/history entries only; UI lint 0 errors.

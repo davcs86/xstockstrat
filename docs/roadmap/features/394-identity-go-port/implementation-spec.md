@@ -1216,7 +1216,7 @@ print('ci rows ok')"
 
 ### Step 16 — docs: service docs, platform docs, constitution entries and reports
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/`, `services/xstockstrat-identity/` docs, `.claude/`
 **Files**:
 - `CLAUDE.md` — modify
@@ -1458,3 +1458,8 @@ grep -n "login HTTP 200\|session page HTTP\|OOMKilled=" "$C"                    
 **Spec said**: `golden_compare_test.go` holds the comparator and its `TestGoldenCompare*` tests; steps of a transcript bind values with `bind`.
 **Actual**: the player and comparator are in `golden_compare_test.go`, their tests in `golden_rules_test.go`. There is no `bind`: a value gets its symbol when it first appears, and an access token one per reply (two logins within a second mint identical bytes).
 **Reason**: the replay and the recorder share one player, so both sides are normalized by the same code.
+
+### DEV-9: Step 16 — letter (v) added: DEBUG records reach Grafana Cloud
+**Spec said**: FR-12 lists every difference from the Node service, (a)–(u).
+**Actual**: FR-12 gains (v). `internal/telemetry/logbridge.go` hands every level to the OTLP handler; winston exported INFO and above (`logger.ts` `level: process.env.LOG_LEVEL ?? 'info'` at `0db7a791`).
+**Reason**: the file is a byte-identical copy shared by the Go services, and the open defect report says to fix all copies together. Identity is added to that report. The golden replay cannot see it: its comparison leaves out the config watcher's lines.
