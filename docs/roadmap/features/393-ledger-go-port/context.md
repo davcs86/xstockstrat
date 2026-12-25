@@ -439,3 +439,27 @@ disposition.
   flight when the listener connection is lost ends its subscriber with UNAVAILABLE); they now carry (u).
   The `toSeq` row stays without a Go subject although the step text offers letter (k) as its example:
   the Go sequence is an `int64`, so no comparison helper exists to assert on.
+
+- Step 16 done — docs and reports. Root `CLAUDE.md` (registry + connection-budget rows), the ledger
+  `CLAUDE.md` rewritten for the Go service, ledger constitution (LEDGER-1..9 re-pointed to Go
+  symbols; new LEDGER-10 `dbtls` is the only DB-config constructor, -11 append never follows the
+  caller's cancellation, -12 first ending wins and an ending during replay discards the queue,
+  -13 keepalive policy must permit 30 s pings without a stream) and findings, root constitution and
+  findings, `docs/patterns/*`, setup docs, runbooks and the `.claude` language maps: the ledger
+  moved from the Node lists to the Go lists. `docs/patterns/observability.md` needed no change.
+  - Reports filed: `docs/reports/2026-12-25-ledger-go-port-behavior-differences.md` (FR-10 (a)–(w)
+    with what a caller or operator can observe, plus pre-existing observations) and three defects
+    with `.status` = `open`: `…-ledger-stream-subscriber-queue-unbounded-defect` (SEV-3),
+    `…-ledger-listener-first-connect-no-resync-defect` (SEV-2),
+    `…-ledger-stream-key-over-49-chars-append-fails-defect` (SEV-3; reproduced on the database:
+    `ERROR: 22023: channel name too long … PL/pgSQL function ledger.notify_event_inserted() line 18
+    at PERFORM`; 49 characters succeed, 50 fail; the trader BFF's `copilot:{uuid}:default` key is 52
+    characters, so copilot notes cannot be stored today).
+  - Verification: context-map check OK; config-wiring `--doc-check`, otel-signals and
+    watcher-copies exit 0; the step's greps as expected; markdownlint 0 issues.
+  - Drift noticed and left for the follow-up docs PR (outside this step's Files):
+    `.claude/skills/sdd-qa/reference/lang-go.md:3,44` and `fixtures.md:26`; `docker-compose.yml:39`
+    and `.do/app*.yaml` "Node.js services" comments; `scripts/bootstrap.py:25-27`,
+    `xstockstrat.code-workspace:52-60`, `spec-template.md:164` (removed Next.js services);
+    `.claude/skills/onboard/SKILL.md:127` (port 8057); `infra-cost-reduction.md:16`;
+    `ci-overview.md:19` (no `go-test` job); root findings `:29`, `:73`; `docs/repo-surveyor/*`.

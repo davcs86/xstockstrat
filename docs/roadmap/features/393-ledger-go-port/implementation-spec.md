@@ -1039,7 +1039,7 @@ grep -n "xstockstrat-ledger/" services/xstockstrat-ui/src/lib/server/dbTlsPlatfo
 
 ### Step 16 — docs: service docs, platform docs, constitution entries and reports
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/`, `services/xstockstrat-ledger/` docs, `.claude/`
 **Files**:
 - `CLAUDE.md` — modify
