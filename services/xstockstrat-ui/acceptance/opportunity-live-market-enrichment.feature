@@ -66,7 +66,7 @@ Feature: opportunity-live-market-enrichment
   @AC-10 @FR-5 @feature-095 @feature-390
   Scenario: The order ticket sends the order in the mode of the selected account
     Given the enriched order ticket for "CAPR" with the live Alpaca account "Alpaca live" selected and live trading enabled
-    When the trader places the order and clicks Confirm in the "Place live order?" dialog
+    When the trader opens "Place order", submits the ticket in the sheet and clicks Confirm in the "Place live order?" dialog
     Then exactly 1 PlaceOrder request is sent, for account "Alpaca live" with trading_mode "TRADING_MODE_LIVE" — the R:R and suggested-size fields are presentation only and are not sent to execution
 
   @AC-11 @FR-6 @feature-095

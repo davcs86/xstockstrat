@@ -23,7 +23,7 @@ Feature: fix-ui-trader-feedback (bug fix)
   @AC-3 @FR-3 @regression @feature-270 @feature-390
   Scenario: No order is sent, and none is tagged PAPER, while the selected account's mode is unknown
     Given ListBrokerAccounts fails so the mode of the selected account is unknown
-    When the trader enters a buy 1 "AAPL" market order on "/trader" and clicks submit
+    When the trader opens "Place order" on "/trader" and enters a buy 1 "AAPL" market order in the sheet
     Then the submit button is disabled and 0 PlaceOrder requests are sent
     And the page does not label the account or order entry as Paper
 

@@ -1,6 +1,6 @@
 # Implementation Spec: live-paper-any-environment
 
-**Status**: `in-progress`
+**Status**: `complete`
 **Created**: 2026-12-24
 **Feature**: `docs/roadmap/features/390-live-paper-any-environment/feature.md`
 **Total Steps**: 48 (Steps 34–37 superseded by Steps 44–48 after feature 391 rewrote the UI)
@@ -2650,7 +2650,7 @@ grep -rn "paper-trading-label\|Paper Trading" services/xstockstrat-ui   # empty
 
 ### Step 48 — docs: the UI documents and the two reworded rules
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui` (documents and durable rule wording)
 **Files**:
 - `services/xstockstrat-ui/CLAUDE.md` — modify

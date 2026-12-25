@@ -142,6 +142,15 @@ A failed deploy puts the previous release back, with that release's switch value
 - Do not cancel a filled entry order in xstockstrat.
 - An order over 500 shares or a limit order over $50,000, also a closing one, waits for an approval
   nobody can give: split it.
+- With no account selected the trader pages show no orders and no positions; they used to show those of
+  every account together. Select an account in the header.
+- An order stored without a mode reads "Mode unknown" and is treated as live: editing it asks first.
+- While live trading is off, the UI turns off for live accounts: the Live choice of a new account, new
+  orders, edits, key changes, Resume, and the fill and cancel of an offline record. Cancel on a broker order
+  can still be pressed, but the trading service refuses it (§ Turning live trading off). Removing the account
+  still works.
+- A person without the trading role cannot choose Live for a new account, change a live account's keys, or
+  place or edit a live order. The page names the reason; when both apply it names the switch.
 
 ---
 
