@@ -157,3 +157,4 @@
 - Step 12 done — covers AC-7, AC-11, AC-20. TDD: red by mutation on the real database (no `state` guard, nil array,
   microseconds kept, content kept on a terminal row, `read_at` overwritten — all killed) → green, 0 skipped. Unset
   URL under `CI=true` fails. Job `notify-db-test` added to `ci-gate`. DEV-1 logged.
+- Step 13 done — `internal/hub`; `internal/alert` holds the severity rules every part shares.
