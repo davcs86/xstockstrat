@@ -159,6 +159,15 @@ func newHarness(t *testing.T, ca *testutil.CA, route func(addr string) string, l
 	return h
 }
 
+// takeDialed returns the addresses dialed since the last call.
+func (h *harness) takeDialed() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	dialed := h.dialed
+	h.dialed = nil
+	return dialed
+}
+
 func mustParse(t *testing.T, raw string) urlrule.URL {
 	t.Helper()
 	u, ok := urlrule.Parse(raw)
@@ -183,7 +192,7 @@ func TestPostSendsTheTargetHeadersAndBodyByteForByte(t *testing.T) {
 		{"https://hooks.example.com//x|y", "POST https://hooks.example.com//x|y HTTP/1.1", "hooks.example.com", "hooks.example.com:443"},
 	} {
 		before := len(srv.seen())
-		h.dialed = nil
+		h.takeDialed()
 		h.fetch.transport.CloseIdleConnections()
 		resp, err := h.fetch.Post(t.Context(), mustParse(t, c.raw), map[string]string{"Content-Type": "application/json", "Idempotency-Key": " kéy "}, []byte(`{"a":"<>"}`))
 		if err != nil || resp.Status != 200 {
@@ -193,8 +202,8 @@ func TestPostSendsTheTargetHeadersAndBodyByteForByte(t *testing.T) {
 		if r.line != c.line || r.header.Get("Host") != c.host || r.sni != "hooks.example.com" {
 			t.Errorf("%s: line %q host %q sni %q", c.raw, r.line, r.header.Get("Host"), r.sni)
 		}
-		if len(h.dialed) != 1 || h.dialed[0] != c.addr {
-			t.Errorf("%s: dialed %v, want %s", c.raw, h.dialed, c.addr)
+		if dialed := h.takeDialed(); !slices.Equal(dialed, []string{c.addr}) {
+			t.Errorf("%s: dialed %v, want %s", c.raw, dialed, c.addr)
 		}
 		if r.body != `{"a":"<>"}` || r.header.Get("Idempotency-Key") != "k\xe9y" || r.header.Get("Content-Type") != "application/json" {
 			t.Errorf("%s: body %q, header %q", c.raw, r.body, r.header)
@@ -455,6 +464,8 @@ func TestConnectionsAreReused(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
 	if srv.conns != 1 {
 		t.Errorf("%d connections for 3 requests, want 1", srv.conns)
 	}
