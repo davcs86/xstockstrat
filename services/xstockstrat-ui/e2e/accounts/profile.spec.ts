@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
 import { test } from '../helpers/test';
 import {
@@ -45,6 +46,25 @@ test.describe('Accounts — Profile', () => {
     await expect(page.getByLabel('Metadata (JSON)')).toHaveValue(
       JSON.stringify(USER_PROFILE.metadata, null, 2),
     );
+  });
+
+  test('a page opened after its link was only touched shows what is stored then, not at the touch', async ({
+    page,
+  }) => {
+    const id = `test-user-profile-${randomUUID()}`;
+    await addCookieWithRoles(page, [], { id, email: `${id}@example.com` });
+    await page.goto('/accounts/mcp-tools');
+    const link = page.getByRole('navigation').getByRole('link', { name: 'Profile' });
+    await link.hover();
+    // Long enough for a load that a touch would start.
+    await page.waitForTimeout(600);
+    const name = `Changed ${id}`;
+    const saved = await page.request.put('/accounts/api/profile', { data: { displayName: name } });
+    expect(saved.ok()).toBe(true);
+
+    await link.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'My Profile' })).toBeVisible();
+    await expect(page.getByLabel('Display name')).toHaveValue(name);
   });
 
   test('Save stores the display name, the phone and the metadata, and says so', async ({
