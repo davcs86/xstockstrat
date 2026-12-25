@@ -263,4 +263,41 @@ grant" rests on this.
 - Docs re-pointed to the Go service (platform constitution and patterns, setup, runbooks, `.claude`, identity's CLAUDE.md, constitution and findings; IDENTITY-18..22 added). Behavior note and six defect reports written under `docs/reports/2026-12-25-identity-*`: five open, one resolved by this feature (audit events never delivered).
 - **Found: letter (v).** The shared Go log bridge exports DEBUG to Grafana Cloud, which the Node service did not. Added to FR-12 (DEV-9) and to the existing open report for the other Go services. The closed list is now (a)–(v), 22 items.
 - The auth-code, audience, password and link reports rest on reading the code; their reproductions were not run. The stalled-ledger and undelivered-audit reports are measured.
-- Checks: `check-context-map` OK; `check-config-wiring --doc-check`, `check-otel-produced-signals`, `check-watcher-copies` exit 0; markdownlint 0 errors on the changed identity files; the leftover-path greps match Resolved/history entries only; UI lint 0 errors.
+- Checks: `check-context-map` OK; `check-config-wiring --doc-check`, `check-otel-produced-signals`, `check-watcher-copies` exit 0; markdownlint: the two emphasis-style findings left in identity's findings file were there before; none added; the leftover-path greps match Resolved/history entries only; UI lint 0 errors.
+
+## Session 2026-12-25T09:37Z — sdd-execute, step 17 — live verification
+
+- `internal/service/live_test.go` added: three env-gated checks; without `IDENTITY_LIVE_ENDPOINT` all three skip. Lint 0 issues, race suites ok, coverage 97.7%.
+- Config and the Go ledger ran natively, identity in its container on :50058. No image could be built from the unmodified Dockerfile here (step 14).
+
+```text
+# 1 healthcheck
+container healthcheck exit=0
+binary healthcheck exit=0
+# 2 config service unreachable
+config-gate rc=1 elapsed=91s accepted=0 healthy=0
+config-gate PASS            (last line: ERROR "Fatal error" "config snapshot timeout: 1m30s elapsed")
+# 3 30 s pings, no stream, 180 s
+--- PASS: TestLive_KeepaliveIdlePings (180.02s)      too_many_pings / ENHANCE_YOUR_CALM: 0
+# 4 collector unreachable, DB_POOL_MAX unset, 16 callers for 5 s
+otel-unreachable healthcheck exit=0
+--- PASS: TestLive_AtMostTwoDatabaseConnections (5.01s)
+--- PASS: TestLive_ValidateTokenStatuses (0.01s)
+service exit after SIGTERM=0
+# 5 user created by scripts/manage-users.py (Python hash $2b$10$), UI built and run on the host
+login HTTP 200
+wrong password HTTP 401
+access_token cookies: 1
+session page HTTP 200       (/trader; without a session: 303 to /auth/login)
+refresh HTTP 200, session page after refresh HTTP 200
+# 6 the image with --memory 96m --memory-swap 96m, GOMEMLIMIT=72MiB, step 13's scenario
+idle 60 s                   VmRSS 25.1  VmHWM 25.1 MiB   container  8.1 MiB
+64x Validate/Refresh 20000  VmRSS 34.0  VmHWM 35.2 MiB   container 16.4 MiB
+16x ListUsers 500           VmRSS 73.1  VmHWM 73.1 MiB   container 55.3 MiB
+64x admin, ledger stalled   VmRSS 71.4  VmHWM 72.6 MiB   container 53.8 MiB
+every call answered; stalled ledger: 64 of 64 callers hit their own 8 s deadline
+OOMKilled=false Running=true Restarts=0 Memory=100663296
+```
+
+- The first run of block 6 drove no load: the driver loaded grpc-js from identity's `node_modules`, which the cutover removed. It now uses notify's; the figures above are the second run.
+- The test user and the scratch database were removed afterwards.

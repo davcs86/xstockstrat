@@ -1317,7 +1317,7 @@ head -1 docs/reports/*identity-auth-code-redeemable-after-deactivation-defect.st
 
 ### Step 17 — test: live verification (healthcheck, keepalive, connection budget, container at the limit, cross-implementation login)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/internal/service/live_test.go` — create (live checks; each skips unless `IDENTITY_LIVE_ENDPOINT` is set)
