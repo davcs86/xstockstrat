@@ -1,11 +1,11 @@
 kind	identifier	producer-path	producer-literal
-metric	rpc_server_duration_milliseconds_count	services/xstockstrat-trading/internal/telemetry/otel.go,services/xstockstrat-indicators/app/telemetry.py,services/xstockstrat-ledger/src/telemetry.ts	rpc.server.duration
+metric	rpc_server_duration_milliseconds_count	services/xstockstrat-trading/internal/telemetry/otel.go,services/xstockstrat-indicators/app/telemetry.py,services/xstockstrat-ledger/internal/telemetry/otel.go	rpc.server.duration
 metric	mcp_tool_duration_milliseconds_count	services/xstockstrat-agent/app/tool_metrics.py	mcp.tool.duration
 metric	http_server_duration_milliseconds_count	services/xstockstrat-ui/src/lib/server/bffMetrics.ts	http.server.duration
-metric	rpc_server_duration_milliseconds_bucket	services/xstockstrat-trading/internal/telemetry/otel.go,services/xstockstrat-indicators/app/telemetry.py,services/xstockstrat-ledger/src/telemetry.ts	rpc.server.duration
+metric	rpc_server_duration_milliseconds_bucket	services/xstockstrat-trading/internal/telemetry/otel.go,services/xstockstrat-indicators/app/telemetry.py,services/xstockstrat-ledger/internal/telemetry/otel.go	rpc.server.duration
 metric	mcp_tool_duration_milliseconds_bucket	services/xstockstrat-agent/app/tool_metrics.py	mcp.tool.duration
 metric	http_server_duration_milliseconds_bucket	services/xstockstrat-ui/src/lib/server/bffMetrics.ts	http.server.duration
-metric	rpc_server_duration_milliseconds_sum	services/xstockstrat-trading/internal/telemetry/otel.go,services/xstockstrat-indicators/app/telemetry.py,services/xstockstrat-ledger/src/telemetry.ts	rpc.server.duration
+metric	rpc_server_duration_milliseconds_sum	services/xstockstrat-trading/internal/telemetry/otel.go,services/xstockstrat-indicators/app/telemetry.py,services/xstockstrat-ledger/internal/telemetry/otel.go	rpc.server.duration
 metric	mcp_tool_duration_milliseconds_sum	services/xstockstrat-agent/app/tool_metrics.py	mcp.tool.duration
 metric	http_server_duration_milliseconds_sum	services/xstockstrat-ui/src/lib/server/bffMetrics.ts	http.server.duration
 loki-service	trading	services/xstockstrat-trading/internal/telemetry/otel.go	return "trading"
@@ -15,14 +15,14 @@ loki-service	indicators	services/xstockstrat-indicators/app/telemetry.py	"SERVIC
 loki-service	ingest	services/xstockstrat-ingest/app/telemetry.py	"SERVICE_NAME", "ingest"
 loki-service	analysis	services/xstockstrat-analysis/app/telemetry.py	"SERVICE_NAME", "analysis"
 loki-service	agent	services/xstockstrat-agent/app/telemetry.py	"SERVICE_NAME", "agent"
-loki-service	ledger	services/xstockstrat-ledger/src/telemetry.ts	?? 'ledger'
+loki-service	ledger	services/xstockstrat-ledger/internal/telemetry/otel.go	return "ledger"
 loki-service	identity	services/xstockstrat-identity/src/telemetry.ts	?? 'identity'
 loki-service	notify	services/xstockstrat-notify/src/telemetry.ts	?? 'notify'
 loki-service	config	services/xstockstrat-config/src/telemetry.ts	?? 'config'
 loki-service	ui	services/xstockstrat-ui/src/lib/server/telemetry.ts	?? 'ui'
 loki-literal	live_loop: cycle complete	services/xstockstrat-analysis/app/engine/live_loop.py	live_loop: cycle complete
-loki-literal	config.read_key	services/xstockstrat-trading/internal/config/watchcore.go,services/xstockstrat-portfolio/internal/config/watchcore.go,services/xstockstrat-marketdata/internal/config/watchcore.go,services/xstockstrat-indicators/app/config/watch_core.py,services/xstockstrat-ingest/app/config/watch_core.py,services/xstockstrat-analysis/app/config/watch_core.py,services/xstockstrat-agent/app/config/watch_core.py,services/xstockstrat-ledger/src/services/configWatcher.ts,services/xstockstrat-identity/src/services/configWatcher.ts,services/xstockstrat-notify/src/services/configWatcher.ts	config.read_key
-loki-literal	config.read_coverage	services/xstockstrat-trading/internal/config/watchcore.go,services/xstockstrat-portfolio/internal/config/watchcore.go,services/xstockstrat-marketdata/internal/config/watchcore.go,services/xstockstrat-indicators/app/config/watch_core.py,services/xstockstrat-ingest/app/config/watch_core.py,services/xstockstrat-analysis/app/config/watch_core.py,services/xstockstrat-agent/app/config/watch_core.py,services/xstockstrat-ledger/src/services/configWatcher.ts,services/xstockstrat-identity/src/services/configWatcher.ts,services/xstockstrat-notify/src/services/configWatcher.ts	config.read_coverage
+loki-literal	config.read_key	services/xstockstrat-trading/internal/config/watchcore.go,services/xstockstrat-portfolio/internal/config/watchcore.go,services/xstockstrat-marketdata/internal/config/watchcore.go,services/xstockstrat-indicators/app/config/watch_core.py,services/xstockstrat-ingest/app/config/watch_core.py,services/xstockstrat-analysis/app/config/watch_core.py,services/xstockstrat-agent/app/config/watch_core.py,services/xstockstrat-ledger/internal/config/watchcore.go,services/xstockstrat-identity/src/services/configWatcher.ts,services/xstockstrat-notify/src/services/configWatcher.ts	config.read_key
+loki-literal	config.read_coverage	services/xstockstrat-trading/internal/config/watchcore.go,services/xstockstrat-portfolio/internal/config/watchcore.go,services/xstockstrat-marketdata/internal/config/watchcore.go,services/xstockstrat-indicators/app/config/watch_core.py,services/xstockstrat-ingest/app/config/watch_core.py,services/xstockstrat-analysis/app/config/watch_core.py,services/xstockstrat-agent/app/config/watch_core.py,services/xstockstrat-ledger/internal/config/watchcore.go,services/xstockstrat-identity/src/services/configWatcher.ts,services/xstockstrat-notify/src/services/configWatcher.ts	config.read_coverage
 metric	target_info	services/xstockstrat-trading/internal/telemetry/otel.go	host.provider
 metric	analysis_opportunity_recompute_total	services/xstockstrat-analysis/app/telemetry.py	analysis.opportunity.recompute
 metric	trading_alert_emit_total	services/xstockstrat-trading/internal/telemetry/otel.go	trading.alert_emit

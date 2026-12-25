@@ -33,7 +33,7 @@
       "path": "services/xstockstrat-analysis"
     },
     {
-      "name": "xstockstrat-ledger (Node.js)",
+      "name": "xstockstrat-ledger (Go)",
       "path": "services/xstockstrat-ledger"
     },
     {

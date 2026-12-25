@@ -1,5 +1,5 @@
 // Platform check housed in the UI suite: reads repo-root .do specs (DB CA binding, the UI's agent
-// endpoint) and the five DB services' src/ trees, so a drift in any of them fails this vitest run.
+// endpoint) and the four Node DB services' src/ trees, so a drift in any of them fails this vitest run.
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -15,10 +15,10 @@ const DB_SERVICES = [
   'xstockstrat-config',
   'xstockstrat-ui',
 ];
+const NODE_DB_SERVICES = DB_SERVICES.filter((svc) => svc !== 'xstockstrat-ledger');
 const CA_BINDING = '${xstockstrat.CA_CERT}';
 
 const DBTLS_COPIES = [
-  'services/xstockstrat-ledger/src/dbTls.ts',
   'services/xstockstrat-identity/src/dbTls.ts',
   'services/xstockstrat-notify/src/dbTls.ts',
   'services/xstockstrat-config/src/dbTls.ts',
@@ -26,23 +26,15 @@ const DBTLS_COPIES = [
 ];
 
 const ENTRY_FILES = [
-  'services/xstockstrat-ledger/src/index.ts',
   'services/xstockstrat-identity/src/index.ts',
   'services/xstockstrat-notify/src/index.ts',
   'services/xstockstrat-config/src/index.ts',
   'services/xstockstrat-ui/src/routes/config-ui/api/audit/+server.ts',
 ];
-const LEDGER_ENTRY = 'services/xstockstrat-ledger/src/index.ts';
 
 const RESOLVE_CALL = 'resolveDbConnection(process.env.DATABASE_URL, process.env.DATABASE_CA_CERT)';
 const SSL_ASSIGN = /\bssl:\s*([^,}\s]+)/g;
-const ALLOWED_OTHER_SSL = [
-  { file: 'services/xstockstrat-ledger/src/grpc/ledgerServiceImpl.ts', text: 'ssl: opts.ssl' },
-  {
-    file: 'services/xstockstrat-ledger/src/services/eventRowResolver.ts',
-    text: "ssl: ClientConfig['ssl']",
-  },
-];
+const ALLOWED_OTHER_SSL: { file: string; text: string }[] = [];
 
 type Env = { key?: unknown; value?: unknown };
 type Component = { name?: unknown; envs?: Env[] };
@@ -97,7 +89,7 @@ function sslCaptures(source: string): string[] {
   return [...source.matchAll(SSL_ASSIGN)].map((m) => m[1]);
 }
 
-const SCANNED = DB_SERVICES.flatMap((svc) => sourceFiles(`services/${svc}/src`)).filter(
+const SCANNED = NODE_DB_SERVICES.flatMap((svc) => sourceFiles(`services/${svc}/src`)).filter(
   (rel) => !rel.endsWith('/dbTls.ts'),
 );
 const read = (rel: string): string => readFileSync(ROOT + rel, 'utf8');
@@ -162,7 +154,7 @@ describe('DO specs: the UI AGENT_ENDPOINT targets the agent internal gRPC port (
 });
 
 describe('C-18: dbTls.ts copies stay byte-identical', () => {
-  it('the five copies hash to one SHA-256', () => {
+  it('the four copies hash to one SHA-256', () => {
     const hashes = new Set(
       DBTLS_COPIES.map((rel) => createHash('sha256').update(read(rel)).digest('hex')),
     );
@@ -183,15 +175,7 @@ describe('AC-2: DB TLS is wired only through resolveDbConnection', () => {
     expect(captures.every((c) => c === 'dbConn.ssl')).toBe(true);
   });
 
-  it('ledger wires the Pool and the LISTEN client from dbConn', () => {
-    const source = read(LEDGER_ENTRY);
-    expect(sslCaptures(source)).toHaveLength(1);
-    expect(source).toContain(
-      'makeListenerClient(dbConn.connectionString, dbConn.ssl, configWatcher)',
-    );
-  });
-
-  it('the only other ssl: hits are the two ledger allow-list entries', () => {
+  it('no other ssl: hit is allowed', () => {
     const others = SCANNED.filter((rel) => !ENTRY_FILES.includes(rel)).flatMap((rel) =>
       read(rel)
         .split('\n')
