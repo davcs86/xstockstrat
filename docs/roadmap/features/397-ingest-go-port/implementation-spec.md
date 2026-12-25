@@ -1,6 +1,6 @@
 # Implementation Spec: ingest-go-port
 
-**Status**: `pending`
+**Status**: `in-progress`
 **Created**: 2026-12-25
 **Feature**: `docs/roadmap/features/397-ingest-go-port/feature.md`
 **Total Steps**: 21
@@ -34,16 +34,19 @@ No proto, migration or config-key change. The eleven `ingest` keys keep their pe
 | AC-1 | 10, 14 | AC-12 | 6, 15 |
 | AC-2 | 8, 14 | AC-13 | 12, 15 |
 | AC-3 | 10, 14 | AC-14 | 12, 15 |
-| AC-4 | 8, 14 | AC-15 | 2, 14, 21 |
+| AC-4 | 8, 14 | AC-15 | 2, 14, 18 (healthcheck in the container), 21 |
 | AC-5 | 10, 14 | AC-16 | 19 |
 | AC-6 | 10, 12, 14 | AC-17 | 15 |
 | AC-7 | 6, 14 | AC-18 | 12, 14 |
-| AC-8 | 10, 14, 15 | AC-19 | 17 |
+| AC-8 | 10, 14, 15 | AC-19 | 17 (measurement evidence, not a test step) |
 | AC-9 | 6 | AC-20 | 14 |
 | AC-10 | 12, 15 | AC-21 | 12, 14 |
 | AC-11 | 12, 14, 15 | AC-22 | 12, 15 |
 
 ## Common commands
+
+A wildcard under `I/internal/` or `I/cmd/` in a `**Files**` list means new files in that directory
+created by that step. COVERAGE passes when the printed total is at least 40.0%.
 
 ```bash
 # BUILD
@@ -82,13 +85,15 @@ and are never committed (D-16, D-26).
 - Step 15 requires 13 and the Python sources unchanged since `BASE`; 16 requires 2–15; 17 requires 13.
 - **Steps 18+19 land together**: 18 deletes files that the CI matrices, registries and other services'
   tests in 19 reference.
+- `check-context-map.py` first covers the deleted sources in Step 20: the branch is not pushed between
+  the cutover commit and Step 20.
 - Step 19's CI edits are the first time the Go jobs run in CI; until then the Common commands stand in.
 
 ---
 
 ### Step 1 — service: Go module, shared copies, config and telemetry core
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `I/go.mod`, `I/go.sum`, `I/.golangci.yml` — create
@@ -121,10 +126,10 @@ and are never committed (D-16, D-26).
 
 ### Step 2 — test: config, mTLS, telemetry and middleware suites
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
-- `I/internal/config/config_test.go`, `I/internal/mtls/mtls_test.go`, `I/internal/middleware/propagation_test.go`, `I/internal/telemetry/{otel,hostlabel,shutdown,client,instruments}_test.go` — create
+- `I/internal/config/{config,watchcore,dial}_test.go`, `I/internal/mtls/mtls_test.go`, `I/internal/middleware/propagation_test.go`, `I/internal/telemetry/{otel,hostlabel,shutdown,client,instruments}_test.go` — create
 
 **Reviewers**: Service owner `xstockstrat-ingest`
 
@@ -332,7 +337,7 @@ and are never committed (D-16, D-26).
 **TDD**: `red-green required`
 **Covers**: `—`
 
-**Instructions**: Implement D-2…D-6, D-22, D-23, D-15, D-27, D-32. `Engine`: `Start`, `Resume`, `Cancel`, `Wait`; the clock, sleep and id source are injected. Log, event, alert and payload texts are copied from the Python lines. `handoff.Loop`: `Wake`, `Run`, `RunCycle`. `poller.Loop`: `Run` (sleep first), `RunCycle`; `Client.Fetch` opens one session. No package here calls `context.Background` or `context.WithoutCancel` except `lifecycle`.
+**Instructions**: Implement D-2…D-6, D-22, D-23, D-15, D-27, D-32. `Engine`: `Start`, `Resume`, `Cancel`, `Wait`; the clock, sleep and id source are injected. Log, event, alert and payload texts are copied from the Python lines. `handoff.Loop`: `Wake`, `Run`, `RunCycle`. `poller.Loop`: `Run` (sleep first), `RunCycle`; `Client.Fetch` opens one session. No package here calls `context.Background` or `context.WithoutCancel` except `lifecycle`. Headers (C-03, D-8): request-born jobs keep the request's trio through the job context and the propagation interceptor; resumes and both loops send only a fresh `x-trace-id`; `GetSecret` sends only `x-internal-caller`.
 
 **Verification**: BUILD, LINT, GATES.
 
@@ -419,7 +424,7 @@ and are never committed (D-16, D-26).
 
 **Instructions**: Record with session tooling running `app.main.serve()` of `BASE` against scripted peers. Each scenario resets the `ingest` tables, so ids start at 1 and only UUIDs and server times need symbols. Scenario files cover all 12 RPCs (a descriptor walk fails otherwise), backfill success/partial/failed/gaps-only/fundamentals, cancel, restart, hand-off outcomes, poll outcomes and error statuses. A `go` override names its FR-10 letter and is accepted only where the recorded value is exception text or the letter's own field. Record Python's decoded output for rows Go wrote (AC-8, AC-12) and pin Go's exact `jsonb::text`.
 
-**Verification**: DBTEST; the comparator's unit test proves a changed literal, order, header or row fails.
+**Verification**: DBTEST; COVERAGE; the comparator's unit test proves a changed literal, order, header or row fails.
 
 ---
 
@@ -440,7 +445,13 @@ and are never committed (D-16, D-26).
 
 **Instructions**: One row per Python test function: `ported` with the Go test name, `changed:<letter>`, or `not-applicable:<reason>`. Named Go tests must exist. A case with no Go test gets one in this step; none is dropped silently.
 
-**Verification**: a script check (session tooling) that every Python test function has exactly one row and every named Go test exists; COVERAGE.
+**Verification**: COVERAGE, and
+```bash
+F=docs/roadmap/features/397-ingest-go-port/ported-cases.tsv; I=services/xstockstrat-ingest
+diff <(grep -rhoE '^ *(async )?def test_\w+' $I/tests/*.py | sed -E 's/.*def //' | sort) <(tail -n +2 $F | cut -f2 | sort)
+tail -n +2 $F | cut -f4 | tr ',' '\n' | sed 's/^ *//; s#/.*##' | grep '^Test' | sort -u | while read t; do grep -rqE "^func $t\(" $I/internal $I/cmd || echo "missing $t"; done
+```
+Both print nothing.
 
 ---
 
@@ -460,7 +471,7 @@ and are never committed (D-16, D-26).
 
 **Instructions**: Run the D-21 load against the native binary at each candidate `GOMEMLIMIT`; record `VmHWM` and idle `VmRSS` for Go and Python in `context.md`. Apply the FR-12 rule as written: ≤ 80 MiB → `96m`/`72MiB`; ≤ 108 MiB → `128m`/`96MiB`; above → stop and report.
 
-**Verification**: the recorded table is in `context.md` and FR-12/AC-16 carry the selected literals.
+**Verification**: `grep -E 'VmHWM|VmRSS' /proc/<pid>/status` after the 5-minute load and after 60 s idle, for each candidate; the peak is at or below 81920 kB (`96m`) or 110592 kB (`128m`). The table is in `context.md`; FR-12 and AC-16 carry the selected literals.
 
 ---
 
@@ -469,7 +480,7 @@ and are never committed (D-16, D-26).
 **Status**: `pending`
 **Service**: `xstockstrat-ingest`
 **Files**:
-- `I/app/**`, `I/tests/*.py`, `I/pyproject.toml`, `I/uv.lock`, `I/.python-version`, `I/.pre-commit-config.yaml` — delete (the last replaced by the Go sibling's)
+- `I/app/` (every file), `I/tests/*.py` (27 test files, `conftest.py`, `_helpers.py`, `__init__.py`), `I/pyproject.toml`, `I/uv.lock`, `I/.python-version`, `I/.pre-commit-config.yaml` — delete (the last replaced by the Go sibling's)
 - `I/tests/fixtures/self_serve_denial.json` — keep in place
 - `I/Dockerfile` — modify (replace with `P/Dockerfile`'s pattern, port 50055)
 - `docker-compose.yml`, `deploy/homelab/compose.yml`, `deploy/homelab/render-assert.jq`, `.do/app.yaml`, `.do/app.dev.yaml` — modify
@@ -480,11 +491,21 @@ and are never committed (D-16, D-26).
 
 **Lands with**: `Step 19`
 **TDD**: `N/A (removal and deployment wiring; behavior is pinned by Steps 2–15)`
-**Covers**: `—`
+**Covers**: `AC-15`
 
 **Instructions**: Both compose files: healthcheck `["CMD","/app/service","healthcheck"]`, remove `WAIT_FOR` (and `MALLOC_ARENA_MAX`); homelab gets the Step 17 pair, asserted in `render-assert.jq` like the ledger's. `.do`: remove `WAIT_FOR`. Everything else in the blocks is unchanged.
 
-**Verification**: an equivalent image (module cache copied in, `GOPROXY=off`) builds, starts and passes `healthcheck` and its container healthcheck; `docker compose config -q`; the homelab render check passes and fails when either literal is changed.
+**Verification**:
+```bash
+docker compose build xstockstrat-ingest && docker compose up -d --wait xstockstrat-ingest
+docker compose exec xstockstrat-ingest /app/service healthcheck; echo "exit $?"   # 0
+docker compose config -q
+python3 -m pytest scripts/tests/test_homelab_release_env.py -q
+```
+Fallback where image builds cannot reach the Go module proxy (this sandbox): the same Dockerfile with
+`RUN go mod download` replaced by a copy of the module cache and `GOPROXY=off`, started with the
+repository's healthcheck stanza; record the substitution in `context.md`. The first build of the
+unmodified Dockerfile is then the post-merge `Deploy dev` run.
 
 ---
 
@@ -497,6 +518,7 @@ and are never committed (D-16, D-26).
 - `scripts/{check-watcher-copies.py,config-wiring.json,bootstrap.py}`, `scripts/tests/{test_bootstrap.py,test_homelab_release_env.py}` — modify
 - `.jscpd.json`, `.gitleaks.toml`, `packages/otel/produced-signals.tsv`, `xstockstrat.code-workspace` — modify
 - `scripts/db-migrate.sh`, `scripts/migration-assertions/webhook-fanout-callback.sql` — modify (comments)
+- `services/xstockstrat-{indicators,analysis,agent}/app/config/watch_core.py`, `services/xstockstrat-{indicators,analysis}/app/config/live_limits.py` — modify (the header comment naming the copies, identically)
 - `services/xstockstrat-agent/tests/{test_tool_errors.py,test_peer_identity_parity.py}` — modify
 
 **Reviewers**: Service owner `xstockstrat-agent` — MCP tool contract stability; Platform Lead — CI job matrix
@@ -507,7 +529,13 @@ and are never committed (D-16, D-26).
 **TDD**: `red-green required` (the guards fail on Step 18's tree and pass after this step)
 **Covers**: `AC-16`
 
-**Instructions**: `ingest-db-test` is `ledger-db-test` with ingest's paths, `INGEST_DB_TEST_URL` and packages `./internal/repository/... ./cmd/server/...`. The agent test asserts the same message against the Go sources, in the form of its trading assertion; the parity test drops ingest. `test_bootstrap.py` moves its touched service to a remaining Python one.
+**Instructions**:
+- `ci.yml`: add `xstockstrat-ingest` to the `go-lint` `if` and matrix (threshold 40); remove it from `python-lint` and `python-test` (`if` and matrix); in the agent filter replace `app/handlers/servicer.py` with the Go file holding `callbackURLUnvalidatedDetail` and drop `app/peer_identity.py`; add `ingest-db-test` (= `ledger-db-test` with ingest's paths, `INGEST_DB_TEST_URL`, packages `./internal/repository/... ./cmd/server/...`) and its `ci-gate` need and echo.
+- `check-watcher-copies.py`: remove ingest from `py` and `py-limits`; remove the same two `.jscpd.json` entries.
+- `config-wiring.json`: remove the Python forwarder, dynamic and receiver entries of ingest.
+- `produced-signals.tsv`: row 15 → `I/internal/telemetry/otel.go` with `return "ingest"`; rows 24 and 25 swap ingest's `watch_core.py` for its `watchcore.go` (a stale path would pass silently, since any listed path satisfies the row).
+- `test_homelab_release_env.py`: three `mem-limit:xstockstrat-ingest` mutation rows like the ledger's (limit changed, `GOMEMLIMIT` changed, `GOMEMLIMIT` removed).
+- Agent: `test_tool_errors.py` pins the same message in the Go sources, in the form of its trading assertion; the parity test drops ingest. `test_bootstrap.py` moves its touched service to a remaining Python one.
 
 **Verification**: GATES; `python3 -m pytest scripts/tests`; agent `pytest`; UI `pnpm run test:unit` for the fixture test; `actionlint` when available; `python3 scripts/check-shell-freeze.py`; COVERAGE, LINT, DBTEST.
 
@@ -521,8 +549,9 @@ and are never committed (D-16, D-26).
 - `CLAUDE.md`, `I/CLAUDE.md`, `I/docs/{context-constitution,context-constitution-findings}.md` — modify
 - `docs/context-constitution.md`, `docs/context-constitution-findings.md`, `docs/patterns/{docker-build,database,config-startup,config-governance,dry-guard-rail,ci-overview,test-data-inventory}.md`, `docs/runbooks/{add-data-source,historical-backfill,infra-cost-reduction}.md`, `docs/setup/{getting-started,digitalocean,alpaca}.md` — modify
 - `docs/sdd/business-rules/platform.feature`, `I/acceptance/*.feature` — modify (the design's CHANGE and EXTEND rows)
-- `services/xstockstrat-{agent,analysis,notify}/docs/*.md`, `.claude/agents/{codebase-discovery,qa-tester}.md`, `.claude/skills/{sdd-execute,sdd-spec,sdd-qa}/**` — modify where they name ingest as Python
-- `docs/reports/2026-12-25-ingest-*` — create (behavior differences; one defect report and `.status` per defect)
+- `services/xstockstrat-agent/docs/{context-constitution,context-constitution-findings}.md`, `services/xstockstrat-analysis/docs/fundsignal.md`, `services/xstockstrat-notify/docs/context-constitution.md` — modify
+- `.claude/agents/{codebase-discovery,qa-tester}.md`, `.claude/skills/onboard/SKILL.md`, `.claude/skills/sdd-execute/reference/tooling-setup.md`, `.claude/skills/sdd-spec/reference/{spec-template,step-constraints}.md`, `.claude/skills/sdd-qa/SKILL.md`, `.claude/skills/sdd-review/reference/impl-spec-criteria.md` — modify
+- `docs/reports/2026-12-25-ingest-go-port-behavior-differences.md` and one `docs/reports/2026-12-25-ingest-<slug>-defect.{md,status}` pair per defect — create
 - `docs/roadmap/ledger/{insights,fails}.md` — modify
 
 **Reviewers**: none
@@ -551,9 +580,16 @@ and are never committed (D-16, D-26).
 **TDD**: `N/A (evidence run)`
 **Covers**: `AC-15`
 
-**Instructions**: Against the native binary with the local config service: `healthcheck` exits 0; the idle keepalive probe that made Python send GOAWAY at ~90 s stays READY for 3 minutes; an unreachable config service exits non-zero after 90 s without binding; SIGTERM during a running job exits within 10 s and leaves it RUNNING.
+**Instructions**: Run the native binary (`BIN`) with the local config service and the dev certificates. This step adds no code, so no coverage threshold applies.
 
-**Verification**: outputs recorded in `context.md`.
+**Verification**:
+```bash
+$BIN healthcheck; echo "exit $?"                      # 0 while serving, 1 when stopped
+probe idle                                            # READY for 200 s, no GOAWAY (Python: GOAWAY at ~90 s)
+CONFIG_ENDPOINT=localhost:1 $BIN; echo "exit $?"      # non-zero after 90 s; ss -ltn never lists 50055
+kill -TERM $PID; time wait $PID                       # exits within 10 s; the running job's row still has status 2
+```
+Outputs are recorded in `context.md`.
 
 ---
 

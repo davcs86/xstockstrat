@@ -96,3 +96,20 @@
   to copy; seven sibling files are byte-identical by hash; dbtests can reset the `ingest` tables
   (unlike the append-only ledger), so golden ids are deterministic.
 - FR-10 (j), (m), (r) gained three edges found while fixing package APIs, before any code was written.
+
+## Session 2026-12-25 — sdd-review impl-spec (advisory)
+
+- Result: 5 failures, 8 warnings, no Floor breach. All thirteen were fixed in the spec before Step 1 was
+  committed (missing coupled files in Steps 19–20, runnable verification for 16–18 and 21, cutover
+  instructions spelled out, C-03 stated in Step 11, scenario notes for AC-15 and AC-19).
+- Unresolved ✗ / ⚠ carried into execution: none.
+- Overlap findings: not re-scanned; the product-spec scan stands, and the only live overlaps are the
+  parallel ports (identity, notify #1727, config #1726) on the shared cutover files, resolved at each
+  merge of `main-dev`.
+
+## Session 2026-12-25 — sdd-execute (sequential)
+
+- **Steps 1+2** done. RED (naive implementation: a stored 0 not clamped, `go-ingest-` client id, no INFO
+  floor): `TestIntKeysZeroHandling`, `TestWatcher_SubscribesToIngestNamespaceWithIngestClientID`,
+  `TestInfoFloorDropsDebugOnly` fail. GREEN: 4 packages, counted coverage 95.7 %, lint 0 issues, copy,
+  wiring and signal gates pass, Python suite unchanged.

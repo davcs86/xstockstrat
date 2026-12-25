@@ -14,6 +14,7 @@
 | 2026-12-25 | `draft` → `spec-ready` | /sdd-review | Product spec approved (5 warnings, addressed in the spec) |
 | 2026-12-25 | `spec-ready` → `design-approved` | /sdd-design | Design debated (3 rounds, full) and approved; recon.md + debate.md + design.md written |
 | 2026-12-25 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 21 steps |
+| 2026-12-25 | `implementation-ready` → `in-progress` | /sdd-execute | Sequential execution started (one commit per step pair on the development branch) |
 
 ---
 
@@ -49,4 +50,4 @@ registry changes.)_
 
 ## Next Action
 
-`/sdd-review ingest-go-port impl-spec` — validate implementation spec, then `/sdd-execute ingest-go-port sequential`
+`/sdd-execute ingest-go-port sequential` — continue

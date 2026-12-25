@@ -23,6 +23,9 @@
       "services/xstockstrat-marketdata/internal/service/marketdata_service.go:resolvePositiveInt": {
         "keyArg": 1
       },
+      "services/xstockstrat-ingest/internal/config/config.go:intPositive": {
+        "keyArg": 1
+      },
       "services/xstockstrat-agent/app/client.py:get_config_value": {
         "keyArg": 0
       },
@@ -102,6 +105,8 @@
       "services/xstockstrat-ingest/app/config/watcher.py:int_positive": "ingest",
       "services/xstockstrat-ingest/app/config/watcher.py:self": "ingest",
       "services/xstockstrat-ingest/app/engine/mcp_client_loop.py:int_positive": "ingest",
+      "services/xstockstrat-ingest/internal/config/config.go:intPositive": "ingest",
+      "services/xstockstrat-ingest/internal/config/config.go:w": "ingest",
       "services/xstockstrat-ledger/internal/config/config.go:w": "ledger",
       "services/xstockstrat-ledger/internal/service/streams.go:s.cfg": "ledger",
       "services/xstockstrat-marketdata/cmd/server/main.go:cfgWatcher": "marketdata",

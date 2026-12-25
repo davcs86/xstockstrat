@@ -198,6 +198,7 @@ jobs:
               - 'services/xstockstrat-portfolio/internal/config/watchcore.go'
               - 'services/xstockstrat-marketdata/internal/config/watchcore.go'
               - 'services/xstockstrat-ledger/internal/config/watchcore.go'
+              - 'services/xstockstrat-ingest/internal/config/watchcore.go'
             config-wiring-stored:
               - 'services/xstockstrat-config/migrations/**'
               - 'scripts/config-wiring-stored.py'
