@@ -978,3 +978,17 @@
   `broker/ibkr_test.go`, `broker/ibkr_session_internal_test.go`, `testdata/caller_ids.go` (deleted);
   outside the list: `service/trading_live_switch_test.go`, `service/trading_account_mode_test.go`
 - Deviations: two test lines outside the step's list (Deviation Log).
+
+### Step 12 — stored wiring set (second commit of the unit)
+- `scripts/config-wiring-stored.json` is the artifact `config-wiring-stored` of CI run 51692979531 on
+  the unit's first commit, added byte for byte: the two `trading/reconciliation.systemic_threshold_pct`
+  rows are gone, the two `trading/reconciliation.unreachable_ticks` rows (from `067`) are new, 474 rows
+  as before, and `inputs_sha256` is new. CI's fresh dry run equals the committed
+  `scripts/config-heal/dryrun-fresh.tsv`, so that file is unchanged.
+- Catalog row (Step 12 instruction 5, Deviation Log): with this stored set
+  `node scripts/check-config-wiring.mjs --final` exits 0 and names neither key, so no row is added to
+  `scripts/config-heal/catalog.tsv` for `trading.reconciliation.unreachable_ticks`. `--doc-check` exits
+  0; `node --test scripts/config-wiring.test.mjs` 75 of 75 pass; `tests/test_config_wiring_stored.py`
+  3 passed.
+- Before this commit that run failed three jobs, all from the stale stored set: "Config stored-set
+  freshness", "Config key wiring (whole-tree)" and "Scripts Python lint and test".

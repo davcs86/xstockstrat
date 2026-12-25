@@ -5233,27 +5233,27 @@
             "consuming_service": "xstockstrat-trading"
         },
         {
-            "key": "reconciliation.systemic_threshold_pct",
-            "file": "041_heal_config_keys_to_reader_catalog.up.sql",
+            "key": "reconciliation.unreachable_ticks",
+            "file": "067_trading_reconciliation_unreachable_ticks.up.sql",
             "global": true,
             "is_secret": false,
             "namespace": "trading",
-            "value_type": "float",
-            "description": "Share of accounts erroring/unprotected in one tick that escalates to `platform.trading_state=REDUCE_ONLY`.",
+            "value_type": "int",
+            "description": "Consecutive reconciliation ticks with a failed broker read before new and replaced orders on that account are refused. A rejected credential or a rate-limit refusal is not counted. The effective value is max(value, 1 + reconciliation.grace_ticks). Read live on every tick.",
             "environment": "production",
-            "default_value": "0.5",
+            "default_value": "10",
             "consuming_service": "xstockstrat-trading"
         },
         {
-            "key": "reconciliation.systemic_threshold_pct",
-            "file": "041_heal_config_keys_to_reader_catalog.up.sql",
+            "key": "reconciliation.unreachable_ticks",
+            "file": "067_trading_reconciliation_unreachable_ticks.up.sql",
             "global": true,
             "is_secret": false,
             "namespace": "trading",
-            "value_type": "float",
-            "description": "Share of accounts erroring/unprotected in one tick that escalates to `platform.trading_state=REDUCE_ONLY`.",
+            "value_type": "int",
+            "description": "Consecutive reconciliation ticks with a failed broker read before new and replaced orders on that account are refused. A rejected credential or a rate-limit refusal is not counted. The effective value is max(value, 1 + reconciliation.grace_ticks). Read live on every tick.",
             "environment": "staging",
-            "default_value": "0.5",
+            "default_value": "10",
             "consuming_service": "xstockstrat-trading"
         },
         {
@@ -5689,5 +5689,5 @@
             "consuming_service": "xstockstrat-ui"
         }
     ],
-    "inputs_sha256": "b0004819b9ca5db5301390b957030f875aa9f7c7cde216d6994badad5ae04af1"
+    "inputs_sha256": "d90da43bf971f7f51fe24d5eac8acc224f279edf01ee051bbe321d3cfbcbadf0"
 }
