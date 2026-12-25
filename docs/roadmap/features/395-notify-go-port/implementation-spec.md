@@ -459,7 +459,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go   # PR #1718 is
 
 ### Step 12 — test: `repository` unit and real-PostgreSQL suites; `notify-db-test` job
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-notify/internal/repository/repository_test.go` — create

@@ -154,3 +154,6 @@
   library's at ten lengths from 0 to 8,200 bytes and is decrypted by a receiver written from the RFCs. The step 8
   "tie" mutation had survived; `TestRequestDeadlineIsATimeoutAndWinsTheTie` now reaches that branch.
 - Step 11 done — `internal/repository`: 23 methods, plain values only, no way to check a connection out.
+- Step 12 done — covers AC-7, AC-11, AC-20. TDD: red by mutation on the real database (no `state` guard, nil array,
+  microseconds kept, content kept on a terminal row, `read_at` overwritten — all killed) → green, 0 skipped. Unset
+  URL under `CI=true` fails. Job `notify-db-test` added to `ci-gate`. DEV-1 logged.
