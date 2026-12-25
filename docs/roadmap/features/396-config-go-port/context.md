@@ -155,6 +155,11 @@
 - RED (instrument assertions against no-op stubs): 5 failing tests, e.g. `config.watch.terminated not collected as an int64 sum` → GREEN in Step 2. Node suite still 482/482.
 - Deviations: none
 
+### Step 2 — mTLS, DB TLS and telemetry suites [done]
+- AC-20 (rules): empty CA with TLS and empty `MTLS_CERT` fail closed (copied suites, red N/A — characterization of copied code). Config instruments green; coverage total 95.2%.
+- Files modified: `services/xstockstrat-config/internal/{mtls,dbtls,telemetry}/*_test.go`
+- Deviations: none
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).

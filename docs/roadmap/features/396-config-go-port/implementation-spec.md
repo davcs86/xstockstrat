@@ -197,7 +197,7 @@ go build ./services/xstockstrat-config/...     # workspace mode: go.work resolve
 
 ### Step 2 — test: mTLS, DB TLS and telemetry suites
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/internal/mtls/mtls_test.go` — create
