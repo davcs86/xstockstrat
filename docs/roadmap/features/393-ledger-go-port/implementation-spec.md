@@ -372,7 +372,7 @@ grep -rn "func MakeEventRow\|LargePayload =" --include="*.go" services/xstockstr
 
 ### Step 5 — service: `repository` (pool, append, query, get, replay, export)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ledger`
 **Files**:
 - `services/xstockstrat-ledger/internal/repository/pool.go` — create
@@ -1236,3 +1236,17 @@ _Populated by /sdd-execute as implementation proceeds._
   `StructJSON` writes object keys sorted (JSONB normalizes key order); two new fail-closed boot
   errors (`DATABASE_CA_CERT holds no PEM certificate`, `TLS cannot be applied to every DATABASE_URL
   host`).
+
+### DEV-2 — Steps 5/6: repository details and one FR-10 clarification (2026-12-25)
+
+- **What**: (1) `AppendInput` carries `EventID` (the service step generates the UUID); `Get` returns
+  `(nil, nil)` for no row; `Export` checks the context before each page; `DB_POOL_MAX` is parsed as
+  int32. (2) FR-10(l) is wider than written: a partly numeric `DB_POOL_MAX` such as `3abc` or `3.9`
+  gives 3 under Node's `parseInt` and 1 in Go. (3) FR-10(o): pgxpool's default idle/lifetime limits
+  are not overridden, so the idle connection is kept for minutes instead of ~10 s, not forever.
+- **Why**: implementation detail left open by the step text; no behavior a caller can observe
+  beyond what FR-10(l)/(o) already cover. product-spec FR-10(l) reworded in the same commit.
+- **Pre-existing defect found, not fixed** (reported in Step 16): a `stream_key` longer than 49
+  characters fails the insert with `channel name too long` (SQLSTATE 22023) — the NOTIFY trigger
+  builds `ledger_stream_<key>` and `pg_notify` caps channel names at 63.
+

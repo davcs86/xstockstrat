@@ -93,7 +93,8 @@ delegation; the others follow from the runtime. The set:
   (i) **An idle database connection error** is recovered in-process instead of ending the process.
   (j) **Server keepalive** (30 s ping, 10 s timeout) closes connections to peers that vanished.
   (k) **int64 values above 2^53** are handled exactly instead of failing decode.
-  (l) **`DB_POOL_MAX` empty, `0` or unparsable** yields 1 (node-pg would fall back to 10).
+  (l) **`DB_POOL_MAX` empty, `0` or not a plain positive integer** yields 1 (node-pg would fall
+  back to 10; Node's `parseInt` would also accept a numeric prefix such as `3abc`).
   (m) **Config `client_id`** is `go-ledger-<pid>` instead of `node-ledger-<pid>`.
   (n) **Concurrent un-awaited appends** from one client may be sequenced in a different order.
   (o) **The idle pooled connection stays open** instead of closing after ~10 s idle.
