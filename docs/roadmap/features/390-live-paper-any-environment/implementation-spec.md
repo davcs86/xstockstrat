@@ -1,6 +1,6 @@
 # Implementation Spec: live-paper-any-environment
 
-**Status**: `complete`
+**Status**: `in-progress`
 **Created**: 2026-12-24
 **Feature**: `docs/roadmap/features/390-live-paper-any-environment/feature.md`
 **Total Steps**: 43
@@ -2571,3 +2571,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: it prints three lines: `fix-config-audit-author-spoof.feature:46` (an Examples row of `@AC-3 @feature-241`: a caller with the header and no user id is `INVALID_ARGUMENT`, still true), `fix-config-keys-contract.feature:38` (`@AC-5 @feature-296`, retired by its own file header since feature 306) and `:82` (an Examples row of `@AC-17 @feature-296`: who had written a row before a rename, a fact about stored data).
 **Reason**: none of the three is in the signed-off list, and none states that the poller holds a grant today; rewriting them would be a C-16 CHANGE without the owner's sign-off.
 **Disposition**: left as they are and reported to the owner.
+
+### Deviation: Steps 34–37 — UI `/trader` and `/insights` (superseded by feature 391's rewrite of the UI)
+**Spec said**: Steps 34–37 change the Next.js UI (`src/app/**`, `src/components/**`, `src/context/AccountContext.tsx`, `src/hooks/**`, `e2e/**`).
+**Actual**: the four steps were built, tested and merged on the feature branch (units 17 and 18). Feature 391 then replaced the UI with a SvelteKit application on `main-dev`, deleting 30 of the files those steps changed. The merge of `main-dev` takes 391's UI as it is, so none of Steps 34–37's source or test changes is in the tree any more; only their rule-suite changes (Step 42) remain.
+**Reason**: `main-dev` moved under the feature; the owner chose "Port inside 390" (context.md, 2026-12-24).
+**Disposition**: the four steps keep `done` as the record of the Next.js work. New steps, numbered from 44, redo the same acceptance scenarios on the SvelteKit UI after a recon and one design round; the feature returns to `in-progress` until they land.

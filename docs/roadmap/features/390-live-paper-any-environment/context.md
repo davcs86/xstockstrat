@@ -1789,3 +1789,50 @@
   against `main-dev`; the merge-order gate; the C-16 promotion of this feature's own scenarios and
   the closing of resolved defect reports (both wait for the owner's yes); the rollout steps of
   design §11.
+
+## Session 2026-12-24 — sdd-execute (43 of 43 steps merged; main-dev moved under the feature)
+
+**Steps this session**: 38–43 (units 19 and 20; PRs #1723 and #1724, both merged on a green run).
+**Progress**: 43 done / 43 total of the spec as approved. The feature is not code-complete against
+today's `main-dev`; see below.
+
+### What was found
+- Feature 391 (`391-ui-sveltekit-tenant-kit`, PR #1693, commit `12ef0536`) rewrote
+  `xstockstrat-ui` on SvelteKit. It merged to `main-dev` after this feature's base (`baf38f93`,
+  PR #1694) and is already promoted to `main` (status `launched`).
+- Trial merge of `main-dev` into the feature branch: 48 conflicts, 46 of them in
+  `services/xstockstrat-ui` (30 are files this feature changed and 391 deleted), 2 in the ledger.
+  Backend, proto, agent, deploy and documents merge without a conflict.
+- The new UI follows the old rule. `AccountState.environmentMode`
+  (`src/lib/client/accountState.svelte.ts`) is read once from `GetTradingEnvironment` and is used
+  for every order, portfolio and lineage call; `/trader/accounts/new` registers an account with no
+  mode. On this feature's backend `GetTradingEnvironment.trading_mode` is always `UNSPECIFIED`, so
+  the UI would treat every account as paper, and a registration from the UI would be refused
+  (`trading_mode` is required).
+
+### Owner's decisions (asked 2026-12-24, both answered)
+- How the UI part lands: **"Port inside 390 (Recommended)"** — merge `main-dev` into the feature
+  branch keeping the new SvelteKit UI, redo Steps 34–37 against it as new steps, then open the
+  integration PR. Nothing reaches staging until the UI is complete.
+- Design depth before the port: **"Recon + one round (Recommended)"** — full recon of the new UI,
+  one proposer-versus-adversary round limited to how the approved UI rules map onto the new pages,
+  then the new steps and an implementation-spec review.
+
+### The merge of `main-dev` (branch `feature-steps/live-paper-any-environment-sync-main-dev`)
+- Resolution rule, applied by a script and checked afterwards:
+  1. `services/xstockstrat-ui` outside `acceptance/` is `main-dev`'s tree, byte for byte (checked:
+     no path differs). The Next.js work of Steps 34–37 stays in history (`d64e8f3f` and before).
+  2. UI rule suites: every non-conflicting hunk of both sides is kept; the three conflicting hunks
+     (`fix-ui-trader-feedback.feature` 270 `@AC-3` and `@AC-12`,
+     `opportunity-live-market-enrichment.feature` 095 `@AC-10`) take this feature's owner-signed
+     wording. Their wording is revisited by the port (391 moved order entry behind "Place order").
+  3. Ledger files: both sides kept, `main-dev`'s entries first; `scripts/ledger-guard.py` prints
+     `ledger-guard: clean`.
+- Outside those paths the commit equals git's automatic merge (compared path by path).
+- Checked on the merged tree in the build container: `scripts/` 782 passed, 3 skipped, ruff clean;
+  `check-config-wiring.mjs` `--doc-check` and `--final` exit 0, its 76 node tests pass; the UI
+  installs from the lock file, `svelte-check` 0 errors, 1,246 unit tests pass, lint 0 errors.
+- Status: `code-completed` → `in-progress`. Steps 34–37 stay `done` as the record of what was
+  built; their replacement steps are added by the re-spec (Deviation Log).
+
+**Next**: `/sdd-design` recon of the new UI + one round on the UI surface → new steps → `/sdd-review impl-spec` → execute.

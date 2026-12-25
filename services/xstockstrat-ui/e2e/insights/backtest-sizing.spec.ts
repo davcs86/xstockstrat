@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 
 /**
@@ -19,7 +20,7 @@ test.describe('Backtest sizing mode', () => {
     await page.goto('/insights/strategies/strat-history-001');
 
     const pastRuns = page.getByTestId('past-runs');
-    await expect(pastRuns).toBeVisible({ timeout: 10000 });
+    await expect(pastRuns).toBeVisible();
     // Both mode labels present — the portfolio-mode run and the legacy run.
     await expect(pastRuns).toContainText('Portfolio');
     await expect(pastRuns).toContainText('Legacy');
@@ -32,10 +33,10 @@ test.describe('Backtest sizing mode', () => {
     await page.goto('/insights/strategies/strat-history-001');
 
     const rows = page.getByTestId('past-run-row');
-    await expect(rows).toHaveCount(2, { timeout: 10000 });
-    await rows.first().click(); // newest first → bt-hist-2 (portfolio mode, has detail)
+    await expect(rows).toHaveCount(2);
+    await rows.first().getByRole('button').click(); // newest first → bt-hist-2 (portfolio mode, has detail)
 
-    await expect(page.getByText('Backtest Results')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Backtest Results')).toBeVisible();
     // The results surface labels the mode so it can't be misread as legacy.
     await expect(page.getByTestId('sizing-mode-badge')).toHaveText('Portfolio');
     // The separate portfolio (shared-pool) equity curve renders alongside the per-symbol curve.

@@ -1,18 +1,11 @@
-import { test, expect, type Page } from '@playwright/test';
-import { addAdminCookie, addAuthCookie, BASE_URL } from '../helpers/auth';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
+import { addAdminCookie, addAuthCookie } from '../helpers/auth';
 
-/**
- * E2E for the config-ui "Run fundamentals scan" admin card (feature 156, AC-9).
- *
- * BFF path (config-ui AnalysisService, single method, admin-gated via forwardAdmin):
- *   POST /config-ui/api/xstockstrat.analysis.v1.AnalysisService/RunFundamentalsScan
- *
- * The config-ui BFF's analysisClient dials ANALYSIS_ENDPOINT (=9092 in e2e), so the mock handler
- * lives in the insights-port AnalysisService block of mock-backend.ts.
- */
-
+// Feature 156 (AC-9): the admin-gated "Run fundamentals scan" page. The config-ui BFF's analysisClient
+// dials ANALYSIS_ENDPOINT, so the mock handler is the insights-port one.
 const RUN_SCAN_BFF = '/config-ui/api/xstockstrat.analysis.v1.AnalysisService/RunFundamentalsScan';
-const PAGE = `${BASE_URL}/config-ui/fundamentals-scan`;
+const PAGE = '/config-ui/fundamentals-scan';
 
 async function postBff(page: Page, url: string): Promise<{ status: number }> {
   return page.evaluate(
@@ -29,17 +22,20 @@ async function postBff(page: Page, url: string): Promise<{ status: number }> {
 }
 
 test.describe('config-ui fundamentals scan', () => {
-  test('nav: the Fundamentals Scan sub-nav item is reachable', async ({ page }) => {
-    // The shell renders NAV_GROUPS (navGroups.tsx); /config-ui resolves to the Settings group, whose
-    // Section (Row 2) nav carries the Fundamentals Scan link. Scope to the "Section" nav landmark
-    // (mirrors nav-reachability.spec.ts) so the desktop link is unambiguous.
+  test('nav: the Fundamentals Scan entry is reachable', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
     await addAdminCookie(page);
-    await page.goto(`${BASE_URL}/config-ui`);
-    const section = page.getByRole('navigation', { name: 'Section' });
-    const link = section.getByRole('link', { name: 'Fundamentals Scan', exact: true });
-    await expect(link).toHaveAttribute('href', '/config-ui/fundamentals-scan');
+    await page.goto('/config-ui');
+    const link = page
+      .getByRole('navigation', { name: 'Primary' })
+      .first()
+      .getByRole('link', { name: 'Fundamentals Scan', exact: true });
+    await expect(link).toHaveAttribute('href', PAGE);
     await link.click();
     await expect(page).toHaveURL(PAGE);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Run Fundamentals Scan' }),
+    ).toBeVisible();
   });
 
   test('admin: running a scan renders the summary', async ({ page }) => {
@@ -52,9 +48,30 @@ test.describe('config-ui fundamentals scan', () => {
     await expect(summary).toContainText('Symbols processed: 3');
   });
 
+  test('the switches and the symbols are sent with the run', async ({ page }) => {
+    await addAdminCookie(page);
+    await page.goto(PAGE);
+    await page.getByRole('switch', { name: 'Force re-emit' }).click();
+    await page.getByRole('switch', { name: 'Dry run' }).click();
+    await page.getByLabel('Symbols (optional, comma-separated)').fill('aapl, msft,');
+    const sent = page.waitForRequest((r) => r.url().endsWith(RUN_SCAN_BFF));
+    await page.getByRole('button', { name: 'Run scan' }).click();
+    expect((await sent).postDataJSON()).toEqual({
+      force: true,
+      dryRun: true,
+      symbols: ['AAPL', 'MSFT'],
+    });
+  });
+
+  test('a non-admin who runs it is told the refusal on the page', async ({ page }) => {
+    await addAuthCookie(page);
+    await page.goto(PAGE);
+    await page.getByTestId('run-scan-button').click();
+    await expect(page.getByTestId('scan-error')).toHaveText('Admin scope required');
+    await expect(page.getByTestId('scan-summary')).toHaveCount(0);
+  });
+
   test('admin-gate: a non-admin session is rejected at the BFF route', async ({ page }) => {
-    // A non-admin session reaches the BFF but forwardAdmin → requireAdminScope throws
-    // PermissionDenied; Connect maps it to a non-2xx HTTP status.
     await addAuthCookie(page);
     await page.goto(PAGE);
     const { status } = await postBff(page, RUN_SCAN_BFF);

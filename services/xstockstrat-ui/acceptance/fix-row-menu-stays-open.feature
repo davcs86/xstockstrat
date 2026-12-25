@@ -103,10 +103,10 @@ Feature: fix-row-menu-stays-open (bug fix)
     And keyboard focus is on the actions trigger named "<trigger>"
 
     Examples:
-      | table            | trigger                                     | action     | outcome                                                              | shown                                                             |
-      | strategies       | Actions for strat-live-001                  | Deactivate | the strategy list is reloaded with "strat-live-001" switched off     | the row for "strat-live-001" shows the state "Off"                |
-      | authorized apps  | Actions for Claude.ai (E2E)                 | Disconnect | the disconnect fails                                                 | the message "Failed to disconnect (500)" is shown above the table |
-      | config templates | Actions for template Mean Reversion Starter | Retire     | the server refuses the retire with the message "template is in use" | the message "template is in use" is shown above the templates     |
+      | table            | trigger                                     | action     | outcome                                                             | shown                                                                                    |
+      | strategies       | Actions for strat-live-001                  | Deactivate | the strategy list is reloaded with "strat-live-001" switched off    | the row for "strat-live-001" shows the state "Off"                                       |
+      | authorized apps  | Actions for Claude.ai (E2E)                 | Disconnect | the disconnect fails and the user dismisses the dialog              | the dialog showed the message "Something went wrong on our side. Try again in a moment." |
+      | config templates | Actions for template Mean Reversion Starter | Retire     | the server refuses the retire with the message "template is in use" | the message "template is in use" is shown above the templates                            |
 
   @AC-10 @FR-1 @regression @feature-350
   Scenario: Focus does not leave the confirmation dialog while the row menu finishes closing

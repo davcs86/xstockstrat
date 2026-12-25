@@ -1,4 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
+import { addAuthCookie } from '../helpers/auth';
 
 /**
  * PWA installability (feature 165, @AC-1). The web app manifest and the service worker must be
@@ -36,4 +38,14 @@ test.describe('PWA manifest + service worker', () => {
     expect(body).toContain('addEventListener');
     expect(body).toContain('notificationclick');
   });
+
+  // The root layout registers the worker, so sign-in does too (feature 391 design §4.2).
+  for (const path of ['/auth/login', '/accounts/profile']) {
+    test(`@AC-1 ${path} registers the worker at the root scope`, async ({ page, baseURL }) => {
+      await addAuthCookie(page);
+      await page.goto(path);
+      const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
+      expect(scope).toBe(`${baseURL}/`);
+    });
+  }
 });

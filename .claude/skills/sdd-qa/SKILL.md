@@ -29,7 +29,7 @@ owner — do not load the agent-owned ones:
 ## BOOT — run every session, before any sub-command
 
 **B1. Resolve target → service(s) → language(s).** Go: trading, portfolio, marketdata · Python:
-indicators, ingest, analysis, agent · Node: ledger, identity, notify, config · Next.js: ui.
+indicators, ingest, analysis, agent · Node: ledger, identity, notify, config · SvelteKit: ui.
 
 **B2. Print the branch.** If it is `main-dev` or `main`, warn — you write into the working tree and
 never commit, so uncommitted test files would sit on a trunk branch (**F-02** adjacency).

@@ -1,19 +1,20 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './helpers/test';
 import { addAuthCookie } from './helpers/auth';
 import { fulfillStream, gate } from './helpers/connectStream';
 import { bellOf, badgeOf } from './helpers/alertReadState';
 import { ALERT_STREAM_001 } from './fixtures/alerts';
 
 /**
- * Feature 344 (@AC-10; 344 context.md): the bell sits in the shared header, so every segment shows it with
- * the same unread badge under the shared mock, and each page has exactly one stream consumer.
+ * Feature 344 (@AC-10): the bell is the shell's, so every segment shows it with the same unread count under
+ * the shared mock, and each page has exactly one stream consumer.
  */
 
 const STREAM_ALERTS = '**/xstockstrat.notify.v1.NotifyService/StreamAlerts';
 const DROPPED = { code: 'unavailable', message: 'stream dropped in test' };
 const PAGES = ['/trader', '/insights/opportunities', '/config-ui', '/accounts/notifications'];
 
-/** The badge text once two reads in a row agree (the drawer list merges stored and streamed rows). */
+/** The count once two reads in a row agree (the list merges stored and streamed rows). */
 async function stableBadgeText(page: Page): Promise<string> {
   await expect(badgeOf(page)).toBeVisible({ timeout: 10000 });
   let previous: string | null = null;
@@ -33,7 +34,7 @@ async function stableBadgeText(page: Page): Promise<string> {
 
 test.describe('the bell on every segment (feature 344)', () => {
   for (const path of PAGES) {
-    test(`@AC-10 ${path} shows one bell with the /trader badge`, async ({ page }) => {
+    test(`@AC-10 ${path} shows one bell with the /trader count`, async ({ page }) => {
       await addAuthCookie(page);
       await page.goto('/trader');
       const traderBadge = await stableBadgeText(page);
@@ -41,7 +42,6 @@ test.describe('the bell on every segment (feature 344)', () => {
       await page.goto(path);
       await expect(bellOf(page)).toBeVisible({ timeout: 10000 });
       await expect(bellOf(page)).toHaveCount(1);
-      await expect(badgeOf(page)).toBeVisible({ timeout: 10000 });
       await expect(badgeOf(page)).toHaveText(traderBadge, { timeout: 10000 });
     });
   }
@@ -81,19 +81,19 @@ test.describe('the bell on every segment (feature 344)', () => {
     await expect(bellOf(page)).toHaveAccessibleName(/disconnected/);
 
     reconnect.release();
-    await expect(bellOf(page)).toHaveAccessibleName('Alerts', { timeout: 10000 });
+    await expect(bellOf(page)).toHaveAccessibleName(/^Alerts(, \S+ unread)?$/, { timeout: 10000 });
     await expect(page.getByTestId('alert-stream-disconnected')).toHaveCount(0);
   });
 
-  // Feature 390: the deployment badge left the header; the mode shows on each selector option.
-  test('@AC-12 @feature-270 /trader keeps the account selector, with each account mode', async ({
+  test('@AC-12 @feature-270 /trader keeps the trading-mode badge and the account selector', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await addAuthCookie(page);
     await page.goto('/trader');
-    const banner = page.getByRole('banner');
-    const selector = banner.getByRole('combobox').first();
-    await expect(selector).toBeVisible({ timeout: 10000 });
-    await expect(selector.getByTestId('trading-mode-badge')).toHaveText('Paper');
+    // The shell's header row stands inside main, so it is no banner landmark.
+    const banner = page.locator('[data-slot="app-shell-header"]');
+    await expect(banner.getByText(/^(paper|live)$/i)).toBeVisible();
+    await expect(banner.getByRole('combobox', { name: 'Account' })).toBeVisible();
   });
 });

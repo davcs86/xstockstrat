@@ -46,6 +46,12 @@ export async function signTestJwt(
 /** Refresh token the identity mock never answers until the caller's deadline aborts (feature 271). */
 export const REFRESH_STALL_TOKEN = 'refresh-stall-token';
 
+/** Password the identity mock refuses as a wrong one. */
+export const REFUSED_PASSWORD = 'refused-password';
+
+/** Refresh token the identity mock refuses as a revoked one. */
+export const REFRESH_REVOKED_TOKEN = 'refresh-revoked-token';
+
 /** Signs an already-expired test JWT, so middleware takes the refresh-before-redirect path. */
 export async function signExpiredTestJwt(): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
@@ -63,7 +69,7 @@ export async function signExpiredTestJwt(): Promise<string> {
 
 /**
  * Signs a test JWT carrying the given roles and injects it as the
- * `access_token` cookie so the Next.js middleware treats the page as
+ * `access_token` cookie so the session handle treats the page as
  * authenticated (no redirect to `/auth/login`).
  */
 export async function addCookieWithRoles(
@@ -99,16 +105,6 @@ export async function addSessionCookies(page: Page): Promise<void> {
 /** Authenticated, no roles — the default for most specs. */
 export async function addAuthCookie(page: Page): Promise<void> {
   await addCookieWithRoles(page, []);
-}
-
-/** Authenticated with the `trader` role: carries the trading scope a live account needs (feature 390). */
-export async function addTraderCookie(page: Page): Promise<void> {
-  await addCookieWithRoles(page, ['trader']);
-}
-
-/** Authenticated with the `viewer` role: read scope only, so live controls are disabled (feature 390). */
-export async function addViewerCookie(page: Page): Promise<void> {
-  await addCookieWithRoles(page, ['viewer']);
 }
 
 /** Authenticated with the `admin` role (admin-scope gates). */

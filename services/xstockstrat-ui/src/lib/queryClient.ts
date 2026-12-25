@@ -1,15 +1,8 @@
-import { MutationCache, QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryClient } from '@tanstack/query-core';
 import { errMessage } from '@/lib/errMessage';
 import { reportMutationError, shouldReportMutationError } from '@/lib/mutationErrorStore';
 
-export const normalizerConfig = {
-  getNormalizationObjectKey: (obj: Record<string, unknown>) => {
-    if (typeof obj.orderId === 'string' && obj.orderId) return `order:${obj.orderId}`;
-    if (typeof obj.strategyId === 'string' && obj.strategyId) return `strategy:${obj.strategyId}`;
-    return undefined;
-  },
-};
-
+/** One per browser session, made inside the app layout: a module singleton would share a cache between requests. */
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     mutationCache: new MutationCache({

@@ -1,6 +1,4 @@
 // Combined-view totals over a user's account portfolios (Book page + PortfolioPanel, DRY).
-import { TradingMode as PbTradingMode } from '@xstockstrat/proto/common/v1/common_pb';
-import { MODE_LABEL, modeFromPb, type AccountMode } from './tradingMode';
 
 export interface PortfolioFigures {
   accountId: string;
@@ -68,29 +66,4 @@ export function sumPortfolioTotals(
     }
   }
   return totals;
-}
-
-export type PortfolioModeKey = AccountMode | 'unknown';
-
-export interface PortfolioModeGroup<P> {
-  key: PortfolioModeKey;
-  label: string;
-  portfolios: P[];
-}
-
-const MODE_GROUP_ORDER: readonly PortfolioModeKey[] = ['paper', 'live', 'unknown'];
-const MODE_GROUP_LABEL: Record<PortfolioModeKey, string> = {
-  ...MODE_LABEL,
-  unknown: 'Mode unknown',
-};
-
-/** Splits portfolios by their stored mode; totals are computed per group, never across groups. */
-export function groupPortfoliosByMode<P extends { tradingMode?: PbTradingMode }>(
-  portfolios: readonly P[],
-): PortfolioModeGroup<P>[] {
-  return MODE_GROUP_ORDER.map((key) => ({
-    key,
-    label: MODE_GROUP_LABEL[key],
-    portfolios: portfolios.filter((p) => (modeFromPb(p.tradingMode) ?? 'unknown') === key),
-  })).filter((group) => group.portfolios.length > 0);
 }

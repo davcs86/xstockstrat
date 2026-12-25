@@ -11,12 +11,7 @@
  *
  * Registered in e2e/fixtures/INVENTORY.md — update it when this file changes.
  */
-import {
-  BROKER_ACCOUNT_ALPACA,
-  BROKER_ACCOUNT_ALPACA_LIVE,
-  BROKER_ACCOUNT_OFFLINE_LIVE,
-  UNLISTED_ACCOUNT_ID,
-} from './accounts';
+import { BROKER_ACCOUNT_ALPACA } from './accounts';
 
 /** A fully-filled AAPL buy — terminal, so the ticket page shows no Edit/Cancel. */
 export const ORDER_FILLED = {
@@ -101,38 +96,6 @@ export const LINEAGE_ORDERS = [
 
 /** `LINEAGE_MAX_ORDERS + 1` (src/lib/positionLineage.ts): the ListOrders page size marking a lineage read. */
 export const LINEAGE_LIST_PAGE_SIZE = 51;
-
-/**
- * Feature 390 — working orders on live accounts (tradingMode 2=LIVE). A change to the first can
- * spend real money; the offline one (brokerType 3) never reaches a broker; the third sits on an
- * account no accounts list contains. None is in `ORDERS`.
- */
-export const ORDER_WORKING_LIVE = {
-  ...ORDER_WORKING,
-  orderId: 'mock-order-live-001',
-  symbol: 'AAPL',
-  side: 1, // BUY
-  qty: 10,
-  limitPrice: 170.0,
-  accountId: BROKER_ACCOUNT_ALPACA_LIVE.id,
-  brokerOrderId: 'brk-live-0001',
-  brokerType: 1, // BROKER_TYPE_ALPACA
-  tradingMode: 2, // LIVE
-};
-
-export const ORDER_WORKING_LIVE_OFFLINE = {
-  ...ORDER_WORKING_LIVE,
-  orderId: 'mock-order-live-offline-001',
-  accountId: BROKER_ACCOUNT_OFFLINE_LIVE.id,
-  brokerOrderId: '',
-  brokerType: 3, // BROKER_TYPE_OFFLINE
-};
-
-export const ORDER_WORKING_LIVE_UNLISTED = {
-  ...ORDER_WORKING_LIVE,
-  orderId: 'mock-order-live-gone-001',
-  accountId: UNLISTED_ACCOUNT_ID,
-};
 
 /** Lookup used by the mock GetOrder handler; defaults to the filled order. */
 export function orderForId(orderId: string | undefined) {

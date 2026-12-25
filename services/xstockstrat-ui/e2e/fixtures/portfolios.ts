@@ -8,17 +8,7 @@
  *
  * Registered in e2e/fixtures/INVENTORY.md — update it when this file changes.
  */
-import {
-  BROKER_ACCOUNT_ALPACA,
-  BROKER_ACCOUNT_ALPACA_LIVE,
-  BROKER_ACCOUNT_IBKR,
-  BROKER_ACCOUNT_OFFLINE,
-  BROKER_ACCOUNT_OFFLINE_LIVE,
-} from './accounts';
-
-/** `common.v1.TradingMode` on a Portfolio (feature 390): the stored mode of the rows it sums. */
-const TRADING_MODE_PAPER = 1;
-const TRADING_MODE_LIVE = 2;
+import { BROKER_ACCOUNT_ALPACA, BROKER_ACCOUNT_IBKR, BROKER_ACCOUNT_OFFLINE } from './accounts';
 
 export const PORTFOLIO_ALPACA = {
   portfolioId: 'port-001',
@@ -30,7 +20,6 @@ export const PORTFOLIO_ALPACA = {
   dayPnlPct: 0.003,
   totalPnl: 1500.0,
   positions: [{ symbol: 'AAPL', unrealizedPnl: 100.0 }],
-  tradingMode: TRADING_MODE_PAPER,
 };
 
 export const PORTFOLIO_IBKR = {
@@ -42,7 +31,6 @@ export const PORTFOLIO_IBKR = {
   dayPnlPct: -0.0017,
   totalPnl: 800.0,
   positions: [],
-  tradingMode: TRADING_MODE_PAPER,
 };
 
 /**
@@ -60,7 +48,6 @@ export const PORTFOLIO_OFFLINE = {
   totalPnl: 0.0,
   realizedPnl: 97.5,
   positions: [],
-  tradingMode: TRADING_MODE_PAPER,
 };
 
 /**
@@ -83,7 +70,6 @@ export const PORTFOLIO_OFFLINE_FULL_PNL = {
   realizedPnlLifetime: 900.0,
   feesLifetime: 4.5,
   positions: [{ symbol: 'AAPL', unrealizedPnl: 1300.0 }],
-  tradingMode: TRADING_MODE_PAPER,
 };
 
 /**
@@ -100,7 +86,6 @@ export const PORTFOLIO_OFFLINE_DEGRADED = {
   totalPnl: 0.0,
   offlineStateUnavailable: true,
   positions: PORTFOLIO_OFFLINE_FULL_PNL.positions,
-  tradingMode: TRADING_MODE_PAPER,
 };
 
 /** Broker leg of the AC-30 combined view: Day P&L 120, Total P&L 500, no realized/fee fields. */
@@ -108,55 +93,6 @@ export const PORTFOLIO_ALPACA_AC30 = {
   ...PORTFOLIO_ALPACA,
   dayPnl: 120.0,
   totalPnl: 500.0,
-};
-
-/**
- * Feature 390 (@AC-35, @AC-111) — a live and a paper portfolio whose totals must never be added,
- * and one whose mode the server could not state. None is in PORTFOLIOS.
- */
-export const PORTFOLIO_LIVE = {
-  portfolioId: 'port-live-001',
-  accountId: BROKER_ACCOUNT_ALPACA_LIVE.id,
-  equity: 1000.0,
-  cash: 400.0,
-  buyingPower: 800.0,
-  dayPnl: 5.0,
-  dayPnlPct: 0.005,
-  totalPnl: 50.0,
-  positions: [],
-  tradingMode: TRADING_MODE_LIVE,
-};
-
-export const PORTFOLIO_PAPER_LARGE = {
-  ...PORTFOLIO_ALPACA,
-  equity: 100000.0,
-  cash: 60000.0,
-  totalPnl: 2500.0,
-};
-
-export const PORTFOLIO_UNKNOWN_MODE = {
-  portfolioId: 'port-unknown-001',
-  accountId: 'acct-unknown-mode',
-  equity: 7.0,
-  cash: 0.0,
-  dayPnl: 0.0,
-  dayPnlPct: 0.0,
-  totalPnl: 0.0,
-  positions: [],
-};
-
-/** Feature 390 (@AC-22) — realized P&L of a live and a paper offline account: 100 and 250, never 350. */
-export const PORTFOLIO_OFFLINE_LIVE = {
-  ...PORTFOLIO_OFFLINE,
-  portfolioId: 'port-offline-live-001',
-  accountId: BROKER_ACCOUNT_OFFLINE_LIVE.id,
-  realizedPnl: 100.0,
-  tradingMode: TRADING_MODE_LIVE,
-};
-
-export const PORTFOLIO_OFFLINE_PAPER_REALIZED = {
-  ...PORTFOLIO_OFFLINE,
-  realizedPnl: 250.0,
 };
 
 /** One portfolio per broker account in BROKER_ACCOUNTS. */

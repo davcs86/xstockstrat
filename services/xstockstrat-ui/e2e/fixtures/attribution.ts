@@ -29,19 +29,3 @@ export const SOURCE_ATTRIBUTION = {
     },
   ],
 };
-
-/**
- * Feature 390 (AC-56): one source with one closed position per mode — live 100.00, paper 250.00.
- * The mock backend answers a LIVE request with `.live`; a PAPER request gets SOURCE_ATTRIBUTION.
- */
-const NEWSLETTER_A = {
-  sourceId: 'newsletter-a',
-  sourceName: 'Newsletter A',
-  tradeCount: 1,
-  winCount: 1,
-  winRate: 1,
-};
-export const NEWSLETTER_A_ATTRIBUTION = {
-  live: { attributions: [{ ...NEWSLETTER_A, avgReturn: 0.05, totalPnl: 100 }] },
-  paper: { attributions: [{ ...NEWSLETTER_A, avgReturn: 0.125, totalPnl: 250 }] },
-};

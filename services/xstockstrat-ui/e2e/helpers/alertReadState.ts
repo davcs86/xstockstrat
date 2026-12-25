@@ -4,7 +4,7 @@ import { fulfillStream, gate } from './connectStream';
 // While the drawer is open Radix hides the rest of the page from the accessibility tree.
 export const bellOf = (page: Page) =>
   page.getByRole('button', { name: /^Alerts/, includeHidden: true });
-export const badgeOf = (page: Page) => bellOf(page).locator('[data-slot="badge"]');
+export const badgeOf = (page: Page) => bellOf(page).getByTestId('alert-unread-count');
 
 export type DrawerAlert = { alertId: string; createdAt: string; read?: boolean };
 

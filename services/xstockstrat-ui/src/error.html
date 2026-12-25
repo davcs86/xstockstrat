@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>This page can't be shown · xstockstrat Platform</title>
+    <!-- The app's stylesheet and theme do not reach this file: the device's own colours and font. -->
+    <style>
+      :root {
+        color-scheme: light dark;
+        font:
+          0.9375rem/1.5 system-ui,
+          sans-serif;
+        background: Canvas;
+        color: CanvasText;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        box-sizing: border-box;
+        display: flex;
+        min-height: 100dvh;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem 1.25rem;
+      }
+      div {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 25rem;
+        padding: 0.875rem;
+        border: 1px solid GrayText;
+        border-radius: 1rem;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.125rem;
+        font-weight: 600;
+        line-height: 1.25;
+      }
+      p {
+        margin: 0.25rem 0 0.75rem;
+        overflow-wrap: anywhere;
+      }
+      a {
+        display: flex;
+        min-height: 3.25rem;
+        align-items: center;
+        justify-content: center;
+        border-radius: 0.875rem;
+        background: CanvasText;
+        color: Canvas;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      a:focus-visible {
+        outline: 3px solid GrayText;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div>
+        <h1>This page can't be shown</h1>
+        <p>%sveltekit.error.message%</p>
+        <a href="">Try again</a>
+      </div>
+    </main>
+  </body>
+</html>

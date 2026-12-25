@@ -20,7 +20,7 @@ Feature: sparkline-ohlc-replacement
   @AC-5 @FR-5 @feature-188
   Scenario: Shared Sparkline component deleted after removing its only two consumers
     Given the shared Sparkline component at src/components/shared/Sparkline.tsx has exactly 2 import sites
-    And FormulaRunResult.tsx defines its own local Sparkline function using recharts LineChart
+    And FormulaRunResult draws its own local sparkline as SVG, with no chart library
     When the sparkline-ohlc-replacement feature removes both import sites (OpportunityRow and symbol detail header)
     Then the shared Sparkline.tsx file is deleted from src/components/shared/
     And FormulaRunResult.tsx continues to function with its local Sparkline unchanged

@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAdminCookie, addAuthCookie } from '../helpers/auth';
 import { BROKER_ACCOUNT_HALTED, BROKER_ACCOUNT_ALPACA } from '../fixtures/accounts';
 import {
@@ -8,89 +9,78 @@ import {
 } from '../helpers/rowMenu';
 
 /**
- * Feature 179 — halt indicator + admin-gated Resume on the /trader/accounts surface.
+ * Feature 179: the halt indicator and the admin-gated Resume on `/trader/accounts`.
  *
- * The Resume action calls the real BFF route (traderBff `resumeAccount: forwardAdmin`) → the
- * mock backend's unconditional-success `resumeAccount`, so a PermissionDenied can originate ONLY
- * from the `forwardAdmin` gate — never the backend (isolates @AC-5). `ListBrokerAccounts` is routed
- * per test; `ResumeAccount` is deliberately NOT intercepted so the real edge gate runs.
+ * Resume calls the real BFF route (`resumeAccount: forwardAdmin`), then the mock backend, which always
+ * succeeds: a PermissionDenied can only come from the BFF's gate (@AC-5). `ListBrokerAccounts` is stubbed per
+ * test; `ResumeAccount` is not, so the real gate runs.
  */
 const LIST = '**/xstockstrat.trading.v1.TradingService/ListBrokerAccounts';
-const RESUME = '**/xstockstrat.trading.v1.TradingService/ResumeAccount';
 
-function fulfillAccounts(accounts: unknown[]) {
-  return async (route: import('@playwright/test').Route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ accounts }),
-    });
-  };
-}
+const fulfillAccounts = (accounts: unknown[]) => (route: Route) =>
+  route.fulfill({ contentType: 'application/json', body: JSON.stringify({ accounts }) });
+
+const HALTED_ROW = `account-row-${BROKER_ACCOUNT_HALTED.id}`;
+const HALTED_TRIGGER = `Actions for ${BROKER_ACCOUNT_HALTED.displayName}`;
+const ALPACA_TRIGGER = `Actions for ${BROKER_ACCOUNT_ALPACA.displayName}`;
 
 test.describe('Account halt indicator + admin Resume', () => {
-  test('@AC-1 halted account shows the indicator, reason, and source on the accounts page', async ({
+  test('@AC-1 a halted account shows the indicator, the reason and the source', async ({
     page,
   }) => {
     await page.route(LIST, fulfillAccounts([BROKER_ACCOUNT_HALTED, BROKER_ACCOUNT_ALPACA]));
     await addAdminCookie(page);
     await page.goto('/trader/accounts');
 
-    const row = page.getByTestId('account-row-halted-001');
-    await expect(row.getByText('Halted', { exact: true })).toBeVisible({ timeout: 30000 });
+    const row = page.getByTestId(HALTED_ROW);
+    await expect(row.getByText('Halted', { exact: true })).toBeVisible();
     await expect(row.getByText('bracket flatten failed')).toBeVisible();
     await expect(row.getByText('Bracket protection')).toBeVisible();
-    // Page load only — no order placed.
   });
 
-  test('@AC-2 Resume action is offered only for the halted account', async ({ page }) => {
+  test('@AC-2 Resume is offered for the halted account only', async ({ page }) => {
     await page.route(LIST, fulfillAccounts([BROKER_ACCOUNT_HALTED, BROKER_ACCOUNT_ALPACA]));
     await addAdminCookie(page);
     await page.goto('/trader/accounts');
 
-    await expect(page.getByTestId('account-row-halted-001')).toBeVisible({ timeout: 30000 });
-    await page.getByRole('button', { name: 'Actions for Halted Alpaca' }).click();
+    await page.getByRole('button', { name: HALTED_TRIGGER }).click();
     await expect(page.getByRole('menuitem', { name: 'Resume' })).toBeVisible();
     await page.keyboard.press('Escape');
 
-    await page.getByRole('button', { name: 'Actions for Alpaca Paper' }).click();
+    await page.getByRole('button', { name: ALPACA_TRIGGER }).click();
+    await expect(page.getByRole('menuitem', { name: 'Remove' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Resume' })).toHaveCount(0);
   });
 
-  test('@AC-3 confirming Resume clears the halt in place (no reload)', async ({ page }) => {
+  test('@AC-3 confirming Resume clears the halt in place, with no reload', async ({ page }) => {
     let resumed = false;
-    await page.route(LIST, async (route) => {
-      const account = resumed ? { ...BROKER_ACCOUNT_HALTED, halted: false } : BROKER_ACCOUNT_HALTED;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ accounts: [account] }),
-      });
-    });
+    await page.route(LIST, (route) =>
+      fulfillAccounts([
+        resumed ? { ...BROKER_ACCOUNT_HALTED, halted: false } : BROKER_ACCOUNT_HALTED,
+      ])(route),
+    );
     await addAdminCookie(page);
     await page.goto('/trader/accounts');
 
-    const row = page.getByTestId('account-row-halted-001');
-    await expect(row.getByText('Halted', { exact: true })).toBeVisible({ timeout: 30000 });
-
-    await page.getByRole('button', { name: 'Actions for Halted Alpaca' }).click();
+    const row = page.getByTestId(HALTED_ROW);
+    await expect(row.getByText('Halted', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: HALTED_TRIGGER }).click();
     await page.getByRole('menuitem', { name: 'Resume' }).click();
-    // The post-resume refetch must observe the cleared account.
+    // The list read after the resume must see the cleared account.
     resumed = true;
-    await page.getByRole('button', { name: 'Confirm' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm' }).click();
 
-    // In place (never a reload): the halt indicator and the Resume action are gone.
-    await expect(row.getByText('Halted', { exact: true })).toHaveCount(0, { timeout: 30000 });
-    await page.getByRole('button', { name: 'Actions for Halted Alpaca' }).click();
+    await expect(row.getByText('Halted', { exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: HALTED_TRIGGER }).click();
+    await expect(page.getByRole('menuitem', { name: 'Remove' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Resume' })).toHaveCount(0);
-    await page.keyboard.press('Escape');
   });
 
-  test('@AC-4 resume on a non-halted account is a benign 200 no-op', async ({ page }) => {
+  test('@AC-4 a resume of an account that is not halted is a harmless 200', async ({ page }) => {
     await page.route(LIST, fulfillAccounts([BROKER_ACCOUNT_ALPACA]));
     await addAdminCookie(page);
     await page.goto('/trader/accounts');
-    await expect(page.getByTestId('account-row-alpaca-default')).toBeVisible({ timeout: 30000 });
+    await expect(page.getByTestId(`account-row-${BROKER_ACCOUNT_ALPACA.id}`)).toBeVisible();
 
     const status = await page.evaluate(() =>
       fetch('/trader/api/xstockstrat.trading.v1.TradingService/ResumeAccount', {
@@ -102,19 +92,18 @@ test.describe('Account halt indicator + admin Resume', () => {
     expect(status).toBe(200);
   });
 
-  test('@AC-5 a non-admin cannot resume — no action, and the route rejects 403', async ({
-    page,
-  }) => {
+  test('@AC-5 a non-admin is offered no Resume, and the route answers 403', async ({ page }) => {
     await page.route(LIST, fulfillAccounts([BROKER_ACCOUNT_HALTED]));
-    await addAuthCookie(page); // no roles → non-admin
+    await addAuthCookie(page);
     await page.goto('/trader/accounts');
 
-    await expect(page.getByTestId('account-row-halted-001')).toBeVisible({ timeout: 30000 });
-    await page.getByRole('button', { name: 'Actions for Halted Alpaca' }).click();
+    await expect(page.getByTestId(HALTED_ROW)).toBeVisible();
+    await page.getByRole('button', { name: HALTED_TRIGGER }).click();
+    await expect(page.getByRole('menuitem', { name: 'Remove' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Resume' })).toHaveCount(0);
     await page.keyboard.press('Escape');
 
-    // The BFF forwardAdmin gate rejects even though the backend would succeed.
+    // The BFF's gate refuses, though the backend would accept.
     const status = await page.evaluate(() =>
       fetch('/trader/api/xstockstrat.trading.v1.TradingService/ResumeAccount', {
         method: 'POST',
@@ -125,7 +114,7 @@ test.describe('Account halt indicator + admin Resume', () => {
     expect(status).toBe(403);
   });
 
-  test('@AC-6 Resume requires a reason-surfacing confirmation before any request fires', async ({
+  test('@AC-6 Resume asks first, with the halt reason, before any request is sent', async ({
     page,
   }) => {
     await page.route(LIST, fulfillAccounts([BROKER_ACCOUNT_HALTED]));
@@ -136,35 +125,49 @@ test.describe('Account halt indicator + admin Resume', () => {
     await addAdminCookie(page);
     await page.goto('/trader/accounts');
 
-    const row = page.getByTestId('account-row-halted-001');
-    await expect(row.getByText('Halted', { exact: true })).toBeVisible({ timeout: 30000 });
-
-    await page.getByRole('button', { name: 'Actions for Halted Alpaca' }).click();
+    const row = page.getByTestId(HALTED_ROW);
+    await expect(row.getByText('Halted', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: HALTED_TRIGGER }).click();
     await page.getByRole('menuitem', { name: 'Resume' }).click();
 
-    // The confirmation surfaces the halt reason, and no request has fired yet. Scope to the dialog:
-    // the reason also renders in the row behind it, so an unscoped match is a strict-mode dup.
-    await expect(page.getByRole('alertdialog').getByText('bracket flatten failed')).toBeVisible();
+    const dialog = page.getByRole('alertdialog', { name: 'Resume account' });
+    await expect(dialog).toContainText('Halt reason: bracket flatten failed');
+    await expect(dialog).toContainText('re-enables order placement');
     expect(resumeRequests).toBe(0);
 
-    // Dismiss → still halted, still no request.
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(row.getByText('Halted', { exact: true })).toBeVisible();
     expect(resumeRequests).toBe(0);
+  });
+
+  test('a resume the service fails is told above the list', async ({ page }) => {
+    await page.route(LIST, fulfillAccounts([BROKER_ACCOUNT_HALTED]));
+    await page.route('**/xstockstrat.trading.v1.TradingService/ResumeAccount', (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'failed_precondition', message: 'bracket still open' }),
+      }),
+    );
+    await addAdminCookie(page);
+    await page.goto('/trader/accounts');
+    await page.getByRole('button', { name: HALTED_TRIGGER }).click();
+    await page.getByRole('menuitem', { name: 'Resume' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm' }).click();
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('bracket still open');
+    await expect(page.getByTestId(HALTED_ROW).getByText('Halted', { exact: true })).toBeVisible();
   });
 });
 
 test.describe('Row menu confirm flow (feature 350)', () => {
-  const HALTED_TRIGGER = 'Actions for Halted Alpaca';
-  const ALPACA_TRIGGER = 'Actions for Alpaca Paper';
+  const dialogButton = (page: Page, name: string) =>
+    page.getByRole('alertdialog').getByRole('button', { name, exact: true });
 
   async function openAccounts(page: Page, accounts: unknown[]) {
     await page.route(LIST, fulfillAccounts(accounts));
     await addAdminCookie(page);
     await page.goto('/trader/accounts');
-    await expect(page.getByRole('button', { name: ALPACA_TRIGGER })).toBeVisible({
-      timeout: 30000,
-    });
+    await expect(page.getByRole('button', { name: ALPACA_TRIGGER })).toBeVisible();
   }
 
   async function expectOtherRowMenuOpensOnOneClick(page: Page) {
@@ -172,7 +175,7 @@ test.describe('Row menu confirm flow (feature 350)', () => {
     await expect(page.getByRole('menuitem', { name: 'Remove' })).toBeVisible();
   }
 
-  test('@AC-1 choosing Resume closes the row menu and shows the dialog', async ({ page }) => {
+  test('@AC-1 choosing Resume closes the row menu and shows the question', async ({ page }) => {
     await openAccounts(page, [BROKER_ACCOUNT_HALTED, BROKER_ACCOUNT_ALPACA]);
     await page.getByRole('button', { name: HALTED_TRIGGER }).click();
     await page.getByRole('menuitem', { name: 'Resume' }).click();
@@ -185,13 +188,9 @@ test.describe('Row menu confirm flow (feature 350)', () => {
     page,
   }) => {
     await openAccounts(page, [BROKER_ACCOUNT_HALTED, BROKER_ACCOUNT_ALPACA]);
-    const trigger = page.getByRole('button', { name: HALTED_TRIGGER });
-    await openMarkedRowMenu(trigger);
+    await openMarkedRowMenu(page.getByRole('button', { name: HALTED_TRIGGER }));
     await page.getByRole('menuitem', { name: 'Resume' }).click();
-    await page
-      .getByRole('alertdialog')
-      .getByRole('button', { name: 'Cancel', exact: true })
-      .click();
+    await dialogButton(page, 'Cancel').click();
 
     await expectRowMenuSettled(page);
     await expectFocusOnMarkedTrigger(page);
@@ -202,25 +201,23 @@ test.describe('Row menu confirm flow (feature 350)', () => {
     page,
   }) => {
     let resumed = false;
-    await page.route(LIST, async (route) => {
-      const halted = resumed ? { ...BROKER_ACCOUNT_HALTED, halted: false } : BROKER_ACCOUNT_HALTED;
-      await fulfillAccounts([halted, BROKER_ACCOUNT_ALPACA])(route);
-    });
+    await page.route(LIST, (route) =>
+      fulfillAccounts([
+        resumed ? { ...BROKER_ACCOUNT_HALTED, halted: false } : BROKER_ACCOUNT_HALTED,
+        BROKER_ACCOUNT_ALPACA,
+      ])(route),
+    );
     await addAdminCookie(page);
     await page.goto('/trader/accounts');
-    const row = page.getByTestId('account-row-halted-001');
-    await expect(row.getByText('Halted', { exact: true })).toBeVisible({ timeout: 30000 });
+    const row = page.getByTestId(HALTED_ROW);
+    await expect(row.getByText('Halted', { exact: true })).toBeVisible();
 
-    const trigger = page.getByRole('button', { name: HALTED_TRIGGER });
-    await openMarkedRowMenu(trigger);
+    await openMarkedRowMenu(page.getByRole('button', { name: HALTED_TRIGGER }));
     await page.getByRole('menuitem', { name: 'Resume' }).click();
     resumed = true;
-    await page
-      .getByRole('alertdialog')
-      .getByRole('button', { name: 'Confirm', exact: true })
-      .click();
+    await dialogButton(page, 'Confirm').click();
 
-    await expect(row.getByText('Halted', { exact: true })).toHaveCount(0, { timeout: 30000 });
+    await expect(row.getByText('Halted', { exact: true })).toHaveCount(0);
     await expectRowMenuSettled(page);
     await expectFocusOnMarkedTrigger(page);
     await expectOtherRowMenuOpensOnOneClick(page);
@@ -230,30 +227,39 @@ test.describe('Row menu confirm flow (feature 350)', () => {
     page,
   }) => {
     let removed = false;
-    await page.route(LIST, async (route) => {
-      const account = removed
-        ? { ...BROKER_ACCOUNT_ALPACA, isActive: false }
-        : BROKER_ACCOUNT_ALPACA;
-      await fulfillAccounts([account])(route);
+    const bodies: unknown[] = [];
+    await page.route(LIST, (route) =>
+      fulfillAccounts([
+        removed ? { ...BROKER_ACCOUNT_ALPACA, isActive: false } : BROKER_ACCOUNT_ALPACA,
+      ])(route),
+    );
+    page.on('request', (request) => {
+      if (request.url().endsWith('/DeregisterBrokerAccount')) bodies.push(request.postDataJSON());
     });
     await addAdminCookie(page);
     await page.goto('/trader/accounts');
     const trigger = page.getByRole('button', { name: ALPACA_TRIGGER });
-    await expect(trigger).toBeVisible({ timeout: 30000 });
-
     await trigger.click();
     await page.getByRole('menuitem', { name: 'Remove' }).click();
+    await expect(page.getByRole('alertdialog', { name: 'Deregister account' })).toContainText(
+      'In-flight orders will complete but no new orders can be placed.',
+    );
     removed = true;
-    await page
-      .getByRole('alertdialog')
-      .getByRole('button', { name: 'Confirm', exact: true })
-      .click();
+    await dialogButton(page, 'Confirm').click();
 
-    await expect(trigger).toHaveCount(0, { timeout: 30000 });
+    // Its row stays, marked, with no actions; nothing is left over the page.
+    await expect(trigger).toHaveCount(0);
+    await expect(
+      page.getByTestId(`account-row-${BROKER_ACCOUNT_ALPACA.id}`).getByText('Disabled'),
+    ).toBeVisible();
+    expect(bodies).toEqual([{ accountId: BROKER_ACCOUNT_ALPACA.id }]);
     await expectRowMenuSettled(page);
+    // The removed account was the selected one, and no other is active.
+    await expect(page.getByRole('combobox', { name: 'Account' })).toHaveValue('');
     await expect(page.getByRole('main')).toBeFocused();
+    // Tab then reaches the first control inside main: the shell's header row stands in it.
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Add account' })).toBeFocused();
+    await expect(page.getByRole('combobox', { name: 'Account' })).toBeFocused();
   });
 
   test('@AC-6 dismissing Remove closes the menu and the page answers the first click', async ({
@@ -262,65 +268,33 @@ test.describe('Row menu confirm flow (feature 350)', () => {
     await openAccounts(page, [BROKER_ACCOUNT_ALPACA]);
     await page.getByRole('button', { name: ALPACA_TRIGGER }).click();
     await page.getByRole('menuitem', { name: 'Remove' }).click();
-    await page
-      .getByRole('alertdialog')
-      .getByRole('button', { name: 'Cancel', exact: true })
-      .click();
+    await dialogButton(page, 'Cancel').click();
 
     await expectRowMenuSettled(page);
-    await page.getByRole('button', { name: 'Add account' }).click();
-    await expect(page.getByRole('alertdialog', { name: 'Add account' })).toBeVisible();
+    await page.getByRole('link', { name: 'Add account' }).click();
+    await expect(page.getByRole('dialog', { name: 'Add account' })).toBeVisible();
   });
 
-  test('@AC-10 keyboard: focus stays on the dialog while the row menu finishes closing', async ({
+  test('@AC-10 keyboard: the question opens with focus on Cancel and keeps it', async ({
     page,
   }) => {
     await openAccounts(page, [BROKER_ACCOUNT_ALPACA]);
     await page.getByRole('button', { name: ALPACA_TRIGGER }).focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menuitem', { name: 'Edit keys' })).toBeFocused();
-
-    await page.evaluate(() => {
-      const w = window as unknown as { __menuCloseFocusRan?: boolean; __focusLog?: string[] };
-      const name = (n: EventTarget | null) =>
-        n instanceof Element
-          ? (n.getAttribute('aria-label') ?? n.textContent ?? n.tagName)
-          : 'none';
-      w.__focusLog = [];
-      // Radix dispatches this on the menu element itself, after it is detached; it does not bubble.
-      document
-        .querySelector('[role="menu"]')
-        ?.addEventListener('focusScope.autoFocusOnUnmount', () => (w.__menuCloseFocusRan = true));
-      let armed = false;
-      for (const type of ['focusin', 'focusout'] as const) {
-        document.addEventListener(
-          type,
-          (e) => {
-            const fe = e as FocusEvent;
-            if (armed)
-              w.__focusLog?.push(`${type} ${name(fe.target)} <- ${name(fe.relatedTarget)}`);
-            else if (type === 'focusin' && (fe.target as Element).closest('[role="alertdialog"]'))
-              armed = true;
-          },
-          true,
-        );
-      }
-    });
-
     await page.keyboard.press('End');
     await expect(page.getByRole('menuitem', { name: 'Remove' })).toBeFocused();
     await page.keyboard.press('Enter');
 
     const dialog = page.getByRole('alertdialog', { name: 'Deregister account' });
     const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
-    await expect(dialog).toBeVisible();
     await expect(cancel).toBeFocused();
-    await page.waitForFunction(
-      () => (window as unknown as { __menuCloseFocusRan?: boolean }).__menuCloseFocusRan === true,
-    );
-    expect(
-      await page.evaluate(() => (window as unknown as { __focusLog?: string[] }).__focusLog),
-    ).toEqual([]);
+    await expect(page.locator('[role="menu"]')).toHaveCount(0);
+    // The closing menu must not take the focus back from the question.
+    await page.waitForTimeout(300);
     await expect(cancel).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: ALPACA_TRIGGER })).toBeFocused();
   });
 });
