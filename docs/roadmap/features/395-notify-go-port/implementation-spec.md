@@ -569,7 +569,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go   # PR #1718 is
 
 ### Step 16 — test: Fanout, senders and secret suites
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-notify/internal/delivery/fanout_test.go` — create

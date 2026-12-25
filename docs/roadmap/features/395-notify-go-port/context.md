@@ -161,3 +161,6 @@
 - Step 14 done — covers AC-3, AC-4, AC-5. TDD: red by mutation (bound ignoring the alert in flight → deadlock, backlog
   dropped, target ignored, disconnect counted as `write_error`, filter not normalized — all killed) → green,
   `-race -count=3`, 75 concurrent subscriber lifecycles against four emitters.
+- Step 16 done — covers AC-13, AC-14, AC-15. TDD: red by mutation, 14 mutants killed. One first survived (retry after a
+  failure at an already resolved version) and got its own test. Status classes 100–700, `Retry-After` and the commsgun
+  body come from Node vectors.
