@@ -42,3 +42,27 @@
 - Overlap findings: no hard collision. Rebase-only file overlaps with 297 and 333
   (`packages/otel/produced-signals.tsv`, `.github/workflows/ci.yml`), 357 and 330 (`ci.yml`).
 - Recommended design depth: full (≥2 affected services).
+
+## Session 2026-12-25T04:10Z — sdd-design
+
+- Phase 0 Recon: wrote recon.md (services: xstockstrat-ledger, xstockstrat-ui test; key reuse
+  patterns: portfolio's byte-identical `watchcore.go`/`mtls.go`/telemetry core; `dbtest` helper and
+  `portfolio-db-test` CI job).
+- Phase 1 Grilling: 2 rounds (full). Chosen approach: pgxpool(1) + one listener goroutine with inline
+  trimmed-row resolve + single-FIFO stream state machine in a counted package; golden transcripts
+  recorded from Node for parity; memory limit selected by measurement. Rejected: R-1..R-9 (debate.md).
+- Petition P-1 (reopen D-13 for AppendEvent) accepted at the gate → D-15.
+- Product spec amended during design: FR-9 (limit selected by measurement), FR-10 closed list
+  (a)–(q), AC-13/AC-14 reworded, AC-17 and AC-18 appended.
+- Constitution rules touched: C-01, C-08, C-10, C-13, C-15, C-16, C-18, P-04, F-01, F-05, F-06, F-07,
+  F-08. Floor breaches: none.
+- Verified facts: Go OTel SDK v1.47.0 default histogram boundaries equal the Node bucket list;
+  homelab DB server certificate is issued with a SAN (`homelab-platform/scripts/init_secrets.py:361`).
+- Design approved by session under the operator's delegation. Status: spec-ready → design-approved.
+
+## Open Threads
+
+- [ ] Memory limit pair (96m/72MiB vs 128m/96MiB) — step 7.
+- [ ] Unbounded subscriber FIFO defect report — step 9.
+- [ ] DigitalOcean DB certificate SAN check note in the PR — step 8.
+- [ ] UI export 400/403 end-to-end — step 10.

@@ -61,11 +61,15 @@ change so all CI gates stay green: CI job matrix (Go lint/test/coverage and a Go
 `packages/otel/produced-signals.tsv`, the UI `dbTlsPlatformGuard` test, `.jscpd.json`, and the docs
 that describe the ledger as Node.js.
 
-FR-9. The homelab memory limit for the ledger drops from 160 MiB to 96 MiB with `GOMEMLIMIT` set
-the way the existing Go services set it, and the stack total in `render-assert.jq` still holds.
+FR-9. The homelab memory limit for the ledger drops from 160 MiB, to the value the recorded load
+measurement selects (design D-18): `mem_limit: 96m` with `GOMEMLIMIT: 72MiB` when the scenario peaks
+at ≤ 80 MiB resident, otherwise `128m` with `96MiB` when it peaks at ≤ 108 MiB. The selected literal
+pair is written here and into AC-13 once measured, is asserted by `render-assert.jq`, and the stack
+total still holds. **Selected: _pending step 7 measurement_.**
 
 FR-10. Deliberate differences are closed and enumerated; anything else that differs from Node is a
-defect of this feature. The enumerated set:
+defect of this feature. (d), (e) and (l) are choices made by the session under the operator's gate
+delegation; the others follow from the runtime. The set:
   (a) **Stream error status is delivered.** Node ends a failed server stream with `call.destroy(err)`,
   which sends no status: the client waits for its own deadline and sees DEADLINE_EXCEEDED (verified
   2026-12-25 against the running Node service: ExportEvents with no `start`, 8 s deadline → code 4
@@ -74,12 +78,29 @@ defect of this feature. The enumerated set:
   gap (13 not found / 14 otherwise). Where Node passes a bare Error the Go service chooses INTERNAL
   (13): StreamEvents replay failure (message = the database error text) and notifier absent
   (`event notifier not configured`). FR-1/FR-3/FR-5 name these codes.
-  (b) **Log line shape.** The Go service logs slog JSON like the other Go services (`time`,`level`,
-  `msg`) instead of winston JSON (`timestamp`,`level`,`message`,`service`).
-  (c) **PostgreSQL error text** embedded in INTERNAL messages comes from pgx; the Go service uses the
-  server's primary message (`PgError.Message`) so server-raised errors read the same, but
-  client-side encode failures (e.g. a non-UUID `event_id`) may word differently. Codes are unchanged.
-Each is reported as a defect/behavior note under `docs/reports/`; no other existing bug is fixed.
+  (b) **Log line shape** is slog JSON (`time`,`level`,`msg`) like the other Go services, not winston
+  JSON (`timestamp`,`level`,`message`,`service`).
+  (c) **Database error text** in INTERNAL messages: server-raised errors use the server's primary
+  message (same text as Node); client-side encode failures and connection-level errors are worded
+  by pgx. Codes are unchanged.
+  (d) **Export applies backpressure and stops when the client cancels**; Node ignores both.
+  (e) **Stream endings are ordered**: rows already queued for a subscriber before a gap or a
+  reconnect are delivered before the ending; a reconnect or gap during replay ends the stream at
+  once without delivering later rows.
+  (f) **Invalid UTF-8 in a string field** is rejected by the gRPC runtime.
+  (g) **A database server certificate without a subjectAltName** is rejected (Go ignores the CN).
+  (h) **The gRPC health service** is served (additive; used by the exec healthcheck).
+  (i) **An idle database connection error** is recovered in-process instead of ending the process.
+  (j) **Server keepalive** (30 s ping, 10 s timeout) closes connections to peers that vanished.
+  (k) **int64 values above 2^53** are handled exactly instead of failing decode.
+  (l) **`DB_POOL_MAX` empty, `0` or unparsable** yields 1 (node-pg would fall back to 10).
+  (m) **Config `client_id`** is `go-ledger-<pid>` instead of `node-ledger-<pid>`.
+  (n) **Concurrent un-awaited appends** from one client may be sequenced in a different order.
+  (o) **The idle pooled connection stays open** instead of closing after ~10 s idle.
+  (p) **Runtime metrics and SDK resource attributes** are Go's; registered signal names are unchanged.
+  (q) **Status text of streams cut at the shutdown deadline** is the Go runtime's.
+Each caller-visible item is reported as a behavior note or defect under `docs/reports/`; no other
+existing bug is fixed.
 
 ## Out of Scope
 

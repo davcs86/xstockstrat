@@ -97,14 +97,15 @@ Feature: ledger-go-port
   Scenario: Repository gates and the homelab budget hold
     When the CI gates run on the change
     Then check-watcher-copies, config-wiring, otel produced-signals, homelab-render and the UI unit tests pass
-    And deploy/homelab/compose.yml sets the ledger mem_limit to 96m with GOMEMLIMIT 72MiB
+    And deploy/homelab/compose.yml sets the ledger mem_limit and GOMEMLIMIT to the pair FR-9 names as selected
+    And render-assert.jq fails when either value is changed
 
   @AC-14 @FR-1 @FR-10
   Scenario: Old and new implementations agree on a recorded request set
     Given the Node service and the Go service run against copies of the same migrated database
     When the same recorded sequence of AppendEvent, QueryEvents, GetEvent, StreamEvents and ExportEvents calls is replayed against each
     Then responses match field for field apart from server-assigned event_id and timestamps
-    And every remaining difference is one of FR-10 (a), (b) or (c)
+    And every remaining difference carries a letter enumerated in FR-10 and touches only the fields that letter allows
 
   @AC-15 @FR-6
   Scenario: Config snapshot gate, pool size and telemetry never block boot
@@ -121,3 +122,17 @@ Feature: ledger-go-port
     Given ledger.export.enabled is true and ledger.export.max_window_days is 365
     When ExportEvents is called with no start and a 30 second deadline
     Then the client receives INVALID_ARGUMENT "window exceeds ledger.export.max_window_days" within 1 second
+
+  @AC-17 @FR-2
+  Scenario: An append whose caller gave up while waiting is still stored
+    Given the only pooled connection is held for 2 seconds
+    When AppendEvent is called with a 500 millisecond deadline and stream_key "order:late"
+    Then the caller receives DEADLINE_EXCEEDED
+    And after the connection is released ledger.events holds 1 row with stream_key "order:late"
+
+  @AC-18 @FR-3 @FR-10
+  Scenario: A reconnect during replay never skips the unreplayed range
+    Given 2500 events exist and a StreamEvents subscriber opened with from_sequence 1 has received 1000 of them
+    When the LISTEN connection is re-established and a new event is appended before replay continues
+    Then the stream ends with status OK without delivering the new event
+    And the last delivered sequence is lower than the sequence of every undelivered event

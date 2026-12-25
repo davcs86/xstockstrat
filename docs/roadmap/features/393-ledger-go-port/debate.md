@@ -1,14 +1,15 @@
 # Debate Register: ledger-go-port
 
-**State**: in-debate
+**State**: approved
 **Mode**: full
-**Rounds run**: 1 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
+**Rounds run**: 2 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
 
 ## Rounds
 
 | Round | Date | Run by | +D | +R | O closed | +O | Petitions | Progress |
 |---|---|---|---|---|---|---|---|---|
 | 1 | 2026-12-25 | /sdd-design | 14 | 7 | 0 | 11 | 0 | yes |
+| 2 | 2026-12-25 | /sdd-design | 9 | 2 | 10 | 5 | 1 | yes |
 
 ## Settled Decisions
 
@@ -27,8 +28,17 @@
 | D-10 | 1 | All inbound timestamps (append `occurred_at`, query `time_range`, export `start`/`end`, window span) and all outbound ones go through one millisecond-truncation helper that also reproduces `toValidDate`'s fallback; `recorded_at` is the server clock truncated to ms. | `src/grpc/ledgerServiceImpl.ts:95,192-199,384-391,449-453` | settled |
 | D-11 | 1 | Payload/metadata JSON: a Struct→JSON walker matching `JSON.stringify` (NaN/±Inf → null; unset kind dropped in objects, null in lists); JSONB → Struct via protojson; NOTIFY payloads decode into a typed struct with `Sequence int64` and `Payload json.RawMessage` (nil = trimmed stub). SQL names its columns explicitly instead of `SELECT *`. | `src/grpc/ledgerServiceImpl.ts:88-89,455-470`; adversary O-9 | settled |
 | D-12 | 1 | Error mapping: codes and messages per recon/product-spec FR-10(a); database error text is `PgError.Message` when the error is a server error, else `err.Error()`. | `src/grpc/ledgerServiceImpl.ts:107,146,236,366,416` | settled |
-| D-13 | 1 | Cancellation: pool acquisition waits under the request context; once a connection is held, statements run under `context.WithoutCancel`; the replay loop checks the request context between batches; shutdown never blocks on `pgxpool.Close()`. | adversary O-7 | settled |
+| D-13 | 1 | (AppendEvent part superseded by D-15) Cancellation: pool acquisition waits under the request context; once a connection is held, statements run under `context.WithoutCancel`; the replay loop checks the request context between batches; shutdown never blocks on `pgxpool.Close()`. | adversary O-7 | settled (AppendEvent: superseded by D-15) |
 | D-14 | 1 | Cutover is one PR (sources, Dockerfile, compose, homelab, `.do`, CI, registries, docs); rollback is reverting it — image and compose revert together because the Node image has no `/app/service`. | `deploy/homelab/compose.yml:68-87`; `.github/workflows/deploy-homelab.yml:86,124,200` | settled |
+| D-15 | 2 | AppendEvent acquires and executes under `context.WithoutCancel` with no added timeout (Node parity: an append whose caller gave up while waiting is still stored). Query/Get/replay keep D-13. RED test: hold the only connection, let the caller's deadline expire, release, assert the row is stored. | `src/grpc/ledgerServiceImpl.ts:102,116`; `src/index.ts:31-37`; petition P-1 | settled |
+| D-16 | 2 | AC-14 parity = committed golden transcripts `internal/testdata/golden/{main,export_disabled}.json` recorded from the Node service at the base commit, replayed by a `dbtest` against the in-process Go server. Each step stores Node's result; a `go` override is allowed only with an FR-10 letter, and each letter is bound to the fields it may change ((a): terminal code+message of a failed server stream; (c): message only, code equal; any other letter: an explicit field list); everything else compares to Node; an override equal to Node's result fails. The recorder is session tooling and is not part of the final diff; the files keep a provenance header (base SHA, Node version, PostgreSQL image, config). | adversary B-2, N-3 | settled |
+| D-17 | 2 | FR-10 is the closed list (a)–(q) written into product-spec.md; (d), (e), (l) are session choices under gate delegation, the rest follow from the runtime. `rpc.server.duration` buckets are not a difference: the Go SDK default boundaries equal Node's list (`go.opentelemetry.io/otel/sdk/metric@v1.47.0` default `{0,5,10,25,50,75,100,250,500,750,1000,2500,5000,7500,10000}` vs `src/telemetry.ts:87-89`); a ported test pins it against `scripts/testdata/rpc-status-vectors.json`. | proposer round 2; `services/xstockstrat-portfolio/internal/telemetry/otel_test.go:409,495` | settled |
+| D-18 | 2 | Memory limit is chosen by measurement: load scenario (200,000 seeded events, 99% 1 KiB / 1% 16 KiB payloads; six from-0 streams matching the real consumers, one 50,000-row export, one subscriber that never reads, 10,000 appends during/after replay) on the native binary with `DB_POOL_MAX=1`, OTel on. PASS at `GOMEMLIMIT=72MiB`: VmHWM ≤ 80 MiB, idle VmRSS ≤ 40 MiB, every reading stream received the last appended matching sequence, no append over 5 s → `mem_limit: 96m`. Else rerun at 96MiB: ≤ 108 MiB → `128m`/`96MiB`; above → back to design. One confirmation run inside the container at the chosen limit must see no OOM kill. The result does not bound a longer stall (R-2). FR-9 and AC-13 carry the literal pair once measured; `render-assert.jq` projects `GOMEMLIMIT` and asserts both values. | proposer round 2; adversary B-5, N-5; `deploy/homelab/render-assert.jq:23,50-51` | settled |
+| D-19 | 2 | Replay batches and FIFOs hold the typed row with a raw JSON payload (this is D-6's "decoded immutable event"); Struct conversion happens per event at Send; a conversion failure ends that stream with INTERNAL. | proposer round 2; adversary N-6 | settled |
+| D-20 | 2 | Listener semantics: `Start` makes one attempt and never fails boot (2000 ms retry). On connect: LISTEN, gauge up, failures = 0, empty queue, broadcast reconnect only if previously connected. `Subscribe`, fan-out matching and the broadcast share one mutex. On connection loss the queue is drained before sleeping: full rows fan out; every queued trimmed row gives its matching subscribers UNAVAILABLE (`notify listener not connected`), whether it is the head row or a later one. No generation counter (one goroutine owns connection and queue). The missing first-connect resync is preserved and reported as a defect. | `src/services/eventNotifier.ts:61-65,117-152,205-264`; adversary N-4 | settled |
+| D-21 | 2 | The per-stream state machine lives in the counted package: `internal/notifier/stream.go` — `Replayer{MaxSequence, ReplayBatch}` and `Stream(ctx, n, r, filter, from, send) error` returning nil (reconnect), `*GapError{NotFound, Message}`, a replay error or the context error; `service` only maps these to statuses. The notifier takes a `Dial` func returning a small `Conn` interface (listen, wait, resolve, close). | proposer round 2; `.github/workflows/ci.yml:378` | settled |
+| D-22 | 2 | Test migration ledger: `docs/roadmap/features/393-ledger-go-port/ported-cases.tsv` (`ts_file, ts_case, go_package, go_test, disposition`), disposition ∈ `ported` / `changed:<FR-10 letter>` / `not-applicable:<reason>`; every base-commit case has a row; every non-`ported` row is listed in design.md under the `@AC-5 @252` CHANGE entry. DB tests run with `-p 1`, never `t.Parallel()`, and terminate only their own listener's backend PID. | adversary B-3, B-4 | settled |
+| D-23 | 2 | Step order: (1) skeleton + copied packages + config + their tests, `go.work`, watcher-copies `go` group, `.jscpd.json` ignore; (2) `dbtls` + `event`; (3) `repository` + dbtests; (4) `notifier` + `stream.go` (+ `config-wiring.json` receivers land with the step that adds each Go read); (5) `service` + `cmd/server`; (6) golden transcripts recorded from Node, passing on Go; (7) ported-case ledger + memory measurement (fixes the limit); (8) atomic cutover — delete Node sources, Dockerfile, compose files, `render-assert.jq`, `.do`, CI, lockfile, registries, UI guard test — verified by image build, container start and `/app/service healthcheck` in the same step; (9) docs, constitution entries, defect reports; (10) 3-minute keepalive run and UI export 400/403 end to end. Steps 1–7 run the exact CI commands locally (golangci-lint, the coverage command, dbtests) because the Go matrix row arrives in step 8. | adversary B-1, N-1; root `CLAUDE.md` § Dockerfile Update Workflow | settled |
 
 ## Rejected Alternatives (locked)
 
@@ -42,6 +52,8 @@
 | R-5 | 1 | Copy the sibling Go services' `KeepaliveParams` verbatim (incl. `MaxConnectionIdle: 60s`) | Sends GOAWAYs to idle callers that the Node server never sent. | locked |
 | R-6 | 1 | Keep Node and only tune its heap | Measured ~75 MiB idle is mostly runtime; misses the goal. | locked |
 | R-7 | 1 | Shared Go module for mTLS/watcher/telemetry | Out of scope; rejected in feature 347 (`docs/roadmap/features/347-alpaca-adaptive-rate-limit/context.md:23`). | locked |
+| R-8 | 2 | A separate committed recorder program (or a committed `-record` test flag) for the golden transcripts | Nothing in the tree can be recorded after the cutover; it would be dead code (C-18). | locked |
+| R-9 | 2 | One database per dbtest package for isolation | More CI setup than `-p 1` + own-PID termination needs. | locked |
 
 ## Objections
 
@@ -50,18 +62,24 @@
 |---|---|---|---|---|
 | O-1 | 1 | Reconnect/gap during replay could deliver a later queued row then OK, losing the unreplayed range for consumers that resume from last-received+1. | yes | closed @ round 1 (D-7; RED tests for reconnect-mid-replay and gap-mid-replay required) |
 | O-2 | 1 | Sub-millisecond inbound timestamps would filter differently from Node (FR-1). | yes | closed @ round 1 (D-10) |
-| O-3 | 1 | AC-14 has no repeatable test step if parity evidence is session-only (C-15). | yes | open — proposal: commit the request set + normalized golden responses recorded from Node at the base commit under `internal/testdata/`, replayed against Go in the `dbtest` job |
-| O-4 | 1 | C-16 CHANGE sign-offs missing; FR-10 is a closed set but the design needs further deliberate differences (export backpressure + stop on cancel; connection-level error text; rows queued before a gap delivered first; invalid UTF-8 rejected; CN-only DB certs rejected; health service added; idle-connection errors no longer crash the process; server keepalive Time/Timeout). | yes | open — operator confirmed scope and gate delegation 2026-12-25 (context.md); FR-10 and AC-14 must be amended to enumerate the additions |
-| O-5 | 1 | 96m is not shown to be safe: unbounded queues, restart-time concurrent from-0 replays, export. | yes | open — needs a numeric pass line and a fallback limit; FR-9/AC-13 to be amended |
+| O-3 | 1 | AC-14 has no repeatable test step if parity evidence is session-only (C-15). | yes | closed @ round 2 (D-16) |
+| O-4 | 1 | C-16 CHANGE sign-offs missing; FR-10 is a closed set but the design needs further deliberate differences (export backpressure + stop on cancel; connection-level error text; rows queued before a gap delivered first; invalid UTF-8 rejected; CN-only DB certs rejected; health service added; idle-connection errors no longer crash the process; server keepalive Time/Timeout). | yes | closed @ round 2 (D-17; operator confirmation 2026-12-25 in context.md; FR-10/AC-14 amended) |
+| O-5 | 1 | 96m is not shown to be safe: unbounded queues, restart-time concurrent from-0 replays, export. | yes | closed @ round 2 (D-18) |
 | O-6 | 1 | With blocking Send, a vanished peer can hold a stream FIFO or an export's direct DB connection for grpc-go's default 2 h keepalive. | no | closed @ round 1 (D-8 `Time: 30s, Timeout: 10s`) |
 | O-7 | 1 | Unbounded `WithoutCancel` at pool size 1. | no | closed @ round 1 (D-13) |
-| O-8 | 1 | Listener start must not fail boot; Node sends no resync on the first successful connect; subscribe and reconnect broadcast must share one lock. | no | open — pin in design; the first-connect gap is preserved and reported as a defect |
+| O-8 | 1 | Listener start must not fail boot; Node sends no resync on the first successful connect; subscribe and reconnect broadcast must share one lock. | no | closed @ round 2 (D-20) |
 | O-9 | 1 | `SELECT *` with pgx's statement cache breaks on a later `ADD COLUMN`. | no | closed @ round 1 (D-11 explicit columns) |
 | O-10 | 1 | `dbtls` hardening: fallbacks, `PGSSL*` env, PEM parse failure; SAN on the DB cert is a cutover precondition. | no | closed @ round 1 (D-9; homelab generator issues the DB server cert with `subjectAltName=DNS:<host>` — `homelab-platform/scripts/init_secrets.py:361`) |
-| O-11 | 1 | Coverage gate can pass on copied code while RPC logic counts for nothing (C-08; `fails.md:1941`). | no | open — per-stream FIFO/replay/terminal logic must live in a counted package; assert the ported case count |
+| O-11 | 1 | Coverage gate can pass on copied code while RPC logic counts for nothing (C-08; `fails.md:1941`). | no | closed @ round 2 (D-21, D-22) |
+| O-12 | 2 | Cutover step would commit an unverified Dockerfile/healthcheck change (C-08, F-05 risk). | yes | closed @ round 2 (D-23 step 8 verification) |
+| O-13 | 2 | Golden "`go` if present else `node`" lets one letter excuse any difference (C-15). | yes | closed @ round 2 (D-16 field binding) |
+| O-14 | 2 | Ported-case gate has no honest disposition for cases without a Go subject (`@AC-5 @252`). | yes | closed @ round 2 (D-22) |
+| O-15 | 2 | DB tests interfere across packages on the database-wide NOTIFY channel. | yes | closed @ round 2 (D-22) |
+| O-16 | 2 | AC-13 asserted only half of the limit pair and pointed at a non-literal value (C-15). | yes | closed @ round 2 (D-18) |
 
 ## Reopen Petitions
 
 <!-- Verdict: dropped (evidence not new — already on record at <ID>) | pending user | user reopened | user declined -->
 | ID | Round | Target | New evidence | Verdict |
 |---|---|---|---|---|
+| P-1 | 2 | D-13 (AppendEvent only) | `src/grpc/ledgerServiceImpl.ts:102,116` + `src/index.ts:31-37`: Node appends have no link to call cancellation and no acquire timeout, so D-13 would silently drop an audit event Node stores | user reopened (session gate under operator delegation, context.md 2026-12-25) → D-15 |
