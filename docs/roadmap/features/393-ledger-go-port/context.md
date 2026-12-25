@@ -236,3 +236,21 @@
   - Port ledger (Step 12 input): 67 runtime rows of `ledgerServiceImpl`/`dbTlsBoot`/
     `db/queryPagination` → 58 `ported`, 6 `changed:a`, 3 `not-applicable`.
 - DEV-4 logged: FR-10 gains (v).
+- Step 11 done — covers AC-14. Golden transcripts recorded from the Node service at `baf38f93`
+  (`git diff --quiet baf38f93 -- src package.json` exits 0): `main.json` 35 steps (AppendEvent 8 + 4
+  while a stream is open, GetEvent 9, QueryEvents 11, StreamEvents 3, ExportEvents 4) against the
+  running Node ledger; `export_disabled.json` 1 step against a second Node ledger instance fed by a
+  stand-in config service serving `export.enabled=false` (the real config service was not touched;
+  both extra processes stopped afterwards). Each file was recorded twice, byte-identical.
+  - Replay on Go: every step matches Node except two `go` overrides, both letter **(a)**, fields
+    `code`+`message`: `export-without-start` (Node 4 `Deadline exceeded` → Go 3 `window exceeds
+    ledger.export.max_window_days`) and `export-while-disabled` (Node 4 → Go 9 `ledger export is
+    disabled`). No (c) override was needed: `GetEvent "not-a-uuid"` matches Node exactly. No
+    difference outside FR-10 was found.
+  - TDD: comparator rules red against a stub (39 FAIL) → green (51 PASS); replay: red N/A —
+    characterization. Replay green at `-count=2` and `-count=20`; ten hand mutations of the
+    transcripts all rejected. Coverage total 94.0%; full dbtest run 0 FAIL, 0 SKIP.
+  - Provenance note: recorded on Node v22.24.0 (the sandbox's runtime; images pin Node 24) and on
+    the shared dbtest database, every read run-namespaced.
+  - Deviation (wording only): the step's Verification comment says override letters "a-q"; FR-10
+    now runs (a)–(v) (DEV-1, DEV-3, DEV-4). Letters used: `a`.

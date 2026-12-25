@@ -687,7 +687,7 @@ BIN="$(mktemp -d)/ledger-service"
 
 ### Step 11 — test: golden transcripts recorded from Node, replayed on Go
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ledger`
 **Files**:
 - `services/xstockstrat-ledger/internal/testdata/golden/main.json` — create
