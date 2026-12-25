@@ -227,5 +227,5 @@ grant" rests on this.
 
 ## Session 2026-12-25T09:02Z — sdd-execute, step 12 — ported-case ledger closed
 
-- The case list regenerated from the Node tree equals column 1–2 of `ported-cases.tsv`: 228 cases, one row each, no difference; per-file counts as in the spec. No missing Go test, so no test was added and TDD is N/A.
+- The case list regenerated from the Node tree equals column 1–2 of `ported-cases.tsv`: 228 cases, one row each, after one row whose suite name was missing was corrected (its Go test was right); per-file counts as in the spec. No missing Go test, so no test was added and TDD is N/A.
 - 206 `ported`, 1 `changed:a`, 21 `not-applicable` (§ Ported-case dispositions). design.md: one pointer line added, nothing else changed since its approval.
