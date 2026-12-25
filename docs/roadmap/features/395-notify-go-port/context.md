@@ -286,3 +286,18 @@ One-off run (not committed: it needs the deleted Node sources). The real Node wo
 
 - Limit, unchanged from Node: delivery is at least once. If a receiver acts on a request that was in flight at the stop, it gets the same request again with the same `Idempotency-Key`.
 - `platform.feature`: `@AC-3..6 @feature-252` and the winston row of `@AC-11 @feature-274` moved to config, the last Node service. Checked on config: AC-3 exit 2; AC-4 97% and 100% lines, 94% in total; AC-6 exit 1 with `# pass 0`.
+
+## Session 2026-12-25 — Node under the same load as Go
+
+The step 25 scenario and harness, run against the Node service of `main-dev` `4c0904f2` (`node:24-alpine`, `NODE_OPTIONS=--max-old-space-size=96` as deployed, host network). One run each.
+
+| | Node, limit 160 MiB (as deployed) | Node, limit 1 GiB | Go, limit 160 MiB |
+|---|---|---|---|
+| Idle `VmRSS`, 60 s after boot | 87.4 MiB | 87.4 MiB | 26.8 MiB |
+| After the stalled phase | 129.0 MiB | — | 71.0 MiB |
+| Peak `VmHWM` | **OOM-killed by the kernel** in the first burst, 159 MiB anonymous | **346.0 MiB** | 143.2 MiB, no kill |
+| Slowest emit / `ListAlerts` answered | — | 4.23 s / 2,960 | 0.26 s / 16,715 |
+
+- The limit stays at 160 MiB, but it now covers this load; with Node it did not. The heap flag bounds only V8's old space, not buffers and native memory.
+- The 1 GiB run is marked invalid by the harness (2 of 18 webhook cycles had fewer than 4 requests open), so Node carried slightly less load; its peak is a lower bound.
+- Correction: the 75.2 MiB idle figure of step 25 was taken on the host's Node 22. The deployed Node 24 image idles at 87.4 MiB.

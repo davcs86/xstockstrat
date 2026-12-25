@@ -25,8 +25,8 @@ This note is that list, with what a caller or an operator can observe for each i
 - **Ported tests.** 437 Node.js test cases have a disposition in
   `docs/roadmap/features/395-notify-go-port/ported-cases.tsv`: 398 ported, 2 changed (items (a) and
   (t)), 37 not applicable.
-- **Memory** (the reason for the port): idle resident memory 60 s after boot is about 25 MiB (Node.js:
-  75 MiB). Under the worst-case load (five stalled subscribers with 1,000 queued alerts each, 1,500 emits,
+- **Memory** (the reason for the port): idle resident memory 60 s after boot is about 27 MiB (Node.js 24:
+  87 MiB). Under the load below, Node.js was OOM-killed at its 160 MiB limit and peaked at 346 MiB without one. Under the worst-case load (five stalled subscribers with 1,000 queued alerts each, 1,500 emits,
   64 KiB webhook bodies, 248 KiB emails, eight `ListAlerts` loops) the peak was 109.4 MiB at
   `GOMEMLIMIT=72MiB` and 112.0 MiB at `96MiB`, above the lines fixed for a lower limit (80 and 108 MiB). So
   the homelab limit **stays** `mem_limit: 160m`, now with `GOMEMLIMIT: 128MiB`; at that setting the
