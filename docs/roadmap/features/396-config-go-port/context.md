@@ -114,8 +114,10 @@
   `Config service initialised, listening for config_changed notifications {"reconnected":false}` →
   `Config gRPC service listening on port 50160`. 45 s later the instance held 0 LISTEN sessions, logged nothing
   further and was alive.
-- Result: D-18 holds. The loss IS logged once (Step 9.1 expects only that no *reconnect* follows). Not observed
-  in this run: a later `SetConfig` reaching no subscriber, and the 300 s backstop refresh.
+- Result: D-18 holds. The loss IS logged once (Step 9.1 expects only that no *reconnect* follows). A second
+  run (same method, with a WatchConfig client) observed the consequences: `SetConfig` answered ok at 12 s after
+  start; the open subscriber kept receiving the old value and got the new one only at 306 s, when the
+  backstop delivered it.
 
 ## Session 2026-12-25T07:55:00Z — sdd-review impl-spec (advisory)
 
@@ -192,6 +194,11 @@
 - RED: 14 wrong variants (checks swapped, admin override, NaN accepted, `parseFloat` bounds, request secret flag honored, no existence gate, …), each fails a named test.
 - Files modified: `services/xstockstrat-config/internal/rules/{order_test,rules_test}.go`, `testdata/node-registry.json`
 - Deviations: `node-registry.json` also holds the recorded decisions (the spec asked for the tables only)
+
+### Step 9 — `feed` (ordered queue, subscribers, liveness, listener lifecycle) [done]
+- One mutex as the event loop (deferred-unlock closures), one ordered worker, unbounded per-subscriber queues, one listener goroutine. D-18's two missing observations made on Node first (§ D-18).
+- Files modified: `services/xstockstrat-config/internal/feed/{feed,queue,subscriber,listener,notification}.go`, `services/xstockstrat-config/go.mod`
+- Deviations: DEV-3
 
 ## Open Threads
 

@@ -478,7 +478,7 @@ jq -e '(.bounds | length) == 46 and (.cross_key | length) == 2' services/xstocks
 
 ### Step 9 — service: `feed` (ordered queue, subscribers, liveness, listener lifecycle)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/internal/feed/feed.go` — create
@@ -1197,3 +1197,10 @@ _Populated by /sdd-execute as implementation proceeds. The two entries below wer
 - **Reason**: Step 6's handshake test needs the CA/leaf minter; writing it twice would break C-13.
 - **Also**: `value_test.go` was committed with Step 5 (staging slip); its content belongs to Step 6.
 - **Disposition**: file moved one pair earlier; Steps 13–14 consume it.
+
+### DEV-3 — Step 9: `feed.Conn` has one more method
+
+- `Broken() bool`: a refused heartbeat with the connection still open is only logged, an error that ended the
+  connection drops the session (`N:347-351` vs the pg client's `error`/`end` events); the interface needed a way to
+  tell them apart. `lastVersion` is not a field: it is always the version of `last`.
+- **Disposition**: within the step's intent, no behavior effect; approved by session under the autonomy grant.
