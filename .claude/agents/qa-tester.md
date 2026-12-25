@@ -40,8 +40,8 @@ discovery.
 
 ## Repo facts that speed up QA
 
-- Language map: **Go** — trading, portfolio, marketdata, ledger, notify · **Python** — indicators,
-  ingest, analysis, agent · **Node** — identity, config · **SvelteKit** — ui.
+- Language map: **Go** — trading, portfolio, marketdata, ledger, identity, notify · **Python** — indicators,
+  ingest, analysis, agent · **Node** — config · **SvelteKit** — ui.
 - Coverage thresholds live in `docs/patterns/ci-overview.md`, but `.github/workflows/ci.yml` is the
   authority and the doc has already drifted. Cite the workflow.
 - Backend coverage is thin (identity 1 test file, config 2, trading 5), so

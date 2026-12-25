@@ -166,7 +166,7 @@ cd services/xstockstrat-analysis   && pytest --cov && ruff check . && ruff forma
 
 **Node.js** (if `pnpm` is present):
 ```bash
-cd services/xstockstrat-identity && pnpm run lint && pnpm run test:coverage
+cd services/xstockstrat-config   && pnpm run lint && pnpm run test:coverage
 cd services/xstockstrat-config   && pnpm run lint && pnpm run test:coverage
 ```
 

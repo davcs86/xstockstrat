@@ -480,8 +480,6 @@ services:
         value: ${xstockstrat-ledger.PRIVATE_DOMAIN}:50057
       - key: NOTIFY_ENDPOINT
         value: ${xstockstrat-notify.PRIVATE_DOMAIN}:50059
-      - key: WAIT_FOR
-        value: ${xstockstrat-config.PRIVATE_DOMAIN}:50060 ${xstockstrat-ledger.PRIVATE_DOMAIN}:50057
       - key: DATABASE_URL
         scope: RUN_TIME
         value: ${xstockstrat.DATABASE_URL}

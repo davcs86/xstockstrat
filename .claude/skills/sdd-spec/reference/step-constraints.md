@@ -34,9 +34,9 @@ already enforces — wiring them into each step's `**Verification**` surfaces fa
 
 | Language / services | Lint command |
 |---|---|
-| Go — `xstockstrat-trading`, `xstockstrat-portfolio`, `xstockstrat-marketdata`, `xstockstrat-ledger`, `xstockstrat-notify` | `cd services/<name> && GOWORK=off golangci-lint run --modules-download-mode=mod` |
+| Go — `xstockstrat-trading`, `xstockstrat-portfolio`, `xstockstrat-marketdata`, `xstockstrat-ledger`, `xstockstrat-identity`, `xstockstrat-notify` | `cd services/<name> && GOWORK=off golangci-lint run --modules-download-mode=mod` |
 | Python — `xstockstrat-indicators`, `xstockstrat-ingest`, `xstockstrat-analysis`, `xstockstrat-agent` | `cd services/<name> && ruff check . && ruff format --check .` |
-| Node.js — `xstockstrat-identity`, `xstockstrat-config` | `cd services/<name> && pnpm run lint` |
+| Node.js — `xstockstrat-config` | `cd services/<name> && pnpm run lint` |
 | SvelteKit — `xstockstrat-ui` | `cd services/xstockstrat-ui && pnpm run lint` |
 
 The lint command may live in the paired `test` step's `**Verification**` (alongside the

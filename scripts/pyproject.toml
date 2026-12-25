@@ -6,7 +6,7 @@ requires-python = ">=3.12"
 dependencies = []
 
 [project.optional-dependencies]
-# typer/bcrypt/psycopg/questionary mirror requirements-manage-users.txt, for the test_manage_users*.py tests.
+# typer/bcrypt/psycopg/questionary are for the test_manage_users*.py tests.
 dev = [
     "pytest>=8",
     "ruff>=0.9",

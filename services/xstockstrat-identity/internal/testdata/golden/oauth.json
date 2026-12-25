@@ -1,0 +1,1536 @@
+{
+ "provenance": {
+  "base_sha": "0db7a79182ab9b90c5a58cde52fd59fe27877f00",
+  "recorded": "2026-12-25",
+  "rules": [
+   "dist/index.js ran with NODE_ENV=production and OTEL_ENABLED=true against a fresh database, a scripted config source and a fake ledger, all over mTLS",
+   "symbols, relative times and token structure are defined in internal/service/golden_compare_test.go",
+   "log lines of config:watcher and of boot are left out; histograms count by samples"
+  ],
+  "versions": {
+   "@grpc/grpc-js": "1.14.7",
+   "bcrypt": "5.1.1",
+   "jsonwebtoken": "9.0.3",
+   "node": "v22.24.0",
+   "pg": "8.20.0",
+   "postgres": "16.16"
+  }
+ },
+ "env": {},
+ "steps": [
+  {
+   "id": "seed ada@example.com",
+   "kind": "exec",
+   "sql": "INSERT INTO identity.users (user_id,email,password_hash,roles,is_active,created_at) VALUES ('00000000-0000-4000-8000-000000000001','ada@example.com','$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm','{trader}',true,'2026-01-01T00:00:00Z')"
+  },
+  {
+   "id": "seed bob@example.com",
+   "kind": "exec",
+   "sql": "INSERT INTO identity.users (user_id,email,password_hash,roles,is_active,created_at) VALUES ('00000000-0000-4000-8000-000000000002','bob@example.com','$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm','{trader}',true,'2026-01-02T00:00:00Z')"
+  },
+  {
+   "id": "register",
+   "kind": "call",
+   "rpc": "RegisterOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_name": "App",
+    "redirect_uris": [
+     "https://app.example/cb",
+     "https://app.example/other"
+    ]
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "client_id": "$client.1",
+     "client_name": "App",
+     "created_at": "$time",
+     "redirect_uris": [
+      "https://app.example/cb",
+      "https://app.example/other"
+     ]
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "$client.1"
+     },
+     "level": "INFO",
+     "msg": "OAuth client registered"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "register unnamed",
+   "kind": "call",
+   "rpc": "RegisterOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "redirect_uris": [
+     "https://app.example/cb"
+    ]
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "client_id": "$client.2",
+     "created_at": "$time",
+     "redirect_uris": [
+      "https://app.example/cb"
+     ]
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "$client.2"
+     },
+     "level": "INFO",
+     "msg": "OAuth client registered"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "register without a uri",
+   "kind": "call",
+   "rpc": "RegisterOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "redirect_uris": []
+   },
+   "node": {
+    "code": 3,
+    "message": "at least one redirect_uri is required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "http",
+   "kind": "call",
+   "rpc": "RegisterOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "redirect_uris": [
+     "https://app.example/cb",
+     "http://app.example"
+    ]
+   },
+   "node": {
+    "code": 3,
+    "message": "redirect_uris must use https",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "upper-case scheme",
+   "kind": "call",
+   "rpc": "RegisterOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "redirect_uris": [
+     "HTTPS://app.example"
+    ]
+   },
+   "node": {
+    "code": 3,
+    "message": "redirect_uris must use https",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "bare scheme",
+   "kind": "call",
+   "rpc": "RegisterOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_name": "é\"<",
+    "redirect_uris": [
+     "https://"
+    ]
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "client_id": "$client.3",
+     "client_name": "é\"<",
+     "created_at": "$time",
+     "redirect_uris": [
+      "https://"
+     ]
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "$client.3"
+     },
+     "level": "INFO",
+     "msg": "OAuth client registered"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "odd uris",
+   "kind": "call",
+   "rpc": "RegisterOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_name": "App",
+    "redirect_uris": [
+     "https://a,b",
+     "https://{x}\"\\ y"
+    ]
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "client_id": "$client.4",
+     "client_name": "App",
+     "created_at": "$time",
+     "redirect_uris": [
+      "https://a,b",
+      "https://{x}\"\\ y"
+     ]
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "$client.4"
+     },
+     "level": "INFO",
+     "msg": "OAuth client registered"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "clients",
+   "kind": "rows",
+   "sql": "SELECT client_id, redirect_uris, client_name FROM identity.oauth_clients ORDER BY created_at",
+   "node": {
+    "rows": [
+     {
+      "client_id": "$client.1",
+      "client_name": "App",
+      "redirect_uris": [
+       "https://app.example/cb",
+       "https://app.example/other"
+      ]
+     },
+     {
+      "client_id": "$client.2",
+      "client_name": null,
+      "redirect_uris": [
+       "https://app.example/cb"
+      ]
+     },
+     {
+      "client_id": "$client.3",
+      "client_name": "é\"<",
+      "redirect_uris": [
+       "https://"
+      ]
+     },
+     {
+      "client_id": "$client.4",
+      "client_name": "App",
+      "redirect_uris": [
+       "https://a,b",
+       "https://{x}\"\\ y"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "get",
+   "kind": "call",
+   "rpc": "GetOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "client_id": "$client.1",
+     "client_name": "App",
+     "created_at": "$time",
+     "redirect_uris": [
+      "https://app.example/cb",
+      "https://app.example/other"
+     ]
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "get unnamed",
+   "kind": "call",
+   "rpc": "GetOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.2"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "client_id": "$client.2",
+     "created_at": "$time",
+     "redirect_uris": [
+      "https://app.example/cb"
+     ]
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "get odd uris",
+   "kind": "call",
+   "rpc": "GetOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.4"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "client_id": "$client.4",
+     "client_name": "App",
+     "created_at": "$time",
+     "redirect_uris": [
+      "https://a,b",
+      "https://{x}\"\\ y"
+     ]
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "get nobody",
+   "kind": "call",
+   "rpc": "GetOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "nope"
+   },
+   "node": {
+    "code": 5,
+    "message": "client not found",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "get nothing",
+   "kind": "call",
+   "rpc": "GetOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": ""
+   },
+   "node": {
+    "code": 3,
+    "message": "client_id required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "issue without user_id",
+   "kind": "call",
+   "rpc": "IssueAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "redirect_uri": "https://app.example/cb"
+   },
+   "node": {
+    "code": 3,
+    "message": "user_id, client_id, redirect_uri, code_challenge required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "issue without client_id",
+   "kind": "call",
+   "rpc": "IssueAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "redirect_uri": "https://app.example/cb",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 3,
+    "message": "user_id, client_id, redirect_uri, code_challenge required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "issue without redirect_uri",
+   "kind": "call",
+   "rpc": "IssueAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 3,
+    "message": "user_id, client_id, redirect_uri, code_challenge required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "issue without code_challenge",
+   "kind": "call",
+   "rpc": "IssueAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "redirect_uri": "https://app.example/cb",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 3,
+    "message": "user_id, client_id, redirect_uri, code_challenge required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "issue for nobody",
+   "kind": "call",
+   "rpc": "IssueAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "nope",
+    "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "redirect_uri": "https://app.example/cb",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 5,
+    "message": "client not found",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "issue for another uri",
+   "kind": "call",
+   "rpc": "IssueAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "redirect_uri": "https://app.example/cb/",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 3,
+    "message": "redirect_uri does not match a registered uri",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "issue",
+   "kind": "call",
+   "rpc": "IssueAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "redirect_uri": "https://app.example/cb",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "code": "$code.1"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "$client.1",
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "OAuth auth code issued"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "issue with a resource",
+   "kind": "call",
+   "rpc": "IssueAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "redirect_uri": "https://app.example/cb",
+    "resource": "https://mcp.example",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "code": "$code.2"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "$client.1",
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "OAuth auth code issued"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "codes",
+   "kind": "rows",
+   "sql": "SELECT code AS code_hash, client_id, user_id, redirect_uri, code_challenge, resource, consumed_at IS NOT NULL AS consumed, round(extract(epoch FROM expires_at-created_at))::int AS ttl FROM identity.oauth_auth_codes ORDER BY created_at",
+   "node": {
+    "rows": [
+     {
+      "client_id": "$client.1",
+      "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      "code_hash": "sha256($code.1)",
+      "consumed": false,
+      "redirect_uri": "https://app.example/cb",
+      "resource": null,
+      "ttl": 60,
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     {
+      "client_id": "$client.1",
+      "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      "code_hash": "sha256($code.2)",
+      "consumed": false,
+      "redirect_uri": "https://app.example/cb",
+      "resource": "https://mcp.example",
+      "ttl": 60,
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    ]
+   }
+  },
+  {
+   "id": "no code",
+   "kind": "call",
+   "rpc": "ExchangeAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "redirect_uri": "https://app.example/cb"
+   },
+   "node": {
+    "code": 3,
+    "message": "code and code_verifier required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "no verifier",
+   "kind": "call",
+   "rpc": "ExchangeAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code": "$code.1",
+    "redirect_uri": "https://app.example/cb"
+   },
+   "node": {
+    "code": 3,
+    "message": "code and code_verifier required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "unknown code",
+   "kind": "call",
+   "rpc": "ExchangeAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code": "abc",
+    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "redirect_uri": "https://app.example/cb"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid_grant",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "other uri",
+   "kind": "call",
+   "rpc": "ExchangeAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code": "$code.1",
+    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "redirect_uri": "https://app.example/cb/"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid_grant",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "exchange without a uri",
+   "kind": "call",
+   "rpc": "ExchangeAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code": "$code.1",
+    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid_grant",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "other client",
+   "kind": "call",
+   "rpc": "ExchangeAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.2",
+    "code": "$code.1",
+    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "redirect_uri": "https://app.example/cb"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid_grant",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "other verifier",
+   "kind": "call",
+   "rpc": "ExchangeAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code": "$code.1",
+    "code_verifier": "x",
+    "redirect_uri": "https://app.example/cb"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid_grant",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "exchange",
+   "kind": "call",
+   "rpc": "ExchangeAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code": "$code.1",
+    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "redirect_uri": "https://app.example/cb"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"aud\":\"\",\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.1"
+     },
+     "expires_in": "900",
+     "refresh_token": "$refresh.1",
+     "token_type": "Bearer"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "$client.1",
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "OAuth code exchanged"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "replay",
+   "kind": "call",
+   "rpc": "ExchangeAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code": "$code.1",
+    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "redirect_uri": "https://app.example/cb"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid_grant",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "stored resource",
+   "kind": "call",
+   "rpc": "ExchangeAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code": "$code.2",
+    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "redirect_uri": "https://app.example/cb"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"aud\":\"https://mcp.example\",\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.2"
+     },
+     "expires_in": "900",
+     "refresh_token": "$refresh.2",
+     "token_type": "Bearer"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "$client.1",
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "OAuth code exchanged"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "issue 3",
+   "kind": "call",
+   "rpc": "IssueAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "redirect_uri": "https://app.example/cb",
+    "resource": "https://mcp.example",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "code": "$code.3"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "$client.1",
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "OAuth auth code issued"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "requested resource wins",
+   "kind": "call",
+   "rpc": "ExchangeAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code": "$code.3",
+    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "redirect_uri": "https://app.example/cb",
+    "resource": "https://req.example"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"aud\":\"https://req.example\",\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.3"
+     },
+     "expires_in": "900",
+     "refresh_token": "$refresh.3",
+     "token_type": "Bearer"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "$client.1",
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "OAuth code exchanged"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "issue 4",
+   "kind": "call",
+   "rpc": "IssueAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "redirect_uri": "https://app.example/cb",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "code": "$code.4"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "$client.1",
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "OAuth auth code issued"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "expire the code",
+   "kind": "exec",
+   "sql": "UPDATE identity.oauth_auth_codes SET expires_at = created_at - interval '1 second' WHERE consumed_at IS NULL"
+  },
+  {
+   "id": "expired",
+   "kind": "call",
+   "rpc": "ExchangeAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code": "$code.4",
+    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "redirect_uri": "https://app.example/cb"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid_grant",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "issue 5",
+   "kind": "call",
+   "rpc": "IssueAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "redirect_uri": "https://app.example/cb",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "code": "$code.5"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "$client.1",
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "OAuth auth code issued"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "deactivate ada",
+   "kind": "exec",
+   "sql": "UPDATE identity.users SET is_active=false WHERE user_id='00000000-0000-4000-8000-000000000001'"
+  },
+  {
+   "id": "an inactive user still redeems",
+   "kind": "call",
+   "rpc": "ExchangeAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code": "$code.5",
+    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "redirect_uri": "https://app.example/cb"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"aud\":\"\",\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.4"
+     },
+     "expires_in": "900",
+     "refresh_token": "$refresh.4",
+     "token_type": "Bearer"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "$client.1",
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "OAuth code exchanged"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "activate ada",
+   "kind": "exec",
+   "sql": "UPDATE identity.users SET is_active=true WHERE user_id='00000000-0000-4000-8000-000000000001'"
+  },
+  {
+   "id": "codes at the end",
+   "kind": "rows",
+   "sql": "SELECT code AS code_hash, client_id, user_id, redirect_uri, code_challenge, resource, consumed_at IS NOT NULL AS consumed, round(extract(epoch FROM expires_at-created_at))::int AS ttl FROM identity.oauth_auth_codes ORDER BY created_at",
+   "node": {
+    "rows": [
+     {
+      "client_id": "$client.1",
+      "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      "code_hash": "sha256($code.1)",
+      "consumed": true,
+      "redirect_uri": "https://app.example/cb",
+      "resource": null,
+      "ttl": 60,
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     {
+      "client_id": "$client.1",
+      "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      "code_hash": "sha256($code.2)",
+      "consumed": true,
+      "redirect_uri": "https://app.example/cb",
+      "resource": "https://mcp.example",
+      "ttl": 60,
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     {
+      "client_id": "$client.1",
+      "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      "code_hash": "sha256($code.3)",
+      "consumed": true,
+      "redirect_uri": "https://app.example/cb",
+      "resource": "https://mcp.example",
+      "ttl": 60,
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     {
+      "client_id": "$client.1",
+      "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      "code_hash": "sha256($code.4)",
+      "consumed": false,
+      "redirect_uri": "https://app.example/cb",
+      "resource": null,
+      "ttl": -1,
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     {
+      "client_id": "$client.1",
+      "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      "code_hash": "sha256($code.5)",
+      "consumed": true,
+      "redirect_uri": "https://app.example/cb",
+      "resource": null,
+      "ttl": 60,
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    ]
+   }
+  },
+  {
+   "id": "refresh",
+   "kind": "call",
+   "rpc": "RefreshOAuthToken",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "refresh_token": "$refresh.1",
+    "resource": "https://mcp.example"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"aud\":\"https://mcp.example\",\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.5"
+     },
+     "expires_in": "900",
+     "refresh_token": "$refresh.5",
+     "token_type": "Bearer"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "OAuth token refreshed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "refresh without a resource",
+   "kind": "call",
+   "rpc": "RefreshOAuthToken",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "refresh_token": "$refresh.5"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"aud\":\"\",\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.6"
+     },
+     "expires_in": "900",
+     "refresh_token": "$refresh.6",
+     "token_type": "Bearer"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "OAuth token refreshed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "refresh replay",
+   "kind": "call",
+   "rpc": "RefreshOAuthToken",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "refresh_token": "$refresh.1"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid_grant",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "refresh nothing",
+   "kind": "call",
+   "rpc": "RefreshOAuthToken",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "refresh_token": ""
+   },
+   "node": {
+    "code": 3,
+    "message": "refresh_token required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "refresh garbage",
+   "kind": "call",
+   "rpc": "RefreshOAuthToken",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "refresh_token": "abc"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid_grant",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "validate an OAuth token",
+   "kind": "call",
+   "rpc": "ValidateToken",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "token": "$access.3"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "aud": "https://req.example",
+     "email": "ada@example.com",
+     "expires_at": "$iat+900",
+     "issued_at": "$iat",
+     "roles": [
+      "trader"
+     ],
+     "user_id": "00000000-0000-4000-8000-000000000001"
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "validate an empty aud",
+   "kind": "call",
+   "rpc": "ValidateToken",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "token": "$access.6"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "email": "ada@example.com",
+     "expires_at": "$iat+900",
+     "issued_at": "$iat",
+     "roles": [
+      "trader"
+     ],
+     "user_id": "00000000-0000-4000-8000-000000000001"
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "a web refresh of an OAuth token",
+   "kind": "call",
+   "rpc": "RefreshToken",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "refresh_token": "$refresh.6"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.7"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.7"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "Token refreshed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "tokens",
+   "kind": "rows",
+   "sql": "SELECT token_hash, client_id, revoked_at IS NOT NULL AS revoked, last_used_at IS NOT NULL AS used, extract(epoch FROM expires_at-created_at)::int AS ttl FROM identity.refresh_tokens ORDER BY created_at, token_hash",
+   "node": {
+    "rows": [
+     {
+      "client_id": "$client.1",
+      "revoked": true,
+      "token_hash": "sha256($refresh.1)",
+      "ttl": 2592000,
+      "used": true
+     },
+     {
+      "client_id": "$client.1",
+      "revoked": false,
+      "token_hash": "sha256($refresh.2)",
+      "ttl": 2592000,
+      "used": false
+     },
+     {
+      "client_id": "$client.1",
+      "revoked": false,
+      "token_hash": "sha256($refresh.3)",
+      "ttl": 2592000,
+      "used": false
+     },
+     {
+      "client_id": "$client.1",
+      "revoked": false,
+      "token_hash": "sha256($refresh.4)",
+      "ttl": 2592000,
+      "used": false
+     },
+     {
+      "client_id": "$client.1",
+      "revoked": true,
+      "token_hash": "sha256($refresh.5)",
+      "ttl": 2592000,
+      "used": true
+     },
+     {
+      "client_id": "$client.1",
+      "revoked": true,
+      "token_hash": "sha256($refresh.6)",
+      "ttl": 2592000,
+      "used": false
+     },
+     {
+      "client_id": "$client.1",
+      "revoked": false,
+      "token_hash": "sha256($refresh.7)",
+      "ttl": 2592000,
+      "used": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "grants",
+   "kind": "exec",
+   "sql": "INSERT INTO identity.oauth_clients (client_id,redirect_uris,client_name) VALUES ('c-1','{https://one}','One'),('c-2','{https://two}',NULL); INSERT INTO identity.refresh_tokens (user_id,token_hash,expires_at,client_id,created_at,last_used_at) VALUES ('00000000-0000-4000-8000-000000000002','a',now()+interval '1 day','c-1','2026-02-01T00:00:00Z','2026-02-03T00:00:00.123Z'),('00000000-0000-4000-8000-000000000002','b',now()+interval '1 day','c-1','2026-02-02T00:00:00Z',NULL),('00000000-0000-4000-8000-000000000002','c',now()+interval '1 day','c-2','2026-02-04T00:00:00Z',NULL),('00000000-0000-4000-8000-000000000002','d',now()-interval '1 day','c-2','2026-01-04T00:00:00Z',NULL)"
+  },
+  {
+   "id": "apps",
+   "kind": "call",
+   "rpc": "ListAuthorizedApps",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000002"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "apps": [
+      {
+       "authorized_at": "2026-02-01T00:00:00Z",
+       "client_id": "c-1",
+       "client_name": "One",
+       "last_used_at": "2026-02-03T00:00:00.123Z",
+       "redirect_uris": [
+        "https://one"
+       ]
+      },
+      {
+       "authorized_at": "2026-02-04T00:00:00Z",
+       "client_id": "c-2",
+       "client_name": "c-2",
+       "redirect_uris": [
+        "https://two"
+       ]
+      }
+     ]
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "apps of nobody",
+   "kind": "call",
+   "rpc": "ListAuthorizedApps",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000009"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {}
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "apps without user",
+   "kind": "call",
+   "rpc": "ListAuthorizedApps",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": ""
+   },
+   "node": {
+    "code": 3,
+    "message": "userId required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "revoke for another user",
+   "kind": "call",
+   "rpc": "RevokeAuthorizedApp",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "client_id": "c-2",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "success": true
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "c-2",
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "Authorized app revoked"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "revoke app",
+   "kind": "call",
+   "rpc": "RevokeAuthorizedApp",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "client_id": "c-1",
+    "user_id": "00000000-0000-4000-8000-000000000002"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "success": true
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "c-1",
+      "userId": "00000000-0000-4000-8000-000000000002"
+     },
+     "level": "INFO",
+     "msg": "Authorized app revoked"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "revoke app again",
+   "kind": "call",
+   "rpc": "RevokeAuthorizedApp",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "client_id": "c-1",
+    "user_id": "00000000-0000-4000-8000-000000000002"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "success": true
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "c-1",
+      "userId": "00000000-0000-4000-8000-000000000002"
+     },
+     "level": "INFO",
+     "msg": "Authorized app revoked"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "revoke without user",
+   "kind": "call",
+   "rpc": "RevokeAuthorizedApp",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "client_id": "c-1",
+    "user_id": ""
+   },
+   "node": {
+    "code": 3,
+    "message": "userId and clientId required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "revoke without client",
+   "kind": "call",
+   "rpc": "RevokeAuthorizedApp",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "client_id": "",
+    "user_id": "00000000-0000-4000-8000-000000000002"
+   },
+   "node": {
+    "code": 3,
+    "message": "userId and clientId required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "apps after the revoke",
+   "kind": "call",
+   "rpc": "ListAuthorizedApps",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000002"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "apps": [
+      {
+       "authorized_at": "2026-02-04T00:00:00Z",
+       "client_id": "c-2",
+       "client_name": "c-2",
+       "redirect_uris": [
+        "https://two"
+       ]
+      }
+     ]
+    }
+   },
+   "logs": [],
+   "audits": []
+  }
+ ],
+ "counters": {
+  "identity.oauth.exchange_failures{reason=client_or_redirect_mismatch}": 3,
+  "identity.oauth.exchange_failures{reason=expired}": 1,
+  "identity.oauth.exchange_failures{reason=missing_fields}": 2,
+  "identity.oauth.exchange_failures{reason=pkce_mismatch}": 1,
+  "identity.oauth.exchange_failures{reason=replay}": 1,
+  "identity.oauth.exchange_failures{reason=unknown_code}": 1,
+  "identity.refresh.rejections{kind=oauth}": 2
+ }
+}
