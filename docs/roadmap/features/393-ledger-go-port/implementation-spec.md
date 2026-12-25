@@ -1,6 +1,6 @@
 # Implementation Spec: ledger-go-port
 
-**Status**: `pending`
+**Status**: `done`
 **Created**: 2026-12-25
 **Feature**: `docs/roadmap/features/393-ledger-go-port/feature.md`
 **Total Steps**: 17

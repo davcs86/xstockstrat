@@ -567,3 +567,31 @@ cgroup: max_usage_in_bytes=58884096 failcnt=0 oom_kill 0; VmHWM 73548 kB; stream
     the post-merge deploy); the UI on Node 24 and form 6a (no UI image in the session).
   - Open thread "UI export 400/403 end-to-end" closed by the 6b run. No defect of the Go service
     was found in this step.
+
+## Session 2026-12-25T11:00Z — sdd-execute ALL-DONE (integration)
+
+- Step 17 done (record above). All 17 steps `done`.
+- Config-key wiring gate: `node scripts/check-config-wiring.mjs --final` exit 0 (the two `REPORTED …
+  readers-disagree` lines are pre-existing and concern analysis and trading).
+- Merge-order gate: no entry for `ledger-go-port` in `merge-order.md`.
+- C-16 promotion (approved by session under the operator's delegation): 11 scenarios promoted
+  verbatim to `services/xstockstrat-ledger/acceptance/ledger-go-port.feature` (AC-1, 2, 4, 7, 8, 9,
+  12, 15, 16, 17, 18) and AC-13 to `docs/sdd/business-rules/platform.feature`, each tagged
+  `@feature-393`. Not promoted: AC-3, 5, 6, 10, 11 (already guaranteed by `@feature-257/251/248/021/
+  304/210/266` rules), AC-14 (one-time replay against the Node service; carried by the golden
+  replay tests).
+- C-16 curation of existing rules (each annotated with a `# Changed/Extended by @feature-393`
+  comment): design.md's CHANGE items — `@AC-4 @feature-274` (winston → service logger),
+  `@AC-2 @feature-252` (Go suite; the two named mutations were re-run: removing the duplicate-key
+  branch fails `TestAppend_IdempotentDuplicateRollsBackThenReturnsTheStoredEvent`, removing fan-out
+  delivery fails `TestNotifier_FansOutToSubscriber`), platform `@AC-3..6 @feature-252` and
+  `@AC-2,3 @feature-175` (the ledger leaves the Node lists), `@AC-5,13 @feature-337` (Go telemetry
+  seam); EXTEND items — ledger rows added to `@AC-6,7,21 @feature-279` and `@AC-15 @feature-337`.
+  Beyond the signed list, wording only, behavior unchanged (session-approved): platform
+  `@AC-1,2 @feature-266` titles ("A Node backend or the Go ledger …"), and
+  `@AC-5,10 @feature-258` in the ledger suite (runtime-neutral wording); one comment re-pointed in
+  `config-keys-relative-consumers.feature`.
+  - Noticed, not fixed: `platform.feature` has a wrapped step line in `@AC-2 @feature-175` that a
+    strict Gherkin parser rejects (pre-existing at HEAD; no CI job parses the suites).
+- No promotion scan found an existing rule that the Go ledger violates.
+- Defect reports resolved by this feature: none (it files three, fixes none).
