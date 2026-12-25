@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -109,7 +110,11 @@ func run(ctx context.Context) error {
 	}
 	closers = append(closers, func(context.Context) { pool.Close() })
 	if _, err := pool.Exec(ctx, "SELECT 1"); err != nil {
-		// The driver's own text names the user and the host.
+		// The driver's own text names the user and the host; an untrusted certificate must still be named.
+		var untrusted *tls.CertificateVerificationError
+		if errors.As(err, &untrusted) {
+			return fmt.Errorf("%s: %w", repository.Message(err), untrusted)
+		}
 		return errors.New(repository.Message(err))
 	}
 	slog.InfoContext(ctx, "Database connected")

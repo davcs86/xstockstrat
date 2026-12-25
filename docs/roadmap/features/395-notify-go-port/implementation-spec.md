@@ -843,7 +843,7 @@ LINT and COVERAGE (total ≥ 40%), because missing cases add Go tests here.
 
 ### Step 25 — docs: Memory measurement and limit selection
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `docs/roadmap/features/395-notify-go-port/product-spec.md` — modify

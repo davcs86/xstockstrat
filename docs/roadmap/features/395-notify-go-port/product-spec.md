@@ -131,6 +131,7 @@ is confirmed once in a container at the chosen limit. A failed container run sel
 the next tier. A peak above 108 MiB keeps `160m` (with
 `GOMEMLIMIT: 128MiB`), is recorded as a finding and reported to the program before the cutover. The selected literal pair is written here and
 into AC-17 once measured, is asserted by `render-assert.jq`, and the stack total still holds.
+Selected: `mem_limit: 160m` with `GOMEMLIMIT: 128MiB` (measured peaks 109.4 MiB at 72 MiB and 112.0 MiB at 96 MiB; context.md, step 25).
 
 FR-10. Deliberate differences are closed and enumerated; anything else that differs from Node is a
 defect of this feature. (n) and (o) are choices made by the session under the operator's gate
@@ -141,7 +142,8 @@ delegation; the others follow from the runtime. The set:
   `ns` and `key` as attributes instead of inside the message). `LOG_LEVEL` is not read.
   (b) **Database error text** in INTERNAL messages and logs: server-raised errors use the server's
   primary message (same text as Node); client-side encode failures and connection-level errors read
-  `database unavailable` (pgx's own text can name the database user and host). Codes are unchanged.
+  `database unavailable` (pgx's own text can name the database user and host). Codes are unchanged. At boot an
+  untrusted server certificate is still named in the log (`@AC-2 @feature-266`).
   (c) **Invalid UTF-8 in a string field** is rejected by the gRPC runtime, and statuses the gRPC
   runtime itself raises (oversize message, unimplemented method) are worded by Go.
   (d) **A database server certificate without a subjectAltName** is rejected (Go ignores the CN).

@@ -193,7 +193,7 @@ Feature: notify-go-port
   Scenario: Repository gates and the homelab budget hold
     When the CI gates run on the change
     Then check-watcher-copies, config-wiring, otel produced-signals, homelab-render and the UI unit tests pass
-    And deploy/homelab/compose.yml sets the notify mem_limit and GOMEMLIMIT to the pair FR-9 selected (literal values written here by the measurement step, before the integration PR)
+    And deploy/homelab/compose.yml sets the notify mem_limit to "160m" and GOMEMLIMIT to "128MiB"
     And render-assert.jq fails when either value is changed
 
   @AC-18 @FR-1 @FR-10 @FR-11

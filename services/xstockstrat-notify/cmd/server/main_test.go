@@ -294,6 +294,24 @@ func TestBoot_UnreachableDatabaseIsNotQuoted(t *testing.T) {
 	}
 }
 
+// An operator with the wrong CA must see why the connection was refused.
+func TestBoot_UntrustedDatabaseCertificateIsNamed(t *testing.T) {
+	ca, other := testutil.NewCA(t), testutil.NewCA(t)
+	address, completed := testutil.TLSDatabase(t, other)
+	env := baseEnv(ca)
+	env["DATABASE_URL"], env["DATABASE_CA_CERT"] = "postgres://notify_user:hunter2@"+address+"/x?sslmode=require", ca.PEM()
+	env["GRPC_PORT"], env["CONFIG_ENDPOINT"] = freePort(t), (&fakeConfig{}).serve(t, ca)
+	p := start(t, env)
+	p.waitExit(20*time.Second, 1)
+	line, _ := p.find("Fatal:")["error"].(string)
+	if !strings.Contains(line, "failed to verify certificate") || <-completed {
+		t.Errorf("logged %q", line)
+	}
+	if strings.Contains(p.output(), "hunter2") || strings.Contains(p.output(), "notify_user") {
+		t.Error("the log names the database user or password")
+	}
+}
+
 func TestBoot_FailedTelemetryInitGoesOn(t *testing.T) {
 	testutil.CaptureLogs(t)
 	caFile := t.TempDir() + "/ca.pem"

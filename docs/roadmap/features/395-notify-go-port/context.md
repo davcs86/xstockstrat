@@ -208,3 +208,28 @@
 
 - `main-dev` added an INFO floor to the shared `telemetry/logbridge.go`. notify's copy and its new test follow, byte-identical. RED: `exported 3 DEBUG and 3 INFO records, want 0 and 3`; GREEN after the copy. The Node service exports nothing below INFO either, so this removes a difference instead of adding one.
 - Watcher groups byte-identical; ledger-guard clean. The binary measured in step 25 was built just before this change; it logs no DEBUG line, so the load is the same.
+
+## Session 2026-12-25 — step 25 (memory measurement)
+
+Scenario and decision rule: design.md § Memory measurement, unchanged. Load per run: 500 list rows, 5 push subscriptions, 100 outbox rows of 253,944 bytes, 80 webhook rows of 64 KiB, 50 reading and 5 stalled streams, 3 × 500 emits, 8 `ListAlerts` loops.
+
+| Run | `GOMEMLIMIT` | Idle `VmRSS` | After the stalled phase | Peak `VmHWM` | Valid |
+|---|---|---|---|---|---|
+| run-1-72 | 72MiB | 24.7 MiB | 69.0 MiB | **109.4 MiB** (112,024 kB) | yes; above the 80 MiB line |
+| run-1-96 | 96MiB | 24.6 MiB | 70.0 MiB | **112.0 MiB** (114,736 kB) | yes; above the 108 MiB line |
+| container-160m (limit 160 MiB) | 128MiB | 26.8 MiB | 71.0 MiB | **143.2 MiB** (146,672 kB) | yes; no OOM kill, 0 restarts, healthy; cgroup peak 127.7 MiB |
+| run-g (goroutine count; not deciding) | 128MiB | 25.3 MiB | — | 142.2 MiB | yes; peak 2,091 goroutines |
+| prof-96 (profiling build; not deciding) | 96MiB | — | — | 113.5 MiB | yes |
+| idle-node (the Node.js service) | — | **75.2 MiB** | — | 87.9 MiB (boot) | idle only |
+
+- **Selected: `mem_limit: 160m`, `GOMEMLIMIT: 128MiB`** (FR-9's last tier). **Finding**: the port does not lower notify's memory budget. Reported to the program before the cutover. Idle resident memory falls from 75 to 25 MiB.
+- Why: at 96 MiB the live heap is about 38 MiB (17.6 MiB of it the alerts queued for stalled clients); the rest is garbage between collections and up to about 2,100 goroutine stacks. The profile showed no waste to remove, and the pass line was not moved.
+- One run per tier, not three: the rule takes the highest of three, so a first run above the line already decides. Run 2 at 72 MiB was started and stopped for that reason.
+- Validity in every full run: no eviction, every reader got every matching alert, each stalled client drained 1,000, no unexpected ERROR line, 80 of 80 webhook rows delivered, slowest emit 0.54 s, peak 673 sockets.
+- Assumptions: "every outbox row terminal" is read as the 100 seeded rows (the 1,500 rows queued by the live emits stay pending, because commsgun answers 500 with attempts left); 80 webhook rows instead of 60, so that four requests stay in flight for all 3 minutes (more load, not less).
+- Harness (session tooling, not committed): `MEM_BIN=<binary> | MEM_IMAGE=<image> MEM_LIMIT=160m`, `MEM_LABEL`, `MEM_GOMEMLIMIT`, `./harness -test.run '^TestMem$'`; `VmHWM`/`VmRSS` from `/proc/<pid>/status`.
+
+### Defect found while editing the durable suite (fixed)
+
+- `@AC-2 @feature-266` requires the certificate verification error in the log. The step 21 boot path logged `database unavailable` for it, because FR-10(b) hides connection-level error text. RED: `TestBoot_UntrustedDatabaseCertificateIsNamed` → `logged "database unavailable"`; GREEN: the boot line now appends the TLS verification error (it names no user or password). RPC messages are unchanged.
+- Step 25 done — covers AC-17 (selection).

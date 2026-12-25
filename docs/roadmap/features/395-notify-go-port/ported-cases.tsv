@@ -124,7 +124,7 @@ dbTls.test.ts	AC-3/AC-8: sslmode=disable connects without a CA	ported	TestResolv
 dbTls.test.ts	"invalid DATABASE_URL """" throws without echoing it"	ported	TestResolve_Errors
 dbTls.test.ts	"invalid DATABASE_URL ""not a url secretpw"" throws without echoing it"	ported	TestResolve_Errors
 dbTlsBoot.test.ts	AC-1: sslmode=require without a CA exits before ConfigWatcher	ported	TestBoot_DatabaseTLSRuleComesFirst
-dbTlsBoot.test.ts	AC-2: wrong CA rejects the handshake with a verification error	ported	TestConnect_OnlyTheConfiguredCAIsTrusted
+dbTlsBoot.test.ts	AC-2: wrong CA rejects the handshake with a verification error	ported	TestConnect_OnlyTheConfiguredCAIsTrusted TestBoot_UntrustedDatabaseCertificateIsNamed
 dbTlsBoot.test.ts	AC-2 positive control: the right CA completes the handshake	ported	TestConnect_OnlyTheConfiguredCAIsTrusted
 deliveryChannelsLog.test.ts	AC-49: Slack set, SendGrid unset, VAPID configured -> one INFO line naming channels only	ported	TestDescribeChannels
 deliveryChannelsLog.test.ts	AC-49: src/index.ts writes the delivery channels line exactly once, after the dispatchers	not-applicable:reads the text of src/index.ts; that the running process writes the line is asserted by TestBoot_ServesWithTelemetryUnreachable	-
