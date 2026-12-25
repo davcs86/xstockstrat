@@ -23,3 +23,16 @@
 - Created feature.md (status: draft), product-spec.md, acceptance.feature, context.md from user story.
 - Measured baseline (sandbox, native processes, OTEL on, idle ~1 min): config 76, ledger 75,
   identity 78, notify 77 MiB (Node 22 locally; images use Node 24); portfolio (Go) 30 MiB.
+
+## Session 2026-12-25T03:20Z — sdd-review product-spec
+
+- First pass FAIL (criterion 2: status-code parity vs missing stream status; criterion 9: four open
+  questions). Verified the Node behavior against the running service (ExportEvents, no start, 8 s
+  deadline → DEADLINE_EXCEEDED after 8009 ms, no INVALID_ARGUMENT). Spec revised: FR-10 enumerates
+  deliberate differences (a)(b)(c); open questions resolved; AC-15, AC-16 appended.
+- Second pass PASS WITH WARNINGS; the three warnings (FR-10(a) chosen codes, config table reader +
+  live mechanism, shared-copy registration wording) were folded into the spec.
+- Product spec approved by session under the operator's autonomy grant. Status: draft → spec-ready.
+- Overlap findings: no hard collision. Rebase-only file overlaps with 297 and 333
+  (`packages/otel/produced-signals.tsv`, `.github/workflows/ci.yml`), 357 and 330 (`ci.yml`).
+- Recommended design depth: full (≥2 affected services).

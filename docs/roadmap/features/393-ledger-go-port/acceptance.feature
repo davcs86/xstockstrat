@@ -104,4 +104,20 @@ Feature: ledger-go-port
     Given the Node service and the Go service run against copies of the same migrated database
     When the same recorded sequence of AppendEvent, QueryEvents, GetEvent, StreamEvents and ExportEvents calls is replayed against each
     Then responses match field for field apart from server-assigned event_id and timestamps
-    And every remaining difference is one listed under "Deliberate differences" in design.md
+    And every remaining difference is one of FR-10 (a), (b) or (c)
+
+  @AC-15 @FR-6
+  Scenario: Config snapshot gate, pool size and telemetry never block boot
+    Given the config service is unreachable
+    When the service starts
+    Then it exits non-zero after 90 seconds without binding port 50057
+    Given the config service is reachable, DB_POOL_MAX is unset and OTEL_ENABLED is "true" with an unreachable OTLP endpoint
+    When the service starts
+    Then it serves on port 50057
+    And it holds exactly 2 database connections: 1 pooled and 1 listener
+
+  @AC-16 @FR-10
+  Scenario: Stream errors reach the client as statuses
+    Given ledger.export.enabled is true and ledger.export.max_window_days is 365
+    When ExportEvents is called with no start and a 30 second deadline
+    Then the client receives INVALID_ARGUMENT "window exceeds ledger.export.max_window_days" within 1 second

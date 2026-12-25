@@ -64,8 +64,22 @@ that describe the ledger as Node.js.
 FR-9. The homelab memory limit for the ledger drops from 160 MiB to 96 MiB with `GOMEMLIMIT` set
 the way the existing Go services set it, and the stack total in `render-assert.jq` still holds.
 
-FR-10. Behavior the Go runtime cannot reproduce is listed as a deliberate difference in `design.md`
-and reported as a defect report under `docs/reports/`; no existing bug is fixed by this feature.
+FR-10. Deliberate differences are closed and enumerated; anything else that differs from Node is a
+defect of this feature. The enumerated set:
+  (a) **Stream error status is delivered.** Node ends a failed server stream with `call.destroy(err)`,
+  which sends no status: the client waits for its own deadline and sees DEADLINE_EXCEEDED (verified
+  2026-12-25 against the running Node service: ExportEvents with no `start`, 8 s deadline → code 4
+  after 8009 ms). The Go service returns a status immediately. Where the Node code names one it is
+  kept: ExportEvents disabled (9), window too wide (3), read failure (13); StreamEvents trimmed-row
+  gap (13 not found / 14 otherwise). Where Node passes a bare Error the Go service chooses INTERNAL
+  (13): StreamEvents replay failure (message = the database error text) and notifier absent
+  (`event notifier not configured`). FR-1/FR-3/FR-5 name these codes.
+  (b) **Log line shape.** The Go service logs slog JSON like the other Go services (`time`,`level`,
+  `msg`) instead of winston JSON (`timestamp`,`level`,`message`,`service`).
+  (c) **PostgreSQL error text** embedded in INTERNAL messages comes from pgx; the Go service uses the
+  server's primary message (`PgError.Message`) so server-raised errors read the same, but
+  client-side encode failures (e.g. a non-UUID `event_id`) may word differently. Codes are unchanged.
+Each is reported as a defect/behavior note under `docs/reports/`; no other existing bug is fixed.
 
 ## Out of Scope
 
@@ -98,9 +112,19 @@ Exact service names from CLAUDE.md Service Registry:
 
 - [x] No new config keys
 
-The three existing keys keep their names, types, defaults and seed migrations; only their reader
-`path:symbol` entries in `scripts/config-wiring.json` move from TypeScript to Go:
-`ledger.export.enabled`, `ledger.export.max_window_days`, `ledger.stream.resolve_timeout_ms`.
+The three existing keys are unchanged (namespace `ledger`, stored key namespace-relative, C-05):
+
+| Stored key | Type | Code default | Seed migration | Reader today | Live mechanism |
+|---|---|---|---|---|---|
+| `export.enabled` | bool | `true` | config `022` | `src/grpc/ledgerServiceImpl.ts:exportEvents` | read per call from the watcher |
+| `export.max_window_days` | int | `365` | config `022` | `src/grpc/ledgerServiceImpl.ts:exportEvents` | read per call from the watcher |
+| `stream.resolve_timeout_ms` | int | `2000` (≤0 → 2000) | config `033` | `src/services/eventRowResolver.ts:streamResolveTimeoutMs` | read per resolve and per listener connect |
+
+The Go readers keep the same per-use read (PLAT-6); their `path:symbol` is fixed in design.
+
+`scripts/config-wiring.json` holds per-file receiver entries for the ledger's TypeScript readers;
+those entries (and the `dynamic` entry for `configWatcher.ts:lookup`) move to the Go files or are removed. `scripts/config-heal/catalog.tsv` and applied config migration
+`041` cite the TypeScript reader paths and stay as they are (frozen catalog; F-01).
 
 ## Database Changes
 
@@ -123,15 +147,16 @@ See `acceptance.feature` (scenarios `@AC-*`) — the single source of acceptance
 
 ## Open Questions
 
-- [ ] Known trap (`docs/roadmap/ledger/fails.md`, grpc-js push stream ignoring `write()`'s false
-  return: "299,937 messages queued, RSS 59 → 476 MB"): the Go fan-out needs an explicit per-subscriber
-  queue; its bound and overflow behavior must match what Node does today (unbounded) or be recorded
-  as a deliberate difference — decide in design.
-- [ ] Node `call.destroy(err)` on a server stream delivers no status to the client (it waits for its
-  own deadline); Go returns the status. Decide in design whether this is a deliberate difference
-  (FR-10) and file the defect.
-- [ ] The Go services log `config.read_key` as structured slog while Node logs flat text; confirm
-  which log queries/alerts match the ledger's lines (`scripts/config-heal`, `packages/otel/alerts`).
-- [ ] Where do the per-service copies (`mtls.go`, `watchcore.go`, telemetry core) come from —
-  byte-identical copies registered in `scripts/check-watcher-copies.py` (existing convention) is the
-  default; confirm in design against feature 347's rejected shared-module alternative.
+- [x] Fan-out queue bound (known trap, `docs/roadmap/ledger/fails.md`: grpc-js stream ignoring
+  `write()`'s false return, "RSS 59 → 476 MB"). Decision rule for design: Node queues live events per
+  stream without bound; the Go service keeps that (an unbounded per-subscriber FIFO drained by its own
+  sender), because a bound would add an eviction behavior Node does not have. The unbounded growth is
+  reported as a defect, not fixed.
+- [x] Missing stream status — decided: FR-10(a).
+- [x] Log shape — decided: FR-10(b). Design must list every log-based alert/query that matches a
+  ledger line and show it still matches or is updated in this change.
+- [x] Source of shared Go files — decided: byte-identical per-service copies of the existing Go
+  services' `mtls.go`, `watchcore.go` and telemetry core, as the three Go services
+  already do (a shared module was rejected in feature 347). Only `watchcore.go` is registered in
+  `scripts/check-watcher-copies.py` today; the ledger copy joins that group, and `mtls.go`/telemetry
+  stay unregistered copies like their siblings.
