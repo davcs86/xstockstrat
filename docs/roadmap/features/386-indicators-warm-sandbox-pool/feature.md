@@ -3,6 +3,8 @@
 **Development Branch**: `feature/indicators-warm-sandbox-pool`
 **Created**: 2026-12-09
 **Last Updated**: 2026-12-09
+**Committed to main**: f0fa9bc601a770c74b1a0c087d41c0c384b79841
+**Launched date**: 2026-12-25
 
 ---
 
@@ -17,6 +19,7 @@
 | 2026-12-09 | `implementation-ready` → `in-progress` | /sdd-execute | Sequential execution started (Steps 1-3 done) |
 | 2026-12-09 | `in-progress` → `code-completed` | /sdd-execute | All 15 steps done; `check-config-wiring --final` exit 0; integration PR #1687 |
 
+| 2026-12-25 | `code-completed` → `launched` | CI workflow | Promoted via PR #1721; committed f0fa9bc601a770c74b1a0c087d41c0c384b79841 |
 ---
 
 ## Artifacts

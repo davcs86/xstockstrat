@@ -3,6 +3,8 @@
 **Development Branch**: `claude/admiring-hopper-6ibvyz` (harness-assigned; PR into `main-dev`)
 **Created**: 2026-12-24
 **Last Updated**: 2026-12-24
+**Committed to main**: f0fa9bc601a770c74b1a0c087d41c0c384b79841
+**Launched date**: 2026-12-25
 
 ---
 
@@ -13,6 +15,7 @@
 | 2026-12-24 | `idea` → `draft` | /sdd-story | Product spec generated |
 | 2026-12-24 | `draft` → `design-approved` | /sdd-design | Five adversarial rounds (`debate.md`); owner approved the design |
 
+| 2026-12-25 | `code-completed` → `launched` | CI workflow | Promoted via PR #1721; committed f0fa9bc601a770c74b1a0c087d41c0c384b79841 |
 ---
 
 ## Artifacts
