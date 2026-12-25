@@ -1925,3 +1925,8 @@ today's `main-dev`; see below.
 - `main-dev`'s newest config migration is still `065`, so `066` and `067` keep their numbers.
 - Watch: the open config port to Go (PR 1726, feature 396) copies the `trading-reconciliation-poller` write grant that Step 25 removed, with an acceptance scenario for it. It must drop both when it takes this merge.
 - Staging, read-only: 2 accounts (both paper), 0 orders, 0 bracket rows, `config` at `65`, `trading` at `13`, none dirty; `platform.trading_state` staging row is `REDUCE_ONLY`. GitHub: `staging` has no deployment branch policy yet, and no `LIVE_TRADING_ENABLED` exists at repository or environment level.
+
+## Session 2026-12-25 — integration gates (owner's answers)
+- C-16 promotion → **"Add all 132 (Recommended)"**. Of 160 scenarios: 132 promoted (trading 83, ui 30, portfolio 7, agent 6, platform 5, analysis 1), 14 already stated by a durable scenario, 14 one-off or out of scope. No contradiction found. Text copied by script, unchanged, with `@feature-390` added; no existing scenario edited.
+- Resolved defect reports → **"Close both (Recommended)"**: `2026-11-06-trading-broker-paper-env-derived-default-unseedable-defect` (the key is retired) and `2026-10-20-config-setconfig-internal-caller-no-peersan-defect` (no internal caller can write). The seven reports of this feature stay `open`: it ships stopgaps for them.
+- Merge-order gate: no entry for this feature.

@@ -3050,3 +3050,44 @@ Feature: Platform-wide guarantees
     Then check-watcher-copies, config-wiring, otel produced-signals, homelab-render and the UI unit tests pass
     And deploy/homelab/compose.yml sets the ledger mem_limit to "128m" and GOMEMLIMIT to "96MiB"
     And render-assert.jq fails when either value is changed
+
+  # Promoted from feature 390 (live-paper-any-environment).
+
+  @AC-67 @FR-11 @feature-390
+  Scenario: The release builder writes live trading on when the variable is true
+    Given TARGET_ENV "staging" and LIVE_TRADING_ENABLED "true" in the deploy job
+    When scripts/homelab-release-env.py builds the release .env
+    Then the file contains the line "LIVE_TRADING_ENABLED=true" exactly once
+
+  @AC-68 @FR-11 @feature-390
+  Scenario Outline: An unclear live-trading value stops the release
+    Given LIVE_TRADING_ENABLED "<value>" in the deploy job
+    When scripts/homelab-release-env.py builds the release .env
+    Then it exits non-zero with an error naming "LIVE_TRADING_ENABLED"
+    And neither the release .env nor its .tmp file exists
+
+    Examples:
+      | value |
+      | 1     |
+      | TRUE  |
+      | yes   |
+
+  @AC-71 @FR-11 @feature-390
+  Scenario: The deploy refuses a build that has no live-trading switch
+    Given a commit whose services/xstockstrat-trading/internal/config/config.go does not read LIVE_TRADING_ENABLED
+    When the deploy guard checks that commit
+    Then it exits non-zero and the error names the commit and "LIVE_TRADING_ENABLED"
+    And the result is the same with LIVE_TRADING_ENABLED unset, "false" and "true" in the job
+
+  @AC-73 @FR-11 @feature-390
+  Scenario: The production branch rule still answers first
+    Given the workflow file .github/workflows/deploy-homelab.yml
+    When its step "Validate the image tag (production only from main)" is read
+    Then the guard call comes after the "production deploys run only from main" check
+    And before "SRC_SHA=" is written to GITHUB_ENV, and before the step that checks out the images' own commit
+
+  @AC-140 @FR-11 @feature-390
+  Scenario: A repository-wide live-trading variable stops every deploy
+    Given the "validate" job of .github/workflows/deploy-homelab.yml, which declares no environment
+    When LIVE_TRADING_ENABLED resolves to "true" or "false" there
+    Then the job fails with an error naming "LIVE_TRADING_ENABLED" and "environment", and the deploy job does not start
