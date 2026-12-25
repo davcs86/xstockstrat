@@ -140,3 +140,4 @@
 - Step 5 done — `internal/urlrule` (whatwg-url v0.9.2) and `internal/email`; receivers registered; wiring gate exit 0.
 - Step 6 done — covers AC-10, AC-14. TDD: red with `net/url` and byte lengths (hundreds of verdicts differ, e.g.
   `HOOKS.example.com`, `0x7f.1`) → green on 3,100+ Node verdicts, over 500 of them accepted URLs with `href` and origin.
+- Step 7 done — `internal/outbound` (`Fetch`, `Push`, error classes, backoff, 82 blocked ports). BUILD + LINT clean.
