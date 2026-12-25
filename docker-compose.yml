@@ -158,7 +158,6 @@ services:
       MTLS_KEY: ${LEDGER_MTLS_KEY:-}
       GRPC_PORT: "50057"
       CONFIG_ENDPOINT: xstockstrat-config:50060
-      WAIT_FOR: "xstockstrat-config:50060"
       SERVICE_NAME: ledger
       # 1 query-pool connection + 1 dedicated LISTEN/NOTIFY connection = 2 total
       # (streaming no longer borrows from the pool). See root CLAUDE.md budget.
@@ -168,7 +167,7 @@ services:
       - "50057:50057"
     healthcheck:
       <<: *hc-defaults
-      test: ["CMD", "nc", "-z", "localhost", "50057"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       timescaledb:
         condition: service_healthy

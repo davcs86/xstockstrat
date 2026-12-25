@@ -4220,7 +4220,6 @@ reusing.
 - **Evidence**: `docs/roadmap/features/289-fix-analysis-admin-formula-refusal/design.md` § Producer; `services/xstockstrat-analysis/app/services/evaluator.py:383,256,958-964`.
 - **Rule it implies**: prefer a per-call sink over an opt-in constructor flag when every traced caller wants the behaviour; put `sink.add` outside any log-dedupe block, and test two candidates sharing the refused component.
 
-
 ### 2026-11-05 — fix-config-keys-drift — migration
 - **Pattern**: An env-dependent data heal shipped as one immutable migration. The migration embeds
   only env-invariant inputs (a code-generated reader catalog, plus a signed allowlist of
@@ -5107,7 +5106,6 @@ reusing.
 - **Evidence**: `docs/roadmap/features/337-metrics-host-provider-label/context.md@a47de0e9:110-111,139,145-147`; `implementation-spec.md@a47de0e9:568-573`.
 - **Rule it implies**: Pre-commit verification diffs use the working tree against the merge-base. Nearest prior: fails.md:4107.
 
-
 ### 2026-12-02 — authelia-sso — design
 - **Pattern**: Before `/sdd-spec`, run the real third-party IdP binary (pinned release, checksum-verified) in the sandbox with a throwaway config and script the flows; then re-run the parameter-sensitive cases on the deployed edge before cutover. The local spike found five protocol deltas that the spec-text design had wrong, and the edge spike S17 found that `max_age=0` deadlocks consent.
 - **Evidence**: `docs/roadmap/features/345-authelia-sso/context.md@a47de0e9:237-270,680-697`; `debate.md@a47de0e9` D-95..D-98, D-139.
@@ -5158,7 +5156,6 @@ reusing.
 - **Evidence**: `docs/roadmap/features/367-pipeline-job-graph/product-spec.md@a47de0e9:146-151`; `context.md@a47de0e9:16-19`; `services/xstockstrat-analysis/docs/pipeline-jobs.md` § Timing.
 - **Rule it implies**: When reversing a ledger rule, restate the failure it cited and show that the new mechanism bounds that exact failure. insights.md:2112 still stands for long, unrenewed, single-instance holds.
 
-
 ### 2026-12-02 — symbol-data-stage — reuse
 - **Pattern**: Before a spec fixes atomic-unit boundaries, probe-and-revert the risky change one half at a time. In 368, flipping the code default alone panicked the test package, so code and pins had to be one unit; flipping only the seeded value left the guard green, so the two could land apart. The probe produced the unit boundaries and exposed a guard gap in minutes.
 - **Evidence**: `docs/roadmap/features/368-symbol-data-stage/context.md@a47de0e9:285-291` (2026-11-28T09:30Z sdd-spec).
@@ -5198,7 +5195,6 @@ reusing.
 - **Pattern**: Pin a fixture's "fail under CI, skip locally" contract with a subprocess pytest over a temporary project, using an allowlisted environment and `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`. Assert `pytest.ExitCode`, the `--junitxml` errors/skipped counts and the fixture's own message prefix, not printed summary strings, which change between pytest versions.
 - **Evidence**: `scripts/tests/test_local_pg.py`; `docs/roadmap/features/372-fix-set-auth-mode-untyped-param/debate.md@a47de0e9` D-16, D-25; `context.md@a47de0e9:129,132,138`.
 - **Rule it implies**: Assert test-framework outcomes through structured exit codes and reports, never terminal text.
-
 
 ### 2026-12-02 — fix-analysis-virtual-time — reuse
 - **Pattern**: When a timing bug's real-world RED is probabilistic (a whole-file flake), build the class under test on a stub that has only the attributes it reads. `VirtualTime` reads only `loop.time()` and `loop._scheduled`, so `SimpleNamespace(time=lambda: 1234.5678, _scheduled=[])` constructs and advances it with no real loop. Then assert the invariant over every window (`zip(seen, seen[12:])`), because the throttle's `checked_at` is taken mid-sequence. That gives a RED on every run. Candidate fixes were measured through a temporary pytest plugin outside the repo, so no tracked file changed before the RED was captured.
@@ -5294,3 +5290,23 @@ reusing.
 - **Pattern**: Before debating a language port, the old service was **run and probed at its edges** (unparseable and out-of-range values, padded and duplicated headers, malformed bytes, a failing stream) with clients in both runtimes. The probes found wire behavior no reading of the source shows — a deprecated enum sent as `-1`, one bad `int` row failing the whole response, header fields dropped by the HTTP/2 layer, a stream ended without a status — and each became a settled decision or a lettered difference instead of an execution-time surprise.
 - **Evidence**: `docs/roadmap/features/396-config-go-port/recon.md` (§ Node runtime facts 1–11), `debate.md` (D-4, D-5, D-8, D-12).
 - **Rule it implies**: For a rewrite, measure the old implementation's wire behavior at its input edges during recon, with a client written in the *new* runtime as well as the old one; treat source reading as a hypothesis until a probe confirms it.
+
+### 2026-12-25 — ledger-go-port — design
+- **Pattern**: A language port was specified as "identical behavior" plus a **closed, lettered list of deliberate differences** (FR-10 (a)–(v)). Every difference found later had to take a letter through the Deviation Log or be treated as a defect of the port, and the parity test binds each letter to the response fields it may change. The list grew from 17 to 22 entries during execution; none arrived silently.
+- **Evidence**: `docs/roadmap/features/393-ledger-go-port/product-spec.md` (FR-10), `debate.md` (D-16, D-17), `implementation-spec.md` (Deviation Log DEV-1, DEV-3, DEV-4); `services/xstockstrat-ledger/internal/service/golden_compare_test.go`.
+- **Rule it implies**: For a rewrite, write the allowed differences as an enumerated closed set before coding, and make the parity test reject any difference without a letter.
+
+### 2026-12-25 — ledger-go-port — reuse
+- **Pattern**: Parity was proven by **golden transcripts recorded from the old implementation before its sources were deleted** and replayed against the new one in the real-database CI job. What makes a recording replayable on an append-only table and a shared database: a per-run `{{run}}` token in every key, user and idempotency key; `$id/$seq/$rec` symbols instead of literal ids, sequences and timestamps; every read scoped by a run-namespaced filter; explicit timestamps for anything a window depends on. The recorder shares the comparator's normalization and is never committed.
+- **Evidence**: `services/xstockstrat-ledger/internal/testdata/golden/{main,export_disabled}.json`, `internal/service/golden_dbtest_test.go`; `docs/roadmap/features/393-ledger-go-port/implementation-spec.md` Step 11.
+- **Rule it implies**: Record the old service's wire behavior as normalized transcripts while it still runs; expected values that come from the old runtime (timestamp rounding, JSON text, wire bytes) are generated by running it, never written by hand.
+
+### 2026-12-25 — ledger-go-port — ordering
+- **Pattern**: The Go service was built **beside** the old sources in the same directory, one package pair (code + tests) per commit, with the old service still deployed and CI-covered; one atomic unit then removed the old sources and switched Dockerfile, compose files, CI, lockfile, registries and the guards that key on the language. A traceability table gave every old test case a disposition (`ported` / `changed:<letter>` / `not-applicable:<reason>`), and writing it honestly found 11 cases no new test covered.
+- **Evidence**: `docs/roadmap/features/393-ledger-go-port/implementation-spec.md` (Steps 1–15), `ported-cases.tsv`, `context.md` § Ported-case dispositions.
+- **Rule it implies**: Port bottom-up beside the old code, cut over atomically, and account for every old test case by name before deleting it.
+
+### 2026-12-25 — ledger-go-port — perf
+- **Pattern**: The container memory limit was chosen by a **pass line fixed before measuring** (worst-case load: concurrent full replays, an export, a stalled subscriber, appends) and then confirmed inside a container at that limit. The measurement showed `GOMEMLIMIT` never binding and ~21 MiB of the resident peak being the file-backed binary — facts a guess would have missed — and the rule selected 128 MiB where the hoped-for 96 MiB missed by 0.2 MiB.
+- **Evidence**: `docs/roadmap/features/393-ledger-go-port/debate.md` (D-18), `context.md` (Step 13 table, Step 14 in-container run); `deploy/homelab/render-assert.jq` (ledger assertion).
+- **Rule it implies**: Decide a resource limit with a numeric rule written before the run, apply it as written, and assert the chosen value in the deploy oracle.

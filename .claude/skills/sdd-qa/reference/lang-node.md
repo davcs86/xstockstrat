@@ -1,7 +1,6 @@
 # QA reference — Node
 
-Services: `xstockstrat-ledger`, `xstockstrat-identity`, `xstockstrat-notify`,
-`xstockstrat-config`. Load this file only when the target is one of them.
+Services: `xstockstrat-identity`, `xstockstrat-notify`, `xstockstrat-config`. Load this file only when the target is one of them.
 
 ## Layout
 
@@ -10,7 +9,7 @@ Node's built-in `node:test` (`describe`/`it`), no Jest or Vitest. Tests live in
 
 ## One runner — compile first
 
-All four services compile and test the build output:
+All three services compile and test the build output:
 
 ```bash
 pnpm --filter xstockstrat-<svc> run test
@@ -49,4 +48,4 @@ pnpm --filter xstockstrat-<svc> exec c8 check-coverage --lines 40   # optional r
 pnpm --filter xstockstrat-<svc> run lint
 ```
 
-40% lines is enforced for all four by `test:coverage` (`--check-coverage`), locally and in the `node-test` job. `docs/patterns/ci-overview.md` is the reference.
+40% lines is enforced for all three by `test:coverage` (`--check-coverage`), locally and in the `node-test` job. `docs/patterns/ci-overview.md` is the reference.

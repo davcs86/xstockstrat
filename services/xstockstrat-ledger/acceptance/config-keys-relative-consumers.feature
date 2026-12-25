@@ -7,8 +7,8 @@ Feature: xstockstrat-ledger - namespace-relative config reads
   @AC-12 @FR-7 @feature-304
   Scenario: Ledger logs the relative key as read evidence
     # Bound tests: (a) a key-matching ledger reader test (getBool("export.enabled") = false is rejected with
-    # FAILED_PRECONDITION; red against the prefixed reader); (b) the core log-format test configWatcher.test.ts with
-    # KEY = "export.enabled".
+    # FAILED_PRECONDITION; red against the prefixed reader); (b) the core log-format test
+    # TestWatcher_ReadKeyEvidenceAndCoverageTick (services/xstockstrat-ledger/internal/config/watchcore_test.go).
     Given ledger's watcher holds a snapshot in which "export.enabled" = false
     When ExportEvents reads getBool("export.enabled", true) twice
     Then ExportEvents is rejected with FAILED_PRECONDITION
