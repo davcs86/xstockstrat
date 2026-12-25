@@ -138,3 +138,5 @@
 - Step 4 done — covers AC-1, AC-2, AC-12. TDD: red with `strings.TrimSpace` and `json.Marshal` in place of the
   JavaScript rules (U+0085, U+FEFF, `<`, U+2028, index-key order) → green; six vector files from Node 24.24.0.
 - Step 5 done — `internal/urlrule` (whatwg-url v0.9.2) and `internal/email`; receivers registered; wiring gate exit 0.
+- Step 6 done — covers AC-10, AC-14. TDD: red with `net/url` and byte lengths (hundreds of verdicts differ, e.g.
+  `HOOKS.example.com`, `0x7f.1`) → green on 3,100+ Node verdicts, over 500 of them accepted URLs with `href` and origin.
