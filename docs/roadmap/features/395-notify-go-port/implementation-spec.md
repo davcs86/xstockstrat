@@ -515,7 +515,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go   # PR #1718 is
 
 ### Step 14 — test: `hub`: matching, eviction, interleaving
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-notify/internal/hub/hub_test.go` — create

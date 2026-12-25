@@ -158,3 +158,6 @@
   microseconds kept, content kept on a terminal row, `read_at` overwritten — all killed) → green, 0 skipped. Unset
   URL under `CI=true` fails. Job `notify-db-test` added to `ci-gate`. DEV-1 logged.
 - Step 13 done — `internal/hub`; `internal/alert` holds the severity rules every part shares.
+- Step 14 done — covers AC-3, AC-4, AC-5. TDD: red by mutation (bound ignoring the alert in flight → deadlock, backlog
+  dropped, target ignored, disconnect counted as `write_error`, filter not normalized — all killed) → green,
+  `-race -count=3`, 75 concurrent subscriber lifecycles against four emitters.
