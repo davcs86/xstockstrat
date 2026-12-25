@@ -63,11 +63,11 @@ Feature: opportunity-live-market-enrichment
     When the ticket renders
     Then it shows a risk:reward of "2.0:1" (reward 1.66 vs risk 0.84 per share) and a suggested share count greater than zero sized from buying power and per-share risk, both computed client-side in the UI from those already-available values (no server risk_reward/suggested_qty field)
 
-  @AC-10 @FR-5 @feature-095
-  Scenario: The order ticket's execution path is unchanged
-    Given the enriched order ticket for "CAPR" in a production (LIVE) environment
-    When the trader places the order
-    Then the order is submitted through the same usePlaceOrder path with the environment-fixed LIVE mode, identical to pre-feature behavior — the R:R and suggested-size fields are presentation only and are not sent to execution
+  @AC-10 @FR-5 @feature-095 @feature-390
+  Scenario: The order ticket sends the order in the mode of the selected account
+    Given the enriched order ticket for "CAPR" with the live Alpaca account "Alpaca live" selected and live trading enabled
+    When the trader places the order and clicks Confirm in the "Place live order?" dialog
+    Then exactly 1 PlaceOrder request is sent, for account "Alpaca live" with trading_mode "TRADING_MODE_LIVE" — the R:R and suggested-size fields are presentation only and are not sent to execution
 
   @AC-11 @FR-6 @feature-095
   Scenario: An unavailable live quote omits the price field rather than fabricating it

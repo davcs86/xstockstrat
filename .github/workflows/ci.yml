@@ -87,6 +87,12 @@ jobs:
               - 'docs/runbooks/bug-triage.md'
               - '.claude/skills/sdd-triage/reference/backmerge.md'
               - '.claude/skills/promote/SKILL.md'
+              - 'CLAUDE.md'
+              - 'docs/**'
+              - 'services/*/CLAUDE.md'
+              - 'services/*/docs/**'
+              - 'services/*/acceptance/**'
+              - 'packages/proto/*/v1/*.proto'
             migrations:
               - 'services/*/migrations/**'
               - 'scripts/db-migrate.sh'

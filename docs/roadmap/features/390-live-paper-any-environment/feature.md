@@ -15,6 +15,7 @@
 | 2026-12-24 | `spec-ready` → `design-approved` | /sdd-design | Design debated (9 rounds, full; cap overridden by the owner) and approved; recon.md + debate.md + design.md written; product-spec.md and acceptance.feature reconciled (FR-1..FR-19, AC-1..AC-160) |
 | 2026-12-24 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 43 steps |
 | 2026-12-24 | `implementation-ready` → `in-progress` | /sdd-execute | Steps 1–3 done (proto contract, generated stubs, agent projection); owner approved the 43-step plan once, unit PRs into the feature branch |
+| 2026-12-24 | `in-progress` → `code-completed` | /sdd-execute | All 43 steps done in 20 unit PRs; `check-config-wiring.mjs --final` exit 0 |
 
 ---
 
@@ -56,4 +57,4 @@ re-run /sdd-spec if the registry changes.)_
 
 ## Next Action
 
-`/sdd-execute live-paper-any-environment next` — continue with the next pending unit (see context.md for the unit list)
+`/sdd-execute live-paper-any-environment` — ALL-DONE path: merge-order gate, C-16 promotion, integration PR into `main-dev`; then the rollout of design §11
