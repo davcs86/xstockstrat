@@ -610,7 +610,7 @@ grep -rnE "Begin\(|BeginTx" services/xstockstrat-config/internal/repository/    
 
 ### Step 12 — test: `repository` unit and real-Postgres suites
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/internal/repository/pool_test.go` — create

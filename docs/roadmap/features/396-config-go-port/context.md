@@ -211,6 +211,12 @@
 - Files modified: `services/xstockstrat-config/internal/repository/{pool,config,listenconn,errors}.go`, `services/xstockstrat-config/go.mod`
 - Deviations: DEV-4
 
+### Step 12 — `repository` unit and real-Postgres suites [done]
+- 19 tests, all PASS on TimescaleDB pg16 (none skipped): scope isolation, `DISTINCT ON`, unchanged `value_type`, audit rows, 23514, 22021 text, 200 ordered 6 KB notifications across expired waits with 10 same-connection NOTIFYs, at most 2 connections, `DB_POOL_MAX=1` blocks, a vanished peer (silent TCP proxy) fails at the 15 s ping limit and the pool recovers (O-13).
+- RED: 11 wrong variants; 9 fail a named test, 1 (unbounded ping) hangs until the test timeout, 1 (a notification returned together with an error is dropped) cannot be provoked from outside. One gap found and closed: a session that still listens must not return to the pool.
+- Files modified: `services/xstockstrat-config/internal/repository/*_test.go`
+- Deviations: none
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).
