@@ -5,8 +5,14 @@ import { useQuery } from '@tanstack/react-query';
 import { Brush, CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from 'recharts';
 import { insightsLedgerClient } from '@/lib/browserClients/insightsLedgerClient';
 import { insightsConfigClient } from '@/lib/browserClients/insightsConfigClient';
-import { AccountProvider, useAccountContext } from '@/context/AccountContext';
+import type { LedgerEvent } from '@xstockstrat/proto/ledger/v1/ledger_pb';
+import { AccountProvider } from '@/context/AccountContext';
 import { TradingModeBadge } from '@/components/shared/TradingModeBadge';
+import {
+  TradingModePrompt,
+  TradingModeToggle,
+  useInsightsMode,
+} from '@/components/insights/TradingModeToggle';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -31,6 +37,10 @@ import {
  * no full reload (no config key). */
 export const POLL_INTERVAL_MS = 60_000;
 
+const EVENT_PAGE_SIZE = 500;
+// Past this many pages the read fails: a total over part of the history must never be shown.
+const MAX_EVENT_PAGES = 100;
+
 const MS_PER_DAY = 86_400_000;
 /** Rolling-Sharpe lookback window (rolling 30-day). */
 const SHARPE_LOOKBACK_DAYS = 30;
@@ -53,19 +63,27 @@ function parseDate(v: string): number | undefined {
 }
 
 function PerformanceDashboardInner() {
-  const { environmentMode } = useAccountContext();
+  const [mode, setMode] = useInsightsMode();
   const [startStr, setStartStr] = useState('');
   const [endStr, setEndStr] = useState('');
 
   const eventsQuery = useQuery({
     queryKey: ['insights-performance-events'],
     queryFn: async () => {
-      const resp = await insightsLedgerClient.queryEvents({
-        eventType: 'portfolio.position.closed',
-        page: { pageSize: 500, pageToken: '' },
-      });
-      return resp.events;
+      const events: LedgerEvent[] = [];
+      let pageToken = '';
+      for (let n = 0; n < MAX_EVENT_PAGES; n++) {
+        const resp = await insightsLedgerClient.queryEvents({
+          eventType: 'portfolio.position.closed',
+          page: { pageSize: EVENT_PAGE_SIZE, pageToken },
+        });
+        events.push(...resp.events);
+        pageToken = resp.page?.nextPageToken ?? '';
+        if (!pageToken) return events;
+      }
+      throw new Error('closed-position history exceeds the page limit');
     },
+    enabled: mode !== null,
     refetchInterval: POLL_INTERVAL_MS,
   });
 
@@ -79,8 +97,8 @@ function PerformanceDashboardInner() {
   });
 
   const allTrades = useMemo(
-    () => closedTradesFromEvents(eventsQuery.data ?? []),
-    [eventsQuery.data],
+    () => (mode ? closedTradesFromEvents(eventsQuery.data ?? [], mode) : []),
+    [eventsQuery.data, mode],
   );
 
   const metrics = useMemo(() => {
@@ -107,9 +125,17 @@ function PerformanceDashboardInner() {
     return { curve, drawdown: maxDrawdown(curve), sharpe, stats: summaryStats(windowed) };
   }, [allTrades, configQuery.data, startStr, endStr]);
 
-  const isLoading = eventsQuery.isLoading || configQuery.isLoading;
-  const error = eventsQuery.error ?? configQuery.error;
   const { curve, drawdown, sharpe, stats } = metrics;
+  const view =
+    mode === null
+      ? 'choose-mode'
+      : eventsQuery.isLoading || configQuery.isLoading
+        ? 'loading'
+        : (eventsQuery.error ?? configQuery.error)
+          ? 'error'
+          : curve.length === 0
+            ? 'empty'
+            : 'ready';
 
   return (
     <div className="space-y-4" data-testid="performance-page">
@@ -117,15 +143,7 @@ function PerformanceDashboardInner() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-lg font-semibold">Performance</h1>
-            <TradingModeBadge mode={environmentMode} />
-            {environmentMode === 'paper' && (
-              <span
-                data-testid="paper-trading-label"
-                className="text-xs font-medium text-yellow-400"
-              >
-                Paper Trading
-              </span>
-            )}
+            <TradingModeBadge mode={mode} />
           </div>
           <p className="text-sm text-muted-foreground">
             Realized P&amp;L across closed positions — cumulative equity, drawdown, rolling Sharpe,
@@ -133,6 +151,7 @@ function PerformanceDashboardInner() {
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
+          <TradingModeToggle value={mode} onChange={setMode} />
           <div className="space-y-1">
             <Label htmlFor="perf-start">From</Label>
             <Input
@@ -158,18 +177,21 @@ function PerformanceDashboardInner() {
         </div>
       </div>
 
-      {isLoading && <Skeleton className="h-[320px] w-full" data-testid="performance-loading" />}
-      {!isLoading && error && (
+      {view === 'choose-mode' && <TradingModePrompt />}
+      {view === 'loading' && (
+        <Skeleton className="h-[320px] w-full" data-testid="performance-loading" />
+      )}
+      {view === 'error' && (
         <CardNotice variant="error">Performance data is unavailable right now.</CardNotice>
       )}
-      {!isLoading && !error && curve.length === 0 && (
+      {view === 'empty' && (
         <EmptyState
           title="No closed positions yet"
           description="Closed positions will appear here once trades are realized."
         />
       )}
 
-      {!isLoading && !error && curve.length > 0 && (
+      {view === 'ready' && (
         <>
           <div
             data-testid="performance-summary"
@@ -288,7 +310,7 @@ function PerformanceDashboardInner() {
  * The /insights strategy-performance dashboard. Reads `portfolio.position.closed` ledger events +
  * one-shot `ui.performance.*` config via the insights BFF, derives metrics with the pure
  * performanceMetrics lib, and re-polls every {@link POLL_INTERVAL_MS}. Wrapped in AccountProvider for
- * the paper/live label; its browser tradingClient posts same-origin to /trader/api (sanctioned exception).
+ * the Paper/Live control; its browser tradingClient posts same-origin to /trader/api (sanctioned exception).
  */
 export function PerformanceDashboard() {
   return (

@@ -1957,7 +1957,7 @@ CI-only: the production e2e build.
 
 ### Step 36 — service: UI `/insights` — one Paper/Live control; `environmentMode` removed
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui` (consumer surface: **UI `/insights`**, C-14)
 **Files**:
 - `services/xstockstrat-ui/src/context/AccountContext.tsx` — modify (remove `environmentMode` and the old-rule type)
@@ -2011,7 +2011,7 @@ grep -n "tradingMode" services/xstockstrat-ui/src/hooks/useSignalAttribution.ts 
 
 ### Step 37 — test: UI `/insights` unit tests and Playwright specs
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui` (consumer surface: **UI `/insights`**)
 **Files**:
 - `services/xstockstrat-ui/src/lib/performanceMetrics.test.ts` — modify
@@ -2535,3 +2535,15 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: (a) those four files are unchanged and pass. The live switch, the accounts list and request counting are set per test with `page.route` in the new `e2e/helpers/tradingMock.ts` (`stubLiveSwitch` on / off / failing, `stubAccounts`, `captureRpc`). (b) `alert-bell.spec.ts` (named by instruction 7) and `offline-pnl.spec.ts` are updated: the header badge and the "All accounts" card they asserted are gone. (c) `@AC-3` and `@AC-12` of feature 270 in `order-form.spec.ts` now test an unreadable accounts list: nothing is sent and no mode badge shows. (d) Not red against the old source: `@AC-91` (paper), both `@AC-125` cases and the six rewritten feature-270 cases.
 **Reason**: (a) the shared mock backend is one process for all workers and cannot hold per-test state; `page.route` is this suite's idiom for that. (b) standing authorization: the smallest fix on the lines this unit broke. (c) recon marks both rules CHANGE: the mode now comes from the account. (d) they assert behaviour the old code already had (no dialog; nothing shown when nothing is known).
 **Disposition**: recorded per P-03; tests only.
+
+### Deviation: Step 36 — service: UI `/insights` one Paper/Live control (label; latched default; page cap; home cards)
+**Spec said**: (a) instruction 3: "the label names the selected mode". (b) instruction 1: "Default: Live when any *active* account is live, else Paper". (c) instruction 3: "every page is read through the ledger's page token". (d) instruction 5: "totals are grouped by `Portfolio.tradingMode`". (e) `src/app/insights/page.tsx` — "modify (only if the home totals are summed there and not in the selector)".
+**Actual**: (a) the dashboard's yellow "Paper Trading" text (`data-testid="paper-trading-label"`) is removed; the selected mode is shown by the shared mode badge in the header and by the control itself. (b) the default is taken once, from the first accounts list that loads; a later poll or a later registration does not move a page the user is reading, and a choice made by hand is never replaced. (c) the read stops with an error after 100 pages of 500 events (50,000 closes) instead of showing a partial total. (d) "All Accounts" is one card per mode group (Paper, Live, "Mode unknown"), each titled with the group; with no portfolios no card is drawn (was an "All Accounts" card showing $0.00), and the positions line reads "N positions" (was "N positions across all accounts"). (e) `page.tsx` is unchanged: the totals are summed in the selector. `TradingModeToggle.tsx` also exports the default rule (`useInsightsMode`) and the no-selection state (`TradingModePrompt`), so the three pages share one copy of each.
+**Reason**: (a) one way to show a mode across the UI (Step 34's badge) instead of a second, differently styled label; recon marks feature 031's `AC-9`/`AC-10` label rules CHANGE. (b) the instruction does not say when the default is re-evaluated; a control that flips under the reader would show a different book without a click. (c) an unbounded loop on a faulty page token would never end, and a silent cut-off would show a wrong total as if it were complete. (d) a single card can only show one total; the instruction forbids the cross-mode one.
+**Disposition**: recorded per P-03; (a)–(d) reported to the owner. The durable text of the two feature-031 label rules changes in Step 42.
+
+### Deviation: Step 37 — test: UI `/insights` tests (two files beyond the list; where the per-mode answers come from)
+**Spec said**: a file list without `e2e/fixtures/accounts.ts` and `e2e/helpers/tradingMock.ts`; instruction 1: closed-position events "enough of them to span two ledger pages; mode-keyed attribution and P&L-pattern responses in the mock backend".
+**Actual**: (a) `e2e/fixtures/accounts.ts` gains `BROKER_ACCOUNT_LIVE_INACTIVE` (the `@AC-47` case: a live account that is not active). `e2e/helpers/tradingMock.ts` gains `stubAccountsOutage` (accounts list failed / never answered, for `@AC-95`), `watchRpc` (records request bodies and lets the call through) and the `analysisRpc` / `ledgerRpc` route globs. (b) the shared mock backend answers attribution and P&L patterns by the request's mode and rejects a request without one (`InvalidArgument`), but it does not page the ledger: the two-page case (`@AC-96`) and the exact per-mode values of `@AC-56` / `@AC-97` are served per test with `page.route` from the same fixtures (`closedPositionPagesWire`, `NEWSLETTER_A_ATTRIBUTION`, `PNL_PATTERNS_RSI_14`).
+**Reason**: (a) C-12 puts account literals in the fixture file, and the outage and request-recording helpers are shared by three specs (DRY guard rail). (b) the mock backend is one process for the whole run and holds no per-test state; a 502-event default would slow every other dashboard test.
+**Disposition**: recorded per P-03; no behaviour difference.

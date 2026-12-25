@@ -10,6 +10,12 @@ import { DataTable } from '@/components/ui/data-table';
 import { QueryStateMessages } from '@/components/shared/QueryStateMessages';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { useSignalAttribution } from '@/hooks/useSignalAttribution';
+import { AccountProvider } from '@/context/AccountContext';
+import {
+  TradingModePrompt,
+  TradingModeToggle,
+  useInsightsMode,
+} from '@/components/insights/TradingModeToggle';
 
 /**
  * Signal-performance Attribution: a sortable per-source table (trades, win rate, avg return %, total
@@ -42,12 +48,14 @@ function parseDate(v: string): Date | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d;
 }
 
-export default function AttributionPage() {
+function AttributionView() {
+  const [mode, setMode] = useInsightsMode();
   const [startStr, setStartStr] = useState('');
   const [endStr, setEndStr] = useState('');
   const [sourceId, setSourceId] = useState('');
 
   const { data, isLoading, error } = useSignalAttribution({
+    mode,
     start: parseDate(startStr),
     end: parseDate(endStr),
     sourceId,
@@ -114,6 +122,7 @@ export default function AttributionPage() {
         </div>
 
         <div className="flex flex-wrap items-end gap-3">
+          <TradingModeToggle value={mode} onChange={setMode} />
           <div className="space-y-1">
             <Label htmlFor="attr-start">From</Label>
             <Input
@@ -158,7 +167,8 @@ export default function AttributionPage() {
               loadingText="Loading attribution…"
               errorText="Attribution unavailable"
             />
-            {!isLoading && !error && rows.length === 0 && (
+            {mode === null && <TradingModePrompt />}
+            {mode !== null && !isLoading && !error && rows.length === 0 && (
               <EmptyState
                 title="No attribution yet"
                 description="Closed positions with captured signal sources will appear here."
@@ -171,5 +181,13 @@ export default function AttributionPage() {
         </Card>
       </div>
     </AppShell>
+  );
+}
+
+export default function AttributionPage() {
+  return (
+    <AccountProvider>
+      <AttributionView />
+    </AccountProvider>
   );
 }

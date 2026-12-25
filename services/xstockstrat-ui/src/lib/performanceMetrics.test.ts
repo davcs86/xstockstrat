@@ -45,28 +45,44 @@ function popStd(xs: number[]): number {
 }
 
 describe('closedTradesFromEvents', () => {
+  const PAPER = 'TRADING_MODE_PAPER';
+  const LIVE = 'TRADING_MODE_LIVE';
+  const mk = (occMs: number, payload: Record<string, unknown>): LedgerEvent =>
+    ({
+      eventType: 'portfolio.position.closed',
+      occurredAt: { seconds: BigInt(Math.floor(occMs / 1000)), nanos: 0 },
+      payload,
+    }) as unknown as LedgerEvent;
+
   it('maps payload realized_pnl / cost_basis / opened_at + occurred_at, sorted ascending', () => {
-    const mk = (occMs: number, payload: Record<string, unknown>): LedgerEvent =>
-      ({
-        eventType: 'portfolio.position.closed',
-        occurredAt: { seconds: BigInt(Math.floor(occMs / 1000)), nanos: 0 },
-        payload,
-      }) as unknown as LedgerEvent;
     const events = [
       mk(day('2026-02-11'), {
         realized_pnl: 500,
         cost_basis: 10000,
         opened_at: '2026-02-01T00:00:00Z',
+        trading_mode: PAPER,
       }),
-      mk(day('2026-02-05'), { realized_pnl: -120 }), // legacy: no cost_basis / opened_at
+      // legacy: no cost_basis / opened_at
+      mk(day('2026-02-05'), { realized_pnl: -120, trading_mode: PAPER }),
     ];
-    const trades = closedTradesFromEvents(events);
+    const trades = closedTradesFromEvents(events, 'paper');
     expect(trades.map((t) => t.occurredAtMs)).toEqual([day('2026-02-05'), day('2026-02-11')]);
     expect(trades[1].realizedPnl).toBe(500);
     expect(trades[1].costBasis).toBe(10000);
     expect(trades[1].openedAtMs).toBe(day('2026-02-01T00:00:00Z'));
     expect(trades[0].costBasis).toBeUndefined();
     expect(trades[0].openedAtMs).toBeUndefined();
+  });
+
+  it('@AC-96 keeps only the selected mode, and an event with no mode belongs to neither', () => {
+    const events = [
+      mk(day('2026-03-01'), { realized_pnl: 100, trading_mode: LIVE }),
+      mk(day('2026-03-02'), { realized_pnl: 250, trading_mode: PAPER }),
+      mk(day('2026-03-03'), { realized_pnl: 999 }),
+      mk(day('2026-03-04'), { realized_pnl: 777, trading_mode: 'TRADING_MODE_UNSPECIFIED' }),
+    ];
+    expect(closedTradesFromEvents(events, 'live').map((t) => t.realizedPnl)).toEqual([100]);
+    expect(closedTradesFromEvents(events, 'paper').map((t) => t.realizedPnl)).toEqual([250]);
   });
 });
 

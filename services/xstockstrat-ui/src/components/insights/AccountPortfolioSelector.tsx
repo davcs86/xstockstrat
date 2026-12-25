@@ -12,7 +12,11 @@ import {
 import { useAccountPortfolios } from '@/hooks/useAccountPortfolios';
 import { Stat } from '@/components/shared/Stat';
 import { brokerLabel } from '@/lib/brokers';
-import { PNL_UNAVAILABLE_LABEL } from '@/lib/portfolioTotals';
+import {
+  PNL_UNAVAILABLE_LABEL,
+  groupPortfoliosByMode,
+  sumPortfolioTotals,
+} from '@/lib/portfolioTotals';
 
 interface AccountPortfolioSelectorProps {
   accountId: string;
@@ -29,16 +33,12 @@ export function AccountPortfolioSelector({
   const portfolios = data?.portfolios ?? [];
   const activeAccounts = accounts.filter((a) => a.isActive);
 
-  // Aggregate across all portfolios for "All Accounts" view
-  const aggregated = portfolios.reduce(
-    (acc, p) => ({
-      equity: acc.equity + Number(p.equity ?? 0),
-      dayPnl: acc.dayPnl + (p.offlineStateUnavailable ? 0 : Number(p.dayPnl ?? 0)),
-      incomplete: acc.incomplete || p.offlineStateUnavailable,
-      positions: [...acc.positions, ...(p.positions ?? [])],
-    }),
-    { equity: 0, dayPnl: 0, incomplete: false, positions: [] as unknown[] },
-  );
+  // "All Accounts" view: paper and live money are never added together, so one card per mode.
+  const groups = groupPortfoliosByMode(portfolios).map((group) => ({
+    ...group,
+    totals: sumPortfolioTotals(group.portfolios, () => false),
+    positionCount: group.portfolios.reduce((n, p) => n + (p.positions?.length ?? 0), 0),
+  }));
 
   const selectedPortfolio = accountId ? portfolios.find((p) => p.accountId === accountId) : null;
   const selectedAccount = accountId ? accounts.find((a) => a.id === accountId) : null;
@@ -129,39 +129,42 @@ export function AccountPortfolioSelector({
           </CardContent>
         </Card>
       ) : (
-        // All Accounts aggregate view
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">All Accounts</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <Stat
-              label="Total Equity"
-              value={`$${aggregated.equity.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
-            />
-            <Stat
-              label="Day P&L"
-              value={
-                aggregated.incomplete
-                  ? PNL_UNAVAILABLE_LABEL
-                  : `${aggregated.dayPnl >= 0 ? '+' : ''}$${aggregated.dayPnl.toFixed(2)}`
-              }
-              valueClass={
-                aggregated.incomplete
-                  ? 'text-muted-foreground'
-                  : aggregated.dayPnl >= 0
-                    ? 'text-buy'
-                    : 'text-destructive'
-              }
-            />
-            {aggregated.positions.length > 0 && (
-              <p className="text-xs text-muted-foreground pt-1">
-                {aggregated.positions.length} position{aggregated.positions.length > 1 ? 's' : ''}{' '}
-                across all accounts
-              </p>
-            )}
-          </CardContent>
-        </Card>
+        // All Accounts view
+        <div className="space-y-3">
+          {groups.map(({ key, label, totals, positionCount }) => (
+            <Card key={key} data-testid={`insights-portfolio-group-${key}`}>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">{label}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Stat
+                  label="Total Equity"
+                  value={`$${totals.equity.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+                />
+                <Stat
+                  label="Day P&L"
+                  value={
+                    totals.incomplete
+                      ? PNL_UNAVAILABLE_LABEL
+                      : `${totals.dayPnl >= 0 ? '+' : ''}$${totals.dayPnl.toFixed(2)}`
+                  }
+                  valueClass={
+                    totals.incomplete
+                      ? 'text-muted-foreground'
+                      : totals.dayPnl >= 0
+                        ? 'text-buy'
+                        : 'text-destructive'
+                  }
+                />
+                {positionCount > 0 && (
+                  <p className="text-xs text-muted-foreground pt-1">
+                    {positionCount} position{positionCount > 1 ? 's' : ''}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       )}
     </div>
   );
