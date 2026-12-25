@@ -42,6 +42,9 @@ func ResetDatabase(t *testing.T) *pgxpool.Pool {
 		`INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight)
 		 VALUES ('system', 'fundamentals', 'Fundamentals Signal Producer', 'derived', 'app.extractors.noop', TRUE, 1.0)`,
 		`DELETE FROM ingest.source_templates WHERE created_by <> 'system'`,
+		`UPDATE ingest.source_templates t SET created_at = o.at, updated_at = o.at, retired_at = NULL FROM (
+			SELECT template_id, '2024-01-01Z'::timestamptz + row_number() OVER (ORDER BY template_id) * interval '1 minute' AS at
+			FROM ingest.source_templates) o WHERE o.template_id = t.template_id`,
 	} {
 		if _, err := pool.Exec(context.Background(), sql); err != nil {
 			t.Fatalf("%s: %v", sql, err)

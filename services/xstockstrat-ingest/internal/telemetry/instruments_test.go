@@ -289,6 +289,9 @@ func TestIngestInstrumentsUseTheClosedLabelSet(t *testing.T) {
 			}
 		}
 	}
+	if h := got["ingest.source.poll.duration"].(metricdata.Histogram[float64]); !slices.Contains(h.DataPoints[0].Bounds, 0.5) || slices.Max(h.DataPoints[0].Bounds) != 1800 {
+		t.Errorf("duration bounds %v are not in seconds", h.DataPoints[0].Bounds)
+	}
 	if len(Loops) != 2 || LoopMCPClient != "mcp_client" || LoopWebhookHandoff != "webhook_handoff" {
 		t.Errorf("Loops = %v", Loops)
 	}

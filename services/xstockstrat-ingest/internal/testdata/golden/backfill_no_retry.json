@@ -288,7 +288,7 @@
       "chunk_id": "{{id:3}}",
       "completed_at": "{{now}}",
       "data_kind": "BARS",
-      "error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"try again\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"try again\", grpc_status:14}\"\n>",
+      "error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"try again\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_status:14, grpc_message:\"try again\"}\"\n>",
       "job_id": "{{id:1}}",
       "range_end": "2024-01-11T00:00:00+00:00",
       "range_start": "2024-01-01T00:00:00+00:00",
@@ -372,7 +372,7 @@
        "{{id:3}}": {
         "C": {
          "outcome": 3,
-         "reason": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"try again\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"try again\", grpc_status:14}\"\n>"
+         "reason": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"try again\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_status:14, grpc_message:\"try again\"}\"\n>"
         }
        },
        "{{id:4}}": {},
@@ -435,7 +435,7 @@
      "symbol_results": [
       {
        "outcome": "BACKFILL_SYMBOL_OUTCOME_FAILED",
-       "reason": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"try again\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"try again\", grpc_status:14}\"\n>",
+       "reason": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"try again\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_status:14, grpc_message:\"try again\"}\"\n>",
        "symbol": "C"
       }
      ],

@@ -168,6 +168,7 @@ func TestSignalRowMapping(t *testing.T) {
 
 // @AC-6
 func TestDuplicateReturnsTheClaimedSignal(t *testing.T) {
+	logs := testdata.CaptureLogs(t)
 	i, store, peers := newIngester()
 	store.duplicate, store.claimed = true, new(int64(7))
 	id, dup, err := i.Ingest(context.Background(), signal(nil), "u1", "")
@@ -175,6 +176,9 @@ func TestDuplicateReturnsTheClaimedSignal(t *testing.T) {
 		t.Errorf("Ingest = %d, %v, %v", id, dup, err)
 	}
 	testdata.Same(t, peers.All(), []string{"active u1/feed", "insert u1/feed AAPL 24", "claimed AAPL", "touch u1/feed"})
+	if logs.Count(slog.LevelDebug, "deduplicated signal source=feed symbol=aapl direction=buy -> signal_id=7") != 1 {
+		t.Errorf("logs = %v", logs.Records())
+	}
 
 	store.claimed = nil
 	_, _, err = i.Ingest(context.Background(), signal(nil), "u1", "")

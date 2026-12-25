@@ -430,7 +430,7 @@ and are never committed (D-16, D-26).
 
 ### Step 16 — docs: ported-case ledger
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/roadmap/features/397-ingest-go-port/`
 **Files**:
 - `docs/roadmap/features/397-ingest-go-port/ported-cases.tsv` — create
@@ -621,3 +621,7 @@ Outputs are recorded in `context.md`.
   returns for Go's. `symbol_results` is compared as a decoded value: PostgreSQL orders its keys by their
   random chunk ids. Letter (o) is built into the comparison (an empty identity header reads as absent) and
   letter (j) limits the MCP comparison to `tools/call`.
+- **DEV-6 (Step 16, extends letter (a) to the telemetry-setup lines).** The byte-identical sibling file
+  `hostlabel.go` logs `host_provider labelling failed; exporting metrics without it` with the cause in an
+  attribute, where Python wrote `…; exporting without it: <cause>`. The sibling's text is kept: the copies must
+  stay equal. The label exporter changes the batch in place instead of copying it; nothing reads the batch after it.

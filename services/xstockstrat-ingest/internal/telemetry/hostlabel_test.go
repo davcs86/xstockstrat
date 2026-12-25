@@ -210,3 +210,22 @@ func TestHostLabelLabelsEveryDataType(t *testing.T) {
 		}
 	}
 }
+
+// Every point of one metric is labelled, one without attributes included, with whichever provider is given.
+func TestHostLabelLabelsEveryPointWithTheGivenProvider(t *testing.T) {
+	for _, provider := range []string{"homelab", "digitalocean", "unknown"} {
+		fake := &fakeExporter{}
+		rm := sumBatch(attribute.NewSet(attribute.String("outcome", "a")), attribute.NewSet(), attribute.NewSet(attribute.String("outcome", "b")))
+		if err := newHostLabelExporter(fake, provider).Export(context.Background(), rm); err != nil {
+			t.Fatal(err)
+		}
+		if len(fake.exported[0]) != 3 {
+			t.Fatalf("exported %v", fake.exported[0])
+		}
+		for i, p := range fake.exported[0] {
+			if p["host.provider"] != provider {
+				t.Errorf("%s: point %d = %v", provider, i, p)
+			}
+		}
+	}
+}

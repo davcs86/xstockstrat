@@ -616,7 +616,7 @@
       "chunk_id": "{{id:6}}",
       "completed_at": "{{now}}",
       "data_kind": "BARS",
-      "error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.INVALID_ARGUMENT\n\tdetails = \"only 1d bars\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_status:3, grpc_message:\"only 1d bars\"}\"\n>",
+      "error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.INVALID_ARGUMENT\n\tdetails = \"only 1d bars\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"only 1d bars\", grpc_status:3}\"\n>",
       "job_id": "{{id:5}}",
       "range_end": "2024-01-31T00:00:00+00:00",
       "range_start": "2024-01-01T00:00:00+00:00",
@@ -648,7 +648,7 @@
        "{{id:6}}": {
         "INVALID": {
          "outcome": 3,
-         "reason": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.INVALID_ARGUMENT\n\tdetails = \"only 1d bars\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_status:3, grpc_message:\"only 1d bars\"}\"\n>"
+         "reason": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.INVALID_ARGUMENT\n\tdetails = \"only 1d bars\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"only 1d bars\", grpc_status:3}\"\n>"
         }
        }
       },
@@ -835,7 +835,7 @@
       "chunk_id": "{{id:8}}",
       "completed_at": "{{now}}",
       "data_kind": "BARS",
-      "error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.RESOURCE_EXHAUSTED\n\tdetails = \"quota spent\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"quota spent\", grpc_status:8}\"\n>",
+      "error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.RESOURCE_EXHAUSTED\n\tdetails = \"quota spent\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_status:8, grpc_message:\"quota spent\"}\"\n>",
       "job_id": "{{id:7}}",
       "range_end": "2024-01-31T00:00:00+00:00",
       "range_start": "2024-01-01T00:00:00+00:00",
@@ -867,7 +867,7 @@
        "{{id:8}}": {
         "DOWN": {
          "outcome": 3,
-         "reason": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.RESOURCE_EXHAUSTED\n\tdetails = \"quota spent\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"quota spent\", grpc_status:8}\"\n>"
+         "reason": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.RESOURCE_EXHAUSTED\n\tdetails = \"quota spent\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_status:8, grpc_message:\"quota spent\"}\"\n>"
         }
        }
       },
@@ -1396,7 +1396,7 @@
        "symbol_results": [
         {
          "outcome": "BACKFILL_SYMBOL_OUTCOME_FAILED",
-         "reason": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.RESOURCE_EXHAUSTED\n\tdetails = \"quota spent\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"quota spent\", grpc_status:8}\"\n>",
+         "reason": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.RESOURCE_EXHAUSTED\n\tdetails = \"quota spent\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_status:8, grpc_message:\"quota spent\"}\"\n>",
          "symbol": "DOWN"
         }
        ],
@@ -1423,7 +1423,7 @@
        "symbol_results": [
         {
          "outcome": "BACKFILL_SYMBOL_OUTCOME_FAILED",
-         "reason": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.INVALID_ARGUMENT\n\tdetails = \"only 1d bars\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_status:3, grpc_message:\"only 1d bars\"}\"\n>",
+         "reason": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.INVALID_ARGUMENT\n\tdetails = \"only 1d bars\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"only 1d bars\", grpc_status:3}\"\n>",
          "symbol": "INVALID"
         }
        ],

@@ -75,7 +75,7 @@ func (i *Ingester) Ingest(ctx context.Context, sig *ingestv1.ExternalSignal, own
 		return 0, false, err
 	}
 	if !fresh {
-		return i.duplicate(ctx, row)
+		return i.duplicate(ctx, row, sig.GetSymbol())
 	}
 
 	if err := lifecycle.BestEffort(ctx, "failed to record source feed for "+row.Source, func() error {
@@ -156,7 +156,7 @@ func (i *Ingester) insert(ctx context.Context, row Row) (id int64, fresh bool, e
 
 // duplicate answers with the signal that holds the claim. The source is alive, so its last_seen_at
 // moves; signals_fed does not.
-func (i *Ingester) duplicate(ctx context.Context, row Row) (int64, bool, error) {
+func (i *Ingester) duplicate(ctx context.Context, row Row, symbol string) (int64, bool, error) {
 	id, err := i.Store.ClaimedSignal(ctx, row)
 	if err != nil {
 		return 0, false, err
@@ -169,7 +169,7 @@ func (i *Ingester) duplicate(ctx context.Context, row Row) (int64, bool, error) 
 	}); err != nil {
 		return 0, false, err
 	}
-	slog.DebugContext(ctx, fmt.Sprintf("deduplicated signal source=%s symbol=%s direction=%s -> signal_id=%d", row.Source, row.Symbol, row.Direction, *id))
+	slog.DebugContext(ctx, fmt.Sprintf("deduplicated signal source=%s symbol=%s direction=%s -> signal_id=%d", row.Source, symbol, row.Direction, *id))
 	return *id, true, nil
 }
 

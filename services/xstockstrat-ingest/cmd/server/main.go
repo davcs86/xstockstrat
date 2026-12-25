@@ -45,9 +45,10 @@ func run(ctx context.Context) error {
 	var deadline time.Time // of the whole shutdown, set when it starts
 	shutdownOtel, forceFlushOtel, err := telemetry.Init(ctx)
 	if err != nil {
-		slog.WarnContext(ctx, "otel init failed — continuing without telemetry export", "error", err)
+		slog.WarnContext(ctx, fmt.Sprintf("OTel init failed — continuing without tracing: %s", err))
 	} else {
 		slog.SetDefault(slog.New(telemetry.InfoFloor(telemetry.WrapLogHandler(logger.Handler()))))
+		telemetry.LogInitialised(ctx)
 		defer func() {
 			if deadline.IsZero() {
 				deadline = time.Now().Add(shutdownBudget)

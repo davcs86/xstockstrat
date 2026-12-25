@@ -94,6 +94,18 @@ func Init(ctx context.Context) (shutdown func(context.Context) error, forceFlush
 	return shutdown, forceFlush, nil
 }
 
+// LogInitialised writes the startup line. Call it once slog's default exports, so the line is exported too.
+func LogInitialised(ctx context.Context) {
+	if os.Getenv("OTEL_ENABLED") != "true" {
+		return
+	}
+	endpoint, set := os.LookupEnv("OTEL_EXPORTER_OTLP_ENDPOINT")
+	if !set {
+		endpoint = "SDK default"
+	}
+	slog.InfoContext(ctx, "OTel tracing initialised", "endpoint", endpoint, "service", serviceName())
+}
+
 // serverMetricViews keeps only `rpc.server.duration`, the instrument otelgrpc's server handler
 // creates, by dropping its four size/count siblings (cardinality, design PR-A Views).
 func serverMetricViews() []sdkmetric.View {

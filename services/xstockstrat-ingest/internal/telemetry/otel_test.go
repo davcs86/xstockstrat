@@ -92,6 +92,9 @@ func TestNewResourceOmitsTradingMode(t *testing.T) {
 					t.Errorf("missing attribute %q", want)
 				}
 			}
+			if got["service.instance.id"] != tc.want+"-ingest" {
+				t.Errorf("service.instance.id = %q, want %q", got["service.instance.id"], tc.want+"-ingest")
+			}
 			if got["host.provider"] != tc.want {
 				t.Errorf("host.provider = %q, want %q", got["host.provider"], tc.want)
 			}
@@ -674,7 +677,7 @@ func TestDisabledInstallsNothing(t *testing.T) {
 	t.Setenv("OTEL_ENABLED", "false")
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", rc.url())
 
-	sentinel := noop.NewMeterProvider()
+	sentinel, tracer := noop.NewMeterProvider(), otel.GetTracerProvider()
 	otel.SetMeterProvider(sentinel)
 	logProviderInstalled.Store(false)
 
@@ -690,6 +693,9 @@ func TestDisabledInstallsNothing(t *testing.T) {
 	}
 	if otel.GetMeterProvider() != sentinel {
 		t.Error("Init installed a MeterProvider while disabled")
+	}
+	if otel.GetTracerProvider() != tracer {
+		t.Error("Init installed a TracerProvider while disabled")
 	}
 	base := slog.DiscardHandler
 	if WrapLogHandler(base) != base {
@@ -898,5 +904,61 @@ func TestExportedRPCServerDurationCarriesHostProvider(t *testing.T) {
 	want := []string{"host.provider", "rpc.grpc.status_code", "rpc.method", "rpc.service", "rpc.system"}
 	if !slices.Equal(got, want) {
 		t.Errorf("rpc.server.duration datapoint keys = %v, want %v", got, want)
+	}
+}
+
+// @AC-1 @feature-226: an unset base endpoint is named "SDK default".
+func TestStartupLineNamesTheEffectiveEndpoint(t *testing.T) {
+	t.Setenv("OTEL_ENABLED", "true")
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://collector.test/otlp")
+	buf := captureSlog(t)
+	LogInitialised(context.Background())
+	if err := os.Unsetenv("OTEL_EXPORTER_OTLP_ENDPOINT"); err != nil {
+		t.Fatal(err)
+	}
+	LogInitialised(context.Background())
+	t.Setenv("OTEL_ENABLED", "false")
+	LogInitialised(context.Background())
+	recs := decodeRecords(t, buf)
+	if len(recs) != 2 {
+		t.Fatalf("records = %v, want one per enabled start", recs)
+	}
+	for i, want := range []string{"http://collector.test/otlp", "SDK default"} {
+		if r := recs[i]; r["msg"] != "OTel tracing initialised" || r["level"] != "INFO" || r["endpoint"] != want || r["service"] != "ingest" {
+			t.Errorf("record %d = %v, want endpoint %q", i, r, want)
+		}
+	}
+}
+
+// The tick's fields must be attributes of the exported record: dashboards select on loop.
+func TestTickFieldsAreExported(t *testing.T) {
+	rc := newOTLPReceiver(t, http.StatusOK)
+	_, forceFlush := startTelemetry(t, rc.url(), rawHeaders)
+	prev := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	slog.SetDefault(slog.New(InfoFloor(WrapLogHandler(slog.DiscardHandler))))
+	LogTickOK(context.Background(), LoopMCPClient, 1500*time.Millisecond, "idle")
+	flush(t, forceFlush)
+
+	got := map[string]*commonpb.AnyValue{}
+	for _, req := range rc.find("/otlp/v1/logs") {
+		var msg collogs.ExportLogsServiceRequest
+		if err := proto.Unmarshal(req.body, &msg); err != nil {
+			t.Fatal(err)
+		}
+		for _, rl := range msg.GetResourceLogs() {
+			for _, sl := range rl.GetScopeLogs() {
+				for _, rec := range sl.GetLogRecords() {
+					if rec.GetBody().GetStringValue() == LoopTickOKMsg {
+						for _, kv := range rec.GetAttributes() {
+							got[kv.GetKey()] = kv.GetValue()
+						}
+					}
+				}
+			}
+		}
+	}
+	if got["loop"].GetStringValue() != "mcp_client" || got["duration_ms"].GetIntValue() != 1500 || got["state"].GetStringValue() != "idle" {
+		t.Errorf("exported attributes = %v", got)
 	}
 }

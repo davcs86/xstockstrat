@@ -78,16 +78,16 @@ func cycle(t *testing.T, l *Loop) {
 
 func ticks(logs *testdata.Logs) int { return logs.Count(slog.LevelInfo, "loop tick ok") }
 
-func tickState(logs *testdata.Logs) (state string) {
+func tickAttr(logs *testdata.Logs, key string) (value string) {
 	for _, r := range logs.Records() {
 		r.Attrs(func(a slog.Attr) bool {
-			if a.Key == "state" {
-				state = a.Value.String()
+			if a.Key == key {
+				value = a.Value.String()
 			}
 			return true
 		})
 	}
-	return state
+	return value
 }
 
 func TestCycleIngestsAsTheSourceOwner(t *testing.T) {
@@ -109,7 +109,7 @@ func TestCycleIngestsAsTheSourceOwner(t *testing.T) {
 	if !f.signals[0].GetConvictionProvided() {
 		t.Error("conviction presence is not marked")
 	}
-	if ticks(logs) != 1 || tickState(logs) != "" || logs.Count(slog.LevelInfo, "mcp_client loop: source scan polled ingested=2 skipped=0") != 2 {
+	if ticks(logs) != 1 || tickAttr(logs, "state") != "" || tickAttr(logs, "loop") != "mcp_client" || logs.Count(slog.LevelInfo, "mcp_client loop: source scan polled ingested=2 skipped=0") != 2 {
 		t.Errorf("logs = %v", logs.Records())
 	}
 	if n := testdata.CounterValue(t, reader, "ingest.source.poll", "outcome", "ok"); n != 2 {
@@ -120,6 +120,9 @@ func TestCycleIngestsAsTheSourceOwner(t *testing.T) {
 	}
 	if n := testdata.HistogramCount(t, reader, "ingest.source.poll.duration"); n != 2 {
 		t.Errorf("%d durations", n)
+	}
+	if n := testdata.CounterValue(t, reader, "ingest.signal.outcome", "path", "mcp_poll"); n != 4 {
+		t.Errorf("%d outcomes on the poll path", n)
 	}
 	f.dup = true
 	cycle(t, l)
@@ -223,11 +226,24 @@ func TestOneBadItemDoesNotDropTheOthers(t *testing.T) {
 }
 
 func TestAllItemsFailingReportsTheFirstError(t *testing.T) {
+	logs := testdata.CaptureLogs(t)
 	l, f := newLoop(source("u1", "s"))
 	f.reply = `[` + itemJSON + `,{"symbol":7,"direction":"buy","conviction":0.5}]`
 	f.Fail("ingest", errors.New("db down"))
 	cycle(t, l)
 	testdata.Same(t, f.Matching("error"), []string{"error u1/s all 2 items failed: db down"})
+	var polled, failed int
+	for i, r := range logs.Records() {
+		switch r.Message {
+		case "mcp_client loop: source s polled ingested=0 skipped=2":
+			polled = i + 1
+		case "mcp_client loop: source s failed: all 2 items failed: db down":
+			failed = i + 1
+		}
+	}
+	if polled == 0 || failed <= polled {
+		t.Errorf("logs = %v, want the poll line and then the failure", logs.Records())
+	}
 }
 
 func TestAFailedSourceDoesNotStopTheNext(t *testing.T) {
@@ -253,7 +269,7 @@ func TestIdleAndFailingCycles(t *testing.T) {
 	logs := testdata.CaptureLogs(t)
 	l, f := newLoop()
 	cycle(t, l)
-	if ticks(logs) != 1 || tickState(logs) != "idle" {
+	if ticks(logs) != 1 || tickAttr(logs, "state") != "idle" {
 		t.Errorf("logs = %v", logs.Records())
 	}
 	f.Fail("sources", errors.New("db down"))

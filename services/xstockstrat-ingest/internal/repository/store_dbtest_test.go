@@ -4,6 +4,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"math"
 	"reflect"
@@ -181,8 +182,13 @@ func TestListJobs(t *testing.T) {
 func TestReconcileAndWebhookHandoff(t *testing.T) {
 	forEachExecMode(t, func(t *testing.T, s *Store, db *pgxpool.Pool) {
 		seedJobs(t, db)
-		if got := jobIDs(must(s.WebhookCandidates(ctx, 50))(t)); !slices.Equal(got, []string{job3, job1}) {
-			t.Errorf("candidates = %v, want the finished ones, oldest completion first", got)
+		for _, unfinished := range []int{1, 2} {
+			if _, err := db.Exec(ctx, `UPDATE ingest.backfill_jobs SET status = $2 WHERE job_id = $1`, job2, unfinished); err != nil {
+				t.Fatal(err)
+			}
+			if got := jobIDs(must(s.WebhookCandidates(ctx, 50))(t)); !slices.Equal(got, []string{job3, job1}) {
+				t.Errorf("candidates = %v, want the finished ones, oldest completion first", got)
+			}
 		}
 		if got := jobIDs(must(s.WebhookCandidates(ctx, 1))(t)); !slices.Equal(got, []string{job3}) {
 			t.Errorf("one candidate = %v", got)
@@ -239,9 +245,17 @@ func TestSelfServeInsertIsOncePerActiveSymbol(t *testing.T) {
 		if won := must(s.InsertSelfServeJob(ctx, "MSFT", backfill.NewJob{JobID: job2, Symbols: []string{"MSFT"}, DataKind: "BARS"}))(t); !won {
 			t.Error("another symbol must be accepted")
 		}
-		if _, err := db.Exec(ctx, `UPDATE ingest.backfill_jobs SET status = 3`); err != nil {
-			t.Fatal(err)
+		setStatus := func(status int) {
+			t.Helper()
+			if _, err := db.Exec(ctx, `UPDATE ingest.backfill_jobs SET status = $1`, status); err != nil {
+				t.Fatal(err)
+			}
 		}
+		setStatus(2)
+		if must(s.InsertSelfServeJob(ctx, "AAPL", backfill.NewJob{JobID: job3, Symbols: []string{"AAPL"}, DataKind: "BARS"}))(t) {
+			t.Error("a running job must block a new one")
+		}
+		setStatus(3)
 		if won := must(s.InsertSelfServeJob(ctx, "AAPL", backfill.NewJob{JobID: job3, Symbols: []string{"AAPL"}, DataKind: "BARS"}))(t); !won {
 			t.Error("a finished job must not block a new one")
 		}
@@ -552,6 +566,13 @@ func TestConcurrentRegistersOfOneSlugAreSerialized(t *testing.T) {
 }
 
 // @AC-8
+func sameJSON(t *testing.T, a, b string) bool {
+	t.Helper()
+	var x, y any
+	ok(t, errors.Join(json.Unmarshal([]byte(a), &x), json.Unmarshal([]byte(b), &y)))
+	return reflect.DeepEqual(x, y)
+}
+
 func TestTemplateLifecycle(t *testing.T) {
 	forEachExecMode(t, func(t *testing.T, s *Store, db *pgxpool.Pool) {
 		seeded := must(s.ActiveTemplates(ctx))(t)
@@ -561,8 +582,14 @@ func TestTemplateLifecycle(t *testing.T) {
 			if r.CreatedBy != sources.SystemOwner || r.Version != 1 {
 				t.Errorf("seeded template = %+v", r)
 			}
-			if _, err := sources.TemplateProto(&r); err != nil {
-				t.Errorf("%s: %v", r.TemplateID, err)
+			// Migrations 016 and 017 write the payloads as SQL, past ManageTemplate's validation.
+			template := must(sources.TemplateProto(&r))(t)
+			payload, invalid, err := sources.TemplatePayload(template.GetPayload())
+			if err != nil || invalid != "" || !sameJSON(t, payload, r.Payload) {
+				t.Errorf("seeded template %s is not valid as authored: %q, %v\nstored %s\nauthored %s", r.TemplateID, invalid, err, r.Payload, payload)
+			}
+			if p := template.GetPayload(); p.GetDisplayName() != r.Name || p.GetExtractorModule() != "" {
+				t.Errorf("seeded template %s = %v", r.TemplateID, p)
 			}
 		}
 		slices.Sort(ids)

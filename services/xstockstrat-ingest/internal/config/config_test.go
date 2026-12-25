@@ -2,9 +2,11 @@ package config
 
 import (
 	"context"
+	"io/fs"
 	"log/slog"
 	"maps"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -19,6 +21,7 @@ import (
 
 	commonv1 "github.com/xstockstrat/contracts/gen/go/common/v1"
 	configv1 "github.com/xstockstrat/contracts/gen/go/config/v1"
+	"github.com/xstockstrat/ingest/internal/testdata"
 )
 
 // testLiveKey is the clamped key the watcher-core suite reads through BackfillChunkMaxBars.
@@ -259,6 +262,81 @@ func hasAll[V any](got map[string]bool, want map[string]V) bool {
 		}
 	}
 	return true
+}
+
+// Every key is read in config.go, by one accessor with a literal key: the classification above sees no other read.
+func TestConfigIsReadOnlyThroughTheAccessors(t *testing.T) {
+	read := regexp.MustCompile(`(?:\.Get(?:Int|Float|String|Bool)|\bintPositive)\(([^)]*)\)`)
+	literal := regexp.MustCompile(`^(?:w, )?"([^"]+)", [^,]+$`)
+	seen := map[string]int{}
+	err := filepath.WalkDir("../..", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for line := range strings.Lines(string(src)) {
+			line = strings.TrimSpace(line)
+			// intPositive's own declaration and body hold the only computed key.
+			if strings.HasPrefix(line, "func ") || line == "v := w.GetInt(key, def)" {
+				continue
+			}
+			for _, m := range read.FindAllStringSubmatch(line, -1) {
+				key := literal.FindStringSubmatch(m[1])
+				if key == nil || filepath.Base(path) != "config.go" {
+					t.Errorf("%s: %s reads config outside the accessors", path, line)
+					continue
+				}
+				seen[key[1]]++
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(seen) != 11 {
+		t.Errorf("%d keys are read, want 11: %v", len(seen), seen)
+	}
+	for key, n := range seen {
+		if n != 1 {
+			t.Errorf("%s is read in %d places, so its default can differ", key, n)
+		}
+	}
+}
+
+func TestGettersHonourAStoredZero(t *testing.T) {
+	w := newTestWatcher(map[string]*configv1.ConfigValue{
+		"i": {Value: &configv1.ConfigValue_IntVal{IntVal: 0}},
+		"f": {Value: &configv1.ConfigValue_FloatVal{FloatVal: 0}},
+		"s": {Value: &configv1.ConfigValue_StringVal{StringVal: ""}},
+		"b": {Value: &configv1.ConfigValue_BoolVal{BoolVal: false}},
+	})
+	if w.GetInt("i", 5) != 0 || w.GetFloat("f", 5) != 0 || w.GetString("s", "x") != "" || w.GetBool("b", true) {
+		t.Error("a stored zero read as the default")
+	}
+}
+
+func TestAbsentOrMismatchedKeyWarnsWithItsFullName(t *testing.T) {
+	logs := testdata.CaptureLogs(t)
+	w := newTestWatcher(map[string]*configv1.ConfigValue{"x.wrong": {Value: &configv1.ConfigValue_FloatVal{FloatVal: 2.5}}}, WithLogger(slog.Default()))
+	if got := w.GetInt("x.wrong", 7) + w.GetInt("x.absent", 7); got != 14 {
+		t.Errorf("sum of defaults = %d, want 14: a float is not an int", got)
+	}
+	named := map[string]int{}
+	for _, r := range logs.Records() {
+		r.Attrs(func(a slog.Attr) bool {
+			if a.Key == "fqn" && r.Level == slog.LevelWarn {
+				named[a.Value.String()]++
+			}
+			return true
+		})
+	}
+	if !maps.Equal(named, map[string]int{"ingest.x.wrong": 1, "ingest.x.absent": 1}) {
+		t.Errorf("WARNs name %v", named)
+	}
 }
 
 func TestRetryOnFailureDefaultsTrue(t *testing.T) {

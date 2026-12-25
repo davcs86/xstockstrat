@@ -3,6 +3,7 @@ package backfill
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"reflect"
 	"runtime"
@@ -479,4 +480,24 @@ func TestLimiterReturnsASlotGrantedDuringCancellation(t *testing.T) {
 	if f.inUse != 0 {
 		t.Errorf("%d slots leaked", f.inUse)
 	}
+}
+
+// A symbol of several chunks reads as its worst outcome.
+func TestResultsMergeByPrecedence(t *testing.T) {
+	stored := fmt.Sprintf(`{"c1": {"AAA": {"outcome": %[3]d, "reason": ""}, "BBB": {"outcome": %[2]d, "reason": "flagged"}},
+		"c2": {"AAA": {"outcome": %[2]d, "reason": "flagged"}, "BBB": {"outcome": %[1]d, "reason": "boom"}},
+		"c3": {"AAA": {"outcome": %[3]d, "reason": ""}, "BBB": {"outcome": %[3]d, "reason": ""}}}`, outcomeFailed, outcomeSkipped, outcomeEmpty)
+	results, err := decodeResults(stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	merged, err := mergeResults(results)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []string{}
+	for _, r := range merged {
+		got = append(got, fmt.Sprint(r.GetSymbol(), " ", int(r.GetOutcome()), " ", r.GetReason()))
+	}
+	testdata.Same(t, got, []string{fmt.Sprintf("AAA %d flagged", outcomeSkipped), fmt.Sprintf("BBB %d boom", outcomeFailed)})
 }

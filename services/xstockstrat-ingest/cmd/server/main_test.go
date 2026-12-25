@@ -45,7 +45,13 @@ func database(t *testing.T) (connections *atomic.Int32) {
 			if err != nil {
 				return
 			}
-			connections.Add(1)
+			// Watchers of earlier tests redial their old ports, one of which may be this one: those speak
+			// TLS, while a PostgreSQL startup packet begins with the zero byte of its length.
+			first := make([]byte, 1)
+			_ = conn.SetReadDeadline(time.Now().Add(time.Second))
+			if _, err := io.ReadFull(conn, first); err == nil && first[0] == 0 {
+				connections.Add(1)
+			}
 			_ = conn.Close()
 		}
 	}()
@@ -120,7 +126,7 @@ func TestRunGoesOnWithoutTelemetryWhenItsInitFails(t *testing.T) {
 			t.Errorf("run = %v, want boot to reach the database", err)
 		}
 	})
-	if !strings.Contains(lines, "otel init failed") || !strings.Contains(lines, "config snapshot received") {
+	if !strings.Contains(lines, "OTel init failed — continuing without tracing: ") || !strings.Contains(lines, "config snapshot received") {
 		t.Errorf("stdout = %s, want the warning and then the next boot step", lines)
 	}
 	if otel.GetMeterProvider() != provider {

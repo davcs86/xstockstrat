@@ -65,6 +65,174 @@
    }
   },
   {
+   "id": "instantiate_sec_edgar_8k",
+   "rpc": "InstantiateTemplate",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "template_id": "tpl-sec_edgar_8k"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "active": true,
+     "config_json": {
+      "notes": "Latest 8-K material-event filings across all issuers (Atom feed). Event-shaped disclosures filed within 4 business days; scope deliberately excludes 10-K/10-Q sentiment (see demoted feature 035). request_headers satisfies SEC fair-access policy (declared User-Agent), honored by the agent once PR #770 deploys.",
+      "request_headers": {
+       "User-Agent": "xstockstrat-agent/1.0 (contact@example.com)"
+      },
+      "scrape_selector": "entry",
+      "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&company=&dateb=&owner=include&count=100&output=atom"
+     },
+     "display_name": "SEC EDGAR — 8-K Current Filings",
+     "extraction_instructions": "Source content: SEC EDGAR's latest 8-K filings as an Atom XM... sha256:c5bd2d9552934235ea4fd20581c6e142f0aaf8a2a83bd4a0dae116c6903b1089",
+     "extractor_module": "app.extractors.noop",
+     "origin": {
+      "latest_version": 1,
+      "template_id": "tpl-sec_edgar_8k",
+      "template_version": 1
+     },
+     "reliability_weight": 1,
+     "slug": "sec_edgar_8k",
+     "source_type": "mediated_simple_website",
+     "user_id": "u-7"
+    },
+    "rows": [
+     {
+      "active": true,
+      "config_json": "{\"url\": \"https://www.sec.gov/cgi-bin/browse-edgar?action=get... sha256:3fab15f1991eaa682edaddf80a09b329c738df464cd8f9a25585ae99df799932",
+      "created_at": "{{now}}",
+      "display_name": "SEC EDGAR — 8-K Current Filings",
+      "extraction_instructions": "Source content: SEC EDGAR's latest 8-K filings as an Atom XM... sha256:c5bd2d9552934235ea4fd20581c6e142f0aaf8a2a83bd4a0dae116c6903b1089",
+      "extractor_module": "app.extractors.noop",
+      "health": "unspecified",
+      "origin_template_id": "tpl-sec_edgar_8k",
+      "origin_template_version": 1,
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "sec_edgar_8k",
+      "source_type": "mediated_simple_website",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "instantiate_prnewswire_releases",
+   "rpc": "InstantiateTemplate",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "template_id": "tpl-prnewswire_releases"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "active": true,
+     "config_json": {
+      "notes": "Issuer-direct press releases (earnings, M&A, guidance, FDA/contract announcements). Promotional framing — weight below regulatory sources.",
+      "scrape_selector": "a.newsreleaseconsolidatelink",
+      "url": "https://www.prnewswire.com/news-releases/news-releases-list/"
+     },
+     "display_name": "PR Newswire — Latest News Releases",
+     "extraction_instructions": "Source content: PR Newswire's latest news-releases list page... sha256:7f12daa4a08a3fda2054a53b334bb27265371e081616dd60f8899879dd21ccc3",
+     "extractor_module": "app.extractors.noop",
+     "origin": {
+      "latest_version": 1,
+      "template_id": "tpl-prnewswire_releases",
+      "template_version": 1
+     },
+     "reliability_weight": 1,
+     "slug": "prnewswire_releases",
+     "source_type": "mediated_simple_website",
+     "user_id": "u-7"
+    },
+    "rows": [
+     {
+      "active": true,
+      "config_json": "{\"url\": \"https://www.prnewswire.com/news-releases/news-releases-list/\", \"notes\": \"Issuer-direct press releases (earnings, M&A, guidance, FDA/contract announcements). Promotional framing — weight below regulatory sources.\", \"scrape_selector\": \"a.newsreleaseconsolidatelink\"}",
+      "created_at": "{{now}}",
+      "display_name": "PR Newswire — Latest News Releases",
+      "extraction_instructions": "Source content: PR Newswire's latest news-releases list page... sha256:7f12daa4a08a3fda2054a53b334bb27265371e081616dd60f8899879dd21ccc3",
+      "extractor_module": "app.extractors.noop",
+      "health": "unspecified",
+      "origin_template_id": "tpl-prnewswire_releases",
+      "origin_template_version": 1,
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "prnewswire_releases",
+      "source_type": "mediated_simple_website",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "instantiate_robinhood_snacks",
+   "rpc": "InstantiateTemplate",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "template_id": "tpl-robinhood_snacks"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "active": true,
+     "config_json": {
+      "sender_patterns": [
+       "hello@snacks.robinhood.com"
+      ],
+      "subject_patterns": [
+       "*"
+      ]
+     },
+     "display_name": "Robinhood snacks newsletter",
+     "extraction_instructions": "Source content: the Robinhood Snacks daily newsletter email.... sha256:bfe27028a3d8589353606db18787db87a962216d2954d69294725b32dc6cfa30",
+     "extractor_module": "app.extractors.noop",
+     "origin": {
+      "latest_version": 1,
+      "template_id": "tpl-robinhood_snacks",
+      "template_version": 1
+     },
+     "reliability_weight": 1,
+     "slug": "robinhood_snacks",
+     "source_type": "mediated_simple_email",
+     "user_id": "u-7"
+    },
+    "rows": [
+     {
+      "active": true,
+      "config_json": "{\"sender_patterns\": [\"hello@snacks.robinhood.com\"], \"subject_patterns\": [\"*\"]}",
+      "created_at": "{{now}}",
+      "display_name": "Robinhood snacks newsletter",
+      "extraction_instructions": "Source content: the Robinhood Snacks daily newsletter email.... sha256:bfe27028a3d8589353606db18787db87a962216d2954d69294725b32dc6cfa30",
+      "extractor_module": "app.extractors.noop",
+      "health": "unspecified",
+      "origin_template_id": "tpl-robinhood_snacks",
+      "origin_template_version": 1,
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "robinhood_snacks",
+      "source_type": "mediated_simple_email",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
    "id": "update_system",
    "rpc": "ManageTemplate",
    "headers": {
@@ -444,13 +612,62 @@
      "templates": [
       {
        "meta": {
-        "created_at": "2026-12-25T06:59:48.535535Z",
+        "created_at": "2024-01-01T00:01:00Z",
+        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+        "name": "PR Newswire — Latest News Releases",
+        "read_only": true,
+        "template_id": "tpl-prnewswire_releases",
+        "updated_at": "2024-01-01T00:01:00Z",
+        "version": 1
+       },
+       "payload": {
+        "config_json": {
+         "notes": "Issuer-direct press releases (earnings, M&A, guidance, FDA/contract announcements). Promotional framing — weight below regulatory sources.",
+         "scrape_selector": "a.newsreleaseconsolidatelink",
+         "url": "https://www.prnewswire.com/news-releases/news-releases-list/"
+        },
+        "display_name": "PR Newswire — Latest News Releases",
+        "extraction_instructions": "Source content: PR Newswire's latest news-releases list page... sha256:7f12daa4a08a3fda2054a53b334bb27265371e081616dd60f8899879dd21ccc3",
+        "reliability_weight": 1,
+        "slug": "prnewswire_releases",
+        "source_type": "mediated_simple_website"
+       }
+      },
+      {
+       "meta": {
+        "created_at": "2024-01-01T00:02:00Z",
+        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+        "name": "Robinhood snacks newsletter",
+        "read_only": true,
+        "template_id": "tpl-robinhood_snacks",
+        "updated_at": "2024-01-01T00:02:00Z",
+        "version": 1
+       },
+       "payload": {
+        "config_json": {
+         "sender_patterns": [
+          "hello@snacks.robinhood.com"
+         ],
+         "subject_patterns": [
+          "*"
+         ]
+        },
+        "display_name": "Robinhood snacks newsletter",
+        "extraction_instructions": "Source content: the Robinhood Snacks daily newsletter email.... sha256:bfe27028a3d8589353606db18787db87a962216d2954d69294725b32dc6cfa30",
+        "reliability_weight": 1,
+        "slug": "robinhood_snacks",
+        "source_type": "mediated_simple_email"
+       }
+      },
+      {
+       "meta": {
+        "created_at": "2024-01-01T00:03:00Z",
         "description": "Replace the request User-Agent contact with your own before use (SEC fair-access policy).",
         "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
         "name": "SEC EDGAR — 8-K Current Filings",
         "read_only": true,
         "template_id": "tpl-sec_edgar_8k",
-        "updated_at": "2026-12-25T06:59:48.556652Z",
+        "updated_at": "2024-01-01T00:03:00Z",
         "version": 1
        },
        "payload": {
@@ -471,13 +688,13 @@
       },
       {
        "meta": {
-        "created_at": "2026-12-25T06:59:48.535535Z",
+        "created_at": "2024-01-01T00:04:00Z",
         "description": "Replace the request User-Agent contact with your own before use (SEC fair-access policy).",
         "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
         "name": "SEC EDGAR — Form 4 Insider Transactions",
         "read_only": true,
         "template_id": "tpl-sec_edgar_form4",
-        "updated_at": "2026-12-25T06:59:48.556652Z",
+        "updated_at": "2024-01-01T00:04:00Z",
         "version": 1
        },
        "payload": {
@@ -494,55 +711,6 @@
         "reliability_weight": 1,
         "slug": "sec_edgar_form4",
         "source_type": "mediated_simple_website"
-       }
-      },
-      {
-       "meta": {
-        "created_at": "2026-12-25T06:59:48.535535Z",
-        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
-        "name": "PR Newswire — Latest News Releases",
-        "read_only": true,
-        "template_id": "tpl-prnewswire_releases",
-        "updated_at": "2026-12-25T06:59:48.556652Z",
-        "version": 1
-       },
-       "payload": {
-        "config_json": {
-         "notes": "Issuer-direct press releases (earnings, M&A, guidance, FDA/contract announcements). Promotional framing — weight below regulatory sources.",
-         "scrape_selector": "a.newsreleaseconsolidatelink",
-         "url": "https://www.prnewswire.com/news-releases/news-releases-list/"
-        },
-        "display_name": "PR Newswire — Latest News Releases",
-        "extraction_instructions": "Source content: PR Newswire's latest news-releases list page... sha256:7f12daa4a08a3fda2054a53b334bb27265371e081616dd60f8899879dd21ccc3",
-        "reliability_weight": 1,
-        "slug": "prnewswire_releases",
-        "source_type": "mediated_simple_website"
-       }
-      },
-      {
-       "meta": {
-        "created_at": "2026-12-25T06:59:48.535535Z",
-        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
-        "name": "Robinhood snacks newsletter",
-        "read_only": true,
-        "template_id": "tpl-robinhood_snacks",
-        "updated_at": "2026-12-25T06:59:48.556652Z",
-        "version": 1
-       },
-       "payload": {
-        "config_json": {
-         "sender_patterns": [
-          "hello@snacks.robinhood.com"
-         ],
-         "subject_patterns": [
-          "*"
-         ]
-        },
-        "display_name": "Robinhood snacks newsletter",
-        "extraction_instructions": "Source content: the Robinhood Snacks daily newsletter email.... sha256:bfe27028a3d8589353606db18787db87a962216d2954d69294725b32dc6cfa30",
-        "reliability_weight": 1,
-        "slug": "robinhood_snacks",
-        "source_type": "mediated_simple_email"
        }
       },
       {
@@ -837,6 +1005,72 @@
       {
        "active": true,
        "config_json": {
+        "notes": "Latest 8-K material-event filings across all issuers (Atom feed). Event-shaped disclosures filed within 4 business days; scope deliberately excludes 10-K/10-Q sentiment (see demoted feature 035). request_headers satisfies SEC fair-access policy (declared User-Agent), honored by the agent once PR #770 deploys.",
+        "request_headers": {
+         "User-Agent": "xstockstrat-agent/1.0 (contact@example.com)"
+        },
+        "scrape_selector": "entry",
+        "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&company=&dateb=&owner=include&count=100&output=atom"
+       },
+       "display_name": "SEC EDGAR — 8-K Current Filings",
+       "extraction_instructions": "Source content: SEC EDGAR's latest 8-K filings as an Atom XM... sha256:c5bd2d9552934235ea4fd20581c6e142f0aaf8a2a83bd4a0dae116c6903b1089",
+       "extractor_module": "app.extractors.noop",
+       "origin": {
+        "latest_version": 1,
+        "template_id": "tpl-sec_edgar_8k",
+        "template_version": 1
+       },
+       "reliability_weight": 1,
+       "slug": "sec_edgar_8k",
+       "source_type": "mediated_simple_website",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "notes": "Issuer-direct press releases (earnings, M&A, guidance, FDA/contract announcements). Promotional framing — weight below regulatory sources.",
+        "scrape_selector": "a.newsreleaseconsolidatelink",
+        "url": "https://www.prnewswire.com/news-releases/news-releases-list/"
+       },
+       "display_name": "PR Newswire — Latest News Releases",
+       "extraction_instructions": "Source content: PR Newswire's latest news-releases list page... sha256:7f12daa4a08a3fda2054a53b334bb27265371e081616dd60f8899879dd21ccc3",
+       "extractor_module": "app.extractors.noop",
+       "origin": {
+        "latest_version": 1,
+        "template_id": "tpl-prnewswire_releases",
+        "template_version": 1
+       },
+       "reliability_weight": 1,
+       "slug": "prnewswire_releases",
+       "source_type": "mediated_simple_website",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "sender_patterns": [
+         "hello@snacks.robinhood.com"
+        ],
+        "subject_patterns": [
+         "*"
+        ]
+       },
+       "display_name": "Robinhood snacks newsletter",
+       "extraction_instructions": "Source content: the Robinhood Snacks daily newsletter email.... sha256:bfe27028a3d8589353606db18787db87a962216d2954d69294725b32dc6cfa30",
+       "extractor_module": "app.extractors.noop",
+       "origin": {
+        "latest_version": 1,
+        "template_id": "tpl-robinhood_snacks",
+        "template_version": 1
+       },
+       "reliability_weight": 1,
+       "slug": "robinhood_snacks",
+       "source_type": "mediated_simple_email",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
         "deep": {
          "b": [
           1,
@@ -1045,13 +1279,62 @@
      "templates": [
       {
        "meta": {
-        "created_at": "2026-12-25T06:59:48.535535Z",
+        "created_at": "2024-01-01T00:01:00Z",
+        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+        "name": "PR Newswire — Latest News Releases",
+        "read_only": true,
+        "template_id": "tpl-prnewswire_releases",
+        "updated_at": "2024-01-01T00:01:00Z",
+        "version": 1
+       },
+       "payload": {
+        "config_json": {
+         "notes": "Issuer-direct press releases (earnings, M&A, guidance, FDA/contract announcements). Promotional framing — weight below regulatory sources.",
+         "scrape_selector": "a.newsreleaseconsolidatelink",
+         "url": "https://www.prnewswire.com/news-releases/news-releases-list/"
+        },
+        "display_name": "PR Newswire — Latest News Releases",
+        "extraction_instructions": "Source content: PR Newswire's latest news-releases list page... sha256:7f12daa4a08a3fda2054a53b334bb27265371e081616dd60f8899879dd21ccc3",
+        "reliability_weight": 1,
+        "slug": "prnewswire_releases",
+        "source_type": "mediated_simple_website"
+       }
+      },
+      {
+       "meta": {
+        "created_at": "2024-01-01T00:02:00Z",
+        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
+        "name": "Robinhood snacks newsletter",
+        "read_only": true,
+        "template_id": "tpl-robinhood_snacks",
+        "updated_at": "2024-01-01T00:02:00Z",
+        "version": 1
+       },
+       "payload": {
+        "config_json": {
+         "sender_patterns": [
+          "hello@snacks.robinhood.com"
+         ],
+         "subject_patterns": [
+          "*"
+         ]
+        },
+        "display_name": "Robinhood snacks newsletter",
+        "extraction_instructions": "Source content: the Robinhood Snacks daily newsletter email.... sha256:bfe27028a3d8589353606db18787db87a962216d2954d69294725b32dc6cfa30",
+        "reliability_weight": 1,
+        "slug": "robinhood_snacks",
+        "source_type": "mediated_simple_email"
+       }
+      },
+      {
+       "meta": {
+        "created_at": "2024-01-01T00:03:00Z",
         "description": "Replace the request User-Agent contact with your own before use (SEC fair-access policy).",
         "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
         "name": "SEC EDGAR — 8-K Current Filings",
         "read_only": true,
         "template_id": "tpl-sec_edgar_8k",
-        "updated_at": "2026-12-25T06:59:48.556652Z",
+        "updated_at": "2024-01-01T00:03:00Z",
         "version": 1
        },
        "payload": {
@@ -1072,13 +1355,13 @@
       },
       {
        "meta": {
-        "created_at": "2026-12-25T06:59:48.535535Z",
+        "created_at": "2024-01-01T00:04:00Z",
         "description": "Replace the request User-Agent contact with your own before use (SEC fair-access policy).",
         "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
         "name": "SEC EDGAR — Form 4 Insider Transactions",
         "read_only": true,
         "template_id": "tpl-sec_edgar_form4",
-        "updated_at": "2026-12-25T06:59:48.556652Z",
+        "updated_at": "2024-01-01T00:04:00Z",
         "version": 1
        },
        "payload": {
@@ -1095,55 +1378,6 @@
         "reliability_weight": 1,
         "slug": "sec_edgar_form4",
         "source_type": "mediated_simple_website"
-       }
-      },
-      {
-       "meta": {
-        "created_at": "2026-12-25T06:59:48.535535Z",
-        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
-        "name": "PR Newswire — Latest News Releases",
-        "read_only": true,
-        "template_id": "tpl-prnewswire_releases",
-        "updated_at": "2026-12-25T06:59:48.556652Z",
-        "version": 1
-       },
-       "payload": {
-        "config_json": {
-         "notes": "Issuer-direct press releases (earnings, M&A, guidance, FDA/contract announcements). Promotional framing — weight below regulatory sources.",
-         "scrape_selector": "a.newsreleaseconsolidatelink",
-         "url": "https://www.prnewswire.com/news-releases/news-releases-list/"
-        },
-        "display_name": "PR Newswire — Latest News Releases",
-        "extraction_instructions": "Source content: PR Newswire's latest news-releases list page... sha256:7f12daa4a08a3fda2054a53b334bb27265371e081616dd60f8899879dd21ccc3",
-        "reliability_weight": 1,
-        "slug": "prnewswire_releases",
-        "source_type": "mediated_simple_website"
-       }
-      },
-      {
-       "meta": {
-        "created_at": "2026-12-25T06:59:48.535535Z",
-        "kind": "TEMPLATE_KIND_SIGNAL_SOURCE",
-        "name": "Robinhood snacks newsletter",
-        "read_only": true,
-        "template_id": "tpl-robinhood_snacks",
-        "updated_at": "2026-12-25T06:59:48.556652Z",
-        "version": 1
-       },
-       "payload": {
-        "config_json": {
-         "sender_patterns": [
-          "hello@snacks.robinhood.com"
-         ],
-         "subject_patterns": [
-          "*"
-         ]
-        },
-        "display_name": "Robinhood snacks newsletter",
-        "extraction_instructions": "Source content: the Robinhood Snacks daily newsletter email.... sha256:bfe27028a3d8589353606db18787db87a962216d2954d69294725b32dc6cfa30",
-        "reliability_weight": 1,
-        "slug": "robinhood_snacks",
-        "source_type": "mediated_simple_email"
        }
       },
       {

@@ -11,6 +11,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -183,6 +184,63 @@ func TestBootReconcilesThenResumes(t *testing.T) {
 		reason := testdata.Value[string](t, db, `SELECT error FROM ingest.backfill_jobs WHERE job_id = $1`, id)
 		if jobStatus(t, db, id) != failed || reason != "interrupted by restart" {
 			t.Errorf("job %s = %d %q, want FAILED \"interrupted by restart\"", id, jobStatus(t, db, id), reason)
+		}
+	}
+}
+
+// A resumed job is still FAILED until Resume has run: a hand-off cycle before that would announce it as failed.
+func TestHandoffLoopStartsAfterResume(t *testing.T) {
+	db := testdata.ResetDatabase(t)
+	insertJob(t, db, jobA, "AAPL", completed, new("https://h.example/a"))
+	p := newPlatform(t)
+	p.settings["backfill.webhook_sweep_interval_seconds"] = &configv1.ConfigValue{Value: &configv1.ConfigValue_IntVal{IntVal: 1}}
+	tx, err := db.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(t.Context(), `LOCK TABLE ingest.backfill_chunks`); err != nil { // stalls Resume
+		t.Fatal(err)
+	}
+	boot(t)
+	time.Sleep(1500 * time.Millisecond)
+	if n := len(p.Fanouts()); n != 0 {
+		t.Errorf("%d hand-offs before Resume finished", n)
+	}
+	if err := tx.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the hand-off", func() bool { return len(p.Fanouts()) == 1 })
+}
+
+func TestStopExportsPendingTelemetry(t *testing.T) {
+	testdata.ResetDatabase(t)
+	var mu sync.Mutex
+	bodies := map[string]string{}
+	collector := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		bodies[r.URL.Path] += string(body)
+		mu.Unlock()
+	}))
+	t.Cleanup(collector.Close)
+	newPlatform(t)
+	t.Setenv("OTEL_ENABLED", "true")
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", collector.URL)
+	ingest := boot(t)
+	ctx := metadata.AppendToOutgoingContext(t.Context(), "x-user-id", "u-1")
+	if _, err := ingest.InstantiateTemplate(ctx, &ingestv1.InstantiateTemplateRequest{TemplateId: "none"}); err == nil {
+		t.Error("an unknown template was instantiated")
+	}
+	if err := ingest.stop(); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	// Protobuf keeps text readable in the body.
+	for path, want := range map[string]string{"/v1/metrics": "template.instantiate", "/v1/logs": "OTel tracing initialised", "/v1/traces": "InstantiateTemplate"} {
+		if !strings.Contains(bodies[path], want) {
+			t.Errorf("%s lacks %q (%d bytes)", path, want, len(bodies[path]))
 		}
 	}
 }

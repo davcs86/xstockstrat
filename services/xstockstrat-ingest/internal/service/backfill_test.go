@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"strings"
@@ -83,6 +84,27 @@ func TestSelfServeBackfillIsAccepted(t *testing.T) {
 	testdata.Same(t, h.store.Matching("InsertSelfServeJob"), []string{"InsertSelfServeJob NVDA"})
 }
 
+func TestFailedInsertAnnouncesAndRunsNothing(t *testing.T) {
+	for insert, req := range map[string]*ingestv1.TriggerBackfillRequest{
+		"InsertSelfServeJob": selfServe("NVDA"),
+		"InsertJob":          {Symbols: []string{"NVDA"}},
+	} {
+		h := newHarness(t)
+		h.store.Fail(insert, errors.New("disk full"))
+		ctx := asUser(t)
+		if insert == "InsertJob" {
+			ctx = asAdmin(t)
+		}
+		if _, err := h.TriggerBackfill(ctx, req); status.Code(err) != codes.Unknown {
+			t.Errorf("%s: err = %v, want UNKNOWN", insert, err)
+		}
+		h.engine.Wait()
+		if calls := h.store.All(); len(calls) != 1 || !strings.HasPrefix(calls[0], insert+" ") {
+			t.Errorf("calls after a failed %s = %v", insert, calls)
+		}
+	}
+}
+
 // The callback URL may hold a secret: neither its refusal nor its failure may log it.
 func TestCallbackValidationLogs(t *testing.T) {
 	for name, tc := range map[string]struct {
@@ -92,13 +114,14 @@ func TestCallbackValidationLogs(t *testing.T) {
 	}{
 		"caller gate": {status.Error(codes.PermissionDenied, "not on the list"), slog.LevelError, "notify refused ingest as a FanoutWebhook caller: not on the list"},
 		"unreachable": {status.Error(codes.Unavailable, "dial https://h.example/s3cret"), slog.LevelWarn, "callback_url validation failed: notify answered UNAVAILABLE"},
+		"refused":     {status.Error(codes.InvalidArgument, "host not allowed"), 0, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t)
 			h.store.Fail("fanout", tc.err)
 			logs := testdata.CaptureLogs(t)
 			_, err := h.TriggerBackfill(asAdmin(t), &ingestv1.TriggerBackfillRequest{Symbols: []string{"X"}, CallbackUrl: "https://h.example/s3cret"})
-			if err == nil || logs.Count(tc.level, tc.msg) != 1 {
+			if err == nil || (tc.msg != "" && logs.Count(tc.level, tc.msg) != 1) || (tc.msg == "" && len(logs.Records()) != 0) {
 				t.Errorf("err = %v, records = %v, want %q once", err, logs.Records(), tc.msg)
 			}
 			for _, r := range logs.Records() {

@@ -99,12 +99,25 @@ func TestEachFinishedJobIsHandedOffOnce(t *testing.T) {
 			t.Errorf("deadline = %v, %v", deadline, ok)
 		}
 	}
+	if FanoutTimeout != 5*time.Second || hasAttr(logs, "state", "") || hasAttr(logs, "state", "idle") {
+		t.Errorf("timeout %v, logs %v", FanoutTimeout, logs.Records())
+	}
 	if len(traces) != 4 || ticks(logs) != 1 {
 		t.Errorf("%d trace ids, %d ticks", len(traces), ticks(logs))
 	}
 	cycle(t, l)
 	if len(peers.Fanouts()) != 4 {
 		t.Error("a marked job was handed off again")
+	}
+}
+
+func TestPayloadNamesTheRowsDataKind(t *testing.T) {
+	r := row("a", backfill.StatusCompleted)
+	r.DataKind = "FUNDAMENTALS"
+	l, _, peers, _ := newLoop(t, r)
+	cycle(t, l)
+	if got := peers.Fanouts()[0].GetPayload().GetFields()["data_kind"].GetStringValue(); got != "FUNDAMENTALS" {
+		t.Errorf("data_kind = %q", got)
 	}
 }
 

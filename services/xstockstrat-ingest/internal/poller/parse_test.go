@@ -145,3 +145,32 @@ func TestDropLogNamesTheSourceAndBoundsTheItem(t *testing.T) {
 		t.Errorf("log = %q", got)
 	}
 }
+
+func TestSignalListSelection(t *testing.T) {
+	for _, c := range []struct {
+		doc     string
+		symbols []string
+	}{
+		{`{"other":[{"symbol":"B"}],"signals":[{"symbol":"A"}]}`, []string{"A"}},
+		{`{"symbol":"A","direction":"buy","conviction":0.5,"tags":["x","y"]}`, []string{"A"}},
+	} {
+		doc, err := pycompat.DecodeJSON(c.doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries, err := Result{Structured: doc.(*pycompat.Object)}.items()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, e := range entries {
+			got = append(got, e.(*pycompat.Object).Get("symbol").(string))
+		}
+		if !slices.Equal(got, c.symbols) {
+			t.Errorf("%s: selected %v, want %v", c.doc, got, c.symbols)
+		}
+		if o := entries[0].(*pycompat.Object); o.Has("tags") && pycompat.EncodeJSON(o.Get("tags")) != `["x", "y"]` {
+			t.Errorf("tags = %s", pycompat.EncodeJSON(o.Get("tags")))
+		}
+	}
+}

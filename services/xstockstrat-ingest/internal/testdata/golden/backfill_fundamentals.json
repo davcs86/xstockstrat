@@ -585,7 +585,7 @@
       "request": {
        "event_type": "ingest.backfill.failed",
        "payload": {
-        "error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"provider down\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_status:14, grpc_message:\"provider down\"}\"\n>",
+        "error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"provider down\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"provider down\", grpc_status:14}\"\n>",
         "job_id": "{{id:4}}"
        },
        "source_service": "xstockstrat-ingest",
@@ -603,7 +603,7 @@
        "body": "Backfill job {{id:4}} failed: UNAVAILABLE — provider down",
        "category": "backfill",
        "context": {
-        "error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"provider down\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_status:14, grpc_message:\"provider down\"}\"\n>",
+        "error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"provider down\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"provider down\", grpc_status:14}\"\n>",
         "failed_symbols": [
          "DOWN"
         ],
@@ -627,7 +627,7 @@
       "completed_at": "{{now}}",
       "created_at": "{{now}}",
       "data_kind": "FUNDAMENTALS",
-      "error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"provider down\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_status:14, grpc_message:\"provider down\"}\"\n>",
+      "error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"provider down\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"provider down\", grpc_status:14}\"\n>",
       "failed_symbols": [],
       "job_id": "{{id:4}}",
       "range_end": "2024-01-31T00:00:00+00:00",
