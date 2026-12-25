@@ -153,3 +153,4 @@
   send timeout, `exp`, unnormalized endpoints, the subject rule — all killed) → green. Ciphertext equals the Node
   library's at ten lengths from 0 to 8,200 bytes and is decrypted by a receiver written from the RFCs. The step 8
   "tie" mutation had survived; `TestRequestDeadlineIsATimeoutAndWinsTheTie` now reaches that branch.
+- Step 11 done — `internal/repository`: 23 methods, plain values only, no way to check a connection out.

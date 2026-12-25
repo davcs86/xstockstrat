@@ -426,7 +426,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go   # PR #1718 is
 
 ### Step 11 — service: `repository`: all SQL
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-notify/internal/repository/pool.go` — create
@@ -1093,4 +1093,13 @@ LINT and COVERAGE (total ≥ 40%), because missing cases add Go tests here.
 
 ## Deviation Log
 
-_Populated by /sdd-execute as implementation proceeds._
+### DEV-1 — Steps 11, 12: database tests are isolated per test
+
+- Each `dbtest` creates its own database from `services/xstockstrat-notify/migrations` and drops it (`testutil/db.go`),
+  instead of sharing one migrated database. So the job applies no migrations with the migrator image, runs `./...`
+  without `-p 1`, and no later step has to extend its package list. D-46's truncation is not needed either.
+- `pgxmock` is not used: real SQL runs in the `dbtest` suite and a two-line fake covers cancellation.
+- `internal/testdata/alerts.go` is not created: no domain literal has a second consumer yet (C-13).
+- `ListAlerts` sends its two queries as one `pgx.Batch` (D-8 said one acquired connection): same connection, same
+  adjacency, one round trip, and no way to check a connection out.
+- **Disposition**: accepted by the session; the behavior the decisions protect is unchanged.
