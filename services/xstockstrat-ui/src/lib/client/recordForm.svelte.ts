@@ -64,7 +64,7 @@ export function recordForm<T>(read: () => RecordFormOptions<T>): {
       const failure = connectSaveFailure(error, online, options.once);
       if (isNoAnswer(failure)) void readAgain(options.invalidate);
       if (await here()) failedSave(failure);
-      else toast.failure(typeof failure === 'string' ? `Couldn't save. ${failure}` : failure);
+      else toast.failure(typeof failure === 'string' ? `Couldn’t save. ${failure}` : failure);
     } finally {
       busy = false;
     }
