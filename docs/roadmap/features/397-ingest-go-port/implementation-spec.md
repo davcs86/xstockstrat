@@ -236,7 +236,7 @@ and are never committed (D-16, D-26).
 
 ### Step 7 — service: identity, authorization and error mapping
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `I/internal/authz/{owner,admin,peer}.go` — create
@@ -258,7 +258,7 @@ and are never committed (D-16, D-26).
 
 ### Step 8 — test: identity, authorization and error mapping
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `I/internal/authz/*_test.go`, `I/internal/middleware/{collapse,errors}_test.go` — create
@@ -595,4 +595,7 @@ Outputs are recorded in `context.md`.
 
 ## Deviation Log
 
-_Populated by /sdd-execute as implementation proceeds._
+- **DEV-1 (Step 7, refines D-31 rule 1).** A done request counts as an expired deadline when at most
+  10 ms are left, not only when none is: a client that times out resets the call microseconds before the
+  server's timer fires, and Python records every such call as code 4 (300 of 300 measured). No new
+  difference: this restores parity.

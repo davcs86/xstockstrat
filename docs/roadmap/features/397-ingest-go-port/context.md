@@ -122,3 +122,7 @@
   denial, validation, health and result-selection rules; 14 were caught, one exposed a redundant
   condition (removed) and three exposed missing assertions (added). GREEN against every vector, the
   shared denial fixture and AC-9's literal values.
+- **Steps 7+8** done. RED: `TestStatusCodesMatchTheSharedVectors` failed on the first run
+  (`deadline-expired cancel` recorded CANCELLED): a client's timeout reset reaches a Go server up to
+  39 µs before the server's own timer, while Python reports 0 s left in 300 of 300 calls (both
+  measured). → DEV-1. Mutation run: 10 of 10 caught. Counted coverage 97.0 %.
