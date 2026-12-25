@@ -260,3 +260,8 @@ Subject: the image built from the committed Dockerfile, host network, fake confi
 - Merge-order gate: `merge-order.md` has no entry for `notify-go-port`. Config wiring gate exit 0.
 - C-16 promotion (approved by session under the operator's autonomy grant): 15 scenarios verbatim to `services/xstockstrat-notify/acceptance/notify-go-port.feature` (AC-1, 2, 3, 5–12, 14, 16, 20, 21); AC-17 to `platform.feature`. Not promoted: AC-4, 13, 15 (already guaranteed by the owner-trust, external-fanout and commsgun suites), AC-18, 19 (one-time comparison with the Node service; carried by the golden replay and `ported-cases.tsv`).
 - Defect reports resolved by this feature: none (it files eight, fixes none).
+
+## Session 2026-12-25 — independent review before the merge
+
+- A reviewer compared all Go sources with the Node sources: nothing above low severity; three low findings (DEV-6). Fixed: repeated `x-user-id` values. RED: `JoinMetadata(["alice" "bé"]) = "alice", want ""`; expected values recorded from grpc-js 1.14.7 over raw HTTP/2; GREEN after the fix.
+- Listed as differences: (w) non-ASCII host spellings, (l) bounded shutdown wait. The list now has 22 differences.

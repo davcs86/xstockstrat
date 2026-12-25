@@ -5,19 +5,21 @@ import (
 	"strings"
 )
 
-// JoinMetadata is what the Node gRPC runtime handed the service for one metadata key: a value with a
-// surrounding space or a character outside printable ASCII is dropped, repeated values are joined.
+// JoinMetadata is what the Node gRPC runtime handed the service for one metadata key: a value with
+// surrounding whitespace or a control character is dropped, the rest is joined, then validated as one text.
 func JoinMetadata(values []string) string {
 	kept := make([]string, 0, len(values))
 	for _, v := range values {
-		if v != "" && strings.Trim(v, " ") == v && !strings.ContainsFunc(v, notPrintableASCII) {
+		if strings.Trim(v, " \t") == v && !strings.ContainsFunc(v, func(r rune) bool { return r < ' ' && r != '\t' || r == 0x7f }) {
 			kept = append(kept, v)
 		}
 	}
-	return strings.Join(kept, ", ")
+	joined := strings.Join(kept, ", ")
+	if strings.ContainsFunc(joined, func(r rune) bool { return r < ' ' || r > '~' }) {
+		return ""
+	}
+	return joined
 }
-
-func notPrintableASCII(r rune) bool { return r < ' ' || r > '~' }
 
 var (
 	// ErrHeaderValue is a value fetch refuses with a TypeError, which carries no code.

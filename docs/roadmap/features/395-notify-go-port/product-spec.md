@@ -156,6 +156,8 @@ delegation; the others follow from the runtime. The set:
   (k) **Runtime metrics and SDK resource attributes** are Go's; registered signal names are unchanged.
   (l) **Shutdown edges**: the status text of streams cut at the deadline is the Go runtime's, and a
   SIGTERM during the boot wait ends the process at once (Node, as PID 1 with no handler yet, ignored it).
+  The wait for a worker's step already past its first write is bounded (5 s, then 0.5 s to close); Node
+  waited without a limit. A step that is slower than that loses its SendGrid fallback; its alert is re-raised.
   (m) _Withdrawn in design round 2: the Node treatment of malformed `x-user-id` values is reproduced (FR-3)._
   (n) **Default request headers of the fetch-based outbound calls** (webhook, commsgun, Slack,
   SendGrid) are Go's: `User-Agent: Go-http-client/1.1` and `Accept-Encoding: gzip` instead of
@@ -189,6 +191,9 @@ delegation; the others follow from the runtime. The set:
   commsgun requests carry an `Idempotency-Key`).
   (v) **A push response cut off in the middle of its body** ends that send as `error` and the next
   subscription is sent; in Node the send never settles and the rest of that dispatch hangs.
+  (w) **International host names** (DEV-6): about 800 of 6.7 million generated non-ASCII host spellings
+  get another verdict than in Node 24, in both directions (e.g. Go accepts `aℵb.com`, refuses `a؝b.com`).
+  Every host written in ASCII, `xn--` forms included, gets the same verdict, so no other host is reachable.
 ((u), the absolute-form sentence of (n) and the wording of (o) were added in design round 1; (v), the
 withdrawal of (m) and the wording of (a), (b), (c), (l), (p) in round 2.)
 Each caller-visible item is reported as a behavior note under `docs/reports/`; no existing bug is

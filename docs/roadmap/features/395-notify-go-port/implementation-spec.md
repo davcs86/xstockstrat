@@ -1132,3 +1132,14 @@ LINT and COVERAGE (total ≥ 40%), because missing cases add Go tests here.
 - `docs/runbooks/ohlcv-lock-budget-tuning.md` is not changed: its sentence on notify is true for the Go service.
 - `docs/sdd/business-rules/platform.feature`, `@AC-1 @feature-324`: the example service became identity, not notify.
 - **Disposition**: accepted by the session.
+
+### DEV-6 — FR-5 / FR-10: letter (w) added, and (l) extended, after an independent review
+
+- The product spec had ruled out any lettered difference in the URL rule. This one is listed all the same, and the rule is bent knowingly:
+  an exhaustive run (every code point in three positions, raw and as `xn--`; 6,671,883 hosts, Node 24.24.0) gave 379 hosts that only Go
+  accepts and 413 that only Node accepts, all non-ASCII spellings; no accepted host was normalized differently.
+- No bypass: the rule compares and dials the same normalized host, and Node accepts the `xn--` form of any host unchecked, so Go reaches no
+  host that Node would not. Decoding and re-checking was tried and refused 3 million hosts that Node accepts.
+- (l): the bounded wait at shutdown is D-25 and AC-21; it was missing from the list.
+- Also from the review: `JoinMetadata` now validates the joined `x-user-id` text, as grpc-js does; before, `alice` + `bé` read as `alice`.
+- **Disposition**: accepted by the session.
