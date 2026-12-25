@@ -40,3 +40,23 @@
   (`.github/workflows/ci.yml`), 297 (`packages/otel/produced-signals.tsv`), root `CLAUDE.md`; plus
   the sibling Go ports (393 ledger, identity, notify, config) on the shared FR-11 files.
 - Recommended design depth: full (≥2 affected services; concurrency-heavy engine).
+
+## Session 2026-12-25 — sdd-design (in progress)
+
+- Tree: `claude/ingest-go-port-1798181445@1748a7f`, based on `origin/main-dev@0db7a79` (0 behind).
+- Phase 0 Recon: wrote recon.md from four scouts (language couplings, Go conventions, tests/telemetry/
+  schema, existing business rules).
+- **Runtime probes against the running Python service** (native, Python 3.13 env for vectors; the
+  service `.venv` uv creates locally is 3.12, the image is 3.13 — vectors and recordings use 3.13):
+  - Unhandled handler errors → UNKNOWN `Unexpected <class '…'>: …`.
+  - `page_token` lexical edges and `NormalizeRawData` error texts — recon § Verified runtime facts.
+  - Keepalive: the Python server answers 30 s idle pings with GOAWAY `too_many_pings` at ~90 s;
+    the Go server will accept them → FR-10(e) is a real difference.
+  - `MessageToDict` (protobuf 6.33.5) keeps integral floats as floats (`{"k": 3.0}`); asyncpg binds a
+    float to NUMERIC by exact binary expansion (0.0045 → `0.004`, 0.0005 → `0.001`); jsonb text orders
+    keys by length then bytes; root log level INFO → no DEBUG record is emitted or exported.
+  - Idle baseline, native Python, telemetry off: VmRSS 57.7 MiB, VmHWM 64.4 MiB.
+- Phase 1 round 1: proposer + adversary (19 objections, no Floor breach). Synthesis in debate.md:
+  D-1..D-21 settled, R-1..R-14 locked, O-2/O-5/O-7/O-14/O-16 carried into round 2.
+- Gate after round 1 (session under the operator's autonomy grant): run another round (full mode
+  mandates two).
