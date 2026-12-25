@@ -62,12 +62,13 @@ async def test_register_broker_account_binds_alpaca_and_hides_credentials():
         mock_grpc.secure_channel.return_value = _channel_cm()
         with stub_patch:
             out = await client.register_broker_account(
-                "user-42", "My Alpaca", "alpaca", _ALPACA_CREDS
+                "user-42", "My Alpaca", "alpaca", _ALPACA_CREDS, "paper"
             )
 
     assert mock_grpc.secure_channel.call_args[0][0] == client.TRADING_ENDPOINT
     sent = mock_stub.RegisterBrokerAccount.call_args.args[0]
     assert sent.broker_type == 1  # BROKER_TYPE_ALPACA
+    assert sent.trading_mode == 1  # TRADING_MODE_PAPER
     assert sent.credentials_json == _ALPACA_CREDS  # forwarded verbatim
     meta = mock_stub.RegisterBrokerAccount.call_args.kwargs["metadata"]
     assert ("x-user-id", "user-42") in meta
@@ -93,7 +94,7 @@ async def test_register_broker_account_binds_ibkr():
         mock_grpc.secure_channel.return_value = _channel_cm()
         with stub_patch:
             out = await client.register_broker_account(
-                "user-42", "My IBKR", "IBKR", '{"consumer_key":"ck"}'
+                "user-42", "My IBKR", "IBKR", '{"consumer_key":"ck"}', "paper"
             )
 
     sent = mock_stub.RegisterBrokerAccount.call_args.args[0]
@@ -111,10 +112,123 @@ async def test_register_broker_account_rejects_offline_and_unknown_without_rpc()
         mock_grpc.secure_channel.return_value = _channel_cm()
         with stub_patch:
             with pytest.raises(ValueError, match="unsupported broker_type"):
-                await client.register_broker_account("user-42", "x", "offline", "")
+                await client.register_broker_account("user-42", "x", "offline", "", "")
             with pytest.raises(ValueError, match="unsupported broker_type"):
-                await client.register_broker_account("user-42", "x", "", "{}")
+                await client.register_broker_account("user-42", "x", "", "{}", "paper")
+            with pytest.raises(ValueError, match="unsupported mode 'demo'"):
+                await client.register_broker_account("user-42", "x", "alpaca", "{}", "demo")
     mock_stub.RegisterBrokerAccount.assert_not_awaited()
+
+
+def _registering_stub():
+    from gen.trading.v1 import trading_pb2  # type: ignore
+
+    mock_stub = MagicMock()
+    mock_stub.RegisterBrokerAccount = AsyncMock(
+        return_value=trading_pb2.RegisterBrokerAccountResponse(
+            account=trading_pb2.BrokerAccount(id="acct-7", broker_type=1)
+        )
+    )
+    return mock_stub
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("mode", "trading_mode"), [("paper", 1), ("live", 2), (" LIVE ", 2)])
+async def test_ac13_register_sends_trading_mode_and_never_is_paper(mode, trading_mode):
+    """@AC-13: the request carries TRADING_MODE_PAPER / TRADING_MODE_LIVE; the deprecated
+    is_paper field is never set."""
+    mock_stub = _registering_stub()
+    grpc_patch, stub_patch = _patch_trading_stub(mock_stub)
+    with grpc_patch as mock_grpc:
+        mock_grpc.secure_channel.return_value = _channel_cm()
+        with stub_patch:
+            await client.register_broker_account("user-42", "Agent", "alpaca", "{}", mode)
+
+    sent = mock_stub.RegisterBrokerAccount.call_args.args[0]
+    assert sent.trading_mode == trading_mode
+    assert [f.name for f, _ in sent.ListFields() if f.name == "is_paper"] == []
+
+
+def _tool(name):
+    from mcp.server.mcpserver import MCPServer
+
+    from app.tools import register_tools
+
+    server = MCPServer("test-agent")
+    register_tools(server)
+    return server._tool_manager.get_tool(name).fn
+
+
+@pytest.mark.asyncio
+async def test_ac118_read_only_session_gets_the_servers_refusal():
+    """@AC-118: a session with only the read scope sends x-access-scope 1; trading's refusal of a
+    live registration reaches the caller with its code and text."""
+    import grpc
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from tests.conftest import TRADER, _ctx
+
+    mock_stub = MagicMock()
+    mock_stub.RegisterBrokerAccount = AsyncMock(
+        side_effect=grpc.aio.AioRpcError(
+            grpc.StatusCode.PERMISSION_DENIED,
+            None,
+            None,
+            details="trading scope required for a live account",
+        )
+    )
+    grpc_patch, stub_patch = _patch_trading_stub(mock_stub)
+    token = client.set_caller("u-2", 1, "trace-1")
+    try:
+        with grpc_patch as mock_grpc:
+            mock_grpc.secure_channel.return_value = _channel_cm()
+            with stub_patch:
+                with pytest.raises(ToolError) as excinfo:
+                    await _tool("manage_account")(
+                        ctx=_ctx(TRADER),
+                        operation="register",
+                        display_name="Agent live",
+                        broker_type="alpaca",
+                        credentials_json=_ALPACA_CREDS,
+                        mode="live",
+                    )
+    finally:
+        client.reset_caller(token)
+
+    meta = dict(mock_stub.RegisterBrokerAccount.call_args.kwargs["metadata"])
+    assert meta["x-access-scope"] == "1"
+    assert mock_stub.RegisterBrokerAccount.call_args.args[0].trading_mode == 2
+    assert str(excinfo.value) == "PERMISSION_DENIED: trading scope required for a live account"
+
+
+@pytest.mark.asyncio
+async def test_ac88_list_accounts_reports_the_block():
+    """@AC-88: list_accounts shows broker_unreachable true for a blocked account, else false."""
+    from gen.trading.v1 import trading_pb2  # type: ignore
+
+    from tests.conftest import TRADER, _ctx
+
+    mock_stub = MagicMock()
+    mock_stub.ListBrokerAccounts = AsyncMock(
+        return_value=trading_pb2.ListBrokerAccountsResponse(
+            accounts=[
+                trading_pb2.BrokerAccount(
+                    id="acct-7", display_name="Alpaca paper", is_paper=True, broker_unreachable=True
+                ),
+                trading_pb2.BrokerAccount(id="acct-8", display_name="Alpaca live"),
+            ]
+        )
+    )
+    grpc_patch, stub_patch = _patch_trading_stub(mock_stub)
+    with grpc_patch as mock_grpc:
+        mock_grpc.secure_channel.return_value = _channel_cm()
+        with stub_patch:
+            out = await _tool("list_accounts")(_ctx(TRADER))
+
+    by_name = {a["display_name"]: a for a in out["accounts"]}
+    assert by_name["Alpaca paper"]["broker_unreachable"] is True
+    assert by_name["Alpaca paper"]["is_paper"] is True
+    assert by_name["Alpaca live"]["broker_unreachable"] is False
 
 
 @pytest.mark.asyncio

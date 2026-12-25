@@ -408,7 +408,11 @@ _PROBES: dict[str, dict] = {
     "get_watchlist": {"watchlist_id": "w"},
     "manage_watchlist": {"operation": "delete", "watchlist_id": "w"},
     "manage_watchlist_symbols": {"operation": "remove", "watchlist_id": "w", "symbols": ["AAPL"]},
-    "manage_offline_account": {"operation": "create_account", "display_name": "book"},
+    "manage_offline_account": {
+        "operation": "create_account",
+        "display_name": "book",
+        "mode": "paper",
+    },
     "manage_account": {"operation": "deregister", "account_id": "a"},
     "list_accounts": {},
     "get_positions": {},

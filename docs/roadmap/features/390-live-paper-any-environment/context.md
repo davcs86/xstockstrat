@@ -1426,3 +1426,52 @@
   (new), `conftest.py`
 - Deviations: `conftest.py` beyond the file list; one test beyond the list; the real-database
   test's red was not run (Deviation Log).
+
+### Step 32 — service: agent tools take a mode; the offline tool refuses broker accounts [done]
+- Unit 16, commit "steps 32+33", branch `feature-steps/live-paper-any-environment-step-32-33`.
+- `manage_account` and `manage_offline_account` gain `mode: str = ""`, last in each signature.
+  `register` and `create_account` require `paper` or `live` (trimmed, any case); the check runs
+  after the existing broker-type, missing-field and display-name errors, so their text stands.
+  The error is "<operation> requires mode: 'paper' or 'live'". Other operations ignore `mode`.
+- Client: `register_broker_account` and `register_offline_account` take the mode last and set
+  `trading_mode` on the request; the deprecated `is_paper` is never set. An unknown mode is a
+  `ClientArgumentError` before any RPC.
+- `record_order` first reads the caller's account list (`list_broker_accounts`, which forwards the
+  caller headers) and refuses unless the id is one of the caller's OFFLINE accounts. A broker
+  account, an id not in the list and a failed lookup are tool errors that end "no order was
+  recorded"; `PlaceOrder` is not called. The lookup runs after the argument and nonce checks.
+- A server `PERMISSION_DENIED` already reaches the caller with its text (`_PASS_THROUGH_CODES`);
+  nothing added.
+- Docstrings of the three tools and `docs/runbooks/mcp-tools.md` (three tool sections and the
+  `get_config` note) updated together; `scopes.py` docstring corrected. Tool names and count (45)
+  unchanged; no dependency change.
+- Verification: the four greps hit (2 `mode: str = ""`); V-AGENT `pytest --cov=app
+  --cov-fail-under=40` exit 0 (90% total, 1074 passed); `ruff check .` and `ruff format --check .` clean
+  (through `uvx`); `tests/test_tools_endpoint.py` 12 passed.
+- Behaviour change for agent callers: `register` and `create_account` without `mode` are refused;
+  `record_order` on a broker account is refused (it used to place a broker order).
+- Files modified: `services/xstockstrat-agent/app/tools.py`, `app/client.py`, `app/scopes.py`,
+  `docs/runbooks/mcp-tools.md`
+- Deviations: none
+
+### Step 33 — test: agent tools [done]
+- `test_account_tools.py`: AC-13 (the mode reaches the client), AC-23 (no or unknown mode → tool
+  error, no call; the older errors win), AC-33, other operations ignore the mode; the two
+  `record_order` nonce tests now run with the account lookup patched.
+- `test_broker_account_client.py`: AC-13 (request carries `TRADING_MODE_PAPER`/`LIVE`, `is_paper`
+  never set), unknown mode before any RPC, AC-118 (scope header `1` sent; the tool error is
+  "PERMISSION_DENIED: trading scope required for a live account"), AC-88.
+- `test_offline_client.py`: AC-33 at the request, AC-110 (broker account refused with no
+  `PlaceOrder`; the offline account's order sent once), AC-141 (lookup fails, id absent, empty list).
+- `test_tool_errors.py`: the `create_account` probe carries a mode.
+- TDD red (new tests, old code; five files): 26 failed, 97 passed — `unexpected keyword argument
+  'mode'`, `takes 4 positional arguments but 5 were given`, and `DID NOT RAISE` for AC-110, AC-141
+  and the missing-mode cases.
+- TDD green: 123 passed in the five files. Mutations: 18 of 18 caught (`u16-mut.py`).
+- C-13: no account dictionary is shared between test files; the literals stay inline.
+- Files modified (under `services/xstockstrat-agent/tests/`): `test_account_tools.py`,
+  `test_offline_client.py`, `test_broker_account_client.py`, `test_tool_errors.py`
+- Deviations: `test_position_tools.py` not changed; scenario placement; three guard tests were not
+  red (Deviation Log).
+- Step 31 follow-up: CI run 51715075319 (PR #1716) ran 2945 analysis tests with none skipped, so
+  the eight `real_pg` cases of `test_pnl_mode_filter_real_pg.py` ran and passed there.
