@@ -334,6 +334,13 @@ RED evidence, by the Go package that holds the ported cases (details in the step
 - Existing rules: the CHANGE / EXTEND set of design.md, plus wording-only edits to `@AC-1,2 @266`, `@AC-3 @337`, `@AC-1 @329`, each with a comment.
 - The promotion exposed a missed rule: the telemetry startup line. Fixed test-first; see DEV-11.
 
+### Revert safety and reconnection (requested by the orchestrating session)
+- Setup: the Node service of 0db7a791 and the Go service of this branch, natively, on one database with one master key.
+- (a) Secrets: `notify/commsgun.app_key` written through the Node service reads back equal from both services over `GetSecret`; written through the Go service, likewise. The stored `value_data` is `[redacted]`.
+- (b) Versions, after those two writes: 26 namespace × environment scopes byte-identical.
+- (c) Watchers: ledger (Go), identity and notify (Node), indicators (Python) subscribed to the Go service. After a restart of the Go service all four re-subscribed; after replacing it with the Node service on the same port (a rollback) all four re-subscribed. All four kept their first process throughout.
+- Not covered here: the UI watcher (SvelteKit) and `GetSecret` from the real marketdata and ingest processes; both are in the rollout check.
+
 ## Session 2026-12-25 — sdd-execute (all complete)
 
 **Steps this session**: 17–22
