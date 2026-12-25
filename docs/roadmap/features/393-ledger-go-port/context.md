@@ -254,3 +254,37 @@
     the shared dbtest database, every read run-namespaced.
   - Deviation (wording only): the step's Verification comment says override letters "a-q"; FR-10
     now runs (a)–(v) (DEV-1, DEV-3, DEV-4). Letters used: `a`.
+- Step 13 done — memory measurement and limit selection (D-18). Binary built from `4a1ac3d`,
+  native process, `DB_POOL_MAX=1`, OTel on with an unreachable collector, separate database
+  `xstockstrat_mem` seeded with 200,000 events (198,000 ≈1.03 KiB and 2,000 ≈16.4 KiB payloads; five
+  portfolio event types × 20,000, four other types × 25,000; 50,000 owned by one user inside a
+  300-day window). Driver (session tooling, not committed): six `from_sequence=0` streams (five
+  filtered by the portfolio types, one unfiltered), one 50,000-row export, one subscriber that never
+  reads, 10,000 appends of 1 KiB during and after the replays (75 s).
+
+  | Run | GOMEMLIMIT | Rows at start | VmHWM | Final VmRSS | Slowest / p99 append |
+  |---|---|---|---|---|---|
+  | 1 | 72MiB | 200,000 | **80.21 MiB** | 69.7 MiB | 308 / 202 ms |
+  | 2 | 96MiB | 210,000 | 81.39 MiB | 69.9 MiB | 213 / 162 ms |
+  | 3 (repeat) | 96MiB | 220,000 | 80.41 MiB | 70.6 MiB | 220 / 166 ms |
+  | 4 (extra) | 72MiB | 230,000 | 79.66 MiB | 68.8 MiB | 221 / 176 ms |
+
+  Idle VmRSS 60 s after a fresh boot: **27.2 MiB** (Node baseline 75 MiB). In every run all six
+  streams ended on their expected last sequence with exact counts and no reconnect, the export
+  returned 50,000 rows, all 10,000 appends succeeded.
+  - Decision rule applied as written: the 72MiB run fails only on VmHWM (80.21 > 80 MiB, by
+    0.21 MiB); the 96MiB runs pass twice (≤ 108 MiB). **Selected: `mem_limit: 128m`,
+    `GOMEMLIMIT: 96MiB`** — the limit drops 160 → 128 MiB (−32 MiB of the 3072 MiB budget), not to
+    96 MiB. The rule was fixed before measuring and a 0.21 MiB miss is still a miss; an ~80 MiB peak
+    under a 96 MiB limit would also leave only ~16 MiB for kernel socket buffers on the platform's
+    shared event store.
+  - What the numbers say beyond the rule: `GOMEMLIMIT` never binds (GC heap goal peaked at
+    53–54 MB), so both settings give the same peak; ~21 MiB of the peak is the file-backed binary
+    (RssAnon peaked at 56–59 MiB); the peak comes from the first ~4 s (export + concurrent replays),
+    not from the stalled subscriber. Replays took 4.7–5.5 s (filtered) and 13.2–15.8 s (unfiltered),
+    the export 3.2–3.7 s.
+  - **The measurement does not bound a longer subscriber stall (R-2)**: the never-reading
+    subscriber's queue grows linearly, ≈3.3 KiB of RSS per queued 1 KiB event (RSS 50 → 70 MiB over
+    10,000 appends; a control run without it stayed flat at 37 MiB). Reported as a defect in Step 16.
+  - Not covered by this run: 16 KiB events appended live (trimmed-NOTIFY resolve under load); the
+    in-container confirmation run at the chosen limit (done with the cutover image, Step 14/17).

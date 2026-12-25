@@ -97,7 +97,7 @@ Feature: ledger-go-port
   Scenario: Repository gates and the homelab budget hold
     When the CI gates run on the change
     Then check-watcher-copies, config-wiring, otel produced-signals, homelab-render and the UI unit tests pass
-    And deploy/homelab/compose.yml sets the ledger mem_limit and GOMEMLIMIT to the pair FR-9 names as selected
+    And deploy/homelab/compose.yml sets the ledger mem_limit to "128m" and GOMEMLIMIT to "96MiB"
     And render-assert.jq fails when either value is changed
 
   @AC-14 @FR-1 @FR-10

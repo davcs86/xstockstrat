@@ -793,7 +793,7 @@ git diff --numstat b16cfd1 -- "$D/design.md"                                    
 
 ### Step 13 — docs: memory measurement and limit selection
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/roadmap/features/393-ledger-go-port/`
 **Files**:
 - `docs/roadmap/features/393-ledger-go-port/product-spec.md` — modify

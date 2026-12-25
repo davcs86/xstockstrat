@@ -65,7 +65,7 @@ FR-9. The homelab memory limit for the ledger drops from 160 MiB, to the value t
 measurement selects (design D-18): `mem_limit: 96m` with `GOMEMLIMIT: 72MiB` when the scenario peaks
 at ≤ 80 MiB resident, otherwise `128m` with `96MiB` when it peaks at ≤ 108 MiB. The selected literal
 pair is written here and into AC-13 once measured, is asserted by `render-assert.jq`, and the stack
-total still holds. **Selected: _pending step 7 measurement_.**
+total still holds. **Selected: `mem_limit: 128m`, `GOMEMLIMIT: 96MiB`** (measured 2026-12-25, context.md)
 
 FR-10. Deliberate differences are closed and enumerated; anything else that differs from Node is a
 defect of this feature. (d), (e) and (l) are choices made by the session under the operator's gate
