@@ -98,3 +98,28 @@ func protoTime(t *time.Time) *timestamppb.Timestamp {
 	}
 	return timestamppb.New(*t)
 }
+
+// NewJob is a job to insert; it starts QUEUED.
+type NewJob struct {
+	JobID       string
+	Symbols     []string
+	Timeframe   string
+	RangeStart  *time.Time
+	RangeEnd    *time.Time
+	DataKind    string
+	CallbackURL *string
+}
+
+// JobUpdate lists the mutable columns of a job; a nil field is left as it is.
+type JobUpdate struct {
+	Status          *Status
+	BarsProcessed   *int64
+	BarsTotal       *int64
+	ChunksTotal     *int
+	ChunksCompleted *int
+	FailedSymbols   *[]string
+	Error           *string
+	StartedAt       *time.Time
+	CompletedAt     *time.Time
+	SymbolResults   *string
+}

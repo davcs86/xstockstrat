@@ -279,7 +279,7 @@ and are never committed (D-16, D-26).
 
 ### Step 9 — service: repository (pgx)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `I/internal/repository/{pool,jobs,chunks,sources,templates,signals,errors}.go` — create
@@ -300,7 +300,7 @@ and are never committed (D-16, D-26).
 
 ### Step 10 — test: repository unit and real-Postgres suites
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `I/internal/repository/*_test.go`, `I/internal/repository/*_dbtest_test.go`, `I/internal/testdata/{dbreset,rows}.go` — create
@@ -599,3 +599,7 @@ Outputs are recorded in `context.md`.
   10 ms are left, not only when none is: a client that times out resets the call microseconds before the
   server's timer fires, and Python records every such call as code 4 (300 of 300 measured). No new
   difference: this restores parity.
+- **DEV-2 (Step 9, structure only).** `internal/signals/row.go` (row and query types) is created here, not
+  in Step 11, because the repository returns them. `CreateTemplate` reports a taken id as a nil row, as
+  the Python function returns `None`, instead of a sentinel error. The test helpers are one file,
+  `internal/testdata/db.go`.

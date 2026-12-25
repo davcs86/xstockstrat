@@ -21,6 +21,12 @@ type Write struct {
 	ExtractionInstructions string
 }
 
+// Origin is the template version a source was instantiated from.
+type Origin struct {
+	TemplateID string
+	Version    int32
+}
+
 // Operation prefers the enum; the deprecated string counts only when the enum is unset. An unknown
 // operation is "".
 func Operation(req *ingestv1.ManageSignalSourceRequest) string {

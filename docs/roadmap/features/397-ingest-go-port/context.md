@@ -126,3 +126,4 @@
   (`deadline-expired cancel` recorded CANCELLED): a client's timeout reset reaches a Go server up to
   39 µs before the server's own timer, while Python reports 0 s left in 300 of 300 calls (both
   measured). → DEV-1. Mutation run: 10 of 10 caught. Counted coverage 97.0 %.
+- **Steps 9+10** done. RED: the first real-Postgres run failed on result-key order and rollback sequencing in the tests; a mutation run of 21 SQL changes left 4 alive (webhook marker exclusivity, two owner predicates on source health writes, claim lookup by direction), so assertions were added; all are caught now. GREEN in both exec modes, race detector on, 98.7 % of the package; NUMERIC and UUID behaviour match values recorded from asyncpg. → DEV-2.
