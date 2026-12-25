@@ -43,3 +43,29 @@
   `services/xstockstrat-config/migrations/` (330 will add a numbered migration — the migration-SQL
   checks must keep covering the directory, not a fixed list).
 - Recommended design depth: full (language rewrite of the hub every service boots against).
+
+## Session 2026-12-25T08:30:00Z — sdd-design (in progress)
+
+- Tree: `claude/config-go-port-k7m2q9@797001c`. Phase 0: recon.md written from three
+  `codebase-discovery` digests + `scenario-recon`, plus probes run against the Node service built from
+  the base commit (Node v22.24 locally; scratch scripts under the session scratchpad, not committed).
+- Measurements that bind the design (recon § Node runtime facts 1–11): unserializable `int` rows end
+  the whole response with INTERNAL `Error serializing response` (also for an open subscriber when a
+  row turns bad — stream ends with a delivered status, log `Subscriber disconnected`); wire
+  `trading_mode = -1`; header padding/duplicate rule; `int_val` ≥ 2^53 → `Error deserializing request`;
+  failed snapshot read → `call.destroy`, client sees only its deadline, server logs terminated →
+  subscriber error → disconnected (so `server_error` and `client_error` are both counted).
+- pgx v5.9.2 listener check (session probe, real PostgreSQL, plaintext and TLS): 3000 ordered 6 KiB
+  notifications received across ~450 timed-out `WaitForNotification` calls with ~90 NOTIFYs sent on
+  the same connection; the connection never closed. Basis of D-10.
+- Round 1: proposer + adversary (12 objections, 6 blocking, no Floor breach). Synthesis in debate.md:
+  D-1..D-17, R-1..R-7, O-1..O-11 closed, O-12 open.
+- FR-13 amended to the closed list (a)–(r) (former (m) "int_val above 2^53 stored exactly" withdrawn —
+  Node's refusal is reproduced, D-5). Story-time assumption 3 (lenient hex) stands (D-12).
+- **C-16 sign-offs** (session under the operator's autonomy grant; each change follows necessarily
+  from replacing the Node runtime of this one service): CHANGE `@AC-2 @175`, `@AC-3 @175`,
+  `@AC-2 @323` (platform.feature: config leaves the Node source-tree / package lists);
+  CHANGE `@AC-5 @274` (config `otel-metrics-logs-export`: stdout parity kept, line shape is slog —
+  FR-13(b)); CHANGE `@AC-5 @337`, `@AC-13 @337` (config moves from the Node telemetry seam to the Go
+  one). EXTEND `@AC-6,7,21 @279`, `@AC-15 @337`.
+- PR #1726 opened early (docs only so far) and subscribed; orchestrator told.

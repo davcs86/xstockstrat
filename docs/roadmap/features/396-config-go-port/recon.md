@@ -46,8 +46,14 @@ These were produced by running the old implementation; they bind the Go design.
 9. Timestamps from `pg` are floored to the millisecond; `SetConfigResponse.version` is 13 digits.
 10. `GetSecret`: unset row → `found=false`; allow-list denial logs `reason` (`peer_san_mismatch`, …).
 
-Not yet measured (need a Go client, done in the transcript step): which header values the Node
-runtime drops or trims; behavior when a row turns unserializable under an open subscriber.
+11. **Metadata as the handler sees it** (Go client → Node): a header field whose value starts or
+    ends with a space is dropped before the handler (` 4`, `4 ` → no admin; ` u-1` → missing author);
+    duplicate fields of one key arrive joined by `, ` after that drop (`0`+`4` → `0, 4` → no admin;
+    `4`+`0` → admin; `` + `4` → `, 4` → no admin; `x-user-id` `` + `u-2` → author `, u-2`); inner
+    spaces are kept (`a  b`). The wire `trading_mode` is −1 for a Go client too. `int_val` = ±2^53 is
+    refused (`Error deserializing request`), 2^53−1 accepted.
+
+Not yet measured: behavior when a row turns unserializable under an open subscriber (transcript step).
 
 ## Patterns to REUSE
 

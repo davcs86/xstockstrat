@@ -120,29 +120,42 @@ selected pair is written here and into AC-19 once measured, is asserted by
 `render-assert.jq`, and the 3072 MiB stack total still holds. **Selected: _pending measurement_.**
 
 FR-13. Deliberate differences are closed and enumerated; anything else that differs from Node is a
-defect of this feature. The set (letters follow feature 393's where the cause is the same):
+defect of this feature. (l) and (r) contain session choices made under the operator's gate
+delegation; the others follow from the runtime. The set (design D-17):
   (a) **Stream error status is delivered.** Node ends a failed `WatchConfig` subscriber with
-  `call.destroy`, which sends no status; the client sees only its own deadline or a transport reset.
-  The Go service returns INTERNAL `Internal error: <cause>` (the code and text Node passes to
-  `destroy`).
+  `call.destroy`, which sends no status (measured 2026-12-25: the client saw only its own deadline).
+  The Go service returns INTERNAL `Internal error: <cause>` to a subscriber that is reading; one that
+  has stopped reading is ended when its transport drains or closes.
   (b) **Log line shape** is slog JSON (`time`,`level`,`msg`) like the other Go services, not winston
   JSON; message texts and field names are kept.
   (c) **Database error text** in INTERNAL messages: server-raised errors keep the server's primary
-  message; client-side and connection-level errors are worded by pgx. Codes are unchanged.
-  (d) **The gRPC health service** is served (additive; used by the exec healthcheck).
+  message; client-side, timeout and connection-level errors are worded by pgx. Codes are unchanged.
+  (d) **The gRPC health service** is served (additive; used by the exec healthcheck; it adds its own
+  `rpc.server.duration` series).
   (e) **Server keepalive** (30 s ping, 10 s timeout) closes connections to peers that vanished.
-  (f) **Invalid UTF-8 in a string field** is rejected by the gRPC runtime.
+  (f) **Invalid UTF-8 in a request string field** is rejected by the gRPC runtime; Node replaced the
+  bytes with U+FFFD and went on.
   (g) **A database server certificate without a subjectAltName** is rejected (Go ignores the CN).
   (h) **`DATABASE_URL` lexical edges at boot** follow feature 393 (t).
-  (i) **`DB_POOL_MAX` empty, `0` or not a plain positive integer** yields 2.
+  (i) **`DB_POOL_MAX` empty, `0` or not a plain positive integer** yields 2 (node-pg would fall back
+  to 10, and `parseInt` accepts a numeric prefix).
   (j) **Runtime metrics and SDK resource attributes** are Go's; registered signal names are unchanged.
   (k) **Status text of streams cut at the shutdown deadline** is the Go runtime's.
   (l) **Subscriber identity is unique.** Node keys a subscriber by
   `namespace:env:user:undefined:<epoch ms>` (it reads a field the decoder never sets), so two
   subscribers with the same scope in the same millisecond collide and the first never receives a
-  snapshot. The Go service gives every subscription its own identity; the collision cannot occur.
-  Logs carry the real `client_id`.
-  (m) **`int_val` above 2^53 in a `SetConfig` request** is stored exactly instead of failing decode.
+  snapshot. The Go service gives every subscription its own identity; logs carry the real `client_id`.
+  (m) **Malformed request bytes**: still INTERNAL; the text is the Go runtime's, not
+  `Error deserializing request`. (An `int_val` beyond ±(2^53−1) keeps Node's code and text.)
+  (n) **Key order of a stored `json_val` object**: integer-like keys first, then sorted; Node kept
+  the request's wire order after the integer-like keys. No first-party caller sends `json_val`.
+  (o) **A `ConfigValue` carrying two oneof members on the wire**: the last one wins (protobuf rule);
+  Node took string, int, float, bool in that order.
+  (p) **An idle pooled-connection error** is recovered in-process instead of ending the process.
+  (q) **A key named `__proto__`** is served and stored; Node's object assignment loses it.
+  (r) **The point at which the 10 s re-send pauses for a subscriber that is not reading** is set by
+  the Go transport's buffers (about 64 KiB, then 16 queued messages); close to Node's, not
+  byte-identical.
 The list is extended only through the implementation spec's Deviation Log. Each caller-visible item
 and every existing bug found is reported under `docs/reports/`; no existing bug is fixed.
 
