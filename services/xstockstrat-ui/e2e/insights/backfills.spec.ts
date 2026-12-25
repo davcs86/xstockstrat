@@ -162,7 +162,7 @@ test.describe('Backfills page — list, create, cancel (AC-1/2/3)', () => {
     const sheet = page.getByRole('dialog', { name: 'New backfill' });
     await sheet.getByPlaceholder('Symbols (AAPL, TSLA)').fill('zzzz');
     await sheet.getByRole('button', { name: 'Start backfill' }).click();
-    await expect(sheet.getByRole('alert')).toContainText("Couldn't save. unknown symbol ZZZZ");
+    await expect(sheet.getByRole('alert')).toContainText('Couldn’t save. unknown symbol ZZZZ');
     await expect(sheet.getByPlaceholder('Symbols (AAPL, TSLA)')).toHaveValue('zzzz');
   });
 

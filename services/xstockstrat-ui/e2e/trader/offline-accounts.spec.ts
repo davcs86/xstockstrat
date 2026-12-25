@@ -161,7 +161,7 @@ test.describe('Offline account portfolios (feature 157)', () => {
       'unavailable',
       'positions not published; re-confirm to retry',
     );
-    await expect(sheet.getByRole('alert')).toContainText("Couldn't save.");
+    await expect(sheet.getByRole('alert')).toContainText('Couldn’t save.');
     await expect(sheet.getByLabel('Filled quantity')).toHaveValue('10');
     await expect(page.getByText('FILLED', { exact: true })).toHaveCount(0);
   });
