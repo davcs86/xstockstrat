@@ -5,6 +5,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { usePnLPatterns } from '@/hooks/usePnLPatterns';
+import { AccountProvider } from '@/context/AccountContext';
+import {
+  TradingModePrompt,
+  TradingModeToggle,
+  useInsightsMode,
+} from '@/components/insights/TradingModeToggle';
 import { FactorType } from '@xstockstrat/proto/analysis/v1/analysis_pb';
 
 /**
@@ -58,9 +64,10 @@ function FactorCard({ factor }: { factor: Factor }) {
   );
 }
 
-export default function PnLPatternsPage() {
+function PnLPatternsView() {
+  const [mode, setMode] = useInsightsMode();
   const [symbol, setSymbol] = useState('AAPL');
-  const { data, isLoading, error } = usePnLPatterns(symbol);
+  const { data, isLoading, error } = usePnLPatterns(symbol, mode);
 
   const positive = (data?.positiveFactors ?? []) as Factor[];
   const negative = (data?.negativeFactors ?? []) as Factor[];
@@ -76,13 +83,16 @@ export default function PnLPatternsPage() {
           </p>
         </div>
 
-        <Input
-          value={symbol}
-          onChange={(e) => setSymbol(e.target.value.toUpperCase())}
-          placeholder="Symbol (e.g. AAPL)"
-          aria-label="Symbol"
-          className="max-w-xs"
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <TradingModeToggle value={mode} onChange={setMode} />
+          <Input
+            value={symbol}
+            onChange={(e) => setSymbol(e.target.value.toUpperCase())}
+            placeholder="Symbol (e.g. AAPL)"
+            aria-label="Symbol"
+            className="max-w-xs"
+          />
+        </div>
 
         {error && (
           <p className="text-sm text-sell" data-testid="pnl-patterns-error">
@@ -90,43 +100,46 @@ export default function PnLPatternsPage() {
           </p>
         )}
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">Top positive-contributing factors</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2" data-testid="pnl-positive">
-              {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
-              {!isLoading && positive.length === 0 && (
-                <p className="text-sm text-muted-foreground">No positive factors yet.</p>
-              )}
-              {positive.map((f) => (
-                <FactorCard
-                  key={`pos-${f.factorType}-${f.factorName}-${f.valueRangeLow}`}
-                  factor={f}
-                />
-              ))}
-            </CardContent>
-          </Card>
+        {mode === null && <TradingModePrompt />}
+        {mode !== null && (
+          <div className="grid gap-4 md:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm">Top positive-contributing factors</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2" data-testid="pnl-positive">
+                {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+                {!isLoading && positive.length === 0 && (
+                  <p className="text-sm text-muted-foreground">No positive factors yet.</p>
+                )}
+                {positive.map((f) => (
+                  <FactorCard
+                    key={`pos-${f.factorType}-${f.factorName}-${f.valueRangeLow}`}
+                    factor={f}
+                  />
+                ))}
+              </CardContent>
+            </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">Top negative-contributing factors</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2" data-testid="pnl-negative">
-              {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
-              {!isLoading && negative.length === 0 && (
-                <p className="text-sm text-muted-foreground">No negative factors yet.</p>
-              )}
-              {negative.map((f) => (
-                <FactorCard
-                  key={`neg-${f.factorType}-${f.factorName}-${f.valueRangeLow}`}
-                  factor={f}
-                />
-              ))}
-            </CardContent>
-          </Card>
-        </div>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm">Top negative-contributing factors</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2" data-testid="pnl-negative">
+                {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+                {!isLoading && negative.length === 0 && (
+                  <p className="text-sm text-muted-foreground">No negative factors yet.</p>
+                )}
+                {negative.map((f) => (
+                  <FactorCard
+                    key={`neg-${f.factorType}-${f.factorName}-${f.valueRangeLow}`}
+                    factor={f}
+                  />
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+        )}
 
         <Card>
           <CardHeader>
@@ -140,5 +153,13 @@ export default function PnLPatternsPage() {
         </Card>
       </div>
     </AppShell>
+  );
+}
+
+export default function PnLPatternsPage() {
+  return (
+    <AccountProvider>
+      <PnLPatternsView />
+    </AccountProvider>
   );
 }

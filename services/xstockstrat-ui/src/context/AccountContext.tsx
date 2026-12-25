@@ -4,14 +4,11 @@ import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { tradingClient } from '@/lib/browserClients/tradingClient';
 import type { BrokerAccount } from '@xstockstrat/proto/trading/v1/trading_pb';
-import { TradingMode } from '@xstockstrat/proto/common/v1/common_pb';
 import { ACCOUNTS_REFETCH_MS } from '@/hooks/useAccountPortfolios';
 import { useCanTrade } from '@/hooks/useLiveStrategies';
 import { accountMode, liveBlockedReason, type AccountMode } from '@/lib/tradingMode';
 
 export type { BrokerAccount };
-
-export type EnvironmentMode = 'paper' | 'live';
 
 /** `failed` means no list was ever loaded; a failed refresh keeps the last list and stays `ready`. */
 export type AccountsStatus = 'loading' | 'failed' | 'ready';
@@ -40,8 +37,6 @@ export type AccountContextValue = {
   canTrade: boolean;
   /** Why live actions are unavailable to this session, or `null`. */
   liveBlockedReason: string | null;
-  // Read only by the insights PerformanceDashboard; no /trader code may read it.
-  environmentMode: EnvironmentMode | null;
 };
 
 export const AccountContext = React.createContext<AccountContextValue | null>(null);
@@ -108,11 +103,6 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     liveTradingEnabled,
     canTrade,
     liveBlockedReason: liveBlockedReason(liveTradingEnabled, canTrade),
-    environmentMode: environment
-      ? environment.tradingMode === TradingMode.LIVE
-        ? 'live'
-        : 'paper'
-      : null,
   };
 
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;

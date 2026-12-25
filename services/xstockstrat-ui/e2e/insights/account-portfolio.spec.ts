@@ -1,20 +1,31 @@
 import { test, expect, type Page } from '@playwright/test';
 import { addAuthCookie } from '../helpers/auth';
-import { BROKER_ACCOUNTS, PORTFOLIOS } from '../fixtures';
+import {
+  BROKER_ACCOUNTS,
+  BROKER_ACCOUNT_ALPACA,
+  BROKER_ACCOUNT_ALPACA_LIVE,
+  PORTFOLIOS,
+  PORTFOLIO_LIVE,
+  PORTFOLIO_PAPER_LARGE,
+} from '../fixtures';
 
-async function mockAccountsAndPortfolios(page: Page): Promise<void> {
+async function mockAccountsAndPortfolios(
+  page: Page,
+  accounts: unknown[] = BROKER_ACCOUNTS,
+  portfolios: unknown[] = PORTFOLIOS,
+): Promise<void> {
   await page.route('**/xstockstrat.trading.v1.TradingService/ListBrokerAccounts', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ accounts: BROKER_ACCOUNTS }),
+      body: JSON.stringify({ accounts }),
     });
   });
   await page.route('**/xstockstrat.portfolio.v1.PortfolioService/ListPortfolios', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ portfolios: PORTFOLIOS }),
+      body: JSON.stringify({ portfolios }),
     });
   });
 }
@@ -49,5 +60,24 @@ test.describe('AccountPortfolioSelector (insights)', () => {
     await mockAccountsAndPortfolios(page);
     await page.goto('/insights?account_id=ibkr-001');
     await expect(page.getByRole('heading', { name: 'IBKR Paper' })).toBeVisible({ timeout: 5000 });
+  });
+
+  test('@AC-46: All Accounts keeps the paper and live totals apart', async ({ page }) => {
+    await addAuthCookie(page);
+    await mockAccountsAndPortfolios(
+      page,
+      [BROKER_ACCOUNT_ALPACA, BROKER_ACCOUNT_ALPACA_LIVE],
+      [PORTFOLIO_PAPER_LARGE, PORTFOLIO_LIVE],
+    );
+    await page.goto('/insights');
+
+    const live = page.getByTestId('insights-portfolio-group-live');
+    await expect(live).toBeVisible({ timeout: 15000 });
+    await expect(live).toContainText('Live');
+    await expect(live).toContainText('$1,000.00');
+    const paper = page.getByTestId('insights-portfolio-group-paper');
+    await expect(paper).toContainText('Paper');
+    await expect(paper).toContainText('$100,000.00');
+    await expect(page.getByText('$101,000.00')).toHaveCount(0);
   });
 });

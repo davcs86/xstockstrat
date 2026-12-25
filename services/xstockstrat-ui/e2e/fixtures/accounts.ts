@@ -122,6 +122,14 @@ export const BROKER_ACCOUNT_UNREACHABLE = {
   brokerUnreachable: true,
 };
 
+/** A deregistered live account (feature 390): listed, but never the /insights default mode. */
+export const BROKER_ACCOUNT_LIVE_INACTIVE = {
+  ...BROKER_ACCOUNT_ALPACA_LIVE,
+  id: 'old-live-001',
+  displayName: 'Old live',
+  isActive: false,
+};
+
 /** A deregistered paper account (feature 390, @AC-139): still listed, no longer active. */
 export const BROKER_ACCOUNT_INACTIVE = {
   id: 'old-paper-001',

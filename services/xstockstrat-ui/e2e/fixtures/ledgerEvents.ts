@@ -97,6 +97,26 @@ export interface ClosedPositionRow {
   realizedPnl: number;
   costBasis?: number;
   openedAtIso?: string;
+  /** Payload `trading_mode` (feature 390); a row without one is a paper close. */
+  tradingMode?: ClosedPositionMode;
+}
+
+/** The payload's `trading_mode` values, as the portfolio service writes them (enum names). */
+export const CLOSED_POSITION_MODE_PAPER = 'TRADING_MODE_PAPER';
+export const CLOSED_POSITION_MODE_LIVE = 'TRADING_MODE_LIVE';
+export type ClosedPositionMode =
+  | typeof CLOSED_POSITION_MODE_PAPER
+  | typeof CLOSED_POSITION_MODE_LIVE;
+
+/** The producer's snake_case payload of one row; shared by the mock backend and the wire shape. */
+export function closedPositionPayload(row: ClosedPositionRow): JsonObject {
+  const payload: JsonObject = {
+    realized_pnl: row.realizedPnl,
+    trading_mode: row.tradingMode ?? CLOSED_POSITION_MODE_PAPER,
+  };
+  if (row.costBasis !== undefined) payload.cost_basis = row.costBasis;
+  if (row.openedAtIso !== undefined) payload.opened_at = row.openedAtIso;
+  return payload;
 }
 
 export const CLOSED_POSITION_ROWS: ClosedPositionRow[] = [
@@ -184,9 +204,6 @@ export const CLOSED_POSITION_POLL_ROW: ClosedPositionRow = {
 
 /** Connect-JSON WIRE-shape LedgerEvent for a spec's page.route().fulfill (feature 031). */
 export function closedPositionEventWire(row: ClosedPositionRow): JsonObject {
-  const payload: JsonObject = { realized_pnl: row.realizedPnl };
-  if (row.costBasis !== undefined) payload.cost_basis = row.costBasis;
-  if (row.openedAtIso !== undefined) payload.opened_at = row.openedAtIso;
   return {
     eventId: `evt-closed-${row.sequence}`,
     eventType: 'portfolio.position.closed',
@@ -195,8 +212,51 @@ export function closedPositionEventWire(row: ClosedPositionRow): JsonObject {
     sequence: String(row.sequence),
     userId: TEST_USER_ID,
     occurredAt: row.occurredAtIso,
-    payload,
+    payload: closedPositionPayload(row),
   };
+}
+
+// ── Feature 390: one mode at a time, over every ledger page (AC-96) ──
+/** The one live close: realized 100.00. */
+export const CLOSED_POSITION_LIVE_ROW: ClosedPositionRow = {
+  sequence: 1000,
+  occurredAtIso: '2026-09-01T15:00:00.000Z',
+  realizedPnl: 100,
+  costBasis: 2000,
+  openedAtIso: '2026-08-25T15:00:00.000Z',
+  tradingMode: CLOSED_POSITION_MODE_LIVE,
+};
+
+/** Rows one QueryEvents page holds in the dashboard's read. */
+export const CLOSED_POSITION_PAGE_SIZE = 500;
+/** 501 paper closes whose realized P&L sums to exactly 250.00 (499 × 0.50 + 2 × 0.25). */
+export const CLOSED_POSITION_PAPER_MANY: ClosedPositionRow[] = Array.from(
+  { length: CLOSED_POSITION_PAGE_SIZE + 1 },
+  (_, i) => ({
+    sequence: 2000 + i,
+    occurredAtIso: new Date(Date.UTC(2026, 8, 2, 15, 0, i)).toISOString(),
+    realizedPnl: i < CLOSED_POSITION_PAGE_SIZE - 1 ? 0.5 : 0.25,
+    tradingMode: CLOSED_POSITION_MODE_PAPER,
+  }),
+);
+
+/** Token the first page of {@link closedPositionPagesWire} hands out for its second page. */
+export const CLOSED_POSITION_PAGE_2_TOKEN = 'closed-page-2';
+
+/**
+ * The live close plus the 501 paper closes as two QueryEvents answers (wire shape), keyed by the
+ * request's page token: 500 events with a next token, then the last 2.
+ */
+export function closedPositionPagesWire(pageToken: string): JsonObject {
+  const all = [CLOSED_POSITION_LIVE_ROW, ...CLOSED_POSITION_PAPER_MANY].map(
+    closedPositionEventWire,
+  );
+  return pageToken === CLOSED_POSITION_PAGE_2_TOKEN
+    ? { events: all.slice(CLOSED_POSITION_PAGE_SIZE), page: { nextPageToken: '' } }
+    : {
+        events: all.slice(0, CLOSED_POSITION_PAGE_SIZE),
+        page: { nextPageToken: CLOSED_POSITION_PAGE_2_TOKEN },
+      };
 }
 
 // ── Feature 263: owner scoping of trader QueryEvents (AC-1/2/3/7) ──

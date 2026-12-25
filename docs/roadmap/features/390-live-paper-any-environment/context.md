@@ -1544,3 +1544,63 @@
   `e2e/alert-bell.spec.ts`, `e2e/theme/theme-bundle.spec.ts-snapshots/shell.aria.yml`
 - Deviations: `mock-backend.ts` and three listed specs not changed; three files beyond the list;
   nine guard tests were not red (Deviation Log).
+
+### Step 36 — service: UI `/insights` — one Paper/Live control; `environmentMode` removed [done]
+- Unit 18, commit "steps 36+37", branch `feature-steps/live-paper-any-environment-step-36-37`.
+- `components/insights/TradingModeToggle.tsx` (new): the Paper/Live control (`radiogroup` "Trading
+  mode"), `useInsightsMode` (Live when any active account is live, else Paper; `null` until an
+  accounts list has loaded or the user chooses; taken once, never re-applied) and
+  `TradingModePrompt` ("Choose Paper or Live", or a skeleton while the list loads).
+- Performance dashboard: mode from the control; closed positions filtered on the payload's
+  `trading_mode` in `closedTradesFromEvents(events, mode)` (an event with no mode belongs to
+  neither); every ledger page read through the page token (500 per page, stops with an error
+  after 100 pages); no read while no mode is selected. The "Paper Trading" text is replaced by
+  the shared mode badge.
+- Attribution and P&L patterns: `AccountProvider` mounted on both pages; both hooks take the
+  mode, send `tradingMode`, key the cache on it and are disabled while it is `null`.
+- Insights home: "All Accounts" is one card per mode group (`groupPortfoliosByMode`), never a
+  cross-mode total.
+- `AccountContext`: `environmentMode`, its type and the `GetTradingEnvironment` mapping are
+  removed; `liveTradingEnabled` stays.
+- Verification: `grep -rni environmentMode src` → 0; `TradingModeToggle` defined once and used by
+  the three pages; `tradingMode` in both hooks; `pnpm run lint` 0 errors, `typecheck` clean,
+  `test:coverage` 1162 passed, 84.85 % over `src/lib/**`.
+- Files modified (under `services/xstockstrat-ui/src/`): `context/AccountContext.tsx`,
+  `components/insights/{PerformanceDashboard,AccountPortfolioSelector}.tsx`,
+  `components/insights/TradingModeToggle.tsx` (new), `lib/performanceMetrics.ts`,
+  `hooks/{useSignalAttribution,usePnLPatterns}.ts`,
+  `app/insights/{attribution,pnl-patterns}/page.tsx`
+- Deviations: the label is the mode badge; the default is taken once; a 100-page cap; the home
+  shows one card per mode and none without portfolios; `app/insights/page.tsx` unchanged
+  (Deviation Log).
+
+### Step 37 — test: UI `/insights` unit tests and Playwright specs [done]
+- Fixtures (C-12, in `INVENTORY.md`): every closed-position payload carries a mode
+  (`closedPositionPayload`), one live close of 100.00, 501 paper closes summing 250.00 served as
+  two ledger pages (`closedPositionPagesWire`); `NEWSLETTER_A_ATTRIBUTION` and
+  `PNL_PATTERNS_RSI_14` keyed by mode; `BROKER_ACCOUNT_LIVE_INACTIVE`. The mock backend answers
+  attribution and P&L patterns by the request's mode and rejects a request without one.
+- `e2e/helpers/tradingMock.ts`: `stubAccountsOutage` (failed / never answered), `watchRpc`.
+- Specs: `performance.spec.ts` — `@AC-47` (two cases), `@AC-96` (Live 100.00 / 1 close, Paper
+  250.00 / 501 closes over both pages, never 350.00), `@AC-95` (two cases);
+  `attribution.spec.ts` — `@AC-56` (table, request and copied CSV), `@AC-95` (two cases);
+  `pnl-patterns.spec.ts` — `@AC-97`, `@AC-95` (two cases); `account-portfolio.spec.ts` — `@AC-46`.
+  Unit: `performanceMetrics.test.ts` `@AC-96`.
+- TDD red (new tests, old source): unit 1 failed, 19 passed; browser 15 failed, 11 passed of the
+  26 selected — all 12 new cases, plus three older ones that fail because the mock backend now
+  refuses a request without a mode.
+- TDD green: unit 1162 passed; the 26 selected browser tests pass; full browser suite 806
+  passed (build container), one of them on its retry (see the side finding).
+- Mutations: 3 of 3 caught by the unit test; 10 of 10 caught by the browser specs, each on an
+  assertion (`u18-mut.py`; three of them had to be rerun on their own because the "preselect
+  before the list loads" mutant hid them in the first build).
+- Side finding, not from this unit: `e2e/trader/position-detail.spec.ts:1459` ("AC-10 — the R:R
+  block is presentation only") fails about 1 run in 10 on `getByText('Trade CAPR')` matching two
+  headings. Repeated 20 times without retries it fails 2 times on this unit's tree and 2 times
+  on the feature branch without this unit. On the tree from before unit 17 (`cefac029`) it fails 5 of 40, so it predates both units. Not fixed here (outside this unit).
+- Files modified (under `services/xstockstrat-ui/`): `src/lib/performanceMetrics.test.ts`,
+  `e2e/fixtures/{ledgerEvents,attribution,pnlPatterns,accounts}.ts`, `e2e/fixtures/INVENTORY.md`,
+  `e2e/mock-backend.ts`, `e2e/helpers/tradingMock.ts`,
+  `e2e/insights/{performance,attribution,pnl-patterns,account-portfolio}.spec.ts`
+- Deviations: `e2e/fixtures/accounts.ts` and `e2e/helpers/tradingMock.ts` beyond the list; the
+  two-page and exact-value cases are served per test with `page.route` (Deviation Log).
