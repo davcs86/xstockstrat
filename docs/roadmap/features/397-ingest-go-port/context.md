@@ -60,3 +60,14 @@
   D-1..D-21 settled, R-1..R-14 locked, O-2/O-5/O-7/O-14/O-16 carried into round 2.
 - Gate after round 1 (session under the operator's autonomy grant): run another round (full mode
   mandates two).
+- MCP probe (real Python client, mcp 2.2.0, against a raw Streamable-HTTP server): offers protocol
+  `2025-11-25`, `User-Agent: python-httpx2/2.12.0`, clientInfo `mcp`/`0.1.0`; sequence initialize →
+  initialized → GET (standalone stream) → tools/call → tools/list (output-schema refresh) → DELETE;
+  a list, string or number `structuredContent`, or a result without `content`, raises (the source
+  fails with `unhandled errors in a TaskGroup (1 sub-exception)`); a bare `NaN` is accepted in
+  `structuredContent` and in the text block; an `isError` text result fails in `json.loads`.
+- Phase 1 round 2: proposer (resolutions for O-2/5/7/14/16) + adversary (10 objections, no Floor
+  breach, one register violation fixed in synthesis, one petition). debate.md: D-22..D-30, R-15, R-16.
+- **Gate after round 2 — REOPEN D-13 accepted** (session under the operator's autonomy grant):
+  petition P-1 cites evidence not on record (Python stamps cancelled/expired RPCs 1/4, not UNKNOWN).
+  D-13 is reopened; round 3 settles its replacement and the final FR-10 text (O-20, O-28).
