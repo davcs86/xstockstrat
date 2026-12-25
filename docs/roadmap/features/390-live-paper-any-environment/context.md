@@ -1349,3 +1349,23 @@
   `2026-12-24-trading-rejected-replacement-loses-original-fill-defect.{md,status}`,
   `2026-12-24-trading-stray-stop-price-opens-bracket-defect.{md,status}`
 - Deviations: none
+
+### Step 24 — docs: defect reports 1, 2 and 3 [done]
+- Filed three reports under `docs/reports/`, each with an `open` sidecar: the restart flatten of the
+  bracket watchdog is replaced by a halt-only stopgap, and the long-term flatten is still to build
+  (report 1, with the stopgap's known limits); an IBKR crash between a stored fill and its bracket
+  row leaves the position unprotected (report 2, latent); cancelling a filled IBKR order records it
+  as canceled and can cancel its protective legs (report 3).
+- No eighth report: the owner kept Step 21 (OD-2 option 1), so the handler status mapping is fixed
+  in this feature.
+- P-04: the three texts were sent to the owner as drafts; the owner's instruction on 2026-12-24
+  was "Open the defects in the repo". The texts are filed as sent.
+- Each cited `path:line` was re-read on the feature branch at filing time; all 16 quote the line as
+  it is now.
+- TDD: N/A (documents).
+- Verification: `ls` lists the six files; `head -1` of the watchdog sidecar is `open`.
+- Files modified (all new, under `docs/reports/`):
+  `2026-12-24-trading-watchdog-restart-flatten-defect.{md,status}`,
+  `2026-12-24-trading-ibkr-fill-to-bracket-crash-window-defect.{md,status}`,
+  `2026-12-24-trading-cancel-of-filled-ibkr-order-defect.{md,status}`
+- Deviations: none

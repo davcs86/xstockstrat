@@ -1391,7 +1391,7 @@ grep -c "func Test" services/xstockstrat-trading/internal/service/trading_watchd
 
 ### Step 24 — docs: defect reports 1, 2 and 3
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `root`
 **Files** (`<date>` = the ISO date of filing):
 - `docs/reports/<date>-trading-watchdog-restart-flatten-defect.md` — create
