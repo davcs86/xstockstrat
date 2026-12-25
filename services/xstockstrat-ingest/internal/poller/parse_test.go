@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"go.opentelemetry.io/otel"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 
@@ -36,15 +35,6 @@ func dropCounts(t *testing.T, reader *sdkmetric.ManualReader) map[string]int {
 		}
 	}
 	return out
-}
-
-func meterReader(t *testing.T) *sdkmetric.ManualReader {
-	t.Helper()
-	prev := otel.GetMeterProvider()
-	reader := sdkmetric.NewManualReader()
-	otel.SetMeterProvider(sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
-	t.Cleanup(func() { otel.SetMeterProvider(prev) })
-	return reader
 }
 
 func TestResultPipelineMatchesPython(t *testing.T) {
@@ -90,7 +80,7 @@ func TestResultPipelineMatchesPython(t *testing.T) {
 			}
 			continue
 		}
-		reader := meterReader(t)
+		reader := testdata.MeterReader(t)
 		parsed, err := extract(ctx, entries, "s")
 		if (err != nil) != (c.Result.ExtractRaise != "") {
 			t.Errorf("case %d: extraction error %v, want raise %q", i, err, c.Result.ExtractRaise)

@@ -17,6 +17,9 @@ import (
 	"github.com/xstockstrat/ingest/internal/mtls"
 )
 
+// ServiceName is ingest's name in ledger events and alerts.
+const ServiceName = "xstockstrat-ingest"
+
 // InternalCallerID must match config's GetSecret allow-list grant for the mcp_credential. key prefix.
 const InternalCallerID = "ingest"
 

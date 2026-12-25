@@ -321,7 +321,7 @@ and are never committed (D-16, D-26).
 
 ### Step 11 — service: signal core, backfill engine, hand-off and poll loops
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `I/internal/lifecycle/lifecycle.go` — create (job context, guard)
@@ -345,7 +345,7 @@ and are never committed (D-16, D-26).
 
 ### Step 12 — test: signal core, engine and loops
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `I/internal/{lifecycle,signals,backfill,handoff,poller}/*_test.go`, `I/internal/testdata/fakes.go` — create
@@ -603,3 +603,8 @@ Outputs are recorded in `context.md`.
   in Step 11, because the repository returns them. `CreateTemplate` reports a taken id as a nil row, as
   the Python function returns `None`, instead of a sentinel error. The test helpers are one file,
   `internal/testdata/db.go`.
+- **DEV-3 (Step 11, structure only).** The engine and the loops read the clock, timers and ids directly
+  instead of through injected functions; the tests run them under `testing/synctest`, whose clock they
+  share. `internal/lifecycle` also holds `Guard`, the one place that turns a panic or a stopped context into
+  an error. `mcp_endpoint` that is not an http(s) URL is refused before any request with a fixed text:
+  the HTTP client's own error would repeat the value, which can carry a token.

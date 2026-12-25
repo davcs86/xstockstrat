@@ -22,18 +22,18 @@ type Int string
 
 // Object keeps insertion order; a repeated key keeps its first position and its last value.
 type Object struct {
-	keys   []string
-	values map[string]any
+	keys  []string
+	items map[string]any
 }
 
 // NewObject returns an empty object.
-func NewObject() *Object { return &Object{values: map[string]any{}} }
+func NewObject() *Object { return &Object{items: map[string]any{}} }
 
 func (o *Object) Set(key string, v any) {
-	if _, seen := o.values[key]; !seen {
+	if _, seen := o.items[key]; !seen {
 		o.keys = append(o.keys, key)
 	}
-	o.values[key] = v
+	o.items[key] = v
 }
 
 // Get returns nil for an absent key, like dict.get.
@@ -41,19 +41,19 @@ func (o *Object) Get(key string) any {
 	if o == nil {
 		return nil
 	}
-	return o.values[key]
+	return o.items[key]
 }
 
 // Delete is dict.pop(key, None): a key set again later moves to the end.
 func (o *Object) Delete(key string) {
-	if _, ok := o.values[key]; ok {
-		delete(o.values, key)
+	if _, ok := o.items[key]; ok {
+		delete(o.items, key)
 		o.keys = slices.DeleteFunc(o.keys, func(k string) bool { return k == key })
 	}
 }
 
 func (o *Object) Has(key string) bool {
-	_, ok := o.values[key]
+	_, ok := o.items[key]
 	return ok
 }
 
@@ -407,7 +407,7 @@ func appendJSON(b []byte, v any) []byte {
 				b = append(b, ", "...)
 			}
 			b = append(appendJSONString(b, k), ": "...)
-			b = appendJSON(b, v.values[k])
+			b = appendJSON(b, v.items[k])
 		}
 		return append(b, '}')
 	}
@@ -464,7 +464,7 @@ func ReprValue(v any) string {
 	case *Object:
 		parts := make([]string, len(v.keys))
 		for i, k := range v.keys {
-			parts[i] = Repr(k) + ": " + ReprValue(v.values[k])
+			parts[i] = Repr(k) + ": " + ReprValue(v.items[k])
 		}
 		return "{" + strings.Join(parts, ", ") + "}"
 	}
@@ -517,7 +517,7 @@ func ToStruct(o *Object) (*structpb.Struct, error) {
 		return out, nil
 	}
 	for _, k := range o.keys {
-		v, err := toStructValue(o.values[k])
+		v, err := toStructValue(o.items[k])
 		if err != nil {
 			return nil, err
 		}
