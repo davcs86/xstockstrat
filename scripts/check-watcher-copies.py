@@ -15,6 +15,7 @@ COPIES = {
         "services/xstockstrat-trading/internal/config/watchcore.go",
         "services/xstockstrat-portfolio/internal/config/watchcore.go",
         "services/xstockstrat-marketdata/internal/config/watchcore.go",
+        "services/xstockstrat-ledger/internal/config/watchcore.go",
     ),
     "py": (
         "services/xstockstrat-indicators/app/config/watch_core.py",

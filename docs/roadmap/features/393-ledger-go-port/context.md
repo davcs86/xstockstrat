@@ -131,3 +131,17 @@
   the Node config/ledger/identity/notify services run natively on 50060/50057/50058/50059 with dev
   mTLS certs under `certs/` (ignored).
 - Overlap findings: unchanged from the product-spec review (rebase-only).
+
+## Session 2026-12-25T05:40Z — sdd-execute (sequential)
+
+- Mode: sequential, entered and confirmed by the session under the operator's delegation; one commit
+  per step on `claude/friendly-newton-lgk1l3`, a single integration PR to `main-dev` at the end.
+  Step implementation is written by one worker at a time; the session re-runs each step's
+  Verification itself before committing.
+- Step 1 done — Go module, byte-identical copies (`mtls.go`, `watchcore.go`, telemetry
+  `shutdown/logbridge/hostlabel`), `config.go`, `otel.go` with the two ledger instruments; `go.work`,
+  watcher-copies `go` group, `.jscpd.json`. BUILD + LINT clean (0 issues), cmp loop identical,
+  check-watcher-copies "all groups byte-identical", config-wiring `--final` exit 0, Node suite
+  unaffected (169 pass, 85.77% lines).
+  - Dependency note: `go mod tidy` first resolved `otelgrpc` v0.73.0 / otel 1.48; pinned to
+    portfolio's versions (otelgrpc v0.52.0, proto/otlp v1.11.0, protobuf v1.36.11).

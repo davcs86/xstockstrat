@@ -163,7 +163,7 @@ apply nothing and exit 0). A dbtest run that skipped is not evidence (`fails.md`
 
 ### Step 1 — service: Go module, byte-identical shared copies, config and telemetry core
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ledger`
 **Files**:
 - `services/xstockstrat-ledger/go.mod` — create
