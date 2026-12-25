@@ -1,7 +1,7 @@
 # Design: live-paper-any-environment
 
 **Created**: 2026-12-24
-**Rounds**: 9 (full; the cap of 5 was overridden by the owner at the round-5 gate; termination: approved)
+**Rounds**: 11 — rounds 10–11 are the UI port addendum at the end of this file (quick mode, second round at the owner's request). Rounds 1–9: (full; the cap of 5 was overridden by the owner at the round-5 gate; termination: approved)
 **Approved by**: user @ 2026-12-24 (round-9 gate, recorded in context.md)
 **Grounded in**: recon.md
 **Debate register**: debate.md — every decision below cites its `D-n`; the register row carries the
@@ -396,3 +396,81 @@ round-3 gate: `@AC-19 @feature-279`). Each edit replaces the text and appends `@
 
 The round-4 sweep was by keyword, not a full read of every suite; `/sdd-spec` re-checks each suite a
 step touches.
+
+---
+
+## Addendum — the UI on SvelteKit (rounds 10–11)
+
+**Approved by**: user @ 2026-12-24 (round-11 gate, recorded in context.md). **Grounded in**: recon.md
+§ "Addendum (2026-12-24) — the UI after feature 391 (SvelteKit)". Feature 391 rewrote
+`xstockstrat-ui` while this feature was executing; Steps 34–37 were built on the Next.js UI and are
+superseded. This addendum replaces the *mechanism* of § 6 "UI `/trader`" and "UI `/insights`"; the
+behaviour settled there (D-16, D-21, D-26, D-27, D-30, D-38, D-41, D-43) stands except where a
+decision below says otherwise. The register rows D-61 … D-75 carry the `path:line` evidence.
+
+### Chosen approach
+1. **Account state** (D-61, D-74). `AccountState` holds three browser-only queries — the accounts
+   list (30 s), the live switch and the session's trading flag (each retried every 30 s until
+   answered) — and exposes the selected account's mode, the list status, `switchBlockedReason` and
+   `liveBlockedReason`. `/api/auth/me` gains `canTrade`. First-active selection runs once.
+2. **No mode, no query** (D-62, D-71). Orders, portfolio, positions and lineage reads run only with
+   a known mode. One `AccountNotice` says why a surface is empty: loading accounts, failed to load
+   accounts, or select an account. The accounts list and the credentials page get the same states.
+3. **Blocked controls** (D-63, D-68, D-72). Switch or role: the Live option, the ticket, "Save
+   changes", "Edit keys". Switch only: Resume, "Confirm fill", Cancel on a live offline record.
+   Never: Cancel on a broker order, Remove. An order states its own mode and broker type; one with
+   no stored mode reads "Mode unknown" and asks for confirmation. Each reason is a visible line.
+4. **Live confirm** (D-64, D-70, D-73). `recordForm` gains one optional `confirm` step between
+   validation and send. `LiveConfirm` (kit `AlertDialog`) serves "Place live order?" and "Change
+   live order?" over the sheet with no custom layer handling; the frozen request is sent once.
+5. **Badges and totals** (D-65, D-75). Mode badge on the selector (text in each option, badge
+   beside it), account rows, ticket, order detail and edit page; one badge in the header; a
+   "Broker unreachable" badge. Totals are grouped by `Portfolio.tradingMode` into Live, Paper and
+   "Mode unknown" cards with an "Equity" tile; no total crosses groups.
+6. **Insights** (D-66, D-74). One `TradingModeToggle` backed by a shared `resultsMode`; the default
+   is applied when an insights page first has a loaded list; performance drains every ledger page
+   and filters on the payload's mode; attribution and patterns send the mode.
+7. **Delivery** (D-67, D-75). Steps 44 (`/trader`) + 45 (tests) as one unit, 46 (`/insights`) + 47
+   (tests) as one unit, 48 (documents and rule wording). The implementation spec carries a coverage
+   table, scenario or decision clause → test, written before the steps.
+
+### Rejected alternatives (locked)
+- R-25 — a polling timer on the plain state class: contradicts D-30 and keeps proto messages in
+  deep state.
+- R-26 — a confirm built separately inside each page's `save`: duplicates busy and leave handling
+  and turns a cancelled confirm into a shown failure.
+- R-27 — the trading flag through layout server data: `@AC-119` names `/api/auth/me`.
+- R-28 — `LiveConfirm` mounted above the sheet as a sibling: needs cross-tree state and buys
+  nothing (D-70).
+
+### Open risks
+- The dialog-over-sheet behaviour is proven from library source, not yet by a run: Step 45's first
+  Playwright case confirms it, and a failure stops execution and returns to design (D-70).
+- A double-clicked Cancel in the dialog can close the sheet and lose typed values; nothing is sent.
+  Accepted by the owner (O-86).
+- With no account selected, `/trader` pages show no orders or positions where they list every mode
+  today (D-62; settled by D-16).
+- The session flag and the accounts list keep polling every 30 s on every signed-in page once an
+  account page was visited (D-30).
+- D-26's "snapshot" control does not exist in this UI; nothing maps to it (D-63).
+
+### Constitution rules touched
+- **C-14** — the consumer surface is rebuilt on the new UI in this feature, not deferred.
+- **C-15 / C-08 / P-06** — every covered scenario and decision clause is mapped to a named test in
+  the coverage table; each unit records red before green.
+- **C-12 / C-13** — new fixtures live in `e2e/fixtures/` with `INVENTORY.md` rows.
+- **C-16** — see below. **C-17 / C-18** — no false empty or loading state (D-71); no new shared
+  abstraction beyond one `recordForm` option and two small components.
+- **F-08 / F-09** — Steps 34–37 keep their bodies and `done` status; the replacement is new steps.
+- UI rule "A deviation is the owner's decision": none taken; the kit's `AlertDialog`, `RadioGroup`
+  and `ToggleGroup` are used as shipped.
+
+### Business rules touched (C-16) — signed off by the user @ 2026-12-24 (round-10 gate, D-69)
+- CHANGE (wording only) 270 `@AC-3` — When line: `When the trader opens "Place order" on "/trader"
+  and enters a buy 1 "AAPL" market order in the sheet`.
+- CHANGE (wording only) 095 `@AC-10` — When line: `When the trader opens "Place order", submits the
+  ticket in the sheet and clicks Confirm in the "Place live order?" dialog`.
+- PRESERVE 270 `@AC-12` — read as a rule about the selected account's label; group headings show a
+  portfolio's stored mode; text unchanged, test scoped.
+- EXTEND 157 `@AC-3`, 159 `@AC-3`/`@AC-4`, 179 `@AC-1`, 110 `@AC-3`/`@AC-8`; PRESERVE the rest of
+  recon.md's list (notably 110 `@AC-5`/`@AC-6`, 350 `@AC-1…10`, 179 `@AC-2…6`, 307 `@AC-5`/`@AC-7`).

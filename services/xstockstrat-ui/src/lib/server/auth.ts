@@ -106,16 +106,16 @@ export function clearSessionCookies(cookies: CookieSink): void {
 // ADMIN_SCOPE is the single source of truth for the admin bit — BFF admin gates reference it, and
 // the DRY guard rail bans the raw 0x04 literal everywhere except this file.
 export const ADMIN_SCOPE = 0x04;
+export const TRADING_SCOPE = 0x08;
 
 export function rolesToAccessScope(roles: string[]): number {
   const READ = 0x01;
   const WRITE = 0x02;
-  const TRADING = 0x08;
   let scope = 0;
   for (const role of roles) {
     if (role === 'viewer') scope |= READ;
-    else if (role === 'trader') scope |= READ | WRITE | TRADING;
-    else if (role === 'admin') scope |= READ | WRITE | ADMIN_SCOPE | TRADING;
+    else if (role === 'trader') scope |= READ | WRITE | TRADING_SCOPE;
+    else if (role === 'admin') scope |= READ | WRITE | ADMIN_SCOPE | TRADING_SCOPE;
   }
   return scope;
 }
@@ -123,6 +123,11 @@ export function rolesToAccessScope(roles: string[]): number {
 /** True when the given roles grant the admin scope bit. */
 export function hasAdminScope(roles: string[]): boolean {
   return (rolesToAccessScope(roles) & ADMIN_SCOPE) !== 0;
+}
+
+/** True when the given roles grant the scope that live orders need. */
+export function hasTradingScope(roles: string[]): boolean {
+  return (rolesToAccessScope(roles) & TRADING_SCOPE) !== 0;
 }
 
 export function generateTraceId(): string {

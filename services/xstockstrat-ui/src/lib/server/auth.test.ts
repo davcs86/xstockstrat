@@ -206,3 +206,19 @@ describe('verifyAccessTokenForLogout (D-61)', () => {
     expect((await authEvents()).filter((a) => a.event === 'jwt_rejected')).toEqual([]);
   });
 });
+
+describe('hasTradingScope (@AC-119)', () => {
+  it('is true for the roles that carry the trading bit', async () => {
+    const { hasTradingScope, rolesToAccessScope, TRADING_SCOPE } = await import('./auth');
+    expect(TRADING_SCOPE).toBe(0x08);
+    expect(hasTradingScope(['trader'])).toBe(true);
+    expect(hasTradingScope(['admin'])).toBe(true);
+    expect(rolesToAccessScope(['trader']) & TRADING_SCOPE).toBe(TRADING_SCOPE);
+  });
+
+  it('is false for a viewer and for a session without roles', async () => {
+    const { hasTradingScope } = await import('./auth');
+    expect(hasTradingScope(['viewer'])).toBe(false);
+    expect(hasTradingScope([])).toBe(false);
+  });
+});

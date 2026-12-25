@@ -3,7 +3,7 @@
 **Status**: `in-progress`
 **Created**: 2026-12-24
 **Feature**: `docs/roadmap/features/390-live-paper-any-environment/feature.md`
-**Total Steps**: 43
+**Total Steps**: 48 (Steps 34–37 superseded by Steps 44–48 after feature 391 rewrote the UI)
 **Feature Branch**: `feature/live-paper-any-environment`
 
 Discovery tree: `claude/live-paper-env-flexibility-393494@2f4bcb9 ≡ origin/feature/live-paper-any-environment (merged origin/main-dev@8d04892)`.
@@ -141,6 +141,7 @@ Atomic units (`**Lands with**`, step-constraints §C):
   `C/package.json:11-12`) and existing tests in four files assert the grant that Step 25 removes.
 - Steps 27+28, 30+31, 32+33 land together: existing tests pin the changed alert strings, build the two
   analysis requests without a mode, and assert the agent client's positional arguments.
+- Steps 44+45 and 46+47 land together (each pair one unit); Step 46 requires Step 44 (`groupByMode`, the account state); Step 48 requires Steps 44–47. They replace Steps 34–37 on the SvelteKit UI.
 - Steps 34+35 and 36+37 land together: existing Playwright specs assert the deployment badge and the
   "Paper Trading" label that the `service` steps remove.
 - Steps 38+39+40 land together: the release builder, the compose file and `render-assert.jq` are
@@ -275,13 +276,13 @@ tagged `@out-of-scope` (superseded, D-51); each is listed with its replacements 
 | AC-149, 150, 151, 152, 153, 154, 155, 156, 158 | 20 |
 | AC-128, 129, 130, 131, 132, 133 | 23 |
 | AC-59, 60, 98, 99, 104, 105, 106, 114 | 28 |
-| AC-22 | 28 (server), 35 (screen) |
+| AC-22 | 28 (server), 45 (screen; first 35) |
 | AC-58 | 31 |
-| AC-56, AC-97 | 31 (server), 37 (screen) |
+| AC-56, AC-97 | 31 (server), 47 (screen; first 37) |
 | AC-13, 23, 33, 110, 118, 141 | 33 |
 | AC-88 | 3 (projection), 33 (tool) |
-| AC-11, 12, 29, 35, 61, 62, 63, 85, 86, 87, 89, 90, 91, 92, 93, 94, 111, 119, 123, 124, 125, 126, 127, 137, 139 | 35 |
-| AC-46, 47, 95, 96 | 37 |
+| AC-11, 12, 22, 29, 35, 61, 62, 63, 85, 86, 87, 89, 90, 91, 92, 93, 94, 111, 119, 123, 124, 125, 126, 127, 137, 139 | 45 (SvelteKit UI; first built by 35 on the Next.js UI) |
+| AC-46, 47, 56, 95, 96, 97 | 47 (SvelteKit UI; first built by 37 on the Next.js UI) |
 | AC-66, 67, 68, 69, 70, 71, 72, 73, 140 | 39 |
 | AC-16, 17, 109 | 43 |
 | AC-5 `@out-of-scope` → AC-120, 121, 122 | 7 |
@@ -2370,6 +2371,317 @@ grep -rn "trading-reconciliation-poller" services/xstockstrat-config/acceptance 
 
 ---
 
+---
+
+## Steps 44–48 — the UI on SvelteKit (replacement of Steps 34–37)
+
+Feature 391 rewrote `xstockstrat-ui` on SvelteKit while this feature was executing (Deviation Log,
+"Steps 34–37 … superseded"). Steps 34–37 keep their bodies and `done` status as the record of what was
+built on the Next.js UI; the steps below build the same behaviour on the new UI, by design.md
+§ "Addendum — the UI on SvelteKit" (D-61 … D-75; a later register row wins).
+
+Discovery tree for these steps: `origin/feature/live-paper-any-environment@4b0483ce` (tree equal to
+the merge `4f2da264`). Evidence was read on that tree by recon.md's addendum and the round-10/11
+passes. Aliases: `U` = `services/xstockstrat-ui/src`, `TR` = `U/routes/(app)/(workspace)/trader`,
+`IN` = `U/routes/(app)/(workspace)/insights`, `CT` = `U/lib/components/trader`,
+`E` = `services/xstockstrat-ui/e2e`.
+
+Verification for the UI units (`V-UI2`, run in the build container; Playwright runs in CI on the unit
+PR, as for every earlier UI unit):
+
+```bash
+( cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck && pnpm run test:coverage && pnpm run lint:dup )
+```
+
+### Step 44 — service: UI `/trader` on SvelteKit — per-account mode, block reasons, live confirm, grouped totals
+
+**Status**: `done`
+**Service**: `xstockstrat-ui` (consumer surface: **UI `/trader`**, C-14)
+**Files**:
+- `services/xstockstrat-ui/src/lib/client/accountState.svelte.ts` — modify
+- `services/xstockstrat-ui/src/lib/client/useLiveStrategies.ts` — modify (export the `/api/auth/me` query options)
+- `services/xstockstrat-ui/src/lib/client/recordForm.svelte.ts` — modify (`confirm` option)
+- `services/xstockstrat-ui/src/lib/client/useOrders.ts` — modify
+- `services/xstockstrat-ui/src/lib/client/usePortfolio.ts` — modify
+- `services/xstockstrat-ui/src/lib/client/usePositionLineage.ts` — modify
+- `services/xstockstrat-ui/src/lib/tradingMode.ts` — modify
+- `services/xstockstrat-ui/src/lib/positionLineage.ts` — modify (type import only)
+- `services/xstockstrat-ui/src/lib/portfolioTotals.ts` — modify (`groupByMode`)
+- `services/xstockstrat-ui/src/lib/accountListStatus.ts` — create
+- `services/xstockstrat-ui/src/lib/server/auth.ts` — modify (`TRADING_SCOPE`, `hasTradingScope`)
+- `services/xstockstrat-ui/src/routes/api/auth/me/+server.ts` — modify (`canTrade`)
+- `services/xstockstrat-ui/src/routes/(app)/+layout.svelte` — modify
+- `services/xstockstrat-ui/src/lib/components/TradingModeBadge.svelte` — modify
+- `services/xstockstrat-ui/src/lib/components/AccountSelector.svelte` — modify
+- `services/xstockstrat-ui/src/lib/components/BrokerUnreachableBadge.svelte` — create
+- `services/xstockstrat-ui/src/lib/components/trader/LiveConfirm.svelte` — create
+- `services/xstockstrat-ui/src/lib/components/trader/AccountNotice.svelte` — create
+- `services/xstockstrat-ui/src/lib/components/trader/OrderBook.svelte` — modify
+- `services/xstockstrat-ui/src/lib/components/trader/OrderTicket.svelte` — modify
+- `services/xstockstrat-ui/src/lib/components/trader/OrdersTable.svelte` — modify
+- `services/xstockstrat-ui/src/lib/components/trader/PortfolioPanel.svelte` — modify
+- `services/xstockstrat-ui/src/lib/components/trader/PositionSheet.svelte` — modify
+- `services/xstockstrat-ui/src/lib/components/trader/SignalTicket.svelte` — modify
+- `services/xstockstrat-ui/src/lib/components/trader/symbol/SymbolView.svelte` — modify
+- `services/xstockstrat-ui/src/routes/(app)/(workspace)/trader/accounts/+page.svelte` — modify
+- `services/xstockstrat-ui/src/routes/(app)/(workspace)/trader/accounts/new/+page.svelte` — modify
+- `services/xstockstrat-ui/src/routes/(app)/(workspace)/trader/accounts/[id]/credentials/+page.svelte` — modify
+- `services/xstockstrat-ui/src/routes/(app)/(workspace)/trader/orders/+page.svelte` — modify
+- `services/xstockstrat-ui/src/routes/(app)/(workspace)/trader/orders/[id]/+page.svelte` — modify
+- `services/xstockstrat-ui/src/routes/(app)/(workspace)/trader/orders/[id]/edit/+page.svelte` — modify
+- `services/xstockstrat-ui/src/routes/(app)/(workspace)/trader/orders/[id]/confirm/+page.svelte` — modify
+- `services/xstockstrat-ui/src/routes/(app)/(workspace)/trader/portfolio/+page.svelte` — modify
+- `services/xstockstrat-ui/src/routes/(app)/(workspace)/trader/positions/+page.svelte` — modify
+
+**Reviewers**: `xstockstrat-ui` owner — order-entry safety, Connect-RPC call safety, kit-components-only governance, accessibility baseline
+
+**Codebase Evidence** (tree above; re-grep before editing):
+- Account state: `U/lib/client/accountState.svelte.ts:9-14` (fields), `:17-22,57-61` (lazy browser start), `:28` (first active), `:29-31,44-46` (failures swallowed), `:40-47` (`environmentMode`, `:43` not-LIVE → paper), `:34-37` (`applyAccountUpdate`); provided at `U/routes/(app)/+layout.svelte:23-25`, header badge `:48-52`.
+- `environmentMode` consumers: `CT/OrderBook.svelte:14,48`; `TR/orders/+page.svelte:9,13,20,43`; `CT/symbol/SymbolView.svelte:46,349`; `CT/SignalTicket.svelte:16`; `TR/portfolio/+page.svelte:22`; `TR/positions/+page.svelte:45,60,338`; `CT/PositionSheet.svelte:33`; `CT/OrderTicket.svelte:116,145`; `TR/accounts/+page.svelte:141-149`; `IN/performance/+page.svelte:103-110` (kept until Step 46).
+- Mode type: `U/lib/tradingMode.ts:4,7-13`; importers `useOrders.ts:8`, `usePortfolio.ts:5`, `positionLineage.ts:3-4`, `usePositionLineage.ts:5`, `OrderTicket.svelte:26`, `accountState.svelte.ts:6`, `TradingModeBadge.svelte:3`.
+- Session: `U/routes/api/auth/me/+server.ts:12-15`; `U/lib/server/auth.ts:108-126` (`ADMIN_SCOPE`, local `TRADING = 0x08` at `:113`, `hasAdminScope` `:124`); `U/lib/client/useLiveStrategies.ts:40-82` (`/api/auth/me` query: 5 min stale, `{}` on a non-OK answer, `useIsAdmin`, `useCurrentUserId`).
+- Record form: `U/lib/client/recordForm.svelte.ts:29-82` (`:48-54` validate → busy → save; `:55-69` reread, close, toast, failure, finally).
+- Ticket: `CT/OrderTicket.svelte:51` (`recording`), `:104-129` (request, `orderNonce.for`, saved text), `:135-146` (header, "Select an account above to place an order." `:143`), `:162-165` (kit `RadioGroup`), `:239` (submit). `U/lib/client/orderNonce.ts:5-14`.
+- Confirm pattern: `U/lib/components/RowMenu.svelte:66-89` (kit `AlertDialog`).
+- Accounts: `TR/accounts/+page.svelte:44` (`useIsAdmin`), `:55-87` (resume, remove, `:81-84` next selection), `:90-128` (row actions), `:202-226` (empty text, rows); `TR/accounts/new/+page.svelte:26,38-56,67,72-96`; `TR/accounts/[id]/credentials/+page.svelte:40-46,58-85`; `U/lib/components/AccountSelector.svelte:9,14-27,31-44,55-60`; `U/lib/components/HaltBadge.svelte:8`.
+- Orders: `CT/OrdersTable.svelte:114-143` (`:133` Cancel); `TR/orders/[id]/+page.svelte:36-42,72-89,108-130,167-186`; `TR/orders/[id]/edit/+page.svelte:57-64,83-140`; `TR/orders/[id]/confirm/+page.svelte:43-49,103-106`; `packages/proto/trading/v1/trading.proto:63,66` (`Order.trading_mode`, `Order.broker_type`), `:239-262` (`BrokerAccount`), `:264-278` (register), `:298-303` (environment).
+- Totals and states: `U/lib/portfolioTotals.ts:35-69`; `TR/portfolio/+page.svelte:19,30,124-166,211-212`; `CT/PortfolioPanel.svelte:16,20,84-197`; `CT/PositionSheet.svelte:151-155`; `CT/symbol/SymbolView.svelte:162-163,195-197,258-269,346-356`; `TR/positions/+page.svelte:110-128,234-252,329-343,443`; `CT/OrderBook.svelte:36-48`.
+- Kit and library behaviour for the dialog: D-70's evidence (kit 1.8.0, bits-ui 2.21.0).
+
+**Lands with**: `Step 45`
+
+**TDD**: `red-green required` — Step 45's unit tests and specs are written first and fail on the tip.
+
+**Instructions** (D-61 … D-65, D-68, D-70 … D-75):
+1. **`tradingMode.ts`**: `EnvironmentMode` becomes `AccountMode`; add pure `accountMode(account)` (`isPaper` → `'paper'`, else `'live'`), `orderMode(tradingMode)` (PAPER → `'paper'`, LIVE → `'live'`, else `null`), `switchBlockedReason(liveTradingEnabled)` and `liveBlockedReason(liveTradingEnabled, canTrade)` with the texts and order of D-72 (each input is `true`, `false` for off or failed, or `undefined` for unanswered). `toPbTradingMode` stays. `accountListStatus.ts`: pure `accountListStatus(hasData, errorCount)` → `'ready' | 'failed' | 'loading'`.
+2. **`AccountState`** per D-74: constructor takes the query client; queries `['broker-accounts']` (refetch 30 s), `['trading-environment']` (30 s until answered), `['auth-me']` (exported options; this observer refetches every 30 s while `canTrade` is absent); getters `accounts`, `status`, `selectedAccount`, `selectedMode`, `liveTradingEnabled`, `canTrade`, `switchBlockedReason`, `liveBlockedReason`; `environmentMode` kept as a getter with today's meaning, commented as read only by the performance page until Step 46; first-active selection once; `refreshAccounts()` returns the list and never throws; `applyAccountUpdate` cancels in-flight reads, then writes the cache (callers await it). `+layout.svelte` passes the client and draws the header's **only** mode badge, for the selected account (D-72: exactly one; `E/alert-bell.spec.ts:96` is strict).
+3. **Session**: export `TRADING_SCOPE` and `hasTradingScope(roles)` in `auth.ts` (no second literal); `/api/auth/me` returns `canTrade`.
+4. **Reads need a mode** (D-62): `useOrders`, `usePortfolio`, `usePositions`, `usePosition`, `usePositionLineage` are enabled only when the mode is not null; keys keep their shape with `selectedMode` in place of the old value.
+5. **`AccountNotice`** and the state table of D-71, surface by surface, including the symbol page's orders (the branch is in `SymbolView.svelte`, around `SymbolOrders`, whose file does not change), `/trader/accounts` ("No accounts registered." only when ready and empty) and the credentials page ("Loading account…" only while loading; then the alert or "Account not found"). `PortfolioPanel` asks for one account only when a mode is known.
+6. **Badges** (D-65): `TradingModeBadge` takes `AccountMode | null`, "Mode unknown" where D-72 says so, no "fixed" title; selector option text `name · broker · Live|Paper` (+ ` · Broker unreachable`, independent of the keys note), the keys and `BrokerUnreachableBadge` badges beside it but **no mode badge of its own** (the layout draws it), issue dot counts the block; account rows get the mode badge and `BrokerUnreachableBadge`; `healthyAt` requires `!brokerUnreachable`. The "Environment mode" sentence is removed.
+7. **Registration** (D-63): kit `RadioGroup` "Trading mode" for every broker type, nothing preselected; Live disabled while `liveBlockedReason` is set, the reason as a visible line under the group; `validate()` refuses with "Choose paper or live" (or the block reason); the submit stays enabled; `save` sends `tradingMode`. The form stays server-rendered with `method="POST"` and `disabled={!form.ready}` (`E/nojs.spec.ts:191-212`).
+8. **`recordForm.confirm` and `LiveConfirm`** exactly as D-73; `LiveConfirm` is rendered after and outside the `<form>`, with no Escape, outside-click or focus handler of its own (D-70).
+9. **Ticket** (D-64, D-72): `validate` freezes `{order, account}`; the dialog "Place live order?" (Live badge, account name, side, quantity or "auto-sized quantity", symbol, type, prices) opens when the frozen account is live and its broker type is not OFFLINE; `save` and the saved text read the frozen copy; `tradingMode` comes from the frozen account; submit disabled with one visible line per D-71/D-72 (loading, failed, no selection, inactive account, live account blocked).
+10. **Order pages** (D-72): order detail shows the mode badge (or "Mode unknown") and the account name (else id); on an order that is **not paper**, "Confirm fill" and its page's submit, and row Cancel on an offline non-terminal record, follow `switchBlockedReason` (a paper order's are never blocked); offline is read from the order, else from its account, else it is not offline; the row Cancel reason is one line above the table and the row's "Edit" item stays enabled; the edit page shows account and badge, freezes current and new values, opens "Change live order?" (current → new per sent field) when the order is neither paper nor offline, and disables "Save changes" by `liveBlockedReason` on a not-paper order; "Edit keys" (reason line in that account's row) and the credentials submit follow `liveBlockedReason` on a live account; Resume follows `switchBlockedReason` on a live account; Cancel on a broker order and Remove are untouched.
+11. **Totals** (D-65, D-75): `groupByMode(portfolios)` in `portfolioTotals.ts` (Live, Paper, "Mode unknown"; empty groups omitted); `/trader/portfolio` and `PortfolioPanel` draw one card per group, titled by the group, tile "Equity"; "Combined equity", "blended" and "All accounts" are removed; a group card is addressable by exact name.
+12. Order types, time in force, quantities, prices and fill states sent to the service are unchanged; only `tradingMode`'s source changes.
+13. Remove the old-rule comments and text in the files this step edits (`accountState.svelte.ts:8,12`, `AccountSelector.svelte:9`, `TradingModeBadge.svelte:5,12`, `TR/accounts/new/+page.svelte:26`, `TR/orders/+page.svelte:9`). Comments state constraints only, two lines at most.
+
+**Verification**:
+```bash
+grep -rn "environmentMode" services/xstockstrat-ui/src | grep -v "accountState.svelte.ts\|insights/performance"   # empty
+grep -rn "EnvironmentMode\|Combined equity\|All accounts\|Environment mode" services/xstockstrat-ui/src          # empty
+# V-UI2 (with Step 45's tests)
+```
+
+### Step 45 — test: UI `/trader` on SvelteKit — unit tests, fixtures, Playwright specs
+
+**Status**: `done`
+**Service**: `xstockstrat-ui` (consumer surface: **UI `/trader`**)
+**Files**:
+- `services/xstockstrat-ui/src/lib/tradingMode.test.ts` — modify
+- `services/xstockstrat-ui/src/lib/accountListStatus.test.ts` — create
+- `services/xstockstrat-ui/src/lib/portfolioTotals.test.ts` — modify
+- `services/xstockstrat-ui/src/lib/server/auth.test.ts` — modify
+- `services/xstockstrat-ui/src/routes/api/auth/me/server.test.ts` — create
+- `services/xstockstrat-ui/e2e/fixtures/accounts.ts` — modify
+- `services/xstockstrat-ui/e2e/fixtures/portfolios.ts` — modify
+- `services/xstockstrat-ui/e2e/fixtures/orders.ts` — modify
+- `services/xstockstrat-ui/e2e/fixtures/INVENTORY.md` — modify
+- `services/xstockstrat-ui/e2e/mock-backend.ts` — modify
+- `services/xstockstrat-ui/e2e/trader/live-accounts.spec.ts` — create
+- `services/xstockstrat-ui/e2e/trader/account-selector.spec.ts` — modify
+- `services/xstockstrat-ui/e2e/trader/account-resume.spec.ts` — modify
+- `services/xstockstrat-ui/e2e/trader/order-form.spec.ts` — modify
+- `services/xstockstrat-ui/e2e/trader/orders.spec.ts` — modify
+- `services/xstockstrat-ui/e2e/trader/offline-pnl.spec.ts` — modify
+- `services/xstockstrat-ui/e2e/trader/portfolio.spec.ts` — modify
+- `services/xstockstrat-ui/e2e/trader/ledger-export.spec.ts` — modify
+
+**Reviewers**: `xstockstrat-ui` owner — test coverage of order-entry safety; fixture homes (C-12)
+
+**Codebase Evidence**:
+- Unit scope: `services/xstockstrat-ui/vitest.config.ts:25,33,38-49` (node; `src/**/*.test.ts`; 40% over `src/lib/**` minus `components/**`, `client/**`, `browserClients/**`).
+- Mock backend: `E/mock-backend.ts:487-508` (`placeOrder`, always PAPER), `:514` (`replaceOrder`), `:554-557` (accounts), `:566-568` (`getTradingEnvironment`), `:578-592` (portfolios). It records no requests; specs capture with `page.on('request')` / `page.route` (`E/insights/attribution.spec.ts:83-98`). No page in scope is server-loaded, so `page.route` is enough.
+- Sign-in: `E/helpers/auth.ts:75` (`addCookieWithRoles`), `:106`, `:111`.
+- Fixtures: `E/fixtures/accounts.ts` (no live account), `portfolios.ts` (no `tradingMode`), `orders.ts`; `E/fixtures/INVENTORY.md:10` (row format), rows `:18-21` (accounts, portfolios), `:60` (orders).
+- Specs that assert the old rule or removed text: `E/trader/account-selector.spec.ts:39,72-75,97,143,187-188,195,307,351,380`; `E/trader/order-form.spec.ts:170-241`; `E/trader/orders.spec.ts:56,68,146`; `E/trader/offline-pnl.spec.ts:34-57,114,178`; `E/trader/portfolio.spec.ts:22`; `E/trader/ledger-export.spec.ts:118,148,167`; `E/trader/account-resume.spec.ts:226-263,289-298`.
+- Pins that must keep passing unedited: `E/nojs.spec.ts:191-212`; `E/trader/positions.spec.ts:186-196`; `E/alert-bell.spec.ts:88-97`; `E/trader/position-detail.spec.ts:92-105`; `E/trader/account-selector.spec.ts:418`.
+
+**Lands with**: `Step 44`
+
+**Covers**: `AC-11, AC-12, AC-22, AC-29, AC-35, AC-61, AC-62, AC-63, AC-85, AC-86, AC-87, AC-89, AC-90, AC-91, AC-92, AC-93, AC-94, AC-111, AC-119, AC-123, AC-124, AC-125, AC-126, AC-127, AC-137, AC-139`
+
+**Instructions**:
+1. **Fixtures** (C-12; enum names in hand-written Connect JSON, `fails.md:676-678`): `BROKER_ACCOUNT_LIVE`, `BROKER_ACCOUNT_LIVE_HALTED`, `BROKER_ACCOUNT_OFFLINE_LIVE`, `BROKER_ACCOUNT_UNREACHABLE`, an inactive live account; `tradingMode` on every existing portfolio, plus `PORTFOLIO_LIVE`, `PORTFOLIO_PAPER_LARGE`, `PORTFOLIO_MODE_UNKNOWN` and a live offline portfolio with realized P&L 100.00; `ORDER_LIVE_WORKING`, `ORDER_LIVE_GONE_ACCOUNT`, `ORDER_OFFLINE_LIVE`, an order with no mode. One `INVENTORY.md` row per new symbol group.
+2. **Mock backend**: `placeOrder` echoes the request's `tradingMode`; `getTradingEnvironment` returns `liveTradingEnabled: false` and keeps the deprecated mode until Step 47. Every test that sends, edits or resumes on a live account stubs `GetTradingEnvironment` with `liveTradingEnabled: true`. The inline orders at `E/trader/orders.spec.ts:236-266` get a `tradingMode`.
+3. **Coverage table** — every row is a named test; the title starts with the tag in the first column.
+
+| Scenario / clause | File | Test |
+|---|---|---|
+| AC-11 | `live-accounts.spec.ts` | registration offers Paper and Live, nothing preselected; no choice → "Choose paper or live", no request; Live sends `TRADING_MODE_LIVE` |
+| AC-12, AC-62 | `account-selector.spec.ts` | each option and row carries its own mode word; badges beside the selector |
+| AC-22 | `offline-pnl.spec.ts` | on `/trader` with the live offline account selected, the panel's "Realized (since snapshot)" is that account's own figure; with none selected, Live and Paper cards each show their own |
+| AC-35, AC-111 | `portfolio.spec.ts` + `portfolioTotals.test.ts` | Live, Paper and "Mode unknown" cards with separate totals; no cross-group figure |
+| AC-29 | `order-form.spec.ts` | the ticket shows the selected account's mode and sends it; for "Alpaca live" the confirmation contains "Live" and "Alpaca live" |
+| AC-61 | `live-accounts.spec.ts` | a live account's orders and positions are listed with LIVE in the request |
+| AC-63, D-71 | `live-accounts.spec.ts` | no selection / list failed / list loading on `/trader`, `/trader/orders`, `/trader/positions`, the `/trader/portfolio` positions card and `/trader/positions/AAPL`: the notice, no orders or positions request, no permanent "Loading…"; the totals stay per mode |
+| D-62, D-71 | `live-accounts.spec.ts` | `PositionSheet`'s fills and the signal ticket with no known mode; `/trader/accounts` and the credentials page: loading, failed (alert) and empty / "Account not found" |
+| AC-85, AC-86 | `account-resume.spec.ts` | "Broker unreachable" badge in the account list and in the selector, no Resume; Exposure hides "last reconciled" |
+| AC-87, D-74 | `live-accounts.spec.ts` | fake clock: a 30 s poll shows the block and keeps the selection; "failed" stays failed across a second failure |
+| D-70 (first, written before the rest) | `live-accounts.spec.ts` | dialog over the ticket sheet: Escape closes only the dialog, values kept, submit focused, no request; overlay click leaves the sheet |
+| AC-89, AC-137 | `live-accounts.spec.ts` | Confirm sends once with LIVE (double-click: one request); a failed send retried keeps `clientOrderId`; blank quantity says "auto-sized quantity" |
+| AC-90 | `live-accounts.spec.ts` | Cancel and browser Back send nothing |
+| AC-91 | `order-form.spec.ts` | paper order and offline record send at once, no dialog |
+| AC-92, AC-139 | `live-accounts.spec.ts` | submit disabled with its line while the account is unknown, removed or inactive |
+| AC-93, AC-94, D-72 | `live-accounts.spec.ts` + `tradingMode.test.ts` | switch off / unanswered / failed: each control's state and sentence; Cancel on a broker order and Remove enabled; offline-record Cancel disabled (D-68); "Confirm fill" blocked by the switch only; switch on with the session read unanswered → no switch reason |
+| AC-119 | `live-accounts.spec.ts` + `server.test.ts` + `auth.test.ts` | viewer session and `/api/auth/me` HTTP 500: role sentence on the four role-gated controls; `canTrade` in the body |
+| AC-123, AC-124, AC-125 | `orders.spec.ts` | edit shows account and badge; live edit asks "Change live order?" with current → new and sends once; paper and offline edits send at once; an order with no mode reads "Mode unknown" and asks |
+| AC-126 | `orders.spec.ts` | a value typed in one order's edit sheet is absent from the next |
+| AC-127 | `orders.spec.ts` | "Save changes" disabled with the reason on a live order while the switch is off |
+| D-75 | `live-accounts.spec.ts` | offline is judged when the order is sent: switching to an offline account before submit records without a dialog, and back asks again |
+| D-73 | `live-accounts.spec.ts` | a second submit while the dialog is open opens nothing and sends nothing; going offline while the dialog is open gives the offline failure |
+| D-74 | `account-resume.spec.ts` | Resume's answer is not overwritten by a poll that started before it |
+| D-65 | `account-selector.spec.ts` | header at 390 px shows the mode badge |
+| unit | `accountListStatus.test.ts`, `tradingMode.test.ts` | every branch of the pure rules |
+
+4. Rewrite the old-rule assertions listed under Evidence (the removed sentence, submits without a mode, the order-book table with no accounts, "No paper flag is sent", "Combined equity", "All accounts" by exact name, the header badge). 270 `@AC-12`'s test is scoped to the header, `ticket-account` and account badges (D-69).
+5. Before committing, grep all of `E/` for `Combined equity`, `All accounts`, `Environment mode`, `registered in this mode`, `isPaper`, `environment` and fix or justify every hit (`fails.md:2322`).
+6. Red before green: run the new unit tests on the tip before Step 44's code and record the failures. Playwright does not run in the build container; for each new spec record the assertion that fails on the tip (by reading the page it targets) and then the green CI run of the unit PR.
+
+**Verification** (coverage threshold: lines, functions, branches and statements ≥ 40 % over `src/lib/**`, enforced by `test:coverage`):
+```bash
+# V-UI2
+grep -rn "Combined equity\|Environment mode\|registered in this mode" services/xstockstrat-ui/e2e   # empty
+# CI on the unit PR: ui-e2e green (chromium, no-js, chromium-sso)
+```
+
+### Step 46 — service: UI `/insights` on SvelteKit — one Paper/Live control; `environmentMode` removed
+
+**Status**: `pending`
+**Service**: `xstockstrat-ui` (consumer surface: **UI `/insights`**, C-14)
+**Files**:
+- `services/xstockstrat-ui/src/lib/client/accountState.svelte.ts` — modify (drop `environmentMode`, add `resultsMode`)
+- `services/xstockstrat-ui/src/lib/tradingMode.ts` — modify (`defaultResultsMode`)
+- `services/xstockstrat-ui/src/lib/performanceMetrics.ts` — modify
+- `services/xstockstrat-ui/src/lib/client/useSignalAttribution.ts` — modify
+- `services/xstockstrat-ui/src/lib/client/usePnLPatterns.ts` — modify
+- `services/xstockstrat-ui/src/lib/components/insights/TradingModeToggle.svelte` — create
+- `services/xstockstrat-ui/src/lib/components/insights/AccountPortfolioSelector.svelte` — modify
+- `services/xstockstrat-ui/src/routes/(app)/(workspace)/insights/performance/+page.svelte` — modify
+- `services/xstockstrat-ui/src/routes/(app)/(workspace)/insights/attribution/+page.svelte` — modify
+- `services/xstockstrat-ui/src/routes/(app)/(workspace)/insights/pnl-patterns/+page.svelte` — modify
+
+**Reviewers**: `xstockstrat-ui` owner — analytics display accuracy, Connect-RPC call safety
+
+**Codebase Evidence**:
+- `IN/performance/+page.svelte:39,43-53` (one page of 500, no token loop, key without a mode), `:97-110` (title, badge, "Paper Trading"), `:199`; `U/lib/performanceMetrics.ts:20-26,56-77`; ledger order and page cap `services/xstockstrat-ledger/src/grpc/ledgerServiceImpl.ts:15,223,233`; producer `services/xstockstrat-portfolio/internal/service/portfolio_service.go:430-432,592,1247`.
+- `U/lib/client/useSignalAttribution.ts:13-25`; `U/lib/client/usePnLPatterns.ts:11-13`; `packages/proto/analysis/v1/analysis.proto:909,922`; errors `IN/attribution/+page.svelte:131-133`, `IN/pnl-patterns/+page.svelte:9,73-77`.
+- `U/lib/components/insights/AccountPortfolioSelector.svelte:12,22-30,55-58,83-93` (`:92` "across all accounts"); `U/lib/client/useAccountPortfolios.ts:11-24`.
+- Control precedent: `IN/screener/+page.svelte:334-347` (kit single `ToggleGroup`, deselect guarded). Page drain precedent: `U/lib/client/useOpportunities.ts:64-83`.
+
+**Lands with**: `Step 47`
+
+**TDD**: `red-green required` — Step 47's tests first.
+
+**Instructions** (D-66, D-74, D-65):
+1. `AccountState`: remove `environmentMode` and the environment's mode mapping; add `resultsMode: AccountMode | null` (unset). `defaultResultsMode(accounts)`: `'live'` when any active account is live, else `'paper'`.
+2. `TradingModeToggle`: kit single `ToggleGroup` labelled "Trading mode" (Paper, Live), bound to `resultsMode`, deselect guarded; one effect sets the default when the list is ready and no mode is chosen. Unset shows "Choose Paper or Live" on each page and no query runs.
+3. Performance: `fetchClosedPositionEvents` moves to `performanceMetrics.ts` (taking the ledger call as an argument, so it is unit-tested) and drains every page with the query's abort signal and throws after 100 pages; `closedTradesFromEvents(events, mode)` filters on the payload's `trading_mode` (anything not LIVE is paper); the query is disabled until a mode is chosen; the mode is not in the key; the mode badge stays beside the title; the "Paper Trading" label is removed.
+4. Attribution and P&L patterns: the hooks take the mode, send `tradingMode`, key on it and are disabled until it is set; each page mounts the toggle.
+5. `AccountPortfolioSelector`: totals per `groupByMode` group through `sumPortfolioTotals`; "across all accounts" is reworded per group; options show the mode word.
+
+**Verification**:
+```bash
+grep -rn "environmentMode\|getTradingEnvironment({})\|Paper Trading\|across all accounts" services/xstockstrat-ui/src   # only the live-switch read in accountState
+# V-UI2 (with Step 47's tests)
+```
+
+### Step 47 — test: UI `/insights` on SvelteKit — unit tests and Playwright specs
+
+**Status**: `pending`
+**Service**: `xstockstrat-ui` (consumer surface: **UI `/insights`**)
+**Files**:
+- `services/xstockstrat-ui/src/lib/performanceMetrics.test.ts` — modify
+- `services/xstockstrat-ui/src/lib/tradingMode.test.ts` — modify
+- `services/xstockstrat-ui/e2e/fixtures/ledgerEvents.ts` — modify
+- `services/xstockstrat-ui/e2e/fixtures/attribution.ts` — modify
+- `services/xstockstrat-ui/e2e/fixtures/pnlPatterns.ts` — modify
+- `services/xstockstrat-ui/e2e/fixtures/INVENTORY.md` — modify
+- `services/xstockstrat-ui/e2e/mock-backend.ts` — modify
+- `services/xstockstrat-ui/e2e/insights/performance.spec.ts` — modify
+- `services/xstockstrat-ui/e2e/insights/attribution.spec.ts` — modify
+- `services/xstockstrat-ui/e2e/insights/pnl-patterns.spec.ts` — modify
+- `services/xstockstrat-ui/e2e/insights/account-portfolio.spec.ts` — modify
+
+**Reviewers**: `xstockstrat-ui` owner — analytics display accuracy
+
+**Codebase Evidence**:
+- `E/mock-backend.ts:566-568` (`getTradingEnvironment`), `:631-654` (`queryEvents`: no `trading_mode`, ignores paging), `:1553` (`queryPnLPatterns`), `:1557` (`getAttribution`).
+- `E/fixtures/ledgerEvents.ts:94,102,186` (`ClosedPositionRow`, `CLOSED_POSITION_ROWS`, `closedPositionEventWire`); `INVENTORY.md:30,77,78`.
+- `E/insights/performance.spec.ts:52-73` (old-rule label); `attribution.spec.ts:72,82-98`; `pnl-patterns.spec.ts:34,47-60`; `account-portfolio.spec.ts` ("Total Equity", "All Accounts").
+
+**Lands with**: `Step 46`
+
+**Covers**: `AC-46, AC-47, AC-56, AC-95, AC-96, AC-97` (and the superseded `AC-32`)
+
+**Instructions**:
+1. Fixtures: optional `tradingMode` on `ClosedPositionRow`, one live row (+100), a 501-paper-row builder; moded attribution and pattern answers. Mock backend: `queryEvents` carries `trading_mode` and honours page size and token; `queryPnLPatterns` and `getAttribution` refuse an UNSPECIFIED mode; `getTradingEnvironment` drops the deprecated mode.
+2. Coverage table (the title starts with the tag):
+
+| Scenario / clause | File | Test |
+|---|---|---|
+| AC-46 | `account-portfolio.spec.ts` | home totals show Paper and Live blocks, no cross-mode total |
+| AC-47, D-66 | `performance.spec.ts` | opens on Paper with no live account, on Live with an active live account; after registering a live account elsewhere and navigating client-side it opens on Live; a manual choice is kept |
+| AC-95 | `performance.spec.ts`, `attribution.spec.ts`, `pnl-patterns.spec.ts` | list loading or failed: nothing preselected, "Choose Paper or Live", no query; choosing by hand runs it |
+| AC-96 | `performance.spec.ts` + `performanceMetrics.test.ts` | one mode at a time; 501 events across pages all counted; a faulty token throws, no partial total; absent and UNSPECIFIED payload modes count as paper |
+| AC-56 | `attribution.spec.ts` | the request carries the chosen mode; Live shows P&L 100.00 and count 1, Paper 250.00 and count 1; the Paper CSV holds 250.00 and no 350.00 |
+| AC-97 | `pnl-patterns.spec.ts` | the request carries the chosen mode |
+| unit | `tradingMode.test.ts` | `defaultResultsMode` over active / inactive / no accounts |
+
+3. Grep all of `E/` for `Paper Trading`, `paper-trading-label`, `All Accounts`, `Total Equity`, `getTradingEnvironment` and fix or justify every hit.
+
+**Verification** (coverage threshold: lines, functions, branches and statements ≥ 40 % over `src/lib/**`, enforced by `test:coverage`):
+```bash
+# V-UI2
+grep -rn "paper-trading-label\|Paper Trading" services/xstockstrat-ui   # empty
+# CI on the unit PR: ui-e2e green
+```
+
+### Step 48 — docs: the UI documents and the two reworded rules
+
+**Status**: `pending`
+**Service**: `xstockstrat-ui` (documents and durable rule wording)
+**Files**:
+- `services/xstockstrat-ui/CLAUDE.md` — modify
+- `docs/patterns/ui-ux-governance.md` — modify
+- `services/xstockstrat-ui/acceptance/fix-ui-trader-feedback.feature` — modify
+- `services/xstockstrat-ui/acceptance/opportunity-live-market-enrichment.feature` — modify
+- `docs/runbooks/live-paper-accounts-rollout.md` — modify
+
+**Reviewers**: `xstockstrat-ui` owner — UI/UX governance; platform lead — durable rule wording (C-16, signed off by the owner, D-69)
+
+**Codebase Evidence**:
+- `docs/patterns/ui-ux-governance.md:101` (the deployment badge in the shell contract), `:130` (confirm rule).
+- `services/xstockstrat-ui/acceptance/fix-ui-trader-feedback.feature:23-26` (270 `@AC-3`), `:84-96` (270 `@AC-12`, unchanged); `services/xstockstrat-ui/acceptance/opportunity-live-market-enrichment.feature:60,66-69` (095 `@AC-9`, `@AC-10`).
+- `services/xstockstrat-ui/CLAUDE.md` § Layout of `src/`, § Writing a page, § Config Keys Consumed (`trading_state` row).
+- `scripts/tests/test_live_paper_docs_wording.py` (reads the operator note and the documents; must stay green).
+
+**TDD**: `N/A` (documents; the wording test of Step 43 is the gate).
+
+**Instructions**:
+1. `ui-ux-governance.md:101`: the shell shows the selected account's mode badge, not a deployment badge. UI `CLAUDE.md`: `accountState` owns the selected account's mode, the list status and the two block reasons; a live write asks through `recordForm`'s `confirm`; `/api/auth/me` reports `canTrade`.
+2. Reword the two When lines exactly as D-69; change nothing else in either scenario.
+3. Operator note: add to its § "Orders and edits on a live account" (prose only; nothing in the "Breaking changes" table) that with no account selected the trader pages show no orders or positions, that an order with no stored mode reads "Mode unknown", and which controls the live switch and the trading role disable (D-72).
+
+**Verification**:
+```bash
+( cd scripts && uv run pytest tests/test_live_paper_docs_wording.py -q )
+node scripts/check-config-wiring.mjs --doc-check
+grep -c 'When the trader opens "Place order" on "/trader" and enters a buy 1 "AAPL" market order in the sheet' services/xstockstrat-ui/acceptance/fix-ui-trader-feedback.feature   # 1
+grep -c 'When the trader opens "Place order", submits the ticket in the sheet and clicks Confirm in the "Place live order?" dialog' services/xstockstrat-ui/acceptance/opportunity-live-market-enrichment.feature   # 1
+```
+
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
@@ -2577,3 +2889,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: the four steps were built, tested and merged on the feature branch (units 17 and 18). Feature 391 then replaced the UI with a SvelteKit application on `main-dev`, deleting 30 of the files those steps changed. The merge of `main-dev` takes 391's UI as it is, so none of Steps 34–37's source or test changes is in the tree any more; only their rule-suite changes (Step 42) remain.
 **Reason**: `main-dev` moved under the feature; the owner chose "Port inside 390" (context.md, 2026-12-24).
 **Disposition**: the four steps keep `done` as the record of the Next.js work. New steps, numbered from 44, redo the same acceptance scenarios on the SvelteKit UI after a recon and one design round; the feature returns to `in-progress` until they land.
+
+### Deviation: Step 45 — test: UI `/trader` on SvelteKit (Playwright ran in the build container)
+**Spec said**: instruction 6: "Playwright does not run in the build container; for each new spec record the assertion that fails on the tip (by reading the page it targets) and then the green CI run of the unit PR".
+**Actual**: Chromium was installed in the build container (`playwright install --with-deps chromium`), so red and green are both real runs: the eight changed or new trader specs against the old pages (62 failed, 71 passed), then the whole `chromium` and `no-js` projects against the new ones (all passed). CI still runs all three projects on the unit's PR.
+**Reason**: a run is better evidence than a reading; the container is deleted at the end of the rollout.
+**Disposition**: recorded per P-03; no change to what is delivered.

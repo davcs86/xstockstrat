@@ -1836,3 +1836,68 @@ today's `main-dev`; see below.
   built; their replacement steps are added by the re-spec (Deviation Log).
 
 **Next**: `/sdd-design` recon of the new UI + one round on the UI surface → new steps → `/sdd-review impl-spec` → execute.
+
+## Session 2026-12-24 — sdd-design (UI port, rounds 10–11)
+
+- **Sync**: PR #1725 (merge of `main-dev` with feature 391's SvelteKit UI) merged on a green run
+  (51 jobs); the feature branch is `4b0483ce`, its tree equal to the tested merge `4f2da264`.
+- **Phase 0 recon** (tree `4f2da264`): three read-only passes — the `/trader` surface, `/insights`
+  with session roles and the test harness, and the UI rule suites after 391. Written as an
+  addendum to recon.md. Findings: the new UI reads one deployment mode (always paper on this
+  backend), registers with no mode, and adds paper and live together in three totals. No UI
+  scenario outside the signed-off list states one mode per deployment (keyword-screened, not every
+  scenario read in full). No snapshot action exists in the new UI.
+- **Post-recon escalation check** (quick mode): no proto, migration, config key or new service; one
+  service; kept quick.
+- **Round 10**: proposal → adversary (no Floor breach; one register contradiction: role reason on
+  "Confirm fill" and Resume, fixed in D-63). Register: D-61…D-67, R-25…R-27, O-60…O-74, P-5.
+  **Owner at the round-10 gate**: Cancel on live rows — "Broker on, offline off (Recommended)"
+  (P-5 reopened D-26's word "cancel" → D-68); 270 `@AC-12` — "Headings allowed (Recommended)";
+  rewordings of 270 `@AC-3` and 095 `@AC-10` — "Yes, reword both (Recommended)" (D-69, C-16
+  sign-off); design — "Run another round".
+- **Round 11**: the proposal made the design concrete (state table, control table, `recordForm`
+  diff, `AccountState` contract, file lists, fixtures); the adversary, with the kit's and bits-ui's
+  sources copied read-only from the build container, proved the dialog-over-sheet behaviour from
+  code (O-74 closed, D-70) and found no blocker and no petition. Register: D-70…D-75, R-28,
+  O-75…O-86. **Owner at the round-11 gate**: "Approve the design (Recommended)"; double-clicked
+  Cancel closing the sheet — "Accept as is (Recommended)" (O-86 waived).
+- Constitution rules touched: C-08, C-12, C-13, C-14, C-15, C-16, C-17, C-18, F-08, F-09, P-06.
+  Floor breaches: none.
+- Chosen approach in one line: query-backed account state with per-account mode and two block
+  reasons; no read without a known mode; one `recordForm` confirm step with a kit dialog; totals
+  grouped by the portfolio's own mode; one insights toggle. design.md § Addendum.
+- Assumptions I made on my own: the totals tile is worded "Equity" and group cards "Live", "Paper",
+  "Mode unknown" (D-75; the design names them, the owner saw them only through debate.md); the
+  `/api/auth/me` options stay in `useLiveStrategies.ts` rather than a new module (smaller diff).
+- Status: `in-progress` (unchanged).
+
+### Open threads from the port's design
+- Step 45, first Playwright case: dialog over the ticket sheet (Escape, overlay click, focus). A
+  failure stops execution and returns to design.
+- With no account selected, `/trader` shows no orders or positions (was: every mode). To state in
+  the operator note's UI section in Step 48.
+- `INVENTORY.md` rows for orders, attribution and patterns must be read before the spec cites them.
+
+**Next**: `/sdd-spec` — steps 44–48 with the coverage table → `/sdd-review impl-spec` → execute.
+
+## Session 2026-12-24 — sdd-spec and sdd-review impl-spec (UI port, Steps 44–48)
+
+- Wrote Steps 44–48 with a coverage table per test step into implementation-spec.md; Steps 34–37 keep their bodies (F-09). Scenario Coverage rows of Steps 35/37 now point to 45/47. Total steps 48.
+- Overlap scan (Mode B): none — no live feature plans edits to these files; no migration, proto field or config key; merge-order.md has no entry for this feature.
+- Spec review (advisory): no Floor breach; 6 failures and 9 warnings, all resolved in the step text before execution started:
+  - [x] wrong line for `applyAccountUpdate`; header badge ownership; D-70 placement; D-72 offline source, reason lines, "Confirm fill" only on a not-paper order; `SymbolOrders` branch location; unchanged order types and fill states.
+  - [x] tests added for AC-22 (panel on `/trader`), AC-29 (confirmation text), AC-56 (values and CSV), AC-63 (`/trader/positions`), AC-85 (selector), every D-62/D-71 surface, D-75 (offline judged at send time); coverage threshold stated.
+  - [x] home of `fetchClosedPositionEvents`; the operator note's section; a verification grep that can observe the two rewordings.
+- Red capture (unit, before any Step 44 code, on `4b0483ce`): 5 files failed; 20 tests failed, 22 passed; `accountListStatus.test.ts` cannot import its module.
+- **Next**: `/sdd-execute` — unit 44+45.
+
+## Session 2026-12-24 — sdd-execute (unit 44+45)
+
+### Steps 44+45 — UI `/trader` on SvelteKit, and its tests [done]
+- The account state reads the accounts, the live switch and the session through svelte-query (30 s poll) and gives every trader page the selected account's own mode; no order, position or portfolio read is sent while that mode is unknown (`AccountNotice` stands in its place). `recordForm` gained `confirm`; `LiveConfirm` asks before a live broker order or edit. Totals are grouped by the portfolio's stored mode.
+- Red (new specs, old pages, build container): 62 failed, 71 passed of the 8 affected files; unit tests red as recorded above. Green: vitest 127 files, 1,272 passed, 2 skipped, coverage 94 % lines; `chromium` 832 passed; `no-js` 14 passed; typecheck, lint and `lint:dup` clean.
+- D-70's first case (dialog over the ticket's sheet) passes: Escape closes only the question, the values stay, the submit button has the focus; a click outside leaves both open.
+- Every hit of the old-rule grep over `e2e/` is justified: `isPaper` is the `BrokerAccount` field, "environment" is the config scope, and `GetTradingEnvironment` in `insights/performance.spec.ts` goes with Step 47.
+- The dialog's one line of help ("Check it before you confirm: this can move real money.") is my wording; the design names only the title and the facts shown.
+- Files modified: the lists of Steps 44 and 45. Deviations: one (Playwright in the build container).
+- **Next**: unit 46+47.
