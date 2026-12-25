@@ -147,7 +147,7 @@ and are never committed (D-16, D-26).
 
 ### Step 3 — service: Python-runtime semantics (`internal/pycompat`)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `I/internal/pycompat/{int,text,float,time,json,status,rows}.go` — create
@@ -169,7 +169,7 @@ and are never committed (D-16, D-26).
 
 ### Step 4 — test: `pycompat` against Python-generated vectors
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `I/internal/testdata/vectors/{pyint,isspace,upper,repr,floatrepr,isoformat,statusnames,truthy,parsets,normalize}.json`, `I/internal/testdata/vectors.go` — create

@@ -113,3 +113,8 @@
   floor): `TestIntKeysZeroHandling`, `TestWatcher_SubscribesToIngestNamespaceWithIngestClientID`,
   `TestInfoFloorDropsDebugOnly` fail. GREEN: 4 packages, counted coverage 95.7 %, lint 0 issues, copy,
   wiring and signal gates pass, Python suite unchanged.
+- **Steps 3+4** done. RED: the first run against the Python vectors failed 60+ cases (CPython's C
+  clock parser differs from its pure-Python twin: a fraction may follow any field, text before an
+  offset is ignored; `int()` trims ASCII strings with C's `isspace`). GREEN on every vector, plus
+  54,343 fuzzed timestamps and 100,000 fuzzed CSV/JSON payloads compared with Python 3.13 (session
+  tooling, not committed). Counted coverage 95.3 %.
