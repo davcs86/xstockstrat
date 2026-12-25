@@ -121,7 +121,7 @@ func (d *Decision) admitScope() *Refusal {
 				slog.String("namespace", d.Namespace),
 				slog.String("key", d.Key),
 				slog.String("target_user_id", d.UserID),
-				orNull("caller_user_id", d.caller.UserID),
+				slog.Any("caller_user_id", OrNull(d.caller.UserID)),
 				slog.String("reason", "not_owner"),
 			}},
 		}
@@ -284,11 +284,12 @@ func AdmitSecret(req *configv1.GetSecretRequest, caller authz.Caller) *Refusal {
 	}
 }
 
-func orNull(key, text string) slog.Attr {
-	if text == "" {
-		return slog.Any(key, nil)
+// OrNull is id as a log field: null when there is none.
+func OrNull(id string) any {
+	if id == "" {
+		return nil
 	}
-	return slog.String(key, text)
+	return id
 }
 
 const logIDUnits = 64

@@ -220,6 +220,12 @@
 - Files modified: `services/xstockstrat-config/internal/repository/*_test.go`
 - Deviations: none
 
+### Step 13 — gRPC `service` and `cmd/server` [done]
+- Five RPCs as I/O orchestration over `rules`, `feed`, `repository`, `secret`; boot in Node's order; health and `healthcheck` subcommand.
+- First live comparison (Go binary beside the Node service on one database): `GetConfig` and `ListKeys` for 15 namespaces × 2 environments, 60 of 60 responses equal, versions included.
+- Files modified: `services/xstockstrat-config/internal/service/{config,write,status}.go`, `services/xstockstrat-config/cmd/server/main.go`, `services/xstockstrat-config/internal/rules/decision.go` (`OrNull` exported for the `GetSecret` log), `services/xstockstrat-config/go.mod`
+- Deviations: DEV-5
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).

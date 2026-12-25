@@ -649,7 +649,7 @@ grep -rn "t.Parallel()" services/xstockstrat-config/internal/repository/    # no
 
 ### Step 13 — service: gRPC `service` and `cmd/server`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/internal/service/config.go` — create
