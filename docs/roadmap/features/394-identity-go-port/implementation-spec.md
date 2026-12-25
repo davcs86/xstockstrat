@@ -192,7 +192,7 @@ context.md. The copies are compared with the in-tree ledger files again in Step 
 
 ### Step 1 — service: Go module, byte-identical shared copies, config readers, telemetry core, registry rows
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/go.mod` — create

@@ -40,6 +40,7 @@
     "services/xstockstrat-portfolio/internal/config/watchcore.go",
     "services/xstockstrat-marketdata/internal/config/watchcore.go",
     "services/xstockstrat-ledger/internal/config/watchcore.go",
+    "services/xstockstrat-identity/internal/config/watchcore.go",
     "services/xstockstrat-marketdata/internal/alpacapace/pace.go",
     "services/xstockstrat-trading/internal/alpacapace/pace.go",
     "services/xstockstrat-indicators/app/config/watch_core.py",

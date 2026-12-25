@@ -108,3 +108,10 @@ grant" rests on this.
 - `/sdd-execute` forbids starting a database to verify a step. The program brief relayed by the
   orchestrator directs a local PostgreSQL for the dbtest and golden runs (no migration is added by this
   feature), so the local compose `timescaledb` is used.
+
+## Session 2026-12-25T07:49Z — sdd-execute, step 1 — Go module, shared copies, config readers and telemetry core
+
+- Tooling: go1.27.5, golangci-lint v2.14.0, pnpm 9.15.9, Node 22 (sandbox; CI runs 24), PostgreSQL via compose `timescaledb`.
+- Module `github.com/xstockstrat/identity`; six shared files byte-identical to portfolio's; `otel.go` starts from the ledger's core (it already dropped the loop helpers).
+- Identity is in `go-lint` from this commit; Node suite still 228/228.
+- TDD: RED for `config.go`/`otel.go` is captured in step 2 (its paired test step). Deviations: none.

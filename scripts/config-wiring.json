@@ -95,6 +95,7 @@
       "services/xstockstrat-analysis/app/jobs/evaluation_symbol.py:cfg": "analysis",
       "services/xstockstrat-analysis/app/services/screener.py:int_positive": "analysis",
       "services/xstockstrat-analysis/app/services/screener.py:self._cfg": "analysis",
+      "services/xstockstrat-identity/internal/config/config.go:w": "identity",
       "services/xstockstrat-identity/src/authMode.ts:config": "identity",
       "services/xstockstrat-identity/src/grpc/identityServiceImpl.ts:this.config": "identity",
       "services/xstockstrat-indicators/app/config/watcher.py:int_positive": "indicators",
