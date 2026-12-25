@@ -213,6 +213,41 @@ func TestDecisionsMatchNode(t *testing.T) {
 	}
 }
 
+// Features 296, 306: no caller and no target may send a prefixed key, the write grant included.
+func TestAPrefixedKeyIsRefusedForEveryCaller(t *testing.T) {
+	poller := authz.Caller{Internal: "trading-reconciliation-poller", SANs: []string{"xstockstrat-trading"}}
+	for name, tc := range map[string]struct {
+		caller         authz.Caller
+		namespace, key string
+		userID         string
+		create         bool
+	}{
+		"poller":                    {poller, "platform", "platform.trading_state", "", false},
+		"poller creating":           {poller, "platform", "platform.trading_state", "", true},
+		"poller for a user":         {poller, "platform", "platform.trading_state", "u-1", false},
+		"poller, another namespace": {poller, "marketdata", "marketdata.trading_state", "", false},
+		"admin creating":            {admin, "analysis", "analysis.engine.x", "", true},
+		"admin, prefixed twice":     {admin, "platform", "platform.platform.trading_state", "", false},
+	} {
+		r := NewDecision(&configv1.SetConfigRequest{
+			Namespace: tc.namespace, Key: tc.key, UserId: tc.userID, CreateKey: tc.create,
+			Value: &configv1.ConfigValue{Value: &configv1.ConfigValue_StringVal{StringVal: "REDUCE_ONLY"}},
+		}, tc.caller).Admit()
+		if r == nil || r.Code != codes.InvalidArgument || r.Message != PrefixedKey(tc.namespace, tc.key) {
+			t.Errorf("%s: %+v", name, r)
+		}
+	}
+}
+
+// Feature 241: an internal-caller header without its grant is not an identity.
+func TestAnUngrantedCallerHeaderIsNoAuthor(t *testing.T) {
+	r := NewDecision(&configv1.SetConfigRequest{Namespace: "acme", Key: "k"},
+		authz.Caller{Scope: "4", Internal: "trading-reconciliation-poller", SANs: []string{"xstockstrat-notify"}}).Admit()
+	if r == nil || r.Code != codes.InvalidArgument || r.Message != "propagated identity required: send x-user-id or an authorized x-internal-caller" {
+		t.Errorf("refusal = %+v", r)
+	}
+}
+
 // Node's decoder refused such an integer before any check ran (measured, design D-5).
 func TestUnsafeIntegerIsRefusedFirst(t *testing.T) {
 	req := &configv1.SetConfigRequest{

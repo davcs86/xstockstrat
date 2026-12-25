@@ -144,6 +144,46 @@
   merge-order.md entry is needed; Step 19.1 catches any later change to `S/src`.
 - SPEC-2 gate: FR-13 letter (t) accepted (session, operator's autonomy grant).
 
+## Ported-case dispositions
+
+`ported-cases.tsv` holds the 482 runtime cases of `src/__tests__/` at `0db7a791`: 334 `ported`, 125
+`kept:migration-checks`, 3 `changed`, 20 `not-applicable`. Every named Go test and subtest ran and passed in one
+`go test -tags dbtest -v ./...` run. Writing the table exposed five behaviors no Go test asserted (DEV-8); all five
+already held in the Go code.
+
+Neither ported nor kept:
+
+- `configServiceImpl.test.ts` — @AC-6 a failed initial snapshot ends the stream with INTERNAL and gets no later write / @AC-8 a failed broadcast ends the subscriber with INTERNAL and logs the error — `changed:a` (Go: `TestAFailedWatchEndsWithAStatus`)
+- `configServiceImpl.test.ts` — imports the implementation under test — `not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails the package`
+- `listKeysUpdatedAt.test.ts` — leaves updatedAt unset when the row has no updated_at — `not-applicable:config_values.updated_at is TIMESTAMPTZ NOT NULL (migration 001), so a row without it cannot be read`
+- `listKeysWire.test.ts` — no longer surfaces the removed analysis.signals.source_weights key (AC-8) — `not-applicable:asserts the absence of a key its own fixture does not contain and of the FLOAT_MAP validation; the Go registry holds only scalar bounds (TestTablesMatchNode)`
+- `setConfigAuthz.test.ts` — imports the implementation under test — `not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails the package`
+- `telemetry.export.test.ts` — AC-1: startup log names SDK default when OTEL_EXPORTER_OTLP_ENDPOINT is empty / AC-1: startup log names SDK default when OTEL_EXPORTER_OTLP_ENDPOINT is unset — `not-applicable:the Go telemetry core writes no startup line naming the OTLP endpoint; feature 329 AC-1 lists Node and Python services only`
+- `telemetry.export.test.ts` — bridges a winston record to /otlp/v1/logs, and exporter failures stay off it — `changed:b` (Go: `TestInitLogsExportFailure/bridge,_400_response`)
+- `telemetry.hostProvider.test.ts` — omits selectors the inner exporter does not define — `not-applicable:a Go metric exporter must implement Temporality and Aggregation, so an inner exporter without selectors cannot exist`
+- `telemetry.test.ts` — grpcStatusCode: out-of-range and non-integer attributes fall back — `not-applicable:grpcStatusCode is a helper of the Node span processor; no Go code reads a status code from span attributes`
+- `telemetry.test.ts` — histogram is created on first onEnd, so a pre-provider span records nothing and a later one does — `not-applicable:RpcDurationProcessor, which derives rpc.server.duration from ended spans and creates its histogram lazily, has no Go subject; the otelgrpc stats handler records the histogram`
+- `telemetry.test.ts` — non-SERVER and non-grpc spans are ignored — `not-applicable:the span-kind and rpc.system filter belongs to the Node span processor; in Go only the server stats handler records rpc.server.duration`
+- `telemetry.test.ts` — rpc status vector: ERROR status only / rpc status vector: abort NOT_FOUND / rpc status vector: client cancel / rpc status vector: deadline-expired cancel / rpc status vector: node error without code / rpc status vector: node string code / rpc status vector: ok / rpc status vector: unhandled ValueError — `not-applicable:the status derivation from span data belongs to Node's RpcDurationProcessor; otelgrpc records the real RPC status, asserted by TestServerDurationRecordsStatusCode`
+- `telemetryInstruments.test.ts` — a throwing meter, instrument or observe callback never escapes the accessors — `not-applicable:a Go instrument cannot throw: Add, Record and an observe callback report no error, and a meter reports one only at construction, where the accessor drops the instrument (TestAccessorsDropAnInstrumentWhoseMeterErrors)`
+- `telemetryInstruments.test.ts` — an active span survives queueMicrotask — `not-applicable:asserts that Node's AsyncLocalStorage context manager carries the active span across queueMicrotask; Go passes the span explicitly in context.Context`
+
+RED evidence, by the Go package that holds the ported cases (details in the step entries below):
+
+| Go package | Node files | RED |
+|---|---|---|
+| `internal/mtls` | mtls | none: suite and code copied together from another service (Step 2) |
+| `internal/dbtls` | dbTls | none: suite and code copied together from another service (Step 2) |
+| `internal/telemetry` | telemetry, telemetry.export, telemetry.hostProvider, telemetryAllowlist, telemetryInstruments | Steps 1-2: 5 instrument assertions failed on no-op stubs |
+| `internal/value` | configValueRoundtrip, watchConfigWireZero | Step 6: 21 naive variants over the three packages, all caught |
+| `internal/authz` | internalCallerAuthz, internalCallerSetConfig, peerSanSpike, perUserSecrets, readUserBinding, secretCallerAuthz, secretsAndScope, setConfigAuthz | Step 6: 21 naive variants over the three packages, all caught |
+| `internal/secret` | crypto | Step 6: 21 naive variants over the three packages, all caught |
+| `internal/rules` | configServiceImpl, internalCallerSetConfig, setConfigAuthz, setConfigScalarBounds, setConfigSpelling | Step 8: 14 wrong variants; Step 17: 4 more |
+| `internal/feed` | changeFeedLiveness, configListenerTelemetry, configServiceImpl, contentVersion | Step 10: 37 wrong variants, 36 caught; Step 17: 2 more |
+| `internal/repository` | changeFeedLiveness, listKeysDedup, listKeysUpdatedAt | Step 12: 11 wrong variants, 9 caught |
+| `internal/service` | configServiceImpl, configValueRoundtrip, crypto, dormantAlias, internalCallerSetConfig, listKeysCurrentValue, listKeysUpdatedAt, listKeysWire, peerSanSpike, perUserSecrets, readUserBinding, scopeResolution, secretsAndScope, setConfigAuthz, setConfigScalarBounds, setConfigSpelling, telemetry.export, tradingStateValidation | Step 14: 14 wrong variants, 12 caught, 2 did not compile; Step 15: 27 comparator cases, 8 variants |
+| `cmd/server` | dbTlsBoot, telemetryAllowlist | Step 14 |
+
 ## Session 2026-12-25T08:10:00Z — sdd-execute (sequential)
 
 - Mode entry and the up-front confirmation: approved by session under the operator's autonomy grant. Checkpoint
@@ -247,6 +287,12 @@
 - The checks can fail: a changed value in a scratch copy of migration 063 fails one of the 125. jscpd: 0 clones.
 - CI: the `config-wiring` job runs them and its filter covers `migration-checks/**` and `scripts/migration-assertions/**`.
 - Deviations: none
+
+### Step 17 — Ported-case ledger [done]
+- 482 rows in `ported-cases.tsv`; the spec's checks pass and every named Go test and subtest passed in one run (§ Ported-case dispositions).
+- Coverage total 98.0; full dbtest suite green with -race; lint 0.
+- Files modified: `ported-cases.tsv`, `services/xstockstrat-config/internal/feed/listener_test.go`, `services/xstockstrat-config/internal/rules/{order,rules}_test.go`
+- Deviations: DEV-8
 
 ## Open Threads
 

@@ -844,7 +844,7 @@ npx jscpd --config .jscpd.json --threshold 100 services/xstockstrat-config/migra
 
 ### Step 17 — docs: ported-case ledger
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/roadmap/features/396-config-go-port/`
 **Files**:
 - `docs/roadmap/features/396-config-go-port/ported-cases.tsv` — create
@@ -1248,3 +1248,12 @@ _Populated by /sdd-execute as implementation proceeds. The two entries below wer
   negative nanos in Node's `ListKeys` and valid ones here. A trigger sets `updated_at` to `NOW()`.
 - `internal/service/harness_test.go` (Step 14) gained `connect`, which the player shares.
 - **Disposition**: format details within D-14/D-23; approved by session under the autonomy grant.
+
+### DEV-8 — Step 17: five behaviors had no Go assertion
+
+- Added to test files only; no Go production code changed: `config.last_reload_timestamp` moves on a reconnect; a
+  reconnect attempt that fails gives its connection back, and the attempt that succeeds re-broadcasts
+  (`internal/feed/listener_test.go`); a prefixed key is refused for the granted poller, for `create_key` and for a
+  per-user target; an ungranted `x-internal-caller` is no author (`internal/rules/order_test.go`); a write that keeps
+  the cross-key order passes from either side (`internal/rules/rules_test.go`). Six wrong variants each fail one of them.
+- **Disposition**: the step provides for added tests; approved by session under the autonomy grant.

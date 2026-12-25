@@ -127,6 +127,32 @@ func TestSiblings(t *testing.T) {
 	}
 }
 
+// @AC-8 @feature-229: a write that keeps the order passes from either side of the rule.
+func TestOrderedWritesPassInBothDirections(t *testing.T) {
+	const quote, batch, mark = "portfolio.marketdata.quote_timeout_ms", "marketdata.quotes.batch_timeout_ms", "marketdata.quotes.mark_timeout_ms"
+	stored := map[string]SiblingRow{
+		quote: {"portfolio", "marketdata.quote_timeout_ms", "4000"},
+		batch: {"marketdata", "quotes.batch_timeout_ms", "2500"},
+		mark:  {"marketdata", "quotes.mark_timeout_ms", "1000"},
+	}
+	for fqn, f := range map[string]float64{quote: 2501, batch: 3999, mark: 2000} {
+		namespace, key, _ := strings.Cut(fqn, ".")
+		d := NewDecision(&configv1.SetConfigRequest{
+			Namespace: namespace, Key: key, Value: &configv1.ConfigValue{Value: &configv1.ConfigValue_FloatVal{FloatVal: f}},
+		}, admin)
+		if r := d.Admit(); r != nil {
+			t.Fatalf("%s = %v: %+v", fqn, f, r)
+		}
+		var rows []SiblingRow
+		for _, sibling := range Siblings(fqn) {
+			rows = append(rows, stored[sibling])
+		}
+		if lines, r := d.Order(rows); r != nil || len(lines) != 0 {
+			t.Errorf("%s = %v: refused %+v, logged %+v", fqn, f, r, lines)
+		}
+	}
+}
+
 func TestKeyMeta(t *testing.T) { // AC-16
 	at := time.Date(2026, 1, 2, 3, 4, 5, 678_999_000, time.UTC)
 	row := KeyRow{

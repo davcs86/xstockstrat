@@ -105,7 +105,7 @@ func TestALostListenerReconnectsAndResyncsEveryone(t *testing.T) { // AC-9
 		if msgs := c.messages(); msgs[0].GetVersion() != msgs[1].GetVersion() {
 			t.Error("nothing changed, yet the version did")
 		}
-		if m := r.metrics(); m["config.listener_up"] != 1 || m["config.listener_reconnects"] != 1 {
+		if m := r.metrics(); m["config.listener_up"] != 1 || m["config.listener_reconnects"] != 1 || m["config.last_reload_timestamp"] != float64(time.Now().Unix()) {
 			t.Errorf("metrics = %v", m)
 		}
 		r.set(limit(6))
@@ -145,6 +145,7 @@ func TestBackoffDoublesToItsCapAndResetsAfterAResync(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			bubble(t, func(t *testing.T) {
 				r := started(t, quiet, limit(5))
+				c := r.watch("")
 				r.failing(step, errBoom)
 				r.conn(0).lose(errTerminated)
 				const s = time.Second
@@ -160,6 +161,12 @@ func TestBackoffDoublesToItsCapAndResetsAfterAResync(t *testing.T) {
 
 				r.hook(step, nil)
 				r.after(30 * s)
+				c.want("S:5 D:5")
+				for i := range r.acquired() - 1 {
+					if !r.conn(i).isClosed() {
+						t.Errorf("connection %d of a failed attempt is still held", i)
+					}
+				}
 				r.conn(r.acquired() - 1).lose(errTerminated)
 				if got := acquireTimes(r, 1, 5*s); !slices.Equal(got, []time.Duration{s}) {
 					t.Errorf("after a successful resync the delay is %v, want 1s", got)
