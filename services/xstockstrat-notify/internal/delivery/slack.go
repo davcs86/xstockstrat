@@ -25,6 +25,7 @@ type Slack struct {
 
 // NewSlack is disabled by an empty URL. One that does not parse fails every send, not the boot.
 func NewSlack(webhookURL string, http Follower) *Slack {
+	webhookURL = jscompat.TrimSpace(webhookURL)
 	s := &Slack{configured: webhookURL != "", http: http}
 	s.url, s.valid = urlrule.Parse(webhookURL)
 	return s

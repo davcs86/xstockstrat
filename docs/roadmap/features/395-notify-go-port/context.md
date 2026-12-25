@@ -188,3 +188,11 @@
   themselves) and the health status at shutdown (a draining server accepts no new probe).
 - CI secret scan: two synthetic test literals (a derived push `auth` value, a patterned commsgun key) allowlisted by exact
   literal in `.gitleaks.toml`, as for features 147, 166 and 338; same gitleaks version run locally, no leak found.
+
+### Step 23 — golden transcripts and wire captures
+
+- Recorded from the Node service (sources equal to `0db7a79`, image digest in the files) twice, byte-identical, for both files.
+- Replay on Go: every step and the five-table dump equal Node's, with **no** FR-10 override needed. Wire: five channels equal
+  except the FR-10(n) default headers.
+- Found by comparing environment reads: Go did not trim `SLACK_WEBHOOK_URL` and `SENDGRID_API_KEY` as Node does. Fixed, with tests (DEV-3).
+- Red checks: altered golden values (message, attempts, millisecond flag, header, number text, push length) and both removed trims fail.

@@ -774,7 +774,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go   # PR #1718 is
 
 ### Step 23 — test: Golden transcripts and wire captures from the Node service
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-notify/internal/service/golden_compare_test.go` — create
@@ -1110,4 +1110,12 @@ LINT and COVERAGE (total ≥ 40%), because missing cases add Go tests here.
   DEV-1 already runs `./...`. The doubles both worker suites use are in `internal/delivery/queue_helpers_test.go`.
 - The Web Push receiver of the `webpush` suite moved to `internal/testutil/push.go`: the push suite decrypts with it too.
 - The lookup suite uses a loopback listener instead of `bufconn`, so `NewAdmins` is tested with its real dial options.
+- **Disposition**: accepted by the session; no assertion is dropped.
+
+### DEV-3 — Step 23: where the wire comparison sits
+
+- `wire_test.go` is in `internal/delivery`, not `internal/outbound`: it drives the real senders through the real transports, and
+  `outbound` cannot import them. It covers the push channel too.
+- `internal/delivery/{slack,sendgrid}.go` also change: the capture review showed that Node trims `SLACK_WEBHOOK_URL` and
+  `SENDGRID_API_KEY` and Go did not. Go now trims them with the ECMAScript rule.
 - **Disposition**: accepted by the session; no assertion is dropped.

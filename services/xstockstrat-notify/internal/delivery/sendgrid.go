@@ -21,7 +21,7 @@ type SendGrid struct {
 
 func NewSendGrid(cfg Config, apiKey string, http Follower) *SendGrid {
 	u, _ := urlrule.Parse(sendgridURL)
-	return &SendGrid{cfg: cfg, apiKey: apiKey, url: u, http: http}
+	return &SendGrid{cfg: cfg, apiKey: jscompat.TrimSpace(apiKey), url: u, http: http}
 }
 
 // HasCredential is not Enabled: email is still off while an address key is empty.

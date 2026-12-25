@@ -16,6 +16,8 @@ func TestDescribeChannels(t *testing.T) {
 		{"", "", email.RouteRerouteLost, false, "", "slack,sendgrid,commsgun,push"},
 		{slackURL, apiKey, email.RouteAttempt, true, "slack,sendgrid,commsgun,push", ""},
 		{slackURL, "", email.RouteHold, true, "slack,push", "sendgrid,commsgun"},
+		{" \n", "\u00A0", email.RouteHold, false, "", "slack,sendgrid,commsgun,push"},
+		{"\u00A0" + slackURL + "\uFEFF", "", email.RouteHold, false, "slack", "sendgrid,commsgun,push"},
 		{"", "", email.RouteRerouteDeliberate, false, "", "slack,sendgrid,commsgun,push"},
 	} {
 		r := newRig(nil, nil, c.slack, c.key)
