@@ -1901,3 +1901,13 @@ today's `main-dev`; see below.
 - The dialog's one line of help ("Check it before you confirm: this can move real money.") is my wording; the design names only the title and the facts shown.
 - Files modified: the lists of Steps 44 and 45. Deviations: one (Playwright in the build container).
 - **Next**: unit 46+47.
+
+## Session 2026-12-25 — sdd-execute (unit 46+47)
+
+### Steps 46+47 — UI `/insights` on SvelteKit, and its tests [done]
+- One Paper/Live control (`TradingModeToggle`) on performance, attribution and P&L patterns, backed by `AccountState.resultsMode`: Live when an active account is live, else Paper, and nothing chosen or read while the accounts are loading or failed. Performance reads every ledger page and throws after 100 rather than show a part. The home totals are one block per mode. `environmentMode` is gone.
+- Red (new tests, old code, build container): 6 unit tests and 20 of 29 browser tests in the four specs failed. Green: vitest 1,278 passed, 2 skipped; `chromium` 843 passed; `no-js` 14 passed; typecheck, lint, `lint:dup` and the build clean.
+- Greps: `getTradingEnvironment({})` is the live-switch read in `accountState`; "All Accounts" is the account choice of the home page, whose totals are split by mode (`@AC-46` names it).
+- My own wording: "The results appear here once a mode is chosen." and "The factors appear here once a mode is chosen." beside the designed "Choose Paper or Live".
+- Files modified: the lists of Steps 46 and 47. Deviations: one (CSV decimals).
+- **Next**: Step 48.
