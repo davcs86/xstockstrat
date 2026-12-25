@@ -413,7 +413,7 @@ grep -n "SELECT \*" services/xstockstrat-ledger/internal/repository/*.go    # no
 
 ### Step 6 — test: `repository` unit suite and real-Postgres suite
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ledger`
 **Files**:
 - `services/xstockstrat-ledger/internal/repository/pool_test.go` — create
