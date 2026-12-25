@@ -212,7 +212,10 @@
 - Deviations: DEV-4
 
 ### Step 12 — `repository` unit and real-Postgres suites [done]
-- 19 tests, all PASS on TimescaleDB pg16 (none skipped): scope isolation, `DISTINCT ON`, unchanged `value_type`, audit rows, 23514, 22021 text, 200 ordered 6 KB notifications across expired waits with 10 same-connection NOTIFYs, at most 2 connections, `DB_POOL_MAX=1` blocks, a vanished peer (silent TCP proxy) fails at the 15 s ping limit and the pool recovers (O-13).
+- **Correction**: commit 8a4e01c was made while `TestDB_TheListenerCountsAgainstThePool` failed (a chained command did
+  not stop on it): `Broken()` after `Close()` dereferenced nil, because pgxpool forgets its connection on release.
+  Fixed in the next commit (`listenConn` keeps the pgx connection).
+- 19 tests, all PASS on TimescaleDB pg16 in 3 consecutive runs after that fix (none skipped): scope isolation, `DISTINCT ON`, unchanged `value_type`, audit rows, 23514, 22021 text, 200 ordered 6 KB notifications across expired waits with 10 same-connection NOTIFYs, at most 2 connections, `DB_POOL_MAX=1` blocks, a vanished peer (silent TCP proxy) fails at the 15 s ping limit and the pool recovers (O-13).
 - RED: 11 wrong variants; 9 fail a named test, 1 (unbounded ping) hangs until the test timeout, 1 (a notification returned together with an error is dropped) cannot be provoked from outside. One gap found and closed: a session that still listens must not return to the pool.
 - Files modified: `services/xstockstrat-config/internal/repository/*_test.go`
 - Deviations: none
