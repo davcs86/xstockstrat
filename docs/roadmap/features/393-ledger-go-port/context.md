@@ -87,7 +87,7 @@
     `internal/service/streams.go:ExportEvents` (receiver `s.cfg`).
   - The pgx implementation of the notifier's `Conn` lives in `internal/repository/listenconn.go`
     (uncounted, DB layer); `internal/notifier` stays free of pgx.
-  - Golden comparison normalizes `sequence` (and page tokens) to offsets from the transcript's first
+  - (superseded by the impl-spec revision below: sequences compare by `$seq.N` symbols) Golden comparison normalizes `sequence` (and page tokens) to offsets from the transcript's first
     append, like `event_id`: the dbtest database is shared, so absolute values cannot match.
   - `otel.go` keeps the Go core's instrumentation scope (`ledger`, Node used `xstockstrat.ledger`);
     nothing reads the scope name; reported under FR-10(p) in the Step 16 behavior note.
@@ -102,3 +102,32 @@
 - [ ] DigitalOcean DB certificate SAN check note in the PR — D-23 step 8 = spec Steps 14/16.
 - [ ] UI export 400/403 end-to-end — D-23 step 10 = spec Step 17.
 - [ ] `/sdd-review ledger-go-port impl-spec` to confirm the spec-level choices listed in the sdd-spec session.
+
+## Session 2026-12-25T05:00Z — sdd-review impl-spec (advisory)
+
+- Result: 5 failures, 8 warnings (advisory — did not block). All were fixed in the spec before
+  execution (step bodies freeze at execution, F-09):
+  - Step 1 [x] unused `log/slog` import in the copied `otel.go`.
+  - Step 2 [x] ported telemetry test referenced dropped helpers.
+  - Steps 3/4/5/9 [x] D-10 millisecond helper applied to query `time_range` and export bounds;
+    `event.FromProto` reproduces ts-proto's float conversion (differs from plain truncation within
+    ~122 ns below a millisecond boundary and before 1970).
+  - Steps 7/9 [x] `Replayer` signature aligned with the repository's `ReplayBatch`.
+  - Step 8 [x] corrected: `from_sequence = 0` replays everything (Node behavior), not live-tail only.
+  - Step 11 [x] golden replay made rerunnable (`{{run}}` namespace, `$id/$seq/$rec` symbols, scoped
+    reads, explicit times, D-16 field binding).
+  - Step 12 [x] dispositions in context.md with a pointer line in design.md.
+  - Step 14 [x] exact file list; verification fallback for a sandbox that cannot build images.
+  - Step 15 [x] RED-only mutations, typed declaration, Covers corrected.
+  - Step 16 [x] five more language-coupled docs added to Files.
+  - Step 17 [x] runnable live checks (`internal/service/live_test.go`, env-gated).
+- Session decision on the Step 14 fallback: do NOT dispatch `Build homelab images` for the branch
+  (it pushes all images and moves the shared `homelab-manual` tag). Pre-merge evidence is a locally
+  built equivalent image; the unmodified Dockerfile's first build is the post-merge `deploy-dev.yml`
+  run, watched by the session.
+- Sandbox facts for execution: Docker daemon runs and can pull images, but build containers cannot
+  reach package registries (egress proxy with a private CA) — hence the fallback. A migrated
+  TimescaleDB is available at `postgres://xstockstrat:devpassword@localhost:5432/xstockstrat?sslmode=disable`;
+  the Node config/ledger/identity/notify services run natively on 50060/50057/50058/50059 with dev
+  mTLS certs under `certs/` (ignored).
+- Overlap findings: unchanged from the product-spec review (rebase-only).
