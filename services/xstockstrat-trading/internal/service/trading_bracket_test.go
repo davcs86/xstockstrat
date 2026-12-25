@@ -132,6 +132,8 @@ type fakeBracketRepo struct {
 	activateErr       error
 	listCandidatesErr error
 	insertAdoptedErr  error
+	// rejectStatusWrites is how many of the next UpdateBracketStatus calls fail.
+	rejectStatusWrites int
 }
 
 func (f *fakeBracketRepo) CreateBracket(ctx context.Context, rec *repository.OrderBracketRecord) error {
@@ -166,6 +168,10 @@ func (f *fakeBracketRepo) GetBracketByOrderID(ctx context.Context, orderID strin
 func (f *fakeBracketRepo) UpdateBracketStatus(ctx context.Context, id string, status int32, stopLegID, takeProfitLegID, failReason string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.rejectStatusWrites > 0 {
+		f.rejectStatusWrites--
+		return fmt.Errorf("fakeBracketRepo: status write rejected")
+	}
 	rec, ok := f.byID[id]
 	if !ok {
 		return fmt.Errorf("fakeBracketRepo: no bracket %s", id)

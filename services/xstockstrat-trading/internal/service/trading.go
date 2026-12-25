@@ -3770,12 +3770,12 @@ func (s *TradingService) haltReason(accountID string) string {
 // the bounded DB write — the flag is never rolled back on a write failure (fail-safe: a halt must
 // never be undone by a persistence hiccup). An already-halted account short-circuits before the
 // write/alert/log so a repeated finding can't re-fire them.
-func (s *TradingService) haltAccount(ctx context.Context, accountID, ownerUserID, reason string, haltSource int32) {
+func (s *TradingService) haltAccount(ctx context.Context, accountID, ownerUserID, reason string, haltSource int32) (haltedNow bool) {
 	now := time.Now().UTC()
 	s.haltedMu.Lock()
 	if s.halted[accountID] {
 		s.haltedMu.Unlock()
-		return
+		return false
 	}
 	s.halted[accountID] = true
 	s.haltReasons[accountID] = reason
@@ -3808,6 +3808,49 @@ func (s *TradingService) haltAccount(ctx context.Context, accountID, ownerUserID
 		slog.WarnContext(ctx, "haltAccount: emit alert failed", "account_id", accountID, "error", err)
 	}
 	slog.ErrorContext(ctx, "account halted", "account_id", accountID, "reason", reason)
+	return true
+}
+
+// lostEntryOrderReason is the halt reason, the bracket's fail reason and the bracket alert text for an
+// expired bracket whose entry order is not in memory; %s is the entry order id.
+const lostEntryOrderReason = "bracket protection expired for entry order %s, which is not in memory (usually after a restart). " +
+	"No order was sent and the position may be unprotected. Check it at the broker. " +
+	"Then ask an admin to resume the account and close or protect the position through xstockstrat. " +
+	"A stop or take-profit still working at the broker can block the closing order or fire after it: " +
+	"cancel it there just before you close the position. " +
+	"In an emergency act at the broker directly, but an order placed there is unknown to xstockstrat and will halt the account again."
+
+// haltForLostEntryOrder must send no order and make no broker or portfolio call. The bracket alert goes
+// out only after the FAILED write, which takes the row out of the expired scan: one alert, never one per tick.
+func (s *TradingService) haltForLostEntryOrder(ctx context.Context, bracket *repository.OrderBracketRecord, ownerUserID string) {
+	reason := fmt.Sprintf(lostEntryOrderReason, bracket.OrderID)
+	haltedNow := s.haltAccount(ctx, bracket.AccountID, ownerUserID, reason, int32(tradingv1.HaltSource_HALT_SOURCE_BRACKET_PROTECTION))
+
+	writeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	err := s.bracketRepo.UpdateBracketStatus(writeCtx, bracket.ID, bracketStatusFailed, bracket.StopLegOrderID, bracket.TakeProfitLegOrderID, reason)
+	cancel()
+	if err != nil {
+		slog.ErrorContext(ctx, "flattenAndHalt: bracket not marked failed, retried on the next tick",
+			"account_id", bracket.AccountID, "order_id", bracket.OrderID, "error", err)
+		return
+	}
+	if haltedNow {
+		return
+	}
+	label := s.accountLabel(bracket.AccountID)
+	_, err = s.notify.EmitAlert(ctx, &notifyv1.EmitAlertRequest{
+		Severity:      notifyv1.AlertSeverity_ALERT_SEVERITY_CRITICAL,
+		Category:      "bracket",
+		Title:         fmt.Sprintf("Bracket protection expired: %s", label),
+		Body:          fmt.Sprintf("%s: %s", label, reason),
+		SourceService: "xstockstrat-trading",
+		TargetUserId:  ownerUserID,
+	})
+	s.recordAlertEmit(ctx, alertKindBracket, err)
+	if err != nil {
+		slog.ErrorContext(ctx, "flattenAndHalt: bracket expiry alert not sent",
+			"account_id", bracket.AccountID, "order_id", bracket.OrderID, "error", err)
+	}
 }
 
 // flattenAndHalt closes the bracket's underlying position at market (protection window expired
@@ -3834,6 +3877,7 @@ func (s *TradingService) flattenAndHalt(ctx context.Context, bracket *repository
 	if !orderOK {
 		slog.WarnContext(ctx, "flattenAndHalt: entry order not found", "order_id", bracket.OrderID)
 		telemetry.RecordFlattenOutcome(ctx, "order_not_found")
+		s.haltForLostEntryOrder(ctx, bracket, accountEntry.userID)
 		return
 	}
 
