@@ -53,6 +53,11 @@ useDefault = true
 # False positive (feature 345): the implementation spec's first revision (commit 7dd23be) put a
 # placeholder JWT_SECRET for a throwaway local `docker run` boot smoke test inline in a shell line;
 # it signs nothing real. The spec now generates one at run time. Scoped to that exact literal for the history scan.
+#
+# False positive (feature 395): the notify Go port's Web Push test vector holds a subscription `auth` value
+# derived by hashing a fixed label, and its commsgun worker tests a patterned fake key. Neither was ever
+# issued by anyone. Scoped to those exact literals. Sites: services/xstockstrat-notify/internal/
+# webpush/testdata/encrypt.json, delivery/commsgun_worker_test.go.
 [allowlist]
 paths = [
   '''services/xstockstrat-trading/internal/testdata/ibkr/vectors\.json''',
@@ -69,5 +74,7 @@ regexes = [
   '''k-0123456789abcdef0123456789abcdef''',
   '''(old|new|prod|stag)-key-0123456789abcdef0123456789''',
   '''SG\.test-key-0123456789''',
+  '''"vfScPDiCEC_AF_-2YRCMYw"''',
+  '''"k-0123456789abcdef"''',
   '''smoke\-secret\-min\-32\-characters\-long''',
 ]

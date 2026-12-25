@@ -710,7 +710,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go   # PR #1718 is
 
 ### Step 21 — service: `service` and `cmd/server`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-notify/internal/service/notify.go` — create
@@ -739,7 +739,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go   # PR #1718 is
 
 ### Step 22 — test: RPC, boot-order and shutdown suites
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-notify/internal/service/notify_test.go` — create

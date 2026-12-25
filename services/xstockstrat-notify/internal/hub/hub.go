@@ -65,7 +65,8 @@ func (h *Hub) Add(ctx context.Context, f Filter) *Subscriber {
 	h.mu.Lock()
 	h.subs[sub] = struct{}{}
 	h.mu.Unlock()
-	slog.InfoContext(ctx, "New StreamAlerts subscriber", "subId", sub.id, "userId", f.UserID, "categories", f.Categories)
+	slog.InfoContext(ctx, "New StreamAlerts subscriber", "subId", sub.id, "userId", f.UserID,
+		"categories", append([]string{}, f.Categories...)) // [] rather than null
 	return sub
 }
 

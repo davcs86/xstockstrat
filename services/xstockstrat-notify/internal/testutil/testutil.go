@@ -20,9 +20,9 @@ import (
 
 const namespace = "notify"
 
-// Config is the real watcher serving a fixed snapshot; values are string, int, float64 or bool.
+// Config is the real watcher serving a fixed snapshot of ConfigValues(values).
 func Config(values map[string]any) *config.Watcher {
-	return config.MustSnapshotWatcher(namespace, configValues(values))
+	return config.MustSnapshotWatcher(namespace, ConfigValues(values))
 }
 
 // SetConfig replaces the whole snapshot, as a config push does.
@@ -30,11 +30,12 @@ func SetConfig(w *config.Watcher, values map[string]any) {
 	w.ApplyUpdate(namespace, &configv1.ConfigSnapshot{
 		Namespace:  namespace,
 		UpdateType: configv1.ConfigUpdateType_CONFIG_UPDATE_TYPE_SNAPSHOT,
-		Values:     configValues(values),
+		Values:     ConfigValues(values),
 	})
 }
 
-func configValues(values map[string]any) map[string]*configv1.ConfigValue {
+// ConfigValues is a snapshot's content; values are string, int, float64 or bool.
+func ConfigValues(values map[string]any) map[string]*configv1.ConfigValue {
 	out := make(map[string]*configv1.ConfigValue, len(values))
 	for key, value := range values {
 		switch v := value.(type) {

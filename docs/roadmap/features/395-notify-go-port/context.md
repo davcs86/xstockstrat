@@ -180,3 +180,11 @@
   does the single-flight; `dispatcher.go:p.cfg` registered, wiring gate exit 0. The lookup drops its caller's cancellation:
   joiners share it.
 - Step 20 done — covers AC-8, AC-9, AC-20 (DEV-2). TDD: red by mutation, 17 of 17 mutants killed.
+- Step 21 done — `internal/service` and `cmd/server`. The stream log line prints `categories` as `[]`, as Node does, not `null`.
+- Step 22 done — covers AC-1..AC-7, AC-9, AC-11, AC-16, AC-21. No `ci.yml` change (DEV-1). `TestMain` runs the test binary as
+  the service, with an exact environment. The seeded keys and their types are read from the config migrations. The keepalive case
+  pings every 12 s, the fastest that is safe against the 10 s policy; it takes 65 s and runs only with the dbtest tag.
+  TDD: red by mutation, 38 of 40 killed. Survivors: the workers' start context (the repository and `emit` drop cancellation
+  themselves) and the health status at shutdown (a draining server accepts no new probe).
+- CI secret scan: two synthetic test literals (a derived push `auth` value, a patterned commsgun key) allowlisted by exact
+  literal in `.gitleaks.toml`, as for features 147, 166 and 338; same gitleaks version run locally, no leak found.
