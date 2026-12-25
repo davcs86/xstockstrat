@@ -1723,7 +1723,7 @@ CI-only: the `real_pg` test.
 
 ### Step 32 — service: agent tools take a mode; the offline tool refuses broker accounts
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/app/tools.py` — modify
@@ -1772,7 +1772,7 @@ grep -n "mode" docs/runbooks/mcp-tools.md | sed -n 1,10p
 
 ### Step 33 — test: agent tools
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/tests/test_account_tools.py` — modify
@@ -2517,3 +2517,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: (a) `services/xstockstrat-analysis/tests/conftest.py` is modified: the two stored mode names, the two refused request values and `rows_of_mode` (what a mode-filtered fake returns), used by three test files. It is named by instruction 5 but not in `**Files**`. (b) `test_get_attribution.py` has one test beyond the listed cases: the attribution repository binds the mode as typed text (the same check the samples repository already had). (c) `test_pnl_mode_filter_real_pg.py` skips where there are no PostgreSQL binaries, so neither its red nor its green was run in the build container. Its red is inferred: the two repository SQL tests make the same calls and fail on the old code with `got an unexpected keyword argument 'trading_mode'`. Its green is the CI job of the unit's PR. (d) AC-56 is checked at the service (the mode control and CSV of `/insights/attribution` belong to the UI steps).
 **Reason**: (a) C-13. (b) one of 14 mutations (the mode predicate dropped from the attribution query) is caught only by it outside CI. (c) no database is started to verify a step.
 **Disposition**: recorded per P-03 and P-06; tests and test data only.
+
+### Deviation: Step 33 — test: agent tools (one listed file not changed; where the scenarios are tested)
+**Spec said**: five test files, among them `tests/test_position_tools.py` (`:148`, `:197-208` "`record_order` paths").
+**Actual**: (a) `test_position_tools.py` is not changed: it has no `record_order` call (the cited lines are `get_positions` and `list_positions` tests) and passes unchanged. (b) AC-110 and AC-141 are in `test_offline_client.py` and AC-88 and AC-118 in `test_broker_account_client.py`, driven through the tool and the real client against a stubbed trading service, so the assertion is on `PlaceOrder` / the request metadata itself. (c) The AC-88 test and the "older errors win" cases pass on the old code as well (Step 3 already pinned `broker_unreachable`; the older errors already came first): they guard, they were not red.
+**Reason**: (a) nothing in that file exercises the changed code. (b) "no PlaceOrder call is made" cannot be asserted with the client function patched out.
+**Disposition**: recorded per P-03; tests only.
