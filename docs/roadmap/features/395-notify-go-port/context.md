@@ -176,3 +176,7 @@
   context, a commsgun statement failing during stop) and got assertions. 117 alert vectors from the Node workers match in
   text and order. The real tables run at `MaxConns=1` with four concurrent terminal steps. As in DEV-1, no CI change and no
   `internal/testdata/deliveries.go`: the fixtures have one consumer.
+- Step 19 done — `push.Dispatcher` and `push.Admins`; `golang.org/x/sync/singleflight` (already an indirect dependency)
+  does the single-flight; `dispatcher.go:p.cfg` registered, wiring gate exit 0. The lookup drops its caller's cancellation:
+  joiners share it.
+- Step 20 done — covers AC-8, AC-9, AC-20 (DEV-2). TDD: red by mutation, 17 of 17 mutants killed.

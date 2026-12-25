@@ -121,6 +121,7 @@
       "services/xstockstrat-notify/internal/delivery/sendgrid.go:s.cfg": "notify",
       "services/xstockstrat-notify/internal/delivery/webhook.go:w.cfg": "notify",
       "services/xstockstrat-notify/internal/email/provider.go:cfg": "notify",
+      "services/xstockstrat-notify/internal/push/dispatcher.go:p.cfg": "notify",
       "services/xstockstrat-notify/internal/urlrule/config.go:cfg": "notify",
       "services/xstockstrat-notify/src/fanout/commsgunClient.ts:this.config": "notify",
       "services/xstockstrat-notify/src/fanout/commsgunWorker.ts:this.config": "notify",

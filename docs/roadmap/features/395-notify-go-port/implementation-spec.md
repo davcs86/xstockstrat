@@ -658,7 +658,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go   # PR #1718 is
 
 ### Step 19 — service: `push`: dispatcher and admin directory
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-notify/internal/push/dispatcher.go` — create
@@ -685,7 +685,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go   # PR #1718 is
 
 ### Step 20 — test: Push and admin directory suites
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-notify/internal/push/dispatcher_test.go` — create
@@ -1103,3 +1103,11 @@ LINT and COVERAGE (total ≥ 40%), because missing cases add Go tests here.
 - `ListAlerts` sends its two queries as one `pgx.Batch` (D-8 said one acquired connection): same connection, same
   adjacency, one round trip, and no way to check a connection out.
 - **Disposition**: accepted by the session; the behavior the decisions protect is unchanged.
+
+### DEV-2 — Steps 18, 20: where the shared test code sits
+
+- `internal/testdata/deliveries.go` and the `ci.yml` edit of Step 18 are not made: the fixtures have one consumer, and
+  DEV-1 already runs `./...`. The doubles both worker suites use are in `internal/delivery/queue_helpers_test.go`.
+- The Web Push receiver of the `webpush` suite moved to `internal/testutil/push.go`: the push suite decrypts with it too.
+- The lookup suite uses a loopback listener instead of `bufconn`, so `NewAdmins` is tested with its real dial options.
+- **Disposition**: accepted by the session; no assertion is dropped.
