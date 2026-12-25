@@ -230,7 +230,7 @@ node scripts/check-config-wiring.mjs --final        # exit 0: the copied watchco
 
 ### Step 2 — test: config, mTLS and telemetry suites
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ledger`
 **Files**:
 - `services/xstockstrat-ledger/internal/config/config_test.go` — create

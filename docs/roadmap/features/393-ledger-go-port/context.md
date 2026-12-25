@@ -145,3 +145,12 @@
   unaffected (169 pass, 85.77% lines).
   - Dependency note: `go mod tidy` first resolved `otelgrpc` v0.73.0 / otel 1.48; pinned to
     portfolio's versions (otelgrpc v0.52.0, proto/otlp v1.11.0, protobuf v1.36.11).
+- Step 2 done — config, mTLS and telemetry suites (covers AC-11, AC-15). TDD: red
+  (`config_test.go:21: GRPCPort default: got "50052", want "50057"`; `client_id = "go-portfolio-…",
+  want the go-ledger- prefix`; `serviceName() = "portfolio", want ledger`; `undefined:
+  SetNotifyListenerUp`) → green (45 PASS, 0 FAIL; `-count=3` green). Coverage total 81.5% (gate 40%).
+  Copied suites: red N/A — characterization of byte-identical code.
+  - Deviation (minor): the ported watcher test `TestWatcher_AC27_…` was renamed
+    `TestWatcher_IntWidensToFloatWithoutWarn` and uses key `f` instead of portfolio's
+    `risk.max_drawdown_pct` (no portfolio domain literal in the ledger, C-13). `mtls_test.go` is a
+    byte-identical copy (it names no service).
