@@ -791,7 +791,7 @@ jq -r '[.steps[] | select(has("go")) | .go.letter] | unique | join(",")' "$G"/*.
 
 ### Step 16 — test: migration-SQL checks move to `S/migration-checks/`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/migration-checks/*.ts` — create (25 files moved from `src/__tests__/`, listed in Codebase Evidence, plus `relativeKeysMarkerMigration.test.ts`)

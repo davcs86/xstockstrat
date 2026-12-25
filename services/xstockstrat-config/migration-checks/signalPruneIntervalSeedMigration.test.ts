@@ -3,7 +3,7 @@
  * and its down deletes only the global rows of the key.
  */
 import { describe } from 'node:test';
-import { globalIntSeedCases } from './globalIntSeedCases';
+import { globalIntSeedCases } from './globalIntSeedCases.ts';
 
 const SUFFIX = '_portfolio_signal_prune_interval';
 const KEY = 'portfolio.watchlist.signal_prune_interval_seconds';

@@ -242,6 +242,12 @@
 - Files modified: `services/xstockstrat-config/internal/service/golden_{compare,dbtest}_test.go`, `services/xstockstrat-config/internal/service/harness_test.go`, `services/xstockstrat-config/internal/testdata/golden/*.json`
 - Deviations: DEV-7
 
+### Step 16 — Migration-SQL checks move to `migration-checks/` [done]
+- 25 renames plus `relativeKeysMarkerMigration.test.ts`: 125 checks pass under plain `node --test` (Node 22 here, 24 in CI), no build. The Node suite keeps 357; 125 + 357 = 482. No assertion line changed.
+- The checks can fail: a changed value in a scratch copy of migration 063 fails one of the 125. jscpd: 0 clones.
+- CI: the `config-wiring` job runs them and its filter covers `migration-checks/**` and `scripts/migration-assertions/**`.
+- Deviations: none
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).

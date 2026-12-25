@@ -4,12 +4,12 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { MIGRATIONS_DIR, findOne, splitStatements } from './migrationSql';
+import { MIGRATIONS_DIR, findOne, splitStatements } from './migrationSql.ts';
 
 const SUFFIX = '_mcp_deadline_budget';
 const ASSERTION_FILE = path.resolve(
-  __dirname,
-  '../../../../scripts/migration-assertions/config-mcp-deadline-budget.sql',
+  import.meta.dirname,
+  '../../../scripts/migration-assertions/config-mcp-deadline-budget.sql',
 );
 const SENTINEL = 'system:config-migration-feature-fix-mcp-deadline-budget';
 const SEED_KEY = 'extract.call_budget_seconds';

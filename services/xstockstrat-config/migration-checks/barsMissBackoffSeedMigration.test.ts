@@ -1,13 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { findOne, splitStatements } from './migrationSql';
+import { findOne, splitStatements } from './migrationSql.ts';
 
-const SUFFIX = '_marketdata_delisting_confirmation_days';
-const KEY = 'assets.delisting_confirmation_trading_days';
-const ACTOR = 'system:config-migration-feature-delisted-symbol-handling';
-const SEEDED = 5;
+const SUFFIX = '_marketdata_bars_miss_backoff';
+const KEY = 'bars.miss_backoff_ms';
+const ACTOR = 'system:config-migration-feature-fix-marketdata-miss-path-noise';
+const SEEDED = 1800000;
 // The SetConfig bounds of this key (SCALAR_BOUNDS_REGISTRY); the seed must be writable through SetConfig.
-const BOUNDS = { min: 1, max: 30 };
+const BOUNDS = { min: 0, max: 21600000 };
 const HEAD =
   'INSERT INTO config.config_values (namespace, key, value_type, value_data, description, ' +
   'default_value, consuming_service, updated_by, environment, user_id) VALUES ';
@@ -26,14 +26,14 @@ function upInsert(): string {
   return statements[0];
 }
 
-describe('marketdata assets.delisting_confirmation_trading_days seed migration', () => {
+describe('marketdata bars.miss_backoff_ms seed migration', () => {
   it('the up is one insert-if-absent INSERT into config.config_values', () => {
     const insert = upInsert();
     assert.ok(insert.startsWith(HEAD), `unexpected INSERT head: ${insert.slice(0, 120)}`);
     assert.ok(insert.endsWith(CONFLICT), 'the seed must end ON CONFLICT ... DO NOTHING');
   });
 
-  it('seeds one global int row at 5 per environment, nothing else', () => {
+  it('seeds one global int row at 1800000 per environment, nothing else', () => {
     const insert = upInsert();
     const values = insert.slice(HEAD.length, insert.length - CONFLICT.length);
     const rows = [...values.matchAll(ROW)];

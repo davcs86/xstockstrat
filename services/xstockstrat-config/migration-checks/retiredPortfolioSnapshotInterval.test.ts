@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Compiled into dist/__tests__/, so two levels up is the service root.
-const MIGRATIONS = join(__dirname, '..', '..', 'migrations');
+const MIGRATIONS = join(import.meta.dirname, '..', 'migrations');
 const KEY_LITERALS = ["'portfolio.snapshot.interval_minutes'", "'snapshot.interval_minutes'"];
 
 interface UpMigration {

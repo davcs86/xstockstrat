@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { findOne, splitStatements } from './migrationSql';
+import { findOne, splitStatements } from './migrationSql.ts';
 
 const SUFFIX = '_alpaca_adaptive_rate_limit_keys';
 const ACTOR = 'system:config-migration-feature-alpaca-adaptive-rate-limit';

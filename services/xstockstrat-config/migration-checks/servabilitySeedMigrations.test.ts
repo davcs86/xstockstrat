@@ -3,7 +3,7 @@
  * and each down deletes only the global rows of its key.
  */
 import { describe } from 'node:test';
-import { globalIntSeedCases } from './globalIntSeedCases';
+import { globalIntSeedCases } from './globalIntSeedCases.ts';
 
 describe('servability seed migrations (@AC-27)', () => {
   globalIntSeedCases({

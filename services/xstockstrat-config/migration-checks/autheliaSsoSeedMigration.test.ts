@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { findOne, splitStatements } from './migrationSql';
+import { findOne, splitStatements } from './migrationSql.ts';
 
 const SUFFIX = 'authelia_sso_keys';
 const ACTOR = 'system:config-migration-feature-authelia-sso';

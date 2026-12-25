@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Compiled into dist/__tests__/, so two levels up is the service root.
-const MIGRATIONS = join(__dirname, '..', '..', 'migrations');
+const MIGRATIONS = join(import.meta.dirname, '..', 'migrations');
 const MIGRATION = '042_marketdata_bar_ingest_backoff';
 const FULL_KEY = "'marketdata.stream.bar_ingest_backoff_ms'";
 const BARE_KEY = "'stream.bar_ingest_backoff_ms'";

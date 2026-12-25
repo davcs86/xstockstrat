@@ -4,10 +4,10 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { splitStatements } from './migrationSql';
+import { splitStatements } from './migrationSql.ts';
 
-const SWEEP = path.resolve(__dirname, '../../../../scripts/config-heal/mcp-credential-orphan-sweep.sql');
-const PREVIEW = path.resolve(__dirname, '../../../../scripts/config-heal/mcp-credential-orphan-sweep-preview.sql');
+const SWEEP = path.resolve(import.meta.dirname, '../../../scripts/config-heal/mcp-credential-orphan-sweep.sql');
+const PREVIEW = path.resolve(import.meta.dirname, '../../../scripts/config-heal/mcp-credential-orphan-sweep-preview.sql');
 const FILES = { sweep: SWEEP, preview: PREVIEW } as const;
 const BEGIN_MARKER = '-- mcp_orphan:begin';
 const END_MARKER = '-- mcp_orphan:end';

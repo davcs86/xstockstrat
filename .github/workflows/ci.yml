@@ -166,6 +166,7 @@ jobs:
               - 'scripts/testdata/otel-produced-signals/**'
             config-wiring:
               - 'services/xstockstrat-config/migrations/**'
+              - 'services/xstockstrat-config/migration-checks/**'
               - 'services/**/*.go'
               - 'services/*/app/**/*.py'
               - 'services/*/src/**/*.ts'
@@ -180,6 +181,7 @@ jobs:
               - 'scripts/config-wiring-stored.py'
               - 'scripts/scratch_db.py'
               - 'scripts/config-heal/**'
+              - 'scripts/migration-assertions/**'
               - 'docs/sdd/constitution.md'
               - 'services/xstockstrat-config/docs/context-constitution.md'
               - 'docs/patterns/config-governance.md'
@@ -1454,6 +1456,9 @@ jobs:
 
       - name: Seeded keys and reads join against the committed baseline
         run: node scripts/check-config-wiring.mjs --final
+
+      - name: Migration-SQL checks
+        run: node --test services/xstockstrat-config/migration-checks/*.test.ts
 
       - name: Config-key convention docs state the rule (C-05, CONFIG-9, config-governance)
         run: node scripts/check-config-wiring.mjs --doc-check

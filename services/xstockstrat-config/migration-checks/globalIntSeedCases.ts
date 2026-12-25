@@ -1,7 +1,7 @@
 // Test-only helper (not a suite: the test glob matches *.test.js only); call inside a describe().
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { findOne, splitStatements } from './migrationSql';
+import { findOne, splitStatements } from './migrationSql.ts';
 
 export interface GlobalIntSeed {
   suffix: string;

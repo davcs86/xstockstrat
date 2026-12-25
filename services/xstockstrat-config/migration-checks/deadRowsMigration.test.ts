@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { findOne } from './migrationSql';
+import { findOne } from './migrationSql.ts';
 
-const SIGNOFF = path.resolve(__dirname, '../../../../scripts/config-heal/signoff.md');
+const SIGNOFF = path.resolve(import.meta.dirname, '../../../scripts/config-heal/signoff.md');
 const SIGNOFF_HEADING = '# Feature 305 — dead-row sign-off';
 const SUFFIX = '_config_dead_rows_prune';
 

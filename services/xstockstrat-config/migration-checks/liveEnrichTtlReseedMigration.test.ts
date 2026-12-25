@@ -5,7 +5,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { findOne, splitStatements } from './migrationSql';
+import { findOne, splitStatements } from './migrationSql.ts';
 
 const SUFFIX = '_analysis_live_enrich_ttl_reseed';
 const SENTINEL = 'system:config-migration-feature-330';

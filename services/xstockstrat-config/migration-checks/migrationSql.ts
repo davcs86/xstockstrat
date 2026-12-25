@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-export const MIGRATIONS_DIR = path.resolve(__dirname, '../../migrations');
+export const MIGRATIONS_DIR = path.resolve(import.meta.dirname, '../migrations');
 
 export function findOne(suffix: string, ext: 'up' | 'down'): string {
   const matches = fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(`${suffix}.${ext}.sql`));

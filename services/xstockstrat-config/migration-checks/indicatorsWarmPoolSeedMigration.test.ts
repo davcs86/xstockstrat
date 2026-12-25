@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { SEED_INSERT_HEAD, SEED_ON_CONFLICT, onlyStatement, seedRows } from './migrationSql';
+import { SEED_INSERT_HEAD, SEED_ON_CONFLICT, onlyStatement, seedRows } from './migrationSql.ts';
 
 const SUFFIX = '_indicators_sandbox_warm_pool_key';
 const ACTOR = 'system:config-migration-feature-indicators-warm-sandbox-pool';
