@@ -1264,3 +1264,67 @@
 - Files modified (all under `services/xstockstrat-config/src/__tests__/`):
   `internalCallerAuthz.test.ts`, `internalCallerSetConfig.test.ts`, `setConfigSpelling.test.ts`
 - Deviations: `setConfigAuthz.test.ts` not changed; one case added (Deviation Log).
+
+### Step 27 — service: portfolio reads never span both modes; alert texts; position mode [done]
+- Unit 13, commit "steps 27+28", branch `feature-steps/live-paper-any-environment-step-27-28`.
+- `GetPortfolio`: reads positions, the balance listing and the offline-account listing first (a failed
+  listing is now an error), keeps only the caller's own rows for the account and the mode asked for,
+  and builds the set of stored modes from the rows kept. No mode named and more than one mode in the
+  set → `ErrTradingModeRequired` ("trading_mode is required"). A mode that is not the stored mode of
+  the caller's own account row → `ErrModeContradictsAccount`. An account the caller has no row for
+  still returns an empty success. `Portfolio.trading_mode` is the one mode of the set, else UNSPECIFIED.
+- `GetPnL` honours `account_id` for positions and for fills; fills join the mode set through
+  `normalisedMode` (an unstamped fill is paper), so paper and live realized P&L are never one figure.
+- A row stored with an empty mode is its own mode (UNSPECIFIED): it never joins a paper or live figure.
+- `ListPortfolios` sets `trading_mode` per account (balance row, offline row, positions); it stays
+  non-fatal on a failed offline listing.
+- Repository: `Position.TradingMode`, `AccountBalance.TradingMode`, `PortfolioSnapshot.trading_mode`,
+  the offline listing's mode and `AccountDrawdown.TradingMode` are returned.
+- `enrichRisk` passes a nil stop store (D-22); `stopKey` is unchanged.
+- Alert texts (D-24): `drawdown limit breach: account <id> (<mode>) at …` and
+  `concentration limit breach: <symbol> at …% of <mode> holdings (accounts: <ids>)`; concentration
+  keeps one denominator per stored mode.
+- Handler: both sentinels map to `InvalidArgument` on `GetPortfolio` and `GetPnL` (Connect and gRPC).
+- Verification: the three spec greps hit (`portfolio_service.go:883`, 17 `TradingMode` lines in the
+  repo, both alert format strings); V-PORTFOLIO `go test ./... -race -count=1` exit 0, total 78.8%;
+  `golangci-lint run` 0 issues; `go vet -tags dbtest ./...` exit 0. The real-database tests
+  (`portfolio-db-test`) run only in CI.
+- Behaviour change for callers: `GetPortfolio`/`GetPnL` with no mode and no account now fail with
+  `InvalidArgument` once a user has rows of both modes. The UI, agent and analysis callers are moved
+  to an explicit mode in Steps 30–37.
+- Files modified (under `services/xstockstrat-portfolio/internal/`): `service/portfolio_service.go`,
+  `repository/portfolio_repo.go`, `handler/portfolio_handler.go`
+- Deviations: offline listing keeps its name with a new return type; `AccountDrawdown.TradingMode`;
+  one more listing query on account-scoped `GetPortfolio` (Deviation Log).
+
+### Step 28 — test: portfolio mode isolation and alert texts [done]
+- `service/portfolio_mode_scope_test.go` (new, 16 tests): AC-7/AC-42, AC-59, AC-60, AC-104, AC-105
+  (`GetPortfolio` and `GetPnL`), AC-106, AC-114, AC-22, AC-98, AC-99 with the exact alert texts, the
+  D-22 `enrichRisk` regression, and four tests beyond the list (Deviation Log).
+- Updated pins and mocks: alert strings in `portfolio_position_drain_test.go` and
+  `portfolio_quote_deadline_test.go`; balance and offline-listing column lists in
+  `offline_account_pnl_test.go`, `portfolio_quote_deadline_test.go`, `portfolio_telemetry_test.go`;
+  the extra offline-listing expectation for account-scoped `GetPortfolio` reads.
+- `repository/portfolio_repo_test.go`: `TestStoredTradingModeIsReturned` (five reads) and the snapshot
+  mode; `handler/portfolio_handler_test.go`: `TestClassifyModeScopeErrors`.
+- TDD red (old logic plus declarations only, `u13-skel.py`): `-run "TestModeScope|TestCheckRiskLimits"`
+  — 21 tests fail (the 14 mode-scope tests then written and the 7 re-pinned alert tests), 0 pass;
+  e.g. "GetPnL: err = <nil>, want one wrapping ErrTradingModeRequired", "day_pnl = 0, want 10",
+  "alerts = [concentration limit breach: AAPL at 99.6%]", "StopPrice = 90, want 0". Handler and
+  repository packages fail on `TestClassifyModeScopeErrors`, `TestStoredTradingModeIsReturned`,
+  `TestGetSnapshot_UsesMockableDB`. In the whole-suite red run the service package stops early on a
+  panic in `TestAC29_OfflineReadParity` (its mocks now carry the mode column), so the targeted run
+  is the evidence.
+- TDD green: all six packages `ok` with `-race`; the 18 new top-level tests pass (16 mode-scope tests,
+  `TestClassifyModeScopeErrors`, `TestStoredTradingModeIsReturned`).
+- Mutations: 31 of 31 caught by an assertion, none by a panic or a build error (`u13-mut.py`). One
+  survivor on the first pass (the single-account `ListPortfolios` mode masked by a position) was
+  fixed by making that test's account flat.
+- C-13: shared row shapes are in `internal/testdata/balances.go`; the mode strings reuse the existing
+  `paper`/`live` test constants.
+- Files modified (under `services/xstockstrat-portfolio/internal/`):
+  `service/portfolio_mode_scope_test.go`, `service/portfolio_position_drain_test.go`,
+  `service/portfolio_quote_deadline_test.go`, `service/offline_account_pnl_test.go`,
+  `service/portfolio_telemetry_test.go`, `repository/portfolio_repo_test.go`,
+  `handler/portfolio_handler_test.go`, `testdata/balances.go`
+- Deviations: `testdata/balances.go` beyond the file list; tests beyond the list (Deviation Log).

@@ -1509,7 +1509,7 @@ grep -rn "authorizes" services/xstockstrat-config/src/__tests__/internalCallerAu
 
 ### Step 27 — service: portfolio reads never span both modes; alert texts; position mode
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-portfolio`
 **Files**:
 - `services/xstockstrat-portfolio/internal/service/portfolio_service.go` — modify
@@ -1561,7 +1561,7 @@ grep -n "drawdown limit breach\|concentration limit breach" services/xstockstrat
 
 ### Step 28 — test: portfolio mode isolation and alert texts
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-portfolio`
 **Files**:
 - `services/xstockstrat-portfolio/internal/service/portfolio_mode_scope_test.go` — create
@@ -2499,3 +2499,15 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: `setConfigAuthz.test.ts` is not changed. `internalCallerSetConfig.test.ts` gains one case, "an admin still writes trading_state, attributed to the admin"; the former "@AC-2 accepts" case is now the denial and also carries `390 @AC-51`. The second half of the `@AC-1 (319)` case (the same request from the trading leaf) now asserts a denial instead of a success.
 **Reason**: the two `setConfigAuthz.test.ts` cases name the poller identity but already assert a denial that does not depend on the grant (a write of `ACTIVE`; an admin scope with no `x-user-id`). They pass before and after Step 25. No existing case wrote `trading_state` as an admin, so the "still succeeds" half needed a new one.
 **Disposition**: recorded per P-03; tests only, inside the step's file list.
+
+### Deviation: Step 27 — service: portfolio reads never span both modes (one more scope read; two declarations the step does not name)
+**Spec said**: instruction 5 — "`AccountBalance` gains the stored mode; `GetAccountBalance`, `ListAccountBalancesByUser` and the offline-account listing select and return it"; instruction 9 — the drawdown text names the mode; instruction 10 — "no extra query between read and sum".
+**Actual**: (a) `ListOfflineAccountIdsByUser` keeps its name and now returns `[]OfflineAccount` (a new type: account id + stored mode). (b) `AccountDrawdown` gains `TradingMode`, set from the mode `GetAccountDrawdowns` was asked for; the drawdown text prints that. (c) `GetPortfolio` with an `account_id` now also runs the offline-account listing (before, only the no-account branch did), so one more query per account-scoped read. All scope reads still happen before the mode check and the sum; nothing is re-read between them.
+**Reason**: (a) the name is cited in `services/xstockstrat-portfolio/CLAUDE.md` and in a promoted acceptance scenario of feature 294; a rename would leave both stale and they are outside this unit. (b) the label has to come from somewhere the pure `evaluateDrawdowns` can read without a new parameter at its four test call sites. (c) the stored mode of an offline account lives only in its `offline_account_realized` row, and instruction 2 needs it to refuse a contradicting mode.
+**Disposition**: recorded per P-03; inside the step's three files.
+
+### Deviation: Step 28 — test: portfolio mode isolation and alert texts (one file beyond the list; tests beyond the list)
+**Spec said**: seven test files; one test per scenario; instruction 6 — a mode-tagged balance row used by two test files goes to `P/internal/testdata/`.
+**Actual**: (a) `services/xstockstrat-portfolio/internal/testdata/balances.go` is created (the column lists of the three reads that now return the mode, and the offline-listing SQL matcher; used by four test files). It is named by instruction 6 but not in `**Files**`. (b) `portfolio_mode_scope_test.go` has 16 tests: the eleven scenarios plus a failed scope read is an error, rows stored with no mode are answered alone, `ListPortfolios` carries each account's mode (all accounts, one account), and the `enrichRisk` regression. (c) `portfolio_repo_test.go` checks the stored mode on five reads, not only the position scan. (d) AC-22 is checked at the service (two offline accounts through `GetPortfolio`, fills through `GetPnL`); its `/trader` panel half belongs to the UI steps.
+**Reason**: 31 mutations of the step-27 code were run; the extra tests are the ones that catch the mutants the listed scenarios do not.
+**Disposition**: recorded per P-03; tests and test data only.
