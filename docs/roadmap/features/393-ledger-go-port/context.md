@@ -192,3 +192,24 @@
   - Port ledger so far (Step 12 input): 43 runtime cases of `eventNotifier`/`eventRowResolver`/
     `streamResolveWired`/`db/streamResolve` → 36 `ported`, 2 `changed`, 5 `not-applicable`.
 - DEV-3 logged: FR-10 gains (u); (c) covers UNAVAILABLE text.
+
+## Session 2026-12-25T07:10Z — main-dev merge and re-spec of pending steps
+
+- `origin/main-dev@93a7722` merged into the development branch (merge `5b820df`, no conflicts): it
+  carries feature 391 (xstockstrat-ui rewritten on SvelteKit) and a defect report on the deploy
+  workflows. `scripts/ledger-guard.py --own-slug ledger-go-port`: clean. Gates, the Go suites and the
+  Node suite re-run green on the merged tree.
+- Re-spec (sequential-mode §5.3, pending steps only, before they execute): Steps 14–17 and the
+  preamble re-cited against the merged tree — UI guard test now
+  `services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts` (run with `pnpm run test:unit`,
+  typecheck by `svelte-check`), export BFF route `src/routes/trader/api/ledger/export/+server.ts`,
+  `ci.yml` and doc line numbers shifted, lockfile check diffs against `HEAD`. Steps 1–13 untouched.
+- Known stale citations in done steps (not edited, F-09): Step 4 cites the pre-391 guard path;
+  Step 6 cites `ci.yml:1103` (now `:1102`).
+- Operator message 2026-12-25 (in session): "keep going, merge PRs without my approval" — the
+  integration PR is merged by the session once `CI Gate` is green on an up-to-date branch (ruleset:
+  squash only, 0 required approvals).
+- Deploy facts for the post-merge check: on `main-dev` the image build precedes both deploys; the
+  DigitalOcean deploy step fails on every push (defect report
+  `docs/reports/…deploy-workflows-fail-at-the-digitalocean-step…`, PR #1719) while "Deploy to homelab
+  staging" succeeds — the homelab job is the rollout to watch.

@@ -26,6 +26,13 @@ memory limit by measurement (D-18). Steps 14+15 are the atomic cutover (D-14): N
 Dockerfile, compose files, `.do`, CI, registries and the guards that key on the language. Step 16
 updates the docs and files the reports; Step 17 is the live verification.
 
+**Re-spec 2026-12-25 (Steps 14–17 only).** `origin/main-dev@93a7722` was merged into the branch
+(`5b820df`). It brought feature 391 — `xstockstrat-ui` rewritten from Next.js to SvelteKit — which
+moved the UI paths Steps 15 and 17 name and moved the `.github/workflows/ci.yml` job lines up by one.
+Steps 14–17 and the path/line citations of this preamble were re-read on
+`claude/friendly-newton-lgk1l3@5b820df`. Steps 1–13 were not edited and keep the line numbers of
+`b16cfd1`.
+
 **Consumer surface (C-14): None — internal/platform-only** (product-spec § Consumer Surface(s)). The
 gRPC contract is unchanged, so no UI or agent step exists; the one `xstockstrat-ui` file touched
 (Step 15) is a platform guard test housed in the UI suite. This is a decision, not an omission.
@@ -82,11 +89,11 @@ assignment exports nothing — `docs/roadmap/ledger/fails.md` 2026-12-01 `fix-al
 # BUILD
 (cd services/xstockstrat-ledger && GOWORK=off go build ./... && GOWORK=off go vet ./... && GOWORK=off go vet -tags dbtest ./...)
 
-# LINT — the go-lint job's command (.github/workflows/ci.yml:356-363)
+# LINT — the go-lint job's command (.github/workflows/ci.yml:355-362)
 (cd services/xstockstrat-ledger && GOWORK=off golangci-lint run --modules-download-mode=mod)
 git diff --stat -- services/xstockstrat-ledger/go.mod services/xstockstrat-ledger/go.sum   # lint may rewrite them; stage only with the step's own change
 
-# COVERAGE — the go-lint job's commands (.github/workflows/ci.yml:365-399); total must be >= 40.0%
+# COVERAGE — the go-lint job's commands (.github/workflows/ci.yml:364-399); total must be >= 40.0%
 (cd services/xstockstrat-ledger \
   && COVERPKGS=$(GOWORK=off go list ./... | grep -Ev '/(cmd|handler|repository|telemetry|service)(/|$)' | tr '\n' ',' | sed 's/,$//') \
   && GOWORK=off go test ./... -race -count=1 -coverprofile=coverage.out -covermode=atomic -coverpkg="${COVERPKGS}" \
@@ -105,7 +112,7 @@ python3 scripts/check-watcher-copies.py && node scripts/check-config-wiring.mjs 
 ```
 
 **Local database for DBTEST** (Steps 6, 8, 10, 11, 13, 17): a TimescaleDB migrated the way the
-`ledger-db-test` job does it (`.github/workflows/ci.yml:1058-1098`: image
+`ledger-db-test` job does it (`.github/workflows/ci.yml:1056-1097`: image
 `timescale/timescaledb:latest-pg16`, then `scripts/Dockerfile.migrate` with `DATABASE_URL` and
 `SEED_USER_ID`), exported as `LEDGER_DB_TEST_URL=postgres://…?sslmode=disable`. Render migrations to a
 file and check it is non-empty before applying (`fails.md` 2026-11-17: a missing `envsubst` made psql
@@ -130,8 +137,9 @@ apply nothing and exit 0). A dbtest run that skipped is not evidence (`fails.md`
   this session). The Node reader entries stay until Step 14; both sets coexisting passes.
 - Step 11 requires Step 10 (the in-process Go server) and the Node sources unchanged since `BASE`.
 - Step 12 requires Steps 2–11 (every Go test it names exists). Step 13 requires Step 9 (the binary).
-- **Steps 14+15 land together**: Step 14 deletes `L/src`, which `dbTlsPlatformGuard.test.ts:100`
-  reads with `readdirSync` and `:21,:29,:35,:40-44` name by path; it removes `xstockstrat-ledger` from
+- **Steps 14+15 land together**: Step 14 deletes `L/src`, which
+  `services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts:100` walks (`sourceFiles`,
+  `readdirSync` at `:85`) and `:21,:29,:35,:40-44` name by path; it removes `xstockstrat-ledger` from
   `NODE_SERVICES`, which `scripts/tests/test_bootstrap.py:163` pins; and it changes
   `render-assert.jq`, whose mutation cases live in `scripts/tests/test_homelab_release_env.py`
   (§C trigger "deletes a referenced resource → the step that repoints its references"). The unit
@@ -155,7 +163,10 @@ apply nothing and exit 0). A dbtest run that skipped is not evidence (`fails.md`
   PDFs); dated findings and plan documents that name the ledger as Node
   (`context-scrubber-findings.md:60-61`, `docs/repo-surveyor/signal-map-findings.md:318`,
   `docs/roadmap/implementation-roadmap.md:1122`); the header comment of `watchcore.go:3`, which
-  names three services and can only change in all copies at once (recorded as doc drift in Step 16).
+  names three services and can only change in all copies at once (recorded as doc drift in Step 16);
+  for the same reason the header of the two Node watcher copies that remain
+  (`services/xstockstrat-{identity,notify}/src/services/configWatcher.ts:2`, "byte-identical in
+  xstockstrat-{ledger,identity,notify}; edit all three"), recorded in the same doc-drift row.
 - Rebase-only overlaps (design.md § Open Risks): features 297, 333 (`packages/otel/produced-signals.tsv`,
   `.github/workflows/ci.yml`), 357, 330 (`ci.yml`) — resolved at merge time, no step.
 
@@ -874,18 +885,18 @@ grep -n "VmHWM" docs/roadmap/features/393-ledger-go-port/context.md             
 
 **Codebase Evidence**:
 - `L/Dockerfile:1-38` (`node:24-alpine`, `pnpm deploy`, `docker-entrypoint.sh` + `wait-for-deps.sh`, `CMD ["node", "dist/index.js"]`). Template `P/Dockerfile:1-14` (`golang:1.27-alpine` → `gcr.io/distroless/static-debian12:latest`, `CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o service ./cmd/server`, `ENTRYPOINT ["/app/service"]`, `# hadolint ignore=DL3007`).
-- Tracked Node-only files of the service (`git ls-files services/xstockstrat-ledger`, this session): the 29 files under `src/` listed in **Files**, `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `.eslintrc.json`, `.prettierrc` — all exist. `dist/` and `node_modules/` are untracked (`.gitignore:23,:25`). What stays: `CLAUDE.md`, `Dockerfile`, `acceptance/`, `docs/`, `migrations/`, `.pre-commit-config.yaml`.
+- Tracked Node-only files of the service (`git ls-files services/xstockstrat-ledger`, this session): the 29 files under `src/` listed in **Files**, `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `.eslintrc.json`, `.prettierrc` — all exist. `dist/`, `node_modules/` and `coverage/` are untracked (`.gitignore:20,:23,:25`). What stays: `CLAUDE.md`, `Dockerfile`, `acceptance/`, `docs/`, `migrations/`, `.pre-commit-config.yaml`, and the Go tree Steps 1–11 add (`.golangci.yml`, `go.mod`, `go.sum`, `cmd/`, `internal/`).
 - `L/.pre-commit-config.yaml` runs two local hooks, `pnpm run lint` and `pnpm run format:check`, plus `check-json` — it cannot stay once `package.json` is gone. `P/.pre-commit-config.yaml` (go-fmt, go-vet, go-imports, golangci-lint + the generic hooks, `check-yaml`) is byte-identical in trading and marketdata (`diff -q`, this session).
 - `docker-compose.yml:147-178` ledger block: `WAIT_FOR` at `:161`, healthcheck `["CMD", "nc", "-z", "localhost", "50057"]` at `:169-171`; eight services depend on it with `service_healthy`.
 - `deploy/homelab/compose.yml:68-87`: `mem_limit: 160m` (`:71`), `WAIT_FOR` (`:78`), `NODE_OPTIONS: --max-old-space-size=96` (`:80`), `nc` healthcheck (`:84`); the portfolio block (`:159-178`) shows the Go form — `mem_limit: 96m`, `GOMEMLIMIT: 72MiB`, `test: ["CMD", "/app/service", "healthcheck"]`.
 - `deploy/homelab/render-assert.jq:21` `mem`, `:23` the projected env keys (no `GOMEMLIMIT`), `:50-51` the indicators literal check, `:53-54` every app capped and the total ≤ 3221225472.
-- `.do/app.yaml:438-439` and the same block in `.do/app.dev.yaml` (component at `:406`): `- key: WAIT_FOR` / `value: ${xstockstrat-config.PRIVATE_DOMAIN}:50060`; the portfolio component has no `WAIT_FOR`.
-- `.github/workflows/ci.yml`: go-lint `if:` `:322-328` and matrix `:330-339`; node-lint `if:` `:537` and matrix `:550`; node-test `if:` `:777` and matrix `:790`; `ledger-db-test` `:1046-1104` (pnpm/node/proto-build steps `:1074-1088`, `pnpm run test:db` `:1100-1104`, `node-shared` at `:1055`); `portfolio-db-test` `:1106-1156` (the Go template); config-wiring filter `:197-200`; `ci-gate` `:1549,:1584` (job name unchanged).
-- `scripts/check-watcher-copies.py:30-34` group `"node"` (ledger at `:31`); `.jscpd.json:46`; `scripts/config-wiring.json:48,:107,:108` (the Node entries).
+- `.do/app.yaml:438-439` (component at `:408`) and `.do/app.dev.yaml:436-437` (component at `:406`): `- key: WAIT_FOR` / `value: ${xstockstrat-config.PRIVATE_DOMAIN}:50060`; the portfolio component (`:101` in both) has no `WAIT_FOR`.
+- `.github/workflows/ci.yml` (re-read after the feature-391 merge): path filter `:61`; go-lint `if:` `:321-327` and matrix `:331-338`; node-lint `if:` ledger line `:536` and matrix line `:549`; node-test `if:` ledger line `:776` and matrix line `:789`; `ledger-db-test` `:1045-1103` (the comment `:1045`, `node-shared` at `:1054`, pnpm/node/proto-build steps `:1073-1087`, `pnpm run test:db` `:1099-1103`); `portfolio-db-test` `:1105-1154` (the Go template: `setup-go` `:1133-1136`, the `go test -tags dbtest` step `:1148-1154`); config-wiring filter `:196-199` (the three `watchcore.go` lines `:197-199`); `ci-gate` `:1548,:1583` (job name unchanged).
+- `scripts/check-watcher-copies.py:31-35` group `"node"` (ledger at `:32`); `.jscpd.json:51` (the ledger `configWatcher.ts` line); `scripts/config-wiring.json:48` (`dynamic` entry `…/src/services/configWatcher.ts:lookup`) and the two Node receivers `…/src/grpc/ledgerServiceImpl.ts:this.config`, `…/src/services/eventRowResolver.ts:config` (`:107,:108` today, below the Go receiver Step 7 added at `:106`; Step 9 adds one more Go receiver, so find them by key).
 - `packages/otel/produced-signals.tsv:18` `loki-service ledger services/xstockstrat-ledger/src/telemetry.ts ?? 'ledger'` (Go rows use `return "<name>"`, `:11-13`); `:2,:5,:8` list `…/xstockstrat-ledger/src/telemetry.ts` for `rpc.server.duration`; `:24,:25` list the ledger `configWatcher.ts`. `scripts/check-otel-produced-signals.py:191-195`: a row passes if any listed path exists and contains the literal.
 - `scripts/bootstrap.py:21-22` `NODE_SERVICES` starts with `"xstockstrat-ledger"`; `:116-121` runs `pnpm install --frozen-lockfile` in each.
-- `pnpm-lock.yaml:258` importer `services/xstockstrat-ledger`; `pg-cursor` is declared only by `L/package.json:35`.
-- `.github/workflows/docker-build.yml:77-78` builds `services/xstockstrat-ledger/Dockerfile` with `context: .` — unchanged. That workflow is `workflow_call` only (`:3-4`): it runs from `deploy-dev.yml:37` (push to `main-dev`), `deploy-prod.yml:36` and `homelab-images.yml:29` (`workflow_dispatch`, builds the dispatched ref and pushes every image). No pull-request job builds a service image: on a PR the Dockerfile is only linted (`ci.yml:866-880`, hadolint).
+- `pnpm-lock.yaml:261` importer `services/xstockstrat-ledger`; `pg-cursor` is declared only by `L/package.json:35` (and `@types/pg-cursor` by `:56`). Feature 391 regenerated the root lockfile after `BASE` (the UI's dependency set changed), so "no other importer changed" is judged against the tree the step starts from, not against `BASE`.
+- `.github/workflows/docker-build.yml:77-78` builds `services/xstockstrat-ledger/Dockerfile` with `context: .` — unchanged. That workflow is `workflow_call` only (`:3-4`): it runs from `deploy-dev.yml:37` (push to `main-dev`), `deploy-prod.yml:36` and `homelab-images.yml:29` (`workflow_dispatch`, builds the dispatched ref and pushes every image). No pull-request job builds a service image: on a PR the Dockerfile is only linted (`ci.yml:865-879`, hadolint).
 - Local run prerequisites: `docker-compose.yml:27,:132` interpolate `POSTGRES_PASSWORD` and `CONFIG_SECRETS_ENCRYPTION_KEY` from `.env`; `:154` `env_file: [".env.local"]` (committed); `:22,:157-158` `MTLS_CA_CERT`, `LEDGER_MTLS_CERT`, `LEDGER_MTLS_KEY` come from the shell — `scripts/gen-dev-certs.sh` once, then `source scripts/mtls-dev-env.sh` (`scripts/mtls-dev-env.sh:8-10`).
 - Root `CLAUDE.md` § Dockerfile Update Workflow; PLAT-N2 (`docs/context-constitution.md:55`): Go services carry no `WAIT_FOR` and their only compose healthcheck is the exec form.
 - Design D-14 (one PR; rollback = revert), D-18 (the oracle projects `GOMEMLIMIT` and asserts both values), D-23 (8).
@@ -897,7 +908,7 @@ grep -n "VmHWM" docs/roadmap/features/393-ledger-go-port/context.md             
 **Covers**: —
 
 **Instructions**:
-1. Delete the Node sources and manifests listed in **Files**: `git rm -r services/xstockstrat-ledger/src` (the 29 files) and `git rm` of `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `.eslintrc.json`, `.prettierrc`. Remove the local untracked `L/dist` and `L/node_modules`. Afterwards `git ls-files services/xstockstrat-ledger | grep -E '\.ts$|/(package|tsconfig|\.eslintrc)\.json$|pnpm-lock|\.prettierrc'` prints nothing (the golden `*.json` files of Step 11 stay).
+1. Delete the Node sources and manifests listed in **Files**: `git rm -r services/xstockstrat-ledger/src` (the 29 files) and `git rm` of `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `.eslintrc.json`, `.prettierrc`. Remove the local untracked `L/dist`, `L/node_modules` and `L/coverage`. Afterwards `git ls-files services/xstockstrat-ledger | grep -E '\.ts$|/(package|tsconfig|\.eslintrc)\.json$|pnpm-lock|\.prettierrc'` prints nothing (the golden `*.json` files of Step 11 stay).
 2. `L/Dockerfile` — replace with the portfolio template, paths and port for the ledger (`COPY services/xstockstrat-ledger/go.mod …`, `EXPOSE 50057`). `L/.pre-commit-config.yaml` — replace with `P/.pre-commit-config.yaml`.
 3. `pnpm-lock.yaml` — regenerate with `pnpm install --lockfile-only` at the repo root; the diff must remove the `services/xstockstrat-ledger` importer and packages only it used, and touch no other importer.
 4. `docker-compose.yml` ledger block — remove `WAIT_FOR`; healthcheck `test: ["CMD", "/app/service", "healthcheck"]`; keep `DB_POOL_MAX: "1"` and everything else.
@@ -918,7 +929,7 @@ grep -n "VmHWM" docs/roadmap/features/393-ledger-go-port/context.md             
 ```bash
 test ! -e services/xstockstrat-ledger/src && test ! -e services/xstockstrat-ledger/package.json
 # BUILD, LINT, COVERAGE, DBTEST and GATES (§ Common commands) — coverage total >= 40.0%
-git diff baf38f93 -- pnpm-lock.yaml | grep '^[-+]  services/' | sort -u     # only "-  services/xstockstrat-ledger:"
+git diff HEAD -- pnpm-lock.yaml | grep '^[-+]  services/' | sort -u     # run before the cutover commit (HEAD holds the feature-391 lockfile): only "-  services/xstockstrat-ledger:"
 awk '/^  xstockstrat-ledger:/{f=1;next} /^  [a-z#]/{f=0} f && /WAIT_FOR|NODE_OPTIONS|"nc"/' docker-compose.yml deploy/homelab/compose.yml   # no output
 python3 -c "
 import yaml
@@ -960,20 +971,30 @@ docker run --rm --entrypoint /app/service "$(docker compose images -q xstockstra
 **Status**: `pending`
 **Service**: `xstockstrat-ui` (guard test), `scripts/` (oracle and bootstrap tests)
 **Files**:
-- `services/xstockstrat-ui/src/lib/dbTlsPlatformGuard.test.ts` — modify
+- `services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts` — modify
 - `scripts/tests/test_homelab_release_env.py` — modify
 - `scripts/tests/test_bootstrap.py` — modify
 
 **Reviewers**: Service owner — `xstockstrat-ui` — no direct DB access (except audit log); Service owner — `xstockstrat-ledger` — Append-only invariant (no deletes or updates), event ordering, hypertable partition safety; Platform Lead — service registry consistency
 
 **Codebase Evidence**:
-- `services/xstockstrat-ui/src/lib/dbTlsPlatformGuard.test.ts`: header comment `:1-2` ("the five DB services' src/ trees"); `DB_SERVICES` `:11-17` (used by `missingCa` `:54` for the `.do` binding check and by `SCANNED` `:100`); `DBTLS_COPIES` `:20-26` (ledger `:21`); `ENTRY_FILES` `:28-34` (ledger `:29`); `LEDGER_ENTRY` `:35`; `ALLOWED_OTHER_SSL` `:39-45`; `.do` binding tests `:105-117`; hash test `:164-171` ("the five copies hash to one SHA-256"); `:186-192` "ledger wires the Pool and the LISTEN client from dbConn"; `:194-207` "the only other ssl: hits are the two ledger allow-list entries".
+- `services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts` (feature 391 moved it from `src/lib/`; read in full after the merge — 19 tests, all passing on the unmodified tree):
+  - header comment `:1-2` ("the five DB services' src/ trees"); `ROOT` `:9` (five directories up — the repo root);
+  - `DB_SERVICES` `:11-17` — five names, ledger first (`:12`); used by `missingCa` (`:50-60`, the `includes` at `:54`) for the `.do` binding check and by `SCANNED` (`:100`);
+  - `DBTLS_COPIES` `:20-26` — ledger `:21`; the UI copy is now `services/xstockstrat-ui/src/lib/server/dbTls.ts` (`:25`);
+  - `ENTRY_FILES` `:28-34` — ledger `:29`; the UI entry is now `services/xstockstrat-ui/src/routes/config-ui/api/audit/+server.ts` (`:33`); `LEDGER_ENTRY` `:35`;
+  - `ALLOWED_OTHER_SSL` `:39-45` — two entries, both ledger files (`ledgerServiceImpl.ts`, `eventRowResolver.ts`);
+  - `sourceFiles` `:84-90` — walks `services/<svc>/src` with `readdirSync` (`:85`), keeps `*.ts` that are not `*.test.ts`, skips `__tests__` directories (`.svelte` files are not read); `SCANNED` `:100-102` = every `DB_SERVICES` tree minus `dbTls.ts`, built at module load, so a missing `services/xstockstrat-ledger/src` fails the whole file;
+  - `.do` binding tests `:105-117` (`:106` "%s binds the CA for all five services"); the `AGENT_ENDPOINT` block `:119-162` (feature 360; no ledger reference);
+  - hash test `:164-171` ("the five copies hash to one SHA-256", `:165`);
+  - `:174-176` the inline-TLS scan over `SCANNED`; `:178-184` the per-entry assertions (`it.each(ENTRY_FILES)`); `:186-192` "ledger wires the Pool and the LISTEN client from dbConn"; `:194-207` "the only other ssl: hits are the two ledger allow-list entries"; `:209-213` the mutation test.
 - Durable rule: `services/xstockstrat-ui/acceptance/fix-db-tls-fail-closed.feature` (`@AC-4,7,8 @266`, recon § Existing Business Rules) — editing this guard must not weaken the audit-route guard.
 - `scripts/tests/test_homelab_release_env.py:628-633` the service path constants (`TRD` … `ANA`); `:638` `MUTATIONS` (label, jq filter), driven by the parametrized test at `:705-719` (ids `"<label> <- <last 40 chars of the filter>"`); `:660-663` the existing ledger healthcheck mutation; `:690` the value mutation for indicators (`mem_limit = "1073741824"`: the render holds limits as byte strings); `:722-725` the indicators literal test. `:3-4`: the render tests need `docker compose` and `jq`, skip without them locally and fail under `CI=true`.
 - `deploy/homelab/render-assert.jq:53` (unchanged by Step 14) already prints `mem-limit:<app>` for any app whose `mem_limit` is missing or not positive — so deleting the ledger's `mem_limit` fails on the old oracle too and is no RED for the new check. `:23` does not project `GOMEMLIMIT` at `BASE`.
-- `services/xstockstrat-ui/tsconfig.json:6` `"strict": true`; CI runs `pnpm run typecheck` (`tsc --noEmit`) and `pnpm run test:coverage` for the UI (`.github/workflows/ci.yml:815-818,:833-835`); `services/xstockstrat-ui/vitest.config.ts` thresholds: lines, functions, statements 40 over `src/lib/**`. Checked with the UI's `tsc --strict` this session: `const ALLOWED_OTHER_SSL = [];` used the way `:201-206` uses it fails with TS7034/TS7005 (implicit `any[]`); the typed declaration below compiles.
-- `scripts/tests/test_bootstrap.py:159-164` `test_pnpm_failure_propagates` asserts `stdout.endswith("  → xstockstrat-ledger\n9.15.9\n")`.
-- `services/xstockstrat-ui/package.json:18` `"test:unit": "vitest run"`; CI job `homelab-render` runs `uv run --no-sync pytest tests/test_homelab_release_env.py` (`.github/workflows/ci.yml:1402-1404`).
+- How the UI suite runs since feature 391: `services/xstockstrat-ui/package.json:13` `typecheck` = `svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings`, `:20` `test:unit` = `svelte-kit sync && vitest run`, `:22` `test:coverage` = `svelte-kit sync && vitest run --coverage`; `tsconfig.json:2,:4` extends `$app/tsconfig` (written by `svelte-kit sync`) with `"strict": true`, and `:12` includes `src`, so `svelte-check` types the guard test; `vitest.config.ts:33` includes `src/**/*.test.ts`, `:38` coverage over `src/lib/**`, `:49` thresholds lines, functions, statements 40. CI's `node-test` job runs `pnpm run typecheck` and `pnpm run test:coverage` for the UI (`.github/workflows/ci.yml:814-817,:832-834`).
+- Run after the merge: `pnpm run test:unit src/lib/server/dbTlsPlatformGuard.test.ts` → 19 passed; `pnpm run typecheck` on the unmodified tree → 0 errors, 0 warnings. A bare `pnpm exec vitest run <file>` on a tree where `svelte-kit sync` has not run fails with `Failed to load tsconfig '$app/tsconfig'` — run the file through the `test:unit` script. Checked with the UI's `tsc` (6.0.3) `--strict` on a scratch copy of the `:201-206` usage: `const ALLOWED_OTHER_SSL = [];` fails with TS7034/TS7005 (implicit `any[]`); the typed declaration below compiles.
+- `scripts/tests/test_bootstrap.py:159-164` `test_pnpm_failure_propagates` asserts `stdout.endswith("  → xstockstrat-ledger\n9.15.9\n")` (`:163`).
+- CI job `homelab-render` runs `uv run --no-sync pytest tests/test_homelab_release_env.py` (`.github/workflows/ci.yml:1401-1403`).
 
 **Lands with**: `Step 14`
 
@@ -982,11 +1003,12 @@ docker run --rm --entrypoint /app/service "$(docker compose images -q xstockstra
 **Covers**: `AC-13`
 
 **Instructions**:
-1. `dbTlsPlatformGuard.test.ts` —
-   - keep `DB_SERVICES` (five names) for the `.do` `DATABASE_CA_CERT` binding tests (`:105-117`) unchanged — the Go ledger still binds the CA;
-   - add `NODE_DB_SERVICES` = `DB_SERVICES` without `'xstockstrat-ledger'` and build `SCANNED` from it (`:100`);
-   - remove the ledger entries from `DBTLS_COPIES` and `ENTRY_FILES`; remove `LEDGER_ENTRY` and the test at `:186-192` (its Go successor is `L/internal/dbtls/guard_test.go`, Step 4); replace the `ALLOWED_OTHER_SSL` declaration (`:39-45`) with exactly `const ALLOWED_OTHER_SSL: { file: string; text: string }[] = [];` — the element type must be written, a bare `[]` does not typecheck under `strict` (evidence above) — and retitle `:194` to say no other `ssl:` hit is allowed (the body already asserts `others.length === ALLOWED_OTHER_SSL.length`);
-   - retitle the hash test to four copies and fix the header comment; leave `hasInlineTls`, `sslCaptures`, the per-entry assertions and the mutation test (`:209-213`) as they are so the audit-route guard is not weakened.
+1. `services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts` —
+   - keep `DB_SERVICES` (five names, `:11-17`), `missingCa` and the `.do` `DATABASE_CA_CERT` binding tests (`:105-117`, title "all five services" included) unchanged — the Go ledger still binds the CA; leave the `AGENT_ENDPOINT` block (`:119-162`) untouched;
+   - add `NODE_DB_SERVICES` = `DB_SERVICES` without `'xstockstrat-ledger'` and build `SCANNED` from it (`:100`), so `sourceFiles` no longer opens `services/xstockstrat-ledger/src`;
+   - remove the ledger entries from `DBTLS_COPIES` (`:21`) and `ENTRY_FILES` (`:29`), leaving the three Node leaves and the UI's `src/lib/server/dbTls.ts` / `src/routes/config-ui/api/audit/+server.ts` entries as they are; remove `LEDGER_ENTRY` (`:35`) and the test at `:186-192` (its Go successor is `L/internal/dbtls/guard_test.go`, Step 4); replace the `ALLOWED_OTHER_SSL` declaration (`:39-45`) with exactly `const ALLOWED_OTHER_SSL: { file: string; text: string }[] = [];` — the element type must be written, a bare `[]` does not typecheck under `strict` (evidence above) — and retitle `:194` to say no other `ssl:` hit is allowed (the body already asserts `others.length === ALLOWED_OTHER_SSL.length`);
+   - retitle the hash test (`:165`) to four copies and fix the header comment (`:1-2`: four Node DB services' `src/` trees); leave `hasInlineTls`, `sslCaptures`, the per-entry assertions (`:178-184`) and the mutation test (`:209-213`) as they are so the audit-route guard is not weakened;
+   - result: 17 tests (19 today — the ledger case of the `ENTRY_FILES` table and the ledger-wiring test go).
    - C-12: the file uses no domain fixtures (it reads repo files); nothing to import from `e2e/fixtures`.
 2. `test_homelab_release_env.py` — add `LED = '.services["xstockstrat-ledger"]'` beside the other path constants and three entries to `MUTATIONS`, each a change only Step 14's new oracle check can see:
    - `("mem-limit:xstockstrat-ledger", f'{LED}.mem_limit = "67108864"')` — another positive limit (64 MiB; the total stays under the budget, so no other label is involved);
@@ -999,8 +1021,8 @@ docker run --rm --entrypoint /app/service "$(docker compose images -q xstockstra
 
 **Verification**:
 ```bash
-(cd services/xstockstrat-ui && pnpm exec vitest run src/lib/dbTlsPlatformGuard.test.ts)      # all pass; no readdirSync error
-(cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck)                          # typecheck: the explicit ALLOWED_OTHER_SSL type
+(cd services/xstockstrat-ui && pnpm run test:unit src/lib/server/dbTlsPlatformGuard.test.ts)  # svelte-kit sync, then vitest: "Tests  17 passed (17)"; no ENOENT from readdirSync
+(cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck)                          # prettier + eslint; svelte-check 0 errors 0 warnings (the explicit ALLOWED_OTHER_SSL type)
 (cd services/xstockstrat-ui && pnpm run test:coverage)                                       # the node-test job's command; vitest thresholds (lines/functions/statements 40) hold
 # RED then GREEN for the three oracle mutations (needs docker compose + jq; CI=true turns a skip into a failure)
 KEEP="$(mktemp)"; cp deploy/homelab/render-assert.jq "$KEEP"
@@ -1009,7 +1031,8 @@ git show baf38f93:deploy/homelab/render-assert.jq > deploy/homelab/render-assert
 cp "$KEEP" deploy/homelab/render-assert.jq && git diff --stat baf38f93 -- deploy/homelab/render-assert.jq          # Step 14's oracle change is back
 (cd scripts && CI=true uv run --no-sync pytest tests/test_homelab_release_env.py -q -k "mem-limit and ledger")   # GREEN: 3 passed
 (cd scripts && CI=true uv run --no-sync pytest tests/test_homelab_release_env.py tests/test_bootstrap.py tests/test_check_watcher_copies.py -q)
-grep -n "from '../fixtures'\|from './fixtures'\|helpers/auth" services/xstockstrat-ui/src/lib/dbTlsPlatformGuard.test.ts   # no output: no domain data (C-12 verdict: exempt)
+grep -n "e2e/fixtures\|helpers/auth" services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts   # no output: no domain data (C-12 verdict: exempt)
+grep -n "xstockstrat-ledger/" services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts          # no output: no path under the ledger tree is named (the bare service name stays in DB_SERVICES)
 ```
 
 ---
@@ -1053,11 +1076,13 @@ grep -n "from '../fixtures'\|from './fixtures'\|helpers/auth" services/xstockstr
 **Reviewers**: none
 
 **Codebase Evidence**:
-- Root `CLAUDE.md:105` (registry row "Node.js"), `:209` ("config, ledger, the other Node leaves"), `:222` (budget row "Node"); the row's values (direct, 2 = pool 1 + listener) do not change.
+- Line numbers of this step were re-read after the feature-391 merge, which rewrote parts of the root `CLAUDE.md` and of `docs/patterns/*` for SvelteKit; every file in **Files** still exists and still names the ledger as Node/pnpm/TypeScript at the lines below.
+- Root `CLAUDE.md:105` (registry row "Node.js"), `:210` ("config, ledger, the other Node leaves"), `:223` (budget row "Node"); the row's values (direct, 2 = pool 1 + listener) do not change.
 - `L/CLAUDE.md` — § Role ("Node.js gRPC service"), § Docker Build Pattern ("`pnpm deploy` approach"), § Ports (`src/index.ts`, `@grpc/grpc-js`), § Live Streaming Architecture (`src/services/eventNotifier.ts`, `call.end`), § Config Keys Consumed (`getBool`/`getInt`), § Environment Variables. Sibling form: `P/CLAUDE.md` § Docker Build Pattern.
 - `L/docs/context-constitution.md` LEDGER-1..9 and § Pointers cite `src/grpc/ledgerServiceImpl.ts`, `src/services/eventNotifier.ts`, `src/index.ts`; `L/docs/context-constitution-findings.md` § Latent bugs (`exportEvents` backpressure/cancel; `toSeq(req.fromSequence)` unguarded) and § Open questions cite the same files.
-- `docs/patterns/docker-build.md:11,22,443,560` (ledger under the Node pattern), `:567` (Go services' healthcheck row); `docs/patterns/database.md:156-164,182,199-201`; `docs/patterns/config-startup.md:140`; `docs/patterns/dry-guard-rail.md:81,83,92` (+ the Go `watchcore.go` list just below); `docs/patterns/test-data-inventory.md:73,82-83`; `docs/patterns/ci-overview.md:26,91`; `docs/patterns/observability.md:19,22,31,162`; `docs/context-constitution.md:19,27,28,30,54,55,65,73,92,94`; `docs/context-constitution-findings.md:61,72`; `docs/setup/getting-started.md:166,169,259`; `xstockstrat.code-workspace:36`; `.claude/agents/codebase-discovery.md:31`; `.claude/agents/qa-tester.md:44,47`; `.claude/skills/sdd-qa/SKILL.md:32`; `.claude/skills/sdd-qa/reference/lang-node.md:3`; `.claude/skills/sdd-spec/reference/step-constraints.md:37,39`; `.claude/skills/sdd-spec/reference/spec-template.md:160,163`; `.claude/skills/onboard/SKILL.md:165`.
-- Found by the repo-wide re-grep for the ledger named as Node/pnpm/TypeScript (`xstockstrat-ledger` and the brace form `xstockstrat-{…ledger…}`, this session): `.claude/skills/sdd-execute/reference/tooling-setup.md:30` (the Node/Next row lists `xstockstrat-{ledger,identity,notify,config,ui}` as needing Node 24 + pnpm; the Go row is the one a ledger step now needs); `docs/setup/digitalocean.md:436` ("config, ledger, the other Node leaves" — the sentence root `CLAUDE.md:209` repeats; `:251` says "Go/Node services" and stays true); `docs/runbooks/infra-cost-reduction.md:16-17` (ledger in the "Node services" row; the Go row has the same sizes); `docs/runbooks/ohlcv-lock-budget-tuning.md:90` ("Directly-connected Node services (ledger, identity, config, notify)"); `services/xstockstrat-config/docs/context-constitution.md:47` (cites `services/xstockstrat-{identity,ledger,notify}/src/index.ts#waitForSnapshot(90_000)`, a path Step 14 deletes for the ledger). Named but not language-coupled, left alone: `.github/ISSUE_TEMPLATE/bug-report.yml:80`, `.claude/skills/sdd-spec/SKILL.md:98`, `docs/runbooks/reviewer-registry.md:19`, `docs/setup/grafana-cloud.md:250`, the other services' `CLAUDE.md` dependency rows, `scripts/config-wiring.test.mjs` and `scripts/config-wiring-fixtures/**` (synthetic trees), `scripts/integration-test.sh`.
+- `docs/patterns/docker-build.md:11,22,418,535` (ledger under the Node pattern: overview row, § Node.js Backend service list, the `CLAUDE.md` example, the `depends_on` summary row), `:14,:202` (the Go pattern's service lists), `:542-544` (the Go services' healthcheck rows); `docs/patterns/database.md:156-164,182,199-201`; `docs/patterns/config-startup.md:140`; `docs/patterns/dry-guard-rail.md:80-85` (the five `dbTls.ts` copies `:80-82`, the four `src/mtls.ts` copies `:82-83`, the hash guard at its current path `src/lib/server/dbTlsPlatformGuard.test.ts` `:85`), `:87-88` (the three Go `watchcore.go` files), `:91-92` (the three Node `configWatcher.ts` files); `docs/patterns/test-data-inventory.md:73,82-83`; `docs/patterns/ci-overview.md:18,24-26,91` (`go-lint (×3)`, `node-lint (×5)`, `node-test (×5)`, the `ledger-db-test` row, the Node-leaves coverage note); `docs/patterns/observability.md:19,22,31,162`; `docs/context-constitution.md:19,27,28,30,54,55,65,73,92,94` (`:92` also names the hash guard at its pre-391 path `services/xstockstrat-ui/src/lib/dbTlsPlatformGuard.test.ts`; the file is now under `src/lib/server/`); `docs/context-constitution-findings.md:61,72`; `docs/setup/getting-started.md:166,169,260`; `xstockstrat.code-workspace:36`; `.claude/agents/codebase-discovery.md:31`; `.claude/agents/qa-tester.md:44,47`; `.claude/skills/sdd-qa/SKILL.md:32`; `.claude/skills/sdd-qa/reference/lang-node.md:3`; `.claude/skills/sdd-spec/reference/step-constraints.md:37,39`; `.claude/skills/sdd-spec/reference/spec-template.md:160,163`; `.claude/skills/onboard/SKILL.md:165`.
+- Found by the repo-wide re-grep for the ledger named as Node/pnpm/TypeScript (`xstockstrat-ledger` and the brace form `xstockstrat-{…ledger…}`, this session): `.claude/skills/sdd-execute/reference/tooling-setup.md:30` (the Node/Next row lists `xstockstrat-{ledger,identity,notify,config,ui}` as needing Node 24 + pnpm; the Go row is the one a ledger step now needs); `docs/setup/digitalocean.md:436` ("config, ledger, the other Node leaves" — the sentence root `CLAUDE.md:210` repeats; `:251` says "Go/Node services" and stays true); `docs/runbooks/infra-cost-reduction.md:16-17` (ledger in the "Node services" row; the Go row has the same sizes); `docs/runbooks/ohlcv-lock-budget-tuning.md:90` ("Directly-connected Node services (ledger, identity, config, notify)"); `services/xstockstrat-config/docs/context-constitution.md:47` (cites `services/xstockstrat-{identity,ledger,notify}/src/index.ts#waitForSnapshot(90_000)`, a path Step 14 deletes for the ledger). Named but not language-coupled, left alone: `.github/ISSUE_TEMPLATE/bug-report.yml:80`, `.claude/skills/sdd-spec/SKILL.md:98`, `docs/runbooks/reviewer-registry.md:19`, `docs/setup/grafana-cloud.md:250`, the other services' `CLAUDE.md` dependency rows, `scripts/config-wiring.test.mjs` and `scripts/config-wiring-fixtures/**` (synthetic trees), `scripts/integration-test.sh`.
+- Re-grep after the feature-391 merge (`xstockstrat-ledger` over `*.md, *.py, *.json, *.yml, *.yaml, *.mjs, *.jq, *.ts, *.svelte`, compared with the pre-merge tree `723e408`): the set of files is the same except two moved UI paths — `services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts` (Step 15) and `services/xstockstrat-ui/src/lib/server/connectClients.ts:27,:127` (the `LEDGER_ENDPOINT` default and the SAN pin; not language-coupled). No `*.svelte` file and no SvelteKit route names the ledger's language, so the rewrite adds no doc to **Files**. The brace form adds one source comment this feature leaves as it is: `services/xstockstrat-{identity,notify}/src/services/configWatcher.ts:2` ("byte-identical in xstockstrat-{ledger,identity,notify}; edit all three") — two copies after Step 14.
 - `.claude/skills/sdd-qa/reference/defect-filing.md` — report name `docs/reports/<ISO-date>-<slug>-defect.md`, sidecar `.status` holding `open`, load-bearing template headings.
 - product-spec FR-10 (a)–(q) and "Each caller-visible item is reported as a behavior note or defect under `docs/reports/`"; debate R-2 (unbounded FIFO), D-20 (no resync on the first connect), design.md § Open Risks (DigitalOcean DB certificate SAN).
 - `P/internal/config/watchcore.go:3` — "Byte-identical in xstockstrat-{trading,portfolio,marketdata}/internal/config; edit all three".
@@ -1068,11 +1093,11 @@ grep -n "from '../fixtures'\|from './fixtures'\|helpers/auth" services/xstockstr
 
 **Instructions**:
 1. Re-grep each file for the cited lines before editing (line numbers move). Change only statements that this feature made false: the ledger's language, runtime, file paths, lint/test commands, healthcheck form and CI job description. Do not restate mechanism the code shows (root `CLAUDE.md` litmus).
-2. Root `CLAUDE.md`: registry row → Go; `:209` wording; budget row language → Go (note: `pgxpool` max 1 + one dedicated `pgx.Conn` listener).
+2. Root `CLAUDE.md`: registry row (`:105`) → Go; `:210` wording; budget row (`:223`) language → Go (note: `pgxpool` max 1 + one dedicated `pgx.Conn` listener).
 3. `L/CLAUDE.md`: Role, Docker Build Pattern (Go template sentence as in the Go siblings), Ports, Live Streaming Architecture and Config Keys reader names → the Go packages (`internal/notifier`, `internal/service`, `internal/config`); Environment Variables unchanged except removing nothing that is still read; add the `/app/service healthcheck` line. Keep invariants 1–5.
 4. `L/docs/context-constitution.md`: re-point LEDGER-1..9 evidence to the Go files and symbols (`repository/events.go`, `notifier/notifier.go`, `notifier/stream.go`, `repository/listenconn.go`, `repository/export.go`, `event/token.go`); LEDGER-9's `toSeq` clause becomes "sequence is `int64` end to end". Add rules only for invariants an editor would otherwise miss: `dbtls` is the only DB-config constructor (guard test); statements run under `context.WithoutCancel` (D-13/D-15); first terminal wins / no rows after a mid-replay terminal (D-7).
 5. `L/docs/context-constitution-findings.md`: move the `exportEvents` backpressure/cancel row and the `toSeq` row to Resolved (FR-10(d), (k)) with this feature as the reference; re-point the open questions to Go paths.
-6. Platform docs listed in **Files**: move the ledger from the Node lists to the Go lists (Docker pattern, lint/coverage command tables, fixture-home table, DRY exemption lists incl. the new fourth `watchcore.go` and the four-copy `dbTls.ts` set, CI job description, runtime lists, workspace folder label, the toolchain row of `tooling-setup.md:30`, the instance-size row of `infra-cost-reduction.md:16-17`). `docs/setup/digitalocean.md:436` gets the wording chosen for root `CLAUDE.md:209`; `ohlcv-lock-budget-tuning.md:90` names the direct services without calling the ledger Node; `services/xstockstrat-config/docs/context-constitution.md:47` drops `ledger` from the Node brace path and names the Go gate (`L/internal/config/watchcore.go` `snapshotWaitTimeout`). `docs/context-constitution-findings.md`: add one doc-drift row — the `watchcore.go:3` header names three services and now has four copies.
+6. Platform docs listed in **Files**: move the ledger from the Node lists to the Go lists (Docker pattern incl. the `depends_on` summary row `docker-build.md:535`, which names the ledger as Go with the exec healthcheck Step 14 puts in both compose files — unlike the Go rows `:542-544`, whose services have none locally; lint/coverage command tables; fixture-home table; DRY exemption lists incl. the new fourth `watchcore.go`, the four-copy `dbTls.ts` set, the three-copy `src/mtls.ts` set and the two-copy Node `configWatcher.ts` set; the CI job rows and their `×N` counts in `ci-overview.md:18,24-26`; runtime lists; workspace folder label; the toolchain row of `tooling-setup.md:30`; the instance-size row of `infra-cost-reduction.md:16-17`). `docs/setup/digitalocean.md:436` gets the wording chosen for root `CLAUDE.md:210`; `ohlcv-lock-budget-tuning.md:90` names the direct services without calling the ledger Node; `services/xstockstrat-config/docs/context-constitution.md:47` drops `ledger` from the Node brace path and names the Go gate (`L/internal/config/watchcore.go` `snapshotWaitTimeout`). `docs/context-constitution.md:92` is rewritten for the four-copy set: write the guard's current path (`services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts`) in that row, since the row is edited anyway. `docs/context-constitution-findings.md`: add one doc-drift row — the `watchcore.go:3` header names three services and now has four copies, and the header of the two remaining Node `configWatcher.ts` copies (`:2`) still names three.
 7. Reports (date = the day this step runs):
    - behavior note `…-ledger-go-port-behavior-differences.md`: FR-10 (a)–(q), each with what a caller or operator can observe; under (p) note the instrumentation scope name (`ledger`, was `xstockstrat.ledger`); under (g) the open check of the DigitalOcean managed-PostgreSQL certificate SAN before a DigitalOcean environment runs a Go ledger image;
    - defect `…-ledger-stream-subscriber-queue-unbounded-defect.md` + `.status` (`open`): a subscriber that stops reading grows its queue without bound (preserved from Node; R-2; Step 13's measurement does not bound it);
@@ -1113,8 +1138,12 @@ head -1 docs/reports/*ledger-stream-subscriber-queue-unbounded-defect.status doc
 - `P/internal/config/watchcore.go:198-210` `WaitForSnapshot`: `time.After(snapshotWaitTimeout)` → `config snapshot timeout: 1m30s elapsed`.
 - `docker-compose.yml:80-81,:134-135,:167-168` publish `5432`, `50060` and `50057` on the host; `:16` `APPLICATION_ENV: development`, which `resolveEnvironment` maps to staging.
 - Step 3's `dbtls` rejects only `ssl*` keys and `uselibpqcompat` in `DATABASE_URL`, so `application_name=<x>` is accepted; pool, listener and export connections are all built from that one URL (D-9), so `pg_stat_activity.application_name` identifies exactly this process's connections.
-- `services/xstockstrat-ui/src/app/api/auth/login/route.ts:9-27` — `POST` JSON `{email, password}` sets the session cookies; `src/app/trader/api/ledger/export/route.ts:69-76` maps FAILED_PRECONDITION → 403 and INVALID_ARGUMENT → 400 with body `{"error": <message>}`; `:94-113` a request without `start` sends no `start`; `:114-122` the first page is pulled before the response so both errors map pre-stream. Until this feature the Node ledger never delivered those statuses (FR-10(a)).
-- The BFF mapping already has a mocked check: `services/xstockstrat-ui/e2e/trader/ledger-export.spec.ts:76-83` (400 + the exact message) and `:85-95` (403), against the mock ledger that throws the same gRPC codes (`e2e/mock-backend.ts:671-684`); CI job `frontend-e2e` (`.github/workflows/ci.yml:613`).
+- The UI is a SvelteKit app since feature 391 (re-read after the merge; `UI/` = `services/xstockstrat-ui`). Sign-in: `UI/src/routes/api/auth/login/+server.ts:9-29` — `POST` JSON `{email, password}` → `identityClient.authenticateUser` → `setSessionCookies` (`UI/src/lib/server/auth.ts:71-82`: `access_token` and `refresh_token`, `httpOnly`, `Secure` only when `NODE_ENV=production`, which the image sets — `UI/Dockerfile:31-34`). A JSON post is not a form post, so the cross-site form check does not apply (`UI/src/hooks.server.ts:22-30`, `UI/src/lib/server/sameOrigin.ts:42-50`); `api/auth/login` is a public path (`UI/src/lib/server/sessionHandle.ts:31`); a request without a valid session is redirected `303` to `/auth/login` before any route runs (`sessionHandle.ts:141,:157-161`).
+- The export BFF route is `UI/src/routes/trader/api/ledger/export/+server.ts`: `mapError` (`:70-86`) maps FAILED_PRECONDITION → 403 (`:72-74`) and INVALID_ARGUMENT → 400 (`:75-77`) with body `{"error": <rawMessage>}`; `:95-113` a request without `start` sends no `start`; `:115-123` the first page is pulled before the response so both errors map pre-stream. It has no unit test (no `*.test.ts` names it, and `src/routes/**` is outside the vitest coverage scope, `UI/vitest.config.ts:38`); its only automated check is the Playwright spec below. Until this feature the Node ledger never delivered those statuses (FR-10(a)).
+- The BFF mapping has a mocked check: `UI/e2e/trader/ledger-export.spec.ts:77-84` (400 + the exact message) and `:86-96` (403), against the mock ledger that throws the same gRPC codes (`UI/e2e/mock-backend.ts:728-741`); the suite runs the built server, not the dev server (`UI/playwright.config.ts:142-145`: `pnpm build && pnpm start`); CI job `frontend-e2e` (`.github/workflows/ci.yml:612`).
+- Running the UI outside its container: `UI/package.json:8-10` — `dev` = `vite dev --port 3000`, `build` = `vite build && …`, `start` = `node build` (`@sveltejs/adapter-node`). The env the built server needs is what `UI/playwright.config.ts:148-195` passes: the backend endpoints as `host:port` (`UI/src/lib/server/connectClients.ts:18-27`; `LEDGER_ENDPOINT` `:27`, `IDENTITY_ENDPOINT` `:22`, `CONFIG_ENDPOINT` `:24`), `JWT_SECRET` (`auth.ts:32`; the identity service signs with the same variable — `docker-compose.yml:197,:515`), the UI's own leaf in `MTLS_CERT`/`MTLS_KEY` plus `MTLS_CA_CERT` (`connectClients.ts:35-43`; `UI_MTLS_CERT`/`UI_MTLS_KEY` from `scripts/mtls-dev-env.sh:31-43`), `PORT`, `ORIGIN`, `APP_URL`. The transport pins the server identity to the service name, not the dialed host (`connectClients.ts:53-67`), so a `127.0.0.1:<port>` endpoint verifies. `pnpm build` needs none of these (the transports are built on the first RPC, `connectClients.ts:50-52`). The health URL is public: `/insights/api/health` (`sessionHandle.ts:52-56`). Under `APPLICATION_ENV=development` the Config UI writes the `staging` scope (`UI/src/lib/server/deploymentEnv.ts:7-9`).
+- Run on the merged tree this session (form 6b's commands on a scratch port, no backend behind it): `pnpm build` succeeds; the server started as `(cd services/xstockstrat-ui && exec env … node build) &` has `$!` = the `node` process and stops on `kill`; `/insights/api/health` → 200; `GET /trader/api/ledger/export` without a session → 303 to `/auth/login?redirect=%2Ftrader%2Fapi%2Fledger%2Fexport`; `POST /api/auth/login` with `{}` → 400. The signed-in calls were not run (they need the Go ledger of Steps 9–14).
+- curl 8.5.0 stores and returns a `Secure` cookie over `http://localhost` (checked this session against a local stub), so the cookie-jar calls below work against the container too; the jar is asserted so that an older curl shows up as a missing cookie, not as a 303.
 - `L/src/grpc/ledgerServiceImpl.ts:377-392` — the export gate is checked before the window, so a request without `start` returns the disabled error when the key is `false`.
 - Debate D-18: one confirmation run inside the container at the chosen limit must see no OOM kill.
 - `L/src/index.ts:31-46` — Node holds 1 pooled + 1 listener connection (F-06; root `CLAUDE.md` budget row).
@@ -1130,7 +1159,11 @@ head -1 docs/reports/*ledger-stream-subscriber-queue-unbounded-defect.status doc
    - `TestLive_ExportWindowStatus` (AC-10, AC-16) — `ExportEvents{}` with no `start`, metadata `x-user-id` = a per-run id and a 30 s deadline → INVALID_ARGUMENT `window exceeds ledger.export.max_window_days`, received in under 1 s.
    C-13: no domain fixture is declared; the per-run key and id are local to the test.
 2. Run the commands of **Verification** in order and paste each command with its output into context.md under this step's session heading. A `--- SKIP` of a live test, or a pytest/Go run that did not execute, is not evidence.
-3. AC-10 / AC-16 through the UI BFF (block 6): needs the `xstockstrat-ui` and `xstockstrat-identity` containers and a user (`uv run scripts/manage-users.py create-user`; an admin role for the Config UI). **Fallback when the UI stack cannot run in the session**: record that limitation in context.md and take instead (a) the BFF's status mapping from the existing mocked check — `e2e/trader/ledger-export.spec.ts:76-83,:85-95` green in the PR's `frontend-e2e` job (cite the run) — and (b) the direct gRPC statuses from the Go service: `TestLive_ExportWindowStatus` PASS for INVALID_ARGUMENT, and Step 11's `export_disabled.json` replay for FAILED_PRECONDITION. The Open Thread "UI export 400/403 end-to-end" is closed only by the UI run; under the fallback it stays open with the reason.
+3. AC-10 / AC-16 through the UI BFF (block 6): needs the SvelteKit UI, a running `xstockstrat-identity` and `xstockstrat-config`, the Go ledger of block 0, and a user (`uv run scripts/manage-users.py create-user`; an admin role for the Config UI). Start the UI one of two ways — both run the same built server (`node build`) and either one is the UI run:
+   - **6a, containers**: `docker compose up -d --wait xstockstrat-identity xstockstrat-ui`;
+   - **6b, on the host** (no UI image in the session — the same sandbox limit as Step 14's fallback): `pnpm build`, then `node build` with the env of Codebase Evidence, pointed at the identity, config and ledger processes already running. Do not use `pnpm dev` for the record: neither the image nor the e2e suite runs the dev server.
+   An `export HTTP 303` means no session reached the route (failed sign-in, or a `JWT_SECRET` that differs from the identity service's) — fix the setup; it is not a ledger result.
+   **Fallback when neither form can run** (no identity service, or `pnpm build` cannot run in the session): record that limitation in context.md and take instead (a) the BFF's status mapping from the existing mocked check — `e2e/trader/ledger-export.spec.ts:77-84,:86-96` green in the PR's `frontend-e2e` job (cite the run) — and (b) the direct gRPC statuses from the Go service: `TestLive_ExportWindowStatus` PASS for INVALID_ARGUMENT, and Step 11's `export_disabled.json` replay for FAILED_PRECONDITION. The Open Thread "UI export 400/403 end-to-end" is closed only by a UI run (6a or 6b); under the fallback it stays open with the reason.
 4. D-18 confirmation (block 7) needs the image. Under Step 14's Verification fallback (no image in the session) record it as not run, with the reason, as an Open Thread in context.md.
 5. Close the Open Threads that the recorded outputs settle.
 
@@ -1180,19 +1213,33 @@ GRPC_PORT=$PORT "$BIN" healthcheck; echo "otel-unreachable healthcheck exit=$?" 
 #   --- PASS: TestLive_TwoDatabaseConnections   and   --- PASS: TestLive_ExportWindowStatus   (no FAIL, no SKIP)
 kill "$PID"; wait "$PID"
 
-# 6. AC-10 / AC-16 through the UI BFF (fallback: Instructions item 3)
+# 6. AC-10 / AC-16 through the SvelteKit UI BFF (6a or 6b; fallback: Instructions item 3)
+# 6a — containers:
 docker compose up -d --wait xstockstrat-identity xstockstrat-ui
+# 6b — the built server on the host, when there is no UI image (identity on 50058, config on 50060, the Go ledger on 50057):
+(cd services/xstockstrat-ui && pnpm build)                             # vite build + the theme-bundle check; needs no backend and no MTLS_*
+test -n "$JWT_SECRET"                                                  # the value the identity service runs with (.env)
+(cd services/xstockstrat-ui && exec env PORT=3000 ORIGIN=http://localhost:3000 APP_URL=http://localhost:3000 \
+   APPLICATION_ENV=development JWT_SECRET="$JWT_SECRET" \
+   MTLS_CERT="$UI_MTLS_CERT" MTLS_KEY="$UI_MTLS_KEY" MTLS_CA_CERT="$MTLS_CA_CERT" \
+   LEDGER_ENDPOINT=127.0.0.1:50057 IDENTITY_ENDPOINT=127.0.0.1:50058 CONFIG_ENDPOINT=127.0.0.1:50060 \
+   node build) > "$OUT/ui.log" 2>&1 & UI_PID=$!
+# both forms — wait for the server, sign in, call the export route:
+for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/insights/api/health && break; sleep 1; done
+curl -s -o /dev/null -w 'ui health HTTP %{http_code}\n' http://localhost:3000/insights/api/health       # ui health HTTP 200
 JAR="$OUT/cookies"
 curl -sS -c "$JAR" -o /dev/null -w 'login HTTP %{http_code}\n' -H 'content-type: application/json' \
   -d "{\"email\":\"$UI_EMAIL\",\"password\":\"$UI_PASSWORD\"}" http://localhost:3000/api/auth/login      # login HTTP 200
+grep -c "access_token" "$JAR"                                                                           # 1: the session cookie is in the jar
 curl -sS -b "$JAR" -o "$OUT/export-window.json" -w 'export HTTP %{http_code} in %{time_total}s\n' \
-  http://localhost:3000/trader/api/ledger/export                                                        # export HTTP 400 in < 1 s
+  http://localhost:3000/trader/api/ledger/export                                                        # export HTTP 400 in < 1 s (303 = no session, see Instructions item 3)
 cat "$OUT/export-window.json"                                   # {"error":"window exceeds ledger.export.max_window_days"}
 # Config UI (http://localhost:3000/config-ui, admin session): namespace ledger, key export.enabled, staging → false; then:
 curl -sS -b "$JAR" -o "$OUT/export-disabled.json" -w 'export HTTP %{http_code}\n' \
   http://localhost:3000/trader/api/ledger/export                                                        # export HTTP 403
 cat "$OUT/export-disabled.json"                                 # {"error":"ledger export is disabled"}
 # set export.enabled back to true, then the first export call again → export HTTP 400
+# 6b only: kill "$UI_PID"; wait "$UI_PID"
 
 # 7. D-18 — the image at the selected limit, driven with Step 13's scenario (driver in the scratchpad)
 #    start the service container with --memory <selected mem_limit> and -e GOMEMLIMIT=<selected value>, name it ledger-limit, run the scenario, then:
