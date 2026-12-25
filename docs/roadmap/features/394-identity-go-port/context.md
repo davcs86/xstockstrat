@@ -161,3 +161,12 @@ grant" rests on this.
 
 - 26 handlers written from design § Per-RPC entries 1–26; server options, keepalive, gzip and health in `service.NewGRPCServer` (D-1). `cmd/server` boots in the D-19 order. Deviation: DEV-5 (`secretMissing` is a `Server` field).
 - Gates: config wiring exit 0 with no identity `unattributed`; no config read outside `internal/config`; no reflection, no `MaxConnectionIdle`; 26 RPC methods.
+
+## Session 2026-12-25T08:31Z — sdd-execute, step 10 — RPC behavior over mutual TLS, service dbtests, boot order
+
+- Harness: the production `NewGRPCServer` over mutual TLS on bufconn, a fake store, a fake ledger, captured logs and metrics. Every case compares status, reply, store calls, counters, log lines and audit events.
+- All 26 RPCs covered; 5 real-PostgreSQL service tests (8-way refresh, 8-way exchange and OAuth refresh, a cancelled caller while the pool is held, malformed ids, the seeded admin row), `-count=3` all pass.
+- TDD red: ten handler mutations, each caught by a named test — gate after validation; admin audit in a goroutine; no detach; SAN gate also accepting the admin scope; link audit before the reply; stored `aud` winning over the requested one; no `aud` on OAuth refresh; `aud` on a login token; `secret_missing` logged each time; an expired token not revoking.
+- `ported-cases.tsv` is complete: 228 rows. A script ran the whole Go suite and confirmed that each named Go test exists and passes.
+- Gates: lint 0 issues, race suite passes, coverage 97.7 %, `healthcheck` exits 1 with no server, Node suite 228/228.
+- Deviation: DEV-6.

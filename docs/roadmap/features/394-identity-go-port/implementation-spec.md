@@ -756,7 +756,7 @@ grep -c "func (s \*Server) [A-Z][A-Za-z]*(ctx context.Context, req \*identityv1\
 
 ### Step 10 — test: RPC behavior over mutual TLS, service dbtests, boot order
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/internal/testdata/certs.go` — create
@@ -1443,3 +1443,8 @@ grep -n "login HTTP 200\|session page HTTP\|OOMKilled=" "$C"                    
 **Spec said**: "ERROR `ValidateToken: JWT secret missing` once per process — a package-level `sync.Once`".
 **Actual**: a `sync.Once` field of `Server`. The process builds one `Server`, so the line still appears once per process.
 **Reason**: a package variable would leak between tests (each builds its own server) and make the log-once assertion order-dependent.
+
+### DEV-6: Step 10 — an extra test file, and certificates per test
+**Spec said**: the keepalive and compression checks sit "in `internal/service`" with no file named; `cmd/server` has a `TestMain` that mints `MTLS_*`.
+**Actual**: `internal/service/server_test.go` holds them (plus the refusal of a client certificate from another CA). `cmd/server` mints with `testdata.CA.UseAs` in each test and has no `TestMain`.
+**Reason**: the server options belong to `server.go`, and `t.Setenv` restores the environment after each test, which a `TestMain` does not.
