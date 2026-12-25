@@ -6,17 +6,10 @@ import { OrderBook } from '@/components/trader/OrderBook';
 import { PortfolioPanel } from '@/components/trader/PortfolioPanel';
 import { ChartPanel } from '@/components/trader/ChartPanel';
 import { LiveStrategiesPanel } from '@/components/trader/LiveStrategiesPanel';
-import { useAccountContext, type EnvironmentMode } from '@/context/AccountContext';
 import { useIsAdmin } from '@/hooks/useLiveStrategies';
 
-export type TradingMode = EnvironmentMode | null;
-
 export default function TradingDashboard() {
-  const { environmentMode } = useAccountContext();
   const { data: isAdmin } = useIsAdmin();
-  // Mode is fixed by the deployment environment — the user cannot switch it.
-  // Unknown stays null (never a Paper default): requests send UNSPECIFIED and the server resolves it.
-  const mode: TradingMode = environmentMode;
 
   return (
     <AppShell>
@@ -29,11 +22,11 @@ export default function TradingDashboard() {
             {/* Suspense boundary: OrderForm reads useSearchParams (the ?symbol quick-trade
                 deep link), which Next.js requires to be wrapped to keep the page prerenderable. */}
             <Suspense fallback={null}>
-              <OrderForm mode={mode} />
+              <OrderForm />
             </Suspense>
           </div>
           <div className="md:col-span-5 order-2 md:order-none">
-            <OrderBook mode={mode} />
+            <OrderBook />
           </div>
         </div>
         <ChartPanel />

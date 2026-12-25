@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '@/components/trader/AppShell';
-import { useAccountContext, type EnvironmentMode } from '@/context/AccountContext';
+import { useAccountContext } from '@/context/AccountContext';
 import { usePosition, usePortfolio } from '@/hooks/usePortfolio';
 import { useOrders } from '@/hooks/useOrders';
 import { useCandlestickChart } from '@/hooks/useCandlestickChart';
@@ -99,8 +99,6 @@ import {
   TableCell,
 } from '@/components/ui/table';
 
-type TradingMode = EnvironmentMode | null;
-
 // LineStyle.Dashed = 2 in lightweight-charts.
 const DASHED = 2;
 
@@ -124,8 +122,7 @@ function PositionDetailInner() {
   const params = useParams<{ symbol: string }>();
   const symbol = (params?.symbol ?? '').toUpperCase();
   const searchParams = useSearchParams();
-  const { selectedAccountId, environmentMode } = useAccountContext();
-  const mode: TradingMode = environmentMode;
+  const { selectedAccountId, selectedMode: mode } = useAccountContext();
 
   const { data: position, error, isLoading } = usePosition(symbol, mode, selectedAccountId);
   const { data: portfolio } = usePortfolio(mode, selectedAccountId);
@@ -460,7 +457,6 @@ function PositionDetailInner() {
             {/* allowOfflineRecord={false}: this ticket never flips to the "Record Offline Order"
                 control (a /trader dashboard concern) even for an auto-selected offline account. */}
             <OrderForm
-              mode={mode}
               initialSymbol={symbol}
               allowOfflineRecord={false}
               signalConfidence={signalConfidence}

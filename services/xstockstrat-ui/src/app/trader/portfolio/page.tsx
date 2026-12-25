@@ -15,17 +15,20 @@ import { usePortfolios, usePositions } from '@/hooks/usePortfolio';
 import { brokerLabel } from '@/lib/brokers';
 import { BrokerType } from '@xstockstrat/proto/common/v1/common_pb';
 import { fmtUsd, fmtSignedUsd, fmtPct, pnlClass } from '@/lib/money';
-import { PNL_UNAVAILABLE_LABEL, sumPortfolioTotals } from '@/lib/portfolioTotals';
+import {
+  PNL_UNAVAILABLE_LABEL,
+  groupPortfoliosByMode,
+  sumPortfolioTotals,
+} from '@/lib/portfolioTotals';
 
 /**
  * Book → Portfolio: a read-only mirror of what the brokers report — the brokers own the ledger and
- * P&L; xstockstrat never writes to it. Combined balances + one card per account + the broker-reported
+ * P&L; xstockstrat never writes to it. Balances per mode + one card per account + the broker-reported
  * positions table, polled at 10s. The valuation source is the broker-authoritative one shared with Exposure.
  */
 export default function PortfolioPage() {
-  const { accounts, selectedAccountId, environmentMode } = useAccountContext();
-  const mode = environmentMode;
-  // Combined view: all accounts (null → no account filter).
+  const { accounts, selectedAccountId, selectedMode: mode } = useAccountContext();
+  // Every account (null → no account filter), shown grouped by mode.
   const { data: portfoliosData, isLoading, error } = usePortfolios(null);
   const portfolios = portfoliosData?.portfolios ?? [];
   // Broker-reported positions for the selected account (full Position columns).
@@ -37,11 +40,14 @@ export default function PortfolioPage() {
   const accountName = (accountId: string) =>
     accounts.find((a) => a.id === accountId)?.displayName ?? accountId;
 
-  const combined = sumPortfolioTotals(
-    portfolios,
-    (accountId) => accounts.find((a) => a.id === accountId)?.brokerType === BrokerType.OFFLINE,
-  );
-  const cashPct = combined.equity ? combined.cash / combined.equity : 0;
+  // Paper and live money are never added together: one set of totals per mode.
+  const groups = groupPortfoliosByMode(portfolios).map((group) => ({
+    ...group,
+    totals: sumPortfolioTotals(
+      group.portfolios,
+      (accountId) => accounts.find((a) => a.id === accountId)?.brokerType === BrokerType.OFFLINE,
+    ),
+  }));
 
   type PositionRow = (typeof positions)[number];
 
@@ -164,33 +170,38 @@ export default function PortfolioPage() {
 
         {!isLoading && !error && portfolios.length > 0 && (
           <>
-            <div className="grid grid-cols-2 overflow-hidden rounded-md border border-border sm:grid-cols-5">
-              <StatTile
-                label="Combined equity"
-                value={fmtUsd(combined.equity)}
-                sub={`${portfolios.length} account${portfolios.length === 1 ? '' : 's'}`}
-              />
-              <StatTile
-                label="Cash"
-                value={fmtUsd(combined.cash)}
-                sub={`${(cashPct * 100).toFixed(0)}% of equity`}
-              />
-              <StatTile label="Buying power" value={fmtUsd(combined.buyingPower)} />
-              <StatTile
-                label="Day P&L"
-                value={combined.incomplete ? PNL_UNAVAILABLE_LABEL : fmtSignedUsd(combined.dayPnl)}
-                tone={combined.incomplete ? undefined : combined.dayPnl >= 0 ? 'gain' : 'loss'}
-                sub="blended"
-              />
-              <StatTile
-                label="Total P&L"
-                value={
-                  combined.incomplete ? PNL_UNAVAILABLE_LABEL : fmtSignedUsd(combined.totalPnl)
-                }
-                tone={combined.incomplete ? undefined : combined.totalPnl >= 0 ? 'gain' : 'loss'}
-                sub="open + realized"
-              />
-            </div>
+            {groups.map(({ key, label, portfolios: grouped, totals }) => (
+              <section key={key} className="space-y-2" data-testid={`portfolio-group-${key}`}>
+                <Eyebrow as="p">{label}</Eyebrow>
+                <div className="grid grid-cols-2 overflow-hidden rounded-md border border-border sm:grid-cols-5">
+                  <StatTile
+                    label="Equity"
+                    value={fmtUsd(totals.equity)}
+                    sub={`${grouped.length} account${grouped.length === 1 ? '' : 's'}`}
+                  />
+                  <StatTile
+                    label="Cash"
+                    value={fmtUsd(totals.cash)}
+                    sub={`${((totals.equity ? totals.cash / totals.equity : 0) * 100).toFixed(0)}% of equity`}
+                  />
+                  <StatTile label="Buying power" value={fmtUsd(totals.buyingPower)} />
+                  <StatTile
+                    label="Day P&L"
+                    value={totals.incomplete ? PNL_UNAVAILABLE_LABEL : fmtSignedUsd(totals.dayPnl)}
+                    tone={totals.incomplete ? undefined : totals.dayPnl >= 0 ? 'gain' : 'loss'}
+                    sub="blended"
+                  />
+                  <StatTile
+                    label="Total P&L"
+                    value={
+                      totals.incomplete ? PNL_UNAVAILABLE_LABEL : fmtSignedUsd(totals.totalPnl)
+                    }
+                    tone={totals.incomplete ? undefined : totals.totalPnl >= 0 ? 'gain' : 'loss'}
+                    sub="open + realized"
+                  />
+                </div>
+              </section>
+            ))}
 
             <div className="grid gap-4 md:grid-cols-2">
               {portfolios.map((p) => {

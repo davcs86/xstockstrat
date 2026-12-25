@@ -1,7 +1,7 @@
 'use client';
 
-// Shared broker-account building blocks used by both AccountManagementPanel and AccountsModule
-// (extracted so the credential helpers, row, and add-account form live in one place — DRY).
+// Shared broker-account building blocks (credential helpers, row, add-account form) used by
+// AccountsModule.
 
 import React from 'react';
 import { useForm, Controller, useWatch } from 'react-hook-form';
@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { useAccountContext } from '@/context/AccountContext';
 import { tradingClient } from '@/lib/browserClients/tradingClient';
 import { BrokerType } from '@xstockstrat/proto/common/v1/common_pb';
+import { MODE_LABEL, accountMode, toPbTradingMode, type AccountMode } from '@/lib/tradingMode';
 import type { BrokerAccount } from '@xstockstrat/proto/trading/v1/trading_pb';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -17,6 +18,9 @@ import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Field, FieldError } from '../ui/field';
+import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group';
+import { TradingModeBadge } from '../shared/TradingModeBadge';
+import { BrokerUnreachableBadge } from './BrokerUnreachableBadge';
 import { RowActionsMenu } from '../shared/RowActionsMenu';
 import { FormDialog } from '../shared/FormDialog';
 import { CredentialStatusBadge } from './CredentialStatusBadge';
@@ -271,9 +275,21 @@ export function AccountRow({
   /** Show the account's UUID under its name (the full accounts page; off on the compact panel). */
   showId?: boolean;
 }) {
-  const { accounts, selectedAccountId, setSelectedAccountId, refreshAccounts, applyAccountUpdate } =
-    useAccountContext();
+  const {
+    accounts,
+    selectedAccountId,
+    setSelectedAccountId,
+    refreshAccounts,
+    applyAccountUpdate,
+    liveTradingEnabled,
+    liveBlockedReason,
+  } = useAccountContext();
   const isAdmin = useIsAdmin().data === true;
+  const isLive = !account.isPaper;
+  // Why this live account's write controls are off, or null. Remove is never blocked.
+  const blockedReason = isLive ? liveBlockedReason : null;
+  // Resume is refused only by the deployment switch, never by the role.
+  const liveSwitchOff = isLive && liveTradingEnabled !== true;
   const [editing, setEditing] = React.useState(false);
   const [removing, setRemoving] = React.useState(false);
   const [resuming, setResuming] = React.useState(false);
@@ -316,7 +332,9 @@ export function AccountRow({
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
             <span className="text-sm font-medium">{account.displayName}</span>
             <Badge variant="secondary">{brokerLabel(account.brokerType)}</Badge>
+            <TradingModeBadge mode={accountMode(account)} className="" />
             <CredentialStatusBadge status={account.credentialStatus} />
+            {account.brokerUnreachable === true && <BrokerUnreachableBadge />}
             {account.halted === true && (
               <>
                 <HaltBadge reason={account.haltReason} />
@@ -338,13 +356,21 @@ export function AccountRow({
             <RowActionsMenu
               triggerLabel={`Actions for ${account.displayName}`}
               actions={[
-                ...(isOffline ? [] : [{ label: 'Edit keys', onSelect: () => setEditing(true) }]),
+                ...(isOffline
+                  ? []
+                  : [
+                      {
+                        label: 'Edit keys',
+                        disabled: !!blockedReason,
+                        onSelect: () => setEditing(true),
+                      },
+                    ]),
                 ...(isAdmin && account.halted
                   ? [
                       {
                         label: 'Resume',
                         onSelect: handleResume,
-                        disabled: resuming,
+                        disabled: resuming || liveSwitchOff,
                         confirm: {
                           title: 'Resume account',
                           description: (
@@ -378,6 +404,15 @@ export function AccountRow({
         )}
       </div>
 
+      {account.isActive && blockedReason && (
+        <p
+          className="mt-1 text-xs text-muted-foreground"
+          data-testid={`account-blocked-reason-${account.id}`}
+        >
+          {blockedReason}
+        </p>
+      )}
+
       {account.isActive && !isOffline && (
         <FormDialog
           open={editing}
@@ -395,13 +430,29 @@ export function AccountRow({
  * The "Add Account" form (display name + broker select + credential fields). Self-contained:
  * owns its form state and registers via the trading client.
  */
-type AddAccountValues = { displayName: string; brokerType: string } & CredentialState;
+type AddAccountValues = {
+  displayName: string;
+  brokerType: string;
+  mode: AccountMode | '';
+} & CredentialState;
+
+const ADD_ACCOUNT_DEFAULTS: AddAccountValues = {
+  displayName: '',
+  brokerType: '1',
+  mode: '',
+  ...EMPTY_CREDENTIALS,
+};
 
 function addAccountSchema(brokerType: BrokerType) {
   return z
     .object({
       displayName: z.string().min(1, 'Display name is required'),
       brokerType: z.string(),
+      // No default: registering an account without an explicit mode must be impossible.
+      mode: z.custom<AccountMode | ''>(
+        (v) => v === 'paper' || v === 'live',
+        'Choose paper or live',
+      ),
     })
     .merge(credentialSchema(brokerType));
 }
@@ -414,7 +465,7 @@ export function AddAccountForm({
   /** Called after a successful registration (e.g. to close the containing modal). */
   onDone?: () => void;
 }) {
-  const { setSelectedAccountId, refreshAccounts } = useAccountContext();
+  const { setSelectedAccountId, refreshAccounts, liveBlockedReason } = useAccountContext();
   const [error, setError] = React.useState<string | null>(null);
   // The resolver reads the broker via a ref (set by the Select below), not a baked-in schema, so
   // each validation runs against the currently-selected broker without rewiring the form instance.
@@ -428,7 +479,7 @@ export function AddAccountForm({
   } = useForm<AddAccountValues>({
     resolver: (values, context, options) =>
       zodResolver(addAccountSchema(brokerTypeRef.current))(values, context, options),
-    defaultValues: { displayName: '', brokerType: '1', ...EMPTY_CREDENTIALS },
+    defaultValues: ADD_ACCOUNT_DEFAULTS,
   });
 
   // Watched only to drive CredentialFields' rendered field set — validation reads brokerTypeRef
@@ -436,10 +487,7 @@ export function AddAccountForm({
   const brokerType = useWatch({ control, name: 'brokerType' });
   const creds = useWatch({ control, name: CREDENTIAL_KEYS });
 
-  React.useEffect(
-    () => () => reset({ displayName: '', brokerType: '1', ...EMPTY_CREDENTIALS }),
-    [reset],
-  );
+  React.useEffect(() => () => reset(ADD_ACCOUNT_DEFAULTS), [reset]);
 
   function handleCredsChange(next: CredentialState) {
     CREDENTIAL_KEYS.forEach((key) => setValue(key, next[key]));
@@ -449,17 +497,17 @@ export function AddAccountForm({
     setError(null);
     try {
       const brokerTypeNum = parseInt(values.brokerType, 10) as BrokerType;
-      // is_paper is omitted — the server derives it from the deployment environment.
       const { account } = await tradingClient.registerBrokerAccount({
         displayName: values.displayName,
         brokerType: brokerTypeNum,
         credentialsJson: buildCredentialsJson(brokerTypeNum, values),
+        tradingMode: toPbTradingMode(values.mode || null),
       });
       await refreshAccounts();
       if (account?.id) {
         setSelectedAccountId(account.id);
       }
-      reset({ displayName: '', brokerType: '1', ...EMPTY_CREDENTIALS });
+      reset(ADD_ACCOUNT_DEFAULTS);
       onDone?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add account');
@@ -499,6 +547,35 @@ export function AddAccountForm({
               <SelectItem value="3">Offline</SelectItem>
             </SelectContent>
           </Select>
+        )}
+      />
+
+      <Controller
+        control={control}
+        name="mode"
+        render={({ field, fieldState }) => (
+          <Field>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              aria-label="Account mode"
+              value={field.value}
+              onValueChange={(v) => v && field.onChange(v)}
+              disabled={isSubmitting}
+              className="grid w-full grid-cols-2 gap-2"
+            >
+              <ToggleGroupItem value="paper">{MODE_LABEL.paper}</ToggleGroupItem>
+              <ToggleGroupItem value="live" disabled={!!liveBlockedReason}>
+                {MODE_LABEL.live}
+              </ToggleGroupItem>
+            </ToggleGroup>
+            {liveBlockedReason && (
+              <p className="text-xs text-muted-foreground" data-testid="live-mode-blocked-reason">
+                {liveBlockedReason}
+              </p>
+            )}
+            <FieldError errors={[fieldState.error]} />
+          </Field>
         )}
       />
 

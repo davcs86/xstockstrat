@@ -30,8 +30,7 @@
           - /url: /accounts/profile
           - img
           - text: ""
-  - text: paper
-  - combobox: Alpaca Paper Alpaca
+  - combobox: Alpaca Paper Alpaca Paper
   - link "Manage accounts":
     - /url: /trader/accounts
     - img

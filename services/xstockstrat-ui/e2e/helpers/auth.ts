@@ -101,6 +101,16 @@ export async function addAuthCookie(page: Page): Promise<void> {
   await addCookieWithRoles(page, []);
 }
 
+/** Authenticated with the `trader` role: carries the trading scope a live account needs (feature 390). */
+export async function addTraderCookie(page: Page): Promise<void> {
+  await addCookieWithRoles(page, ['trader']);
+}
+
+/** Authenticated with the `viewer` role: read scope only, so live controls are disabled (feature 390). */
+export async function addViewerCookie(page: Page): Promise<void> {
+  await addCookieWithRoles(page, ['viewer']);
+}
+
 /** Authenticated with the `admin` role (admin-scope gates). */
 export async function addAdminCookie(page: Page): Promise<void> {
   await addCookieWithRoles(page, ['admin']);

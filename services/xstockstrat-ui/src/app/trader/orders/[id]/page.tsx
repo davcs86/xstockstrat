@@ -10,7 +10,10 @@ import { ConfirmFillDialog } from '@/components/trader/ConfirmFillDialog';
 import { useOrder } from '@/hooks/useOrders';
 import { useCancelOrder } from '@/hooks/useCancelOrder';
 import { OrderType, OrderStatus, IntentState } from '@xstockstrat/proto/trading/v1/trading_pb';
-import { BrokerType, TradingMode } from '@xstockstrat/proto/common/v1/common_pb';
+import { BrokerType } from '@xstockstrat/proto/common/v1/common_pb';
+import { useAccountContext } from '@/context/AccountContext';
+import { TradingModeBadge } from '@/components/shared/TradingModeBadge';
+import { LIVE_OFF_REASON, MODE_LABEL, modeFromPb } from '@/lib/tradingMode';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Eyebrow } from '@/components/shared/Eyebrow';
 import { PageBreadcrumb } from '@/components/shared/PageBreadcrumb';
@@ -52,6 +55,10 @@ export default function OrderDetailPage() {
   // Offline orders are hand-confirmed: the fill can be set or re-edited at any time (recompute is
   // idempotent), so the control is not gated on working state.
   const isOffline = order ? order.brokerType === BrokerType.OFFLINE : false;
+  const { liveTradingEnabled } = useAccountContext();
+  const orderMode = modeFromPb(order?.tradingMode);
+  // The server refuses a fill confirmation on a live account while the deployment switch is off.
+  const liveSwitchOff = orderMode === 'live' && liveTradingEnabled !== true;
   // Order preview figures — all derived from the order's own fields (no new data source).
   const refPrice = order ? Number(order.limitPrice || order.filledAvgPrice || 0) : 0;
   const notional = order ? Number(order.qty ?? 0) * refPrice : 0;
@@ -106,6 +113,7 @@ export default function OrderDetailPage() {
                   </span>
                   <OrderSideBadge side={order.side} />
                   <OrderStatusBadge status={order.status} intentState={order.intentState} />
+                  <TradingModeBadge mode={orderMode} />
                 </div>
                 <p className="font-mono text-xs text-muted-foreground">{order.orderId}</p>
               </div>
@@ -115,10 +123,14 @@ export default function OrderDetailPage() {
                     variant="outline"
                     size="sm"
                     className="min-h-[44px]"
+                    disabled={liveSwitchOff}
                     onClick={() => setConfirmFillOpen(true)}
                   >
                     Confirm fill
                   </Button>
+                  {liveSwitchOff && (
+                    <p className="basis-full text-xs text-muted-foreground">{LIVE_OFF_REASON}</p>
+                  )}
                 </div>
               )}
               {!isOffline && working && (
@@ -171,7 +183,7 @@ export default function OrderDetailPage() {
                     <Field label="Time in force" value={TIF_LABEL[order.timeInForce] ?? '—'} />
                     <Field
                       label="Mode"
-                      value={order.tradingMode === TradingMode.LIVE ? 'LIVE' : 'PAPER'}
+                      value={orderMode ? MODE_LABEL[orderMode].toUpperCase() : '—'}
                     />
                     <Field label="Quantity" value={formatQty(order.qty)} />
                     <Field label="Filled" value={formatQty(order.filledQty)} />

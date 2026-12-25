@@ -2,22 +2,20 @@
 
 import React from 'react';
 import { Badge } from '../ui/badge';
-import type { EnvironmentMode } from '@/context/AccountContext';
+import { MODE_LABEL, type AccountMode } from '@/lib/tradingMode';
 
-/**
- * TradingModeBadge displays the deployment's fixed trading mode (paper or live).
- * It is read-only by design — the environment owns the mode and users cannot
- * switch it.
- */
-export function TradingModeBadge({ mode }: { mode: EnvironmentMode | null }) {
+/** The mode of one account or order. Renders nothing while the mode is unknown. */
+export function TradingModeBadge({
+  mode,
+  className = 'text-[10px] px-1 py-0 h-4',
+}: {
+  mode: AccountMode | null;
+  className?: string;
+}) {
   if (!mode) return null;
   return (
-    <Badge
-      variant={mode === 'live' ? 'live' : 'paper'}
-      className="h-7 px-3 uppercase tracking-wide"
-      title={`This environment routes all orders to the ${mode} broker. The mode is fixed and cannot be switched.`}
-    >
-      {mode}
+    <Badge variant={mode} className={className} data-testid="trading-mode-badge">
+      {MODE_LABEL[mode]}
     </Badge>
   );
 }

@@ -8,7 +8,7 @@ import {
 } from '../fixtures';
 
 /**
- * E2E tests for AccountSelector and AccountManagementPanel.
+ * E2E tests for AccountSelector and the Accounts page.
  *
  * ListBrokerAccounts and RegisterBrokerAccount are intercepted via page.route on
  * the BFF Connect paths (glob: "**TradingService/ListBrokerAccounts", etc.) rather than
@@ -98,6 +98,7 @@ test.describe('AccountSelector', () => {
     await dialog.getByPlaceholder('Display name').fill('Test Account');
     await dialog.getByPlaceholder('API Key').fill('test-key-123');
     await dialog.getByPlaceholder('API Secret').fill('test-secret-456');
+    await dialog.getByRole('radio', { name: 'Paper' }).click();
     await dialog.getByRole('button', { name: 'Add Account' }).click();
     // The modal closes on successful registration.
     await expect(page.getByRole('alertdialog')).toHaveCount(0, { timeout: 5000 });
@@ -241,6 +242,7 @@ test.describe('AccountSelector', () => {
   test('@AC-7 IBKR register posts all seven credential fields', async ({ page }) => {
     const { dialog, bodies } = await openIbkrAddForm(page);
     await fillIbkrInputs(dialog);
+    await dialog.getByRole('radio', { name: 'Paper' }).click();
     await dialog.getByRole('button', { name: 'Add Account' }).click();
 
     await expect(page.getByRole('alertdialog')).toHaveCount(0, { timeout: 5000 });

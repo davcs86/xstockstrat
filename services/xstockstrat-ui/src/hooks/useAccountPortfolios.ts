@@ -7,6 +7,9 @@ type BrokerAccount = Awaited<
 >['accounts'][number];
 type Portfolio = Awaited<ReturnType<typeof portfolioClient.listPortfolios>>['portfolios'][number];
 
+/** Refetch cadence of every accounts-list read (this hook and AccountContext). */
+export const ACCOUNTS_REFETCH_MS = 30_000;
+
 export function useAccountPortfolios(accountId: string) {
   return useQuery<{ accounts: BrokerAccount[]; portfolios: Portfolio[] }>({
     queryKey: ['acct-portfolios', accountId],
@@ -17,6 +20,6 @@ export function useAccountPortfolios(accountId: string) {
       ]);
       return { accounts: a.accounts, portfolios: p.portfolios };
     },
-    refetchInterval: 30_000,
+    refetchInterval: ACCOUNTS_REFETCH_MS,
   });
 }

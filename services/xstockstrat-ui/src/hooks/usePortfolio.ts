@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { portfolioClient } from '@/lib/browserClients/portfolioClient';
-import type { EnvironmentMode } from '@/context/AccountContext';
-import { toPbTradingMode } from '@/lib/tradingMode';
+import { toPbTradingMode, type AccountMode } from '@/lib/tradingMode';
 import { PositionSide } from '@xstockstrat/proto/portfolio/v1/portfolio_pb';
 import { isNotFoundError } from '@/lib/scoreDisplay';
 
-export function usePortfolio(mode: EnvironmentMode | null, selectedAccountId: string | null) {
+export function usePortfolio(mode: AccountMode | null, selectedAccountId: string | null) {
   return useQuery({
     queryKey: ['portfolio', mode, selectedAccountId],
+    enabled: mode !== null,
     queryFn: () =>
       portfolioClient.getPortfolio({
         tradingMode: toPbTradingMode(mode),
@@ -36,13 +36,14 @@ export interface PositionFilters {
 // Paginated, server-side-filtered open positions (ListPositions). The winners/losers P&L-sign
 // filter is applied client-side over the service's enriched unrealizedPnl.
 export function usePositions(
-  mode: EnvironmentMode | null,
+  mode: AccountMode | null,
   selectedAccountId: string | null,
   filters: PositionFilters = {},
 ) {
   const { symbol = '', side = PositionSide.UNSPECIFIED, pageToken = '', pageSize = 25 } = filters;
   return useQuery({
     queryKey: ['positions', mode, selectedAccountId, symbol, side, pageToken, pageSize],
+    enabled: mode !== null,
     queryFn: () =>
       portfolioClient.listPositions({
         tradingMode: toPbTradingMode(mode),
@@ -56,15 +57,15 @@ export function usePositions(
 }
 
 // Reads one broker-authoritative Position (GetPosition), not a client-side listPositions filter, so
-// unrealized P&L ties to the Exposure list and Portfolio (C-10(b) valuation parity). Disabled until a symbol is set.
+// unrealized P&L ties to the Exposure list and Portfolio (C-10(b) valuation parity). Disabled until a symbol and a mode are set.
 export function usePosition(
   symbol: string,
-  mode: EnvironmentMode | null,
+  mode: AccountMode | null,
   selectedAccountId: string | null,
 ) {
   return useQuery({
     queryKey: ['position', mode, selectedAccountId, symbol],
-    enabled: !!symbol,
+    enabled: !!symbol && mode !== null,
     queryFn: () =>
       portfolioClient.getPosition({
         tradingMode: toPbTradingMode(mode),

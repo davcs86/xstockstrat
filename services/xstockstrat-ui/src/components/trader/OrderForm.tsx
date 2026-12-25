@@ -1,7 +1,6 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import type { TradingMode } from '@/app/trader/page';
 import { useAccountContext } from '@/context/AccountContext';
 import { usePlaceOrder } from '@/hooks/usePlaceOrder';
 import { toPbTradingMode } from '@/lib/tradingMode';
@@ -19,6 +18,10 @@ import { Input } from '../ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group';
 import { Alert, AlertDescription } from '../ui/alert';
+import { TradingModeBadge } from '../shared/TradingModeBadge';
+import { LiveConfirmDialog } from './LiveConfirmDialog';
+
+type PlaceOrderRequest = Parameters<ReturnType<typeof usePlaceOrder>['mutate']>[0];
 
 type OrderSide = 'buy' | 'sell';
 type OrderType = 'market' | 'limit' | 'stop' | 'stop_limit' | 'trailing_stop';
@@ -60,7 +63,6 @@ const TIF_ENUM: Record<TifOption, PbTimeInForce> = {
 };
 
 interface OrderFormProps {
-  mode: TradingMode;
   // Caller-supplied symbol; takes precedence over the ?symbol deep link and pins the field.
   initialSymbol?: string;
   // Explicit prop (not derived from initialSymbol — a /trader mount also passes that): when true,
@@ -72,7 +74,6 @@ interface OrderFormProps {
 }
 
 export function OrderForm({
-  mode,
   initialSymbol,
   allowOfflineRecord = true,
   signalConfidence,
@@ -83,10 +84,16 @@ export function OrderForm({
     Number.isFinite(signalConfidence) &&
     signalConfidence >= 0 &&
     signalConfidence <= 1;
-  const { selectedAccountId, accounts } = useAccountContext();
+  const { selectedAccountId, selectedAccount, selectedMode, liveBlockedReason } =
+    useAccountContext();
   // Portfolio contract carries no offline marker — detect offline by broker type.
-  const selectedAccount = accounts.find((a) => a.id === selectedAccountId);
-  const isRecordMode = allowOfflineRecord && selectedAccount?.brokerType === BrokerType.OFFLINE;
+  const isOfflineAccount = selectedAccount?.brokerType === BrokerType.OFFLINE;
+  const isRecordMode = allowOfflineRecord && isOfflineAccount;
+  // Only a live order that reaches a broker can spend real money: it takes the confirm step.
+  const needsLiveConfirm = selectedMode === 'live' && !isOfflineAccount;
+  const blockedReason = selectedMode === 'live' ? liveBlockedReason : null;
+  // An account that is not listed, or listed but no longer active, cannot be traded.
+  const canSubmit = selectedAccount?.isActive === true && !blockedReason;
   // An explicit initialSymbol takes precedence over the ?symbol deep link.
   const searchParams = useSearchParams();
   const prefillSymbol = (initialSymbol || searchParams.get('symbol') || '').toUpperCase();
@@ -110,62 +117,83 @@ export function OrderForm({
   // error keeps the same nonce and the server dedups it as one logical action.
   const [clientOrderId, setClientOrderId] = useState(() => crypto.randomUUID());
   const { mutate: placeOrder, isPending } = usePlaceOrder();
+  // The request shown in the live confirm dialog, frozen when the dialog opens.
+  const [frozen, setFrozen] = useState<PlaceOrderRequest | null>(null);
+  // Guards the one send per confirmation against a double click on Confirm.
+  const confirmSent = useRef(false);
+
+  const buildRequest = (): PlaceOrderRequest => ({
+    symbol: symbol.toUpperCase(),
+    side: side === 'buy' ? PbOrderSide.BUY : PbOrderSide.SELL,
+    // The explicit offline accountId makes the backend record a NEW offline order (no broker submit).
+    orderType: isRecordMode ? PbOrderType.MARKET : ORDER_TYPE_ENUM[orderType],
+    // Blank/NaN qty must coerce to real 0, never NaN: Go's `NaN <= 0` is false, which would
+    // bypass 023's qty<=0 auto-sizing and reach the broker.
+    qty: (() => {
+      const parsed = parseFloat(qty);
+      return hasSignalConfidence && !(parsed > 0) ? 0 : parsed;
+    })(),
+    // undefined is omitted by the typed client → unset → backend default 1.0.
+    confidence: hasSignalConfidence ? signalConfidence : undefined,
+    limitPrice: isRecordMode
+      ? fillPrice
+        ? parseFloat(fillPrice)
+        : 0
+      : limitPrice
+        ? parseFloat(limitPrice)
+        : 0,
+    stopPrice: isRecordMode ? 0 : stopPrice ? parseFloat(stopPrice) : 0,
+    timeInForce: TIF_ENUM[tif],
+    tradingMode: toPbTradingMode(selectedMode),
+    accountId: selectedAccountId ?? '',
+    clientOrderId,
+  });
+
+  const send = (request: PlaceOrderRequest) => {
+    setMessage('');
+    placeOrder(request, {
+      onSuccess: (order) => {
+        setIsErrorMsg(false);
+        // stopPrice shown only when non-zero — plain buy/sell sends stop_price=0 (would be noise).
+        const stopInfo = order.stopPrice > 0 ? `, stop ${order.stopPrice}` : '';
+        setMessage(
+          isRecordMode
+            ? `Order recorded: ${order.orderId} (${OrderStatus[order.status] ?? 'UNKNOWN'}) — qty ${order.qty}`
+            : `Order placed: ${order.orderId} (${OrderStatus[order.status] ?? 'UNKNOWN'}) — qty ${order.qty}${stopInfo}`,
+        );
+        setSymbol(symbolLocked ? prefillSymbol : '');
+        setQty('');
+        setLimitPrice('');
+        setStopPrice('');
+        setFillPrice('');
+        setClientOrderId(crypto.randomUUID());
+      },
+      onError: (err) => {
+        setIsErrorMsg(true);
+        setMessage(
+          err instanceof ConnectError ? (err as ConnectError).rawMessage : (err as Error).message,
+        );
+      },
+    });
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setMessage('');
-    placeOrder(
-      {
-        symbol: symbol.toUpperCase(),
-        side: side === 'buy' ? PbOrderSide.BUY : PbOrderSide.SELL,
-        // The explicit offline accountId makes the backend record a NEW offline order (no broker submit).
-        orderType: isRecordMode ? PbOrderType.MARKET : ORDER_TYPE_ENUM[orderType],
-        // Blank/NaN qty must coerce to real 0, never NaN: Go's `NaN <= 0` is false, which would
-        // bypass 023's qty<=0 auto-sizing and reach the broker.
-        qty: (() => {
-          const parsed = parseFloat(qty);
-          return hasSignalConfidence && !(parsed > 0) ? 0 : parsed;
-        })(),
-        // undefined is omitted by the typed client → unset → backend default 1.0.
-        confidence: hasSignalConfidence ? signalConfidence : undefined,
-        limitPrice: isRecordMode
-          ? fillPrice
-            ? parseFloat(fillPrice)
-            : 0
-          : limitPrice
-            ? parseFloat(limitPrice)
-            : 0,
-        stopPrice: isRecordMode ? 0 : stopPrice ? parseFloat(stopPrice) : 0,
-        timeInForce: TIF_ENUM[tif],
-        tradingMode: toPbTradingMode(mode),
-        accountId: selectedAccountId ?? '',
-        clientOrderId,
-      },
-      {
-        onSuccess: (order) => {
-          setIsErrorMsg(false);
-          // stopPrice shown only when non-zero — plain buy/sell sends stop_price=0 (would be noise).
-          const stopInfo = order.stopPrice > 0 ? `, stop ${order.stopPrice}` : '';
-          setMessage(
-            isRecordMode
-              ? `Order recorded: ${order.orderId} (${OrderStatus[order.status] ?? 'UNKNOWN'}) — qty ${order.qty}`
-              : `Order placed: ${order.orderId} (${OrderStatus[order.status] ?? 'UNKNOWN'}) — qty ${order.qty}${stopInfo}`,
-          );
-          setSymbol(symbolLocked ? prefillSymbol : '');
-          setQty('');
-          setLimitPrice('');
-          setStopPrice('');
-          setFillPrice('');
-          setClientOrderId(crypto.randomUUID());
-        },
-        onError: (err) => {
-          setIsErrorMsg(true);
-          setMessage(
-            err instanceof ConnectError ? (err as ConnectError).rawMessage : (err as Error).message,
-          );
-        },
-      },
-    );
+    if (!canSubmit) return;
+    const request = buildRequest();
+    if (needsLiveConfirm) {
+      confirmSent.current = false;
+      setFrozen(request);
+      return;
+    }
+    send(request);
+  };
+
+  const handleConfirm = () => {
+    if (!frozen || confirmSent.current) return;
+    confirmSent.current = true;
+    send(frozen);
+    setFrozen(null);
   };
 
   const needsLimitPrice = orderType === 'limit' || orderType === 'stop_limit';
@@ -175,7 +203,10 @@ export function OrderForm({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{isRecordMode ? 'Record Offline Order' : 'Place Order'}</CardTitle>
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle>{isRecordMode ? 'Record Offline Order' : 'Place Order'}</CardTitle>
+          <TradingModeBadge mode={selectedMode} />
+        </div>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-3">
@@ -292,7 +323,7 @@ export function OrderForm({
           <Button
             type="submit"
             variant={side === 'buy' ? 'buy' : 'sell'}
-            disabled={isPending || !selectedAccountId}
+            disabled={isPending || !canSubmit}
             className="w-full"
           >
             {isRecordMode
@@ -316,7 +347,30 @@ export function OrderForm({
               Select an account above to place an order.
             </p>
           )}
+          {blockedReason && (
+            <p className="text-xs text-muted-foreground" data-testid="ticket-blocked-reason">
+              {blockedReason}
+            </p>
+          )}
         </form>
+        <LiveConfirmDialog
+          open={frozen !== null}
+          title="Place live order?"
+          accountName={selectedAccount?.displayName ?? ''}
+          pending={isPending}
+          onConfirm={handleConfirm}
+          onCancel={() => setFrozen(null)}
+        >
+          {frozen && (
+            <p data-testid="live-order-summary">
+              {frozen.side === PbOrderSide.BUY ? 'Buy' : 'Sell'}{' '}
+              {Number(frozen.qty) > 0 ? frozen.qty : 'auto-sized quantity'} {frozen.symbol} ·{' '}
+              {ORDER_TYPE_LABEL[orderType]}
+              {Number(frozen.limitPrice) > 0 && ` · limit ${frozen.limitPrice}`}
+              {Number(frozen.stopPrice) > 0 && ` · stop ${frozen.stopPrice}`}
+            </p>
+          )}
+        </LiveConfirmDialog>
       </CardContent>
     </Card>
   );

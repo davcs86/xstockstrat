@@ -2,15 +2,12 @@
 import React from 'react';
 import { PlatformHeader, PLATFORM_SUBNAV } from '../shared/PlatformHeader';
 import { AccountSelector } from './AccountSelector';
-import { TradingModeBadge } from '../shared/TradingModeBadge';
-import { useAccountContext } from '@/context/AccountContext';
 
 interface AppShellProps {
   children: React.ReactNode;
 }
 
 export function AppShell({ children }: AppShellProps) {
-  const { environmentMode } = useAccountContext();
   return (
     <div className="min-h-screen bg-background">
       <PlatformHeader
@@ -18,7 +15,6 @@ export function AppShell({ children }: AppShellProps) {
         subNav={PLATFORM_SUBNAV.trader}
         actions={
           <div className="flex items-center gap-2">
-            <TradingModeBadge mode={environmentMode} />
             <AccountSelector />
           </div>
         }
