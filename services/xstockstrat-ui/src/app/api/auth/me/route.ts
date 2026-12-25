@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionFromRequest } from '@/lib/auth';
+import { getSessionFromRequest, hasTradingScope } from '@/lib/auth';
 
-// Exposes only a non-sensitive admin flag derived from the httpOnly session cookie,
-// so client components (e.g. the Live Strategies toggle) can gate admin-only UI.
+// Exposes only non-sensitive role flags derived from the httpOnly session cookie, so client
+// components can gate admin-only and live-trading UI. The backend stays the authority.
 export async function GET(req: NextRequest) {
   const claims = await getSessionFromRequest(req);
   if (!claims) {
-    return NextResponse.json({ isAdmin: false }, { status: 401 });
+    return NextResponse.json({ isAdmin: false, canTrade: false }, { status: 401 });
   }
   return NextResponse.json({
     userId: claims.user_id,
     isAdmin: claims.roles?.includes('admin') ?? false,
+    canTrade: hasTradingScope(claims.roles ?? []),
   });
 }

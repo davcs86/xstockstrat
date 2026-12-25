@@ -1815,7 +1815,7 @@ grep -n "mode" docs/runbooks/mcp-tools.md | sed -n 1,10p
 
 ### Step 34 — service: UI `/trader` — per-account mode, live confirm, blocked state
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui` (consumer surface: **UI `/trader`**, C-14)
 **Files**:
 - `services/xstockstrat-ui/src/context/AccountContext.tsx` — modify
@@ -1897,7 +1897,7 @@ grep -n "canTrade" services/xstockstrat-ui/src/app/api/auth/me/route.ts
 
 ### Step 35 — test: UI `/trader` unit tests and Playwright specs
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui` (consumer surface: **UI `/trader`**)
 **Files**:
 - `services/xstockstrat-ui/src/lib/portfolioTotals.test.ts` — modify
@@ -2522,4 +2522,16 @@ _Populated by /sdd-execute as implementation proceeds._
 **Spec said**: five test files, among them `tests/test_position_tools.py` (`:148`, `:197-208` "`record_order` paths").
 **Actual**: (a) `test_position_tools.py` is not changed: it has no `record_order` call (the cited lines are `get_positions` and `list_positions` tests) and passes unchanged. (b) AC-110 and AC-141 are in `test_offline_client.py` and AC-88 and AC-118 in `test_broker_account_client.py`, driven through the tool and the real client against a stubbed trading service, so the assertion is on `PlaceOrder` / the request metadata itself. (c) The AC-88 test and the "older errors win" cases pass on the old code as well (Step 3 already pinned `broker_unreachable`; the older errors already came first): they guard, they were not red.
 **Reason**: (a) nothing in that file exercises the changed code. (b) "no PlaceOrder call is made" cannot be asserted with the client function patched out.
+**Disposition**: recorded per P-03; tests only.
+
+### Deviation: Step 34 — service: UI `/trader` per-account mode (form rule; which Cancel is disabled; files beyond the list)
+**Spec said**: (a) instruction 6: the registration form's "submit is disabled until one is chosen". (b) instruction 7: "replace, cancel-confirm for offline orders, snapshot, 'Edit keys' and Resume are disabled on live rows while the switch is off or unknown". (c) a file list without `BrokerUnreachableBadge.tsx`, `OrderBook.tsx` and `hooks/useLiveStrategies.ts`.
+**Actual**: (a) submit stays enabled; submitting with no mode shows "Choose paper or live" and sends nothing. (b) Read as: on a live order, "Save changes" in the edit sheet and "Confirm fill" on an offline record are disabled, and Cancel is disabled on a live **offline** record only. Cancel on a live broker order stays enabled (the server refuses it with its own message while the switch is off). The Edit menu item still opens the sheet, where the reason is shown. The UI has no snapshot control (agent tool only), so nothing to disable. (c) `BrokerUnreachableBadge.tsx` is new (one label and test id for the selector and the rows); `OrderBook.tsx` drops its `mode` prop and reads the selected account's mode, because `trader/page.tsx` no longer has a mode to pass; `useLiveStrategies.ts` gains `useCanTrade` beside `useIsAdmin` (the same `/api/auth/me` query). Other visible changes inside listed files: the portfolio page's first tile is "Equity" (was "Combined equity"); the "All accounts" card of the portfolio panel is one card per mode; the order page's "Mode" field shows a dash for an unknown mode (was PAPER).
+**Reason**: (a) `@AC-11` requires the error text, which a disabled submit can never show; the acceptance file governs (C-15). (b) the sentence does not say whether Cancel covers broker orders; Cancel is the operator's de-risk tool and an unknown switch state must not hide it. (c) each is the smallest change that keeps the tree compiling and the label in one place (DRY guard rail).
+**Disposition**: recorded per P-03; (b) reported to the owner as an interpretation.
+
+### Deviation: Step 35 — test: UI `/trader` tests (four listed files not changed; three files beyond the list; guard tests not red)
+**Spec said**: modify `e2e/mock-backend.ts`, `account-resume.spec.ts`, `offline-accounts.spec.ts` and `orders.spec.ts`; "the mock backend's environment handler takes `liveTradingEnabled` per test"; a file list without `e2e/helpers/tradingMock.ts`, `e2e/alert-bell.spec.ts` and `e2e/trader/offline-pnl.spec.ts`.
+**Actual**: (a) those four files are unchanged and pass. The live switch, the accounts list and request counting are set per test with `page.route` in the new `e2e/helpers/tradingMock.ts` (`stubLiveSwitch` on / off / failing, `stubAccounts`, `captureRpc`). (b) `alert-bell.spec.ts` (named by instruction 7) and `offline-pnl.spec.ts` are updated: the header badge and the "All accounts" card they asserted are gone. (c) `@AC-3` and `@AC-12` of feature 270 in `order-form.spec.ts` now test an unreadable accounts list: nothing is sent and no mode badge shows. (d) Not red against the old source: `@AC-91` (paper), both `@AC-125` cases and the six rewritten feature-270 cases.
+**Reason**: (a) the shared mock backend is one process for all workers and cannot hold per-test state; `page.route` is this suite's idiom for that. (b) standing authorization: the smallest fix on the lines this unit broke. (c) recon marks both rules CHANGE: the mode now comes from the account. (d) they assert behaviour the old code already had (no dialog; nothing shown when nothing is known).
 **Disposition**: recorded per P-03; tests only.

@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { tradingClient } from '@/lib/browserClients/tradingClient';
-import type { EnvironmentMode } from '@/context/AccountContext';
-import { toPbTradingMode } from '@/lib/tradingMode';
+import { toPbTradingMode, type AccountMode } from '@/lib/tradingMode';
 import type {
   OrderSide as PbOrderSide,
   OrderType as PbOrderType,
@@ -25,7 +24,7 @@ export interface OrderFilters {
 }
 
 export function useOrders(
-  mode: EnvironmentMode | null,
+  mode: AccountMode | null,
   selectedAccountId: string | null,
   filters?: OrderFilters,
 ): {
@@ -35,6 +34,7 @@ export function useOrders(
 } {
   return useQuery({
     queryKey: ['orders', mode, selectedAccountId, filters],
+    enabled: mode !== null,
     queryFn: () =>
       tradingClient.listOrders({
         tradingMode: toPbTradingMode(mode),

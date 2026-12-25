@@ -37,6 +37,7 @@ export function useStrategyAlerts(strategyId: string) {
 interface MeResponse {
   userId?: string;
   isAdmin?: boolean;
+  canTrade?: boolean;
 }
 
 const ME_QUERY_KEY = ['auth-me'];
@@ -61,6 +62,12 @@ function useMeQuery() {
 export function useIsAdmin() {
   const { data, ...rest } = useMeQuery();
   return { data: data?.isAdmin ?? false, ...rest };
+}
+
+/** Whether the session's role carries the trading scope; false while unknown or unreadable. */
+export function useCanTrade() {
+  const { data, ...rest } = useMeQuery();
+  return { data: data?.canTrade ?? false, ...rest };
 }
 
 /** Current session's user ID, derived server-side from the httpOnly JWT cookie. */

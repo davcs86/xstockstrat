@@ -5,7 +5,6 @@ import { Plus } from 'lucide-react';
 import { useAccountContext } from '@/context/AccountContext';
 import { BrokerType } from '@xstockstrat/proto/common/v1/common_pb';
 import { CredentialStatus } from '@xstockstrat/proto/trading/v1/trading_pb';
-import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/card';
 import { FilterToolbar } from '../shared/FilterToolbar';
@@ -18,7 +17,7 @@ type StatusFilter = 'all' | 'ok' | 'unknown' | 'invalid';
 
 /** Full broker-accounts page: filter toolbar + registered-accounts list + add form. */
 export function AccountsModule() {
-  const { accounts, environmentMode } = useAccountContext();
+  const { accounts } = useAccountContext();
 
   const [addOpen, setAddOpen] = React.useState(false);
 
@@ -52,15 +51,6 @@ export function AccountsModule() {
     <div className="max-w-3xl mx-auto space-y-6">
       <div>
         <h1 className="text-xl font-bold tracking-tight">Broker Accounts</h1>
-        {environmentMode && (
-          <p className="text-sm text-muted-foreground mt-1 flex items-center gap-2">
-            Environment mode:
-            <Badge variant={environmentMode === 'live' ? 'live' : 'paper'} className="uppercase">
-              {environmentMode}
-            </Badge>
-            — new accounts are registered in this mode.
-          </p>
-        )}
       </div>
 
       {/* Registered accounts */}
@@ -101,7 +91,7 @@ export function AccountsModule() {
                   </Button>
                 }
                 title="Add account"
-                description="Register a broker account. Credentials are validated against the broker on save."
+                description="Register a broker account as paper or live. Credentials are validated against the broker on save."
               >
                 <AddAccountForm className="space-y-3" onDone={() => setAddOpen(false)} />
               </FormDialog>

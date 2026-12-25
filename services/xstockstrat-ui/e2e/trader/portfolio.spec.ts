@@ -16,9 +16,11 @@ test.describe('Portfolio — read-only broker mirror', () => {
   test('renders combined stats, per-account cards and the ledger disclaimer', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible({ timeout: 10000 });
 
-    // Combined 5-stat row (Alpaca 50k + IBKR 30k = 80k equity).
-    await expect(page.getByText('Combined equity')).toBeVisible();
-    await expect(page.getByText('$80,000.00')).toBeVisible();
+    // One 5-stat row per mode (feature 390): both accounts are paper (50k + 30k = 80k equity).
+    const paper = page.getByTestId('portfolio-group-paper');
+    await expect(paper.getByText('Paper', { exact: true })).toBeVisible();
+    await expect(paper.getByText('$80,000.00')).toBeVisible();
+    await expect(page.getByTestId('portfolio-group-live')).toHaveCount(0);
 
     // One card per account (the names also appear in the header selector + positions table).
     await expect(page.getByText('Alpaca Paper').first()).toBeVisible();

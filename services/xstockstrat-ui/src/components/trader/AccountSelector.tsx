@@ -6,6 +6,9 @@ import { Settings, AlertTriangle } from 'lucide-react';
 import { useAccountContext } from '@/context/AccountContext';
 import { CredentialStatusBadge } from './CredentialStatusBadge';
 import { HaltBadge } from './HaltBadge';
+import { BrokerUnreachableBadge } from './BrokerUnreachableBadge';
+import { TradingModeBadge } from '../shared/TradingModeBadge';
+import { accountMode } from '@/lib/tradingMode';
 import { CredentialStatus } from '@xstockstrat/proto/trading/v1/trading_pb';
 import { brokerLabel } from '@/lib/brokers';
 import { Badge } from '../ui/badge';
@@ -16,13 +19,14 @@ export function AccountSelector() {
   const { accounts, selectedAccountId, setSelectedAccountId } = useAccountContext();
   const activeAccounts = accounts.filter((a) => a.isActive);
 
-  // Surface a warning on the manage-accounts button when any account needs attention — bad keys
-  // OR halted (feature 179) — so the user notices without opening the panel, even when collapsed.
+  // Surface a warning on the manage-accounts button when any account needs attention — bad keys,
+  // halted or blocked — so the user notices without opening the panel, even when collapsed.
   const hasAccountIssue = activeAccounts.some(
     (a) =>
       a.credentialStatus === CredentialStatus.INVALID ||
       a.credentialStatus === CredentialStatus.UNKNOWN ||
-      a.halted === true,
+      a.halted === true ||
+      a.brokerUnreachable === true,
   );
   const selected = activeAccounts.find((a) => a.id === selectedAccountId);
 
@@ -47,9 +51,8 @@ export function AccountSelector() {
                 <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4">
                   {brokerLabel(account.brokerType)}
                 </Badge>
-                {/* Trading mode is shown once globally via TradingModeBadge in the
-                    header — it is environment-fixed, so a per-account Paper/Live badge
-                    here would just duplicate it. */}
+                <TradingModeBadge mode={accountMode(account)} />
+                {account.brokerUnreachable === true && <BrokerUnreachableBadge />}
               </span>
             </SelectItem>
           ))}

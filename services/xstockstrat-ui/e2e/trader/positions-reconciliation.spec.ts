@@ -1,6 +1,20 @@
 import { test, expect } from '@playwright/test';
 import { addAuthCookie } from '../helpers/auth';
-import { BROKER_ACCOUNT_ALPACA, BROKER_ACCOUNT_IBKR } from '../fixtures/accounts';
+import {
+  BROKER_ACCOUNT_ALPACA,
+  BROKER_ACCOUNT_IBKR,
+  BROKER_ACCOUNT_UNREACHABLE,
+} from '../fixtures/accounts';
+
+// A healthy reconciliation tick for the default account, stamped now.
+const RECONCILIATION_TICK_HEALTHY = {
+  eventId: 'evt-reconciliation-healthy',
+  eventType: 'reconciliation.tick',
+  streamKey: 'account:alpaca-default',
+  sourceService: 'xstockstrat-trading',
+  payload: { tick_at: Date.now() },
+  sequence: '1',
+};
 import { PLATFORM_TRADING_STATE_VALUES } from '../fixtures/configKeys';
 
 /**
@@ -19,16 +33,7 @@ test.describe('Positions reconciliation status + halt display', () => {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          events: [
-            {
-              eventId: 'evt-reconciliation-healthy',
-              eventType: 'reconciliation.tick',
-              streamKey: 'account:alpaca-default',
-              sourceService: 'xstockstrat-trading',
-              payload: { tick_at: Date.now() },
-              sequence: '1',
-            },
-          ],
+          events: [RECONCILIATION_TICK_HEALTHY],
           page: { nextPageToken: '' },
         }),
       });
@@ -41,6 +46,37 @@ test.describe('Positions reconciliation status + halt display', () => {
     });
     // No unresolved-mismatch marker and no halt badge in the healthy case.
     await expect(page.getByText('Account halted')).not.toBeVisible();
+  });
+
+  test('@AC-86 hides the last-reconciled line for an account whose broker cannot be read', async ({
+    page,
+  }) => {
+    await page.route('**/xstockstrat.ledger.v1.LedgerService/QueryEvents', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          events: [RECONCILIATION_TICK_HEALTHY],
+          page: { nextPageToken: '' },
+        }),
+      });
+    });
+    await page.route(
+      '**/xstockstrat.trading.v1.TradingService/ListBrokerAccounts',
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ accounts: [BROKER_ACCOUNT_UNREACHABLE] }),
+        });
+      },
+    );
+    await addAuthCookie(page);
+    await page.goto('/trader/positions');
+
+    await expect(page.getByRole('heading', { name: 'Exposure' })).toBeVisible({ timeout: 30000 });
+    await expect(page.getByRole('button', { name: /AAPL/ })).toBeVisible();
+    await expect(page.getByText(/last run (just now|\d+[mhd] ago)/)).not.toBeVisible();
   });
 
   test('shows an unresolved-mismatch marker when the last tick found one', async ({ page }) => {

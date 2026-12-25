@@ -6,14 +6,12 @@ import { OrderFiltersPanel } from '@/components/trader/OrderFilters';
 import { OrdersTable } from '@/components/trader/OrdersTable';
 import { BackToDashboardButton } from '@/components/trader/BackToDashboardButton';
 import { useOrders, type OrderFilters } from '@/hooks/useOrders';
-import { useAccountContext } from '@/context/AccountContext';
-import type { TradingMode } from '@/app/trader/page';
+import { ACCOUNTS_LOAD_ERROR, useAccountContext } from '@/context/AccountContext';
 
 // Order lifecycle page: create (all 5 order types), a server-side-filterable paginated list, inline
-// edit/cancel, and a live StreamOrderUpdates feed. Scoped to the selected account + deployment mode.
+// edit/cancel, and a live StreamOrderUpdates feed. Scoped to the selected account and its mode.
 export default function OrdersPage() {
-  const { selectedAccountId, environmentMode } = useAccountContext();
-  const mode: TradingMode = environmentMode;
+  const { selectedAccountId, selectedMode: mode, accountsStatus } = useAccountContext();
   const [filters, setFilters] = useState<OrderFilters>({});
 
   // Merge the globally-selected account into the server-side filters so the list is scoped to the
@@ -23,7 +21,10 @@ export default function OrdersPage() {
     ...(selectedAccountId ? { accountId: selectedAccountId } : {}),
   };
 
-  const { data, isLoading, error } = useOrders(mode, selectedAccountId, effectiveFilters);
+  const orders = useOrders(mode, selectedAccountId, effectiveFilters);
+  const { data } = orders;
+  const isLoading = orders.isLoading || accountsStatus === 'loading';
+  const error = orders.error ?? (accountsStatus === 'failed' ? ACCOUNTS_LOAD_ERROR : null);
 
   return (
     <AppShell>
@@ -45,7 +46,7 @@ export default function OrdersPage() {
             {/* OrderForm reads useSearchParams (the ?symbol quick-trade deep link), which
                 Next.js requires to be wrapped in a Suspense boundary for prerendering. */}
             <Suspense fallback={null}>
-              <OrderForm mode={mode} />
+              <OrderForm />
             </Suspense>
           </div>
           {/* min-w-0: without it a grid item's default min-width:auto stops OrdersTable's own

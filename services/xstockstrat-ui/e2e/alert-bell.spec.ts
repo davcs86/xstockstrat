@@ -85,13 +85,15 @@ test.describe('the bell on every segment (feature 344)', () => {
     await expect(page.getByTestId('alert-stream-disconnected')).toHaveCount(0);
   });
 
-  test('@AC-12 @feature-270 /trader keeps the trading-mode badge and the account selector', async ({
+  // Feature 390: the deployment badge left the header; the mode shows on each selector option.
+  test('@AC-12 @feature-270 /trader keeps the account selector, with each account mode', async ({
     page,
   }) => {
     await addAuthCookie(page);
     await page.goto('/trader');
     const banner = page.getByRole('banner');
-    await expect(banner.getByText(/^(paper|live)$/i).first()).toBeVisible({ timeout: 10000 });
-    await expect(banner.getByRole('combobox').first()).toBeVisible({ timeout: 5000 });
+    const selector = banner.getByRole('combobox').first();
+    await expect(selector).toBeVisible({ timeout: 10000 });
+    await expect(selector.getByTestId('trading-mode-badge')).toHaveText('Paper');
   });
 });

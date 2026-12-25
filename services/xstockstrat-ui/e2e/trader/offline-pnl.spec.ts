@@ -116,7 +116,7 @@ test.describe('Offline account full P&L (feature 240)', () => {
     await addAuthCookie(page);
     await page.goto('/trader');
 
-    const summary = page.locator('[data-slot="card"]', { hasText: 'All accounts' });
+    const summary = page.getByTestId('portfolio-group-paper');
     await expect(summary).toBeVisible({ timeout: 8000 });
     expect(await statValue(summary, 'Day P&L')).toContain('+$420.00');
     expect(await statValue(summary, 'Total P&L')).toContain('+$1,800.00');
@@ -202,7 +202,7 @@ test.describe('Offline state unavailable (feature 256)', () => {
     await addAuthCookie(page);
     await page.goto('/trader');
 
-    const summary = page.locator('[data-slot="card"]', { hasText: 'All accounts' });
+    const summary = page.getByTestId('portfolio-group-paper');
     await expect(summary).toBeVisible({ timeout: 8000 });
     expect(await statValue(summary, 'Day P&L')).toContain(UNAVAILABLE);
     expect(await statValue(summary, 'Total P&L')).toContain(UNAVAILABLE);

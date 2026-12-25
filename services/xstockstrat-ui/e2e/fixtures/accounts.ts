@@ -85,5 +85,62 @@ export const BROKER_ACCOUNT_HALTED = {
   haltSource: 1, // HALT_SOURCE_BRACKET_PROTECTION
 };
 
+/**
+ * Feature 390 — paper or live is a property of each account. A live Alpaca account: its orders
+ * reach a real broker, so the ticket and the edit sheet ask for a confirmation.
+ */
+export const BROKER_ACCOUNT_ALPACA_LIVE = {
+  id: 'alpaca-live-001',
+  displayName: 'Alpaca live',
+  brokerType: 1, // BROKER_TYPE_ALPACA
+  isPaper: false,
+  isActive: true,
+  credentialStatus: CREDENTIAL_STATUS_VALID,
+};
+
+/** A live offline account (feature 390): live, but its orders never reach a broker. */
+export const BROKER_ACCOUNT_OFFLINE_LIVE = {
+  id: 'offline-live-001',
+  displayName: 'Schwab manual',
+  brokerType: 3, // BROKER_TYPE_OFFLINE
+  isPaper: false,
+  isActive: true,
+  credentialStatus: CREDENTIAL_STATUS_UNSPECIFIED,
+};
+
+/** A live account that is also halted (feature 390, @AC-93): `isActive` and `halted` together. */
+export const BROKER_ACCOUNT_HALTED_LIVE = {
+  ...BROKER_ACCOUNT_HALTED,
+  id: 'halted-live-001',
+  displayName: 'Halted live',
+  isPaper: false,
+};
+
+/** `BROKER_ACCOUNT_ALPACA` blocked because its broker cannot be read (feature 390); not halted. */
+export const BROKER_ACCOUNT_UNREACHABLE = {
+  ...BROKER_ACCOUNT_ALPACA,
+  brokerUnreachable: true,
+};
+
+/** A deregistered paper account (feature 390, @AC-139): still listed, no longer active. */
+export const BROKER_ACCOUNT_INACTIVE = {
+  id: 'old-paper-001',
+  displayName: 'Old paper',
+  brokerType: 1, // BROKER_TYPE_ALPACA
+  isPaper: true,
+  isActive: false,
+  credentialStatus: CREDENTIAL_STATUS_VALID,
+};
+
+/** An account id no accounts list contains (feature 390, @AC-92, @AC-123). */
+export const UNLISTED_ACCOUNT_ID = 'acct-gone';
+
+/** `GetTradingEnvironment` bodies (feature 390): the deployment's live switch on and off. */
+export const TRADING_ENVIRONMENT_LIVE_ON = { liveTradingEnabled: true, applicationEnv: 'staging' };
+export const TRADING_ENVIRONMENT_LIVE_OFF = {
+  liveTradingEnabled: false,
+  applicationEnv: 'staging',
+};
+
 /** The default two-account universe (Alpaca + IBKR paper). */
 export const BROKER_ACCOUNTS = [BROKER_ACCOUNT_ALPACA, BROKER_ACCOUNT_IBKR];

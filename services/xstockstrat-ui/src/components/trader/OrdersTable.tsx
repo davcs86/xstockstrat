@@ -4,6 +4,8 @@ import Link from 'next/link';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Order } from '@xstockstrat/proto/trading/v1/trading_pb';
 import { OrderStatus, OrderType } from '@xstockstrat/proto/trading/v1/trading_pb';
+import { BrokerType } from '@xstockstrat/proto/common/v1/common_pb';
+import { useAccountContext } from '@/context/AccountContext';
 import { BASE_PATH_INSIGHTS } from '@/lib/basepath';
 import { pickFresherOrder } from '@/lib/orderFreshness';
 import { useOrderUpdates } from '@/hooks/useOrderUpdates';
@@ -15,6 +17,8 @@ import { EditOrderDialog } from './EditOrderDialog';
 import { QueryStateMessages } from '../shared/QueryStateMessages';
 import { RowActionsMenu } from '../shared/RowActionsMenu';
 import { TYPE_LABEL, formatUsd, OrderSideBadge, OrderStatusBadge } from './orderShared';
+import { TradingModeBadge } from '../shared/TradingModeBadge';
+import { modeFromPb } from '@/lib/tradingMode';
 
 // `HH:MM` local time an order was placed, from a protobuf-es Timestamp ({ seconds: bigint }).
 function placedLabel(createdAt: { seconds: bigint } | undefined): string {
@@ -47,6 +51,7 @@ export function OrdersTable({
   // strictly newer `updatedAt` (pickFresherOrder).
   const { updates: liveUpdates, disconnected, terminal } = useOrderUpdates();
   const { mutate: cancelOrder } = useCancelOrder();
+  const { liveTradingEnabled } = useAccountContext();
   const [editing, setEditing] = useState<Order | null>(null);
 
   // Wrapped in useMemo — TanStack Table requires a referentially-stable `data` array.
@@ -71,6 +76,11 @@ export function OrdersTable({
         id: 'side',
         header: 'Side',
         cell: ({ row }) => <OrderSideBadge side={row.original.side} />,
+      },
+      {
+        id: 'mode',
+        header: 'Mode',
+        cell: ({ row }) => <TradingModeBadge mode={modeFromPb(row.original.tradingMode)} />,
       },
       {
         id: 'type',
@@ -141,6 +151,11 @@ export function OrdersTable({
         cell: ({ row }) => {
           const order = row.original;
           const isTerminal = TERMINAL.has(order.status);
+          // The server refuses to cancel a live offline record while the deployment switch is off.
+          const liveRecordLocked =
+            order.brokerType === BrokerType.OFFLINE &&
+            modeFromPb(order.tradingMode) === 'live' &&
+            liveTradingEnabled !== true;
           return (
             <RowActionsMenu
               testId={`actions-${order.orderId}`}
@@ -150,7 +165,7 @@ export function OrdersTable({
                 {
                   label: 'Cancel',
                   destructive: true,
-                  disabled: isTerminal,
+                  disabled: isTerminal || liveRecordLocked,
                   onSelect: () => cancelOrder({ orderId: order.orderId }),
                   confirm: {
                     title: 'Cancel order',
@@ -165,7 +180,7 @@ export function OrdersTable({
         },
       },
     ],
-    [cancelOrder],
+    [cancelOrder, liveTradingEnabled],
   );
 
   return (

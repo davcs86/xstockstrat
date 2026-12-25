@@ -8,7 +8,13 @@ import { Stat } from '../shared/Stat';
 import { CardNotice } from '../shared/CardNotice';
 import { brokerLabel } from '@/lib/brokers';
 import { fmtUsd, fmtSignedUsd, fmtPct, pnlClass } from '@/lib/money';
-import { PNL_UNAVAILABLE_LABEL, sumPortfolioTotals } from '@/lib/portfolioTotals';
+import {
+  PNL_UNAVAILABLE_LABEL,
+  groupPortfoliosByMode,
+  sumPortfolioTotals,
+} from '@/lib/portfolioTotals';
+import { accountMode } from '@/lib/tradingMode';
+import { TradingModeBadge } from '../shared/TradingModeBadge';
 import { BrokerType } from '@xstockstrat/proto/common/v1/common_pb';
 import type { Portfolio } from '@xstockstrat/proto/portfolio/v1/portfolio_pb';
 
@@ -82,8 +88,8 @@ export function PortfolioPanel() {
 
   const portfolios = data.portfolios ?? [];
 
-  // The combined view below renders when no account is selected: none is active, or the account fetch
-  // failed (AccountContext leaves selectedAccountId null).
+  // The per-mode view below renders when no account is selected: none is active, or the account
+  // fetch failed (AccountContext leaves selectedAccountId null).
   if (selectedAccountId) {
     const portfolio = portfolios[0];
     const account = accounts.find((a) => a.id === selectedAccountId);
@@ -97,9 +103,12 @@ export function PortfolioPanel() {
           <div className="flex items-center justify-between">
             <CardTitle className="text-base">{account?.displayName ?? selectedAccountId}</CardTitle>
             {account && (
-              <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4">
-                {brokerLabel(account.brokerType)}
-              </Badge>
+              <span className="flex items-center gap-1">
+                <TradingModeBadge mode={accountMode(account)} />
+                <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4">
+                  {brokerLabel(account.brokerType)}
+                </Badge>
+              </span>
             )}
           </div>
         </CardHeader>
@@ -168,43 +177,49 @@ export function PortfolioPanel() {
 
   const isOfflineAccount = (accountId: string) =>
     accounts.find((a) => a.id === accountId)?.brokerType === BrokerType.OFFLINE;
-  const totals = sumPortfolioTotals(portfolios, isOfflineAccount);
-  const anyOffline = portfolios.some((p) => isOfflineAccount(p.accountId));
+  // Paper and live money are never added together: one totals card per mode.
+  const groups = groupPortfoliosByMode(portfolios).map((group) => ({
+    ...group,
+    totals: sumPortfolioTotals(group.portfolios, isOfflineAccount),
+    anyOffline: group.portfolios.some((p) => isOfflineAccount(p.accountId)),
+  }));
 
   return (
     <div className="space-y-3">
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm">All accounts</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-1.5">
-          <Stat
-            label="Day P&L"
-            value={totals.incomplete ? PNL_UNAVAILABLE_LABEL : fmtSignedUsd(totals.dayPnl)}
-            valueClass={totals.incomplete ? 'text-muted-foreground' : pnlClass(totals.dayPnl)}
-          />
-          <Stat
-            label="Total P&L"
-            value={totals.incomplete ? PNL_UNAVAILABLE_LABEL : fmtSignedUsd(totals.totalPnl)}
-            valueClass={totals.incomplete ? 'text-muted-foreground' : pnlClass(totals.totalPnl)}
-          />
-          {anyOffline && (
-            <>
-              <Stat
-                label="Realized (since snapshot)"
-                value={fmtSignedUsd(totals.realizedSince)}
-                valueClass={pnlClass(totals.realizedSince)}
-              />
-              <Stat
-                label="Realized (lifetime)"
-                value={fmtSignedUsd(totals.realizedLifetime)}
-                valueClass={pnlClass(totals.realizedLifetime)}
-              />
-              <p className="text-xs text-muted-foreground">Offline accounts only</p>
-            </>
-          )}
-        </CardContent>
-      </Card>
+      {groups.map(({ key, label, totals, anyOffline }) => (
+        <Card key={key} data-testid={`portfolio-group-${key}`}>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">{label}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-1.5">
+            <Stat
+              label="Day P&L"
+              value={totals.incomplete ? PNL_UNAVAILABLE_LABEL : fmtSignedUsd(totals.dayPnl)}
+              valueClass={totals.incomplete ? 'text-muted-foreground' : pnlClass(totals.dayPnl)}
+            />
+            <Stat
+              label="Total P&L"
+              value={totals.incomplete ? PNL_UNAVAILABLE_LABEL : fmtSignedUsd(totals.totalPnl)}
+              valueClass={totals.incomplete ? 'text-muted-foreground' : pnlClass(totals.totalPnl)}
+            />
+            {anyOffline && (
+              <>
+                <Stat
+                  label="Realized (since snapshot)"
+                  value={fmtSignedUsd(totals.realizedSince)}
+                  valueClass={pnlClass(totals.realizedSince)}
+                />
+                <Stat
+                  label="Realized (lifetime)"
+                  value={fmtSignedUsd(totals.realizedLifetime)}
+                  valueClass={pnlClass(totals.realizedLifetime)}
+                />
+                <p className="text-xs text-muted-foreground">Offline accounts only</p>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      ))}
       {portfolios.map((portfolio) => {
         const account = accounts.find((a) => a.id === portfolio.accountId);
         return (

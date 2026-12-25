@@ -1475,3 +1475,72 @@
   red (Deviation Log).
 - Step 31 follow-up: CI run 51715075319 (PR #1716) ran 2945 analysis tests with none skipped, so
   the eight `real_pg` cases of `test_pnl_mode_filter_real_pg.py` ran and passed there.
+
+### Step 34 — service: UI `/trader` per-account mode [done]
+- Unit 17, commit "steps 34+35", branch `feature-steps/live-paper-any-environment-step-34-35`.
+- `AccountContext`: accounts list on a react-query key `['broker-accounts']` refetched every 30 s
+  (`ACCOUNTS_REFETCH_MS`, shared with `useAccountPortfolios`); the first loaded list auto-selects
+  once and a poll never replaces the selection. Exposes `selectedAccount`, `selectedMode`,
+  `accountsStatus`, `liveTradingEnabled` (`null` while unknown), `canTrade`, `liveBlockedReason`.
+  `environmentMode` stays until Step 36, read only by `PerformanceDashboard`.
+- `lib/tradingMode.ts`: `AccountMode`, `accountMode`, `modeFromPb`, `liveBlockedReason` and the two
+  reason texts. `lib/portfolioTotals.ts`: `groupPortfoliosByMode` (Paper, Live, "Mode unknown").
+  `lib/auth.ts` exports `TRADING_SCOPE` and `hasTradingScope`; `/api/auth/me` returns `canTrade`.
+- Mode badge (`data-testid="trading-mode-badge"`) on the selector options, account rows, the
+  ticket, the orders table and the edit sheet; the deployment badge left `AppShell`. "Broker
+  unreachable" badge on rows and selector options; no Resume for it; the Exposure page hides the
+  healthy "last reconciled" line for such an account.
+- Registration form: Paper/Live toggle, nothing preselected, sends `tradingMode`; Live is disabled
+  with the reason while the switch is off or unknown, or the session lacks the trading scope.
+- `LiveConfirmDialog` (shared): "Place live order?" on the ticket for a live broker account and
+  "Change live order?" on the edit sheet for a live broker order; the frozen request is sent once.
+  Paper orders and offline records send at once. Submit needs a resolved, active account.
+- Live rows while the switch is off or unknown: "Edit keys", Resume, "Save changes", "Confirm
+  fill" and Cancel of an offline record are disabled; Remove and Cancel of a broker order stay.
+  A missing trading role disables the Live option, "Edit keys", the ticket and "Save changes".
+- Cross-account views total per mode group, never across groups; mode-taking hooks run only when
+  a mode is known. `AccountManagementPanel.tsx` deleted (no importer).
+- Verification: the three greps (no `environmentMode` outside the two allowed files; 0
+  `AccountManagementPanel`; `canTrade` in the `me` route); `pnpm run lint` 0 errors, `typecheck`
+  clean, `test:coverage` 1161 passed, 84.81 % statements over `src/lib/**`.
+- Files modified (under `services/xstockstrat-ui/src/`): `context/AccountContext.tsx`,
+  `lib/{tradingMode,portfolioTotals,auth,positionLineage}.ts`, `app/api/auth/me/route.ts`,
+  `hooks/{useAccountPortfolios,useLiveStrategies,useOrders,usePortfolio,usePositionLineage}.ts`,
+  `components/shared/TradingModeBadge.tsx`, `components/trader/{AccountSelector,AccountsModule,
+  AppShell,EditOrderDialog,OrderBook,OrderForm,OrdersTable,PortfolioPanel,accountShared}.tsx`,
+  `components/trader/{LiveConfirmDialog,BrokerUnreachableBadge}.tsx` (new),
+  `components/trader/AccountManagementPanel.tsx` (deleted), `app/trader/page.tsx`,
+  `app/trader/{orders,portfolio,positions}/page.tsx`, `app/trader/orders/[id]/page.tsx`,
+  `app/trader/positions/[symbol]/page.tsx`
+- Deviations: submit stays enabled on the registration form (AC-11 governs); which Cancel is
+  disabled; three files beyond the list (Deviation Log).
+
+### Step 35 — test: UI `/trader` unit tests and Playwright specs [done]
+- Fixtures (C-12, in `INVENTORY.md`): live Alpaca, live offline, halted live, unreachable and
+  inactive accounts, `UNLISTED_ACCOUNT_ID`, the two `GetTradingEnvironment` bodies; every portfolio
+  tagged PAPER plus live, large paper, unknown-mode and two offline-realized portfolios; three live
+  working orders. `addTraderCookie` / `addViewerCookie` in `e2e/helpers/auth.ts`.
+- `e2e/helpers/tradingMock.ts`: `stubLiveSwitch` (on / off / failing), `stubAccounts` (may change
+  between polls), `captureRpc` (records request bodies, can answer by request or by count).
+- `account-mode.spec.ts` (14 tests): AC-11, 12, 22, 35, 61, 62, 63, 85, 87, 93, 94, 111, 119.
+  `live-order-confirm.spec.ts` (15 tests): AC-29, 89, 90, 91, 92, 123–127, 137, 139.
+  `positions-reconciliation.spec.ts`: AC-86. Poll cases use `page.clock.fastForward(35_000)`.
+- Unit: `tradingMode.test.ts` (11) and `portfolioTotals.test.ts` (+4): AC-12, 22, 35, 62, 63, 93,
+  94, 111, 119, 123.
+- Older specs: `order-form.spec.ts` (ticket badge; feature-270 `@AC-3`/`@AC-12` now on an
+  unreadable accounts list), `account-selector.spec.ts` (two registrations choose Paper),
+  `portfolio.spec.ts`, `offline-pnl.spec.ts`, `alert-bell.spec.ts`, `shell.aria.yml`.
+- TDD red (new tests, old source): unit 12 failed, 6 passed; browser 33 failed, 51 passed of the
+  84 selected (every new scenario except `@AC-91` paper, both `@AC-125` and the rewritten
+  feature-270 cases).
+- TDD green: unit 1161 passed; full browser suite 797 passed (build container).
+- Mutations: 13 of 13 caught by the unit tests (`u17-mut.py`); 10 of 10 caught by the browser
+  specs in two builds (`u17-e2emut.py`), each on an assertion. Not mutation-tested: the
+  double-send guards (`confirmSent`), because the dialog closes on the first click.
+- Files modified (under `services/xstockstrat-ui/`): `src/lib/{tradingMode,portfolioTotals}.test.ts`,
+  `e2e/helpers/{auth,tradingMock}.ts`, `e2e/fixtures/{accounts,portfolios,orders}.ts`,
+  `e2e/fixtures/INVENTORY.md`, `e2e/trader/{account-mode,live-order-confirm}.spec.ts` (new),
+  `e2e/trader/{order-form,account-selector,portfolio,positions-reconciliation,offline-pnl}.spec.ts`,
+  `e2e/alert-bell.spec.ts`, `e2e/theme/theme-bundle.spec.ts-snapshots/shell.aria.yml`
+- Deviations: `mock-backend.ts` and three listed specs not changed; three files beyond the list;
+  nine guard tests were not red (Deviation Log).

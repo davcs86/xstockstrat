@@ -3,8 +3,8 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Order } from '@xstockstrat/proto/trading/v1/trading_pb';
-import type { TradingMode } from '@/app/trader/page';
-import { useAccountContext } from '@/context/AccountContext';
+import { ACCOUNTS_LOAD_ERROR, useAccountContext } from '@/context/AccountContext';
+import type { AccountMode } from '@/lib/tradingMode';
 import { useOrders } from '@/hooks/useOrders';
 import { usePortfolio } from '@/hooks/usePortfolio';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/card';
@@ -16,9 +16,12 @@ import { OrderSideBadge, OrderStatusBadge, formatUsd } from './orderShared';
 import { PNL_UNAVAILABLE_LABEL } from '@/lib/portfolioTotals';
 
 // ── OrderBook ──────────────────────────────────────────────────────────────
-export function OrderBook({ mode }: { mode: TradingMode }) {
-  const { selectedAccountId } = useAccountContext();
-  const { data, error, isLoading } = useOrders(mode, selectedAccountId);
+export function OrderBook() {
+  const { selectedAccountId, selectedMode: mode, accountsStatus } = useAccountContext();
+  const orders = useOrders(mode, selectedAccountId);
+  const { data } = orders;
+  const isLoading = orders.isLoading || accountsStatus === 'loading';
+  const error = orders.error ?? (accountsStatus === 'failed' ? ACCOUNTS_LOAD_ERROR : null);
 
   // Referentially-stable `data`/`columns` per TanStack Table's requirement (ledger fails.md
   // 2026-08-08); no other consumer mutates `data.orders` in place, but `useOrders` returns a
@@ -98,7 +101,7 @@ export function OrderBook({ mode }: { mode: TradingMode }) {
 }
 
 // ── PortfolioSummary ───────────────────────────────────────────────────────
-export function PortfolioSummary({ mode }: { mode: TradingMode }) {
+export function PortfolioSummary({ mode }: { mode: AccountMode | null }) {
   const { selectedAccountId } = useAccountContext();
   const { data, isLoading, error } = usePortfolio(mode, selectedAccountId);
 
