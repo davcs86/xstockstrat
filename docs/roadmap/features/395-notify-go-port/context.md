@@ -134,3 +134,4 @@
   9`; `metadata = map[x-internal-caller:[notify] x-trace-id:[t]], want only x-internal-caller`) → green, `-race
   -count=3`. Coverage 71.2%. Copied suites: red N/A (characterization). `testutil.Config` wraps the real watcher
   instead of a map double.
+- Step 3 done — `internal/jscompat`. BUILD + LINT clean.

@@ -189,7 +189,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go   # PR #1718 is
 
 ### Step 3 — service: `jscompat`: JavaScript text, number, coercion and header semantics
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-notify/internal/jscompat/text.go` — create
