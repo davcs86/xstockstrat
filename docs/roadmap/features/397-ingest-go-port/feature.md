@@ -1,0 +1,47 @@
+# Feature: ingest-go-port
+
+**Development Branch**: `claude/ingest-go-port-1798181445`
+**Created**: 2026-12-25
+**Last Updated**: 2026-12-25
+
+---
+
+## Status History
+
+| Date | Status | Updated by | Note |
+|---|---|---|---|
+| 2026-12-25 | `idea` → `draft` | /sdd-story | Product spec generated |
+
+---
+
+## Artifacts
+
+- [Product Spec](product-spec.md) — requirements and governance
+- [Acceptance Scenarios](acceptance.feature) — Gherkin `@AC-*` scenarios (single source of acceptance truth, C-15)
+- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec ingest-go-port`_
+- [Context Log](context.md) — session history, decisions, deviations
+
+---
+
+## Summary
+
+Reimplement `xstockstrat-ingest` in Go, in place, with behavior identical to the Python service
+apart from a closed lettered list of runtime-level differences, to cut its resident memory (measured
+idle 68 MiB, homelab cap 192m) to the Go sibling class. Template: feature 393 `ledger-go-port`.
+
+## Reviewers
+
+_(Auto-populated from docs/runbooks/reviewer-registry.md based on affected services and
+change types. Override as needed for this feature. Snapshot finalized at /sdd-spec time —
+re-run /sdd-spec if the registry changes.)_
+
+| Role | Review Focus |
+|---|---|
+| Service owner — `xstockstrat-ingest` | Signal normalization correctness, idempotent ingestion, newsletter source schema stability |
+| Service owner — `xstockstrat-agent` | MCP tool contract stability — the `test_tool_errors.py` / `test_peer_identity_parity.py` source pins repointed at the Go files |
+| Service owner — `xstockstrat-ui` | The `self_serve_denial.json` fixture consumer keeps reading the same wire contract |
+| Platform Lead | Service registry consistency (language column), inter-service dependency graph unchanged, CI job matrix |
+
+## Next Action
+
+`/sdd-review ingest-go-port product-spec` — AI review of product spec before running /sdd-spec
