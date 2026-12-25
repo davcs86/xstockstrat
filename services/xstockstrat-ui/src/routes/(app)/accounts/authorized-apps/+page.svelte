@@ -22,10 +22,11 @@
   import { APP_NAME } from '@/lib/app';
   import ConnectorUrlField from '@/lib/components/ConnectorUrlField.svelte';
   import LocalTime from '@/lib/components/LocalTime.svelte';
+  import RowMenu from '@/lib/components/RowMenu.svelte';
   import SsoAppsCard from './SsoAppsCard.svelte';
 
-  // With JavaScript, Disconnect posts the action after its dialog; without it, the forms post and the answer
-  // comes back as form.
+  // With JavaScript, Disconnect is in the row's menu and posts the action after its dialog; without it, each
+  // row has a form that posts, and the answer comes back as form.
   let { data, form } = $props();
 
   type App = (typeof data.apps)[number];
@@ -42,8 +43,7 @@
   let left = false;
   onDestroy(() => (left = true));
 
-  function ask(event: SubmitEvent, app: App) {
-    event.preventDefault();
+  function ask(app: App) {
     if (busy) return;
     failure = undefined;
     asking = app;
@@ -156,19 +156,22 @@
                 <span>Authorized <LocalTime iso={app.authorizedAt} /></span>
                 <span>Last refreshed <LocalTime iso={app.lastUsedAt} /></span>
               {/snippet}
-              <form method="POST" action={REVOKE} class="contents" onsubmit={(e) => ask(e, app)}>
-                <input type="hidden" name="clientId" value={app.clientId} />
-                <input type="hidden" name="clientName" value={app.clientName} />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  size="sm"
-                  aria-disabled={busy}
-                  aria-haspopup="dialog"
-                >
-                  Disconnect <span class="sr-only">{app.clientName}</span>
-                </Button>
-              </form>
+              <div class="noscript:hidden">
+                <RowMenu
+                  label="Actions for {app.clientName}"
+                  disabled={busy}
+                  actions={[{ label: 'Disconnect', destructive: true, onSelect: () => ask(app) }]}
+                />
+              </div>
+              <noscript>
+                <form method="POST" action={REVOKE} class="contents">
+                  <input type="hidden" name="clientId" value={app.clientId} />
+                  <input type="hidden" name="clientName" value={app.clientName} />
+                  <Button type="submit" variant="outline" size="sm">
+                    Disconnect <span class="sr-only">{app.clientName}</span>
+                  </Button>
+                </form>
+              </noscript>
             </RowList.Row>
           {/each}
         </RowList.Root>
