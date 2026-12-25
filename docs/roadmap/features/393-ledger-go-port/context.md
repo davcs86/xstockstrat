@@ -60,9 +60,45 @@
   homelab DB server certificate is issued with a SAN (`homelab-platform/scripts/init_secrets.py:361`).
 - Design approved by session under the operator's delegation. Status: spec-ready → design-approved.
 
+## Session 2026-12-25T03:40Z — sdd-spec
+
+- Generated implementation-spec.md with 17 steps. Status → implementation-ready.
+- Tree: `claude/friendly-newton-lgk1l3@b16cfd1` (local-only branch — not on `origin`, so
+  `tree-freshness.md` would name `main-dev` as TARGET; the tree was not switched because the feature
+  artifacts exist only on this branch; `origin/main-dev@baf38f9` is an ancestor, tracked tree clean).
+- No `codebase-discovery` subagent was available in this session: discovery ran inline with the same
+  checklist, reusing recon.md and re-reading the lines the spec cites.
+- D-23's ten phases map to spec steps 1-2, 3-4, 5-6, 7-8, 9-10, 11, 12-13, 14-15, 16, 17 (table in the
+  spec). "step 7/8/9/10" in design.md, debate.md and the threads below are D-23 phase numbers.
+- Key codebase findings:
+  - `check-config-wiring.mjs --final` fails with `…:unattributed` for an unregistered Go read and
+    passes with Node and Go readers of the same key registered side by side (run on a scratch copy
+    of the tree); the copied `watchcore.go` needs no registry entry.
+  - Coupled files recon did not list: `scripts/tests/test_homelab_release_env.py` (`MUTATIONS`, the
+    oracle's negative cases — AC-13), `scripts/tests/test_bootstrap.py:163` (pins the first
+    `NODE_SERVICES` entry), `.claude/skills/sdd-qa/reference/lang-node.md:3`,
+    `.claude/skills/onboard/SKILL.md:165`, `.claude/skills/sdd-spec/reference/spec-template.md:163`.
+  - `pgxpool.NewWithConfig` rejects a config not built by `pgxpool.ParseConfig` (pgx v5.9.2
+    `pgxpool/pool.go:225`), so `dbtls` exposes both a pool config and a connection config.
+  - Other homelab services keep `WAIT_FOR: … xstockstrat-ledger:50057` (a TCP wait; unaffected).
+  - `go list ./...` in the service directory is not polluted by `node_modules`/`dist` (no `.go` files).
+- Choices made by the spec where design.md left the detail open (for `/sdd-review impl-spec`):
+  - Go config readers: `internal/config/config.go:StreamResolveTimeoutMs` (receiver `w`) and
+    `internal/service/streams.go:ExportEvents` (receiver `s.cfg`).
+  - The pgx implementation of the notifier's `Conn` lives in `internal/repository/listenconn.go`
+    (uncounted, DB layer); `internal/notifier` stays free of pgx.
+  - Golden comparison normalizes `sequence` (and page tokens) to offsets from the transcript's first
+    append, like `event_id`: the dbtest database is shared, so absolute values cannot match.
+  - `otel.go` keeps the Go core's instrumentation scope (`ledger`, Node used `xstockstrat.ledger`);
+    nothing reads the scope name; reported under FR-10(p) in the Step 16 behavior note.
+  - `docs/launch-pdfs/*.md` are left as they are (point-in-time sources of committed PDFs).
+  - AC-12/AC-15 are covered in-process (keepalive policy values, boot order, the 90 s constant) and
+    by live runs in Step 17 (3-minute ping run, 90 s exit, 2 connections).
+
 ## Open Threads
 
-- [ ] Memory limit pair (96m/72MiB vs 128m/96MiB) — step 7.
-- [ ] Unbounded subscriber FIFO defect report — step 9.
-- [ ] DigitalOcean DB certificate SAN check note in the PR — step 8.
-- [ ] UI export 400/403 end-to-end — step 10.
+- [ ] Memory limit pair (96m/72MiB vs 128m/96MiB) — D-23 step 7 = spec Step 13.
+- [ ] Unbounded subscriber FIFO defect report — D-23 step 9 = spec Step 16.
+- [ ] DigitalOcean DB certificate SAN check note in the PR — D-23 step 8 = spec Steps 14/16.
+- [ ] UI export 400/403 end-to-end — D-23 step 10 = spec Step 17.
+- [ ] `/sdd-review ledger-go-port impl-spec` to confirm the spec-level choices listed in the sdd-spec session.
