@@ -288,3 +288,6 @@
     10,000 appends; a control run without it stayed flat at 37 MiB). Reported as a defect in Step 16.
   - Not covered by this run: 16 KiB events appended live (trimmed-NOTIFY resolve under load); the
     in-container confirmation run at the chosen limit (done with the cutover image, Step 14/17).
+- Re-spec of pending Step 16 (before it runs): one more defect report added to its Files and
+  Instructions — `stream_key` longer than 49 characters fails the append (found in Step 6, DEV-2) —
+  and the behavior note covers FR-10 (a)–(v) plus a "pre-existing observations" section.

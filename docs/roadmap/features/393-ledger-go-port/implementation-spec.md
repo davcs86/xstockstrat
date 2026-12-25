@@ -1072,6 +1072,7 @@ grep -n "xstockstrat-ledger/" services/xstockstrat-ui/src/lib/server/dbTlsPlatfo
 - `docs/reports/<ISO-date>-ledger-go-port-behavior-differences.md` — create
 - `docs/reports/<ISO-date>-ledger-stream-subscriber-queue-unbounded-defect.md` + `.status` — create
 - `docs/reports/<ISO-date>-ledger-listener-first-connect-no-resync-defect.md` + `.status` — create
+- `docs/reports/<ISO-date>-ledger-stream-key-over-49-chars-append-fails-defect.md` + `.status` — create
 
 **Reviewers**: none
 
@@ -1102,7 +1103,9 @@ grep -n "xstockstrat-ledger/" services/xstockstrat-ui/src/lib/server/dbTlsPlatfo
    - behavior note `…-ledger-go-port-behavior-differences.md`: FR-10 (a)–(q), each with what a caller or operator can observe; under (p) note the instrumentation scope name (`ledger`, was `xstockstrat.ledger`); under (g) the open check of the DigitalOcean managed-PostgreSQL certificate SAN before a DigitalOcean environment runs a Go ledger image;
    - defect `…-ledger-stream-subscriber-queue-unbounded-defect.md` + `.status` (`open`): a subscriber that stops reading grows its queue without bound (preserved from Node; R-2; Step 13's measurement does not bound it);
    - defect `…-ledger-listener-first-connect-no-resync-defect.md` + `.status` (`open`): streams opened while the listener has never connected get no resync signal on the first successful connect (preserved from Node; D-20).
-   Use the template of `defect-filing.md` for the two defects.
+   - defect `…-ledger-stream-key-over-49-chars-append-fails-defect.md` + `.status` (`open`), found in Step 6 (Deviation Log DEV-2): an append whose `stream_key` is longer than 49 characters fails with `channel name too long` (SQLSTATE 22023) because the NOTIFY trigger (`L/migrations/001_ledger_events_hypertable.up.sql:63-89`) builds the channel `ledger_stream_<sanitized key>` and `pg_notify` caps channel names at 63 characters; e.g. `copilot:<uuid>:default` is 52 characters. Pre-existing, language-independent, not fixed here (a fix is a migration). Re-confirm the failure against the database before writing the reproduction.
+   - in the behavior note, FR-10 runs (a)–(v) (Deviation Log DEV-1, DEV-3, DEV-4 added (r)–(v)); add a closing section "Pre-existing observations (not changed by the port)" listing, one line each with its evidence: the proto comment `from_sequence … 0 = live tail` vs the code replaying everything (`packages/proto/ledger/v1/ledger.proto`, `StreamEventsRequest`); a live row whose sequence is below one already delivered is skipped (the Node comment's "operator sign-off (a)"); `Stop` drops subscribers without ending their streams; a stream ended by a reconnect stays in fan-out until it unsubscribes (DEV-3); the duplicated `notifyBody` test helper (DEV-4).
+   Use the template of `defect-filing.md` for the three defects.
 8. Repeat the DigitalOcean SAN note in the PR description (design.md § Open Risks).
 
 **Verification**:
@@ -1115,8 +1118,8 @@ grep -rn "xstockstrat-ledger/src\|ledgerServiceImpl\|eventNotifier\.ts\|eventRow
 grep -n "xstockstrat-ledger" CLAUDE.md | grep -i "node"     # no output
 grep -rnE "xstockstrat-\{[^}]*ledger[^}]*\}/(src|package\.json|pnpm-lock)|xstockstrat-\{[^}]*ledger[^}]*\}\`\)? *\|? *Node" docs/patterns docs/setup docs/runbooks docs/context-constitution.md .claude services/xstockstrat-config/docs   # no output: no brace-form Node list still holds the ledger
 grep -n "ledger" .claude/skills/sdd-execute/reference/tooling-setup.md docs/runbooks/infra-cost-reduction.md | grep -i "node"   # no output
-ls docs/reports/*ledger-go-port-behavior-differences.md docs/reports/*ledger-stream-subscriber-queue-unbounded-defect.status docs/reports/*ledger-listener-first-connect-no-resync-defect.status
-head -1 docs/reports/*ledger-stream-subscriber-queue-unbounded-defect.status docs/reports/*ledger-listener-first-connect-no-resync-defect.status   # open
+ls docs/reports/*ledger-go-port-behavior-differences.md docs/reports/*ledger-stream-subscriber-queue-unbounded-defect.status docs/reports/*ledger-listener-first-connect-no-resync-defect.status docs/reports/*ledger-stream-key-over-49-chars-append-fails-defect.status
+head -1 docs/reports/*ledger-stream-subscriber-queue-unbounded-defect.status docs/reports/*ledger-listener-first-connect-no-resync-defect.status docs/reports/*ledger-stream-key-over-49-chars-append-fails-defect.status   # open
 ```
 
 ---
