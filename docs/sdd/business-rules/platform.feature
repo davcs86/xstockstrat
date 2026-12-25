@@ -3076,3 +3076,11 @@ Feature: Platform-wide guarantees
     Given a Go service with OTEL_ENABLED=true and the OTLP log bridge installed
     When it logs one DEBUG and one INFO line through the default logger, a With logger and a WithGroup logger
     Then the OTLP receiver gets 0 DEBUG records and 3 INFO records
+
+  # ─── Notify Go port (feature 395) ───
+  @AC-17 @FR-8 @FR-9 @feature-395
+  Scenario: Repository gates and the homelab budget hold
+    When the CI gates run on the change
+    Then check-watcher-copies, config-wiring, otel produced-signals, homelab-render and the UI unit tests pass
+    And deploy/homelab/compose.yml sets the notify mem_limit to "160m" and GOMEMLIMIT to "128MiB"
+    And render-assert.jq fails when either value is changed

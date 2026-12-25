@@ -15,6 +15,7 @@
 | 2026-12-25 | `spec-ready` → `design-approved` | /sdd-design | Design debated (2 rounds, full) and approved; recon.md + debate.md + design.md written |
 | 2026-12-25 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 29 steps |
 | 2026-12-25 | `implementation-ready` → `in-progress` | /sdd-execute | Sequential execution started (one commit per step on the development branch) |
+| 2026-12-25 | `in-progress` → `code-completed` | /sdd-execute | All 29 steps done; scenarios promoted; integration PR #1727 |
 
 ---
 
@@ -50,4 +51,4 @@ re-run /sdd-spec if the registry changes.)_
 
 ## Next Action
 
-`/sdd-execute notify-go-port sequential` — continue with the first pending step
+Merge PR #1727 into `main-dev`, then verify the homelab staging rollout (open threads in context.md)

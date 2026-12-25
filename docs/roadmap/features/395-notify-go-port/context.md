@@ -94,7 +94,7 @@
 
 ## Open Threads
 
-- [ ] Memory limit pair (FR-9, AC-17 literals) — measurement step.
+- [x] Memory limit pair (FR-9, AC-17 literals) — `160m`/`128MiB`, step 25.
 - [ ] First build of the unmodified Dockerfile — post-merge `Deploy dev`.
 - [ ] Live: one push accepted by a real push service; commsgun over the tailnet; resident memory.
 - [ ] Re-verify the shared files after every merge of `main-dev` (D-49).
@@ -254,3 +254,9 @@ Subject: the image built from the committed Dockerfile, host network, fake confi
 | client pings every 30 s for 3 minutes, no stream | `180 s, pings every 30 s: still READY` (no GOAWAY) |
 | database connections | `[1]` |
 | `docker stop` with a webhook request in flight | `132ms, exit=0 oom=false`; rows `k delivered 1`, `k2 pending 0` (the row in flight is left for the next start) |
+
+## Session 2026-12-25 — all steps done (integration)
+
+- Merge-order gate: `merge-order.md` has no entry for `notify-go-port`. Config wiring gate exit 0.
+- C-16 promotion (approved by session under the operator's autonomy grant): 15 scenarios verbatim to `services/xstockstrat-notify/acceptance/notify-go-port.feature` (AC-1, 2, 3, 5–12, 14, 16, 20, 21); AC-17 to `platform.feature`. Not promoted: AC-4, 13, 15 (already guaranteed by the owner-trust, external-fanout and commsgun suites), AC-18, 19 (one-time comparison with the Node service; carried by the golden replay and `ported-cases.tsv`).
+- Defect reports resolved by this feature: none (it files eight, fixes none).
