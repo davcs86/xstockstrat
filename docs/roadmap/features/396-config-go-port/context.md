@@ -226,6 +226,13 @@
 - Files modified: `services/xstockstrat-config/internal/service/{config,write,status}.go`, `services/xstockstrat-config/cmd/server/main.go`, `services/xstockstrat-config/internal/rules/decision.go` (`OrNull` exported for the `GetSecret` log), `services/xstockstrat-config/go.mod`
 - Deviations: DEV-5
 
+### Step 14 — RPC behavior over the wire, boot order, real database [done]
+- AC-1..AC-6, AC-8..AC-18, AC-20, AC-21, AC-22, AC-24, AC-27 (AC-7 also live in the AC-21 run). The 85 Node decisions replayed over mTLS gRPC with a recording repository: codes, texts, repository calls and stored rows equal. AC-6 and AC-8 count all messages up to a 2 s silence on real PostgreSQL with no filter; AC-21: at most 2 connections in 30 s with 3 subscribers.
+- 3 consecutive dbtest runs green over repository, service and cmd; no scratch rows left; coverage total 98.0%.
+- RED: 14 wrong variants; 12 fail a named test, 2 do not compile. One gap found and closed: nothing pinned that `WatchConfig` is not bound to the caller.
+- Files modified: `services/xstockstrat-config/internal/service/*_test.go`, `services/xstockstrat-config/cmd/server/{main_test,main_dbtest_test}.go`
+- Deviations: DEV-6
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).

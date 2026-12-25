@@ -692,7 +692,7 @@ grep -rnE "\"(admin scope required|must be a number|not registered)" services/xs
 
 ### Step 14 — test: RPC behavior over the wire, boot order, real database
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/internal/service/harness_test.go` — create
@@ -1213,3 +1213,19 @@ _Populated by /sdd-execute as implementation proceeds. The two entries below wer
 - The snapshot reads leave out `description` and `default_value`, which nothing used (`N:504,523,546`).
 - pgxpool applies its 2-minute connect timeout only while connecting; the value is set explicitly (FR-13(s)).
 - **Disposition**: no behavior effect; approved by session under the autonomy grant.
+
+### DEV-5 — Step 13: two small departures
+
+- The health service is not set NOT_SERVING first: the port is bound only after the boot reload, so no probe can
+  see an earlier state.
+- `internal/rules/decision.go` changed outside the step's Files: `OrNull` is exported so that `GetSecret decrypt
+  failed` logs `userId: null` for the global scope as Node does.
+- **Disposition**: no behavior effect; approved by session under the autonomy grant.
+
+### DEV-6 — Step 14: `cmd/server` has real-database tests
+
+- `main_dbtest_test.go`: with a fake database `run` fails before it reaches the mTLS check, so "no `MTLS_CERT` → no
+  bind" and "nothing answers until the values are loaded" need PostgreSQL. The DBTEST command and Step 19's
+  `config-db-test` job therefore also run `./cmd/...`.
+- `internal/testdata/pki.go` already exists (DEV-2).
+- **Disposition**: test scope widened by one package; approved by session under the autonomy grant.
