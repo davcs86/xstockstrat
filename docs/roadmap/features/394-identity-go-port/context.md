@@ -85,3 +85,26 @@ grant" rests on this.
 - Key codebase findings: the six shared Go files are byte-identical across portfolio/trading/marketdata;
   `check-config-wiring.mjs` attributes a Go read only as `<recv>.GetInt("literal", …)`; the UI guard test
   and `test_bootstrap.py` pin the cutover, hence the atomic unit of Steps 14+15.
+
+## Session 2026-12-25T08:15Z — sdd-review impl-spec (advisory)
+
+- Result: 4 failures, 9 warnings (advisory — did not block). All were fixed in the spec before execution
+  (step bodies freeze from here); none is carried:
+  - [x] Step 6: `testdata` → `repository` → `wire` → (tests) `testdata` import cycle (F-05) — `testdata` imports no service package.
+  - [x] Step 12: wildcard in **Files** — named by reference to the earlier steps' test files.
+  - [x] Step 17: `create-user` takes `--roles`; COVERAGE added to the verification.
+  - [x] Steps 3, 5, 6, 10: greps that matched allowed text or passed vacuously.
+  - [x] Steps 7/8: `clientKeepalive` named; Steps 9/10: server options move to `service.NewGRPCServer` (D-1).
+  - [x] Step 14: form 2b does not permit the commit; `GOMEMLIMIT` scope stated. Step 15: UI thresholds named.
+  - Not taken: splitting Step 16 (one docs commit, as feature 393 did).
+- Added to Step 3 from reading `jsonwebtoken/decode.js` and `jws/verify-stream.js`: the second parse of a
+  text payload and the `null`-without-`typ` case (both covered by the verify vectors).
+- Overlap findings: none besides the shared registry files the sibling ports edit.
+
+## Execution gate decisions (approved by session under the operator's autonomy grant)
+
+- Mode entry and up-front confirmation for `/sdd-execute identity-go-port sequential`: approved.
+- Checkpoints do not pause (standing instruction: "keep going"); each step's record stays in this file.
+- `/sdd-execute` forbids starting a database to verify a step. The program brief relayed by the
+  orchestrator directs a local PostgreSQL for the dbtest and golden runs (no migration is added by this
+  feature), so the local compose `timescaledb` is used.

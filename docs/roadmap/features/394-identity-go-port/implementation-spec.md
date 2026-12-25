@@ -378,7 +378,7 @@ tail -n +2 "$F" | cut -f5 | grep -Ev '^(ported|changed:[a-t]|not-applicable:.+)$
 1. `internal/token` (hand-rolled HS256 with `crypto/hmac`; no JWT library — R-1):
    - `Secret() (string, error)` — `os.Getenv("JWT_SECRET")` per call; empty → `ErrSecretMissing` whose text is the Node getter's message (`impl:180`).
    - `Mint(secret string, c MintClaims, now time.Time, ttlSeconds int64) (token string, issuedAt, expiresAt int64)` — `MintClaims{UserID, Email string; Roles []string; Audience *string}`; one clock value (D-3): `issuedAt = now.Unix()`, `expiresAt = issuedAt + ttlSeconds`; header segment = base64url of exactly `{"alg":"HS256","typ":"JWT"}`; payload text written by hand in the order `user_id,email,roles,issued_at,expires_at[,aud],iat,exp` with a `JSON.stringify`-compatible string quoter (no HTML escaping; `encoding/json` escapes `<`, `>`, `&`, U+2028/2029 — recon § Risks); `roles` always an array (`[]` for nil); `aud` written only when `Audience != nil` (an empty string is written).
-   - `Verify(token, secret string, now time.Time, ignoreExpiry bool) (Raw, *Failure)` in the order of D-4: (1) three-segment regex `^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$`; (2) header: lenient base64, must be a JSON object; (3) when the header's `typ` is `"JWT"` the payload must parse as JSON, else class `SyntaxError`; (4) empty signature, then `alg` exactly `HS256`, then the signature compared as base64url **text** in constant time; (5) a `null` payload → class `TypeError`; (6) `nbf` then `exp`, each a JSON number when present, `now >= exp` expired, `exp` skipped when `ignoreExpiry`. No claim is read before the MAC passes. `Failure.Class` is one of `TokenExpiredError`, `JsonWebTokenError`, `NotBeforeError`, `SyntaxError`, `TypeError` (the `errorName` log field of RevokeToken).
+   - `Verify(token, secret string, now time.Time, ignoreExpiry bool) (Raw, *Failure)` in the order of D-4: (1) three-segment regex `^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$`; (2) header: lenient base64, must be a JSON object; (3) when the header's `typ` is `"JWT"` the payload must parse as JSON, else class `SyntaxError`; (4) empty signature, then `alg` exactly `HS256`, then the signature compared as base64url **text** in constant time; (5) a `null` payload → class `TypeError`; (6) `nbf` then `exp`, each a JSON number when present, `now >= exp` expired, `exp` skipped when `ignoreExpiry`. No claim is read before the MAC passes. The payload value follows `jsonwebtoken/decode.js:13-20`: a payload that is still text after step (3) — no `typ`, or a JSON string — is parsed once more and used when it is an object; any other non-object payload gives empty claims, and a `null` payload without `typ` stays text (accepted, empty claims). A number outside float64 range reads as ±Infinity. `Failure.Class` is one of `TokenExpiredError`, `JsonWebTokenError`, `NotBeforeError`, `SyntaxError`, `TypeError` (the `errorName` log field of RevokeToken).
    - `Reason(class string) string` — D-5 for a present secret: `TokenExpiredError` → `expired`; `JsonWebTokenError`/`NotBeforeError` → `invalid`; anything else → `other` (the `secret_missing` label is the caller's, read from the environment before parsing).
    - `claims.go`: `ValidateClaims(raw Raw, now time.Time) (Claims, error)` (ValidateToken only, D-6) — missing or `null` claims take Node's defaults (`impl:267-272`); `user_id`/`email`/`aud` strings, `roles` an array of strings, `issued_at`/`expires_at` numbers; another JSON type → `ErrClaimType` (the handler answers 16, FR-12(p)); a number beyond ±8.64e15 ms or NaN → `ErrSerialize` (text `Error serializing response`). `UserID(raw Raw) (id string, present bool, err error)` for RevokeToken (D-7): missing/`null`/`""`/`0`/`false` → not present; a string → it; any other truthy value → an error whose text is `invalid user_id claim`.
 2. `internal/credential`:
@@ -394,7 +394,7 @@ tail -n +2 "$F" | cut -f5 | grep -Ev '^(ported|changed:[a-t]|not-applicable:.+)$
 **Verification**:
 ```bash
 # BUILD and LINT (§ Common commands), then:
-grep -rn "golang-jwt\|encoding/json" services/xstockstrat-identity/internal/token/token.go | grep -v "json.Unmarshal\|json.Decoder\|json.Valid"   # no JWT library; no json.Marshal of the payload
+grep -rnE "golang-jwt|json\.(Marshal|NewEncoder)" services/xstockstrat-identity/internal/token/   # no output: no JWT library; the payload is never marshalled by encoding/json
 # dbtls.go equals its source (in-tree ledger copy, else the feature-393 ref):
 SRC=services/xstockstrat-ledger/internal/dbtls/dbtls.go
 if test -f "$SRC"; then cmp "$SRC" services/xstockstrat-identity/internal/dbtls/dbtls.go
@@ -435,7 +435,7 @@ else git show origin/claude/friendly-newton-lgk1l3:"$SRC" | cmp - services/xstoc
 - `docs/roadmap/ledger/insights.md:3933-3937` — known-answer vectors come from a reference outside the code under test; the fixture header records SHA, date and how it was produced.
 - `I/package.json:32-33` — `jsonwebtoken ^9.0.2`, `bcrypt ^5.1.1` (lockfile: `jsonwebtoken@9.0.3`, `bcrypt@5.1.1`, root `pnpm-lock.yaml:2096,2896`); `I/node_modules` is installed in this session and `node --test` runs (228 cases, this session). `scripts/pyproject.toml:9-15` — the `dev` extra carries Python `bcrypt>=4.2`.
 - The two shared files stay consumed (PLAT-23, D-21): `scripts/testdata/identity-role-wire-vectors.json` (hex goldens of four messages; today read by `I/src/__tests__/roleWire.test.ts`, 6 cases) and `scripts/testdata/oidc-issuer-vectors.json` (`mode`, `refusals`); both are in identity's CI path filter (`.github/workflows/ci.yml:62`).
-- `L@/internal/dbtls/dbtls_test.go` (330 lines, 9 tests, `:140-308`) and `guard_test.go` (75 lines: `guardedTokens` = `TLSConfig`, `InsecureSkipVerify`, `pgx.Connect(`, `pgxpool.New(`; walks every non-test `.go` file of the service outside `internal/dbtls`; self-test `:62`). Neither imports a module-local package.
+- `L@/internal/dbtls/dbtls_test.go` (330 lines, 8 tests, `:140-308`) and `guard_test.go` (75 lines: `guardedTokens` = `TLSConfig`, `InsecureSkipVerify`, `pgx.Connect(`, `pgxpool.New(`; walks every non-test `.go` file of the service outside `internal/dbtls`; self-test `:62`). Neither imports a module-local package.
 - Node suites replaced here: `dbTls.test.ts` (14 cases), `roleWire.test.ts` (6), and the pure-helper cases of `identityServiceImpl.test.ts` (`isBlockedDefaultAdmin`, `sessionResponse`, role maps) and `revokeToken.test.ts` (verification outcomes).
 - Go fixture home (C-13): `internal/testdata/` (`docs/patterns/test-data-inventory.md:82`); precedent `P/internal/testdata/`.
 
@@ -521,7 +521,8 @@ grep -rn "func Load\[" --include="*.go" services/xstockstrat-identity | grep -v 
 ```bash
 # BUILD and LINT (§ Common commands), then:
 grep -n "SELECT \*" services/xstockstrat-identity/internal/repository/*.go          # no output
-grep -rn "QueryExecMode\|err.Error()" services/xstockstrat-identity/internal/repository/*.go | grep -v "func ErrorText" | grep -v "_test.go"   # no exec-mode override; err.Error() only inside ErrorText
+grep -rn "QueryExecMode" services/xstockstrat-identity/internal/repository/*.go                      # no output: no exec-mode override
+grep -rn "err.Error()" services/xstockstrat-identity/internal/repository/*.go | grep -v "_test.go"   # exactly 1 hit, inside ErrorText
 # NODE (§ Common commands) still passes
 ```
 
@@ -561,8 +562,8 @@ grep -rn "QueryExecMode\|err.Error()" services/xstockstrat-identity/internal/rep
 **Covers**: `AC-1, AC-5, AC-8, AC-9, AC-10, AC-11, AC-13, AC-14, AC-16`
 
 **Instructions**:
-1. `internal/testdata/db.go` (`//go:build dbtest`) — `NewDatabase(t, opts ...Option) (url string)`: read `IDENTITY_DB_TEST_URL` (fatal under `CI=true`, skip otherwise); connect through `dbtls.ConnConfig(url, "")` + `pgx.ConnectConfig` (the guard forbids `pgx.Connect(`); `CREATE DATABASE identity_test_<random>`; apply `I/migrations/*.up.sql` in lexical order, located relative to this source file (`runtime.Caller`), failing on an empty file list; delete the migration-002 row unless `WithSeedAdmin()`; `t.Cleanup` drops the database `WITH (FORCE)`. `NewPool(t, url)` builds the production pool (`dbtls.PoolConfig` + `repository.NewPool`) with a `lock_timeout`. Tests never call `t.Parallel()` and run with `-p 1`.
-2. `internal/testdata/users.go` — port of `fixtures/users.ts` (`UserRow(overrides ...)`), consumed by this step's pgxmock tests and by Steps 10 and 11 (second consumer in sight, so it is central — C-13). It imports `repository` for the row type: the in-package repository tests that use it are in the external package `repository_test` (an import cycle otherwise).
+1. `internal/testdata/db.go` (`//go:build dbtest`) — `NewDatabase(t, opts ...Option) (url string)`: read `IDENTITY_DB_TEST_URL` (fatal under `CI=true`, skip otherwise); connect through `dbtls.ConnConfig(url, "")` + `pgx.ConnectConfig` (the guard forbids `pgx.Connect(`); `CREATE DATABASE identity_test_<random>`; apply `I/migrations/*.up.sql` in lexical order, located relative to this source file (`runtime.Caller`), failing on an empty file list; delete the migration-002 row unless `WithSeedAdmin()`; `t.Cleanup` drops the database `WITH (FORCE)`. Tests build the production pool from that URL themselves (`dbtls.PoolConfig` + `repository.NewPool`): **no file of `internal/testdata` imports `internal/repository`, `internal/service`, `internal/audit` or `internal/wire`** — `wire`'s own tests import `testdata`, so such an import is a cycle. Tests never call `t.Parallel()` and run with `-p 1`.
+2. `internal/testdata/users.go` — port of `fixtures/users.ts` (`UserRow(overrides ...)`), consumed by this step's pgxmock tests and by Steps 10 and 11 (second consumer in sight, so it is central — C-13). It is a plain struct of column values (no `repository` type — the cycle rule of item 1); each consumer maps it to its own row type.
 3. `pool_test.go` — `DB_POOL_MAX` unset, `""`, `"0"`, `"abc"`, `"-2"`, `"3abc"` → `MaxConns == 2`; `"3"` → 3.
 4. `repo_test.go` (pgxmock) — the emitted SQL and bind list of every statement of Step 5, asserted with the Go type of each argument (uuid/text/interval/jsonb as `string`; `text[]` as a non-nil `[]string` even for an empty role list — O-5); the two transaction sequences `Begin` → claim → `Rollback` (no row; `successor` not called) and `Begin` → claim → insert → `Commit`; an insert error → `Rollback` and the error; `InsertLink` for each 23505 constraint, the retry and its second miss; `ErrorText` returns `PgError.Message` for a server error and the driver text otherwise; NULL array elements scan.
 5. Real-Postgres suites (`//go:build dbtest`), RED first for the two races and the failed insert (against a `RotateRefreshToken`/`RedeemAuthCode` that claims and inserts on two pool connections without a transaction):
@@ -582,7 +583,8 @@ grep -rn "QueryExecMode\|err.Error()" services/xstockstrat-identity/internal/rep
 **Verification**:
 ```bash
 # BUILD, LINT, COVERAGE and DBTEST (§ Common commands) — coverage total >= 40.0%
-(cd services/xstockstrat-identity && CI=true GOWORK=off go test -tags dbtest -race -count=3 -p 1 -run 'Rotate|Redeem' -v ./internal/repository/... | grep -E "^--- (PASS|FAIL|SKIP)" | sort | uniq -c)   # PASS only, three rounds
+(cd services/xstockstrat-identity && CI=true GOWORK=off go test -tags dbtest -race -count=3 -p 1 -run 'Rotate|Redeem' -v ./internal/repository/... | grep -E "^--- (PASS|FAIL|SKIP)" | cut -d' ' -f2 | sort | uniq -c)   # "PASS:" only, a non-zero multiple of 3
+grep -rn "internal/repository\|internal/service\|internal/audit\|internal/wire" services/xstockstrat-identity/internal/testdata/*.go   # no output: the cycle rule
 grep -rn "t.Parallel()" services/xstockstrat-identity/internal/repository/ services/xstockstrat-identity/internal/testdata/   # no output
 psql "$IDENTITY_DB_TEST_URL" -Atc "SELECT count(*) FROM pg_database WHERE datname LIKE 'identity_test_%'"   # 0: every test database was dropped
 python3 -c "
@@ -623,7 +625,7 @@ grep -rn "func UserRow" --include="*.go" services/xstockstrat-identity | grep -v
 **Covers**: —
 
 **Instructions**:
-1. `audit.Client` with `New(endpoint string) (*Client, error)` — `mtls.ClientConfig("xstockstrat-ledger")`, the keepalive parameters of `T/…/trading.go:214-218`, `telemetry.ClientStatsHandler()`, **no** interceptor (R-3); `grpc.NewClient` does not connect at construction. `NewWithClient(ledgerv1.LedgerServiceClient)` for tests. Export the interface the service depends on, `Appender { Append(ctx context.Context, eventType, targetUserID string, md metadata.MD, payload map[string]any) }`, and `Noop`.
+1. `audit.Client` with `New(endpoint string) (*Client, error)` — `mtls.ClientConfig("xstockstrat-ledger")`, a package-level `clientKeepalive keepalive.ClientParameters` with the values of `T/…/trading.go:214-218`, `telemetry.ClientStatsHandler()`, **no** interceptor (R-3); `grpc.NewClient` does not connect at construction. `NewWithClient(ledgerv1.LedgerServiceClient)` for tests. Export the interface the service depends on, `Appender { Append(ctx context.Context, eventType, targetUserID string, md metadata.MD, payload map[string]any) }`, and `Noop`.
 2. `Append` (never returns an error, never panics):
    - `trace = caller.First(md, "x-trace-id")`; outgoing metadata holds `x-user-id`, `x-access-scope`, `x-trace-id` each only when its `caller.First` value is non-empty (new outbound call path: all three headers are forwarded — C-03);
    - request: `EventType`, `SourceService: "xstockstrat-identity"`, `StreamKey: "user:" + targetUserID`, `CorrelationId: trace`, `Payload` from `structpb.NewStruct(payload)` (callers pass lists as `[]any`), `IdempotencyKey` = `eventType + ":" + targetUserID + ":" + trace` or `""` without a trace; `UserId`, `OccurredAt`, `Metadata` unset;
@@ -663,7 +665,7 @@ grep -n "WithTimeout\|WithDeadline\|UnaryClientInterceptor" services/xstockstrat
 **Covers**: `AC-17`
 
 **Instructions**:
-1. `internal/testdata/ledger.go` — `FakeLedger`: an in-process `LedgerServiceServer` over bufconn that records each `AppendEventRequest` with its incoming metadata, can be told to fail with a status, to stall until released, or to be unreachable; returns a client. Consumers: this step, Step 10 and Step 11 (C-13: central).
+1. `internal/testdata/ledger.go` — `FakeLedger`: an in-process `LedgerServiceServer` over bufconn that records each `AppendEventRequest` with its incoming metadata, can be told to fail with a status, to stall until released, or to be unreachable; returns a `ledgerv1.LedgerServiceClient` (never an `audit` type — the cycle rule of Step 6). Consumers: this step, Step 10 and Step 11 (C-13: central).
 2. `audit_test.go`, RED first for the header and failure cases (against an `Append` that forwards all three headers unconditionally and returns the error):
    - AC-17: the request and outgoing metadata equal the scenario's values exactly; `user_id`, `occurred_at`, `metadata` unset;
    - no `x-trace-id` → `correlation_id ""`, `idempotency_key ""`, and the header is absent (not empty); an absent `x-user-id` is not sent; a duplicated inbound header is forwarded as the `", "`-joined value;
@@ -671,7 +673,7 @@ grep -n "WithTimeout\|WithDeadline\|UnaryClientInterceptor" services/xstockstrat
    - ledger failing with `UNAVAILABLE` "down" → `identity.audit.failures{event_type}` +1, ERROR `ledger audit append failed (best-effort)` with `eventType` and `error == "14 UNAVAILABLE: down"`; `Append` returns normally; an unlisted event type is labelled `other`;
    - `identity.audit.append.duration` count +1 on success and on failure;
    - a caller context cancelled before the fake answers does not abort the call; the outgoing context has no deadline (assert in the fake);
-   - the client is built with keepalive `{30 s, 10 s, PermitWithoutStream}` (assert the option value exported for the test).
+   - the client is built with keepalive `{30 s, 10 s, PermitWithoutStream}` (assert the package variable `clientKeepalive`; `audit_test.go` is an in-package test).
 3. `ported-cases.tsv`: add the rows of the audit cases and of `identityServiceImpl.otlp.test.ts` (2).
 
 **Verification**:
@@ -734,7 +736,7 @@ grep -rn "type FakeLedger" --include="*.go" services/xstockstrat-identity | grep
 3. `cmd/server/main.go` —
    - `main`: `healthcheck` subcommand first — `healthcheck() int` as `L@/cmd/server/main.go:160-168` (`mtls.Probe` on `127.0.0.1:<GRPC_PORT>`, SAN `xstockstrat-identity`, 3 s) — else `os.Exit` on `run(ctx)`'s result;
    - `run(ctx context.Context) error`, in this order (D-19): slog JSON + `telemetry.Init` (failure warns, never returns) → `config.LoadFromEnv` → `dbtls.PoolConfig` (error returned **before** anything connects; log `db-tls: verifying server cert against DATABASE_CA_CERT` when TLS) → `config.NewWatcher(endpoint, "identity", env)` → `WaitForSnapshot` → log `Config snapshot received` → `watcher.WatchAuthMode(ctx)` → `repository.NewPool` + `SELECT 1` → log `Database connected` → `audit.New(cfg.LedgerEndpoint)` → `mtls.ServerConfig` → `net.Listen` on `GRPC_PORT` → log `Identity gRPC service listening on port <n>` → serve. Boot does not require `JWT_SECRET` (D-8);
-   - `newServer(creds, srv)`: mTLS creds; `grpc.StatsHandler(otelgrpc.NewServerHandler())`; `grpc.UnaryInterceptor(service.Detach)`; package-level `keepaliveEnforcement = keepalive.EnforcementPolicy{MinTime: 10 * time.Second, PermitWithoutStream: true}` and `keepaliveParams = keepalive.ServerParameters{Time: 30 * time.Second, Timeout: 10 * time.Second}` (no `MaxConnectionIdle`); the gRPC health service; **no** reflection; a blank import of `google.golang.org/grpc/encoding/gzip`;
+   - it serves the server built by `service.NewGRPCServer(creds, srv) (*grpc.Server, *health.Server)`, defined in `server.go` (D-1: the server options live in `service`, so the Step 10 harness and the Step 11 replay run the production server): mTLS creds; `grpc.StatsHandler(otelgrpc.NewServerHandler())`; `grpc.UnaryInterceptor(Detach)`; package-level `keepaliveEnforcement = keepalive.EnforcementPolicy{MinTime: 10 * time.Second, PermitWithoutStream: true}` and `keepaliveParams = keepalive.ServerParameters{Time: 30 * time.Second, Timeout: 10 * time.Second}` (no `MaxConnectionIdle`); the gRPC health service; **no** reflection; a blank import of `google.golang.org/grpc/encoding/gzip`;
    - shutdown on SIGINT/SIGTERM: `healthServer.Shutdown()`, `telemetry.StopServer(forceFlush, GracefulStop, Stop, 2*time.Second, 3*time.Second)`, then close the pool waiting at most 1 s (`L@/cmd/server/main.go:39-40,:134-142`).
 
 **Verification**:
@@ -743,7 +745,8 @@ grep -rn "type FakeLedger" --include="*.go" services/xstockstrat-identity | grep
 node scripts/check-config-wiring.mjs --final      # exit 0, no ":unattributed" line for xstockstrat-identity
 grep -rn "\.Get\(String\|Int\|Float\|Bool\)(" --include="*.go" services/xstockstrat-identity/internal services/xstockstrat-identity/cmd | grep -v "_test.go" | grep -v "internal/config/"   # no output: config.go is the only reader
 grep -rn "reflection\|MaxConnectionIdle" services/xstockstrat-identity/cmd services/xstockstrat-identity/internal   # no output
-grep -n "encoding/gzip\|service.Detach" services/xstockstrat-identity/cmd/server/main.go                             # 2 hits
+grep -n "encoding/gzip\|grpc.UnaryInterceptor(Detach)" services/xstockstrat-identity/internal/service/server.go        # 2 hits
+grep -rn "grpc.NewServer(" --include="*.go" services/xstockstrat-identity | grep -v "_test.go\|internal/testdata/"     # 1 hit: service.NewGRPCServer
 grep -rn "grpc.NewClient\|grpc.Dial" --include="*.go" services/xstockstrat-identity | grep -v "_test.go" | grep -v "internal/mtls/\|internal/config/\|internal/audit/\|internal/testdata/"   # no output: no outbound client beyond config and audit
 grep -c "func (s \*Server) [A-Z][A-Za-z]*(ctx context.Context, req \*identityv1\." services/xstockstrat-identity/internal/service/*.go | awk -F: '{n+=$2} END{print n}'   # 26
 # NODE (§ Common commands) still passes
@@ -783,7 +786,7 @@ grep -c "func (s \*Server) [A-Z][A-Za-z]*(ctx context.Context, req \*identityv1\
 
 **Instructions**:
 1. `internal/testdata/certs.go` — a throwaway CA and `Leaf(dnsName)` minting, plus client transport credentials for a given leaf (port of `P/internal/mtls/mtls_test.go:32-79`; consumers: this step's service harness and `cmd/server` tests, Step 11 — central, C-13). It must not contain the tokens the `dbtls` guard forbids.
-2. `harness_test.go` — a bufconn gRPC server built by the production `newServer` options that matter here (mTLS credentials from `mtls.ServerConfig()` with `t.Setenv`, `service.Detach`), running the real `service.Server` with a real `IdentityServiceClient`; a fake `Store` (in-memory, scriptable errors), `config.MustSnapshotWatcher("identity", …)`, `testdata.FakeLedger`, a fixed `now`, a slog capture and a `ManualReader`. Callers are chosen per test by client leaf (`xstockstrat-ui`, `xstockstrat-agent`, `xstockstrat-notify`, another name) and send identity only as outgoing metadata. The package has **no** `TestMain` that replaces `MTLS_*` (Step 17's live tests read them from the shell).
+2. `harness_test.go` — a bufconn gRPC server built by the production `NewGRPCServer` (mTLS credentials from `mtls.ServerConfig()` with `t.Setenv`), running the real `service.Server` with a real `IdentityServiceClient`; a fake `Store` (in-memory, scriptable errors), `config.MustSnapshotWatcher("identity", …)`, `testdata.FakeLedger`, a fixed `now`, a slog capture and a `ManualReader`. Callers are chosen per test by client leaf (`xstockstrat-ui`, `xstockstrat-agent`, `xstockstrat-notify`, another name) and send identity only as outgoing metadata. The package has **no** `TestMain` that replaces `MTLS_*` (Step 17's live tests read them from the shell).
 3. Handler tests — one table per design § Per-RPC entry, asserting code, message, reply fields (presence included), counter label, log lines and the `Store` calls made. RED first for: gate-before-validation (a naive handler that validates first), the `aud` rules, the audit-before-reply order, the log-once flag, and the detach interceptor. They must include:
    - AC-1: login at Unix 1798000000 with TTL 900 → `issued_at` 1798000000, `expires_at` 1798000900, reply claims equal the token's claims, payload key order, no `aud`, a refresh-token insert with the SHA-256 hex of the returned token and a nil client id;
    - AC-2: the five refusals with their codes, messages and `identity.login.failures` reasons; `oidc` → 7 `password login disabled` before any `Store` call;
@@ -805,7 +808,7 @@ grep -c "func (s \*Server) [A-Z][A-Za-z]*(ctx context.Context, req \*identityv1\
    - AC-19: TLS `DATABASE_URL` + empty `DATABASE_CA_CERT` → `run` returns the `db-tls:` error; a listener owned by the test at the URL's host records zero connections; nothing listens on `GRPC_PORT`;
    - AC-19: `MTLS_CERT` empty → `run` returns an mTLS error and nothing listens on `GRPC_PORT`;
    - AC-19: `CONFIG_ENDPOINT` at a closed port and a context cancelled after 1 s → `run` returns the snapshot error, `GRPC_PORT` was never bound, and `healthcheck()` returned 1 throughout;
-   - AC-19: `keepaliveEnforcement == {MinTime: 10s, PermitWithoutStream: true}`, `keepaliveParams == {Time: 30s, Timeout: 10s}`; a server built by `newServer` answers `grpc.health.v1.Health/Check` with SERVING over mTLS, serves no reflection, accepts a gzip-compressed ValidateToken, and `healthcheck()` returns 0 against it and 1 after it stops;
+   - AC-19: (in `internal/service`: `keepaliveEnforcement == {MinTime: 10s, PermitWithoutStream: true}`, `keepaliveParams == {Time: 30s, Timeout: 10s}`); a server built by `service.NewGRPCServer` answers `grpc.health.v1.Health/Check` with SERVING over mTLS, serves no reflection, accepts a gzip-compressed ValidateToken, and `healthcheck()` returns 0 against it and 1 after it stops;
    - a failed telemetry init does not stop boot (port of `L@/cmd/server/main_test.go:234`); boot succeeds with `JWT_SECRET` unset (D-8).
 6. `ported-cases.tsv`: add the rows of the six suites named in Codebase Evidence. The c8/compiled-JS harness cases of `identityServiceImpl.test.ts` are `not-applicable:<reason>`; the unreachable `13 "missing metadata"` cases are `not-applicable` (design § Per-RPC notation).
 7. C-13: user rows from `testdata.UserRow`, certificates from `testdata` (Step 10 file), the ledger from `testdata.FakeLedger`; scenario one-offs (error statuses, single claims) stay inline.
@@ -814,7 +817,7 @@ grep -c "func (s \*Server) [A-Z][A-Za-z]*(ctx context.Context, req \*identityv1\
 ```bash
 # BUILD, LINT, COVERAGE and DBTEST (§ Common commands) — coverage total >= 40.0%
 (cd services/xstockstrat-identity && GOWORK=off go test ./internal/service/... ./cmd/... -race -count=1 -v | grep -E "^--- (PASS|FAIL)" | sort | uniq -c)   # PASS only
-(cd services/xstockstrat-identity && CI=true GOWORK=off go test -tags dbtest -race -count=3 -p 1 -run 'Concurrent|Race' -v ./internal/service/... | grep -E "^--- (PASS|FAIL|SKIP)" | sort | uniq -c)   # PASS only
+(cd services/xstockstrat-identity && CI=true GOWORK=off go test -tags dbtest -race -count=3 -p 1 -run 'Concurrent|Race' -v ./internal/service/... | grep -E "^--- (PASS|FAIL|SKIP)" | cut -d' ' -f2 | sort | uniq -c)   # "PASS:" only, a non-zero multiple of 3
 BIN="$(mktemp -d)/identity-service"
 (cd services/xstockstrat-identity && GOWORK=off go build -o "$BIN" ./cmd/server) && "$BIN" healthcheck; echo "exit=$?"   # exit=1 with no server: the subcommand is wired
 grep -n "func TestMain" services/xstockstrat-identity/internal/service/*_test.go   # no output
@@ -905,7 +908,7 @@ grep -c "jsonwebtoken verify: ok\|bcrypt node: true\|bcrypt python: True" docs/r
 - `docs/roadmap/features/394-identity-go-port/ported-cases.tsv` — modify
 - `docs/roadmap/features/394-identity-go-port/context.md` — modify (new section `## Ported-case dispositions`)
 - `docs/roadmap/features/394-identity-go-port/design.md` — modify (one pointer line; no other change)
-- `services/xstockstrat-identity/internal/**/*_test.go` — modify or create (only the tests the ledger shows missing; listed in the Deviation Log)
+- a test the ledger shows missing is added to one of the test files Steps 2, 4, 6, 8, 10 and 11 created; a new test file, if one is needed, is added to this list through the Deviation Log
 
 **Reviewers**: Service owner — `xstockstrat-identity` — JWT expiry and rotation, API key scoping, secret store integration (never plaintext secrets in config)
 
@@ -921,7 +924,7 @@ grep -c "jsonwebtoken verify: ok\|bcrypt node: true\|bcrypt python: True" docs/r
 
 **Instructions**:
 1. Regenerate the list of Node cases from the `BASE` sources (`node --test` with a reporter that prints full names) and diff it against column 2 of `ported-cases.tsv`: every one of the 228 cases has exactly one row.
-2. For a case with no Go test: write the test (in the package that owns the behavior) and fill the row; `not-applicable:<reason>` only when the subject does not exist in Go (the c8/`tsc`/strip-types harness, the winston transport, the unreachable `missing metadata` guard), with the reason stated; `changed:<letter>` when the Go assertion differs by an FR-12 letter. List every file this step creates or edits in the Deviation Log (the **Files** glob above is resolved there).
+2. For a case with no Go test: write the test (in the package that owns the behavior) and fill the row; `not-applicable:<reason>` only when the subject does not exist in Go (the c8/`tsc`/strip-types harness, the winston transport, the unreachable `missing metadata` guard), with the reason stated; `changed:<letter>` when the Go assertion differs by an FR-12 letter. List every test file this step edits in the Deviation Log.
 3. Append to context.md a section `## Ported-case dispositions` listing every non-`ported` row (file, case, disposition), or the sentence "all 228 rows are `ported`".
 4. design.md is approved and its content is not rewritten. Add exactly one line under the `CHANGE @AC-3,4,5,6 @252` entry of § Business Rules Touched: "Non-`ported` dispositions: context.md § Ported-case dispositions." Change nothing else in the file.
 
@@ -1058,7 +1061,7 @@ grep -c "VmHWM" "$D/context.md"                           # >= 3: three runs are
 - `docker-compose.yml:181-214` identity block: `WAIT_FOR` `:196`; healthcheck `["CMD", "nc", "-z", "localhost", "50058"]` `:203-205`; `DB_POOL_MAX: "2"` `:199`; ingest (`:366`), ui (`:542`) and agent (`:592`) depend on it with `service_healthy`. Other services' own `WAIT_FOR` lists name `xstockstrat-identity:50058` (`:352,:575`) — a port wait from their entrypoints, unchanged.
 - `deploy/homelab/compose.yml:89-110`: `mem_limit: 160m` (`:92`), `WAIT_FOR` (`:100`), `NODE_OPTIONS: --max-old-space-size=96` (`:103`), `DB_POOL_MAX: "2"` (`:104`), `nc` healthcheck (`:107`); the portfolio block (`:159-178`) shows the Go form (`GOMEMLIMIT: 72MiB`, `test: ["CMD", "/app/service", "healthcheck"]`).
 - `deploy/homelab/render-assert.jq:7` `direct` list (keeps identity), `:21` `mem`, `:23` the projected env keys, `:48` pool budget, `:50-51` the indicators literal check, `:53-54` every app capped and the total ≤ 3221225472. After #1718 (`L@`): `:23` already projects `GOMEMLIMIT` and `:52-53` hold the ledger check `mem-limit:xstockstrat-ledger` (`134217728`, `96MiB`).
-- `.do/app.yaml:485-486` (component at `:453`) and `.do/app.dev.yaml:483-484` (component at `:451`): `- key: WAIT_FOR` / `value: ${xstockstrat-config.PRIVATE_DOMAIN}:50060 ${xstockstrat-ledger.PRIVATE_DOMAIN}:50057`; `DATABASE_CA_CERT` `:490-492` / `:488-490`; `DB_POOL_MAX` `:497-498` / `:495-496`.
+- `.do/app.yaml` (after #1718 `:483-484`, component at `:451`) and `.do/app.dev.yaml:483-484` (component at `:451`): `- key: WAIT_FOR` / `value: ${xstockstrat-config.PRIVATE_DOMAIN}:50060 ${xstockstrat-ledger.PRIVATE_DOMAIN}:50057`; `DATABASE_CA_CERT` `:490-492` / `:488-490`; `DB_POOL_MAX` `:497-498` / `:495-496`.
 - `.github/workflows/ci.yml`: node-lint `if:` identity line `:537` and matrix line `:550`; node-test `if:` `:777` and matrix `:790` (each one line lower numbers after #1718); the go-lint row, watchcore filter and `identity-db-test` were added in Steps 1 and 6.
 - `scripts/check-watcher-copies.py:30-34` group `"node"` (identity at `:32`; after #1718 the group holds identity and notify); `:35-42` the two-file groups `go-alpacapace`, `go-alpacapace-test` (the form of a new group). `scripts/tests/test_check_watcher_copies.py:45-47` reads `COPIES["node"]` (any length), `:54-59` pins only the pacing groups.
 - `.jscpd.json:51` (the identity `configWatcher.ts` line); `scripts/config-wiring.json:45` (`dynamic` entry `…/src/services/configWatcher.ts:lookup`), `:99-100` the two Node receivers.
@@ -1086,7 +1089,7 @@ grep -c "VmHWM" "$D/context.md"                           # >= 3: three runs are
 4. `docker-compose.yml` identity block — remove `WAIT_FOR`; healthcheck `test: ["CMD", "/app/service", "healthcheck"]`; keep `DB_POOL_MAX: "2"`, `JWT_SECRET`, `LEDGER_ENDPOINT` and everything else.
 5. `deploy/homelab/compose.yml` identity block — `mem_limit` and a new `GOMEMLIMIT` set to the pair selected in Step 13; remove `WAIT_FOR` and `NODE_OPTIONS`; healthcheck `test: ["CMD", "/app/service", "healthcheck"]`; keep `DB_POOL_MAX: "2"`, `*db-direct`, `*db-ca`, `JWT_SECRET`.
 6. `deploy/homelab/render-assert.jq` — make sure `GOMEMLIMIT` is projected in `env` (`:23`; present after #1718) and add one check beside the ledger's that fails with `mem-limit:xstockstrat-identity` unless identity's `mem` and `GOMEMLIMIT` equal the selected pair (`96m` = `100663296`, `128m` = `134217728`, `160m` = `167772160`).
-7. `.do/app.yaml`, `.do/app.dev.yaml` — remove the identity component's `WAIT_FOR` key/value pair; nothing else.
+7. `.do/app.yaml`, `.do/app.dev.yaml` — remove the identity component's `WAIT_FOR` key/value pair; nothing else. `GOMEMLIMIT` is set only in `deploy/homelab/compose.yml`, as for the other Go services: `docker-compose.yml` and `.do/*` set no memory limit for it to pair with.
 8. `.github/workflows/ci.yml` — node-lint and node-test: remove the identity line from each `if:` and each matrix. The config-wiring filter: add the two `dbtls.go` paths of item 9.
 9. `scripts/check-watcher-copies.py` — remove the identity line from group `"node"` (notify's stays); add group `"go-dbtls"` with `services/xstockstrat-ledger/internal/dbtls/dbtls.go` and `services/xstockstrat-identity/internal/dbtls/dbtls.go` (decision 1 of § Step Dependencies) and name `dbtls` in the module docstring's list. `.jscpd.json` — remove the identity `configWatcher.ts` line. `scripts/config-wiring.json` — remove the three Node entries (`dynamic` `…/configWatcher.ts:lookup`, receivers `…/authMode.ts:config` and `…/identityServiceImpl.ts:this.config`).
 10. `packages/otel/produced-signals.tsv` — row 19 → path `services/xstockstrat-identity/internal/telemetry/otel.go`, literal `return "identity"`; rows 24, 25 → replace the identity `configWatcher.ts` path with `services/xstockstrat-identity/internal/config/watchcore.go`. Run the checker — do not assume it passes.
@@ -1136,7 +1139,7 @@ docker compose exec xstockstrat-identity ls /app 2>&1 | head -1                 
    - **2a, image from a local equivalent build** — when both base images are present locally: build with a scratchpad copy of `I/Dockerfile` (not committed) that differs only in `COPY --from=modcache . /go/pkg/mod` replacing `RUN go mod download` plus `ENV GOPROXY=off` (the two lines feature 393 DEV-5 needed); tag it with the compose image name and run the same `up -d --wait`, `exec … /app/service healthcheck` (exit=0) and `inspect` (healthy) commands against it.
    - **2b, no image** — run `"$OUT/service"` as the service (`MTLS_CERT="$IDENTITY_MTLS_CERT"`, `MTLS_KEY="$IDENTITY_MTLS_KEY"`, `MTLS_CA_CERT`, `DATABASE_URL`, `CONFIG_ENDPOINT`, `LEDGER_ENDPOINT`, `JWT_SECRET`, `GRPC_PORT=50058`, `SERVICE_NAME=identity`) against a running config service and database, and run `"$OUT/service" healthcheck` with the same environment: exit 0 while it serves; exit 1 with certificates against the closed port after it stops (`connection refused` — not the missing-certificate exit, DEV-5).
 3. Record in context.md which form ran, its commands and outputs, and the limitation in one sentence; add an Open Thread for the container start and in-container healthcheck that were not run.
-4. Under this fallback the pre-merge evidence is form 2a plus the PR's hadolint job on `I/Dockerfile`; the first build of the unmodified Dockerfile is the `docker-build.yml` matrix job for `xstockstrat-identity` in the post-merge `deploy-dev.yml` run, which the session watches to completion and records. Form 2b alone does not permit the merge.
+4. Under this fallback the pre-merge evidence is form 2a plus the PR's hadolint job on `I/Dockerfile`; the first build of the unmodified Dockerfile is the `docker-build.yml` matrix job for `xstockstrat-identity` in the post-merge `deploy-dev.yml` run, which the session watches to completion and records. Form 2b is no commit evidence either (F-05; design § Constitution Rules Touched): under 2b alone Steps 14+15 stay uncommitted.
 
 ---
 
@@ -1185,7 +1188,7 @@ docker compose exec xstockstrat-identity ls /app 2>&1 | head -1                 
 ```bash
 (cd services/xstockstrat-ui && pnpm run test:unit src/lib/server/dbTlsPlatformGuard.test.ts)  # "Tests  16 passed (16)"; no ENOENT from readdirSync
 (cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck)
-(cd services/xstockstrat-ui && pnpm run test:coverage)                                       # the node-test job's command
+(cd services/xstockstrat-ui && pnpm run test:coverage)                                       # the node-test job's command; the thresholds of vitest.config.ts hold (exit 0)
 grep -n "xstockstrat-identity/" services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts   # no output: no path under the identity tree (the bare name stays in DB_SERVICES)
 grep -n "e2e/fixtures\|helpers/auth" services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts   # no output (C-12 verdict: exempt)
 # RED then GREEN for the three oracle mutations (needs docker compose + jq; CI=true turns a skip into a failure)
@@ -1348,7 +1351,7 @@ head -1 docs/reports/*identity-auth-code-redeemable-after-deactivation-defect.st
 
 **Verification**:
 ```bash
-# BUILD and LINT (§ Common commands) with the new file, then:
+# BUILD, LINT and COVERAGE (§ Common commands; total >= 40.0%) with the new file, then:
 (cd services/xstockstrat-identity && GOWORK=off go test ./internal/service/ -run 'TestLive_' -count=1 -v | grep -c "^--- SKIP")   # 3: without IDENTITY_LIVE_ENDPOINT nothing runs
 
 # 0. Setup — dev certs in this shell, the stack, a host-runnable binary
@@ -1392,7 +1395,7 @@ GRPC_PORT=$PORT "$BIN" healthcheck; echo "otel-unreachable healthcheck exit=$?" 
 kill "$PID"; wait "$PID"
 
 # 5. AC-3 / AC-6 — a Python-hashed user signs in through the UI against the Go identity
-uv run scripts/manage-users.py create-user "$UI_EMAIL" trader           # prompts for the password ($UI_PASSWORD)
+uv run scripts/manage-users.py create-user "$UI_EMAIL" --roles trader    # the password prompt reads a terminal: answer it through a pty (python3 -c 'import pty; …')
 docker compose up -d --wait xstockstrat-ui                               # or the built server on the host (Instructions item 3)
 JAR="$OUT/cookies"
 curl -sS -c "$JAR" -o /dev/null -w 'login HTTP %{http_code}\n' -H 'content-type: application/json' \
