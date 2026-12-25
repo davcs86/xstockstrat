@@ -15,6 +15,7 @@
 | 2026-12-25 | `spec-ready` → `design-approved` | /sdd-design | Design debated (2 rounds, full) and approved by session under the operator's autonomy grant; recon.md + debate.md + design.md written |
 | 2026-12-25 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 17 steps |
 | 2026-12-25 | `implementation-ready` → `in-progress` | /sdd-execute | Sequential execution started (one commit per step on the development branch) |
+| 2026-12-25 | `in-progress` → `code-completed` | /sdd-execute | All 17 steps done; acceptance scenarios promoted (C-16) |
 
 ---
 
@@ -51,4 +52,4 @@ change types. Snapshot finalized at /sdd-spec time — re-run /sdd-spec if the r
 
 ## Next Action
 
-`/sdd-review identity-go-port impl-spec` — validate implementation spec, then `/sdd-execute identity-go-port`
+Integration PR into `main-dev`, then verify the homelab staging rollout. Promotion to `main` is the owner's call.

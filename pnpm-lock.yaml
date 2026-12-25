@@ -267,11 +267,11 @@ importers:
         specifier: 2.3.0
         version: 2.3.0(@bufbuild/protobuf@2.12.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.12.0))
       '@hom3lab/tenant-kit-server':
-        specifier: 1.8.0
-        version: 1.8.0(@sveltejs/kit@3.3.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))(svelte@5.58.0(@typescript-eslint/types@8.73.0))(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))
+        specifier: 1.9.0
+        version: 1.9.0(@sveltejs/kit@3.3.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))(svelte@5.58.0(@typescript-eslint/types@8.73.0))(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))
       '@hom3lab/tenant-kit-ui':
-        specifier: 1.8.0
-        version: 1.8.0(@internationalized/date@3.12.4)(@sveltejs/kit@3.3.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))(svelte@5.58.0(@typescript-eslint/types@8.73.0))(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))(svelte@5.58.0(@typescript-eslint/types@8.73.0))
+        specifier: 1.9.0
+        version: 1.9.0(@internationalized/date@3.12.4)(@sveltejs/kit@3.3.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))(svelte@5.58.0(@typescript-eslint/types@8.73.0))(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))(svelte@5.58.0(@typescript-eslint/types@8.73.0))
       '@lucide/svelte':
         specifier: 1.75.0
         version: 1.75.0(svelte@5.58.0(@typescript-eslint/types@8.73.0))
@@ -764,14 +764,14 @@ packages:
     engines: {node: '>=6'}
     hasBin: true
 
-  '@hom3lab/tenant-kit-server@1.8.0':
-    resolution: {integrity: sha512-kCB/2QqYUos2/vx2ZfbI6AgeAs5qJB6UKTtlBP/vEB6Bf63U8dvMApf16chcmt/7xaF7/X9Iw6v3xm2ItRgVQg==}
+  '@hom3lab/tenant-kit-server@1.9.0':
+    resolution: {integrity: sha512-12XJil9oZSjs04BBgcrzk//ToMpT6TfyDOEiVvjluO6gbvW3ZnJnUoRCPdGclRZ667JRjo0VextHAynxJlSlzw==}
     engines: {node: '>=24'}
     peerDependencies:
       '@sveltejs/kit': ^3.1.1
 
-  '@hom3lab/tenant-kit-ui@1.8.0':
-    resolution: {integrity: sha512-5NQjclB9jX3K3Edjq6Mbp/rHnw/preUtcWJPPb7zZYx3jZmsvQT19vgTi8DQ6yx1VLI5AlPI29BpHmWlORPznA==}
+  '@hom3lab/tenant-kit-ui@1.9.0':
+    resolution: {integrity: sha512-HtObgDb+CjSt9jnEyZRiTkrpfCApGvudV/9Kgu5vCv2esyFUBc475wQ0TjgZR1Z2GWkgwn7fc5R/3SO3iTilhQ==}
     engines: {node: '>=24'}
     peerDependencies:
       '@sveltejs/kit': ^3.1.1
@@ -4064,14 +4064,14 @@ snapshots:
       protobufjs: 7.6.6
       yargs: 17.7.3
 
-  '@hom3lab/tenant-kit-server@1.8.0(@sveltejs/kit@3.3.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))(svelte@5.58.0(@typescript-eslint/types@8.73.0))(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))':
+  '@hom3lab/tenant-kit-server@1.9.0(@sveltejs/kit@3.3.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))(svelte@5.58.0(@typescript-eslint/types@8.73.0))(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))':
     dependencies:
       '@bufbuild/protobuf': 2.17.0
       '@connectrpc/connect': 2.3.0(@bufbuild/protobuf@2.17.0)
       '@connectrpc/connect-web': 2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.12.0))
       '@sveltejs/kit': 3.3.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))(svelte@5.58.0(@typescript-eslint/types@8.73.0))(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0))
 
-  '@hom3lab/tenant-kit-ui@1.8.0(@internationalized/date@3.12.4)(@sveltejs/kit@3.3.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))(svelte@5.58.0(@typescript-eslint/types@8.73.0))(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))(svelte@5.58.0(@typescript-eslint/types@8.73.0))':
+  '@hom3lab/tenant-kit-ui@1.9.0(@internationalized/date@3.12.4)(@sveltejs/kit@3.3.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0(@typescript-eslint/types@8.73.0))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))(svelte@5.58.0(@typescript-eslint/types@8.73.0))(typescript@6.0.3)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)))(svelte@5.58.0(@typescript-eslint/types@8.73.0))':
     dependencies:
       '@bufbuild/protobuf': 2.17.0
       '@fontsource-variable/geist': 5.3.0

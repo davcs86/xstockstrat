@@ -4,7 +4,7 @@
 **Severity**: SEV-3
 **Impact type**: observability
 **Environment**: staging (homelab); production has the same code
-**Affected service(s)**: xstockstrat-trading, xstockstrat-portfolio, xstockstrat-marketdata, xstockstrat-ledger, xstockstrat-identity
+**Affected service(s)**: xstockstrat-trading, xstockstrat-portfolio, xstockstrat-marketdata, xstockstrat-ledger
 **Config-only fix possible**: no
 
 ## Observed
@@ -24,7 +24,7 @@ Lines in 24 hours on staging (2026-12-25), from Loki:
 The Node.js ledger shipped about 100 lines a day in total. After its Go port (feature 393, live on
 staging since 2026-12-25 08:48 UTC) it ships this line every 10 seconds, so about 8,700 a day. The
 port's list of deliberate differences missed this; it is recorded there now as (x). Each further
-service ported with the shared telemetry copy adds the same volume. Identity is the next one (feature 394, difference (v)).
+service ported with the shared telemetry copy adds the same volume. Identity's port (feature 394) took the fix before it shipped.
 
 ## Expected
 

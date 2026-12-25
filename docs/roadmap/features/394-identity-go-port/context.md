@@ -68,13 +68,14 @@ grant" rests on this.
 
 ## Open Threads
 
-- [ ] DigitalOcean database certificate SAN unverified (FR-12(d)) — PR note, step 9.
-- [ ] Memory limit pair pending measurement — step 7 (fills FR-11, AC-20).
-- [ ] Stalled-ledger handler accumulation (existing behavior) — measure step 7, defect report step 9.
-- [ ] Re-sync shared copies with `main-dev` after PR #1718 merges — before step 1 code / before cutover.
-- [ ] Preserved findings to report at step 9: deactivated user can redeem an auth code; `aud: ""` on
-      RefreshOAuthToken without `resource`; UpdatePassword leaves the password changed and unaudited when
-      the token revocation fails; LinkExternalIdentity owner comparison is raw text (upper-case UUID).
+- [ ] DigitalOcean database certificate SAN unverified (FR-12(d)) — PR note; the owner checks it before the
+      production promotion.
+- [x] Memory limit pair — `mem_limit: 96m`, `GOMEMLIMIT=72MiB` (Steps 13–14, 17).
+- [x] Stalled-ledger handler accumulation — measured; `docs/reports/2026-12-25-identity-audit-stalled-ledger-parks-handlers-defect.md`.
+- [x] Shared copies re-synced with `main-dev`, last at `96e4fab` (log bridge INFO floor).
+- [x] Preserved findings reported — four `docs/reports/2026-12-25-identity-*-defect.md`, read from the code, not reproduced.
+- [ ] Not exercised before the merge: the unmodified Dockerfile build and compose `depends_on` start order —
+      the post-merge `Deploy dev` run covers both.
 
 ## Session 2026-12-25T07:45Z — sdd-spec
 
@@ -301,3 +302,17 @@ OOMKilled=false Running=true Restarts=0 Memory=100663296
 
 - The first run of block 6 drove no load: the driver loaded grpc-js from identity's `node_modules`, which the cutover removed. It now uses notify's; the figures above are the second run.
 - The test user and the scratch database were removed afterwards.
+
+## Session 2026-12-25 — close-out
+
+- **C-16 promotion**: 14 scenarios → `services/xstockstrat-identity/acceptance/identity-go-port.feature`, `@AC-20` →
+  `platform.feature`. Not promoted: duplicates of 242/265/294/319/345 rules (AC-5, 10, 15, 23), one-time checks
+  (AC-3, 21, 22), and AC-11, which would pin an open defect as a guarantee.
+- **Beyond the signed CHANGE list** (approved by session under the autonomy grant): notify replaces identity in the
+  Node harness rules (`@AC-3..6 @252`) and carries the winston row of `@AC-11 @274`; dropping identity alone would have
+  left the outlines without rows. Each notify claim was run: unloadable import → exit 2, coverage 91.27 %, compiled
+  subject deleted → exit 1 with `# pass 0`, a WARN inside a span exported with the span's trace id.
+- The mutation named in `@AC-1 @252` was run: `TestRotateRefreshToken_OneOfEightConcurrentCallersWins` fails.
+- **Letter (v) withdrawn**: `main-dev` gained the log bridge INFO floor (feature 399); identity took it (DEV-9).
+  The closed list is (a)–(u), 21 items.
+- Status: in-progress → code-completed.

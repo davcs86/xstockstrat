@@ -56,10 +56,9 @@ file), or **spec** (stated from how the Go runtime works; no committed test exer
 | (s) | **Runtime-worded statuses** for an unknown method or undecodable bytes: same codes, Go wording. | Only the wording differs. | spec |
 | (t) | **A `$2a$` hash checked against a password of 255 bytes or more**: Go cuts at 72 bytes; Node.js wrapped the length at 8 bits. | Only for a very long password on a hash neither identity nor `manage-users.py` writes. | spec |
 | (u) | **Audit events reach the ledger.** The Node.js service never delivered one. | See the note on (u). | golden (all (u) overrides); test `TestAppend_RequestAndHeaders`; observed end to end |
-| (v) | **DEBUG log records are exported to Grafana Cloud.** The Node.js service exported INFO and above. | About 8,700 more log lines a day, nearly all `config snapshot received`. Stdout is unaffected. | code `I/internal/telemetry/logbridge.go`; volume from the ledger's port; `2026-12-25-go-otlp-log-bridge-exports-debug-defect.md` |
 
-(p)–(t) come from the design debate, (u) and (v) were found while porting (implementation-spec.md § Deviation
-Log, DEV-7 and DEV-9).
+(p)–(t) come from the design debate, (u) was found while porting (implementation-spec.md § Deviation Log,
+DEV-7). A letter (v), DEBUG log export, was withdrawn before the merge: feature 399 fixed it (DEV-9).
 
 ### Note on (u) — audit events now arrive
 

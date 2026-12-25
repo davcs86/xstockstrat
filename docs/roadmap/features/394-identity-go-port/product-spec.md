@@ -133,11 +133,9 @@ defect of this feature. The set (extended only through the implementation spec's
   such failure to reproduce. Consequences: the seven audit event types (which carry the target's
   e-mail address) appear in the ledger, `identity.audit.failures` stops counting successful mutations,
   and an admin reply now waits for a real ledger round trip.
-  (v) **DEBUG log records are exported over OTLP.** The Node service exported INFO and above. The shared
-  Go log bridge has no level filter, so identity also ships one `config snapshot received` line per config
-  message, about 8,700 a day. Stdout is unaffected
-  (`docs/reports/2026-12-25-go-otlp-log-bridge-exports-debug-defect.md`).
-  ((u) was found in Step 11 — implementation-spec.md DEV-7; (v) in Step 16 — DEV-9. (p)–(t) and the widened (a), (b), (g) were added by the design debate — debate.md.)
+  (Letter (v), DEBUG log export, was withdrawn before the merge: feature 399 gave the shared log bridge an
+  INFO floor and identity carries it — implementation-spec.md DEV-9.)
+  ((u) was found in Step 11 — DEV-7. (p)–(t) and the widened (a), (b), (g) were added by the design debate — debate.md.)
 Each caller-visible item is reported as a behavior note under `docs/reports/`; no existing bug is
 fixed. Known findings that are preserved: a deactivated user can redeem an auth code inside its 60 s
 window; `RefreshOAuthToken` mints `aud: ""` when `resource` is omitted.
