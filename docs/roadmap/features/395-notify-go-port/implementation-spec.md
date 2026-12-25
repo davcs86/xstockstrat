@@ -218,7 +218,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go   # PR #1718 is
 
 ### Step 4 — test: `jscompat` against Node 24 vectors
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-notify/internal/jscompat/jscompat_test.go` — create

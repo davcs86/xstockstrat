@@ -135,3 +135,5 @@
   -count=3`. Coverage 71.2%. Copied suites: red N/A (characterization). `testutil.Config` wraps the real watcher
   instead of a map double.
 - Step 3 done — `internal/jscompat`. BUILD + LINT clean.
+- Step 4 done — covers AC-1, AC-2, AC-12. TDD: red with `strings.TrimSpace` and `json.Marshal` in place of the
+  JavaScript rules (U+0085, U+FEFF, `<`, U+2028, index-key order) → green; six vector files from Node 24.24.0.
