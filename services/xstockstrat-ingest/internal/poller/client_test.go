@@ -256,6 +256,55 @@ func TestTheBearerStaysOnItsOrigin(t *testing.T) {
 	}
 }
 
+func TestAuthorizationFollowsPythonsOriginRule(t *testing.T) {
+	const token = "Bearer s3cret"
+	for _, c := range []struct{ endpoint, target, want string }{
+		{"http://h.test/m", "http://h.test/new", token},
+		{"http://h.test/m", "http://h.test:80/new", token},
+		{"http://h.test/m", "http://H.test/new", token},
+		{"http://h.test/m", "https://h.test/new", token},
+		{"http://h.test:80/m", "https://h.test:443/new", token},
+		{"http://h.test/m", "https://h.test:8443/new", ""},
+		{"http://h.test:8080/m", "https://h.test:8080/new", ""},
+		{"https://h.test/m", "http://h.test/new", ""},
+		{"http://h.test/m", "http://h.test:81/new", ""},
+		{"http://h.test/m", "http://x.h.test/new", ""},
+		{"http://u:p%40@h.test/m", "http://h.test/new", "Basic dTpwQA=="},
+		{"http://u@h.test/m", "http://h.test/m", "Basic dTo="},
+		{"http://@h.test/m", "http://h.test/m", token},
+	} {
+		origin, err := url.Parse(c.endpoint)
+		if err != nil {
+			t.Fatal(err)
+		}
+		target, err := url.Parse(c.target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		if withinOrigin(origin, target) {
+			got = authorization(origin, "s3cret")
+		}
+		if got != c.want {
+			t.Errorf("%s -> %s: %q, want %q", c.endpoint, c.target, got, c.want)
+		}
+	}
+
+	// End to end: URL credentials reach the server as Basic, not as the bearer.
+	var seen []string
+	s := newRawServer(t, `{"content":[]}`)
+	s.before = func(_ http.ResponseWriter, r *http.Request, _ string) bool {
+		seen = append(seen, r.Header.Get("Authorization"))
+		return false
+	}
+	if _, err := call(strings.Replace(s.URL, "://", "://u:p@", 1)); err != nil {
+		t.Fatal(err)
+	}
+	if got := slices.Compact(seen); !slices.Equal(got, []string{"Basic dTpw"}) {
+		t.Errorf("the server saw %q", got)
+	}
+}
+
 func TestEachPhaseHasItsOwnTimeout(t *testing.T) {
 	s := newRawServer(t, `{"content":[]}`)
 	s.before = func(_ http.ResponseWriter, _ *http.Request, method string) bool {

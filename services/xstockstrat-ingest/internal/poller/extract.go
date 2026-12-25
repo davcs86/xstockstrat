@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"time"
 	"unicode/utf8"
 
@@ -48,6 +49,9 @@ func extract(ctx context.Context, entries []any, slug string) ([]item, error) {
 			continue
 		}
 		conviction, isNumber := pycompat.Number(o.Get("conviction"))
+		if _, isInt := o.Get("conviction").(pycompat.Int); isInt && math.IsInf(conviction, 0) {
+			return nil, errors.New("conviction is an integer too large for a float")
+		}
 		if !isNumber || !(conviction >= 0 && conviction <= 1) { //nolint:staticcheck // QF1001 would admit NaN
 			drop("bad_conviction", "mcp_client: skipping item with out-of-range conviction (source %s): %s", slug, excerpt(o))
 			continue

@@ -410,6 +410,7 @@ func (e *Engine) resume(ctx context.Context, jobID string) error {
 		if err != nil {
 			return err
 		}
+		slices.Sort(symbols)
 		if err := r.verify(ctx, symbols, jobRange(row)); err != nil {
 			return err
 		}

@@ -2,11 +2,13 @@ package poller
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -42,7 +44,7 @@ func fetch(ctx context.Context, endpoint, tool string, arguments *pycompat.Objec
 	client := mcp.NewClient(&mcp.Implementation{Name: config.ServiceName, Version: "1.0.0"}, &mcp.ClientOptions{Capabilities: &mcp.ClientCapabilities{}})
 	transport := &mcp.StreamableClientTransport{
 		Endpoint:             endpoint,
-		HTTPClient:           &http.Client{Transport: bearerTransport{origin, "Bearer " + bearer}},
+		HTTPClient:           &http.Client{Transport: bearerTransport{origin, authorization(origin, bearer)}},
 		DisableStandaloneSSE: true,
 		MaxEventSize:         -1,
 	}
@@ -79,6 +81,36 @@ func newResult(res *mcp.CallToolResult) (Result, error) {
 	return Result{}, errors.New("structuredContent is not an object")
 }
 
+// authorization is the bearer, unless the endpoint carries credentials of its own: those replace it.
+func authorization(endpoint *url.URL, bearer string) string {
+	password, _ := endpoint.User.Password()
+	if name := endpoint.User.Username(); name != "" || password != "" {
+		return "Basic " + base64.StdEncoding.EncodeToString([]byte(name+":"+password))
+	}
+	return "Bearer " + bearer
+}
+
+// withinOrigin has the rule the SDK follows redirects by; a stricter one here drops the token on a
+// redirect the SDK does follow.
+func withinOrigin(origin, target *url.URL) bool {
+	if !strings.EqualFold(origin.Hostname(), target.Hostname()) {
+		return false
+	}
+	from, to := portOf(origin), portOf(target)
+	return origin.Scheme == target.Scheme && from == to ||
+		origin.Scheme == "http" && from == "80" && target.Scheme == "https" && to == "443"
+}
+
+func portOf(u *url.URL) string {
+	if p := u.Port(); p != "" {
+		return p
+	}
+	if u.Scheme == "https" {
+		return "443"
+	}
+	return "80"
+}
+
 // bearerTransport authorizes the requests that go to the configured origin, or to its https upgrade.
 type bearerTransport struct {
 	origin *url.URL
@@ -86,7 +118,7 @@ type bearerTransport struct {
 }
 
 func (t bearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if req.URL.Host == t.origin.Host && (req.URL.Scheme == t.origin.Scheme || req.URL.Scheme == "https") {
+	if withinOrigin(t.origin, req.URL) {
 		req = req.Clone(req.Context())
 		req.Header.Set("Authorization", t.value)
 	}

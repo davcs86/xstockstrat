@@ -627,3 +627,10 @@ Outputs are recorded in `context.md`.
   stay equal. The label exporter changes the batch in place instead of copying it; nothing reads the batch after it.
 - **DEV-7 (merge of `main-dev`, structure only).** Feature 399 put the INFO floor of the log export into the shared
   `logbridge.go`. Ingest takes that file and its test unchanged and drops its own `InfoFloor`.
+- **DEV-8 (independent parity review, before the merge).** A reviewer that had not written the port compared both
+  sources again. Five differences outside the list were defects of the port and are fixed, each with a test: the
+  token was dropped on a same-origin redirect with another spelling of host or port; credentials in `mcp_endpoint`
+  did not replace the bearer; an integer conviction beyond float dropped one item instead of failing the poll;
+  `ListBackfillJobs.status_filter` was cut to 16 bits instead of refused; a resumed GAPS_ONLY job listed
+  `incomplete_symbols` in collation order. Two consequences of the Go MCP SDK are added to letter (j): the handshake
+  has one deadline, and the log excerpt of a dropped `structuredContent` item has sorted keys. No new letter.

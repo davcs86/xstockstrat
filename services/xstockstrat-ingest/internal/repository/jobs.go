@@ -136,6 +136,9 @@ func (s *Store) ListJobs(ctx context.Context, status backfill.Status, symbol str
 		conditions = append(conditions, fmt.Sprintf(format, len(args)))
 	}
 	if status != 0 {
+		if status != backfill.Status(int16(status)) {
+			return nil, fmt.Errorf("status_filter %d is out of int16 range", status)
+		}
 		where("status = $%d", int16(status))
 	}
 	if symbol != "" {

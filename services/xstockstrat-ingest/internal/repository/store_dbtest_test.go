@@ -170,6 +170,11 @@ func TestListJobs(t *testing.T) {
 				t.Errorf("%s: %v, want %v", name, got, c.want)
 			}
 		}
+		for _, status := range []backfill.Status{65536 + backfill.StatusRunning, 65536, 32768, -32769} {
+			if rows, err := s.ListJobs(ctx, status, "", 9, "0"); err == nil {
+				t.Errorf("status %d beyond the column's range: %d jobs, no error", status, len(rows))
+			}
+		}
 		if _, err := s.ListJobs(ctx, 0, "", 1, "-1"); sqlState(err) != "2201X" {
 			t.Errorf("a negative offset: %v", err)
 		}

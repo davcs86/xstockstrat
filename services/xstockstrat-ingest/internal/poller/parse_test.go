@@ -146,6 +146,21 @@ func TestDropLogNamesTheSourceAndBoundsTheItem(t *testing.T) {
 	}
 }
 
+// Python's float() raises on such an integer, outside the per-item checks; a too-large float is only inf.
+func TestAConvictionBeyondFloatFailsThePoll(t *testing.T) {
+	const good = `{"symbol":"A","direction":"buy","conviction":0.5}`
+	for conviction, fails := range map[string]bool{"1" + strings.Repeat("0", 400): true, "-1" + strings.Repeat("0", 400): true, "1" + strings.Repeat("0", 300): false, "1e400": false} {
+		doc, err := pycompat.DecodeJSON(`[` + good + `,{"symbol":"B","direction":"buy","conviction":` + conviction + `}]`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		items, err := extract(context.Background(), doc.([]any), "s")
+		if (err != nil) != fails || !fails && len(items) != 1 {
+			t.Errorf("conviction %.6s: %d items, %v", conviction, len(items), err)
+		}
+	}
+}
+
 func TestSignalListSelection(t *testing.T) {
 	for _, c := range []struct {
 		doc     string

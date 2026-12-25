@@ -80,7 +80,7 @@ func (s *memStore) JobsWithIncompleteChunks(ctx context.Context) ([]string, erro
 	}), s.Do(ctx, "resumable")
 }
 func (s *memStore) JobSymbols(ctx context.Context, id string) ([]string, error) {
-	return []string{"AAPL", "MSFT"}, s.Do(ctx, "symbols %s", id)
+	return []string{"MSFT", "AAPL"}, s.Do(ctx, "symbols %s", id) // the database's collation decides the order
 }
 
 type limits struct {

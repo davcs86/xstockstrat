@@ -161,3 +161,4 @@
     `ingest-resume-skips-chunk-left-running`. The rollout itself is such a restart, so merge while no backfill runs.
   - `mcp_client` poll stopped after 4 of 6 signals: 6 rows, 6 distinct, one event each.
   - A mediated signal sent again after the switch: `deduplicated`, same id, one row.
+- **Independent parity review**: no lost data, crash or access leak; seven small differences, five fixed and two added to letter (j) → DEV-8.

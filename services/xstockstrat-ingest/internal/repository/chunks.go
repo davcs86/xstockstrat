@@ -60,7 +60,7 @@ func (s *Store) JobsWithIncompleteChunks(ctx context.Context) ([]string, error) 
 		chunkPending, chunkFailed)
 }
 
-// JobSymbols returns the distinct symbols of the job's chunks, sorted.
+// JobSymbols returns the distinct symbols of the job's chunks, in the database's collation order.
 func (s *Store) JobSymbols(ctx context.Context, jobID string) ([]string, error) {
 	return all(ctx, s.pool, pgx.RowTo[string], `SELECT DISTINCT unnest(symbols) AS symbol FROM ingest.backfill_chunks
 		WHERE job_id = $1::uuid ORDER BY symbol`, jobID)
