@@ -1225,3 +1225,42 @@
 - Files modified (all under `services/xstockstrat-trading/internal/service/`):
   `trading_watchdog_restart_test.go` (new), `trading_bracket_test.go`
 - Deviations: `trading_flatten_rejection_test.go` not changed; one test beyond the list (Deviation Log).
+
+### Step 25 — service: config removes the reconciliation poller's write grant [done]
+- Unit 12, commit "steps 25+26", branch `feature-steps/live-paper-any-environment-step-25-26`.
+- `services/xstockstrat-config/src/grpc/authz.ts`: `INTERNAL_CALLER_ALLOWLIST` is now empty (the one
+  grant, `trading-reconciliation-poller` → `platform.trading_state` `REDUCE_ONLY`/`HALTED`, and its
+  comments are gone). `InternalCallerGrant`, `HEADER_INTERNAL_CALLER`, `hasInternalCallerAuthority`
+  and the `SetConfig` gate in `configServiceImpl.ts` are unchanged, so every internal-caller write is
+  denied (`PERMISSION_DENIED`, "admin scope required", ERROR log with `internalCaller`). An admin
+  still writes `trading_state`.
+- Verification: `grep -n "trading-reconciliation-poller" src/grpc/authz.ts` — no hit;
+  `hasInternalCallerAuthority` still defined in `authz.ts` and called in `configServiceImpl.ts`;
+  V-CONFIG `pnpm run test:coverage` exit 0 (487 tests pass, all files 94.17% lines), `pnpm run lint`
+  exit 0 (0 errors; the warnings are the existing `no-explicit-any` ones, none on the changed lines).
+  Lint does not flag the optional members of `InternalCallerGrant` (instruction 4: nothing to report).
+- Files modified: `services/xstockstrat-config/src/grpc/authz.ts`
+- Deviations: none
+
+### Step 26 — test: config denies every internal-caller write [done]
+- `internalCallerAuthz.test.ts`: the four "authorizes" cases (REDUCE_ONLY, HALTED, the `@AC-25` bare
+  key, the comma-separated SAN list) now assert a denial with the same inputs; the eight fail-closed
+  cases are unchanged.
+- `internalCallerSetConfig.test.ts`: the poller header with no admin scope is `PERMISSION_DENIED` for
+  REDUCE_ONLY (`@AC-2 390 @AC-51`) and for HALTED, with no query at all; the `@AC-1 (319)` case now
+  shows the denial from the notify leaf and from the trading leaf; new case: an admin write of
+  `trading_state` succeeds, attributed to the admin, `caller_identity` unset.
+- `setConfigSpelling.test.ts`: the two cases that wrote through the grant (`@AC-3` relative key,
+  `@AC-25` canonical key) now assert `PERMISSION_DENIED` and an unchanged stored value.
+- TDD red (tests only, allowlist unchanged): 487 tests, 9 fail — exactly the nine rewritten cases
+  (four in `hasInternalCallerAuthority`, three in the SetConfig suite, two in the spelling suite).
+- TDD green: 487 pass, 0 fail. Guard by guard: 4 mutations of the allowlist (the grant back for
+  HALTED only, for REDUCE_ONLY only, a grant for another caller id, a grant for the unlisted id the
+  SetConfig suite uses) — each turns named tests red.
+- C-13: no shared constant for the caller id exists under `src/__tests__/`; the literals stay as they
+  were (existing duplication, none added beyond the lines already carrying it).
+- `prettier --check` reports the three test files, as it does for their versions on the feature
+  branch before this unit; CI does not run the format check. Not reformatted (outside the unit).
+- Files modified (all under `services/xstockstrat-config/src/__tests__/`):
+  `internalCallerAuthz.test.ts`, `internalCallerSetConfig.test.ts`, `setConfigSpelling.test.ts`
+- Deviations: `setConfigAuthz.test.ts` not changed; one case added (Deviation Log).

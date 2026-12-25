@@ -1432,7 +1432,7 @@ head -1 docs/reports/*-trading-watchdog-restart-flatten-defect.status     # open
 ---
 ### Step 25 — service: config removes the reconciliation poller's write grant
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/src/grpc/authz.ts` — modify
@@ -1469,7 +1469,7 @@ grep -n "hasInternalCallerAuthority" services/xstockstrat-config/src/grpc/*.ts  
 
 ### Step 26 — test: config denies every internal-caller write
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/src/__tests__/internalCallerAuthz.test.ts` — modify
@@ -2493,3 +2493,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: `trading_flatten_rejection_test.go` is not changed. One test is added beyond the list: `TestBracketWatchdog_UnsentBracketAlertIsLoggedNotRetried_F390` (a bracket alert that cannot be sent is tried once and logged at ERROR with the account id and the entry order id).
 **Reason**: the existing `haltAccount` and `flattenAndHalt` test calls do not read a return value, so the new `bool` needs no change there. Step 22 instruction 3's last sentence had no scenario; without the added test the ERROR log could be removed, or the alert retried, with every listed test green.
 **Disposition**: recorded per P-03; tests only.
+
+### Deviation: Step 26 — test: config denies every internal-caller write (one listed file unchanged; one case added)
+**Spec said**: `setConfigAuthz.test.ts` — modify (cases at `:174`, `:282-285` "use the grant"); "an admin write of `trading_state` still succeeds".
+**Actual**: `setConfigAuthz.test.ts` is not changed. `internalCallerSetConfig.test.ts` gains one case, "an admin still writes trading_state, attributed to the admin"; the former "@AC-2 accepts" case is now the denial and also carries `390 @AC-51`. The second half of the `@AC-1 (319)` case (the same request from the trading leaf) now asserts a denial instead of a success.
+**Reason**: the two `setConfigAuthz.test.ts` cases name the poller identity but already assert a denial that does not depend on the grant (a write of `ACTIVE`; an admin scope with no `x-user-id`). They pass before and after Step 25. No existing case wrote `trading_state` as an admin, so the "still succeeds" half needed a new one.
+**Disposition**: recorded per P-03; tests only, inside the step's file list.
