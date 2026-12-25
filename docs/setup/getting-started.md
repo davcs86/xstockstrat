@@ -141,7 +141,7 @@ docker compose logs xstockstrat-config --tail=50
 
 Requires the language toolchains from the Prerequisites table. If `bootstrap.py` skipped the dep installs because the tools were absent at that time, install them and re-run `bootstrap.py` before proceeding.
 
-#### Go (trading, portfolio, marketdata, ledger, notify)
+#### Go (trading, portfolio, marketdata, ledger, identity, notify)
 
 CI always uses `GOWORK=off` — match this locally:
 

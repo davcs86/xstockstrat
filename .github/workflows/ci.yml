@@ -354,6 +354,7 @@ jobs:
           - service: xstockstrat-ledger
             coverage_threshold: 40
           - service: xstockstrat-identity
+            coverage_threshold: 40
           - service: xstockstrat-notify
             coverage_threshold: 40
     defaults:
