@@ -328,7 +328,7 @@ node scripts/check-config-wiring.mjs --final        # exit 0: the copied watchco
 
 ### Step 4 — test: `dbtls` rules and guard, `event` conversions, shared fixtures
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ledger`
 **Files**:
 - `services/xstockstrat-ledger/internal/dbtls/dbtls_test.go` — create
