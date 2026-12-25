@@ -197,15 +197,12 @@ func (f *Feed) tick() {
 		if f.stalled {
 			return
 		}
-		count := 0
 		for _, sub := range f.subs {
 			if sub.pending || sub.paused || sub.last == nil {
 				continue
 			}
 			sub.push(sub.last, delta)
-			count++
 		}
-		later.add(func() { slog.Debug("Re-sent last config payload", "subscribers", count) })
 	})
 }
 

@@ -128,8 +128,12 @@ func TestTheLastPayloadIsSentAgainEveryTick(t *testing.T) { // AC-7
 	bubble(t, func(t *testing.T) {
 		r := started(t, Options{}, limit(5))
 		c := r.watch("")
+		logged := len(r.logs.lines(t, ""))
 		r.after(10 * time.Second)
 		c.want("S:5 D:5")
+		if len(r.logs.lines(t, "")) != logged { // the OTLP log bridge exports every level
+			t.Error("a re-send wrote a log line")
+		}
 		msgs := c.messages()
 		if msgs[0].GetVersion() != msgs[1].GetVersion() || !slices.Equal(msgs[0].GetChangedKeys(), msgs[1].GetChangedKeys()) {
 			t.Errorf("the re-sent message differs: %v", msgs[1])

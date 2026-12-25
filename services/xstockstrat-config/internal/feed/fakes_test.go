@@ -62,7 +62,7 @@ func newRig(t *testing.T, options Options, rows ...value.Row) *rig {
 	r.set(rows...)
 
 	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewJSONHandler(r.logs, nil)))
+	slog.SetDefault(slog.New(slog.NewJSONHandler(r.logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	provider := otel.GetMeterProvider()
 	otel.SetMeterProvider(sdkmetric.NewMeterProvider(sdkmetric.WithReader(r.reader)))
 	r.feed = New(r, r.acquire, options)

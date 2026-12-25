@@ -1257,3 +1257,10 @@ _Populated by /sdd-execute as implementation proceeds. The two entries below wer
   per-user target; an ungranted `x-internal-caller` is no author (`internal/rules/order_test.go`); a write that keeps
   the cross-key order passes from either side (`internal/rules/rules_test.go`). Six wrong variants each fail one of them.
 - **Disposition**: the step provides for added tests; approved by session under the autonomy grant.
+
+### DEV-9 — Steps 9 and 10: the DEBUG line of the 10 s re-send is dropped
+
+- Node's `Re-sent last config payload` shows only with `LOG_LEVEL=debug`; the Go service always logs at INFO (letter t),
+  so stdout never shows it. The shared OTLP log bridge does not filter by level, so the line would add about 8,640
+  exported records a day. The line is removed; `TestTheLastPayloadIsSentAgainEveryTick` now fails on any log line.
+- **Disposition**: covered by letter (t); approved by session under the autonomy grant.
