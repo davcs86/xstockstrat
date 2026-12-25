@@ -187,6 +187,12 @@
 - Files modified: `services/xstockstrat-config/internal/rules/{registry,crosskey,decision,keymeta}.go`
 - Deviations: none
 
+### Step 8 — bounds parity, check order, cross-key texts, key metadata [done]
+- AC-11, AC-12, AC-14, AC-16, AC-27 (and AC-13's gate): 85 `SetConfig` decisions recorded from Node's own `setConfig` over a fake pool — code, text, read/write order, log level/text/fields, upsert row and NOTIFY body all equal. rules coverage 100%.
+- RED: 14 wrong variants (checks swapped, admin override, NaN accepted, `parseFloat` bounds, request secret flag honored, no existence gate, …), each fails a named test.
+- Files modified: `services/xstockstrat-config/internal/rules/{order_test,rules_test}.go`, `testdata/node-registry.json`
+- Deviations: `node-registry.json` also holds the recorded decisions (the spec asked for the tables only)
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).

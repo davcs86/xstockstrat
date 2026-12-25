@@ -443,7 +443,7 @@ node scripts/check-config-wiring.mjs --final      # exit 0
 
 ### Step 8 — test: bounds parity, check order, cross-key texts, key metadata
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/internal/rules/rules_test.go` — create
