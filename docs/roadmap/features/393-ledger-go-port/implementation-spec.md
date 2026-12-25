@@ -511,7 +511,7 @@ grep -rn "Begin(" services/xstockstrat-ledger/internal/repository/listenconn.go 
 
 ### Step 8 — test: `notifier` and stream state machine
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ledger`
 **Files**:
 - `services/xstockstrat-ledger/internal/notifier/notifier_test.go` — create

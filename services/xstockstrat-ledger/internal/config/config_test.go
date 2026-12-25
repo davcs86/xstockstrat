@@ -188,6 +188,41 @@ func TestWatcherGetBool(t *testing.T) {
 	}
 }
 
+func TestStreamResolveTimeoutMs(t *testing.T) {
+	intValue := func(v int64) map[string]*configv1.ConfigValue {
+		return map[string]*configv1.ConfigValue{StreamResolveTimeoutKey: {Value: &configv1.ConfigValue_IntVal{IntVal: v}}}
+	}
+	if StreamResolveTimeoutKey != "stream.resolve_timeout_ms" {
+		t.Errorf("StreamResolveTimeoutKey = %q, want the namespace-relative stream.resolve_timeout_ms", StreamResolveTimeoutKey)
+	}
+	if got := newTestWatcher(nil).StreamResolveTimeoutMs(); got != 2000 {
+		t.Errorf("unset: got %d, want the code default 2000", got)
+	}
+	for stored, want := range map[int64]int{500: 500, 1: 1, 0: 2000, -5: 2000} {
+		if got := newTestWatcher(intValue(stored)).StreamResolveTimeoutMs(); got != want {
+			t.Errorf("stored %d: got %d, want %d", stored, got, want)
+		}
+	}
+	asFloat := map[string]*configv1.ConfigValue{StreamResolveTimeoutKey: {Value: &configv1.ConfigValue_FloatVal{FloatVal: 250.9}}}
+	if got := newTestWatcher(asFloat).StreamResolveTimeoutMs(); got != 2000 {
+		t.Errorf("stored as a float: got %d, want 2000 (not an int value)", got)
+	}
+
+	// The key is live: a changed snapshot is seen on the next call, never a cached value.
+	w := newTestWatcher(intValue(500))
+	if got := w.StreamResolveTimeoutMs(); got != 500 {
+		t.Fatalf("stored 500: got %d", got)
+	}
+	w.ApplyUpdate("ledger", &configv1.ConfigSnapshot{
+		Namespace:  "ledger",
+		UpdateType: configv1.ConfigUpdateType_CONFIG_UPDATE_TYPE_SNAPSHOT,
+		Values:     intValue(200),
+	})
+	if got := w.StreamResolveTimeoutMs(); got != 200 {
+		t.Errorf("after the snapshot changed to 200: got %d, want 200", got)
+	}
+}
+
 // TestResolveEnvironment guards the WatchConfig scope-omission fix: NewWatcher must resolve this
 // deployment's own APPLICATION_ENV into its subscribe scope, not the zero-value (dev/unspecified).
 func TestResolveEnvironment(t *testing.T) {
