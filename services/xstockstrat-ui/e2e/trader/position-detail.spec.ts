@@ -199,7 +199,11 @@ test.describe('Symbol page', () => {
     await threshold.fill('abc');
     await threshold.blur();
     await expect(threshold).toHaveValue('20');
+    // A comma is not read as a decimal point: "1,000" must never become 1.
     await threshold.fill('-1,5');
+    await threshold.blur();
+    await expect(threshold).toHaveValue('20');
+    await threshold.fill('-1.5');
     await threshold.blur();
     await screening.getByTestId('run-symbol-screen').click();
     await expect.poll(() => sent?.criteria?.[0]?.threshold).toBe(-1.5);
