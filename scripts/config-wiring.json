@@ -104,6 +104,7 @@
       "services/xstockstrat-ingest/app/config/watcher.py:int_positive": "ingest",
       "services/xstockstrat-ingest/app/config/watcher.py:self": "ingest",
       "services/xstockstrat-ingest/app/engine/mcp_client_loop.py:int_positive": "ingest",
+      "services/xstockstrat-ledger/internal/config/config.go:w": "ledger",
       "services/xstockstrat-ledger/src/grpc/ledgerServiceImpl.ts:this.config": "ledger",
       "services/xstockstrat-ledger/src/services/eventRowResolver.ts:config": "ledger",
       "services/xstockstrat-marketdata/cmd/server/main.go:cfgWatcher": "marketdata",

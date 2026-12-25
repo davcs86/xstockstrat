@@ -460,7 +460,7 @@ grep -rn "t.Parallel()" services/xstockstrat-ledger/internal/repository/   # no 
 
 ### Step 7 — service: `notifier` (listener loop, fan-out, stream state machine) and its pgx connection
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ledger`
 **Files**:
 - `services/xstockstrat-ledger/internal/notifier/notifier.go` — create
@@ -1249,4 +1249,23 @@ _Populated by /sdd-execute as implementation proceeds._
 - **Pre-existing defect found, not fixed** (reported in Step 16): a `stream_key` longer than 49
   characters fails the insert with `channel name too long` (SQLSTATE 22023) — the NOTIFY trigger
   builds `ledger_stream_<key>` and `pg_notify` caps channel names at 63.
+
+### DEV-3 — Steps 7/8: listener-loss endings and gap text (2026-12-25)
+
+- **What**: (1) A trimmed-row resolve in flight when the listener connection dies gives its
+  subscriber an UNAVAILABLE gap; Node's generation counter dropped that result silently and the
+  stream ended OK on the reconnect. Either ending makes the client replay from its last sequence.
+  Added to FR-10 as **(u)**. (2) Gap message text for the 2× client bound and for a listener lost
+  mid-resolve is the Go driver's (`context deadline exceeded` / the connection error) instead of
+  `Query read timeout`; FR-10(c) reworded to cover UNAVAILABLE messages too. (3) A NOTIFY body that
+  is valid JSON but not a decodable row is ignored (the trigger cannot produce one). (4) A row that
+  arrives during the LISTEN round trip of a first connect is dropped with the queue reset (Node:
+  same reset at connect).
+- **API shape choices** (no behavior effect): `Notifier.Start(ctx)` returns nothing; `Conn.Close`
+  returns an error; `repository.resolveError` carries the primary message and SQLSTATE so the
+  notifier package stays pgx-free; a terminal during replay is checked before every send.
+- **Pre-existing behaviors noticed and preserved** (reported in Step 16): a live row whose sequence
+  is below one already delivered is skipped for good (out-of-order commits); `Stop` drops
+  subscribers without ending their streams; a stream ended by a reconnect stays in fan-out until it
+  unsubscribes; no resync on the first successful connect (D-20).
 

@@ -80,7 +80,7 @@ delegation; the others follow from the runtime. The set:
   (`event notifier not configured`). FR-1/FR-3/FR-5 name these codes.
   (b) **Log line shape** is slog JSON (`time`,`level`,`msg`) like the other Go services, not winston
   JSON (`timestamp`,`level`,`message`,`service`).
-  (c) **Database error text** in INTERNAL messages: server-raised errors use the server's primary
+  (c) **Database error text** in INTERNAL and UNAVAILABLE messages: server-raised errors use the server's primary
   message (same text as Node); client-side encode failures and connection-level errors are worded
   by pgx. Codes are unchanged.
   (d) **Export applies backpressure and stops when the client cancels**; Node ignores both.
@@ -105,7 +105,9 @@ delegation; the others follow from the runtime. The set:
   the call; pre-1970 timestamps are emitted in normalized form (non-negative `nanos`).
   (t) **`DATABASE_URL` lexical edges at boot**: `;` or a malformed `%` escape in the query and an
   upper-case scheme are rejected; a multi-host URL with ports is accepted (fully verified).
-  ((r)–(t) were added during execution — implementation-spec.md § Deviation Log DEV-1.)
+  (u) **A trimmed-row read interrupted by the loss of the listener connection** ends its subscriber
+  with UNAVAILABLE instead of OK; the client replays from its last sequence either way.
+  ((r)–(t) were added during execution — implementation-spec.md § Deviation Log DEV-1; (u) — DEV-3.)
 Each caller-visible item is reported as a behavior note or defect under `docs/reports/`; no other
 existing bug is fixed.
 

@@ -179,3 +179,16 @@
     (`invalid input syntax for type uuid: "not-a-uuid"`).
 - DEV-2 logged. Pre-existing defect found: `stream_key` longer than 49 characters cannot be appended
   (`pg_notify` channel-name limit) — to be reported in Step 16.
+- Step 7 done — `internal/notifier` (listener goroutine, ordered queue, inline trimmed-row resolve,
+  per-subscriber unbounded FIFO, `Stream` state machine) and `repository/listenconn.go`; reader
+  `internal/config/config.go:StreamResolveTimeoutMs` registered in `scripts/config-wiring.json`.
+  BUILD + LINT + `check-config-wiring --final` clean on the Step-7-only tree.
+- Step 8 done — covers AC-5, AC-6, AC-7, AC-8, AC-9, AC-18. TDD: red against a naive `Stream`
+  (AC-18 `row 2501, queued before the reconnect, was delivered after row 1000`; gap-mid-replay
+  `delivered 1001 rows [… 999 1000 1501]`) → green. Notifier unit suite 43 PASS; `-race -count=30`
+  clean; dbtest-tagged run 38 PASS (8 new listener tests on the real trigger), 0 skipped.
+  Coverage total 92.0% (`internal/notifier` 100%). 17 hand mutations of notifier/stream/config each
+  killed by a test.
+  - Port ledger so far (Step 12 input): 43 runtime cases of `eventNotifier`/`eventRowResolver`/
+    `streamResolveWired`/`db/streamResolve` → 36 `ported`, 2 `changed`, 5 `not-applicable`.
+- DEV-3 logged: FR-10 gains (u); (c) covers UNAVAILABLE text.

@@ -92,6 +92,18 @@ func MustSnapshotWatcher(ns string, values map[string]*configv1.ConfigValue) *Wa
 	return w
 }
 
+// StreamResolveTimeoutKey bounds one trimmed-row resolve on the listener connection, in milliseconds.
+const StreamResolveTimeoutKey = "stream.resolve_timeout_ms"
+
+// StreamResolveTimeoutMs must be called per use, never cached: the key is live.
+func (w *Watcher) StreamResolveTimeoutMs() int {
+	v := w.GetInt(StreamResolveTimeoutKey, 2000)
+	if v <= 0 {
+		return 2000
+	}
+	return int(v)
+}
+
 func getEnv(key, def string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
