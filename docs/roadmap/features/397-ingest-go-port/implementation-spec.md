@@ -366,7 +366,7 @@ and are never committed (D-16, D-26).
 
 ### Step 13 — service: RPC handlers and process entrypoint
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `I/internal/service/{service,backfill,signals,sources,templates,normalize,audit}.go` — create
@@ -388,7 +388,7 @@ and are never committed (D-16, D-26).
 
 ### Step 14 — test: handlers over the wire, boot and shutdown
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**:
 - `I/internal/service/*_test.go`, `I/cmd/server/*_test.go`, `I/cmd/server/*_dbtest_test.go` — create
@@ -608,3 +608,8 @@ Outputs are recorded in `context.md`.
   share. `internal/lifecycle` also holds `Guard`, the one place that turns a panic or a stopped context into
   an error. `mcp_endpoint` that is not an http(s) URL is refused before any request with a fixed text:
   the HTTP client's own error would repeat the value, which can carry a token.
+- **DEV-4 (Steps 13-14, structure only).** `audit` takes one foreign owner and writes 2 events in parallel (the
+  admin's stream and the owner's). The "K owners, at most 4 in flight, more than 100 refused" part of the
+  step is not built: every ingest caller names exactly one owner, so K is always 1 and that code could
+  never run. The gate order inside `missingSource` drops a check for a `system` caller that no input can
+  tell apart. No observable difference.

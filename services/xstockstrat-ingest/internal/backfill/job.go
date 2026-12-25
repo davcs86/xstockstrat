@@ -16,7 +16,7 @@ const (
 )
 
 // Status is a stored BackfillStatus number.
-type Status int16
+type Status int32
 
 const (
 	StatusQueued    = Status(ingestv1.BackfillStatus_BACKFILL_STATUS_QUEUED)
