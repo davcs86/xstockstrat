@@ -144,7 +144,7 @@ test.describe('Template authoring (/config-ui/templates)', () => {
     const sheet = page.getByRole('dialog', { name: 'Edit strategy template' });
     await sheet.getByLabel('Entry rule').fill('z < -2');
     await sheet.getByRole('button', { name: 'Save template' }).click();
-    await expect(sheet.getByRole('alert')).toContainText("Couldn't save. unknown formula template");
+    await expect(sheet.getByRole('alert')).toContainText('Couldn’t save. unknown formula template');
     await expect(sheet.getByLabel('Entry rule')).toHaveValue('z < -2');
     await expect(toast(page, /unknown formula template/)).toHaveCount(0);
   });
