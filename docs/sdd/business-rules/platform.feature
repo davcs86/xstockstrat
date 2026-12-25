@@ -555,6 +555,7 @@ Feature: Platform-wide guarantees
   # Promoted from feature 252 (fix-identity-ledger-test-suites): identity and ledger test-suite integrity.
   # Changed by @feature-393 (ledger-go-port), operator-signed 2026-12-25: the Go ledger leaves the Node harness rules; its cases are accounted for in docs/roadmap/features/393-ledger-go-port/ported-cases.tsv.
   # Changed by @feature-394 (identity-go-port), operator-signed 2026-12-25: identity is Go too (docs/roadmap/features/394-identity-go-port/ported-cases.tsv); notify takes its place in @AC-3..@AC-6, so the Node harness rules stay in force.
+  # Changed by @feature-395 (notify-go-port), operator-signed 2026-12-25: notify is Go too (docs/roadmap/features/395-notify-go-port/ported-cases.tsv); config, the last Node service, takes its place in @AC-3..@AC-6.
   @AC-3 @FR-3 @regression @feature-252
   Scenario Outline: an unloadable test subject fails the run instead of passing
     Given in services/<service>, the subject import in <test_file> points at the nonexistent module "<missing>"
@@ -564,13 +565,13 @@ Feature: Platform-wide guarantees
 
     Examples:
       | service            | test_file                               | missing                              |
-      | xstockstrat-notify | src/__tests__/notifyServiceImpl.test.ts | ../grpc/notifyServiceImpl.missing.js |
+      | xstockstrat-config | src/__tests__/configServiceImpl.test.ts | ../grpc/configServiceImpl.missing.js |
 
   @AC-4 @FR-4 @regression @feature-252
   Scenario: the coverage gate measures the implementation
     Given each service's c8-wrapped "pnpm run test:coverage" run
-    When "pnpm run test:coverage" runs in services/xstockstrat-notify
-    Then the notify coverage report has a row with non-zero line coverage for notifyServiceImpl and for configWatcher
+    When "pnpm run test:coverage" runs in services/xstockstrat-config
+    Then the config coverage report has a row with non-zero line coverage for configServiceImpl and for authz
     And "c8 check-coverage --lines 40", run in that service right after its run, exits 0 and the report shows a numeric All files % Lines of at least 40
     # Rows are matched by module name, whether c8 reports them under src/ or dist/.
 
@@ -583,7 +584,7 @@ Feature: Platform-wide guarantees
 
     Examples:
       | service            |
-      | xstockstrat-notify |
+      | xstockstrat-config |
 
   @AC-6 @FR-3 @regression @feature-252
   Scenario Outline: a compiled test whose compiled subject is missing fails instead of passing
@@ -595,7 +596,7 @@ Feature: Platform-wide guarantees
 
     Examples:
       | service            | compiled_test                            | compiled_subject               |
-      | xstockstrat-notify | dist/__tests__/notifyServiceImpl.test.js | dist/grpc/notifyServiceImpl.js |
+      | xstockstrat-config | dist/__tests__/configServiceImpl.test.js | dist/grpc/configServiceImpl.js |
 
   @AC-5 @FR-3 @regression @feature-259
   Scenario Outline: A config watcher reconnects after a non-gRPC exception
@@ -754,7 +755,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-notify     | notify     |
       | xstockstrat-ui         | ui         |
 
-  # Changed by @feature-394, operator-signed 2026-12-25: identity logs through log/slog; notify carries the winston row.
+  # Changed by @feature-394, operator-signed 2026-12-25: identity logs through log/slog; so does notify (@feature-395), and config carries the winston row.
   @AC-11 @FR-3 @regression @feature-274
   Scenario Outline: Each runtime language bridges its logger to OTLP with trace correlation
     Given <service> runs with OTEL_ENABLED="true"
@@ -767,7 +768,8 @@ Feature: Platform-wide guarantees
       | xstockstrat-trading    | log/slog         |
       | xstockstrat-agent      | Python logging   |
       | xstockstrat-identity   | log/slog         |
-      | xstockstrat-notify     | winston          |
+      | xstockstrat-notify     | log/slog         |
+      | xstockstrat-config     | winston          |
       | xstockstrat-ui         | the server logger |
 
   @AC-14 @FR-6 @regression @feature-274

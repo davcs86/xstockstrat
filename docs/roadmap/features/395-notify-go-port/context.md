@@ -270,3 +270,17 @@ Subject: the image built from the committed Dockerfile, host network, fake confi
 
 - Every shared list keeps both services as Go; `config` is the only Node backend. No Node `configWatcher.ts` copy is left, so the `node` group of `check-watcher-copies.py` is gone; notify's `dbtls.go` joined group `go-dbtls` (byte-identical to the ledger's).
 - Checks after the merge: Go suite with `-tags dbtest -race` passes; scripts 704 tests (one test used the removed `node` group and now uses `go-dbtls`); UI 1,242 and config 482 tests pass; wiring, produced signals, context map, ledger guard, actionlint and gitleaks clean.
+
+## Session 2026-12-25 — queue handover from Node to Go
+
+One-off run (not committed: it needs the deleted Node sources). The real Node workers of `main-dev` `4c0904f2` fill a database with 40 webhooks and 40 emails, drain part of it and are stopped with 4 requests of each kind in flight; the Go workers then drain the same database.
+
+| Check | Result |
+|---|---|
+| left by Node | 28 pending webhooks and 28 pending emails (24 never tried, 4 waiting for a retry, in each queue); 4 undelivered emails whose alert was never raised |
+| accepted by the receiver | 72 of 72 deliverable keys, each exactly once; the 8 refused for good (404, 401) were not sent again |
+| resent keys (4 answered 503 and 4 in flight, in each queue) | 16; URL and body identical to Node's in all of them (unusual JSON, U+2028, emoji, control characters) |
+| missing alerts | the 4 were raised once each; SendGrid fallback not repeated (4 by Node, 0 by Go) |
+
+- Limit, unchanged from Node: delivery is at least once. If a receiver acts on a request that was in flight at the stop, it gets the same request again with the same `Idempotency-Key`.
+- `platform.feature`: `@AC-3..6 @feature-252` and the winston row of `@AC-11 @feature-274` moved to config, the last Node service. Checked on config: AC-3 exit 2; AC-4 97% and 100% lines, 94% in total; AC-6 exit 1 with `# pass 0`.
