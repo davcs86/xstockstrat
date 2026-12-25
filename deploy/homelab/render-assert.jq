@@ -51,6 +51,8 @@ project as $s | want as $w | ($s | keys - ["db-migrator"]) as $apps | [
    then "mem-limit:xstockstrat-indicators" else empty end),
   (if ($s["xstockstrat-ledger"].mem != "134217728" or $s["xstockstrat-ledger"].env.GOMEMLIMIT != "96MiB")
    then "mem-limit:xstockstrat-ledger" else empty end),
+  (if ($s["xstockstrat-notify"].mem != "167772160" or $s["xstockstrat-notify"].env.GOMEMLIMIT != "128MiB")
+   then "mem-limit:xstockstrat-notify" else empty end),
   # Every app is capped and the caps total <= 3 GiB (4 GiB VM less ~0.9 GiB of host daemons; no swap).
   ($apps[] | select(($s[.].mem | tonumber? // 0) <= 0) | "mem-limit:\(.)"),
   (if ([$apps[] | $s[.].mem | tonumber? // 0] | add // 0) > 3221225472 then "mem-budget" else empty end),

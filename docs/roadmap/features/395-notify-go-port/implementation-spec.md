@@ -869,7 +869,7 @@ LINT and COVERAGE (total ≥ 40%), because missing cases add Go tests here.
 
 ### Step 26 — service: Atomic cutover: Node out, Go deployed
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-notify/src/dbTls.ts` — delete
@@ -962,7 +962,7 @@ LINT and COVERAGE (total ≥ 40%), because missing cases add Go tests here.
 
 ### Step 27 — test: Guards that key on the language
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`, `scripts`
 **Files**:
 - `services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts` — modify
@@ -1119,3 +1119,16 @@ LINT and COVERAGE (total ≥ 40%), because missing cases add Go tests here.
 - `internal/delivery/{slack,sendgrid}.go` also change: the capture review showed that Node trims `SLACK_WEBHOOK_URL` and
   `SENDGRID_API_KEY` and Go did not. Go now trims them with the ECMAScript rule.
 - **Disposition**: accepted by the session; no assertion is dropped.
+
+### DEV-4 — Step 25 / Step 21: one production fix landed with the measurement
+
+- `cmd/server/main.go`, `cmd/server/main_test.go`, `internal/testutil/tlsdb.go` and `internal/dbtls/handshake_test.go` changed: the boot
+  log now names an untrusted database certificate, as the durable rule `@AC-2 @feature-266` requires. FR-10(b) states it.
+- One measurement run per tier instead of three where the first was already above the line (the rule takes the highest).
+- **Disposition**: accepted by the session; the tier decision cannot differ.
+
+### DEV-5 — Step 28: files that differ from the list
+
+- `docs/runbooks/ohlcv-lock-budget-tuning.md` is not changed: its sentence on notify is true for the Go service.
+- `docs/sdd/business-rules/platform.feature`, `@AC-1 @feature-324`: the example service became identity, not notify.
+- **Disposition**: accepted by the session.

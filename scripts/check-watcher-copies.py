@@ -31,7 +31,6 @@ COPIES = {
     ),
     "node": (
         "services/xstockstrat-identity/src/services/configWatcher.ts",
-        "services/xstockstrat-notify/src/services/configWatcher.ts",
     ),
     "go-alpacapace": (
         "services/xstockstrat-marketdata/internal/alpacapace/pace.go",

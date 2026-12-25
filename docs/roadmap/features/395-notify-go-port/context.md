@@ -233,3 +233,9 @@ Scenario and decision rule: design.md § Memory measurement, unchanged. Load per
 
 - `@AC-2 @feature-266` requires the certificate verification error in the log. The step 21 boot path logged `database unavailable` for it, because FR-10(b) hides connection-level error text. RED: `TestBoot_UntrustedDatabaseCertificateIsNamed` → `logged "database unavailable"`; GREEN: the boot line now appends the TLS verification error (it names no user or password). RPC messages are unchanged.
 - Step 25 done — covers AC-17 (selection).
+
+## Session 2026-12-25 — steps 26+27 (atomic cutover, guards)
+
+- Node sources and manifests deleted; Dockerfile, compose files, app specs, CI matrices, registries and the lockfile follow.
+- RED: with `src/` gone the UI guard fails (`ENOENT … scandir services/xstockstrat-notify/src`); against the old oracle the three new `mem-limit:xstockstrat-notify` mutations fail. GREEN: UI 1,243 tests, scripts 701 tests, `pnpm install --frozen-lockfile`, actionlint, watcher copies, config wiring, produced signals all pass.
+- Image: the committed Dockerfile was built with its real base images; only the module download came from the local cache (`--network none`, `GOPROXY=off`). Healthy 5 s after start; `docker exec … /app/service healthcheck` exits 0, and 1 with `GRPC_PORT` at a closed port.

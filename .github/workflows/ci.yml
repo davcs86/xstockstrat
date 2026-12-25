@@ -548,7 +548,6 @@ jobs:
     if: >-
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-config') ||
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-identity') ||
-      contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-notify') ||
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-ui') ||
       contains(fromJson(needs.changes.outputs.matched), 'proto') ||
       contains(fromJson(needs.changes.outputs.matched), 'node-shared') ||
@@ -560,7 +559,6 @@ jobs:
         service:
           - xstockstrat-config
           - xstockstrat-identity
-          - xstockstrat-notify
           - xstockstrat-ui
     steps:
       - uses: actions/checkout@v7
@@ -786,7 +784,6 @@ jobs:
     if: >-
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-config') ||
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-identity') ||
-      contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-notify') ||
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-ui') ||
       contains(fromJson(needs.changes.outputs.matched), 'proto') ||
       contains(fromJson(needs.changes.outputs.matched), 'node-shared') ||
@@ -798,7 +795,6 @@ jobs:
         include:
           - service: xstockstrat-config
           - service: xstockstrat-identity
-          - service: xstockstrat-notify
           # xstockstrat-ui runs the vitest unit suite (feature 065); vitest.config.ts owns its
           # coverage gate, so this entry only runs the suite.
           - service: xstockstrat-ui

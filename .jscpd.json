@@ -49,7 +49,6 @@
     "services/xstockstrat-indicators/app/config/live_limits.py",
     "services/xstockstrat-ingest/app/config/live_limits.py",
     "services/xstockstrat-analysis/app/config/live_limits.py",
-    "services/xstockstrat-identity/src/services/configWatcher.ts",
-    "services/xstockstrat-notify/src/services/configWatcher.ts"
+    "services/xstockstrat-identity/src/services/configWatcher.ts"
   ]
 }
