@@ -273,7 +273,7 @@ grep -n '"encoding/json"' services/xstockstrat-config/internal/jsvalue/*.go    #
 
 ### Step 4 — test: `jsvalue` against Node-generated vectors
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/internal/jsvalue/testdata/node-vectors.json` — create

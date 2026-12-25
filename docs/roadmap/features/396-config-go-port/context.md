@@ -165,6 +165,11 @@
 - Files modified: `services/xstockstrat-config/internal/jsvalue/{number,json,order}.go`
 - Deviations: none
 
+### Step 4 — `jsvalue` against Node-generated vectors [done]
+- AC-2, AC-3 (pure part). 1311 vectors in 9 tables from Node v22.24 (493 doubles). RED: all 7 tests failed against zero-value stubs → GREEN, package coverage 99.3%.
+- Files modified: `services/xstockstrat-config/internal/jsvalue/{jsvalue_test.go,testdata/node-vectors.json}`
+- Deviations: none
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).
