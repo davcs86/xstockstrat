@@ -604,7 +604,7 @@ grep -rn "func UserRow" --include="*.go" services/xstockstrat-identity | grep -v
 
 ### Step 7 — service: `audit` (best-effort ledger `AppendEvent` client)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/internal/audit/audit.go` — create
@@ -1433,3 +1433,8 @@ grep -n "login HTTP 200\|session page HTTP\|OOMKilled=" "$C"                    
 **Spec said**: `RotateRefreshToken` returns `(nil, nil)` and `RedeemAuthCode` `(redeemed bool, err error)` when nothing was claimed; `ErrorText`, `SQLState(err)`, `Constraint(err)` exported.
 **Actual**: every method reports "no row" as the sentinel `ErrNotFound`; `IsUniqueViolation`/`IsCheckViolation` are exported instead of the raw SQLSTATE, and the constraint name stays inside `InsertLink`.
 **Reason**: one convention for the callers; the handlers need only those two violations and never the constraint name.
+
+### DEV-4: Step 8 — one more fixture file
+**Spec said**: Files: `internal/testdata/ledger.go`, `internal/audit/audit_test.go`.
+**Actual**: also `internal/testdata/telemetry.go` (`CaptureMetrics`, `CaptureLogs`).
+**Reason**: the audit tests, the service tests (Step 10) and the golden replay (Step 11) assert the same counters and log lines; one capture serves the three (C-13).

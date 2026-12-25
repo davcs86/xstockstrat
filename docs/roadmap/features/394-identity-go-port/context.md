@@ -146,3 +146,7 @@ grant" rests on this.
 - The race tests carry a 15 s deadline so such a regression fails instead of hanging.
 - AC-1, 5, 8, 9, 10, 11, 13, 14, 16 covered at this level. `ported-cases.tsv`: +13 rows.
 - Deviations: none beyond the recorded database use.
+
+## Session 2026-12-25T08:15Z — sdd-execute, step 7 — audit (best-effort ledger AppendEvent client)
+
+- Explicit per-call metadata (`caller.First`, non-empty only), no interceptor, no deadline, detached from the caller; keepalive 30 s/10 s. The status code name comes from `genproto/googleapis/rpc/code` (already in the module graph).
