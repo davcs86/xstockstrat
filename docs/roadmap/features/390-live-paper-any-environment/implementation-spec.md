@@ -1608,7 +1608,7 @@ CI-only: `portfolio-db-test` (existing `dbtest` files must still compile: `GOWOR
 
 ### Step 29 — docs: defect report 4 (portfolio stop lookup)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `root`
 **Files** (`<date>` = the ISO date of filing):
 - `docs/reports/<date>-portfolio-stop-lookup-never-matches-defect.md` — create
