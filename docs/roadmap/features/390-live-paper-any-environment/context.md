@@ -1919,3 +1919,9 @@ today's `main-dev`; see below.
 - All steps done: `check-config-wiring.mjs --final` exit 0; its two `REPORTED` lines (`fundamentals.provider`, `trading_state`: readers disagree) do not block. Status → code-completed.
 - Files modified: the step's list. Deviations: none.
 - **Next**: merge `main-dev` (feature 393, the ledger in Go) into the feature branch, then the integration PR.
+
+## Session 2026-12-25 — main-dev merged before the integration PR
+- Merged `main-dev` (`1ca69184`): feature 393 (the ledger in Go), docs PR 1729, CI cancels superseded PR runs. Three conflicts, all text: `render-assert.jq` (this feature's `LIVE_TRADING_ENABLED` plus the ledger's `GOMEMLIMIT`), the findings log and `insights.md` (rows of both sides kept). The Go ledger reads neither `TRADING_MODE` nor a mode key.
+- `main-dev`'s newest config migration is still `065`, so `066` and `067` keep their numbers.
+- Watch: the open config port to Go (PR 1726, feature 396) copies the `trading-reconciliation-poller` write grant that Step 25 removed, with an acceptance scenario for it. It must drop both when it takes this merge.
+- Staging, read-only: 2 accounts (both paper), 0 orders, 0 bracket rows, `config` at `65`, `trading` at `13`, none dirty; `platform.trading_state` staging row is `REDUCE_ONLY`. GitHub: `staging` has no deployment branch policy yet, and no `LIVE_TRADING_ENABLED` exists at repository or environment level.

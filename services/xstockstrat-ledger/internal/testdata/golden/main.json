@@ -1,0 +1,1803 @@
+{
+  "provenance": {
+    "base_sha": "baf38f93e0a3741029220e79fe1f50c6b1d0dd61",
+    "config": {
+      "export.enabled": true,
+      "export.max_window_days": 365,
+      "stream.resolve_timeout_ms": 2000
+    },
+    "node_version": "v22.24.0",
+    "postgres_image": "timescale/timescaledb:latest-pg16 (PostgreSQL 16.16, timescaledb 2.32.3) with the repository's migrations applied; the database also held other test rows, which no step can read (every read is run-namespaced)",
+    "recorded_on": "2026-12-25",
+    "recorder": "Session tooling, not committed (feature 393 debate R-8): a grpc-go 1.83.2 client over mTLS that played each step's request and stored the normalized result as node.",
+    "rules": {
+      "go": "A step's go override holds an FR-10 letter (product-spec.md) and the list of fields it changes; every other field compares to node.",
+      "repeat": "A string over 256 characters is stored as {\"$repeat\": [unit, count]}.",
+      "results": "code and message are the gRPC status the client saw; response and stream are protojson with proto field names and unpopulated fields emitted.",
+      "run_token": "{{run}} starts every stream_key, event_type, user_id, x-user-id and idempotency_key; each run of a transcript replaces it with a fresh prefix (g + 12 hex digits) before sending and puts it back in every result.",
+      "streams": "A StreamEvents step reads expect_count messages and cancels; the while_open appends are sent after the replayed rows (expect_count minus their number) have arrived. An ExportEvents step is read to its end.",
+      "symbols": "An append with \"bind\": N binds $id.N, $seq.N and $rec.N to its response's event_id, sequence and recorded_at. Requests refer to them; in a result an event's sequence, recorded_at and (when equal) occurred_at are written as the symbols of its event_id, and next_page_token as the $seq it equals. Sequences never appear as literals."
+    },
+    "service_command": "pnpm run build && node dist/index.js (APPLICATION_ENV=staging, DB_POOL_MAX=1) with the config service's seeded ledger snapshot",
+    "source": "Recorded from the Node.js xstockstrat-ledger at base_sha. The node results are a recording: never edit them by hand."
+  },
+  "steps": [
+    {
+      "id": "append-plain",
+      "rpc": "AppendEvent",
+      "request": {
+        "correlation_id": "corr-1",
+        "event_type": "{{run}}.order.created",
+        "occurred_at": "2026-06-01T12:00:00.000Z",
+        "payload": {
+          "qty": 5,
+          "symbol": "AAPL"
+        },
+        "source_service": "golden",
+        "stream_key": "{{run}}:o1"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "bind": 1,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "event_id": "$id.1",
+          "recorded_at": "$rec.1",
+          "sequence": "$seq.1"
+        }
+      }
+    },
+    {
+      "id": "append-user-id-field",
+      "rpc": "AppendEvent",
+      "request": {
+        "event_type": "{{run}}.order.filled",
+        "occurred_at": "2026-06-01T12:00:01.000Z",
+        "payload": {
+          "price": 187.25
+        },
+        "source_service": "golden",
+        "stream_key": "{{run}}:o1",
+        "user_id": "{{run}}alice"
+      },
+      "metadata": {
+        "x-user-id": "{{run}}bob"
+      },
+      "deadline_ms": 5000,
+      "bind": 2,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "event_id": "$id.2",
+          "recorded_at": "$rec.2",
+          "sequence": "$seq.2"
+        }
+      }
+    },
+    {
+      "id": "append-x-user-id-only",
+      "rpc": "AppendEvent",
+      "request": {
+        "event_type": "{{run}}.order.created",
+        "occurred_at": "2026-06-01T12:00:02.000Z",
+        "source_service": "golden",
+        "stream_key": "{{run}}:o1"
+      },
+      "metadata": {
+        "x-user-id": "{{run}}alice"
+      },
+      "deadline_ms": 5000,
+      "bind": 3,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "event_id": "$id.3",
+          "recorded_at": "$rec.3",
+          "sequence": "$seq.3"
+        }
+      }
+    },
+    {
+      "id": "append-without-occurred-at",
+      "rpc": "AppendEvent",
+      "request": {
+        "event_type": "{{run}}.note.added",
+        "payload": {
+          "text": "no occurred_at"
+        },
+        "source_service": "golden",
+        "stream_key": "{{run}}:o2"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "bind": 4,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "event_id": "$id.4",
+          "recorded_at": "$rec.4",
+          "sequence": "$seq.4"
+        }
+      }
+    },
+    {
+      "id": "append-idempotent",
+      "rpc": "AppendEvent",
+      "request": {
+        "event_type": "{{run}}.order.filled",
+        "idempotency_key": "{{run}}:fill:1",
+        "occurred_at": "2026-06-01T12:00:03.000Z",
+        "payload": {
+          "amount": 500
+        },
+        "source_service": "golden",
+        "stream_key": "{{run}}:o2"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "bind": 5,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "event_id": "$id.5",
+          "recorded_at": "$rec.5",
+          "sequence": "$seq.5"
+        }
+      }
+    },
+    {
+      "id": "append-idempotent-retry",
+      "rpc": "AppendEvent",
+      "request": {
+        "event_type": "{{run}}.order.filled",
+        "idempotency_key": "{{run}}:fill:1",
+        "occurred_at": "2026-06-01T12:00:03.500Z",
+        "payload": {
+          "amount": 900
+        },
+        "source_service": "golden",
+        "stream_key": "{{run}}:o2"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "event_id": "$id.5",
+          "recorded_at": "$rec.5",
+          "sequence": "$seq.5"
+        }
+      }
+    },
+    {
+      "id": "append-nested-payload-and-metadata",
+      "rpc": "AppendEvent",
+      "request": {
+        "event_type": "{{run}}.order.filled",
+        "metadata": {
+          "source": "golden",
+          "trace": "t-1"
+        },
+        "occurred_at": "2026-06-01T12:00:04.250Z",
+        "payload": {
+          "empty": "",
+          "flags": [
+            true,
+            false,
+            null
+          ],
+          "note": "café — 日本",
+          "order": {
+            "extra": {},
+            "legs": [
+              {
+                "qty": 1.5,
+                "side": "buy"
+              },
+              {
+                "qty": 2,
+                "side": "sell"
+              }
+            ],
+            "tags": []
+          },
+          "ratio": -0.125
+        },
+        "source_service": "golden",
+        "stream_key": "{{run}}:o1"
+      },
+      "metadata": {
+        "x-user-id": "{{run}}bob"
+      },
+      "deadline_ms": 5000,
+      "bind": 6,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "event_id": "$id.6",
+          "recorded_at": "$rec.6",
+          "sequence": "$seq.6"
+        }
+      }
+    },
+    {
+      "id": "append-over-notify-threshold",
+      "rpc": "AppendEvent",
+      "request": {
+        "event_type": "{{run}}.blob.stored",
+        "occurred_at": "2026-06-01T12:00:05.000Z",
+        "payload": {
+          "blob": {
+            "$repeat": [
+              "x",
+              8000
+            ]
+          }
+        },
+        "source_service": "golden",
+        "stream_key": "{{run}}:o3"
+      },
+      "metadata": {
+        "x-user-id": "{{run}}alice"
+      },
+      "deadline_ms": 5000,
+      "bind": 7,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "event_id": "$id.7",
+          "recorded_at": "$rec.7",
+          "sequence": "$seq.7"
+        }
+      }
+    },
+    {
+      "id": "get-plain",
+      "rpc": "GetEvent",
+      "request": {
+        "event_id": "$id.1"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "correlation_id": "corr-1",
+          "event_id": "$id.1",
+          "event_type": "{{run}}.order.created",
+          "metadata": {},
+          "occurred_at": "2026-06-01T12:00:00Z",
+          "payload": {
+            "qty": 5,
+            "symbol": "AAPL"
+          },
+          "recorded_at": "$rec.1",
+          "sequence": "$seq.1",
+          "source_service": "golden",
+          "stream_key": "{{run}}:o1",
+          "user_id": ""
+        }
+      }
+    },
+    {
+      "id": "get-user-id-field",
+      "rpc": "GetEvent",
+      "request": {
+        "event_id": "$id.2"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "correlation_id": "",
+          "event_id": "$id.2",
+          "event_type": "{{run}}.order.filled",
+          "metadata": {},
+          "occurred_at": "2026-06-01T12:00:01Z",
+          "payload": {
+            "price": 187.25
+          },
+          "recorded_at": "$rec.2",
+          "sequence": "$seq.2",
+          "source_service": "golden",
+          "stream_key": "{{run}}:o1",
+          "user_id": "{{run}}alice"
+        }
+      }
+    },
+    {
+      "id": "get-x-user-id-only",
+      "rpc": "GetEvent",
+      "request": {
+        "event_id": "$id.3"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "correlation_id": "",
+          "event_id": "$id.3",
+          "event_type": "{{run}}.order.created",
+          "metadata": {},
+          "occurred_at": "2026-06-01T12:00:02Z",
+          "payload": {},
+          "recorded_at": "$rec.3",
+          "sequence": "$seq.3",
+          "source_service": "golden",
+          "stream_key": "{{run}}:o1",
+          "user_id": "{{run}}alice"
+        }
+      }
+    },
+    {
+      "id": "get-without-occurred-at",
+      "rpc": "GetEvent",
+      "request": {
+        "event_id": "$id.4"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "correlation_id": "",
+          "event_id": "$id.4",
+          "event_type": "{{run}}.note.added",
+          "metadata": {},
+          "occurred_at": "$rec.4",
+          "payload": {
+            "text": "no occurred_at"
+          },
+          "recorded_at": "$rec.4",
+          "sequence": "$seq.4",
+          "source_service": "golden",
+          "stream_key": "{{run}}:o2",
+          "user_id": ""
+        }
+      }
+    },
+    {
+      "id": "get-idempotent",
+      "rpc": "GetEvent",
+      "request": {
+        "event_id": "$id.5"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "correlation_id": "",
+          "event_id": "$id.5",
+          "event_type": "{{run}}.order.filled",
+          "metadata": {},
+          "occurred_at": "2026-06-01T12:00:03Z",
+          "payload": {
+            "amount": 500
+          },
+          "recorded_at": "$rec.5",
+          "sequence": "$seq.5",
+          "source_service": "golden",
+          "stream_key": "{{run}}:o2",
+          "user_id": ""
+        }
+      }
+    },
+    {
+      "id": "get-nested-payload-and-metadata",
+      "rpc": "GetEvent",
+      "request": {
+        "event_id": "$id.6"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "correlation_id": "",
+          "event_id": "$id.6",
+          "event_type": "{{run}}.order.filled",
+          "metadata": {
+            "source": "golden",
+            "trace": "t-1"
+          },
+          "occurred_at": "2026-06-01T12:00:04.250Z",
+          "payload": {
+            "empty": "",
+            "flags": [
+              true,
+              false,
+              null
+            ],
+            "note": "café — 日本",
+            "order": {
+              "extra": {},
+              "legs": [
+                {
+                  "qty": 1.5,
+                  "side": "buy"
+                },
+                {
+                  "qty": 2,
+                  "side": "sell"
+                }
+              ],
+              "tags": []
+            },
+            "ratio": -0.125
+          },
+          "recorded_at": "$rec.6",
+          "sequence": "$seq.6",
+          "source_service": "golden",
+          "stream_key": "{{run}}:o1",
+          "user_id": "{{run}}bob"
+        }
+      }
+    },
+    {
+      "id": "get-over-notify-threshold",
+      "rpc": "GetEvent",
+      "request": {
+        "event_id": "$id.7"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "correlation_id": "",
+          "event_id": "$id.7",
+          "event_type": "{{run}}.blob.stored",
+          "metadata": {},
+          "occurred_at": "2026-06-01T12:00:05Z",
+          "payload": {
+            "blob": {
+              "$repeat": [
+                "x",
+                8000
+              ]
+            }
+          },
+          "recorded_at": "$rec.7",
+          "sequence": "$seq.7",
+          "source_service": "golden",
+          "stream_key": "{{run}}:o3",
+          "user_id": "{{run}}alice"
+        }
+      }
+    },
+    {
+      "id": "get-unknown-id",
+      "rpc": "GetEvent",
+      "request": {
+        "event_id": "00000000-0000-4000-8000-000000000000"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 5,
+        "message": "Event 00000000-0000-4000-8000-000000000000 not found"
+      }
+    },
+    {
+      "id": "get-malformed-id",
+      "rpc": "GetEvent",
+      "request": {
+        "event_id": "not-a-uuid"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 13,
+        "message": "invalid input syntax for type uuid: \"not-a-uuid\""
+      }
+    },
+    {
+      "id": "query-by-stream-key",
+      "rpc": "QueryEvents",
+      "request": {
+        "stream_key": "{{run}}:o1"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "events": [
+            {
+              "correlation_id": "corr-1",
+              "event_id": "$id.1",
+              "event_type": "{{run}}.order.created",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:00Z",
+              "payload": {
+                "qty": 5,
+                "symbol": "AAPL"
+              },
+              "recorded_at": "$rec.1",
+              "sequence": "$seq.1",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": ""
+            },
+            {
+              "correlation_id": "",
+              "event_id": "$id.2",
+              "event_type": "{{run}}.order.filled",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:01Z",
+              "payload": {
+                "price": 187.25
+              },
+              "recorded_at": "$rec.2",
+              "sequence": "$seq.2",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}alice"
+            },
+            {
+              "correlation_id": "",
+              "event_id": "$id.3",
+              "event_type": "{{run}}.order.created",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:02Z",
+              "payload": {},
+              "recorded_at": "$rec.3",
+              "sequence": "$seq.3",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}alice"
+            },
+            {
+              "correlation_id": "",
+              "event_id": "$id.6",
+              "event_type": "{{run}}.order.filled",
+              "metadata": {
+                "source": "golden",
+                "trace": "t-1"
+              },
+              "occurred_at": "2026-06-01T12:00:04.250Z",
+              "payload": {
+                "empty": "",
+                "flags": [
+                  true,
+                  false,
+                  null
+                ],
+                "note": "café — 日本",
+                "order": {
+                  "extra": {},
+                  "legs": [
+                    {
+                      "qty": 1.5,
+                      "side": "buy"
+                    },
+                    {
+                      "qty": 2,
+                      "side": "sell"
+                    }
+                  ],
+                  "tags": []
+                },
+                "ratio": -0.125
+              },
+              "recorded_at": "$rec.6",
+              "sequence": "$seq.6",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}bob"
+            }
+          ],
+          "page": {
+            "next_page_token": "",
+            "total_count": 4
+          }
+        }
+      }
+    },
+    {
+      "id": "query-by-event-type",
+      "rpc": "QueryEvents",
+      "request": {
+        "event_type": "{{run}}.order.filled"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "events": [
+            {
+              "correlation_id": "",
+              "event_id": "$id.2",
+              "event_type": "{{run}}.order.filled",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:01Z",
+              "payload": {
+                "price": 187.25
+              },
+              "recorded_at": "$rec.2",
+              "sequence": "$seq.2",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}alice"
+            },
+            {
+              "correlation_id": "",
+              "event_id": "$id.5",
+              "event_type": "{{run}}.order.filled",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:03Z",
+              "payload": {
+                "amount": 500
+              },
+              "recorded_at": "$rec.5",
+              "sequence": "$seq.5",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o2",
+              "user_id": ""
+            },
+            {
+              "correlation_id": "",
+              "event_id": "$id.6",
+              "event_type": "{{run}}.order.filled",
+              "metadata": {
+                "source": "golden",
+                "trace": "t-1"
+              },
+              "occurred_at": "2026-06-01T12:00:04.250Z",
+              "payload": {
+                "empty": "",
+                "flags": [
+                  true,
+                  false,
+                  null
+                ],
+                "note": "café — 日本",
+                "order": {
+                  "extra": {},
+                  "legs": [
+                    {
+                      "qty": 1.5,
+                      "side": "buy"
+                    },
+                    {
+                      "qty": 2,
+                      "side": "sell"
+                    }
+                  ],
+                  "tags": []
+                },
+                "ratio": -0.125
+              },
+              "recorded_at": "$rec.6",
+              "sequence": "$seq.6",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}bob"
+            }
+          ],
+          "page": {
+            "next_page_token": "",
+            "total_count": 3
+          }
+        }
+      }
+    },
+    {
+      "id": "query-time-range",
+      "rpc": "QueryEvents",
+      "request": {
+        "stream_key": "{{run}}:o1",
+        "time_range": {
+          "end": "2026-06-01T12:00:02.000Z",
+          "start": "2026-06-01T12:00:01.000Z"
+        }
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "events": [
+            {
+              "correlation_id": "",
+              "event_id": "$id.2",
+              "event_type": "{{run}}.order.filled",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:01Z",
+              "payload": {
+                "price": 187.25
+              },
+              "recorded_at": "$rec.2",
+              "sequence": "$seq.2",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}alice"
+            },
+            {
+              "correlation_id": "",
+              "event_id": "$id.3",
+              "event_type": "{{run}}.order.created",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:02Z",
+              "payload": {},
+              "recorded_at": "$rec.3",
+              "sequence": "$seq.3",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}alice"
+            }
+          ],
+          "page": {
+            "next_page_token": "",
+            "total_count": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "query-time-range-submillisecond-start",
+      "rpc": "QueryEvents",
+      "request": {
+        "stream_key": "{{run}}:o1",
+        "time_range": {
+          "start": "2026-06-01T12:00:01.000400Z"
+        }
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "events": [
+            {
+              "correlation_id": "",
+              "event_id": "$id.2",
+              "event_type": "{{run}}.order.filled",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:01Z",
+              "payload": {
+                "price": 187.25
+              },
+              "recorded_at": "$rec.2",
+              "sequence": "$seq.2",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}alice"
+            },
+            {
+              "correlation_id": "",
+              "event_id": "$id.3",
+              "event_type": "{{run}}.order.created",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:02Z",
+              "payload": {},
+              "recorded_at": "$rec.3",
+              "sequence": "$seq.3",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}alice"
+            },
+            {
+              "correlation_id": "",
+              "event_id": "$id.6",
+              "event_type": "{{run}}.order.filled",
+              "metadata": {
+                "source": "golden",
+                "trace": "t-1"
+              },
+              "occurred_at": "2026-06-01T12:00:04.250Z",
+              "payload": {
+                "empty": "",
+                "flags": [
+                  true,
+                  false,
+                  null
+                ],
+                "note": "café — 日本",
+                "order": {
+                  "extra": {},
+                  "legs": [
+                    {
+                      "qty": 1.5,
+                      "side": "buy"
+                    },
+                    {
+                      "qty": 2,
+                      "side": "sell"
+                    }
+                  ],
+                  "tags": []
+                },
+                "ratio": -0.125
+              },
+              "recorded_at": "$rec.6",
+              "sequence": "$seq.6",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}bob"
+            }
+          ],
+          "page": {
+            "next_page_token": "",
+            "total_count": 3
+          }
+        }
+      }
+    },
+    {
+      "id": "query-time-range-submillisecond-end",
+      "rpc": "QueryEvents",
+      "request": {
+        "stream_key": "{{run}}:o1",
+        "time_range": {
+          "end": "2026-06-01T12:00:01.999900Z"
+        }
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "events": [
+            {
+              "correlation_id": "corr-1",
+              "event_id": "$id.1",
+              "event_type": "{{run}}.order.created",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:00Z",
+              "payload": {
+                "qty": 5,
+                "symbol": "AAPL"
+              },
+              "recorded_at": "$rec.1",
+              "sequence": "$seq.1",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": ""
+            },
+            {
+              "correlation_id": "",
+              "event_id": "$id.2",
+              "event_type": "{{run}}.order.filled",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:01Z",
+              "payload": {
+                "price": 187.25
+              },
+              "recorded_at": "$rec.2",
+              "sequence": "$seq.2",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}alice"
+            }
+          ],
+          "page": {
+            "next_page_token": "",
+            "total_count": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "query-owner-only",
+      "rpc": "QueryEvents",
+      "request": {
+        "owner_only": true
+      },
+      "metadata": {
+        "x-user-id": "{{run}}alice"
+      },
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "events": [
+            {
+              "correlation_id": "",
+              "event_id": "$id.2",
+              "event_type": "{{run}}.order.filled",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:01Z",
+              "payload": {
+                "price": 187.25
+              },
+              "recorded_at": "$rec.2",
+              "sequence": "$seq.2",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}alice"
+            },
+            {
+              "correlation_id": "",
+              "event_id": "$id.3",
+              "event_type": "{{run}}.order.created",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:02Z",
+              "payload": {},
+              "recorded_at": "$rec.3",
+              "sequence": "$seq.3",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}alice"
+            },
+            {
+              "correlation_id": "",
+              "event_id": "$id.7",
+              "event_type": "{{run}}.blob.stored",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:05Z",
+              "payload": {
+                "blob": {
+                  "$repeat": [
+                    "x",
+                    8000
+                  ]
+                }
+              },
+              "recorded_at": "$rec.7",
+              "sequence": "$seq.7",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o3",
+              "user_id": "{{run}}alice"
+            }
+          ],
+          "page": {
+            "next_page_token": "",
+            "total_count": 3
+          }
+        }
+      }
+    },
+    {
+      "id": "query-from-sequence",
+      "rpc": "QueryEvents",
+      "request": {
+        "from_sequence": "$seq.2",
+        "stream_key": "{{run}}:o1"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "events": [
+            {
+              "correlation_id": "",
+              "event_id": "$id.2",
+              "event_type": "{{run}}.order.filled",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:01Z",
+              "payload": {
+                "price": 187.25
+              },
+              "recorded_at": "$rec.2",
+              "sequence": "$seq.2",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}alice"
+            },
+            {
+              "correlation_id": "",
+              "event_id": "$id.3",
+              "event_type": "{{run}}.order.created",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:02Z",
+              "payload": {},
+              "recorded_at": "$rec.3",
+              "sequence": "$seq.3",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}alice"
+            },
+            {
+              "correlation_id": "",
+              "event_id": "$id.6",
+              "event_type": "{{run}}.order.filled",
+              "metadata": {
+                "source": "golden",
+                "trace": "t-1"
+              },
+              "occurred_at": "2026-06-01T12:00:04.250Z",
+              "payload": {
+                "empty": "",
+                "flags": [
+                  true,
+                  false,
+                  null
+                ],
+                "note": "café — 日本",
+                "order": {
+                  "extra": {},
+                  "legs": [
+                    {
+                      "qty": 1.5,
+                      "side": "buy"
+                    },
+                    {
+                      "qty": 2,
+                      "side": "sell"
+                    }
+                  ],
+                  "tags": []
+                },
+                "ratio": -0.125
+              },
+              "recorded_at": "$rec.6",
+              "sequence": "$seq.6",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}bob"
+            }
+          ],
+          "page": {
+            "next_page_token": "",
+            "total_count": 3
+          }
+        }
+      }
+    },
+    {
+      "id": "query-page-1",
+      "rpc": "QueryEvents",
+      "request": {
+        "page": {
+          "page_size": 2
+        },
+        "stream_key": "{{run}}:o1"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "events": [
+            {
+              "correlation_id": "corr-1",
+              "event_id": "$id.1",
+              "event_type": "{{run}}.order.created",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:00Z",
+              "payload": {
+                "qty": 5,
+                "symbol": "AAPL"
+              },
+              "recorded_at": "$rec.1",
+              "sequence": "$seq.1",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": ""
+            },
+            {
+              "correlation_id": "",
+              "event_id": "$id.2",
+              "event_type": "{{run}}.order.filled",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:01Z",
+              "payload": {
+                "price": 187.25
+              },
+              "recorded_at": "$rec.2",
+              "sequence": "$seq.2",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}alice"
+            }
+          ],
+          "page": {
+            "next_page_token": "$seq.2",
+            "total_count": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "query-page-2",
+      "rpc": "QueryEvents",
+      "request": {
+        "page": {
+          "page_size": 2,
+          "page_token": "$seq.2"
+        },
+        "stream_key": "{{run}}:o1"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "events": [
+            {
+              "correlation_id": "",
+              "event_id": "$id.3",
+              "event_type": "{{run}}.order.created",
+              "metadata": {},
+              "occurred_at": "2026-06-01T12:00:02Z",
+              "payload": {},
+              "recorded_at": "$rec.3",
+              "sequence": "$seq.3",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}alice"
+            },
+            {
+              "correlation_id": "",
+              "event_id": "$id.6",
+              "event_type": "{{run}}.order.filled",
+              "metadata": {
+                "source": "golden",
+                "trace": "t-1"
+              },
+              "occurred_at": "2026-06-01T12:00:04.250Z",
+              "payload": {
+                "empty": "",
+                "flags": [
+                  true,
+                  false,
+                  null
+                ],
+                "note": "café — 日本",
+                "order": {
+                  "extra": {},
+                  "legs": [
+                    {
+                      "qty": 1.5,
+                      "side": "buy"
+                    },
+                    {
+                      "qty": 2,
+                      "side": "sell"
+                    }
+                  ],
+                  "tags": []
+                },
+                "ratio": -0.125
+              },
+              "recorded_at": "$rec.6",
+              "sequence": "$seq.6",
+              "source_service": "golden",
+              "stream_key": "{{run}}:o1",
+              "user_id": "{{run}}bob"
+            }
+          ],
+          "page": {
+            "next_page_token": "",
+            "total_count": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "query-invalid-page-token",
+      "rpc": "QueryEvents",
+      "request": {
+        "page": {
+          "page_token": "abc"
+        },
+        "stream_key": "{{run}}:o1"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 3,
+        "message": "invalid page_token"
+      }
+    },
+    {
+      "id": "query-no-match",
+      "rpc": "QueryEvents",
+      "request": {
+        "stream_key": "{{run}}:none"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "events": [],
+          "page": {
+            "next_page_token": "",
+            "total_count": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "stream-from-sequence-then-live",
+      "rpc": "StreamEvents",
+      "request": {
+        "from_sequence": "$seq.2",
+        "stream_key": "{{run}}:o1"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "while_open": [
+        {
+          "request": {
+            "event_type": "{{run}}.order.created",
+            "payload": {
+              "live": true
+            },
+            "source_service": "golden",
+            "stream_key": "{{run}}:o1"
+          },
+          "metadata": {},
+          "bind": 8
+        },
+        {
+          "request": {
+            "event_type": "{{run}}.blob.stored",
+            "payload": {
+              "blob": {
+                "$repeat": [
+                  "x",
+                  8000
+                ]
+              }
+            },
+            "source_service": "golden",
+            "stream_key": "{{run}}:o1"
+          },
+          "metadata": {},
+          "bind": 9
+        }
+      ],
+      "expect_count": 5,
+      "node": {
+        "code": 0,
+        "message": "",
+        "stream": [
+          {
+            "correlation_id": "",
+            "event_id": "$id.2",
+            "event_type": "{{run}}.order.filled",
+            "metadata": {},
+            "occurred_at": "2026-06-01T12:00:01Z",
+            "payload": {
+              "price": 187.25
+            },
+            "recorded_at": "$rec.2",
+            "sequence": "$seq.2",
+            "source_service": "golden",
+            "stream_key": "{{run}}:o1",
+            "user_id": "{{run}}alice"
+          },
+          {
+            "correlation_id": "",
+            "event_id": "$id.3",
+            "event_type": "{{run}}.order.created",
+            "metadata": {},
+            "occurred_at": "2026-06-01T12:00:02Z",
+            "payload": {},
+            "recorded_at": "$rec.3",
+            "sequence": "$seq.3",
+            "source_service": "golden",
+            "stream_key": "{{run}}:o1",
+            "user_id": "{{run}}alice"
+          },
+          {
+            "correlation_id": "",
+            "event_id": "$id.6",
+            "event_type": "{{run}}.order.filled",
+            "metadata": {
+              "source": "golden",
+              "trace": "t-1"
+            },
+            "occurred_at": "2026-06-01T12:00:04.250Z",
+            "payload": {
+              "empty": "",
+              "flags": [
+                true,
+                false,
+                null
+              ],
+              "note": "café — 日本",
+              "order": {
+                "extra": {},
+                "legs": [
+                  {
+                    "qty": 1.5,
+                    "side": "buy"
+                  },
+                  {
+                    "qty": 2,
+                    "side": "sell"
+                  }
+                ],
+                "tags": []
+              },
+              "ratio": -0.125
+            },
+            "recorded_at": "$rec.6",
+            "sequence": "$seq.6",
+            "source_service": "golden",
+            "stream_key": "{{run}}:o1",
+            "user_id": "{{run}}bob"
+          },
+          {
+            "correlation_id": "",
+            "event_id": "$id.8",
+            "event_type": "{{run}}.order.created",
+            "metadata": {},
+            "occurred_at": "$rec.8",
+            "payload": {
+              "live": true
+            },
+            "recorded_at": "$rec.8",
+            "sequence": "$seq.8",
+            "source_service": "golden",
+            "stream_key": "{{run}}:o1",
+            "user_id": ""
+          },
+          {
+            "correlation_id": "",
+            "event_id": "$id.9",
+            "event_type": "{{run}}.blob.stored",
+            "metadata": {},
+            "occurred_at": "$rec.9",
+            "payload": {
+              "blob": {
+                "$repeat": [
+                  "x",
+                  8000
+                ]
+              }
+            },
+            "recorded_at": "$rec.9",
+            "sequence": "$seq.9",
+            "source_service": "golden",
+            "stream_key": "{{run}}:o1",
+            "user_id": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "stream-from-zero-then-live",
+      "rpc": "StreamEvents",
+      "request": {
+        "from_sequence": 0,
+        "stream_key": "{{run}}:o1"
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "while_open": [
+        {
+          "request": {
+            "event_type": "{{run}}.order.filled",
+            "payload": {
+              "live": 2
+            },
+            "source_service": "golden",
+            "stream_key": "{{run}}:o1"
+          },
+          "metadata": {},
+          "bind": 10
+        }
+      ],
+      "expect_count": 7,
+      "node": {
+        "code": 0,
+        "message": "",
+        "stream": [
+          {
+            "correlation_id": "corr-1",
+            "event_id": "$id.1",
+            "event_type": "{{run}}.order.created",
+            "metadata": {},
+            "occurred_at": "2026-06-01T12:00:00Z",
+            "payload": {
+              "qty": 5,
+              "symbol": "AAPL"
+            },
+            "recorded_at": "$rec.1",
+            "sequence": "$seq.1",
+            "source_service": "golden",
+            "stream_key": "{{run}}:o1",
+            "user_id": ""
+          },
+          {
+            "correlation_id": "",
+            "event_id": "$id.2",
+            "event_type": "{{run}}.order.filled",
+            "metadata": {},
+            "occurred_at": "2026-06-01T12:00:01Z",
+            "payload": {
+              "price": 187.25
+            },
+            "recorded_at": "$rec.2",
+            "sequence": "$seq.2",
+            "source_service": "golden",
+            "stream_key": "{{run}}:o1",
+            "user_id": "{{run}}alice"
+          },
+          {
+            "correlation_id": "",
+            "event_id": "$id.3",
+            "event_type": "{{run}}.order.created",
+            "metadata": {},
+            "occurred_at": "2026-06-01T12:00:02Z",
+            "payload": {},
+            "recorded_at": "$rec.3",
+            "sequence": "$seq.3",
+            "source_service": "golden",
+            "stream_key": "{{run}}:o1",
+            "user_id": "{{run}}alice"
+          },
+          {
+            "correlation_id": "",
+            "event_id": "$id.6",
+            "event_type": "{{run}}.order.filled",
+            "metadata": {
+              "source": "golden",
+              "trace": "t-1"
+            },
+            "occurred_at": "2026-06-01T12:00:04.250Z",
+            "payload": {
+              "empty": "",
+              "flags": [
+                true,
+                false,
+                null
+              ],
+              "note": "café — 日本",
+              "order": {
+                "extra": {},
+                "legs": [
+                  {
+                    "qty": 1.5,
+                    "side": "buy"
+                  },
+                  {
+                    "qty": 2,
+                    "side": "sell"
+                  }
+                ],
+                "tags": []
+              },
+              "ratio": -0.125
+            },
+            "recorded_at": "$rec.6",
+            "sequence": "$seq.6",
+            "source_service": "golden",
+            "stream_key": "{{run}}:o1",
+            "user_id": "{{run}}bob"
+          },
+          {
+            "correlation_id": "",
+            "event_id": "$id.8",
+            "event_type": "{{run}}.order.created",
+            "metadata": {},
+            "occurred_at": "$rec.8",
+            "payload": {
+              "live": true
+            },
+            "recorded_at": "$rec.8",
+            "sequence": "$seq.8",
+            "source_service": "golden",
+            "stream_key": "{{run}}:o1",
+            "user_id": ""
+          },
+          {
+            "correlation_id": "",
+            "event_id": "$id.9",
+            "event_type": "{{run}}.blob.stored",
+            "metadata": {},
+            "occurred_at": "$rec.9",
+            "payload": {
+              "blob": {
+                "$repeat": [
+                  "x",
+                  8000
+                ]
+              }
+            },
+            "recorded_at": "$rec.9",
+            "sequence": "$seq.9",
+            "source_service": "golden",
+            "stream_key": "{{run}}:o1",
+            "user_id": ""
+          },
+          {
+            "correlation_id": "",
+            "event_id": "$id.10",
+            "event_type": "{{run}}.order.filled",
+            "metadata": {},
+            "occurred_at": "$rec.10",
+            "payload": {
+              "live": 2
+            },
+            "recorded_at": "$rec.10",
+            "sequence": "$seq.10",
+            "source_service": "golden",
+            "stream_key": "{{run}}:o1",
+            "user_id": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "stream-by-event-type",
+      "rpc": "StreamEvents",
+      "request": {
+        "event_type": "{{run}}.blob.stored",
+        "from_sequence": 0
+      },
+      "metadata": {},
+      "deadline_ms": 5000,
+      "while_open": [
+        {
+          "request": {
+            "event_type": "{{run}}.blob.stored",
+            "payload": {
+              "blob": "short"
+            },
+            "source_service": "golden",
+            "stream_key": "{{run}}:o3"
+          },
+          "metadata": {},
+          "bind": 11
+        }
+      ],
+      "expect_count": 3,
+      "node": {
+        "code": 0,
+        "message": "",
+        "stream": [
+          {
+            "correlation_id": "",
+            "event_id": "$id.7",
+            "event_type": "{{run}}.blob.stored",
+            "metadata": {},
+            "occurred_at": "2026-06-01T12:00:05Z",
+            "payload": {
+              "blob": {
+                "$repeat": [
+                  "x",
+                  8000
+                ]
+              }
+            },
+            "recorded_at": "$rec.7",
+            "sequence": "$seq.7",
+            "source_service": "golden",
+            "stream_key": "{{run}}:o3",
+            "user_id": "{{run}}alice"
+          },
+          {
+            "correlation_id": "",
+            "event_id": "$id.9",
+            "event_type": "{{run}}.blob.stored",
+            "metadata": {},
+            "occurred_at": "$rec.9",
+            "payload": {
+              "blob": {
+                "$repeat": [
+                  "x",
+                  8000
+                ]
+              }
+            },
+            "recorded_at": "$rec.9",
+            "sequence": "$seq.9",
+            "source_service": "golden",
+            "stream_key": "{{run}}:o1",
+            "user_id": ""
+          },
+          {
+            "correlation_id": "",
+            "event_id": "$id.11",
+            "event_type": "{{run}}.blob.stored",
+            "metadata": {},
+            "occurred_at": "$rec.11",
+            "payload": {
+              "blob": "short"
+            },
+            "recorded_at": "$rec.11",
+            "sequence": "$seq.11",
+            "source_service": "golden",
+            "stream_key": "{{run}}:o3",
+            "user_id": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "export-one-day-window",
+      "rpc": "ExportEvents",
+      "request": {
+        "end": "2026-06-02T00:00:00Z",
+        "start": "2026-06-01T00:00:00Z"
+      },
+      "metadata": {
+        "x-user-id": "{{run}}alice"
+      },
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "stream": [
+          {
+            "events": [
+              {
+                "correlation_id": "",
+                "event_id": "$id.2",
+                "event_type": "{{run}}.order.filled",
+                "metadata": {},
+                "occurred_at": "2026-06-01T12:00:01Z",
+                "payload": {
+                  "price": 187.25
+                },
+                "recorded_at": "$rec.2",
+                "sequence": "$seq.2",
+                "source_service": "golden",
+                "stream_key": "{{run}}:o1",
+                "user_id": "{{run}}alice"
+              },
+              {
+                "correlation_id": "",
+                "event_id": "$id.3",
+                "event_type": "{{run}}.order.created",
+                "metadata": {},
+                "occurred_at": "2026-06-01T12:00:02Z",
+                "payload": {},
+                "recorded_at": "$rec.3",
+                "sequence": "$seq.3",
+                "source_service": "golden",
+                "stream_key": "{{run}}:o1",
+                "user_id": "{{run}}alice"
+              },
+              {
+                "correlation_id": "",
+                "event_id": "$id.7",
+                "event_type": "{{run}}.blob.stored",
+                "metadata": {},
+                "occurred_at": "2026-06-01T12:00:05Z",
+                "payload": {
+                  "blob": {
+                    "$repeat": [
+                      "x",
+                      8000
+                    ]
+                  }
+                },
+                "recorded_at": "$rec.7",
+                "sequence": "$seq.7",
+                "source_service": "golden",
+                "stream_key": "{{run}}:o3",
+                "user_id": "{{run}}alice"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "export-event-type-subset",
+      "rpc": "ExportEvents",
+      "request": {
+        "end": "2026-06-02T00:00:00Z",
+        "event_type": " {{run}}.order.filled , {{run}}.blob.stored",
+        "start": "2026-06-01T00:00:00Z"
+      },
+      "metadata": {
+        "x-user-id": "{{run}}alice"
+      },
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "stream": [
+          {
+            "events": [
+              {
+                "correlation_id": "",
+                "event_id": "$id.2",
+                "event_type": "{{run}}.order.filled",
+                "metadata": {},
+                "occurred_at": "2026-06-01T12:00:01Z",
+                "payload": {
+                  "price": 187.25
+                },
+                "recorded_at": "$rec.2",
+                "sequence": "$seq.2",
+                "source_service": "golden",
+                "stream_key": "{{run}}:o1",
+                "user_id": "{{run}}alice"
+              },
+              {
+                "correlation_id": "",
+                "event_id": "$id.7",
+                "event_type": "{{run}}.blob.stored",
+                "metadata": {},
+                "occurred_at": "2026-06-01T12:00:05Z",
+                "payload": {
+                  "blob": {
+                    "$repeat": [
+                      "x",
+                      8000
+                    ]
+                  }
+                },
+                "recorded_at": "$rec.7",
+                "sequence": "$seq.7",
+                "source_service": "golden",
+                "stream_key": "{{run}}:o3",
+                "user_id": "{{run}}alice"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "export-no-rows",
+      "rpc": "ExportEvents",
+      "request": {
+        "end": "2026-07-02T00:00:00Z",
+        "start": "2026-07-01T00:00:00Z"
+      },
+      "metadata": {
+        "x-user-id": "{{run}}alice"
+      },
+      "deadline_ms": 5000,
+      "node": {
+        "code": 0,
+        "message": "",
+        "stream": []
+      }
+    },
+    {
+      "id": "export-without-start",
+      "rpc": "ExportEvents",
+      "request": {},
+      "metadata": {
+        "x-user-id": "{{run}}alice"
+      },
+      "deadline_ms": 2000,
+      "node": {
+        "code": 4,
+        "message": "Deadline exceeded",
+        "stream": []
+      },
+      "go": {
+        "letter": "a",
+        "fields": [
+          "code",
+          "message"
+        ],
+        "code": 3,
+        "message": "window exceeds ledger.export.max_window_days"
+      }
+    }
+  ]
+}
