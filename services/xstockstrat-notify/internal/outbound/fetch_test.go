@@ -335,12 +335,20 @@ func TestRequestDeadlineIsATimeoutAndWinsTheTie(t *testing.T) {
 	if got := Failure(expired, errConnectTimeout); got != ClassTimeout {
 		t.Errorf("connect limit and request deadline together = %q, want timeout", got)
 	}
+	if got := Failure(pastDeadline{t.Context()}, errConnectTimeout); got != ClassTimeout {
+		t.Errorf("a deadline whose timer has not fired yet = %q, want timeout", got)
+	}
 	stopped, stop := context.WithTimeout(t.Context(), time.Hour)
 	stop()
 	if got := Failure(stopped, context.Canceled); got != "network: error" {
 		t.Errorf("a cancelled request = %q", got)
 	}
 }
+
+// pastDeadline is a context whose deadline has passed but whose timer goroutine has not run.
+type pastDeadline struct{ context.Context }
+
+func (pastDeadline) Deadline() (time.Time, bool) { return time.Now(), true }
 
 func TestRefusedBeforeAnyConnection(t *testing.T) {
 	h := newHarness(t, testutil.NewCA(t), func(string) string { t.Error("dialed"); return "127.0.0.1:1" }, time.Second)

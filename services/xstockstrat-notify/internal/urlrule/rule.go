@@ -55,6 +55,12 @@ func Parse(raw string) (URL, bool) {
 	return fromParsed(parsed)
 }
 
+// IsURL reports whether raw parses as an absolute URL of any scheme.
+func IsURL(raw string) bool {
+	_, err := whatwg.Parse(raw)
+	return err == nil
+}
+
 // Resolve resolves a redirect's Location against u.
 func (u URL) Resolve(ref string) (URL, bool) {
 	parsed, err := u.parsed.Parse(ref)

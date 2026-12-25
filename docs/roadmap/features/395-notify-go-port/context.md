@@ -148,3 +148,4 @@
   - Correction: commit `4defbfe` landed with a data race in the test harness (F-05 missed: the helper script did not
     check the test result). Fixed in the next commit; the helper now refuses to commit unless vet, race tests and lint
     pass.
+- Step 9 done — `internal/webpush` on the standard library; `urlrule.IsURL` added for the VAPID subject.
