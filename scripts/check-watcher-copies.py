@@ -15,6 +15,7 @@ COPIES = {
         "services/xstockstrat-trading/internal/config/watchcore.go",
         "services/xstockstrat-portfolio/internal/config/watchcore.go",
         "services/xstockstrat-marketdata/internal/config/watchcore.go",
+        "services/xstockstrat-ledger/internal/config/watchcore.go",
     ),
     "py": (
         "services/xstockstrat-indicators/app/config/watch_core.py",
@@ -28,7 +29,6 @@ COPIES = {
         "services/xstockstrat-analysis/app/config/live_limits.py",
     ),
     "node": (
-        "services/xstockstrat-ledger/src/services/configWatcher.ts",
         "services/xstockstrat-identity/src/services/configWatcher.ts",
         "services/xstockstrat-notify/src/services/configWatcher.ts",
     ),

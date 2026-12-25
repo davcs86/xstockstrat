@@ -161,13 +161,13 @@ client-pool connections multiplex onto a handful of backends — removing the de
 **Why the split (do not pool these):**
 
 - **`LISTEN`/`NOTIFY` is incompatible with transaction pooling.** `config` runs `LISTEN
-  config_changed` and `ledger` holds a dedicated `EventNotifier` listener — both need a
+  config_changed` and `ledger` holds a dedicated listener connection (`internal/notifier`) — both need a
   session-pinned connection, so they stay **direct**.
 - **golang-migrate needs session-level advisory locks + DDL**, so the `db-migrator` job stays
   **direct**.
 
 **Driver requirements — gated behind the `DB_PGBOUNCER` env var** (set only on the pooled services;
-the direct path is unchanged, so production and the Node services are untouched):
+the direct path is unchanged, so production and the direct services are untouched):
 
 | Driver | Requirement when `DB_PGBOUNCER=true` | Where |
 |---|---|---|
@@ -196,10 +196,12 @@ only after re-checking the ~22-slot cluster budget.
 
 ## Node DB TLS (fail-closed)
 
-The five direct Node `pg.Pool` callers (config, ledger, identity, notify, and the ui config-ui audit
+The four direct Node `pg.Pool` callers (config, identity, notify, and the ui config-ui audit
 route) build their pool from `resolveDbConnection(DATABASE_URL, DATABASE_CA_CERT)` in `dbTls.ts`
-(`services/xstockstrat-{ledger,config,identity,notify}/src/dbTls.ts`,
-`services/xstockstrat-ui/src/lib/server/dbTls.ts`, byte-identical; feature 266). Rules, in order:
+(`services/xstockstrat-{config,identity,notify}/src/dbTls.ts`,
+`services/xstockstrat-ui/src/lib/server/dbTls.ts`, byte-identical; feature 266). The Go ledger applies
+the same rules in `services/xstockstrat-ledger/internal/dbtls` (`PoolConfig`/`ConnConfig`, the only
+constructors of its pool, listener and export configs; feature 393). Rules, in order:
 
 1. `DATABASE_URL` unset or unparseable → refuse.
 2. `sslmode` given more than once → refuse.
@@ -207,7 +209,8 @@ route) build their pool from `resolveDbConnection(DATABASE_URL, DATABASE_CA_CERT
 4. `sslmode=disable` exactly → plaintext (local compose only). This carve-out is DB-only and never
    relaxes gRPC mTLS.
 5. Otherwise `DATABASE_CA_CERT` is required (refuse when absent); `sslmode` is stripped from the URL
-   and the pool gets `ssl: { rejectUnauthorized: true, ca }`.
+   and the pool gets `ssl: { rejectUnauthorized: true, ca }` (Go ledger: `sslmode` is forced to
+   `verify-full` with the CA as `RootCAs` on the config and every fallback host).
 
 A refusal makes the four backend services exit at boot naming the variable; the ui audit route logs
 it and returns a generic 500. The six PgBouncer-pooled Go/Python services and the `db-migrator` job
