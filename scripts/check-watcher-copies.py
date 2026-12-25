@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when the per-service copies of a config watcher core, live-limits module or Alpaca pacing core differ.
+"""Fail when the per-service copies of a config watcher core, live-limits module, dbtls or Alpaca pacing core differ.
 
 Usage: check-watcher-copies.py [ROOT]
 Each group's files must be byte-identical; the exemption is recorded in docs/patterns/dry-guard-rail.md.
@@ -29,9 +29,10 @@ COPIES = {
         "services/xstockstrat-ingest/app/config/live_limits.py",
         "services/xstockstrat-analysis/app/config/live_limits.py",
     ),
-    "node": (
-        "services/xstockstrat-identity/src/services/configWatcher.ts",
-        "services/xstockstrat-notify/src/services/configWatcher.ts",
+    "node": ("services/xstockstrat-notify/src/services/configWatcher.ts",),
+    "go-dbtls": (
+        "services/xstockstrat-ledger/internal/dbtls/dbtls.go",
+        "services/xstockstrat-identity/internal/dbtls/dbtls.go",
     ),
     "go-alpacapace": (
         "services/xstockstrat-marketdata/internal/alpacapace/pace.go",

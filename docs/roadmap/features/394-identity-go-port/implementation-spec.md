@@ -988,7 +988,7 @@ grep -c "VmHWM" "$D/context.md"                           # >= 3: three runs are
 
 ### Step 14 — service: atomic cutover (Node sources out; Dockerfile, compose, `.do`, CI, registries)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/src/__tests__/adminDirectory.test.ts` — delete
@@ -1145,7 +1145,7 @@ docker compose exec xstockstrat-identity ls /app 2>&1 | head -1                 
 
 ### Step 15 — test: cutover guards (UI platform guard, homelab oracle, bootstrap)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui` (guard test), `scripts/` (oracle and bootstrap tests)
 **Files**:
 - `services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts` — modify

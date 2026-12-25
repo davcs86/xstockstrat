@@ -205,6 +205,8 @@ jobs:
               - 'services/xstockstrat-marketdata/internal/config/watchcore.go'
               - 'services/xstockstrat-ledger/internal/config/watchcore.go'
               - 'services/xstockstrat-identity/internal/config/watchcore.go'
+              - 'services/xstockstrat-ledger/internal/dbtls/dbtls.go'
+              - 'services/xstockstrat-identity/internal/dbtls/dbtls.go'
             config-wiring-stored:
               - 'services/xstockstrat-config/migrations/**'
               - 'scripts/config-wiring-stored.py'
@@ -547,7 +549,6 @@ jobs:
     needs: changes
     if: >-
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-config') ||
-      contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-identity') ||
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-notify') ||
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-ui') ||
       contains(fromJson(needs.changes.outputs.matched), 'proto') ||
@@ -559,7 +560,6 @@ jobs:
       matrix:
         service:
           - xstockstrat-config
-          - xstockstrat-identity
           - xstockstrat-notify
           - xstockstrat-ui
     steps:
@@ -785,7 +785,6 @@ jobs:
     needs: changes
     if: >-
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-config') ||
-      contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-identity') ||
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-notify') ||
       contains(fromJson(needs.changes.outputs.matched), 'xstockstrat-ui') ||
       contains(fromJson(needs.changes.outputs.matched), 'proto') ||
@@ -797,7 +796,6 @@ jobs:
       matrix:
         include:
           - service: xstockstrat-config
-          - service: xstockstrat-identity
           - service: xstockstrat-notify
           # xstockstrat-ui runs the vitest unit suite (feature 065); vitest.config.ts owns its
           # coverage gate, so this entry only runs the suite.
