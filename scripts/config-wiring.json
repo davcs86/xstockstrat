@@ -115,6 +115,8 @@
       "services/xstockstrat-marketdata/internal/service/marketdata_service.go:s.fundCfg": "marketdata",
       "services/xstockstrat-notify/src/fanout/fanout.ts:this.config": "notify",
       "services/xstockstrat-notify/src/fanout/emailProvider.ts:config": "notify",
+      "services/xstockstrat-notify/internal/email/provider.go:cfg": "notify",
+      "services/xstockstrat-notify/internal/urlrule/config.go:cfg": "notify",
       "services/xstockstrat-notify/src/fanout/commsgunClient.ts:this.config": "notify",
       "services/xstockstrat-notify/src/fanout/commsgunWorker.ts:this.config": "notify",
       "services/xstockstrat-notify/src/fanout/sendgridSender.ts:this.config": "notify",
