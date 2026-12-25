@@ -22,6 +22,7 @@ import (
 	"github.com/xstockstrat/trading/internal/config"
 	"github.com/xstockstrat/trading/internal/repository"
 	"github.com/xstockstrat/trading/internal/telemetry"
+	"github.com/xstockstrat/trading/internal/testdata"
 )
 
 const adaptiveRateLimitKey = "broker.adaptive_rate_limit_enabled"
@@ -625,4 +626,31 @@ func TestReplaceOrder_RateLimitedLeavesOrderUnchanged_F347_AC31(t *testing.T) {
 	if err != nil || fb.calls != 2 || order.Qty != 7 {
 		t.Fatalf("identical retry: order = %+v, err = %v, broker replaces = %d; want a second broker replace and qty 7", order, err, fb.calls)
 	}
+}
+
+// @AC-103 — an IBKR cancel refused by a rate-limited handshake leaves the order alone; the retry cancels it.
+func TestCancelOrder_IBKRRateLimitedHandshakeCanBeRetried_AC103(t *testing.T) {
+	ah := &testdata.IBKRAuthHandler{Next: ibkrTradingOK()}
+	_, _, c, _ := ibkrAuthService(t, ah, &config.Watcher{}, nil)
+	ibkrRateLimitedHandshake(t, 1)
+	h := newRLFakeHarness(c)
+	h.svc.brokers["acct-1"] = brokerPoolEntry{client: c, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR), userID: "user-1", isPaper: true}
+	h.svc.orders["ord-1"].BrokerType = commonv1.BrokerType_BROKER_TYPE_IBKR
+	req := &tradingv1.CancelOrderRequest{OrderId: "ord-1"}
+	const cancelPath = "/iserver/account/U123/order/b-1"
+
+	_, err := h.svc.CancelOrder(ctxAsUser("user-1"), req)
+	rlWantUnavailable(t, err, "refused by the broker rate limit; the order is unchanged")
+	if got := h.svc.orders["ord-1"].Status; got != tradingv1.OrderStatus_ORDER_STATUS_NEW || ah.Count(http.MethodDelete, cancelPath) != 0 {
+		t.Fatalf("after the refused cancel: status = %v, broker cancels = %d; want NEW and 0", got, ah.Count(http.MethodDelete, cancelPath))
+	}
+
+	resp, err := h.svc.CancelOrder(ctxAsUser("user-1"), req)
+	if err != nil || !resp.Success || ah.Count(http.MethodDelete, cancelPath) != 1 {
+		t.Fatalf("retry: resp = %+v, err = %v, broker cancels = %d; want success and 1", resp, err, ah.Count(http.MethodDelete, cancelPath))
+	}
+	if got := h.svc.orders["ord-1"].Status; got != tradingv1.OrderStatus_ORDER_STATUS_CANCELED {
+		t.Fatalf("status after the retry = %v, want CANCELED", got)
+	}
+	waitForLedgerEvents(t, h.ledger, 1)
 }

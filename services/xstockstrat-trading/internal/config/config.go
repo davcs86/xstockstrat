@@ -6,9 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/google/uuid"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/metadata"
 
 	commonv1 "github.com/xstockstrat/contracts/gen/go/common/v1"
 	configv1 "github.com/xstockstrat/contracts/gen/go/config/v1"
@@ -119,15 +117,4 @@ func MustSnapshotWatcher(ns string, values map[string]*configv1.ConfigValue) *Wa
 		Values:     values,
 	})
 	return w
-}
-
-// SetConfig forwards to xstockstrat-config's SetConfig RPC, attaching the x-internal-caller authz
-// header (callerID) and a fresh per-call x-trace-id for audit correlation.
-func (w *Watcher) SetConfig(ctx context.Context, callerID string, req *configv1.SetConfigRequest) (*configv1.SetConfigResponse, error) {
-	md := metadata.Pairs(
-		"x-internal-caller", callerID,
-		"x-trace-id", uuid.NewString(),
-	)
-	outCtx := metadata.NewOutgoingContext(ctx, md)
-	return w.client.SetConfig(outCtx, req)
 }

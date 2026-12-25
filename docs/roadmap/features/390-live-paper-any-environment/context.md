@@ -881,3 +881,114 @@
 - Deviations: `trading_offline_test.go` is outside the step's list; the wire harness runs with the
   switch off (both in the Deviation Log).
 
+### Step 12 — migration: config migration, part 2 — retire `systemic_threshold_pct`, seed `unreachable_ticks` [done]
+- Unit {12,13,14,15}. Number re-derived on every `origin/*` ref: highest is `066`, so the files are
+  `067_trading_reconciliation_unreachable_ticks.up.sql` / `.down.sql`. Up: delete
+  `trading` / `reconciliation.systemic_threshold_pct` (every environment and user), then insert
+  `reconciliation.unreachable_ticks` (`int`, `10`, actor `system:config-migration-feature-390`) for
+  staging and production if absent. Down: delete those two rows only while they still carry that actor
+  and value `10`, then restore the retired key (`float`, `0.5`, the `041` description) if absent. The
+  restored rows carry `updated_by = 'system:config-migration-041'`, the actor that wrote them (my
+  choice; the spec names no actor for the restore).
+- `scripts/config-heal/catalog.tsv`: the retired key's row is deleted; no row is added for the new key
+  yet (Deviation Log). Offline check in place of a live apply: both files read side by side; the down
+  removes exactly what the up seeds and restores exactly what the up deletes.
+- Files modified: `services/xstockstrat-config/migrations/067_trading_reconciliation_unreachable_ticks.up.sql`,
+  `services/xstockstrat-config/migrations/067_trading_reconciliation_unreachable_ticks.down.sql`,
+  `scripts/config-heal/catalog.tsv`
+- Deviations: catalog row decided at the stored-set commit; three interim wiring lines (Deviation Log).
+- TDD: N/A (SQL migration; its shape test is Step 13).
+
+### Step 13 — test: config migration shape test, part 2 [done]
+- Red with the two `067` files moved away: both new cases fail with "expected exactly one
+  *_trading_reconciliation_unreachable_ticks.up.sql, got []" (and `.down.sql`); the two `broker.paper`
+  cases stay green. Green: `pnpm run test:coverage` exit 0, `pnpm run lint` exit 0 (0 errors).
+- Two cases in `tradingAccountModeKeysMigration.test.ts`: the up is exactly the scoped delete and one
+  insert-if-absent with a staging and a production tuple; the down's delete is compared as a whole
+  statement (actor, value `10`, `user_id IS NULL`) and its restore has the two `0.5` tuples with a
+  namespace-relative key.
+- Files modified: `services/xstockstrat-config/src/__tests__/tradingAccountModeKeysMigration.test.ts`
+- Deviations: local `seedTuples` helper in place of `seedRows` (Deviation Log).
+
+### Step 14 — service: broker failure typing, per-account block, escalation removed [done]
+- Adapters: Alpaca and IBKR `ListOrders` / `GetPositions` return `ErrInvalidCredentials` for 401/403
+  and `ErrRateLimited` for 429 (`readStatusErr`); every other status stays untyped. The IBKR handshake
+  types 429 as `ErrRateLimited` and `sessionErr` keeps it, so every IBKR call refused at the handshake
+  reads as a rate limit with nothing sent.
+- Service: the platform-wide escalation is gone (`escalateSystemic`, `configSetter`,
+  `configSetConfigForwarder`, `Watcher.SetConfig`, the `trading.escalation.systemic` counter). A failed
+  read that is neither sentinel counts toward the account's own run (`<account>:unreachable` in
+  `reconcileCandidates`); the run restarts when both broker reads answer. At
+  `max(unreachable_ticks, 1 + grace_ticks)` consecutive failed ticks the account is blocked in memory
+  (`brokerUnreachable`, under `haltedMu`): `PlaceOrder` and `ReplaceOrder` return `FailedPrecondition`
+  after the halt check and before the `trading_state` gate; cancel and the flatten are not gated. One
+  CRITICAL `broker_connectivity` alert on block, one WARNING on lift. Only a tick with every read and
+  lookup answered and no mismatch (in grace or not) lifts the block. Halt, resume and deregister drop
+  the run and the block. `recordToProtoAccount` takes the flag; `protoAccount` is its only production
+  caller.
+- Not changed, checked by test: the flatten on a rate-limited IBKR handshake already halts first
+  (existing `ErrRateLimited` branch); `ensureSession`'s joiner recall is as before.
+- Not covered by a red test: the re-check inside `blockUnreachable` that the account is still pooled
+  and not halted (a race guard; the check before the lock is covered).
+- Files modified (all under `services/xstockstrat-trading/internal/`): `broker/alpaca.go`,
+  `broker/ibkr.go`, `broker/ibkr_session.go`, `config/config.go`, `telemetry/otel.go`,
+  `service/trading.go`
+- Deviations: the tick counts are read in `reconcileOnce`; `otel.go` re-alignment (Deviation Log).
+
+### Step 15 — test: block boundaries, classification, mapper parity, escalation gone [done]
+- Red on the tree without Step 14: `internal/service` does not compile (`too many arguments in call to
+  recordToProtoAccount`, `h.svc.isBrokerUnreachable undefined`, `reconcileTick` argument type) and
+  `TestEnsureSession_FailureClassification` fails in `internal/broker`. Green: `go test ./... -race
+  -count=1` all 8 packages ok, total coverage 86.6%; `golangci-lint` 0 issues; `gofmt -l` empty;
+  `go vet` clean; the new tests pass 15 times in a row with the race detector.
+- New file `trading_broker_unreachable_test.go` (21 tests, one harness: two paper Alpaca accounts, a
+  live one and an offline one of one owner): AC-74 with the five order types and the alert-once check
+  through tick 20, D-25, AC-28, 75, 76, 77 (NEW and PARTIALLY_FILLED), 78, 79, 80/81 through the real
+  Alpaca and IBKR clients with 503 controls, 82, 83, 84, AC-51 (trading half, with a control read of
+  `platform.trading_state`), the seeded-key read through `reconcileOnce` (snapshot 3, no row 10; the
+  watcher's `config.read_key` records are the counting probe), the cancelled tick, the descriptor
+  parity test with an empty exemption set. AC-101/102 in `trading_flatten_rejection_test.go`, AC-103 in
+  `trading_rate_limit_test.go`, adapter typing in `alpaca_test.go`, `ibkr_test.go` and
+  `ibkr_session_internal_test.go`. The escalation tests, `fakeConfigSetter`, the two `SetConfig` tests
+  and `testdata/caller_ids.go` are deleted.
+- Guard removed alone → red test. Place refusal → `…BlocksTheAccountAlone_AC74`; replace refusal →
+  `…AccountCanStillBeDeRisked_AC77`; credential case → `…DoNotCount_AC80_AC81` and
+  `TestReconcileTick_InvalidCredentialsSkipTheAccount`; rate-limit case → `…DoNotCount_AC80_AC81`;
+  halted-not-counted → `…HaltedAccountIsNeverBlocked`; alert once → `…AC74`; lift alert only on the
+  transition → `…LiftsOnTheFirstCleanTick_AC76`; lift only when clean and mismatch-in-grace →
+  `…MismatchOnRecoveryKeepsItClosed_AC78`; either lookup failure → `…FailedLookupDoesNotLift`; run
+  restart → `…NonConsecutiveFailuresDoNotBlock_AC75`; halt drops block and run → `…HaltClearsTheFlag_AC83`;
+  resume → `…ResumeDropsTheRunAndTheBlock`; deregister → `…DeregisterDropsTheBlock`; grace floor →
+  `…NeverInsideTheGraceWindow_D25`; key and default of the read → `TestReconcileOnce_ReadsUnreachableTicks`;
+  response flag → `…EveryAccountResponseReportsIt_AC82`; mapper field → `TestRecordToProtoAccount_SetsEveryField_D30`;
+  cancelled tick → `TestReconcileTick_CancelledContextCountsNothing`; credentials hint →
+  `…RefusalPointsAtInvalidCredentials`; Alpaca 401/403 and read 429 typing →
+  `TestAlpacaReads_TypeCredentialAndRateLimitStatuses_F390`; IBKR handshake 429 → AC-101, AC-103,
+  `TestIBKR_RateLimitTyping_F390`, `TestEnsureSession_FailureClassification`.
+- Spec greps: no `escalateSystemic|configSetter|configSetConfigForwarder|x-internal-caller|systemicThresholdPct|RecordEscalationSystemic|systemic_threshold_pct`
+  in non-test Go; no `fakeConfigSetter|RecordEscalationSystemic|escalation.systemic|ReconciliationPollerCallerID`
+  in tests; one reader of `reconciliation.unreachable_ticks`. `systemic_threshold_pct` survives in
+  `041` (history), the `067` files and their test, the stored set (until its commit) and the three
+  documents of Steps 41–42.
+- Files modified (all under `services/xstockstrat-trading/internal/`):
+  `service/trading_broker_unreachable_test.go` (new), `service/trading_reconciliation_test.go`,
+  `service/trading_telemetry_test.go`, `service/trading_ibkr_auth_test.go`,
+  `service/trading_rate_limit_test.go`, `service/trading_flatten_rejection_test.go`,
+  `service/telemetry_allowlist_test.go`, `config/config_test.go`, `broker/alpaca_test.go`,
+  `broker/ibkr_test.go`, `broker/ibkr_session_internal_test.go`, `testdata/caller_ids.go` (deleted);
+  outside the list: `service/trading_live_switch_test.go`, `service/trading_account_mode_test.go`
+- Deviations: two test lines outside the step's list (Deviation Log).
+
+### Step 12 — stored wiring set (second commit of the unit)
+- `scripts/config-wiring-stored.json` is the artifact `config-wiring-stored` of CI run 51692979531 on
+  the unit's first commit, added byte for byte: the two `trading/reconciliation.systemic_threshold_pct`
+  rows are gone, the two `trading/reconciliation.unreachable_ticks` rows (from `067`) are new, 474 rows
+  as before, and `inputs_sha256` is new. CI's fresh dry run equals the committed
+  `scripts/config-heal/dryrun-fresh.tsv`, so that file is unchanged.
+- Catalog row (Step 12 instruction 5, Deviation Log): with this stored set
+  `node scripts/check-config-wiring.mjs --final` exits 0 and names neither key, so no row is added to
+  `scripts/config-heal/catalog.tsv` for `trading.reconciliation.unreachable_ticks`. `--doc-check` exits
+  0; `node --test scripts/config-wiring.test.mjs` 75 of 75 pass; `tests/test_config_wiring_stored.py`
+  3 passed.
+- Before this commit that run failed three jobs, all from the stale stored set: "Config stored-set
+  freshness", "Config key wiring (whole-tree)" and "Scripts Python lint and test".

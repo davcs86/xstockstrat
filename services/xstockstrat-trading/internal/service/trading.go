@@ -27,7 +27,6 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	commonv1 "github.com/xstockstrat/contracts/gen/go/common/v1"
-	configv1 "github.com/xstockstrat/contracts/gen/go/config/v1"
 	ledgerv1 "github.com/xstockstrat/contracts/gen/go/ledger/v1"
 	marketdatav1 "github.com/xstockstrat/contracts/gen/go/marketdata/v1"
 	notifyv1 "github.com/xstockstrat/contracts/gen/go/notify/v1"
@@ -41,12 +40,6 @@ import (
 	"github.com/xstockstrat/trading/internal/repository"
 	"github.com/xstockstrat/trading/internal/telemetry"
 )
-
-// configSetConfigForwarder is the seam escalateSystemic calls through (see the configSetter field
-// doc). *config.Watcher's real SetConfig satisfies it in production.
-type configSetConfigForwarder interface {
-	SetConfig(ctx context.Context, callerID string, req *configv1.SetConfigRequest) (*configv1.SetConfigResponse, error)
-}
 
 // offlineBaselineStore is the seam for offline-baseline persistence, extracted for testability.
 // *repository.TradingRepo satisfies it in production; tests inject a fake.
@@ -219,9 +212,6 @@ type TradingService struct {
 	cfgW *config.Watcher
 	// platformCfgW is a separate single-namespace `platform` watcher (maintenance_mode, trading_state).
 	platformCfgW *config.Watcher
-	// configSetter is the narrow seam escalateSystemic calls through instead of cfgW.SetConfig
-	// directly — extracted so a test can substitute a fake (config.Watcher's client is unexported).
-	configSetter configSetConfigForwarder
 	// Multi-broker pool: key is account_id.
 	brokers     map[string]brokerPoolEntry
 	brokersMu   sync.RWMutex
@@ -269,6 +259,9 @@ type TradingService struct {
 	// trading.reconciliation.halted_poll_interval_ms. Set on halt so the cooldown starts at once.
 	haltedLastPolled map[string]time.Time
 	haltedMu         sync.Mutex
+	// brokerUnreachable (guarded by haltedMu) holds the accounts blocked for failed broker reads; memory
+	// only. An account is never both halted and blocked: a halt deletes its entry under the same lock.
+	brokerUnreachable map[string]time.Time
 	// adoptionLastListed / adoptionLastCandidates (guarded by haltedMu) throttle adoption-only leg lists.
 	// Never route adoption through haltedLastPolled: haltAccount pre-stamps it (R-40).
 	adoptionLastListed     map[string]time.Time
@@ -353,7 +346,6 @@ func NewTradingService(
 		cfg:                     cfg,
 		cfgW:                    cfgW,
 		platformCfgW:            platformCfgW,
-		configSetter:            cfgW,
 		brokers:                 make(map[string]brokerPoolEntry),
 		accountRepo:             accountRepo,
 		encKey:                  encKey,
@@ -374,6 +366,7 @@ func NewTradingService(
 		halted:                  make(map[string]bool),
 		haltReasons:             make(map[string]string),
 		haltedLastPolled:        make(map[string]time.Time),
+		brokerUnreachable:       make(map[string]time.Time),
 		flattenInFlight:         make(map[string]bool),
 		reconcileCandidates:     make(map[string]int),
 		confirmLocks:            make(map[string]*sync.Mutex),
@@ -642,6 +635,9 @@ func (s *TradingService) PlaceOrder(ctx context.Context, req *tradingv1.PlaceOrd
 	// CancelOrder is deliberately never gated (the operator's manual de-risk tool).
 	if s.isAccountHalted(resolvedAccountID) {
 		return nil, grpcstatus.Errorf(codes.FailedPrecondition, "account is halted: %s", s.haltReason(resolvedAccountID))
+	}
+	if err := s.brokerUnreachableErr(resolvedAccountID); err != nil {
+		return nil, err
 	}
 
 	// platform.trading_state gate: HALTED blocks outright; REDUCE_ONLY blocks only
@@ -1727,6 +1723,9 @@ func (s *TradingService) ReplaceOrder(ctx context.Context, req *tradingv1.Replac
 	if s.isAccountHalted(order.AccountId) {
 		return nil, grpcstatus.Errorf(codes.FailedPrecondition, "account is halted: %s", s.haltReason(order.AccountId))
 	}
+	if err := s.brokerUnreachableErr(order.AccountId); err != nil {
+		return nil, err
+	}
 
 	// platform.trading_state gate: HALTED blocks outright; REDUCE_ONLY blocks only size-increasing replaces.
 	if err := s.checkTradingStateForReplace(order, req); err != nil {
@@ -2546,8 +2545,7 @@ func (s *TradingService) StartReconciliationPoller(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			s.reconcileTick(ctx, int(s.cfgW.GetInt("reconciliation.grace_ticks", 1)),
-				s.cfgW.GetFloat("reconciliation.systemic_threshold_pct", 0.5))
+			s.reconcileOnce(ctx)
 			intervalMs := s.cfgW.GetFloat("reconciliation.interval_ms", defaultIntervalMs)
 			if intervalMs > 0 {
 				newInterval := time.Duration(intervalMs) * time.Millisecond
@@ -2563,6 +2561,12 @@ func (s *TradingService) StartReconciliationPoller(ctx context.Context) {
 // recordReconciliationCandidate increments a candidate mismatch's consecutive-tick counter and
 // reports whether it crossed the grace window (1+graceTicks) into a real finding. A finding clears
 // the counter, so a persisting mismatch re-fires as a fresh episode, not every tick.
+// reconcileOnce is one poller tick; both tick counts are read live.
+func (s *TradingService) reconcileOnce(ctx context.Context) {
+	s.reconcileTick(ctx, int(s.cfgW.GetInt("reconciliation.grace_ticks", 1)),
+		int(s.cfgW.GetInt("reconciliation.unreachable_ticks", 10)))
+}
+
 func (s *TradingService) recordReconciliationCandidate(key string, graceTicks int) bool {
 	s.reconcileCandidatesMu.Lock()
 	defer s.reconcileCandidatesMu.Unlock()
@@ -2663,6 +2667,114 @@ func (s *TradingService) listAccountPlatformPositions(ctx context.Context, accou
 	}
 }
 
+// unreachableRunKey suffixes an account id into its run of failed broker reads in reconcileCandidates.
+const unreachableRunKey = ":unreachable"
+
+// brokerReadFailed classifies one failed reconciliation read and reports whether the poll failed.
+// Rejected credentials and a rate-limit refusal hold the run; a halted account is never counted.
+func (s *TradingService) brokerReadFailed(ctx context.Context, accountID string, entry brokerPoolEntry, call string, err error, runTicks int) bool {
+	switch {
+	case errors.Is(err, broker.ErrInvalidCredentials):
+		slog.WarnContext(ctx, "reconcileTick: broker rejected credentials; skipping account this tick", "account_id", accountID, "call", call)
+		return false
+	case errors.Is(err, broker.ErrRateLimited):
+		slog.WarnContext(ctx, "reconcileTick: broker rate limited; skipping account this tick", "account_id", accountID, "call", call)
+		return false
+	}
+	slog.WarnContext(ctx, "reconcileTick: "+call+" failed", "account_id", accountID, "error", err)
+	if !s.isAccountHalted(accountID) && s.recordReconciliationCandidate(accountID+unreachableRunKey, runTicks) {
+		s.blockUnreachable(ctx, accountID, entry)
+	}
+	return true
+}
+
+// blockUnreachable refuses new and replaced orders on accountID until a clean reconciliation tick.
+// Lock order is brokersMu then haltedMu (as LoadBrokerPool); never take brokersMu under haltedMu.
+func (s *TradingService) blockUnreachable(ctx context.Context, accountID string, entry brokerPoolEntry) {
+	s.brokersMu.RLock()
+	_, pooled := s.brokers[accountID]
+	s.haltedMu.Lock()
+	_, blocked := s.brokerUnreachable[accountID]
+	set := pooled && !blocked && !s.halted[accountID]
+	if set {
+		if s.brokerUnreachable == nil {
+			s.brokerUnreachable = make(map[string]time.Time)
+		}
+		s.brokerUnreachable[accountID] = time.Now().UTC()
+	}
+	s.haltedMu.Unlock()
+	s.brokersMu.RUnlock()
+	if !set {
+		return
+	}
+	label := accountLabelFor(entry.displayName, accountID, entry.isPaper)
+	s.emitConnectivityAlert(ctx, accountID, entry.userID, notifyv1.AlertSeverity_ALERT_SEVERITY_CRITICAL, "Broker unreachable: "+label,
+		fmt.Sprintf("Reconciliation could not read broker account %s. New and replaced orders on it are refused until the broker answers and the reconciliation check passes; cancel still works.", label))
+	slog.ErrorContext(ctx, "account blocked: broker unreachable", "account_id", accountID)
+}
+
+// liftUnreachable ends the block after a clean tick; only the blocked to unblocked transition alerts.
+func (s *TradingService) liftUnreachable(ctx context.Context, accountID string, entry brokerPoolEntry) {
+	s.haltedMu.Lock()
+	_, blocked := s.brokerUnreachable[accountID]
+	delete(s.brokerUnreachable, accountID)
+	s.haltedMu.Unlock()
+	if !blocked {
+		return
+	}
+	label := accountLabelFor(entry.displayName, accountID, entry.isPaper)
+	s.emitConnectivityAlert(ctx, accountID, entry.userID, notifyv1.AlertSeverity_ALERT_SEVERITY_WARNING, "Broker reachable again: "+label,
+		fmt.Sprintf("Broker account %s answered and its reconciliation check passed. Orders on it are accepted again.", label))
+	slog.InfoContext(ctx, "account unblocked: broker reachable again", "account_id", accountID)
+}
+
+func (s *TradingService) emitConnectivityAlert(ctx context.Context, accountID, ownerUserID string, severity notifyv1.AlertSeverity, title, body string) {
+	_, err := s.notify.EmitAlert(ctx, &notifyv1.EmitAlertRequest{
+		Severity:      severity,
+		Category:      "broker_connectivity",
+		Title:         title,
+		Body:          body,
+		SourceService: "xstockstrat-trading",
+		TargetUserId:  ownerUserID,
+	})
+	s.recordAlertEmit(ctx, alertKindConnectivity, err)
+	if err != nil {
+		slog.WarnContext(ctx, "broker connectivity alert failed", "account_id", accountID, "error", err)
+	}
+}
+
+// clearUnreachable drops an account's run of failed reads and its block (resume, deregister).
+func (s *TradingService) clearUnreachable(accountID string) {
+	s.haltedMu.Lock()
+	delete(s.brokerUnreachable, accountID)
+	s.haltedMu.Unlock()
+	s.clearReconciliationCandidate(accountID + unreachableRunKey)
+}
+
+func (s *TradingService) isBrokerUnreachable(accountID string) bool {
+	s.haltedMu.Lock()
+	defer s.haltedMu.Unlock()
+	_, blocked := s.brokerUnreachable[accountID]
+	return blocked
+}
+
+// brokerUnreachableErr refuses a new or replaced order on a blocked account. Callers check the halt
+// first, so a halt error wins.
+func (s *TradingService) brokerUnreachableErr(accountID string) error {
+	if !s.isBrokerUnreachable(accountID) {
+		return nil
+	}
+	hint := ""
+	s.credStatusMu.Lock()
+	if credentialsKnownInvalid(s.credStatus[accountID]) {
+		hint = "; the broker rejected this account's credentials, replace them first"
+	}
+	s.credStatusMu.Unlock()
+	return grpcstatus.Errorf(codes.FailedPrecondition,
+		"broker unreachable for account %s: new and replaced orders are accepted again when the broker answers and the reconciliation check passes%s",
+		s.accountLabel(accountID), hint)
+}
+
 func reconcilePositionSkipCause(err error) telemetry.ReconcileSkipOutcome {
 	switch {
 	case errors.Is(err, context.DeadlineExceeded) || grpcstatus.Code(err) == codes.DeadlineExceeded:
@@ -2674,11 +2786,9 @@ func reconcilePositionSkipCause(err error) telemetry.ReconcileSkipOutcome {
 	}
 }
 
-// reconcileTick compares each registered account's open orders and positions against broker truth,
-// returning how many accounts errored this tick (systemicCount) out of the total (totalAccounts) —
-// the systemic-escalation trigger reads both. graceTicks/systemicThresholdPct are parameters, not
-// live s.cfgW reads, so the grace-window and threshold paths stay testable.
-func (s *TradingService) reconcileTick(ctx context.Context, graceTicks int, systemicThresholdPct float64) (systemicCount, totalAccounts int) {
+// reconcileTick compares each routable account's open orders and positions against broker truth. A
+// confirmed mismatch halts that account; unreachableTicks failed ticks in a row block it alone.
+func (s *TradingService) reconcileTick(ctx context.Context, graceTicks, unreachableTicks int) {
 	start := s.clock()
 	s.brokersMu.RLock()
 	brokerMap := make(map[string]brokerPoolEntry, len(s.brokers))
@@ -2699,9 +2809,10 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks int, syst
 	s.credStatusMu.Unlock()
 
 	timeout := brokerCallTimeout(s.cfgW)
-	totalAccounts = len(brokerMap)
+	// The block fires on the nth failed tick in a row; n is never inside the mismatch grace window.
+	runTicks := max(unreachableTicks, 1+max(graceTicks, 0)) - 1
 
-	polled := 0
+	polled, failed := 0, 0
 	for accountID, entry := range brokerMap {
 		if credentialsKnownInvalid(credStatus[accountID]) {
 			continue
@@ -2719,13 +2830,20 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks int, syst
 		brokerOrders, err := entry.client.ListOrders(listCtx)
 		cancel()
 		if err != nil {
-			if errors.Is(err, broker.ErrInvalidCredentials) {
-				slog.WarnContext(ctx, "reconcileTick: broker rejected credentials; skipping account this tick", "account_id", accountID, "call", "ListOrders")
-				continue
+			if ctx.Err() != nil {
+				return
 			}
-			slog.WarnContext(ctx, "reconcileTick: ListOrders failed", "account_id", accountID, "error", err)
-			systemicCount++
+			if s.brokerReadFailed(ctx, accountID, entry, "ListOrders", err, runTicks) {
+				failed++
+			}
 			continue
+		}
+		// clean stays true only while every read and lookup of this tick succeeded and no mismatch
+		// was seen, one still inside its grace window included; only a clean tick lifts a block.
+		clean := true
+		mismatch := func(key string) bool {
+			clean = false
+			return s.recordReconciliationCandidate(key, graceTicks)
 		}
 		brokerByID := make(map[string]broker.BrokerOrder, len(brokerOrders))
 		for _, bo := range brokerOrders {
@@ -2750,7 +2868,7 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks int, syst
 					continue // already reconciled to a terminal state; not a live mismatch
 				}
 				key := accountID + ":order:" + o.OrderId
-				if s.recordReconciliationCandidate(key, graceTicks) {
+				if mismatch(key) {
 					s.emitReconciliationFinding(ctx, accountID, entry.userID, mismatchClassMissingBrokerOrder, o.OrderId, o.Qty-o.FilledQty, 0)
 				}
 				continue
@@ -2760,7 +2878,7 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks int, syst
 			// that carve-out: a fresh disagreement must persist across ticks before it counts.
 			key := accountID + ":order:" + o.OrderId
 			if bo.FilledQty != o.FilledQty {
-				if s.recordReconciliationCandidate(key, graceTicks) {
+				if mismatch(key) {
 					s.emitReconciliationFinding(ctx, accountID, entry.userID, mismatchClassQuantityDiscrepancy, o.OrderId, o.FilledQty, bo.FilledQty)
 				}
 			} else {
@@ -2783,6 +2901,7 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks int, syst
 				// tick (counters untouched) — never a false halt; a real foreign order re-evaluates next tick.
 				slog.WarnContext(ctx, "reconcileTick: broker-order-id DB lookup failed; skipping unknown-order check this tick",
 					"account_id", accountID, "error", lookupErr)
+				clean = false
 			} else {
 				for _, boID := range unmatchedBrokerIDs {
 					key := accountID + ":order:" + boID
@@ -2794,7 +2913,7 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks int, syst
 					}
 					// An order the broker knows about that the platform has no record of at all —
 					// detected regardless of fill state (AC-1), the primary reason ListOrders exists.
-					if s.recordReconciliationCandidate(key, graceTicks) {
+					if mismatch(key) {
 						s.emitReconciliationFinding(ctx, accountID, entry.userID, mismatchClassUnknownBrokerOrder, boID, 0, brokerByID[boID].FilledQty)
 					}
 				}
@@ -2808,14 +2927,16 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks int, syst
 		brokerPositions, posErr := entry.client.GetPositions(posCtx)
 		posCancel()
 		if posErr != nil {
-			if errors.Is(posErr, broker.ErrInvalidCredentials) {
-				slog.WarnContext(ctx, "reconcileTick: broker rejected credentials; skipping account this tick", "account_id", accountID, "call", "GetPositions")
-				continue
+			if ctx.Err() != nil {
+				return
 			}
-			slog.WarnContext(ctx, "reconcileTick: GetPositions failed", "account_id", accountID, "error", posErr)
-			systemicCount++
+			if s.brokerReadFailed(ctx, accountID, entry, "GetPositions", posErr, runTicks) {
+				failed++
+			}
 			continue
 		}
+		// The broker answered both reads: the run restarts here, even if a platform read fails below.
+		s.clearReconciliationCandidate(accountID + unreachableRunKey)
 		tradingMode := commonv1.TradingMode_TRADING_MODE_PAPER
 		if !entry.client.IsPaper() {
 			tradingMode = commonv1.TradingMode_TRADING_MODE_LIVE
@@ -2824,7 +2945,7 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks int, syst
 		if ppErr != nil {
 			telemetry.RecordReconcilePositionSkip(ctx, reconcilePositionSkipCause(ppErr))
 			slog.WarnContext(ctx, "reconcileTick: portfolio ListPositions failed", "account_id", accountID, "error", ppErr)
-			continue // not counted toward systemic — the broker side of this account is fine
+			continue // the broker side of this account is fine: not a failed poll, and no lift
 		}
 		// DB-ground the position side against trading.orders before halting (mirrors the order side's
 		// KnownBrokerOrderIDs grounding). A broker position that disagrees with portfolio's projection
@@ -2849,6 +2970,7 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks int, syst
 				slog.WarnContext(ctx, "reconcileTick: net-filled-qty DB lookup failed; skipping position check this tick",
 					"account_id", accountID, "error", netErr)
 				skipPositionCheck = true
+				clean = false
 			} else {
 				platformNetBySymbol = netQty
 			}
@@ -2862,7 +2984,7 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks int, syst
 					s.clearReconciliationCandidate(key)
 					continue
 				}
-				if s.recordReconciliationCandidate(key, graceTicks) {
+				if mismatch(key) {
 					s.emitReconciliationFinding(ctx, accountID, entry.userID, mismatchClassQuantityDiscrepancy, bp.Symbol, platformQty, bp.Quantity)
 				}
 			}
@@ -2871,52 +2993,12 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks int, syst
 		// Resolve UNKNOWN order intents against this tick's already-fetched ListOrders result
 		// (brokerOrders) — no second broker round-trip.
 		s.resolveUnknownIntents(ctx, accountID, entry, brokerOrders)
+		if clean {
+			s.liftUnreachable(ctx, accountID, entry)
+		}
 	}
 
-	// Rare, genuinely systemic finding: half or more (default threshold) of registered
-	// accounts errored/unreachable this tick — escalate platform-wide via the internal-caller
-	// authz channel (Steps 4-8), rather than routing through 030's per-account halt (Step 17's
-	// ordinary path above). Never called for an ordinary per-account finding.
-	if totalAccounts > 0 && float64(systemicCount)/float64(totalAccounts) >= systemicThresholdPct {
-		s.escalateSystemic(ctx, systemicCount, totalAccounts)
-	}
-
-	s.logTick(ctx, telemetry.LoopReconciliation, start, polled, polled, systemicCount)
-	return systemicCount, totalAccounts
-}
-
-// escalateSystemic sets platform.trading_state=REDUCE_ONLY via the internal-caller authz channel
-// and pages an operator (a config value must never silently change with no alert). TradingMode is
-// left UNSPECIFIED so REDUCE_ONLY applies platform-wide — a systemic breakdown is not mode-scoped.
-func (s *TradingService) escalateSystemic(ctx context.Context, systemicCount, totalAccounts int) {
-	telemetry.RecordEscalationSystemic(ctx)
-	env := commonv1.Environment_ENVIRONMENT_STAGING // feature 147: non-production => staging
-	if s.cfg.ApplicationEnv == "production" {
-		env = commonv1.Environment_ENVIRONMENT_PRODUCTION
-	}
-	_, err := s.configSetter.SetConfig(ctx, "trading-reconciliation-poller", &configv1.SetConfigRequest{
-		Namespace: "platform",
-		// Must equal the reader's key in namespace platform (SetConfig rejects a prefixed key).
-		Key:         "trading_state",
-		Value:       &configv1.ConfigValue{Value: &configv1.ConfigValue_StringVal{StringVal: "REDUCE_ONLY"}},
-		Reason:      fmt.Sprintf("reconciliation: %d/%d accounts unreachable/unprotected this tick", systemicCount, totalAccounts),
-		Environment: env,
-	})
-	if err != nil {
-		slog.WarnContext(ctx, "systemic escalation SetConfig failed", "error", err, "systemic_count", systemicCount, "total_accounts", totalAccounts)
-	}
-
-	_, alertErr := s.notify.EmitAlert(ctx, &notifyv1.EmitAlertRequest{
-		Severity:      notifyv1.AlertSeverity_ALERT_SEVERITY_CRITICAL,
-		Category:      "reconciliation",
-		Title:         "Systemic broker-reconciliation failure — trading reduced to REDUCE_ONLY",
-		Body:          fmt.Sprintf("%d of %d registered accounts were unreachable/unprotected this reconciliation tick.", systemicCount, totalAccounts),
-		SourceService: "xstockstrat-trading",
-	})
-	s.recordAlertEmit(ctx, alertKindReconciliation, alertErr)
-	if alertErr != nil {
-		slog.WarnContext(ctx, "systemic escalation alert failed", "error", alertErr)
-	}
+	s.logTick(ctx, telemetry.LoopReconciliation, start, polled, polled, failed)
 }
 
 // resolveUnknownIntents resolves each UNKNOWN-state order intent on this account against broker
@@ -3267,7 +3349,7 @@ func (s *TradingService) RegisterBrokerAccount(ctx context.Context, req *trading
 		s.brokers[accountID] = brokerPoolEntry{client: nil, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: userID, isPaper: rec.IsPaper, displayName: rec.DisplayName}
 		s.brokersMu.Unlock()
 		s.recordLiveRegistration(ctx, rec)
-		return recordToProtoAccount(rec), nil
+		return s.protoAccount(rec), nil
 	}
 
 	if !json.Valid([]byte(req.CredentialsJson)) {
@@ -3311,7 +3393,7 @@ func (s *TradingService) RegisterBrokerAccount(ctx context.Context, req *trading
 		rec.CredentialStatus, rec.CredentialCheckedAt = s.validateAndRecordCredential(ctx, accountID, b)
 	}
 
-	return recordToProtoAccount(rec), nil
+	return s.protoAccount(rec), nil
 }
 
 // recordLiveRegistration writes account.live_registered and alerts the owner for a live account only.
@@ -3416,7 +3498,7 @@ func (s *TradingService) UpdateBrokerAccountCredentials(ctx context.Context, acc
 		rec.CredentialStatus, rec.CredentialCheckedAt = s.validateAndRecordCredential(ctx, accountID, b)
 	}
 
-	return recordToProtoAccount(rec), nil
+	return s.protoAccount(rec), nil
 }
 
 // GetTradingEnvironment reports the deployment's name; paper or live belongs to each account.
@@ -3581,10 +3663,12 @@ func (s *TradingService) haltAccount(ctx context.Context, accountID, ownerUserID
 	}
 	s.halted[accountID] = true
 	s.haltReasons[accountID] = reason
+	delete(s.brokerUnreachable, accountID)
 	// Start the halted-account poll cooldown now, else reconcileTick polls at full rate for one
 	// more tick before shouldPollHaltedAccount's first observation kicks in.
 	s.haltedLastPolled[accountID] = now
 	s.haltedMu.Unlock()
+	s.clearReconciliationCandidate(accountID + unreachableRunKey)
 
 	dbCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -3795,14 +3879,20 @@ func (s *TradingService) ListBrokerAccountsSvc(ctx context.Context, userID strin
 	}
 	accounts := make([]*tradingv1.BrokerAccount, 0, len(recs))
 	for _, r := range recs {
-		accounts = append(accounts, recordToProtoAccount(r))
+		accounts = append(accounts, s.protoAccount(r))
 	}
 	return accounts, nil
 }
 
+// protoAccount must stay the only production caller of recordToProtoAccount: every account response
+// then reports the block alike, and a response site that skips it does not compile.
+func (s *TradingService) protoAccount(r *repository.BrokerAccountRecord) *tradingv1.BrokerAccount {
+	return recordToProtoAccount(r, s.isBrokerUnreachable(r.ID))
+}
+
 // recordToProtoAccount maps a stored account record to its proto representation.
 // Credentials are never included.
-func recordToProtoAccount(r *repository.BrokerAccountRecord) *tradingv1.BrokerAccount {
+func recordToProtoAccount(r *repository.BrokerAccountRecord, brokerUnreachable bool) *tradingv1.BrokerAccount {
 	acct := &tradingv1.BrokerAccount{
 		Id:               r.ID,
 		DisplayName:      r.DisplayName,
@@ -3815,6 +3905,7 @@ func recordToProtoAccount(r *repository.BrokerAccountRecord) *tradingv1.BrokerAc
 	if r.CredentialCheckedAt != nil {
 		acct.CredentialCheckedAt = timestamppb.New(*r.CredentialCheckedAt)
 	}
+	acct.BrokerUnreachable = brokerUnreachable
 	acct.Halted = r.Halted
 	acct.HaltReason = r.HaltReason
 	acct.HaltSource = tradingv1.HaltSource(r.HaltSource)
@@ -3883,6 +3974,7 @@ func (s *TradingService) DeregisterBrokerAccountSvc(ctx context.Context, account
 	s.credStatusMu.Lock()
 	delete(s.credStatus, accountID)
 	s.credStatusMu.Unlock()
+	s.clearUnreachable(accountID)
 
 	// Offline accounts: purge the baseline table BEFORE the deregistered emit so consumers never
 	// see a stale baseline. Fail the RPC on error (retry-safe: both ops are idempotent).
@@ -3914,7 +4006,7 @@ func (s *TradingService) ResumeAccountSvc(ctx context.Context, accountID, reason
 
 	// Idempotent: a non-halted account returns success immediately.
 	if !record.Halted {
-		return recordToProtoAccount(record), nil
+		return s.protoAccount(record), nil
 	}
 	if err := s.requireLiveTrading(!record.IsPaper); err != nil {
 		return nil, err
@@ -3934,6 +4026,7 @@ func (s *TradingService) ResumeAccountSvc(ctx context.Context, accountID, reason
 	delete(s.haltReasons, accountID)
 	delete(s.haltedLastPolled, accountID)
 	s.haltedMu.Unlock()
+	s.clearUnreachable(accountID)
 
 	// Ledger event — best-effort.
 	s.emitLedgerEvent(ctx, "account.halt.resumed", fmt.Sprintf("account:%s", accountID), callerUserID, map[string]interface{}{
@@ -3961,7 +4054,7 @@ func (s *TradingService) ResumeAccountSvc(ctx context.Context, accountID, reason
 		return nil, grpcstatus.Errorf(codes.Internal, "re-fetch account after resume: %v", err)
 	}
 	slog.InfoContext(ctx, "account resumed", "account_id", accountID, "operator", callerUserID, "reason", reason)
-	return recordToProtoAccount(refreshed), nil
+	return s.protoAccount(refreshed), nil
 }
 
 func (s *TradingService) ibkrClientConfig(rec *repository.BrokerAccountRecord, creds ibkrCreds) broker.IBKRConfig {
@@ -4658,6 +4751,7 @@ const (
 	alertKindBracket        alertKind = "bracket"
 	alertKindApproval       alertKind = "approval"
 	alertKindTrade          alertKind = "trade"
+	alertKindConnectivity   alertKind = "connectivity"
 )
 
 func (s *TradingService) recordAlertEmit(ctx context.Context, kind alertKind, err error) {
