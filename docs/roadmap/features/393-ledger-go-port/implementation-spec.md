@@ -829,7 +829,7 @@ grep -n "VmHWM" docs/roadmap/features/393-ledger-go-port/context.md             
 
 ### Step 14 — service: atomic cutover (Node sources out; Dockerfile, compose, `.do`, CI, registries)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ledger`
 **Files**:
 - `services/xstockstrat-ledger/src/__tests__/configWatcher.test.ts` — delete
@@ -968,7 +968,7 @@ docker run --rm --entrypoint /app/service "$(docker compose images -q xstockstra
 
 ### Step 15 — test: cutover guards (UI platform guard, homelab oracle, bootstrap)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui` (guard test), `scripts/` (oracle and bootstrap tests)
 **Files**:
 - `services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts` — modify
@@ -1337,4 +1337,24 @@ _Populated by /sdd-execute as implementation proceeds._
   shutdown order have no committed unit test (a real ping run takes ~1 min); a one-off run showed
   the default policy sending GOAWAY `too_many_pings` on the 4th idle ping while `newServer`
   acknowledged all five. Step 17's env-gated live test is the committed proof.
+
+### DEV-5 — Steps 14/15: cutover details (2026-12-25)
+
+- **What**: (1) `scripts/tests/test_bootstrap.py` needed three assertions changed, not one: removing
+  the ledger from `NODE_SERVICES` also changes the expected count at `:69` (7 → 6) and `:181`
+  (4 → 3). (2) The local equivalent image build differs from the committed Dockerfile in two lines,
+  not one: `COPY --from=modcache . /go/pkg/mod` replaces `RUN go mod download`, plus
+  `ENV GOPROXY=off`. (3) The spec's negative healthcheck form (no environment) exits 1 because the
+  mTLS material is missing, not because nothing listens; the meaningful negative ran with
+  certificates against a closed port (`connection refused`, exit 1).
+- **Verification fallback used (form 2a)** — limitation: the image from
+  `services/xstockstrat-ledger/Dockerfile` was not built or started in this session:
+  `Get "https://proxy.golang.org/…": tls: failed to verify certificate: x509: certificate signed by
+  unknown authority` (build containers cannot reach the module proxy through the sandbox's egress
+  proxy). Its first build is the post-merge `deploy-dev.yml` run.
+- **Drift noticed, not fixed here** (Step 16 / the follow-up defect PR): `docker-compose.yml`
+  `&hc-defaults` comment says "Go (distroless): no healthcheck"; `.do/app*.yaml` keep the ledger
+  under a "Node.js services" comment; `scripts/bootstrap.py` `NODE_SERVICES` still lists the removed
+  `xstockstrat-trader`/`-insights`/`-config-ui`; `scripts/tests/localenv_stubs.py:10` still creates
+  a ledger directory; no root `.dockerignore`.
 

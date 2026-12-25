@@ -29,7 +29,6 @@ COPIES = {
         "services/xstockstrat-analysis/app/config/live_limits.py",
     ),
     "node": (
-        "services/xstockstrat-ledger/src/services/configWatcher.ts",
         "services/xstockstrat-identity/src/services/configWatcher.ts",
         "services/xstockstrat-notify/src/services/configWatcher.ts",
     ),

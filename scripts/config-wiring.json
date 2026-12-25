@@ -45,7 +45,6 @@
       "services/xstockstrat-identity/src/services/configWatcher.ts:lookup": [],
       "services/xstockstrat-indicators/app/config/watch_core.py:WatchCore._lookup": [],
       "services/xstockstrat-ingest/app/config/watch_core.py:WatchCore._lookup": [],
-      "services/xstockstrat-ledger/src/services/configWatcher.ts:lookup": [],
       "services/xstockstrat-marketdata/cmd/server/main.go:liveSecrets.accessor": [],
       "services/xstockstrat-marketdata/internal/service/marketdata_service.go:MarketDataService.GetFundamentalsMulti": [
         "finnhub.cache_ttl_hours",
@@ -105,8 +104,6 @@
       "services/xstockstrat-ingest/app/engine/mcp_client_loop.py:int_positive": "ingest",
       "services/xstockstrat-ledger/internal/config/config.go:w": "ledger",
       "services/xstockstrat-ledger/internal/service/streams.go:s.cfg": "ledger",
-      "services/xstockstrat-ledger/src/grpc/ledgerServiceImpl.ts:this.config": "ledger",
-      "services/xstockstrat-ledger/src/services/eventRowResolver.ts:config": "ledger",
       "services/xstockstrat-marketdata/cmd/server/main.go:cfgWatcher": "marketdata",
       "services/xstockstrat-marketdata/internal/service/asset_servability.go:cfg": "marketdata",
       "services/xstockstrat-marketdata/internal/service/bar_hold.go:cfg": "marketdata",

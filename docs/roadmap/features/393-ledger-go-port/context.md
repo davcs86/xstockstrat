@@ -291,3 +291,29 @@
 - Re-spec of pending Step 16 (before it runs): one more defect report added to its Files and
   Instructions — `stream_key` longer than 49 characters fails the append (found in Step 6, DEV-2) —
   and the behavior note covers FR-10 (a)–(v) plus a "pre-existing observations" section.
+
+## Session 2026-12-25T09:30Z — sdd-execute (sequential), cutover
+
+- Steps 14+15 done (atomic unit) — covers AC-13 (and supports AC-12). Node sources and manifests
+  removed (34 files); Go Dockerfile (distroless); `docker-compose.yml`, `deploy/homelab/compose.yml`
+  (`mem_limit: 128m`, `GOMEMLIMIT: 96MiB`, exec healthcheck, no `WAIT_FOR`/`NODE_OPTIONS`),
+  `render-assert.jq` (asserts both values), `.do/app*.yaml`; CI (Go lint/test matrix row, Go
+  `ledger-db-test` triggered by `go-shared`, removed from the Node matrices, watchcore filter);
+  `pnpm-lock.yaml` (only the ledger importer, `pg-cursor` and its types removed; frozen install
+  passes); registries (`check-watcher-copies.py`, `.jscpd.json`, `config-wiring.json`,
+  `produced-signals.tsv`, `bootstrap.py`); guards (UI `dbTlsPlatformGuard.test.ts`, homelab oracle
+  tests, bootstrap tests).
+  - TDD (Step 15): guard test red `ENOENT … scandir '…/xstockstrat-ledger/src'` → 17 passed; oracle
+    mutations with the base oracle restored: 3 failed (`"mem-limit:xstockstrat-ledger" in "[]"`) →
+    3 passed; bootstrap 3 failed → green.
+  - Verification: BUILD ok, LINT 0 issues, coverage 94.0%, dbtests 0 FAIL / 0 SKIP, the three gates
+    exit 0, scripts pytest 169 passed, UI lint 0 errors / typecheck clean / unit 1244 passed,
+    hadolint and actionlint clean, shell-freeze and context-map checks pass.
+  - Image evidence (fallback 2a, DEV-5): equivalent image built locally (34.5 MB), `docker compose up
+    -d --wait` → Healthy; `exec /app/service healthcheck` → exit 0; `docker inspect` → healthy with
+    test `["CMD","/app/service","healthcheck"]`; healthcheck against a closed port → exit 1.
+  - D-18 in-container confirmation (`--memory=128m --memory-swap=128m`, `GOMEMLIMIT=96MiB`, full
+    load scenario twice): `OOMKilled=false` both runs, cgroup peak 61.3 MiB (`failcnt=0`), VmHWM
+    71.6 / 76.3 MiB, all six streams exact, export 50,000 rows, 10,000/10,000 appends, slowest
+    append 240 ms. Open thread "memory limit pair" closed: 128m / 96MiB.
+- DEV-5 logged.
