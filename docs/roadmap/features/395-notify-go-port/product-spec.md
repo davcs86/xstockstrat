@@ -36,8 +36,10 @@ JSON text Node writes (keys named `__proto__` dropped at every depth), empty `ta
 `correlation_id` as NULL; delivers the alert to every matching open stream before it answers; and
 runs the side channels only after it has answered, so no side-channel failure changes the RPC
 result. `StreamAlerts` requires `x-user-id` (INVALID_ARGUMENT `x-user-id header required`, no
-subscriber registered), matches by target user, `categories` and `severities`, and ends a subscriber
-that has 1024 alerts queued with RESOURCE_EXHAUSTED `slow consumer evicted`; a slow subscriber never
+subscriber registered), matches by target user, `categories` and `severities` (an enum value outside
+0–4 in the filter is treated as `-1`, like the alert's, so any unknown filter value matches any
+unknown alert severity), and ends a subscriber that has 1024 alerts queued when another matching
+alert arrives — after delivering the queued ones — with RESOURCE_EXHAUSTED `slow consumer evicted`; a slow subscriber never
 delays another subscriber or the emitting call.
 
 FR-3. Read-side ownership is unchanged: `ListAlerts`, `GetAlert`, `AcknowledgeAlert`,
@@ -152,24 +154,33 @@ delegation; the others follow from the runtime. The set:
   SendGrid) are Go's: `User-Agent: Go-http-client/1.1` and `Accept-Encoding: gzip` instead of
   `user-agent: node`, `accept: */*`, `accept-language: *`, `sec-fetch-mode: cors`,
   `accept-encoding: gzip, deflate`, and no `connection: keep-alive` header is sent on any outbound
-request (connections stay persistent). Method, URL, the headers the service sets, and the body bytes
+  request (connections stay persistent). A request whose path starts with `//` is sent with an
+  absolute-form request target (`https://host//…`) instead of the origin-form. Method, URL, the headers the service sets, and the body bytes
   are identical; HTTP/1.1 is kept; `HTTP(S)_PROXY` stays ignored.
-  (o) **A push subscription endpoint that is not a well-formed absolute URL** fails its send (WARN,
-  outcome `error`); Node's legacy `url.parse` repairs some such strings before connecting.
+  (o) **A push subscription endpoint that is not a normalized absolute `https` URL** — one that
+  does not parse, has another scheme, differs from its own WHATWG serialization (upper-case host,
+  explicit `:443`, userinfo, dot segments, …) or holds a character Node's legacy `url.parse` would
+  escape — fails its send (WARN, outcome `error`, row kept). Node's legacy parser repairs such
+  strings and connects with TLS whatever the scheme.
   (p) **Network error classes** stored in `last_error` and alert text are mapped from Go errors to
   the Node strings (`network: ECONNREFUSED`, `ECONNRESET`, `ENOTFOUND`, `EAI_AGAIN`, `ETIMEDOUT`,
   `EHOSTUNREACH`, `ENETUNREACH`, `EPIPE`, `UND_ERR_SOCKET` for a connection closed before the
   response, `UND_ERR_CONNECT_TIMEOUT` for the 10 s connect limit FR-5 keeps, `CERT_HAS_EXPIRED`, `ERR_TLS_CERT_ALTNAME_INVALID`); any other error, including the
   other certificate-verification failures, reads `network: error`. Free-text client error messages in WARN logs
   are worded by Go.
-  (q) **Connection establishment** (DNS resolver, address-family order, TLS library and trust
-  store) is the Go runtime's; the trust anchors are the image's system roots.
+  (q) **Connection establishment and reuse** (DNS resolver, address-family order, TLS library and
+  trust store, keep-alive pool timing) is the Go runtime's; the trust anchors are the image's
+  system roots.
   (r) **`DATABASE_URL` lexical edges at boot**: `;` or a malformed `%` escape in the query and an
   upper-case scheme are rejected; a multi-host URL with ports is accepted (fully verified).
   (s) **Concurrent emits** are handled in parallel: the relative order in which two concurrent
   `EmitAlert` calls reach one stream may differ; each call still delivers before it answers.
   (t) **The stream queue bound** counts alerts not yet handed to the gRPC transport for that
   subscriber; Node counts alerts in the stream's write buffer. The threshold stays 1024.
+  (u) **A request written to a kept-alive connection the peer had already closed** may be re-sent
+  once by the Go transport on a fresh connection instead of counting a failed attempt (webhook and
+  commsgun requests carry an `Idempotency-Key`).
+((u), the absolute-form sentence of (n) and the wording of (o) were added in design round 1.)
 Each caller-visible item is reported as a behavior note under `docs/reports/`; no existing bug is
 fixed.
 

@@ -25,6 +25,9 @@ Feature: notify-go-port
     And in the server-side order of events the alert is queued for the subscriber before the EmitAlert response is returned
     When EmitAlert is called with category "risk" for target_user_id "u-7", and with category "trade" for target_user_id "u-8"
     Then the subscriber receives neither alert
+    Given a second subscriber for "u-7" with severities [77]
+    When EmitAlert is called with severity 99 and target_user_id "u-7"
+    Then the second subscriber receives the alert with the severity wire value -1
 
   @AC-4 @FR-2
   Scenario: StreamAlerts without an owner header registers nothing
@@ -212,8 +215,8 @@ Feature: notify-go-port
     Then the call succeeds for owner " u-7"
     When the webhook worker POSTs a delivery
     Then the request uses HTTP/1.1, carries User-Agent "Go-http-client/1.1" and ignores HTTPS_PROXY
-    When a push subscription endpoint is "not a url"
-    Then the send fails with outcome "error" and the subscription row is kept
+    When a push subscription endpoint is "not a url", "http://push.example/x" or "https://PUSH.example:443/x"
+    Then each send fails with outcome "error", no connection is opened and the subscription row is kept
     Given DB_POOL_MAX is "", "0" or "3abc"
     When the service starts
     Then the query pool holds at most 1 connection
