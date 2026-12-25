@@ -115,3 +115,10 @@ grant" rests on this.
 - Module `github.com/xstockstrat/identity`; six shared files byte-identical to portfolio's; `otel.go` starts from the ledger's core (it already dropped the loop helpers).
 - Identity is in `go-lint` from this commit; Node suite still 228/228.
 - TDD: RED for `config.go`/`otel.go` is captured in step 2 (its paired test step). Deviations: none.
+
+## Session 2026-12-25T07:52Z — sdd-execute, step 2 — config, mTLS and telemetry suites
+
+- Suites adapted from the ledger's copies (which already carry feature 393's DEV-6 additions) plus identity-specific tests. Copied suites: red N/A — characterization of byte-identical code.
+- TDD red (stubbed `config.go`/`otel.go`: clamped TTLs, no log-once, no OnChange, wrong client id and port, no event-type allow-list, no seconds buckets, wrong service name): `TestTokenTTLs`, `TestAuthMode_SharedVectors/empty`, `TestAuthMode_InvalidValueWarnsOncePerValue`, `TestWatchAuthMode_*`, `TestWatcher_SubscribesTo…`, `TestLoadFromEnv_Defaults`, `TestRecordAuditFailure_*`, `TestAuditAppendDuration_*`, `TestServiceNameDefaultsToIdentity` failed → green: all pass; coverage 95.2 %.
+- AC-18, AC-19 (config gate, mTLS, telemetry), AC-23 (names, labels) covered here. `ported-cases.tsv` started: 59 rows (43 ported, 1 changed:a, 15 not-applicable). The row 'a throwing meter, instrument or observe callback' covers meters and instruments; identity registers no gauge, so the callback half has no subject in either implementation's instruments.
+- Deviations: none.
