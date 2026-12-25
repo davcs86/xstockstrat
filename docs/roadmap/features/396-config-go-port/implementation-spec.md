@@ -307,7 +307,7 @@ jq -e '.provenance.base_sha | startswith("0db7a791")' services/xstockstrat-confi
 
 ### Step 5 — service: `value`, `authz`, `secret`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/internal/value/row.go` — create

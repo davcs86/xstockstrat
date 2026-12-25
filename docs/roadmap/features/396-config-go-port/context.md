@@ -170,6 +170,12 @@
 - Files modified: `services/xstockstrat-config/internal/jsvalue/{jsvalue_test.go,testdata/node-vectors.json}`
 - Deviations: none
 
+### Step 5 — `value`, `authz`, `secret` [done]
+- Immutable shared `value.Namespace` (redaction in `parse`, version computed once), pure caller decisions, Node-compatible AES-GCM and lenient hex.
+- `SecretGranted` of the spec is not a second function: a caller is granted iff `SecretDenialReason` is empty, so gate and log reason cannot disagree (Node kept two and parity-tested them).
+- Files modified: `services/xstockstrat-config/internal/value/{row,namespace,write}.go`, `services/xstockstrat-config/internal/authz/{caller,authz}.go`, `services/xstockstrat-config/internal/secret/secret.go`
+- Deviations: DEV-1 (grant predicate), see Deviation Log
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).
