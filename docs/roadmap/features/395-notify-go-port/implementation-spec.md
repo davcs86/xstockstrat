@@ -152,7 +152,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go   # PR #1718 is
 
 ### Step 2 — test: Config, mTLS, DB TLS and telemetry suites; shared test doubles
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-notify`
 **Files**:
 - `services/xstockstrat-notify/internal/testutil/testutil.go` — create

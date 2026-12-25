@@ -130,3 +130,7 @@
 - Step 1 done — Go module, seven byte-identical copies, `config.go` (whole-snapshot stream wrapper, `Version`,
   `ResolveSecret`), `otel.go` with the three instruments; `go.work`, watcher group, `.jscpd.json`, go-lint
   matrix row. BUILD + LINT clean, copies compared, both gates pass.
+- Step 2 done — covers AC-16 (90 s wait). TDD: red with the naive config stream (`a = 5, b = 2; want 5 and the default
+  9`; `metadata = map[x-internal-caller:[notify] x-trace-id:[t]], want only x-internal-caller`) → green, `-race
+  -count=3`. Coverage 71.2%. Copied suites: red N/A (characterization). `testutil.Config` wraps the real watcher
+  instead of a map double.
