@@ -98,3 +98,12 @@
 - [ ] First build of the unmodified Dockerfile — post-merge `Deploy dev`.
 - [ ] Live: one push accepted by a real push service; commsgun over the tailnet; resident memory.
 - [ ] Re-verify the shared files after every merge of `main-dev` (D-49).
+
+## Session 2026-12-25T09:40Z — sdd-spec
+
+- Generated implementation-spec.md with 29 steps. Status → implementation-ready. Written inline by the
+  session that ran recon and design (the skill's fork would have started without that context).
+- PR #1727 opened early (marked in progress) because the branch was pushed; it stays the one integration PR.
+- Key findings: feature 393's cutover diff is the shape for every shared file; `.pre-commit-config.yaml` of
+  the service runs pnpm hooks and is replaced at the cutover; `service` and `repository` are outside the
+  coverage gate, so their guards map to named tests.

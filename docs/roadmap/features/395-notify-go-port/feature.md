@@ -13,6 +13,7 @@
 | 2026-12-25 | `idea` → `draft` | /sdd-story | Product spec generated |
 | 2026-12-25 | `draft` → `spec-ready` | /sdd-review | Product spec approved (3 warnings, addressed in the spec) |
 | 2026-12-25 | `spec-ready` → `design-approved` | /sdd-design | Design debated (2 rounds, full) and approved; recon.md + debate.md + design.md written |
+| 2026-12-25 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 29 steps |
 
 ---
 
@@ -23,7 +24,7 @@
 - [Recon](recon.md) — grounded codebase dossier
 - [Debate Register](debate.md) — settled decisions, rejected alternatives, objections
 - [Design](design.md) — approved architecture
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec notify-go-port`_
+- [Implementation Spec](implementation-spec.md) — numbered steps with codebase evidence
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---
@@ -48,4 +49,4 @@ re-run /sdd-spec if the registry changes.)_
 
 ## Next Action
 
-`/sdd-spec notify-go-port` — generate implementation spec from the approved design
+`/sdd-review notify-go-port impl-spec` — validate implementation spec, then `/sdd-execute notify-go-port`
