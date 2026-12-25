@@ -645,7 +645,7 @@ grep -n "WithTimeout\|WithDeadline\|UnaryClientInterceptor" services/xstockstrat
 
 ### Step 8 — test: `audit` against a fake ledger
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/internal/testdata/ledger.go` — create

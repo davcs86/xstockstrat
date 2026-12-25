@@ -150,3 +150,9 @@ grant" rests on this.
 ## Session 2026-12-25T08:15Z — sdd-execute, step 7 — audit (best-effort ledger AppendEvent client)
 
 - Explicit per-call metadata (`caller.First`, non-empty only), no interceptor, no deadline, detached from the caller; keepalive 30 s/10 s. The status code name comes from `genproto/googleapis/rpc/code` (already in the module graph).
+
+## Session 2026-12-25T08:15Z — sdd-execute, step 8 — audit against a fake ledger
+
+- `testdata.FakeLedger` (LedgerService over bufconn: records requests and headers, can fail, stall, stop), `testdata.CaptureMetrics`/`CaptureLogs` (DEV-4).
+- TDD red (first raw header value sent even when empty, the caller's context, `status.Error` text, an idempotency key without a trace): `TestAppend_AbsentAndRepeatedHeaders`, `TestAppend_FailuresAre…/{status,unlisted event type}`, `TestAppend_OutlivesItsCaller` failed → green. (A first attempt did not compile and was discarded as evidence.)
+- AC-17 (client half), `@AC-52 @294` (no deadline). `ported-cases.tsv`: +3 rows; the two OTLP log cases point at step 10 tests.
