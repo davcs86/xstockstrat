@@ -820,7 +820,7 @@ grep -c "func Test" services/xstockstrat-trading/internal/service/trading_live_s
 ---
 ### Step 12 — migration: config migration, part 2 — retire `systemic_threshold_pct`, seed `unreachable_ticks`
 
-**Status**: `pending`
+**Status**: `done`
 **Blocked on**: open decision OD-1 (§ Step Dependencies) — not executable until the owner answers
 **Service**: `xstockstrat-config`
 **Files** (written for OD-1 option 1):
@@ -871,7 +871,7 @@ CI-only: `migration-rerun`, `migration-order-gate`, `config-wiring-stored`.
 
 ### Step 13 — test: config migration shape test, part 2
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/src/__tests__/tradingAccountModeKeysMigration.test.ts` — modify
@@ -903,7 +903,7 @@ CI-only: `migration-rerun`, `migration-order-gate`, `config-wiring-stored`.
 
 ### Step 14 — service: broker failure typing, per-account block, escalation removed
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/broker/alpaca.go` — modify
@@ -967,7 +967,7 @@ node --test scripts/config-wiring.test.mjs && node scripts/check-config-wiring.m
 
 ### Step 15 — test: block boundaries, classification, mapper parity, escalation gone
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/service/trading_broker_unreachable_test.go` — create
@@ -2416,3 +2416,32 @@ _Populated by /sdd-execute as implementation proceeds._
 **Reason**: the wire harness builds its service with `NewOwnerScopeTestService` (`export_test.go:12`), which sets no config, and `export_test.go` is not in the step's file list. `liveTradingEnabled()` reads a missing config as off (fail closed), so that harness cannot turn the switch on without a change to `export_test.go`.
 **Disposition**: recorded per P-03 and reported to the owner. Every live call with the switch on is covered in-package (`trading_account_mode_test.go`, whose two harness builders `registrationSvc` and `orderSvc` now set `LiveTradingEnabled: true`, and `TestResumeAccountSvc_HappyPath`). With only the register or the credential-update switch gate removed, the wire test fails.
 
+### Deviation: Step 12 — migration: config migration, part 2 (catalog row for the new key; interim wiring findings)
+**Spec said**: "add one row for `trading.reconciliation.unreachable_ticks`" to `scripts/config-heal/catalog.tsv`, and "If `check-config-wiring.mjs --final` is clean without the new row, do not add it and record that in the Deviation Log"; "before the stored-set commit the only finding is STALE-STORED".
+**Actual**: the first commit deletes the retired row and adds no row for the new key. Before the stored-set commit `--final` exits 1 with three lines, not one: `STALE-STORED`, `seeded-unread` for `trading/reconciliation.systemic_threshold_pct` (its stored rows still come from `041`) and `read-unseeded` for `reconciliation.unreachable_ticks` (its seed is not in the stored set yet).
+**Reason**: whether the new key needs a catalog row can only be read from `--final` once CI has regenerated `scripts/config-wiring-stored.json`; no key seeded after `041` has a row. The two extra lines are the same stale stored set seen from both keys, as in unit {4–7}.
+**Disposition**: the stored-set commit of this unit runs `--final` again; the row is added only if that run names the missing row. The result is recorded in context.md under the stored-set entry.
+
+### Deviation: Step 13 — test: config migration shape test, part 2 (`seedRows` cannot read a two-statement file)
+**Spec said**: "use `splitStatements` and `seedRows` directly".
+**Actual**: the new cases use `splitStatements` and a helper local to the test file, `seedTuples(insert, row)`. The file's existing down case (the `broker.paper` restore) now calls the same helper in place of its own copy of those lines; what it asserts is unchanged.
+**Reason**: `seedRows` (`migrationSql.ts:68`) reads its statement through `onlyStatement`, which fails on a file with more than one statement. `migrationSql.ts` is not in the step's file list, and a second copy of the tuple check in one file would break the DRY guard rail.
+**Disposition**: recorded per P-03 and reported to the owner. No assertion was weakened.
+
+### Deviation: Step 14 — service: broker failure typing, per-account block, escalation removed (where the tick counts are read)
+**Spec said**: "`StartReconciliationPoller` reads `reconciliation.unreachable_ticks` (default 10) on every tick, beside `grace_ticks`."
+**Actual**: both reads sit in a new three-line method `reconcileOnce(ctx)`, which `StartReconciliationPoller` calls once per tick and which calls `reconcileTick`. There is still one reader of each key.
+**Reason**: Step 15 instruction 8 requires a test that drives "the function `StartReconciliationPoller` uses each tick, not a parameter"; the poller's loop itself only returns when its context ends, so the read needed a callable seam.
+**Disposition**: recorded per P-03. `scripts/config-heal/catalog.tsv` still names `StartReconciliationPoller` as the reader of `reconciliation.grace_ticks`; `check-config-wiring.mjs` reports no finding for it and the row is left as it is.
+
+### Deviation: Step 14 — service: broker failure typing, per-account block, escalation removed (`otel.go` alignment)
+**Spec said**: "`telemetry/otel.go` — modify (delete the escalation counter)".
+**Actual**: beside the deleted counter and `RecordEscalationSystemic`, the five counter declarations that stay in the same `var` block are re-aligned.
+**Reason**: the deleted name was the longest in the block, so `gofmt -l` flagged the file.
+**Disposition**: formatting of the block the step itself changed (the lint exception of /sdd-execute). No name, type or value changed.
+
+### Deviation: Step 15 — test: block boundaries, classification, mapper parity, escalation gone (two test lines outside the step's list)
+**Spec said**: the step's files are the twelve listed; "Update the production call and the 35 test calls in the same commit".
+**Actual**: two more test files each have one line changed: `trading_live_switch_test.go` (`svc.reconcileTick(context.Background(), 1, 10)`) and `trading_account_mode_test.go` (`recordToProtoAccount(rec, false).IsPaper`).
+**Reason**: Step 14 changes the signatures of `reconcileTick` and `recordToProtoAccount`; both lines stopped compiling. Both files were written by units {10,11} and {4–7}, after the spec's count of call sites.
+**Disposition**: fixed under the owner's standing rule for a unit that breaks a test outside its file list (smallest fix on the broken lines, logged, reported in the next progress update). No assertion changed.

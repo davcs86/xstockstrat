@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -70,6 +71,18 @@ func sleepContext(ctx context.Context, d time.Duration) error {
 	case <-timer.C:
 		return nil
 	}
+}
+
+// readStatusErr types the two refusals of a reconciliation read that are not an outage: rejected
+// credentials and a rate limit. Every other status stays an untyped error.
+func readStatusErr(status int, msg string) error {
+	switch status {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return fmt.Errorf("%s: %w", msg, ErrInvalidCredentials)
+	case http.StatusTooManyRequests:
+		return fmt.Errorf("%s: %w", msg, ErrRateLimited)
+	}
+	return errors.New(msg)
 }
 
 func (c *Client) timeout() time.Duration {
@@ -501,7 +514,7 @@ func (c *Client) ListOrders(ctx context.Context) ([]BrokerOrder, error) {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("alpaca list orders error (status %d): %s", resp.StatusCode, string(respBody))
+		return nil, readStatusErr(resp.StatusCode, fmt.Sprintf("alpaca list orders error (status %d): %s", resp.StatusCode, string(respBody)))
 	}
 
 	var alpacaOrders []AlpacaOrder
@@ -540,7 +553,7 @@ func (c *Client) GetPositions(ctx context.Context) ([]BrokerPosition, error) {
 	defer resp.Body.Close() //nolint:errcheck
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("alpaca GetPositions: status %d: %s", resp.StatusCode, body)
+		return nil, readStatusErr(resp.StatusCode, fmt.Sprintf("alpaca GetPositions: status %d: %s", resp.StatusCode, body))
 	}
 	// Alpaca returns these monetary fields as decimal strings (parsed below). current_price/
 	// market_value/unrealized_pl(pc) are mark-to-market; intraday_pl(pc) is today's P&L.

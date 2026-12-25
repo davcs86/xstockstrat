@@ -890,7 +890,7 @@ func TestLoadBrokerPool_KeepsStoredModes_AC15(t *testing.T) {
 				if entry.client != nil && entry.client.IsPaper() != rec.IsPaper {
 					t.Errorf("%s: broker client IsPaper = %v, want %v", rec.ID, entry.client.IsPaper(), rec.IsPaper)
 				}
-				if got := recordToProtoAccount(rec).IsPaper; got != rec.IsPaper {
+				if got := recordToProtoAccount(rec, false).IsPaper; got != rec.IsPaper {
 					t.Errorf("%s: reported is_paper = %v, want %v", rec.ID, got, rec.IsPaper)
 				}
 			}

@@ -268,11 +268,8 @@ func TestReconcileTickPolledCharacterization(t *testing.T) {
 	svc.halted["acc-halted"] = true
 	svc.haltedLastPolled["acc-halted"] = time.Now()
 
-	systemic, total := svc.reconcileTick(context.Background(), 0, 1.1)
+	svc.reconcileTick(context.Background(), 0, 10)
 
-	if total != 4 || systemic != 1 {
-		t.Fatalf("reconcileTick = (%d, %d), want (1, 4): the offline account is excluded, only acc-err is systemic", systemic, total)
-	}
 	want := map[string]int{"acc-ok": 1, "acc-err": 1}
 	if len(calls) != len(want) || calls["acc-ok"] != 1 || calls["acc-err"] != 1 {
 		t.Fatalf("ListOrders calls = %v, want %v (invalid-credential and in-cooldown halted accounts are skipped first)", calls, want)
@@ -547,32 +544,6 @@ func TestPlaceOrder_SubmitOutcomeIsBounded(t *testing.T) {
 	})
 }
 
-func TestReconcileTick_RepeatedSystemicEscalationCounted(t *testing.T) {
-	reader := installMetricReader(t)
-	failing := &fakeReconciliationBroker{listOrdersFn: func(context.Context) ([]broker.BrokerOrder, error) {
-		return nil, errors.New("broker unreachable")
-	}, isPaper: true}
-	svc := newTestReconciliationService(map[string]brokerPoolEntry{
-		"acc-1": {client: failing, userID: "u-1", isPaper: true},
-		"acc-2": {client: failing, userID: "u-2", isPaper: true},
-		"acc-3": {client: &fakeReconciliationBroker{isPaper: true}, userID: "u-3", isPaper: true},
-		"acc-4": {client: &fakeReconciliationBroker{isPaper: true}, userID: "u-4", isPaper: true},
-	}, &fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{})
-	setter := &fakeConfigSetter{}
-	svc.configSetter = setter
-
-	for range 3 {
-		svc.reconcileTick(context.Background(), 0, 0.5)
-	}
-
-	if got := counterValue(t, reader, "trading.escalation.systemic"); got != 3 {
-		t.Errorf("escalation.systemic = %d, want 3", got)
-	}
-	if len(setter.calls) != 3 {
-		t.Errorf("SetConfig calls = %d, want 3 (one escalation per tick, behavior unchanged)", len(setter.calls))
-	}
-}
-
 // persistedStatusDB records the status and filled_qty argument of every UpsertOrder Exec.
 type persistedStatusDB struct {
 	execOnlyDB
@@ -749,13 +720,13 @@ func tickCases() []tickCase {
 			}}).pollFills(context.Background())
 		}, true, "skipped"},
 		{"reconciliation ok", telemetry.LoopReconciliation, func(*testing.T) {
-			recon(map[string]brokerPoolEntry{"acc-r": {client: &fakeReconciliationBroker{isPaper: true}, userID: "u-r", isPaper: true}}).reconcileTick(context.Background(), 0, 1.1)
+			recon(map[string]brokerPoolEntry{"acc-r": {client: &fakeReconciliationBroker{isPaper: true}, userID: "u-r", isPaper: true}}).reconcileTick(context.Background(), 0, 10)
 		}, true, ""},
 		{"reconciliation idle", telemetry.LoopReconciliation, func(*testing.T) {
-			recon(map[string]brokerPoolEntry{}).reconcileTick(context.Background(), 0, 1.1)
+			recon(map[string]brokerPoolEntry{}).reconcileTick(context.Background(), 0, 10)
 		}, true, "idle"},
 		{"reconciliation every poll failed", telemetry.LoopReconciliation, func(*testing.T) {
-			recon(map[string]brokerPoolEntry{"acc-r": {client: failingList, userID: "u-r", isPaper: true}}).reconcileTick(context.Background(), 0, 1.1)
+			recon(map[string]brokerPoolEntry{"acc-r": {client: failingList, userID: "u-r", isPaper: true}}).reconcileTick(context.Background(), 0, 10)
 		}, false, ""},
 		{"credential_health ok", telemetry.LoopCredentialHealth, func(*testing.T) {
 			cred(map[string]brokerPoolEntry{

@@ -158,7 +158,7 @@ func TestLiveTradingOff_BackgroundWorkSkipsLiveAccounts_AC52_AC107_AC108(t *test
 
 	for tick := 0; tick < 5; tick++ {
 		svc.pollFills(context.Background())
-		svc.reconcileTick(context.Background(), 1, 1.1)
+		svc.reconcileTick(context.Background(), 1, 10)
 		svc.syncPositions(context.Background())
 		svc.checkCredentialHealth(context.Background())
 		svc.checkBracketProtection(context.Background())

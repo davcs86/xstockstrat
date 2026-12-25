@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -1222,5 +1223,41 @@ func TestValidateCredentials_401OnRetryIsInvalidCredentials_F347(t *testing.T) {
 	err := c.ValidateCredentials(context.Background())
 	if !errors.Is(err, broker.ErrInvalidCredentials) || errors.Is(err, broker.ErrRateLimited) {
 		t.Fatalf("error = %v, want ErrInvalidCredentials only", err)
+	}
+}
+
+// Feature 390 (D-19): the reconciliation reads type a credential rejection and an unpaced 429; any
+// other status stays an untyped error, which the reconciler counts as an outage.
+func TestAlpacaReads_TypeCredentialAndRateLimitStatuses_F390(t *testing.T) {
+	reads := map[string]func(*broker.Client) error{
+		"ListOrders":   func(c *broker.Client) error { _, err := c.ListOrders(context.Background()); return err },
+		"GetPositions": func(c *broker.Client) error { _, err := c.GetPositions(context.Background()); return err },
+	}
+	cases := []struct {
+		status int
+		want   error
+	}{
+		{http.StatusUnauthorized, broker.ErrInvalidCredentials},
+		{http.StatusForbidden, broker.ErrInvalidCredentials},
+		{http.StatusTooManyRequests, broker.ErrRateLimited},
+		{http.StatusInternalServerError, nil},
+		{http.StatusServiceUnavailable, nil},
+	}
+	for name, read := range reads {
+		for _, tc := range cases {
+			t.Run(fmt.Sprintf("%s_%d", name, tc.status), func(t *testing.T) {
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(tc.status) }))
+				defer srv.Close()
+				err := read(broker.NewClient(broker.ClientConfig{APIKey: "k", APISecret: "s", PaperURL: srv.URL, Paper: true}))
+				if err == nil {
+					t.Fatal("expected an error")
+				}
+				for _, sentinel := range []error{broker.ErrInvalidCredentials, broker.ErrRateLimited} {
+					if got, want := errors.Is(err, sentinel), tc.want == sentinel; got != want {
+						t.Errorf("errors.Is(err, %v) = %v, want %v (err: %v)", sentinel, got, want, err)
+					}
+				}
+			})
+		}
 	}
 }

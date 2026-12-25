@@ -107,6 +107,43 @@ func ibkrAuthService(t *testing.T, h *testdata.IBKRAuthHandler, cfgW *config.Wat
 	return svc, repo, broker.NewIBKRClient(cfg), clock
 }
 
+// ibkrRateLimitedHandshake answers the first n Live Session Token requests with HTTP 429 (n < 0: all).
+// Call it after ibkrAuthService: it wraps the transport that helper installed.
+func ibkrRateLimitedHandshake(t *testing.T, n int) {
+	t.Helper()
+	next := http.DefaultTransport
+	var mu sync.Mutex
+	seen := 0
+	swapDefaultTransport(t, roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if strings.HasSuffix(r.URL.Path, testdata.IBKRLSTPath) {
+			mu.Lock()
+			seen++
+			limited := n < 0 || seen <= n
+			mu.Unlock()
+			if limited {
+				return &http.Response{StatusCode: http.StatusTooManyRequests, Header: http.Header{}, Body: http.NoBody, Request: r}, nil
+			}
+		}
+		return next.RoundTrip(r)
+	}))
+}
+
+// ibkrTradingOK answers the contract search, the order POST and an order DELETE with success.
+func ibkrTradingOK() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/iserver/secdef/search"):
+			_, _ = w.Write([]byte(`[{"conid":265598}]`))
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/orders"):
+			_, _ = w.Write([]byte(`[{"order_id":"ib-1","order_status":"Submitted"}]`))
+		case r.Method == http.MethodDelete:
+			_, _ = w.Write([]byte(`{}`))
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
 func portfolioAccountsOK() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/portfolio/accounts") {
@@ -358,7 +395,7 @@ func TestIsUncertainBrokerOutcome(t *testing.T) {
 }
 
 // @AC-9
-func TestReconcileTick_InvalidCredentialsNotSystemic(t *testing.T) {
+func TestReconcileTick_InvalidCredentialsSkipTheAccount(t *testing.T) {
 	rejected := fmt.Errorf("ibkr ListOrders: http: %w", broker.ErrInvalidCredentials)
 	rows := map[string]*fakeReconciliationBroker{
 		"ListOrders": {isPaper: true, listOrdersFn: func(context.Context) ([]broker.BrokerOrder, error) { return nil, rejected }},
@@ -376,15 +413,11 @@ func TestReconcileTick_InvalidCredentialsNotSystemic(t *testing.T) {
 				},
 				&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
 			)
-			setter := &fakeConfigSetter{}
-			svc.configSetter = setter
-
-			systemic, total := svc.reconcileTick(context.Background(), 0, 0.5)
-			if systemic != 0 || total != 2 {
-				t.Fatalf("reconcileTick = (systemic %d, total %d), want (0, 2)", systemic, total)
+			for range 3 {
+				svc.reconcileTick(context.Background(), 0, 1)
 			}
-			if len(setter.calls) != 0 {
-				t.Fatalf("escalated to REDUCE_ONLY: %d SetConfig calls", len(setter.calls))
+			if svc.isBrokerUnreachable("ibkr-1") || svc.isAccountHalted("ibkr-1") {
+				t.Fatalf("rejected credentials blocked or halted the account: blocked %v, halted %v", svc.isBrokerUnreachable("ibkr-1"), svc.isAccountHalted("ibkr-1"))
 			}
 			warned := false
 			for _, rec := range logs() {
