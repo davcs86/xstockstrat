@@ -128,6 +128,7 @@ instructions) — changes that follow necessarily from replacing the Node runtim
 - CHANGE `@AC-3,4,5,6 @252` (`docs/sdd/business-rules/platform.feature`) — the ledger leaves the
   Node harness rules (c8, compiled-JS subject); `@AC-5` "no tests deleted or skipped" is honored by
   `ported-cases.tsv`: every non-`ported` disposition is listed in context.md at step 7.
+  Non-`ported` dispositions (D-22): context.md § Ported-case dispositions.
 - CHANGE `@AC-2,3 @175` (`platform.feature`) — the ledger leaves the Node source-tree lists.
 - CHANGE `@AC-5 @337`, `@AC-13 @337` (`platform.feature`) — the ledger moves from the Node telemetry
   seam to the Go one (label wrapper, `host.provider` stamping).

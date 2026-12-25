@@ -289,6 +289,13 @@ func TestWatcher_SubscribesToLedgerNamespaceWithGoLedgerClientID(t *testing.T) {
 		if req.GetEnvironment() != commonv1.Environment_ENVIRONMENT_STAGING {
 			t.Errorf("environment = %v, want staging", req.GetEnvironment())
 		}
+		tradingMode := req.ProtoReflect().Descriptor().Fields().ByName("trading_mode")
+		if tradingMode == nil {
+			t.Fatal("WatchConfigRequest has no trading_mode field")
+		}
+		if req.ProtoReflect().Has(tradingMode) {
+			t.Errorf("trading_mode = %v, want it left UNSPECIFIED", req.ProtoReflect().Get(tradingMode).Enum())
+		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("no WatchConfig request within 5s")
 	}

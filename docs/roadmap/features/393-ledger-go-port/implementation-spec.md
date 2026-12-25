@@ -750,7 +750,7 @@ jq -r '[.steps[] | select(has("go")) | .go.letter] | unique | join(",")' "$G"/*.
 
 ### Step 12 — docs: ported-case ledger
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/roadmap/features/393-ledger-go-port/`
 **Files**:
 - `docs/roadmap/features/393-ledger-go-port/ported-cases.tsv` — create
@@ -1357,4 +1357,24 @@ _Populated by /sdd-execute as implementation proceeds._
   under a "Node.js services" comment; `scripts/bootstrap.py` `NODE_SERVICES` still lists the removed
   `xstockstrat-trader`/`-insights`/`-config-ui`; `scripts/tests/localenv_stubs.py:10` still creates
   a ledger directory; no root `.dockerignore`.
+
+### DEV-6 — Step 12: uncovered Node cases found by the ledger; scope expanded to add their tests (2026-12-25)
+
+- **What**: writing `ported-cases.tsv` showed 11 Node test cases with no Go test in the ledger
+  module (config watcher liveness redial, backoff after snapshot-then-EOF, read-key evidence and
+  coverage tick, dial keepalive + server-name pin, `trading_mode` unset; mTLS leaf rotation;
+  stdout unchanged by the log bridge; delta temporality on the wire; a failed telemetry init not
+  stopping boot; the full `rpc.server.duration` attribute set; instrument errors dropped). Steps 2
+  and 10 had claimed these suites as ported.
+- **Decision** (sequential-mode blocker, Option A "fix now"): Step 12's scope was expanded to add
+  the missing tests — test files only, no production change: `internal/config/watchcore_test.go`
+  and `dial_test.go` (new), additions to `internal/config/config_test.go`,
+  `internal/mtls/mtls_test.go`, `internal/telemetry/{otel,instruments}_test.go`,
+  `cmd/server/main_test.go`. Three were ported from xstockstrat-trading's tests of the
+  byte-identical `watchcore.go`.
+- **One real difference**: Node's accessors contained a *throwing* observe callback and a throwing
+  `getMeter`; the Go accessors drop instrument-creation and registration errors but do not recover a
+  panic inside an observe callback (the telemetry core is the Go services' shared copy). Added to
+  FR-10 as **(w)**; the ledger's only gauge callback cannot panic.
+- **Verification regexes**: the step's `[a-q]` letter checks were run as `[a-w]`.
 

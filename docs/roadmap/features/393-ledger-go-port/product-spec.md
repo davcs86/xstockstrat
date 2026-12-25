@@ -109,7 +109,9 @@ delegation; the others follow from the runtime. The set:
   with UNAVAILABLE instead of OK; the client replays from its last sequence either way.
   (v) **An `x-user-id` header with a leading or trailing space** is used as sent; the Node runtime
   drops it (owner NULL).
-  ((r)–(t) were added during execution — implementation-spec.md § Deviation Log DEV-1; (u) — DEV-3; (v) — DEV-4.)
+  (w) **A panic inside a gauge's observe callback** is not contained by the telemetry accessors
+  (Node contained a throwing callback); instrument creation and registration errors are still dropped.
+  ((r)–(t) were added during execution — implementation-spec.md § Deviation Log DEV-1; (u) — DEV-3; (v) — DEV-4; (w) — DEV-6.)
 Each caller-visible item is reported as a behavior note or defect under `docs/reports/`; no other
 existing bug is fixed.
 

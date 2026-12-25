@@ -14,10 +14,12 @@ import (
 	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/test/bufconn"
 )
 
@@ -236,6 +238,53 @@ func TestWrongSANRejected(t *testing.T) {
 	defer cancel()
 	if err := dialAndCheck(t, lis, grpc.WithTransportCredentials(creds), ctx); err == nil {
 		t.Error("negative matrix (wrong-SAN): a valid-CA cert with the wrong pinned SAN must be rejected")
+	}
+}
+
+// --- @AC-6: a rotated client leaf off the same CA is accepted without a server restart ---
+
+func TestRotatedLeafAcceptedWithoutServerRestart(t *testing.T) {
+	root := newCA(t)
+	serverCert, serverKey := root.leaf(t, svcName)
+	setEnv(t, serverCert, serverKey, root.pem)
+	serverCreds, err := ServerConfig()
+	if err != nil {
+		t.Fatalf("ServerConfig: %v", err)
+	}
+	presented := make(chan string, 1)
+	lis := bufconn.Listen(1024 * 1024)
+	s := grpc.NewServer(grpc.Creds(serverCreds), grpc.UnaryInterceptor(
+		func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+			name := ""
+			if p, ok := peer.FromContext(ctx); ok {
+				if info, ok := p.AuthInfo.(credentials.TLSInfo); ok && len(info.State.PeerCertificates) > 0 {
+					name = info.State.PeerCertificates[0].Subject.CommonName
+				}
+			}
+			presented <- name
+			return handler(ctx, req)
+		}))
+	healthpb.RegisterHealthServer(s, health.NewServer())
+	go func() { _ = s.Serve(lis) }()
+	t.Cleanup(s.Stop)
+
+	// The second leaf has a new key and name; only MTLS_* changes between the two connections.
+	for _, name := range []string{"xstockstrat-client", "xstockstrat-client-rotated"} {
+		clientCert, clientKey := root.leaf(t, name)
+		setEnv(t, clientCert, clientKey, root.pem)
+		clientCreds, err := ClientConfig(svcName)
+		if err != nil {
+			t.Fatalf("ClientConfig with the %s leaf: %v", name, err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		err = dialAndCheck(t, lis, grpc.WithTransportCredentials(clientCreds), ctx)
+		cancel()
+		if err != nil {
+			t.Fatalf("@AC-6: the running server refused the %s leaf: %v", name, err)
+		}
+		if got := <-presented; got != name {
+			t.Errorf("@AC-6: the server saw the leaf %q, want %q", got, name)
+		}
 	}
 }
 

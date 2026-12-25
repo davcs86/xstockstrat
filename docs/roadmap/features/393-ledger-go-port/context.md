@@ -317,3 +317,125 @@
     71.6 / 76.3 MiB, all six streams exact, export 50,000 rows, 10,000/10,000 appends, slowest
     append 240 ms. Open thread "memory limit pair" closed: 128m / 96MiB.
 - DEV-5 logged.
+- Step 12 done (scope expanded, DEV-6) — ported-case ledger `ported-cases.tsv`: 154 rows, one per
+  Node test case at `baf38f93`. The first pass found 11 cases with no Go test in the ledger module
+  (three asserted only in xstockstrat-trading on the byte-identical `watchcore.go`; eight nowhere).
+  Ten got Go tests (`internal/config/{watchcore,dial}_test.go`, additions to `config_test.go`,
+  `mtls_test.go`, `otel_test.go`, `instruments_test.go`, `cmd/server/main_test.go`), each shown to
+  fail under a temporary mutation of the production code (liveness 45 s → "no 30 s liveness timer is
+  armed"; backoff always reset → "14 stream opens in 10 s … want 2..5"; `MTLS_*` cached → "server saw
+  the leaf "xstockstrat-test", want "xstockstrat-client-rotated""; `return err` on a failed telemetry
+  init → "want boot to go on to the config gate"). The eleventh is a real difference: FR-10 **(w)**.
+  Final: 130 `ported`, 9 `changed`, 15 `not-applicable` (no Go subject). Coverage total 98.2%.
+
+## Ported-case dispositions
+
+Step 12 (D-22). `ported-cases.tsv` holds 154 rows, one per `it(`/`test(` call declared under
+`services/xstockstrat-ledger/src/__tests__/` at `baf38f93` (file names below are relative to that
+directory): 130 `ported`, 8 `changed` and 16 `not-applicable`, of which 1 carries the
+marker `UNCOVERED`: part of the Node behavior is not asserted by any test of the ledger module,
+because the Go service does not have it. An `UNCOVERED` row is a gap to close, not a settled
+disposition.
+
+### UNCOVERED — Node behavior the Go service does not have (1)
+
+- `telemetryInstruments.test.ts` — a throwing meter, instrument or observe callback never escapes the accessors — `changed:w
+
+### Changed by an FR-10 letter (8)
+
+- `eventNotifier.test.ts` — EventNotifier — trimmed-row resolve (feature 248) > the queue is cleared on reconnect: a stale result and the rows behind it are dropped — `changed:u` (Go: `TestNotifier_ConnectionLossDuringResolveGapsItsSubscribers`)
+- `eventNotifier.test.ts` — EventNotifier — trimmed-row resolve (feature 248) > stale-drain guard: a stub enqueued on the new generation is resolved and delivered — `changed:u` (Go: `TestNotifier_StubOnReplacementConnectionResolvesThere`)
+- `ledgerServiceImpl.test.ts` — exportEvents > AC-10 + AC-12 a: rejects with FAILED_PRECONDITION (code 9) when export.enabled=false — `changed:a` (Go: `TestExportEvents_DisabledIsFailedPrecondition`)
+- `ledgerServiceImpl.test.ts` — exportEvents > AC-5: rejects with INVALID_ARGUMENT (code 3) + exact message when window exceeds max — `changed:a` (Go: `TestExportEvents_WindowIsComputedAndBoundAtTheMillisecond`)
+- `ledgerServiceImpl.test.ts` — exportEvents > AC-2 ledger: a stored export.max_window_days=30 (default 365) rejects a 60-day window — `changed:a` (Go: `TestExportEvents_MaxWindowDaysIsReadFromConfig`)
+- `ledgerServiceImpl.test.ts` — streamEvents onGap > ${label}, never a clean end() [×2: AC-7: no row → INTERNAL (13) | AC-6: read error → UNAVAILABLE (14)] — `changed:a` (Go: `TestStreamEvents_UnresolvedTrimmedRowEndsTheStreamWithAStatus`)
+- `ledgerServiceImpl.test.ts` — streamEvents bounded replay > a failing replay SELECT destroys the call with that error after cleanup — `changed:a` (Go: `TestStreamEvents_ReplayFailureIsInternalWithTheDatabaseText`)
+- `telemetry.export.test.ts` — bridges a winston record to /otlp/v1/logs, and exporter failures stay off it — `changed:b` (Go: `TestInitLogsExportFailure/bridge,_400_response`)
+
+### No Go subject (15)
+
+- `eventNotifier.test.ts` — test harness > imports the implementation under test — `not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails the package`
+- `eventNotifier.test.ts` — EventNotifier > one subscriber throwing does not break fan-out to others — `not-applicable:a Go subscriber is a FIFO the listener appends to and runs no callback on the listener, so it cannot throw into the fan-out; isolation from a stalled subscriber is asserted by TestNotifier_StalledSubscriberDoesNotBlockOthers`
+- `eventRowResolver.test.ts` — test harness > imports the implementation under test — `not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails the package`
+- `eventRowResolver.test.ts` — streamResolveTimeoutMs (AC-9 clamp) > floors a fractional value — `not-applicable:GetInt returns an int64, so no fraction can reach the clamp; a float-stored value is a type mismatch that yields 2000 (asserted in TestStreamResolveTimeoutMs), as the real Node watcher also returned`
+- `ledgerServiceImpl.test.ts` — test harness > imports the implementation under test — `not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails the package`
+- `ledgerServiceImpl.test.ts` — queryEvents > toSeq compares numerically and parseSequenceToken treats empty as first page — `not-applicable:four of its five assertions are on toSeq, which has no Go subject (a sequence is an int64, so the comparison is numeric by type and a '1e3' string cannot occur); the fifth, parseSequenceToken('') = first page, is TestParsePageToken_EmptyIsTheFirstPage in internal/event`
+- `ledgerServiceImpl.test.ts` — streamEvents sequence normalisation > encodes a string int64 sequence from a pg row without throwing — `not-applicable:pgx scans BIGINT into an int64, so no string sequence reaches the encoder; an int64 sequence is carried exactly in TestToProto_KeepsASequenceAbove2To53Exact`
+- `streamResolveWired.test.ts` — test harness > imports the implementations under test — `not-applicable:asserts that the TypeScript modules import; a Go test file that does not compile fails the package`
+- `telemetry.export.test.ts` — AC-1: startup log names SDK default when OTEL_EXPORTER_OTLP_ENDPOINT is ${label} [×2: unset | empty] — `not-applicable:the Go telemetry core writes no startup line naming the OTLP endpoint; feature 329 AC-1 lists Node and Python services only`
+- `telemetry.hostProvider.test.ts` — omits selectors the inner exporter does not define — `not-applicable:a Go metric exporter must implement Temporality and Aggregation, so an inner exporter without selectors cannot exist`
+- `telemetry.test.ts` — histogram is created on first onEnd, so a pre-provider span records nothing and a later one does — `not-applicable:RpcDurationProcessor, which derives rpc.server.duration from ended spans and creates its histogram lazily, has no Go subject; otelgrpc's stats handler records the histogram`
+- `telemetry.test.ts` — rpc status vector: ${vector.name} [×8: ok | abort NOT_FOUND | unhandled ValueError | deadline-expired cancel | client cancel | node error without code | node string code | ERROR status only] — `not-applicable:the status derivation from span data is RpcDurationProcessor's and the shared vectors apply to python and node only; otelgrpc records the real RPC status, whose integer code and shared bucket bounds are asserted by TestServerDurationRecordsStatusCode`
+- `telemetry.test.ts` — grpcStatusCode: out-of-range and non-integer attributes fall back — `not-applicable:grpcStatusCode is a helper of the Node span processor; no Go code reads a status code from span attributes`
+- `telemetry.test.ts` — non-SERVER and non-grpc spans are ignored — `not-applicable:the span-kind and rpc.system filter belongs to the Node span processor; in Go only the server stats handler records rpc.server.duration`
+- `telemetryInstruments.test.ts` — an active span survives queueMicrotask — `not-applicable:asserts that Node's AsyncLocalStorage context manager carries the active span across queueMicrotask; Go passes the span explicitly in context.Context`
+
+### Notes on `ported` rows
+
+- Loop-declared cases: 11 declared calls stand for 32 runtime cases (`[×N: …]` in `ts_case`). The
+  members of each loop share one disposition, so no row hides a weaker member; `go_test` names the
+  parent Go test whose subtests or table cover them.
+- `go_test` names one Go test per row. For the rows below a second test completes the assertion
+  (the Node case checked the handler and the SQL, or the unit and the wire, in one test):
+  - `eventRowResolver.test.ts` — resolveEventRow > issues one PK SELECT with the stub recorded_at text and query_timeout = 2B — `TestNotifier_ResolveReceivesStubTextAndCurrentTimeout`, with TestListener_TrimmedLiveRowResolvesToTheStoredRow
+  - `eventRowResolver.test.ts` — resolveEventRow > propagates a 'Query read timeout' rejection unchanged — `TestListenConn_ResolveErrors/a_client-side_error_is_returned_as_it_is`, with TestNotifier_ResolveExpiryClosesConnectionAndResyncs
+  - `ledgerServiceImpl.test.ts` — queryEvents > ownerOnly binds the caller x-user-id as a user_id predicate — `TestQueryEvents_OwnerOnlyScopesToTheCaller`, with TestQuery_ConditionsInOrderAndLimitPlusOne
+  - `ledgerServiceImpl.test.ts` — queryEvents > ownerOnly with no caller binds the empty string (matches nothing) — `TestQueryEvents_OwnerOnlyScopesToTheCaller`, with TestQuery_ConditionsInOrderAndLimitPlusOne
+  - `ledgerServiceImpl.test.ts` — queryEvents > flag absent leaves the SQL and params unchanged (internal callers) — `TestQueryEvents_FiltersReachTheRepository`, with TestQuery_ConditionsInOrderAndLimitPlusOne
+  - `ledgerServiceImpl.test.ts` — queryEvents > @AC-7 an omitted page_token returns the oldest page in sequence order — `TestQueryEvents_PageSizeDefaultsAndIsCapped`, with TestQuery_ConditionsInOrderAndLimitPlusOne
+  - `ledgerServiceImpl.test.ts` — queryEvents > ownerOnly and a page token compose as ANDed predicates with LIMIT last (263) — `TestQueryEvents_OwnerOnlyComposesWithAPageToken`, with TestQuery_ConditionsInOrderAndLimitPlusOne
+  - `ledgerServiceImpl.test.ts` — appendEvent > idempotent path: returns the stored event on a duplicate key (no second insert) — `TestAppend_IdempotentDuplicateRollsBackThenReturnsTheStoredEvent`, with TestAppendEvent_RetriedKeyReturnsTheStoredEvent
+  - `ledgerServiceImpl.test.ts` — appendEvent > stamps NULL when neither req.userId nor x-user-id metadata is present — `TestAppendEvent_OwnerPrecedence`, with TestAppend_EmptyCorrelationAndOwnerBindNull
+  - `ledgerServiceImpl.test.ts` — exportEvents > AC-11 + AC-1: scopes to the caller (WHERE user_id = $1) and orders by sequence ASC — `TestExportEvents_ReturnsOnlyTheCallersEventsOnePagePerMessage`, with TestExport_StreamsOnlyTheCallersRowsInPagesOffThePool
+  - `ledgerServiceImpl.test.ts` — exportEvents > AC-3: applies an event_type = ANY() predicate for a comma-joined subset — `TestExportEvents_EventTypeSubset`, with TestExport_StreamsOnlyTheCallersRowsInPagesOffThePool
+  - `ledgerServiceImpl.test.ts` — exportEvents > AC-4: omits the event_type predicate when empty (all types) — `TestExportEvents_EventTypeSubset`, with TestExport_StreamsOnlyTheCallersRowsInPagesOffThePool
+  - `ledgerServiceImpl.test.ts` — exportEvents > AC-7: streams in batches (multiple write()s) via the dedicated client, never this.pool — `TestExportEvents_ReturnsOnlyTheCallersEventsOnePagePerMessage`, with TestExport_StreamsOnlyTheCallersRowsInPagesOffThePool
+  - `ledgerServiceImpl.test.ts` — LedgerServiceImpl.appendEvent — DB failures (feature 258) > @AC-10 releases the client with the error when a query in the transaction fails — `TestAppend_IdempotentInsertFailureRollsBack`, with TestAppendEvent_DatabaseFailureIsInternal
+  - `ledgerServiceImpl.test.ts` — streamEvents bounded replay > AC-5: a queued AppendEvent runs between replay batches (FIFO interleave) — `TestStream_ReplayReadsNeverOverlapSends`, with TestDB_TokenWalkAndConcurrentReplaysOnOneConnection
+  - `ledgerServiceImpl.test.ts` — streamEvents bounded replay > a failing replay SELECT destroys the call with that error after cleanup — `TestStreamEvents_ReplayFailureIsInternalWithTheDatabaseText`, with TestStream_ReplayErrorsEndTheStreamAndUnsubscribe
+  - `streamResolveWired.test.ts` — StreamEvents live trimmed-row resolve (wired) > AC-4: the resolve never borrows the query pool, so AppendEvent runs while the reader is stalled — `TestStream_ResolveRunsWhileTheReaderIsStalled`, with TestListener_ResolveDoesNotUseTheQueryPool
+  - `dbTls.test.ts` — resolveDbConnection > ${name} with a CA verifies against it and strips ssl params [×3: sslmode=require | AC-6: missing sslmode | sslmode=verify-full] — `TestResolve_TLSModesVerifyAgainstTheCA`, with TestResolve_KeepsTheConnectionTarget (no `ssl*` parameter is sent to the server)
+  - `telemetry.test.ts` — built Resource stamps host.provider and the <provider>-<service> instance id — `TestNewResourceOmitsTradingMode`, with TestExportedSignalsCarryHostProvider, TestExportedSpanCarriesDigitalOcean (the `<provider>-ledger` instance id)
+  - `telemetry.export.test.ts` — exports a span over OTLP/HTTP to <endpoint>/v1/traces with the Authorization header — `TestInitExportsOverOTLPHTTP`, with TestExportedSignalsCarryHostProvider (`host.provider` on the trace resource)
+  - `telemetry.export.test.ts` — exports a recorded counter to /otlp/v1/metrics with auth and the resource trio — `TestExportedMetricsCarryResource`, with TestInitExportsMetricsAndLogsOverOTLPHTTP (path and auth), TestExportedSignalsCarryHostProvider (provider, instance id, datapoints)
+  - `telemetry.export.test.ts` — bridges a winston record to /otlp/v1/logs, and exporter failures stay off it — `TestInitLogsExportFailure/bridge,_400_response`, with TestInitExportsMetricsAndLogsOverOTLPHTTP (path and auth), TestExportedSignalsCarryHostProvider (`host.provider` on the log resource)
+  - `telemetry.export.test.ts` — shutdownTelemetry flushes traces, metrics and logs before resolving (${headers}) [×2: Authorization=Basic dGVzdDprZXk= | Authorization=Basic%20dGVzdDprZXk%3D] — `TestInitExportsMetricsAndLogsOverOTLPHTTP`, with TestInitExportsOverOTLPHTTP (shutdown delivers the span, both header forms), TestStopServerFlushesBeforeGracefulStop
+  - `telemetry.export.test.ts` — unrecognised HOST_PROVIDER exports unknown; init and shutdown stay clean (AC-4 SERVING proxy) — `TestNewResourceOmitsTradingMode/unrecognised`, with TestExportedSignalsCarryHostProvider (the resource reaches the wire on all three signals)
+  - `telemetry.export.test.ts` — an unrecognised HOST_PROVIDER labels datapoints and resource unknown — `TestExportedSignalsCarryHostProvider`, with TestNewResourceOmitsTradingMode/wrong_case (`Homelab` → `unknown`)
+  - `telemetryAllowlist.test.ts` — AC-42: with OTEL_ENABLED unset no exporter starts and every record call is a no-op — `TestDisabledInstallsNothing`, with TestAccessorsAreNoOpWhenDisabled
+  - `telemetryAllowlist.test.ts` — AC-41: every collected label key is a module KEY_ constant and none is an identifier — `TestNotifyListenerUpExportsLastValueSet`, with TestNotifyListenerReconnectIncrementsCounter
+- Assertions inside a `ported` row that the Go test does not repeat:
+  - `telemetry.hostProvider.test.ts` — "overwrites an existing host.provider key and leaves the input
+    untouched": the overwrite is asserted; the second half is inverted, the Go wrapper labels the
+    batch in place and `TestHostLabelOverwritesAnExistingKey` asserts that. This is the operator-signed
+    CHANGE `@AC-13 @337` of design.md § Business Rules Touched, not an FR-10 letter.
+  - `telemetry.hostProvider.test.ts` — "forwards selectors bound to the inner exporter, flush and
+    shutdown": Temporality, ForceFlush and Shutdown are asserted; Aggregation forwarding is not (the
+    wrapper embeds the inner exporter).
+  - `telemetry.export.test.ts` — "shutdownTelemetry flushes …": a second shutdown call returning the
+    same promise has no Go form; a second Go shutdown is exercised by the test cleanup, not asserted.
+  - `telemetry.test.ts` — "built Resource stamps host.provider …": the `host.provider` table is asserted
+    for all values; the instance id is asserted for `homelab` and `digitalocean`, not `unknown-ledger`.
+  - `telemetry.export.test.ts` — the two "unrecognised HOST_PROVIDER" cases are asserted by composition
+    (the value `unknown` on the built resource; the resource and the datapoint label on the wire for
+    `homelab`); no Go test exports with an unrecognised provider and decodes the wire.
+- `ported` rows whose Go test asserts the same behavior by another route:
+  - `configWatcher.test.ts` — "dials with client keepalive and the xstockstrat-config target
+    override": grpc-go exposes no accessor for a connection's dial options, so
+    `TestNewWatcher_DialsWithKeepaliveAndPinsTheConfigServerName` reads the keepalive parameters from
+    grpc's unexported fields on the connection `NewWatcher` made (a grpc release that renames them
+    fails the test by name); the server name is asserted by a handshake with a server whose
+    certificate is valid for `xstockstrat-config` only.
+  - `telemetryAllowlist.test.ts` — "AC-42: a failing OTel init is caught and the service keeps
+    starting": asserted at `run` in `cmd/server`, which logs the warning and goes on to the config
+    gate; the init error is the trace exporter's (a TLS client setting on a plain-http endpoint).
+  - `telemetryAllowlist.test.ts` — "AC-41: rpc.server.duration keeps its name and attribute keys":
+    asserted on the wire through `Init`, where the key set is the four RPC keys plus `host.provider`.
+  - `mtls.test.ts` — "@AC-6: a rotated leaf …": as in Node, `MTLS_*` is read when credentials are
+    built, so the running server accepts a peer's rotated leaf; the service's own leaf changes only
+    at a restart.
+- Differences from the implementers' Step 8 / Step 10 inputs: the two `eventNotifier` rows above were
+  recorded under letter (e) before DEV-3 added letter (u) for exactly that difference (a resolve in
+  flight when the listener connection is lost ends its subscriber with UNAVAILABLE); they now carry (u).
+  The `toSeq` row stays without a Go subject although the step text offers letter (k) as its example:
+  the Go sequence is an `int64`, so no comparison helper exists to assert on.

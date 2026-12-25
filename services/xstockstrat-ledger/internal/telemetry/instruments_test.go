@@ -3,12 +3,15 @@ package telemetry
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/metric/noop"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
@@ -249,5 +252,93 @@ func TestNotifyListenerReconnectIncrementsCounter(t *testing.T) {
 		if dp.Attributes.Len() != 0 {
 			t.Errorf("listener_reconnects attributes = %v, want none", dp.Attributes.ToSlice())
 		}
+	}
+}
+
+var errInstrumentFault = errors.New("instrument fault")
+
+// faultyProvider hands out meters that build every instrument on a real SDK meter and still report
+// an error, so an accessor that ignored the error would export.
+type faultyProvider struct {
+	metric.MeterProvider
+	failInstruments bool
+	registrations   atomic.Int64
+}
+
+type faultyMeter struct {
+	metric.Meter
+	p *faultyProvider
+}
+
+func (p *faultyProvider) Meter(name string, opts ...metric.MeterOption) metric.Meter {
+	return &faultyMeter{Meter: p.MeterProvider.Meter(name, opts...), p: p}
+}
+
+func (m *faultyMeter) fault(err error) error {
+	if m.p.failInstruments {
+		return errInstrumentFault
+	}
+	return err
+}
+
+func (m *faultyMeter) Int64Counter(name string, opts ...metric.Int64CounterOption) (metric.Int64Counter, error) {
+	inst, err := m.Meter.Int64Counter(name, opts...)
+	return inst, m.fault(err)
+}
+
+func (m *faultyMeter) Float64Histogram(name string, opts ...metric.Float64HistogramOption) (metric.Float64Histogram, error) {
+	inst, err := m.Meter.Float64Histogram(name, opts...)
+	return inst, m.fault(err)
+}
+
+func (m *faultyMeter) Float64ObservableGauge(name string, opts ...metric.Float64ObservableGaugeOption) (metric.Float64ObservableGauge, error) {
+	inst, err := m.Meter.Float64ObservableGauge(name, opts...)
+	return inst, m.fault(err)
+}
+
+func (m *faultyMeter) RegisterCallback(metric.Callback, ...metric.Observable) (metric.Registration, error) {
+	m.p.registrations.Add(1)
+	return noop.Registration{}, errInstrumentFault
+}
+
+// An erroring meter is the Go form of the Node suite's throwing meter.
+func TestAccessorsDropAnInstrumentWhoseMeterErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name              string
+		failInstruments   bool
+		wantRegistrations int64
+		wantDropped       []string
+	}{
+		// The gauge is dropped before its callback is ever offered to the meter.
+		{"instrument creation fails", true, 0, []string{"test.fault.counter", "test.fault.histogram"}},
+		// A failed registration is not kept: the second Register offers the callback again.
+		{"callback registration fails", false, 2, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			restoreMeterProvider(t)
+			reader := newReaderProvider(t)
+			faulty := &faultyProvider{MeterProvider: otel.GetMeterProvider(), failInstruments: tc.failInstruments}
+			otel.SetMeterProvider(faulty)
+			ctx := context.Background()
+
+			c := NewCounter("test.fault.counter")
+			h := NewHistogram("test.fault.histogram")
+			g := NewGauge("test.fault.gauge", func(context.Context) (float64, bool) { return 1, true })
+			for range 2 {
+				c.Add(ctx, 1)
+				h.Record(ctx, 1)
+				g.Register()
+			}
+
+			if n := faulty.registrations.Load(); n != tc.wantRegistrations {
+				t.Errorf("the gauge callback was offered to the meter %d times, want %d", n, tc.wantRegistrations)
+			}
+			got := collect(t, reader)
+			for _, name := range tc.wantDropped {
+				if data, ok := got[name]; ok {
+					t.Errorf("%s was exported although its meter reported an error: %+v", name, data)
+				}
+			}
+		})
 	}
 }

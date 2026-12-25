@@ -26,10 +26,12 @@ import (
 	colmetrics "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
 	coltrace "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
+	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/stats"
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/proto"
@@ -712,5 +714,189 @@ func TestInitInstallsTraceContextPropagator(t *testing.T) {
 	fields := otel.GetTextMapPropagator().Fields()
 	if !slices.Contains(fields, "traceparent") {
 		t.Fatalf("propagator fields %v lack traceparent", fields)
+	}
+}
+
+// TestStdoutLineUnchangedByLogBridge is @AC-4 @274: the stdout line is byte-identical with the OTLP
+// log bridge on and off.
+func TestStdoutLineUnchangedByLogBridge(t *testing.T) {
+	t.Cleanup(func() { useStdlibLogErrorHandler(t) })
+	at := time.Date(2026, 1, 2, 3, 4, 5, 6000000, time.UTC)
+	write := func(h slog.Handler) {
+		t.Helper()
+		plain := slog.NewRecord(at, slog.LevelInfo, "event appended", 0)
+		withAttrs := slog.NewRecord(at, slog.LevelWarn, "listener reconnecting", 0)
+		withAttrs.AddAttrs(slog.Int("attempt", 3), slog.String("error", "connection refused"))
+		for _, step := range []struct {
+			h   slog.Handler
+			rec slog.Record
+		}{{h, plain}, {h, withAttrs}, {h.WithAttrs([]slog.Attr{slog.String("namespace", "ledger")}), plain}} {
+			if err := step.h.Handle(context.Background(), step.rec); err != nil {
+				t.Fatalf("handle %q: %v", step.rec.Message, err)
+			}
+		}
+	}
+
+	t.Setenv("OTEL_ENABLED", "false")
+	var bare bytes.Buffer
+	write(WrapLogHandler(slog.NewJSONHandler(&bare, nil)))
+
+	rc := newOTLPReceiver(t, http.StatusOK)
+	_, forceFlush := startTelemetry(t, rc.url(), rawHeaders)
+	var bridged bytes.Buffer
+	base := slog.NewJSONHandler(&bridged, nil)
+	wrapped := WrapLogHandler(base)
+	if wrapped == slog.Handler(base) {
+		t.Fatal("WrapLogHandler returned its argument with OTEL_ENABLED=true: the bridge is off in both arms")
+	}
+	write(wrapped)
+	flush(t, forceFlush)
+
+	exported := false
+	for _, r := range rc.find("/otlp/v1/logs") {
+		exported = exported || bytes.Contains(r.body, []byte("event appended"))
+	}
+	if !exported {
+		t.Fatal("the bridged record never reached /otlp/v1/logs: the bridge is off in both arms")
+	}
+	if bare.Len() == 0 {
+		t.Fatal("the bare handler wrote nothing")
+	}
+	if bridged.String() != bare.String() {
+		t.Errorf("stdout with the bridge:\n%s\nwithout it:\n%s", bridged.String(), bare.String())
+	}
+}
+
+// TestTemporalityPreferenceReachesTheWire is @AC-14 @337: the host-label wrapper keeps the OTLP
+// exporter's temporality selector, which only the wire shows.
+func TestTemporalityPreferenceReachesTheWire(t *testing.T) {
+	for _, tc := range []struct {
+		name, preference string
+		want             metricspb.AggregationTemporality
+	}{
+		{"no preference", "", metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE},
+		{"delta", "delta", metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_DELTA},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("HOST_PROVIDER", "homelab")
+			t.Setenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE", tc.preference)
+			rc := newOTLPReceiver(t, http.StatusOK)
+			_, forceFlush := startTelemetry(t, rc.url(), rawHeaders)
+			counter, err := otel.Meter("t").Int64Counter("t.flush")
+			if err != nil {
+				t.Fatalf("counter: %v", err)
+			}
+			counter.Add(context.Background(), 2)
+			flush(t, forceFlush)
+
+			sums := 0
+			for _, req := range rc.find("/otlp/v1/metrics") {
+				var msg colmetrics.ExportMetricsServiceRequest
+				if err := proto.Unmarshal(req.body, &msg); err != nil {
+					t.Fatalf("decode metrics body: %v", err)
+				}
+				for _, rm := range msg.GetResourceMetrics() {
+					for _, sm := range rm.GetScopeMetrics() {
+						for _, m := range sm.GetMetrics() {
+							if m.GetName() != "t.flush" {
+								continue
+							}
+							sums++
+							if got := m.GetSum().GetAggregationTemporality(); got != tc.want {
+								t.Errorf("t.flush temporality = %v, want %v", got, tc.want)
+							}
+							if len(m.GetSum().GetDataPoints()) == 0 {
+								t.Error("t.flush was exported with no datapoint")
+							}
+							for _, dp := range m.GetSum().GetDataPoints() {
+								provider := ""
+								for _, kv := range dp.GetAttributes() {
+									if kv.GetKey() == "host.provider" {
+										provider = kv.GetValue().GetStringValue()
+									}
+								}
+								if provider != "homelab" {
+									t.Errorf("t.flush datapoint host.provider = %q, want homelab", provider)
+								}
+							}
+						}
+					}
+				}
+			}
+			if sums == 0 {
+				t.Fatal("no t.flush metric reached /otlp/v1/metrics")
+			}
+		})
+	}
+}
+
+// rpcEndSignal closes ended once the wrapped handler has processed the End event of the one RPC a
+// test makes; grpc-go delivers that event after the reply is on the wire.
+type rpcEndSignal struct {
+	stats.Handler
+	ended chan struct{}
+}
+
+func (h rpcEndSignal) HandleRPC(ctx context.Context, s stats.RPCStats) {
+	h.Handler.HandleRPC(ctx, s)
+	if _, ok := s.(*stats.End); ok {
+		close(h.ended)
+	}
+}
+
+// TestExportedRPCServerDurationCarriesHostProvider is AC-41: through the real Init pipeline the
+// otelgrpc rpc.server.duration datapoint has its four keys plus host.provider, and no other.
+func TestExportedRPCServerDurationCarriesHostProvider(t *testing.T) {
+	t.Setenv("HOST_PROVIDER", "homelab")
+	rc := newOTLPReceiver(t, http.StatusOK)
+	_, forceFlush := startTelemetry(t, rc.url(), rawHeaders)
+
+	ended := make(chan struct{})
+	lis := bufconn.Listen(1 << 20)
+	srv := grpc.NewServer(grpc.StatsHandler(rpcEndSignal{Handler: otelgrpc.NewServerHandler(), ended: ended}))
+	srv.RegisterService(&grpc.ServiceDesc{
+		ServiceName: "t.T",
+		HandlerType: (*any)(nil),
+		Methods: []grpc.MethodDesc{{
+			MethodName: "Get",
+			Handler: func(_ any, _ context.Context, dec func(any) error, _ grpc.UnaryServerInterceptor) (any, error) {
+				if err := dec(new(emptypb.Empty)); err != nil {
+					return nil, err
+				}
+				return nil, status.Error(codes.NotFound, "nope")
+			},
+		}},
+	}, struct{}{})
+	go func() { _ = srv.Serve(lis) }()
+	t.Cleanup(srv.Stop)
+	conn, err := grpc.NewClient("passthrough:///bufnet",
+		grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) { return lis.Dial() }),
+		grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	if err := conn.Invoke(context.Background(), "/t.T/Get", &emptypb.Empty{}, &emptypb.Empty{}); status.Code(err) != codes.NotFound {
+		t.Fatalf("call error = %v, want NotFound", err)
+	}
+
+	select {
+	case <-ended:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the server never reported the end of the RPC")
+	}
+	flush(t, forceFlush)
+	points := exportedDatapoints(t, rc)["rpc.server.duration"]
+	if len(points) != 1 {
+		t.Fatalf("%d rpc.server.duration datapoints exported, want 1", len(points))
+	}
+	var got []string
+	for k := range points[0] {
+		got = append(got, k)
+	}
+	slices.Sort(got)
+	want := []string{"host.provider", "rpc.grpc.status_code", "rpc.method", "rpc.service", "rpc.system"}
+	if !slices.Equal(got, want) {
+		t.Errorf("rpc.server.duration datapoint keys = %v, want %v", got, want)
 	}
 }

@@ -12,22 +12,27 @@ import (
 	"encoding/pem"
 	"errors"
 	"io"
+	"log/slog"
 	"maps"
 	"math/big"
 	"net"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/metric/noop"
 	"google.golang.org/grpc/keepalive"
 
 	ledgerv1 "github.com/xstockstrat/contracts/gen/go/ledger/v1"
 	"github.com/xstockstrat/ledger/internal/dbtls"
 	"github.com/xstockstrat/ledger/internal/mtls"
 	"github.com/xstockstrat/ledger/internal/repository"
+	"github.com/xstockstrat/ledger/internal/telemetry"
 )
 
 // No t.Parallel() in this package: run reads the process environment and sets slog's default.
@@ -223,6 +228,63 @@ func TestRun_NoConfigSnapshotNeverBindsOrConnects(t *testing.T) {
 	if everBound() {
 		t.Fatal("GRPC_PORT was bound without a config snapshot")
 	}
+}
+
+// @AC-42 @294: an OTel init error is logged and boot carries on to its next gate.
+func TestRun_FailedTelemetryInitDoesNotStopBoot(t *testing.T) {
+	bootEnv(t, "?sslmode=disable")
+	caFile := filepath.Join(t.TempDir(), "ca.pem")
+	if err := os.WriteFile(caFile, []byte(mintCA().pem), 0o600); err != nil {
+		t.Fatalf("write the CA file: %v", err)
+	}
+	// A TLS client setting on a plain-http endpoint makes the trace exporter's construction fail.
+	t.Setenv("OTEL_ENABLED", "true")
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:"+freePort(t))
+	t.Setenv("OTEL_EXPORTER_OTLP_CERTIFICATE", caFile)
+
+	sentinel := noop.NewMeterProvider()
+	prevProvider, prevLogger, prevStdout := otel.GetMeterProvider(), slog.Default(), os.Stdout
+	otel.SetMeterProvider(sentinel)
+	stdout, err := os.Create(filepath.Join(t.TempDir(), "stdout"))
+	if err != nil {
+		t.Fatalf("create the stdout file: %v", err)
+	}
+	os.Stdout = stdout
+	t.Cleanup(func() {
+		os.Stdout = prevStdout
+		_ = stdout.Close()
+		slog.SetDefault(prevLogger)
+		otel.SetMeterProvider(prevProvider)
+	})
+
+	// Nothing answers at CONFIG_ENDPOINT: an ended context makes the config gate fail at once.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	err = run(ctx)
+	os.Stdout = prevStdout
+
+	if err == nil || !strings.Contains(err.Error(), "config snapshot timeout") {
+		t.Fatalf("run = %v, want boot to go on to the config gate and fail there", err)
+	}
+	logged, readErr := os.ReadFile(stdout.Name())
+	if readErr != nil {
+		t.Fatalf("read the captured stdout: %v", readErr)
+	}
+	warned := strings.Index(string(logged), "otel init failed")
+	if warned < 0 || !strings.Contains(string(logged), "insecure HTTP endpoint cannot use TLS client configuration") {
+		t.Fatalf("stdout carries no warning naming the exporter's init error:\n%s", logged)
+	}
+	if next := strings.Index(string(logged), "Connecting to config service"); next < warned {
+		t.Fatalf("no boot step is logged after the init warning:\n%s", logged)
+	}
+	if otel.GetMeterProvider() != sentinel {
+		t.Error("a failed init installed a MeterProvider")
+	}
+	if _, plain := slog.Default().Handler().(*slog.JSONHandler); !plain {
+		t.Errorf("the default log handler after a failed init is %T, want the bare JSON handler", slog.Default().Handler())
+	}
+	telemetry.SetNotifyListenerUp(true)
+	telemetry.RecordNotifyListenerReconnect(ctx)
 }
 
 func TestKeepalive_AcceptsIdlePingsAndSetsNoIdleLimit(t *testing.T) {
