@@ -1140,7 +1140,7 @@ CI-only: `trading-db-test` runs `trading_repo_edit_dbtest_test.go`.
 
 ### Step 18 — docs: defect reports 5, 6 and 7
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `root`
 **Files** (`<date>` = the ISO date of filing):
 - `docs/reports/<date>-trading-repeated-edit-answered-from-stored-result-defect.md` — create

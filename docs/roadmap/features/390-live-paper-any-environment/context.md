@@ -1328,3 +1328,24 @@
   `service/portfolio_telemetry_test.go`, `repository/portfolio_repo_test.go`,
   `handler/portfolio_handler_test.go`, `testdata/balances.go`
 - Deviations: `testdata/balances.go` beyond the file list; tests beyond the list (Deviation Log).
+
+### Step 18 — docs: defect reports 5, 6 and 7 [done]
+- Filed three reports under `docs/reports/`, each with an `open` sidecar: a repeated order edit is
+  answered from the stored result and never reaches the broker (report 5); a replacement Alpaca
+  rejects after the original filled loses the fill and halts the account (report 6); a MARKET or
+  LIMIT order with a stray stop price opens a bracket when it fills (report 7, latent on IBKR).
+  Each names follow-up feature 392 for the fix.
+- P-04: the three texts were sent to the owner as drafts; the owner's instruction on 2026-12-24
+  was "Open the defects in the repo". Since the owner saw them only the cited line numbers changed
+  (11 of 14 citations moved by 2 to 56 lines after Steps 19–23 landed); every quoted line and the
+  rest of each text are unchanged.
+- Each cited `path:line` was re-read on the feature branch at filing time; all 14 quote the line as
+  it is now.
+- TDD: N/A (documents).
+- Verification: `ls` lists the six files; `head -1` of the rejected-replacement sidecar is `open`;
+  `grep -c "^## "` of the stray-stop-price report is 6.
+- Files modified (all new, under `docs/reports/`):
+  `2026-12-24-trading-repeated-edit-answered-from-stored-result-defect.{md,status}`,
+  `2026-12-24-trading-rejected-replacement-loses-original-fill-defect.{md,status}`,
+  `2026-12-24-trading-stray-stop-price-opens-bracket-defect.{md,status}`
+- Deviations: none
