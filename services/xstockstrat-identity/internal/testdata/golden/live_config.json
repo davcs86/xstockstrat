@@ -1,0 +1,662 @@
+{
+ "provenance": {
+  "base_sha": "0db7a79182ab9b90c5a58cde52fd59fe27877f00",
+  "recorded": "2026-12-25",
+  "rules": [
+   "dist/index.js ran with NODE_ENV=production and OTEL_ENABLED=true against a fresh database, a scripted config source and a fake ledger, all over mTLS",
+   "symbols, relative times and token structure are defined in internal/service/golden_compare_test.go",
+   "log lines of config:watcher and of boot are left out; histograms count by samples"
+  ],
+  "versions": {
+   "@grpc/grpc-js": "1.14.7",
+   "bcrypt": "5.1.1",
+   "jsonwebtoken": "9.0.3",
+   "node": "v22.24.0",
+   "pg": "8.20.0",
+   "postgres": "16.16"
+  }
+ },
+ "env": {
+  "config": {
+   "jwt.access_ttl_seconds": 1800,
+   "jwt.refresh_ttl_seconds": 7200
+  }
+ },
+ "steps": [
+  {
+   "id": "seed ada@example.com",
+   "kind": "exec",
+   "sql": "INSERT INTO identity.users (user_id,email,password_hash,roles,is_active,created_at) VALUES ('00000000-0000-4000-8000-000000000001','ada@example.com','$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm','{trader}',true,'2026-01-01T00:00:00Z')"
+  },
+  {
+   "id": "stored lifetimes",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+1800,\"iat\":$iat,\"exp\":$iat+1800}",
+      "token": "$access.1"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+1800",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+1800",
+     "refresh_token": "$refresh.1"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "shorter",
+   "kind": "config",
+   "values": {
+    "jwt.access_ttl_seconds": 60,
+    "jwt.refresh_ttl_seconds": 120
+   },
+   "logs": []
+  },
+  {
+   "id": "new lifetimes",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+60,\"iat\":$iat,\"exp\":$iat+60}",
+      "token": "$access.2"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+60",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+60",
+     "refresh_token": "$refresh.2"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "refresh",
+   "kind": "call",
+   "rpc": "RefreshToken",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "refresh_token": "$refresh.1"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+60,\"iat\":$iat,\"exp\":$iat+60}",
+      "token": "$access.3"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+60",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+60",
+     "refresh_token": "$refresh.3"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "Token refreshed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "defaults",
+   "kind": "config",
+   "logs": []
+  },
+  {
+   "id": "default lifetimes",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.4"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.4"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "unknown mode",
+   "kind": "config",
+   "values": {
+    "auth.mode": "sso-only"
+   },
+   "logs": [
+    {
+     "fields": {
+      "value": "sso-only"
+     },
+     "level": "WARN",
+     "msg": "auth_mode_invalid"
+    }
+   ]
+  },
+  {
+   "id": "login 1",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.5"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.5"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "login 2",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.6"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.6"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "resolve",
+   "kind": "call",
+   "rpc": "ResolveExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "subject": "s"
+   },
+   "node": {
+    "code": 9,
+    "message": "sso disabled",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "the same unknown mode",
+   "kind": "config",
+   "values": {
+    "auth.mode": "sso-only"
+   },
+   "logs": []
+  },
+  {
+   "id": "another unknown mode",
+   "kind": "config",
+   "values": {
+    "auth.mode": "OIDC"
+   },
+   "logs": [
+    {
+     "fields": {
+      "value": "OIDC"
+     },
+     "level": "WARN",
+     "msg": "auth_mode_invalid"
+    }
+   ]
+  },
+  {
+   "id": "login 3",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.7"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.7"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "empty mode",
+   "kind": "config",
+   "values": {
+    "auth.mode": ""
+   },
+   "logs": [
+    {
+     "fields": {
+      "value": ""
+     },
+     "level": "WARN",
+     "msg": "auth_mode_invalid"
+    }
+   ]
+  },
+  {
+   "id": "login 4",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.8"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.8"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "oidc",
+   "kind": "config",
+   "values": {
+    "auth.mode": "oidc"
+   },
+   "logs": []
+  },
+  {
+   "id": "refused",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 7,
+    "message": "password login disabled",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "text for a number",
+   "kind": "config",
+   "values": {
+    "jwt.access_ttl_seconds": "60"
+   },
+   "logs": []
+  },
+  {
+   "id": "wrongly typed lifetime",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.9"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.9"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "zero",
+   "kind": "config",
+   "values": {
+    "jwt.access_ttl_seconds": 0,
+    "jwt.refresh_ttl_seconds": 0
+   },
+   "logs": []
+  },
+  {
+   "id": "zero lifetimes",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat,\"iat\":$iat,\"exp\":$iat}",
+      "token": "$access.10"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat",
+     "refresh_token": "$refresh.10"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "tokens",
+   "kind": "rows",
+   "sql": "SELECT token_hash, client_id, revoked_at IS NOT NULL AS revoked, last_used_at IS NOT NULL AS used, extract(epoch FROM expires_at-created_at)::int AS ttl FROM identity.refresh_tokens ORDER BY created_at, token_hash",
+   "node": {
+    "rows": [
+     {
+      "client_id": null,
+      "revoked": true,
+      "token_hash": "sha256($refresh.1)",
+      "ttl": 7200,
+      "used": false
+     },
+     {
+      "client_id": null,
+      "revoked": false,
+      "token_hash": "sha256($refresh.2)",
+      "ttl": 120,
+      "used": false
+     },
+     {
+      "client_id": null,
+      "revoked": false,
+      "token_hash": "sha256($refresh.3)",
+      "ttl": 120,
+      "used": false
+     },
+     {
+      "client_id": null,
+      "revoked": false,
+      "token_hash": "sha256($refresh.4)",
+      "ttl": 2592000,
+      "used": false
+     },
+     {
+      "client_id": null,
+      "revoked": false,
+      "token_hash": "sha256($refresh.5)",
+      "ttl": 2592000,
+      "used": false
+     },
+     {
+      "client_id": null,
+      "revoked": false,
+      "token_hash": "sha256($refresh.6)",
+      "ttl": 2592000,
+      "used": false
+     },
+     {
+      "client_id": null,
+      "revoked": false,
+      "token_hash": "sha256($refresh.7)",
+      "ttl": 2592000,
+      "used": false
+     },
+     {
+      "client_id": null,
+      "revoked": false,
+      "token_hash": "sha256($refresh.8)",
+      "ttl": 2592000,
+      "used": false
+     },
+     {
+      "client_id": null,
+      "revoked": false,
+      "token_hash": "sha256($refresh.9)",
+      "ttl": 2592000,
+      "used": false
+     },
+     {
+      "client_id": null,
+      "revoked": false,
+      "token_hash": "sha256($refresh.10)",
+      "ttl": 0,
+      "used": false
+     }
+    ]
+   }
+  }
+ ],
+ "counters": {
+  "identity.login.failures{reason=password_login_disabled}": 1
+ }
+}

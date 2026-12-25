@@ -341,6 +341,13 @@ RED evidence, by the Go package that holds the ported cases (details in the step
 - (c) Watchers: ledger (Go), identity and notify (Node), indicators (Python) subscribed to the Go service. After a restart of the Go service all four re-subscribed; after replacing it with the Node service on the same port (a rollback) all four re-subscribed. All four kept their first process throughout.
 - Not covered here: the UI watcher (SvelteKit) and `GetSecret` from the real marketdata and ingest processes; both are in the rollout check.
 
+### Merge of main-dev after the identity port (feature 394)
+- 27 files conflicted, all lists or counts that both ports edited; each now names both services. `notify` is the last Node leaf.
+- `internal/dbtls/dbtls.go` joined the `go-dbtls` group of `scripts/check-watcher-copies.py` (identity added the group; the config copy is identical).
+- `scripts/tests/test_bootstrap.py`: git merged equal edits into one, so the pnpm counts were one too high (now 4 and 1).
+- Removed the `collectingReader.ts` candidate row of the root constitution: one copy is left.
+- Pending: PR #1737 (feature 390) empties the internal write grant. After it merges, this port follows it and re-records the affected transcripts from the changed Node service.
+
 ## Session 2026-12-25 — sdd-execute (all complete)
 
 **Steps this session**: 17–22

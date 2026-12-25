@@ -4670,6 +4670,11 @@ ambiguity is logged here).
 - **Evidence**: `scripts/check-config-wiring.mjs` (`INDEX_RE`); `services/xstockstrat-ui/src/lib/indexChart.ts`, `src/lib/components/insights/IndexChart.svelte`, `src/lib/components/config-ui/TemplateForm.svelte`.
 - **Rule it implies**: In `xstockstrat-ui`, do not index a local named `values`; and run `node scripts/check-config-wiring.mjs --final` on the merged tree, not only per branch.
 
+### 2026-12-25 — identity-go-port — assumption
+- **Mistake**: A best-effort call was broken in production from the start and nobody noticed. The Node identity service left the `metadata` map out of its `AppendEvent` request, so the ts-proto encoder refused every audit event; the failure was swallowed by design, and the unit tests used a fake client that never encodes. Same root as feature 371 (role enums): a fake client bypasses the codec.
+- **Evidence**: `docs/reports/2026-12-25-identity-audit-events-never-delivered-defect.md`; `docs/roadmap/features/394-identity-go-port/implementation-spec.md` DEV-7, DEV-10 (kept, not fixed, by the port); `services/xstockstrat-identity/acceptance/fix-identity-role-enum.feature`.
+- **Rule it implies**: A best-effort outbound call needs one test through the real client and serializer to a real (in-process) server that asserts what arrived, and its failure counter needs a first-deploy check that it stays flat on success.
+
 ### 2026-12-25 — config-go-port — assumption
 - **Mistake**: While accounting for the old test cases of a language port, two cases were marked "not applicable" with the reason copied from the previous port ("the rule lists Node and Python services only"). The rule's Examples table names the service being ported, so a guaranteed startup log line was dropped, and golden transcripts could not show it because they record replies, not logs. The C-16 promotion found it after all steps were done.
 - **Evidence**: `docs/roadmap/features/396-config-go-port/implementation-spec.md` (DEV-11); `docs/sdd/business-rules/platform.feature` (`@AC-1 @feature-329`).

@@ -103,7 +103,7 @@ to the frontends and the agent.
 | xstockstrat-ingest | Python | Raw data normalization, event publishing | 50055 | — |
 | xstockstrat-analysis | Python | Strategy scoring, backtesting | 50056 | — |
 | xstockstrat-ledger | Go | Append-only event store | 50057 | — |
-| xstockstrat-identity | Node.js | Auth, API keys, JWT | 50058 | — |
+| xstockstrat-identity | Go | Auth, API keys, JWT | 50058 | — |
 | xstockstrat-notify | Node.js | gRPC streaming alert delivery | 50059 | — |
 | xstockstrat-config | Go | Live config WatchConfig stream | 50060 | — |
 | xstockstrat-ui | SvelteKit | Consolidated UI: trader dashboard, insights analytics, config management | — | 3000 |
@@ -207,7 +207,7 @@ Python `asyncpg.create_pool(max_size=…)`, Node `pg.Pool({ max })`). **When add
 service or raising any *direct* service's pool, re-check this table so the direct total stays safe.**
 
 The six stateless-query Go/Python services route through a per-database PgBouncer transaction pool
-(`:25061`) with `DB_POOL_MAX` left unset; the ledger and config (Go), the Node leaves, and the
+(`:25061`) with `DB_POOL_MAX` left unset; the ledger, identity and config (Go), notify (Node), and the
 `db-migrator` job stay direct (`:25060`) because they need `LISTEN`/`NOTIFY` or migration advisory
 locks — theirs is the real backend-slot budget. Full rationale, the direct-vs-pooled split, and the
 `DB_PGBOUNCER` driver requirements → `docs/patterns/database.md` § Connection pooling (PgBouncer).
@@ -221,7 +221,7 @@ locks — theirs is the real backend-slot budget. Full rationale, the direct-vs-
 | xstockstrat-ingest | Python | pool `:25061` | default 2 | `DB_POOL_MAX` unset |
 | xstockstrat-analysis | Python | pool `:25061` | service 2 (`DB_POOL_MAX` unset) + pipeline control 2 (fixed, not env-overridable) | client connections to PgBouncer, not backend slots |
 | xstockstrat-ledger | Go | direct `:25060` | 2 | 1 query-pool conn (`pgxpool`, `DB_POOL_MAX=1`) + 1 dedicated LISTEN/NOTIFY `pgx.Conn` (`internal/notifier`). Live `StreamEvents` subscribers share the single listener and never borrow from the query pool, so concurrent streams can't starve `AppendEvent`. |
-| xstockstrat-identity | Node | direct `:25060` | 2 | |
+| xstockstrat-identity | Go | direct `:25060` | 2 | |
 | xstockstrat-config | Go | direct `:25060` | 2 | 1 of the 2 is the LISTEN connection, held for the process lifetime; `DB_POOL_MAX=1` blocks the boot |
 | xstockstrat-notify | Node | direct `:25060` | 1 | Light DB use (alert history, the webhook delivery queue and the email outbox) |
 | xstockstrat-ui | SvelteKit | direct `:25060` | 1 | config-ui audit route only |

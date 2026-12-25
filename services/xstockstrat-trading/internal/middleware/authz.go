@@ -9,7 +9,7 @@ import (
 )
 
 // AdminScope is the platform-wide admin bitmask (0x04) — must match the Python _ADMIN
-// (xstockstrat-agent/app/scopes.py) and the Node ADMIN_SCOPE (xstockstrat-config authz.ts).
+// (xstockstrat-agent/app/scopes.py) and adminScope in xstockstrat-config (internal/authz/authz.go).
 const AdminScope = 0x04
 
 // RequireAdminScope returns PermissionDenied when the caller's access-scope lacks the admin

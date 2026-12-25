@@ -1,0 +1,2339 @@
+{
+ "provenance": {
+  "base_sha": "0db7a79182ab9b90c5a58cde52fd59fe27877f00",
+  "recorded": "2026-12-25",
+  "rules": [
+   "dist/index.js ran with NODE_ENV=production and OTEL_ENABLED=true against a fresh database, a scripted config source and a fake ledger, all over mTLS",
+   "symbols, relative times and token structure are defined in internal/service/golden_compare_test.go",
+   "log lines of config:watcher and of boot are left out; histograms count by samples"
+  ],
+  "versions": {
+   "@grpc/grpc-js": "1.14.7",
+   "bcrypt": "5.1.1",
+   "jsonwebtoken": "9.0.3",
+   "node": "v22.24.0",
+   "pg": "8.20.0",
+   "postgres": "16.16"
+  }
+ },
+ "env": {},
+ "steps": [
+  {
+   "id": "gate: CreateUser",
+   "kind": "call",
+   "rpc": "CreateUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "3",
+    "x-user-id": "u-1"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "gate: ListUsers",
+   "kind": "call",
+   "rpc": "ListUsers",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "3",
+    "x-user-id": "u-1"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "gate: GetUser",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "3",
+    "x-user-id": "u-1"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "gate: UpdatePassword",
+   "kind": "call",
+   "rpc": "UpdatePassword",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "3",
+    "x-user-id": "u-1"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "gate: SetUserRoles",
+   "kind": "call",
+   "rpc": "SetUserRoles",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "3",
+    "x-user-id": "u-1"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "gate: SetUserActive",
+   "kind": "call",
+   "rpc": "SetUserActive",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "3",
+    "x-user-id": "u-1"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "gate: AdminGetUserMetadata",
+   "kind": "call",
+   "rpc": "AdminGetUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "3",
+    "x-user-id": "u-1"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "gate: AdminUpdateUserMetadata",
+   "kind": "call",
+   "rpc": "AdminUpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "3",
+    "x-user-id": "u-1"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "validation: CreateUser",
+   "kind": "call",
+   "rpc": "CreateUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "email and password required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "validation: GetUser",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "user_id required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "validation: UpdatePassword",
+   "kind": "call",
+   "rpc": "UpdatePassword",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "user_id and new_password required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "validation: SetUserRoles",
+   "kind": "call",
+   "rpc": "SetUserRoles",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "user_id required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "validation: SetUserActive",
+   "kind": "call",
+   "rpc": "SetUserActive",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "user_id required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "validation: AdminGetUserMetadata",
+   "kind": "call",
+   "rpc": "AdminGetUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "user_id required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "validation: AdminUpdateUserMetadata",
+   "kind": "call",
+   "rpc": "AdminUpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "user_id required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "scope ''",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": ""
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "scope ' 4'",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": " 4"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "scope '4 '",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4 "
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "scope '7abc'",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "7abc"
+   },
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "user_id required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "scope 'abc'",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "abc"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "scope '4,1'",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4,1"
+   },
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "user_id required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "scope '1,4'",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "1,4"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "scope '0x4'",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "0x4"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "scope '0x3'",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "0x3"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "scope '-1'",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "-1"
+   },
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "user_id required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "scope '4.9'",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4.9"
+   },
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "user_id required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "scope '4294967300'",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4294967300"
+   },
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "user_id required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "scope '99999999999999999999'",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "99999999999999999999"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "scope '+4'",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "+4"
+   },
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "user_id required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "scope of the agent",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-agent",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "user_id required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "gate: no header",
+   "kind": "call",
+   "rpc": "ListUsers",
+   "peer": "xstockstrat-ui",
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "fix the seed date",
+   "kind": "exec",
+   "sql": "UPDATE identity.users SET created_at='2026-01-01T00:00:00Z'"
+  },
+  {
+   "id": "list",
+   "kind": "call",
+   "rpc": "ListUsers",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {},
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "users": [
+      {
+       "created_at": "2026-01-01T00:00:00Z",
+       "email": "admin@localhost",
+       "is_active": true,
+       "roles": [
+        "ROLE_ADMIN",
+        "ROLE_TRADER"
+       ],
+       "user_id": "$uuid.1"
+      }
+     ]
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "create",
+   "kind": "call",
+   "rpc": "CreateUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "email": "ada@example.com",
+    "password": "pässword",
+    "roles": [
+     "ROLE_TRADER",
+     "ROLE_ADMIN"
+    ]
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "$time",
+      "email": "ada@example.com",
+      "is_active": true,
+      "roles": [
+       "ROLE_TRADER",
+       "ROLE_ADMIN"
+      ],
+      "user_id": "$uuid.2"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.created"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "login after create",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "pässword"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"$uuid.2\",\"email\":\"ada@example.com\",\"roles\":[\"trader\",\"admin\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.1"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader",
+       "admin"
+      ],
+      "user_id": "$uuid.2"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.1"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "$uuid.2"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "create with no role",
+   "kind": "call",
+   "rpc": "CreateUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "email": "bob@example.com",
+    "password": "p"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "$time",
+      "email": "bob@example.com",
+      "is_active": true,
+      "roles": [
+       "ROLE_TRADER"
+      ],
+      "user_id": "$uuid.3"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.created"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "login bob",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "bob@example.com",
+    "password": "p"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"$uuid.3\",\"email\":\"bob@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.2"
+     },
+     "claims": {
+      "email": "bob@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "$uuid.3"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.2"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "$uuid.3"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "create with unknown roles",
+   "kind": "call",
+   "rpc": "CreateUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "email": "eve@example.com",
+    "password": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "roles": [
+     "ROLE_UNSPECIFIED"
+    ]
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "$time",
+      "email": "eve@example.com",
+      "is_active": true,
+      "roles": [
+       "ROLE_TRADER"
+      ],
+      "user_id": "$uuid.4"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.created"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "login: 72 bytes decide",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "eve@example.com",
+    "password": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"$uuid.4\",\"email\":\"eve@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.3"
+     },
+     "claims": {
+      "email": "eve@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "$uuid.4"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.3"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "$uuid.4"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "login: 71 bytes",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "eve@example.com",
+    "password": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid credentials",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "create a duplicate",
+   "kind": "call",
+   "rpc": "CreateUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "email": "ada@example.com",
+    "password": "p"
+   },
+   "node": {
+    "code": 6,
+    "message": "user already exists",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "create without password",
+   "kind": "call",
+   "rpc": "CreateUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "email": "z@example.com"
+   },
+   "node": {
+    "code": 3,
+    "message": "email and password required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "create without email",
+   "kind": "call",
+   "rpc": "CreateUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "password": "p"
+   },
+   "node": {
+    "code": 3,
+    "message": "email and password required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "create with a repeated role",
+   "kind": "call",
+   "rpc": "CreateUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "email": "rep@example.com",
+    "password": "p",
+    "roles": [
+     "ROLE_TRADER",
+     "ROLE_TRADER"
+    ]
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "$time",
+      "email": "rep@example.com",
+      "is_active": true,
+      "roles": [
+       "ROLE_TRADER",
+       "ROLE_TRADER"
+      ],
+      "user_id": "$uuid.5"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.created"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "users",
+   "kind": "rows",
+   "sql": "SELECT email, password_hash, roles, is_active, phone, display_name, metadata, metadata_updated_at IS NOT NULL AS updated FROM identity.users ORDER BY email",
+   "node": {
+    "rows": [
+     {
+      "display_name": null,
+      "email": "ada@example.com",
+      "is_active": true,
+      "metadata": {},
+      "password_hash": "$bcrypt.1",
+      "phone": null,
+      "roles": [
+       "trader",
+       "admin"
+      ],
+      "updated": false
+     },
+     {
+      "display_name": null,
+      "email": "admin@localhost",
+      "is_active": true,
+      "metadata": {},
+      "password_hash": "$bcrypt.2",
+      "phone": null,
+      "roles": [
+       "admin",
+       "trader"
+      ],
+      "updated": false
+     },
+     {
+      "display_name": null,
+      "email": "bob@example.com",
+      "is_active": true,
+      "metadata": {},
+      "password_hash": "$bcrypt.3",
+      "phone": null,
+      "roles": [
+       "trader"
+      ],
+      "updated": false
+     },
+     {
+      "display_name": null,
+      "email": "eve@example.com",
+      "is_active": true,
+      "metadata": {},
+      "password_hash": "$bcrypt.4",
+      "phone": null,
+      "roles": [
+       "trader"
+      ],
+      "updated": false
+     },
+     {
+      "display_name": null,
+      "email": "rep@example.com",
+      "is_active": true,
+      "metadata": {},
+      "password_hash": "$bcrypt.5",
+      "phone": null,
+      "roles": [
+       "trader",
+       "trader"
+      ],
+      "updated": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "explicit dates",
+   "kind": "exec",
+   "sql": "UPDATE identity.users SET created_at='2026-01-02T00:00:00.123Z' WHERE email LIKE 'ada%'; UPDATE identity.users SET created_at='2026-01-03T00:00:00.123987Z' WHERE email LIKE 'bob%'; UPDATE identity.users SET created_at='2026-01-04T00:00:00Z', roles='{trader,auditor}' WHERE email LIKE 'eve%'; DELETE FROM identity.users WHERE email LIKE 'rep%'"
+  },
+  {
+   "id": "list all",
+   "kind": "call",
+   "rpc": "ListUsers",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {},
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "users": [
+      {
+       "created_at": "2026-01-01T00:00:00Z",
+       "email": "admin@localhost",
+       "is_active": true,
+       "roles": [
+        "ROLE_ADMIN",
+        "ROLE_TRADER"
+       ],
+       "user_id": "$uuid.1"
+      },
+      {
+       "created_at": "2026-01-02T00:00:00.123Z",
+       "email": "ada@example.com",
+       "is_active": true,
+       "roles": [
+        "ROLE_TRADER",
+        "ROLE_ADMIN"
+       ],
+       "user_id": "$uuid.2"
+      },
+      {
+       "created_at": "2026-01-03T00:00:00.123Z",
+       "email": "bob@example.com",
+       "is_active": true,
+       "roles": [
+        "ROLE_TRADER"
+       ],
+       "user_id": "$uuid.3"
+      },
+      {
+       "created_at": "2026-01-04T00:00:00Z",
+       "email": "eve@example.com",
+       "is_active": true,
+       "roles": [
+        "ROLE_TRADER",
+        "ROLE_UNSPECIFIED"
+       ],
+       "user_id": "$uuid.4"
+      }
+     ]
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "get",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "$uuid.1"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "email": "admin@localhost",
+      "is_active": true,
+      "roles": [
+       "ROLE_ADMIN",
+       "ROLE_TRADER"
+      ],
+      "user_id": "$uuid.1"
+     }
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "seed last@example.com",
+   "kind": "exec",
+   "sql": "INSERT INTO identity.users (user_id,email,password_hash,roles,is_active,created_at) VALUES ('00000000-0000-4000-8000-000000000010','last@example.com','$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm','{trader}',true,'2026-01-10T00:00:00Z')"
+  },
+  {
+   "id": "seed other@example.com",
+   "kind": "exec",
+   "sql": "INSERT INTO identity.users (user_id,email,password_hash,roles,is_active,created_at) VALUES ('00000000-0000-4000-8000-000000000011','other@example.com','$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm','{admin}',true,'2026-01-11T00:00:00Z')"
+  },
+  {
+   "id": "get seeded",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000010"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "2026-01-10T00:00:00Z",
+      "email": "last@example.com",
+      "is_active": true,
+      "roles": [
+       "ROLE_TRADER"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000010"
+     }
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "get nobody",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000099"
+   },
+   "node": {
+    "code": 5,
+    "message": "user not found",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "get malformed",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "zzz"
+   },
+   "node": {
+    "code": 13,
+    "message": "invalid input syntax for type uuid: \"zzz\"",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid input syntax for type uuid: \"zzz\""
+     },
+     "level": "ERROR",
+     "msg": "getUser failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "login last",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "last@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000010\",\"email\":\"last@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.4"
+     },
+     "claims": {
+      "email": "last@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000010"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.4"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000010"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "password",
+   "kind": "call",
+   "rpc": "UpdatePassword",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "new_password": "new \"p\"",
+    "user_id": "00000000-0000-4000-8000-000000000010"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {}
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.password_updated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "old password",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "last@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid credentials",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "new password",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "last@example.com",
+    "password": "new \"p\""
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000010\",\"email\":\"last@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.5"
+     },
+     "claims": {
+      "email": "last@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000010"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.5"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000010"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "the old session is gone",
+   "kind": "call",
+   "rpc": "RefreshToken",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "refresh_token": "$refresh.4"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid or expired refresh token",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "password of nobody",
+   "kind": "call",
+   "rpc": "UpdatePassword",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "new_password": "p",
+    "user_id": "00000000-0000-4000-8000-000000000099"
+   },
+   "node": {
+    "code": 5,
+    "message": "user not found",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "password without password",
+   "kind": "call",
+   "rpc": "UpdatePassword",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "new_password": "",
+    "user_id": "00000000-0000-4000-8000-000000000010"
+   },
+   "node": {
+    "code": 3,
+    "message": "user_id and new_password required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "password without user",
+   "kind": "call",
+   "rpc": "UpdatePassword",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "new_password": "p",
+    "user_id": ""
+   },
+   "node": {
+    "code": 3,
+    "message": "user_id and new_password required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "password malformed",
+   "kind": "call",
+   "rpc": "UpdatePassword",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "new_password": "p",
+    "user_id": "zzz"
+   },
+   "node": {
+    "code": 13,
+    "message": "invalid input syntax for type uuid: \"zzz\"",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid input syntax for type uuid: \"zzz\""
+     },
+     "level": "ERROR",
+     "msg": "updatePassword failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "password, no trace, repeated ids",
+   "kind": "call",
+   "rpc": "UpdatePassword",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4"
+   },
+   "request": {
+    "new_password": "p2",
+    "user_id": "00000000-0000-4000-8000-000000000010"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {}
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.password_updated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "login p2",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "last@example.com",
+    "password": "p2"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000010\",\"email\":\"last@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.6"
+     },
+     "claims": {
+      "email": "last@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000010"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.6"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000010"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "roles",
+   "kind": "call",
+   "rpc": "SetUserRoles",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "roles": [
+     "ROLE_ADMIN",
+     "ROLE_TRADER"
+    ],
+    "user_id": "00000000-0000-4000-8000-000000000010"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "2026-01-10T00:00:00Z",
+      "email": "last@example.com",
+      "is_active": true,
+      "roles": [
+       "ROLE_ADMIN",
+       "ROLE_TRADER"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000010"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.roles_updated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "no role",
+   "kind": "call",
+   "rpc": "SetUserRoles",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "roles": [],
+    "user_id": "00000000-0000-4000-8000-000000000010"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "2026-01-10T00:00:00Z",
+      "email": "last@example.com",
+      "is_active": true,
+      "user_id": "00000000-0000-4000-8000-000000000010"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.roles_updated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "unknown role only",
+   "kind": "call",
+   "rpc": "SetUserRoles",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "roles": [
+     "ROLE_UNSPECIFIED"
+    ],
+    "user_id": "00000000-0000-4000-8000-000000000010"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "2026-01-10T00:00:00Z",
+      "email": "last@example.com",
+      "is_active": true,
+      "user_id": "00000000-0000-4000-8000-000000000010"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.roles_updated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "roles of nobody",
+   "kind": "call",
+   "rpc": "SetUserRoles",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "roles": [
+     "ROLE_TRADER"
+    ],
+    "user_id": "00000000-0000-4000-8000-000000000099"
+   },
+   "node": {
+    "code": 5,
+    "message": "user not found",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "admin of nobody",
+   "kind": "call",
+   "rpc": "SetUserRoles",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "roles": [
+     "ROLE_ADMIN"
+    ],
+    "user_id": "00000000-0000-4000-8000-000000000099"
+   },
+   "node": {
+    "code": 5,
+    "message": "user not found",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "roles malformed",
+   "kind": "call",
+   "rpc": "SetUserRoles",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "roles": [
+     "ROLE_TRADER"
+    ],
+    "user_id": "zzz"
+   },
+   "node": {
+    "code": 13,
+    "message": "invalid input syntax for type uuid: \"zzz\"",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid input syntax for type uuid: \"zzz\""
+     },
+     "level": "ERROR",
+     "msg": "setUserRoles failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "other is the only admin",
+   "kind": "exec",
+   "sql": "UPDATE identity.users SET roles='{trader}' WHERE user_id<>'00000000-0000-4000-8000-000000000011'"
+  },
+  {
+   "id": "last admin: roles",
+   "kind": "call",
+   "rpc": "SetUserRoles",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "roles": [
+     "ROLE_TRADER"
+    ],
+    "user_id": "00000000-0000-4000-8000-000000000011"
+   },
+   "node": {
+    "code": 9,
+    "message": "cannot remove last admin",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "last admin: active",
+   "kind": "call",
+   "rpc": "SetUserActive",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "active": false,
+    "user_id": "00000000-0000-4000-8000-000000000011"
+   },
+   "node": {
+    "code": 9,
+    "message": "cannot remove last admin",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "last admin stays admin",
+   "kind": "call",
+   "rpc": "SetUserRoles",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "roles": [
+     "ROLE_ADMIN"
+    ],
+    "user_id": "00000000-0000-4000-8000-000000000011"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "2026-01-11T00:00:00Z",
+      "email": "other@example.com",
+      "is_active": true,
+      "roles": [
+       "ROLE_ADMIN"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000011"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.roles_updated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "last admin: activate",
+   "kind": "call",
+   "rpc": "SetUserActive",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "active": true,
+    "user_id": "00000000-0000-4000-8000-000000000011"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "2026-01-11T00:00:00Z",
+      "email": "other@example.com",
+      "is_active": true,
+      "roles": [
+       "ROLE_ADMIN"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000011"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.activated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "deactivate",
+   "kind": "call",
+   "rpc": "SetUserActive",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "active": false,
+    "user_id": "00000000-0000-4000-8000-000000000010"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "2026-01-10T00:00:00Z",
+      "email": "last@example.com",
+      "roles": [
+       "ROLE_TRADER"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000010"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.deactivated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "login deactivated",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "last@example.com",
+    "password": "p2"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid credentials",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "its session is gone",
+   "kind": "call",
+   "rpc": "RefreshToken",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "refresh_token": "$refresh.6"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid or expired refresh token",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "deactivate again",
+   "kind": "call",
+   "rpc": "SetUserActive",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "active": false,
+    "user_id": "00000000-0000-4000-8000-000000000010"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "2026-01-10T00:00:00Z",
+      "email": "last@example.com",
+      "roles": [
+       "ROLE_TRADER"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000010"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.deactivated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "activate",
+   "kind": "call",
+   "rpc": "SetUserActive",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "active": true,
+    "user_id": "00000000-0000-4000-8000-000000000010"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "2026-01-10T00:00:00Z",
+      "email": "last@example.com",
+      "is_active": true,
+      "roles": [
+       "ROLE_TRADER"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000010"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.activated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "login reactivated",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "last@example.com",
+    "password": "p2"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000010\",\"email\":\"last@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.7"
+     },
+     "claims": {
+      "email": "last@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000010"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.7"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000010"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "deactivate nobody",
+   "kind": "call",
+   "rpc": "SetUserActive",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "active": false,
+    "user_id": "00000000-0000-4000-8000-000000000099"
+   },
+   "node": {
+    "code": 5,
+    "message": "user not found",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "activate nobody",
+   "kind": "call",
+   "rpc": "SetUserActive",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "active": true,
+    "user_id": "00000000-0000-4000-8000-000000000099"
+   },
+   "node": {
+    "code": 5,
+    "message": "user not found",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "active malformed",
+   "kind": "call",
+   "rpc": "SetUserActive",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "active": true,
+    "user_id": "zzz"
+   },
+   "node": {
+    "code": 13,
+    "message": "invalid input syntax for type uuid: \"zzz\"",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid input syntax for type uuid: \"zzz\""
+     },
+     "level": "ERROR",
+     "msg": "setUserActive failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "raw id is audited as sent",
+   "kind": "call",
+   "rpc": "SetUserRoles",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "a, b"
+   },
+   "request": {
+    "roles": [
+     "ROLE_TRADER"
+    ],
+    "user_id": "{00000000-0000-4000-8000-000000000010}"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "2026-01-10T00:00:00Z",
+      "email": "last@example.com",
+      "is_active": true,
+      "roles": [
+       "ROLE_TRADER"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000010"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.roles_updated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "users at the end",
+   "kind": "rows",
+   "sql": "SELECT email, password_hash, roles, is_active, phone, display_name, metadata, metadata_updated_at IS NOT NULL AS updated FROM identity.users ORDER BY email",
+   "node": {
+    "rows": [
+     {
+      "display_name": null,
+      "email": "ada@example.com",
+      "is_active": true,
+      "metadata": {},
+      "password_hash": "$bcrypt.1",
+      "phone": null,
+      "roles": [
+       "trader"
+      ],
+      "updated": false
+     },
+     {
+      "display_name": null,
+      "email": "admin@localhost",
+      "is_active": true,
+      "metadata": {},
+      "password_hash": "$bcrypt.2",
+      "phone": null,
+      "roles": [
+       "trader"
+      ],
+      "updated": false
+     },
+     {
+      "display_name": null,
+      "email": "bob@example.com",
+      "is_active": true,
+      "metadata": {},
+      "password_hash": "$bcrypt.3",
+      "phone": null,
+      "roles": [
+       "trader"
+      ],
+      "updated": false
+     },
+     {
+      "display_name": null,
+      "email": "eve@example.com",
+      "is_active": true,
+      "metadata": {},
+      "password_hash": "$bcrypt.4",
+      "phone": null,
+      "roles": [
+       "trader"
+      ],
+      "updated": false
+     },
+     {
+      "display_name": null,
+      "email": "last@example.com",
+      "is_active": true,
+      "metadata": {},
+      "password_hash": "$bcrypt.6",
+      "phone": null,
+      "roles": [
+       "trader"
+      ],
+      "updated": false
+     },
+     {
+      "display_name": null,
+      "email": "other@example.com",
+      "is_active": true,
+      "metadata": {},
+      "password_hash": "$bcrypt.2",
+      "phone": null,
+      "roles": [
+       "admin"
+      ],
+      "updated": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "sessions at the end",
+   "kind": "rows",
+   "sql": "SELECT u.email, t.token_hash, t.revoked_at IS NOT NULL AS revoked FROM identity.refresh_tokens t JOIN identity.users u USING (user_id) ORDER BY t.created_at",
+   "node": {
+    "rows": [
+     {
+      "email": "ada@example.com",
+      "revoked": false,
+      "token_hash": "sha256($refresh.1)"
+     },
+     {
+      "email": "bob@example.com",
+      "revoked": false,
+      "token_hash": "sha256($refresh.2)"
+     },
+     {
+      "email": "eve@example.com",
+      "revoked": false,
+      "token_hash": "sha256($refresh.3)"
+     },
+     {
+      "email": "last@example.com",
+      "revoked": true,
+      "token_hash": "sha256($refresh.4)"
+     },
+     {
+      "email": "last@example.com",
+      "revoked": true,
+      "token_hash": "sha256($refresh.5)"
+     },
+     {
+      "email": "last@example.com",
+      "revoked": true,
+      "token_hash": "sha256($refresh.6)"
+     },
+     {
+      "email": "last@example.com",
+      "revoked": false,
+      "token_hash": "sha256($refresh.7)"
+     }
+    ]
+   }
+  }
+ ],
+ "counters": {
+  "identity.audit.append.duration": 15,
+  "identity.audit.failures{event_type=identity.user.activated}": 2,
+  "identity.audit.failures{event_type=identity.user.created}": 4,
+  "identity.audit.failures{event_type=identity.user.deactivated}": 2,
+  "identity.audit.failures{event_type=identity.user.password_updated}": 2,
+  "identity.audit.failures{event_type=identity.user.roles_updated}": 5,
+  "identity.login.failures{reason=bad_password}": 2,
+  "identity.login.failures{reason=unknown_or_inactive}": 1,
+  "identity.refresh.rejections{kind=first_party}": 2
+ }
+}

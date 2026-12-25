@@ -1,5 +1,5 @@
 // Platform check housed in the UI suite: reads repo-root .do specs (DB CA binding, the UI's agent
-// endpoint) and the three Node DB services' src/ trees, so a drift in any of them fails this vitest run.
+// endpoint) and the Node DB services' src/ trees, so a drift in any of them fails this vitest run.
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -15,18 +15,16 @@ const DB_SERVICES = [
   'xstockstrat-config',
   'xstockstrat-ui',
 ];
-const GO_DB_SERVICES = ['xstockstrat-ledger', 'xstockstrat-config'];
+const GO_DB_SERVICES = ['xstockstrat-ledger', 'xstockstrat-identity', 'xstockstrat-config'];
 const NODE_DB_SERVICES = DB_SERVICES.filter((svc) => !GO_DB_SERVICES.includes(svc));
 const CA_BINDING = '${xstockstrat.CA_CERT}';
 
 const DBTLS_COPIES = [
-  'services/xstockstrat-identity/src/dbTls.ts',
   'services/xstockstrat-notify/src/dbTls.ts',
   'services/xstockstrat-ui/src/lib/server/dbTls.ts',
 ];
 
 const ENTRY_FILES = [
-  'services/xstockstrat-identity/src/index.ts',
   'services/xstockstrat-notify/src/index.ts',
   'services/xstockstrat-ui/src/routes/config-ui/api/audit/+server.ts',
 ];

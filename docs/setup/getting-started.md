@@ -150,12 +150,14 @@ cd services/xstockstrat-trading    && GOWORK=off go test -race ./...
 cd services/xstockstrat-portfolio  && GOWORK=off go test -race ./...
 cd services/xstockstrat-marketdata && GOWORK=off go test -race ./...
 cd services/xstockstrat-ledger     && GOWORK=off go test -race ./...
+cd services/xstockstrat-identity   && GOWORK=off go test -race ./...
 cd services/xstockstrat-config     && GOWORK=off go test -race ./...
 
 cd services/xstockstrat-trading    && golangci-lint run
 cd services/xstockstrat-portfolio  && golangci-lint run
 cd services/xstockstrat-marketdata && golangci-lint run
 cd services/xstockstrat-ledger     && golangci-lint run
+cd services/xstockstrat-identity   && golangci-lint run
 cd services/xstockstrat-config     && golangci-lint run
 ```
 
@@ -167,10 +169,9 @@ cd services/xstockstrat-ingest     && pytest --cov && ruff check . && ruff forma
 cd services/xstockstrat-analysis   && pytest --cov && ruff check . && ruff format --check .
 ```
 
-#### Node.js (identity, notify)
+#### Node.js (notify)
 
 ```bash
-cd services/xstockstrat-identity && pnpm run lint && pnpm run test:coverage
 cd services/xstockstrat-notify   && pnpm run lint && pnpm run test:coverage
 ```
 
@@ -257,9 +258,9 @@ Start order in migrations: `config → ledger → identity → marketdata → tr
 
 | Language | Services | Why |
 |---|---|---|
-| Go 1.27 | trading, portfolio, marketdata, ledger, config | High-throughput order execution and data ingestion; small-footprint event store and config hub |
+| Go 1.27 | trading, portfolio, marketdata, ledger, identity, config | High-throughput order execution and data ingestion; small-footprint event store, auth service and config hub |
 | Python 3.13 | indicators, ingest, analysis | Formula sandboxing, numeric libraries (pandas, numpy) |
-| Node.js 24 | identity, notify | Event-driven I/O, streaming, JWT handling |
+| Node.js 24 | notify | Event-driven I/O, streaming |
 | SvelteKit 3 (Svelte 5) | ui | The web frontend and its BFF (Node.js 24 runtime) |
 
 ### SDD Development Workflow

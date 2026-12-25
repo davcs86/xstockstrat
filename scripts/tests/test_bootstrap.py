@@ -66,7 +66,7 @@ def test_main_path_installs_host_dependencies(box):
     assert box.calls() == [
         *PREREQ_CALLS,
         "node -v",
-        *["pnpm install --frozen-lockfile"] * 5,
+        *["pnpm install --frozen-lockfile"] * 4,
         "python3 -m pip install -q -r requirements.txt",
         "python3 -m pip install -q -e .",
     ]
@@ -160,7 +160,7 @@ def test_pnpm_failure_propagates(box):
     box.stub("pnpm", "9.15.9", rc=7, fail_on="install")
     result = box.run(SCRIPT)
     assert result.returncode == 7
-    assert result.stdout.endswith("  → xstockstrat-identity\n9.15.9\n")
+    assert result.stdout.endswith("  → xstockstrat-notify\n9.15.9\n")
     assert box.calls().count("pnpm install --frozen-lockfile") == 1
 
 
@@ -178,4 +178,4 @@ def test_missing_service_directory_aborts(box):
     assert result.stderr == (
         f"cd: {box.root}/services/xstockstrat-trader: No such file or directory\n"
     )
-    assert box.calls().count("pnpm install --frozen-lockfile") == 2
+    assert box.calls().count("pnpm install --frozen-lockfile") == 1

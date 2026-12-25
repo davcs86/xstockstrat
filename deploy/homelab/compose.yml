@@ -88,7 +88,7 @@ services:
   xstockstrat-identity:
     <<: *svc
     image: ${IMAGE_IDENTITY:?IMAGE_IDENTITY is required}
-    mem_limit: 160m
+    mem_limit: 96m
     environment:
       <<: [*common-env, *db-direct, *db-ca]
       MTLS_CERT: ${IDENTITY_MTLS_CERT:?IDENTITY_MTLS_CERT is required}
@@ -96,14 +96,13 @@ services:
       GRPC_PORT: "50058"
       CONFIG_ENDPOINT: xstockstrat-config:50060
       LEDGER_ENDPOINT: xstockstrat-ledger:50057
-      WAIT_FOR: "xstockstrat-config:50060 xstockstrat-ledger:50057"
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       SERVICE_NAME: identity
-      NODE_OPTIONS: --max-old-space-size=96
+      GOMEMLIMIT: 72MiB
       DB_POOL_MAX: "2"
     healthcheck:
       <<: *hc
-      test: ["CMD", "nc", "-z", "127.0.0.1", "50058"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       xstockstrat-ledger:
         condition: service_healthy

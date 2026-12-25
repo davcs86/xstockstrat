@@ -46,7 +46,7 @@ rules (see `## Pointers`).
 | What | Where |
 |---|---|
 | Pool cap 2 (`DB_POOL_MAX`), one of them the listener's (CONFIG-16) | `internal/repository/pool.go#NewPool`; root pool budget |
-| Node config-snapshot wait is 90s, not 10s: every live Node caller passes `waitForSnapshot(90_000)` and the live copies default to `90_000` (the Go ledger's gate is `snapshotWaitTimeout`, also 90 s) — resolved former candidate | `services/xstockstrat-{identity,notify}/src/index.ts#waitForSnapshot(90_000)` (~L26/33), `services/xstockstrat-ledger/internal/config/watchcore.go#snapshotWaitTimeout` (~L48), `docs/patterns/config-startup.md` § Why 90 seconds? |
+| Node config-snapshot wait is 90s, not 10s: the live Node caller passes `waitForSnapshot(90_000)` and the copy defaults to `90_000` (the Go services' gate is `snapshotWaitTimeout`, also 90 s) — resolved former candidate | `services/xstockstrat-notify/src/index.ts#waitForSnapshot(90_000)` (~L33), `services/xstockstrat-ledger/internal/config/watchcore.go#snapshotWaitTimeout` (~L48), `docs/patterns/config-startup.md` § Why 90 seconds? |
 | Secret encryption / redaction / `GetSecret` grants | `CLAUDE.md` § Critical Invariants #6, `internal/value/namespace.go#parse` (redact), `internal/service/config.go#GetSecret` (decrypt), `internal/authz/authz.go#SecretDenialReason` |
 | Per-user (`user_id`) rows overlay the global (`user_id IS NULL`) row for the same key; broadcast filters on `(namespace, environment)` | `CLAUDE.md` § Critical Invariants #3-4, `internal/value/namespace.go#Overlay`, `internal/feed/queue.go#broadcast` |
 | Migration NNN ≠ feature NNN | `migrations/007_marketdata_fmp.up.sql#NOTE: numbered 007 (not 006)` (~L5) |

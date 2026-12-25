@@ -53,9 +53,14 @@ useDefault = true
 # False positive (feature 345): the implementation spec's first revision (commit 7dd23be) put a
 # placeholder JWT_SECRET for a throwaway local `docker run` boot smoke test inline in a shell line;
 # it signs nothing real. The spec now generates one at run time. Scoped to that exact literal for the history scan.
+#
+# False positive (feature 394): identity's JWT and bcrypt vectors were generated with jsonwebtoken and bcrypt
+# for the Go port. Their keys (`s3cret-vector-key`, `other`) and passwords stand in the same files, every token
+# names ada@example.com, and none is signed with a platform key. Only these exact files are allowlisted.
 [allowlist]
 paths = [
   '''services/xstockstrat-trading/internal/testdata/ibkr/vectors\.json''',
+  '''^services/xstockstrat-identity/internal/testdata/vectors/(jwt_mint|jwt_verify|bcrypt)\.json$''',
 ]
 regexTarget = "line"
 regexes = [
