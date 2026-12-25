@@ -464,3 +464,10 @@ Listed in those sections and left byte-identical:
 - **Same stale word in scenarios the sections do not name:** `watchlist-opportunity-signal-cues` @AC-12 (lines 78
   and 80, "source pill", "no active pill") and @AC-10 (line 68, "source chip"). The e2e spec also notes that
   "watchlist" is a marker the source filter never offers (feature 190); the @AC-11 example keeps it.
+
+## Session 2026-12-25 (CI: feature status automation)
+
+- Promotion PR #1721 merged to main
+- Feature promoted and committed: f0fa9bc601a770c74b1a0c087d41c0c384b79841
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-25

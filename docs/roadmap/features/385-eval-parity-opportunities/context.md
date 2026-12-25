@@ -478,3 +478,10 @@
   `034` (DBA + service owner), the additive proto field `Opportunity.session_date` = 26 (proto owners), and the D5
   opportunity-classifier choices (reviewer). Recorded as approved; D6–D8 deviations accepted with them.
 - Merge of #1685 not yet authorized by this sign-off; it waits on green CI and an explicit merge go-ahead.
+
+## Session 2026-12-25 (CI: feature status automation)
+
+- Promotion PR #1721 merged to main
+- Feature promoted and committed: f0fa9bc601a770c74b1a0c087d41c0c384b79841
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-25
