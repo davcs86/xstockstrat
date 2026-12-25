@@ -8,6 +8,19 @@ following the format in `docs/runbooks/bug-triage.md#hotfix-log-format`.
 
 <!-- New entries are prepended below this line, most-recent first -->
 
+## 2026-12-25T02:19:12Z — hotfix/ui-session-token-audience
+
+- **GitHub issue**: none; reported to the owner directly on 2026-12-24 by the code review of feature 391 (a security finding, so no public issue before the fix is deployed)
+- **Severity**: SEV-2
+- **Affected service(s)**: xstockstrat-ui
+- **Root cause**: The UI's session check (`verifySessionJwt`) accepted any token identity had signed, also one issued for another audience (`aud`), although identity writes `aud` only on tokens that are not first-party sessions (IDENTITY-4).
+- **Fix summary**: `verifySessionJwt` treats a token that carries an `aud` claim as invalid, so only a first-party token is a UI session.
+- **PR**: _pending_
+- **Platform-lead approver**: _pending_
+- **Back-merge commit**: _pending_
+- **Maintenance mode applied**: no
+- **Status**: in-progress
+
 ## 2026-11-05T08:34:14Z — hotfix/ci-gate-promotion-skip
 
 - **GitHub issue**: docs/reports/2026-11-05-ci-gate-promotion-skip-defect.md (pruned 2026-11-10; `git show adf411c3:docs/reports/2026-11-05-ci-gate-promotion-skip-defect.md`) (GitHub Issues disabled on this repo)
