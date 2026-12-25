@@ -1055,7 +1055,7 @@ grep -rn "xstockstrat-config/src" services/xstockstrat-ui/src services/xstockstr
 
 ### Step 21 — docs: service docs, platform docs, constitution entries and reports
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/`, `services/*/docs`, `.claude/`
 **Files**:
 - `CLAUDE.md` — modify
@@ -1264,3 +1264,16 @@ _Populated by /sdd-execute as implementation proceeds. The two entries below wer
   so stdout never shows it. The shared OTLP log bridge does not filter by level, so the line would add about 8,640
   exported records a day. The line is removed; `TestTheLastPayloadIsSentAgainEveryTick` now fails on any log line.
 - **Disposition**: covered by letter (t); approved by session under the autonomy grant.
+
+### DEV-10 — Step 21: files beyond the step's list, and two instructions read against the code
+
+- Also edited, one name each, because the renamed registry and grant lists made them false:
+  `docs/runbooks/config-rollout.md`, `services/xstockstrat-portfolio/CLAUDE.md`,
+  `services/xstockstrat-analysis/app/engine/job_graph.py` and `services/xstockstrat-trading/internal/testdata/caller_ids.go`
+  (comments only). `services/xstockstrat-ingest/app/config/watcher.py:16` has the same stale name and is left alone: the
+  ingest port replaces that file.
+- `docs/runbooks/ohlcv-lock-budget-tuning.md` needs no edit: it names the service, not its language.
+- The 10 s tick lives in `internal/feed/feed.go`, not in `listener.go` as the mapping says; the docs cite `feed.go`.
+- Seeded key descriptions that say `SCALAR_BOUNDS_REGISTRY` (and `services/xstockstrat-analysis/CLAUDE.md`, which mirrors
+  them) stay: the text is stored data, changed only by a migration.
+- **Disposition**: documentation accuracy, no behavior effect; approved by session under the autonomy grant.

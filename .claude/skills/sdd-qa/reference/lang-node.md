@@ -1,6 +1,6 @@
 # QA reference — Node
 
-Services: `xstockstrat-identity`, `xstockstrat-notify`, `xstockstrat-config`. Load this file only when the target is one of them.
+Services: `xstockstrat-identity`, `xstockstrat-notify`. Load this file only when the target is one of them.
 
 ## Layout
 
@@ -9,7 +9,7 @@ Node's built-in `node:test` (`describe`/`it`), no Jest or Vitest. Tests live in
 
 ## One runner — compile first
 
-All three services compile and test the build output:
+Both services compile and test the build output:
 
 ```bash
 pnpm --filter xstockstrat-<svc> run test

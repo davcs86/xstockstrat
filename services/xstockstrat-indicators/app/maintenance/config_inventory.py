@@ -31,7 +31,7 @@ REPORT_SQL = (
     f"effective_value, reason FROM {REPORT_TABLE} ORDER BY run_at, namespace, key, environment"
 )
 
-# Copied from services/xstockstrat-config/src/grpc/authz.ts SECRET_CALLER_ALLOWLIST (relative
+# Copied from services/xstockstrat-config/internal/authz/authz.go secretGrants (relative
 # keys); keep in sync with it.
 SECRET_KEYS = {
     ("marketdata", "alpaca.api_key"),

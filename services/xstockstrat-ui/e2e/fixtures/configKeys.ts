@@ -108,7 +108,7 @@ export const CONFIG_KEY_FIXTURES = [
   {
     // feature 184: opportunity-queue keys seeded (migration 028) + write-bounded. A bounded INT key —
     // the ListKeys hint emits VALUE_TYPE_FLOAT_SCALAR (2) for every bounded key regardless of int/float
-    // (configServiceImpl.ts:529), so valueType is 2, same as the float row. 0 (midnight) is a legitimate
+    // (config internal/rules/keymeta.go), so valueType is 2, same as the float row. 0 (midnight) is a legitimate
     // lower edge (min inclusive).
     key: 'opportunity.refresh_hour_utc',
     description:

@@ -77,10 +77,10 @@ When the rail flags a duplicate, consolidate into the existing home instead of r
   `export const GET: RequestHandler = ({ request }) => _GET(request)` — are not "fixable" duplication.
 - ESLint literal bans are turned off for the canonical source files (`src/lib/headers.ts`,
   `src/lib/server/auth.ts`) by a `files` block of the flat config.
-- Per-service security copies (feature 266): the four `dbTls.ts` files
-  (`services/xstockstrat-{config,identity,notify}/src/dbTls.ts`,
-  `services/xstockstrat-ui/src/lib/server/dbTls.ts`) and the three `src/mtls.ts` copies
-  (`services/xstockstrat-{config,identity,notify}/src/mtls.ts`). They stay per-service
+- Per-service security copies (feature 266): the three `dbTls.ts` files
+  (`services/xstockstrat-{identity,notify}/src/dbTls.ts`,
+  `services/xstockstrat-ui/src/lib/server/dbTls.ts`) and the two `src/mtls.ts` copies
+  (`services/xstockstrat-{identity,notify}/src/mtls.ts`). They stay per-service
   because each service has its own Docker build context. `dbTls.ts` byte-identity is enforced by the
   hash check in `services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts`. This exemption names
   only these files — it is **not** general permission to copy security code.

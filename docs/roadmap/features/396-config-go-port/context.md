@@ -322,14 +322,22 @@ RED evidence, by the Go package that holds the ported cases (details in the step
 - Files modified: the union of both steps' Files lists
 - Deviations: none
 
+### Step 21 — docs: service docs, platform docs, constitution entries and reports [done]
+- Service docs rewritten for Go (layout, both intervals, commands); CONFIG-5 retired, CONFIG-15..18 added; platform docs, constitution rows and AI tooling re-pointed; behavior note (letters a–t) and five defect reports filed, all `open`.
+- Checks: context map, config-wiring `--doc-check`, produced signals, markdownlint, ruff (agent, indicators): all clean. Remaining hits of the stale-reference grep: Resolved rows in the two findings files and in `services/xstockstrat-portfolio/docs/context-constitution-findings.md:49`; `.claude/skills/sdd-spec/SKILL.md:130`, an invented example path that never existed; the provenance line of `node-registry.json`.
+- TDD: N/A (docs)
+- Files modified: the step's Files list, plus DEV-10
+- Deviations: DEV-10
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).
-- [ ] "Mutex = event loop" equivalence — independent check is the unfiltered golden `watch` file +
+- [x] "Mutex = event loop" equivalence — independent check is the unfiltered golden `watch` file +
       AC-6/AC-8 counts (target: transcript step).
-- [ ] Unbounded subscriber queue, double-counted `client_error`, `trading_mode = -1`, `client_id`
-      never read, stale emptied namespace, listener-loss-at-boot: defect reports (target: docs step).
-- [ ] Memory limit selection (target: measurement step); DigitalOcean DB cert SAN note in the PR.
+- [x] Unbounded subscriber queue, double-counted `client_error`, `trading_mode = -1`, `client_id`
+      never read, stale emptied namespace, listener-loss-at-boot: five defect reports and the behavior note, `docs/reports/2026-12-25-config-*` (docs step).
+- [x] Memory limit selection — `96m` / `72MiB` (Steps 18–19).
+- [ ] DigitalOcean DB cert SAN note in the PR.
 - [x] Re-sync with `main-dev` once ledger PR #1718 merges — merged 2026-12-25; `S/src` unchanged since BASE.
 - [x] SPEC-2: `LOG_LEVEL` ignored by the Go service — FR-13 letter (t), approved by session under the operator's
       autonomy grant (2026-12-25; no deployment sets it, no Go service reads it).

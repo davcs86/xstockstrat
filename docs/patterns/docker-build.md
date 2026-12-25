@@ -8,10 +8,10 @@ of `docker-compose.yml` but provide hermetic CI/local environments.
 
 | Pattern | Language | Services | Use Case |
 |---|---|---|---|
-| [Node.js Backend](#nodejs-backend-pattern) | Node.js | identity, notify, config | gRPC services with `pnpm deploy` |
+| [Node.js Backend](#nodejs-backend-pattern) | Node.js | identity, notify | gRPC services with `pnpm deploy` |
 | [SvelteKit Frontend](#sveltekit-frontend-pattern) | SvelteKit | ui | The web app: `adapter-node` build + `pnpm deploy --prod` |
 | [Python](#python-pattern) | Python | indicators, ingest, analysis, agent | gRPC services with `uv` |
-| [Go](#go-pattern) | Go | trading, portfolio, marketdata, ledger | gRPC services with distroless |
+| [Go](#go-pattern) | Go | trading, portfolio, marketdata, ledger, config | gRPC services with distroless |
 | [Codegen](#codegen-container) | Multi-lang | `Dockerfile.codegen` | Proto stub generation (buf + all language plugins) |
 | [E2E Tests](#e2e-test-container) | Node.js | `Dockerfile.e2e` | Playwright E2E suite with baked Chromium |
 
@@ -19,7 +19,7 @@ of `docker-compose.yml` but provide hermetic CI/local environments.
 
 ## Node.js Backend Pattern
 
-**Services:** xstockstrat-identity, xstockstrat-notify, xstockstrat-config
+**Services:** xstockstrat-identity, xstockstrat-notify
 
 **Characteristics:**
 - Multi-stage: `base` → `builder` → `runner`
@@ -199,7 +199,7 @@ Production image:            ~300 MB
 
 ## Go Pattern
 
-**Services:** xstockstrat-trading, xstockstrat-portfolio, xstockstrat-marketdata, xstockstrat-ledger
+**Services:** xstockstrat-trading, xstockstrat-portfolio, xstockstrat-marketdata, xstockstrat-ledger, xstockstrat-config
 
 **Characteristics:**
 - Multi-stage: `builder` (golang:1.27-alpine) → `final` (gcr.io/distroless/static-debian12)
@@ -531,7 +531,7 @@ x-hc-defaults: &hc-defaults
 
 | Service | Has healthcheck | Upstream deps use `service_healthy` |
 |---|---|---|
-| `xstockstrat-config` | ✅ (Node.js, port 50060) | timescaledb |
+| `xstockstrat-config` | ✅ (Go, `/app/service healthcheck`, port 50060) | timescaledb |
 | `xstockstrat-ledger` | ✅ (Go, `/app/service healthcheck`, port 50057) | config |
 | `xstockstrat-identity` | ✅ (Node.js, port 50058) | config, ledger |
 | `xstockstrat-notify` | ✅ (Node.js, port 50059) | config, ledger |
