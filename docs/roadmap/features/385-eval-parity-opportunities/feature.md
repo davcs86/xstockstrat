@@ -3,6 +3,8 @@
 **Development Branch**: `feature/eval-parity-opportunities`
 **Created**: 2026-12-01
 **Last Updated**: 2026-12-02
+**Committed to main**: f0fa9bc601a770c74b1a0c087d41c0c384b79841
+**Launched date**: 2026-12-25
 
 ---
 
@@ -17,6 +19,7 @@
 | 2026-12-02 | `implementation-ready` → `in-progress` | /sdd-execute | Sequential execution started (Step 1 done) |
 | 2026-12-02 | `in-progress` → `code-completed` | /sdd-execute | All 23 steps done; integration PR opened |
 
+| 2026-12-25 | `code-completed` → `launched` | CI workflow | Promoted via PR #1721; committed f0fa9bc601a770c74b1a0c087d41c0c384b79841 |
 ---
 
 ## Artifacts

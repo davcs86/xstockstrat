@@ -250,3 +250,10 @@
 **Progress**: 15 done / 15 total
 **Stopped at**: all complete
 **Next**: merge PR #1687 when CI is green
+
+## Session 2026-12-25 (CI: feature status automation)
+
+- Promotion PR #1721 merged to main
+- Feature promoted and committed: f0fa9bc601a770c74b1a0c087d41c0c384b79841
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-25
