@@ -176,6 +176,12 @@
 - Files modified: `services/xstockstrat-config/internal/value/{row,namespace,write}.go`, `services/xstockstrat-config/internal/authz/{caller,authz}.go`, `services/xstockstrat-config/internal/secret/secret.go`
 - Deviations: DEV-1 (grant predicate), see Deviation Log
 
+### Step 6 — snapshots, version vectors, grants, secret interop [done]
+- AC-1, AC-2, AC-3 (39 Node vectors), AC-5, AC-13, AC-15, AC-17 (byte equality under Node's nonces), AC-18. Coverage: value 100%, authz 100%, secret 88.6%; total 97.6%.
+- RED: 21 naive variants (byte-order sort, `Number()` for int rows, secret data served, header alone enough, strict hex, …) — 20 fail a named test, 1 (overlay mutates its receiver) crashes the suite with a concurrent map write. The implementation was written before the tests, so RED was taken against these variants.
+- Files modified: `services/xstockstrat-config/internal/{value,authz,secret}/*_test.go` + testdata, `services/xstockstrat-config/internal/testdata/{rows,pki}.go`
+- Deviations: DEV-2 (pki.go moved here)
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).

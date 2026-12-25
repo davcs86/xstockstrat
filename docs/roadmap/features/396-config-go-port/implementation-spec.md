@@ -357,7 +357,7 @@ grep -rnE "slog\.|log\." services/xstockstrat-config/internal/{value,secret} --i
 
 ### Step 6 — test: snapshots, version vectors, grants, secret interop
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/internal/value/value_test.go` — create
@@ -1184,3 +1184,16 @@ _Populated by /sdd-execute as implementation proceeds. The two entries below wer
 - **Gate (2026-12-25)**: letter (t) accepted by session under the operator's autonomy grant and added to
   product-spec FR-13. Basis: no deployment file sets `LOG_LEVEL`, and no Go service reads it. Step 13 adds no
   level mapping. Step 17's letter check already admits `t`.
+
+### DEV-1 — Step 5: one secret-grant predicate instead of two
+
+- **Spec**: `SecretGranted(c, namespace, key)` beside `SecretDenialReason`.
+- **Actual**: only `Caller.SecretDenialReason`; a caller is granted iff it returns `""`. The parity property the
+  spec asked Step 6 to test holds by construction. Step 6 pins all four reasons and every grant instead.
+- **Disposition**: simplification, no behavior effect; approved by session under the operator's autonomy grant.
+
+### DEV-2 — Step 6: `internal/testdata/pki.go` created here instead of Step 14
+
+- **Reason**: Step 6's handshake test needs the CA/leaf minter; writing it twice would break C-13.
+- **Also**: `value_test.go` was committed with Step 5 (staging slip); its content belongs to Step 6.
+- **Disposition**: file moved one pair earlier; Steps 13–14 consume it.
