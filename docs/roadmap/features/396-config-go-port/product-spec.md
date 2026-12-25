@@ -120,7 +120,7 @@ selected pair is written here and into AC-19 once measured, is asserted by
 `render-assert.jq`, and the 3072 MiB stack total still holds. **Selected: _pending measurement_.**
 
 FR-13. Deliberate differences are closed and enumerated; anything else that differs from Node is a
-defect of this feature. (l), (r) and (s) contain session choices made under the operator's gate
+defect of this feature. (l), (r), (s) and (t) contain session choices made under the operator's gate
 delegation; the others follow from the runtime. The set (design D-17, D-24):
   (a) **Stream error status is delivered.** Node ends a failed `WatchConfig` subscriber with
   `call.destroy`, which sends no status (measured 2026-12-25: the client saw only its own deadline).
@@ -159,6 +159,8 @@ delegation; the others follow from the runtime. The set (design D-17, D-24):
   (s) **A database connection attempt that does not complete within 2 minutes is abandoned** (the
   Go pool's default) and an idle connection that no longer answers is detected within 15 s; Node
   waits for the operating system.
+  (t) **`LOG_LEVEL` is ignored**; the service logs at INFO like the other Go services. No deployment
+  file sets the variable.
 The list is extended only through the implementation spec's Deviation Log. Each caller-visible item
 and every existing bug found is reported under `docs/reports/`; no existing bug is fixed.
 

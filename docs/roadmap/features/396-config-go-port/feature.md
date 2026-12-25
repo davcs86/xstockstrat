@@ -13,6 +13,7 @@
 | 2026-12-25 | `idea` → `draft` | /sdd-story | Product spec generated |
 | 2026-12-25 | `draft` → `spec-ready` | /sdd-review | Product spec approved (2 warnings, addressed in the spec) |
 | 2026-12-25 | `spec-ready` → `design-approved` | /sdd-design | Design debated (2 rounds, full) and approved; recon.md + debate.md + design.md written |
+| 2026-12-25 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 22 steps |
 
 ---
 
@@ -23,7 +24,7 @@
 - [Recon](recon.md) — grounded codebase dossier
 - [Debate Register](debate.md) — settled decisions, rejected alternatives, objections
 - [Design](design.md) — approved architecture
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec config-go-port`_
+- [Implementation Spec](implementation-spec.md)
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---
@@ -37,9 +38,8 @@ the per-service Go ports; template is feature 393 `ledger-go-port`.
 
 ## Reviewers
 
-_(Auto-populated from docs/runbooks/reviewer-registry.md based on affected services and
-change types. Override as needed for this feature. Snapshot finalized at /sdd-spec time —
-re-run /sdd-spec if the registry changes.)_
+_(Snapshot finalized by /sdd-spec 2026-12-25 from the steps' `**Reviewers**` lines — re-run /sdd-spec if
+the registry changes.)_
 
 | Role | Review Focus |
 |---|---|
@@ -51,4 +51,5 @@ re-run /sdd-spec if the registry changes.)_
 
 ## Next Action
 
-`/sdd-spec config-go-port` — generate implementation spec from the approved design
+`/sdd-review config-go-port impl-spec` — validate implementation spec (and decide SPEC-2, `LOG_LEVEL`), then
+`/sdd-execute config-go-port` once PR #1718 is merged into `main-dev`

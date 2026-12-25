@@ -88,6 +88,23 @@
   F-01, F-04, F-05, F-06, F-07. Floor breaches: none.
 - Status: spec-ready → design-approved.
 
+## Session 2026-12-25T07:44:00Z — sdd-spec
+
+- Tree: `claude/config-go-port-k7m2q9@5d55d66 ≡ origin/claude/config-go-port-k7m2q9`; `L/` evidence read on
+  `claude/friendly-newton-lgk1l3@ccb967f` (feature 393, code-completed, PR #1718 not merged yet).
+- Generated implementation-spec.md with 22 steps. Status → implementation-ready.
+- Key codebase findings:
+  - The bounds registry holds 46 keys, not 60 (recon.md:23); all bounds are float32-exact.
+  - The Node suite runs 482 cases (all pass); the 407 in recon/design counts source-level calls and misses
+    parameterized cases. `ported-cases.tsv` accounts for 482, of which 125 are `kept:migration-checks`.
+  - D-15 prototyped in a scratch copy: the 25 migration-check files fail under `node --test` type stripping as
+    they are (extensionless imports, `__dirname`); with import/path edits only, the same 124 cases pass, 125 with
+    the split `dormantAlias` case, and a changed seed value is caught.
+  - `.do/app*.yaml` hold nothing runtime-specific for config: no edit (FR-11 lists them).
+  - Seeded namespaces grow with every migration, so golden steps and dbtests on a fixed namespace compare named
+    keys only (spec § dbtest isolation, Step 15.2).
+  - `LOG_LEVEL` is read by the Node logger and by no Go service, and no deployment sets it: SPEC-2, open.
+
 ## Open Threads
 
 - [ ] Confirm D-18 on the Node service before coding the feed (target: feed step).
@@ -97,3 +114,5 @@
       never read, stale emptied namespace, listener-loss-at-boot: defect reports (target: docs step).
 - [ ] Memory limit selection (target: measurement step); DigitalOcean DB cert SAN note in the PR.
 - [ ] Re-sync with `main-dev` once ledger PR #1718 merges, before any Go code is written.
+- [x] SPEC-2: `LOG_LEVEL` ignored by the Go service — FR-13 letter (t), approved by session under the operator's
+      autonomy grant (2026-12-25; no deployment sets it, no Go service reads it).
