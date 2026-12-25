@@ -457,7 +457,7 @@ Both print nothing.
 
 ### Step 17 — docs: memory measurement and limit selection
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/roadmap/features/397-ingest-go-port/`
 **Files**:
 - `docs/roadmap/features/397-ingest-go-port/{product-spec.md,acceptance.feature}` — modify (selected pair)

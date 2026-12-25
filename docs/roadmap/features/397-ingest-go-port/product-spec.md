@@ -180,8 +180,8 @@ measurement selects, with the pass line fixed before measuring: `mem_limit: 96m`
 recorded in `context.md` and reported to the program orchestrator. The worst-case load (concurrent
 jobs × chunks, signal ingest rate, `mcp_client` sources) is fixed in design (debate.md D-21) before measuring. The
 selected pair is written here and into AC-16 once measured,
-is asserted by `render-assert.jq`, and the stack total still holds. **Selected: _pending
-measurement_.**
+is asserted by `render-assert.jq`, and the stack total still holds. **Selected:
+`mem_limit: 96m`, `GOMEMLIMIT: 72MiB`** (peak 74.8 MiB; `context.md`, Step 17).
 
 ## Out of Scope
 

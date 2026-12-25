@@ -159,7 +159,7 @@ Feature: ingest-go-port
   Scenario: Repository gates and the homelab budget hold
     When the CI gates run on the change
     Then check-watcher-copies, config-wiring, otel produced-signals, homelab-render, the agent tests and the UI unit tests pass
-    And deploy/homelab/compose.yml sets the ingest mem_limit and GOMEMLIMIT to the pair selected in FR-12
+    And deploy/homelab/compose.yml sets the ingest mem_limit to "96m" and GOMEMLIMIT to "72MiB"
     And render-assert.jq fails when either value is changed
 
   @AC-17 @FR-1 @FR-10
