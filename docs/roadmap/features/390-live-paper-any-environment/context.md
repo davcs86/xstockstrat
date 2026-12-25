@@ -632,7 +632,7 @@
     events); the real effect was a race with the transport restore in three tests, fixed in unit 8
     (Deviation Log, Step 20)
   - Step 31: the `real_pg` test skips locally, so its red run is seen only in CI (P-06) — [ ] unaddressed
-  - Steps 18/24/29: defect report file names take the filing date — [ ] unaddressed
+  - Steps 18/24/29: defect report file names take the filing date — [x] filed 2026-12-24 (Steps 18, 24, 29)
   - Steps 30–36 leave the two insights pages failing at runtime on the feature branch until Step 36
     (harmless before integration) — noted
 - Overlap findings (WARN, merge conflicts only): `scripts/config-wiring-stored.json` and
@@ -1368,4 +1368,20 @@
   `2026-12-24-trading-watchdog-restart-flatten-defect.{md,status}`,
   `2026-12-24-trading-ibkr-fill-to-bracket-crash-window-defect.{md,status}`,
   `2026-12-24-trading-cancel-of-filled-ibkr-order-defect.{md,status}`
+- Deviations: none
+
+### Step 29 — docs: defect report 4 (portfolio stop lookup) [done]
+- Filed `docs/reports/2026-12-24-portfolio-stop-lookup-never-matches-defect.md` with an `open`
+  sidecar: the stop lookup in portfolio risk enrichment never matched because positions carried no
+  mode; Step 27 sets the mode and keeps the lookup off (stop store passed as nil), so the stop-based
+  risk fields stay empty until the key also carries the account.
+- P-04: the text was sent to the owner as a draft; the owner's instruction on 2026-12-24 was
+  "Open the defects in the repo". Filed as sent.
+- The five cited lines were re-read on the feature branch (after Step 27) at filing time.
+- TDD: N/A (documents).
+- Verification: `ls` lists both files; `head -1` of the sidecar is `open`.
+- The review item "defect report file names take the filing date" is closed: all seven reports
+  carry 2026-12-24, the local date of filing.
+- Files modified (new): `docs/reports/2026-12-24-portfolio-stop-lookup-never-matches-defect.md`,
+  `docs/reports/2026-12-24-portfolio-stop-lookup-never-matches-defect.status`
 - Deviations: none
