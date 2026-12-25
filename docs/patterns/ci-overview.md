@@ -7,6 +7,10 @@ skipping it skips every downstream job, and `CI Gate` treats skipped as passing,
 would go green without any job having run. The `main-dev` push run is not a substitute — it can still
 be queued or in progress when the promotion PR is merged (PR #1448).
 
+A push to a PR cancels that PR's older CI run (`concurrency` in `ci.yml`), so only its newest commit is
+tested in full. Runs on `main-dev` and `main` are never cancelled. Keep `CI Gate` on `if: always()`: with
+`!cancelled()` a cancelled run would report it as skipped, which a required check counts as passing.
+
 ## CI Jobs
 
 | Job | What it checks | Coverage threshold |

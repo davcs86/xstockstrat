@@ -595,3 +595,17 @@ cgroup: max_usage_in_bytes=58884096 failcnt=0 oom_kill 0; VmHWM 73548 kB; stream
     strict Gherkin parser rejects (pre-existing at HEAD; no CI job parses the suites).
 - No promotion scan found an existing rule that the Go ledger violates.
 - Defect reports resolved by this feature: none (it files three, fixes none).
+
+## Session 2026-12-25T08:52Z — staging rollout verified
+
+- PR #1718 merged as `a2fca28` (07:38Z, operator-enabled auto-merge). `Deploy dev` run 51748809436:
+  the committed ledger `Dockerfile` built (closes DEV-5's limitation) and "Deploy to homelab staging"
+  succeeded at 08:48Z. The DigitalOcean job is the known failure (#1719).
+- Live evidence (Loki, Prometheus): `db-tls: verifying server cert against DATABASE_CA_CERT` then
+  `Database connected`, so FR-10(g) holds for the homelab certificate; `notify listener connected`;
+  `Ledger gRPC service listening on port 50057`; portfolio `HydrateStops: replayed resting stops from
+  ledger`; 66 AppendEvent and 1 QueryEvents, all status 0. Node stopped 08:47:40Z, Go served
+  08:48:14Z. Resident memory on the VM was not read (no container metrics are collected).
+- **Missed difference, added as FR-10 (x)**: DEBUG records reach Grafana Cloud. The parity work
+  compared RPC results and stdout, never exported log volume. Defect filed for all Go services:
+  `docs/reports/2026-12-25-go-otlp-log-bridge-exports-debug-defect.md`.
