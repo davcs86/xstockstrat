@@ -695,6 +695,7 @@ UI = '.services["xstockstrat-ui"]'
 IND = '.services["xstockstrat-indicators"]'
 NTF = '.services["xstockstrat-notify"]'
 ANA = '.services["xstockstrat-analysis"]'
+LED = '.services["xstockstrat-ledger"]'
 OTHER_LIMITS = (
     '[.services | to_entries[] | select(.key != "xstockstrat-ui" and .key != "db-migrator")'
     ' | .value.mem_limit // "0" | tonumber] | add'
@@ -765,6 +766,9 @@ MUTATIONS = [
     ("mem-limit:xstockstrat-indicators", f"del({IND}.mem_limit)"),
     ("mem-limit:xstockstrat-indicators", f"del({IND}.memswap_limit)"),
     ("mem-limit:xstockstrat-indicators", f'{IND}.mem_limit = "1073741824"'),
+    ("mem-limit:xstockstrat-ledger", f'{LED}.mem_limit = "67108864"'),
+    ("mem-limit:xstockstrat-ledger", f'{LED}.environment.GOMEMLIMIT = "64MiB"'),
+    ("mem-limit:xstockstrat-ledger", f"del({LED}.environment.GOMEMLIMIT)"),
     ("otel:xstockstrat-ui", f'{UI}.environment.OTEL_ENABLED = "false"'),
     (
         "otel:xstockstrat-trading",

@@ -67,20 +67,19 @@ services:
   xstockstrat-ledger:
     <<: *svc
     image: ${IMAGE_LEDGER:?IMAGE_LEDGER is required}
-    mem_limit: 160m
+    mem_limit: 128m
     environment:
       <<: [*common-env, *db-direct, *db-ca]
       MTLS_CERT: ${LEDGER_MTLS_CERT:?LEDGER_MTLS_CERT is required}
       MTLS_KEY: ${LEDGER_MTLS_KEY:?LEDGER_MTLS_KEY is required}
       GRPC_PORT: "50057"
       CONFIG_ENDPOINT: xstockstrat-config:50060
-      WAIT_FOR: "xstockstrat-config:50060"
       SERVICE_NAME: ledger
-      NODE_OPTIONS: --max-old-space-size=96
+      GOMEMLIMIT: 96MiB
       DB_POOL_MAX: "1"
     healthcheck:
       <<: *hc
-      test: ["CMD", "nc", "-z", "127.0.0.1", "50057"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       xstockstrat-config:
         condition: service_healthy
