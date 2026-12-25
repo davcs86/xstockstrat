@@ -21,7 +21,6 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NODE_SERVICES = (
     "xstockstrat-identity",
     "xstockstrat-notify",
-    "xstockstrat-config",
     "xstockstrat-trader",
     "xstockstrat-insights",
     "xstockstrat-config-ui",

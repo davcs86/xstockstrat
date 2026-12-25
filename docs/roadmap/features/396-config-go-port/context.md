@@ -308,9 +308,18 @@ RED evidence, by the Go package that holds the ported cases (details in the step
 | end | **39.1** | 39.1 | 38.6 | 38.6 |
 
 - In both runs all 22 reading subscribers ended on the final value, 660 `GetConfig` calls had no error, and the listener reconnected once. Rule: 39.1 ≤ 80 and 23.2 ≤ 40 → `96m` / `72MiB`. The Node baseline idles at 76 MiB (product-spec).
-- A subscriber that never reads retains about 29 KB per change for this namespace (heap per snapshot, mean of 1,000 built from the database; stalled subscribers share the same snapshot). Two of them for 120 s cost about 3.5 MB together; the run does not bound a longer stall (R-4, open risk 5).
+- A subscriber that never reads retains about 29 KB per change for this namespace (heap per snapshot, mean of 1,000 built from the database; stalled subscribers share the same snapshot). Two of them for 120 s cost about 3.5 MB together; the run does not bound a longer stall (R-4; the unbounded queue is an open risk in design.md).
 - The one in-container confirmation at the chosen limit (D-17) follows in Step 19, when an image exists.
 - Files modified: `product-spec.md`, `acceptance.feature`
+- Deviations: none
+
+### Steps 19+20 — Atomic cutover and its guards [done]
+- Node sources and manifests deleted (`git diff --stat 0db7a791 origin/main-dev -- services/xstockstrat-config/src`: no output). Go Dockerfile, exec healthcheck in both compose files, `96m`/`72MiB`, oracle check, `config-db-test` CI job (with `./cmd/...`, DEV-6), go-lint in, node-lint and node-test out, lockfile importer only.
+- RED: with the old files the UI guard fails (`ENOENT … xstockstrat-config/src`), `test_bootstrap.py` 2 fail; with `Max` raised to 60 both agent tests fail; with the previous oracle the 3 new homelab mutations fail. GREEN: UI guard 16/16, UI unit 1243 passed, agent 1048 passed (90.04%), homelab and bootstrap 166 passed, migration checks 125/125, Go coverage total 98.0, lint 0, all gates.
+- The `config-db-test` command also passed on a new database migrated from zero (repository 34 s, service 58 s, cmd 2 s).
+- Image: **fallback form** — `go mod download` fails inside the build container (`x509: certificate signed by unknown authority`: it does not trust the sandbox proxy). Built from a scratch copy of the Dockerfile that differs only in `ENV GOPROXY=off` + a pre-filled module cache; 34.6 MB. `docker compose up --wait --no-deps` (the migrator image needs the same egress; the database was already migrated): Healthy, `healthcheck` exit 0, `stop` exit 0. The unmodified Dockerfile is first built by the pull-request-independent `Deploy dev` run after the merge.
+- D-17 in-container confirmation (`--memory 96m --memory-swap 96m`, `GOMEMLIMIT=72MiB`): idle 23.4 MiB, VmHWM 38.8 MiB, 22/22 readers on the final version, not OOM-killed, exit 0.
+- Files modified: the union of both steps' Files lists
 - Deviations: none
 
 ## Open Threads
