@@ -1,6 +1,6 @@
 # Implementation Spec: config-go-port
 
-**Status**: `pending`
+**Status**: `in-progress`
 **Created**: 2026-12-25
 **Feature**: `docs/roadmap/features/396-config-go-port/feature.md`
 **Total Steps**: 22
@@ -142,7 +142,7 @@ namespace, because later migrations add keys.
 
 ### Step 1 — service: Go module, byte-identical shared copies, telemetry instruments
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/go.mod` — create

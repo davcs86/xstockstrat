@@ -142,6 +142,19 @@
   merge-order.md entry is needed; Step 19.1 catches any later change to `S/src`.
 - SPEC-2 gate: FR-13 letter (t) accepted (session, operator's autonomy grant).
 
+## Session 2026-12-25T08:10:00Z — sdd-execute (sequential)
+
+- Mode entry and the up-front confirmation: approved by session under the operator's autonomy grant. Checkpoint
+  reports go to this log; no human gate. Dbtests use the already running local TimescaleDB, as the spec's DBTEST
+  command requires (no migration step exists in this feature).
+- Tooling: go1.27.5, golangci-lint 2.14.0 (go1.27), pnpm 9.15.9, node 22.24 (CI: 24), migrate, docker — present.
+
+### Step 1 — Go module, byte-identical shared copies, telemetry instruments [done]
+- go.mod from the ledger's versions; mtls, dbtls and telemetry copies byte-identical (cmp); four `config.*` instruments.
+- Files modified: `services/xstockstrat-config/{go.mod,go.sum,.golangci.yml}`, `services/xstockstrat-config/internal/{mtls,dbtls,telemetry}`, `go.work`
+- RED (instrument assertions against no-op stubs): 5 failing tests, e.g. `config.watch.terminated not collected as an int64 sum` → GREEN in Step 2. Node suite still 482/482.
+- Deviations: none
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).
