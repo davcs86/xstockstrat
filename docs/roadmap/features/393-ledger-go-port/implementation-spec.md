@@ -626,7 +626,7 @@ grep -rn "grpc.NewClient\|grpc.Dial" --include="*.go" services/xstockstrat-ledge
 
 ### Step 10 — test: RPC behavior over the wire and boot order
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ledger`
 **Files**:
 - `services/xstockstrat-ledger/internal/service/harness_test.go` — create
