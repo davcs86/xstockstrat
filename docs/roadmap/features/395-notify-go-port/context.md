@@ -107,3 +107,23 @@
 - Key findings: feature 393's cutover diff is the shape for every shared file; `.pre-commit-config.yaml` of
   the service runs pnpm hooks and is replaced at the cutover; `service` and `repository` are outside the
   coverage gate, so their guards map to named tests.
+
+## Session 2026-12-25T10:20Z — sdd-review impl-spec (advisory)
+
+- Result: 7 failures, 9 warnings (advisory — did not block). All were fixed in the spec before execution:
+  - Step 1 [x] the `cmp` against the Go ledger needed PR #1718, now merged (`main-dev@a2fca28`).
+  - Steps 11, 12 [x] `DB_POOL_MAX` parsing had no step.
+  - Steps 2, 11, 12 [x] `go.mod`/`go.sum` missing from Files.
+  - Step 22 [x] no test proved the seeded config keys reach their real readers; AC cases named.
+  - Steps 23, 24, 27, 29 [x] coverage thresholds stated.
+  - Step 28 [x] its grep matched an applied migration and could never pass; seven files added.
+  - Steps 15, 19 [x] worker interface and dial-option citations clarified.
+  - Step 29 [x] post-merge checks moved to the open threads.
+- Overlap findings: `.github/workflows/ci.yml` with feature 357 Step 2 (disjoint lines, rebase-only).
+
+## Session 2026-12-25T10:30Z — sdd-execute (sequential)
+
+- Mode: sequential, confirmed by the session under the operator's autonomy grant; one commit per step on
+  `claude/notify-go-port-n7k2`, one integration PR (#1727).
+- `origin/main-dev@a2fca28` merged before Step 1 (merge `948978e`, no conflicts; no notify file changed
+  upstream; `ledger-guard.py --own-slug notify-go-port`: clean).

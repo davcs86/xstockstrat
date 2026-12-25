@@ -7,9 +7,9 @@
 **Feature Branch**: `claude/notify-go-port-n7k2`
 
 Line numbers were read on `Tree: claude/notify-go-port-n7k2@9433bfb` (`origin/main-dev@0db7a79` is an
-ancestor, 0 behind). `BASE` = `0db7a79`: the commit whose Node sources are the reference implementation.
-Files cited under `services/xstockstrat-ledger/internal` or `/cmd` are feature 393's (PR #1718); see
-§ Step Dependencies.
+ancestor). `BASE` = `0db7a79`: the commit whose Node sources are the reference implementation.
+Files cited under `services/xstockstrat-ledger/internal` or `/cmd` arrive with `main-dev@a2fca28`, which
+also moves `ci.yml` by a few lines: anchor edits there by job name.
 
 ---
 
@@ -82,9 +82,8 @@ python3 scripts/check-watcher-copies.py && node scripts/check-config-wiring.mjs 
 
 - Each `test` step covers the `service` step before it. A `service` step passes BUILD and LINT alone:
   every symbol a later step calls is exported.
-- Step 1 copies `internal/dbtls` and follows `cmd/server` from feature 393. If PR #1718 is not on
-  `main-dev` when Step 1 runs, the copy source is `origin/claude/friendly-newton-lgk1l3`; after it merges,
-  `main-dev` is merged into this branch and the copies are compared again.
+- Precondition of Step 1: `origin/main-dev@a2fca28` (PR #1718, the Go ledger) is merged into this branch.
+  Step 1 copies its `internal/dbtls`; Step 21 follows its `cmd/server`.
 - Order: 3 → 5 → 7 → 9 (each uses the packages before it); 11 before 15; 13, 15, 17 and 19 before 21.
 - A step that adds a config reader registers its receiver in the same step; the Node receivers stay
   until Step 26.
@@ -146,7 +145,7 @@ python3 scripts/check-watcher-copies.py && node scripts/check-config-wiring.mjs 
 ```bash
 python3 scripts/check-watcher-copies.py && node scripts/check-config-wiring.mjs --final
 for f in mtls/mtls.go telemetry/shutdown.go telemetry/logbridge.go telemetry/hostlabel.go telemetry/client.go; do cmp services/xstockstrat-{portfolio,notify}/internal/$f || exit 1; done
-cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go
+cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go   # PR #1718 is on main-dev (a2fca28)
 ```
 
 ---
@@ -165,6 +164,8 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go
 - `services/xstockstrat-notify/internal/telemetry/instruments_test.go` — create
 - `services/xstockstrat-notify/internal/telemetry/hostlabel_test.go` — create
 - `services/xstockstrat-notify/internal/telemetry/shutdown_test.go` — create
+- `services/xstockstrat-notify/go.mod` — modify
+- `services/xstockstrat-notify/go.sum` — modify
 
 **Reviewers**: Service owner — `xstockstrat-notify` — Stream delivery guarantees, backpressure handling, alert deduplication
 
@@ -179,6 +180,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go
 **Instructions**:
 - `testutil`: `Config` (maps behind the getter interface; panics on a namespace-prefixed key, `@AC-17 @304`), `Logs` (slog recorder), `Metrics` (SDK `ManualReader`).
 - Config: the version is readable before the update is applied; a key missing from a later DELTA falls back to its default; `ResolveSecret` sends exactly one metadata header and a 2 s deadline; the 90 s snapshot wait in a `synctest` bubble (AC-16).
+- The subscription loop never binds a port: the 90 s wait returns an error (AC-16).
 - Telemetry: each instrument with its attribute keys; the gauge follows its callback; no identifier labels; `Init` never fails boot.
 
 **Verification**: LINT, then COVERAGE (§ Common commands): total ≥ 40%. The named tests run (`-v`), none skipped.
@@ -382,6 +384,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go
 **Codebase Evidence**:
 - `http_ece@1.2.0/ece.js` `encrypt`, `encryptRecord`, `webpushSecret`, `deriveKeyAndNonce`, `writeHeader`; `web-push@3.6.7/src/{vapid-helper,encryption-helper,web-push-lib}.js:255-300`.
 - `services/xstockstrat-notify/src/fanout/webPush.ts:63-82` — boot rules.
+- `.gitleaks.toml:48-71` — allowlist scoped to key literals.
 
 **TDD**: red-green required
 
@@ -414,6 +417,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go
 **Covers**: AC-8, AC-9, AC-20
 
 **Instructions**:
+- Test keys are derived in the generator from fixed words and stored as hex or base64url in `testdata`; if the CI secret scan flags one, its literal is allowlisted in this step, never the path.
 - Fixed salt and sender key: ciphertext equals Node's byte for byte at 0, 1, 4078–4081 and 8200 plaintext bytes. Decrypt with the receiver key in the test. JWT header and claims text equal Node's; the signature verifies; `exp` is 12 h ahead. Every boot-rule variant. Endpoint rule table.
 
 **Verification**: LINT, then COVERAGE (§ Common commands): total ≥ 40%. The named tests run (`-v`), none skipped.
@@ -431,6 +435,8 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go
 - `services/xstockstrat-notify/internal/repository/webhooks.go` — create
 - `services/xstockstrat-notify/internal/repository/outbox.go` — create
 - `services/xstockstrat-notify/internal/repository/errors.go` — create
+- `services/xstockstrat-notify/go.mod` — modify
+- `services/xstockstrat-notify/go.sum` — modify
 
 **Reviewers**: Service owner — `xstockstrat-notify` — Stream delivery guarantees, backpressure handling, alert deduplication
 
@@ -444,6 +450,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go
 
 **Instructions**:
 - Copy each statement; select explicit columns; types per D-7. Methods return slices or values only (D-6). `ListAlerts` runs both queries on one acquired connection (D-8). Every statement runs under `context.WithoutCancel`.
+- `NewPool`: `DB_POOL_MAX` only when it is a plain positive integer, else 1 (D-6, FR-10(h); Node reads it at `src/index.ts:40`).
 - `Message(err)` and `Code(err)` (D-39).
 
 **Verification**: BUILD and LINT (§ Common commands).
@@ -459,6 +466,8 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go
 - `services/xstockstrat-notify/internal/repository/dbtest_helpers_test.go` — create
 - `services/xstockstrat-notify/internal/repository/repository_dbtest_test.go` — create
 - `services/xstockstrat-notify/internal/testdata/alerts.go` — create
+- `services/xstockstrat-notify/go.mod` — modify
+- `services/xstockstrat-notify/go.sum` — modify
 - `.github/workflows/ci.yml` — modify
 
 **Reviewers**: Service owner — `xstockstrat-notify` — Stream delivery guarantees, backpressure handling, alert deduplication; Platform Lead — service registry consistency, inter-service dependency graph correctness
@@ -473,6 +482,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go
 
 **Instructions**:
 - `NOTIFY_DB_TEST_URL`: Fatal when `CI=true` and unset. Each test at `MaxConns=1` under a timeout.
+- `DB_POOL_MAX` unset, `""`, `"0"`, `"3abc"` → 1 connection; `"3"` → 3.
 - Cover: malformed id text; first `read_at` kept; millisecond truncation; `ON CONFLICT` no-ops; the `state = 'pending'` guards and row counts; every CHECK of migration 005 satisfied by each terminal write; empty exclusion list; `ListAlerts` pair; upsert reassigning an endpoint.
 - Job `notify-db-test`: TimescaleDB, migrations, `GOWORK=off`, `CI=true`, `-tags dbtest -race -count=1 -p 1`; packages `./internal/repository/...` now, extended by the step that adds a dbtest elsewhere. Add it to `ci-gate` needs and summary.
 
@@ -549,6 +559,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go
 **Covers**: —
 
 **Instructions**:
+- `fanout.go` declares the `CommsgunQueue` interface (`Enqueue`, `KeyKind`, `Route`; Node's `CommsgunQueue`, `fanout.ts:15`) that the worker of the next service step implements: no second outbox insert here.
 - `Fanout.Admit(ctx, alert) func(context.Context)` (D-5, D-33) and the send half: Slack, then email routing. `SendGrid` (`from`/`to` untrimmed, 3 s). `Commsgun.Send` with `classifyStatus` and `Retry-After` (D-40). `Secret` (D-22). `DescribeChannels`.
 - Each reader keeps literal key and default (D-23); register `fanout.go:f.cfg`, `sendgrid.go:s.cfg`, `commsgun_client.go:c.cfg`.
 
@@ -659,7 +670,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go
 **Codebase Evidence**:
 - `services/xstockstrat-notify/src/fanout/webPush.ts:54-209`, `src/services/adminDirectory.ts:20-60`.
 - Header propagation (C-03): the Node call forwards `x-user-id`, `x-access-scope`, `x-trace-id` (`adminDirectory.ts:11,42-46`).
-- `services/xstockstrat-portfolio/internal/service/portfolio_service.go:123-158` — dial options.
+- `services/xstockstrat-portfolio/internal/service/portfolio_service.go:123-158` — credentials, keepalive and stats handler of the dial; its `middleware.UnaryClientInterceptor` is not copied (R-5).
 
 **TDD**: red-green required
 
@@ -690,6 +701,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go
 **Covers**: AC-8, AC-9, AC-20
 
 **Instructions**:
+- AC-8 from an emitted alert: method, TTL, Urgency, Content-Encoding, Content-Type, `Authorization` and the decrypted payload JSON at a TLS receiver. AC-20: an invalid endpoint opens no connection and keeps its row.
 - Audience and outcomes of AC-9; a lookup failure never widens; one ERROR per 60 s; prune by endpoint only; a failed first send does not stop the second; a truncated response (AC-20). Joiners share one call; the trio reaches identity over mTLS (`bufconn`); an internal alert forwards none (D-38).
 
 **Verification**: LINT, then COVERAGE (§ Common commands): total ≥ 40%. The named tests run (`-v`), none skipped.
@@ -750,9 +762,11 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go
 **Covers**: AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-9, AC-11, AC-16, AC-20, AC-21
 
 **Instructions**:
+- Named cases: AC-1 and AC-2 examples (blank set, `U+0085`, severity 99, `__proto__`, NULL columns); AC-4 `StreamAlerts` without a header answers within 1 s and the gauge stays 0; AC-6 and AC-7 examples; AC-11 examples in order.
+- Config wiring (C-05): one table test applies a `ConfigSnapshot` holding the 19 seeded values (config migrations `018`, `021`, `048`, `049`; product-spec key table) to a real `config.Watcher` and asserts each reader returns the seeded value, not its default; `commsgun.app_key` through a fake `GetSecret`.
 - Over `bufconn` with real mTLS leaves. `service` is outside the coverage gate, so each guard has a named test: owner checks for the five header-only RPCs, `FanoutWebhook` authorization by peer SAN, its validation order (D-47).
 - `EmitAlert` answers while its side channels block; the alert is queued before the answer; a stalled client is evicted over real flow control.
-- Subprocess: DB TLS error before any mTLS error; malformed VAPID key exits before the bind; `delivery channels` line; `healthcheck` 0 and 1; SIGTERM with stalled receivers leaves rows pending with unchanged attempts and exits within 6 s. Add `./internal/service/... ./cmd/server/...` to `notify-db-test`.
+- Subprocess: DB TLS error before any mTLS error; malformed VAPID key exits before the bind; `delivery channels` line; `healthcheck` 0 and 1; an unreachable OTLP endpoint does not stop it; exactly one database connection; the first worker tick comes after the bind; the server's keepalive policy admits a ping every 30 s without a stream; SIGTERM with stalled receivers leaves rows pending with unchanged attempts and exits within 6 s. Add `./internal/service/... ./cmd/server/...` to `notify-db-test`.
 
 **Verification**: LINT, then COVERAGE (§ Common commands): total ≥ 40%. The named tests run (`-v`), none skipped. DBTEST with 0 skipped.
 
@@ -784,7 +798,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go
 - Replay on Go. An override names an FR-10 letter and the fields it may change; any other difference fails.
 - `wire.json`: request bytes per channel from Node (webhook, commsgun with a retry, Slack, SendGrid, push headers), compared with Go's; only FR-10(n) headers may differ.
 
-**Verification**: LINT; DBTEST with 0 skipped, then again with `-count=2`; the transcript files name the base commit and the Node image digest.
+**Verification**: LINT; COVERAGE (total ≥ 40%); DBTEST with 0 skipped, then again with `-count=2`; the transcript files name the base commit and the Node image digest.
 
 ---
 
@@ -794,6 +808,7 @@ cmp services/xstockstrat-{ledger,notify}/internal/dbtls/dbtls.go
 **Service**: `xstockstrat-notify`
 **Files**:
 - `docs/roadmap/features/395-notify-go-port/ported-cases.tsv` — create
+- the `_test.go` file of the package that owns a missing case — modify (named in the commit)
 
 **Reviewers**: none
 
@@ -813,6 +828,8 @@ import csv,subprocess,re
 rows=list(csv.DictReader(open('docs/roadmap/features/395-notify-go-port/ported-cases.tsv'),delimiter='\t'))
 src=subprocess.run(['grep','-rhoE','func Test[A-Za-z0-9_]+','services/xstockstrat-notify','--include=*_test.go'],capture_output=True,text=True).stdout
 names={x.split()[1] for x in src.splitlines()}
+node={tuple(l.rstrip('\n').split('\t')) for l in open('/tmp/node-cases.tsv')}  # file<TAB>case, from the TAP run
+assert {(r['file'],r['case']) for r in rows}==node, 'ledger and Node suite differ'
 assert len({(r['file'],r['case']) for r in rows})==len(rows)
 for r in rows:
     assert re.fullmatch(r'ported|changed:[a-v]|not-applicable:.+',r['disposition']),r
@@ -820,7 +837,7 @@ for r in rows:
 print(len(rows),'rows')
 EOF
 ```
-The row count equals the Node suite's executed case count.
+LINT and COVERAGE (total ≥ 40%), because missing cases add Go tests here.
 
 ---
 
@@ -844,6 +861,7 @@ The row count equals the Node suite's executed case count.
 
 **Instructions**:
 - Run the scenario as written. Record every run in context.md. Write the selected literals into FR-9 and AC-17. The container run uses a local image holding the binary and the CA roots, because the Go Dockerfile lands in the next step.
+- The harness is session tooling (D-26, R-8 of feature 393): context.md records its command line, the seed row counts, each run's `grep -E 'VmHWM|VmRSS' /proc/<pid>/status` output and the validity checks, so a later session can repeat it.
 
 **Verification**: `grep -nE 'Selected: .mem_limit: (96|128|160)m' docs/roadmap/features/395-notify-go-port/product-spec.md` prints one line, and context.md holds a table row per run.
 
@@ -934,11 +952,11 @@ The row count equals the Node suite's executed case count.
 **Covers**: —
 
 **Instructions**:
-- Dockerfile: the ledger's, with notify's paths and `EXPOSE 50059`. Compose files: exec healthcheck; drop `WAIT_FOR` and `NODE_OPTIONS`; homelab gets the selected `mem_limit` and `GOMEMLIMIT`; `depends_on` unchanged. `render-assert.jq`: a `mem-limit:xstockstrat-notify` clause on both values.
+- Dockerfile: the ledger's, with notify's paths and `EXPOSE 50059`. Compose files: exec healthcheck; drop `WAIT_FOR` and `NODE_OPTIONS`; homelab gets the selected `mem_limit` and `GOMEMLIMIT`; `depends_on` unchanged. `render-assert.jq`: a `mem-limit:xstockstrat-notify` clause on both values (its `env` projection already carries `GOMEMLIMIT` since feature 393). `GOMEMLIMIT` is homelab-only, like the other Go services': `docker-compose.yml` and `.do/*` set no container limit to match.
 - `.do/*`: drop notify's `WAIT_FOR`. ci.yml: remove notify from node-lint and node-test (`if:` and matrix). Registries: remove the nine Node wiring entries, the node watcher entry, the `.jscpd.json` TypeScript entry; repoint `produced-signals.tsv` rows 20, 24 and 25. `NODE_SERVICES` loses notify.
 - `pnpm-lock.yaml`: only the notify importer and packages nothing else uses.
 
-**Verification**: BUILD; LINT; COVERAGE; DBTEST; GATES (§ Common commands); `pnpm install --frozen-lockfile`; `actionlint`; `git grep -n 'xstockstrat-notify/src' -- ':!docs' ':!scripts/config-heal' ':!services/xstockstrat-config/migrations' ':!*.md' ':!.gitleaks.toml' ':!scripts/migration-assertions'` prints nothing. Image: the sandbox cannot build the unmodified file, so build an equivalent image (module cache copied in), start it with the repo's healthcheck stanza → healthy, `healthcheck` exit 0 and 1.
+**Verification**: BUILD; LINT; COVERAGE; DBTEST; GATES (§ Common commands); `pnpm install --frozen-lockfile`; `actionlint`; `git grep -n 'xstockstrat-notify/src' -- ':!docs' ':!scripts/config-heal' ':!services/xstockstrat-config/migrations' ':!*.md' ':!.gitleaks.toml' ':!scripts/migration-assertions'` prints nothing. Image: the sandbox cannot build the unmodified file, so build an equivalent image (`docker build --network none` on a copy of the Dockerfile whose `go mod download` is replaced by a `COPY` of the module cache with `GOPROXY=off`), start it with the repo's healthcheck stanza: `docker inspect -f '{{.State.Health.Status}}'` prints `healthy`; `docker exec <c> /app/service healthcheck` exits 0, and 1 with `GRPC_PORT` pointed at a closed port.
 
 ---
 
@@ -965,7 +983,7 @@ The row count equals the Node suite's executed case count.
 **Instructions**:
 - Guard: notify stays in `DB_SERVICES` for the DO-spec check and leaves the Node source lists. Bootstrap counts follow `NODE_SERVICES`. Three mutations for `mem-limit:xstockstrat-notify`: `mem_limit`, `GOMEMLIMIT` changed, `GOMEMLIMIT` deleted.
 
-**Verification**: `(cd services/xstockstrat-ui && pnpm run lint && pnpm run test:unit)`; `python3 -m pytest scripts/tests -q`. RED first: the guard fails with `ENOENT` on the removed `src/`; the mutations fail against the old oracle.
+**Verification**: `(cd services/xstockstrat-ui && pnpm run lint && pnpm run test:coverage)` (thresholds in `vitest.config.ts`); `python3 -m pytest scripts/tests -q`. RED first: the guard fails with `ENOENT` on the removed `src/`; the mutations fail against the old oracle.
 
 ---
 
@@ -1001,6 +1019,12 @@ The row count equals the Node suite's executed case count.
 - `.claude/skills/onboard/SKILL.md` — modify
 - `.claude/skills/sdd-qa/reference/lang-node.md` — modify
 - `.claude/skills/sdd-spec/reference/spec-template.md` — modify
+- `.claude/skills/sdd-spec/reference/step-constraints.md` — modify
+- `.claude/skills/sdd-execute/reference/tooling-setup.md` — modify
+- `.claude/skills/sdd-qa/SKILL.md` — modify
+- `.claude/agents/codebase-discovery.md` — modify
+- `docs/patterns/dry-guard-rail.md` — modify
+- `services/xstockstrat-config/docs/context-constitution.md` — modify
 - `scripts/migration-assertions/webhook-fanout-callback.sql` — modify
 - `scripts/migration-assertions/notify-commsgun-channel.sql` — modify
 - `xstockstrat.code-workspace` — modify
@@ -1039,11 +1063,11 @@ The row count equals the Node suite's executed case count.
 - `platform.feature`: the CHANGE and EXTEND rows of design.md § Business Rules Touched, with their provenance tags.
 - One behavior note covering FR-10 (a)–(v); one report per defect with status `open`. The truncated-push hang and the `MarkAlertRead` visibility gap are noted there: the first is changed by FR-10(v), the second is already in the findings file.
 
-**Verification**: `git grep -nE 'services/xstockstrat-notify/src' -- docs/patterns docs/runbooks docs/setup docs/context-constitution.md CLAUDE.md services packages .claude scripts/migration-assertions .gitleaks.toml` prints nothing; every new `-defect.md` has a sibling `.status` holding `open`.
+**Verification**: `git grep -nE 'services/xstockstrat-notify/src' -- docs/patterns docs/runbooks docs/setup docs/context-constitution.md CLAUDE.md services packages .claude scripts/migration-assertions .gitleaks.toml ':!services/xstockstrat-config/migrations'` prints nothing, nor does `git grep -nE '[{][^}]*notify[^}]*[}]/src' -- docs/patterns .claude services ':!services/xstockstrat-config/migrations'`; every new `-defect.md` has a sibling `.status` holding `open`.
 
 ---
 
-### Step 29 — test: Live verification
+### Step 29 — test: Pre-merge live verification
 
 **Status**: `pending`
 **Service**: `xstockstrat-notify`
@@ -1061,9 +1085,9 @@ The row count equals the Node suite's executed case count.
 
 **Instructions**:
 - Before the merge, against the built binary: 90 s exit with no config service; a client pinging every 30 s for 3 minutes without GOAWAY; one database connection; shutdown with work in flight.
-- After the merge: the `Deploy dev` run builds the image and "Deploy to homelab staging" succeeds; idle memory and a staging alert through the deployed service. Record what could not be reached.
+- The post-merge checks are not part of this step: they are the open threads in context.md (first build of the Dockerfile by `Deploy dev`, the homelab rollout, idle memory, one real push, commsgun over the tailnet).
 
-**Verification**: context.md holds the command and output of each check; `gh api repos/davcs86/xstockstrat/actions/runs/<run_id>/jobs` shows the homelab job `success` for the merge commit. Coverage threshold: unchanged code, COVERAGE ≥ 40% from the cutover step stands.
+**Verification**: COVERAGE (total ≥ 40%) and DBTEST on the final tree; context.md holds the command and the output of each live check.
 
 ---
 
