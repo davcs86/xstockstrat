@@ -30,8 +30,9 @@ const routeJson = (page: Page, path: string, body: unknown) =>
     route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) }),
   );
 
+// By its heading: the positions table's Account column names accounts too, and must not match.
 const cardOf = (page: Page, title: string) =>
-  page.locator('[data-slot="card"]', { hasText: title });
+  page.locator('[data-slot="card"]').filter({ has: page.getByRole('heading', { name: title }) });
 
 async function openOfflinePanel(page: Page, portfolio: object = PORTFOLIO_OFFLINE_FULL_PNL) {
   await routeJson(page, LIST_ACCOUNTS, {
@@ -141,9 +142,9 @@ test.describe('Offline account full P&L (feature 240)', () => {
       await expect(zzzz.getByRole('cell', { name: '5', exact: true })).toBeVisible();
       // No made-up $0: the market value, both Today's P/L and both Total P/L cells are dashes.
       await expect(zzzz.getByText('$0.00')).toHaveCount(0);
-      expect(
-        await zzzz.getByRole('cell', { name: '—', exact: true }).count(),
-      ).toBeGreaterThanOrEqual(5);
+      await expect
+        .poll(() => zzzz.getByRole('cell', { name: '—', exact: true }).count())
+        .toBeGreaterThanOrEqual(5);
     });
   });
 });
