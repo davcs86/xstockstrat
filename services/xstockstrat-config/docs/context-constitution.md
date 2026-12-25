@@ -44,7 +44,7 @@ rules (see `## Pointers`).
 | What | Where |
 |---|---|
 | Pool cap 2; one conn permanently dedicated to `LISTEN config_changed` | `src/index.ts#new Pool` (~L29-33), `configServiceImpl.ts#connectListener` (~L335; `LISTEN config_changed` ~L347 and `LISTEN config_heartbeat` ~L348 on the same connection; reconnects with backoff after `error`/`end`, feature 258); root pool budget |
-| Node config-snapshot wait is 90s, not 10s: every live Node caller passes `waitForSnapshot(90_000)` and the live copies default to `90_000` — resolved former candidate | `services/xstockstrat-{identity,ledger,notify}/src/index.ts#waitForSnapshot(90_000)` (~L25/28/28), `docs/patterns/config-startup.md` § Why 90 seconds? |
+| Node config-snapshot wait is 90s, not 10s: every live Node caller passes `waitForSnapshot(90_000)` and the live copies default to `90_000` (the Go ledger's gate is `snapshotWaitTimeout`, also 90 s) — resolved former candidate | `services/xstockstrat-{identity,notify}/src/index.ts#waitForSnapshot(90_000)` (~L26/33), `services/xstockstrat-ledger/internal/config/watchcore.go#snapshotWaitTimeout` (~L48), `docs/patterns/config-startup.md` § Why 90 seconds? |
 | Secret encryption / redaction / `GetSecret` grants | `CLAUDE.md` § Critical Invariants #6, `configServiceImpl.ts#buildConfigValue` (~L921-927, redact), `#getSecret` (~L615-660, decrypt), `authz.ts#hasSecretCallerAuthority` (~L172) |
 | Per-user (`user_id`) rows overlay the global (`user_id IS NULL`) row for the same key; broadcast filters on `(namespace, environment)` | `CLAUDE.md` § Critical Invariants #3-4, `configServiceImpl.ts#resolveOverlayValues` (~L462), `#broadcastToSubscribers` (~L501) |
 | Migration NNN ≠ feature NNN | `migrations/007_marketdata_fmp.up.sql#NOTE: numbered 007 (not 006)` (~L5) |
