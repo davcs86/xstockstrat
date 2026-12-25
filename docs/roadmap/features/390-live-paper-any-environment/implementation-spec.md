@@ -1307,7 +1307,7 @@ grep -c "Unavailable" services/xstockstrat-trading/internal/handler/trading.go  
 
 ### Step 22 — service: bracket watchdog after a restart (stopgap)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/service/trading.go` — modify
@@ -1350,7 +1350,7 @@ grep -n "_ = s.bracketRepo\|_ = .*UpdateBracketStatus" services/xstockstrat-trad
 
 ### Step 23 — test: watchdog stopgap
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-trading`
 **Files**:
 - `services/xstockstrat-trading/internal/service/trading_watchdog_restart_test.go` — create
@@ -2487,3 +2487,9 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: no `export_test.go`. `TestResumeAccount_RefusalKeepsItsCode` calls the real handler and its gRPC adapter over an empty `service.TradingService`; the refusal it gets is the admin-scope one (`PermissionDenied`), not `FailedPrecondition`. `TestServiceStatus_KeepsCodeAndMessageThroughBothMappers` passes a service status with the cancel message through `connectCodeFromErr` and `toGRPCError` in the order a handler method and its adapter apply them, for all five codes. `FailedPrecondition` itself is a row of both mapper tables.
 **Reason**: `TradingHandler` holds the concrete service, and the handler package cannot set the service's unexported fields, so a seam in the handler package cannot make the service answer `FailedPrecondition` (a halted live account with live trading off) or `Unavailable` (a broker refusal). The admin-scope refusal is the one refusal the service gives before it reads any state. The other route is a test in the `service_test` package (as `trading_owner_scope_test.go` does), a file outside this step's list.
 **Disposition**: recorded per P-03; tests only, inside the step's two files. The red run shows the resume refusal arriving as `Internal` before the change.
+
+### Deviation: Step 23 — test: watchdog stopgap (a listed file not changed, one test beyond the list)
+**Spec said**: the step modifies `trading_flatten_rejection_test.go` and `trading_bracket_test.go` and creates `trading_watchdog_restart_test.go`; instructions 1–5 name AC-128..AC-133.
+**Actual**: `trading_flatten_rejection_test.go` is not changed. One test is added beyond the list: `TestBracketWatchdog_UnsentBracketAlertIsLoggedNotRetried_F390` (a bracket alert that cannot be sent is tried once and logged at ERROR with the account id and the entry order id).
+**Reason**: the existing `haltAccount` and `flattenAndHalt` test calls do not read a return value, so the new `bool` needs no change there. Step 22 instruction 3's last sentence had no scenario; without the added test the ERROR log could be removed, or the alert retried, with every listed test green.
+**Disposition**: recorded per P-03; tests only.

@@ -1169,3 +1169,59 @@
 - Files modified: `services/xstockstrat-trading/internal/handler/trading.go`,
   `services/xstockstrat-trading/internal/handler/trading_test.go` (new)
 - Deviations: the pass-through test's shape (Deviation Log).
+
+### Step 22 — service: bracket watchdog after a restart (stopgap) [done]
+- Lands with Step 23 as unit 10, commit "steps 22+23", branch
+  `feature-steps/live-paper-any-environment-step-22-23`.
+- `haltAccount` returns `haltedNow`: true only for the call that set the halt. The three earlier
+  callers ignore it.
+- `flattenAndHalt`, branch "entry order not in memory": after the existing WARN and the
+  `order_not_found` outcome it calls `haltForLostEntryOrder`. That function halts the account
+  (source `HALT_SOURCE_BRACKET_PROTECTION`, owner from the pool entry), writes the bracket row to
+  FAILED with its own leg ids and the reason as `fail_reason`, and — only when the write succeeded
+  and this call did not set the halt — sends one CRITICAL alert of category `bracket`,
+  "Bracket protection expired: <label>". No order, no broker call, no portfolio call.
+- One text (`lostEntryOrderReason`) is the halt reason, the fail reason and the bracket alert body
+  after the label. The halt reason stored on the account is therefore that whole sentence.
+- A failed row write is logged at ERROR and returns; the row stays inside the expired scan and is
+  handled again on the next tick (the account is already halted then, so the alert of that later
+  tick is the `bracket` one). The write is bounded at 5 s like the halt write: a write that never
+  answered would keep the bracket marked in flight and nothing would retry it.
+- Verification greps: `haltAccount` returns `(haltedNow bool)`; "No order was sent" 1 line; no
+  discarded `UpdateBracketStatus` error.
+- TDD: red-green required — captured with Step 23 (below).
+- Files modified: `services/xstockstrat-trading/internal/service/trading.go`
+- Deviations: none.
+
+### Step 23 — test: watchdog stopgap [done]
+- `service/trading_watchdog_restart_test.go` (new): `restartedWatchdog` boots the service from stored
+  account rows through `LoadBrokerPool` (a paper and a live Alpaca account with real clients over a
+  wire that answers nothing, so "no call reaches the broker" is an empty request list) and leaves no
+  order in memory. Tests AC-128 (paper and live), AC-129, AC-130 (the earlier halt is on the stored
+  row and read at boot), AC-131, AC-132, AC-133 (boot with live trading off, then a second boot with
+  it on, over the same stored rows), and the unsent-alert test. Ticks run in `testing/synctest`
+  bubbles: `checkBracketProtection` then `synctest.Wait()` is "this tick finished".
+- `service/trading_bracket_test.go`: `fakeBracketRepo.rejectStatusWrites` fails the next N
+  `UpdateBracketStatus` calls.
+- TDD red (tests only, `service/trading.go` unchanged): `internal/service` FAIL — all seven tests:
+  AC-128 both rows ("halted = false ... want halted with source 1"), AC-129 ("the expired bracket
+  did not halt the account"), AC-130 ("CRITICAL alerts = []"), AC-131, AC-132 ("not halted at tick
+  1"), AC-133 ("live trading on: halted = false"), unsent alert ("alert attempts = 0, bracket status
+  = 4").
+- TDD green: `go test ./... -race -count=1` — 9 packages ok, total 87.1%; `golangci-lint` 0 issues;
+  `gofmt -l` empty; `go vet` and `go vet -tags dbtest ./internal/repository/...` clean; the new
+  tests and the flatten tests pass 5 runs in a row with the race detector.
+- Guard by guard: 21 one-line mutations of Step 22 (the two return values of `haltAccount`, the halt's
+  source and owner, the row's status, each leg id and the fail reason, the write error ignored, the
+  bracket alert sent also or only when this call set the halt, its category, title, body, target and
+  severity, the unsent-alert log removed or lowered to a warning, the order id in the reason, the
+  stopgap not reached, the flatten sent as well). Each turns a named test red. The last one first
+  stopped on a missing test double instead of an assertion; the harness now carries the order
+  plumbing, so the mistaken order reaches the wire and "no call reaches the broker" reports it.
+- The in-memory flatten tests (`@AC-28 @feature-347`, `@AC-2`, `@AC-57 @feature-294`) are unchanged
+  and green.
+- C-13: account names, order ids and the earlier halt's reason are literals at the call sites; the
+  alert body is asserted by fragments.
+- Files modified (all under `services/xstockstrat-trading/internal/service/`):
+  `trading_watchdog_restart_test.go` (new), `trading_bracket_test.go`
+- Deviations: `trading_flatten_rejection_test.go` not changed; one test beyond the list (Deviation Log).
