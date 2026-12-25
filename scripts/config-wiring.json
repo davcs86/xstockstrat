@@ -42,7 +42,6 @@
       "services/xstockstrat-analysis/app/handlers/servicer.py:AnalysisServicer._load_fundamentals": [],
       "services/xstockstrat-analysis/app/services/evaluator.py:_fundamental_as_of_series": [],
       "services/xstockstrat-config/src/grpc/configServiceImpl.ts:contentVersion": [],
-      "services/xstockstrat-identity/src/services/configWatcher.ts:lookup": [],
       "services/xstockstrat-indicators/app/config/watch_core.py:WatchCore._lookup": [],
       "services/xstockstrat-marketdata/cmd/server/main.go:liveSecrets.accessor": [],
       "services/xstockstrat-marketdata/internal/service/marketdata_service.go:MarketDataService.GetFundamentalsMulti": [
@@ -94,8 +93,7 @@
       "services/xstockstrat-analysis/app/jobs/evaluation_symbol.py:cfg": "analysis",
       "services/xstockstrat-analysis/app/services/screener.py:int_positive": "analysis",
       "services/xstockstrat-analysis/app/services/screener.py:self._cfg": "analysis",
-      "services/xstockstrat-identity/src/authMode.ts:config": "identity",
-      "services/xstockstrat-identity/src/grpc/identityServiceImpl.ts:this.config": "identity",
+      "services/xstockstrat-identity/internal/config/config.go:w": "identity",
       "services/xstockstrat-indicators/app/config/watcher.py:int_positive": "indicators",
       "services/xstockstrat-indicators/app/config/watcher.py:self": "indicators",
       "services/xstockstrat-ingest/internal/config/config.go:intPositive": "ingest",

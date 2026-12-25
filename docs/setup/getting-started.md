@@ -150,12 +150,14 @@ cd services/xstockstrat-trading    && GOWORK=off go test -race ./...
 cd services/xstockstrat-portfolio  && GOWORK=off go test -race ./...
 cd services/xstockstrat-marketdata && GOWORK=off go test -race ./...
 cd services/xstockstrat-ledger     && GOWORK=off go test -race ./...
+cd services/xstockstrat-identity   && GOWORK=off go test -race ./...
 cd services/xstockstrat-ingest     && GOWORK=off go test -race ./...
 
 cd services/xstockstrat-trading    && golangci-lint run
 cd services/xstockstrat-portfolio  && golangci-lint run
 cd services/xstockstrat-marketdata && golangci-lint run
 cd services/xstockstrat-ledger     && golangci-lint run
+cd services/xstockstrat-identity   && golangci-lint run
 cd services/xstockstrat-ingest     && golangci-lint run
 ```
 
@@ -166,10 +168,9 @@ cd services/xstockstrat-indicators && pytest --cov && ruff check . && ruff forma
 cd services/xstockstrat-analysis   && pytest --cov && ruff check . && ruff format --check .
 ```
 
-#### Node.js (identity, notify, config)
+#### Node.js (notify, config)
 
 ```bash
-cd services/xstockstrat-identity && pnpm run lint && pnpm run test:coverage
 cd services/xstockstrat-notify   && pnpm run lint && pnpm run test:coverage
 cd services/xstockstrat-config   && pnpm run lint && pnpm run test:coverage
 ```
@@ -257,9 +258,9 @@ Start order in migrations: `config → ledger → identity → marketdata → tr
 
 | Language | Services | Why |
 |---|---|---|
-| Go 1.27 | trading, portfolio, marketdata, ledger, ingest | High-throughput order execution and data ingestion; small-footprint event store |
+| Go 1.27 | trading, portfolio, marketdata, ledger, identity, ingest | High-throughput order execution and data ingestion; small-footprint event store and auth service |
 | Python 3.13 | indicators, analysis | Formula sandboxing, numeric libraries (pandas, numpy) |
-| Node.js 24 | identity, notify, config | Event-driven I/O, streaming, JWT handling |
+| Node.js 24 | notify, config | Event-driven I/O, streaming |
 | SvelteKit 3 (Svelte 5) | ui | The web frontend and its BFF (Node.js 24 runtime) |
 
 ### SDD Development Workflow
