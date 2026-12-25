@@ -480,7 +480,7 @@ grep -rn "func Load\[" --include="*.go" services/xstockstrat-identity | grep -v 
 
 ### Step 5 — service: `repository` (pool, every SQL statement, the two transactions, link insert)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/internal/repository/pool.go` — create
@@ -1429,3 +1429,7 @@ grep -n "login HTTP 200\|session page HTTP\|OOMKilled=" "$C"                    
 **Actual**: `internal/credential/opaque.go` (+ `_test.go`) replaces `secrets.go`, which the repository's `.gitignore` excludes. The helper is `wire.NonNull` (it serves `redirect_uris` too, D-27). `First` also reads a header holding any byte outside printable ASCII as absent, and drops a line holding a control character.
 **Reason**: observed Node behavior (`caller.json`, recorded through a real HTTP/2 server): grpc-js refuses such a value, so `["4", "é"]` is denied; keeping the bytes would have granted the admin bit.
 
+### DEV-3: Step 5 — result conventions of `repository`
+**Spec said**: `RotateRefreshToken` returns `(nil, nil)` and `RedeemAuthCode` `(redeemed bool, err error)` when nothing was claimed; `ErrorText`, `SQLState(err)`, `Constraint(err)` exported.
+**Actual**: every method reports "no row" as the sentinel `ErrNotFound`; `IsUniqueViolation`/`IsCheckViolation` are exported instead of the raw SQLSTATE, and the constraint name stays inside `InsertLink`.
+**Reason**: one convention for the callers; the handlers need only those two violations and never the constraint name.

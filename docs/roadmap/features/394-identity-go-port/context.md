@@ -134,3 +134,7 @@ grant" rests on this.
 - TDD red (naive: `encoding/json` payload, a syntax failure classed as an invalid signature, no `$2b$` prefix/length/truncation, first header value + `Atoi`, nil slices, HTML escaping): 79 subtests failed across the four packages → green: all pass; coverage 97.4 %.
 - AC-1, 3, 4, 5, 6, 7, 9, 12, 13, 14, 15, 19 (DB TLS) pinned at package level. `dbtls` tests are byte-identical copies: red N/A.
 - `ported-cases.tsv`: +20 rows (dbTls 14, roleWire 6).
+
+## Session 2026-12-25T08:01Z — sdd-execute, step 5 — repository (pool, SQL, the two transactions, link insert)
+
+- Six files; SQL text as in `identityServiceImpl.ts` (the last-admin guard, written twice there, is one constant). Deviation: DEV-3 (result conventions). TDD: RED/GREEN in step 6.
