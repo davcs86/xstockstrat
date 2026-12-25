@@ -1126,7 +1126,7 @@ head -1 docs/reports/*ledger-stream-subscriber-queue-unbounded-defect.status doc
 
 ### Step 17 — test: live verification (keepalive, config gate, connection count, export through the UI)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ledger`
 **Files**:
 - `services/xstockstrat-ledger/internal/service/live_test.go` — create (three live checks; each skips unless `LEDGER_LIVE_ENDPOINT` is set)

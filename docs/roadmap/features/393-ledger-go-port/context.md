@@ -97,11 +97,11 @@
 
 ## Open Threads
 
-- [ ] Memory limit pair (96m/72MiB vs 128m/96MiB) — D-23 step 7 = spec Step 13.
-- [ ] Unbounded subscriber FIFO defect report — D-23 step 9 = spec Step 16.
+- [x] Memory limit pair (96m/72MiB vs 128m/96MiB) — D-23 step 7 = spec Step 13. Selected 128m/96MiB; confirmed in a container (Steps 14 and 17).
+- [x] Unbounded subscriber FIFO defect report — D-23 step 9 = spec Step 16. Filed: `docs/reports/2026-12-25-ledger-stream-subscriber-queue-unbounded-defect.md`.
 - [ ] DigitalOcean DB certificate SAN check note in the PR — D-23 step 8 = spec Steps 14/16.
-- [ ] UI export 400/403 end-to-end — D-23 step 10 = spec Step 17.
-- [ ] `/sdd-review ledger-go-port impl-spec` to confirm the spec-level choices listed in the sdd-spec session.
+- [x] UI export 400/403 end-to-end — D-23 step 10 = spec Step 17. Closed by the 6b run (session "live verification").
+- [x] `/sdd-review ledger-go-port impl-spec` to confirm the spec-level choices listed in the sdd-spec session. Done (advisory review session; findings fixed before execution).
 
 ## Session 2026-12-25T05:00Z — sdd-review impl-spec (advisory)
 
@@ -463,3 +463,107 @@ disposition.
     `xstockstrat.code-workspace:52-60`, `spec-template.md:164` (removed Next.js services);
     `.claude/skills/onboard/SKILL.md:127` (port 8057); `infra-cost-reduction.md:16`;
     `ci-overview.md:19` (no `go-test` job); root findings `:29`, `:73`; `docs/repo-surveyor/*`.
+
+## Session 2026-12-25T10:30Z — sdd-execute (sequential), live verification
+
+- Step 17 done — covers AC-10, AC-12, AC-15, AC-16. `internal/service/live_test.go`: three live
+  checks that skip unless `LEDGER_LIVE_ENDPOINT` is set (BUILD ok, LINT 0 issues, the three report
+  `--- SKIP` without it). Closes DEV-4's coverage gap (keepalive wiring into `newServer`).
+  - What ran: **image** = `ghcr.io/davcs86/xstockstrat/xstockstrat-ledger:latest-dev`
+    (`sha256:88009d12…`, the DEV-5 equivalent image; no non-test Go source changed after it was
+    built) as container `xstockstrat-ledger` on host network, port 50057, from a scratch copy of the
+    compose block; **binary** = `CGO_ENABLED=0 go build -ldflags="-s -w" ./cmd/server` at `d6fb0dc`.
+    Database: the compose TimescaleDB on `localhost:5432`; config, identity and notify: the Node
+    services already running natively (50060, 50058, 50059). The old Node ledger process on 50057
+    was stopped first and is not restarted (retired).
+  - One reading of the step text corrected in the test: with `from_sequence: 0` a stream replays its
+    key and then tails (Step 8 review note), so the appended event is delivered whether it lands
+    before or after the subscription; the test appends once and asserts the delivered `event_id`.
+
+```text
+# 1. AC-12 healthcheck (image, then binary)
+$ docker compose -f <scratch>/compose.ledger.yml up -d --wait xstockstrat-ledger      -> Healthy
+$ docker compose -f <scratch>/compose.ledger.yml exec xstockstrat-ledger /app/service healthcheck
+container healthcheck exit=0
+$ GRPC_PORT=50057 "$BIN" healthcheck
+binary healthcheck exit=0
+# after `docker compose stop xstockstrat-ledger` (Status=exited ExitCode=0), with MTLS_* set:
+$ GRPC_PORT=50057 "$BIN" healthcheck
+rpc error: code = Unavailable desc = connection error: desc = "transport: Error while dialing: dial tcp 127.0.0.1:50057: connect: connection refused"
+binary healthcheck (service stopped) exit=1
+$ docker run --rm --network host -e MTLS_CERT -e MTLS_KEY -e MTLS_CA_CERT -e GRPC_PORT=50057 <image> healthcheck
+image healthcheck (service stopped) exit=1            # same connection-refused text
+
+# 2. AC-12 keepalive — 30 s pings, no stream, 180 s, against the image on 50057 (final test file)
+$ LEDGER_LIVE_ENDPOINT=127.0.0.1:50057 GRPC_GO_LOG_SEVERITY_LEVEL=error GOWORK=off go test ./internal/service/ -run 'TestLive_KeepaliveIdlePings' -count=1 -v -timeout 300s
+--- PASS: TestLive_KeepaliveIdlePings (180.02s)
+ok  	github.com/xstockstrat/ledger/internal/service	180.029s
+$ grep -c "too_many_pings\|ENHANCE_YOUR_CALM" keepalive.log
+0
+# control (not in the step): the same test against a scratch grpc-go server with the DEFAULT keepalive policy
+2026/12/25 07:01:05 ERROR: [transport] Client received GoAway with error code ENHANCE_YOUR_CALM and debug data equal to ASCII "too_many_pings".
+    live_test.go:68: connection left READY for IDLE while pinging every 30 s with no stream
+--- FAIL: TestLive_KeepaliveIdlePings (90.05s)
+
+# 3. AC-15 config gate (binary; nothing listens on 127.0.0.1:1)
+$ GRPC_PORT=50157 CONFIG_ENDPOINT=127.0.0.1:1 DATABASE_URL="$LEDGER_DB_TEST_URL" "$BIN"   # port probed with nc -z every second
+config-gate rc=1 elapsed=90s accepted=0
+config-gate PASS
+{"time":"2026-12-25T06:57:50.391497859Z","level":"ERROR","msg":"Fatal error","error":"config snapshot timeout: 1m30s elapsed"}
+
+# 4. AC-15 OTel on with an unreachable collector, DB_POOL_MAX unset (binary, port 50158)
+$ env -u DB_POOL_MAX GRPC_PORT=50158 CONFIG_ENDPOINT=127.0.0.1:50060 APPLICATION_ENV=development OTEL_ENABLED=true OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:9 DATABASE_URL="${LEDGER_DB_TEST_URL}&application_name=ledger-live-5933" "$BIN"
+otel-unreachable healthcheck exit=0
+DB_POOL_MAX in the service env: 0
+$ psql -Atc "SELECT application_name, state, left(query,40) FROM pg_stat_activity WHERE application_name='ledger-live-5933'"
+ledger-live-5933|idle|SELECT 1
+ledger-live-5933|idle|LISTEN "ledger_stream_all"
+{"level":"ERROR","msg":"traces export: Post \"http://127.0.0.1:9/v1/traces\": dial tcp 127.0.0.1:9: connect: connection refused"}
+
+# 5. AC-15 / AC-10 / AC-16 against that instance
+$ LEDGER_LIVE_ENDPOINT=127.0.0.1:50158 LEDGER_LIVE_APP_NAME=ledger-live-5933 GOWORK=off go test ./internal/service/ -run 'TestLive_TwoDatabaseConnections|TestLive_ExportWindowStatus' -count=1 -v
+--- PASS: TestLive_TwoDatabaseConnections (0.04s)
+--- PASS: TestLive_ExportWindowStatus (0.01s)
+# control: LEDGER_LIVE_APP_NAME=no-such-app -> live_test.go:99: idle service holds 0 database connections, want 2 (1 pooled, 1 listener)
+# direct gRPC against the image on 50057 (scratch Go client, leaf of xstockstrat-ledger, x-user-id metadata):
+ExportEvents{} deadline=30s -> code=InvalidArgument message="window exceeds ledger.export.max_window_days" events=0 pages=0 elapsed=7.685ms
+ExportEvents as u-7-230906612 -> err=<nil> pages=1 events=2 ids=[a4e2ae86-… 87297c4f-…] owners=[u-7-230906612 u-7-230906612] exactly-the-callers=true     # 24 h window; u-7 appended 2, u-8 appended 1 on one key
+ExportEvents as u-8-230906612 -> err=<nil> pages=1 events=1 ids=[6a594609-…] owners=[u-8-230906612] exactly-the-callers=true
+# with ledger / export.enabled / staging = false:
+ExportEvents{} deadline=30s -> code=FailedPrecondition message="ledger export is disabled" events=0 pages=0 elapsed=7.028ms
+
+# 6. AC-10 / AC-16 through the SvelteKit UI BFF — form 6b (built server on the host, Node v22.24.0; the repo pins 24)
+$ (cd services/xstockstrat-ui && pnpm build)                                 -> checkThemeBundle: staging bundle OK, exit 0
+$ node build   # PORT=3000, env of the step; LEDGER_ENDPOINT=127.0.0.1:50057 = the image
+ui health HTTP 200
+export (no session) HTTP 303 location=http://localhost:3000/auth/login?redirect=%2Ftrader%2Fapi%2Fledger%2Fexport
+login HTTP 200                 # a temporary admin+trader user made with manage-users.py create-user, deleted afterwards
+1                              # access_token in the cookie jar
+$ curl -b "$JAR" http://localhost:3000/trader/api/ledger/export
+export HTTP 400 in 0.017023s
+{"error":"window exceeds ledger.export.max_window_days"}
+$ curl -b "$JAR" "http://localhost:3000/trader/api/ledger/export?start=<now-12h>&end=<now+12h>"
+export 1-day HTTP 200 content-type=application/x-ndjson bytes=0             # the new user owns no events
+$ curl -b "$JAR" -H 'content-type: application/json' -d '{"namespace":"ledger","key":"export.enabled","value":{"boolVal":false},"reason":"393 step 17 live verification","environment":"ENVIRONMENT_STAGING"}' http://localhost:3000/config-ui/api/xstockstrat.config.v1.ConfigService/SetConfig
+SetConfig HTTP 200             # the Config UI's own BFF call; row 138|staging|bool|false
+export HTTP 403 in 0.005931s
+{"error":"ledger export is disabled"}
+# the same call with boolVal true -> SetConfig HTTP 200, row 138|staging|bool|true, and the export call again:
+export HTTP 400 in 0.005502s
+
+# 7. D-18 — the image under --memory=128m --memory-swap=128m, GOMEMLIMIT=96MiB, Step 13's driver (third run)
+$ docker inspect --format 'OOMKilled={{.State.OOMKilled}} Running={{.State.Running}}' ledger-limit
+OOMKilled=false Running=true
+cgroup: max_usage_in_bytes=58884096 failcnt=0 oom_kill 0; VmHWM 73548 kB; streams exact, export 50000/50000 rows, appends 10000 ok / 0 failed, slowest 205 ms
+```
+
+  - State left: Go ledger not running (container removed, port 50057 free); UI server stopped and
+    its `build/` output removed; temporary user deleted; `ledger` `export.enabled` (staging) back to
+    `true` — its `updated_by` / `update_reason` / `updated_at` now carry the two writes (they were
+    NULL from the seed) and `config.config_audit` gained 2 rows. Append-only rows left in the dev
+    database: 5 in `ledger.events` (`live:*`, `live-own:*`); the `xstockstrat_mem` scratch database
+    grew by 10,000 rows.
+  - Not verified here: the image built from the committed `Dockerfile` itself (DEV-5, first build is
+    the post-merge deploy); the UI on Node 24 and form 6a (no UI image in the session).
+  - Open thread "UI export 400/403 end-to-end" closed by the 6b run. No defect of the Go service
+    was found in this step.
