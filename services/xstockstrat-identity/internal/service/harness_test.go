@@ -48,7 +48,7 @@ type harness struct {
 	logs    *testdata.Logs
 	metrics testdata.Metrics
 	now     time.Time
-	clients map[string]identityv1.IdentityServiceClient
+	conns   map[string]*grpc.ClientConn
 }
 
 func newHarness(t *testing.T, store Store, settings map[string]any) *harness {
@@ -62,7 +62,7 @@ func newHarness(t *testing.T, store Store, settings map[string]any) *harness {
 	}
 	h := &harness{
 		t: t, lis: bufconn.Listen(1 << 20), cfg: config.MustSnapshotWatcher("identity", configValues(settings)),
-		ledger: testdata.NewFakeLedger(t), now: time.Unix(unixNow, 987654321), clients: map[string]identityv1.IdentityServiceClient{},
+		ledger: testdata.NewFakeLedger(t), now: time.Unix(unixNow, 987654321), conns: map[string]*grpc.ClientConn{},
 	}
 	h.server = New(store, h.cfg, audit.NewWithClient(h.ledger.Client()), func() time.Time { return h.now })
 	grpcServer, _ := NewGRPCServer(creds, h.server)
@@ -80,6 +80,8 @@ func configValues(settings map[string]any) map[string]*configv1.ConfigValue {
 			values[key] = &configv1.ConfigValue{Value: &configv1.ConfigValue_IntVal{IntVal: int64(v)}}
 		case string:
 			values[key] = &configv1.ConfigValue{Value: &configv1.ConfigValue_StringVal{StringVal: v}}
+		default:
+			panic(fmt.Sprintf("config %s: no value for a %T", key, v))
 		}
 	}
 	return values
@@ -96,21 +98,24 @@ func (h *harness) dial(ctx context.Context, _ string) (net.Conn, error) {
 	return h.lis.DialContext(ctx)
 }
 
-// as is the client of a peer whose certificate names dnsName.
-func (h *harness) as(dnsName string) identityv1.IdentityServiceClient {
+// conn belongs to a peer whose certificate names dnsName.
+func (h *harness) conn(dnsName string) *grpc.ClientConn {
 	h.t.Helper()
-	if c, ok := h.clients[dnsName]; ok {
+	if c, ok := h.conns[dnsName]; ok {
 		return c
 	}
-	conn, err := grpc.NewClient("passthrough:///identity",
-		grpc.WithContextDialer(h.dial),
-		grpc.WithTransportCredentials(testCA.ClientOf(dnsName)))
+	conn, err := grpc.NewClient("passthrough:///identity", grpc.WithContextDialer(h.dial), grpc.WithTransportCredentials(testCA.ClientOf(dnsName)))
 	if err != nil {
 		h.t.Fatal(err)
 	}
 	h.t.Cleanup(func() { _ = conn.Close() })
-	h.clients[dnsName] = identityv1.NewIdentityServiceClient(conn)
-	return h.clients[dnsName]
+	h.conns[dnsName] = conn
+	return conn
+}
+
+func (h *harness) as(dnsName string) identityv1.IdentityServiceClient {
+	h.t.Helper()
+	return identityv1.NewIdentityServiceClient(h.conn(dnsName))
 }
 
 func with(headers ...string) context.Context {

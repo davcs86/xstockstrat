@@ -1,0 +1,1512 @@
+{
+ "provenance": {
+  "base_sha": "0db7a79182ab9b90c5a58cde52fd59fe27877f00",
+  "recorded": "2026-12-25",
+  "rules": [
+   "dist/index.js ran with NODE_ENV=production and OTEL_ENABLED=true against a fresh database, a scripted config source and a fake ledger, all over mTLS",
+   "symbols, relative times and token structure are defined in internal/service/golden_compare_test.go",
+   "log lines of config:watcher and of boot are left out; histograms count by samples",
+   "a (u) override is what the same Node build sent once the map its request omits was filled in; only the error of an unreachable ledger is worded by grpc-go"
+  ],
+  "versions": {
+   "@grpc/grpc-js": "1.14.7",
+   "bcrypt": "5.1.1",
+   "jsonwebtoken": "9.0.3",
+   "node": "v22.24.0",
+   "pg": "8.20.0",
+   "postgres": "16.16"
+  }
+ },
+ "env": {
+  "config": {
+   "auth.mode": "both"
+  }
+ },
+ "steps": [
+  {
+   "id": "seed ada@example.com",
+   "kind": "exec",
+   "sql": "INSERT INTO identity.users (user_id,email,password_hash,roles,is_active,created_at) VALUES ('00000000-0000-4000-8000-000000000001','ada@example.com','$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm','{trader}',true,'2026-01-01T00:00:00Z')"
+  },
+  {
+   "id": "login",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.1"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.1"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "register",
+   "kind": "call",
+   "rpc": "RegisterOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "redirect_uris": [
+     "https://app.example/cb"
+    ]
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "client_id": "$client.1",
+     "created_at": "$time",
+     "redirect_uris": [
+      "https://app.example/cb"
+     ]
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "$client.1"
+     },
+     "level": "INFO",
+     "msg": "OAuth client registered"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "malformed: issue",
+   "kind": "call",
+   "rpc": "IssueAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "redirect_uri": "https://app.example/cb",
+    "user_id": "zzz"
+   },
+   "node": {
+    "code": 13,
+    "message": "invalid input syntax for type uuid: \"zzz\"",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid input syntax for type uuid: \"zzz\""
+     },
+     "level": "ERROR",
+     "msg": "issueAuthCode failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "malformed: issue, client first",
+   "kind": "call",
+   "rpc": "IssueAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "no",
+    "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "redirect_uri": "https://app.example/cb",
+    "user_id": "zzz"
+   },
+   "node": {
+    "code": 5,
+    "message": "client not found",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "unknown user: issue",
+   "kind": "call",
+   "rpc": "IssueAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "redirect_uri": "https://app.example/cb",
+    "user_id": "00000000-0000-4000-8000-000000000009"
+   },
+   "node": {
+    "code": 13,
+    "message": "insert or update on table \"oauth_auth_codes\" violates foreign key constraint \"oauth_auth_codes_user_id_fkey\"",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "insert or update on table \"oauth_auth_codes\" violates foreign key constraint \"oauth_auth_codes_user_id_fkey\""
+     },
+     "level": "ERROR",
+     "msg": "issueAuthCode failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "malformed: apps",
+   "kind": "call",
+   "rpc": "ListAuthorizedApps",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "zzz"
+   },
+   "node": {
+    "code": 13,
+    "message": "invalid input syntax for type uuid: \"zzz\"",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid input syntax for type uuid: \"zzz\""
+     },
+     "level": "ERROR",
+     "msg": "listAuthorizedApps failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "malformed: revoke app",
+   "kind": "call",
+   "rpc": "RevokeAuthorizedApp",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "client_id": "c",
+    "user_id": "zzz"
+   },
+   "node": {
+    "code": 13,
+    "message": "invalid input syntax for type uuid: \"zzz\"",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid input syntax for type uuid: \"zzz\""
+     },
+     "level": "ERROR",
+     "msg": "revokeAuthorizedApp failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "malformed: long id",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-0000000000010"
+   },
+   "node": {
+    "code": 13,
+    "message": "invalid input syntax for type uuid: \"00000000-0000-4000-8000-0000000000010\"",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid input syntax for type uuid: \"00000000-0000-4000-8000-0000000000010\""
+     },
+     "level": "ERROR",
+     "msg": "getUser failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "braces: id",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "{00000000-0000-4000-8000-000000000001}"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "email": "ada@example.com",
+      "is_active": true,
+      "roles": [
+       "ROLE_TRADER"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "NUL: client id",
+   "kind": "call",
+   "rpc": "GetOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "a\u0000b"
+   },
+   "node": {
+    "code": 13,
+    "message": "invalid byte sequence for encoding \"UTF8\": 0x00",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "NUL: client name",
+   "kind": "call",
+   "rpc": "RegisterOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_name": "a\u0000b",
+    "redirect_uris": [
+     "https://app.example/cb"
+    ]
+   },
+   "node": {
+    "code": 13,
+    "message": "invalid byte sequence for encoding \"UTF8\": 0x00",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid byte sequence for encoding \"UTF8\": 0x00"
+     },
+     "level": "ERROR",
+     "msg": "registerOAuthClient failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "NUL: redirect uri",
+   "kind": "call",
+   "rpc": "RegisterOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "redirect_uris": [
+     "https://a\u0000b"
+    ]
+   },
+   "node": {
+    "code": 13,
+    "message": "invalid byte sequence for encoding \"UTF8\": 0x00",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid byte sequence for encoding \"UTF8\": 0x00"
+     },
+     "level": "ERROR",
+     "msg": "registerOAuthClient failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "NUL: login",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "a\u0000b",
+    "password": "p"
+   },
+   "node": {
+    "code": 13,
+    "message": "invalid byte sequence for encoding \"UTF8\": 0x00",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid byte sequence for encoding \"UTF8\": 0x00"
+     },
+     "level": "ERROR",
+     "msg": "authenticateUser failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "NUL: create",
+   "kind": "call",
+   "rpc": "CreateUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "email": "a\u0000b",
+    "password": "p"
+   },
+   "node": {
+    "code": 13,
+    "message": "invalid byte sequence for encoding \"UTF8\": 0x00",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid byte sequence for encoding \"UTF8\": 0x00"
+     },
+     "level": "ERROR",
+     "msg": "createUser failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "NUL: phone",
+   "kind": "call",
+   "rpc": "UpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {
+    "phone": "a\u0000b"
+   },
+   "node": {
+    "code": 13,
+    "message": "invalid byte sequence for encoding \"UTF8\": 0x00",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid byte sequence for encoding \"UTF8\": 0x00"
+     },
+     "level": "ERROR",
+     "msg": "updateUserMetadata failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "NUL: metadata",
+   "kind": "call",
+   "rpc": "UpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {
+    "metadata": {
+     "k": "a\u0000b"
+    }
+   },
+   "node": {
+    "code": 13,
+    "message": "unsupported Unicode escape sequence",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "unsupported Unicode escape sequence"
+     },
+     "level": "ERROR",
+     "msg": "updateUserMetadata failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "NUL: link",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "a\u0000b",
+    "password": "admin",
+    "subject": "s",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 13,
+    "message": "link failed",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid byte sequence for encoding \"UTF8\": 0x00"
+     },
+     "level": "ERROR",
+     "msg": "linkExternalIdentity failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "hide users",
+   "kind": "exec",
+   "sql": "ALTER TABLE identity.users RENAME TO hidden"
+  },
+  {
+   "id": "users gone: login",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.users\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.users\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "authenticateUser failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "users gone: refresh",
+   "kind": "call",
+   "rpc": "RefreshToken",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "refresh_token": "$refresh.1"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.users\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.users\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "refreshToken failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "users gone: list",
+   "kind": "call",
+   "rpc": "ListUsers",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {},
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.users\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.users\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "listUsers failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "users gone: get",
+   "kind": "call",
+   "rpc": "GetUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.users\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.users\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "getUser failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "users gone: create",
+   "kind": "call",
+   "rpc": "CreateUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "email": "x",
+    "password": "p"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.users\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.users\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "createUser failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "users gone: password",
+   "kind": "call",
+   "rpc": "UpdatePassword",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "new_password": "p",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.users\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.users\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "updatePassword failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "users gone: roles",
+   "kind": "call",
+   "rpc": "SetUserRoles",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.users\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.users\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "setUserRoles failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "users gone: active",
+   "kind": "call",
+   "rpc": "SetUserActive",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.users\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.users\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "setUserActive failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "users gone: admins",
+   "kind": "call",
+   "rpc": "ListAdminUserIds",
+   "peer": "xstockstrat-notify",
+   "request": {},
+   "node": {
+    "code": 13,
+    "message": "admin directory lookup failed",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "users gone: resolve",
+   "kind": "call",
+   "rpc": "ResolveExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "i",
+    "subject": "s"
+   },
+   "node": {
+    "code": 13,
+    "message": "resolve failed",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.users\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "resolveExternalIdentity failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "users gone: session",
+   "kind": "call",
+   "rpc": "IssueSessionForUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 13,
+    "message": "session issue failed",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.users\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "issueSessionForUser failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "users gone: link",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "i",
+    "password": "admin",
+    "subject": "s",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 13,
+    "message": "link failed",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.users\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "linkExternalIdentity failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "users gone: metadata",
+   "kind": "call",
+   "rpc": "GetUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {},
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.users\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.users\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "getUserMetadata failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "users gone: update metadata",
+   "kind": "call",
+   "rpc": "UpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {
+    "phone": "1"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.users\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.users\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "updateUserMetadata failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "users gone: admin metadata",
+   "kind": "call",
+   "rpc": "AdminGetUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.users\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.users\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "adminGetUserMetadata failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "users gone: admin update",
+   "kind": "call",
+   "rpc": "AdminUpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "phone": "1",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.users\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.users\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "adminUpdateUserMetadata failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "restore users",
+   "kind": "exec",
+   "sql": "ALTER TABLE identity.hidden RENAME TO users"
+  },
+  {
+   "id": "hide oauth_clients",
+   "kind": "exec",
+   "sql": "ALTER TABLE identity.oauth_clients RENAME TO hidden"
+  },
+  {
+   "id": "clients gone: get",
+   "kind": "call",
+   "rpc": "GetOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "c"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.oauth_clients\" does not exist",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "clients gone: register",
+   "kind": "call",
+   "rpc": "RegisterOAuthClient",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "redirect_uris": [
+     "https://app.example/cb"
+    ]
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.oauth_clients\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.oauth_clients\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "registerOAuthClient failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "clients gone: issue",
+   "kind": "call",
+   "rpc": "IssueAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "redirect_uri": "https://app.example/cb",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.oauth_clients\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.oauth_clients\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "issueAuthCode failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "clients gone: apps",
+   "kind": "call",
+   "rpc": "ListAuthorizedApps",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.oauth_clients\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.oauth_clients\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "listAuthorizedApps failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "restore oauth_clients",
+   "kind": "exec",
+   "sql": "ALTER TABLE identity.hidden RENAME TO oauth_clients"
+  },
+  {
+   "id": "hide oauth_auth_codes",
+   "kind": "exec",
+   "sql": "ALTER TABLE identity.oauth_auth_codes RENAME TO hidden"
+  },
+  {
+   "id": "codes gone: exchange",
+   "kind": "call",
+   "rpc": "ExchangeAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "code": "c",
+    "code_verifier": "v"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.oauth_auth_codes\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.oauth_auth_codes\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "exchangeAuthCode failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "restore oauth_auth_codes",
+   "kind": "exec",
+   "sql": "ALTER TABLE identity.hidden RENAME TO oauth_auth_codes"
+  },
+  {
+   "id": "a code for later",
+   "kind": "call",
+   "rpc": "IssueAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "redirect_uri": "https://app.example/cb",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "code": "$code.1"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "$client.1",
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "OAuth auth code issued"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "hide refresh_tokens",
+   "kind": "exec",
+   "sql": "ALTER TABLE identity.refresh_tokens RENAME TO hidden"
+  },
+  {
+   "id": "tokens gone: login",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.refresh_tokens\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.refresh_tokens\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "authenticateUser failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "tokens gone: refresh",
+   "kind": "call",
+   "rpc": "RefreshToken",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "refresh_token": "$refresh.1"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.refresh_tokens\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.refresh_tokens\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "refreshToken failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "tokens gone: OAuth refresh",
+   "kind": "call",
+   "rpc": "RefreshOAuthToken",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "refresh_token": "$refresh.1"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.refresh_tokens\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.refresh_tokens\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "refreshOAuthToken failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "tokens gone: revoke",
+   "kind": "call",
+   "rpc": "RevokeToken",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "token": "$access.1"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.refresh_tokens\" does not exist",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "tokens gone: session",
+   "kind": "call",
+   "rpc": "IssueSessionForUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 13,
+    "message": "session issue failed",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.refresh_tokens\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "issueSessionForUser failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "tokens gone: exchange",
+   "kind": "call",
+   "rpc": "ExchangeAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code": "$code.1",
+    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "redirect_uri": "https://app.example/cb"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.refresh_tokens\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.refresh_tokens\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "exchangeAuthCode failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "tokens gone: password",
+   "kind": "call",
+   "rpc": "UpdatePassword",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "new_password": "changed",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.refresh_tokens\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.refresh_tokens\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "updatePassword failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "tokens gone: revoke app",
+   "kind": "call",
+   "rpc": "RevokeAuthorizedApp",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "client_id": "c",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 13,
+    "message": "relation \"identity.refresh_tokens\" does not exist",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.refresh_tokens\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "revokeAuthorizedApp failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "restore refresh_tokens",
+   "kind": "exec",
+   "sql": "ALTER TABLE identity.hidden RENAME TO refresh_tokens"
+  },
+  {
+   "id": "the new password stayed",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "changed"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.2"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.2"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "the code was not spent",
+   "kind": "call",
+   "rpc": "ExchangeAuthCode",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "client_id": "$client.1",
+    "code": "$code.1",
+    "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "redirect_uri": "https://app.example/cb"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"aud\":\"\",\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.3"
+     },
+     "expires_in": "900",
+     "refresh_token": "$refresh.3",
+     "token_type": "Bearer"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "clientId": "$client.1",
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "OAuth code exchanged"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "nor the session",
+   "kind": "call",
+   "rpc": "IssueSessionForUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.4"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.4"
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "hide external_identities",
+   "kind": "exec",
+   "sql": "ALTER TABLE identity.external_identities RENAME TO hidden"
+  },
+  {
+   "id": "links gone: link",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "i",
+    "password": "changed",
+    "subject": "s",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 13,
+    "message": "link failed",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.external_identities\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "linkExternalIdentity failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "links gone: links",
+   "kind": "call",
+   "rpc": "GetExternalIdentityLinks",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 13,
+    "message": "link lookup failed",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "relation \"identity.external_identities\" does not exist"
+     },
+     "level": "ERROR",
+     "msg": "getExternalIdentityLinks failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "restore external_identities",
+   "kind": "exec",
+   "sql": "ALTER TABLE identity.hidden RENAME TO external_identities"
+  },
+  {
+   "id": "sessions",
+   "kind": "rows",
+   "sql": "SELECT token_hash, client_id, revoked_at IS NOT NULL AS revoked, last_used_at IS NOT NULL AS used, extract(epoch FROM expires_at-created_at)::int AS ttl FROM identity.refresh_tokens ORDER BY created_at, token_hash",
+   "node": {
+    "rows": [
+     {
+      "client_id": null,
+      "revoked": false,
+      "token_hash": "sha256($refresh.1)",
+      "ttl": 2592000,
+      "used": false
+     },
+     {
+      "client_id": null,
+      "revoked": false,
+      "token_hash": "sha256($refresh.2)",
+      "ttl": 2592000,
+      "used": false
+     },
+     {
+      "client_id": "$client.1",
+      "revoked": false,
+      "token_hash": "sha256($refresh.3)",
+      "ttl": 2592000,
+      "used": false
+     },
+     {
+      "client_id": null,
+      "revoked": false,
+      "token_hash": "sha256($refresh.4)",
+      "ttl": 2592000,
+      "used": false
+     }
+    ]
+   }
+  }
+ ],
+ "counters": {
+  "identity.link.failures{reason=internal}": 3,
+  "identity.login.failures{reason=internal}": 3,
+  "identity.oauth.exchange_failures{reason=internal}": 2
+ }
+}

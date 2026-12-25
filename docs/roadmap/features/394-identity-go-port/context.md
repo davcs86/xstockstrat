@@ -170,3 +170,18 @@ grant" rests on this.
 - `ported-cases.tsv` is complete: 228 rows. A script ran the whole Go suite and confirmed that each named Go test exists and passes.
 - Gates: lint 0 issues, race suite passes, coverage 97.7 %, `healthcheck` exits 1 with no server, Node suite 228/228.
 - Deviation: DEV-6.
+
+## Session 2026-12-25T09:01Z — sdd-execute, step 11 — golden transcripts recorded from Node, replayed on Go
+
+- Ten transcripts (376 calls, 271 KB; one process and one fresh database each) recorded from `dist/index.js` at base `0db7a791` (`git diff --quiet 0db7a791 -- …/src …/package.json` clean) over mutual TLS, with a scripted config source, a fake ledger and an OTLP receiver owned by the recorder. Recorded **twice**: byte-identical after normalization, all ten (D-36).
+- **Found: no audit event of the Node service ever reached the ledger.** Its request omits the `metadata` map and the generated encoder throws (`Cannot convert undefined or null to object`). Not known to the recon, the debate or any findings file; the Node unit tests replace the client. Decided under the operator's autonomy grant: Go sends the event → FR-12 letter (u), DEV-7; defect report in step 16. Grafana held no identity audit line or metric in the last 30 days, which neither confirms nor refutes it for the deployed service.
+- (u) overrides are not hand-written: they come from a third recording of the same Node build in which a preload filled in only that map. Hand-written overrides: (p) `RevokeToken` with a numeric `user_id`, (q) `users.metadata` holding a list, and the wording of an unreachable ledger (grpc-go's). Letters used: p, q, u.
+- First replay on the Go service: every difference was one of these; no other status, message, reply, row, log line, counter or audit field differed. Now 10 of 10 pass, twice, with `-race`.
+- TDD: the replay is a characterization — red N/A — characterization. Comparator rules red against stubs (8 of 10 tests failed; the other two test request expansion and the files themselves) → green. The replay itself was checked with three faults in the service (a log text, a counter label, the audit source name): each failed it.
+- Recording mistakes caught by reading the output before use: config integers sent as floats (every lifetime silently fell back to its default; `configValues` now panics on an unknown type), a row value that depended on elapsed time, tokens named by value.
+- Cross-implementation run (Go binary on a fresh database; Node config, Node ledger and Node identity; one `JWT_SECRET`; password `pässword`):
+  - `jsonwebtoken verify: ok` — HS256 only; the payload equals the reply's claims; no `aud`
+  - Go token on Node `ValidateToken`: ok; Node token on Go `ValidateToken`: ok, `aud ""`
+  - stored hash `$2b$10$…`, 60 characters: `bcrypt node: true`, `bcrypt python: True`; a hash written by Node logs in on Go, and a wrong password does not
+  - ledger rows for one `CreateUser` on each service: `identity.user.created` from Go; none from Node
+- Deviations: DEV-7, DEV-8.

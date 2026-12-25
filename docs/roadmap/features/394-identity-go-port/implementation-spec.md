@@ -829,7 +829,7 @@ grep -rn "func Leaf\|type FakeLedger\|func UserRow" --include="*.go" services/xs
 
 ### Step 11 — test: golden transcripts recorded from Node, replayed on Go
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`
 **Files**:
 - `services/xstockstrat-identity/internal/testdata/golden/session.json` — create
@@ -1448,3 +1448,13 @@ grep -n "login HTTP 200\|session page HTTP\|OOMKilled=" "$C"                    
 **Spec said**: the keepalive and compression checks sit "in `internal/service`" with no file named; `cmd/server` has a `TestMain` that mints `MTLS_*`.
 **Actual**: `internal/service/server_test.go` holds them (plus the refusal of a client certificate from another CA). `cmd/server` mints with `testdata.CA.UseAs` in each test and has no `TestMain`.
 **Reason**: the server options belong to `server.go`, and `t.Setenv` restores the environment after each test, which a `TestMain` does not.
+
+### DEV-7: Step 11 — letter (u) added: the Node service never delivered an audit event
+**Spec said**: FR-7 "Outbound behavior is unchanged: … best-effort ledger `AppendEvent` audit"; overrides use letters (a)–(t).
+**Actual**: FR-12 gains (u). `ledgerAudit.ts:48-57` builds its request without `metadata` and casts it (`req as never`); ts-proto's encoder calls `Object.entries(message.metadata)` and throws, so each event was logged as failed and never sent. The Go service sends it. In the golden files a (u) override holds what the same Node build sent once only that map was filled in; counters get an `absent` list (audit failures only).
+**Reason**: AC-17 and `@AC-8 @feature-043` (`services/xstockstrat-identity/acceptance/user-management-ui.feature:62`) require the event, no logic in the Node source asks for the failure, and reproducing it would take code written to fail. Reported as a defect in Step 16. Observed end to end on 2026-12-25 against the Node ledger: one `CreateUser` on each service, only the Go one is in `ledger.events`.
+
+### DEV-8: Step 11 — comparator tests in their own file
+**Spec said**: `golden_compare_test.go` holds the comparator and its `TestGoldenCompare*` tests; steps of a transcript bind values with `bind`.
+**Actual**: the player and comparator are in `golden_compare_test.go`, their tests in `golden_rules_test.go`. There is no `bind`: a value gets its symbol when it first appears, and an access token one per reply (two logins within a second mint identical bytes).
+**Reason**: the replay and the recorder share one player, so both sides are normalized by the same code.

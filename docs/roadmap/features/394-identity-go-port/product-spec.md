@@ -15,7 +15,8 @@ services. Identity needs nothing Node-specific, so its footprint is runtime over
 
 As the platform operator, I want `xstockstrat-identity` reimplemented in Go with behavior identical
 to the Node.js implementation, so that its memory footprint and homelab memory limit drop without
-any caller, issued token or stored row changing (the one operator-visible change is FR-12(n)).
+any caller, issued token or stored row changing (the operator-visible changes are FR-12(n) and
+FR-12(u)).
 
 ## Functional Requirements
 
@@ -110,7 +111,7 @@ defect of this feature. The set (extended only through the implementation spec's
   (n) **The container image ships only the service binary.** Python and
   `/app/scripts/manage-users.py` leave the image, so the `docker exec` path that
   `services/xstockstrat-identity/docs/operations.md` mentions is gone; the script is run from a
-  checkout with `uv run` (as `docs/runbooks/authelia-sso-cutover.md` already does). This is the one
+  checkout with `uv run` (as `docs/runbooks/authelia-sso-cutover.md` already does). This is an
   operator-visible change; the docs are updated in this feature.
   (o) **Status text of calls cut at the shutdown deadline** is the Go runtime's.
   (p) **Correctly signed tokens whose claims have a JSON type identity never mints**: ValidateToken
@@ -125,7 +126,14 @@ defect of this feature. The set (extended only through the implementation spec's
   (s) **Runtime-worded statuses** (unknown method, undecodable request bytes): same codes, Go wording.
   (t) **A `$2a$` hash checked against a password of 255 bytes or more**: Go truncates at 72 bytes;
   Node's length wrapped as an 8-bit value.
-  ((p)–(t) and the widened (a), (b), (g) were added by the design debate — debate.md.)
+  (u) **Audit events reach the ledger.** The Node service left the required `metadata` map out of its
+  `AppendEvent` request, so its own encoder refused every audit event before sending it
+  (`13 INTERNAL: Request message serialization failure: …`, logged and counted as a failed audit). The
+  Go service sends the event Node built, as FR-7 and `@AC-8 @feature-043` require; Go's encoder has no
+  such failure to reproduce. Consequences: the seven audit event types (which carry the target's
+  e-mail address) appear in the ledger, `identity.audit.failures` stops counting successful mutations,
+  and an admin reply now waits for a real ledger round trip.
+  ((u) was found in Step 11 — implementation-spec.md DEV-7. (p)–(t) and the widened (a), (b), (g) were added by the design debate — debate.md.)
 Each caller-visible item is reported as a behavior note under `docs/reports/`; no existing bug is
 fixed. Known findings that are preserved: a deactivated user can redeem an auth code inside its 60 s
 window; `RefreshOAuthToken` mints `aud: ""` when `resource` is omitted.

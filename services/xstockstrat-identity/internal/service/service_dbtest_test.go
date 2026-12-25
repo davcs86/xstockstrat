@@ -24,10 +24,10 @@ type dbHarness struct {
 	pool *pgxpool.Pool
 }
 
-// newDBHarness is the harness over the production pool on a fresh database that holds ada.
-func newDBHarness(t *testing.T, keepSeedAdmin bool) dbHarness {
+// openPool is the pool the service opens.
+func openPool(t *testing.T, url string) *pgxpool.Pool {
 	t.Helper()
-	cfg, err := dbtls.PoolConfig(testdata.NewDatabase(t, keepSeedAdmin), "")
+	cfg, err := dbtls.PoolConfig(url, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,6 +36,13 @@ func newDBHarness(t *testing.T, keepSeedAdmin bool) dbHarness {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
+	return pool
+}
+
+// newDBHarness is the harness over the production pool on a fresh database that holds ada.
+func newDBHarness(t *testing.T, keepSeedAdmin bool) dbHarness {
+	t.Helper()
+	pool := openPool(t, testdata.NewDatabase(t, keepSeedAdmin))
 	if _, err := pool.Exec(context.Background(), `INSERT INTO identity.users (user_id, email, password_hash, roles) VALUES ($1, $2, $3, $4)`, ada.ID, ada.Email, adaHash, ada.Roles); err != nil {
 		t.Fatal(err)
 	}
