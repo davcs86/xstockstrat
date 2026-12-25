@@ -341,11 +341,11 @@ Feature: Platform-wide guarantees
     When a field is omitted from responses
     Then the enum member stays defined and [deprecated = true], and TIMEFRAME_1MIN is still emitted on streamed bars
 
-  @AC-9 @FR-5 @regression @feature-196
+  @AC-9 @FR-5 @regression @feature-196 @feature-390
   Scenario: request-only dead fields stay server-ignored
-    Given a dead request-body field (user_id on owner-scoped requests, is_paper, or the deprecated operation string)
+    Given a dead request-body field (user_id on owner-scoped requests, is_paper on RegisterBrokerAccount, or the deprecated operation string)
     When a service handles the request
-    Then identity and behavior are resolved from headers and environment as today, and no response carries the field
+    Then identity is resolved from headers and a new account's mode from the request's trading_mode (is_paper false with TRADING_MODE_PAPER registers a paper account), and no response carries the field
 
   # ─── Private-by-default enforce + contract (feature 225) ──────────────────
   # Platform migration tooling: the contract gate, refusing contract downs, replay-safe contract
@@ -1179,12 +1179,13 @@ Feature: Platform-wide guarantees
   # Changed by @feature-307 (ui-env-themed-bundles), operator-signed 2026-11-10
   # Example changed with the Python port of the release builder (feature 390 precondition), operator-signed 2026-12-24:
   # a commit older than scripts/homelab-release-env.py is no longer a redeploy target.
-  @AC-19 @FR-7 @feature-279
-  Scenario: A manual run redeploys an already-built SHA whose UI theme label matches the target environment
-    Given images tagged "<sha7>", the 7-character SHA of a commit that contains scripts/homelab-release-env.py, exist for all 13 repositories
+  @AC-19 @FR-7 @feature-279 @feature-390
+  Scenario: A manual run redeploys an already-built SHA that contains the live-trading gate and whose UI theme label matches the target environment
+    Given images tagged "<sha7>", the 7-character SHA of a commit that contains scripts/homelab-release-env.py and whose services/xstockstrat-trading/internal/config/config.go reads LIVE_TRADING_ENABLED, exist for all 13 repositories
     And the xstockstrat-ui:<sha7> image carries io.xstockstrat.ui-theme="staging"
     When "Deploy homelab" is dispatched with environment "staging" and image_tag "<sha7>"
-    Then every IMAGE_* line in the run summary is the digest of the "<sha7>" tag
+    Then scripts/check-live-trading-gate.py exits 0 for that commit
+    And every IMAGE_* line in the run summary is the digest of the "<sha7>" tag
     And the shipped compose.yml and release scripts are those of that commit, and the release name starts with its 12-character SHA
 
   @AC-20 @FR-6 @feature-279
@@ -1207,11 +1208,11 @@ Feature: Platform-wide guarantees
 
   # Covered by scripts/tests/test_homelab_release_env.py.
   # Changed by @feature-332: homelab staging now renders APPLICATION_ENV "staging" (was "development"), matching DO dev's deployment.environment.
-  @AC-22 @FR-6 @feature-279
-  Scenario: APP_ENV cannot change the mode, environment or database names
-    Given APP_ENV contains "APPLICATION_ENV=evil", "export TRADING_MODE=paper", "DB_USER=evil" and "DB_HOST: evil.example.test"
+  @AC-22 @FR-6 @feature-279 @feature-390
+  Scenario: APP_ENV cannot change the environment, the live-trading switch or database names
+    Given APP_ENV contains "APPLICATION_ENV=evil", "LIVE_TRADING_ENABLED=true", "DB_USER=evil", "DB_HOST: evil.example.test" and an "export" line that sets TRADING_MODE to paper, and the deploy job sets no LIVE_TRADING_ENABLED
     When the release .env is built for production and rendered
-    Then all 12 app services have APPLICATION_ENV "production" and TRADING_MODE "live", the .env contains no "evil", and the same build for staging renders "staging" and "paper"
+    Then all 12 app services have APPLICATION_ENV "production", no service has TRADING_MODE, only xstockstrat-trading has LIVE_TRADING_ENABLED and its value is "false", the .env contains no "evil", and the same build for staging renders "staging"
 
   @AC-23 @FR-2 @feature-279
   Scenario: The UI listens on all interfaces inside its container
@@ -1257,11 +1258,11 @@ Feature: Platform-wide guarantees
     When homelab-release-env.py runs
     Then it exits non-zero, writes no .env, leaves no file in its temp directory, and its stderr contains no input value
 
-  @AC-29 @FR-6 @feature-279
+  @AC-29 @FR-6 @feature-279 @feature-390
   Scenario: The render check names each broken render and never passes an empty one
-    Given the production render with one of: the agent service removed, ui HOSTNAME removed, trading TRADING_MODE "paper", a ":latest" image, an extra published port, DB_PGBOUNCER on config, a missing healthcheck, no services at all, or a non-object input
+    Given the production render with one of: the agent service removed, ui HOSTNAME removed, trading LIVE_TRADING_ENABLED "yes" or removed, LIVE_TRADING_ENABLED "true" added to ui, TRADING_MODE added to ui, a ":latest" image, an extra published port, DB_PGBOUNCER on config, a missing healthcheck, no services at all, or a non-object input
     When render-assert.jq evaluates it
-    Then the output is a non-empty label list such as "services", "ui-hostname" or "trading-mode:xstockstrat-trading" and contains no environment value
+    Then the output is a non-empty label list such as "services", "ui-hostname", "live-trading:xstockstrat-trading", "live-trading:xstockstrat-ui" or "legacy-trading-mode:xstockstrat-ui" and contains no environment value
 
   # Covered by the CI migrator-image contents step (ci.yml).
   @AC-30 @FR-4 @feature-279
@@ -1600,7 +1601,7 @@ Feature: Platform-wide guarantees
   #  - 278 @AC-1: a bare seed read dotted is a prefixed-read (above); a dotted seed read bare is seeded-unread plus read-unseeded.
   #  - 278 @AC-7: the Given's "18 form mismatches" reads as "the 277-sweep entries" (a form-mismatch baseline entry is a schema error, exit 2).
   #  - 296 @AC-24 Then 1: reads "it reports the prefixed seed as seeded-unread and the relative read as read-unseeded"; the other Thens stand.
-  #  - 295 @AC-25: the internal-caller grant matches the exact key `trading_state`; a prefixed key is INVALID_ARGUMENT.
+  #  - 295 @AC-25: a prefixed key is INVALID_ARGUMENT.
 
   @AC-6 @FR-5 @regression @feature-296
   Scenario: The gate rejects a prefixed read of a seeded relative key
@@ -2105,12 +2106,11 @@ Feature: Platform-wide guarantees
     Then the registered keys are "fmp.cache_ttl_hours" and "finnhub.cache_ttl_hours"
     And the gate exits 0 and reports no prefixed-read finding for them
 
-  # Superseded by @feature-321 @AC-4 (user sign-off 2026-11-20, feature 321 design.md § Business Rules Touched); text intentionally not rewritten.
-  @AC-14 @FR-4 @feature-304
-  Scenario: The broker.paper defect entry is respelled and stays owned by its defect
-    Given scripts/config-wiring.json holds a read-unseeded entry for namespace "trading" and key "trading.broker.paper" owned by defect 2026-11-06-trading-broker-paper-env-derived-default-unseedable
-    When the entry is respelled and "node scripts/check-config-wiring.mjs --final" runs
-    Then the entry's key is "broker.paper" with the same owner
+  @AC-14 @FR-4 @feature-304 @feature-390
+  Scenario: The retired broker.paper key has no baseline entry, no stored-set entry and no catalog row
+    Given the key "broker.paper" of namespace "trading" is retired and no service source file reads it
+    When scripts/config-wiring.json, scripts/config-wiring-stored.json and scripts/config-heal/catalog.tsv are searched for "broker.paper" and "node scripts/check-config-wiring.mjs --final" runs
+    Then none of the three files contains "broker.paper"
     And the gate exits 0 and prints no STALE line for it
 
   @AC-15 @FR-5 @feature-304
@@ -2368,11 +2368,11 @@ Feature: Platform-wide guarantees
     When their top-level envs are read
     Then .do/app.dev.yaml and .do/app.yaml each contain key HOST_PROVIDER with value "digitalocean", .do/app.yaml keeps OTEL_ENABLED "false", and docker-compose.yml sets no HOST_PROVIDER
 
-  @AC-18 @FR-3 @feature-332
+  @AC-18 @FR-3 @feature-332 @feature-390
   Scenario: Homelab staging reports the staging environment
     Given TARGET_ENV=staging
     When scripts/homelab-release-env.py builds the release .env and scripts/homelab-render-check.sh renders it
-    Then all 12 app services have APPLICATION_ENV "staging" and TRADING_MODE "paper"
+    Then all 12 app services have APPLICATION_ENV "staging", no service has TRADING_MODE, and only xstockstrat-trading has LIVE_TRADING_ENABLED, which is "false" when the deploy job sets no value
 
   # Extended by @feature-336: Examples rows analysis, ingest, indicators and agent.
   @AC-19 @FR-1 @feature-332
@@ -2816,15 +2816,13 @@ Feature: Platform-wide guarantees
     And every affected service still builds and passes its tests
 
   # guards: docs/reports/2026-11-06-trading-broker-paper-env-derived-default-unseedable-defect.md
-  # Supersedes @feature-304 @AC-14 (the broker.paper baseline entry is removed, not respelled).
-  @AC-4 @regression @feature-321
-  Scenario: trading.broker.paper is seeded per environment and falls back to the application environment
-    Given the config catalog row for trading.broker.paper has an environment-derived default
-    When the config seed migrations run for staging and production
-    Then trading.broker.paper is stored true in staging and false in production, never one literal for both
-    And a row that already exists is left unchanged
-    And with no stored row trading resolves paper unless APPLICATION_ENV is production, whatever TRADING_MODE says
-    And staging resolves to paper and production resolves to live
+  @AC-4 @regression @feature-321 @feature-390
+  Scenario: trading.broker.paper is retired and each account's own mode decides paper or live
+    Given the config database holds "trading" / "broker.paper" rows for staging and production
+    When the config migrations run for staging and production
+    Then config.config_values holds 0 rows for namespace "trading" and key "broker.paper" in staging and 0 rows in production
+    And an Alpaca account registered with mode paper under APPLICATION_ENV "production" is stored with is_paper true
+    And an Alpaca account registered with mode live by a caller with the trading scope under APPLICATION_ENV "staging" and LIVE_TRADING_ENABLED "true" is stored with is_paper false
     And scripts/config-wiring.json holds no entry for trading.broker.paper and "node scripts/check-config-wiring.mjs --final" exits 0 with no read-unseeded or STALE line for it
 
   # ─── broker-account identity is never filed under a placeholder owner (feature 312) ──

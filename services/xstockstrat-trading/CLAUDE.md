@@ -10,7 +10,7 @@ Go gRPC service responsible for order execution and trade lifecycle management. 
 
 **Alpaca API ownership**: `xstockstrat-trading` is the sole integration point for Alpaca's **broker/order APIs** (`/v2/orders`, `/v2/account`). `xstockstrat-marketdata` owns Alpaca's **market data APIs** — these are separate API surfaces and separate responsibilities.
 
-**Paper vs live**: Mode is resolved per order from the account's persisted `is_paper` and the `trading.broker.paper` live config (seeded per environment); with no row, trading resolves paper unless `APPLICATION_ENV` is `production`. `TRADING_MODE` no longer affects trading's paper/live (feature 321), and there is **no** `ALPACA_PAPER` env var — no code reads one. Paper routes to `https://paper-api.alpaca.markets`; live routes to `https://api.alpaca.markets`.
+**Paper vs live**: the mode is a property of the broker account (`trading.broker_accounts.is_paper`), chosen at registration and never changed. `APPLICATION_ENV` does not decide it, and no config key or env var selects it (there is **no** `ALPACA_PAPER` env var). An order's mode is its account's: `PlaceOrder` rejects a stated `trading_mode` that contradicts the account with `InvalidArgument`, a live non-offline account requires `TRADING_MODE_LIVE`, and paper and offline orders may omit it. An empty `account_id` selects a sole live broker account only for an order that states `TRADING_MODE_LIVE`. A deployment trades live accounts only when `LIVE_TRADING_ENABLED` is exactly `true` (**Live-trading switch** below). Paper routes to `https://paper-api.alpaca.markets`; live routes to `https://api.alpaca.markets`.
 
 **Order types & trailing stops**: `PlaceOrder` supports `market`/`limit`/`stop`/`stop_limit`/`trailing_stop`. A `trailing_stop` order requires **exactly one** of `PlaceOrderRequest.trail_price` / `trail_percent` (sent to Alpaca as `trail_price`/`trail_percent`); any other order type must leave both zero — both rules are validated up front with `InvalidArgument` so a bad request never reaches the broker as a 422. `ReplaceOrder.trail` updates a working trailing stop (Alpaca's PATCH body uses a single `trail`).
 
@@ -18,11 +18,15 @@ Go gRPC service responsible for order execution and trade lifecycle management. 
 
 **Automatic position sizing**: `ComputePositionSize` triggers whenever `PlaceOrder` receives `qty <= 0` (FR-5) — an explicit `qty` bypasses it entirely (override mode). It sizes from account equity (`ListPortfolios`, not `GetPortfolio` — see the Config Keys table's `risk.max_concentration_pct` row), a Wilder ATR(14)-derived stop distance (`xstockstrat-marketdata` `GetBars`), the request's `confidence` (0.0–1.0, defaults to 1.0 when unset), and a portfolio concentration cap. **Fail-closed**, unlike the pre-existing warn-only `checkPortfolioRisk` below: missing/insufficient equity, bar history, or quote data aborts the order rather than sizing to a fallback value. `trading.risk.sizing_enabled=false` rejects any order submitted without an explicit `qty` instead of silently bypassing sizing.
 
-**Broker account registration mode is environment-owned**: `RegisterBrokerAccount` ignores the (deprecated) `is_paper` request field and derives the account's mode from the environment (`trading.broker.paper` config, seeded per environment; with no row, paper unless `APPLICATION_ENV` is `production`), so users cannot register an account in a mode the deployment does not run. The UI reads `GetTradingEnvironment` to display the fixed mode instead of offering a paper/live choice.
+**Broker account registration states the mode**: `RegisterBrokerAccount` requires `trading_mode` (`TRADING_MODE_PAPER` or `TRADING_MODE_LIVE`; UNSPECIFIED is `InvalidArgument`) and ignores the deprecated `is_paper` request field. An IBKR `ibkr_account_id` must match the mode by its `DU` prefix (a paper id starts with `DU`) at registration and at credential update — a mislabel guard, not proof of the account type. A live account, an offline one included, needs the trading scope (`middleware.RequireTradingScope`, bit `0x08`; `PermissionDenied` "trading scope required for a live account") on `RegisterBrokerAccount`, `UpdateBrokerAccountCredentials`, `PlaceOrder` and `ReplaceOrder`; cancel, confirm, deregister, reads, resume and the internal flatten do not check it. A live registration writes `account.live_registered` and sends the owner one WARNING `account` alert, both best-effort. `GetTradingEnvironment` reports `application_env` and `live_trading_enabled`; its `trading_mode` field is deprecated and always UNSPECIFIED.
+
+**Live-trading switch** (`LIVE_TRADING_ENABLED`, read once at boot): while it is off a live broker account stays pooled with no client and its credentials are never decrypted, so the fill poller, reconciliation, position sync, credential health and the bracket watchdog skip it (`brokerPoolEntry.routable()`). `RegisterBrokerAccount`, `UpdateBrokerAccountCredentials`, `PlaceOrder`, `ReplaceOrder`, `CancelOrder`, `ConfirmOrder`, `SnapshotOfflinePositions` and `ResumeAccount` return `FailedPrecondition` "live trading is not enabled on this deployment" for a live account or order; `DeregisterBrokerAccount` and reads are not gated.
+
+**Gate order** (the first refusal wins). `PlaceOrder`: `platform.maintenance_mode` → request validation (trail fields, `client_order_id`) → resolve account → ownership → trading scope → live switch → offline branch (records the order after its own mode assertion; none of the later gates apply) → mode assertion → account halt → broker-unreachable block → `platform.trading_state` → time-in-force. `ReplaceOrder`: order found → ownership → trading scope → live switch → status → account halt → broker-unreachable block → `platform.trading_state` → broker order id present → resolve account → time-in-force → refused edits (§ Order Replace) → intent claim.
 
 **Credential health and offline accounts** (feature 157/159/240): credential validation and its poller, the `BROKER_TYPE_OFFLINE` record-not-route path (incl. the `CancelOrder` offline guard) and the `ConfirmOrder` offline fields live in this service's `docs/` folder (**`offline-accounts.md`**).
 
-**Automatic stop-loss/take-profit brackets** (feature 030): whenever an auto-sized (`ComputePositionSize`) `MARKET`/`LIMIT` entry fills, `maybeSubmitBracket` opens a persisted bracket (`trading.order_brackets`) protecting it — Alpaca attaches the stop/take-profit atomically at entry `SubmitOrder`; IBKR submits them as a follow-up linked pair (`SubmitBracketLegs`, `isSingleGroup`+`parentId`) after the fill is confirmed, since IBKR's Client Portal Web API has no client-settable OCA group field. A per-account **protection-window watchdog** (`StartBracketProtectionWatchdog`, piggybacking on the fill-poller tick) flattens the position and halts the account (`trading.risk.max_unprotected_seconds`) if no bracket confirms in time; a broker-**rejected** flatten counts as a failure (a fresh client order id is minted only after a definitive rejection, never after a timeout/unknown outcome), and an exhausted retry budget always halts. The halt is **persisted** on `trading.broker_accounts` (`halted`/`halted_at`/`halt_reason`, boot-hydrated) and blocks `PlaceOrder`/`ReplaceOrder` — never `CancelOrder`, the operator's sole remaining manual de-risk tool.
+**Automatic stop-loss/take-profit brackets** (feature 030): whenever an auto-sized (`ComputePositionSize`) `MARKET`/`LIMIT` entry fills, `maybeSubmitBracket` opens a persisted bracket (`trading.order_brackets`) protecting it — Alpaca attaches the stop/take-profit atomically at entry `SubmitOrder`; IBKR submits them as a follow-up linked pair (`SubmitBracketLegs`, `isSingleGroup`+`parentId`) after the fill is confirmed, since IBKR's Client Portal Web API has no client-settable OCA group field. A per-account **protection-window watchdog** (`StartBracketProtectionWatchdog`, piggybacking on the fill-poller tick) flattens the position and halts the account (`trading.risk.max_unprotected_seconds`) if no bracket confirms in time; a broker-**rejected** flatten counts as a failure (a fresh client order id is minted only after a definitive rejection, never after a timeout/unknown outcome), and an exhausted retry budget always halts. When the expired bracket's entry order is not in memory (usually after a restart) the watchdog sends no order: it halts that one account, moves the bracket row to `FAILED` keeping its leg ids, and the owner gets the CRITICAL `halt` alert, or one CRITICAL `bracket` alert when the account was already halted. A filled `STOP`/`STOP_LIMIT`/`TRAILING_STOP` order whose broker order carries no leg id opens no bracket row. The halt is **persisted** on `trading.broker_accounts` (`halted`/`halted_at`/`halt_reason`, boot-hydrated) and blocks `PlaceOrder`/`ReplaceOrder` — never `CancelOrder`, the operator's sole remaining manual de-risk tool.
 
 **Caller identity is the `x-user-id` header (root PLAT-11)** on `PlaceOrder`, `CancelOrder`,
 `ReplaceOrder` and `ConfirmOrder`; their body `user_id` is deprecated and ignored. For `PlaceOrder` the order **owner** is the server-resolved account owner
@@ -84,7 +88,6 @@ namespace-relative; logs and errors may print the FQN (`platform.trading_state`)
 | `risk.atr_multiplier` | float | `1.5` | Stop distance as a multiple of ATR(14) |
 | `risk.max_concentration_pct` | float | `0.10` | Max fraction of equity in any single auto-sized position — enforcing, unlike the warn-only `max_position_pct` above |
 | `risk.sizing_enabled` | bool | `true` | Master gate for `ComputePositionSize`; `false` rejects any order submitted without an explicit `qty` |
-| `broker.paper` | bool | environment-derived: paper unless `APPLICATION_ENV=production`; seeded staging `true`, production `false` | Route orders to paper API when true; live API when false. Also the source of truth for the mode new broker accounts are registered in. Changing it does not re-route already-registered accounts (they keep their persisted `is_paper`). |
 | `broker.timeout_ms` | int | `5000` | Timeout of each Alpaca request and each signed IBKR request. Read live before every request (`brokerCallTimeout`) and applied as the deadline of each attempt. Also bounds the batch of `GetBrokerAccount` lookups the fill poller makes for its sole-account fallback (one deadline per tick), so raising it also raises the worst-case DB wait per tick while the DB is degraded. |
 | `broker.adaptive_rate_limit_enabled` | bool | `true` | Feature 347 — kill switch for adaptive Alpaca broker pacing (Alpaca only; IBKR is not affected). **Explicit `true` default** (a missing key must not read as disabled). `true`: the Alpaca client paces from `X-RateLimit-Limit`/`Remaining`/`Reset` and retries an HTTP 429 inside a budget (§ Adaptive rate limit); `false`: every broker call is one unpaced attempt, as before. Read live on every Alpaca request (`alpacaRateLimitBudget`). Seeded by the `alpaca_adaptive_rate_limit_keys` config migration. |
 | `ibkr.lst_refresh_margin_ms` | int | `60000` | Refresh an IBKR account's cached live session token (LST) this long before its `live_session_token_expiration`. Read live per handshake; `<= 0` reads as the default. |
@@ -100,7 +103,7 @@ namespace-relative; logs and errors may print the FQN (`platform.trading_state`)
 | `risk.max_unprotected_seconds` | int | `30` | Provisional default — max seconds an auto-sized position may go without a confirmed bracket before an automatic flatten+halt |
 | `reconciliation.interval_ms` | float | `60000` | Interval for the broker-state-reconciliation poller (`reconcileTick`). Read live on every cycle. Feature 311: bracket-leg adoption reuses it as the `ListOrders` cooldown for an account with adoption candidates but no tracked legs (a value `<= 0` reads as `60000` for adoption), and `halted_poll_interval_ms` for a halted account. |
 | `reconciliation.grace_ticks` | int | `1` | Consecutive ticks a mismatch must persist before it's a real finding (not a benign propagation delay). |
-| `reconciliation.systemic_threshold_pct` | float | `0.5` | Share of accounts erroring/unprotected in one tick that escalates to `trading_state=REDUCE_ONLY` (namespace `platform`). |
+| `reconciliation.unreachable_ticks` | int | `10` | Consecutive reconciliation ticks with a failed broker read (`ListOrders`/`GetPositions`) before new and replaced orders on that account are refused (§ Broker State Reconciliation). A rejected credential or a rate-limit refusal is not counted. Effective value `max(value, 1 + reconciliation.grace_ticks)`. Read live on every tick. |
 | `reconciliation.halted_poll_interval_ms` | float | `300000` (5 min) | Cooldown between `reconcileTick` broker polls (`ListOrders`/`GetPositions`) for an **already-halted** account — slower than the ordinary `interval_ms` cadence, since a halted account can't place new orders regardless (`isAccountHalted` gates `PlaceOrder`/`ReplaceOrder`) and only needs occasional re-observation to notice broker-side drift (e.g. a manual dashboard order). Read live on every cycle; `<= 0` disables the throttle (polls every tick, matching `interval_ms`'s own convention). |
 | **Namespace `platform`** (separate watcher) | | | |
 | `maintenance_mode` | bool | `false` | Platform-wide halt (the real halt key; there is no `trading.maintenance_mode`) |
@@ -132,7 +135,7 @@ Orders requiring approval (above configured thresholds) are placed in `ORDER_STA
 | `order.filled` | `{order_id}` | Order fully filled; also emitted for a tracked bracket leg, with the broker leg id as `order_id` and stream key (feature 311) |
 | `order.partially_filled` | `{order_id}` | Partial fill received; also emitted for a tracked bracket leg, with the broker leg id as `order_id` and stream key (feature 311) |
 | `order.canceled` | `{order_id}` | Order canceled |
-| `order.replaced` | `{order_id}` | Working order modified via `ReplaceOrder` (qty/price/TIF) |
+| `order.replaced` | `{order_id}` | Working order modified via `ReplaceOrder` (qty/price/TIF); carries `broker_order_id` (the id after the edit) and `previous_broker_order_id` |
 | `order.rejected` | `{order_id}` | Broker rejected order |
 | `order.approval_requested` | `{order_id}` | Approval required |
 | `order.approved` | `approval:{order_id}` | **Documented, not yet implemented** — intended manual-approval grant event; no emit site / Approve RPC exists yet |
@@ -147,6 +150,7 @@ Orders requiring approval (above configured thresholds) are placed in `ORDER_STA
 | `account.halt.resumed` | `account:{account_id}` | Halt cleared by the admin-gated `ResumeAccount` RPC (`ResumeAccountSvc`): `reason`, `operator`, `prior_halt_reason`, `prior_halt_source` |
 | `order_intent.late_response_conflict` | `order:{order_id}` | **Read, not emitted** — `resolveUnknownIntents` queries it before broker reconciliation; no emit site exists yet |
 | `account.positions.baseline_set` | `account:{account_id}` | Offline position baseline recorded (feature 163) — emitted after a `SnapshotOfflinePositions` call replaces the prior baseline and re-folds the account's positions |
+| `account.live_registered` | `account:{account_id}` | A live account registered (broker or offline; never for a paper account): `account_id`, `user_id`, `display_name`, `broker_type`, `trading_mode`; no credential |
 
 ## Order Replace (`ReplaceOrder`)
 
@@ -159,12 +163,28 @@ covers both Alpaca and IBKR with no broker-specific branch in the caller. A zero
 Replace is allowed **only** while the order is `ORDER_STATUS_NEW` or
 `ORDER_STATUS_PARTIALLY_FILLED` — terminal states (`FILLED`/`CANCELED`/`EXPIRED`/`REJECTED`) and
 an order with no `broker_order_id` yet are rejected with `FailedPrecondition`. For a
-`PARTIALLY_FILLED` order the new `qty` is passed straight through; each broker interprets it as
-the new total/remaining per its adapter. A successful replace persists the order, emits the
+`PARTIALLY_FILLED` order (IBKR only, see the refused edits below) the new `qty` is passed straight
+through; the adapter interprets it as the new total. A successful replace persists the order, emits the
 `order.replaced` ledger event, and broadcasts to `StreamOrderUpdates` subscribers.
 
 A `time_in_force` the order's broker does not allow is rejected with `InvalidArgument` and has no
 side effect, so the caller can correct it and resend (TRADING-7).
+
+**Refused edits** — on every account that is not IBKR, paper and live, `FailedPrecondition`
+"… cancel it and place a new order", with no intent row and no broker call: any `PARTIALLY_FILLED`
+order, and any `MARKET` or `LIMIT` order that carries a stop price.
+
+**An Alpaca edit returns a new broker order id.** `ReplaceOrder` adopts a non-empty id from the
+broker's answer as the order's `broker_order_id` — the fill poller and a later cancel must use it. The
+persisted order, the stored replay response and `order.replaced` carry it.
+
+**Cancel links, then asks to cancel again.** When the broker answers a cancel with "not cancelable",
+`reconcileNotCancelable` re-reads the order and sends no second broker mutation: `canceled` → the
+normal cancel path; `replaced` → the order adopts its successor's broker order id (plus a non-zero
+quantity and limit, and the stop price only for `STOP`/`STOP_LIMIT`), then the cancel intent is
+released and the answer is `Unavailable` "… cancel again"; `filled`/`expired`/`rejected` → the broker
+status is stored, `success=false`; any other status → the same release and `Unavailable` (a
+`partially_filled` re-read records the fill first).
 
 ### Per-broker replaceable-field matrix
 
@@ -211,6 +231,9 @@ order-intent staleness threshold; `rateLimitBudget` in `internal/service/order_i
     was already reclaimed the order's intent state becomes `UNKNOWN` and the reply says to verify first.
   - (d) The **emergency flatten** halts the account on the first rate-limited submit and keeps retrying;
     under a hold each watchdog tick still records `REJECTED` flatten orders, as a raw 429 did before.
+    IBKR takes (c) and (d) too, without pacing: a 429 at its session handshake is
+    `broker.ErrRateLimited` with nothing sent, so an IBKR flatten refused there halts first and keeps
+    retrying. A 429 on an IBKR order or contract-search response stays an ordinary error.
   - (e) `CancelOrder` writes `CANCELED` and finalizes the cancel intent **before** the bracket-leg cancels.
     The fill poller's `GetOrder`, the not-cancelable re-read and each leg cancel are bounded by one
     `broker.timeout_ms` on every non-IBKR account (`alpacaCallContext`), independent of the kill switch.
@@ -225,7 +248,9 @@ order-intent staleness threshold; `rateLimitBudget` in `internal/service/order_i
 
 ## Broker State Reconciliation
 
-`reconcileTick` (feature 102/206): DB-grounded mismatch classification, per-account halt, systemic `REDUCE_ONLY` escalation → this service's `docs/` folder (**`reconciliation.md`**).
+`reconcileTick` (feature 102/206): DB-grounded mismatch classification, per-account halt, the unknown-order skip rules and the block's counting rules → this service's `docs/` folder (**`reconciliation.md`**). A finding or a failed read affects only its own account; the poller writes no config.
+
+**Broker-unreachable block**: after `max(reconciliation.unreachable_ticks, 1 + reconciliation.grace_ticks)` consecutive ticks with a failed broker read, that account alone is blocked, in memory only. `PlaceOrder` and `ReplaceOrder` return `FailedPrecondition` "broker unreachable for account …"; `CancelOrder` and the emergency flatten still work; `BrokerAccount.broker_unreachable` is true in every account response. The first clean tick lifts it. Alerts go to the owner, category `broker_connectivity`: CRITICAL "Broker unreachable: <display name> (<mode>)" when it starts, WARNING "Broker reachable again: …" when it lifts.
 
 ## Position & Balance Sync Observability
 
@@ -238,6 +263,7 @@ Position-sync heartbeat/watchdog, `loop tick ok` loops, instruments (incl. the f
 ```text
 # GRPC_PORT and the *_ENDPOINT vars: see docker-compose.yml / internal/config/config.go
 BROKER_ACCOUNTS_ENCRYPTION_KEY=<hex>  # hex-encoded 32-byte AES-256 key; required when broker_accounts table is in use. Generate: openssl rand -hex 32
+LIVE_TRADING_ENABLED=false            # read once at boot; only the exact value `true` lets live accounts trade, unset or anything else is off (§ Role, Live-trading switch)
 ```
 
 ## Known Limitations

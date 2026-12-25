@@ -1,4 +1,5 @@
 # Promoted from docs/roadmap/features/294-signal-map-instrumentation/acceptance.feature (C-16). Verbatim; do not edit by hand.
+# 2026-12-24 (feature 390, operator-signed C-16, davcs86): 294 @AC-45 is a CHANGE: the platform-wide escalation to REDUCE_ONLY and its counter are removed, so an account whose broker reads keep failing is blocked alone and platform.trading_state is not written.
 Feature: signal-map-instrumentation (trading)
 
   @AC-1 @FR-1 @feature-294
@@ -52,12 +53,12 @@ Feature: signal-map-instrumentation (trading)
     And pollFills calls no sleep: the injected clock advances only through the fake
     And the diff of trading.go has no hunk inside StartFillPoller
 
-  @AC-45 @FR-1 @feature-294
-  Scenario: Repeated systemic escalation is countable and the broker label covers IBKR
-    Given 3 consecutive reconciliation ticks with systemic_threshold_pct 0.5 where 2 of 4 accounts error
+  @AC-45 @FR-1 @feature-294 @feature-390
+  Scenario: Failing brokers block their own accounts, nothing is escalated platform-wide, and the broker label covers IBKR
+    Given 12 consecutive reconciliation ticks with reconciliation.unreachable_ticks 2 where every broker read of all 3 broker accounts fails with HTTP 503
     And an IBKR account whose SubmitOrder returns an uncertain-outcome timeout
-    When escalateSystemic runs on each of the 3 ticks and the IBKR order is submitted
-    Then "trading.escalation.systemic" increases by 3
+    When reconcileTick runs on each of the 12 ticks and the IBKR order is submitted
+    Then each of the 3 broker accounts is blocked as broker unreachable, platform.trading_state is still "ACTIVE" and no "trading.escalation.systemic" data point is exported
     And "trading.order_submit" with broker_type "IBKR" and outcome "uncertain" increases by 1
     And fill handling for a PARTIALLY_FILLED then FILLED order is unchanged
 

@@ -42,16 +42,16 @@ For each step, detect trading-domain relevance by checking the concatenation of 
 **Files**, **Instructions**, **Codebase Evidence**, **Verification** for:
 
 ```bash
-grep -iEq 'IBKR|Alpaca|broker|OrderType|OrderStatus|partial.?fill|TRADING_MODE|paper|live|xstockstrat-trading|xstockstrat-portfolio|trading\.proto|common\.proto|broker_type|order_type|order_status|filled_qty|PlaceOrder|BrokerAccount'
+grep -iEq 'IBKR|Alpaca|broker|OrderType|OrderStatus|partial.?fill|trading_mode|LIVE_TRADING_ENABLED|is_paper|paper|live|xstockstrat-trading|xstockstrat-portfolio|trading\.proto|common\.proto|broker_type|order_type|order_status|filled_qty|PlaceOrder|BrokerAccount'
 ```
 
 If non-trading: skip for that step. Otherwise apply (all advisory — Mode B never blocks):
 
 | Check | Detection trigger | FAIL condition |
 |---|---|---|
-| **Docker Compose ↔ DO value parity** | Step mentions env var, TRADING_MODE, port, `docker-compose`, or `.do/app` | Step adds/changes an env var in one deployment file without addressing all three; OR sets `TRADING_MODE` to the same value in both dev and prod (must be `paper` in compose+dev, `live` in prod); OR adds env vars to `docker-compose.yml` without a corresponding instruction for `.do/` files or vice versa |
+| **Docker Compose ↔ DO value parity** | Step mentions env var, `APPLICATION_ENV`, `LIVE_TRADING_ENABLED`, port, `docker-compose`, or `.do/app` | Step adds/changes an env var in one deployment file without addressing all three; OR gives an env var whose value differs per target the same value everywhere (e.g. `APPLICATION_ENV` must be `development` in compose, `staging` in dev, `production` in prod); OR adds env vars to `docker-compose.yml` without a corresponding instruction for `.do/` files or vice versa |
 | **Broker symmetry** | Step mentions IBKR, Alpaca, BrokerType, or broker-specific client code | Step implements logic for one BrokerType but has no companion step or note confirming the other supported broker is handled elsewhere or explicitly out of scope |
-| **Trading mode gate** | Step mentions order execution, PlaceOrder, trade routing, or broker client calls | Step modifies order placement/routing but Instructions do not reference a `TRADING_MODE` check or conditional gating |
+| **Trading mode gate** | Step mentions order execution, PlaceOrder, trade routing, or broker client calls | Step modifies order placement/routing but Instructions take the paper/live mode from anywhere but the routed broker account (the environment or a request default); OR add paper and live together in a sum; OR leave a live path outside `LIVE_TRADING_ENABLED` and the trading scope |
 | **Order type exhaustiveness** | Step mentions OrderType or a specific type name (MARKET, LIMIT, STOP, STOP_LIMIT, TRAILING_STOP) | Step adds/changes order type handling but does not enumerate which of the five types are covered, or does not state "other types unaffected" |
 | **Fill state completeness** | Step mentions order status, fill, PARTIALLY_FILLED, filled_qty, or fill processing | Step modifies order status handling but Codebase Evidence/Instructions do not reference both `PARTIALLY_FILLED` and `FILLED`; OR Verification only tests the full-fill scenario |
 

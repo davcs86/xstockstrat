@@ -1,6 +1,6 @@
 # Implementation Spec: live-paper-any-environment
 
-**Status**: `in-progress`
+**Status**: `complete`
 **Created**: 2026-12-24
 **Feature**: `docs/roadmap/features/390-live-paper-any-environment/feature.md`
 **Total Steps**: 43
@@ -2196,7 +2196,7 @@ CI-only: `homelab-render`, the secret scan.
 
 ### Step 41 — docs: FR-9 corrections and the operator note
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `root` and service docs
 **Files**:
 - `docs/runbooks/live-paper-accounts-rollout.md` — create
@@ -2267,7 +2267,7 @@ node scripts/check-config-wiring.mjs --doc-check
 
 ### Step 42 — docs: durable business-rule suites (C-16 CHANGE and EXTEND)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `root` and service acceptance suites
 **Files**:
 - `docs/sdd/business-rules/platform.feature` — modify
@@ -2335,7 +2335,7 @@ grep -rn "trading-reconciliation-poller" services/xstockstrat-config/acceptance 
 
 ### Step 43 — test: wording test for the documents and the operator note
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `root` (`scripts/tests/`)
 **Files**:
 - `scripts/tests/test_live_paper_docs_wording.py` — create
@@ -2559,3 +2559,15 @@ _Populated by /sdd-execute as implementation proceeds._
 **Actual**: (a) the projection no longer carries the value of `TRADING_MODE`; it carries one boolean, `legacy_mode` (is the variable present), which the new check reports as `legacy-trading-mode:<service>`. The `live-trading:<service>` check covers every service of the render, `db-migrator` included. (b) `config.go` is added to the `scripts` filter as well as the `homelab` one. The Step 43 part is left to Step 43, whose own file list has `ci.yml`.
 **Reason**: (a) the oracle only sees what the projection keeps, so a check on `TRADING_MODE` needs something there; a presence flag keeps the value out, as the file's header requires. (b) the guard's own tests (`test_check_live_trading_gate.py`, which checks this repository's commit) run in `scripts-python`, selected by the `scripts` filter; `homelab-render` runs only `test_homelab_release_env.py`, so the `homelab` line alone would not rerun them when `config.go` changes. Filters only; no job logic changed.
 **Disposition**: recorded per P-03; no behaviour difference from the design.
+
+### Deviation: Step 41 — docs: FR-9 corrections and the operator note (the registered-keys log is append-only)
+**Spec said**: file list: "`docs/patterns/config-governance.md` — modify (`:9,10,42,140,149,302,308-318,937,966,1073,1079-1086,1134`)"; instruction 3: "the global key table and the registered-keys log gain feature 390's rows".
+**Actual**: lines 10 and 140 and the author-sentinel paragraph are corrected, and the log gains a feature 390 entry (two keys retired, one seeded) that names what it supersedes. The older entries (feature 321 `broker.paper`, feature 102 `systemic_threshold_pct` and the platform-wide escalation, feature 147 "paper/live now derived from environment") are not rewritten. The global key table gets no row: neither retired key and not the new one is a `platform` key, and its `platform.trading_state` row states nothing about the mode.
+**Reason**: the log's own rule ("Append-only log … Don't edit past entries; superseding a key's behavior gets a new entry, not a rewrite of the old one") and its precedent (the feature 321 entry: "this supersedes the … wording of the feature-249 and feature-101 entries, which stay unedited").
+**Disposition**: the wording test allowlists the one surviving phrase (`docs/patterns/config-governance.md`, "derived from environment", exactly once) and fails if it appears a second time or disappears. Reported to the owner, who may prefer the old entries rewritten.
+
+### Deviation: Step 42 — docs: durable business-rule suites (one verification grep cannot be empty)
+**Spec said**: Verification: `grep -rn "trading-reconciliation-poller" services/xstockstrat-config/acceptance | grep -vi "no \|denied\|not "` prints nothing.
+**Actual**: it prints three lines: `fix-config-audit-author-spoof.feature:46` (an Examples row of `@AC-3 @feature-241`: a caller with the header and no user id is `INVALID_ARGUMENT`, still true), `fix-config-keys-contract.feature:38` (`@AC-5 @feature-296`, retired by its own file header since feature 306) and `:82` (an Examples row of `@AC-17 @feature-296`: who had written a row before a rename, a fact about stored data).
+**Reason**: none of the three is in the signed-off list, and none states that the poller holds a grant today; rewriting them would be a C-16 CHANGE without the owner's sign-off.
+**Disposition**: left as they are and reported to the owner.

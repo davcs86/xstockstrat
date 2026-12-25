@@ -1670,3 +1670,122 @@
   `docker-compose.yml`, `.github/workflows/deploy-homelab.yml`, `.github/workflows/ci.yml`
 - Deviations: the projection keeps a presence flag for `TRADING_MODE`; `config.go` also in the
   `scripts` filter; Step 43's filter line left to Step 43 (Deviation Log).
+
+### Step 41 — docs: FR-9 corrections and the operator note [done]
+- Unit 20, commit "steps 41+42+43", branch `feature-steps/live-paper-any-environment-step-41-43`.
+- New runbook `docs/runbooks/live-paper-accounts-rollout.md` (index row in `docs/runbooks/CLAUDE.md`):
+  the rule, the ten breaking changes of `@AC-17` each with its action, the first rollout with the
+  paper-account gate, turning live on and off, registering a live account (also one with history),
+  order edits, halts and blocks, deploys and revert, accepted limits. Every row of `@AC-109` is in it
+  word for word. The two `gh api` commands that restrict the `staging` environment to `main-dev` are
+  not yet run; they are run and, if needed, corrected at rollout step 2.
+- Corrected to the new rule (each file listed by the step): root `CLAUDE.md` (one sentence),
+  `docs/patterns/config-governance.md`, `docs/patterns/ci-overview.md`, `docs/context-constitution.md`
+  (PLAT-8, PLAT-9), `docs/context-constitution-findings.md` (four rows narrowed, dated 2026-12-24),
+  `docs/runbooks/reviewer-registry.md`, `docs/runbooks/feature-workflow.md`, `docs/setup/alpaca.md`,
+  the four `.claude/skills` reference files, the trading service's `CLAUDE.md`,
+  `docs/reconciliation.md`, constitution (TRADING-2, -8, -10) and findings (three entries resolved),
+  portfolio `CLAUDE.md` and constitution, analysis `CLAUDE.md`, config `CLAUDE.md` (invariant 7) and
+  constitution (CONFIG-3, -8, -9, seed exceptions).
+- Facts found while checking the documents against the code: `ALPACA_BASE_URL` is still read, by
+  marketdata only (asset list, `services/xstockstrat-marketdata/internal/config/config.go`), so the
+  documents keep it and say what it is for; the analysis refusal text is "trading_mode must be
+  TRADING_MODE_PAPER or TRADING_MODE_LIVE"; `PlaceOrder` runs the offline branch before the mode
+  assertion (the offline path asserts through its own `orderMode` call), and the trading
+  `CLAUDE.md` states the gate order as the code runs it.
+- Verification: the runbook exists; index row found (1 hit); the ten-phrase sweep of the step prints
+  nothing; `node scripts/check-config-wiring.mjs --doc-check` → exit 0.
+- TDD: N/A (documents; the wording test is Step 43).
+- Reported, not changed (outside the step's files): four code comments still say "paper/live
+  derives from environment" (`internal/config/config.go` of trading, marketdata and portfolio;
+  `services/xstockstrat-ui/e2e/config-ui/env-mode-switcher.spec.ts`); `.do/app*.yaml` still set
+  `TRADING_MODE` (DigitalOcean-era, left by design); stale line hints in TRADING-3/-4/-5/-7/-9 and
+  other false statements in `docs/setup/alpaca.md` (credentials shown as env vars, HTTP ports,
+  webhook curls) and `docs/runbooks/feature-workflow.md` (DigitalOcean flow, port 3002).
+- Files modified: the 23 files of the step's list.
+- Deviations: the registered-keys log gains a feature 390 entry and its older entries stay unedited
+  (Deviation Log).
+
+### Step 42 — docs: durable business-rule suites (C-16 CHANGE and EXTEND) [done]
+- 24 suites, 43 scenarios now carry ` @feature-390` (7 in `docs/sdd/business-rules/platform.feature`,
+  36 in 23 service suites): the CHANGE scenarios state the new rule, the EXTEND scenarios add the
+  mode. The two "Verbatim" suites (`signal-map-instrumentation.feature` of trading and config) got
+  one dated header line each. PRESERVE scenarios are untouched.
+- C-16 sign-off (the owner's, 2026-12-24): round-2 gate "34 existing rules change" (this file,
+  "C-16 sign-off, 2026-12-24"); round-3 gate `@AC-19 @feature-279` "Accept the change"; round-7 gate
+  for the documented unknown-order rule. No scenario outside the signed-off list was rewritten.
+- Tag lines edited — platform: `@AC-9 @feature-196`, `@AC-19 @feature-279`, `@AC-22 @feature-279`,
+  `@AC-29 @feature-279`, `@AC-14 @feature-304`, `@AC-18 @feature-332`, `@AC-4 @feature-321`.
+  Trading: `@AC-1` and `@AC-2 @feature-157`, `@AC-45 @feature-294`, `@AC-1 @feature-315`,
+  `@AC-9 @feature-249`, `@AC-1 @feature-304` (EXTEND). Config: `@AC-3 @feature-306`,
+  `@AC-2 @feature-241`, `@AC-25 @feature-295`, `@AC-1 @feature-319`, `@AC-54 @feature-294`.
+  Portfolio: `@AC-7 @feature-157`, `@AC-6 @feature-242`, `@AC-3` and `@AC-9 @feature-231`.
+  UI: `@AC-3` and `@AC-12 @feature-270`, `@AC-10 @feature-095`, `@AC-1`, `@AC-9`, `@AC-10
+  @feature-031` (CHANGE) and `@AC-5`, `@AC-6`, `@AC-11`, `@AC-12`, `@AC-13 @feature-031` (EXTEND),
+  `@AC-2` and `@AC-8 @feature-029`, `@AC-4 @feature-042`, `@AC-30 @feature-240`.
+  Agent: `@AC-1 @feature-164`. Analysis: `@AC-1`, `@AC-7`, `@AC-9 @feature-029`,
+  `@AC-3 @feature-042`, `@AC-14 @feature-225`.
+- Comment and description lines changed with their scenario because they would otherwise contradict
+  it: `fix-alert-event-targeting.feature:3`, `config-keys-alias-removal.feature:3,7`,
+  `fix-config-keys-drift.feature:11`, `platform.feature` (the 295 `@AC-25` note; the two
+  "Superseded by" / "Supersedes" comment lines above 304 `@AC-14` and 321 `@AC-4`).
+- Verification: `@feature-390` count in the platform suite 7 (needs 6 or more); service suites with
+  the tag 23 (needs 20 or more); the `TRADING_MODE` grep on the platform suite prints nothing; the
+  poller grep prints three lines (Deviation Log).
+- TDD: N/A (rule text; the rules are asserted by the tests of Steps 5–40).
+- Reported, not changed (not in the signed-off list; none states the mode as a property of the
+  environment): config `@AC-5 @feature-296` "the previous-image reconciliation poller can still
+  escalate" (its file header already retires it, feature 306); platform `@AC-1 @feature-322`, whose
+  title still says "except the recorded trading fallback" (its assertions hold; design: PRESERVE);
+  scenarios that name no mode although the call now needs one (analysis `@AC-3 @feature-029`; UI
+  `@AC-2`, `@AC-3`, `@AC-4`, `@AC-7`, `@AC-8 @feature-031`); agent `@AC-8 @feature-164` omits
+  `resume` from the expected operations (unrelated to this feature).
+- Files modified: the 24 suites of the step's list.
+- Deviations: one verification grep cannot be empty (Deviation Log).
+
+### Step 43 — test: wording test for the documents and the operator note [done]
+- `scripts/tests/test_live_paper_docs_wording.py` (new, 44 cases): `@AC-16` — the ten phrases are
+  searched in the roots the scenario names, across line breaks, history excluded; the result must
+  equal an explicit allowlist of one entry. `@AC-17` — each of the ten breaking changes is named by
+  exactly one row of the note's table, whose action cell is not empty. `@AC-109` — each of the 32
+  rows is in the note word for word (case, spacing, code and bold marks ignored). One more case
+  pins the search roots and the history exclusion.
+- `ci.yml`: the `scripts` filter gains the documents the test reads (`CLAUDE.md`, `docs/**`,
+  `services/*/CLAUDE.md`, `services/*/docs/**`, `services/*/acceptance/**`,
+  `packages/proto/*/v1/*.proto`). A docs-only pull request now also runs `scripts-python` and
+  `shell-lint`.
+- TDD red (the final test on the feature tip `842b7eed`, without this unit's documents): 43 failed,
+  1 passed (the roots case). Green on the unit's tree: 44 passed.
+- Verification, in the build container: `ruff check` "All checks passed!", `ruff format --check`
+  "73 files already formatted", full `scripts/` run 782 passed, 3 skipped (`test_manage_users_real_pg.py`,
+  no PostgreSQL binaries; CI runs them).
+- Mutations: 23 of 23 caught (a phrase put back in the root file, a service document, a durable
+  suite and a proto comment; a phrase split over two lines; the allowlisted phrase doubled and
+  removed; each of the ten table rows dropped; an action cell emptied; a rule row dropped and one
+  reworded; the table's heading renamed; a search root dropped and the history exclusion widened in
+  the test itself). The first run let one through — two table rows could stand in for each other —
+  so each key now has to match exactly one row.
+- Operator note walked to steps and decisions (ledger `fails.md:4658`), section by section of `docs/runbooks/live-paper-accounts-rollout.md`:
+  - Breaking changes, row 1 (`trading.broker.paper` retired) → Steps 4, 6. Row 2 (`TRADING_MODE` removed; `legacy-trading-mode:<service>`) → Steps 38, 40. Row 3 (`LIVE_TRADING_ENABLED`) → Steps 10, 38. Row 4 (registration requires a mode) → Steps 1, 6, 32, 34. Row 5 (reconciliation halts one account; block after `unreachable_ticks`) → Steps 12, 14. Row 6 (staging thresholds 500 / 50000) → no step: recorded decision, design Open Risks "Closing orders over 500 shares or $50,000" and the staging rows read on 2026-12-24. Row 7 (`platform.trading_state` left at `REDUCE_ONLY`) → no step: operator action at rollout step 5, design §11. Rows 8–9 (held state, "taken" count) → no step: accepted limits, `@AC-17`. Row 10 ("Smoke test 357" stays paper) → no step: recorded decision, `@AC-17`.
+  - First rollout, items 1–6 → design §11 steps 1–7 (performed by this session after the integration PR; the deploy refusal of item 4 is Steps 38–40; the paper-account gate of item 5 is design §11 step 4 and proves Steps 16–17).
+  - Turning live trading on → Step 10 (boot log line), Steps 38, 40 (the variable reaches the release); the stale-tab reload is O-11 / Step 34; `platform.trading_state` is the operator action above.
+  - Registering a live account → Step 8 (trading scope, owner alert), Step 6 (`DU` check, D-13), Step 34 ("Place live order?"). An account that already has history → Step 19 (D-55) and design Open Risks "Taken-over positions have no stop", "A failed first position sync".
+  - Orders and edits on a live account → Step 16 (edit link, refused edits, Cancel links then cancels), Step 14 (unknown order halts), defect reports 5 and 6 (Step 18), design Open Risks "Partly-filled refusal lags", "An auto-sized stop-type entry"; the approval limit is the recorded decision above.
+  - Halts and blocks → Step 14 (block, alerts, restart forgets the block: O-33 / D-31), Step 21 (admin resume), Step 22 and defect report 1, filed by Step 24 (expired bracket halts, no order sent).
+  - Turning live trading off → Step 10 (what a switched-off live account refuses), design Open Risks "Turning live off needs `REDUCE_ONLY`".
+  - Deploys, rollback and revert → Steps 38–40 (guard, `validate`), design §11 step 2 (the environment's branch policy, set with `gh` at rollout), D-33/D-47 (the port).
+  - Accepted limits → O-14 (exit cooldown), `@AC-109` (last balance of a deregistered live account).
+- Files modified: `scripts/tests/test_live_paper_docs_wording.py` (new), `.github/workflows/ci.yml`
+- Deviations: none.
+
+### All 43 steps done — final config-key gate
+- `node scripts/check-config-wiring.mjs --final` → exit 0. Output, complete:
+  `REPORTED: services/xstockstrat-analysis/app/engine/fundsignal_loop.py:marketdata/fundamentals.provider:readers-disagree`
+  and `REPORTED: services/xstockstrat-trading/internal/service/trading.go:platform/trading_state:readers-disagree`
+  (both baselined policy entries; no failing line).
+- Status: `in-progress` → `code-completed`. Ledger: one insight (`testing/synctest`) and one fail
+  (a line-based sweep misses a wrapped phrase).
+- Still open before the integration PR merges: re-derive the config migration numbers 066 / 067
+  against `main-dev`; the merge-order gate; the C-16 promotion of this feature's own scenarios and
+  the closing of resolved defect reports (both wait for the owner's yes); the rollout steps of
+  design §11.

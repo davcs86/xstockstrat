@@ -1,5 +1,6 @@
 # Promoted from docs/roadmap/features/294-signal-map-instrumentation/acceptance.feature (C-16). Verbatim; do not edit by hand.
 # 2026-11-10 (feature 306, operator-signed C-16, davcs86): 294 @AC-54 is a CHANGE: the request key is `trading_state` (a prefixed key is INVALID_ARGUMENT before authz, so the PERMISSION_DENIED denial path is reachable only with the relative key); the denial test now sends it.
+# 2026-12-24 (feature 390, operator-signed C-16, davcs86): 294 @AC-54 is a CHANGE: no internal caller holds a write grant, so the write is denied for lack of any grant and admin scope, not because a grant forbids the value.
 Feature: signal-map-instrumentation (config)
 
   @AC-25 @FR-8 @feature-294
@@ -27,10 +28,10 @@ Feature: signal-map-instrumentation (config)
     And "config.watch.terminated" with reason "client_error" increases by 1
     And the previously silent error handler writes a WARN "WatchConfig subscriber error" line with the error message and no config value
 
-  @AC-54 @FR-8 @feature-294
+  @AC-54 @FR-8 @feature-294 @feature-390
   Scenario: Config denial of a global SetConfig write is attributed
-    Given caller "trading-reconciliation-poller", with no admin access scope, writes "platform.trading_state" in namespace "platform" to "ACTIVE", which its grant forbids
+    Given caller "trading-reconciliation-poller", with no admin access scope and no write grant, writes "platform.trading_state" in namespace "platform" to "ACTIVE"
     When SetConfig is denied
-    Then the log carries internalCaller "trading-reconciliation-poller" at level error
+    Then the "SetConfig denied" log carries internalCaller "trading-reconciliation-poller" at level error
     And the response is still PERMISSION_DENIED
     And no config value other than the target state name is logged

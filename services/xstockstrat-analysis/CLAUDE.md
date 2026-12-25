@@ -46,6 +46,10 @@ System templates are read-only (root PLAT-19).
   snapshot's indicators/signals reads) is skipped, never sent headerless.
 - **`QueryPnLPatterns` returns only the caller's samples** (semijoin on `pnl_positions.user_id`);
   legacy samples with a NULL `position_id` match no caller.
+- **`GetAttribution` and `QueryPnLPatterns` require a `trading_mode` selector** (`_required_trading_mode`):
+  anything but PAPER or LIVE is `INVALID_ARGUMENT` `trading_mode must be TRADING_MODE_PAPER or
+  TRADING_MODE_LIVE`, and each reads only rows stored with that mode, so paper and live are never
+  added together.
 - **`backtest_runs.user_id` is NOT NULL** (migration `027`, `-- contract-of` `026`; its down raises).
 
 ### Strategy Score Persistence (feature 064)

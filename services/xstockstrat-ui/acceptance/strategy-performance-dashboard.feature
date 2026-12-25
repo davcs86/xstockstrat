@@ -5,14 +5,14 @@ Feature: strategy-performance-dashboard
   Behavioral guarantees for the /insights performance dashboard (equity curve, drawdown, Sharpe,
   summary statistics) computed from paper-trading close events.
 
-  @AC-1 @FR-1 @feature-031
-  Scenario: Equity curve renders cumulative P&L from closed trades starting at the configured base date
-    Given a trader with 10 closed paper trades recorded in the ledger
+  @AC-1 @FR-1 @feature-031 @feature-390
+  Scenario: Equity curve renders cumulative P&L from the selected mode's closed trades starting at the configured base date
+    Given a trader with 10 closed paper trades and 1 closed live trade recorded in the ledger
     And ui.performance.equity_curve_start_date is "2026-01-01"
-    When the trader opens the insights performance dashboard
+    When the trader opens the insights performance dashboard and selects "Paper" on the "Trading mode" control
     Then the equity curve renders as a line of cumulative realized P&L over time
     And the curve's first point is dated on or after 2026-01-01
-    And the final cumulative value equals the sum of the 10 trades' realized P&L
+    And the final cumulative value equals the sum of the 10 paper trades' realized P&L, without the live trade
 
   @AC-2 @FR-2 @feature-031
   Scenario: Maximum drawdown is shown as both a dollar amount and a percentage of peak equity
@@ -37,36 +37,41 @@ Feature: strategy-performance-dashboard
     Then it does not display "Infinity" or "NaN"
     And it shows an explicit not-available placeholder instead
 
-  @AC-5 @FR-4 @feature-031
+  @AC-5 @FR-4 @feature-031 @feature-390
   Scenario: Summary statistics report trade counts, win rate, and aggregates
     Given a trader with 10 closed paper trades, of which 6 are winners and 4 are losers
+    And the dashboard is read with Paper selected
     When the dashboard renders its summary statistics
     Then it shows total trades 10, win count 6, and win rate 60.0%
     And it shows average return per trade, average hold time, and total realized P&L
 
-  @AC-11 @FR-4 @feature-031
+  @AC-11 @FR-4 @feature-031 @feature-390
   Scenario: Average return per trade is the mean of realized P&L over cost basis from the extended close event
     Given a closed paper trade whose portfolio.position.closed event carries realized_pnl 500 and cost_basis 10000
+    And the dashboard is read with Paper selected
     When the dashboard computes average return per trade
     Then it shows an average return per trade of +5.0%
 
-  @AC-12 @FR-4 @feature-031
+  @AC-12 @FR-4 @feature-031 @feature-390
   Scenario: Average hold time is the mean of close time minus open time from the extended close event
     Given a closed paper trade whose portfolio.position.closed event carries opened_at "2026-02-01"
     And whose close is recorded on 2026-02-11 (the event's occurred_at)
+    And the dashboard is read with Paper selected
     When the dashboard computes average hold time
     Then it shows an average hold time of 10 days
 
-  @AC-13 @FR-4 @feature-031
+  @AC-13 @FR-4 @feature-031 @feature-390
   Scenario: A legacy close event without the extended fields is excluded from the per-trade averages
     Given a closed paper trade whose portfolio.position.closed event carries realized_pnl but no cost_basis or opened_at
+    And the dashboard is read with Paper selected
     When the dashboard computes average return per trade and average hold time
     Then that trade is excluded from both averages
     And it is still counted in total trades, win rate, total realized P&L, and the equity curve
 
-  @AC-6 @FR-5 @feature-031
+  @AC-6 @FR-5 @feature-031 @feature-390
   Scenario: Metrics auto-refresh on the default polling interval without a page reload
     Given the performance dashboard is open with the default polling interval of 60 seconds
+    And the dashboard is read with Paper selected
     When a new closed paper trade is recorded in the ledger
     Then all metrics update within 65 seconds
     And the page is not reloaded
@@ -84,14 +89,16 @@ Feature: strategy-performance-dashboard
     When the trader selects the date range 2026-06-01 to 2026-06-30
     Then the equity curve, maximum drawdown, rolling Sharpe ratio, and summary statistics all recompute for only that window
 
-  @AC-9 @FR-8 @feature-031
-  Scenario: The "Paper Trading" label is visible when the environment-derived mode is paper
-    Given the deployment environment is staging, so GetTradingEnvironment reports the trading mode paper
+  @AC-9 @FR-8 @feature-031 @feature-390
+  Scenario: The dashboard opens on Paper and shows the "Paper" badge for a trader with no active live account
+    Given a trader whose only account is the paper account "Alpaca Paper"
     When the trader opens the performance dashboard
-    Then a "Paper Trading" label is visible on the dashboard
+    Then "Paper" is selected on the "Trading mode" control
+    And the mode badge beside the dashboard title reads "Paper"
 
-  @AC-10 @FR-8 @feature-031
-  Scenario: The "Paper Trading" label is absent when the environment-derived mode is live
-    Given the deployment environment is production, so GetTradingEnvironment reports the trading mode live
+  @AC-10 @FR-8 @feature-031 @feature-390
+  Scenario: The dashboard opens on Live and shows the "Live" badge for a trader with an active live account
+    Given a trader with the paper account "Alpaca Paper" and the active live account "Alpaca live"
     When the trader opens the performance dashboard
-    Then the "Paper Trading" label is not displayed
+    Then "Live" is selected on the "Trading mode" control
+    And the mode badge beside the dashboard title reads "Live"
