@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAdminCookie, addAuthCookie } from '../helpers/auth';
 import { BACKTEST_EVAL_FAILED_WARNING } from '../fixtures';
 
@@ -25,7 +26,7 @@ async function captureStrategyBackfill(page: Page) {
   );
   await page.getByRole('button', { name: 'Run Backtest' }).click();
   const requestedStart = tsMillis(JSON.parse((await backtestReq).postData() ?? '{}').range?.start);
-  await expect(page.getByTestId('insufficient-data')).toBeVisible({ timeout: 10000 });
+  await expect(page.getByTestId('insufficient-data')).toBeVisible();
 
   const backfillReq = page.waitForRequest(
     (r) => r.url().includes('/TriggerBackfill') && r.method() === 'POST',
@@ -51,16 +52,14 @@ test.describe('Backtest data coverage', () => {
     await page.getByRole('button', { name: 'Run Backtest' }).click();
 
     const panel = page.getByTestId('insufficient-data');
-    await expect(panel).toBeVisible({ timeout: 10000 });
+    await expect(panel).toBeVisible();
     // Missing-range detail: bars have (3) and bars need (52).
     await expect(panel).toContainText('3');
     await expect(panel).toContainText('52');
 
     // Trigger the gap fill and assert the returned job id is confirmed.
     await page.getByTestId('backfill-action').click();
-    await expect(page.getByTestId('backfill-confirmation')).toContainText('job-e2e-1', {
-      timeout: 10000,
-    });
+    await expect(page.getByTestId('backfill-confirmation')).toContainText('job-e2e-1');
   });
 
   // feature 071 — a windowed run's shortfall is in the PRE-window warm-up span, so the
@@ -83,7 +82,7 @@ test.describe('Backtest data coverage', () => {
     );
     expect(requestedStart).not.toBeNaN(); // the form always sends an explicit window
 
-    await expect(page.getByTestId('insufficient-data')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('insufficient-data')).toBeVisible();
 
     const backfillReq = page.waitForRequest(
       (r) => r.url().includes('/TriggerBackfill') && r.method() === 'POST',
@@ -105,9 +104,7 @@ test.describe('Backtest data coverage', () => {
     expect(requestedStart).not.toBeNaN();
     expect(tsMillis(range.end)).toBe(requestedStart);
     expect(tsMillis(range.start)).toBeLessThan(requestedStart);
-    await expect(page.getByTestId('backfill-confirmation')).toContainText('job-e2e-1', {
-      timeout: 10000,
-    });
+    await expect(page.getByTestId('backfill-confirmation')).toContainText('job-e2e-1');
   });
 
   // feature 343 @AC-10 / 198@AC-7 — an admin's request is unchanged: no fill mode, exact gap.
@@ -128,7 +125,7 @@ test.describe('Backtest data coverage', () => {
 
     await page.getByRole('button', { name: 'Run Backtest' }).click();
 
-    await expect(page.getByTestId('diagnostics-table')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('diagnostics-table')).toBeVisible();
     await expect(page.getByTestId('no-trade-reason')).toContainText(
       'entry condition was never satisfied',
     );
@@ -145,7 +142,6 @@ test.describe('Backtest data coverage', () => {
 
     await expect(page.getByTestId('no-trade-reason')).toContainText(
       'custom-formula component failed',
-      { timeout: 10000 },
     );
   });
 
@@ -159,7 +155,7 @@ test.describe('Backtest data coverage', () => {
     await page.getByRole('button', { name: 'Run Backtest' }).click();
 
     const banner = page.getByTestId('no-trade-reason');
-    await expect(banner).toContainText('requires fundamentals', { timeout: 10000 });
+    await expect(banner).toContainText('requires fundamentals');
     await expect(banner).toContainText('(ETF)');
     await expect(banner).not.toContainText('entry condition was never satisfied');
     await expect(page.getByTestId('insufficient-data')).toHaveCount(0);
@@ -178,7 +174,6 @@ test.describe('Backtest data coverage', () => {
 
     await expect(page.getByTestId('no-trade-reason')).toContainText(
       'stopped this symbol from being evaluated',
-      { timeout: 10000 },
     );
     await expect(page.getByTestId('backtest-warnings')).toContainText(BACKTEST_EVAL_FAILED_WARNING);
     await expect(page.getByTestId('insufficient-data')).toHaveCount(0);
@@ -194,7 +189,7 @@ test.describe('Backtest data coverage', () => {
     await page.goto('/insights/strategies/strat-history-001');
 
     // Both labels visible — the derived grade card AND the per-run score column header.
-    await expect(page.getByText('Strategy Grade')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Strategy Grade')).toBeVisible();
     await expect(page.getByText('Run score')).toBeVisible();
     // Evidence caption behind the derived grade (N symbols · X symbol-years).
     await expect(page.getByText(/symbols ·/)).toBeVisible();
@@ -226,8 +221,8 @@ test.describe('Backtest data coverage', () => {
   });
 
   // feature 068: opening a past run renders its persisted detail — metrics parity with the
-  // Past Runs row (AC-4 surface parity), the time-axis equity curve, and trade markers with
-  // a tooltip carrying the trade payload (FR-4, AC-2).
+  // Past Runs row (AC-4 surface parity), the time-axis equity curve, and its trade marks, each
+  // carrying the trade payload (FR-4, AC-2).
   test('opening a past run renders persisted metrics, time-axis curve, and trade markers', async ({
     page,
   }) => {
@@ -235,27 +230,25 @@ test.describe('Backtest data coverage', () => {
     await page.goto('/insights/strategies/strat-history-001');
 
     const rows = page.getByTestId('past-run-row');
-    await expect(rows).toHaveCount(2, { timeout: 10000 });
-    await rows.first().click(); // newest first → bt-hist-2 (has detail)
+    await expect(rows).toHaveCount(2);
+    await rows.first().getByRole('button').click(); // newest first → bt-hist-2 (has detail)
 
     // Metrics grid renders the persisted values — equal to the Past Runs row's (15.00%).
-    await expect(page.getByText('Backtest Results')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Backtest Results')).toBeVisible();
     await expect(page.getByText('15.00%').first()).toBeVisible();
     await expect(page.getByTestId('past-runs')).toContainText('15.00%');
-    // Time-axis equity curve with trade markers (2 trades → 4 markers).
+    // The equity curve over time, named, with its trades listed under it (2 trades → 4 marks).
     await expect(page.getByTestId('equity-curve-chart')).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Equity curve', exact: true })).toBeVisible();
     const markers = page.getByTestId('trade-marker');
     await expect(markers).toHaveCount(4);
-    // Marker tooltip carries the trade payload: symbol/side/qty/entry/exit/P&L.
-    await markers.first().hover({ force: true });
-    const tooltip = page.getByTestId('marker-tooltip');
-    await expect(tooltip).toBeVisible();
-    await expect(tooltip).toContainText('AAPL');
-    await expect(tooltip).toContainText('long');
-    await expect(tooltip).toContainText('Qty 100');
-    await expect(tooltip).toContainText('$185.50');
-    await expect(tooltip).toContainText('$192.30');
-    await expect(tooltip).toContainText('P&L $680.00');
+    // A mark's row carries the trade: symbol, side, quantity, entry, exit and P&L.
+    const first = markers.first();
+    await expect(first).toContainText('Entry — AAPL (long)');
+    await expect(first).toContainText('100.00');
+    await expect(first).toContainText('$185.50');
+    await expect(first).toContainText('$192.30');
+    await expect(first).toContainText('$680.00');
     // The persisted per-bar diagnostics render through the same component (AC-5).
     await expect(page.getByTestId('diagnostics-table')).toBeVisible();
   });
@@ -267,10 +260,10 @@ test.describe('Backtest data coverage', () => {
     await page.goto('/insights/strategies/strat-history-001');
 
     const rows = page.getByTestId('past-run-row');
-    await expect(rows).toHaveCount(2, { timeout: 10000 });
-    await rows.nth(1).click(); // bt-hist-1 → NOT_FOUND
+    await expect(rows).toHaveCount(2);
+    await rows.nth(1).getByRole('button').click(); // bt-hist-1 → NOT_FOUND
 
-    await expect(page.getByTestId('run-detail-empty')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('run-detail-empty')).toBeVisible();
     // The row's summary metrics remain visible in the table.
     await expect(page.getByTestId('past-runs')).toContainText('MSFT');
     await expect(page.getByTestId('past-runs')).toContainText('-3.00%');
@@ -283,15 +276,15 @@ test.describe('Backtest data coverage', () => {
     await page.goto('/insights/strategies/strat-history-001');
 
     const rows = page.getByTestId('past-run-row');
-    await expect(rows).toHaveCount(2, { timeout: 10000 });
-    await rows.first().click();
-    await expect(page.getByText('Backtest Results')).toBeVisible({ timeout: 10000 });
+    await expect(rows).toHaveCount(2);
+    await rows.first().getByRole('button').click();
+    await expect(page.getByText('Backtest Results')).toBeVisible();
     await expect(rows.first()).toHaveAttribute('aria-selected', 'true');
 
     // The mock returns INSUFFICIENT_DATA for strat-history-001 runs — the fresh result's
     // gap panel must replace the historical run's metrics surface.
     await page.getByRole('button', { name: 'Run Backtest' }).click();
-    await expect(page.getByTestId('insufficient-data')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('insufficient-data')).toBeVisible();
     await expect(rows.first()).toHaveAttribute('aria-selected', 'false');
   });
 
@@ -301,7 +294,7 @@ test.describe('Backtest data coverage', () => {
     await addAuthCookie(page);
     await page.goto('/insights/strategies/strat-notfound-001');
 
-    await expect(page.getByText('Strategy Grade')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Strategy Grade')).toBeVisible();
     await expect(page.getByText('Not scored yet — run a backtest to earn evidence.')).toBeVisible();
     // The backtest runner stays available so the user can earn evidence.
     await expect(page.getByRole('button', { name: 'Run Backtest' })).toBeVisible();

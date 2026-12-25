@@ -182,7 +182,7 @@ A backend-only change that never reaches a UI segment or an Agent tool leaves th
 **unusable** — name the surface here so it is scoped now, not discovered stale after the backing
 service already shipped. Check every box that applies and say what changes there:
 
-- [ ] **UI** — `xstockstrat-ui` segment(s): `/trader` | `/insights` | `/config-ui` (name each; e.g. new page/route, new field, new control) — reachable per **C-10** (registered in `PLATFORM_SUBNAV`)
+- [ ] **UI** — `xstockstrat-ui` segment(s): `/trader` | `/insights` | `/config-ui` (name each; e.g. new page/route, new field, new control) — reachable per **C-10** (registered in `NAV`, `src/lib/nav.ts`)
 - [ ] **Agent** — `xstockstrat-agent` MCP tool(s): `<tool name(s)>` (new tool, new arg, or changed response mapping)
 - [ ] **None** — internal/platform-only, no end-user surface. State why the capability needs no consumer-facing change (e.g. "consumed only by another backend service over gRPC").
 

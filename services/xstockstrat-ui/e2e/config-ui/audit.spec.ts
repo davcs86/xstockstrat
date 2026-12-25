@@ -1,11 +1,11 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 
 const AUDIT_PAGE = '/config-ui/audit';
 
-// Inline literal fixture rows — this spec is the first consumer of audit-log domain data (no
-// existing fixture module per e2e/fixtures/INVENTORY.md), so per C-12 it stays inline until a
-// second consumer appears. Distinct namespace/key/old/new/by/env/reason per row.
+// Inline rows: this spec is the only consumer of audit-log data (C-12). Distinct namespace, key, old and
+// new value, author, environment and reason per row.
 const AUDIT_ENTRIES = [
   {
     id: '1',
@@ -41,6 +41,7 @@ test.describe('/config-ui/audit table content and sorting', () => {
     );
     await page.goto(AUDIT_PAGE);
 
+    await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible();
     for (const header of [
       'When',
       'Namespace / Key',
@@ -50,7 +51,7 @@ test.describe('/config-ui/audit table content and sorting', () => {
       'Env / Scope',
       'Reason',
     ]) {
-      await expect(page.getByRole('columnheader', { name: header })).toBeVisible();
+      await expect(page.getByRole('columnheader', { name: header, exact: true })).toBeVisible();
     }
 
     for (const entry of AUDIT_ENTRIES) {
@@ -61,6 +62,7 @@ test.describe('/config-ui/audit table content and sorting', () => {
       await expect(row.getByText(entry.environment)).toBeVisible();
       await expect(row.getByText(entry.userId ? `user:${entry.userId}` : 'global')).toBeVisible();
       await expect(row.getByText(entry.reason)).toBeVisible();
+      await expect(row.getByText(/ago$/)).toBeVisible();
     }
   });
 
@@ -76,9 +78,16 @@ test.describe('/config-ui/audit table content and sorting', () => {
     ).toBeVisible();
   });
 
-  // New sort capability (Step 1/7) — the plain pre-migration Table had no sort affordance, so
-  // this has no pre-migration equivalent to satisfy; it is the red-before-green proof that
-  // clicking a sortable header actually re-orders the rendered rows.
+  test('says so when there is no entry', async ({ page }) => {
+    await addAuthCookie(page);
+    await page.route('**/config-ui/api/audit*', (route) =>
+      route.fulfill({ json: { entries: [] } }),
+    );
+    await page.goto(AUDIT_PAGE);
+
+    await expect(page.getByText('No audit entries yet')).toBeVisible();
+  });
+
   test('clicking the "By" header re-orders the rendered rows', async ({ page }) => {
     await addAuthCookie(page);
     await page.route('**/config-ui/api/audit*', (route) =>
@@ -88,16 +97,17 @@ test.describe('/config-ui/audit table content and sorting', () => {
 
     const rows = page.locator('tbody tr');
     await expect(rows).toHaveCount(2);
-    // Default order matches fixture order (alice, then bob).
     await expect(rows.nth(0)).toContainText('alice@example.com');
     await expect(rows.nth(1)).toContainText('bob@example.com');
 
-    await page.getByRole('columnheader', { name: 'By' }).getByRole('button').click();
+    const by = page.getByRole('columnheader', { name: 'By', exact: true });
+    await by.getByRole('button').click();
+    await expect(by).toHaveAttribute('aria-sort', 'ascending');
     await expect(rows.nth(0)).toContainText('alice@example.com');
     await expect(rows.nth(1)).toContainText('bob@example.com');
 
-    // Second click reverses to descending — bob first.
-    await page.getByRole('columnheader', { name: 'By' }).getByRole('button').click();
+    await by.getByRole('button').click();
+    await expect(by).toHaveAttribute('aria-sort', 'descending');
     await expect(rows.nth(0)).toContainText('bob@example.com');
     await expect(rows.nth(1)).toContainText('alice@example.com');
   });

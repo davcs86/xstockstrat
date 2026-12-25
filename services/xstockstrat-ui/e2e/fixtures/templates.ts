@@ -121,3 +121,24 @@ export const FORMULA_TEMPLATE_INSTANCE = {
     updateAvailable: true,
   },
 };
+
+/**
+ * A source template of an MCP client (feature 391): using it takes the person's own bearer in a form.
+ * Outside `TEMPLATES` and the mock handlers: a spec serves it through a `page.route` stub.
+ */
+export const SOURCE_TEMPLATE_MCP_CLIENT = {
+  meta: {
+    templateId: 'tpl-source-mcp',
+    kind: KIND_SIGNAL_SOURCE,
+    name: 'MCP Research Feed',
+    description: 'Reads trade ideas from an MCP server with your own bearer.',
+    version: 1,
+  },
+  payload: {
+    slug: 'mcp_research',
+    displayName: 'MCP Research',
+    sourceType: 'mcp_client',
+    active: true,
+    configJson: { server_url: 'https://mcp.example.com/mcp' },
+  },
+};

@@ -261,8 +261,9 @@ export function storedSets(rows) {
 }
 
 const PY_READS = path.join(REPO_ROOT, 'scripts', 'config-wiring-py-reads.py')
-const SKIP_DIRS = new Set(['tests', 'test', '__tests__', 'e2e', 'node_modules', 'vendor', '.next', '.venv', 'dist'])
-const LANG_EXT = { py: /\.py$/, go: /\.go$/, ts: /\.tsx?$/ }
+const SKIP_DIRS = new Set(['tests', 'test', '__tests__', 'e2e', 'node_modules', 'vendor', '.next', '.svelte-kit', 'build', '.venv', 'dist'])
+// A .svelte file's script is TypeScript: its reads are found as a .ts file's are (feature 391).
+const LANG_EXT = { py: /\.py$/, go: /\.go$/, ts: /\.(tsx?|svelte)$/ }
 const GETTER_RE = { go: /\.(Get(?:String|Int|Float|Bool))\s*\(/g, ts: /\.(get(?:String|Int|Float|Bool))\s*\(/g }
 const INDEX_RE = /\bvalues\s*(?:\?\.\s*)?\[/g
 const ASSIGN_AFTER_RE = /^\s*(?:\*\*|<<|>>>?|\?\?|&&|\|\||[-+*/%&|^])?=(?![=>])/
@@ -460,7 +461,7 @@ function extractRegexReads(root, registry, lang) {
   const allFwds = forwardersOf(registry, lang)
   for (const svc of listServices(root)) {
     const base = lang === 'go' ? `services/${svc}` : `services/${svc}/src`
-    const files = walk(root, base).filter((f) => (lang === 'go' ? /\.go$/.test(f) && !/_test\.go$/.test(f) : /\.tsx?$/.test(f) && !/\.(test|spec|d)\.tsx?$/.test(f)))
+    const files = walk(root, base).filter((f) => (lang === 'go' ? /\.go$/.test(f) && !/_test\.go$/.test(f) : LANG_EXT.ts.test(f) && !/\.(test|spec|d)\.tsx?$/.test(f)))
     const srcs = new Map(files.map((f) => [f, blankComments(fs.readFileSync(path.join(root, f), 'utf8'), lang)]))
     const consts = [...srcs].flatMap(([file, src]) => (lang === 'go' ? goConsts : tsConsts)(src).map(([name, value]) => ({ file, name, value })))
     const fwds = allFwds.filter((f) => f.file.startsWith(`services/${svc}/`))

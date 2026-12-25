@@ -2,48 +2,27 @@
 
 > On-demand detail relocated from `CLAUDE.md` (context-forge just-in-time move). Load when working in `e2e/` or `playwright.config.ts`.
 
-**SSR pre-warming.** A `setup` project (`e2e/warmup.setup.ts`) runs before the browser projects and
-fetches every unique route with an authenticated cookie. This forces Node.js to load each page's
-server-side module and triggers V8 JIT compilation, so the first real `page.goto()` in each test
-doesn't pay the cold-start penalty. Responses are ignored — even a 500 warms the code path. When
-adding a new E2E route, add it to the `ROUTES` array in `warmup.setup.ts`.
+**The server under test is the built one.** `playwright.config.ts`'s `webServer` runs `pnpm build && pnpm start`
+(`start` = `node build`); with `E2E_PREBUILT=1` — set in `Dockerfile.e2e`, where the image is built once — it runs
+`pnpm start` only. Readiness is `/insights/api/health`. Its `env` block carries what the server
+needs for the run: the mock `*_ENDPOINT`s, `JWT_SECRET`, `APP_URL`, `PORT`/`ORIGIN`, and the `MTLS_*` certificates that
+`e2e/helpers/devCerts.ts` mints when the config loads. Wiring a new mock means adding its endpoint there too.
 
-**Page reuse (future optimization).** The dominant per-test cost is full `page.goto()` → SSR →
-React hydration (~50s/test in CI). Tests that share a route can eliminate repeated navigations by
-grouping into `test.describe` blocks with a shared `beforeAll` that navigates once:
+**Global setup.** `e2e/global-setup.ts` checks that Chromium launches, then starts the mock gRPC backends
+(`e2e/mock-backend.ts`, ports 9091/9092/9093, mutual TLS) and the stub identity provider
+(`e2e/helpers/stubIdp.ts`) in the Playwright process; `e2e/global-teardown.ts` stops both. There is no warm-up
+project (superseded by feature 391): the built server has nothing to compile on a first request.
 
-```typescript
-// BEFORE — each test navigates independently (~50s × N)
-test('shows list', async ({ page }) => {
-  await addAuthCookie(page);
-  await page.goto('/insights/strategies');
-  // ...assertions...
-});
-test('filters by status', async ({ page }) => {
-  await addAuthCookie(page);
-  await page.goto('/insights/strategies');
-  // ...assertions...
-});
+**Projects.**
 
-// AFTER — single navigation shared across tests (~50s + fast interactions)
-test.describe('strategies list', () => {
-  let page: Page;
-  test.describe.configure({ mode: 'serial' });
-  test.beforeAll(async ({ browser }) => {
-    page = await browser.newPage();
-    await addAuthCookie(page);
-    await page.goto('/insights/strategies');
-  });
-  test.afterAll(async () => { await page.close(); });
-  test('shows list', async () => { /* use shared page */ });
-  test('filters by status', async () => { /* use shared page */ });
-});
-```
+| Project | Runs | Notes |
+|---|---|---|
+| `chromium` | every spec but `e2e/sso/` and `e2e/nojs.spec.ts` | the main run; a `firefox` project with the same scope is added outside CI when a Firefox build is present |
+| `no-js` | `e2e/nojs.spec.ts` | `javaScriptEnabled: false`: sign-in, the account pages and the workspace notice |
+| `chromium-sso` | `e2e/sso/**` | one worker, after `chromium`; the only project that changes the stub identity provider's state |
 
-Tradeoff: tests within a group share page state and must run serially (`mode: 'serial'`), so
-side effects from one test can leak into the next. Apply only to groups where tests on the same
-route outnumber the isolation risk. Good candidates: `orders.spec.ts` (5 tests, same route),
-`formulas.spec.ts` (4 tests, 2 routes), `strategy-authoring.spec.ts` (5 tests, 3 routes).
+A page loaded on the server (sign-in, `/accounts/**`) reads the mock backend, not a `page.route` stub, so a
+spec that writes signs in as its own user (`addCookieWithRoles(page, roles, user)` from `e2e/helpers/auth.ts`).
 
 **Browser resolution.** `@playwright/test` is pinned to an **exact** version (no `^`) so the
 managed browser build never drifts out from under a pre-baked sandbox. `playwright.config.ts`
@@ -53,6 +32,6 @@ with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`): it points chromium's `launchOptions.
 Chromium and drops the Firefox project when no Firefox build is present, so the suite runs on
 whatever is actually installed instead of failing at launch. `global-setup.ts` runs a browser
 preflight check that fails fast with a clear message if Chromium is not launchable.
-When bumping the pinned version, run `pnpm exec playwright install chromium` (CI does
-this in the `frontend-e2e` job) so the matching build is fetched.
+When bumping the pinned version, run `pnpm exec playwright install chromium` (`Dockerfile.e2e`
+does this when the image is built) so the matching build is fetched.
 

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 const req = createRequire(import.meta.url);
 const ui = req('./uiTheme.cjs') as {
   resolveUiTheme: (v: string | undefined) => string;
-  parseRootTokens: (css: string) => Map<string, string>;
+  themeDeclarations: (css: string) => { block: string; name: string; value: string }[];
+  parseThemeTokens: (css: string) => Map<string, Map<string, string>>;
   cssDeclarations: (css: string) => { name: string; value: string; valueOffset: number }[];
   colorLiterals: (value: string, valueOffset?: number) => { text: string; offset: number }[];
   cssColorToSrgb: (text: string, where?: string) => { r: number; g: number; b: number; a: number };
@@ -141,15 +142,40 @@ describe('cssDeclarations', () => {
   });
 });
 
-describe('parseRootTokens', () => {
-  it('maps every custom property of a single :root block', () => {
-    const map = ui.parseRootTokens(
-      ':root {\n  --a: #fff;\n  /* c */\n  --b: oklch(1 0 0 / 10%);\n}\n',
-    );
-    expect([...map.entries()]).toEqual([
-      ['--a', '#fff'],
-      ['--b', 'oklch(1 0 0 / 10%)'],
+describe('themeDeclarations', () => {
+  const minified =
+    ':root,:host{--x:1}:root{--primary:oklch(1 0 0)}' +
+    ':root[data-theme=dark],:root[data-resolved=dark]{--primary:#000}' +
+    '@layer base{@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--primary:#111}}}' +
+    '@media (min-width:1px){:root{--primary:red}}.card{--primary:blue}';
+
+  it('reads the four theme blocks, splitting a merged selector list and looking inside @media and @layer', () => {
+    expect(ui.themeDeclarations(minified).map((d) => `${d.block} ${d.name}=${d.value}`)).toEqual([
+      'light --x=1',
+      'light --primary=oklch(1 0 0)',
+      'dark-choice --primary=#000',
+      'dark-resolved --primary=#000',
+      'dark-auto --primary=#111',
     ]);
+  });
+
+  it('reads the quoted, spaced form the theme files are written in as the same blocks', () => {
+    const written =
+      ":root[data-theme='dark'] {\n  --a: #fff;\n}\n@media (prefers-color-scheme: dark) {\n" +
+      "  :root:not([data-theme='light']) {\n    --a: #eee;\n  }\n}\n";
+    expect(ui.themeDeclarations(written).map((d) => `${d.block} ${d.value}`)).toEqual([
+      'dark-choice #fff',
+      'dark-auto #eee',
+    ]);
+  });
+
+  it('parseThemeTokens keeps the last declaration of a token in a block', () => {
+    const blocks = ui.parseThemeTokens(':root{--a:#fff}:root{--a:#000;--b:#111}');
+    expect([...blocks.get('light')!.entries()]).toEqual([
+      ['--a', '#000'],
+      ['--b', '#111'],
+    ]);
+    expect(blocks.get('dark-choice')!.size).toBe(0);
   });
 });
 

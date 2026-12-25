@@ -50,31 +50,19 @@ if (browsersPath && !chromiumExecutable) {
 
 const firefoxExecutable = preinstalledBrowser('firefox');
 // Include Firefox unless PLAYWRIGHT_BROWSERS_PATH is set but ships no Firefox build.
-// CI runs chromium only — the suite tests BFF RPC call chains and React UI logic,
+// CI runs chromium only — the suite tests BFF RPC call chains and UI logic,
 // not browser-specific CSS/rendering, so Firefox doubles test count for no signal.
 const includeFirefox = isCI ? false : !browsersPath || firefoxExecutable !== undefined;
 
 /**
  * Playwright configuration for xstockstrat-ui (port 3000).
  *
- * globalSetup starts a mock gRPC server (connectNodeAdapter + http2) on ports
- * 9091/9092/9093 before the Next.js web server, so tests run without real
- * backend services.
+ * globalSetup starts mock gRPC backends (ports 9091/9092/9093, mutual TLS) and a stub identity provider, and
+ * the web server is the built app (`node build`), so tests run against what ships, with no real backend.
  *
- * De-flaking notes (CI):
- *   - `pnpm dev` compiles each route on its FIRST hit; under CI load that first
- *     navigation can take >5s and time out the first assertion after
- *     `page.goto()` (several assertions in the specs hard-code a 5s timeout, so
- *     the unminified dev bundle is the actual flake source). In CI we therefore
- *     build once and serve a PRODUCTION bundle (`pnpm build && pnpm start`):
- *     no on-demand compilation, minified client JS, fast and stable first hits.
- *     `NEXT_DISABLE_STANDALONE` makes that build a regular bundle so `next start`
- *     can serve it (`next start` is unsupported with output:'standalone', which
- *     production/Docker keeps — see next.config.js / Dockerfile).
- *   - CI `timeout`/`expect.timeout` are still widened as a safety margin.
- *   - `maxFailures: 10` so a fundamentally broken suite aborts early, but
- *     isolated flakes (absorbed by `retries`) never abort the whole run.
- *   - Locally we keep `pnpm dev` (with reuseExistingServer) for fast iteration.
+ *   - `maxFailures: 10` so a fundamentally broken suite aborts early, but isolated flakes (absorbed by
+ *     `retries`) never abort the whole run.
+ *   - `no-js` runs the pages that must work without JavaScript, with it off (feature 391 FR-10).
  *
  * Run:  pnpm test:e2e
  * UI:   pnpm test:e2e:ui
@@ -105,14 +93,9 @@ export default defineConfig({
   },
   projects: [
     {
-      name: 'setup',
-      testMatch: /warmup\.setup\.ts/,
-    },
-    {
       name: 'chromium',
-      dependencies: ['setup'],
       // The serial SSO file changes the mock's global mode, so it runs only in chromium-sso.
-      testIgnore: /e2e\/sso\//,
+      testIgnore: [/e2e\/sso\//, /nojs\.spec\.ts/],
       use: {
         ...devices['Desktop Chrome'],
         // Use a pre-installed Chromium when present (managed sandboxes). Must go under
@@ -124,8 +107,7 @@ export default defineConfig({
       ? [
           {
             name: 'firefox',
-            dependencies: ['setup'],
-            testIgnore: /e2e\/sso\//,
+            testIgnore: [/e2e\/sso\//, /nojs\.spec\.ts/],
             use: {
               ...devices['Desktop Firefox'],
               ...(firefoxExecutable
@@ -135,6 +117,15 @@ export default defineConfig({
           },
         ]
       : []),
+    {
+      name: 'no-js',
+      testMatch: /nojs\.spec\.ts/,
+      use: {
+        ...devices['Desktop Chrome'],
+        javaScriptEnabled: false,
+        ...(chromiumExecutable ? { launchOptions: { executablePath: chromiumExecutable } } : {}),
+      },
+    },
     // One worker, after chromium: a hard chromium failure skips this project (spec-level choice 3).
     {
       name: 'chromium-sso',
@@ -149,16 +140,11 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: isCI
-      ? process.env.E2E_PREBUILT
-        ? 'pnpm start'
-        : 'pnpm build && pnpm start'
-      : 'pnpm dev',
+    // CI builds once in the image (E2E_PREBUILT); elsewhere the build is a few seconds.
+    command: process.env.E2E_PREBUILT ? 'pnpm start' : 'pnpm build && pnpm start',
     url: 'http://localhost:3000/insights/api/health',
     reuseExistingServer: !isCI,
-    // Without E2E_PREBUILT, CI runs `pnpm build && pnpm start` — 240s for the build.
-    // With E2E_PREBUILT the build is already done; 60s is enough for `next start`.
-    timeout: isCI ? (process.env.E2E_PREBUILT ? 60_000 : 240_000) : 60_000,
+    timeout: process.env.E2E_PREBUILT ? 60_000 : 240_000,
     env: {
       // Trader-segment backends (full TradingService/PortfolioService/
       // MarketDataService/NotifyService) live on the 9091 mock. The 9092 mock
@@ -187,12 +173,11 @@ export default defineConfig({
       JWT_SECRET: 'test-jwt-secret-for-e2e-tests-min32c',
       // Feature 345 — the exact browser origin: the SSO routes' Origin check and redirects (D-67).
       APP_URL: BASE_URL,
-      // Feature 051 — the /accounts layout reads AGENT_PUBLIC_URL server-side to render the
-      // connector URL + drive the agent-health probe. Point at a dead port so the probe is
-      // deterministically "unreachable" unless a test overrides /accounts/api/agent-health.
+      // Feature 051 — the /accounts layout reads AGENT_PUBLIC_URL on the server for the connector URL, and
+      // the authorized-apps page probes it. A dead port, so the probe always reads "Unreachable".
       AGENT_PUBLIC_URL: 'http://127.0.0.1:9099',
-      // Feature 360 — the tool-catalog BFF dials this endpoint. A dead port (no mock agent): the
-      // catalog is deterministically unreachable unless a test stubs /accounts/api/mcp-tools.
+      // Feature 360 — the tool catalog is read from the mock AgentService (e2e/mock-agent.ts): the page is
+      // loaded on the server, so a page.route stub cannot answer for it.
       AGENT_ENDPOINT: '127.0.0.1:9094',
       // Feature 165 — the /accounts layout exposes VAPID_PUBLIC_KEY (public key only) to the push
       // toggle. A real, format-valid VAPID public key so the enable flow reaches the BFF register
@@ -200,8 +185,9 @@ export default defineConfig({
       // notify-only and is never set here.
       VAPID_PUBLIC_KEY:
         'BKLWr-hikNpV10z1DNEcFIk9SczQbZrmMlnYCMTtR47eOFAhsffLDIwrl6yQdJC1ojtfk4ySNkElou7-V68dkKk',
-      // Build a regular (non-standalone) bundle so `next start` can serve it.
-      NEXT_DISABLE_STANDALONE: '1',
+      // The built server: its port, and the origin it is reached at.
+      PORT: '3000',
+      ORIGIN: BASE_URL,
       // Feature 210 — the BFF dials every backend over mutual TLS; present the UI client leaf + CA.
       MTLS_CERT: MTLS.uiCert,
       MTLS_KEY: MTLS.uiKey,

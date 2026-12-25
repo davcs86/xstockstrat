@@ -1,14 +1,16 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
+import { bellOf } from '../helpers/alertReadState';
 import { fulfillStream, gate } from '../helpers/connectStream';
 import { ORDER_WORKING, ORDER_WORKING_FILLED_AT, ORDER_WORKING_STREAMED_AT } from '../fixtures';
 import { ALERT_STREAM_001, ALERT_STREAM_002 } from '../fixtures/alerts';
 
 /**
- * Feature 270 (D-11): a dropped live stream shows its disconnected indicator, reconnects with
- * backoff and recovers without a page reload. Attempt 1 is a stream that fails `unavailable`;
- * attempt 2 waits on a test-controlled gate. A fulfilled route cannot stay open, so the orders
- * attempt 2 ends cleanly and later attempts continue to the held-open mock.
+ * Feature 270 (D-11): a dropped live stream shows that it is disconnected, reconnects with backoff and
+ * recovers with no reload. Attempt 1 is a stream that fails `unavailable`; attempt 2 waits on a gate the test
+ * holds. A stubbed answer cannot stay open, so the orders' attempt 2 ends cleanly and later ones go to the
+ * mock, which holds the stream.
  */
 
 const DROPPED = { code: 'unavailable', message: 'stream dropped in test' };
@@ -19,7 +21,6 @@ test('@AC-2 @AC-1 the orders stream reconnects and the newer streamed status win
   await addAuthCookie(page);
   await page.route('**/xstockstrat.trading.v1.TradingService/ListOrders', (route) =>
     route.fulfill({
-      status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
         orders: [{ ...ORDER_WORKING, updatedAt: ORDER_WORKING_STREAMED_AT }],
@@ -65,12 +66,12 @@ test('@AC-2 @AC-1 the orders stream reconnects and the newer streamed status win
   await expect(row).toContainText('FILLED');
   await expect(row).not.toContainText('PARTIALLY_FILLED');
   await expect(page.getByTestId('order-stream-disconnected')).toBeHidden({ timeout: 10000 });
-  // The older polled NEW record must not mask the newer streamed FILLED one.
+  // The older polled NEW record must not hide the newer streamed FILLED one.
   await expect(row).not.toContainText('NEW');
   expect(attempts).toBeGreaterThanOrEqual(2);
 });
 
-test('@AC-9 the alert stream reconnects, clears the indicator and dedupes re-delivered alerts', async ({
+test('@AC-9 the alert stream reconnects, clears its notice and lists a re-delivered alert once', async ({
   page,
 }) => {
   await addAuthCookie(page);
@@ -88,14 +89,13 @@ test('@AC-9 the alert stream reconnects, clears the indicator and dedupes re-del
 
   await page.goto('/trader');
   await expect(page.getByTestId('alert-stream-disconnected')).toBeAttached({ timeout: 10000 });
-  const bell = page.getByRole('button', { name: /^Alerts/ });
-  await expect(bell).toHaveAccessibleName(/disconnected/);
+  await expect(bellOf(page)).toHaveAccessibleName(/disconnected/);
 
   reconnect.release();
-  await expect(bell).toHaveAccessibleName('Alerts', { timeout: 10000 });
+  await expect(bellOf(page)).toHaveAccessibleName(/^Alerts(, \S+ unread)?$/, { timeout: 10000 });
   await expect(page.getByTestId('alert-stream-disconnected')).toHaveCount(0);
 
-  await bell.click();
+  await bellOf(page).click();
   await expect(page.getByText(ALERT_STREAM_002.title)).toBeVisible();
   await expect(page.getByText(ALERT_STREAM_001.title, { exact: true })).toHaveCount(1);
 });

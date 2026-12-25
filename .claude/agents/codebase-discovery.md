@@ -28,7 +28,7 @@ return a **compact, structured digest** — not the files themselves.
 
 - Services live under `services/xstockstrat-<name>/`. Language map: Go (trading,
   portfolio, marketdata), Python (indicators, ingest, analysis, agent), Node
-  (ledger, identity, notify, config), Next.js (ui).
+  (ledger, identity, notify, config), SvelteKit (ui).
 - Proto contracts: `packages/proto/<service>/v1/<service>.proto`; common types in
   `packages/proto/common/v1/common.proto`. Field numbers matter — report them.
 - Config keys are stored namespace-relative (`<category>.<key>` under namespace `<service>`; the FQN `<service>.<category>.<key>` is display-only); defaults are declared in each

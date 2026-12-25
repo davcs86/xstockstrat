@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 import {
   FORMULA_TEMPLATE_INSTANCE,
@@ -12,7 +13,7 @@ import {
  *
  * The mock backend (started in globalSetup on port 9092) handles ListStrategies
  * and returns pre-scored strategies.  These tests call the BFF via browser-level
- * fetch (page.evaluate) to avoid the Next.js dev-server Transfer-Encoding
+ * fetch (page.evaluate) to avoid the dev-server Transfer-Encoding
  * quirk that breaks Playwright's undici-based APIRequestContext.
  *
  * Auth cookie is injected directly so the middleware allows the BFF call through.

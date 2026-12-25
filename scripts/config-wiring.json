@@ -65,7 +65,6 @@
         "ibkr.lst_refresh_margin_ms",
         "ibkr.reauth_min_interval_ms"
       ],
-      "services/xstockstrat-ui/src/components/trader/accountShared.tsx:credsFromWatch": [],
       "services/xstockstrat-ui/src/lib/indicatorChart.ts:toLineData": []
     },
     "receivers": {
@@ -135,11 +134,11 @@
       "services/xstockstrat-trading/internal/service/trading.go:cfgW": "trading",
       "services/xstockstrat-trading/internal/service/trading.go:s.cfgW": "trading",
       "services/xstockstrat-trading/internal/service/trading.go:s.platformCfgW": "platform",
-      "services/xstockstrat-ui/src/app/trader/positions/page.tsx:resp.values": "platform",
+      "services/xstockstrat-ui/src/routes/(app)/(workspace)/trader/positions/+page.svelte:resp.values": "platform",
       "services/xstockstrat-ui/src/lib/indicatorChart.ts:values": "ui",
-      "services/xstockstrat-ui/src/lib/oidcConfig.ts:agent.values": "agent",
-      "services/xstockstrat-ui/src/lib/oidcConfig.ts:identity.values": "identity",
-      "services/xstockstrat-ui/src/lib/oidcConfig.ts:ui.values": "ui",
+      "services/xstockstrat-ui/src/lib/server/oidcConfig.ts:agent.values": "agent",
+      "services/xstockstrat-ui/src/lib/server/oidcConfig.ts:identity.values": "identity",
+      "services/xstockstrat-ui/src/lib/server/oidcConfig.ts:ui.values": "ui",
       "services/xstockstrat-ui/src/lib/performanceMetrics.ts:values": "ui"
     }
   }

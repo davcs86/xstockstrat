@@ -3,6 +3,22 @@
 All production promotions from `main-dev` to `main` are recorded here.
 Each entry corresponds to one `main-dev → main` PR merge.
 
+## 2026-12-25
+
+### Features
+- eval-parity-opportunities: Precursor to 381 `pipeline-cutover`: the data stage snapshots each session's signals and watchlist bindings, a projection opportunity builder reads them, and two parity jobs compare the projection with legacy (opportunities at evaluation close against an in-process legacy compute; readiness next morning), producing the parity evidence 381's merge gate requires.
+- indicators-warm-sandbox-pool: Cut `ExecuteFormula` latency on small instances by serving each formula from a pre-started, single-use sandbox child that has already imported numpy/pandas, and make a timed-out 385 legacy opportunity compute release its pooled connection cleanly.
+- eval-parity-comparator-alignment: Stop the 385/369 parity comparators from reporting unexplained mismatches that are not behaviour differences: pairs whose two sides read different bars, and float noise below the comparison tolerance.
+- ui-sveltekit-tenant-kit: Rewrite `xstockstrat-ui` from Next.js/React/shadcn to SvelteKit on the homelab tenant kit's design system (`@hom3lab/tenant-kit-ui`, `@hom3lab/tenant-kit-server`), porting the staging and production palettes to the kit's palette contract and adding a light theme.
+
+### Proto Changes
+- analysis/v1/analysis.proto
+
+### Summary
+12 commits, 3 feature merges since last promotion.
+
+---
+
 ## 2026-12-02
 
 ### Features

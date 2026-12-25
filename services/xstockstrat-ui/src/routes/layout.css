@@ -1,0 +1,37 @@
+/* Only src/ is scanned, minus tests and theme files: any scanned text that names a colour utility emits CSS,
+   which the theme check reads (features 307 and 391). */
+@import 'tailwindcss' source('..');
+@import '@hom3lab/tenant-kit-ui/tailwind.css';
+@source not '../**/*.test.ts';
+@source not '../styles/themes';
+
+/* The UI's own hue tokens as utilities (text-buy, border-sell): what a colour means, never a brand colour.
+   Their values are in src/styles/themes, per build theme and mode. */
+@theme inline {
+  --color-buy: var(--buy);
+  --color-sell: var(--sell);
+  --color-paper: var(--paper);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+}
+
+/* A badge's tone (kit COMPONENTS §6): the word says the state, the tone repeats it. */
+.tone-buy {
+  --badge-tone: var(--buy);
+}
+.tone-sell {
+  --badge-tone: var(--sell);
+}
+.tone-paper {
+  --badge-tone: var(--paper);
+}
+.tone-warning {
+  --badge-tone: var(--warning);
+}
+.tone-info {
+  --badge-tone: var(--info);
+}
+/* An error state's badge takes the kit's own token. */
+.tone-destructive {
+  --badge-tone: var(--destructive);
+}

@@ -1,6 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/kucherenko/jscpd/master/packages/jscpd/schema.json",
   "//minTokens": "Clone size floor. 100 catches real logic duplication (helpers, types, components) while ignoring low-density structural noise such as identical multi-line import blocks across sibling files, which are not refactorable DRY violations.",
+  "//themes": "The two UI theme files are written by writeThemes.cjs from palette.cjs (the one source); the kit requires their three dark blocks to be identical.",
   "minTokens": 100,
   "reporters": ["console"],
   "gitignore": true,
@@ -8,6 +9,9 @@
   "ignore": [
     "**/node_modules/**",
     "**/.next/**",
+    "**/.svelte-kit/**",
+    "services/xstockstrat-ui/src/styles/themes/staging.css",
+    "services/xstockstrat-ui/src/styles/themes/production.css",
     "**/dist/**",
     "**/build/**",
     "**/coverage/**",

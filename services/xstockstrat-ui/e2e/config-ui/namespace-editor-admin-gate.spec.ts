@@ -1,5 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAdminCookie, addAuthCookie } from '../helpers/auth';
+import { configRow, configRowMenu, openConfigEdit } from '../helpers/configEdit';
 import {
   CONFIG_KEY_STUB_ROWS,
   TEST_USER_ID,
@@ -7,12 +9,14 @@ import {
   setConfigStubBody,
 } from '../fixtures';
 
-/** Feature 325 — the namespace editor's Edit action is gated on the session's admin bit (AC-1). */
+/** Feature 325: the namespace page's Edit action is gated on the session's admin bit (AC-1). */
 const LIST_KEYS = '**/xstockstrat.config.v1.ConfigService/ListKeys';
 const SET_CONFIG = '**/xstockstrat.config.v1.ConfigService/SetConfig';
 const AUTH_ME = '**/api/auth/me';
 const { tradingState } = CONFIG_KEY_STUB_ROWS;
+const FQN = `platform.${tradingState.key}`;
 const SELF_SERVICE = /Per-user config is self-service/;
+const ANY_ROW_MENU = { name: /^Actions for/ };
 
 async function openPlatformNamespace(
   page: Page,
@@ -25,7 +29,7 @@ async function openPlatformNamespace(
     }),
   );
   await page.goto(`/config-ui/platform?env=${env}${user ? `&user=${user}` : ''}`);
-  return page.locator('tr', { hasText: tradingState.key });
+  return configRow(page, FQN);
 }
 
 async function failAuthMe(page: Page) {
@@ -34,18 +38,29 @@ async function failAuthMe(page: Page) {
   );
 }
 
-async function editAndSave(page: Page, row: ReturnType<Page['locator']>) {
-  await row.getByRole('button', { name: 'Actions' }).click();
-  await page.getByRole('menuitem', { name: 'Edit' }).click();
-  await row.locator('input').first().fill('HALTED');
-  await row.getByPlaceholder('Reason for this change').fill('maintenance');
-  await row.getByRole('button', { name: 'Save' }).click();
+/** Holds `/api/auth/me` until the returned function is called. */
+async function holdAuthMe(page: Page): Promise<() => void> {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(AUTH_ME, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return release;
+}
+
+async function editAndSave(page: Page): Promise<Locator> {
+  const sheet = await openConfigEdit(page, FQN);
+  await sheet.getByLabel('Value').fill('HALTED');
+  await sheet.getByLabel('Reason for this change').fill('maintenance');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  return sheet;
 }
 
 test.describe('Config-ui namespace editor admin gate (feature 325)', () => {
-  test('@AC-1 a settled non-admin sees no Actions menu and one read-only notice', async ({
-    page,
-  }) => {
+  test('@AC-1 a settled non-admin sees no row menu and one read-only notice', async ({ page }) => {
     await addAuthCookie(page);
     const row = await openPlatformNamespace(page);
 
@@ -54,29 +69,35 @@ test.describe('Config-ui namespace editor admin gate (feature 325)', () => {
     ).toBeVisible();
     await expect(page.getByText('Admin only: read-only view')).toHaveCount(1);
     await expect(page.getByText('Admin only: read-only view')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Actions' })).toHaveCount(0);
-    await expect(page.getByText('Save error')).toHaveCount(0);
+    await expect(page.getByRole('button', ANY_ROW_MENU)).toHaveCount(0);
   });
 
-  test('the Actions trigger is disabled until the admin bit settles', async ({ page }) => {
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route(AUTH_ME, async (route) => {
-      await held;
-      await route.continue();
-    });
-    await addAdminCookie(page);
-    const row = await openPlatformNamespace(page);
+  test('a settled non-admin who opens the edit address gets the notice, not the form', async ({
+    page,
+  }) => {
+    await addAuthCookie(page);
+    await page.route(LIST_KEYS, (route) =>
+      route.fulfill({ contentType: 'application/json', body: listKeysStubBody([tradingState]) }),
+    );
+    await page.goto(`/config-ui/platform/${tradingState.key}/edit?env=staging`);
 
-    const trigger = row.getByRole('button', { name: 'Actions' });
+    await expect(page.getByRole('heading', { level: 1, name: `Edit ${FQN}` })).toBeVisible();
+    await expect(page.getByText('Admin only: read-only view')).toBeVisible();
+    await expect(page.getByLabel('Value')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
+  });
+
+  test('the row menu is disabled until the admin bit settles', async ({ page }) => {
+    const release = await holdAuthMe(page);
+    await addAdminCookie(page);
+    await openPlatformNamespace(page);
+
+    const trigger = configRowMenu(page, FQN);
     await expect(trigger).toBeDisabled();
     release();
     await expect(trigger).toBeEnabled();
-    await trigger.click();
-    await page.getByRole('menuitem', { name: 'Edit' }).click();
-    await expect(row.getByPlaceholder('Reason for this change')).toBeVisible();
+    const sheet = await openConfigEdit(page, FQN);
+    await expect(sheet.getByLabel('Reason for this change')).toBeVisible();
   });
 
   test('an admin whose /api/auth/me fails keeps a working Edit (fail-open)', async ({ page }) => {
@@ -85,11 +106,11 @@ test.describe('Config-ui namespace editor admin gate (feature 325)', () => {
       route.fulfill({ contentType: 'application/json', body: setConfigStubBody() }),
     );
     await addAdminCookie(page);
-    const row = await openPlatformNamespace(page);
+    await openPlatformNamespace(page);
 
-    await expect(row.getByRole('button', { name: 'Actions' })).toBeEnabled();
-    await editAndSave(page, row);
-    await expect(row.getByPlaceholder('Reason for this change')).toHaveCount(0);
+    await expect(configRowMenu(page, FQN)).toBeEnabled();
+    const sheet = await editAndSave(page);
+    await expect(sheet).toBeHidden();
     await expect(page.getByText('Admin only')).toHaveCount(0);
   });
 
@@ -98,10 +119,11 @@ test.describe('Config-ui namespace editor admin gate (feature 325)', () => {
   }) => {
     await failAuthMe(page);
     await addAuthCookie(page);
-    const row = await openPlatformNamespace(page);
+    await openPlatformNamespace(page);
 
-    await editAndSave(page, row);
-    await expect(page.getByText('Save error: Admin scope required')).toBeVisible();
+    const sheet = await editAndSave(page);
+    await expect(sheet.getByRole('alert')).toContainText("Couldn't save. Admin scope required");
+    await expect(sheet.getByLabel('Value')).toHaveValue('HALTED');
   });
 
   test('@AC-1 a non-admin in per-user scope sees only the read-only notice', async ({ page }) => {
@@ -110,7 +132,7 @@ test.describe('Config-ui namespace editor admin gate (feature 325)', () => {
 
     await expect(page.getByText(`user:${TEST_USER_ID}`, { exact: true })).toBeVisible();
     await expect(page.getByText('Admin only: read-only view')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Actions' })).toHaveCount(0);
+    await expect(page.getByRole('button', ANY_ROW_MENU)).toHaveCount(0);
     await expect(page.getByText(SELF_SERVICE)).toHaveCount(0);
   });
 
@@ -118,10 +140,10 @@ test.describe('Config-ui namespace editor admin gate (feature 325)', () => {
     page,
   }) => {
     await addAdminCookie(page);
-    const row = await openPlatformNamespace(page, { user: TEST_USER_ID });
+    await openPlatformNamespace(page, { user: TEST_USER_ID });
 
     await expect(page.getByText(`user:${TEST_USER_ID}`, { exact: true })).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Actions' })).toBeEnabled();
+    await expect(configRowMenu(page, FQN)).toBeEnabled();
     await expect(page.getByText(SELF_SERVICE)).toBeVisible();
     await expect(page.getByText('Admin only')).toHaveCount(0);
   });
@@ -129,19 +151,12 @@ test.describe('Config-ui namespace editor admin gate (feature 325)', () => {
   test('@AC-3 the self-service paragraph is hidden while /api/auth/me is unresolved', async ({
     page,
   }) => {
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route(AUTH_ME, async (route) => {
-      await held;
-      await route.continue();
-    });
+    const release = await holdAuthMe(page);
     await addAdminCookie(page);
-    const row = await openPlatformNamespace(page, { user: TEST_USER_ID });
+    await openPlatformNamespace(page, { user: TEST_USER_ID });
 
     await expect(page.getByText(`user:${TEST_USER_ID}`, { exact: true })).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Actions' })).toBeDisabled();
+    await expect(configRowMenu(page, FQN)).toBeDisabled();
     await expect(page.getByText(SELF_SERVICE)).toHaveCount(0);
     release();
   });
@@ -150,11 +165,11 @@ test.describe('Config-ui namespace editor admin gate (feature 325)', () => {
     page,
   }) => {
     await addAdminCookie(page);
-    const row = await openPlatformNamespace(page, { user: TEST_USER_ID, env: 'production' });
+    await openPlatformNamespace(page, { user: TEST_USER_ID, env: 'production' });
 
     await expect(page.getByText(`user:${TEST_USER_ID}`, { exact: true })).toBeVisible();
     await expect(page.getByText(/native environment is/i)).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Actions' })).toBeEnabled();
+    await expect(configRowMenu(page, FQN)).toBeEnabled();
     await expect(page.getByText(SELF_SERVICE)).toHaveCount(0);
   });
 });

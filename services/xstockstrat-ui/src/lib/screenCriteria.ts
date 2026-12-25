@@ -1,10 +1,9 @@
-import { useState } from 'react';
 import { Comparator, ComponentKind, ScreenKind } from '@xstockstrat/proto/analysis/v1/analysis_pb';
 import { DEFAULT_FUNDAMENTAL_METRIC } from './strategyCatalog';
 
 /**
  * Shared screening-criteria vocabulary — comparator/kind option lists, the `CriterionRow` shape, the
- * new-row factory, the criteria-list state hook, and the wire-criterion builder. Shared by the
+ * new-row factory, and the wire-criterion builder. Shared by the
  * Screener page and the single-symbol Screening section (DRY guard rail).
  */
 
@@ -50,16 +49,6 @@ export function newCriterion(i: number): CriterionRow {
     weight: 1,
     hardFilter: false,
   };
-}
-
-/** Criteria-list state + the add/remove/update mutators both criteria builders share. */
-export function useCriteriaList(initial: CriterionRow[] = [newCriterion(1)]) {
-  const [criteria, setCriteria] = useState<CriterionRow[]>(initial);
-  const add = () => setCriteria((c) => [...c, newCriterion(c.length + 1)]);
-  const remove = (i: number) => setCriteria((c) => c.filter((_, idx) => idx !== i));
-  const update = (i: number, patch: Partial<CriterionRow>) =>
-    setCriteria((c) => c.map((row, idx) => (idx === i ? { ...row, ...patch } : row)));
-  return { criteria, setCriteria, add, remove, update };
 }
 
 /**

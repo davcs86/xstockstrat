@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../helpers/test';
 import { addAuthCookie, BASE_URL } from '../helpers/auth';
 import { SOURCE_ATTRIBUTION } from '../fixtures/attribution';
 
@@ -14,7 +15,9 @@ test.describe('insights Signal Attribution (feature 029)', () => {
     await expect(page.getByRole('heading', { name: 'Signal Attribution' })).toBeVisible();
 
     // Columns (FR-6). Generous timeout on the first: the route cold-compiles on first hit (dev).
-    await expect(page.getByRole('columnheader', { name: 'Source' })).toBeVisible({ timeout: 30000 });
+    await expect(page.getByRole('columnheader', { name: 'Source' })).toBeVisible({
+      timeout: 30000,
+    });
     for (const col of ['Trades', 'Win rate', 'Avg return %', 'Total P&L']) {
       await expect(page.getByRole('columnheader', { name: col })).toBeVisible();
     }
@@ -27,8 +30,10 @@ test.describe('insights Signal Attribution (feature 029)', () => {
     // Initial order mirrors the response: Newsletter (win rate 0.40) first.
     await expect(firstDataRow()).toContainText('Newsletter');
 
-    // Sort by win rate (numeric → descending on the first click): form4 (0.65) rises to the top.
+    // A numeric column sorts largest first on the first tap: form4 (0.65) rises to the top.
+    const winRate = page.getByRole('columnheader', { name: 'Win rate' });
     await page.getByRole('button', { name: 'Win rate' }).click();
+    await expect(winRate).toHaveAttribute('aria-sort', 'descending');
     await expect(firstDataRow()).toContainText('Form 4 Insider');
   });
 
@@ -49,16 +54,47 @@ test.describe('insights Signal Attribution (feature 029)', () => {
   });
 
   test('AC/C-10(a): Attribution is reachable from the rendered shell nav', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
     await addAuthCookie(page);
-    // Start on a sibling Engine-group page so the desktop Row-2 "Section" nav lists Engine's items
-    // (including Attribution) — guards the "link renders but never routes" failure (060/058).
+    // From a sibling page, by the navigation's own link: guards "the link renders but never routes".
     await page.goto(`${BASE_URL}/insights/pnl-patterns`);
     const link = page
-      .getByRole('navigation', { name: 'Section' })
-      .getByRole('link', { name: 'Attribution' });
+      .getByRole('navigation', { name: 'Primary' })
+      .first()
+      .getByRole('link', { name: 'Attribution', exact: true });
     await expect(link).toBeVisible();
     await link.click();
     await expect(page).toHaveURL(/\/insights\/attribution$/);
     await expect(page.getByRole('heading', { name: 'Signal Attribution' })).toBeVisible();
+    await expect(link).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('an empty window says so, and offers nothing to copy', async ({ page }) => {
+    await page.route('**/xstockstrat.analysis.v1.AnalysisService/GetAttribution', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }),
+    );
+    await addAuthCookie(page);
+    await page.goto(ATTRIBUTION_PAGE);
+    await expect(page.getByText('No attribution yet.')).toBeVisible();
+    await expect(page.getByTestId('attribution-copy')).toBeDisabled();
+  });
+
+  test('the date and source filters are sent to the service', async ({ page }) => {
+    const seen: Record<string, unknown>[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/GetAttribution')) seen.push(request.postDataJSON());
+    });
+    await addAuthCookie(page);
+    await page.goto(ATTRIBUTION_PAGE);
+    await expect(page.getByText('Form 4 Insider')).toBeVisible();
+    await page.getByLabel('From').fill('2026-01-02');
+    await page.getByLabel('Source filter').fill('form4');
+    await expect
+      .poll(() =>
+        seen.some(
+          (body) => body.sourceId === 'form4' && String(body.start).startsWith('2026-01-02'),
+        ),
+      )
+      .toBe(true);
   });
 });

@@ -4,9 +4,9 @@ Every service that receives **inbound** gRPC calls **must** extract and forward 
 
 | Header | Carries | Set by |
 |---|---|---|
-| `x-user-id` | Authenticated user ID from JWT | Frontend middlewares; propagated by all backend services |
-| `x-access-scope` | Bitmap of user roles | Frontend API routes; propagated by all backend services |
-| `x-trace-id` | Request trace identifier | Frontend `middleware.ts` (generates if absent); propagated by all backend services |
+| `x-user-id` | Authenticated user ID from JWT | The UI's BFF (`backendHeaders` in `services/xstockstrat-ui/src/lib/server/bffShared.ts`; `restBackendHeaders` for its REST routes); propagated by all backend services |
+| `x-access-scope` | Bitmap of user roles | The UI's BFF, from the session's roles (`rolesToAccessScope`); propagated by all backend services |
+| `x-trace-id` | Request trace identifier | The UI's session handle (`services/xstockstrat-ui/src/lib/server/sessionHandle.ts`, generates if absent); propagated by all backend services |
 
 The platform entry points strip these headers from **inbound external requests** and re-set them from
 authenticated context, so internal services can trust them as platform-generated values. (nginx was

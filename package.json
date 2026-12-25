@@ -15,6 +15,11 @@
     "prettier": "^3.3.0"
   },
   "lint-staged": {
-    "services/xstockstrat-ui/**/*.{ts,tsx,css,json}": "prettier --write"
+    "services/xstockstrat-ui/**/*.{ts,svelte,css,json,cjs,js}": "pnpm --filter xstockstrat-ui exec prettier --write"
+  },
+  "pnpm": {
+    "overrides": {
+      "acorn@^8": "8.19.0"
+    }
   }
 }
