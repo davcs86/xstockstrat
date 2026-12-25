@@ -265,3 +265,8 @@ Subject: the image built from the committed Dockerfile, host network, fake confi
 
 - A reviewer compared all Go sources with the Node sources: nothing above low severity; three low findings (DEV-6). Fixed: repeated `x-user-id` values. RED: `JoinMetadata(["alice" "bé"]) = "alice", want ""`; expected values recorded from grpc-js 1.14.7 over raw HTTP/2; GREEN after the fix.
 - Listed as differences: (w) non-ASCII host spellings, (l) bounded shutdown wait. The list now has 22 differences.
+
+## Session 2026-12-25 — merge of main-dev after identity's Go port (#1736)
+
+- Every shared list keeps both services as Go; `config` is the only Node backend. No Node `configWatcher.ts` copy is left, so the `node` group of `check-watcher-copies.py` is gone; notify's `dbtls.go` joined group `go-dbtls` (byte-identical to the ledger's).
+- Checks after the merge: Go suite with `-tags dbtest -race` passes; scripts 704 tests (one test used the removed `node` group and now uses `go-dbtls`); UI 1,242 and config 482 tests pass; wiring, produced signals, context map, ledger guard, actionlint and gitleaks clean.

@@ -1130,7 +1130,7 @@ LINT and COVERAGE (total ≥ 40%), because missing cases add Go tests here.
 ### DEV-5 — Step 28: files that differ from the list
 
 - `docs/runbooks/ohlcv-lock-budget-tuning.md` is not changed: its sentence on notify is true for the Go service.
-- `docs/sdd/business-rules/platform.feature`, `@AC-1 @feature-324`: the example service became identity, not notify.
+- `docs/sdd/business-rules/platform.feature`, `@AC-1 @feature-324`: the example service became identity, then config when identity's Go port (394) merged first.
 - **Disposition**: accepted by the session.
 
 ### DEV-6 — FR-5 / FR-10: letter (w) added, and (l) extended, after an independent review

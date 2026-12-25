@@ -20,7 +20,7 @@ tested in full. Runs on `main-dev` and `main` are never cancelled. Keep `CI Gate
 | `buf-push` | Publishes to BSR on push to `main` (production) | — |
 | `buf-push-dev` | Publishes to BSR as draft on push to `main-dev` | — |
 | `go-lint` (×6) | `golangci-lint` per Go service | — |
-| `go-test` (×5) | `go test -race` + coverage (excludes cmd/handler/repository/telemetry/service packages) | 40% |
+| `go-test` (×6) | `go test -race` + coverage (excludes cmd/handler/repository/telemetry/service packages) | 40% |
 | `python-lint` (×4) | `ruff check` + `ruff format --check` + `uv lock --check` (lock/pyproject sync, added 2026-07-27) | — |
 | `shell-freeze` | Every PR and push, no path filter: `scripts/check-shell-freeze.py` fails on a `*.sh` missing from `scripts/shell-allowlist.txt`, on an `r0` entry no Dockerfile `COPY` line names, and (PRs) on a `legacy` entry the base branch does not have. Pattern → `docs/patterns/script-tooling.md` | — |
 | `scripts-python` | `scripts/`: `uv lock --check`, `ruff check` + `ruff format --check` over every Python script, installs postgresql for the `real_pg` tests, and `pytest scripts/tests` (on the `scripts` filter, `ci`). Pattern → `docs/patterns/script-tooling.md` | — |
