@@ -203,3 +203,8 @@
 - `ported-cases.tsv`: 437 executed Node cases (host Node 22, which has the `openssl` binary the TLS cases need; the Alpine image lacks it): 398 ported, 2 changed (a, t), 37 not applicable. Every named test and subtest was matched against the PASS lines of a full `-tags dbtest` run.
 - Cases without a Go test got one: database handshake against a wrong CA, config dial (keepalive, pinned server name), WARN for an unusable config key, commsgun timeout and missing URL, commsgun-category alert in the two pinned modes, an answer whose body never arrives, an unconfirmed deliberate reroute in the sweep, an empty subscriber id, INTERNAL from the admin lookup, look-alike hosts and ports in the URL rule. All passed at once: no behavior was missing.
 - Assumption: the Node cases on a throwing meter are matched by a Go meter that returns an error, which is how the Go API reports it.
+
+## Session 2026-12-25 — merge of main-dev (feature 399)
+
+- `main-dev` added an INFO floor to the shared `telemetry/logbridge.go`. notify's copy and its new test follow, byte-identical. RED: `exported 3 DEBUG and 3 INFO records, want 0 and 3`; GREEN after the copy. The Node service exports nothing below INFO either, so this removes a difference instead of adding one.
+- Watcher groups byte-identical; ledger-guard clean. The binary measured in step 25 was built just before this change; it logs no DEBUG line, so the load is the same.
