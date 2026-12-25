@@ -185,3 +185,47 @@ grant" rests on this.
   - stored hash `$2b$10$…`, 60 characters: `bcrypt node: true`, `bcrypt python: True`; a hash written by Node logs in on Go, and a wrong password does not
   - ledger rows for one `CreateUser` on each service: `identity.user.created` from Go; none from Node
 - Deviations: DEV-7, DEV-8.
+
+## Ported-case dispositions
+
+206 of 228 rows are `ported`; the other 22:
+
+- **not-applicable** — a smoke check of the c8/compiled-JS test harness; Go tests compile with the package
+  - `adminDirectory.test.ts`: ListAdminUserIds (SAN-gated, header-blind) > harness: the handler module loads
+- **not-applicable** — grpc-js and grpc-go always hand the handler a metadata object, so the "missing metadata" branch is unreachable on both servers
+  - `identityServiceImpl.test.ts`: getUserMetadata > rejects when call.metadata is missing
+- **not-applicable** — the generated Go server interface makes a missing handler visible as Unimplemented; every RPC is called by the service tests
+  - `identityServiceImpl.test.ts`: handler registration (smoke) > getUserMetadata is a callable method on the prototype
+  - `identityServiceImpl.test.ts`: handler registration (smoke) > updateUserMetadata is a callable method on the prototype
+  - `identityServiceImpl.test.ts`: admin metadata handler registration (smoke) > adminGetUserMetadata / adminUpdateUserMetadata are callable prototype methods
+- **not-applicable** — pins ts-proto's camelCase request objects; Go reads generated struct fields and has no second spelling
+  - `identityServiceImpl.test.ts`: adminUpdateUserMetadata (AC-8) > reads user_id via ts-proto camelCase (a snake_case-only user_id is not read → INVALID_ARGUMENT)
+- **changed:a**
+  - `telemetry.export.test.ts`: bridges a winston record to /otlp/v1/logs, and exporter failures stay off it
+- **not-applicable** — the Go telemetry core writes no startup line naming the OTLP endpoint; feature 329 AC-1 lists Node and Python services only
+  - `telemetry.export.test.ts`: AC-1: startup log names SDK default when OTEL_EXPORTER_OTLP_ENDPOINT is unset
+  - `telemetry.export.test.ts`: AC-1: startup log names SDK default when OTEL_EXPORTER_OTLP_ENDPOINT is empty
+- **not-applicable** — a Go metric exporter must implement Temporality and Aggregation, so an inner exporter without selectors cannot exist
+  - `telemetry.hostProvider.test.ts`: omits selectors the inner exporter does not define
+- **not-applicable** — RpcDurationProcessor, which derives rpc.server.duration from ended spans and creates its histogram lazily, has no Go subject; otelgrpc's stats handler records the histogram
+  - `telemetry.test.ts`: histogram is created on first onEnd, so a pre-provider span records nothing and a later one does
+- **not-applicable** — the status derivation from span data is the Node RpcDurationProcessor's and the shared vectors apply to python and node only; otelgrpc records the real RPC status, asserted by TestServerDurationRecordsStatusCode
+  - `telemetry.test.ts`: rpc status vector: ok
+  - `telemetry.test.ts`: rpc status vector: abort NOT_FOUND
+  - `telemetry.test.ts`: rpc status vector: unhandled ValueError
+  - `telemetry.test.ts`: rpc status vector: deadline-expired cancel
+  - `telemetry.test.ts`: rpc status vector: client cancel
+  - `telemetry.test.ts`: rpc status vector: node error without code
+  - `telemetry.test.ts`: rpc status vector: node string code
+  - `telemetry.test.ts`: rpc status vector: ERROR status only
+- **not-applicable** — grpcStatusCode is a helper of the Node span processor; no Go code reads a status code from span attributes
+  - `telemetry.test.ts`: grpcStatusCode: out-of-range and non-integer attributes fall back
+- **not-applicable** — the span-kind and rpc.system filter belongs to the Node span processor; in Go only the server stats handler records rpc.server.duration
+  - `telemetry.test.ts`: non-SERVER and non-grpc spans are ignored
+- **not-applicable** — asserts that Node's AsyncLocalStorage context manager carries the active span across queueMicrotask; Go passes the span explicitly in context.Context
+  - `telemetryInstruments.test.ts`: an active span survives queueMicrotask
+
+## Session 2026-12-25T09:02Z — sdd-execute, step 12 — ported-case ledger closed
+
+- The case list regenerated from the Node tree equals column 1–2 of `ported-cases.tsv`: 228 cases, one row each, no difference; per-file counts as in the spec. No missing Go test, so no test was added and TDD is N/A.
+- 206 `ported`, 1 `changed:a`, 21 `not-applicable` (§ Ported-case dispositions). design.md: one pointer line added, nothing else changed since its approval.

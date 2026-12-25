@@ -902,7 +902,7 @@ grep -c "jsonwebtoken verify: ok\|bcrypt node: true\|bcrypt python: True" docs/r
 
 ### Step 12 — test: ported-case ledger closed
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-identity`, `docs/roadmap/features/394-identity-go-port/`
 **Files**:
 - `docs/roadmap/features/394-identity-go-port/ported-cases.tsv` — modify

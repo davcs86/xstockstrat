@@ -256,6 +256,7 @@ changes that follow necessarily from replacing the Node runtime.
 
 - CHANGE `@AC-1 @252` (`I/acceptance/fix-identity-ledger-test-suites.feature`) — the suite is the Go suite; the mutation check (removing single-use revocation on OAuth refresh fails a test) is kept by the rotation dbtest.
 - CHANGE `@AC-3,4,5,6 @252` (`platform.feature`) — identity leaves the Node harness rules; "no test deleted" is honored by `ported-cases.tsv`.
+  Non-`ported` dispositions: context.md § Ported-case dispositions.
 - CHANGE `@AC-3 @175` (`platform.feature`) — identity leaves the Node leaf list.
 - CHANGE `@AC-11 @274` (`platform.feature`) — logger row `winston` → `log/slog`; trace correlation kept.
 - CHANGE `@AC-5 @337`, `@AC-13 @337` (`platform.feature`) — identity moves to the Go telemetry seam.
