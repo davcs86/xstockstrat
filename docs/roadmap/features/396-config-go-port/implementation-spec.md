@@ -740,7 +740,7 @@ docker exec xstockstrat-db psql -U xstockstrat -Atc "select count(*) from config
 
 ### Step 15 — test: golden transcripts recorded from Node, replayed on Go
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/internal/testdata/golden/read.json` — create
@@ -1229,3 +1229,22 @@ _Populated by /sdd-execute as implementation proceeds. The two entries below wer
   `config-db-test` job therefore also run `./cmd/...`.
 - `internal/testdata/pki.go` already exists (DEV-2).
 - **Disposition**: test scope widened by one package; approved by session under the autonomy grant.
+
+### DEV-7 — Step 15: what the transcripts hold and how they compare
+
+- **Keys**: `{{run}}` starts namespaces and user ids, not keys. The version hashes keys, so prefixed keys would make every
+  version run-dependent; unprefixed ones let 100+ versions compare literally.
+- **Fixed namespaces**: `teardown` only names rows; the player saves and restores them itself, so no seed value is written
+  down. An answered `SetConfig`/`GetSecret` on a fixed row is allowed when an earlier `sql` step set that row, which
+  records the reconciliation poller's halt and the successful `GetSecret` calls. `only_keys` must name such rows too.
+- **`changed_keys`** compares in order except on streams marked `any_order`, where it is sorted (duplicates still
+  show). Which of several plain keys comes first is the physical row order (the query has no `ORDER BY`, in Node as in
+  Go); it changed between replays of one recording. One stream with a single key of each kind pins the order.
+- **`await`** has an `ending` form that records the stream's terminal status (letter a).
+- **Letters**: (c) has no step. The database errors a client can cause (NUL bytes) are server-raised and read the same;
+  the rest need a broken connection. Recorded: a, f, m, n, o, q.
+- protobuf-go varies the white space in its error texts per build; the player normalizes it.
+- **Not lettered, not reachable**: a row whose `updated_at` lies before 1970 with a fraction of a second has invalid
+  negative nanos in Node's `ListKeys` and valid ones here. A trigger sets `updated_at` to `NOW()`.
+- `internal/service/harness_test.go` (Step 14) gained `connect`, which the player shares.
+- **Disposition**: format details within D-14/D-23; approved by session under the autonomy grant.

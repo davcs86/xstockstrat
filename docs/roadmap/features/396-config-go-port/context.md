@@ -233,6 +233,15 @@
 - Files modified: `services/xstockstrat-config/internal/service/*_test.go`, `services/xstockstrat-config/cmd/server/{main_test,main_dbtest_test}.go`
 - Deviations: DEV-6
 
+### Step 15 — Golden transcripts recorded from Node, replayed on Go [done]
+- AC-4, AC-23. 317 steps in six files, recorded twice from the Node service built from the base commit (reference check: node reference unchanged). The two recordings differ only in the client library's own deadline wording. Replay: equal in every field except six lettered steps (a, f, m, n, o, q). No Go code had to change.
+- Replays pass 6 of 6 across three table layouts (as is, VACUUM FULL, CLUSTER) with -race; seeded rows return to their values.
+- RED: 27 loader/comparator cases fail with the rules disabled. Design risk 1: with skipUnchanged disabled and with a catch-up that sends twice, `watch.json` fails both times. Six more wrong variants also fail.
+- One gap found and closed: the empty ciphertext was recorded as NULL, so nothing told the two apart.
+- gitleaks with the repository config: no leaks in the test data or in the branch's commits.
+- Files modified: `services/xstockstrat-config/internal/service/golden_{compare,dbtest}_test.go`, `services/xstockstrat-config/internal/service/harness_test.go`, `services/xstockstrat-config/internal/testdata/golden/*.json`
+- Deviations: DEV-7
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).

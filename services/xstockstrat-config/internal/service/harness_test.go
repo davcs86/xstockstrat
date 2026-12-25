@@ -331,6 +331,11 @@ func (r *rig) as(sans ...string) configv1.ConfigServiceClient {
 
 func dial(t *testing.T, lis *bufconn.Listener, ca *testdata.CA, sans ...string) configv1.ConfigServiceClient {
 	t.Helper()
+	return configv1.NewConfigServiceClient(connect(t, lis, ca, sans...))
+}
+
+func connect(t *testing.T, lis *bufconn.Listener, ca *testdata.CA, sans ...string) *grpc.ClientConn {
+	t.Helper()
 	conn, err := grpc.NewClient("passthrough:///config",
 		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return lis.DialContext(ctx) }),
 		grpc.WithTransportCredentials(credentials.NewTLS(ca.ClientTLS(t, serverName, sans...))))
@@ -338,7 +343,7 @@ func dial(t *testing.T, lis *bufconn.Listener, ca *testdata.CA, sans ...string) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
-	return configv1.NewConfigServiceClient(conn)
+	return conn
 }
 
 // with sends headers the only way a client can: as outgoing metadata.
