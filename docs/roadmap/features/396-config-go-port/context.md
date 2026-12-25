@@ -69,3 +69,31 @@
   FR-13(b)); CHANGE `@AC-5 @337`, `@AC-13 @337` (config moves from the Node telemetry seam to the Go
   one). EXTEND `@AC-6,7,21 @279`, `@AC-15 @337`.
 - PR #1726 opened early (docs only so far) and subscribed; orchestrator told.
+
+## Session 2026-12-25T09:20:00Z — sdd-design
+
+- Phase 0 Recon: wrote recon.md (services: config, ui, agent; key reuse patterns: the Go ledger's
+  skeleton/dbtls/golden-transcript machinery, marketdata's verified-peer SAN check).
+- Phase 1 Grilling: 2 rounds (full). Chosen approach: immutable `value.Namespace` + a `feed` whose
+  mutex stands in for Node's event loop, a pool-held listener connection with same-connection
+  heartbeats, pure decision functions in counted packages, golden transcripts recorded from Node.
+  Rejected: R-1..R-8 (dedicated listener connection, pool heartbeat, bounded queues, Go rewrite of
+  the migration checks, raw codec, duplicate-filtering comparator, event-loop goroutine).
+- Round 2: petition P-1 against D-10 reopened by the session gate (new evidence) → D-18 (Node's
+  listener-only-loss-at-boot quirk reproduced and to be filed as a defect), D-19 (pool timeouts;
+  FR-13 letter (s)). Adversary round 2: no Floor breach, O-13 blocking (unbounded acquire ping) closed
+  by D-19; O-14..O-18 closed by D-20..D-23. All objections closed.
+- Design approved by session under the operator's autonomy grant.
+- Constitution rules touched: C-01, C-05, C-08, C-10, C-13, C-14, C-15, C-16, C-18, P-03, P-04, P-06,
+  F-01, F-04, F-05, F-06, F-07. Floor breaches: none.
+- Status: spec-ready → design-approved.
+
+## Open Threads
+
+- [ ] Confirm D-18 on the Node service before coding the feed (target: feed step).
+- [ ] "Mutex = event loop" equivalence — independent check is the unfiltered golden `watch` file +
+      AC-6/AC-8 counts (target: transcript step).
+- [ ] Unbounded subscriber queue, double-counted `client_error`, `trading_mode = -1`, `client_id`
+      never read, stale emptied namespace, listener-loss-at-boot: defect reports (target: docs step).
+- [ ] Memory limit selection (target: measurement step); DigitalOcean DB cert SAN note in the PR.
+- [ ] Re-sync with `main-dev` once ledger PR #1718 merges, before any Go code is written.
