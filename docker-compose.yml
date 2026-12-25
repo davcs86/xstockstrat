@@ -14,7 +14,6 @@ volumes:
 #               Override per-service as needed — service-level keys take precedence.
 x-common-env: &common-env
   APPLICATION_ENV: development
-  TRADING_MODE: paper
   OTEL_ENABLED: ${OTEL_ENABLED:-false}
   # Feature 210: inter-service mutual TLS. Shared platform CA (public) rides common-env;
   # each service's own leaf+key (MTLS_CERT/MTLS_KEY) are per-service below. Fail-closed: a service

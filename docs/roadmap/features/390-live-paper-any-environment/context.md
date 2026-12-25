@@ -1604,3 +1604,69 @@
   `e2e/insights/{performance,attribution,pnl-patterns,account-portfolio}.spec.ts`
 - Deviations: `e2e/fixtures/accounts.ts` and `e2e/helpers/tradingMock.ts` beyond the list; the
   two-page and exact-value cases are served per test with `page.route` (Deviation Log).
+
+### Step 38 — service: release builder writes the switch; deploy guard helper [done]
+- Unit 19, commit "steps 38+39+40", branch `feature-steps/live-paper-any-environment-step-38-40`.
+- `scripts/homelab-release-env.py`: reads `LIVE_TRADING_ENABLED` from the job (unset or empty →
+  `false`; exactly `true` / `false` → that value; anything else → exit 1 with
+  "LIVE_TRADING_ENABLED must be true, false or unset", before anything is written). Writes it once
+  as a pipeline-owned key after `APPLICATION_ENV`; the owned-key filter strips an `APP_ENV` copy
+  in every spelling. `TRADING_MODE` is no longer written and is still stripped.
+- `scripts/check-live-trading-gate.py <commit>` (new, executable): `git show` of the trading
+  `config.go` at that commit; exit 1 unless a line outside a `//` comment reads the variable
+  (`Getenv` / `LookupEnv` / the `getEnv` helper). A missing file, an unknown commit and a
+  non-hex argument are refusals. It never looks at the job's own `LIVE_TRADING_ENABLED`.
+- Verification: both files present; `TRADING_MODE` only in the owned-key filter; the guard on the
+  container's `HEAD` → `exit=0`.
+- Files modified: `scripts/homelab-release-env.py`, `scripts/check-live-trading-gate.py` (new)
+- Deviations: none
+
+### Step 39 — test: release builder, deploy guard, render and workflow order [done]
+- `test_homelab_release_env.py`: `@AC-66` (unset, empty), `@AC-67` (`true`, `false`), `@AC-68`
+  (`1`, `TRUE`, `yes`, ` true`, a probe value — exact stderr, nothing written), `@AC-69` (three
+  spellings), `@AC-70` (staging render with `true`: trading only; no service has `TRADING_MODE`;
+  `docker-compose.yml` names neither variable) and five oracle cases (`yes`, deleted, on the UI,
+  on the migrator, `TRADING_MODE` on the UI). The moved `TRADING_MODE` assertions are gone.
+- `test_check_live_trading_gate.py` (new): `@AC-71` in a throwaway repository with the job
+  variable unset, `false` and `true`; `@AC-72` on this repository's commit; a commit without the
+  file; non-hex arguments; usage; which source lines count as a read.
+- `test_deploy_homelab_workflow.py` (new, text only, no YAML dependency): `@AC-73` order inside
+  the tag step and against the checkout step; `@AC-140` — `validate` has no environment, `deploy`
+  needs it and passes the variable, and the new step's own script is run with `true`, `false`
+  and empty.
+- TDD red (new tests, old implementation, guard script absent): 35 failed, 136 passed, 1
+  collection error (the guard's test file cannot load a script that does not exist).
+- TDD green: the three files 189 passed; whole `scripts/` suite 738 passed, 3 `real_pg` errors
+  (no PostgreSQL in the build container — Deviation Log); `ruff check` and `ruff format --check`
+  clean.
+- Mutations: 21 of 21 caught, each run on its own (`u19-mut.py`): 5 in the builder, 2 in the
+  compose file, 3 in the oracle, 1 in `docker-compose.yml`, 4 in the guard, 6 in the workflow.
+  One (the guard's missing-file message) survived the first run and got an assertion.
+- Files modified: `scripts/tests/test_homelab_release_env.py`,
+  `scripts/tests/test_check_live_trading_gate.py` (new),
+  `scripts/tests/test_deploy_homelab_workflow.py` (new)
+- Deviations: the full scripts run has 3 `real_pg` errors in the build container (Deviation Log).
+
+### Step 40 — config: compose files, render assertions, deploy workflow, CI path filters [done]
+- `deploy/homelab/compose.yml`: `TRADING_MODE` leaves the shared anchor; `LIVE_TRADING_ENABLED`
+  is required on `xstockstrat-trading` only. `docker-compose.yml`: `TRADING_MODE` removed, the
+  new variable not set (local = off). `.do/app*.yaml` untouched.
+- `render-assert.jq`: `live-trading:<service>` when trading's value is not exactly `"true"` or
+  `"false"` or any other service carries the variable; `legacy-trading-mode:<service>` when a
+  service carries `TRADING_MODE`; the `trading-mode:` check and the wanted `mode` are gone.
+- `deploy-homelab.yml`: `validate` fails when `vars.LIVE_TRADING_ENABLED` resolves there (a
+  repository or organisation variable); `deploy` passes the environment-level value to the
+  builder; the tag step calls the guard after the production branch rule and before `SRC_SHA`
+  is written. The step name is unchanged.
+- `ci.yml`: `homelab` filter gains `config.go` and `docker-compose.yml`; `scripts` filter gains
+  `config.go`.
+- Verification: the five greps of the step (no env entry left; 1 / 0 `LIVE_TRADING_ENABLED`; one
+  tag step; `.do` files unchanged). Other readers of `TRADING_MODE` (instruction 7): only
+  `scripts/integration-test.sh` (a request-payload variable, left) and service test set-up lines.
+- TDD: N/A (deployment configuration; asserted by Step 39's tests).
+- Nothing was set on GitHub. Before the first deploy from this tree: confirm no repository-level
+  `LIVE_TRADING_ENABLED` exists (the new `validate` step refuses the deploy if one does).
+- Files modified: `deploy/homelab/compose.yml`, `deploy/homelab/render-assert.jq`,
+  `docker-compose.yml`, `.github/workflows/deploy-homelab.yml`, `.github/workflows/ci.yml`
+- Deviations: the projection keeps a presence flag for `TRADING_MODE`; `config.go` also in the
+  `scripts` filter; Step 43's filter line left to Step 43 (Deviation Log).
