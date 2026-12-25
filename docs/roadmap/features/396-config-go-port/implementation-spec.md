@@ -1,6 +1,6 @@
 # Implementation Spec: config-go-port
 
-**Status**: `in-progress`
+**Status**: `complete`
 **Created**: 2026-12-25
 **Feature**: `docs/roadmap/features/396-config-go-port/feature.md`
 **Total Steps**: 22
@@ -1290,3 +1290,11 @@ _Populated by /sdd-execute as implementation proceeds. The two entries below wer
   the broadcast and re-send lines (values moved to fields), `Fatal error`, and two telemetry warnings from the shared Go
   copies. No repository query, alert or dashboard matches them.
 - **Disposition**: fixed; letter (b) made precise; approved by session under the autonomy grant.
+
+### DEV-12 — merge of main-dev with feature 399
+
+- `internal/telemetry/logbridge.go` and `logbridge_test.go` are taken from the ledger so that the copy group stays
+  identical: records below INFO no longer reach the OTLP pipeline. DEV-9 stands (the line would never be written).
+- `docs/runbooks/infra-cost-reduction.md` and `docs/setup/digitalocean.md` quote the Go service's memory beside the Node
+  profile added by that feature.
+- **Disposition**: merge follow-up; approved by session under the autonomy grant.

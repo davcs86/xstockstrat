@@ -3084,3 +3084,10 @@ Feature: Platform-wide guarantees
     Given the Go config service is running in the compose stack
     When xstockstrat-ledger, a Go service and a Python service start
     Then each logs its config snapshot within 90 seconds and reports healthy
+
+  # ─── Go log export level (feature 399) ───
+  @AC-1 @FR-1 @feature-399
+  Scenario: A Go service does not export DEBUG log records
+    Given a Go service with OTEL_ENABLED=true and the OTLP log bridge installed
+    When it logs one DEBUG and one INFO line through the default logger, a With logger and a WithGroup logger
+    Then the OTLP receiver gets 0 DEBUG records and 3 INFO records

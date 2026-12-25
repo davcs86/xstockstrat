@@ -15,6 +15,7 @@
 | 2026-12-25 | `spec-ready` → `design-approved` | /sdd-design | Design debated (2 rounds, full) and approved; recon.md + debate.md + design.md written |
 | 2026-12-25 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 22 steps |
 | 2026-12-25 | `implementation-ready` → `in-progress` | /sdd-execute | Sequential execution started (one commit per step on the development branch) |
+| 2026-12-25 | `in-progress` → `code-completed` | /sdd-execute | All 22 steps done; `check-config-wiring.mjs --final` exit 0; scenarios promoted (C-16) |
 
 ---
 
@@ -52,5 +53,5 @@ the registry changes.)_
 
 ## Next Action
 
-`/sdd-review config-go-port impl-spec` — validate implementation spec (and decide SPEC-2, `LOG_LEVEL`), then
-`/sdd-execute config-go-port` once PR #1718 is merged into `main-dev`
+Merge PR #1726 into `main-dev` after the identity, notify and ingest ports, then run the
+`## Post-merge rollout check` in context.md

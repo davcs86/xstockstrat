@@ -52,7 +52,7 @@ test pins it), **probe** (a run against the Node.js service, recorded in the fea
 | (q) | **A key named `__proto__` is served and stored.** Node.js lost it. | Such a key now appears in snapshots. | golden |
 | (r) | **The point at which the 10 s re-send pauses for a client that is not reading** is set by the Go transport's buffers (about 64 KiB, then 16 queued messages). | Close to the Node.js point, not byte-identical. Changes are still queued for such a client in both. | test `TestResendsPauseForABackloggedSubscriber`, `TestAClientThatStopsReadingDelaysNobody` |
 | (s) | **A database connection attempt is abandoned after 2 minutes**, and an idle connection that no longer answers is detected within 15 s. Node.js waited for the operating system. | After a network failure towards the database the service recovers sooner. | test `TestDB_AVanishedPeerDoesNotBlockAReload`, `TestNewPoolSettings` |
-| (t) | **`LOG_LEVEL` is ignored**; the service logs at INFO. | No deployment file sets the variable. The Node.js DEBUG line of the 10 s re-send does not exist in Go: the OTLP log bridge exports every level, and the line would add about 8,640 records a day. | test `TestTheLastPayloadIsSentAgainEveryTick` |
+| (t) | **`LOG_LEVEL` is ignored**; the service logs at INFO. | No deployment file sets the variable. The Node.js DEBUG line of the 10 s re-send does not exist in Go: at INFO it would never be written. | test `TestTheLastPayloadIsSentAgainEveryTick` |
 
 Session choices, not consequences of the runtime: (l), (r), (s) and (t).
 

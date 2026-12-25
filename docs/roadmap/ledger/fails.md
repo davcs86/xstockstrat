@@ -4669,3 +4669,8 @@ ambiguity is logged here).
 - **Mistake**: Three new files named an indexed local collection `values`. `scripts/check-config-wiring.mjs` reads any `values[` in the UI as a dynamic config read, so the merged tree failed the guard although every branch had passed it before those files existed together.
 - **Evidence**: `scripts/check-config-wiring.mjs` (`INDEX_RE`); `services/xstockstrat-ui/src/lib/indexChart.ts`, `src/lib/components/insights/IndexChart.svelte`, `src/lib/components/config-ui/TemplateForm.svelte`.
 - **Rule it implies**: In `xstockstrat-ui`, do not index a local named `values`; and run `node scripts/check-config-wiring.mjs --final` on the merged tree, not only per branch.
+
+### 2026-12-25 — config-go-port — assumption
+- **Mistake**: While accounting for the old test cases of a language port, two cases were marked "not applicable" with the reason copied from the previous port ("the rule lists Node and Python services only"). The rule's Examples table names the service being ported, so a guaranteed startup log line was dropped, and golden transcripts could not show it because they record replies, not logs. The C-16 promotion found it after all steps were done.
+- **Evidence**: `docs/roadmap/features/396-config-go-port/implementation-spec.md` (DEV-11); `docs/sdd/business-rules/platform.feature` (`@AC-1 @feature-329`).
+- **Rule it implies**: A "not applicable" disposition that cites a business rule is checked against that rule's text and Examples rows for *this* service; and a port compares the full list of log messages, not only the wire.

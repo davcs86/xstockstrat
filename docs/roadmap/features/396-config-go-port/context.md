@@ -334,6 +334,18 @@ RED evidence, by the Go package that holds the ported cases (details in the step
 - Existing rules: the CHANGE / EXTEND set of design.md, plus wording-only edits to `@AC-1,2 @266`, `@AC-3 @337`, `@AC-1 @329`, each with a comment.
 - The promotion exposed a missed rule: the telemetry startup line. Fixed test-first; see DEV-11.
 
+## Session 2026-12-25 — sdd-execute (all complete)
+
+**Steps this session**: 17–22
+**Progress**: 22 done / 22 total
+**Stopped at**: all complete; `node scripts/check-config-wiring.mjs --final` exit 0
+**Next**: merge last of the Go ports, then the rollout check
+
+Accountability:
+- Out-of-scope changes: the four one-name edits of DEV-10; the DEBUG floor and doc figures of DEV-12.
+- Open questions / items: the DigitalOcean certificate SAN (production only, stated in the PR).
+- Unaddressed review warnings: none.
+
 ## Post-merge rollout check
 
 For the staging deploy of the merge commit. Rollback is reverting the PR.
