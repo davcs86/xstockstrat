@@ -569,7 +569,7 @@ unmodified Dockerfile is then the post-merge `Deploy dev` run.
 
 ### Step 21 — test: live verification
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ingest`
 **Files**: none (evidence in `context.md`)
 
