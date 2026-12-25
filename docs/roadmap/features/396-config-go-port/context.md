@@ -182,6 +182,11 @@
 - Files modified: `services/xstockstrat-config/internal/{value,authz,secret}/*_test.go` + testdata, `services/xstockstrat-config/internal/testdata/{rows,pki}.go`
 - Deviations: DEV-2 (pki.go moved here)
 
+### Step 7 — `rules` (bounds, cross-key ordering, write decision, key metadata) [done]
+- 46 bounds (one row per line, D-16), 2 cross-key rules, `Decision{Admit, Order, Resolve}`, `AdmitSecret`, `KeyMeta`, `ChangePayload` (a `Decision` method).
+- Files modified: `services/xstockstrat-config/internal/rules/{registry,crosskey,decision,keymeta}.go`
+- Deviations: none
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).

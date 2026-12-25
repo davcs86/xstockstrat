@@ -396,7 +396,7 @@ for f in value/testdata/version-vectors.json secret/testdata/node-blobs.json; do
 
 ### Step 7 — service: `rules` (bounds, cross-key ordering, write decision, key metadata)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/internal/rules/registry.go` — create
