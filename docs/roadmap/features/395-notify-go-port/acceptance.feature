@@ -52,7 +52,7 @@ Feature: notify-go-port
     Then each call fails with NOT_FOUND "alert not found"
     When AcknowledgeAlert is called by "u-7" for C
     Then the call fails with NOT_FOUND "alert not found"
-    When ListAlerts, GetAlert, AcknowledgeAlert, MarkAlertRead or RegisterPushSubscription is called with no x-user-id header
+    When ListAlerts, GetAlert, AcknowledgeAlert, MarkAlertRead or RegisterPushSubscription is called with no x-user-id header, or with the value " u-7"
     Then the call fails with INVALID_ARGUMENT "x-user-id header required"
 
   @AC-7 @FR-3
@@ -211,12 +211,13 @@ Feature: notify-go-port
 
   @AC-20 @FR-10
   Scenario: Deliberate differences behave as enumerated
-    When ListAlerts is called with x-user-id " u-7"
-    Then the call succeeds for owner " u-7"
     When the webhook worker POSTs a delivery
     Then the request uses HTTP/1.1, carries User-Agent "Go-http-client/1.1" and ignores HTTPS_PROXY
     When a push subscription endpoint is "not a url", "http://push.example/x" or "https://PUSH.example:443/x"
     Then each send fails with outcome "error", no connection is opened and the subscription row is kept
+    Given user "u-7" has two subscriptions and the push service closes the connection in the middle of the first response body
+    When a WARNING alert targeted at "u-7" is emitted
+    Then the first send ends with outcome "error" and the second subscription still receives its push
     Given DB_POOL_MAX is "", "0" or "3abc"
     When the service starts
     Then the query pool holds at most 1 connection

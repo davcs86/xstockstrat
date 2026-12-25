@@ -1,8 +1,8 @@
 # Debate Register: notify-go-port
 
-**State**: in-debate
+**State**: approved
 **Mode**: full
-**Rounds run**: 1
+**Rounds run**: 2
 
 `N/` = `services/xstockstrat-notify`, `P/` = `services/xstockstrat-portfolio`, `L@393` = the Go ledger
 of feature 393 (branch `claude/friendly-newton-lgk1l3`).
@@ -12,6 +12,7 @@ of feature 393 (branch `claude/friendly-newton-lgk1l3`).
 | Round | Date | Run by | +D | +R | O closed | +O | Petitions | Progress |
 |---|---|---|---|---|---|---|---|---|
 | 1 | 2026-12-25 | /sdd-design | 28 | 9 | 16 | 17 | 0 | yes |
+| 2 | 2026-12-25 | /sdd-design | 21 | 3 | 13 | 12 | 0 | yes |
 
 ## Settled Decisions
 
@@ -46,6 +47,27 @@ of feature 393 (branch `claude/friendly-newton-lgk1l3`).
 | D-26 | 1 | Parity evidence: (a) golden transcripts for the 9 RPCs recorded from the Node service at the base commit by a Go driver sharing the comparator's normalisation (two client leaves: `xstockstrat-ui`, `xstockstrat-ingest`; streams synchronised by sentinel alerts), committed with the base SHA and the Node image digest, replayed in the dbtest CI job; (b) Node-24-generated vector files for `jscompat`, `urlrule`, `email`, `webpush`, header values and backoff; (c) raw-socket wire captures per outbound channel from Node and from Go, compared on method, target, service-set headers (names case-insensitive) and body bytes; (d) `ported-cases.tsv`. The recorder is session tooling, not committed | 393 R-8, insights 2026-12-25 | settled |
 | D-27 | 1 | Tests: standard `testing`, hand-written fakes, `pgxmock`, `bufconn`; time-dependent logic in `testing/synctest` bubbles (no real sockets inside a bubble); `dbtest` tag for real-PostgreSQL tests (run `-p 1`, Fatal on CI when the URL is unset), including the push prune, sweep and `ListAlerts` at `MaxConns=1` under a test timeout; the CI job lists every package carrying a `dbtest` file; hub, admission and secret have deliberately interleaved concurrent cases | `P/internal/repository/dbtest_helpers_test.go:22`; `ci.yml:1154`; fails.md:3505 | settled |
 | D-28 | 1 | The Go transport's own replay of a request that raced a peer-closed kept-alive connection is accepted as FR-10(u); nothing suppresses it (see R-9). Outbound requests keep `GetBody` and canonical header names | session probe; `net/http` `isReplayable` | settled |
+| D-29 | 2 | Request normalisation in `EmitAlert`, once: `tags` nil → empty non-nil slice; `context` deep-copied without `__proto__` keys at any depth and without kind-less values in objects; a kind-less list element stays kind-less on the stream and is `null` in JSON. The same cleaned struct goes to the row, the stream and the fanout. Absent context → absent on the stream, stored `'{}'`; NaN/±Inf stay on the stream, `null` in the row | `N/src/grpc/notifyServiceImpl.ts:100-117`; session probe (kind-less re-encodes as `0a00`) | settled |
+| D-30 | 2 | A stored severity outside 0–4 is returned as `-1`; logs and rendered text use ts-proto's names (`UNRECOGNIZED` for `-1`), never Go's `.String()` | `notifyServiceImpl.ts:148,438` | settled |
+| D-31 | 2 | `GetAlert` context: JSON `null` → present empty Struct, `__proto__` dropped, numbers through `ParseFloat` (±Inf accepted). `ListAlerts` never sets context | `notifyServiceImpl.ts:320` | settled |
+| D-32 | 2 | JS coercion as vectored from Node 24 (`ToNumber`, `ToString` of a protobuf Value); a case where JavaScript throws → `dispatch_error`; `conviction` null counts as absent | `N/src/fanout/fanout.ts:68-79,104-106,148` | settled |
+| D-33 | 2 | Dedup: milliseconds; both gates, then sweep `ts < now − window`, then test, then set with a second clock read, all before any send; a duplicate does not refresh the entry | `fanout.ts:82-92` | settled |
+| D-34 | 2 | Post-stop rule: commsgun leaves the row alone whenever `stopped` is set after the POST returns; webhook checks `stopped` only when the POST failed — a response already received is classified and written | `commsgunWorker.ts:338-339`; `webhookWorker.ts:193-204` | settled |
+| D-35 | 2 | Attempt error path: a SQL error or recovered panic inside `attempt` → (stopped → return) else ERROR + `retry` with class `internal error` (webhook) / `internal` (commsgun), so one attempt can record two metrics and a 2xx whose UPDATE failed is retried. A reroute has **two** paths: claimed by the tick, its failure logs `commsgun attempt failed {outboxId,error}` and nothing else; reached from `endUndelivered` in mode `sendgrid`, its failure lands in the attempt catch (`{alertId,outboxId,error}`, then `retry("internal")`) | `commsgunWorker.ts:154,172-180,304-317,383-391`; `webhookWorker.ts:140-157` | settled |
+| D-36 | 2 | Worker state: `lastAppId` under the worker mutex and set by `enqueue` only after its INSERT succeeded, from a fresh config read; latches tick-only; the free-slot count and the excluded ids come from one locked snapshot; the drain latch is set after the alert and before the stamping UPDATE; an incident's time is taken before its alert and kept unchanged when the alert fails; a tick that overruns is not followed at once by a buffered one; `Start` after `Stop` is a no-op | `commsgunWorker.ts:116-124,205-222,262-285` | settled |
+| D-37 | 2 | One `*urlrule.Checker` (malformed-entries WARN limiter) shared by the RPC and the webhook worker; its first malformed read always warns | `webhookUrlRule.ts:96-108` | settled |
+| D-38 | 2 | `emitInternalAlert` runs without caller metadata (no header trio to identity), stores NULL target/correlation, `'{}'`, `[]`, passes the same broadcast, gates and dedup, returns its error and does not log `emitAlert failed` | `notifyServiceImpl.ts:75-79` | settled |
+| D-39 | 2 | Error text: `PgError.Message` for server-raised errors, `database unavailable` for anything else from the driver (FR-10(b)); commsgun paths a SQLSTATE or `error`; outbound failures a class, `HTTP <n>` or a fixed phrase. The admin-lookup ERROR carries `code` as the number, omitted when there is none. Scoped lines use `slog.*Context` | `webPush.ts:165-176`; `commsgunWorker.ts:72-74` | settled |
+| D-40 | 2 | `Retry-After`: all values joined with `, `, trimmed, `^\d{1,9}$`, else ignored. `MaxResponseHeaderBytes` is 16 KiB on the fetch-like transport; an oversized header block, a malformed response or a final status below 200 is a network error | session probe (`UND_ERR_HEADERS_OVERFLOW`, `UND_ERR_SOCKET`) | settled |
+| D-41 | 2 | Process: signal context installed at start as in the Go template (FR-10(l)); any boot error → one ERROR `Fatal:` and exit 1; bind failure → ERROR `Bind failed`, exit 1, workers never started; shutdown → exit 0; side-channel goroutines are not awaited, and a statement on a closed pool ends as a logged error | `N/src/index.ts:62-91`; `scripts/docker-entrypoint.sh:20` | settled |
+| D-42 | 2 | One header helper for the owner **and** the forwarded trio: values with a leading/trailing space or a character outside printable ASCII are dropped, the rest joined with `, ` | session probes; `adminDirectory.ts:43-46` | settled |
+| D-43 | 2 | gRPC status names in logs and in the stored incident alert come from an explicit table of Node's 17 names (`CANCELLED`, `DEADLINE_EXCEEDED`, …), `UNKNOWN` otherwise | `N/src/services/commsgunSecret.ts:87`; `commsgunWorker.ts:549` | settled |
+| D-44 | 2 | Panics: every claim removes its in-flight entry in a `defer`; each tick has its own recover logging `… tick failed`; each unary handler has a deferred recover answering INTERNAL, as Node's `try` blocks do | `commsgunWorker.ts:165-180` | settled |
+| D-45 | 2 | The email mode is read once per terminal decision and passed down (Node reads it twice inside one synchronous step) | `commsgunWorker.ts:385,418` | settled |
+| D-46 | 2 | Golden recording and replay use a database whose `notify` tables are truncated first; for the recording the `next_attempt_at` default is moved to the year 2100 so the Node worker never touches accepted rows; replay never starts the workers; the driver lets the millisecond advance between emits; the dump asserts `attempts = 0` | `N/migrations/004_webhook_deliveries.up.sql:14`; `notifyServiceImpl.ts:273` | settled |
+| D-47 | 2 | Test doubles live in `internal/testutil`; domain samples used by two packages in `internal/testdata` (C-13). `service` is outside the coverage gate: owner checks, `FanoutWebhook` authorization and validation order are each mapped to a named test | `docs/patterns/test-data-inventory.md:82`; `ci.yml:377` | settled |
+| D-48 | 2 | The memory scenario of design.md § Memory measurement, with its validity and decision rules, is fixed before any measurement | FR-9 | settled |
+| D-49 | 2 | The cutover step holds only what goes red together (sources, lockfile, Dockerfile, compose files and their assertions, `.do`, CI matrices, registries, guard tests); comments, `operations.md`, the workspace file, the allowlist comment and `platform.feature` (C-16 CHANGE/EXTEND) go to the docs step. After any merge of `main-dev`: byte-identity of the copied files, watcher groups, `ci-gate` needs, `render-assert.jq` sums, `go.work`, the pnpm lockfile and the golden replay are re-verified | step-constraints §C | settled |
 
 ## Rejected Alternatives (locked)
 
@@ -61,6 +83,9 @@ of feature 393 (branch `claude/friendly-newton-lgk1l3`).
 | R-7 | 1 | Starting side channels from a `stats.Handler` End event | Couples delivery to transport internals for no caller-visible effect | locked |
 | R-8 | 1 | An FR-10 letter for "a deleted config row keeps its old value" | Avoidable: D-21 reproduces Node's whole-snapshot replace | locked |
 | R-9 | 1 | Suppressing Go's transport replay by `GetBody = nil` or a non-canonical header key | Depends on transport internals and either burns attempts or changes header casing; the replay is accepted as FR-10(u) (D-28 to be settled in round 2 with the spec amendment) | locked |
+| R-10 | 2 | Widening FR-10(m) to every malformed `x-user-id` value | The field is the caller's identity and the Node treatment costs one condition; the letter is withdrawn instead (D-42) | locked |
+| R-11 | 2 | Returning pgx's own text for connection failures | It can name the database user and host | locked |
+| R-12 | 2 | Two separate memory scenarios (stalled queues; channel burst) | Understates the combined peak | locked |
 
 ## Objections
 
@@ -83,7 +108,19 @@ of feature 393 (branch `claude/friendly-newton-lgk1l3`).
 | O-14 | 1 | Backoff int overflow at large n | no | closed @ round 1 (D-10) |
 | O-15 | 1 | Product spec must be amended for what round 1 settled: FR-2 filter normalisation (D-4); FR-10(n) request-target wording incl. absolute-form for `//` paths; FR-10(o) widened (D-18); new FR-10(u) transport replay; FR-10(q) covers connection reuse; AC-12/AC-20 examples | yes | closed @ round 1 (product-spec FR-2, FR-10(n)(o)(q)(u); acceptance AC-3, AC-20 amended; D-28) |
 | O-16 | 1 | Standard-library behaviours the design leans on are unverified (`URL.Opaque` request target incl. the `//` case, replay conditions, deadline refresh under the transport's read loop, `Send` blocking under flow control) — each needs a probe before the design is approved or a pinning test named in the spec | yes | closed @ round 1 (session probes on Go 1.27.5: `Opaque` carries `/a%zz|x?` verbatim and a `//` path needs the absolute form; the deadline-refresh wrapper lets a 2.5 s progressing upload pass a 1 s limit and fails a stalled response at 1 s; a peer-closed idle connection is normally detected before reuse, leaving the replay a narrow race → FR-10(u). `Send` blocking under flow control is pinned by the hub's bufconn test, D-27) |
-| O-17 | 1 | Memory load scenario (FR-9) must be fixed in the design before any measurement; the proposer's draft (50 streams, 5 stalled at 1024×4 KiB, emit burst, 500×64 KiB webhook rows, 100 outbox rows at the text cap, `ListAlerts(limit=500)`) is unreviewed | no | open |
+| O-17 | 1 | Memory load scenario (FR-9) must be fixed in the design before any measurement; the proposer's draft (50 streams, 5 stalled at 1024×4 KiB, emit burst, 500×64 KiB webhook rows, 100 outbox rows at the text cap, `ListAlerts(limit=500)`) is unreviewed | no | closed @ round 2 (D-48) |
+| O-18 | 2 | P-35 misdescribed the reroute reached from `endUndelivered` | yes | closed @ round 2 (D-35) |
+| O-19 | 2 | gRPC status spelling in the incident alert not pinned | yes | closed @ round 2 (D-43) |
+| O-20 | 2 | The load scenario could not produce a valid run (webhook drain time, evictions, open rate, real SendGrid host, loose decision rule) | yes | closed @ round 2 (D-48) |
+| O-21 | 2 | The golden transcript was not deterministic | yes | closed @ round 2 (D-46) |
+| O-22 | 2 | Header join covered only the owner; letter (m) widened needlessly | no | closed @ round 2 (D-42, R-10) |
+| O-23 | 2 | No response-header limit | no | closed @ round 2 (D-40) |
+| O-24 | 2 | Driver connection text unspecified; push WARN text changed without a letter | no | closed @ round 2 (D-39, FR-10(b)(p)) |
+| O-25 | 2 | SIGTERM reasoning wrong for PID 1 | no | closed @ round 2 (D-41, FR-10(l)) |
+| O-26 | 2 | Panic handling incomplete; mode read twice in one decision | no | closed @ round 2 (D-44, D-45) |
+| O-27 | 2 | Worker details unpinned (latch order, incident time, app id, overrun tick) | no | closed @ round 2 (D-36) |
+| O-28 | 2 | Fixture home, coverage blind spots, acceptance gap for (v), durable rules not edited by any step | no | closed @ round 2 (D-47, D-49, AC-20) |
+| O-29 | 2 | Cutover step too large | no | closed @ round 2 (D-49) |
 
 ## Reopen Petitions
 

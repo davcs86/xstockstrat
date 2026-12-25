@@ -75,3 +75,26 @@
   coverage gate — removed with the Node matrices at cutover.
 - Recommended design depth: full (2 affected services; WHATWG URL rule and Web Push crypto are
   security-relevant re-implementations).
+
+## Session 2026-12-25T09:00Z — sdd-design
+
+- Phase 0 Recon: wrote recon.md (services: xstockstrat-notify, one xstockstrat-ui guard test; key reuse:
+  the Go siblings' `watchcore.go`/`mtls.go`/telemetry core, feature 393's `dbtls`, server and test harness).
+- Phase 1 Grilling: 2 rounds (full). Chosen approach: pure-logic packages counted by the coverage gate, a
+  mutex-guarded hub with bounded queues, in-tree Web Push and a WHATWG URL library, one cancellable step
+  per delivery attempt. Rejected: R-1..R-12.
+- Product spec amended: FR-10 gains (u) and (v), withdraws (m), rewords (a)(b)(c)(l)(n)(o)(p)(q); FR-2, FR-3,
+  FR-9 tightened; AC-3, AC-6, AC-20 extended.
+- Session probes behind the design (tooling not committed): Node 24.24.0 `fetch` — 10 s connect limit, 82
+  refused ports, bare `?` kept, header-value rules, 101/oversized headers are errors; `web-push` never
+  settles on a truncated response; a repeated `x-user-id` reaches Node as `a, b`; pgx 5.9.2 gives the same
+  server error text as node-pg; Go 1.27.5 `URL.Opaque`, inactivity deadlines and transport replay.
+- Constitution rules touched: see design.md. Floor breaches: none.
+- Design approved by session under the operator's autonomy grant. Status: spec-ready → design-approved.
+
+## Open Threads
+
+- [ ] Memory limit pair (FR-9, AC-17 literals) — measurement step.
+- [ ] First build of the unmodified Dockerfile — post-merge `Deploy dev`.
+- [ ] Live: one push accepted by a real push service; commsgun over the tailnet; resident memory.
+- [ ] Re-verify the shared files after every merge of `main-dev` (D-49).

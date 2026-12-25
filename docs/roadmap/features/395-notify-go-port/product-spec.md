@@ -31,7 +31,7 @@ answer one identical NOT_FOUND `alert not found` for a missing, not-visible or m
 FR-2. `EmitAlert` and `StreamAlerts` keep their semantics. `EmitAlert` rejects a title or body that
 is empty after ECMAScript `trim()` with INVALID_ARGUMENT `title and body are required`; stores one
 `notify.alerts` row with a server-assigned UUIDv4, a millisecond-precision `created_at`, the
-severity as its integer (an enum value outside 0–4 stored and streamed as `-1`), `context` as the
+severity as its integer (an enum value outside 0–4 stored, streamed and read back as `-1`), `context` as the
 JSON text Node writes (keys named `__proto__` dropped at every depth), empty `target_user_id` /
 `correlation_id` as NULL; delivers the alert to every matching open stream before it answers; and
 runs the side channels only after it has answered, so no side-channel failure changes the RPC
@@ -44,7 +44,8 @@ delays another subscriber or the emitting call.
 
 FR-3. Read-side ownership is unchanged: `ListAlerts`, `GetAlert`, `AcknowledgeAlert`,
 `StreamAlerts` and `RegisterPushSubscription` take the owner only from `x-user-id`
-(INVALID_ARGUMENT when absent); visibility is "targeted at the caller or untargeted";
+(INVALID_ARGUMENT when absent; a value with a leading or trailing space or a character outside
+printable ASCII counts as absent, and repeated values are joined with `, `, as the Node runtime does); visibility is "targeted at the caller or untargeted";
 `MarkAlertRead` is header-only over gRPC as well (its request message has no user field, so the
 Node body fallback is unreachable on the wire and is not ported), is idempotent and keeps the first
 `read_at`; timestamps read from the database are
@@ -126,19 +127,23 @@ measurement selects by a pass line fixed before measuring: `mem_limit: 96m` with
 `GOMEMLIMIT: 72MiB` when the native process's peak resident size (VmHWM) under the worst-case load
 scenario stays ≤ 80 MiB, otherwise `128m` with `96MiB` when it stays ≤ 108 MiB (the thresholds of
 feature 393 D-18). The load scenario is fixed in `design.md` before any measurement and the choice
-is confirmed once in a container at the chosen limit. A peak above 108 MiB keeps `160m` (with
+is confirmed once in a container at the chosen limit. A failed container run selects
+the next tier. A peak above 108 MiB keeps `160m` (with
 `GOMEMLIMIT: 128MiB`), is recorded as a finding and reported to the program before the cutover. The selected literal pair is written here and
 into AC-17 once measured, is asserted by `render-assert.jq`, and the stack total still holds.
 
 FR-10. Deliberate differences are closed and enumerated; anything else that differs from Node is a
-defect of this feature. (m), (n) and (o) are choices made by the session under the operator's gate
+defect of this feature. (n) and (o) are choices made by the session under the operator's gate
 delegation; the others follow from the runtime. The set:
   (a) **Log line shape** is slog JSON (`time`,`level`,`msg`) like the other Go services, not winston
-  JSON (`timestamp`,`level`,`message`,`service`); message text and field names are kept.
+  JSON (`timestamp`,`level`,`message`,`service`); message text and field names are kept. Lines of the
+  shared Go cores (config watcher, telemetry) keep the Go siblings' form (`config.read_key` with
+  `ns` and `key` as attributes instead of inside the message). `LOG_LEVEL` is not read.
   (b) **Database error text** in INTERNAL messages and logs: server-raised errors use the server's
-  primary message (same text as Node); client-side encode failures and connection-level errors are
-  worded by pgx. Codes are unchanged.
-  (c) **Invalid UTF-8 in a string field** is rejected by the gRPC runtime.
+  primary message (same text as Node); client-side encode failures and connection-level errors read
+  `database unavailable` (pgx's own text can name the database user and host). Codes are unchanged.
+  (c) **Invalid UTF-8 in a string field** is rejected by the gRPC runtime, and statuses the gRPC
+  runtime itself raises (oversize message, unimplemented method) are worded by Go.
   (d) **A database server certificate without a subjectAltName** is rejected (Go ignores the CN).
   (e) **The gRPC health service** is served (additive; used by the exec healthcheck).
   (f) **An idle database connection error** is recovered in-process instead of ending the process.
@@ -147,9 +152,9 @@ delegation; the others follow from the runtime. The set:
   (i) **Config `client_id`** is `go-notify-<pid>` instead of `node-notify-<pid>`.
   (j) **The idle pooled connection stays open** instead of closing after ~10 s idle.
   (k) **Runtime metrics and SDK resource attributes** are Go's; registered signal names are unchanged.
-  (l) **Status text of streams cut at the shutdown deadline** is the Go runtime's.
-  (m) **An `x-user-id` header with a leading or trailing space** is used as sent; the Node runtime
-  drops it (INVALID_ARGUMENT).
+  (l) **Shutdown edges**: the status text of streams cut at the deadline is the Go runtime's, and a
+  SIGTERM during the boot wait ends the process at once (Node, as PID 1 with no handler yet, ignored it).
+  (m) _Withdrawn in design round 2: the Node treatment of malformed `x-user-id` values is reproduced (FR-3)._
   (n) **Default request headers of the fetch-based outbound calls** (webhook, commsgun, Slack,
   SendGrid) are Go's: `User-Agent: Go-http-client/1.1` and `Accept-Encoding: gzip` instead of
   `user-agent: node`, `accept: */*`, `accept-language: *`, `sec-fetch-mode: cors`,
@@ -166,8 +171,8 @@ delegation; the others follow from the runtime. The set:
   the Node strings (`network: ECONNREFUSED`, `ECONNRESET`, `ENOTFOUND`, `EAI_AGAIN`, `ETIMEDOUT`,
   `EHOSTUNREACH`, `ENETUNREACH`, `EPIPE`, `UND_ERR_SOCKET` for a connection closed before the
   response, `UND_ERR_CONNECT_TIMEOUT` for the 10 s connect limit FR-5 keeps, `CERT_HAS_EXPIRED`, `ERR_TLS_CERT_ALTNAME_INVALID`); any other error, including the
-  other certificate-verification failures, reads `network: error`. Free-text client error messages in WARN logs
-  are worded by Go.
+  other certificate-verification failures, reads `network: error`. The same classes, `timeout`, `HTTP <n>` or a fixed
+  phrase replace free-text client error messages in logs.
   (q) **Connection establishment and reuse** (DNS resolver, address-family order, TLS library and
   trust store, keep-alive pool timing) is the Go runtime's; the trust anchors are the image's
   system roots.
@@ -180,7 +185,10 @@ delegation; the others follow from the runtime. The set:
   (u) **A request written to a kept-alive connection the peer had already closed** may be re-sent
   once by the Go transport on a fresh connection instead of counting a failed attempt (webhook and
   commsgun requests carry an `Idempotency-Key`).
-((u), the absolute-form sentence of (n) and the wording of (o) were added in design round 1.)
+  (v) **A push response cut off in the middle of its body** ends that send as `error` and the next
+  subscription is sent; in Node the send never settles and the rest of that dispatch hangs.
+((u), the absolute-form sentence of (n) and the wording of (o) were added in design round 1; (v), the
+withdrawal of (m) and the wording of (a), (b), (c), (l), (p) in round 2.)
 Each caller-visible item is reported as a behavior note under `docs/reports/`; no existing bug is
 fixed.
 
