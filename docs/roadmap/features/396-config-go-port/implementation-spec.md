@@ -570,7 +570,7 @@ grep -rn "time.Sleep" services/xstockstrat-config/internal/feed/*_test.go | grep
 
 ### Step 11 — service: `repository` (pool, queries, pool-held listener connection)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/internal/repository/pool.go` — create
@@ -1204,3 +1204,12 @@ _Populated by /sdd-execute as implementation proceeds. The two entries below wer
   connection drops the session (`N:347-351` vs the pg client's `error`/`end` events); the interface needed a way to
   tell them apart. `lastVersion` is not a field: it is always the version of `last`.
 - **Disposition**: within the step's intent, no behavior effect; approved by session under the autonomy grant.
+
+### DEV-4 — Step 11: repository shape
+
+- `ExactFlag`/`GlobalFlag` are one method, `SecretFlag(…, userID)`; `NotifyChanged` is `Announce`; `Text(err)` is not
+  exported: every error the package returns already reads as the server's primary message and unwraps to the
+  `PgError`. `Upsert` refuses a secret without ciphertext, so plaintext cannot reach `value_data` by a caller's slip.
+- The snapshot reads leave out `description` and `default_value`, which nothing used (`N:504,523,546`).
+- pgxpool applies its 2-minute connect timeout only while connecting; the value is set explicitly (FR-13(s)).
+- **Disposition**: no behavior effect; approved by session under the autonomy grant.

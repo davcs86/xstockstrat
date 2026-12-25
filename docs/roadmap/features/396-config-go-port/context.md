@@ -206,6 +206,11 @@
 - Files modified: `services/xstockstrat-config/internal/feed/*_test.go`
 - Deviations: none
 
+### Step 11 — `repository` (pool, queries, pool-held listener connection) [done]
+- Every statement on its own (no transaction), detached from its caller, 15 s limit; the listener holds a pool connection and closes it before giving the slot back.
+- Files modified: `services/xstockstrat-config/internal/repository/{pool,config,listenconn,errors}.go`, `services/xstockstrat-config/go.mod`
+- Deviations: DEV-4
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).
