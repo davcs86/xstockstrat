@@ -983,13 +983,13 @@ packages:
     hasBin: true
 
   '@hom3lab/tenant-kit-server@1.8.0':
-    resolution: {integrity: sha512-BTIdEmflwn0QElVL4AfcTNE6DQFjh4O5P45IODDNJWwVa1UVbiGEa0DlkgdHK7hSu9STCVM/xEbXLjDsHw5zGA==}
+    resolution: {integrity: sha512-kCB/2QqYUos2/vx2ZfbI6AgeAs5qJB6UKTtlBP/vEB6Bf63U8dvMApf16chcmt/7xaF7/X9Iw6v3xm2ItRgVQg==}
     engines: {node: '>=24'}
     peerDependencies:
       '@sveltejs/kit': ^3.1.1
 
   '@hom3lab/tenant-kit-ui@1.8.0':
-    resolution: {integrity: sha512-6XcIvCeXWz46ExN2Ln9ponIUkLDpZQPVK1W5Avp5a9BJhkmreQY2mC15aYg1+qEyJ2qbDMchwoTux3pxW2UX3A==}
+    resolution: {integrity: sha512-5NQjclB9jX3K3Edjq6Mbp/rHnw/preUtcWJPPb7zZYx3jZmsvQT19vgTi8DQ6yx1VLI5AlPI29BpHmWlORPznA==}
     engines: {node: '>=24'}
     peerDependencies:
       '@sveltejs/kit': ^3.1.1
