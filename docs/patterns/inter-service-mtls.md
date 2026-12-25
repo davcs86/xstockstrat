@@ -66,11 +66,11 @@ A server may also authorize a caller by the **verified peer certificate's DNS SA
   the same `SECRET_CALLER_ALLOWLIST`). The `x-internal-caller: ui` header is still required as well.
 - identity `ResolveExternalIdentity` ← `xstockstrat-ui`, `xstockstrat-agent`; `IssueSessionForUser`,
   `LinkExternalIdentity`, `GetExternalIdentityLinks` ← `xstockstrat-ui` only (feature 345,
-  `EXTERNAL_IDENTITY_PEER_SANS` in `services/xstockstrat-identity/src/grpc/externalIdentity.ts`). The SAN is the
+  `peerSANs` in `services/xstockstrat-identity/internal/service/external.go`). The SAN is the
   **only** check (header-blind); `LinkExternalIdentity` takes the user id from its request, which the UI fills from
   the verified session.
 - identity `ListAdminUserIds` ← `xstockstrat-notify` (feature 242,
-  `services/xstockstrat-identity/src/grpc/adminDirectory.ts`). The SAN is the **only** check: the RPC
+  `services/xstockstrat-identity/internal/service/external.go`). The SAN is the **only** check: the RPC
   ignores every header, so a forwarded `x-access-scope` or `x-user-id` confers nothing.
 - notify `FanoutWebhook` ← `xstockstrat-ingest` (feature 334, `FANOUT_WEBHOOK_PEER_SANS` in
   `services/xstockstrat-notify/src/grpc/notifyServiceImpl.ts`). The SAN is the **only** check: no header

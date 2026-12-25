@@ -137,7 +137,7 @@ await configWatcher.waitForSnapshot(90_000);
 log.info('Config snapshot received');
 ```
 
-Reference implementations: `services/xstockstrat-identity/src/services/configWatcher.ts`, `services/xstockstrat-notify/src/services/configWatcher.ts`.
+Reference implementation: `services/xstockstrat-notify/src/services/configWatcher.ts`.
 
 ---
 

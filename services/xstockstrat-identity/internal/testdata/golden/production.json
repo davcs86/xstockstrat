@@ -1,0 +1,255 @@
+{
+ "provenance": {
+  "base_sha": "0db7a79182ab9b90c5a58cde52fd59fe27877f00",
+  "recorded": "2026-12-25",
+  "rules": [
+   "dist/index.js ran with NODE_ENV=production and OTEL_ENABLED=true against a fresh database, a scripted config source and a fake ledger, all over mTLS",
+   "symbols, relative times and token structure are defined in internal/service/golden_compare_test.go",
+   "log lines of config:watcher and of boot are left out; histograms count by samples"
+  ],
+  "versions": {
+   "@grpc/grpc-js": "1.14.7",
+   "bcrypt": "5.1.1",
+   "jsonwebtoken": "9.0.3",
+   "node": "v22.24.0",
+   "pg": "8.20.0",
+   "postgres": "16.16"
+  }
+ },
+ "env": {
+  "production": true,
+  "config": {
+   "auth.mode": "both"
+  }
+ },
+ "steps": [
+  {
+   "id": "a fixed id for the seed admin",
+   "kind": "exec",
+   "sql": "UPDATE identity.users SET user_id='00000000-0000-4000-8000-000000000001', created_at='2026-01-01T00:00:00Z'"
+  },
+  {
+   "id": "seed admin",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "admin@localhost",
+    "password": "admin"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid credentials",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "WARN",
+     "msg": "Refused default seed-admin login in production; rotate its password via scripts/manage-users.py reset-password"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "seed admin, wrong password",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "admin@localhost",
+    "password": "no"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid credentials",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "WARN",
+     "msg": "Refused default seed-admin login in production; rotate its password via scripts/manage-users.py reset-password"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "link as the seed admin",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "s",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 9,
+    "message": "invalid credentials",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "resolve",
+   "kind": "call",
+   "rpc": "ResolveExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "subject": "s"
+   },
+   "node": {
+    "code": 9,
+    "message": "not linked",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "session for the seed admin",
+   "kind": "call",
+   "rpc": "IssueSessionForUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"admin@localhost\",\"roles\":[\"admin\",\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.1"
+     },
+     "claims": {
+      "email": "admin@localhost",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "admin",
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.1"
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "rotate",
+   "kind": "call",
+   "rpc": "UpdatePassword",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "new_password": "admin",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {}
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.password_updated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "same password, new hash",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "admin@localhost",
+    "password": "admin"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"admin@localhost\",\"roles\":[\"admin\",\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.2"
+     },
+     "claims": {
+      "email": "admin@localhost",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "admin",
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.2"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "deactivate",
+   "kind": "exec",
+   "sql": "UPDATE identity.users SET is_active=false, password_hash='$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm'"
+  },
+  {
+   "id": "inactive seed admin",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "admin@localhost",
+    "password": "admin"
+   },
+   "node": {
+    "code": 16,
+    "message": "invalid credentials",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  }
+ ],
+ "counters": {
+  "identity.audit.append.duration": 1,
+  "identity.audit.failures{event_type=identity.user.password_updated}": 1,
+  "identity.link.failures{reason=invalid_credentials}": 1,
+  "identity.login.failures{reason=blocked_default_admin}": 2,
+  "identity.login.failures{reason=unknown_or_inactive}": 1
+ }
+}

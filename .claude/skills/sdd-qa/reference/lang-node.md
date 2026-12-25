@@ -1,6 +1,6 @@
 # QA reference — Node
 
-Services: `xstockstrat-identity`, `xstockstrat-notify`, `xstockstrat-config`. Load this file only when the target is one of them.
+Services: `xstockstrat-notify`, `xstockstrat-config`. Load this file only when the target is one of them.
 
 ## Layout
 
@@ -9,7 +9,7 @@ Node's built-in `node:test` (`describe`/`it`), no Jest or Vitest. Tests live in
 
 ## One runner — compile first
 
-All three services compile and test the build output:
+Both services compile and test the build output:
 
 ```bash
 pnpm --filter xstockstrat-<svc> run test
@@ -19,8 +19,7 @@ pnpm --filter xstockstrat-<svc> run test
 That is the fix for the incident in `docs/roadmap/ledger/fails.md` (2026-07-29, feature 074): under
 `--experimental-strip-types`, a TS **parameter property** (`constructor(private readonly pool)`) fails
 to compile, a `.js` specifier for a `.ts` source raises `ERR_MODULE_NOT_FOUND`, and extensionless
-relative imports break once the file is reparsed as ESM. Config and notify ran compiled first;
-identity and ledger followed in feature 252. Tests are in the `tsc` program, so a `.ts`-suffixed
+relative imports break once the file is reparsed as ESM. Config and notify run compiled. Tests are in the `tsc` program, so a `.ts`-suffixed
 import (TS5097, `fails.md` 2026-09-09, feature 171) or `import.meta` in a test breaks `pnpm build`.
 
 ## The two traps

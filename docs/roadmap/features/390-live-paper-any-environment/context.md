@@ -1934,3 +1934,7 @@ today's `main-dev`; see below.
 ## Session 2026-12-25 — second main-dev merge
 - Integration PR 1737 opened. `main-dev` had gained tenant-kit 1.9.0 (PR 1728) and feature 399 (Go services export no DEBUG logs); merged again. One conflict, `platform.feature`: both features' new scenarios kept.
 - Feature 399 and this one: the boot line `live trading switch resolved` is INFO, so it still reaches Grafana.
+
+## Session 2026-12-25 — third main-dev merge
+- CI of PR 1737 was green (50 jobs) when feature 394 (identity in Go) landed on `main-dev`; merged again. Four text conflicts (findings log, `fails.md`, `platform.feature`, config constitution): each row was changed by one side only, both kept. The new identity reads no mode.
+- The stale comment "paper/live derives from environment" is now in five Go `config.go` files (393 and 394 copied it to ledger and identity). Not changed here; reported to the owner.

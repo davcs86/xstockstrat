@@ -1,6 +1,5 @@
 /**
- * Shared ConfigWatcher core — byte-identical in xstockstrat-{ledger,identity,notify}; edit all three
- * together (scripts/check-watcher-copies.py fails CI on drift). Await waitForSnapshot() before serving.
+ * ConfigWatcher core, the only Node copy. Await waitForSnapshot() before serving.
  */
 import * as mtls from '../mtls';
 import { EventEmitter } from 'events';

@@ -1,0 +1,955 @@
+{
+ "provenance": {
+  "base_sha": "0db7a79182ab9b90c5a58cde52fd59fe27877f00",
+  "recorded": "2026-12-25",
+  "rules": [
+   "dist/index.js ran with NODE_ENV=production and OTEL_ENABLED=true against a fresh database, a scripted config source and a fake ledger, all over mTLS",
+   "symbols, relative times and token structure are defined in internal/service/golden_compare_test.go",
+   "log lines of config:watcher and of boot are left out; histograms count by samples"
+  ],
+  "versions": {
+   "@grpc/grpc-js": "1.14.7",
+   "bcrypt": "5.1.1",
+   "jsonwebtoken": "9.0.3",
+   "node": "v22.24.0",
+   "pg": "8.20.0",
+   "postgres": "16.16"
+  }
+ },
+ "env": {},
+ "steps": [
+  {
+   "id": "seed ada@example.com",
+   "kind": "exec",
+   "sql": "INSERT INTO identity.users (user_id,email,password_hash,roles,is_active,created_at) VALUES ('00000000-0000-4000-8000-000000000001','ada@example.com','$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm','{trader}',true,'2026-01-01T00:00:00Z')"
+  },
+  {
+   "id": "seed bob@example.com",
+   "kind": "exec",
+   "sql": "INSERT INTO identity.users (user_id,email,password_hash,roles,is_active,created_at) VALUES ('00000000-0000-4000-8000-000000000002','bob@example.com','$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm','{trader}',true,'2026-01-02T00:00:00Z')"
+  },
+  {
+   "id": "get: nothing stored",
+   "kind": "call",
+   "rpc": "GetUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {},
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user_metadata": {
+      "email": "ada@example.com",
+      "metadata": {},
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "get: no header",
+   "kind": "call",
+   "rpc": "GetUserMetadata",
+   "peer": "xstockstrat-ui",
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "x-user-id header required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "get: empty header",
+   "kind": "call",
+   "rpc": "GetUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": ""
+   },
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "x-user-id header required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "get: nobody",
+   "kind": "call",
+   "rpc": "GetUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000009"
+   },
+   "request": {},
+   "node": {
+    "code": 5,
+    "message": "user not found",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "get: malformed header",
+   "kind": "call",
+   "rpc": "GetUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "zzz"
+   },
+   "request": {},
+   "node": {
+    "code": 13,
+    "message": "invalid input syntax for type uuid: \"zzz\"",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid input syntax for type uuid: \"zzz\""
+     },
+     "level": "ERROR",
+     "msg": "getUserMetadata failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "update: no header",
+   "kind": "call",
+   "rpc": "UpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "phone": "1"
+   },
+   "node": {
+    "code": 3,
+    "message": "x-user-id header required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "update nothing",
+   "kind": "call",
+   "rpc": "UpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {},
+   "node": {
+    "code": 3,
+    "message": "at least one field required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "update nobody",
+   "kind": "call",
+   "rpc": "UpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000009"
+   },
+   "request": {
+    "phone": "1"
+   },
+   "node": {
+    "code": 5,
+    "message": "user not found",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "phone",
+   "kind": "call",
+   "rpc": "UpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {
+    "phone": "555"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user_metadata": {
+      "email": "ada@example.com",
+      "metadata": {},
+      "metadata_updated_at": "$time",
+      "phone": "555",
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "display name",
+   "kind": "call",
+   "rpc": "UpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {
+    "display_name": "Ada \"<é>"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user_metadata": {
+      "display_name": "Ada \"<é>",
+      "email": "ada@example.com",
+      "metadata": {},
+      "metadata_updated_at": "$time",
+      "phone": "555",
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "empty phone",
+   "kind": "call",
+   "rpc": "UpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {
+    "phone": ""
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user_metadata": {
+      "display_name": "Ada \"<é>",
+      "email": "ada@example.com",
+      "metadata": {},
+      "metadata_updated_at": "$time",
+      "phone": "",
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "empty metadata",
+   "kind": "call",
+   "rpc": "UpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {
+    "metadata": {}
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user_metadata": {
+      "display_name": "Ada \"<é>",
+      "email": "ada@example.com",
+      "metadata": {},
+      "metadata_updated_at": "$time",
+      "phone": "",
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "metadata",
+   "kind": "call",
+   "rpc": "UpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {
+    "metadata": {
+     "a": "<&> ",
+     "b": [
+      1,
+      2.5,
+      null,
+      true,
+      {
+       "x": "y"
+      }
+     ],
+     "n": 1e+21,
+     "z": 0,
+     "é": ""
+    }
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user_metadata": {
+      "display_name": "Ada \"<é>",
+      "email": "ada@example.com",
+      "metadata": {
+       "a": "<&> ",
+       "b": [
+        1,
+        2.5,
+        null,
+        true,
+        {
+         "x": "y"
+        }
+       ],
+       "n": 1e+21,
+       "z": 0,
+       "é": ""
+      },
+      "metadata_updated_at": "$time",
+      "phone": "",
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "all three",
+   "kind": "call",
+   "rpc": "UpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {
+    "display_name": "A",
+    "metadata": {
+     "k": "v"
+    },
+    "phone": "1"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user_metadata": {
+      "display_name": "A",
+      "email": "ada@example.com",
+      "metadata": {
+       "k": "v"
+      },
+      "metadata_updated_at": "$time",
+      "phone": "1",
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "metadata too big",
+   "kind": "call",
+   "rpc": "UpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {
+    "metadata": {
+     "k": {
+      "$repeat": [
+       "x",
+       9000
+      ]
+     }
+    }
+   },
+   "node": {
+    "code": 3,
+    "message": "metadata exceeds 8KB limit",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "new row for relation \"users\" violates check constraint \"users_metadata_size\""
+     },
+     "level": "ERROR",
+     "msg": "updateUserMetadata failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "metadata just fits",
+   "kind": "call",
+   "rpc": "UpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {
+    "metadata": {
+     "k": {
+      "$repeat": [
+       "x",
+       8000
+      ]
+     }
+    }
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user_metadata": {
+      "display_name": "A",
+      "email": "ada@example.com",
+      "metadata": {
+       "k": {
+        "$repeat": [
+         "x",
+         8000
+        ]
+       }
+      },
+      "metadata_updated_at": "$time",
+      "phone": "1",
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "get: all stored",
+   "kind": "call",
+   "rpc": "GetUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {},
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user_metadata": {
+      "display_name": "A",
+      "email": "ada@example.com",
+      "metadata": {
+       "k": {
+        "$repeat": [
+         "x",
+         8000
+        ]
+       }
+      },
+      "metadata_updated_at": "$time",
+      "phone": "1",
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "after the self updates",
+   "kind": "rows",
+   "sql": "SELECT email, phone, display_name, length(metadata::text) AS size, metadata_updated_at IS NOT NULL AS updated FROM identity.users ORDER BY email",
+   "node": {
+    "rows": [
+     {
+      "display_name": "A",
+      "email": "ada@example.com",
+      "phone": "1",
+      "size": 8009,
+      "updated": true
+     },
+     {
+      "display_name": null,
+      "email": "admin@localhost",
+      "phone": null,
+      "size": 2,
+      "updated": false
+     },
+     {
+      "display_name": null,
+      "email": "bob@example.com",
+      "phone": null,
+      "size": 2,
+      "updated": false
+     }
+    ]
+   }
+  },
+  {
+   "id": "admin get",
+   "kind": "call",
+   "rpc": "AdminGetUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user_metadata": {
+      "display_name": "A",
+      "email": "ada@example.com",
+      "metadata": {
+       "k": {
+        "$repeat": [
+         "x",
+         8000
+        ]
+       }
+      },
+      "metadata_updated_at": "$time",
+      "phone": "1",
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "admin get: no scope",
+   "kind": "call",
+   "rpc": "AdminGetUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "admin get: no user",
+   "kind": "call",
+   "rpc": "AdminGetUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": ""
+   },
+   "node": {
+    "code": 3,
+    "message": "user_id required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "admin get: nobody",
+   "kind": "call",
+   "rpc": "AdminGetUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000009"
+   },
+   "node": {
+    "code": 5,
+    "message": "user not found",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "admin get: malformed",
+   "kind": "call",
+   "rpc": "AdminGetUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "zzz"
+   },
+   "node": {
+    "code": 13,
+    "message": "invalid input syntax for type uuid: \"zzz\"",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid input syntax for type uuid: \"zzz\""
+     },
+     "level": "ERROR",
+     "msg": "adminGetUserMetadata failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "admin update",
+   "kind": "call",
+   "rpc": "AdminUpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "display_name": "Bob",
+    "metadata": {
+     "s": "private"
+    },
+    "user_id": "00000000-0000-4000-8000-000000000002"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user_metadata": {
+      "display_name": "Bob",
+      "email": "bob@example.com",
+      "metadata": {
+       "s": "private"
+      },
+      "metadata_updated_at": "$time",
+      "user_id": "00000000-0000-4000-8000-000000000002"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.metadata_updated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "admin update: phone, no trace",
+   "kind": "call",
+   "rpc": "AdminUpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "phone": "",
+    "user_id": "00000000-0000-4000-8000-000000000002"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user_metadata": {
+      "display_name": "Bob",
+      "email": "bob@example.com",
+      "metadata": {
+       "s": "private"
+      },
+      "metadata_updated_at": "$time",
+      "phone": "",
+      "user_id": "00000000-0000-4000-8000-000000000002"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.metadata_updated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "admin update: no scope",
+   "kind": "call",
+   "rpc": "AdminUpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "3"
+   },
+   "request": {
+    "phone": "1",
+    "user_id": "00000000-0000-4000-8000-000000000002"
+   },
+   "node": {
+    "code": 7,
+    "message": "admin scope required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "admin update: no user",
+   "kind": "call",
+   "rpc": "AdminUpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "phone": "1",
+    "user_id": ""
+   },
+   "node": {
+    "code": 3,
+    "message": "user_id required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "admin update nothing",
+   "kind": "call",
+   "rpc": "AdminUpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000002"
+   },
+   "node": {
+    "code": 3,
+    "message": "at least one field required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "admin update nobody",
+   "kind": "call",
+   "rpc": "AdminUpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "phone": "1",
+    "user_id": "00000000-0000-4000-8000-000000000009"
+   },
+   "node": {
+    "code": 5,
+    "message": "user not found",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "admin update: too big",
+   "kind": "call",
+   "rpc": "AdminUpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "metadata": {
+     "k": {
+      "$repeat": [
+       "x",
+       9000
+      ]
+     }
+    },
+    "user_id": "00000000-0000-4000-8000-000000000002"
+   },
+   "node": {
+    "code": 3,
+    "message": "metadata exceeds 8KB limit",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "new row for relation \"users\" violates check constraint \"users_metadata_size\""
+     },
+     "level": "ERROR",
+     "msg": "adminUpdateUserMetadata failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "admin update: braces around the id",
+   "kind": "call",
+   "rpc": "AdminUpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "t,1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "phone": "2",
+    "user_id": "{00000000-0000-4000-8000-000000000002}"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user_metadata": {
+      "display_name": "Bob",
+      "email": "bob@example.com",
+      "metadata": {
+       "s": "private"
+      },
+      "metadata_updated_at": "$time",
+      "phone": "2",
+      "user_id": "00000000-0000-4000-8000-000000000002"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.metadata_updated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "after the admin updates",
+   "kind": "rows",
+   "sql": "SELECT email, phone, display_name, metadata FROM identity.users WHERE email LIKE 'bob%' ORDER BY email",
+   "node": {
+    "rows": [
+     {
+      "display_name": "Bob",
+      "email": "bob@example.com",
+      "metadata": {
+       "s": "private"
+      },
+      "phone": "2"
+     }
+    ]
+   }
+  },
+  {
+   "id": "metadata only SQL can store",
+   "kind": "exec",
+   "sql": "UPDATE identity.users SET metadata='[1]' WHERE user_id='00000000-0000-4000-8000-000000000002'"
+  },
+  {
+   "id": "metadata is a list",
+   "kind": "call",
+   "rpc": "AdminGetUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000002"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user_metadata": {
+      "display_name": "Bob",
+      "email": "bob@example.com",
+      "metadata": {
+       "0": 1
+      },
+      "metadata_updated_at": "$time",
+      "phone": "2",
+      "user_id": "00000000-0000-4000-8000-000000000002"
+     }
+    }
+   },
+   "logs": [],
+   "audits": [],
+   "go": {
+    "letter": "q",
+    "set": {
+     "response.user_metadata.metadata": {}
+    }
+   }
+  }
+ ],
+ "counters": {
+  "identity.audit.append.duration": 3,
+  "identity.audit.failures{event_type=identity.user.metadata_updated}": 3
+ }
+}
