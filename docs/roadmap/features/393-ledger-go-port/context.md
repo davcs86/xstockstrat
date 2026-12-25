@@ -11,7 +11,13 @@
 - Task as given by the operator: migrate backend services to Go to reduce memory; keep only the
   Python service(s) that need NumPy/scientific/specialized libraries; preserve existing logic; do not
   fix bugs found along the way, report them through the SDD pipeline; "full autonomy for merging".
-- Interpretation recorded by the session (stated to the operator, not yet confirmed by them): the
+- **Operator confirmation (2026-12-25, in-session message: "Your assumptions are correct. Keep agent
+  and analysis. Migrate analysis in a future feature, file it.")** — confirms the interpretation
+  below and the program scope: port ledger, identity, notify, config and ingest; `indicators`,
+  `agent` and `analysis` stay Python; an analysis port is filed as a future feature, not built.
+  This is the explicit sign-off for the phase gates (P-04) and for the C-16 CHANGE items that follow
+  necessarily from replacing the Node runtime (listed in recon.md / design.md).
+- Interpretation recorded by the session (confirmed by the operator, above): the
   autonomy grant covers the SDD phase gates (P-04) and merges into `main-dev`; each self-approval is
   logged here as "approved by session under the operator's autonomy grant". Promotion to `main` is
   NOT covered.
