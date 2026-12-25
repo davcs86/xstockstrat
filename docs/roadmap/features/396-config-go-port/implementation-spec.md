@@ -1119,7 +1119,7 @@ ls docs/reports/*config-go-port-behavior-differences.md; cat docs/reports/*-conf
 
 ### Step 22 — test: live verification (stack boot, keepalive, connection count, version equality)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/internal/service/live_test.go` — create (skips unless `CONFIG_LIVE_ENDPOINT` is set)

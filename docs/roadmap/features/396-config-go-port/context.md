@@ -329,6 +329,37 @@ RED evidence, by the Go package that holds the ported cases (details in the step
 - Files modified: the step's Files list, plus DEV-10
 - Deviations: DEV-10
 
+## Post-merge rollout check
+
+For the staging deploy of the merge commit. Rollback is reverting the PR.
+
+- [ ] All twelve containers healthy; none restarted after the config container came up.
+- [ ] `GetConfig` version of every namespace and environment equal before and after (allowing for writes in between).
+- [ ] Every service logged a new snapshot after the config container started.
+- [ ] `GetSecret served` for `marketdata`, `ingest`, `notify` and `ui`; no new `GetSecret denied`.
+- [ ] `config.listener_up` = 1.
+- [ ] One staging write arrives as a DELTA.
+- [ ] Idle memory of the container recorded, before and after.
+
+### Step 22 — test: live verification (stack boot, keepalive, connection count, version equality) [done]
+- Service under test: the compose container (Step 19 fallback image; the source is unchanged since) with `application_name=config-live`; `/app/service healthcheck` in it: exit=0.
+- Versions: the Node service built from 0db7a791 (`pnpm install --frozen-lockfile`, `pnpm --filter "xstockstrat-config..." run build`) served 26 scopes of the local database; one more (`probeu/staging`, a leftover unserializable row) answers `Error serializing response` on both.
+
+```text
+$ go test ./internal/service/ -run TestLive_ -count=1 -v -timeout 400s
+--- PASS: TestLive_KeepaliveIdlePings (180.02s)
+--- PASS: TestLive_TwoDatabaseConnections (30.06s)
+    live_test.go:144: 26 scopes compared
+--- PASS: TestLive_VersionsMatch (0.02s)
+```
+
+- AC-25, dependents as native processes (their images need module downloads that fail inside a build container here): ledger `Config snapshot received` 9 ms after connecting, healthcheck exit 0; portfolio subscribed and `config.read_coverage`, healthcheck exit 0; indicators `config snapshot received` 10 ms after connecting, listening.
+- Hub restart under them (not asked by the step; it is what the rollout does): `docker restart` → the three re-subscribed within 0.7 s of the new listener, no process exited, ledger and portfolio healthchecks exit 0.
+- In-container run at the selected limit: Step 19, `--memory 96m` + `GOMEMLIMIT=72MiB`, VmHWM 38.8 MiB, OOMKilled=false, exit 0. Not repeated: same image.
+- Without the endpoint the three tests skip (3 SKIP); lint 0.
+- Files modified: `services/xstockstrat-config/internal/service/live_test.go`
+- Deviations: none
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).
