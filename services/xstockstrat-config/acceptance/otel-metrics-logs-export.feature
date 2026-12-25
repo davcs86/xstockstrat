@@ -5,12 +5,13 @@
 Feature: otel-metrics-logs-export
   xstockstrat-config installs no metric/log pipeline when disabled and never exports secret plaintext.
 
+  # Changed by @feature-396 (config-go-port), approved by session under the operator's autonomy grant 2026-12-25: the line shape is slog JSON.
   @AC-5 @FR-4 @regression @feature-274
   Scenario: Telemetry disabled installs no metric or log pipeline
     Given xstockstrat-config runs with OTEL_ENABLED="false"
     When the service starts and handles 10 WatchConfig subscriptions
     Then no request is sent to "/v1/metrics" or "/v1/logs"
-    And stdout logging is produced exactly as before this feature
+    And stdout logging is produced in the same format as with telemetry enabled
 
   @AC-7 @FR-5 @regression @feature-274
   Scenario: Exported log records carry no secret plaintext

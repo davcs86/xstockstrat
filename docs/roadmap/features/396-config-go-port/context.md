@@ -158,7 +158,7 @@ Neither ported nor kept:
 - `listKeysUpdatedAt.test.ts` — leaves updatedAt unset when the row has no updated_at — `not-applicable:config_values.updated_at is TIMESTAMPTZ NOT NULL (migration 001), so a row without it cannot be read`
 - `listKeysWire.test.ts` — no longer surfaces the removed analysis.signals.source_weights key (AC-8) — `not-applicable:asserts the absence of a key its own fixture does not contain and of the FLOAT_MAP validation; the Go registry holds only scalar bounds (TestTablesMatchNode)`
 - `setConfigAuthz.test.ts` — imports the implementation under test — `not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails the package`
-- `telemetry.export.test.ts` — AC-1: startup log names SDK default when OTEL_EXPORTER_OTLP_ENDPOINT is empty / AC-1: startup log names SDK default when OTEL_EXPORTER_OTLP_ENDPOINT is unset — `not-applicable:the Go telemetry core writes no startup line naming the OTLP endpoint; feature 329 AC-1 lists Node and Python services only`
+- `telemetry.export.test.ts` — AC-1: startup log names SDK default when OTEL_EXPORTER_OTLP_ENDPOINT is empty / AC-1: startup log names SDK default when OTEL_EXPORTER_OTLP_ENDPOINT is unset — corrected to `ported` (DEV-11; Go: `TestStartupLineNamesTheExportEndpoint`)
 - `telemetry.export.test.ts` — bridges a winston record to /otlp/v1/logs, and exporter failures stay off it — `changed:b` (Go: `TestInitLogsExportFailure/bridge,_400_response`)
 - `telemetry.hostProvider.test.ts` — omits selectors the inner exporter does not define — `not-applicable:a Go metric exporter must implement Temporality and Aggregation, so an inner exporter without selectors cannot exist`
 - `telemetry.test.ts` — grpcStatusCode: out-of-range and non-integer attributes fall back — `not-applicable:grpcStatusCode is a helper of the Node span processor; no Go code reads a status code from span attributes`
@@ -328,6 +328,11 @@ RED evidence, by the Go package that holds the ported cases (details in the step
 - TDD: N/A (docs)
 - Files modified: the step's Files list, plus DEV-10
 - Deviations: DEV-10
+
+### Scenario promotion (C-16) and record corrections
+- 22 scenarios → `services/xstockstrat-config/acceptance/config-go-port.feature`; AC-19 and AC-25 → `docs/sdd/business-rules/platform.feature`; AC-5 and AC-18 repeat existing rules and AC-23 was a one-time replay, so none of the three is promoted. Plan approved by session under the operator's autonomy grant (P-04).
+- Existing rules: the CHANGE / EXTEND set of design.md, plus wording-only edits to `@AC-1,2 @266`, `@AC-3 @337`, `@AC-1 @329`, each with a comment.
+- The promotion exposed a missed rule: the telemetry startup line. Fixed test-first; see DEV-11.
 
 ## Post-merge rollout check
 

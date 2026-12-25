@@ -700,6 +700,55 @@ func TestDisabledInstallsNothing(t *testing.T) {
 	}
 }
 
+// TestStartupLineNamesTheExportEndpoint is @AC-1 @329.
+func TestStartupLineNamesTheExportEndpoint(t *testing.T) {
+	prev := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	for _, tc := range []struct {
+		name, enabled, endpoint string
+		unset                   bool
+		want                    string
+	}{
+		{name: "unset", enabled: "true", unset: true, want: "[otel] tracing enabled → SDK default (service=config)"},
+		{name: "empty", enabled: "true", want: "[otel] tracing enabled → SDK default (service=config)"},
+		{name: "set", enabled: "true", endpoint: "http://127.0.0.1:1/otlp", want: "[otel] tracing enabled → http://127.0.0.1:1/otlp (service=config)"},
+		{name: "disabled", enabled: "false", endpoint: "http://127.0.0.1:1/otlp"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("OTEL_ENABLED", tc.enabled)
+			t.Setenv("SERVICE_NAME", "")
+			t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", tc.endpoint)
+			if tc.unset {
+				_ = os.Unsetenv("OTEL_EXPORTER_OTLP_ENDPOINT")
+			}
+			var out bytes.Buffer
+			slog.SetDefault(slog.New(slog.NewJSONHandler(&out, nil)))
+			shutdown, _, err := Init(context.Background())
+			if err != nil {
+				t.Fatalf("Init: %v", err)
+			}
+			t.Cleanup(func() {
+				ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+				defer cancel()
+				_ = shutdown(ctx)
+			})
+			if tc.want == "" {
+				if out.Len() != 0 {
+					t.Fatalf("logged %s while disabled", out.String())
+				}
+				return
+			}
+			var line struct{ Level, Msg string }
+			if err := json.Unmarshal(out.Bytes(), &line); err != nil {
+				t.Fatalf("want one line, got %q: %v", out.String(), err)
+			}
+			if line.Msg != tc.want || line.Level != "INFO" {
+				t.Fatalf("logged %+v, want INFO %q", line, tc.want)
+			}
+		})
+	}
+}
+
 // An inbound W3C traceparent must parent the server span, or every RPC is a root trace.
 func TestInitInstallsTraceContextPropagator(t *testing.T) {
 	prev := otel.GetTextMapPropagator()

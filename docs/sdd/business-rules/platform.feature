@@ -168,19 +168,21 @@ Feature: Platform-wide guarantees
     And each service still compiles, lints (golangci-lint), and passes its config-package tests
 
   # Changed by @feature-393 (ledger-go-port), operator-signed 2026-12-25: the ledger is Go.
+  # Changed by @feature-396 (config-go-port), approved by session under the operator's autonomy grant 2026-12-25: config is Go.
   @AC-2 @FR-2 @regression @item-6 @feature-175
   Scenario: The confirmed-dead propagation middleware is gone from the Node leaf services
-    Given the notify and config services
-    When their src trees are inspected and built
+    Given the notify service
+    When its src tree is inspected and built
     Then src/middleware/propagation.ts no longer exists
-    And each service still builds (tsc) and passes its tests
+    And the service still builds (tsc) and passes its tests
     And the identity service's propagation.ts is handled per the recorded design decision (deleted or
       documented as intentionally retained), never silently left in an undecided state
 
   # Changed by @feature-393 (ledger-go-port), operator-signed 2026-12-25: the ledger is Go.
+  # Changed by @feature-396 (config-go-port), approved by session under the operator's autonomy grant 2026-12-25: config is Go.
   @AC-3 @FR-3 @regression @item-7 @feature-175
   Scenario: The Node leaf type surface matches the Node 24 runtime
-    Given the three Node leaf services (notify, config, identity)
+    Given the two Node leaf services (notify, identity)
     When their package.json and lockfiles are inspected
     Then @types/node resolves to a ^24 major
     And each service typechecks (tsc via its build script — not only its test runner) and builds against it
@@ -624,8 +626,9 @@ Feature: Platform-wide guarantees
   # Node backends and the UI audit route never connect to a TLS database without verifying the certificate. Provenance: @feature-266.
 
   # Changed by @feature-393: the ledger is Go; behavior unchanged (wording only, beyond the signed CHANGE list — session-approved).
+  # Changed by @feature-396: config is Go; behavior unchanged (wording only).
   @AC-1 @FR-1 @feature-266
-  Scenario Outline: A Node backend or the Go ledger refuses to boot against a TLS database with no CA configured
+  Scenario Outline: A Node backend, the Go ledger or the Go config service refuses to boot against a TLS database with no CA configured
     Given DATABASE_URL is "postgres://u:p@db.example:25060/xstockstrat?sslmode=require"
     And DATABASE_CA_CERT is unset
     When <service> starts
@@ -640,8 +643,9 @@ Feature: Platform-wide guarantees
       | xstockstrat-notify    |
 
   # Changed by @feature-393: the ledger is Go; behavior unchanged (wording only, beyond the signed CHANGE list — session-approved).
+  # Changed by @feature-396: config is Go; behavior unchanged (wording only).
   @AC-2 @FR-2 @feature-266
-  Scenario Outline: A Node backend or the Go ledger verifies the database certificate when a CA is configured
+  Scenario Outline: A Node backend, the Go ledger or the Go config service verifies the database certificate when a CA is configured
     Given DATABASE_URL is "postgres://u:p@db.example:25060/xstockstrat?sslmode=require"
     And DATABASE_CA_CERT holds a CA that did not sign the server's certificate
     When <service> starts
@@ -1108,6 +1112,7 @@ Feature: Platform-wide guarantees
     And xstockstrat-config has DATABASE_URL "postgresql://xstockstrat_staging:pw@db.ts.natanddavehouse.com:5432/xstockstrat-staging?sslmode=require" and no DB_PGBOUNCER
 
   # Extended by @feature-393: Examples row ledger.
+  # Extended by @feature-396: Examples row config.
   @AC-6 @FR-5 @feature-279
   Scenario Outline: The Go healthcheck succeeds against its own SERVING health service over mTLS
     Given a <service> server on 127.0.0.1 presenting the "<service>" leaf and reporting SERVING
@@ -1120,8 +1125,10 @@ Feature: Platform-wide guarantees
       | xstockstrat-portfolio  |
       | xstockstrat-marketdata |
       | xstockstrat-ledger     |
+      | xstockstrat-config     |
 
   # Extended by @feature-393: Examples row ledger.
+  # Extended by @feature-396: Examples row config.
   @AC-7 @FR-5 @feature-279
   Scenario Outline: The Go healthcheck fails while the server reports NOT_SERVING
     Given a <service> server on 127.0.0.1 reporting NOT_SERVING
@@ -1134,6 +1141,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-portfolio  |
       | xstockstrat-marketdata |
       | xstockstrat-ledger     |
+      | xstockstrat-config     |
 
   @AC-8 @FR-6 @feature-279
   Scenario: APP_ENV cannot override pipeline-generated values
@@ -1197,6 +1205,7 @@ Feature: Platform-wide guarantees
     Then the runner registers as "gha-xstockstrat-<run id>-<attempt>" and the "Leave the tailnet" step logs it out
 
   # Extended by @feature-393: Examples row ledger.
+  # Extended by @feature-396: Examples row config.
   @AC-21 @FR-5 @feature-279
   Scenario Outline: The Go healthcheck fails when nothing listens on the service port
     Given nothing listening on 127.0.0.1:<port>
@@ -1209,6 +1218,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-portfolio  | 50052 |
       | xstockstrat-marketdata | 50053 |
       | xstockstrat-ledger     | 50057 |
+      | xstockstrat-config     | 50060 |
 
   # Covered by scripts/tests/test_homelab_release_env.py.
   # Changed by @feature-332: homelab staging now renders APPLICATION_ENV "staging" (was "development"), matching DO dev's deployment.environment.
@@ -2489,10 +2499,11 @@ Feature: Platform-wide guarantees
       | xstockstrat-indicators |
       | xstockstrat-agent      |
 
+  # Changed by @feature-396: config is Go; behavior unchanged (wording only).
   @AC-3 @FR-1 @feature-337
   Scenario: Non-RPC instruments are labeled too
-    Given config initialised by initTelemetry with HOST_PROVIDER=homelab
-    When setListenerUp(true) and recordWatchTerminated('client_error') run and metrics flush
+    Given config initialised by telemetry.Init with HOST_PROVIDER=homelab
+    When SetListenerUp(true) and RecordWatchTerminated("client_error") run and metrics flush
     Then the decoded datapoints of config.listener_up and config.watch.terminated each carry host.provider="homelab", and config.watch.terminated still carries reason="client_error"
 
   @AC-4 @FR-2 @feature-337
@@ -2502,6 +2513,7 @@ Feature: Platform-wide guarantees
     Then the datapoint has host.provider="unknown" and the resource has host.provider="unknown"
 
   # Changed by @feature-393, operator-signed 2026-12-25: the ledger uses the Go telemetry seam.
+  # Changed by @feature-396 (config-go-port), approved by session under the operator's autonomy grant 2026-12-25: config uses the Go telemetry seam.
   @AC-5 @FR-3 @feature-337
   Scenario Outline: A labeling failure never loses a batch
     Given <service>'s exporter wrapper with provider "homelab" around a fake inner exporter, each batch holding 2 datapoints, and <seam> on every export
@@ -2516,7 +2528,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-ledger     | the stamp function panics from its 2nd call |
       | xstockstrat-identity   | the scopeMetrics getter throws              |
       | xstockstrat-notify     | the scopeMetrics getter throws              |
-      | xstockstrat-config     | the scopeMetrics getter throws              |
+      | xstockstrat-config     | the stamp function panics from its 2nd call |
       | xstockstrat-ui         | the scopeMetrics getter throws              |
       | xstockstrat-analysis   | _labelled raises                            |
       | xstockstrat-ingest     | _labelled raises                            |
@@ -2536,6 +2548,7 @@ Feature: Platform-wide guarantees
     Then it exits 0, and exits 1 with a "337-AC-9 P6" row when host_provider="homelab" or deployment_environment="staging" is removed from that selector, when a second label-tagged block is added, or when target_info is added, and with an "AC-17 P4" row when the stream exclusion is removed
 
   # Changed by @feature-393, operator-signed 2026-12-25: the ledger uses the Go telemetry seam.
+  # Changed by @feature-396 (config-go-port), approved by session under the operator's autonomy grant 2026-12-25: config uses the Go telemetry seam.
   @AC-13 @FR-1 @FR-6 @feature-337
   Scenario Outline: A datapoint that already carries host.provider ends with exactly one such key
     Given <service> records a counter with attributes {host.provider="x", outcome="ok"} and HOST_PROVIDER=homelab
@@ -2550,7 +2563,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-ledger     | homelab     |
       | xstockstrat-identity   | x           |
       | xstockstrat-notify     | x           |
-      | xstockstrat-config     | x           |
+      | xstockstrat-config     | homelab     |
       | xstockstrat-ui         | x           |
       | xstockstrat-analysis   | x           |
       | xstockstrat-ingest     | x           |
@@ -2569,6 +2582,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-ui     |
 
   # Extended by @feature-393: Examples row ledger.
+  # Extended by @feature-396: Examples row config.
   @AC-15 @FR-1 @feature-337
   Scenario Outline: The Go wrapper labels every data type
     Given a ResourceMetrics holding one datapoint each of Gauge, Sum, Histogram and ExponentialHistogram over int64 and float64
@@ -2581,6 +2595,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-portfolio  |
       | xstockstrat-marketdata |
       | xstockstrat-ledger     |
+      | xstockstrat-config     |
 
   @AC-16 @FR-6 @feature-337
   Scenario Outline: The Python wrapper forwards shutdown with a timeout keyword
@@ -2746,6 +2761,7 @@ Feature: Platform-wide guarantees
   # Cross-cutting: the Node and Python telemetry modules across services. Source defect:
   # docs/reports/2026-10-19-telemetry-startup-log-raw-endpoint-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-telemetry-startup-log-raw-endpoint-defect.md`)
 
+  # Changed by @feature-396: config is Go; behavior unchanged (Examples label only).
   @AC-1 @regression @feature-329
   Scenario Outline: the startup log names the effective export endpoint when the env var is unset
     Given OTEL_ENABLED is "true" and OTEL_EXPORTER_OTLP_ENDPOINT is unset
@@ -2756,7 +2772,7 @@ Feature: Platform-wide guarantees
     Examples:
       | runtime | service                |
       | Node    | xstockstrat-ui         |
-      | Node    | xstockstrat-config     |
+      | Go      | xstockstrat-config     |
       | Python  | xstockstrat-analysis   |
       | Python  | xstockstrat-agent      |
 
@@ -2816,10 +2832,11 @@ Feature: Platform-wide guarantees
 
   # guards: docs/reports/2026-10-19-orphaned-code-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-orphaned-code-defect.md`)
   # Then amended 2026-11-26 (operator ruling): noop.py and signal_extraction.md are kept, not deleted.
+  # Changed by @feature-396 (config-go-port), approved by session under the operator's autonomy grant 2026-12-25: config is Go and has no package.json or lockfile importer.
   @AC-2 @regression @feature-323
   Scenario: Orphaned modules, scripts and dependencies are gone
     Given the orphaned items listed in the report (config configWatcher.ts, the ledger, config, identity and notify node-pg-migrate migrate script and devDependency, notify jsonwebtoken and bcrypt, marketdata AlpacaAsset, ingest example_simple_email.py and noop.py, agent signal_extraction.md)
-    When each touched leaf's package.json and the root pnpm-lock.yaml importers are inspected, and git ls-files is searched for the deleted paths
+    When the package.json of each touched leaf that has one and the root pnpm-lock.yaml importers are inspected, and git ls-files is searched for the deleted paths
     Then none of the deleted items exists (config configWatcher.ts and its test, the ledger, config, identity and notify migrate script and node-pg-migrate devDependency, notify jsonwebtoken and bcrypt, marketdata AlpacaAsset, ingest example_simple_email.py and tests/test_extractor.py)
     And ingest noop.py and agent signal_extraction.md still exist
     And every affected service still builds and passes its tests
@@ -3052,3 +3069,18 @@ Feature: Platform-wide guarantees
     Then check-watcher-copies, config-wiring, otel produced-signals, homelab-render and the UI unit tests pass
     And deploy/homelab/compose.yml sets the ledger mem_limit to "128m" and GOMEMLIMIT to "96MiB"
     And render-assert.jq fails when either value is changed
+
+  # ─── config Go port (feature 396) ───
+  # Not promoted: @AC-23 (one-time replay against the Node service).
+  @AC-19 @FR-11 @FR-12 @feature-396
+  Scenario: Repository gates and the homelab budget hold
+    When the CI gates run on the change
+    Then config-wiring, otel produced-signals, homelab-render, the UI unit tests, the agent tests and the migration-SQL checks pass
+    And deploy/homelab/compose.yml sets the config mem_limit "96m" and GOMEMLIMIT "72MiB"
+    And render-assert.jq fails when either value is changed
+
+  @AC-25 @FR-9 @feature-396
+  Scenario: Every dependent service receives a snapshot from the Go service
+    Given the Go config service is running in the compose stack
+    When xstockstrat-ledger, a Go service and a Python service start
+    Then each logs its config snapshot within 90 seconds and reports healthy

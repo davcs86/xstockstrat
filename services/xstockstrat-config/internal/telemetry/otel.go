@@ -3,6 +3,7 @@ package telemetry
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -81,6 +82,12 @@ func Init(ctx context.Context) (shutdown func(context.Context) error, forceFlush
 	)
 	otel.SetLoggerProvider(lp)
 	logProviderInstalled.Store(true)
+
+	endpoint := os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT")
+	if endpoint == "" {
+		endpoint = "SDK default"
+	}
+	slog.InfoContext(ctx, "[otel] tracing enabled → "+endpoint+" (service="+serviceName()+")")
 
 	shutdown = func(ctx context.Context) error {
 		return errors.Join(tp.Shutdown(ctx), mp.Shutdown(ctx), lp.Shutdown(ctx))

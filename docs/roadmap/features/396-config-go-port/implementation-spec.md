@@ -1277,3 +1277,16 @@ _Populated by /sdd-execute as implementation proceeds. The two entries below wer
 - Seeded key descriptions that say `SCALAR_BOUNDS_REGISTRY` (and `services/xstockstrat-analysis/CLAUDE.md`, which mirrors
   them) stay: the text is stored data, changed only by a migration.
 - **Disposition**: documentation accuracy, no behavior effect; approved by session under the autonomy grant.
+
+### DEV-11 — C-16 promotion found an unlettered difference: the telemetry startup line
+
+- `@AC-1 @regression @feature-329` lists `xstockstrat-config`: its startup log names the effective export endpoint. The Go
+  service wrote no such line, and `ported-cases.tsv` had marked the two Node cases `not-applicable` with a wrong reason
+  ("Node and Python services only"; config is a row of that table). By FR-13 this was a defect of the port, not a
+  difference to list.
+- Fixed in `services/xstockstrat-config/internal/telemetry/otel.go#Init` with Node's text; RED then GREEN in
+  `TestStartupLineNamesTheExportEndpoint`. The two rows are now `ported`.
+- A comparison of every log message followed. Five texts differ and are recorded under letter (b) in the behavior note:
+  the broadcast and re-send lines (values moved to fields), `Fatal error`, and two telemetry warnings from the shared Go
+  copies. No repository query, alert or dashboard matches them.
+- **Disposition**: fixed; letter (b) made precise; approved by session under the autonomy grant.
