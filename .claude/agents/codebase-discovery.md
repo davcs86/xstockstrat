@@ -27,7 +27,7 @@ return a **compact, structured digest** — not the files themselves.
 ## Repo facts that speed up discovery
 
 - Services live under `services/xstockstrat-<name>/`. Language map: Go (trading,
-  portfolio, marketdata, ledger), Python (indicators, ingest, analysis, agent), Node
+  portfolio, marketdata, ledger, ingest), Python (indicators, analysis, agent), Node
   (identity, notify, config), SvelteKit (ui).
 - Proto contracts: `packages/proto/<service>/v1/<service>.proto`; common types in
   `packages/proto/common/v1/common.proto`. Field numbers matter — report them.

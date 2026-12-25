@@ -152,7 +152,7 @@ transaction-mode connection pool (PgBouncer) instead of the direct cluster port:
 
 | Route | Port | Services |
 |---|---|---|
-| **Pooled** (PgBouncer transaction mode) | `:25061`, pool `staging` / `production` (one per database) | trading, portfolio, marketdata (Go) · indicators, ingest, analysis (Python) |
+| **Pooled** (PgBouncer transaction mode) | `:25061`, pool `staging` / `production` (one per database) | trading, portfolio, marketdata, ingest (Go) · indicators, analysis (Python) |
 | **Direct** | `:25060` | config, ledger, identity, notify, ui · the `db-migrator` job |
 
 Transaction pooling returns a backend connection to the pool after each transaction, so many idle
@@ -171,8 +171,8 @@ the direct path is unchanged, so production and the direct services are untouche
 
 | Driver | Requirement when `DB_PGBOUNCER=true` | Where |
 |---|---|---|
-| pgx (Go) | `cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec` — unnamed statements, safe per-transaction | `services/xstockstrat-{trading,portfolio,marketdata}/internal/repository/pool.go` |
-| asyncpg (Python) | `statement_cache_size=0` | `services/xstockstrat-{indicators,ingest,analysis}/app/main.py` |
+| pgx (Go) | `cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec` — unnamed statements, safe per-transaction | `services/xstockstrat-{trading,portfolio,marketdata,ingest}/internal/repository/pool.go` |
+| asyncpg (Python) | `statement_cache_size=0` | `services/xstockstrat-{indicators,analysis}/app/main.py` |
 | node-postgres (Node) | none (no server-side prepared statements by default) | — |
 
 **`DB_POOL_MAX` is not set on the pooled services.** Behind a transaction pool it bounds only the

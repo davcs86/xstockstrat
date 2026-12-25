@@ -248,8 +248,8 @@ Keep the **App ID** (`$DO_DEV_APP_ID`) for the manual commands below; retrieve i
 | `TRADING_MODE` | `paper` |
 | `ALPACA_PAPER` | `true` |
 | `ALPACA_BASE_URL` | `https://paper-api.alpaca.markets` |
-| Instance size (Go/Node services) | `basic-xxs` (512 MB — `trading`, `portfolio`, `marketdata`, `ledger`, `identity`, `notify`) |
-| Instance size (Python/UI services) | `basic-xs` (1 GB — `ingest`, `analysis`, `agent`, `ui`); `basic-s` (2 GB) for `indicators` |
+| Instance size (Go/Node services) | `basic-xxs` (512 MB — `trading`, `portfolio`, `marketdata`, `ledger`, `ingest`, `identity`, `notify`) |
+| Instance size (Python/UI services) | `basic-xs` (1 GB — `analysis`, `agent`, `ui`); `basic-s` (2 GB) for `indicators` |
 | xstockstrat-config instance size | `basic-s` (WatchConfig streaming needs more headroom) |
 | Database | Managed PostgreSQL attached as `xstockstrat` (and its VPC, via `vpc:`) |
 

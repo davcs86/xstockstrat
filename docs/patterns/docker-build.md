@@ -10,8 +10,8 @@ of `docker-compose.yml` but provide hermetic CI/local environments.
 |---|---|---|---|
 | [Node.js Backend](#nodejs-backend-pattern) | Node.js | identity, notify, config | gRPC services with `pnpm deploy` |
 | [SvelteKit Frontend](#sveltekit-frontend-pattern) | SvelteKit | ui | The web app: `adapter-node` build + `pnpm deploy --prod` |
-| [Python](#python-pattern) | Python | indicators, ingest, analysis, agent | gRPC services with `uv` |
-| [Go](#go-pattern) | Go | trading, portfolio, marketdata, ledger | gRPC services with distroless |
+| [Python](#python-pattern) | Python | indicators, analysis, agent | gRPC services with `uv` |
+| [Go](#go-pattern) | Go | trading, portfolio, marketdata, ledger, ingest | gRPC services with distroless |
 | [Codegen](#codegen-container) | Multi-lang | `Dockerfile.codegen` | Proto stub generation (buf + all language plugins) |
 | [E2E Tests](#e2e-test-container) | Node.js | `Dockerfile.e2e` | Playwright E2E suite with baked Chromium |
 
@@ -146,7 +146,7 @@ CMD ["node", "build"]
 
 ## Python Pattern
 
-**Services:** xstockstrat-indicators, xstockstrat-ingest, xstockstrat-analysis, xstockstrat-agent
+**Services:** xstockstrat-indicators, xstockstrat-analysis, xstockstrat-agent
 
 **Characteristics:**
 - Single-stage Dockerfile (no builder needed — Python doesn't require separate build phase)
@@ -199,7 +199,7 @@ Production image:            ~300 MB
 
 ## Go Pattern
 
-**Services:** xstockstrat-trading, xstockstrat-portfolio, xstockstrat-marketdata, xstockstrat-ledger
+**Services:** xstockstrat-trading, xstockstrat-portfolio, xstockstrat-marketdata, xstockstrat-ledger, xstockstrat-ingest
 
 **Characteristics:**
 - Multi-stage: `builder` (golang:1.27-alpine) → `final` (gcr.io/distroless/static-debian12)
@@ -536,7 +536,7 @@ x-hc-defaults: &hc-defaults
 | `xstockstrat-identity` | ✅ (Node.js, port 50058) | config, ledger |
 | `xstockstrat-notify` | ✅ (Node.js, port 50059) | config, ledger |
 | `xstockstrat-indicators` | ✅ (Python, port 50054) | config, ledger |
-| `xstockstrat-ingest` | ✅ (Python, port 50055) | config, ledger, identity |
+| `xstockstrat-ingest` | ✅ (Go, `/app/service healthcheck`, port 50055) | config, ledger, identity |
 | `xstockstrat-analysis` | ✅ (Python, port 50056) | config, ledger, indicators |
 | `xstockstrat-agent` | ✅ (Python, port 9000) | config, identity, ingest, notify, analysis |
 | `xstockstrat-marketdata` | ❌ locally (✅ `/app/service healthcheck` in `deploy/homelab/compose.yml`) | config, ledger, notify via `service_healthy` |
@@ -551,7 +551,7 @@ x-hc-defaults: &hc-defaults
 |---|---|
 | `xstockstrat-config:50060` | Every service opens a `WatchConfig` gRPC stream before its own server starts. Connection-refused here aborts startup. |
 | `xstockstrat-ledger:50057` | Most services write a startup lifecycle event (`service.started`) early in `main()`. |
-| `xstockstrat-identity:50058` | Services that validate inbound tokens at init (e.g. ingest webhook auth wiring). |
+| `xstockstrat-identity:50058` | Services that validate inbound tokens at init. |
 | `xstockstrat-indicators:50054` | analysis calls `ComputeIndicator` immediately when a backtest is triggered, making indicators a hard dependency of analysis's serving path — but since analysis doesn't call it in `main()` init, this is borderline. It's included to avoid cascading restarts during fresh-stack startup. |
 
 | Operational dep (do NOT probe) | Why |

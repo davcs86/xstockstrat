@@ -4669,3 +4669,8 @@ ambiguity is logged here).
 - **Mistake**: Three new files named an indexed local collection `values`. `scripts/check-config-wiring.mjs` reads any `values[` in the UI as a dynamic config read, so the merged tree failed the guard although every branch had passed it before those files existed together.
 - **Evidence**: `scripts/check-config-wiring.mjs` (`INDEX_RE`); `services/xstockstrat-ui/src/lib/indexChart.ts`, `src/lib/components/insights/IndexChart.svelte`, `src/lib/components/config-ui/TemplateForm.svelte`.
 - **Rule it implies**: In `xstockstrat-ui`, do not index a local named `values`; and run `node scripts/check-config-wiring.mjs --final` on the merged tree, not only per branch.
+
+### 2026-12-25 — ingest-go-port — assumption
+- **Mistake**: After 15 green steps with replayed transcripts, a mechanical comparison of every log text in the old source with the new one still found wrong lines (a DEBUG line printed the normalized symbol instead of the raw one; two telemetry-setup texts had changed). No test covered them, because the transcripts record RPCs, peer calls and rows, not logs.
+- **Evidence**: `docs/roadmap/features/397-ingest-go-port/context.md` (Step 16); `services/xstockstrat-ingest/internal/signals/ingest.go#duplicate`.
+- **Rule it implies**: When "unchanged" includes log lines, extract the texts from both sources with a script and compare them; do not rely on the behavioral suite.

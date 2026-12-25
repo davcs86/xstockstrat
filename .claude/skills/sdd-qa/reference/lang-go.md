@@ -1,6 +1,7 @@
 # QA reference — Go
 
-Services: `xstockstrat-trading`, `xstockstrat-portfolio`, `xstockstrat-marketdata`.
+Services: `xstockstrat-trading`, `xstockstrat-portfolio`, `xstockstrat-marketdata`,
+`xstockstrat-ledger`, `xstockstrat-ingest`.
 Load this file only when the target is one of them.
 
 ## Layout
@@ -41,7 +42,7 @@ A new test in `internal/service/` is worth writing — it just **will not move t
 Say so explicitly rather than promising a delta that cannot materialize. The packages that do count
 are the pure-logic ones: `internal/config`, `internal/broker`.
 
-Threshold is 40% for all three Go services; `docs/patterns/ci-overview.md` is the reference and
+Threshold is 40% for all five Go services; `docs/patterns/ci-overview.md` is the reference and
 `.github/workflows/ci.yml` is the authority. Do not restate the number anywhere else.
 
 ```bash

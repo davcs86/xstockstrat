@@ -100,7 +100,7 @@ to the frontends and the agent.
 | xstockstrat-portfolio | Go | Position tracking, P&L | 50052 | — |
 | xstockstrat-marketdata | Go | Alpaca feed ingestion, OHLCV storage | 50053 | — |
 | xstockstrat-indicators | Python | Formula engine, sandboxed execution | 50054 | — |
-| xstockstrat-ingest | Python | Raw data normalization, event publishing | 50055 | — |
+| xstockstrat-ingest | Go | Raw data normalization, event publishing | 50055 | — |
 | xstockstrat-analysis | Python | Strategy scoring, backtesting | 50056 | — |
 | xstockstrat-ledger | Go | Append-only event store | 50057 | — |
 | xstockstrat-identity | Node.js | Auth, API keys, JWT | 50058 | — |
@@ -218,7 +218,7 @@ locks — theirs is the real backend-slot budget. Full rationale, the direct-vs-
 | xstockstrat-portfolio | Go | pool `:25061` | default 2 | `DB_POOL_MAX` unset |
 | xstockstrat-marketdata | Go | pool `:25061` | default 2 | `DB_POOL_MAX` unset |
 | xstockstrat-indicators | Python | pool `:25061` | default 2 | `DB_POOL_MAX` unset |
-| xstockstrat-ingest | Python | pool `:25061` | default 2 | `DB_POOL_MAX` unset |
+| xstockstrat-ingest | Go | pool `:25061` | default 2 | `DB_POOL_MAX` unset |
 | xstockstrat-analysis | Python | pool `:25061` | service 2 (`DB_POOL_MAX` unset) + pipeline control 2 (fixed, not env-overridable) | client connections to PgBouncer, not backend slots |
 | xstockstrat-ledger | Go | direct `:25060` | 2 | 1 query-pool conn (`pgxpool`, `DB_POOL_MAX=1`) + 1 dedicated LISTEN/NOTIFY `pgx.Conn` (`internal/notifier`). Live `StreamEvents` subscribers share the single listener and never borrow from the query pool, so concurrent streams can't starve `AppendEvent`. |
 | xstockstrat-identity | Node | direct `:25060` | 2 | |

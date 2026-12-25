@@ -13,10 +13,10 @@ cluster (`db-s-1vcpu-1gb`, 10 GiB) hosts both the `xstockstrat-production` and
 | Component | Prod (`.do/app.yaml`) | Staging (`.do/app.dev.yaml`) |
 |---|---|---|
 | `xstockstrat-config` | `basic-s` (1 vCPU / 2 GB) | `basic-s` |
-| Go services (`trading`, `portfolio`, `marketdata`, `ledger`) | `basic-xs` (1 vCPU / 1 GB) | `basic-xxs` (512 MB) |
+| Go services (`trading`, `portfolio`, `marketdata`, `ledger`, `ingest`) | `basic-xs` (1 vCPU / 1 GB) | `basic-xxs` (512 MB) |
 | Node services (`identity`, `notify`) | `basic-xs` | `basic-xxs` |
 | `xstockstrat-indicators` | `basic-s` (1 vCPU / 2 GB) | `apps-d-4vcpu-8gb` (4 dedicated vCPU / 8 GB) |
-| Python services (`ingest`, `analysis`, `agent`) | `basic-xs` | `basic-xs` |
+| Python services (`analysis`, `agent`) | `basic-xs` | `basic-xs` |
 | SvelteKit `ui` | `basic-xs` | `basic-xs` |
 | `db-migrator` (PRE_DEPLOY job) | `basic-xs` | `basic-xs` |
 

@@ -543,7 +543,7 @@ unmodified Dockerfile is then the post-merge `Deploy dev` run.
 
 ### Step 20 — docs: registry, constitutions, suites and reports
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/`
 **Files**:
 - `CLAUDE.md`, `I/CLAUDE.md`, `I/docs/{context-constitution,context-constitution-findings}.md` — modify

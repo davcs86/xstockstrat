@@ -78,8 +78,8 @@ signing or re-declare the secret.
   | Language | Canonical home | Status today |
   |---|---|---|
   | SvelteKit (ui) | `e2e/fixtures/*.ts` + `INVENTORY.md`; auth `e2e/helpers/auth.ts` | Materialized |
-  | Python | `tests/conftest.py` | Exists in all four services |
-  | Go | `internal/testdata/` | Materialized in trading, marketdata, portfolio (feature 231) and ledger (feature 393) |
+  | Python | `tests/conftest.py` | Exists in all three services |
+  | Go | `internal/testdata/` | Materialized in trading, marketdata, portfolio (feature 231), ledger (feature 393) and ingest (feature 397) |
   | Node | `src/__tests__/fixtures/` | Materialized in identity (feature 371): `src/__tests__/fixtures/` + `INVENTORY.md`; other Node services on second consumer only |
 - `scripts/integration-test.sh` posts live smoke data against real services — not mocks,
   not in scope.
