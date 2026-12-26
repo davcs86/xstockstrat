@@ -1,0 +1,833 @@
+{
+ "provenance": {
+  "implementation": "the Python service, app.main.serve() in its own process",
+  "base_sha": "a2fca281b9c083353390630a66cce4bd0af0aa11",
+  "python": "3.13",
+  "recorded": "2026-12-25"
+ },
+ "config": {
+  "backfill.max_concurrent_chunks": {
+   "int_val": "1"
+  }
+ },
+ "peers": [
+  {
+   "method": "BackfillFundamentals",
+   "match": "GOOD",
+   "reply": {
+    "periods_written": "8"
+   }
+  },
+  {
+   "method": "BackfillFundamentals",
+   "match": "HALF",
+   "reply": {
+    "periods_written": "4",
+    "failed_symbols": [
+     "OTHER"
+    ],
+    "symbol_results": [
+     {
+      "symbol": "OTHER",
+      "outcome": "BACKFILL_SYMBOL_OUTCOME_FAILED",
+      "reason": "no filing"
+     }
+    ]
+   }
+  },
+  {
+   "method": "BackfillFundamentals",
+   "match": "NONE",
+   "reply": {
+    "failed_symbols": [
+     "NONE"
+    ]
+   }
+  },
+  {
+   "method": "BackfillFundamentals",
+   "match": "DOWN",
+   "code": "UNAVAILABLE",
+   "message": "provider down"
+  }
+ ],
+ "steps": [
+  {
+   "id": "good",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "symbols": [
+     "GOOD"
+    ],
+    "data_kind": "BACKFILL_DATA_KIND_FUNDAMENTALS",
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-01-31T00:00:00Z"
+    }
+   },
+   "async": true,
+   "python": {
+    "code": "OK",
+    "response": {
+     "job_id": "{{id:1}}",
+     "status": "BACKFILL_STATUS_QUEUED"
+    }
+   }
+  },
+  {
+   "id": "good_run",
+   "do": "idle",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.queued",
+       "payload": {
+        "data_kind": "FUNDAMENTALS",
+        "job_id": "{{id:1}}",
+        "symbols": [
+         "GOOD"
+        ],
+        "timeframe": ""
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:1}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.running",
+       "payload": {
+        "job_id": "{{id:1}}",
+        "symbols": [
+         "GOOD"
+        ]
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:1}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillFundamentals",
+      "request": {
+       "range": {
+        "end": "2024-01-31T00:00:00Z",
+        "start": "2024-01-01T00:00:00Z"
+       },
+       "symbols": [
+        "GOOD"
+       ]
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.completed",
+       "payload": {
+        "data_kind": "FUNDAMENTALS",
+        "failed_symbols": [],
+        "job_id": "{{id:1}}",
+        "periods_written": 8
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:1}}"
+      }
+     }
+    ],
+    "rows": [
+     {
+      "bars_processed": 8,
+      "bars_total": 0,
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "{{now}}",
+      "created_at": "{{now}}",
+      "data_kind": "FUNDAMENTALS",
+      "error": "",
+      "failed_symbols": [],
+      "job_id": "{{id:1}}",
+      "range_end": "2024-01-31T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbol_results": {
+       "fundamentals": {}
+      },
+      "symbols": [
+       "GOOD"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": ""
+     }
+    ]
+   }
+  },
+  {
+   "id": "half",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "symbols": [
+     "HALF",
+     "OTHER"
+    ],
+    "data_kind": "BACKFILL_DATA_KIND_FUNDAMENTALS",
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-01-31T00:00:00Z"
+    }
+   },
+   "async": true,
+   "python": {
+    "code": "OK",
+    "response": {
+     "job_id": "{{id:2}}",
+     "status": "BACKFILL_STATUS_QUEUED"
+    }
+   }
+  },
+  {
+   "id": "half_run",
+   "do": "idle",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.queued",
+       "payload": {
+        "data_kind": "FUNDAMENTALS",
+        "job_id": "{{id:2}}",
+        "symbols": [
+         "HALF",
+         "OTHER"
+        ],
+        "timeframe": ""
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:2}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.running",
+       "payload": {
+        "job_id": "{{id:2}}",
+        "symbols": [
+         "HALF",
+         "OTHER"
+        ]
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:2}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillFundamentals",
+      "request": {
+       "range": {
+        "end": "2024-01-31T00:00:00Z",
+        "start": "2024-01-01T00:00:00Z"
+       },
+       "symbols": [
+        "HALF",
+        "OTHER"
+       ]
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.completed",
+       "payload": {
+        "data_kind": "FUNDAMENTALS",
+        "failed_symbols": [
+         "OTHER"
+        ],
+        "job_id": "{{id:2}}",
+        "periods_written": 4
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:2}}"
+      }
+     }
+    ],
+    "rows": [
+     {
+      "bars_processed": 4,
+      "bars_total": 0,
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "{{now}}",
+      "created_at": "{{now}}",
+      "data_kind": "FUNDAMENTALS",
+      "error": "",
+      "failed_symbols": [
+       "OTHER"
+      ],
+      "job_id": "{{id:2}}",
+      "range_end": "2024-01-31T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 5,
+      "symbol_results": {
+       "fundamentals": {
+        "OTHER": {
+         "outcome": 3,
+         "reason": "no filing"
+        }
+       }
+      },
+      "symbols": [
+       "HALF",
+       "OTHER"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": ""
+     }
+    ]
+   }
+  },
+  {
+   "id": "none",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "symbols": [
+     "NONE"
+    ],
+    "data_kind": "BACKFILL_DATA_KIND_FUNDAMENTALS",
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-01-31T00:00:00Z"
+    }
+   },
+   "async": true,
+   "python": {
+    "code": "OK",
+    "response": {
+     "job_id": "{{id:3}}",
+     "status": "BACKFILL_STATUS_QUEUED"
+    }
+   }
+  },
+  {
+   "id": "none_run",
+   "do": "idle",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.queued",
+       "payload": {
+        "data_kind": "FUNDAMENTALS",
+        "job_id": "{{id:3}}",
+        "symbols": [
+         "NONE"
+        ],
+        "timeframe": ""
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:3}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.running",
+       "payload": {
+        "job_id": "{{id:3}}",
+        "symbols": [
+         "NONE"
+        ]
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:3}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillFundamentals",
+      "request": {
+       "range": {
+        "end": "2024-01-31T00:00:00Z",
+        "start": "2024-01-01T00:00:00Z"
+       },
+       "symbols": [
+        "NONE"
+       ]
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.completed",
+       "payload": {
+        "data_kind": "FUNDAMENTALS",
+        "failed_symbols": [
+         "NONE"
+        ],
+        "job_id": "{{id:3}}",
+        "periods_written": 0
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:3}}"
+      }
+     }
+    ],
+    "rows": [
+     {
+      "bars_processed": 0,
+      "bars_total": 0,
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "{{now}}",
+      "created_at": "{{now}}",
+      "data_kind": "FUNDAMENTALS",
+      "error": "",
+      "failed_symbols": [
+       "NONE"
+      ],
+      "job_id": "{{id:3}}",
+      "range_end": "2024-01-31T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 5,
+      "symbol_results": {
+       "fundamentals": {
+        "NONE": {
+         "outcome": 3,
+         "reason": ""
+        }
+       }
+      },
+      "symbols": [
+       "NONE"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": ""
+     }
+    ]
+   }
+  },
+  {
+   "id": "down",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "symbols": [
+     "DOWN"
+    ],
+    "data_kind": "BACKFILL_DATA_KIND_FUNDAMENTALS",
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-01-31T00:00:00Z"
+    }
+   },
+   "async": true,
+   "python": {
+    "code": "OK",
+    "response": {
+     "job_id": "{{id:4}}",
+     "status": "BACKFILL_STATUS_QUEUED"
+    }
+   }
+  },
+  {
+   "id": "down_run",
+   "do": "idle",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.queued",
+       "payload": {
+        "data_kind": "FUNDAMENTALS",
+        "job_id": "{{id:4}}",
+        "symbols": [
+         "DOWN"
+        ],
+        "timeframe": ""
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:4}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.running",
+       "payload": {
+        "job_id": "{{id:4}}",
+        "symbols": [
+         "DOWN"
+        ]
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:4}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillFundamentals",
+      "request": {
+       "range": {
+        "end": "2024-01-31T00:00:00Z",
+        "start": "2024-01-01T00:00:00Z"
+       },
+       "symbols": [
+        "DOWN"
+       ]
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.failed",
+       "payload": {
+        "error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"provider down\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"provider down\", grpc_status:14}\"\n>",
+        "job_id": "{{id:4}}"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:4}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "EmitAlert",
+      "request": {
+       "body": "Backfill job {{id:4}} failed: UNAVAILABLE — provider down",
+       "category": "backfill",
+       "context": {
+        "error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"provider down\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"provider down\", grpc_status:14}\"\n>",
+        "failed_symbols": [
+         "DOWN"
+        ],
+        "job_id": "{{id:4}}"
+       },
+       "severity": "ALERT_SEVERITY_ERROR",
+       "source_service": "xstockstrat-ingest",
+       "tags": [
+        "job_id:{{id:4}}"
+       ],
+       "title": "Backfill {{id:4}} failed"
+      }
+     }
+    ],
+    "rows": [
+     {
+      "bars_processed": 0,
+      "bars_total": 0,
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "{{now}}",
+      "created_at": "{{now}}",
+      "data_kind": "FUNDAMENTALS",
+      "error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"provider down\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"provider down\", grpc_status:14}\"\n>",
+      "failed_symbols": [],
+      "job_id": "{{id:4}}",
+      "range_end": "2024-01-31T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 4,
+      "symbols": [
+       "DOWN"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": ""
+     }
+    ]
+   },
+   "go": [
+    {
+     "letter": "b",
+     "path": "calls.3.request.payload.error",
+     "value": "rpc error: code = Unavailable desc = provider down"
+    },
+    {
+     "letter": "b",
+     "path": "calls.4.request.context.error",
+     "value": "rpc error: code = Unavailable desc = provider down"
+    },
+    {
+     "letter": "b",
+     "path": "rows.0.error",
+     "value": "rpc error: code = Unavailable desc = provider down"
+    }
+   ]
+  },
+  {
+   "id": "no_range",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "symbols": [
+     "GOOD"
+    ],
+    "data_kind": "BACKFILL_DATA_KIND_FUNDAMENTALS"
+   },
+   "async": true,
+   "python": {
+    "code": "OK",
+    "response": {
+     "job_id": "{{id:5}}",
+     "status": "BACKFILL_STATUS_QUEUED"
+    }
+   }
+  },
+  {
+   "id": "no_range_run",
+   "do": "idle",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.queued",
+       "payload": {
+        "data_kind": "FUNDAMENTALS",
+        "job_id": "{{id:5}}",
+        "symbols": [
+         "GOOD"
+        ],
+        "timeframe": ""
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:5}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.running",
+       "payload": {
+        "job_id": "{{id:5}}",
+        "symbols": [
+         "GOOD"
+        ]
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:5}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillFundamentals",
+      "request": {
+       "range": {},
+       "symbols": [
+        "GOOD"
+       ]
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.completed",
+       "payload": {
+        "data_kind": "FUNDAMENTALS",
+        "failed_symbols": [],
+        "job_id": "{{id:5}}",
+        "periods_written": 8
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:5}}"
+      }
+     }
+    ],
+    "rows": [
+     {
+      "bars_processed": 8,
+      "bars_total": 0,
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "{{now}}",
+      "created_at": "{{now}}",
+      "data_kind": "FUNDAMENTALS",
+      "error": "",
+      "failed_symbols": [],
+      "job_id": "{{id:5}}",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbol_results": {
+       "fundamentals": {}
+      },
+      "symbols": [
+       "GOOD"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": ""
+     }
+    ]
+   }
+  },
+  {
+   "id": "status",
+   "rpc": "GetBackfillStatus",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "job_id": "{{id:2}}"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "bars_processed": "4",
+     "completed_at": "{{now}}",
+     "data_kind": "BACKFILL_DATA_KIND_FUNDAMENTALS",
+     "failed_symbols": [
+      "OTHER"
+     ],
+     "job_id": "{{id:2}}",
+     "range": {
+      "end": "2024-01-31T00:00:00Z",
+      "start": "2024-01-01T00:00:00Z"
+     },
+     "started_at": "{{now}}",
+     "status": "BACKFILL_STATUS_PARTIAL",
+     "symbol_results": [
+      {
+       "outcome": "BACKFILL_SYMBOL_OUTCOME_FAILED",
+       "reason": "no filing",
+       "symbol": "OTHER"
+      }
+     ],
+     "symbols": [
+      "HALF",
+      "OTHER"
+     ]
+    }
+   }
+  }
+ ]
+}

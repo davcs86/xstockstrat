@@ -1,0 +1,474 @@
+{
+ "provenance": {
+  "implementation": "the Python service, app.main.serve() in its own process",
+  "base_sha": "a2fca281b9c083353390630a66cce4bd0af0aa11",
+  "python": "3.13",
+  "recorded": "2026-12-25"
+ },
+ "config": {
+  "signals.dedup_window_hours": {
+   "int_val": "0"
+  }
+ },
+ "seed": [
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'news', 'S', 'derived', 'x', TRUE, 1, NULL, NULL, '2024-01-01Z'::timestamptz + interval '34 minutes')"
+ ],
+ "steps": [
+  {
+   "id": "first",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "news",
+     "symbol": "AAPL",
+     "direction": "buy",
+     "conviction": 0.5,
+     "valid_from": "2024-01-02T00:00:00Z"
+    }
+   },
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "1",
+       "x-trace-id": "t-7",
+       "x-user-id": "u-7"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "buy",
+        "signal_id": 1,
+        "source": "news",
+        "symbol": "AAPL",
+        "user_id": "u-7"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:news:AAPL",
+       "user_id": "u-7"
+      }
+     }
+    ],
+    "code": "OK",
+    "response": {
+     "signal_id": "1"
+    },
+    "rows": [
+     {
+      "conviction": 0.500,
+      "direction": "buy",
+      "id": 1,
+      "ingested_at": "{{now}}",
+      "source": "news",
+      "symbol": "AAPL",
+      "table": "newsletter_signals",
+      "tags": [],
+      "user_id": "u-7",
+      "valid_from": "2024-01-02T00:00:00+00:00"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 0.500,
+      "direction": "buy",
+      "signal_id": 1,
+      "source": "news",
+      "symbol": "AAPL",
+      "table": "signal_dedup_claims",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "created_at": "2024-01-01T00:34:00+00:00",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 1,
+      "slug": "news",
+      "source_type": "derived",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "same_again",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "news",
+     "symbol": "AAPL",
+     "direction": "buy",
+     "conviction": 0.5,
+     "valid_from": "2024-01-02T00:00:00Z"
+    }
+   },
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "1",
+       "x-trace-id": "t-7",
+       "x-user-id": "u-7"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "buy",
+        "signal_id": 2,
+        "source": "news",
+        "symbol": "AAPL",
+        "user_id": "u-7"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:news:AAPL",
+       "user_id": "u-7"
+      }
+     }
+    ],
+    "code": "OK",
+    "response": {
+     "signal_id": "2"
+    },
+    "rows": [
+     {
+      "conviction": 0.500,
+      "direction": "buy",
+      "id": 2,
+      "ingested_at": "{{now}}",
+      "source": "news",
+      "symbol": "AAPL",
+      "table": "newsletter_signals",
+      "tags": [],
+      "user_id": "u-7",
+      "valid_from": "2024-01-02T00:00:00+00:00"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 0.500,
+      "direction": "buy",
+      "signal_id": 2,
+      "source": "news",
+      "symbol": "AAPL",
+      "table": "signal_dedup_claims",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "created_at": "2024-01-01T00:34:00+00:00",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 2,
+      "slug": "news",
+      "source_type": "derived",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "web_without_credentials",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REGISTER",
+    "source": {
+     "slug": "web",
+     "source_type": "mediated_authenticated_website",
+     "config_json": {
+      "url": "https://x.example",
+      "scrape_selector": "p"
+     },
+     "extraction_instructions": "Read."
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "mediated_authenticated_website source requires credentials_ref"
+   }
+  },
+  {
+   "id": "web_with_credentials",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REGISTER",
+    "source": {
+     "slug": "web",
+     "source_type": "mediated_authenticated_website",
+     "config_json": {
+      "url": "https://x.example",
+      "scrape_selector": "p"
+     },
+     "extraction_instructions": "Read."
+    },
+    "credentials_ref": "ingest.web"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "source": {
+      "active": true,
+      "config_json": {
+       "scrape_selector": "p",
+       "url": "https://x.example"
+      },
+      "extraction_instructions": "Read.",
+      "extractor_module": "app.extractors.noop",
+      "has_credentials": true,
+      "reliability_weight": 1,
+      "slug": "web",
+      "source_type": "mediated_authenticated_website",
+      "user_id": "u-7"
+     }
+    },
+    "rows": [
+     {
+      "active": true,
+      "config_json": "{\"url\": \"https://x.example\", \"scrape_selector\": \"p\"}",
+      "created_at": "{{now}}",
+      "credentials_ref": "ingest.web",
+      "display_name": "",
+      "extraction_instructions": "Read.",
+      "extractor_module": "app.extractors.noop",
+      "health": "unspecified",
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "web",
+      "source_type": "mediated_authenticated_website",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "zero_weight",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_UPDATE",
+    "source": {
+     "slug": "web",
+     "reliability_weight": 0
+    },
+    "update_mask": "reliabilityWeight"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "source": {
+      "active": true,
+      "config_json": {
+       "scrape_selector": "p",
+       "url": "https://x.example"
+      },
+      "extraction_instructions": "Read.",
+      "extractor_module": "app.extractors.noop",
+      "has_credentials": true,
+      "reliability_weight": 0,
+      "slug": "web",
+      "source_type": "mediated_authenticated_website",
+      "user_id": "u-7"
+     }
+    },
+    "rows": [
+     {
+      "active": true,
+      "config_json": "{\"url\": \"https://x.example\", \"scrape_selector\": \"p\"}",
+      "created_at": "{{now}}",
+      "credentials_ref": "ingest.web",
+      "display_name": "",
+      "extraction_instructions": "Read.",
+      "extractor_module": "app.extractors.noop",
+      "health": "unspecified",
+      "reliability_weight": 0,
+      "signals_fed": 0,
+      "slug": "web",
+      "source_type": "mediated_authenticated_website",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "deactivate",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_DEACTIVATE",
+    "source": {
+     "slug": "web"
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "source": {
+      "config_json": {
+       "scrape_selector": "p",
+       "url": "https://x.example"
+      },
+      "extraction_instructions": "Read.",
+      "extractor_module": "app.extractors.noop",
+      "has_credentials": true,
+      "reliability_weight": 0,
+      "slug": "web",
+      "source_type": "mediated_authenticated_website",
+      "user_id": "u-7"
+     }
+    },
+    "rows": [
+     {
+      "active": false,
+      "config_json": "{\"url\": \"https://x.example\", \"scrape_selector\": \"p\"}",
+      "created_at": "{{now}}",
+      "credentials_ref": "ingest.web",
+      "display_name": "",
+      "extraction_instructions": "Read.",
+      "extractor_module": "app.extractors.noop",
+      "health": "unspecified",
+      "reliability_weight": 0,
+      "signals_fed": 0,
+      "slug": "web",
+      "source_type": "mediated_authenticated_website",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "active_only",
+   "rpc": "ListSignalSources",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {},
+   "python": {
+    "code": "OK",
+    "response": {
+     "sources": [
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "S",
+       "extractor_module": "x",
+       "health": "SOURCE_HEALTH_STATUS_LIVE",
+       "last_seen_at": "{{now}}",
+       "reliability_weight": 1,
+       "signals_fed": "2",
+       "slug": "news",
+       "source_type": "derived",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "Fundamentals Signal Producer",
+       "extractor_module": "app.extractors.noop",
+       "reliability_weight": 1,
+       "slug": "fundamentals",
+       "source_type": "derived",
+       "user_id": "system"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "all",
+   "rpc": "ListSignalSources",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "include_inactive": true
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "sources": [
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "S",
+       "extractor_module": "x",
+       "health": "SOURCE_HEALTH_STATUS_LIVE",
+       "last_seen_at": "{{now}}",
+       "reliability_weight": 1,
+       "signals_fed": "2",
+       "slug": "news",
+       "source_type": "derived",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "Fundamentals Signal Producer",
+       "extractor_module": "app.extractors.noop",
+       "reliability_weight": 1,
+       "slug": "fundamentals",
+       "source_type": "derived",
+       "user_id": "system"
+      },
+      {
+       "config_json": {
+        "scrape_selector": "p",
+        "url": "https://x.example"
+       },
+       "extraction_instructions": "Read.",
+       "extractor_module": "app.extractors.noop",
+       "has_credentials": true,
+       "reliability_weight": 0,
+       "slug": "web",
+       "source_type": "mediated_authenticated_website",
+       "user_id": "u-7"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

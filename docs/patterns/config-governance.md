@@ -399,7 +399,7 @@ config team.
 
 | Namespace | Key | Type | Default | Reader | Notes |
 |---|---|---|---|---|---|
-| `ingest` | `backfill.self_serve_max_range_days` | int | `730` | `app/config/watcher.py:backfill_self_serve_max_range_days` | `≤ 0` → `730`. Read on every non-admin `TriggerBackfill`. |
+| `ingest` | `backfill.self_serve_max_range_days` | int | `730` | `internal/config/config.go#SelfServeMaxRangeDays` | `≤ 0` → `730`. Read on every non-admin `TriggerBackfill`. |
 
 ### feature 341 — fix-indicator-pane-warmup (`xstockstrat-ui` / `xstockstrat-config`)
 
@@ -459,7 +459,7 @@ are reader-side only. No `scripts/config-wiring.json` baseline entry. Approval: 
 | `notify` | `webhook.backoff_base_seconds` | int | `30` | `internal/delivery/webhook.go:WebhookWorker` | `≤ 0` → `30`. Wait after failed attempt *n* is `min(base·2^(n−1), max)`. |
 | `notify` | `webhook.backoff_max_seconds` | int | `3600` | `internal/delivery/webhook.go:WebhookWorker` | `≤ 0` → `3600`. |
 | `notify` | `webhook.request_timeout_seconds` | int | `10` | `internal/delivery/webhook.go:WebhookWorker` | `≤ 0` → `10`; clamped to `[1,60]`. |
-| `ingest` | `backfill.webhook_sweep_interval_seconds` | int | `60` | `app/config/watcher.py:backfill_webhook_sweep_interval_seconds` | `≤ 0` → `60`. Re-read every cycle of the hand-off loop. |
+| `ingest` | `backfill.webhook_sweep_interval_seconds` | int | `60` | `internal/config/config.go#WebhookSweepInterval` | `≤ 0` → `60`. Re-read every cycle of the hand-off loop. |
 
 ### feature 305 — config-dead-rows-prune (`xstockstrat-config`)
 

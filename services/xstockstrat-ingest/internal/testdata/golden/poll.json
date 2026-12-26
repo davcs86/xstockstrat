@@ -1,0 +1,2046 @@
+{
+ "provenance": {
+  "implementation": "the Python service, app.main.serve() in its own process",
+  "base_sha": "a2fca281b9c083353390630a66cce4bd0af0aa11",
+  "python": "3.13",
+  "recorded": "2026-12-25"
+ },
+ "config": {
+  "mcp_client.request_timeout_seconds": {
+   "int_val": "5"
+  }
+ },
+ "seed": [
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'a-signals', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.k1', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"signals\", \"mcp_arguments\": {\"n\": 1, \"q\": \"x\", \"f\": 1.5}}', '2024-01-01Z'::timestamptz + interval '1 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'b-one-list', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.k1', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"one_list\"}', '2024-01-01Z'::timestamptz + interval '2 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'c-ambiguous', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.k1', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"ambiguous\"}', '2024-01-01Z'::timestamptz + interval '3 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'd-single', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.k1', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"single\", \"mcp_arguments\": {}}', '2024-01-01Z'::timestamptz + interval '4 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'e-nothing', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.k1', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"nothing\"}', '2024-01-01Z'::timestamptz + interval '5 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'f-text-list', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.k1', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"text_list\"}', '2024-01-01Z'::timestamptz + interval '6 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'g-text-nan', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.k1', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"text_nan\"}', '2024-01-01Z'::timestamptz + interval '7 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'h-text-plain', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.k1', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"text_plain\"}', '2024-01-01Z'::timestamptz + interval '8 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'i-no-content', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.k1', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"no_content\"}', '2024-01-01Z'::timestamptz + interval '9 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'j-tool-error', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.k1', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"tool_error\"}', '2024-01-01Z'::timestamptz + interval '10 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'k-all-fail', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.k1', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"all_fail\"}', '2024-01-01Z'::timestamptz + interval '11 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'l-http', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.k1', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"http_500\"}', '2024-01-01Z'::timestamptz + interval '12 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'm-no-cred', 'S', 'mcp_client', 'x', TRUE, 1, NULL, '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"signals\"}', '2024-01-01Z'::timestamptz + interval '13 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'n-empty-secret', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.empty', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"signals\"}', '2024-01-01Z'::timestamptz + interval '14 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'o-missing-secret', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.none', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"signals\"}', '2024-01-01Z'::timestamptz + interval '15 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'p-secret-refused', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.broken', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"signals\"}', '2024-01-01Z'::timestamptz + interval '16 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'q-no-tool', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.k1', '{\"mcp_endpoint\": \"{{mcp}}/mcp\"}', '2024-01-01Z'::timestamptz + interval '17 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'r-inactive', 'S', 'mcp_client', 'x', FALSE, 1, 'ingest.mcp_credential.k1', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"signals\"}', '2024-01-01Z'::timestamptz + interval '18 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 's-other', 'S', 'derived', 'x', TRUE, 1, 'ingest.mcp_credential.k1', '{}', '2024-01-01Z'::timestamptz + interval '19 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-9', 'a-signals', 'S', 'mcp_client', 'x', TRUE, 1, 'ingest.mcp_credential.k1', '{\"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_tool\": \"signals\"}', '2024-01-01Z'::timestamptz + interval '20 minutes')"
+ ],
+ "peers": [
+  {
+   "method": "GetSecret",
+   "match": "k1",
+   "reply": {
+    "value": "tok",
+    "found": true
+   }
+  },
+  {
+   "method": "GetSecret",
+   "match": "empty",
+   "reply": {
+    "value": "",
+    "found": true
+   }
+  },
+  {
+   "method": "GetSecret",
+   "match": "broken",
+   "code": "PERMISSION_DENIED",
+   "message": "not yours"
+  },
+  {
+   "method": "tools/call",
+   "match": "\"name\":\"signals\"",
+   "reply": {
+    "content": [],
+    "structuredContent": {
+     "signals": [
+      {
+       "symbol": "AAPL",
+       "direction": "buy",
+       "conviction": 0.7
+      },
+      {
+       "symbol": "",
+       "direction": "buy",
+       "conviction": 0.1
+      },
+      "text",
+      {
+       "symbol": "MSFT",
+       "direction": "long",
+       "conviction": 0.1
+      },
+      {
+       "symbol": "MSFT",
+       "direction": "sell",
+       "conviction": 1.5
+      },
+      {
+       "symbol": "nvda",
+       "direction": "sell",
+       "conviction": 1,
+       "headline": "H é",
+       "raw_url": "https://n.example/1",
+       "tags": [
+        "a",
+        "b"
+       ],
+       "valid_from": "2024-01-02T03:04:05+02:00",
+       "valid_until": "2099-01-01T00:00:00Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "method": "tools/call",
+   "match": "\"name\":\"one_list\"",
+   "reply": {
+    "content": [],
+    "structuredContent": {
+     "count": 1,
+     "results": [
+      {
+       "symbol": "TSLA",
+       "direction": "hold",
+       "conviction": 0.25,
+       "valid_from": "not a time"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "method": "tools/call",
+   "match": "\"name\":\"ambiguous\"",
+   "reply": {
+    "content": [],
+    "structuredContent": {
+     "a": [
+      {
+       "symbol": "AAPL",
+       "direction": "buy",
+       "conviction": 0.7
+      }
+     ],
+     "b": [
+      {
+       "symbol": "AAPL",
+       "direction": "buy",
+       "conviction": 0.7
+      }
+     ]
+    }
+   }
+  },
+  {
+   "method": "tools/call",
+   "match": "\"name\":\"single\"",
+   "reply": {
+    "content": [],
+    "structuredContent": {
+     "symbol": "IBM",
+     "direction": "buy",
+     "conviction": 0.7
+    }
+   }
+  },
+  {
+   "method": "tools/call",
+   "match": "\"name\":\"nothing\"",
+   "reply": {
+    "content": [],
+    "structuredContent": {
+     "results": []
+    }
+   }
+  },
+  {
+   "method": "tools/call",
+   "match": "\"name\":\"text_list\"",
+   "reply": {
+    "content": [
+     {
+      "type": "text",
+      "text": "[{\"symbol\": \"AMD\", \"direction\": \"buy\", \"conviction\": 0.7}]"
+     }
+    ]
+   }
+  },
+  {
+   "method": "tools/call",
+   "match": "\"name\":\"text_nan\"",
+   "reply": {
+    "content": [
+     {
+      "type": "text",
+      "text": "[{\"symbol\":\"AMD\",\"direction\":\"buy\",\"conviction\":NaN}]"
+     }
+    ]
+   }
+  },
+  {
+   "method": "tools/call",
+   "match": "\"name\":\"text_plain\"",
+   "reply": {
+    "content": [
+     {
+      "type": "text",
+      "text": "no signals today"
+     }
+    ]
+   }
+  },
+  {
+   "method": "tools/call",
+   "match": "\"name\":\"no_content\"",
+   "reply": {
+    "content": []
+   }
+  },
+  {
+   "method": "tools/call",
+   "match": "\"name\":\"tool_error\"",
+   "reply": {
+    "content": [
+     {
+      "type": "text",
+      "text": "rate limited"
+     }
+    ],
+    "isError": true
+   }
+  },
+  {
+   "method": "tools/call",
+   "match": "\"name\":\"all_fail\"",
+   "reply": {
+    "content": [],
+    "structuredContent": {
+     "signals": [
+      {
+       "symbol": "AAPL",
+       "direction": "buy",
+       "conviction": 0.7,
+       "valid_from": "2024-02-01T00:00:00Z",
+       "valid_until": "2024-01-01T00:00:00Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "method": "tools/call",
+   "match": "\"name\":\"http_500\"",
+   "status": 500
+  }
+ ],
+ "steps": [
+  {
+   "id": "first",
+   "do": "poll",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {
+        "f": 1.5,
+        "n": 1,
+        "q": "x"
+       },
+       "name": "signals",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:1}}"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "correlation_id": "{{id:1}}",
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "buy",
+        "signal_id": 1,
+        "source": "a-signals",
+        "symbol": "AAPL",
+        "user_id": "u-7"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:a-signals:AAPL",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:1}}"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "correlation_id": "{{id:1}}",
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "sell",
+        "signal_id": 2,
+        "source": "a-signals",
+        "symbol": "nvda",
+        "user_id": "u-7"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:a-signals:nvda",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "one_list",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:2}}"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "correlation_id": "{{id:2}}",
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "hold",
+        "signal_id": 3,
+        "source": "b-one-list",
+        "symbol": "TSLA",
+        "user_id": "u-7"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:b-one-list:TSLA",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "ambiguous",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "single",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:3}}"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "correlation_id": "{{id:3}}",
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "buy",
+        "signal_id": 4,
+        "source": "d-single",
+        "symbol": "IBM",
+        "user_id": "u-7"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:d-single:IBM",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "nothing",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "text_list",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:4}}"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "correlation_id": "{{id:4}}",
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "buy",
+        "signal_id": 5,
+        "source": "f-text-list",
+        "symbol": "AMD",
+        "user_id": "u-7"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:f-text-list:AMD",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "text_nan",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "text_plain",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "no_content",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "tool_error",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "all_fail",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:5}}"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "correlation_id": "{{id:5}}",
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "buy",
+        "signal_id": 6,
+        "source": "k-all-fail",
+        "symbol": "AAPL",
+        "user_id": "u-7"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:k-all-fail:AAPL",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "http_500",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.empty",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.none",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.broken",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-9"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "signals",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:6}}"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "correlation_id": "{{id:6}}",
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "buy",
+        "signal_id": 7,
+        "source": "a-signals",
+        "symbol": "AAPL",
+        "user_id": "u-9"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:a-signals:AAPL",
+       "user_id": "u-9"
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:6}}"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "correlation_id": "{{id:6}}",
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "sell",
+        "signal_id": 8,
+        "source": "a-signals",
+        "symbol": "nvda",
+        "user_id": "u-9"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:a-signals:nvda",
+       "user_id": "u-9"
+      }
+     }
+    ],
+    "rows": [
+     {
+      "conviction": 0.700,
+      "direction": "buy",
+      "id": 1,
+      "ingested_at": "{{now}}",
+      "source": "a-signals",
+      "symbol": "AAPL",
+      "table": "newsletter_signals",
+      "tags": [],
+      "user_id": "u-7",
+      "valid_from": "{{now}}"
+     },
+     {
+      "conviction": 1.000,
+      "direction": "sell",
+      "headline": "H é",
+      "id": 2,
+      "ingested_at": "{{now}}",
+      "raw_url": "https://n.example/1",
+      "source": "a-signals",
+      "symbol": "NVDA",
+      "table": "newsletter_signals",
+      "tags": [
+       "a",
+       "b"
+      ],
+      "user_id": "u-7",
+      "valid_from": "2024-01-02T01:04:05+00:00",
+      "valid_until": "2099-01-01T00:00:00+00:00"
+     },
+     {
+      "conviction": 0.250,
+      "direction": "hold",
+      "id": 3,
+      "ingested_at": "{{now}}",
+      "source": "b-one-list",
+      "symbol": "TSLA",
+      "table": "newsletter_signals",
+      "tags": [],
+      "user_id": "u-7",
+      "valid_from": "{{now}}"
+     },
+     {
+      "conviction": 0.700,
+      "direction": "buy",
+      "id": 4,
+      "ingested_at": "{{now}}",
+      "source": "d-single",
+      "symbol": "IBM",
+      "table": "newsletter_signals",
+      "tags": [],
+      "user_id": "u-7",
+      "valid_from": "{{now}}"
+     },
+     {
+      "conviction": 0.700,
+      "direction": "buy",
+      "id": 5,
+      "ingested_at": "{{now}}",
+      "source": "f-text-list",
+      "symbol": "AMD",
+      "table": "newsletter_signals",
+      "tags": [],
+      "user_id": "u-7",
+      "valid_from": "{{now}}"
+     },
+     {
+      "conviction": 0.700,
+      "direction": "buy",
+      "id": 6,
+      "ingested_at": "{{now}}",
+      "source": "k-all-fail",
+      "symbol": "AAPL",
+      "table": "newsletter_signals",
+      "tags": [],
+      "user_id": "u-7",
+      "valid_from": "2024-02-01T00:00:00+00:00",
+      "valid_until": "2024-01-01T00:00:00+00:00"
+     },
+     {
+      "conviction": 0.700,
+      "direction": "buy",
+      "id": 7,
+      "ingested_at": "{{now}}",
+      "source": "a-signals",
+      "symbol": "AAPL",
+      "table": "newsletter_signals",
+      "tags": [],
+      "user_id": "u-9",
+      "valid_from": "{{now}}"
+     },
+     {
+      "conviction": 1.000,
+      "direction": "sell",
+      "headline": "H é",
+      "id": 8,
+      "ingested_at": "{{now}}",
+      "raw_url": "https://n.example/1",
+      "source": "a-signals",
+      "symbol": "NVDA",
+      "table": "newsletter_signals",
+      "tags": [
+       "a",
+       "b"
+      ],
+      "user_id": "u-9",
+      "valid_from": "2024-01-02T01:04:05+00:00",
+      "valid_until": "2099-01-01T00:00:00+00:00"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 0.700,
+      "direction": "buy",
+      "signal_id": 1,
+      "source": "a-signals",
+      "symbol": "AAPL",
+      "table": "signal_dedup_claims",
+      "user_id": "u-7"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 1.000,
+      "direction": "sell",
+      "signal_id": 2,
+      "source": "a-signals",
+      "symbol": "NVDA",
+      "table": "signal_dedup_claims",
+      "user_id": "u-7",
+      "valid_until": "2099-01-01T00:00:00+00:00"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 0.250,
+      "direction": "hold",
+      "signal_id": 3,
+      "source": "b-one-list",
+      "symbol": "TSLA",
+      "table": "signal_dedup_claims",
+      "user_id": "u-7"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 0.700,
+      "direction": "buy",
+      "signal_id": 4,
+      "source": "d-single",
+      "symbol": "IBM",
+      "table": "signal_dedup_claims",
+      "user_id": "u-7"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 0.700,
+      "direction": "buy",
+      "signal_id": 5,
+      "source": "f-text-list",
+      "symbol": "AMD",
+      "table": "signal_dedup_claims",
+      "user_id": "u-7"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 0.700,
+      "direction": "buy",
+      "signal_id": 6,
+      "source": "k-all-fail",
+      "symbol": "AAPL",
+      "table": "signal_dedup_claims",
+      "user_id": "u-7",
+      "valid_until": "2024-01-01T00:00:00+00:00"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 0.700,
+      "direction": "buy",
+      "signal_id": 7,
+      "source": "a-signals",
+      "symbol": "AAPL",
+      "table": "signal_dedup_claims",
+      "user_id": "u-9"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 1.000,
+      "direction": "sell",
+      "signal_id": 8,
+      "source": "a-signals",
+      "symbol": "NVDA",
+      "table": "signal_dedup_claims",
+      "user_id": "u-9",
+      "valid_until": "2099-01-01T00:00:00+00:00"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"signals\", \"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_arguments\": {\"f\": 1.5, \"n\": 1, \"q\": \"x\"}}",
+      "created_at": "2024-01-01T00:01:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 2,
+      "slug": "a-signals",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"one_list\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:02:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 1,
+      "slug": "b-one-list",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"ambiguous\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:03:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_error": "ambiguous result: multiple candidate lists ['a', 'b']",
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "c-ambiguous",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"single\", \"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_arguments\": {}}",
+      "created_at": "2024-01-01T00:04:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 1,
+      "slug": "d-single",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"text_list\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:06:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 1,
+      "slug": "f-text-list",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"text_plain\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:08:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_error": "Expecting value: line 1 column 1 (char 0)",
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "h-text-plain",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"tool_error\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:10:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_error": "Expecting value: line 1 column 1 (char 0)",
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "j-tool-error",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"all_fail\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:11:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 1,
+      "slug": "k-all-fail",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"http_500\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:12:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_error": "unhandled errors in a TaskGroup (1 sub-exception)",
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "l-http",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"signals\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:13:00+00:00",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_error": "bearer not configured",
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "m-no-cred",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"signals\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:14:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.empty",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_error": "bearer not configured",
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "n-empty-secret",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"signals\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:15:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.none",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_error": "bearer not configured",
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "o-missing-secret",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"signals\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:16:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.broken",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.PERMISSION_DENIED\n\tdetails = \"not yours\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_status:7, grpc_message:\"not yours\"}\"\n>",
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "p-secret-refused",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:17:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_error": "mcp_endpoint/mcp_tool missing from config_json",
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "q-no-tool",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"signals\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:20:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 2,
+      "slug": "a-signals",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-9"
+     }
+    ]
+   },
+   "go": [
+    {
+     "letter": "b",
+     "path": "rows.21.last_error",
+     "value": "invalid JSON: a value is missing at byte 0"
+    },
+    {
+     "letter": "b",
+     "path": "rows.22.last_error",
+     "value": "invalid JSON: a value is missing at byte 0"
+    },
+    {
+     "letter": "b",
+     "path": "rows.24.last_error",
+     "value": "calling \"tools/call\": rejected by transport: sending \"tools/call\": Internal Server Error"
+    },
+    {
+     "letter": "b",
+     "path": "rows.28.last_error",
+     "value": "rpc error: code = PermissionDenied desc = not yours"
+    }
+   ]
+  },
+  {
+   "id": "drop_refused",
+   "do": "sql",
+   "name": "UPDATE ingest.signal_sources SET active = FALSE WHERE slug = 'p-secret-refused'",
+   "python": {
+    "rows": [
+     {
+      "active": false,
+      "config_json": "{\"mcp_tool\": \"signals\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:16:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.broken",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.PERMISSION_DENIED\n\tdetails = \"not yours\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_status:7, grpc_message:\"not yours\"}\"\n>",
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "p-secret-refused",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   },
+   "go": [
+    {
+     "letter": "b",
+     "path": "rows.0.last_error",
+     "value": "rpc error: code = PermissionDenied desc = not yours"
+    }
+   ]
+  },
+  {
+   "id": "repeated",
+   "do": "poll",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {
+        "f": 1.5,
+        "n": 1,
+        "q": "x"
+       },
+       "name": "signals",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "one_list",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "ambiguous",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "single",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "nothing",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "text_list",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "text_nan",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "text_plain",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "no_content",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "tool_error",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "all_fail",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "http_500",
+       "path": "/mcp"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.empty",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.none",
+       "namespace": "ingest",
+       "user_id": "u-7"
+      }
+     },
+     {
+      "headers": {
+       "x-internal-caller": "ingest"
+      },
+      "method": "GetSecret",
+      "request": {
+       "environment": "ENVIRONMENT_STAGING",
+       "key": "mcp_credential.k1",
+       "namespace": "ingest",
+       "user_id": "u-9"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer tok"
+      },
+      "method": "tools/call",
+      "request": {
+       "arguments": {},
+       "name": "signals",
+       "path": "/mcp"
+      }
+     }
+    ],
+    "rows": [
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"signals\", \"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_arguments\": {\"f\": 1.5, \"n\": 1, \"q\": \"x\"}}",
+      "created_at": "2024-01-01T00:01:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 2,
+      "slug": "a-signals",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"one_list\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:02:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 1,
+      "slug": "b-one-list",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"single\", \"mcp_endpoint\": \"{{mcp}}/mcp\", \"mcp_arguments\": {}}",
+      "created_at": "2024-01-01T00:04:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 1,
+      "slug": "d-single",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"text_list\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:06:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 1,
+      "slug": "f-text-list",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"all_fail\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:11:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 1,
+      "slug": "k-all-fail",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"signals\", \"mcp_endpoint\": \"{{mcp}}/mcp\"}",
+      "created_at": "2024-01-01T00:20:00+00:00",
+      "credentials_ref": "ingest.mcp_credential.k1",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 2,
+      "slug": "a-signals",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-9"
+     }
+    ]
+   }
+  },
+  {
+   "id": "list",
+   "rpc": "ListSignalSources",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "include_inactive": true
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "sources": [
+      {
+       "active": true,
+       "config_json": {
+        "mcp_arguments": {
+         "f": 1.5,
+         "n": 1,
+         "q": "x"
+        },
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "signals"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "health": "SOURCE_HEALTH_STATUS_LIVE",
+       "last_seen_at": "{{now}}",
+       "reliability_weight": 1,
+       "signals_fed": "2",
+       "slug": "a-signals",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "one_list"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "health": "SOURCE_HEALTH_STATUS_LIVE",
+       "last_seen_at": "{{now}}",
+       "reliability_weight": 1,
+       "signals_fed": "1",
+       "slug": "b-one-list",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "ambiguous"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "health": "SOURCE_HEALTH_STATUS_DOWN",
+       "last_error": "ambiguous result: multiple candidate lists ['a', 'b']",
+       "reliability_weight": 1,
+       "slug": "c-ambiguous",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_arguments": {},
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "single"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "health": "SOURCE_HEALTH_STATUS_LIVE",
+       "last_seen_at": "{{now}}",
+       "reliability_weight": 1,
+       "signals_fed": "1",
+       "slug": "d-single",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "nothing"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "reliability_weight": 1,
+       "slug": "e-nothing",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "text_list"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "health": "SOURCE_HEALTH_STATUS_LIVE",
+       "last_seen_at": "{{now}}",
+       "reliability_weight": 1,
+       "signals_fed": "1",
+       "slug": "f-text-list",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "text_nan"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "reliability_weight": 1,
+       "slug": "g-text-nan",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "text_plain"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "health": "SOURCE_HEALTH_STATUS_DOWN",
+       "last_error": "Expecting value: line 1 column 1 (char 0)",
+       "reliability_weight": 1,
+       "slug": "h-text-plain",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "no_content"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "reliability_weight": 1,
+       "slug": "i-no-content",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "tool_error"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "health": "SOURCE_HEALTH_STATUS_DOWN",
+       "last_error": "Expecting value: line 1 column 1 (char 0)",
+       "reliability_weight": 1,
+       "slug": "j-tool-error",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "all_fail"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "health": "SOURCE_HEALTH_STATUS_LIVE",
+       "last_seen_at": "{{now}}",
+       "reliability_weight": 1,
+       "signals_fed": "1",
+       "slug": "k-all-fail",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "http_500"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "health": "SOURCE_HEALTH_STATUS_DOWN",
+       "last_error": "unhandled errors in a TaskGroup (1 sub-exception)",
+       "reliability_weight": 1,
+       "slug": "l-http",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "signals"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "health": "SOURCE_HEALTH_STATUS_DOWN",
+       "last_error": "bearer not configured",
+       "reliability_weight": 1,
+       "slug": "m-no-cred",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "signals"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "health": "SOURCE_HEALTH_STATUS_DOWN",
+       "last_error": "bearer not configured",
+       "reliability_weight": 1,
+       "slug": "n-empty-secret",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "signals"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "health": "SOURCE_HEALTH_STATUS_DOWN",
+       "last_error": "bearer not configured",
+       "reliability_weight": 1,
+       "slug": "o-missing-secret",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "config_json": {
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "signals"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "health": "SOURCE_HEALTH_STATUS_DOWN",
+       "last_error": "<AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.PERMISSION_DENIED\n\tdetails = \"not yours\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_status:7, grpc_message:\"not yours\"}\"\n>",
+       "reliability_weight": 1,
+       "slug": "p-secret-refused",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "{{mcp}}/mcp"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "health": "SOURCE_HEALTH_STATUS_DOWN",
+       "last_error": "mcp_endpoint/mcp_tool missing from config_json",
+       "reliability_weight": 1,
+       "slug": "q-no-tool",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "config_json": {
+        "mcp_endpoint": "{{mcp}}/mcp",
+        "mcp_tool": "signals"
+       },
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "reliability_weight": 1,
+       "slug": "r-inactive",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "S",
+       "extractor_module": "x",
+       "has_credentials": true,
+       "reliability_weight": 1,
+       "slug": "s-other",
+       "source_type": "derived",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "Fundamentals Signal Producer",
+       "extractor_module": "app.extractors.noop",
+       "reliability_weight": 1,
+       "slug": "fundamentals",
+       "source_type": "derived",
+       "user_id": "system"
+      }
+     ]
+    }
+   },
+   "go": [
+    {
+     "letter": "b",
+     "path": "response.sources.7.last_error",
+     "value": "invalid JSON: a value is missing at byte 0"
+    },
+    {
+     "letter": "b",
+     "path": "response.sources.9.last_error",
+     "value": "invalid JSON: a value is missing at byte 0"
+    },
+    {
+     "letter": "b",
+     "path": "response.sources.11.last_error",
+     "value": "calling \"tools/call\": rejected by transport: sending \"tools/call\": Internal Server Error"
+    },
+    {
+     "letter": "b",
+     "path": "response.sources.15.last_error",
+     "value": "rpc error: code = PermissionDenied desc = not yours"
+    }
+   ]
+  }
+ ]
+}

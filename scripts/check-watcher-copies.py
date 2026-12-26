@@ -17,17 +17,16 @@ COPIES = {
         "services/xstockstrat-marketdata/internal/config/watchcore.go",
         "services/xstockstrat-ledger/internal/config/watchcore.go",
         "services/xstockstrat-identity/internal/config/watchcore.go",
+        "services/xstockstrat-ingest/internal/config/watchcore.go",
         "services/xstockstrat-notify/internal/config/watchcore.go",
     ),
     "py": (
         "services/xstockstrat-indicators/app/config/watch_core.py",
-        "services/xstockstrat-ingest/app/config/watch_core.py",
         "services/xstockstrat-analysis/app/config/watch_core.py",
         "services/xstockstrat-agent/app/config/watch_core.py",
     ),
     "py-limits": (
         "services/xstockstrat-indicators/app/config/live_limits.py",
-        "services/xstockstrat-ingest/app/config/live_limits.py",
         "services/xstockstrat-analysis/app/config/live_limits.py",
     ),
     "go-dbtls": (

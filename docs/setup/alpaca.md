@@ -12,7 +12,7 @@ Two xstockstrat services integrate directly with Alpaca:
 |---|---|---|---|
 | `xstockstrat-marketdata` | Go, port 50053/8053 | Data API — REST + WebSocket | Historical bars, real-time quotes, streaming |
 | `xstockstrat-trading` | Go, port 50051/8051 | Broker API — REST | Order placement, account info |
-| `xstockstrat-ingest` | Python, port 50055/8055 | Data API — REST (read) | Context lookups during backfill |
+| `xstockstrat-ingest` | Go, port 50055 | Data API — REST (read) | Context lookups during backfill |
 
 **Alpaca endpoints:**
 

@@ -37,8 +37,8 @@ PREPARE wf_dead AS
           SET state = 'dead', attempts = attempts + $2, last_error = $3, updated_at = NOW()
         WHERE delivery_id = $1 AND state = 'pending';
 
--- services/xstockstrat-ingest/app/repositories/backfill_jobs.py
--- (insert_job, list_webhook_handoff_candidates, mark_webhook_enqueued, mark_webhook_rejected)
+-- services/xstockstrat-ingest/internal/repository/jobs.go
+-- (InsertJob, WebhookCandidates, MarkWebhookEnqueued, MarkWebhookRejected)
 PREPARE wf_insert_job AS
         INSERT INTO ingest.backfill_jobs
          (job_id, symbols, timeframe, range_start, range_end, status, data_kind, callback_url)

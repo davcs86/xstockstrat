@@ -194,12 +194,12 @@ def test_unavailable_pass_strings_match_backend_sources():
     )
     assert re.search(rf'StatusCode\.UNAVAILABLE,\s*"{re.escape(_SCORE_MSG)}"', analysis)
     assert f'_FORMULA_VERSION_UNKNOWN_MSG = "{_FORMULA_MSG}"' in analysis
-    ingest = (_ROOT / "services/xstockstrat-ingest/app/handlers/servicer.py").read_text(
+    ingest = (_ROOT / "services/xstockstrat-ingest/internal/service/backfill.go").read_text(
         encoding="utf-8"
     )
     assert re.search(rf'codes\.Unavailable,\s*"{re.escape(_OFFLINE_MSG)}"', trading)
-    assert f'CALLBACK_URL_UNVALIDATED_DETAIL = "{_BACKFILL_MSG}"' in ingest
-    assert re.search(r"StatusCode\.UNAVAILABLE,\s*CALLBACK_URL_UNVALIDATED_DETAIL", ingest)
+    assert f'callbackURLUnvalidatedDetail = "{_BACKFILL_MSG}"' in ingest
+    assert re.search(r"codes\.Unavailable,\s*callbackURLUnvalidatedDetail", ingest)
     assert tools._SCORE_UNAVAILABLE_PASS == frozenset({_SCORE_MSG, _FORMULA_MSG})
     assert tools._OFFLINE_UNAVAILABLE_PASS == frozenset({_OFFLINE_MSG})
     assert tools._BACKFILL_UNAVAILABLE_PASS == frozenset({_BACKFILL_MSG})

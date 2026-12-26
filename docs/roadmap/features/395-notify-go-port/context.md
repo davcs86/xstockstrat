@@ -301,3 +301,9 @@ The step 25 scenario and harness, run against the Node service of `main-dev` `4c
 - The limit stays at 160 MiB, but it now covers this load; with Node it did not. The heap flag bounds only V8's old space, not buffers and native memory.
 - The 1 GiB run is marked invalid by the harness (2 of 18 webhook cycles had fewer than 4 requests open), so Node carried slightly less load; its peak is a lower bound.
 - Correction: the 75.2 MiB idle figure of step 25 was taken on the host's Node 22. The deployed Node 24 image idles at 87.4 MiB.
+
+## Session 2026-12-26 — merge of main-dev after ingest (#1738) and #1739
+
+- 25 files conflicted. Every list now has identity, notify and ingest as Go (seven Go backends), three Python services and config as the only Node backend; NOTIFY-11 points at ingest's Go hand-off loop.
+- Corrected with it: `CLAUDE.md` and `docs/setup/digitalocean.md` still called notify a Node service in the pool paragraph, and `docker-build.md` used it as the Node example.
+- Checked after the merge: every line either side added to a file both changed is present or was combined on purpose; watcher copies byte-identical (seven Go); notify `-race -tags dbtest` with the golden replay, script tests (707), config coverage, wiring, signals, context map, shell freeze, actionlint, gitleaks and golangci-lint pass.

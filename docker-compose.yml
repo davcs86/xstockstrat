@@ -346,7 +346,6 @@ services:
       LEDGER_ENDPOINT: xstockstrat-ledger:50057
       IDENTITY_ENDPOINT: xstockstrat-identity:50058
       NOTIFY_ENDPOINT: xstockstrat-notify:50059
-      WAIT_FOR: "xstockstrat-config:50060 xstockstrat-ledger:50057 xstockstrat-identity:50058"
       SERVICE_NAME: ingest
       DB_POOL_MAX: "2"
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
@@ -354,7 +353,7 @@ services:
       - "50055:50055"
     healthcheck:
       <<: *hc-defaults
-      test: ["CMD", "bash", "-c", "echo > /dev/tcp/localhost/50055"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       xstockstrat-config:
         condition: service_healthy

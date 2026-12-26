@@ -30,7 +30,7 @@ def box(tmp_path):
     gen = box.root / "packages" / "proto" / "gen" / "python"
     gen.mkdir(parents=True)
     (gen / "setup.py").touch()
-    (box.root / "services" / "xstockstrat-ingest" / "requirements.txt").touch()
+    (box.root / "services" / "xstockstrat-indicators" / "requirements.txt").touch()
     return box
 
 
