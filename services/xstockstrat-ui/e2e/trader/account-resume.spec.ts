@@ -1,7 +1,11 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { test } from '../helpers/test';
 import { addAdminCookie, addAuthCookie } from '../helpers/auth';
-import { BROKER_ACCOUNT_HALTED, BROKER_ACCOUNT_ALPACA } from '../fixtures/accounts';
+import {
+  BROKER_ACCOUNT_HALTED,
+  BROKER_ACCOUNT_ALPACA,
+  BROKER_ACCOUNT_UNREACHABLE,
+} from '../fixtures/accounts';
 import {
   expectFocusOnMarkedTrigger,
   expectRowMenuSettled,
@@ -138,6 +142,86 @@ test.describe('Account halt indicator + admin Resume', () => {
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(row.getByText('Halted', { exact: true })).toBeVisible();
     expect(resumeRequests).toBe(0);
+  });
+
+  test('a list read that started before a resume does not undo it', async ({ page }) => {
+    await page.clock.install();
+    let reads = 0;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(LIST, async (route) => {
+      const read = ++reads;
+      // The first is the page's; the second is the poll's, answered after the resume, still with the old row.
+      if (read === 2) await held;
+      await fulfillAccounts([
+        read > 2 ? { ...BROKER_ACCOUNT_HALTED, halted: false } : BROKER_ACCOUNT_HALTED,
+      ])(route).catch(() => {});
+    });
+    await addAdminCookie(page);
+    await page.goto('/trader/accounts');
+    const halted = page.getByTestId(HALTED_ROW).getByText('Halted', { exact: true });
+    await expect(halted).toBeVisible();
+    await page.clock.fastForward(31_000);
+    await expect.poll(() => reads).toBe(2);
+
+    await page.getByRole('button', { name: HALTED_TRIGGER }).click();
+    await page.getByRole('menuitem', { name: 'Resume' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm' }).click();
+    await expect(halted).toHaveCount(0);
+    release();
+    await expect.poll(() => reads).toBeGreaterThan(2);
+    await expect(halted).toHaveCount(0);
+  });
+
+  test('@AC-85 an account whose broker cannot be reached says so and offers no Resume', async ({
+    page,
+  }) => {
+    await page.route(LIST, fulfillAccounts([BROKER_ACCOUNT_UNREACHABLE]));
+    await addAdminCookie(page);
+    await page.goto('/trader/accounts');
+    const row = page.getByTestId(`account-row-${BROKER_ACCOUNT_UNREACHABLE.id}`);
+    await expect(row.getByText('Broker unreachable')).toBeVisible();
+    const header = page.locator('[data-slot="app-shell-header"]');
+    await expect(
+      header.getByRole('option', { name: /Alpaca Paper .* · Broker unreachable$/ }),
+    ).toBeAttached();
+    await expect(header.getByText('Broker unreachable', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('account-issue')).toBeVisible();
+    await page.getByRole('button', { name: ALPACA_TRIGGER }).click();
+    await expect(page.getByRole('menuitem', { name: 'Remove' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Resume' })).toHaveCount(0);
+  });
+
+  test('@AC-86 the Exposure page does not call an unreachable account reconciled', async ({
+    page,
+  }) => {
+    await page.route('**/xstockstrat.ledger.v1.LedgerService/QueryEvents', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          events: [
+            {
+              eventId: 'evt-tick',
+              eventType: 'reconciliation.tick',
+              streamKey: `account:${BROKER_ACCOUNT_ALPACA.id}`,
+              payload: { tick_at: Date.now() },
+              sequence: '1',
+            },
+          ],
+        }),
+      }),
+    );
+    await addAdminCookie(page);
+    await page.route(LIST, fulfillAccounts([BROKER_ACCOUNT_ALPACA]));
+    await page.goto('/trader/positions');
+    await expect(page.getByText(/last run/)).toBeVisible();
+
+    await page.route(LIST, fulfillAccounts([BROKER_ACCOUNT_UNREACHABLE]));
+    const answered = page.waitForResponse((response) => response.url().endsWith('/QueryEvents'));
+    await page.goto('/trader/positions');
+    await answered;
+    await expect(page.getByRole('row', { name: /AAPL/ })).toBeVisible();
+    await expect(page.getByText(/last run/)).toHaveCount(0);
   });
 
   test('a resume the service fails is told above the list', async ({ page }) => {

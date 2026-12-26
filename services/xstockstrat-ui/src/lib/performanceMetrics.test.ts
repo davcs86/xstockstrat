@@ -7,7 +7,7 @@
  * exists → module-not-found), then GREEN once Step 7 lands.
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { LedgerEvent } from '@xstockstrat/proto/ledger/v1/ledger_pb';
 import type { ConfigValue } from '@xstockstrat/proto/config/v1/config_pb';
 import {
@@ -17,6 +17,7 @@ import {
   buildEquityCurve,
   closedTradesFromEvents,
   dailyReturns,
+  fetchClosedPositionEvents,
   filterByWindow,
   maxDrawdown,
   readRiskFreeRate,
@@ -44,14 +45,15 @@ function popStd(xs: number[]): number {
   return Math.sqrt(xs.reduce((a, b) => a + (b - m) * (b - m), 0) / xs.length);
 }
 
+const mk = (occMs: number, payload: Record<string, unknown>): LedgerEvent =>
+  ({
+    eventType: 'portfolio.position.closed',
+    occurredAt: { seconds: BigInt(Math.floor(occMs / 1000)), nanos: 0 },
+    payload,
+  }) as unknown as LedgerEvent;
+
 describe('closedTradesFromEvents', () => {
   it('maps payload realized_pnl / cost_basis / opened_at + occurred_at, sorted ascending', () => {
-    const mk = (occMs: number, payload: Record<string, unknown>): LedgerEvent =>
-      ({
-        eventType: 'portfolio.position.closed',
-        occurredAt: { seconds: BigInt(Math.floor(occMs / 1000)), nanos: 0 },
-        payload,
-      }) as unknown as LedgerEvent;
     const events = [
       mk(day('2026-02-11'), {
         realized_pnl: 500,
@@ -60,13 +62,61 @@ describe('closedTradesFromEvents', () => {
       }),
       mk(day('2026-02-05'), { realized_pnl: -120 }), // legacy: no cost_basis / opened_at
     ];
-    const trades = closedTradesFromEvents(events);
+    const trades = closedTradesFromEvents(events, 'paper');
     expect(trades.map((t) => t.occurredAtMs)).toEqual([day('2026-02-05'), day('2026-02-11')]);
     expect(trades[1].realizedPnl).toBe(500);
     expect(trades[1].costBasis).toBe(10000);
     expect(trades[1].openedAtMs).toBe(day('2026-02-01T00:00:00Z'));
     expect(trades[0].costBasis).toBeUndefined();
     expect(trades[0].openedAtMs).toBeUndefined();
+  });
+
+  it('@AC-96 keeps one mode; an absent or UNSPECIFIED one counts as paper, as the producer has it', () => {
+    const at = day('2026-02-05');
+    const events = [
+      mk(at, { realized_pnl: 1, trading_mode: 'TRADING_MODE_LIVE' }),
+      mk(at, { realized_pnl: 2, trading_mode: 'TRADING_MODE_PAPER' }),
+      mk(at, { realized_pnl: 4, trading_mode: 'TRADING_MODE_UNSPECIFIED' }),
+      mk(at, { realized_pnl: 8 }),
+    ];
+    const pnl = (mode: 'paper' | 'live') =>
+      closedTradesFromEvents(events, mode).map((t) => t.realizedPnl);
+    expect(pnl('live')).toEqual([1]);
+    expect(pnl('paper')).toEqual([2, 4, 8]);
+  });
+});
+
+describe('@AC-96 fetchClosedPositionEvents', () => {
+  const signal = new AbortController().signal;
+  const event = (n: number) => mk(day('2026-02-05') + n * 1000, { realized_pnl: n });
+
+  it('reads every page, passing the token on and the signal along', async () => {
+    const pages: Record<string, { events: LedgerEvent[]; page: { nextPageToken: string } }> = {
+      '': { events: [event(1), event(2)], page: { nextPageToken: '2' } },
+      '2': { events: [event(3)], page: { nextPageToken: '' } },
+    };
+    const query = vi.fn(async (req: { page: { pageToken: string } }) => pages[req.page.pageToken]);
+    const events = await fetchClosedPositionEvents(query, signal);
+    expect(events.map((e) => e.payload?.realized_pnl)).toEqual([1, 2, 3]);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenLastCalledWith(
+      expect.objectContaining({ eventType: 'portfolio.position.closed' }),
+      { signal },
+    );
+  });
+
+  it('throws rather than return part of the closes when the pages never end', async () => {
+    const query = vi.fn(async () => ({ events: [event(1)], page: { nextPageToken: 'again' } }));
+    await expect(fetchClosedPositionEvents(query, signal)).rejects.toThrow('did not end');
+    expect(query).toHaveBeenCalledTimes(100);
+  });
+
+  it('a page that fails fails the read', async () => {
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce({ events: [event(1)], page: { nextPageToken: '1' } })
+      .mockRejectedValueOnce(new Error('boom'));
+    await expect(fetchClosedPositionEvents(query, signal)).rejects.toThrow('boom');
   });
 });
 

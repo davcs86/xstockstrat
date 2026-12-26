@@ -530,6 +530,21 @@ def owner_scoped(fn):
     return wrapper
 
 
+_PNL_READ_MODES = (common_pb2.TRADING_MODE_PAPER, common_pb2.TRADING_MODE_LIVE)
+
+
+async def _required_trading_mode(request, context) -> str | None:
+    """The request's trading mode as its enum name (the form analysis stores); aborts
+    INVALID_ARGUMENT, returning None, for anything but PAPER or LIVE."""
+    if request.trading_mode not in _PNL_READ_MODES:
+        await context.abort(
+            grpc.StatusCode.INVALID_ARGUMENT,
+            "trading_mode must be TRADING_MODE_PAPER or TRADING_MODE_LIVE",
+        )
+        return None
+    return common_pb2.TradingMode.Name(request.trading_mode)
+
+
 @dataclass
 class _OpportunityQueueRead:
     """A ListOpportunities DB-phase result; kicks fire only after its connection is released."""
@@ -4632,6 +4647,9 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
         factors into quantile buckets, signal factors by presence; drops buckets below
         ``analysis.patterns.min_sample_count``; splits positive/negative by ``avg_pnl_impact``,
         ranking each by |impact| desc under ``request.limit``. Owner-scoped DB-only read (FR-7)."""
+        trading_mode = await _required_trading_mode(request, context)
+        if trading_mode is None:
+            return None
         if self._pnl_samples_repo is None:
             return analysis_pb2.QueryPnLPatternsResponse()
 
@@ -4640,6 +4658,7 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
         samples = await self._pnl_samples_repo.query(
             user_id=self._caller_user_id(context),
             symbol=request.symbol,
+            trading_mode=trading_mode,
             strategy_id=request.strategy_id,
             from_ts=from_ts,
             to_ts=to_ts,
@@ -4684,6 +4703,9 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
         """Per-source attribution over closed positions (feature 029). Aggregates
         042's analysis.pnl_positions (net = realized_pnl - fees_total) + order_snapshots.signals
         (winner-takes-all conviction). Owner-scoped via x-user-id; read-only, DB-only."""
+        trading_mode = await _required_trading_mode(request, context)
+        if trading_mode is None:
+            return None
         caller = self._caller_user_id(context)
         if self._pnl_positions_repo is None or self._order_snapshots_repo is None:
             return analysis_pb2.GetAttributionResponse()
@@ -4691,7 +4713,7 @@ class AnalysisServicer(analysis_pb2_grpc.AnalysisServiceServicer):
         start = request.start.ToDatetime() if request.HasField("start") else None
         end = request.end.ToDatetime() if request.HasField("end") else None
         rows = await self._pnl_positions_repo.list_closed_for_attribution(
-            user_id=caller, start=start, end=end
+            user_id=caller, trading_mode=trading_mode, start=start, end=end
         )
 
         trade_count: dict[str, float] = {}

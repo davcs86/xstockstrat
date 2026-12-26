@@ -37,23 +37,25 @@ export function useStrategyAlerts(strategyId: () => string) {
   });
 }
 
-interface MeResponse {
+export interface MeResponse {
   userId?: string;
   isAdmin?: boolean;
+  /** Whether the session holds the trading scope. */
+  canTrade?: boolean;
 }
 
-const ME_QUERY_KEY = ['auth-me'];
+export const meQueryOptions = {
+  queryKey: ['auth-me'],
+  queryFn: async (): Promise<MeResponse> => {
+    const res = await fetch('/api/auth/me', { credentials: 'include' });
+    if (!res.ok) return {};
+    return (await res.json()) as MeResponse;
+  },
+  staleTime: 5 * 60_000,
+};
 
 function useMeQuery() {
-  return createQuery(() => ({
-    queryKey: ME_QUERY_KEY,
-    queryFn: async (): Promise<MeResponse> => {
-      const res = await fetch('/api/auth/me', { credentials: 'include' });
-      if (!res.ok) return {};
-      return (await res.json()) as MeResponse;
-    },
-    staleTime: 5 * 60_000,
-  }));
+  return createQuery(() => meQueryOptions);
 }
 
 /**

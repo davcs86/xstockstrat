@@ -20,7 +20,7 @@ import (
 
 func replaceTIFHarness(fb *fakeBroker, brokerType commonv1.BrokerType) *rlFakeHarness {
 	h := newRLFakeHarness(fb)
-	h.svc.brokers["acct-1"] = brokerPoolEntry{client: fb, brokerType: int32(brokerType), userID: "u-1"}
+	h.svc.brokers["acct-1"] = brokerPoolEntry{client: fb, brokerType: int32(brokerType), userID: "u-1", isPaper: true}
 	return h
 }
 

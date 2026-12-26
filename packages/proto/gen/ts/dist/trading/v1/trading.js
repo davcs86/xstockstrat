@@ -2254,6 +2254,7 @@ function createBaseBrokerAccount() {
         haltedAt: undefined,
         haltReason: "",
         haltSource: HaltSource.HALT_SOURCE_UNSPECIFIED,
+        brokerUnreachable: false,
     };
 }
 exports.BrokerAccount = {
@@ -2293,6 +2294,9 @@ exports.BrokerAccount = {
         }
         if (message.haltSource !== HaltSource.HALT_SOURCE_UNSPECIFIED) {
             writer.uint32(96).int32(haltSourceToNumber(message.haltSource));
+        }
+        if (message.brokerUnreachable !== false) {
+            writer.uint32(104).bool(message.brokerUnreachable);
         }
         return writer;
     },
@@ -2387,6 +2391,13 @@ exports.BrokerAccount = {
                     message.haltSource = haltSourceFromJSON(reader.int32());
                     continue;
                 }
+                case 13: {
+                    if (tag !== 104) {
+                        break;
+                    }
+                    message.brokerUnreachable = reader.bool();
+                    continue;
+                }
             }
             if ((tag & 7) === 4 || tag === 0) {
                 break;
@@ -2449,6 +2460,11 @@ exports.BrokerAccount = {
                 : isSet(object.halt_source)
                     ? haltSourceFromJSON(object.halt_source)
                     : HaltSource.HALT_SOURCE_UNSPECIFIED,
+            brokerUnreachable: isSet(object.brokerUnreachable)
+                ? globalThis.Boolean(object.brokerUnreachable)
+                : isSet(object.broker_unreachable)
+                    ? globalThis.Boolean(object.broker_unreachable)
+                    : false,
         };
     },
     toJSON(message) {
@@ -2489,6 +2505,9 @@ exports.BrokerAccount = {
         if (message.haltSource !== HaltSource.HALT_SOURCE_UNSPECIFIED) {
             obj.haltSource = haltSourceToJSON(message.haltSource);
         }
+        if (message.brokerUnreachable !== false) {
+            obj.brokerUnreachable = message.brokerUnreachable;
+        }
         return obj;
     },
     create(base) {
@@ -2508,11 +2527,18 @@ exports.BrokerAccount = {
         message.haltedAt = object.haltedAt ?? undefined;
         message.haltReason = object.haltReason ?? "";
         message.haltSource = object.haltSource ?? HaltSource.HALT_SOURCE_UNSPECIFIED;
+        message.brokerUnreachable = object.brokerUnreachable ?? false;
         return message;
     },
 };
 function createBaseRegisterBrokerAccountRequest() {
-    return { displayName: "", brokerType: common_1.BrokerType.BROKER_TYPE_UNSPECIFIED, isPaper: false, credentialsJson: "" };
+    return {
+        displayName: "",
+        brokerType: common_1.BrokerType.BROKER_TYPE_UNSPECIFIED,
+        isPaper: false,
+        credentialsJson: "",
+        tradingMode: common_1.TradingMode.TRADING_MODE_UNSPECIFIED,
+    };
 }
 exports.RegisterBrokerAccountRequest = {
     encode(message, writer = new wire_1.BinaryWriter()) {
@@ -2527,6 +2553,9 @@ exports.RegisterBrokerAccountRequest = {
         }
         if (message.credentialsJson !== "") {
             writer.uint32(34).string(message.credentialsJson);
+        }
+        if (message.tradingMode !== common_1.TradingMode.TRADING_MODE_UNSPECIFIED) {
+            writer.uint32(40).int32((0, common_1.tradingModeToNumber)(message.tradingMode));
         }
         return writer;
     },
@@ -2565,6 +2594,13 @@ exports.RegisterBrokerAccountRequest = {
                     message.credentialsJson = reader.string();
                     continue;
                 }
+                case 5: {
+                    if (tag !== 40) {
+                        break;
+                    }
+                    message.tradingMode = (0, common_1.tradingModeFromJSON)(reader.int32());
+                    continue;
+                }
             }
             if ((tag & 7) === 4 || tag === 0) {
                 break;
@@ -2595,6 +2631,11 @@ exports.RegisterBrokerAccountRequest = {
                 : isSet(object.credentials_json)
                     ? globalThis.String(object.credentials_json)
                     : "",
+            tradingMode: isSet(object.tradingMode)
+                ? (0, common_1.tradingModeFromJSON)(object.tradingMode)
+                : isSet(object.trading_mode)
+                    ? (0, common_1.tradingModeFromJSON)(object.trading_mode)
+                    : common_1.TradingMode.TRADING_MODE_UNSPECIFIED,
         };
     },
     toJSON(message) {
@@ -2611,6 +2652,9 @@ exports.RegisterBrokerAccountRequest = {
         if (message.credentialsJson !== "") {
             obj.credentialsJson = message.credentialsJson;
         }
+        if (message.tradingMode !== common_1.TradingMode.TRADING_MODE_UNSPECIFIED) {
+            obj.tradingMode = (0, common_1.tradingModeToJSON)(message.tradingMode);
+        }
         return obj;
     },
     create(base) {
@@ -2622,6 +2666,7 @@ exports.RegisterBrokerAccountRequest = {
         message.brokerType = object.brokerType ?? common_1.BrokerType.BROKER_TYPE_UNSPECIFIED;
         message.isPaper = object.isPaper ?? false;
         message.credentialsJson = object.credentialsJson ?? "";
+        message.tradingMode = object.tradingMode ?? common_1.TradingMode.TRADING_MODE_UNSPECIFIED;
         return message;
     },
 };
@@ -2845,7 +2890,7 @@ exports.GetTradingEnvironmentRequest = {
     },
 };
 function createBaseGetTradingEnvironmentResponse() {
-    return { tradingMode: common_1.TradingMode.TRADING_MODE_UNSPECIFIED, applicationEnv: "" };
+    return { tradingMode: common_1.TradingMode.TRADING_MODE_UNSPECIFIED, applicationEnv: "", liveTradingEnabled: false };
 }
 exports.GetTradingEnvironmentResponse = {
     encode(message, writer = new wire_1.BinaryWriter()) {
@@ -2854,6 +2899,9 @@ exports.GetTradingEnvironmentResponse = {
         }
         if (message.applicationEnv !== "") {
             writer.uint32(18).string(message.applicationEnv);
+        }
+        if (message.liveTradingEnabled !== false) {
+            writer.uint32(24).bool(message.liveTradingEnabled);
         }
         return writer;
     },
@@ -2878,6 +2926,13 @@ exports.GetTradingEnvironmentResponse = {
                     message.applicationEnv = reader.string();
                     continue;
                 }
+                case 3: {
+                    if (tag !== 24) {
+                        break;
+                    }
+                    message.liveTradingEnabled = reader.bool();
+                    continue;
+                }
             }
             if ((tag & 7) === 4 || tag === 0) {
                 break;
@@ -2898,6 +2953,11 @@ exports.GetTradingEnvironmentResponse = {
                 : isSet(object.application_env)
                     ? globalThis.String(object.application_env)
                     : "",
+            liveTradingEnabled: isSet(object.liveTradingEnabled)
+                ? globalThis.Boolean(object.liveTradingEnabled)
+                : isSet(object.live_trading_enabled)
+                    ? globalThis.Boolean(object.live_trading_enabled)
+                    : false,
         };
     },
     toJSON(message) {
@@ -2908,6 +2968,9 @@ exports.GetTradingEnvironmentResponse = {
         if (message.applicationEnv !== "") {
             obj.applicationEnv = message.applicationEnv;
         }
+        if (message.liveTradingEnabled !== false) {
+            obj.liveTradingEnabled = message.liveTradingEnabled;
+        }
         return obj;
     },
     create(base) {
@@ -2917,6 +2980,7 @@ exports.GetTradingEnvironmentResponse = {
         const message = createBaseGetTradingEnvironmentResponse();
         message.tradingMode = object.tradingMode ?? common_1.TradingMode.TRADING_MODE_UNSPECIFIED;
         message.applicationEnv = object.applicationEnv ?? "";
+        message.liveTradingEnabled = object.liveTradingEnabled ?? false;
         return message;
     },
 };
@@ -3746,8 +3810,8 @@ exports.TradingServiceService = {
         responseDeserialize: (value) => exports.UpdateBrokerAccountCredentialsResponse.decode(value),
     },
     /**
-     * GetTradingEnvironment reports the deployment-fixed trading mode. Users cannot
-     * switch between paper and live — the environment owns this decision.
+     * GetTradingEnvironment reports whether this deployment may trade live accounts
+     * (live_trading_enabled). Paper or live is a property of each broker account, not of the deployment.
      */
     getTradingEnvironment: {
         path: "/xstockstrat.trading.v1.TradingService/GetTradingEnvironment",

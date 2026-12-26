@@ -465,7 +465,7 @@ func (c *IBKRClient) ListOrders(ctx context.Context) ([]BrokerOrder, error) {
 		return nil, fmt.Errorf("ibkr ListOrders: http: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("ibkr ListOrders: status %d: %s", resp.StatusCode, respBody)
+		return nil, readStatusErr(resp.StatusCode, fmt.Sprintf("ibkr ListOrders: status %d: %s", resp.StatusCode, respBody))
 	}
 
 	var result struct {
@@ -500,7 +500,7 @@ func (c *IBKRClient) GetPositions(ctx context.Context) ([]BrokerPosition, error)
 		return nil, fmt.Errorf("ibkr GetPositions: http: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("ibkr GetPositions: status %d: %s", resp.StatusCode, respBody)
+		return nil, readStatusErr(resp.StatusCode, fmt.Sprintf("ibkr GetPositions: status %d: %s", resp.StatusCode, respBody))
 	}
 
 	// IBKR does not provide unrealized P&L percentage, so derive it from unrealizedPnl over

@@ -4670,6 +4670,16 @@ ambiguity is logged here).
 - **Evidence**: `scripts/check-config-wiring.mjs` (`INDEX_RE`); `services/xstockstrat-ui/src/lib/indexChart.ts`, `src/lib/components/insights/IndexChart.svelte`, `src/lib/components/config-ui/TemplateForm.svelte`.
 - **Rule it implies**: In `xstockstrat-ui`, do not index a local named `values`; and run `node scripts/check-config-wiring.mjs --final` on the merged tree, not only per branch.
 
+### 2026-12-24 — live-paper-any-environment — design
+- **Mistake**: The design was debated for six rounds as a change to *who may trade what* (mode source, live switch, block). Only when a round asked "can the owner actually close a position, edit an order or register their real account afterwards?" did it surface that the existing paths the rollout note told the owner to use were broken for a first real use: no call halts an account, an Alpaca edit loses the broker order id, an account with outside history is halted on registration, a fractional taken-over position never matches, and a filled standalone stop can make the watchdog sell the rest of a holding. Each cost another round and an owner decision.
+- **Evidence**: `docs/roadmap/features/390-live-paper-any-environment/debate.md` D-53..D-59, O-48..O-58 (rounds 6–9).
+- **Rule it implies**: When a feature enables a first real use of dormant paths (a first live account, a first production tenant), walk every instruction of its operator note through the code as that user in round 1 of design — register, place, edit, cancel, protect, turn off, recover — and treat each existing defect met on the way as in scope to decide (fix, refuse, or file), before debating the new mechanism.
+
+### 2026-12-24 — live-paper-any-environment — assumption
+- **Mistake**: The check that no document still states a retired rule matched the phrases line by line, and passed while "derived from\nenvironment" (wrapped over two lines) was still in a document; the same line-based `grep -rn` is what the step's own verification used.
+- **Evidence**: `scripts/tests/test_live_paper_docs_wording.py#test_no_durable_document_states_the_old_rule`; `docs/patterns/config-governance.md` (the feature 147 entry of the registered-keys log); `docs/roadmap/features/390-live-paper-any-environment/context.md` (Step 43).
+- **Rule it implies**: A wording check over prose collapses whitespace before matching and compares the hits with an explicit allowlist by equality, so a wrapped phrase is found and an allowlisted one cannot multiply or go stale.
+
 ### 2026-12-25 — identity-go-port — assumption
 - **Mistake**: A best-effort call was broken in production from the start and nobody noticed. The Node identity service left the `metadata` map out of its `AppendEvent` request, so the ts-proto encoder refused every audit event; the failure was swallowed by design, and the unit tests used a fake client that never encodes. Same root as feature 371 (role enums): a fake client bypasses the codec.
 - **Evidence**: `docs/reports/2026-12-25-identity-audit-events-never-delivered-defect.md`; `docs/roadmap/features/394-identity-go-port/implementation-spec.md` DEV-7, DEV-10 (kept, not fixed, by the port); `services/xstockstrat-identity/acceptance/fix-identity-role-enum.feature`.
