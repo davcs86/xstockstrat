@@ -6,6 +6,7 @@ import {
   addCookieWithRoles,
   addSessionCookies,
   REFUSED_PASSWORD,
+  signOauthTxn,
 } from './helpers/auth';
 import { TEST_USER_EMAIL } from './fixtures/users';
 
@@ -170,22 +171,26 @@ test.describe('without JavaScript', () => {
     });
   }
 
-  test('the agent authorization step signs in and redirects to the agent callback', async ({
-    page,
-  }) => {
-    const callback = 'http://127.0.0.1:9099/oauth/callback';
-    await page.goto(`/auth/oauth-login?agent_cb=${encodeURIComponent(callback)}&txn=x&state=y`);
-    await page.getByLabel('Email').fill(TEST_USER_EMAIL);
-    await page.getByLabel('Password').fill('correct horse battery staple');
-    const answer = posted(page);
-    await page.getByRole('button', { name: 'Authorize' }).click();
-    const response = await answer;
+  for (const [button, decision] of [
+    ['Allow', 'allow'],
+    ['Deny', 'deny'],
+  ]) {
+    test(`the approval page posts ${decision} to the agent`, async ({ page }) => {
+      const approveUrl = 'http://127.0.0.1:9099/oauth/approve';
+      const txn = signOauthTxn();
+      await addAuthCookie(page);
+      await page.goto(`/auth/oauth-approve?txn=${encodeURIComponent(txn)}`);
+      await page.route(approveUrl, (route) => route.fulfill({ status: 200, body: 'answered' }));
+      const sent = page.waitForRequest((request) => request.url() === approveUrl);
+      await page.getByRole('button', { name: button, exact: true }).click();
+      const request = await sent;
 
-    expect(response.status()).toBe(303);
-    expect(response.headers()['location']).toBe(`${callback}?txn=x&state=y`);
-    const cookies = await response.headerValues('set-cookie');
-    expect(cookies.some((cookie) => cookie.startsWith('access_token='))).toBe(true);
-  });
+      expect(request.method()).toBe('POST');
+      const body = new URLSearchParams(request.postData() ?? '');
+      expect(body.get('txn')).toBe(txn);
+      expect(body.get('decision')).toBe(decision);
+    });
+  }
 });
 
 // Feature 391 @AC-32: a form that holds a secret cannot be sent before, or without, the page's scripts.

@@ -110,7 +110,8 @@ the operator orphan sweep (`docs/runbooks/config-rollout.md`) reclaims it.
 Stateless OAuth 2.1 RS + AS facade (state lives in identity; the `txn` blob is HMAC-signed with
 `JWT_SECRET`); MCP requires an `aud`-bound JWT (`aud` == `AGENT_PUBLIC_URL`). Routes, the `aud`-binding
 contract and the discovery path-insertion quirk → `oauth.md` in this service's `docs/` folder.
-This is the MCP auth path in `auth.mode` `local` and `both`.
+This is the MCP auth path in `auth.mode` `local` and `both`. A code is issued only after the signed-in person
+allows the named application on the UI's `/auth/oauth-approve` (feature 407; details in `oauth.md`).
 
 ### SSO (feature 345)
 
@@ -137,7 +138,7 @@ deadline is derived per call by `client.formula_deadline_s()`: `sandbox.timeout_
 | `auth.mode` (namespace `identity`) | string | `local` | MCP auth path (feature 345): `oidc` → issuer tokens only; else the built-in OAuth server. Any other value → `local` + WARN `auth_mode_invalid` once per value |
 | `oidc.issuer` | string | `""` | Issuer whose access tokens MCP accepts in `auth.mode` `oidc` (feature 345); invalid or empty → every MCP call and the PRM answer 503, ERROR `sso_issuer_invalid` |
 | `oauth.registration_enabled` | bool | `true` | Allow RFC 7591 DCR at `/oauth/register` (disabled ⇒ 403; policy snapshot absent ⇒ 503) |
-| `oauth.allowed_redirect_uris` | string | `""` | Comma-separated exact redirect URIs; empty = require `https://` at registration only |
+| `oauth.allowed_redirect_uris` | string | `""` | Comma-separated exact redirect URIs that may register; empty = registration is refused |
 | `signal.alert_threshold` | float | `0.6` | Conviction threshold above which `ingest_signal` auto-emits an alert (feature 093 — was env-blind, so effectively always the default; now env-scoped, best-effort) |
 | `extract.max_redirects` | int | `5` | Max redirect hops the `extract_*` fetch path follows; each hop's scheme + resolved address is re-validated (SSRF hardening, feature 207) |
 | `extract.max_bytes` | int | `5000000` | Max response body bytes read before the `extract_*` fetch aborts (feature 207) |

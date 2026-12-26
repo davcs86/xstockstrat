@@ -197,7 +197,9 @@
           >
             <li>Open Claude.ai → Settings → Connectors → Add custom connector.</li>
             <li>Paste the MCP connector URL above.</li>
-            <li>Complete the OAuth sign-in; the app will then appear in your authorized list.</li>
+            <li>
+              Sign in if asked, then choose Allow; the app will then appear in your authorized list.
+            </li>
           </ol>
         </Card.Content>
       </Card.Root>

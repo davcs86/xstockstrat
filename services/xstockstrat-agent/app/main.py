@@ -122,6 +122,7 @@ def build_http_app(server: MCPServer | None = None):
         authorization_server_metadata,
         protected_resource_metadata,
     )
+    from app.oauth_server import approve as oauth_approve
     from app.oauth_server import authorize as oauth_authorize
     from app.oauth_server import callback as oauth_callback
     from app.oauth_server import register as oauth_register
@@ -290,6 +291,7 @@ def build_http_app(server: MCPServer | None = None):
         Route("/oauth/register", endpoint=_legacy_only(oauth_register), methods=["POST"]),
         Route("/oauth/authorize", endpoint=_legacy_only(oauth_authorize), methods=["GET"]),
         Route("/oauth/callback", endpoint=_legacy_only(oauth_callback), methods=["GET"]),
+        Route("/oauth/approve", endpoint=_legacy_only(oauth_approve), methods=["POST"]),
         Route("/oauth/token", endpoint=_legacy_only(oauth_token), methods=["POST"]),
         # The MCP transport at the agent root. MUST be last — the specific routes above win.
         Mount("/", app=handle_mcp),

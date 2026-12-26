@@ -147,7 +147,8 @@ Both are `set-auth-mode` with the earlier value; no login, image or env change i
 uv run scripts/manage-users.py set-auth-mode local --environment production --reason "break-glass: issuer down"
 ```
 
-`local` restores password login and the built-in MCP OAuth server at once. `both` keeps SSO and adds the password form
+`local` restores password login and the built-in MCP OAuth server at once; new application registrations need the
+allow-list step of `docs/runbooks/mcp-tools.md` § Rollout of the approval step. `both` keeps SSO and adds the password form
 back (a locked-out admin signs in with the password, resetting it first with `reset-password` if needed). Check the
 environment against `APPLICATION_ENV` as in § 5.
 

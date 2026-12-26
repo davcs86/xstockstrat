@@ -44,7 +44,7 @@ directly on port 9000.
 | `GET /sse`, `POST /messages` | **Removed** (feature 079) — return `404 text/plain` naming the replacement URL, *before* the auth gate, so a stale client gets an immediate answer instead of a pointless OAuth round-trip |
 | `GET /.well-known/oauth-protected-resource` | RFC 9728 discovery |
 | `GET /.well-known/oauth-authorization-server` | RFC 8414 discovery (`404` in `auth.mode` `oidc`) |
-| `POST /oauth/register`, `GET /oauth/authorize`, `GET /oauth/callback`, `POST /oauth/token` | OAuth 2.1 endpoints (`404` in `auth.mode` `oidc`) |
+| `POST /oauth/register`, `GET /oauth/authorize`, `GET /oauth/callback`, `POST /oauth/approve`, `POST /oauth/token` | OAuth 2.1 endpoints (`404` in `auth.mode` `oidc`) |
 
 **Direct (local):** `http://localhost:9000`
 
@@ -76,22 +76,56 @@ The end-to-end connect flow:
    unauthenticated one, and it never reaches the auth gate.) If identity cannot be reached in time
    during token validation, the endpoint returns `503` **without** `WWW-Authenticate`, so the client
    retries instead of re-authorizing; an invalid token still returns `401` with the pointer.
-2. **DCR** — `POST /oauth/register` (RFC 7591) registers a public client (https-only redirect URIs);
-   returns a `client_id`, no secret.
+2. **DCR** — `POST /oauth/register` (RFC 7591) registers a public client and returns a `client_id`, no
+   secret. Every redirect URI must be listed exactly in `agent` / `oauth.allowed_redirect_uris`; an
+   unlisted URI, or an empty list, answers `400 invalid_redirect_uri`. List only `https` URIs: the
+   agent checks the list only, and identity accepts no other scheme.
 3. **Authorize** — `GET /oauth/authorize` with `response_type=code`, `code_challenge_method=S256`
    (PKCE mandatory), `client_id`, an exact-matched `redirect_uri`, `state`, and `resource`. The agent
-   delegates login to the unified UI (`/auth/oauth-login`) via an HMAC-signed stateless `txn` blob.
-4. **UI login → callback** — after login the UI redirects to `/oauth/callback` with `txn`+`state`
-   only; the agent derives `user_id` from the same-origin `access_token` session cookie
-   (identity `ValidateToken`) and mints a single-use auth code.
+   signs the request into an HMAC-signed stateless `txn` blob valid for 600 seconds, sets a cookie
+   that ties it to this browser, and sends the browser to the UI's approval page
+   (`/auth/oauth-approve`).
+4. **Approve** — a signed-out person signs in first (password or SSO). The page shows the host the
+   application returns to and the application's name. **Allow** or **Deny** posts the choice to
+   `/oauth/approve`; the agent reads the person from the `access_token` session cookie (identity
+   `ValidateToken`) and issues a single-use auth code only for Allow. Deny returns the browser to the
+   application with `error=access_denied` and no code.
 5. **Token** — `POST /oauth/token` (`authorization_code` then `refresh_token`) returns an
    **audience-bound JWT** (`aud` = the agent resource URI) plus a rotating refresh token. The JWT is
    presented as `Authorization: Bearer <jwt>` on the root MCP endpoint; the agent rejects tokens whose `aud` does
    not match.
 
+#### Rollout of the approval step (feature 407)
+
+Applies to deployments whose `identity` / `auth.mode` is `local` or `both`.
+
+1. **Set the allow-list first.** Set `agent` / `oauth.allowed_redirect_uris` to the exact `https` redirect
+   URIs your applications use, separated by commas. The list is checked at registration only. For Claude.ai
+   the candidate is the pair documented for `oidc` connectors below
+   (`https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback`); confirm it on dev
+   before production: compare with what is already registered
+   (`SELECT DISTINCT unnest(redirect_uris) FROM identity.oauth_clients;`, `docs/runbooks/operator-db-access.md`),
+   add only the URIs you recognise, then register a connector and expect `201`.
+2. **Deploy the agent and the UI together.** If that is not possible, deploy the agent first. With mixed
+   versions authorization cannot complete until both are updated.
+3. **Check it.** Add a connector: registration answers `201`, the approval page names the application and
+   its host, Allow connects it, and a tool call succeeds. Repeat once with Deny.
+4. **Restart an authorization that was in progress** during the deploy from the application.
+5. **Rollback:** roll back the agent and the UI together and leave the allow-list as it is. The config
+   migration changes a description only and can stay.
+
+Applications that are already registered stay connected; each new authorization asks for approval. A
+registration refused with "redirect_uri not in allowlist" means the URI is missing from the list; a change to
+the list applies without a restart.
+
+Limits: local `docker compose` cannot run this flow (the UI's `AGENT_PUBLIC_URL` is a container hostname
+there). If single sign-on fails during an authorization, start again from the application. Several abandoned
+single sign-on starts within ten minutes can exceed the request-header limit; this clears by itself when they
+expire.
+
 ### Streamable HTTP — issuer tokens (`auth.mode` `oidc`, feature 345)
 In `oidc` the agent accepts only access tokens from the OIDC issuer in `agent` / `oidc.issuer`, and the built-in
-server above is off: its AS metadata and the four `/oauth/*` routes answer `404 text/plain`, and an identity-minted
+server above is off: its AS metadata and the five `/oauth/*` routes answer `404 text/plain`, and an identity-minted
 token gets `401`. There is no DCR: each connector uses a client pre-registered at the issuer. Mode lifecycle,
 cutover and rollback → `docs/runbooks/authelia-sso-cutover.md`.
 
@@ -109,8 +143,8 @@ empty key hides its line).
 
 The homelab registers no Claude Code client and leaves the two `oidc.mcp_client_id_claude_code*` keys empty; the
 Claude Code rows are for other self-hosted deployments that register them. Claude Code cannot connect to the homelab agent in
-any mode: in `local` and `both` the agent's own DCR refuses its `http` redirect (`400 invalid_redirect_uri`, "redirect_uris
-must be https"), and in `oidc` the issuer has no Claude Code client. Use the Claude.ai connectors.
+any mode: in `local` and `both` the agent's own DCR refuses its `http` loopback redirect, which is not on the allow-list
+(`400 invalid_redirect_uri`, "redirect_uri not in allowlist"), and in `oidc` the issuer has no Claude Code client. Use the Claude.ai connectors.
 
 **Scopes.** The protected-resource document lists `scopes_supported`: `xstockstrat.read` (READ `0x01`),
 `xstockstrat.write` (WRITE `0x02`), `xstockstrat.admin` (ADMIN `0x04`), `xstockstrat.trade` (TRADING `0x08`). The
@@ -2070,7 +2104,7 @@ Stitch order: `list_accounts` → `get_positions` (group by `account_id`) → ma
 |---|---|---|
 | `agent.signal.alert_threshold` | `0.6` | Minimum `conviction` to trigger auto-alert on `ingest_signal` |
 | `agent.oauth.client_id` | `xstockstrat-agent` | OAuth client ID (future: feature `agent-mcp-oauth`) |
-| `agent.oauth.allowed_redirect_uris` | _(empty — any https:// URI)_ | OAuth redirect URI allowlist |
+| `agent.oauth.allowed_redirect_uris` | _(empty — registration is refused)_ | Comma-separated exact redirect URIs that may register |
 
 
 ---

@@ -151,6 +151,7 @@ def test_prm_in_local_is_unchanged():
         ("post", "/oauth/register"),
         ("get", "/oauth/authorize"),
         ("get", "/oauth/callback"),
+        ("post", "/oauth/approve"),
         ("post", "/oauth/token"),
     ],
 )

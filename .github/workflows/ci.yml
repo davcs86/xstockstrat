@@ -62,12 +62,12 @@ jobs:
             xstockstrat-indicators: ['services/xstockstrat-indicators/**']
             xstockstrat-ingest:     ['services/xstockstrat-ingest/**']
             xstockstrat-analysis:   ['services/xstockstrat-analysis/**', 'services/xstockstrat-indicators/migrations/*_seed_formula_templates.up.sql', 'scripts/local_pg.py']
-            xstockstrat-agent:      ['services/xstockstrat-agent/**', 'services/xstockstrat-analysis/app/handlers/servicer.py', 'services/xstockstrat-trading/internal/service/trading.go', 'services/xstockstrat-ingest/internal/service/backfill.go', 'services/xstockstrat-ingest/tests/fixtures/self_serve_denial.json', 'docs/runbooks/mcp-tools.md', 'services/xstockstrat-indicators/app/peer_identity.py', 'scripts/testdata/oidc-issuer-vectors.json', 'scripts/testdata/identity-role-wire-vectors.json', 'services/xstockstrat-config/internal/rules/registry.go']
+            xstockstrat-agent:      ['services/xstockstrat-agent/**', 'services/xstockstrat-analysis/app/handlers/servicer.py', 'services/xstockstrat-trading/internal/service/trading.go', 'services/xstockstrat-ingest/internal/service/backfill.go', 'services/xstockstrat-ingest/tests/fixtures/self_serve_denial.json', 'docs/runbooks/mcp-tools.md', 'services/xstockstrat-indicators/app/peer_identity.py', 'scripts/testdata/oidc-issuer-vectors.json', 'scripts/testdata/identity-role-wire-vectors.json', 'services/xstockstrat-config/internal/rules/registry.go', 'scripts/testdata/oauth-txn-vectors.json']
             xstockstrat-config:     ['services/xstockstrat-config/**', 'services/xstockstrat-agent/app/client.py', 'services/xstockstrat-agent/app/tools.py']
             xstockstrat-ledger:     ['services/xstockstrat-ledger/**']
             xstockstrat-identity:   ['services/xstockstrat-identity/**', 'scripts/testdata/oidc-issuer-vectors.json', 'scripts/testdata/identity-role-wire-vectors.json']
             xstockstrat-notify:     ['services/xstockstrat-notify/**']
-            xstockstrat-ui:         ['services/xstockstrat-ui/**', '.do/**', 'services/xstockstrat-ingest/tests/fixtures/self_serve_denial.json', 'scripts/testdata/oidc-issuer-vectors.json', 'scripts/testdata/identity-role-wire-vectors.json']
+            xstockstrat-ui:         ['services/xstockstrat-ui/**', '.do/**', 'services/xstockstrat-ingest/tests/fixtures/self_serve_denial.json', 'scripts/testdata/oidc-issuer-vectors.json', 'scripts/testdata/identity-role-wire-vectors.json', 'scripts/testdata/oauth-txn-vectors.json']
             dockerfiles:
               - '**/Dockerfile*'
               - '.hadolint.yaml'

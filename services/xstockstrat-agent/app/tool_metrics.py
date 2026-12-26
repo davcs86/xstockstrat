@@ -48,7 +48,7 @@ def record_oauth_request(grant_type: str, outcome: str) -> None:
 
 
 def record_oauth_txn_rejected(reason: str) -> None:
-    """reason: malformed | bad_sig | decode | state_mismatch."""
+    """reason: malformed | bad_sig | decode | expired | bad_origin | browser_mismatch."""
     telemetry.OAUTH_TXN_REJECTED.add(1, {telemetry.KEY_REASON: reason})
 
 
