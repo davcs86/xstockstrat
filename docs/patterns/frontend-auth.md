@@ -12,7 +12,7 @@ All of these are server-only unless marked **Browser**. Server-only modules live
 
 | File | Runs in | Purpose |
 |---|---|---|
-| `src/hooks.server.ts` | Server | `init` starts telemetry; `handle` = form-origin check → session handle → theme and `no-store` on every page |
+| `src/hooks.server.ts` | Server | `init` starts telemetry; `handle` = form-origin check → session handle → theme and `no-store` on every page, and `Content-Security-Policy: frame-ancestors 'none'` on HTML under `/auth/` |
 | `src/lib/server/sessionHandle.ts` | Server | Auth gate: public-path list, redirect to sign-in, near-expiry refresh **in-process** (`identity.ts` `refreshSession()`), strips inbound identity headers, sets `x-trace-id` |
 | `src/lib/server/auth.ts` | Server | JWT verification (`jose`), cookie helpers, role bitmap, trace IDs |
 | `src/lib/server/identity.ts` | Server | `refreshSession`, `revokeToken` — calls `identityClient` |
@@ -25,7 +25,7 @@ All of these are server-only unless marked **Browser**. Server-only modules live
 | `src/lib/browserClients/*.ts` | **Browser** | One typed connect-web client per (service × segment) on `makeBrowserTransport` |
 | `src/lib/authRedirect.ts` | **Browser** | `handleUnauthorized` (refresh first, then redirect to sign-in) and `apiFetch` for the REST routes |
 | `src/routes/auth/login/+page.svelte` + `+page.server.ts` | Page + server | **Unified** sign-in page on the kit's `LoginScreen`. Its form action calls the same function as `POST /api/auth/login`, so it works with JavaScript off |
-| `src/lib/server/oauthCallback.ts` | Server | OAuth agent login (separate from operator sign-in): resolves `${AGENT_PUBLIC_URL}/oauth/callback` at request time; `/auth/oauth-login` shows its form — and on success redirects there with `txn` + `state` — only when the `agent_cb` query value equals it exactly, never the client-supplied URL |
+| `src/lib/server/oauthApproval.ts` + `src/routes/auth/oauth-approve/` | Server + page | OAuth approval step for the MCP agent (feature 407). The session-gated page verifies the agent's signed `txn` (`JWT_SECRET`, expiry), shows the redirect host and the application's name, and posts Allow or Deny to `${AGENT_PUBLIC_URL}/oauth/approve`, where the agent issues the code. A signed-out person signs in at `/auth/login` first: `safeRedirect` also accepts the exact prefix `/auth/oauth-approve?`, so both password and SSO sign-in return to the approval page |
 | `src/routes/api/auth/login/+server.ts` | Server | **Single consolidated** `AuthenticateUser` → sets cookies (one set of `/api/auth/{login,logout,refresh}` for all segments) |
 | `src/routes/api/auth/refresh/+server.ts` | Server | `RefreshToken` (calls `identity.ts`) |
 | `src/routes/api/auth/logout/+server.ts` | Server | `RevokeToken` + clears cookies (calls `identity.ts`); `src/routes/logout/+server.ts` is the same sign-out for a plain form post |
@@ -88,7 +88,7 @@ export async function revokeToken(token: string): Promise<void>;
 
 `src/lib/server/sessionHandle.ts`, sequenced in `src/hooks.server.ts` after the form-origin check.
 
-- Protect all routes **except** the public-path list (`PUBLIC_PREFIXES`: built assets under `_app/`, the icons, `sw.js`, the manifest, `auth/login`, `auth/oauth-login`, `login`, `api/auth/login`, `api/auth/refresh`, `.well-known`, `api/oauth`), the exact health paths (`PUBLIC_HEALTH_PATHS`) and the SSO start/callback (`SSO_PUBLIC_PATHS`). `/` itself is gated. See `docs/patterns/nextjs-frontends.md §2` for the list's rules.
+- Protect all routes **except** the public-path list (`PUBLIC_PREFIXES`: built assets under `_app/`, the icons, `sw.js`, the manifest, `auth/login`, `login`, `api/auth/login`, `api/auth/refresh`, `.well-known`, `api/oauth`), the exact health paths (`PUBLIC_HEALTH_PATHS`) and the SSO start/callback (`SSO_PUBLIC_PATHS`). `/` itself is gated. See `docs/patterns/nextjs-frontends.md §2` for the list's rules.
 - Every pass-through (public paths included) **deletes inbound `x-user-id` / `x-access-scope`** from the request the handlers receive (feature 370, `forwardedRequest`): UI handlers never see a client-sent identity header. Identity comes from the session cookie.
 - If `getSessionFromRequest` returns claims → allow the request, set `x-trace-id` on it, and put the claims on `event.locals.session`. Handlers still re-verify through `requireSession` / `getSessionFromRequest`; they never trust a header or a body for identity.
 - If the access token is missing, expired or within `ACCESS_TOKEN_REFRESH_THRESHOLD_SECONDS` of expiry → read the `refresh_token` cookie and call `refreshSession()` from `@/lib/server/identity` **in-process**, then set the rotated cookies through `event.cookies` via `setSessionCookies` (passing `rememberMeOptsFromRequest`) **and** rewrite the forwarded request's `cookie` header to the rotated tokens, so the handler never sees the refresh token identity just revoked (feature 370); on a null result, clear the cookies and redirect to sign-in. Do **not** self-`fetch` `/api/auth/refresh`.

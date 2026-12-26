@@ -131,7 +131,7 @@ The frontend-auth pattern is in `docs/patterns/frontend-auth.md`; header propaga
 
 | File | Purpose |
 |---|---|
-| `src/hooks.server.ts` | `init` starts telemetry; `handle` = form-origin check → session handle → theme and `no-store` on every page |
+| `src/hooks.server.ts` | `init` starts telemetry; `handle` = form-origin check → session handle → theme and `no-store` on every page, and `Content-Security-Policy: frame-ancestors 'none'` on HTML under `/auth/` |
 | `src/lib/server/sessionHandle.ts` | Route protection, token refresh in-process (it runs in the Node.js runtime and calls `refreshSession()` of `identity.ts` directly), trace id; strips inbound identity headers. A page request without a session goes to `/auth/login?redirect=`; a data or action request to `/login?redirect=`, which the kit reads as "signed out" |
 | `src/lib/server/auth.ts` | JWT verify (`jose`, `JWT_SECRET`), cookie helpers, scope bitmap |
 | `src/lib/server/http.ts` | `Reply` (a `Response` with cookies), `passCookies`, cookie parsing |
@@ -140,6 +140,8 @@ The frontend-auth pattern is in `docs/patterns/frontend-auth.md`; header propaga
 | `src/lib/server/connectClients.ts` | Typed gRPC clients from `*_ENDPOINT` |
 | `src/lib/headers.ts`, `src/lib/basepath.ts` | **Canonical** header names and segment base paths |
 | `src/routes/auth/login/**` | The kit's `LoginScreen`; its action calls the same sign-in as `POST /api/auth/login` |
+| `src/routes/auth/oauth-approve/**` | The OAuth approval step (feature 407). Session-gated; shows the redirect host and the application's name from a `txn` it verifies with `JWT_SECRET`; two plain forms (Allow, Deny) post to the agent's `/oauth/approve`; `404` in `auth.mode` `oidc` |
+| `src/lib/server/oauthApproval.ts` | `readOauthTxn` (HMAC, expiry, name and host of the agent's signed request) and `agentApproveUrl` (the form target, `null` when `AGENT_PUBLIC_URL` is unset or invalid) |
 | `src/routes/api/auth/**`, `src/routes/accounts/api/**` | Auth and account REST endpoints; SSO start, callback, link and confirm (features 345, 370) |
 | `src/lib/server/{oidcConfig,oidcClient,ssoTxn,sameOrigin,ssoErrors}.ts` | OIDC wiring, the `sso_txn_*`/`sso_link` cookies, the `Origin` checks |
 
@@ -186,7 +188,7 @@ JWT_SECRET                  # required — src/lib/server/auth.ts jose verificat
 *_ENDPOINT                  # the 10 backends — see docker-compose.yml
 AGENT_ENDPOINT              # agent tool catalog (internal gRPC): host:port, no scheme; unset ⇒ the MCP Tools page reports the agent unreachable; never falls back to AGENT_PUBLIC_URL
 APP_URL                     # feature 345 — the exact browser origin (scheme://host[:port], no path, no trailing slash): SSO redirect_uri, Origin checks, logout redirects; invalid ⇒ ERROR app_url_invalid and SSO answers not_configured
-AGENT_PUBLIC_URL            # runtime, read on the server only: /accounts connector URL + the /auth/oauth-login callback check; unset ⇒ every OAuth agent login is rejected
+AGENT_PUBLIC_URL            # runtime, read on the server only: /accounts connector URL + the approval page's form target; unset ⇒ the approval page shows an alert and no form
 VAPID_PUBLIC_KEY            # feature 165 — Web Push public key, given to the account pages by their layout's server load (the public key only); empty ⇒ push enable control reports "not configured"
 DATABASE_URL                # config-ui audit route only
 DATABASE_CA_CERT            # feature 266 — config-ui audit route only; DB CA PEM, required unless DATABASE_URL has exactly sslmode=disable. Missing on a TLS URL (or any ssl*/uselibpqcompat URL param) ⇒ the route logs the error and returns a generic 500

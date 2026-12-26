@@ -209,3 +209,8 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - `mcp-tools.md`: route row, flow steps 2–4, five routes, the Claude Code refusal text, the key row, and the subsection "Rollout of the approval step (feature 407)"; pointer in `authelia-sso-cutover.md`; `config-governance.md` row verbatim from migration 068. Verification: 0 stale phrases, both `auth_callback` URIs still listed, `--doc-check` exit 0, agent suite 1145 passed. TDD: N/A (docs).
 - Files modified: `docs/runbooks/mcp-tools.md`, `docs/runbooks/authelia-sso-cutover.md`, `docs/patterns/config-governance.md`
 - Deviations: none
+
+### Step 17 — docs: UI docs [done]
+- `services/xstockstrat-ui/CLAUDE.md` (hooks row, two new rows, `AGENT_PUBLIC_URL` line), `frontend-auth.md` (hooks row, the approval row, public list, `safeRedirect` sentence), `nextjs-frontends.md` (public list). Verification: 0 mentions of the removed page or helper; the new page and header named. TDD: N/A (docs).
+- Files modified: `services/xstockstrat-ui/CLAUDE.md`, `docs/patterns/frontend-auth.md`, `docs/patterns/nextjs-frontends.md`
+- Deviations: none

@@ -1281,7 +1281,7 @@ node scripts/check-config-wiring.mjs --doc-check
 
 ### Step 17 — docs: UI docs
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/CLAUDE.md` — modify
