@@ -42,3 +42,21 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - The config migration number can collide with open PR #1726 (config service Go rewrite).
 - Open PR #1748 touches the UI from the rewrite's branch; the screen may need to be built on top of it.
 - Pieces to build on: `src/routes/auth/oauth-login/`, `src/lib/server/sameOrigin.ts`, `src/lib/server/oauthCallback.ts`.
+
+## Session 2026-12-26 — sdd-design (in progress)
+
+- Branch: `feature/fix-oauth-client-approval` created from the triage commit (the triage PR #1754 into `main-dev`
+  carries the same four files).
+- Phase 0 Recon: wrote recon.md (agent, ui, config; identity read-only).
+- Phase 1 round 1: register in debate.md (D-1..D-11, R-1..R-6, O-1..O-14).
+
+### Owner decisions at the round-1 gate (2026-12-26)
+
+- **Run round 2** with the round-1 objections folded in.
+- **Remove `/auth/oauth-login`** (closes O-13): a signed-out person signs in at `/auth/login` (password or SSO,
+  "Remember me" included) and returns to the approval page. This departs from recon's Recommended Scope item 4 and
+  from what feature 391 built for that page; reason: a public path has no session refresh and no SSO (R-1).
+- **C-16 sign-off (closes O-5)**: the owner signs off changing agent `@AC-32` and `@AC-42` (feature 345,
+  `services/xstockstrat-agent/acceptance/authelia-sso.feature:85,92`): each gains the precondition that
+  `oauth.allowed_redirect_uris` holds the client's redirect URI and the step that the person allows the
+  application; the token outcome stays.
