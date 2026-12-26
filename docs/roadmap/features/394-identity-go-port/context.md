@@ -345,3 +345,15 @@ OOMKilled=false Running=true Restarts=0 Memory=100663296
   Checked before allowlisting: no token is signed with a platform key, the test keys and passwords stand in the same
   files, and the rest are deliberately invalid. `.gitleaks.toml` names the three files by exact path; the same token
   in a sibling file is still reported (gitleaks 8.24.3, the CI version).
+
+## Session 2026-12-26 — staging rollout verified
+
+- Merged as `4c0904f` (#1736). Its own deploy (run 51768841922) stopped at "Join the tailnet": the homelab login server
+  answered 502 from 2026-12-25 to 2026-12-26, so nothing was shipped. Run 51903540404 (`2929b22`) shipped it, 05:56:54Z.
+- Boot on staging: `db-tls: verifying…`, `Config snapshot received`, `Database connected`, listening on 50058, healthy.
+- Real traffic on Go, every call with code 0: `ResolveExternalIdentity`, `GetUserMetadata`, and one owner sign-out and
+  sign-in at about 06:37Z: `RefreshToken` 1, `RevokeToken` 1, `IssueSessionForUser` 1.
+- Not exercised by real traffic: `AuthenticateUser`, the OAuth client and code RPCs, `ListAdminUserIds` (notify has no
+  `IDENTITY_ENDPOINT` on homelab, see its defect report) and every admin write. Staging memory was not measured.
+- Trap: after a redeploy Prometheus still returns the old process's counters for about five minutes. Compare the
+  series over time before counting a call as served by the new build.
