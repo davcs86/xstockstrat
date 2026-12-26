@@ -14,6 +14,7 @@
   import { insightsConfigClient } from '@/lib/browserClients/insightsConfigClient';
   import { insightsLedgerClient } from '@/lib/browserClients/insightsLedgerClient';
   import { useAccountState } from '@/lib/client/accountState.svelte';
+  import TradingModeToggle from '@/lib/components/insights/TradingModeToggle.svelte';
   import Skeleton from '@/lib/components/Skeleton.svelte';
   import StatTile from '@/lib/components/StatTile.svelte';
   import TradingModeBadge from '@/lib/components/TradingModeBadge.svelte';
@@ -21,6 +22,7 @@
     buildEquityCurve,
     closedTradesFromEvents,
     dailyReturns,
+    fetchClosedPositionEvents,
     filterByWindow,
     maxDrawdown,
     readRiskFreeRate,
@@ -42,13 +44,8 @@
 
   const events = createQuery(() => ({
     queryKey: ['insights-performance-events'],
-    queryFn: async () =>
-      (
-        await insightsLedgerClient.queryEvents({
-          eventType: 'portfolio.position.closed',
-          page: { pageSize: 500, pageToken: '' },
-        })
-      ).events,
+    queryFn: ({ signal }) => fetchClosedPositionEvents(insightsLedgerClient.queryEvents, signal),
+    enabled: accounts.resultsMode !== null,
     refetchInterval: POLL_INTERVAL_MS,
   }));
   const config = createQuery(() => ({
@@ -64,7 +61,8 @@
   const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
   const usd = (value: number) => `$${Math.round(value).toLocaleString()}`;
 
-  const trades = $derived(closedTradesFromEvents(events.data ?? []));
+  const mode = $derived(accounts.resultsMode);
+  const trades = $derived(mode ? closedTradesFromEvents(events.data ?? [], mode) : []);
   const metrics = $derived.by(() => {
     const values = config.data ?? {};
     const earliest = trades[0]?.occurredAtMs ?? Date.now();
@@ -99,19 +97,11 @@
     description="Realized P&L across closed positions — cumulative equity, drawdown, rolling Sharpe, and per-trade averages."
   >
     {#snippet actions()}
-      <div class="flex flex-wrap items-center gap-2">
-        <TradingModeBadge mode={accounts.environmentMode} />
-        {#if accounts.environmentMode === 'paper'}
-          <span
-            data-testid="paper-trading-label"
-            class="text-(length:--font-size-meta) font-semibold text-paper"
-          >
-            Paper Trading
-          </span>
-        {/if}
-      </div>
+      <TradingModeBadge {mode} />
     {/snippet}
   </PageHeader>
+
+  <TradingModeToggle />
 
   <div class="flex flex-wrap items-end gap-3">
     <Field label="From" id="perf-start">
@@ -126,7 +116,9 @@
     </Field>
   </div>
 
-  {#if loading}
+  {#if !mode}
+    <!-- The control above asks for one. -->
+  {:else if loading}
     <div data-testid="performance-loading"><Skeleton class="h-80 w-full" /></div>
   {:else if failed}
     <Alert.Root variant="destructive">

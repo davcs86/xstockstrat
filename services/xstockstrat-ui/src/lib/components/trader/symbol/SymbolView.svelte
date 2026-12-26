@@ -19,6 +19,7 @@
   import Skeleton from '@/lib/components/Skeleton.svelte';
   import MuteForStrategy from '@/lib/components/insights/MuteForStrategy.svelte';
   import SignalReadiness from '@/lib/components/insights/SignalReadiness.svelte';
+  import AccountNotice from '@/lib/components/trader/AccountNotice.svelte';
   import SymbolPanelGroup from '@/lib/components/trader/SymbolPanelGroup.svelte';
   import SymbolScreening from '@/lib/components/trader/SymbolScreening.svelte';
   import SymbolSectionNav from '@/lib/components/trader/SymbolSectionNav.svelte';
@@ -43,7 +44,7 @@
 
   const accounts = useAccountState();
   const scope = () => ({
-    mode: accounts.environmentMode,
+    mode: accounts.selectedMode,
     selectedAccountId: accounts.selectedAccountId,
   });
   const positionQuery = usePosition(() => ({ ...scope(), symbol }));
@@ -160,7 +161,13 @@
 
   // A symbol that is not held answers NotFound, the common case: a notice, not a failure.
   const failed = $derived(positionQuery.error && !isNotFoundError(positionQuery.error));
-  const notHeld = $derived(!positionQuery.isPending && !failed && !position);
+  // With no mode known the position is never asked for: only the accounts still loading are waited for.
+  const waiting = $derived(
+    accounts.selectedMode ? positionQuery.isPending : accounts.status === 'loading',
+  );
+  const notHeld = $derived(
+    !!accounts.selectedMode && !positionQuery.isPending && !failed && !position,
+  );
 
   const ticketHref = $derived(
     `/trader/orders/new?symbol=${encodeURIComponent(symbol)}&from=symbol`,
@@ -194,7 +201,11 @@
 
 {#snippet tradePanel(id: string)}
   {#if id === 'orders'}
-    <SymbolOrders {symbol} {orders} />
+    {#if accounts.selectedMode}
+      <SymbolOrders {symbol} {orders} />
+    {:else}
+      <AccountNotice what="orders" />
+    {/if}
   {:else if position}
     {#if id === 'position-stats'}
       <PositionPanel {position} equity={Number(portfolio.data?.equity ?? 0)} {owningStrategy} />
@@ -255,7 +266,7 @@
     </p>
   {/if}
 
-  {#if positionQuery.isPending}
+  {#if waiting}
     <div class="flex flex-col gap-3" data-testid="position-loading">
       <Skeleton class="h-16 w-full" />
       <Skeleton class="h-64 w-full" />
@@ -343,14 +354,13 @@
     />
   </Page.Grid>
 
-  {#if notHeld}
+  {#if !accounts.selectedMode}
+    <AccountNotice what="the position" />
+  {:else if notHeld}
     <Alert.Root>
       <Alert.Description>
-        No {accounts.environmentMode ? `${accounts.environmentMode} ` : ''}position in {symbol ||
-          'this symbol'}.
-        {accounts.selectedAccountId
-          ? 'You do not hold this symbol in the selected account.'
-          : 'Select an account in the header to load the position.'}
+        No {accounts.selectedMode} position in {symbol || 'this symbol'}. You do not hold this
+        symbol in the selected account.
       </Alert.Description>
     </Alert.Root>
   {/if}

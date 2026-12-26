@@ -15,6 +15,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from gen.analysis.v1 import analysis_pb2
+from gen.common.v1 import common_pb2
 from gen.portfolio.v1 import portfolio_pb2
 
 from app import main as app_main
@@ -285,7 +286,10 @@ async def test_get_attribution():
     svc._order_snapshots_repo = _FakeSnapshotsRepo(
         {"p0": [{"signals": [_sig("bob-feed", 0.7)], "price": 1.0, "quantity": 1.0}]}
     )
-    await svc.GetAttribution(analysis_pb2.GetAttributionRequest(), ctx_with(_BOB))
+    await svc.GetAttribution(
+        analysis_pb2.GetAttributionRequest(trading_mode=common_pb2.TRADING_MODE_PAPER),
+        ctx_with(_BOB),
+    )
     assert svc._ingest.of("ListSignalSources")
     _assert_owner_headers(svc._ingest)
     assert {dict(m)["x-user-id"] for _n, _r, m in svc._ingest.calls} == {"bob"}  # AC-12

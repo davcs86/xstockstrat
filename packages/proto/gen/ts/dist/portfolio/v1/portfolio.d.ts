@@ -101,6 +101,11 @@ export interface Portfolio {
      * day_pnl_pct and total_pnl are then zero and realized/fee fields unset — not a real $0.
      */
     offlineStateUnavailable: boolean;
+    /**
+     * trading_mode is the stored mode of the rows this portfolio sums; UNSPECIFIED when the server
+     * cannot state one.
+     */
+    tradingMode: TradingMode;
 }
 export interface Position {
     symbol: string;
@@ -187,7 +192,10 @@ export interface PnLResponse {
     dayPnl: number;
     range?: TimeRange | undefined;
 }
-/** If trading_mode is UNSPECIFIED, returns positions for all modes. */
+/**
+ * A read with trading_mode UNSPECIFIED is answered only when the rows it sums have one mode;
+ * otherwise it is rejected with InvalidArgument. Paper and live are never summed.
+ */
 export interface GetPortfolioRequest {
     /**
      * DEPRECATED: caller identity resolved from the x-user-id header; body value ignored.
@@ -237,7 +245,10 @@ export interface GetPnLRequest {
      */
     userId: string;
     range?: TimeRange | undefined;
-    /** Filter by trading mode; UNSPECIFIED returns combined P&L. */
+    /**
+     * Filter by trading mode. UNSPECIFIED is answered only when the rows it sums have one mode;
+     * otherwise InvalidArgument. Paper and live are never summed.
+     */
     tradingMode: TradingMode;
     accountId?: string | undefined;
 }

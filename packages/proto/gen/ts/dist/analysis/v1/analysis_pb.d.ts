@@ -1,6 +1,6 @@
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import type { FieldMask, Timestamp } from "@bufbuild/protobuf/wkt";
-import type { PageRequest, PageResponse, Sector, TemplateMeta, TemplateOperation, TemplateOrigin, Timeframe, TimeRange } from "../../common/v1/common_pb";
+import type { PageRequest, PageResponse, Sector, TemplateMeta, TemplateOperation, TemplateOrigin, Timeframe, TimeRange, TradingMode } from "../../common/v1/common_pb";
 import type { JsonObject, Message } from "@bufbuild/protobuf";
 /**
  * Describes the file analysis/v1/analysis.proto.
@@ -2197,6 +2197,12 @@ export type QueryPnLPatternsRequest = Message<"xstockstrat.analysis.v1.QueryPnLP
      * @generated from field: int32 limit = 5;
      */
     limit: number;
+    /**
+     * required: PAPER or LIVE; anything else is INVALID_ARGUMENT.
+     *
+     * @generated from field: xstockstrat.common.v1.TradingMode trading_mode = 6;
+     */
+    tradingMode: TradingMode;
 };
 /**
  * Describes the message xstockstrat.analysis.v1.QueryPnLPatternsRequest.
@@ -2241,6 +2247,12 @@ export type GetAttributionRequest = Message<"xstockstrat.analysis.v1.GetAttribut
      * @generated from field: string source_id = 3;
      */
     sourceId: string;
+    /**
+     * required: PAPER or LIVE; anything else is INVALID_ARGUMENT.
+     *
+     * @generated from field: xstockstrat.common.v1.TradingMode trading_mode = 4;
+     */
+    tradingMode: TradingMode;
 };
 /**
  * Describes the message xstockstrat.analysis.v1.GetAttributionRequest.

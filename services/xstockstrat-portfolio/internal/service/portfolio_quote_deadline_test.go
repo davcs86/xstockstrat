@@ -117,16 +117,16 @@ func newQuoteSvc(t *testing.T, stub *stubMarketData, timeoutMs int64) (*Portfoli
 // expectAllAccounts registers the all-accounts ListPortfolios reads. GetOfflineStates is left unexpected, which marks
 // every offline account degraded (offline_state_unavailable); a caller asserting offline P&L must expect it itself.
 func expectAllAccounts(mock pgxmock.PgxPoolIface, balance []string, offline []string, positions map[string]*pgxmock.Rows) {
-	bal := mock.NewRows([]string{"account_id", "cash", "buying_power", "equity", "last_equity"})
+	bal := mock.NewRows(testdata.BalanceListCols)
 	for _, id := range balance {
-		bal.AddRow(id, 1000.0, 1000.0, 1000.0, 1000.0)
+		bal.AddRow(id, 1000.0, 1000.0, 1000.0, 1000.0, paper)
 	}
 	mock.ExpectQuery(`FROM portfolio.account_balances`).WithArgs("u1").WillReturnRows(bal)
-	off := mock.NewRows([]string{"account_id"})
+	off := mock.NewRows(testdata.OfflineAccountCols)
 	for _, id := range offline {
-		off.AddRow(id)
+		off.AddRow(id, paper)
 	}
-	mock.ExpectQuery(`SELECT account_id FROM portfolio.offline_account_realized`).WithArgs("u1").WillReturnRows(off)
+	mock.ExpectQuery(testdata.OfflineAccountsSQL).WithArgs("u1").WillReturnRows(off)
 	for id, rows := range positions {
 		mock.ExpectQuery(`FROM portfolio.positions`).WithArgs(id).WillReturnRows(rows)
 	}
@@ -456,7 +456,8 @@ func TestCheckRiskLimits_AC3_SumsAcrossAccounts(t *testing.T) {
 
 	svc.checkRiskLimits(ctxWithUser(t, "u1"), "u1", commonv1.TradingMode_TRADING_MODE_PAPER)
 
-	want := []string{"concentration limit breach: LYFT at 24.1%", "concentration limit breach: MSFT at 75.9%"}
+	want := []string{"concentration limit breach: LYFT at 24.1% of paper holdings (accounts: acc-1, acc-2)",
+		"concentration limit breach: MSFT at 75.9% of paper holdings (accounts: brk-1)"}
 	if !sameSet(notify.bodies, want) {
 		t.Fatalf("alerts = %v, want exactly %v", notify.bodies, want)
 	}
@@ -481,7 +482,7 @@ func TestCheckRiskLimits_AC9_UnpricedSkipsConcentrationDrawdownStillAlerts(t *te
 
 	svc.checkRiskLimits(ctxWithUser(t, "u1"), "u1", commonv1.TradingMode_TRADING_MODE_PAPER)
 
-	want := []string{"drawdown limit breach: account brk-1 at 20.0% (peak 1000.00, current 800.00)"}
+	want := []string{"drawdown limit breach: account brk-1 (paper) at 20.0% (peak 1000.00, current 800.00)"}
 	if !sameSet(notify.bodies, want) {
 		t.Fatalf("alerts = %v, want exactly %v", notify.bodies, want)
 	}
@@ -528,7 +529,7 @@ func TestCheckRiskLimits_242_AC6_DrawdownTargetsOwner(t *testing.T) {
 		t.Fatalf("want exactly 1 alert, got %d: %v", len(notify.reqs), notify.bodies)
 	}
 	req := notify.reqs[0]
-	if want := "drawdown limit breach: account acct-1 at 15.0% (peak 10000.00, current 8500.00)"; req.Body != want {
+	if want := "drawdown limit breach: account acct-1 (paper) at 15.0% (peak 10000.00, current 8500.00)"; req.Body != want {
 		t.Fatalf("body = %q, want %q", req.Body, want)
 	}
 	if req.Category != "risk" || req.Severity != notifyv1.AlertSeverity_ALERT_SEVERITY_WARNING || req.TargetUserId != "user-42" {
@@ -581,7 +582,7 @@ func TestCheckRiskLimits_315_AC2_ConcentrationEventKindAndOwner(t *testing.T) {
 
 	svc.checkRiskLimits(ctxWithUser(t, "user-1"), "user-1", commonv1.TradingMode_TRADING_MODE_PAPER)
 
-	msg := "concentration limit breach: AAPL at 35.0%"
+	msg := "concentration limit breach: AAPL at 35.0% of paper holdings (accounts: acct-1)"
 	assertOneRiskEvent(t, ledger, "portfolio.risk.concentration_breach", "user-1",
 		map[string]string{"user_id": "user-1", "symbol": testdata.Aapl, "message": msg})
 	if len(notify.reqs) != 1 {
@@ -603,7 +604,7 @@ func TestCheckRiskLimits_315_AC3_DrawdownEventKeepsTypeWithOwnerAndAccount(t *te
 
 	svc.checkRiskLimits(ctxWithUser(t, "user-1"), "user-1", commonv1.TradingMode_TRADING_MODE_PAPER)
 
-	msg := "drawdown limit breach: account acct-1 at 15.0% (peak 10000.00, current 8500.00)"
+	msg := "drawdown limit breach: account acct-1 (paper) at 15.0% (peak 10000.00, current 8500.00)"
 	assertOneRiskEvent(t, ledger, "portfolio.risk.drawdown_breach", "user-1",
 		map[string]string{"user_id": "user-1", "account_id": "acct-1", "message": msg})
 	if len(notify.reqs) != 1 || notify.reqs[0].Body != msg {
