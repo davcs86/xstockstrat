@@ -145,7 +145,7 @@ Orders requiring approval (above configured thresholds) are placed in `ORDER_STA
 | `account.balance.synced` | `account:{account_id}` | Periodic broker balance snapshot (poller): cash, buying power, equity, last_equity |
 | `order.bracket_updated` | `{order_id}` | Bracket leg order IDs assigned/cleared (feature 030) — consumed by `xstockstrat-portfolio` to populate `Position.stop_order_id`/`take_profit_order_id` |
 | `reconciliation.mismatch_found` | `account:{account_id}` | Non-propagation-delay mismatch found by the reconciliation poller (feature 102) |
-| `order_intent.resolved_by_reconciliation` | `order:{order_id}` | A `101` `UNKNOWN` order intent resolved against broker truth by the reconciliation poller (feature 102) |
+| `order_intent.resolved_by_reconciliation` | `order:{order_id}` | A `101` `UNKNOWN` order intent resolved against broker truth by the reconciliation poller (feature 102), after the order was linked to its broker order (feature 404) |
 | `order_intent.reclaimed_unknown` | `order:{order_id}` | A stale PENDING order intent reclaimed to UNKNOWN. `trigger`: `sweep` (sweeper, `user_id` `""`), `reactive_place` (PlaceOrder retry, including the internal flatten retry, which carries no trace id and may carry `user_id` `""`), `reactive_cancel`, `reactive_replace` (owner `user_id`). Payload: `trigger`, `order_id`, `intent_id`, `was_pending_since` (RFC3339Nano string, the pre-reclaim pending time) |
 | `account.halt.resumed` | `account:{account_id}` | Halt cleared by the admin-gated `ResumeAccount` RPC (`ResumeAccountSvc`): `reason`, `operator`, `prior_halt_reason`, `prior_halt_source` |
 | `order_intent.late_response_conflict` | `order:{order_id}` | **Read, not emitted** — `resolveUnknownIntents` queries it before broker reconciliation; no emit site exists yet |
@@ -250,6 +250,10 @@ order-intent staleness threshold; `rateLimitBudget` in `internal/service/order_i
 ## Broker State Reconciliation
 
 `reconcileTick` (feature 102/206): DB-grounded mismatch classification, per-account halt, the unknown-order skip rules and the block's counting rules → this service's `docs/` folder (**`reconciliation.md`**). A finding or a failed read affects only its own account; the poller writes no config.
+
+**Cancel of an order with no broker order id** (feature 404): on Alpaca, `CancelOrder` first reads the order by
+client order id. Found: linked, then canceled there. Still being sent, or the read failed: refused, and the
+same cancel can be repeated. Not found after that: canceled here only. IBKR has no such read.
 
 **Broker-unreachable block**: after `max(reconciliation.unreachable_ticks, 1 + reconciliation.grace_ticks)` consecutive ticks with a failed broker read, that account alone is blocked, in memory only. `PlaceOrder` and `ReplaceOrder` return `FailedPrecondition` "broker unreachable for account …"; `CancelOrder` and the emergency flatten still work; `BrokerAccount.broker_unreachable` is true in every account response. The first clean tick lifts it. Alerts go to the owner, category `broker_connectivity`: CRITICAL "Broker unreachable: <display name> (<mode>)" when it starts, WARNING "Broker reachable again: …" when it lifts.
 

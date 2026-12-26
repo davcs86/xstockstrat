@@ -131,6 +131,12 @@ type Broker interface {
 	ValidateCredentials(ctx context.Context) error
 }
 
+// ClientOrderFinder reads an order by the client order id it was submitted with. Optional: IBKR has no
+// such read. ErrOrderNotFound means the broker does not have the order.
+type ClientOrderFinder interface {
+	GetOrderByClientOrderID(ctx context.Context, clientOrderID string) (*BrokerOrder, error)
+}
+
 // OrderRequest is the normalized order placement request.
 type OrderRequest struct {
 	Symbol      string
