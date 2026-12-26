@@ -1,15 +1,16 @@
 # Debate Register: fix-oauth-client-approval
 
-**State**: in-debate
+**State**: approved
 **Mode**: full
-**Rounds run**: 2 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
+**Rounds run**: 3 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
 
 ## Rounds
 
 | Round | Date | Run by | +D | +R | O closed | +O | Petitions | Progress |
 |---|---|---|---|---|---|---|---|---|
 | 1 | 2026-12-26 | /sdd-design | 11 | 6 | 2 | 14 | 0 | yes |
-| 2 | 2026-12-26 | /sdd-design | 7 | 1 | 18 | 6 | 0 | yes |
+| 2 | 2026-12-26 | /sdd-design | 7 | 1 | 16 | 6 | 0 | yes |
+| 3 | 2026-12-26 | /sdd-design | 2 | 1 | 4 | 4 | 0 | yes |
 
 ## Settled Decisions
 
@@ -34,6 +35,8 @@
 | D-16 | 2 | The page draws two plain forms (Allow, Deny), each with hidden `txn` and `decision`, posting to an approve URL built by a UI helper that returns null for an unset or invalid `AGENT_PUBLIC_URL` (→ alert, no form). The redirect host is the emphasized fact; the name is labelled as supplied by the application. A mode-read error still renders the page. | `services/xstockstrat-ui/src/routes/(app)/accounts/authorized-apps/+page.svelte:133-141`; `src/lib/server/oauthCallback.ts:10-11`; `src/routes/auth/login/+page.server.ts:15-19` | settled |
 | D-17 | 2 | `scripts/testdata/oauth-txn-vectors.json` holds four cases (valid, bad signature, expired, non-ASCII name) and the cross-service literals (`/oauth/approve`, `/auth/oauth-approve`, `txn`, `decision`, `allow`/`deny`, 2048); both suites assert against it and both CI path filters include it. | `.github/workflows/ci.yml:65,70` | settled |
 | D-18 | 2 | Removed with `/auth/oauth-login`: its three route files, `oauthCallback.ts` and test, `e2e/oauth-login.spec.ts`, the `auth/oauth-login` public entry. Verification includes a named dev smoke test through the `/agent` ingress (password and SSO sign-in, allow, deny, cookie attributes). Rollout: set the allow-list first, deploy agent and UI together (agent first if not), roll back both together. | `services/xstockstrat-ui/src/lib/server/sessionHandle.ts:34`; `docs/runbooks/mcp-tools.md:105` | settled |
+| D-19 | 3 | Session rule in code: after `ValidateToken` succeeds, the agent parses the same token's payload without re-checking the signature (PyJWT, as `sso_auth.py:60-64`) and refuses when an `aud` key is present or the payload does not decode; `user_id` comes only from identity's reply. Every first-party mint writes no `aud`. An empty `access_token` cookie counts as absent. | `services/xstockstrat-identity/internal/token/token.go:59-61`; `internal/service/tokens.go:81,138`; `internal/service/external.go:112`; `internal/service/oauth.go:123,153`; `services/xstockstrat-agent/app/sso_auth.py:60-64` | settled |
+| D-20 | 3 | Pinned facts: `txn` fields `client_id`, `redirect_uri`, `code_challenge`, `resource`, `state`, `client_name` (strings), `exp` (integer Unix seconds), `bind` (64 lowercase hex); the agent reads wall-clock time through one patchable function; both sides treat `now >= exp` as expired; the malformed guard sits in `_verify_txn`'s `malformed` branch; `GET /oauth/callback` answers 400 for a bad `txn` and 302 to the page for a signed one (expiry is counted only on the POST); the page answers 200 with an alert for `expired`, `invalid` and `unavailable`; the cookie is deleted with the same name, Path and attributes and `Max-Age=0`; identity refusing `IssueAuthCode` for any non-outage reason answers 500 with no redirect. | `services/xstockstrat-agent/app/oauth_server.py:59-74,139-143`; `app/sso_auth.py:49-50`; `services/xstockstrat-ui/src/lib/server/ssoTxn.ts:84` | settled |
 
 ## Rejected Alternatives (locked)
 
@@ -47,6 +50,7 @@
 | R-5 | 1 | A config key for the `txn` lifetime | A seed, bound and validator for a value nobody asked to tune (C-18) | locked |
 | R-6 | 1 | The UI renders the `txn` fields without checking the signature | Unsigned text would render on the app's own origin | locked |
 | R-7 | 2 | Have identity report whether the token carries an audience | Needs a proto and identity change, excluded by the owner; would not run against the identity on `main` | locked |
+| R-8 | 3 | Sign the `txn` JSON with `ensure_ascii=False` to leave more room for `state` | Matters only for non-Latin names near the cap; an over-long request already gets a clear 400; keeps `_sign_txn` unchanged (C-18) | locked |
 
 ## Objections
 
@@ -73,6 +77,10 @@
 | O-18 | 2 | Several abandoned SSO starts each leave a sealed cookie for 600 s; at the 2048 cap about five reach Node's default header limit (`ssoTxn.ts:112-121`). | no | open |
 | O-19 | 2 | A non-text or non-ASCII `txn` field could answer 500 (`oauth_server.py:66-67`). | no | closed @ round 2 (D-12: counted `malformed`, 400) |
 | O-20 | 2 | A failed SSO attempt loses the return address (`ssoErrors.ts:67-68`); the person restarts from the application. Pre-existing. | no | open |
+| O-21 | 3 | The runbook's registration sentence must not claim the agent refuses a listed `http://` URI: the agent checks the list only; identity refuses a non-https URI (`identity/internal/service/oauth.go:24-27`). | no | closed @ round 3 (runbook text corrected in design.md) |
+| O-22 | 3 | Rollout text: mark the Claude.ai URIs as to be confirmed on dev; say the list is checked at registration only; rollback leaves the list as it is. | no | closed @ round 3 (text adopted) |
+| O-23 | 3 | `docs/runbooks/authelia-sso-cutover.md:150` says going back to `local` restores the built-in server at once; add a pointer to the allow-list step. | no | closed @ round 3 (added to the doc list) |
+| O-24 | 3 | Facts `/sdd-spec` would otherwise guess (field types, clock, expiry boundary, vector clock, cookie deletion, empty cookie, GET callback on an expired `txn`, page statuses). | no | closed @ round 3 (D-20) |
 
 ## Reopen Petitions
 

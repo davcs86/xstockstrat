@@ -62,3 +62,26 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
   application; the token outcome stays.
 - Phase 1 round 2: D-12..D-18, R-7; O-1..O-14 closed except none; O-15..O-20 raised (O-18, O-20 open, non-blocking).
 - Round-2 gate (owner, 2026-12-26): **run round 3** so the round-2 additions (D-12, D-13, wording) are attacked too.
+- Owner instruction during round 3 (2026-12-26): "Loop until the design is clean" — taken as the approval
+  condition: rounds continue without a gate until the adversary returns no blocking objection, within the five-round
+  cap. *(Orchestrator's reading; the owner did not word it as an approval.)*
+- Phase 1 round 3: D-19, D-20, R-8; O-21..O-24 raised and closed (text and precision edits). Adversary verdict:
+  clean, no Floor breach, no register violation.
+
+## Session 2026-12-26 — sdd-design
+
+- Phase 0 Recon: wrote recon.md (services: agent, ui, config; identity read-only; key reuse patterns: the signed
+  `txn` helpers, the UI's SSO transaction cookie pattern).
+- Phase 1 Grilling: 3 rounds (full). Chosen approach: a session-gated UI page `/auth/oauth-approve` and one
+  same-origin `POST /oauth/approve` on the agent as the only code issuer, with a per-request binding cookie and a
+  600 s signed lifetime. Rejected: keeping the public sign-in page; agent-rendered page; UI-issued code.
+- Constitution rules touched: C-01, C-05, C-07, C-08, C-10, C-12..C-18, F-01, F-04, F-07, P-01, P-02, P-04, P-06.
+  Floor breaches: none.
+- Status: draft → design-approved.
+
+### Open Threads (from design.md Open Risks)
+
+- Real-browser verification on dev through the ingress (password and SSO) — final step.
+- Allow-list value for Claude.ai confirmed on dev — rollout step 1.
+- O-18, O-20, deactivated-user window, `aud` reliance on identity, Starlette version, local compose, migration
+  number — accepted and documented; see design.md.
