@@ -162,3 +162,12 @@
   - `mcp_client` poll stopped after 4 of 6 signals: 6 rows, 6 distinct, one event each.
   - A mediated signal sent again after the switch: `deduplicated`, same id, one row.
 - **Independent parity review**: no lost data, crash or access leak; seven small differences, five fixed and two added to letter (j) → DEV-8.
+
+## Session 2026-12-26 — staging rollout, reads and dedup verified
+
+- Merged as `430e3455` (#1738); run 51908539051, Go ingest up since 06:26Z. No backfill was running at the switch.
+- `QuerySignals` about 12 a minute, all code 0. `ManageSignalSource` answers ALREADY_EXISTS once per analysis start, as before.
+- Duplicate check at the owner's request: signal 13333 (prnewswire_releases, DBX, watchlist), stored at 00:08Z by the
+  Python service, was sent again. Go answered `signal_id` 13333, `deduplicated` true, so claims written by Python still match.
+- Still open: a repeat stops before the commit of a new row, the source's fed counter and the `ingest.signal.ingested`
+  event. The daily fundamentals batch (about 340 signals near 00:30Z) covers them.

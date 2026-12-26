@@ -25,3 +25,10 @@
 - **Independent review** found the idempotency key defect (FR-4); fixed before the first merge. No other defect in the goal.
 - **Accepted limits**, recorded in the service's findings: an append in flight at a shutdown can be lost without a log line, and
   an event is filed under the user id as the caller wrote it.
+
+## Session 2026-12-26 — staging verification
+
+- Merged as `0409e37f` (#1742); homelab staging deploy finished 08:39Z. Identity starts and answers without errors.
+- **Proven**: with the owner's approval, an admin saved their own display name again, unchanged, at 08:54:21Z. Trace
+  `52847d3903bc87d403e7c959c03abc27` shows identity calling the ledger's `AppendEvent` (6 ms), and the ledger's count of
+  successful appends rose by one. The stored payload was not read back. The time limit was not exercised on staging.
