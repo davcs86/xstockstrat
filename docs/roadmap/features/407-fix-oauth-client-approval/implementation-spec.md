@@ -1,6 +1,6 @@
 # Implementation Spec: fix-oauth-client-approval
 
-**Status**: `pending`
+**Status**: `complete`
 **Created**: 2026-12-26
 **Feature**: `docs/roadmap/features/407-fix-oauth-client-approval/feature.md`
 **Total Steps**: 19
@@ -1370,7 +1370,7 @@ grep -c "allows the application" services/xstockstrat-agent/acceptance/authelia-
 
 ### Step 19 — test: verification in a real browser through the ingress
 
-**Status**: `pending`
+**Status**: `skipped`
 **Service**: `xstockstrat-agent`, `xstockstrat-ui`
 **Files**: none (evidence in `context.md`)
 
@@ -1454,3 +1454,13 @@ _Populated by /sdd-execute as implementation proceeds._
   on the stored file).
 - **Disposition**: ordering only; `STALE-STORED` is the one expected red until the second commit (the spec's own
   "only allowed red").
+
+### D-5 — Step 19: waived by the owner
+- **Spec said**: run the real-browser verification on homelab `staging` after the integration merge.
+- **Done instead**: skipped. Homelab `staging` runs `identity` / `auth.mode` = `oidc` (read back 2026-12-26), where
+  the built-in OAuth routes answer 404, so the step cannot run there without a mode change. The owner chose to
+  accept the automated coverage and waive the step (2026-12-26).
+- **Not verified as a result**: the binding cookie (`SameSite=Strict`, Path under the `/agent` ingress) on a real
+  form post after a sign-in round trip, and the Claude.ai redirect URIs for registration in `local` / `both`.
+  Both stay open risks for the first deployment that runs `local` or `both`.
+- **Disposition**: owner sign-off; no code change.

@@ -240,3 +240,18 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
   `Then`) → `docs/sdd/business-rules/platform.feature`, whole. No duplicate, overlap or conflict; no UI or config
   suite file (no scenario asserts UI-only or config-only behaviour). Each keeps its `@AC`/`@FR` tags and gains
   `@feature-407`. Agent `@AC-32`/`@AC-42` (feature 345) untouched.
+
+## Session 2026-12-26 — sdd-execute (close-out)
+**Steps this session**: 1–18 done, 19 skipped
+**Progress**: 18 done / 1 skipped / 19 total
+**Stopped at**: all complete
+- Step 19 — verification in a real browser through the ingress [skipped]: homelab `staging` runs `auth.mode` `oidc`
+  (built-in OAuth routes answer 404). Owner decision 2026-12-26: accept the automated coverage and waive the step
+  (Deviation Log D-5). Still unverified: the binding cookie on a real form post through the ingress, and the
+  Claude.ai redirect URIs for registration in `local`/`both`.
+- The staging allow-list was set by the owner (read back: both Claude.ai URIs); it is dormant while the mode is `oidc`.
+- Config wiring `--final`: exit 0, no `STALE-STORED` (run after the stored-set commit).
+- Integration PR #1756 merged into `main-dev` (bf6eab57) on the owner's instruction; triage PR #1754 closed as superseded.
+- Review warnings: UI coverage threshold (enforced by `pnpm run test:coverage`) — [x]; Step 13 file count — [x];
+  Step 15's two published limits — left as written, owner informed — [x].
+- Status: in-progress → code-completed.
