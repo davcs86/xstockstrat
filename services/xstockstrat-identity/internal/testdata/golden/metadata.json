@@ -702,7 +702,6 @@
        "request": {
         "correlation_id": "trace-1",
         "event_type": "identity.user.metadata_updated",
-        "idempotency_key": "identity.user.metadata_updated:00000000-0000-4000-8000-000000000002:trace-1",
         "payload": {
          "acting_admin_user_id": "admin-1",
          "target_user_id": "00000000-0000-4000-8000-000000000002",
@@ -973,7 +972,6 @@
        "request": {
         "correlation_id": "t,1",
         "event_type": "identity.user.metadata_updated",
-        "idempotency_key": "identity.user.metadata_updated:{00000000-0000-4000-8000-000000000002}:t,1",
         "payload": {
          "acting_admin_user_id": "admin-1",
          "target_user_id": "{00000000-0000-4000-8000-000000000002}",

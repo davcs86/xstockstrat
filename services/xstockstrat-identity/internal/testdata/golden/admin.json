@@ -659,7 +659,6 @@
        "request": {
         "correlation_id": "trace-1",
         "event_type": "identity.user.created",
-        "idempotency_key": "identity.user.created:$uuid.2:trace-1",
         "payload": {
          "acting_admin_user_id": "admin-1",
          "target_user_id": "$uuid.2"
@@ -887,7 +886,6 @@
        "request": {
         "correlation_id": "trace-1",
         "event_type": "identity.user.created",
-        "idempotency_key": "identity.user.created:$uuid.4:trace-1",
         "payload": {
          "acting_admin_user_id": "admin-1",
          "target_user_id": "$uuid.4"
@@ -1088,7 +1086,6 @@
        "request": {
         "correlation_id": "trace-1",
         "event_type": "identity.user.created",
-        "idempotency_key": "identity.user.created:$uuid.5:trace-1",
         "payload": {
          "acting_admin_user_id": "admin-1",
          "target_user_id": "$uuid.5"
@@ -1449,7 +1446,6 @@
        "request": {
         "correlation_id": "trace-1",
         "event_type": "identity.user.password_updated",
-        "idempotency_key": "identity.user.password_updated:00000000-0000-4000-8000-000000000010:trace-1",
         "payload": {
          "acting_admin_user_id": "admin-1",
          "target_user_id": "00000000-0000-4000-8000-000000000010"
@@ -1792,7 +1788,6 @@
        "request": {
         "correlation_id": "trace-1",
         "event_type": "identity.user.roles_updated",
-        "idempotency_key": "identity.user.roles_updated:00000000-0000-4000-8000-000000000010:trace-1",
         "payload": {
          "acting_admin_user_id": "admin-1",
          "roles": [
@@ -1866,7 +1861,6 @@
        "request": {
         "correlation_id": "trace-1",
         "event_type": "identity.user.roles_updated",
-        "idempotency_key": "identity.user.roles_updated:00000000-0000-4000-8000-000000000010:trace-1",
         "payload": {
          "acting_admin_user_id": "admin-1",
          "roles": [],
@@ -1939,7 +1933,6 @@
        "request": {
         "correlation_id": "trace-1",
         "event_type": "identity.user.roles_updated",
-        "idempotency_key": "identity.user.roles_updated:00000000-0000-4000-8000-000000000010:trace-1",
         "payload": {
          "acting_admin_user_id": "admin-1",
          "roles": [],
@@ -2146,7 +2139,6 @@
        "request": {
         "correlation_id": "trace-1",
         "event_type": "identity.user.roles_updated",
-        "idempotency_key": "identity.user.roles_updated:00000000-0000-4000-8000-000000000011:trace-1",
         "payload": {
          "acting_admin_user_id": "admin-1",
          "roles": [
@@ -2222,7 +2214,6 @@
        "request": {
         "correlation_id": "trace-1",
         "event_type": "identity.user.activated",
-        "idempotency_key": "identity.user.activated:00000000-0000-4000-8000-000000000011:trace-1",
         "payload": {
          "acting_admin_user_id": "admin-1",
          "active": true,
@@ -2295,7 +2286,6 @@
        "request": {
         "correlation_id": "trace-1",
         "event_type": "identity.user.deactivated",
-        "idempotency_key": "identity.user.deactivated:00000000-0000-4000-8000-000000000010:trace-1",
         "payload": {
          "acting_admin_user_id": "admin-1",
          "active": false,
@@ -2469,7 +2459,6 @@
        "request": {
         "correlation_id": "trace-1",
         "event_type": "identity.user.activated",
-        "idempotency_key": "identity.user.activated:00000000-0000-4000-8000-000000000010:trace-1",
         "payload": {
          "acting_admin_user_id": "admin-1",
          "active": true,
@@ -2661,7 +2650,6 @@
        "request": {
         "correlation_id": "trace-1",
         "event_type": "identity.user.roles_updated",
-        "idempotency_key": "identity.user.roles_updated:{00000000-0000-4000-8000-000000000010}:trace-1",
         "payload": {
          "acting_admin_user_id": "a, b",
          "roles": [

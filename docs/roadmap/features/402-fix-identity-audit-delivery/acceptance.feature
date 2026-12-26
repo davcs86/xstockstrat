@@ -4,7 +4,7 @@ Feature: fix-identity-audit-delivery
   @AC-1 @FR-1 @FR-2 @regression
   Scenario: An admin user change is in the ledger before the admin gets the reply
     When SetUserActive is called by admin "a-1" for user "u-1" with active false, x-access-scope "4" and x-trace-id "t-9"
-    Then the ledger receives AppendEvent with event_type "identity.user.deactivated", source_service "xstockstrat-identity", stream_key "user:u-1", correlation_id "t-9" and idempotency_key "identity.user.deactivated:u-1:t-9"
+    Then the ledger receives AppendEvent with event_type "identity.user.deactivated", source_service "xstockstrat-identity", stream_key "user:u-1" and correlation_id "t-9"
     And the outbound call carries x-user-id "a-1", x-access-scope "4" and x-trace-id "t-9"
     And the payload is {"acting_admin_user_id":"a-1","target_user_id":"u-1","active":false}
 
@@ -35,3 +35,9 @@ Feature: fix-identity-audit-delivery
     When LinkExternalIdentity succeeds for user "u-1" and issuer "https://auth.example"
     Then the reply arrives before the ledger answers
     And the event "identity.external.linked" carries {"user_id":"u-1","issuer":"https://auth.example","outcome":"linked"}
+
+  @AC-6 @FR-4 @regression
+  Scenario: Two changes with the same trace id are both recorded
+    Given an admin sends x-trace-id "t-9" on every request
+    When SetUserRoles is called twice for user "u-1", first with TRADER and then with ADMIN
+    Then the ledger receives 2 "identity.user.roles_updated" events, both with correlation_id "t-9" and no idempotency_key

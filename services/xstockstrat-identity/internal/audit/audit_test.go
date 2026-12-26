@@ -41,7 +41,7 @@ func TestAppend_RequestAndHeaders(t *testing.T) {
 	}
 	req := appends[0].Request
 	if req.EventType != "identity.user.deactivated" || req.SourceService != "xstockstrat-identity" || req.StreamKey != "user:u-1" ||
-		req.CorrelationId != "t-9" || req.IdempotencyKey != "identity.user.deactivated:u-1:t-9" {
+		req.CorrelationId != "t-9" || req.IdempotencyKey != "" {
 		t.Errorf("request = %v", req)
 	}
 	if got := req.Payload.AsMap(); !reflect.DeepEqual(got, payload) {
@@ -77,13 +77,13 @@ func TestAppend_AbsentAndRepeatedHeaders(t *testing.T) {
 	if len(appends) != 2 {
 		t.Fatalf("%d appends, want 2", len(appends))
 	}
-	if req := appends[0].Request; req.CorrelationId != "" || req.IdempotencyKey != "" {
-		t.Errorf("without a trace id: correlation %q, idempotency key %q, want both empty", req.CorrelationId, req.IdempotencyKey)
+	if req := appends[0].Request; req.CorrelationId != "" {
+		t.Errorf("without a trace id: correlation %q, want it empty", req.CorrelationId)
 	}
 	if got, want := trio(appends[0].Headers), (map[string][]string{"x-access-scope": {"4"}}); !reflect.DeepEqual(got, want) {
 		t.Errorf("absent headers must not be sent, even empty: %v", got)
 	}
-	if req := appends[1].Request; req.CorrelationId != "a, b" || req.IdempotencyKey != "identity.user.created:u-1:a, b" {
+	if req := appends[1].Request; req.CorrelationId != "a, b" {
 		t.Errorf("a repeated trace id: %v", req)
 	}
 	if got, want := trio(appends[1].Headers), (map[string][]string{"x-trace-id": {"a, b"}}); !reflect.DeepEqual(got, want) {

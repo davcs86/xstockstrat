@@ -18,11 +18,7 @@ import (
 const issuer = "https://auth.example"
 
 func auditRequest(event, target, trace string) *ledgerv1.AppendEventRequest {
-	r := &ledgerv1.AppendEventRequest{EventType: event, SourceService: "xstockstrat-identity", StreamKey: "user:" + target, CorrelationId: trace}
-	if trace != "" {
-		r.IdempotencyKey = event + ":" + target + ":" + trace
-	}
-	return r
+	return &ledgerv1.AppendEventRequest{EventType: event, SourceService: "xstockstrat-identity", StreamKey: "user:" + target, CorrelationId: trace}
 }
 
 func listAdmins(ctx context.Context, c identityv1.IdentityServiceClient) (proto.Message, error) {

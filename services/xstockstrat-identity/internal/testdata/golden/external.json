@@ -721,7 +721,6 @@
        "request": {
         "correlation_id": "t-1",
         "event_type": "identity.external.linked",
-        "idempotency_key": "identity.external.linked:00000000-0000-4000-8000-000000000001:t-1",
         "payload": {
          "issuer": "https://auth.example",
          "outcome": "linked",

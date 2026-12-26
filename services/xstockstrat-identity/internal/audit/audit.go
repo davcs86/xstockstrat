@@ -85,11 +85,6 @@ func (c *Client) append(ctx context.Context, eventType, targetUserID string, md 
 		}
 	}
 	traceID := caller.First(md, caller.HeaderTraceID)
-	// Empty without a trace id: a key built from the clock would defeat the ledger's deduplication.
-	idempotencyKey := ""
-	if traceID != "" {
-		idempotencyKey = eventType + ":" + targetUserID + ":" + traceID
-	}
 
 	started := time.Now()
 	defer func() { telemetry.RecordAuditAppendDuration(ctx, time.Since(started).Seconds()) }()
@@ -97,13 +92,14 @@ func (c *Client) append(ctx context.Context, eventType, targetUserID string, md 
 	if err != nil {
 		return err
 	}
+	// No idempotency key: nothing is retried, and one built from the caller's trace id would let a reused
+	// id hide a later change.
 	_, err = c.ledger.AppendEvent(metadata.NewOutgoingContext(ctx, outgoing), &ledgerv1.AppendEventRequest{
-		EventType:      eventType,
-		SourceService:  "xstockstrat-identity",
-		StreamKey:      "user:" + targetUserID,
-		CorrelationId:  traceID,
-		Payload:        body,
-		IdempotencyKey: idempotencyKey,
+		EventType:     eventType,
+		SourceService: "xstockstrat-identity",
+		StreamKey:     "user:" + targetUserID,
+		CorrelationId: traceID,
+		Payload:       body,
 	})
 	return err
 }

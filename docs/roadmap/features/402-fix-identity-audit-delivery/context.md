@@ -21,3 +21,6 @@
   **GREEN**: every package with `-tags dbtest -race` on PostgreSQL.
 - **Golden transcripts**: the recordings are unchanged. The `go` overrides of feature 394's withdrawn letter (u) return under
   the letter `402`, without `target_email`.
+- **Independent review** found the idempotency key defect (FR-4); fixed before the first merge. No other defect in the goal.
+- **Accepted limits**, recorded in the service's findings: an append in flight at a shutdown can be lost without a log line, and
+  an event is filed under the user id as the caller wrote it.
