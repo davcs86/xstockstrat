@@ -112,9 +112,15 @@ describe('public paths', () => {
     expect(isPublicPath('/api/auth/refresh')).toBe(true);
   });
 
-  it('leaves the sign-in pages, their API and the kit sign-in address alone', () => {
-    for (const path of ['/api/auth/login', '/auth/login', '/auth/oauth-login', '/login']) {
+  it('leaves the sign-in page, its API and the kit sign-in address alone', () => {
+    for (const path of ['/api/auth/login', '/auth/login', '/login']) {
       expect(isPublicPath(path), path).toBe(true);
+    }
+  });
+
+  it('gates the OAuth approval page and the removed authorization page', () => {
+    for (const path of ['/auth/oauth-login', '/auth/oauth-approve']) {
+      expect(isPublicPath(path), path).toBe(false);
     }
   });
 

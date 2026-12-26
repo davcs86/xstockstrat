@@ -49,7 +49,7 @@ export async function passwordSignIn(
   // The password is never sent back; the email is, so the next try starts from it.
   const message =
     reply.status === 401
-      ? // Both sign-in pages label the field Email.
+      ? // The sign-in page labels the field Email.
         SENTENCES.wrongCredentials.replace('username', 'email')
       : reply.status === 403
         ? SSO_ONLY

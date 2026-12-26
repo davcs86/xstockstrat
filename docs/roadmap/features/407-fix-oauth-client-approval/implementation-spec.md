@@ -1014,7 +1014,7 @@ grep -c "oauth-login" services/xstockstrat-ui/e2e/nojs.spec.ts             # 0
 
 ### Step 13 — service: remove `/auth/oauth-login`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/routes/auth/oauth-login/+page.server.ts` — delete

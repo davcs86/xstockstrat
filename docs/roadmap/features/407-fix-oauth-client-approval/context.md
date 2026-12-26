@@ -189,3 +189,8 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Session-gated page (load only) with two plain forms posting to the agent; HTML under `/auth/` carries `frame-ancestors 'none'`. AC-1/2/3/5 red: the load test could not import the route (no tests ran) → green: 10 passed; U-CHECK: lint clean, typecheck 0 errors, 1310 passed / 2 skipped, statements 94.4 %; Playwright `e2e/oauth-approve.spec.ts` 12 passed (chromium); project `no-js` 15 passed.
 - Files modified: `src/routes/auth/oauth-approve/+page.server.ts`, `+page.svelte`, `page.server.test.ts` (new), `src/hooks.server.ts`, `e2e/oauth-approve.spec.ts` (new), `e2e/nojs.spec.ts`, `e2e/helpers/auth.ts`, `e2e/fixtures/INVENTORY.md`
 - Deviations: see Deviation Log D-3 (Playwright command form; the tampered-request case uses another signing key).
+
+### Step 13 — remove `/auth/oauth-login` [done]
+- Route files, `oauthCallback.ts` (+test), `e2e/oauth-login.spec.ts` and the public-path entry removed; the comment and the on-screen step updated. Red: `gates the OAuth approval page and the removed authorization page` failed (1 failed, 53 passed) → green; U-CHECK: lint clean, typecheck 0 errors, 1295 passed / 2 skipped, statements 94.39 %; Playwright (approval page, `auth.spec.ts`, `e2e/accounts`) 84 passed; `no-js` 15 passed. Reference grep: none outside the two negative test files.
+- Files modified: as listed in the step (6 deleted, 4 modified)
+- Deviations: none (same Playwright command form as D-3).
