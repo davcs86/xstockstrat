@@ -2,13 +2,14 @@
 
 **State**: in-debate
 **Mode**: full
-**Rounds run**: 1 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
+**Rounds run**: 2 (round numbers continue across runs; the mode's 2–5 / 1 bounds count this run only)
 
 ## Rounds
 
 | Round | Date | Run by | +D | +R | O closed | +O | Petitions | Progress |
 |---|---|---|---|---|---|---|---|---|
 | 1 | 2026-12-26 | /sdd-design | 11 | 6 | 2 | 14 | 0 | yes |
+| 2 | 2026-12-26 | /sdd-design | 7 | 1 | 18 | 6 | 0 | yes |
 
 ## Settled Decisions
 
@@ -26,6 +27,13 @@
 | D-9 | 1 | Registration: a redirect URI not in `oauth.allowed_redirect_uris` is refused `400 invalid_redirect_uri`, so an empty list refuses all; the existing 503 / 403 checks keep their order. Config migration `068` is a guarded description-only update with a `.down.sql`; `scripts/config-wiring-stored.json` is regenerated; `scripts/config-heal/catalog.tsv` is left as the frozen catalog. | `services/xstockstrat-agent/app/oauth_server.py:88-137`; `services/xstockstrat-config/migrations/052_alpaca_adaptive_rate_limit_keys.up.sql:21-25`; `scripts/check-config-wiring.mjs:833-836` | settled |
 | D-10 | 1 | In `oidc` the new agent route answers 404 and the approval page answers 404. | `services/xstockstrat-agent/tests/test_sso_routes.py:147-162` | settled |
 | D-11 | 1 | The UI checks the `txn` HMAC (with its existing `JWT_SECRET`) and `exp` before rendering, so the app's origin never renders unsigned text; a small shared vector file pins the format for both suites. | `docker-compose.yml:510,575`; `scripts/testdata/oidc-issuer-vectors.json` | settled |
+| D-12 | 2 | `POST /oauth/approve` check order: `txn` integrity (400; `malformed`/`bad_sig`/`decode`; a non-text or non-ASCII `txn` is `malformed`) → `Origin` (403 `bad_origin`) → `exp` (303 to the approval page, `expired`; a missing `exp` is expired) → binding cookie (403 `browser_mismatch`) → `decision` in `allow`/`deny` (400) → deny → session → code. No expired, unbound or denied request reaches identity. | `services/xstockstrat-agent/app/oauth_server.py:59-74`; `app/tool_metrics.py:50-52` | settled |
+| D-13 | 2 | Session on the POST: no `access_token` cookie, `UNAUTHENTICATED`, an empty `user_id`, or a token that carries an `aud` claim (present, even empty) is not a session → 303 to the approval page, no code. `UNAVAILABLE` / `DEADLINE_EXCEEDED` → 503; any other failure → 500. The binding cookie is cleared only on deny and on a successful allow. The `aud` claim is read from the token payload after identity verified it (PyJWT, already a dependency); no proto or identity change. | `services/xstockstrat-identity/internal/service/tokens.go:94-122`; `services/xstockstrat-agent/app/client.py:1603-1623`; `services/xstockstrat-ui/src/lib/server/auth.ts:36-37`; `services/xstockstrat-agent/pyproject.toml:19` | settled |
+| D-14 | 2 | `authorize` refuses a signed `txn` longer than 2048 characters with `400 invalid_request` and sets no cookie; the bound keeps the SSO-sealed return address under the 4,096-byte cookie limit (about 3,303 bytes at the cap). `state` is echoed only when non-empty and is no longer a separate query parameter. | `services/xstockstrat-ui/src/routes/api/auth/sso/start/+server.ts:55-66`; `src/lib/server/ssoTxn.ts:67-71` | settled |
+| D-15 | 2 | HTML under `/auth/` carries `Content-Security-Policy: frame-ancestors 'none'`, set in the `page` handle (the sign-in document reaches the approval page by client navigation, so both need it). Other pages are unchanged. | `services/xstockstrat-ui/src/hooks.server.ts:43-45`; `src/routes/auth/login/+page.svelte:36` | settled |
+| D-16 | 2 | The page draws two plain forms (Allow, Deny), each with hidden `txn` and `decision`, posting to an approve URL built by a UI helper that returns null for an unset or invalid `AGENT_PUBLIC_URL` (→ alert, no form). The redirect host is the emphasized fact; the name is labelled as supplied by the application. A mode-read error still renders the page. | `services/xstockstrat-ui/src/routes/(app)/accounts/authorized-apps/+page.svelte:133-141`; `src/lib/server/oauthCallback.ts:10-11`; `src/routes/auth/login/+page.server.ts:15-19` | settled |
+| D-17 | 2 | `scripts/testdata/oauth-txn-vectors.json` holds four cases (valid, bad signature, expired, non-ASCII name) and the cross-service literals (`/oauth/approve`, `/auth/oauth-approve`, `txn`, `decision`, `allow`/`deny`, 2048); both suites assert against it and both CI path filters include it. | `.github/workflows/ci.yml:65,70` | settled |
+| D-18 | 2 | Removed with `/auth/oauth-login`: its three route files, `oauthCallback.ts` and test, `e2e/oauth-login.spec.ts`, the `auth/oauth-login` public entry. Verification includes a named dev smoke test through the `/agent` ingress (password and SSO sign-in, allow, deny, cookie attributes). Rollout: set the allow-list first, deploy agent and UI together (agent first if not), roll back both together. | `services/xstockstrat-ui/src/lib/server/sessionHandle.ts:34`; `docs/runbooks/mcp-tools.md:105` | settled |
 
 ## Rejected Alternatives (locked)
 
@@ -38,26 +46,33 @@
 | R-4 | 1 | Keep the signed request in a cookie and pass a short id in the URL | Needs a cookie at a wider Path sent on every request; cookie limits still apply; a length cap is cheaper | locked |
 | R-5 | 1 | A config key for the `txn` lifetime | A seed, bound and validator for a value nobody asked to tune (C-18) | locked |
 | R-6 | 1 | The UI renders the `txn` fields without checking the signature | Unsigned text would render on the app's own origin | locked |
+| R-7 | 2 | Have identity report whether the token carries an audience | Needs a proto and identity change, excluded by the owner; would not run against the identity on `main` | locked |
 
 ## Objections
 
 <!-- Status: open → closed @ round N (<how>) | waived @ round N (user) | reopened @ round N (user) -->
 | ID | Round | Objection | Blocking | Status |
 |---|---|---|---|---|
-| O-1 | 1 | The approval page has no framing protection: no `Content-Security-Policy` or `X-Frame-Options` anywhere in the UI (`hooks.server.ts:43-45`); `SameSite` does not cover a same-site sibling host. Require `frame-ancestors 'none'` from the `page` handle for HTML under `/auth/`, with a header test. | yes | open |
-| O-2 | 1 | `txn` size is unbounded (`state`, `resource` unchecked at `oauth_server.py:166-167`; JSON escapes non-ASCII names); in `both` the SSO start seals the return address into a cookie (`api/auth/sso/start/+server.ts:55-66`) and fails silently past 4 KB. Require `authorize` to refuse an over-long signed `txn` with `400 invalid_request`, with a boundary test. | yes | open |
-| O-3 | 1 | No defined behaviour when the UI's `AGENT_PUBLIC_URL` is unset or invalid (the guard in `oauthCallback.ts:10-11` is deleted). Keep it as a helper that returns null → alert and no form; the agent strips the same trailing slash for the cookie Path. | yes | open |
-| O-4 | 1 | An identity outage on the POST becomes a silent loop (`oauth_server.py:223-226` catches everything). Only a missing or invalid session answers 303; `UNAVAILABLE` / `DEADLINE_EXCEEDED` answer 503; neither clears the binding cookie. | yes | open |
+| O-1 | 1 | The approval page has no framing protection: no `Content-Security-Policy` or `X-Frame-Options` anywhere in the UI (`hooks.server.ts:43-45`); `SameSite` does not cover a same-site sibling host. Require `frame-ancestors 'none'` from the `page` handle for HTML under `/auth/`, with a header test. | yes | closed @ round 2 (D-15) |
+| O-2 | 1 | `txn` size is unbounded (`state`, `resource` unchecked at `oauth_server.py:166-167`; JSON escapes non-ASCII names); in `both` the SSO start seals the return address into a cookie (`api/auth/sso/start/+server.ts:55-66`) and fails silently past 4 KB. Require `authorize` to refuse an over-long signed `txn` with `400 invalid_request`, with a boundary test. | yes | closed @ round 2 (D-14) |
+| O-3 | 1 | No defined behaviour when the UI's `AGENT_PUBLIC_URL` is unset or invalid (the guard in `oauthCallback.ts:10-11` is deleted). Keep it as a helper that returns null → alert and no form; the agent strips the same trailing slash for the cookie Path. | yes | closed @ round 2 (D-16) |
+| O-4 | 1 | An identity outage on the POST becomes a silent loop (`oauth_server.py:223-226` catches everything). Only a missing or invalid session answers 303; `UNAVAILABLE` / `DEADLINE_EXCEEDED` answer 503; neither clears the binding cookie. | yes | closed @ round 2 (D-13) |
 | O-5 | 1 | C-16: the wording change to `@AC-32` / `@AC-42` (feature 345, `services/xstockstrat-agent/acceptance/authelia-sso.feature:85,92`) has no recorded owner sign-off. | yes | closed @ round 1 (owner sign-off, context.md 2026-12-26) |
-| O-6 | 1 | The kit `Button` `name`/`value` pass-through is unverified (kit not installed in this checkout; fails 2026-12-24). Use two forms, each with hidden `txn` and `decision`. | yes | open |
-| O-7 | 1 | Pressing Allow after expiry shows raw JSON. Answer an expired POST with 303 to the approval page (which shows its expired alert), still issuing nothing and counting `expired`. | no | open |
-| O-8 | 1 | Keep the shared vector file small (valid, bad signature, expired, non-ASCII name) and put the cross-service literals in it (path, `txn` parameter, `decision` field). | no | open |
-| O-9 | 1 | Test gaps: no real-browser run with the binding cookie (name a dev smoke test through the `/agent` ingress, password and SSO); POST without a session keeps the cookie; deny without a session; deny carries `state`; empty clamped name falls back to `client_id`; C-13 fixtures in `tests/conftest.py`, C-12 `INVENTORY.md` row. | no | open |
-| O-10 | 1 | Deploy order and rollback are unwritten: both mixed states fail closed but authorization is unavailable until agent and UI match. | no | open |
-| O-11 | 1 | Local compose cannot run the flow (`docker-compose.yml:517` gives the UI a container hostname as the form target). Pre-existing; record as a known limit. | no | open |
-| O-12 | 1 | Doc misses: `docs/runbooks/mcp-tools.md:112,2073`, `app/tool_metrics.py:50-52`; the rollout note must give the allow-list value, verified on dev for `local`/`both` registration. | no | open |
+| O-6 | 1 | The kit `Button` `name`/`value` pass-through is unverified (kit not installed in this checkout; fails 2026-12-24). Use two forms, each with hidden `txn` and `decision`. | yes | closed @ round 2 (D-16) |
+| O-7 | 1 | Pressing Allow after expiry shows raw JSON. Answer an expired POST with 303 to the approval page (which shows its expired alert), still issuing nothing and counting `expired`. | no | closed @ round 2 (D-12) |
+| O-8 | 1 | Keep the shared vector file small (valid, bad signature, expired, non-ASCII name) and put the cross-service literals in it (path, `txn` parameter, `decision` field). | no | closed @ round 2 (D-17) |
+| O-9 | 1 | Test gaps: no real-browser run with the binding cookie (name a dev smoke test through the `/agent` ingress, password and SSO); POST without a session keeps the cookie; deny without a session; deny carries `state`; empty clamped name falls back to `client_id`; C-13 fixtures in `tests/conftest.py`, C-12 `INVENTORY.md` row. | no | closed @ round 2 (D-18, test list in design.md) |
+| O-10 | 1 | Deploy order and rollback are unwritten: both mixed states fail closed but authorization is unavailable until agent and UI match. | no | closed @ round 2 (D-18) |
+| O-11 | 1 | Local compose cannot run the flow (`docker-compose.yml:517` gives the UI a container hostname as the form target). Pre-existing; record as a known limit. | no | closed @ round 2 (recorded as a known limit in design.md) |
+| O-12 | 1 | Doc misses: `docs/runbooks/mcp-tools.md:112,2073`, `app/tool_metrics.py:50-52`; the rollout note must give the allow-list value, verified on dev for `local`/`both` registration. | no | closed @ round 2 (doc list in design.md) |
 | O-13 | 1 | Departures to record (fails 2026-08-05): `/auth/oauth-login` is removed (recon's scope kept it; feature 391 design describes it) and "Remember me" now applies when signing in for an authorization. Needs the owner's agreement. | no | closed @ round 1 (owner agreed, context.md 2026-12-26) |
-| O-14 | 1 | Small gaps: page behaviour when the mode read errors; mark the name as supplied by the application and give the host more weight; state that a `txn` is reusable within its lifetime in the same browser (the code is single-use). | no | open |
+| O-14 | 1 | Small gaps: page behaviour when the mode read errors; mark the name as supplied by the application and give the host more weight; state that a `txn` is reusable within its lifetime in the same browser (the code is single-use). | no | closed @ round 2 (D-16; reuse statement in docs) |
+| O-15 | 2 | The session check on the POST accepted any token identity validates; a token issued to an application must not count as the person's session (`client.py:1618-1623`; `ui/src/lib/server/auth.ts:36-37`). | yes | closed @ round 2 (D-13) |
+| O-16 | 2 | Stale references the change list missed: `client.py:1606-1607` docstring, `passwordSignIn.ts:52` comment, `authorized-apps/+page.svelte:200` on-screen steps, product-spec.md Fix Scope and a missing `## Consumer Surface(s)` (C-14). | no | closed @ round 2 (added to the change list in design.md) |
+| O-17 | 2 | Rollout wording must describe behaviour after the fix only: "Old agent + new UI: authorization cannot complete until the agent is updated"; "deploy the agent first" without a reason. | no | closed @ round 2 (wording adopted) |
+| O-18 | 2 | Several abandoned SSO starts each leave a sealed cookie for 600 s; at the 2048 cap about five reach Node's default header limit (`ssoTxn.ts:112-121`). | no | open |
+| O-19 | 2 | A non-text or non-ASCII `txn` field could answer 500 (`oauth_server.py:66-67`). | no | closed @ round 2 (D-12: counted `malformed`, 400) |
+| O-20 | 2 | A failed SSO attempt loses the return address (`ssoErrors.ts:67-68`); the person restarts from the application. Pre-existing. | no | open |
 
 ## Reopen Petitions
 

@@ -60,3 +60,5 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
   `services/xstockstrat-agent/acceptance/authelia-sso.feature:85,92`): each gains the precondition that
   `oauth.allowed_redirect_uris` holds the client's redirect URI and the step that the person allows the
   application; the token outcome stays.
+- Phase 1 round 2: D-12..D-18, R-7; O-1..O-14 closed except none; O-15..O-20 raised (O-18, O-20 open, non-blocking).
+- Round-2 gate (owner, 2026-12-26): **run round 3** so the round-2 additions (D-12, D-13, wording) are attacked too.
