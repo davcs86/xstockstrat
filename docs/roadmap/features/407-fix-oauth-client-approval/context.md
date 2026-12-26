@@ -232,3 +232,11 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Second commit: `scripts/config-wiring-stored.json` taken byte for byte from the `config-wiring-stored` artifact of PR #1756's CI run (two description fields and `inputs_sha256` changed; the fresh dry-run file is identical, so not committed). Verification: 2 rows carry the new text; `config-wiring.test.mjs` passes; `--final` no longer reports `STALE-STORED`; `--doc-check` exit 0.
 - Files modified: `scripts/config-wiring-stored.json`
 - Deviations: D-4 (ordering).
+
+## Session 2026-12-26 — scenario promotion (C-16)
+
+- Owner asked for the promotion (2026-12-26, after PR #1756 merged). Plan by `scenario-promoter`: `@AC-2..@AC-7` →
+  `services/xstockstrat-agent/acceptance/fix-oauth-client-approval.feature` (new); `@AC-1` (agent and UI in one
+  `Then`) → `docs/sdd/business-rules/platform.feature`, whole. No duplicate, overlap or conflict; no UI or config
+  suite file (no scenario asserts UI-only or config-only behaviour). Each keeps its `@AC`/`@FR` tags and gains
+  `@feature-407`. Agent `@AC-32`/`@AC-42` (feature 345) untouched.
