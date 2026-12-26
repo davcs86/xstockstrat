@@ -240,6 +240,8 @@ func toGRPCError(err error) error {
 			return status.Error(codes.FailedPrecondition, connectErr.Message())
 		case connect.CodePermissionDenied:
 			return status.Error(codes.PermissionDenied, connectErr.Message())
+		case connect.CodeUnavailable:
+			return status.Error(codes.Unavailable, connectErr.Message())
 		}
 	}
 	return status.Error(codes.Internal, err.Error())
@@ -258,6 +260,8 @@ func connectCodeFromErr(err error) connect.Code {
 			return connect.CodeInvalidArgument
 		case codes.PermissionDenied:
 			return connect.CodePermissionDenied
+		case codes.Unavailable:
+			return connect.CodeUnavailable
 		}
 	}
 	return connect.CodeInternal
@@ -339,7 +343,7 @@ func (h *TradingHandler) ResumeAccount(
 	callerUserID := extractUserID(ctx)
 	account, err := h.svc.ResumeAccountSvc(ctx, req.Msg.AccountId, req.Msg.Reason, callerUserID)
 	if err != nil {
-		return nil, toGRPCError(err)
+		return nil, connect.NewError(connectCodeFromErr(err), err)
 	}
 	return connect.NewResponse(&tradingv1.ResumeAccountResponse{Account: account}), nil
 }

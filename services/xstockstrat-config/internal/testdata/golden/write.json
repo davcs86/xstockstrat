@@ -1,6 +1,6 @@
 {
   "provenance": {
-    "base_sha": "0db7a79182ab9b90c5a58cde52fd59fe27877f00",
+    "base_sha": "439861723c4c705e94eb8a526f2006d9bcf614f8",
     "node_version": "v22.24.0",
     "postgres": "PostgreSQL 16.16, timescaledb 2.32.3 (timescale/timescaledb:latest-pg16) with the repository's migrations applied",
     "recorded_on": "2026-12-25",
@@ -625,6 +625,65 @@
         "xstockstrat-trading"
       ],
       "node": {
+        "code": 7,
+        "message": "admin scope required",
+        "response": null
+      }
+    },
+    {
+      "id": "not halted",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "platform"
+      },
+      "only_keys": [
+        "trading_state"
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "platform",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "trading_state": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "ACTIVE"
+            }
+          },
+          "version": "$version.1"
+        }
+      }
+    },
+    {
+      "id": "an admin halts",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "trading_state",
+        "namespace": "platform",
+        "value": {
+          "string_val": "HALTED"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
         "code": 0,
         "message": "",
         "response": {
@@ -659,68 +718,6 @@
               "description": "",
               "is_secret": false,
               "string_val": "HALTED"
-            }
-          },
-          "version": "$version.1"
-        }
-      }
-    },
-    {
-      "id": "an admin releases",
-      "kind": "call",
-      "rpc": "SetConfig",
-      "request": {
-        "key": "trading_state",
-        "namespace": "platform",
-        "value": {
-          "string_val": "ACTIVE"
-        }
-      },
-      "metadata": [
-        [
-          "x-access-scope",
-          "4"
-        ],
-        [
-          "x-user-id",
-          "{{run}}-admin"
-        ]
-      ],
-      "node": {
-        "code": 0,
-        "message": "",
-        "response": {
-          "updated_at": "$now",
-          "version": "$millis"
-        }
-      }
-    },
-    {
-      "id": "released",
-      "kind": "call",
-      "rpc": "GetConfig",
-      "request": {
-        "namespace": "platform"
-      },
-      "only_keys": [
-        "trading_state"
-      ],
-      "node": {
-        "code": 0,
-        "message": "",
-        "response": {
-          "changed_keys": [],
-          "environment": "ENVIRONMENT_STAGING",
-          "namespace": "platform",
-          "trading_mode": -1,
-          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
-          "updated_at": null,
-          "values": {
-            "trading_state": {
-              "default_value": "",
-              "description": "",
-              "is_secret": false,
-              "string_val": "ACTIVE"
             }
           },
           "version": "$version.2"

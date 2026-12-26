@@ -58,7 +58,7 @@ func assertPermissionDenied(t *testing.T, err error) {
 
 // @AC-2 — a headerless register is rejected for every broker type and nothing is persisted.
 func TestRegisterBrokerAccount_HeaderlessRejected(t *testing.T) {
-	ibkrBlob := `{"consumer_key":"ck","access_token":"at","access_token_secret":"ats","ibkr_account_id":"U1",` +
+	ibkrBlob := `{"consumer_key":"ck","access_token":"at","access_token_secret":"ats","ibkr_account_id":"DU1",` +
 		`"signature_key":"sig","encryption_key":"enc","dh_prime":"dh"}`
 	cases := []struct {
 		name  string
@@ -76,6 +76,7 @@ func TestRegisterBrokerAccount_HeaderlessRejected(t *testing.T) {
 			svc := ownerGateService(repo)
 			_, err := svc.RegisterBrokerAccount(context.Background(), &tradingv1.RegisterBrokerAccountRequest{
 				DisplayName: tc.name, BrokerType: tc.bt, CredentialsJson: tc.creds,
+				TradingMode: commonv1.TradingMode_TRADING_MODE_PAPER,
 			}, "")
 			if len(repo.created) != 0 {
 				t.Errorf("headerless register persisted %d record(s), first owner %q", len(repo.created), repo.created[0].UserID)

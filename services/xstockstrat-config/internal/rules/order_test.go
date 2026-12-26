@@ -213,7 +213,7 @@ func TestDecisionsMatchNode(t *testing.T) {
 	}
 }
 
-// Features 296, 306: no caller and no target may send a prefixed key, the write grant included.
+// Features 296, 306: no caller and no target may send a prefixed key.
 func TestAPrefixedKeyIsRefusedForEveryCaller(t *testing.T) {
 	poller := authz.Caller{Internal: "trading-reconciliation-poller", SANs: []string{"xstockstrat-trading"}}
 	for name, tc := range map[string]struct {

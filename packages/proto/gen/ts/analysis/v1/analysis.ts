@@ -36,6 +36,10 @@ import {
   timeframeToJSON,
   timeframeToNumber,
   TimeRange,
+  TradingMode,
+  tradingModeFromJSON,
+  tradingModeToJSON,
+  tradingModeToNumber,
 } from "../../common/v1/common";
 import { FieldMask } from "../../google/protobuf/field_mask";
 import { Struct } from "../../google/protobuf/struct";
@@ -2188,6 +2192,8 @@ export interface QueryPnLPatternsRequest {
   fromTs?: Date | undefined;
   toTs?: Date | undefined;
   limit: number;
+  /** required: PAPER or LIVE; anything else is INVALID_ARGUMENT. */
+  tradingMode: TradingMode;
 }
 
 export interface QueryPnLPatternsResponse {
@@ -2203,6 +2209,8 @@ export interface GetAttributionRequest {
     | undefined;
   /** optional filter — the signal_sources.slug; empty = all sources (open registry, C-04: string not enum) */
   sourceId: string;
+  /** required: PAPER or LIVE; anything else is INVALID_ARGUMENT. */
+  tradingMode: TradingMode;
 }
 
 /**
@@ -11434,7 +11442,14 @@ export const PnLPatternFactor: MessageFns<PnLPatternFactor> = {
 };
 
 function createBaseQueryPnLPatternsRequest(): QueryPnLPatternsRequest {
-  return { symbol: "", strategyId: "", fromTs: undefined, toTs: undefined, limit: 0 };
+  return {
+    symbol: "",
+    strategyId: "",
+    fromTs: undefined,
+    toTs: undefined,
+    limit: 0,
+    tradingMode: TradingMode.TRADING_MODE_UNSPECIFIED,
+  };
 }
 
 export const QueryPnLPatternsRequest: MessageFns<QueryPnLPatternsRequest> = {
@@ -11453,6 +11468,9 @@ export const QueryPnLPatternsRequest: MessageFns<QueryPnLPatternsRequest> = {
     }
     if (message.limit !== 0) {
       writer.uint32(40).int32(message.limit);
+    }
+    if (message.tradingMode !== TradingMode.TRADING_MODE_UNSPECIFIED) {
+      writer.uint32(48).int32(tradingModeToNumber(message.tradingMode));
     }
     return writer;
   },
@@ -11504,6 +11522,14 @@ export const QueryPnLPatternsRequest: MessageFns<QueryPnLPatternsRequest> = {
           message.limit = reader.int32();
           continue;
         }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.tradingMode = tradingModeFromJSON(reader.int32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -11532,6 +11558,11 @@ export const QueryPnLPatternsRequest: MessageFns<QueryPnLPatternsRequest> = {
         ? fromJsonTimestamp(object.to_ts)
         : undefined,
       limit: isSet(object.limit) ? globalThis.Number(object.limit) : 0,
+      tradingMode: isSet(object.tradingMode)
+        ? tradingModeFromJSON(object.tradingMode)
+        : isSet(object.trading_mode)
+        ? tradingModeFromJSON(object.trading_mode)
+        : TradingMode.TRADING_MODE_UNSPECIFIED,
     };
   },
 
@@ -11552,6 +11583,9 @@ export const QueryPnLPatternsRequest: MessageFns<QueryPnLPatternsRequest> = {
     if (message.limit !== 0) {
       obj.limit = Math.round(message.limit);
     }
+    if (message.tradingMode !== TradingMode.TRADING_MODE_UNSPECIFIED) {
+      obj.tradingMode = tradingModeToJSON(message.tradingMode);
+    }
     return obj;
   },
 
@@ -11565,6 +11599,7 @@ export const QueryPnLPatternsRequest: MessageFns<QueryPnLPatternsRequest> = {
     message.fromTs = object.fromTs ?? undefined;
     message.toTs = object.toTs ?? undefined;
     message.limit = object.limit ?? 0;
+    message.tradingMode = object.tradingMode ?? TradingMode.TRADING_MODE_UNSPECIFIED;
     return message;
   },
 };
@@ -11654,7 +11689,7 @@ export const QueryPnLPatternsResponse: MessageFns<QueryPnLPatternsResponse> = {
 };
 
 function createBaseGetAttributionRequest(): GetAttributionRequest {
-  return { start: undefined, end: undefined, sourceId: "" };
+  return { start: undefined, end: undefined, sourceId: "", tradingMode: TradingMode.TRADING_MODE_UNSPECIFIED };
 }
 
 export const GetAttributionRequest: MessageFns<GetAttributionRequest> = {
@@ -11667,6 +11702,9 @@ export const GetAttributionRequest: MessageFns<GetAttributionRequest> = {
     }
     if (message.sourceId !== "") {
       writer.uint32(26).string(message.sourceId);
+    }
+    if (message.tradingMode !== TradingMode.TRADING_MODE_UNSPECIFIED) {
+      writer.uint32(32).int32(tradingModeToNumber(message.tradingMode));
     }
     return writer;
   },
@@ -11702,6 +11740,14 @@ export const GetAttributionRequest: MessageFns<GetAttributionRequest> = {
           message.sourceId = reader.string();
           continue;
         }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.tradingMode = tradingModeFromJSON(reader.int32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -11720,6 +11766,11 @@ export const GetAttributionRequest: MessageFns<GetAttributionRequest> = {
         : isSet(object.source_id)
         ? globalThis.String(object.source_id)
         : "",
+      tradingMode: isSet(object.tradingMode)
+        ? tradingModeFromJSON(object.tradingMode)
+        : isSet(object.trading_mode)
+        ? tradingModeFromJSON(object.trading_mode)
+        : TradingMode.TRADING_MODE_UNSPECIFIED,
     };
   },
 
@@ -11734,6 +11785,9 @@ export const GetAttributionRequest: MessageFns<GetAttributionRequest> = {
     if (message.sourceId !== "") {
       obj.sourceId = message.sourceId;
     }
+    if (message.tradingMode !== TradingMode.TRADING_MODE_UNSPECIFIED) {
+      obj.tradingMode = tradingModeToJSON(message.tradingMode);
+    }
     return obj;
   },
 
@@ -11745,6 +11799,7 @@ export const GetAttributionRequest: MessageFns<GetAttributionRequest> = {
     message.start = object.start ?? undefined;
     message.end = object.end ?? undefined;
     message.sourceId = object.sourceId ?? "";
+    message.tradingMode = object.tradingMode ?? TradingMode.TRADING_MODE_UNSPECIFIED;
     return message;
   },
 };

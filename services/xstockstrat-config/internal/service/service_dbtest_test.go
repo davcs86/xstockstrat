@@ -282,10 +282,12 @@ func TestDB_WritesAreStoredAsNodeStoredThem(t *testing.T) { // AC-14
 	wantStatus(t, err, codes.Internal, `invalid byte sequence for encoding "UTF8": 0x00`)
 }
 
-// AC-13 needs the seeded platform/trading_state row; it is put back as it was.
-func TestDB_ThePollerEscalatesTheTradingState(t *testing.T) {
+// Feature 390: the former poller writes nothing, from the trading peer included; an admin still does.
+// It needs the seeded platform/trading_state row; it is put back as it was.
+func TestDB_OnlyAnAdminWritesTheTradingState(t *testing.T) {
 	r := newDBRig(t, feed.Options{DisableTick: true})
 	const scope = ` WHERE namespace = 'platform' AND key = 'trading_state' AND environment = 'staging' AND user_id IS NULL`
+	const poller = "trading-reconciliation-poller"
 	var data, updatedBy, reason, identity *string
 	if err := r.admin.QueryRow(context.Background(), `SELECT value_data, updated_by, update_reason, caller_identity FROM config.config_values`+scope).
 		Scan(&data, &updatedBy, &reason, &identity); err != nil {
@@ -294,24 +296,36 @@ func TestDB_ThePollerEscalatesTheTradingState(t *testing.T) {
 	t.Cleanup(func() {
 		r.exec(`UPDATE config.config_values SET value_data = $1, updated_by = $2, update_reason = $3, caller_identity = $4`+scope, data, updatedBy, reason, identity)
 	})
-	const poller = "trading-reconciliation-poller"
-	send := func(san, state string) error {
-		_, err := r.client(san).SetConfig(with(t, "x-internal-caller", poller),
-			&configv1.SetConfigRequest{Namespace: "platform", Key: "trading_state", Value: text(state), Reason: "drift"})
+	read := func(sql string) (got string) {
+		if err := r.admin.QueryRow(context.Background(), sql).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	const rowSQL = `SELECT concat_ws('|', value_data, updated_by, coalesce(caller_identity, 'NULL'), update_reason) FROM config.config_values` + scope
+	const auditSQL = `SELECT count(*)::text FROM config.config_audit WHERE changed_by = '` + poller + `' OR caller_identity = '` + poller + `'`
+	row, audit := read(rowSQL), read(auditSQL)
+	send := func(ctx context.Context, san, state string) error {
+		_, err := r.client(san).SetConfig(ctx, &configv1.SetConfigRequest{Namespace: "platform", Key: "trading_state", Value: text(state), Reason: "drift"})
 		return err
 	}
-	if err := send("xstockstrat-trading", "HALTED"); err != nil {
+	for _, san := range []string{"xstockstrat-trading", "xstockstrat-notify"} {
+		for _, state := range []string{"REDUCE_ONLY", "HALTED", "ACTIVE"} {
+			wantStatus(t, send(with(t, "x-internal-caller", poller), san, state), codes.PermissionDenied, "admin scope required")
+		}
+	}
+	if got := read(rowSQL); got != row {
+		t.Errorf("row %s, want %s", got, row)
+	}
+	if got := read(auditSQL); got != audit {
+		t.Errorf("%s audit rows name the poller, want %s", got, audit)
+	}
+	if err := send(with(t, "x-access-scope", "7", "x-user-id", "admin-7", "x-internal-caller", poller), "xstockstrat-trading", "HALTED"); err != nil {
 		t.Fatal(err)
 	}
-	var row string
-	if err := r.admin.QueryRow(context.Background(), `SELECT concat_ws('|', value_data, updated_by, caller_identity, update_reason) FROM config.config_values`+scope).Scan(&row); err != nil {
-		t.Fatal(err)
+	if got := read(rowSQL); got != "HALTED|admin-7|NULL|drift" {
+		t.Errorf("row %s", got)
 	}
-	if want := "HALTED|" + poller + "|" + poller + "|drift"; row != want {
-		t.Errorf("row %s, want %s", row, want)
-	}
-	wantStatus(t, send("xstockstrat-trading", "ACTIVE"), codes.PermissionDenied, "admin scope required")
-	wantStatus(t, send("xstockstrat-notify", "HALTED"), codes.PermissionDenied, "admin scope required")
 }
 
 func (r *dbRig) connections() (total, listening int) {

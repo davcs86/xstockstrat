@@ -80,10 +80,8 @@ func TestBoundReadUserID(t *testing.T) { // AC-15
 
 // The two grant tables are pinned literally: a new grant must be a reviewed test change too.
 func TestGrantTablesArePinned(t *testing.T) {
-	if want := []writeGrant{{
-		"trading-reconciliation-poller", "platform", "trading_state", []string{"REDUCE_ONLY", "HALTED"}, "xstockstrat-trading",
-	}}; !reflect.DeepEqual(internalWriteGrants, want) {
-		t.Errorf("internal write grants = %+v", internalWriteGrants)
+	if len(internalWriteGrants) != 0 {
+		t.Errorf("internal write grants = %+v, want none", internalWriteGrants)
 	}
 	if want := []secretGrant{
 		{"marketdata", "marketdata", []string{"alpaca.api_key", "alpaca.api_secret", "fmp.api_key", "finnhub.api_key"}, nil, "xstockstrat-marketdata"},
@@ -95,7 +93,21 @@ func TestGrantTablesArePinned(t *testing.T) {
 	}
 }
 
-func TestInternalWriteGranted(t *testing.T) { // AC-13
+// Feature 390: the former poller identity holds no grant, from the trading peer included.
+func TestNoInternalCallerMayWrite(t *testing.T) {
+	poller := Caller{Internal: "trading-reconciliation-poller", SANs: []string{"localhost", "xstockstrat-trading"}}
+	for _, target := range []string{"REDUCE_ONLY", "HALTED", "ACTIVE"} {
+		if poller.InternalWriteGranted("platform", "trading_state", target) {
+			t.Errorf("%s was granted", target)
+		}
+	}
+}
+
+// The matching rule a later grant would rely on, on a grant that exists only in this test.
+func TestInternalWriteGranted(t *testing.T) {
+	saved := internalWriteGrants
+	t.Cleanup(func() { internalWriteGrants = saved })
+	internalWriteGrants = []writeGrant{{"trading-reconciliation-poller", "platform", "trading_state", []string{"REDUCE_ONLY", "HALTED"}, "xstockstrat-trading"}}
 	poller := Caller{Internal: "trading-reconciliation-poller", SANs: []string{"localhost", "xstockstrat-trading"}}
 	if !poller.InternalWriteGranted("platform", "trading_state", "HALTED") || !poller.InternalWriteGranted("platform", "trading_state", "REDUCE_ONLY") {
 		t.Error("the poller may escalate")

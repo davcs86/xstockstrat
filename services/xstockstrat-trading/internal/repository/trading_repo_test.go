@@ -390,7 +390,8 @@ func TestUpsertOrder_RequiresApprovalFromStatus_F321_AC3(t *testing.T) {
 		`filled_qty\s+= EXCLUDED\.filled_qty,\s+filled_avg_price\s+= EXCLUDED\.filled_avg_price,\s+` +
 		`updated_at\s+= EXCLUDED\.updated_at,\s+account_id\s+= EXCLUDED\.account_id,\s+` +
 		`broker_type\s+= EXCLUDED\.broker_type,\s+filled_at\s+= EXCLUDED\.filled_at,\s+` +
-		`fees\s+= EXCLUDED\.fees\s*$`
+		`fees\s+= EXCLUDED\.fees,\s+qty\s+= EXCLUDED\.qty,\s+limit_price\s+= EXCLUDED\.limit_price,\s+` +
+		`stop_price\s+= EXCLUDED\.stop_price,\s+time_in_force\s+= EXCLUDED\.time_in_force\s*$`
 	cases := []struct {
 		status tradingv1.OrderStatus
 		want   bool

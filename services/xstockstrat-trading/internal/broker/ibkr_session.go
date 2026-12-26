@@ -125,14 +125,16 @@ func parseIBKRDHParams(s string) (p, g *big.Int, err error) {
 	return params.P, params.G, nil
 }
 
-// ibkrAuthStatusErr is the TRADING-3 classification: 401/403 is a credential rejection, any other
-// non-2xx is transient.
+// ibkrAuthStatusErr is the TRADING-3 classification: 401/403 is a credential rejection, 429 a
+// rate-limit refusal, any other non-2xx is transient.
 func ibkrAuthStatusErr(op string, code int) error {
 	switch {
 	case code >= 200 && code < 300:
 		return nil
 	case code == http.StatusUnauthorized || code == http.StatusForbidden:
 		return fmt.Errorf("ibkr %s: status %d: %w", op, code, ErrInvalidCredentials)
+	case code == http.StatusTooManyRequests:
+		return fmt.Errorf("ibkr %s: status %d: %w", op, code, ErrRateLimited)
 	default:
 		return fmt.Errorf("ibkr %s: status %d", op, code)
 	}
@@ -363,9 +365,9 @@ func (c *IBKRClient) currentSession() session {
 // resent at most once, and a 400 "no bridge" on /iserver/ re-inits the brokerage session and resends once.
 func (c *IBKRClient) do(req *http.Request, op string, noResend bool) (*http.Response, []byte, error) {
 	ctx := req.Context()
-	// Nothing was sent, so a session failure is definite: only the sentinel keeps %w, never a deadline.
+	// Nothing was sent, so a session failure is definite: only the two sentinels keep %w, never a deadline.
 	sessionErr := func(err error) error {
-		if errors.Is(err, ErrInvalidCredentials) {
+		if errors.Is(err, ErrInvalidCredentials) || errors.Is(err, ErrRateLimited) {
 			return fmt.Errorf("ibkr %s: %w", op, err)
 		}
 		return fmt.Errorf("ibkr %s: session: %v", op, err)

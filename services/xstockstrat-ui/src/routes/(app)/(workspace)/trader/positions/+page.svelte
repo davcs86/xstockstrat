@@ -27,6 +27,7 @@
   import MarkBadge from '@/lib/components/MarkBadge.svelte';
   import Skeleton from '@/lib/components/Skeleton.svelte';
   import StatTile from '@/lib/components/StatTile.svelte';
+  import AccountNotice from '@/lib/components/trader/AccountNotice.svelte';
   import PositionSheet from '@/lib/components/trader/PositionSheet.svelte';
   import { formatLastRun } from '@/lib/formatLastRun';
   import { fmtPct, fmtSignedUsd, fmtUsd, pnlClass } from '@/lib/money';
@@ -42,7 +43,7 @@
   const unpriced = (p: Position) => p.markSource === MarkSource.NONE;
 
   const accounts = useAccountState();
-  const mode = $derived(accounts.environmentMode);
+  const mode = $derived(accounts.selectedMode);
   let symbol = $state('');
   let side = $state(String(PositionSide.UNSPECIFIED));
   let pnlFilter = $state<PnlFilter>('all');
@@ -103,9 +104,7 @@
   const exitFlagCount = $derived(positions.filter(isExitFlag).length);
 
   const reconciliation = useReconciliationStatus(() => accounts.selectedAccountId);
-  const selectedAccount = $derived(
-    accounts.accounts.find((a) => a.id === accounts.selectedAccountId),
-  );
+  const selectedAccount = $derived(accounts.selectedAccount);
   // The platform-wide state is checked first: one restriction is shown, never both.
   const platformTradingState = createQuery(() => ({
     queryKey: ['platform-trading-state'],
@@ -122,7 +121,10 @@
     platformTradingState.data === 'REDUCE_ONLY' || platformTradingState.data === 'HALTED',
   );
   const healthyAt = $derived(
-    !reconciliation.data?.hasUnresolvedMismatch && !platformRestricted && !selectedAccount?.halted
+    !reconciliation.data?.hasUnresolvedMismatch &&
+      !platformRestricted &&
+      !selectedAccount?.halted &&
+      !selectedAccount?.brokerUnreachable
       ? reconciliation.data?.lastReconciledAt
       : null,
   );
@@ -326,7 +328,9 @@
           </Field>
         </div>
 
-        {#if query.isLoading}
+        {#if !mode}
+          <AccountNotice what="positions" />
+        {:else if query.isLoading}
           <div class="flex flex-col gap-2" data-testid="positions-loading">
             {#each [0, 1, 2, 3] as i (i)}<Skeleton class="h-10 w-full" />{/each}
           </div>
@@ -335,11 +339,9 @@
             <Alert.Description>Failed to load positions</Alert.Description>
           </Alert.Root>
         {:else if positions.length === 0}
-          <p class="font-semibold">No open {mode ? `${mode} ` : ''}positions</p>
+          <p class="font-semibold">No open {mode} positions</p>
           <p class="text-(length:--font-size-secondary) text-muted-foreground">
-            {accounts.selectedAccountId
-              ? 'Positions you hold in this account will show here.'
-              : 'Select an account in the header to load positions.'}
+            Positions you hold in this account will show here.
           </p>
         {:else}
           <DataTable
@@ -440,7 +442,7 @@
             Next
           </Button>
         </div>
-        {#if !accounts.selectedAccountId && positions.length === 0}
+        {#if !accounts.selectedAccountId && accounts.status === 'ready'}
           <p><Badge>No account selected</Badge></p>
         {/if}
       </Card.Content>

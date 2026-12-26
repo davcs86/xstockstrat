@@ -86,16 +86,14 @@ Feature: config-go-port (config)
     When SetConfig is called with x-access-scope "4", x-user-id "u-1" and user_id "u-2"
     Then the call fails with PERMISSION_DENIED "per-user config is self-service: you may only write your own user_id"
 
-  @AC-13 @FR-6 @feature-396
-  Scenario: The internal caller may only escalate the trading state from the trading peer
+  @AC-13 @FR-6 @feature-396 @feature-390
+  Scenario: No internal caller may write the trading state, from the trading peer included
     Given the mTLS peer certificate carries DNS SAN "xstockstrat-trading"
+    And the staging row "platform" / "trading_state" holds "ACTIVE"
     When SetConfig is called with x-internal-caller "trading-reconciliation-poller" for namespace "platform" key "trading_state" with string_val "HALTED"
-    Then the write succeeds and the stored row has updated_by and caller_identity "trading-reconciliation-poller"
-    When the same caller writes string_val "ACTIVE"
-    Then the call fails with PERMISSION_DENIED "admin scope required"
-    Given the mTLS peer certificate carries DNS SAN "xstockstrat-notify"
-    When the same caller writes string_val "HALTED"
-    Then the call fails with PERMISSION_DENIED "admin scope required"
+    Then the call fails with PERMISSION_DENIED "admin scope required" and the row still holds "ACTIVE"
+    When the same call carries x-access-scope "7" and x-user-id "admin-7"
+    Then the write succeeds with updated_by "admin-7" and a NULL caller_identity
 
   @AC-14 @FR-6 @feature-396
   Scenario: Cross-key ordering and write coercions

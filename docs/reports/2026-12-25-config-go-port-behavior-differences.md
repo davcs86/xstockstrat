@@ -18,8 +18,8 @@ of the port. This note is that list, with what a caller or an operator can obser
   (`S/internal/testdata/golden/`): replies, statuses, message texts, snapshot versions, the number and
   order of stream messages, stored rows and notifications. Every accepted difference is an override
   that names its letter. No difference outside the list was found.
-- **Ported tests.** The disposition of all 482 cases of the Node.js suite is in `ported-cases.tsv` in
-  the feature directory; the 125 migration checks run unchanged on Node (`S/migration-checks/`).
+- **Ported tests.** The disposition of all 487 cases of the Node.js suite (482 plus five of feature 390) is in `ported-cases.tsv` in
+  the feature directory; the 129 migration checks run unchanged on Node (`S/migration-checks/`).
 - **Memory** (the reason for the port). Idle resident memory 60 s after boot: 23 MiB (Node.js:
   76 MiB). With 24 subscribers, one change a second for 120 s and a forced listener loss, the peak was
   39.1 and 38.6 MiB natively and 38.8 MiB in a container limited to 96 MiB. The homelab limit is

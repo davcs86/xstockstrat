@@ -137,10 +137,10 @@ src/__tests__/indicatorsWarmPoolSeedMigration.test.ts	the stored key is namespac
 src/__tests__/indicatorsWarmPoolSeedMigration.test.ts	the up is one insert-if-absent INSERT into config.config_values	-	-	kept:migration-checks
 src/__tests__/internalCallerAuthz.test.ts	306 @AC-3 denies the prefixed `platform.trading_state` spelling (exact key equality)	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
 src/__tests__/internalCallerAuthz.test.ts	@AC-1 (319) denies the poller when the peer SAN is xstockstrat-notify	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
-src/__tests__/internalCallerAuthz.test.ts	@AC-25 authorizes the bare `trading_state` key (exact match)	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
-src/__tests__/internalCallerAuthz.test.ts	authorizes the allow-listed caller for an allowed target value (REDUCE_ONLY)	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
-src/__tests__/internalCallerAuthz.test.ts	authorizes the same caller for a second allowed target value (HALTED)	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
-src/__tests__/internalCallerAuthz.test.ts	authorizes when xstockstrat-trading appears anywhere in a comma-separated SAN list	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+src/__tests__/internalCallerAuthz.test.ts	@AC-25 denies the bare `trading_state` key: no grant is left to match it	github.com/xstockstrat/config/internal/authz	TestNoInternalCallerMayWrite	ported
+src/__tests__/internalCallerAuthz.test.ts	denies the former poller identity writing REDUCE_ONLY	github.com/xstockstrat/config/internal/authz	TestNoInternalCallerMayWrite	ported
+src/__tests__/internalCallerAuthz.test.ts	denies the former poller identity writing HALTED	github.com/xstockstrat/config/internal/authz	TestNoInternalCallerMayWrite	ported
+src/__tests__/internalCallerAuthz.test.ts	denies when xstockstrat-trading appears in a comma-separated SAN list	github.com/xstockstrat/config/internal/authz	TestNoInternalCallerMayWrite	ported
 src/__tests__/internalCallerAuthz.test.ts	denies an unlisted caller id even for an otherwise-allowed value	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
 src/__tests__/internalCallerAuthz.test.ts	denies the same caller writing ACTIVE — direction restriction (Open Risk #4)	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
 src/__tests__/internalCallerAuthz.test.ts	fails closed on absent metadata	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
@@ -148,14 +148,15 @@ src/__tests__/internalCallerAuthz.test.ts	fails closed when the call has no getA
 src/__tests__/internalCallerAuthz.test.ts	fails closed when the peer presents no SAN	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
 src/__tests__/internalCallerAuthz.test.ts	scopes the allow-list to (namespace, key), not just callerID	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
 src/__tests__/internalCallerSetConfig.test.ts	306 @AC-3 a prefixed poller key is INVALID_ARGUMENT and writes nothing	github.com/xstockstrat/config/internal/rules	TestAPrefixedKeyIsRefusedForEveryCaller	ported
-src/__tests__/internalCallerSetConfig.test.ts	@AC-1 (319) denies the poller header from a peer without the trading SAN, and writes nothing	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_poller_wrong_peer	ported
-src/__tests__/internalCallerSetConfig.test.ts	@AC-2 accepts an internal-caller write of REDUCE_ONLY, with no admin scope, attributed to the caller	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
-src/__tests__/internalCallerSetConfig.test.ts	accepts the same caller writing HALTED	github.com/xstockstrat/config/internal/service	TestDB_ThePollerEscalatesTheTradingState	ported
+src/__tests__/internalCallerSetConfig.test.ts	@AC-1 (319) denies the poller header from any peer, the trading leaf included, and writes nothing	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
+src/__tests__/internalCallerSetConfig.test.ts	@AC-2 390 @AC-51 denies the former poller writing REDUCE_ONLY without admin scope, and writes nothing	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
+src/__tests__/internalCallerSetConfig.test.ts	denies the same caller writing HALTED, and writes nothing	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
 src/__tests__/internalCallerSetConfig.test.ts	an admin write carrying a forged x-internal-caller is attributed to the admin, caller_identity unset	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_admin_sends_the_poller_header	ported
 src/__tests__/internalCallerSetConfig.test.ts	an ordinary admin write to a different key leaves caller_identity unset	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/exists:_create	ported
 src/__tests__/internalCallerSetConfig.test.ts	rejects a call with neither admin scope nor an internal-caller header (pre-existing behavior unaffected)	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_none	ported
 src/__tests__/internalCallerSetConfig.test.ts	rejects an unlisted internal-caller id, and writes nothing	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_unlisted_internal_caller	ported
 src/__tests__/internalCallerSetConfig.test.ts	rejects the same caller writing ACTIVE — direction restriction — and writes nothing	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_poller_ACTIVE	ported
+src/__tests__/internalCallerSetConfig.test.ts	an admin still writes trading_state, attributed to the admin	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
 src/__tests__/listKeysCurrentValue.test.ts	SELECTs value_data alongside default_value	github.com/xstockstrat/config/internal/service	TestListKeys	ported
 src/__tests__/listKeysCurrentValue.test.ts	currentValue reflects value_data even when it has diverged from defaultValue	github.com/xstockstrat/config/internal/service	TestListKeys	ported
 src/__tests__/listKeysDedup.test.ts	de-dups per key via DISTINCT ON (key)	github.com/xstockstrat/config/internal/repository	TestDB_KeysListsOneRowPerKey	ported
@@ -409,9 +410,9 @@ src/__tests__/setConfigSpelling.test.ts	@AC-1 the poller exception does not cove
 src/__tests__/setConfigSpelling.test.ts	@AC-2 a double-prefixed key is refused and writes no row	github.com/xstockstrat/config/internal/rules	TestAPrefixedKeyIsRefusedForEveryCaller	ported
 src/__tests__/setConfigSpelling.test.ts	@AC-2 a relative SetConfig updates exactly the stored row and writes no prefixed twin	github.com/xstockstrat/config/internal/service	TestGoldenReplay	ported
 src/__tests__/setConfigSpelling.test.ts	@AC-25 an admin write of opportunity.max_universe_size = 0 hits the [1, 1000] bound	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
-src/__tests__/setConfigSpelling.test.ts	@AC-25 the internal-caller grant matches the relative trading_state spelling	github.com/xstockstrat/config/internal/service	TestDB_ThePollerEscalatesTheTradingState	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-25 no internal-caller grant is left for the relative trading_state spelling	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
 src/__tests__/setConfigSpelling.test.ts	@AC-3 a prefixed poller key is INVALID_ARGUMENT, writes nothing and logs no rewrite	github.com/xstockstrat/config/internal/rules	TestAPrefixedKeyIsRefusedForEveryCaller	ported
-src/__tests__/setConfigSpelling.test.ts	@AC-3 the poller sending the relative key succeeds, and still cannot write ACTIVE	github.com/xstockstrat/config/internal/service	TestDB_ThePollerEscalatesTheTradingState	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-3 the former poller sending the relative key is denied, for REDUCE_ONLY and for ACTIVE	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
 src/__tests__/setConfigSpelling.test.ts	@AC-31 bounds analysis/compute.max_worker_threads to [1, 16]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
 src/__tests__/setConfigSpelling.test.ts	@AC-31 bounds indicators/sandbox.startup_grace_ms to [1000, 10000]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
 src/__tests__/setConfigSpelling.test.ts	@AC-31 bounds indicators/sandbox.timeout_ms to [100, 33000]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
@@ -465,6 +466,10 @@ src/__tests__/telemetryInstruments.test.ts	AC-42: with OTEL_ENABLED unset and th
 src/__tests__/telemetryInstruments.test.ts	a throwing meter, instrument or observe callback never escapes the accessors	-	-	not-applicable:a Go instrument cannot throw: Add, Record and an observe callback report no error, and a meter reports one only at construction, where the accessor drops the instrument (TestAccessorsDropAnInstrumentWhoseMeterErrors)
 src/__tests__/telemetryInstruments.test.ts	accessors bind to a provider installed after import, then rebind to a second provider	github.com/xstockstrat/config/internal/telemetry	TestAccessorsRebindWhenProviderChanges	ported
 src/__tests__/telemetryInstruments.test.ts	an active span survives queueMicrotask	-	-	not-applicable:asserts that Node's AsyncLocalStorage context manager carries the active span across queueMicrotask; Go passes the span explicitly in context.Context
+src/__tests__/tradingAccountModeKeysMigration.test.ts	the down deletes only the untouched seed rows and restores the retired key at 0.5	-	-	kept:migration-checks
+src/__tests__/tradingAccountModeKeysMigration.test.ts	the down re-inserts the two 059 rows if absent: staging true, production false	-	-	kept:migration-checks
+src/__tests__/tradingAccountModeKeysMigration.test.ts	the up is one DELETE of broker.paper in the trading namespace, every environment and user	-	-	kept:migration-checks
+src/__tests__/tradingAccountModeKeysMigration.test.ts	the up retires systemic_threshold_pct everywhere and seeds unreachable_ticks = 10 if absent	-	-	kept:migration-checks
 src/__tests__/tradingStateValidation.test.ts	accepts ACTIVE	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/trading_state:_ACTIVE	ported
 src/__tests__/tradingStateValidation.test.ts	accepts HALTED	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/trading_state:_HALTED	ported
 src/__tests__/tradingStateValidation.test.ts	accepts REDUCE_ONLY	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/trading_state:_REDUCE_ONLY	ported

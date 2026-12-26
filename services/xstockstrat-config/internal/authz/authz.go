@@ -32,16 +32,8 @@ type writeGrant struct {
 	peerSAN string
 }
 
-var internalWriteGrants = []writeGrant{
-	{
-		callerID:  "trading-reconciliation-poller",
-		namespace: "platform",
-		key:       "trading_state",
-		targets:   []string{"REDUCE_ONLY", "HALTED"},
-		// Must equal the leaf SAN scripts/gen-dev-certs.sh mints; any other form denies the escalation.
-		peerSAN: "xstockstrat-trading",
-	},
-}
+// Empty: no internal caller may write. A peerSAN must equal the leaf SAN scripts/gen-dev-certs.sh mints.
+var internalWriteGrants = []writeGrant{}
 
 // InternalWriteGranted needs both the x-internal-caller value and the grant's exact peer SAN: the
 // header alone is spoofable (PLAT-21).

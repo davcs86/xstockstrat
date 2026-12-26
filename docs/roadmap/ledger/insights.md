@@ -5290,6 +5290,11 @@ reusing.
 - **Evidence**: `docs/roadmap/features/391-ui-sveltekit-tenant-kit/implementation-spec.md` (Deviation Log); `services/xstockstrat-ui/e2e/{nav-reachability,a11y,targets}.spec.ts`, `services/xstockstrat-ui/e2e/helpers/pages.ts`; `services/xstockstrat-ui/src/routes/(app)/(workspace)/trader/orders/`.
 - **Rule it implies**: Before fanning a port out, land the shared layer and one reference slice with its tests, write down the shared files, and write the whole-app sweeps first; run the repository's own guards again on the merged tree, since each branch passing alone does not show the merge does.
 
+### 2026-12-24 — live-paper-any-environment — reuse
+- **Pattern**: When an RPC starts work that outlives the request (a detached sync, a background tick), test it inside a `testing/synctest` bubble: `synctest.Wait()` returns when that work has finished or is durably blocked, so "ran once", "still waiting after the RPC returned" and "never started" are asserted without sleeps or polling.
+- **Evidence**: `services/xstockstrat-trading/internal/service/trading_register_sync_test.go`; `services/xstockstrat-trading/internal/service/trading_watchdog_restart_test.go`; `docs/roadmap/features/390-live-paper-any-environment/context.md` (Steps 20 and 22).
+- **Rule it implies**: A test of detached work asserts on "the background work is done", never on elapsed time; and such work must not read a process-wide value a later test swaps (`http.DefaultTransport`).
+
 ### 2026-12-25 — ledger-go-port — design
 - **Pattern**: A language port was specified as "identical behavior" plus a **closed, lettered list of deliberate differences** (FR-10 (a)–(v)). Every difference found later had to take a letter through the Deviation Log or be treated as a defect of the port, and the parity test binds each letter to the response fields it may change. The list grew from 17 to 22 entries during execution; none arrived silently.
 - **Evidence**: `docs/roadmap/features/393-ledger-go-port/product-spec.md` (FR-10), `debate.md` (D-16, D-17), `implementation-spec.md` (Deviation Log DEV-1, DEV-3, DEV-4); `services/xstockstrat-ledger/internal/service/golden_compare_test.go`.

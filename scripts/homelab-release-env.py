@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """scripts/homelab-release-env.py <images_env> <out_env>
 
-Reads TARGET_ENV, APP_ENV, MTLS_CA and DB_CA_CERT from the environment. Pipeline-owned keys are dropped
-from APP_ENV and written last; never print a value.
+Reads TARGET_ENV, APP_ENV, MTLS_CA, DB_CA_CERT and LIVE_TRADING_ENABLED (true, false or unset = false) from
+the environment. Pipeline-owned keys are dropped from APP_ENV and written last; never print a value.
 """
 
 import os
@@ -18,20 +18,16 @@ SCRIPTS = Path(__file__).resolve().parent
 # Database host, names and roles are homelab-edge's db_host / db_workloads; change both repos together.
 DB_HOST = "db.ts.natanddavehouse.com"
 TARGETS = {
-    "production": (
-        "xstockstrat-production",
-        "xstockstrat_production",
-        "production",
-        "live",
-    ),
-    "staging": ("xstockstrat-staging", "xstockstrat_staging", "staging", "paper"),
+    "production": ("xstockstrat-production", "xstockstrat_production", "production"),
+    "staging": ("xstockstrat-staging", "xstockstrat_staging", "staging"),
 }
+LIVE = "LIVE_TRADING_ENABLED"
 REQUIRED = ("APP_ENV", "MTLS_CA", "DB_CA_CERT")
 _SP = r"[ \t\n\v\f\r]"
 OWNED = re.compile(
     rf"{_SP}*(export{_SP}+)?"
-    r"(DB_HOST|DB_NAME|DB_USER|DATABASE_CA_CERT|APPLICATION_ENV|TRADING_MODE|IMAGE_[A-Z_]+|MTLS_CA_CERT"
-    rf"|[A-Z]+_MTLS_(CERT|KEY)){_SP}*[=:]"
+    r"(DB_HOST|DB_NAME|DB_USER|DATABASE_CA_CERT|APPLICATION_ENV|TRADING_MODE|LIVE_TRADING_ENABLED|IMAGE_[A-Z_]+"
+    rf"|MTLS_CA_CERT|[A-Z]+_MTLS_(CERT|KEY)){_SP}*[=:]"
 )
 
 
@@ -72,7 +68,10 @@ def build(images: str, out: str, env) -> None:
     target = TARGETS.get(env.get("TARGET_ENV", ""))
     if target is None:
         raise Refused("TARGET_ENV must be staging or production")
-    db, role, appenv, mode = target
+    db, role, appenv = target
+    live = env.get(LIVE) or "false"
+    if live not in ("true", "false"):
+        raise Refused(f"{LIVE} must be true, false or unset")
     if not (os.path.isfile(images) and os.path.getsize(images) > 0):
         raise Refused(f"{images} is empty")
     for name in REQUIRED:
@@ -104,7 +103,7 @@ def build(images: str, out: str, env) -> None:
         )
         owned = (
             f"DB_HOST={DB_HOST}\nDB_NAME={db}\nDB_USER={role}\n"
-            f"APPLICATION_ENV={appenv}\nTRADING_MODE={mode}\n"
+            f"APPLICATION_ENV={appenv}\n{LIVE}={live}\n"
         )
         with open(images, "rb") as f:
             image_lines = f.read()

@@ -61,26 +61,20 @@ CONFIG_DB_TEST_URL=<migrated database URL> GOWORK=off go test -tags dbtest -race
 
    Reads are open but **bound** (feature 263): on `GetConfig`/`ListKeys`, a non-admin caller that propagates `x-user-id` and asks for a different non-empty body `user_id` is read at its own `x-user-id` instead (`BoundReadUserID`, `internal/authz/authz.go`) — bound, not refused. Admins and header-less callers keep the body id; an empty body id stays global. `WatchConfig` and `GetSecret` are **unbound**. A future internal reader must therefore not forward a user's `x-user-id` while asking about another user — send it header-less or admin-scoped.
 6. **Secrets are encrypted at rest (feature 147)** per root `CLAUDE.md` § Config Governance Rules (AES-256-GCM `is_secret` rows, redacted at every read edge, plaintext only via `GetSecret`, `is_secret` row-authoritative on write). Service-specific: the service **fails to boot** without `CONFIG_SECRETS_ENCRYPTION_KEY`. `GetSecret` is gated by `secretGrants` (`internal/authz/authz.go`, the grant list): every grant carries a `peerSAN`, so the header alone never suffices (`SecretDenialReason`).
-7. **`SetConfig` also accepts an internal-caller write, additive to the admin-scope gate** (feature
-   102): a background/automated process (e.g. `xstockstrat-trading`'s reconciliation poller) may
-   write a normally human-operator-gated key by propagating `x-internal-caller`
-   (`headerInternalCaller`, `internal/authz/caller.go`) instead of `x-access-scope`. This is a **structurally separate**
-   metadata channel — never an extension of `x-access-scope`'s human-role bitmap — checked against
-   a hardcoded `internalWriteGrants` list of caller, namespace, key, allowed target values and `peerSAN`
-   grants. Fails closed (an absent header, an unlisted `callerID`, or a `targetValue` outside that
-   caller's allowed set are all denied) and is **direction-restricted per grant** — e.g.
-   `trading-reconciliation-poller` (namespace `platform`, key `trading_state`, matched by exact
-   equality) may only write `REDUCE_ONLY`/`HALTED`, never back to `ACTIVE`, so a bug or compromised caller cannot silently clear a
-   human-set halt. The `trading-reconciliation-poller` grant also requires the mTLS peer certificate
-   to carry DNS SAN `xstockstrat-trading` (`peerSAN`, checked by `InternalWriteGranted`
-   against the verified peer certificate), so the header alone never suffices. An authorized internal-caller write
-   also persists `caller_identity` (the propagated `x-internal-caller` value) on both
-   `config.config_values` and `config.config_audit`; it is `NULL` whenever the internal-caller grant
-   did not authorize the write, even if the header was sent (every ordinary human/admin write), so an
-   investigator can `WHERE`-filter "an automated process
-   wrote this" instead of grepping `reason`; with no propagated `x-user-id`, the audit `changed_by` is
-   the grant `callerID` (feature 241) (see the Author-sentinel conventions
-   table in `docs/patterns/config-governance.md`).
+7. **`SetConfig` has an internal-caller write path, additive to the admin-scope gate, and no caller
+   holds a grant on it.** A background process would propagate `x-internal-caller`
+   (`headerInternalCaller`, `internal/authz/caller.go`) instead of `x-access-scope`. This is a
+   **structurally separate** metadata channel — never an extension of `x-access-scope`'s human-role
+   bitmap — checked against a hardcoded `internalWriteGrants` list of caller, namespace,
+   key, allowed target values and `peerSAN`. **The list is empty**, so
+   `InternalWriteGranted` denies every caller and a global write needs the ADMIN bit. The
+   denial path stays: an absent header, an unlisted `callerID`, a target value outside the grant's
+   set and (for a grant with `peerSAN`) an mTLS peer without that DNS SAN all fail closed. A grant
+   added later must be direction-restricted (never back toward a looser value, so a bug or
+   compromised caller cannot clear a human-set halt) and carry a `peerSAN`, so the header alone
+   never suffices. `caller_identity` on `config.config_values` and `config.config_audit` is set only
+   by a write the grant list authorized and is `NULL` otherwise, even if the header was sent; older
+   rows keep it (see the Author-sentinel conventions table in `docs/patterns/config-governance.md`).
 
 ## Dependencies
 

@@ -8,7 +8,7 @@ Feature: xstockstrat-config - config key canonicalisation, heal and seed parity
   # ─── feature 296: stored keys are namespace-relative ───
   # Feature 296 (operator-signed C-16 CHANGE, davcs86 2026-11-07, 296 context.md) renames every stored key to the
   # namespace-relative form. The scenarios below are left unedited; read each listed one as follows:
-  #  - 295 @AC-1, @AC-25: a prefixed SetConfig/create_key/GetSecret key is rejected INVALID_ARGUMENT (feature 296 @AC-1); the previous-image reconciliation poller's prefixed trading_state was canonicalised with a WARN (feature 296 @AC-5) until feature 306 (operator-signed C-16 CHANGE, davcs86 2026-11-10): the exception is gone, a prefixed trading_state is INVALID_ARGUMENT, and the grant matches the exact key `trading_state` (295 @AC-25); request keys are namespace-relative.
+  #  - 295 @AC-1, @AC-25: a prefixed SetConfig/create_key/GetSecret key is rejected INVALID_ARGUMENT (feature 296 @AC-1); the previous-image reconciliation poller's prefixed trading_state was canonicalised with a WARN (feature 296 @AC-5) until feature 306 (operator-signed C-16 CHANGE, davcs86 2026-11-10): the exception is gone and a prefixed trading_state is INVALID_ARGUMENT; request keys are namespace-relative. 295 @AC-25 is rewritten by feature 390 (operator-signed C-16 CHANGE, davcs86 2026-12-24): no internal-caller grant is left.
   #  - 295 @AC-14, @AC-21, @AC-26: seed/stored-key Thens read 'relative, since migration R (feature 296)'; key literals are the stored relative key.
   #  - 295 @AC-34: superseded by feature 296 @AC-1 — the prefixed spelling is rejected before the ambiguity probe and the key CHECK (R+1) forbids a prefixed row, so no twin can be written; feature 306 (operator-signed C-16 CHANGE, davcs86 2026-11-10) removed the probe and the ambiguity FAILED_PRECONDITION: SetConfig has no ambiguity branch and a relative key updates exactly its row.
   #  - 295 @AC-28(a)(b)(c): the mechanism is `migrate goto <R-1>` plus a direct dirty-guard call that exits 3 (feature 296 rerun passes 2b/2c).
@@ -85,11 +85,11 @@ Feature: xstockstrat-config - config key canonicalisation, heal and seed parity
     Then that row's value_type and value_data are unchanged
     And the sign-off report lists "trading trading.order.max_retries: stored string 7, reader int default 3"
 
-  @AC-25 @FR-1 @regression @feature-295 @feature-319
-  Scenario: Internal-caller grants and write bounds match on the canonical key
-    Given the grant for "trading-reconciliation-poller" on "platform" / "platform.trading_state" from an mTLS peer with DNS SAN "xstockstrat-trading"
+  @AC-25 @FR-1 @regression @feature-295 @feature-319 @feature-390
+  Scenario: No internal-caller grant is left on the canonical key, and write bounds match on it
+    Given no grant exists for "trading-reconciliation-poller" on "platform" / "platform.trading_state", and the stored row holds "ACTIVE"
     When that caller sends SetConfig "platform" / "trading_state" = "REDUCE_ONLY"
-    Then the stored "platform.trading_state" row holds "REDUCE_ONLY"
+    Then the call fails with PERMISSION_DENIED and the stored "platform.trading_state" row still holds "ACTIVE"
     And SetConfig "analysis" / "opportunity.max_universe_size" = 0 by an admin returns INVALID_ARGUMENT from the [1,1000] bound
 
   @AC-26 @FR-2 @regression @feature-295

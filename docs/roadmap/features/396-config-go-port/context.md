@@ -347,10 +347,11 @@ RED evidence, by the Go package that holds the ported cases (details in the step
 - `scripts/tests/test_bootstrap.py`: git merged equal edits into one, so the pnpm counts were one too high (now 4 and 1).
 - Removed the `collectingReader.ts` candidate row of the root constitution: one copy is left.
 
-### Feature 390 (PR #1737): what the Go service needs, in either merge order
+### Feature 390 (PR #1737), applied 2026-12-26
 
-#1737 changes the Node service that this port deletes. Only one behavior changes: `INTERNAL_CALLER_ALLOWLIST` becomes empty,
-so `trading-reconciliation-poller` can no longer write `platform/trading_state`. The matching rule stays, as in #1737.
+#1737 merged into `main-dev` first (`305535e8`), so this branch carries its change to the config service. The Node source, migrations and
+tests in `305535e8` equal the head the change was prepared from (`43986172`); only one doc differs. One behavior changes: the list of internal
+write grants is empty, so `trading-reconciliation-poller` can no longer write `platform/trading_state`. The matching rule stays, as in #1737.
 
 | File (lines at `3c23a23`) | Change |
 |---|---|
@@ -361,24 +362,18 @@ so `trading-reconciliation-poller` can no longer write `platform/trading_state`.
 | `internal/rules/testdata/node-registry.json` | 3 of 85 decisions: `scope: poller HALTED`, `scope: poller with user`, `scope: admin and granted poller` |
 | `internal/testdata/golden/write.json` | the step `the poller halts` is refused; the three steps after it follow. The other five transcripts are equal |
 | `acceptance.feature` and `services/xstockstrat-config/acceptance/config-go-port.feature` | `@AC-13` |
-| `ported-cases.tsv` | 9 renamed cases, 1 new |
+| `ported-cases.tsv` | 9 renamed cases, 1 new, 4 of migrations 066 and 067: 487 rows, 129 of them `kept:migration-checks` |
 | root and config constitutions, `config-governance.md`, config `CLAUDE.md`, root findings | #1737's wording with the Go names |
 
-- `feature-390.patch` in this directory holds all of it, with both data files recorded on 2026-12-25 from the Node service of #1737
-  (`43986172`) with migrations 001-067. **It cannot be recorded again once the Node service is gone**; delete the file when it is applied.
-- Tested on the merge of #1737's head into `3c23a23` (local, not pushed): Go suite with `-tags dbtest -race` green, lint 0, coverage 97.7,
-  129 migration checks, 794 script tests, the four gate scripts. With the old grant put back, six named tests fail.
-- Steps for #1737 when this port merges first (simulated; the result is byte-equal to the tested tree):
-  1. Merge `main-dev`. Take `main-dev`'s version (`git checkout --theirs`) of the five conflicting docs.
-  2. `git rm -r` `services/xstockstrat-config/src` and `services/xstockstrat-trading/internal/testdata/caller_ids.go`.
-  3. Keep `tradingAccountModeKeysMigration.test.ts` under `migration-checks/` and import `./migrationSql.ts` (with the suffix).
-  4. `git add -A`, then `git apply --index --3way docs/roadmap/features/396-config-go-port/feature-390.patch`.
-- Regenerated 2026-12-26 on the merge with the Go ingest and notify (two docs had moved under it); replayed from a clean #1737 head, it applies
-  without a conflict. `services/xstockstrat-trading/docs/context-constitution.md` (TRADING-10) also conflicts there, because of feature 395: keep
-  #1737's text with the path `services/xstockstrat-notify/internal/hub/hub.go#matches`.
-- When #1737 merges first, this branch merges `main-dev` with the same steps (`--ours` for the five docs).
-- What the port cannot take over by itself: the three changed Node test files and `src/grpc/authz.ts` (replaced by the rows above), and the
-  `src/` paths in feature 390's own spec and context, which are that feature's record. Migrations 066 and 067 need nothing.
+- Both data files were recorded on 2026-12-25 from the Node service of #1737, with migrations 001-067.
+- The four Node cases of migrations 066 and 067 are kept as TypeScript in `migration-checks/`. The other three changed Node test files and
+  `src/grpc/authz.ts` are replaced by the rows above.
+- `src/` paths in feature 390's own spec and context stay: they are that feature's record.
+- Checked on 2026-12-26 against the Node service built from `305535e8`, on a database with migrations 001-067:
+  - recorded again: 46 bounds, 2 cross-key rules, 85 `SetConfig` decisions and the six transcripts all equal the committed files;
+  - 26 of 26 snapshot versions identical (`probeu/staging`, a local row that neither can serialize, fails the same way on both);
+  - a secret written by either service is read by the other;
+  - rollback: a Go notify watcher stayed connected through Go → Node → Go on one port, with the same version, all 20 keys and its secret.
 
 ### Clients checked against the Go service
 
@@ -437,7 +432,7 @@ $ go test ./internal/service/ -run TestLive_ -count=1 -v -timeout 400s
 
 ### Merge of main-dev at ffb46720 (Go ingest #1738, Go notify #1727), 2026-12-26
 
-- Variant B: #1737 is still open, so its change stays in `feature-390.patch`.
+- #1737 was still open at this point; it merged later that day (§ Feature 390).
 - With config also in Go there is no Node backend service. Removed or retired here, because config was the last one that needed it: the `dbTls.ts`
   copy hash test (the UI holds the only copy), the c8 `coverage flag guard` step of `node-test`, `.claude/skills/sdd-qa/reference/lang-node.md`,
   the Node importers of `pnpm-lock.yaml`. Seven Node-only scenarios of `platform.feature` (175 @AC-2/@AC-3, 252 @AC-3..@AC-6, 324 @AC-1)
@@ -456,7 +451,7 @@ $ go test ./internal/service/ -run TestLive_ -count=1 -v -timeout 400s
 - [x] Memory limit selection — `96m` / `72MiB` (Steps 18–19).
 - [ ] **Condition for promotion to `main`:** check that the DigitalOcean PostgreSQL certificate has a subjectAltName for the database host.
       Go refuses a certificate that has only a Common Name (FR-13 letter (g)); staging does not use that database, so it proves nothing here.
-- [ ] Feature 390 (PR #1737): apply `feature-390.patch` in whichever PR merges second.
+- [x] Feature 390 (PR #1737): merged first; its config change is applied here (2026-12-26).
 - [x] Re-sync with `main-dev` once ledger PR #1718 merges — merged 2026-12-25; `S/src` unchanged since BASE.
 - [x] SPEC-2: `LOG_LEVEL` ignored by the Go service — FR-13 letter (t), approved by session under the operator's
       autonomy grant (2026-12-25; no deployment sets it, no Go service reads it).
