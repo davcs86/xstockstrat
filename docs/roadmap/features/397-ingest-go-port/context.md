@@ -171,3 +171,10 @@
   Python service, was sent again. Go answered `signal_id` 13333, `deduplicated` true, so claims written by Python still match.
 - Still open: a repeat stops before the commit of a new row, the source's fed counter and the `ingest.signal.ingested`
   event. The daily fundamentals batch (about 340 signals near 00:30Z) covers them.
+
+## Session 2026-12-26 (CI: feature status automation)
+
+- Promotion PR #1749 merged to main
+- Feature promoted and committed: f2021d3f2f2c17f9f60966067d5adf9bc11ff652
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-26

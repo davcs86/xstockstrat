@@ -10,3 +10,10 @@
 - Red (container, before the fix): AC-1, 2, 3, 5, 6, 7, 8 failed; AC-4 is a guard and passed. AC-9 first crashed in its own setup, so AC-9, AC-10 and AC-8 were checked by removing each guard after the fix. Green: all trading packages, race run, lint 0 issues.
 - One existing test now holds the order it resolves: the resolver no longer completes an intent whose order it cannot load.
 - No implementation spec: one step in one service, written from `design.md`. 10 scenarios promoted; no existing rule changed.
+
+## Session 2026-12-26 (CI: feature status automation)
+
+- Promotion PR #1749 merged to main
+- Feature promoted and committed: f2021d3f2f2c17f9f60966067d5adf9bc11ff652
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-26

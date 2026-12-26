@@ -357,3 +357,10 @@ OOMKilled=false Running=true Restarts=0 Memory=100663296
   `IDENTITY_ENDPOINT` on homelab, see its defect report) and every admin write. Staging memory was not measured.
 - Trap: after a redeploy Prometheus still returns the old process's counters for about five minutes. Compare the
   series over time before counting a call as served by the new build.
+
+## Session 2026-12-26 (CI: feature status automation)
+
+- Promotion PR #1749 merged to main
+- Feature promoted and committed: f2021d3f2f2c17f9f60966067d5adf9bc11ff652
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-26

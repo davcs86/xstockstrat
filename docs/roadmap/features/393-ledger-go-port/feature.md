@@ -3,6 +3,8 @@
 **Development Branch**: `claude/friendly-newton-lgk1l3`
 **Created**: 2026-12-25
 **Last Updated**: 2026-12-25
+**Committed to main**: f2021d3f2f2c17f9f60966067d5adf9bc11ff652
+**Launched date**: 2026-12-26
 
 ---
 
@@ -18,6 +20,7 @@
 | 2026-12-25 | `in-progress` → `code-completed` | /sdd-execute | All 17 steps done; scenarios promoted; integration PR #1718 |
 | 2026-12-25 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 17 steps |
 
+| 2026-12-26 | `code-completed` → `launched` | CI workflow | Promoted via PR #1749; committed f2021d3f2f2c17f9f60966067d5adf9bc11ff652 |
 ---
 
 ## Artifacts

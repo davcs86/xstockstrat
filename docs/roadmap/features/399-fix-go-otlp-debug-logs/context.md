@@ -28,3 +28,10 @@
 - **Result**: 0 DEBUG records from trading, portfolio, marketdata and ledger in the 19 h to
   2026-12-26 05:24Z (before: about 57,600 a day from the first three). INFO and WARN still arrive.
 - **What is left**: marketdata sends about 1,600 WARN records an hour. Not looked into here.
+
+## Session 2026-12-26 (CI: feature status automation)
+
+- Promotion PR #1749 merged to main
+- Feature promoted and committed: f2021d3f2f2c17f9f60966067d5adf9bc11ff652
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-26

@@ -3,6 +3,8 @@
 **Development Branch**: `claude/ingest-go-port-1798181445`
 **Created**: 2026-12-25
 **Last Updated**: 2026-12-25
+**Committed to main**: f2021d3f2f2c17f9f60966067d5adf9bc11ff652
+**Launched date**: 2026-12-26
 
 ---
 
@@ -17,6 +19,7 @@
 | 2026-12-25 | `implementation-ready` → `in-progress` | /sdd-execute | Sequential execution started (one commit per step pair on the development branch) |
 | 2026-12-25 | `in-progress` → `code-completed` | /sdd-execute | All 21 steps done; scenarios promoted; one integration PR into `main-dev` |
 
+| 2026-12-26 | `code-completed` → `launched` | CI workflow | Promoted via PR #1749; committed f2021d3f2f2c17f9f60966067d5adf9bc11ff652 |
 ---
 
 ## Artifacts
