@@ -1444,3 +1444,13 @@ _Populated by /sdd-execute as implementation proceeds._
   runner without pnpm's forwarded `--`); the Playwright invalid case signs the request with another key, and the
   vitest load test covers both a changed signature and another key.
 - **Disposition**: equivalent verification; no behaviour difference. Run on Node v22.24.0 (the pin is 24); CI runs 24.
+
+### D-4 — Step 14: the stored-set commit comes after the docs steps
+- **Spec said**: push the step's commit, let CI's `config-wiring-stored` job regenerate the file, add it as a second
+  commit of the same step.
+- **Done instead**: the migration commit is on the feature branch now; CI runs on pull requests only, and
+  sequential mode opens one integration PR at the end, so the artifact (and the second commit) follows that PR's
+  first CI run. Step 14 stays `pending` until then; Steps 15–18 run in between (they depend on the behaviour, not
+  on the stored file).
+- **Disposition**: ordering only; `STALE-STORED` is the one expected red until the second commit (the spec's own
+  "only allowed red").
