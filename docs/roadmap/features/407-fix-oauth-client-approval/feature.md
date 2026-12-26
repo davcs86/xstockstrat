@@ -16,6 +16,7 @@
 | 2026-12-26 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from the code review finding |
 | 2026-12-26 | `draft` → `design-approved` | /sdd-design | Design debated (3 rounds, full) and approved; recon.md + debate.md + design.md written |
 | 2026-12-26 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 19 steps |
+| 2026-12-26 | `implementation-ready` → `in-progress` | /sdd-execute | Step 1 done |
 
 ---
 

@@ -142,7 +142,7 @@ Baseline at spec time: `uv run pytest tests/test_oauth.py tests/test_sso_routes.
 
 ### Step 1 — docs: settle the product spec (Fix Scope, Consumer Surface)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/roadmap/features/407-fix-oauth-client-approval`
 **Files**:
 - `docs/roadmap/features/407-fix-oauth-client-approval/product-spec.md` — modify

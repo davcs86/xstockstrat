@@ -47,16 +47,22 @@ blob was signed without an expiry or a browser-held counterpart.
 
 - `xstockstrat-agent` — the OAuth routes
 - `xstockstrat-ui` — a new approval screen under `src/routes/auth/`
-- `xstockstrat-config` — a migration for the registration default
+- `xstockstrat-config` — a migration that updates the key's description
+
+## Consumer Surface(s)
+
+- [x] **UI** — the new page /auth/oauth-approve (outside the three segments, reached by redirect) and the
+  on-screen steps of /accounts/authorized-apps.
+- [ ] **Agent** — no MCP tool changes; the agent's OAuth HTTP routes change.
 
 ## Fix Scope
 
-- [ ] No proto changes anticipated — to confirm in design: the approval screen needs the application's name
-- [ ] No database migrations anticipated in `identity`
-- Config: `agent` / `oauth.allowed_redirect_uris` changes meaning when empty (refuse, not "any https"); needs a
-  config migration and a rollout note for deployments that rely on open registration
-
-(Update after investigation — remove or replace each item as needed)
+- No proto change: the application's name is already returned by `GetOAuthClient` (D-3).
+- No database migration in `identity`; `identity` is unchanged.
+- Config: one migration in `xstockstrat-config` that changes only the description of `agent` /
+  `oauth.allowed_redirect_uris` (D-9). No value or default changes; the meaning of an empty list changes in the
+  agent (registration is refused).
+- Removed: the UI page `/auth/oauth-login` (owner decision, `context.md`).
 
 ## Acceptance Criteria
 
