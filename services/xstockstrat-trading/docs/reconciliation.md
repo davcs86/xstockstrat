@@ -51,7 +51,8 @@ and the Loki ERROR line `account halted` until the follow-on `admin-halted-accou
 
 The `unknown_broker_order` classification is **DB-grounded, not memory-only**. A broker order the
 in-memory map (`s.orders`) doesn't recognize is not immediately foreign: `s.orders` holds only this
-process's own orders plus `LoadInflightOrders`' NEW/PARTIALLY_FILLED hydrate, so a legitimate order
+process's own orders plus `LoadInflightOrders`' NEW/PARTIALLY_FILLED hydrate (recently canceled orders are
+only followed for late fills, outside `s.orders`), so a legitimate order
 the platform placed that has since reached a terminal state (FILLED/CANCELED/EXPIRED/REJECTED) is
 absent from memory yet still persisted in `trading.orders`. Two kinds of unmatched broker order are
 dropped first, with their candidate cleared (`ignorableUnmatchedOrder`): one whose raw status is
