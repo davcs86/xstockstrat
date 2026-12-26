@@ -145,7 +145,7 @@ Orders requiring approval (above configured thresholds) are placed in `ORDER_STA
 | `account.balance.synced` | `account:{account_id}` | Periodic broker balance snapshot (poller): cash, buying power, equity, last_equity |
 | `order.bracket_updated` | `{order_id}` | Bracket leg order IDs assigned/cleared (feature 030) — consumed by `xstockstrat-portfolio` to populate `Position.stop_order_id`/`take_profit_order_id` |
 | `reconciliation.mismatch_found` | `account:{account_id}` | Non-propagation-delay mismatch found by the reconciliation poller (feature 102) |
-| `order_intent.resolved_by_reconciliation` | `order:{order_id}` | A `101` `UNKNOWN` order intent resolved against broker truth by the reconciliation poller (feature 102) |
+| `order_intent.resolved_by_reconciliation` | `order:{order_id}` | A `101` `UNKNOWN` order intent resolved against broker truth by the reconciliation poller (feature 102), after the order was linked to its broker order (feature 404) |
 | `order_intent.reclaimed_unknown` | `order:{order_id}` | A stale PENDING order intent reclaimed to UNKNOWN. `trigger`: `sweep` (sweeper, `user_id` `""`), `reactive_place` (PlaceOrder retry, including the internal flatten retry, which carries no trace id and may carry `user_id` `""`), `reactive_cancel`, `reactive_replace` (owner `user_id`). Payload: `trigger`, `order_id`, `intent_id`, `was_pending_since` (RFC3339Nano string, the pre-reclaim pending time) |
 | `account.halt.resumed` | `account:{account_id}` | Halt cleared by the admin-gated `ResumeAccount` RPC (`ResumeAccountSvc`): `reason`, `operator`, `prior_halt_reason`, `prior_halt_source` |
 | `order_intent.late_response_conflict` | `order:{order_id}` | **Read, not emitted** — `resolveUnknownIntents` queries it before broker reconciliation; no emit site exists yet |
@@ -178,13 +178,22 @@ order, and any `MARKET` or `LIMIT` order that carries a stop price.
 broker's answer as the order's `broker_order_id` — the fill poller and a later cancel must use it. The
 persisted order, the stored replay response and `order.replaced` carry it.
 
-**Cancel links, then asks to cancel again.** When the broker answers a cancel with "not cancelable",
-`reconcileNotCancelable` re-reads the order and sends no second broker mutation: `canceled` → the
-normal cancel path; `replaced` → the order adopts its successor's broker order id (plus a non-zero
+**A failed cancel re-reads the order** (feature 405). An order becomes `CANCELED` only when the broker
+confirmed the cancel, reports it canceled or does not have it, or its account was removed here. After any
+failed cancel except a rate limit, `reconcileFailedCancel` re-reads the order and sends no second broker
+mutation: `canceled` or not found → the normal cancel path; `replaced` → the order adopts its successor's broker order id (plus a non-zero
 quantity and limit, and the stop price only for `STOP`/`STOP_LIMIT`), then the cancel intent is
 released and the answer is `Unavailable` "… cancel again"; `filled`/`expired`/`rejected` → the broker
 status is stored, `success=false`; any other status → the same release and `Unavailable` (a
-`partially_filled` re-read records the fill first).
+`partially_filled` re-read records the fill first); a failed read → the same release, or after "not
+cancelable" the intent becomes `UNKNOWN`. An `UNKNOWN` cancel can be sent again, unlike a placement or an
+edit. On a registered account without a pool entry the cancel is refused before any intent row.
+
+**A canceled order is read until the broker reports its end** (feature 406). After a confirmed cancel, and at
+start-up for orders canceled in the last 4 days, `pollFollowedCancels` records shares filled before the cancel
+took effect. The order keeps `CANCELED` unless it filled completely. These orders are in `followed`, never
+loaded into `s.orders`: the bracket watchdog flattens the position of an order it finds there. Late shares of
+an auto-sized entry, and an order still working after a minute, raise a CRITICAL alert.
 
 ### Per-broker replaceable-field matrix
 
@@ -221,10 +230,11 @@ order-intent staleness threshold; `rateLimitBudget` in `internal/service/order_i
   never spread.
 - **Mutations run detached from caller cancellation** (`POST`/`PATCH`/`DELETE`): once a submit, replace or
   cancel may have been sent it runs to an answer or a timeout. `ErrRateLimited` is a *definite* outcome
-  (the broker did not process the request); an attempt that times out stays *uncertain*.
+  (the broker did not process the request); an attempt that times out, loses its connection, or gets a
+  5xx or an unreadable answer stays *uncertain* (`ErrOutcomeUncertain`), never `REJECTED`.
 - Outcomes:
   - (a) A rate-limited **submit** is `REJECTED` with `order.broker_rejected` and an error carrying "rate
-    limited"; a caller reusing the same `client_order_id` replays that stored `REJECTED`.
+    limited"; the same `client_order_id` sent again reaches Alpaca again (feature 403).
   - (b) A caller whose own deadline is shorter than a retry wait plus one attempt gets that `REJECTED`.
   - (c) A rate-limited **cancel or replace** returns `Unavailable`, leaves the order unchanged and releases
     its intent row (`ReleasePendingIntent`, TRADING-8), so an identical retry really retries. If the row
@@ -249,6 +259,10 @@ order-intent staleness threshold; `rateLimitBudget` in `internal/service/order_i
 ## Broker State Reconciliation
 
 `reconcileTick` (feature 102/206): DB-grounded mismatch classification, per-account halt, the unknown-order skip rules and the block's counting rules → this service's `docs/` folder (**`reconciliation.md`**). A finding or a failed read affects only its own account; the poller writes no config.
+
+**Cancel of an order with no broker order id** (feature 404): on Alpaca, `CancelOrder` first reads the order by
+client order id. Found: linked, then canceled there. Still being sent, or the read failed: refused, and the
+same cancel can be repeated. Not found after that: canceled here only. IBKR has no such read.
 
 **Broker-unreachable block**: after `max(reconciliation.unreachable_ticks, 1 + reconciliation.grace_ticks)` consecutive ticks with a failed broker read, that account alone is blocked, in memory only. `PlaceOrder` and `ReplaceOrder` return `FailedPrecondition` "broker unreachable for account …"; `CancelOrder` and the emergency flatten still work; `BrokerAccount.broker_unreachable` is true in every account response. The first clean tick lifts it. Alerts go to the owner, category `broker_connectivity`: CRITICAL "Broker unreachable: <display name> (<mode>)" when it starts, WARNING "Broker reachable again: …" when it lifts.
 

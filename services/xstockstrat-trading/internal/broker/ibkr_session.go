@@ -378,7 +378,7 @@ func (c *IBKRClient) do(req *http.Request, op string, noResend bool) (*http.Resp
 	}
 	resp, body, err := c.sendSigned(req, snap.lst)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, sentErr(req, err)
 	}
 
 	noBridge := resp.StatusCode == http.StatusBadRequest && strings.Contains(req.URL.Path, "/iserver/") &&
@@ -435,9 +435,17 @@ func (c *IBKRClient) do(req *http.Request, op string, noResend bool) (*http.Resp
 		}
 	}
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, sentErr(req, err)
 	}
 	return resp, body, nil
+}
+
+// sentErr classes a transport failure: only an order write can leave its outcome open.
+func sentErr(req *http.Request, err error) error {
+	if req.Method == http.MethodGet {
+		return err
+	}
+	return mutationErr(err)
 }
 
 func ibkrFinalAuthErr(op string, req *http.Request, code int) error {

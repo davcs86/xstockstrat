@@ -61,7 +61,6 @@ STATED = (
     "an unfilled auto-sized market or limit order, and any partly filled order, cannot be edited at Alpaca: cancel it and place a new order",
     "an edit sent within seconds of a partial fill may record a wrong filled quantity: compare with Alpaca",
     "after an edit that ended in an error, check the order at Alpaca; press Cancel only if you want it gone: the first press cancels it, or links it to the changed order and asks you to cancel again",
-    "changing an order back to values it had before may not reach the broker: check it there",
     "if the account halts because a rejected edit's original order filled, or the keys were wrong at registration: cancel every working order of the account in xstockstrat, remove the account, register it again, then place the stops again",
     'to turn live off: set platform.trading_state to "REDUCE_ONLY" (this also stops new paper entries), resume any halted live account, cancel working orders in xstockstrat and bracket legs at the broker, flatten while live is still on, set the variable to "false", deploy, confirm the boot log reads off, then set trading_state back to "ACTIVE"',
     "a failed deploy puts the previous release back, with that release's switch value",

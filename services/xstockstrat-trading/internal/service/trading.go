@@ -22,6 +22,7 @@ import (
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/metadata"
 	grpcstatus "google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -243,6 +244,8 @@ type TradingService struct {
 	// In-memory order store for active fan-out and fill polling.
 	// Orders are also written to DB on every state change.
 	orders map[string]*tradingv1.Order
+	// followed (guarded by mu) holds canceled orders whose end the broker has not reported yet, by order id.
+	followed map[string]*followedCancel
 	// Fan-out channels for StreamOrderUpdates
 	mu   sync.Mutex
 	subs map[string]orderSubscriber
@@ -432,20 +435,26 @@ func (s *TradingService) LoadBrokerPool(ctx context.Context) error {
 
 // LoadInflightOrders repopulates s.orders with NEW/PARTIALLY_FILLED orders still in-flight at the
 // broker so the fill poller resumes tracking after a restart. Best-effort (a DB read failure is logged).
+// Recently canceled orders are only followed: in s.orders the bracket watchdog would sell their position.
 func (s *TradingService) LoadInflightOrders(ctx context.Context) error {
 	orders, err := s.repo.ListSubmittedOrders(ctx)
 	if err != nil {
 		return fmt.Errorf("LoadInflightOrders: list submitted orders: %w", err)
 	}
-	s.mu.Lock()
+	canceled := 0
 	for _, o := range orders {
+		if o.Status == tradingv1.OrderStatus_ORDER_STATUS_CANCELED {
+			s.followCancel(o, o.UpdatedAt.AsTime())
+			canceled++
+			continue
+		}
+		s.mu.Lock()
 		if _, exists := s.orders[o.OrderId]; !exists {
 			s.orders[o.OrderId] = o
 		}
+		s.mu.Unlock()
 	}
-	n := len(orders)
-	s.mu.Unlock()
-	slog.InfoContext(ctx, "loaded in-flight orders for fill polling", "count", n)
+	slog.InfoContext(ctx, "loaded in-flight orders for fill polling", "count", len(orders)-canceled, "canceled", canceled)
 	return nil
 }
 
@@ -531,17 +540,58 @@ func (s *TradingService) UnsubscribeOrderUpdates(id string) {
 
 // updateOrder publishes mutate applied to a clone of order's latest s.orders snapshot and returns
 // it. Values in s.orders are immutable once stored — never write through a pointer read from it.
+// An order that is only followed stays out of s.orders (see LoadInflightOrders).
 func (s *TradingService) updateOrder(order *tradingv1.Order, mutate func(o *tradingv1.Order)) *tradingv1.Order {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	base, ok := s.orders[order.OrderId]
+	f := s.followed[order.OrderId]
 	if !ok {
 		base = order
+		if f != nil {
+			base = f.order
+		}
 	}
 	next := proto.Clone(base).(*tradingv1.Order)
 	mutate(next)
-	s.orders[next.OrderId] = next
+	if !ok && f != nil {
+		f.order = next
+	} else {
+		s.orders[next.OrderId] = next
+	}
 	return next
+}
+
+const (
+	// followedPollCap bounds the reads of canceled orders per account per tick.
+	followedPollCap = 5
+	// cancelTakesEffectWithin is how long a canceled order may still read as working without an alert.
+	cancelTakesEffectWithin = time.Minute
+	// ibkrFollowLimit is short because IBKR stops listing a canceled order without telling how it ended.
+	ibkrFollowLimit = 10 * time.Minute
+)
+
+// followedCancel is a canceled order the fill poller still reads: a confirmed cancel means only that
+// the broker received it, so shares can fill until the broker reports the order's end.
+type followedCancel struct {
+	order                     *tradingv1.Order
+	since                     time.Time
+	fillAlerted, workingAlert bool
+}
+
+func (s *TradingService) followCancel(order *tradingv1.Order, since time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.followed == nil {
+		s.followed = map[string]*followedCancel{}
+	}
+	s.followed[order.OrderId] = &followedCancel{order: order, since: since}
+}
+
+func (s *TradingService) unfollowCancel(orderID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.followed, orderID)
 }
 
 // broadcastOrder fans out an order update only to subscribers whose owner filter equals the
@@ -770,11 +820,17 @@ func (s *TradingService) submitOrder(
 				return nil, grpcstatus.Errorf(codes.FailedPrecondition,
 					"client_order_id %q was already used with different order content", intentID)
 			case intentActionReturnStored:
-				var stored tradingv1.Order
-				if err := proto.Unmarshal(existing.LatestResponse, &stored); err != nil {
-					return nil, grpcstatus.Errorf(codes.Internal, "unmarshal stored intent response: %v", err)
+				return s.storedOrder(ctx, existing)
+			case intentActionRetryRejected:
+				// IBKR never returns the client order id, so a resend of a wrongly classed refusal could
+				// not be told from a second order.
+				if commonv1.BrokerType(accountEntry.brokerType) == commonv1.BrokerType_BROKER_TYPE_IBKR {
+					return nil, grpcstatus.Errorf(codes.FailedPrecondition,
+						"the broker refused order %q; check the account at the broker, then place it as a new order", intentID)
 				}
-				return &stored, nil
+				if err := s.reopenIntent(ctx, existing, orderID); err != nil {
+					return nil, err
+				}
 			case intentActionRejectUnknown:
 				return nil, grpcstatus.Errorf(codes.FailedPrecondition,
 					"order intent %q outcome is unknown; verify with the broker before retrying", intentID)
@@ -865,6 +921,8 @@ func (s *TradingService) submitOrder(
 		if isUncertainBrokerOutcome(err) {
 			// Uncertain outcome: leave order.Status pre-call and the intent PENDING for reclaim —
 			// don't mark REJECTED, which conflates "definitely rejected" with "unknown".
+			// The current order, not the copy from before the call: a cancel may have linked it meanwhile.
+			order = s.updateOrder(order, func(*tradingv1.Order) {})
 			s.persistOrderBestEffort(ctx, order, "broker_timeout")
 			go s.emitLedgerEvent(context.WithoutCancel(ctx), "order.broker_call_uncertain", orderID, order.UserId, map[string]interface{}{
 				"order_id": orderID, "intent_id": intentID, "error": err.Error(),
@@ -882,7 +940,7 @@ func (s *TradingService) submitOrder(
 		})
 		s.persistOrderBestEffort(ctx, order, "broker_reject")
 		if ownsIntent {
-			if marshaled, mErr := proto.Marshal(order); mErr == nil {
+			if marshaled, mErr := protojson.Marshal(order); mErr == nil {
 				if fErr := s.orderIntentRepo.FinalizeIntent(context.WithoutCancel(ctx), intentID, orderID, repository.IntentStateRejected, marshaled); fErr != nil {
 					slog.WarnContext(ctx, "finalize order intent (rejected) failed", "intent_id", intentID, "error", fErr)
 				}
@@ -894,6 +952,10 @@ func (s *TradingService) submitOrder(
 	telemetry.RecordOrderSubmit(ctx, brokerTypeLabel(accountEntry.brokerType), submitOutcome(nil, alpacaStatusToProto(brokerOrder.Status)))
 
 	order = s.updateOrder(order, func(o *tradingv1.Order) {
+		// Already linked by a cancel, which read newer broker state than this answer.
+		if o.BrokerOrderId != "" {
+			return
+		}
 		o.BrokerOrderId = brokerOrder.BrokerOrderID
 		// Keep NEW if the broker's submit status is transient/unrecognized (UNSPECIFIED) rather than
 		// clobbering it; the fill poller reconciles to the real status.
@@ -923,10 +985,10 @@ func (s *TradingService) submitOrder(
 	}
 
 	if err := s.repo.UpsertOrder(context.WithoutCancel(ctx), order); err != nil {
+		// The intent stays open: only an unknown outcome makes reconciliation save the broker order id again.
 		slog.WarnContext(ctx, "db upsert after broker submit failed", "order_id", orderID, "error", err)
-	}
-	if ownsIntent {
-		if marshaled, mErr := proto.Marshal(order); mErr == nil {
+	} else if ownsIntent {
+		if marshaled, mErr := protojson.Marshal(order); mErr == nil {
 			if fErr := s.orderIntentRepo.FinalizeIntent(context.WithoutCancel(ctx), intentID, orderID, repository.IntentStateCompleted, marshaled); fErr != nil {
 				slog.WarnContext(ctx, "finalize order intent (completed) failed", "intent_id", intentID, "error", fErr)
 			}
@@ -977,11 +1039,7 @@ func (s *TradingService) recordOfflineOrder(ctx context.Context, req *tradingv1.
 			return nil, grpcstatus.Errorf(codes.FailedPrecondition,
 				"client_order_id %q was already used with different order content", intentID)
 		case intentActionReturnStored:
-			var stored tradingv1.Order
-			if err := proto.Unmarshal(existing.LatestResponse, &stored); err != nil {
-				return nil, grpcstatus.Errorf(codes.Internal, "unmarshal stored intent response: %v", err)
-			}
-			return &stored, nil
+			return s.storedOrder(ctx, existing)
 		default:
 			// An offline record finalizes its intent synchronously below, so a PENDING/UNKNOWN
 			// here means a concurrent in-flight record of the same nonce — reject as duplicate.
@@ -1018,7 +1076,7 @@ func (s *TradingService) recordOfflineOrder(ctx context.Context, req *tradingv1.
 	if err := s.repo.UpsertOrder(ctx, order); err != nil {
 		return nil, grpcstatus.Errorf(codes.Internal, "persist offline order: %v", err)
 	}
-	if marshaled, mErr := proto.Marshal(order); mErr == nil {
+	if marshaled, mErr := protojson.Marshal(order); mErr == nil {
 		if fErr := s.orderIntentRepo.FinalizeIntent(ctx, intentID, orderID, repository.IntentStateCompleted, marshaled); fErr != nil {
 			slog.WarnContext(ctx, "finalize offline order intent failed", "intent_id", intentID, "error", fErr)
 		}
@@ -1499,11 +1557,21 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 		}
 	}
 
+	// Both must stay above the intent insert: a cancel refused here can be sent again.
+	if err := s.requireConnection(ctx, order); err != nil {
+		return nil, err
+	}
+	order, err := s.linkBeforeCancel(ctx, order)
+	if err != nil {
+		return nil, err
+	}
+
 	// Dedup insert: server-derived intent ID (a content-identical cancel on the same order collapses).
 	intentID, requestHashHex, err := deriveReplaceCancelIntentID(req)
 	if err != nil {
 		return nil, grpcstatus.Errorf(codes.Internal, "derive order intent: %v", err)
 	}
+	prevIntent := order.IntentState
 	ok2, err := s.orderIntentRepo.InsertIntent(ctx, &repository.OrderIntentRecord{
 		IntentID: intentID, OrderID: req.OrderId, RequestHash: requestHashHex,
 		BrokerAccountID: order.AccountId,
@@ -1522,14 +1590,17 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 			return nil, grpcstatus.Errorf(codes.FailedPrecondition,
 				"cancel on order %s was already attempted with different content", req.OrderId)
 		case intentActionReturnStored:
-			var stored tradingv1.Order
-			if err := proto.Unmarshal(existing.LatestResponse, &stored); err != nil {
-				return nil, grpcstatus.Errorf(codes.Internal, "unmarshal stored intent response: %v", err)
+			stored, err := s.storedOrder(ctx, existing)
+			if err != nil {
+				return nil, err
 			}
-			return &tradingv1.CancelOrderResponse{Success: stored.Status == tradingv1.OrderStatus_ORDER_STATUS_CANCELED, Order: &stored}, nil
+			return &tradingv1.CancelOrderResponse{Success: stored.Status == tradingv1.OrderStatus_ORDER_STATUS_CANCELED, Order: stored}, nil
 		case intentActionRejectUnknown:
-			return nil, grpcstatus.Errorf(codes.FailedPrecondition,
-				"cancel intent for order %s outcome is unknown; verify with the broker before retrying", req.OrderId)
+			// Only a cancel may repeat an unknown outcome: it names one broker order and can only end it.
+			if err := s.reopenIntent(ctx, existing, req.OrderId); err != nil {
+				return nil, err
+			}
+			prevIntent = tradingv1.IntentState_INTENT_STATE_COMPLETED
 		default: // intentActionRejectPending
 			if isStale {
 				s.reclaimStaleIntent(ctx, intentID, existing.UpdatedAt, existing.UpdatedAt.Add(staleThreshold(s.cfgW)), "reactive_cancel", order.UserId)
@@ -1538,14 +1609,13 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 				"cancel on order %s is still pending", req.OrderId)
 		}
 	}
-	prevIntent := order.IntentState
 	order = s.updateOrder(order, func(o *tradingv1.Order) { o.IntentState = tradingv1.IntentState_INTENT_STATE_PENDING })
 
-	// Cancel at broker if we have a broker order ID. Fail-open: the order is marked canceled
-	// locally regardless of the broker response (a deliberate, pre-existing decision).
+	// Only a cancel the broker confirmed, an order it reports canceled or does not have, or an account
+	// that is gone may reach the CANCELED write below: only a confirmed cancel is followed to its end.
 	finalIntentState := repository.IntentStateCompleted
 	var resolvedEntry brokerPoolEntry
-	var haveEntry bool
+	var haveEntry, confirmed bool
 	if order.BrokerOrderId != "" {
 		entry, resolveErr := s.resolveOrderAccount(order)
 		if resolveErr != nil {
@@ -1554,24 +1624,27 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 			finalIntentState = repository.IntentStateUnknown
 		} else {
 			resolvedEntry, haveEntry = entry, true
-			if err := entry.client.CancelOrder(ctx, order.BrokerOrderId); errors.Is(err, broker.ErrOrderNotCancelable) {
-				if resp, done, rErr := s.reconcileNotCancelable(ctx, order, entry, intentID, prevIntent); done {
-					return resp, rErr
-				}
-			} else if errors.Is(err, broker.ErrRateLimited) {
+			if err := entry.client.CancelOrder(ctx, order.BrokerOrderId); errors.Is(err, broker.ErrRateLimited) {
 				return nil, s.refuseRateLimitedMutation(ctx, "cancel", order, intentID, prevIntent, err)
 			} else if err != nil {
-				slog.WarnContext(ctx, "broker cancel failed", "order_id", req.OrderId, "broker_order_id", order.BrokerOrderId, "error", err)
-				// Continue with internal cancellation — broker may have already filled/canceled.
-				finalIntentState = repository.IntentStateUnknown
+				if resp, done, rErr := s.reconcileFailedCancel(ctx, order, entry, intentID, prevIntent, err); done {
+					return resp, rErr
+				}
+			} else {
+				confirmed = true
 			}
 		}
 	}
 
 	// The CANCELED write and the intent finalize come before the leg cancels, so one intent covers
 	// exactly one broker mutation and never ages past the staleness threshold behind a slow leg.
+	alreadyCanceled, alreadyFilled := false, false
 	order = s.updateOrder(order, func(o *tradingv1.Order) {
-		o.Status = tradingv1.OrderStatus_ORDER_STATUS_CANCELED
+		alreadyCanceled = o.Status == tradingv1.OrderStatus_ORDER_STATUS_CANCELED
+		// The fill poller may have recorded the complete fill while the cancel was on its way.
+		if alreadyFilled = o.Status == tradingv1.OrderStatus_ORDER_STATUS_FILLED; !alreadyFilled {
+			o.Status = tradingv1.OrderStatus_ORDER_STATUS_CANCELED
+		}
 		o.UpdatedAt = timestamppb.New(time.Now())
 		if finalIntentState == repository.IntentStateUnknown {
 			o.IntentState = tradingv1.IntentState_INTENT_STATE_UNKNOWN
@@ -1582,6 +1655,10 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 
 	s.persistOrderBestEffort(ctx, order, "cancel_final")
 	s.finalizeCancelIntent(ctx, intentID, order, finalIntentState)
+	if alreadyFilled {
+		s.broadcastOrder(order)
+		return &tradingv1.CancelOrderResponse{Success: false, Order: order}, nil // its legs protect the position
+	}
 
 	// Bracket-leg cancellation on close: best-effort — log failures, never block the close.
 	// Cancelling an already-filled leg is a broker no-op.
@@ -1612,29 +1689,127 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 		}
 	}
 
-	go s.emitLedgerEvent(context.WithoutCancel(ctx), "order.canceled", req.OrderId, order.UserId, map[string]interface{}{
-		"order_id": req.OrderId, "user_id": middleware.FromContext(ctx).UserID,
-	})
+	// Must come after the leg cancels: a bracket opened for a late fill must not be canceled above.
+	if confirmed {
+		s.followCancel(order, s.clock())
+	}
+	if !alreadyCanceled {
+		go s.emitLedgerEvent(context.WithoutCancel(ctx), "order.canceled", req.OrderId, order.UserId, map[string]interface{}{
+			"order_id": req.OrderId, "user_id": middleware.FromContext(ctx).UserID,
+		})
+	}
 	s.broadcastOrder(order)
 
 	return &tradingv1.CancelOrderResponse{Success: true, Order: order}, nil
 }
 
-// reconcileNotCancelable resolves a broker "not cancelable" answer from the broker's own order
-// state. done=false means the broker confirms CANCELED and the normal cancel path proceeds; an
-// order is never recorded CANCELED locally unless the broker says so, or pollFills would skip it.
-func (s *TradingService) reconcileNotCancelable(ctx context.Context, order *tradingv1.Order, entry brokerPoolEntry, intentID string, prevIntent tradingv1.IntentState) (*tradingv1.CancelOrderResponse, bool, error) {
+// requireConnection refuses the cancel of an order whose account is still registered but not in the pool,
+// e.g. when its keys failed to load: the order may work at the broker. A removed account passes, and so
+// does an order waiting for approval, which was never sent.
+func (s *TradingService) requireConnection(ctx context.Context, order *tradingv1.Order) error {
+	if order.AccountId == "" || order.Status == tradingv1.OrderStatus_ORDER_STATUS_PENDING_APPROVAL || s.accountRepo == nil {
+		return nil
+	}
+	if _, _, err := s.resolveAccount(order.AccountId); err == nil {
+		return nil
+	}
+	rec, err := s.accountRepo.GetBrokerAccount(ctx, order.AccountId)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil
+	case err != nil:
+		return grpcstatus.Errorf(codes.Unavailable, "order %s was not canceled: its account could not be read (%v); cancel again", order.OrderId, err)
+	case rec.IsActive:
+		return grpcstatus.Errorf(codes.FailedPrecondition,
+			"order %s was not canceled: its account is not connected; update the account's credentials, or cancel the order at the broker", order.OrderId)
+	}
+	return nil
+}
+
+// linkBrokerOrder gives a working order whose broker answer was lost its broker order id. Status and fills
+// are left to the fill poller, or a fill would be recorded twice.
+func (s *TradingService) linkBrokerOrder(ctx context.Context, order *tradingv1.Order, brokerOrderID string) (_ *tradingv1.Order, linked bool) {
+	order = s.updateOrder(order, func(o *tradingv1.Order) {
+		if o.BrokerOrderId != "" || o.Status != tradingv1.OrderStatus_ORDER_STATUS_NEW {
+			return
+		}
+		linked = true
+		o.BrokerOrderId = brokerOrderID
+		o.IntentState = tradingv1.IntentState_INTENT_STATE_COMPLETED
+		o.UpdatedAt = timestamppb.New(time.Now())
+	})
+	if linked {
+		slog.InfoContext(ctx, "order linked to its broker order", "order_id", order.OrderId, "broker_order_id", brokerOrderID)
+		s.broadcastOrder(order)
+	}
+	return order, linked
+}
+
+// linkBeforeCancel asks the broker for an order whose placement answer was lost, so that the cancel reaches
+// it. An error means the order may be at the broker: it must not be marked canceled here.
+func (s *TradingService) linkBeforeCancel(ctx context.Context, order *tradingv1.Order) (*tradingv1.Order, error) {
+	if order.BrokerOrderId != "" || order.ClientOrderId == "" || order.Status != tradingv1.OrderStatus_ORDER_STATUS_NEW {
+		return order, nil
+	}
+	entry, err := s.resolveOrderAccount(order)
+	if err != nil {
+		return order, nil // the account is gone: only the local cancel is left
+	}
+	finder, ok := entry.client.(broker.ClientOrderFinder)
+	if !ok {
+		return order, nil
+	}
+	// Must be read before the broker: "not found" proves nothing about a placement still under way then.
+	placement, err := s.orderIntentRepo.GetIntentByID(ctx, order.ClientOrderId)
+	if err != nil {
+		return nil, grpcstatus.Errorf(codes.Internal, "load placement intent of order %s: %v", order.OrderId, err)
+	}
 	readCtx, cancelRead := s.alpacaCallContext(ctx, entry)
 	defer cancelRead()
-	brokerOrder, err := entry.client.GetOrder(readCtx, order.BrokerOrderId)
-	if err != nil {
-		slog.WarnContext(ctx, "cancel: order not cancelable and broker re-read failed", "order_id", order.OrderId, "broker_order_id", order.BrokerOrderId, "error", err)
-		order = s.updateOrder(order, func(o *tradingv1.Order) { o.IntentState = tradingv1.IntentState_INTENT_STATE_UNKNOWN })
-		s.finalizeCancelIntent(ctx, intentID, order, repository.IntentStateUnknown)
-		return nil, true, grpcstatus.Errorf(codes.Unavailable,
-			"order %s is already terminal at the broker and its status could not be read; the fill poller will reconcile it", order.OrderId)
+	brokerOrder, err := finder.GetOrderByClientOrderID(readCtx, broker.DeriveBrokerClientOrderID(order.ClientOrderId))
+	switch {
+	case err == nil:
+		order, _ = s.linkBrokerOrder(ctx, order, brokerOrder.BrokerOrderID)
+		return order, nil
+	case !errors.Is(err, broker.ErrOrderNotFound):
+		slog.WarnContext(ctx, "cancel: unlinked order could not be read at the broker", "order_id", order.OrderId, "error", err)
+		return nil, grpcstatus.Errorf(codes.Unavailable,
+			"order %s was not canceled: the broker's answer to it was lost and it could not be read there (%v); cancel again", order.OrderId, err)
+	case placement != nil && placement.State == repository.IntentStatePending:
+		return nil, grpcstatus.Errorf(codes.FailedPrecondition,
+			"order %s was not canceled: it is still being sent to the broker; cancel again in a minute", order.OrderId)
 	}
+	return order, nil
+}
+
+// reconcileFailedCancel resolves a cancel the broker did not confirm from the broker's own order state.
+// done=false means the order is canceled there, or the broker does not have it: the CANCELED path proceeds.
+func (s *TradingService) reconcileFailedCancel(ctx context.Context, order *tradingv1.Order, entry brokerPoolEntry, intentID string, prevIntent tradingv1.IntentState, cause error) (*tradingv1.CancelOrderResponse, bool, error) {
+	// Bounded on every broker, IBKR included: a cancel that outlives its intent row races its own repeat.
+	readCtx, cancelRead := context.WithTimeout(ctx, brokerCallTimeout(s.cfgW))
+	defer cancelRead()
+	brokerOrder, err := entry.client.GetOrder(readCtx, order.BrokerOrderId)
+	if errors.Is(err, broker.ErrOrderNotFound) {
+		slog.WarnContext(ctx, "cancel: the broker does not have the order", "order_id", order.OrderId, "broker_order_id", order.BrokerOrderId, "error", cause)
+		return nil, false, nil
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "cancel: not confirmed and broker re-read failed", "order_id", order.OrderId, "broker_order_id", order.BrokerOrderId, "error", errors.Join(cause, err))
+		if errors.Is(cause, broker.ErrOrderNotCancelable) {
+			order = s.updateOrder(order, func(o *tradingv1.Order) { o.IntentState = tradingv1.IntentState_INTENT_STATE_UNKNOWN })
+			s.finalizeCancelIntent(ctx, intentID, order, repository.IntentStateUnknown)
+			return nil, true, grpcstatus.Errorf(codes.Unavailable,
+				"order %s is already terminal at the broker and its status could not be read; the fill poller will reconcile it", order.OrderId)
+		}
+		if released, relErr := s.releaseMutationIntent(ctx, order, intentID, prevIntent); !released {
+			slog.WarnContext(ctx, "cancel: intent not released", "order_id", order.OrderId, "intent_id", intentID, "error", relErr)
+		}
+		return nil, true, grpcstatus.Errorf(codes.Unavailable,
+			"order %s: the broker did not confirm the cancel (%v) and the order could not be read; it may still work, cancel again", order.OrderId, cause)
+	}
+	brokerOrder.Status = brokerStatusWord(brokerOrder.Status)
 	if alpacaStatusToProto(brokerOrder.Status) == tradingv1.OrderStatus_ORDER_STATUS_CANCELED {
+		s.recordFillBeforeEnd(ctx, order, entry, brokerOrder) // the caller writes CANCELED
 		return nil, false, nil
 	}
 	// Must stay above the finished-status branch: a replaced order is never stored as "not canceled".
@@ -1646,8 +1821,8 @@ func (s *TradingService) reconcileNotCancelable(ctx context.Context, order *trad
 		if brokerOrder.Status == "partially_filled" {
 			order = s.applyBrokerOrderStatus(ctx, order, entry, brokerOrder)
 		}
-		slog.WarnContext(ctx, "cancel: broker refused the cancel of a working or replaced order", "order_id", order.OrderId,
-			"broker_order_id", order.BrokerOrderId, "broker_status", brokerOrder.Status)
+		slog.WarnContext(ctx, "cancel: broker did not cancel a working or replaced order", "order_id", order.OrderId,
+			"broker_order_id", order.BrokerOrderId, "broker_status", brokerOrder.Status, "error", cause)
 		if released, relErr := s.releaseMutationIntent(ctx, order, intentID, prevIntent); !released {
 			slog.WarnContext(ctx, "cancel: intent not released", "order_id", order.OrderId, "intent_id", intentID, "error", relErr)
 			return nil, true, grpcstatus.Errorf(codes.Unavailable,
@@ -1737,7 +1912,7 @@ func (s *TradingService) releaseMutationIntent(ctx context.Context, order *tradi
 }
 
 func (s *TradingService) finalizeCancelIntent(ctx context.Context, intentID string, order *tradingv1.Order, state int16) {
-	marshaled, err := proto.Marshal(order)
+	marshaled, err := protojson.Marshal(order)
 	if err != nil {
 		return
 	}
@@ -1863,12 +2038,23 @@ func (s *TradingService) ReplaceOrder(ctx context.Context, req *tradingv1.Replac
 		case intentActionRejectHashMismatch:
 			return nil, grpcstatus.Errorf(codes.FailedPrecondition,
 				"replace on order %s was already attempted with different content", req.OrderId)
-		case intentActionReturnStored:
-			var stored tradingv1.Order
-			if err := proto.Unmarshal(existing.LatestResponse, &stored); err != nil {
-				return nil, grpcstatus.Errorf(codes.Internal, "unmarshal stored intent response: %v", err)
+		case intentActionReturnStored, intentActionRetryRejected:
+			// Must be read after the intent row: an identical edit that just finished has updated the order.
+			if order, err = s.trackedOrder(ctx, req.OrderId); err != nil {
+				return nil, err
 			}
-			return &stored, nil
+			if action == intentActionReturnStored && len(existing.LatestResponse) > 0 {
+				stored, err := s.storedOrder(ctx, existing)
+				if err != nil {
+					return nil, err
+				}
+				if editStillStands(stored, order) {
+					return stored, nil
+				}
+			}
+			if err := s.reopenIntent(ctx, existing, req.OrderId); err != nil {
+				return nil, err
+			}
 		case intentActionRejectUnknown:
 			return nil, grpcstatus.Errorf(codes.FailedPrecondition,
 				"replace intent for order %s outcome is unknown; verify with the broker before retrying", req.OrderId)
@@ -1889,7 +2075,8 @@ func (s *TradingService) ReplaceOrder(ctx context.Context, req *tradingv1.Replac
 			return nil, s.refuseRateLimitedMutation(ctx, "replace", order, intentID, prevIntent, replaceErr)
 		}
 		if !isUncertainBrokerOutcome(replaceErr) && ownsIntent {
-			if marshaled, mErr := proto.Marshal(order); mErr == nil {
+			order = s.updateOrder(order, func(o *tradingv1.Order) { o.IntentState = tradingv1.IntentState_INTENT_STATE_REJECTED })
+			if marshaled, mErr := protojson.Marshal(order); mErr == nil {
 				if fErr := s.orderIntentRepo.FinalizeIntent(context.WithoutCancel(ctx), intentID, req.OrderId, repository.IntentStateRejected, marshaled); fErr != nil {
 					slog.WarnContext(ctx, "finalize replace intent (rejected) failed", "intent_id", intentID, "error", fErr)
 				}
@@ -1923,7 +2110,7 @@ func (s *TradingService) ReplaceOrder(ctx context.Context, req *tradingv1.Replac
 
 	s.persistOrderBestEffort(ctx, order, "replace_final")
 	if ownsIntent {
-		if marshaled, mErr := proto.Marshal(order); mErr == nil {
+		if marshaled, mErr := protojson.Marshal(order); mErr == nil {
 			if fErr := s.orderIntentRepo.FinalizeIntent(context.WithoutCancel(ctx), intentID, req.OrderId, repository.IntentStateCompleted, marshaled); fErr != nil {
 				slog.WarnContext(ctx, "finalize replace intent (completed) failed", "intent_id", intentID, "error", fErr)
 			}
@@ -2185,7 +2372,87 @@ func (s *TradingService) pollFills(ctx context.Context) {
 		s.applyBrokerOrderStatus(ctx, order, entry, brokerOrder)
 	}
 	s.logTick(ctx, telemetry.LoopFillPoller, start, len(candidates), polled, failed)
+	s.pollFollowedCancels(ctx, brokerMap)
 	s.pollBracketLegFills(ctx, brokerMap)
+}
+
+// pollFollowedCancels reads the followed orders after the open ones. An order whose account is not in
+// brokerMap is skipped without a log line and stays followed.
+func (s *TradingService) pollFollowedCancels(ctx context.Context, brokerMap map[string]brokerPoolEntry) {
+	now := s.clock()
+	perAccount := map[string]int{}
+	var due []*followedCancel
+	s.mu.Lock()
+	for id, f := range s.followed {
+		entry, ok := brokerMap[f.order.AccountId]
+		if !ok {
+			continue
+		}
+		limit := repository.CanceledOrderWindow
+		if commonv1.BrokerType(entry.brokerType) == commonv1.BrokerType_BROKER_TYPE_IBKR {
+			limit = ibkrFollowLimit
+		}
+		if now.Sub(f.since) > limit {
+			delete(s.followed, id)
+			slog.WarnContext(ctx, "fill poll: the broker never reported how a canceled order ended", "order_id", id, "account_id", f.order.AccountId)
+			continue
+		}
+		if perAccount[f.order.AccountId] < followedPollCap {
+			perAccount[f.order.AccountId]++
+			due = append(due, f)
+		}
+	}
+	s.mu.Unlock()
+	for _, f := range due {
+		s.pollFollowedCancel(ctx, f, brokerMap)
+	}
+}
+
+func (s *TradingService) pollFollowedCancel(ctx context.Context, f *followedCancel, brokerMap map[string]brokerPoolEntry) {
+	s.mu.Lock()
+	order := f.order
+	if cur, ok := s.orders[order.OrderId]; ok {
+		order = cur
+	}
+	s.mu.Unlock()
+	entry := brokerMap[order.AccountId]
+	pollCtx, cancelPoll := context.WithTimeout(ctx, brokerCallTimeout(s.cfgW))
+	brokerOrder, err := entry.client.GetOrder(pollCtx, order.BrokerOrderId)
+	cancelPoll()
+	if errors.Is(err, broker.ErrOrderNotFound) {
+		s.unfollowCancel(order.OrderId)
+		return
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "fill poll: broker GetOrder failed for a canceled order", "order_id", order.OrderId, "error", err)
+		return
+	}
+	brokerOrder.Status = brokerStatusWord(brokerOrder.Status)
+	filledBefore := order.FilledQty
+	if brokerOrder.Status == "canceled" || finishedBrokerStatus(brokerOrder.Status) {
+		order = s.applyBrokerOrderStatus(ctx, order, entry, brokerOrder)
+		s.unfollowCancel(order.OrderId)
+	} else {
+		order = s.recordFillBeforeEnd(ctx, order, entry, brokerOrder)
+		s.alertStillWorking(ctx, f, order, brokerOrder.Status)
+	}
+	// Its bracket was canceled with the order, so nothing else reports a filled entry without a stop.
+	entryOrder := order.OrderType == tradingv1.OrderType_ORDER_TYPE_MARKET || order.OrderType == tradingv1.OrderType_ORDER_TYPE_LIMIT
+	if order.FilledQty > filledBefore && order.StopPrice > 0 && entryOrder && !f.fillAlerted {
+		f.fillAlerted = true
+		go s.emitCancelAlert(context.WithoutCancel(ctx), order, "Check the stop",
+			fmt.Sprintf("%g shares filled while the order was being canceled. They may have no stop order at the broker (intended stop %.4f).", order.FilledQty, order.StopPrice))
+	}
+}
+
+func (s *TradingService) alertStillWorking(ctx context.Context, f *followedCancel, order *tradingv1.Order, brokerStatus string) {
+	working := alpacaStatusToProto(brokerStatus) == tradingv1.OrderStatus_ORDER_STATUS_NEW || brokerStatus == "partially_filled"
+	if !working || f.workingAlert || s.clock().Sub(f.since) <= cancelTakesEffectWithin {
+		return
+	}
+	f.workingAlert = true
+	go s.emitCancelAlert(context.WithoutCancel(ctx), order, "Canceled order still works",
+		fmt.Sprintf("The broker confirmed the cancel but still reports the order as %q. Cancel it at the broker's own site.", brokerStatus))
 }
 
 // fallbackLookups resolves, outside every lock, whether each unpooled account of a 1-entry pool has a
@@ -2516,14 +2783,24 @@ func (s *TradingService) applyBrokerOrderStatus(ctx context.Context, order *trad
 	if newStatus == tradingv1.OrderStatus_ORDER_STATUS_UNSPECIFIED {
 		return order
 	}
-	// A same-status repeat is a no-op tick — except a repeated PARTIALLY_FILLED with a larger
-	// FilledQty, which must be processed so an ACTIVE IBKR bracket resizes on every fill delta.
-	if newStatus == order.Status && order.FilledQty == brokerOrder.FilledQty {
-		return order
+	if unfilledEnd(newStatus) {
+		order = s.recordFillBeforeEnd(ctx, order, entry, brokerOrder)
 	}
 
+	changed := false
 	order = s.updateOrder(order, func(o *tradingv1.Order) {
-		o.Status = newStatus
+		// Must be judged on the current order, not the caller's copy: a cancel and the fill poller may read
+		// the same fill, and an older answer must not revive a finished order. A larger fill always counts.
+		ended := unfilledEnd(o.Status) && newStatus != tradingv1.OrderStatus_ORDER_STATUS_FILLED
+		older := !unfilledEnd(newStatus) && newStatus != tradingv1.OrderStatus_ORDER_STATUS_FILLED &&
+			(o.Status == tradingv1.OrderStatus_ORDER_STATUS_FILLED || brokerOrder.FilledQty < o.FilledQty)
+		if brokerOrder.FilledQty <= o.FilledQty && (newStatus == o.Status || ended || older) {
+			return
+		}
+		changed = true
+		if !ended {
+			o.Status = newStatus
+		}
 		o.UpdatedAt = timestamppb.New(time.Now())
 		o.FilledAvgPrice = brokerOrder.FilledAvgPrice
 		o.FilledQty = brokerOrder.FilledQty
@@ -2533,6 +2810,9 @@ func (s *TradingService) applyBrokerOrderStatus(ctx context.Context, order *trad
 			o.FilledQty = o.Qty
 		}
 	})
+	if !changed {
+		return order
+	}
 
 	if err := s.repo.UpsertOrder(ctx, order); err != nil {
 		slog.WarnContext(ctx, "fill poll: db upsert failed", "order_id", order.OrderId, "error", err)
@@ -2621,6 +2901,30 @@ func isTerminalOrderStatus(status tradingv1.OrderStatus) bool {
 }
 
 // finishedBrokerStatus reports a raw Alpaca status that ended the order without a cancel.
+// recordFillBeforeEnd records the shares an order filled before it was canceled, expired or rejected. It
+// must run before that status is written: nothing reads a finished order again.
+func (s *TradingService) recordFillBeforeEnd(ctx context.Context, order *tradingv1.Order, entry brokerPoolEntry, brokerOrder *broker.BrokerOrder) *tradingv1.Order {
+	if brokerOrder.FilledQty <= 0 {
+		return order
+	}
+	partial := *brokerOrder
+	partial.Status = "partially_filled"
+	return s.applyBrokerOrderStatus(ctx, order, entry, &partial)
+}
+
+func unfilledEnd(st tradingv1.OrderStatus) bool {
+	return st == tradingv1.OrderStatus_ORDER_STATUS_CANCELED || st == tradingv1.OrderStatus_ORDER_STATUS_EXPIRED ||
+		st == tradingv1.OrderStatus_ORDER_STATUS_REJECTED
+}
+
+// brokerStatusWord maps IBKR's words to Alpaca's: they are capitalised, and "Cancelled" has a double l.
+func brokerStatusWord(raw string) string {
+	if raw = strings.ToLower(raw); raw == "cancelled" {
+		return "canceled"
+	}
+	return raw
+}
+
 func finishedBrokerStatus(raw string) bool {
 	return raw == "filled" || raw == "expired" || raw == "rejected"
 }
@@ -2683,6 +2987,17 @@ func (s *TradingService) recordReconciliationCandidate(key string, graceTicks in
 		return true
 	}
 	return false
+}
+
+// clearMismatchCandidates drops an account's order and position candidates, not its unreachable run.
+func (s *TradingService) clearMismatchCandidates(accountID string) {
+	s.reconcileCandidatesMu.Lock()
+	defer s.reconcileCandidatesMu.Unlock()
+	for key := range s.reconcileCandidates {
+		if strings.HasPrefix(key, accountID+":order:") || strings.HasPrefix(key, accountID+":pos:") {
+			delete(s.reconcileCandidates, key)
+		}
+	}
 }
 
 // clearReconciliationCandidate drops a candidate no longer observed this tick — the mismatch
@@ -2945,6 +3260,12 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks, unreacha
 			}
 			continue
 		}
+		// Must run before the comparison, or the account halts over its own order. A newly linked order's
+		// fill, position and bracket legs are known only after the next fill poll, so nothing is compared.
+		if s.resolveUnknownIntents(ctx, accountID, entry, brokerOrders) {
+			s.clearMismatchCandidates(accountID)
+			continue
+		}
 		// clean stays true only while every read and lookup of this tick succeeded and no mismatch
 		// was seen, one still inside its grace window included; only a clean tick lifts a block.
 		clean := true
@@ -3102,9 +3423,6 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks, unreacha
 			}
 		}
 
-		// Resolve UNKNOWN order intents against this tick's already-fetched ListOrders result
-		// (brokerOrders) — no second broker round-trip.
-		s.resolveUnknownIntents(ctx, accountID, entry, brokerOrders)
 		if clean {
 			s.liftUnreachable(ctx, accountID, entry)
 		}
@@ -3117,7 +3435,8 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks, unreacha
 // truth: first a ledger order_intent.late_response_conflict event (no emit site exists yet, so it
 // never matches today); else an Alpaca-only ListOrders scan by the derived client-order-id nonce
 // (IBKR never carries that tag); else no write — a genuinely inconclusive intent is never guessed.
-func (s *TradingService) resolveUnknownIntents(ctx context.Context, accountID string, entry brokerPoolEntry, brokerOrders []broker.BrokerOrder) {
+// linked reports whether an order newly got its broker order id.
+func (s *TradingService) resolveUnknownIntents(ctx context.Context, accountID string, entry brokerPoolEntry, brokerOrders []broker.BrokerOrder) (linked bool) {
 	if s.orderIntentRepo == nil {
 		return
 	}
@@ -3129,6 +3448,9 @@ func (s *TradingService) resolveUnknownIntents(ctx context.Context, accountID st
 	if len(unknownIntents) == 0 {
 		return
 	}
+	// One bound for all ledger reads: a stuck ledger must not hold up the comparison that follows.
+	ledgerCtx, cancelLedger := context.WithTimeout(ctx, ledgerEmitTimeout)
+	defer cancelLedger()
 
 	byClientOrderID := make(map[string]broker.BrokerOrder, len(brokerOrders))
 	for _, bo := range brokerOrders {
@@ -3140,7 +3462,7 @@ func (s *TradingService) resolveUnknownIntents(ctx context.Context, accountID st
 
 	for _, intent := range unknownIntents {
 		// 2a. First check: a late-broker-response conflict event, if 101 ever emits one.
-		events, qerr := s.ledger.QueryEvents(ctx, &ledgerv1.QueryEventsRequest{
+		events, qerr := s.ledger.QueryEvents(ledgerCtx, &ledgerv1.QueryEventsRequest{
 			StreamKey: fmt.Sprintf("order:%s", intent.OrderID),
 			EventType: "order_intent.late_response_conflict",
 		})
@@ -3158,8 +3480,7 @@ func (s *TradingService) resolveUnknownIntents(ctx context.Context, accountID st
 			default:
 				continue // an unrecognized outcome literal is not a basis for a guess
 			}
-			responseJSON, _ := json.Marshal(payload)
-			resolved, rerr := s.orderIntentRepo.ResolveUnknownIntent(ctx, intent.IntentID, newState, responseJSON)
+			resolved, rerr := s.orderIntentRepo.ResolveUnknownIntent(ctx, intent.IntentID, newState, nil)
 			if rerr != nil {
 				slog.WarnContext(ctx, "resolveUnknownIntents: ResolveUnknownIntent failed", "intent_id", intent.IntentID, "error", rerr)
 				continue
@@ -3179,6 +3500,20 @@ func (s *TradingService) resolveUnknownIntents(ctx context.Context, accountID st
 		bo, found := byClientOrderID[broker.DeriveBrokerClientOrderID(intent.IntentID)]
 		if !found {
 			continue // 2c: genuinely inconclusive this tick — retried next tick, no guess
+		}
+		// The link is saved before the intent leaves UNKNOWN: nothing looks for the order after that.
+		order, oerr := s.trackedOrder(ctx, intent.OrderID)
+		if oerr != nil {
+			slog.WarnContext(ctx, "resolveUnknownIntents: load order failed", "order_id", intent.OrderID, "error", oerr)
+			continue
+		}
+		order, newLink := s.linkBrokerOrder(ctx, order, bo.BrokerOrderID)
+		linked = linked || newLink
+		if order.BrokerOrderId == bo.BrokerOrderID {
+			if uerr := s.repo.UpsertOrder(ctx, order); uerr != nil {
+				slog.WarnContext(ctx, "resolveUnknownIntents: save order failed", "order_id", order.OrderId, "error", uerr)
+				continue
+			}
 		}
 		status := alpacaStatusToProto(bo.Status)
 		var newState int16
@@ -3201,6 +3536,7 @@ func (s *TradingService) resolveUnknownIntents(ctx context.Context, accountID st
 			})
 		}
 	}
+	return linked
 }
 
 // StartPositionSyncPoller polls all registered broker accounts for positions and emits ledger
@@ -4503,6 +4839,21 @@ func bracketUpdatedPayload(order *tradingv1.Order, stopLegID, takeProfitLegID st
 	}
 }
 
+func (s *TradingService) emitCancelAlert(ctx context.Context, order *tradingv1.Order, title, body string) {
+	_, err := s.notify.EmitAlert(ctx, &notifyv1.EmitAlertRequest{
+		Severity:      notifyv1.AlertSeverity_ALERT_SEVERITY_CRITICAL,
+		Category:      "order",
+		Title:         fmt.Sprintf("%s: %s %s x%g", title, order.Side.String(), order.Symbol, order.Qty),
+		Body:          fmt.Sprintf("Order %s on %s: %s", order.OrderId, s.accountLabel(order.AccountId), body),
+		SourceService: "xstockstrat-trading",
+		TargetUserId:  order.UserId,
+	})
+	s.recordAlertEmit(ctx, alertKindCancel, err)
+	if err != nil {
+		slog.WarnContext(ctx, "emit cancel alert failed", "order_id", order.OrderId, "error", err)
+	}
+}
+
 // emitBracketFailureAlert pages the operator on any bracket-submission failure — the position
 // filled but is unprotected. Body always includes the order ID (notify rejects an empty body).
 func (s *TradingService) emitBracketFailureAlert(ctx context.Context, order *tradingv1.Order, reason string) {
@@ -4916,6 +5267,7 @@ const (
 	alertKindHalt           alertKind = "halt"
 	alertKindAccount        alertKind = "account"
 	alertKindBracket        alertKind = "bracket"
+	alertKindCancel         alertKind = "cancel"
 	alertKindApproval       alertKind = "approval"
 	alertKindTrade          alertKind = "trade"
 	alertKindConnectivity   alertKind = "connectivity"

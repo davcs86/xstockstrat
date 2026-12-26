@@ -4689,3 +4689,8 @@ ambiguity is logged here).
 - **Mistake**: After 15 green steps with replayed transcripts, a mechanical comparison of every log text in the old source with the new one still found wrong lines (a DEBUG line printed the normalized symbol instead of the raw one; two telemetry-setup texts had changed). No test covered them, because the transcripts record RPCs, peer calls and rows, not logs.
 - **Evidence**: `docs/roadmap/features/397-ingest-go-port/context.md` (Step 16); `services/xstockstrat-ingest/internal/signals/ingest.go#duplicate`.
 - **Rule it implies**: When "unchanged" includes log lines, extract the texts from both sources with a script and compare them; do not rely on the behavioral suite.
+
+### 2026-12-26 — fix-order-intent-outcomes — assumption
+- **Mistake**: Order outcomes were written as binary protobuf into a JSONB column from feature 101 on, so every save failed with a WARN and no test noticed: the in-memory store accepted any bytes. The failed save also hid a second defect (a refused request sent again would have answered success).
+- **Evidence**: `docs/reports/2026-12-26-trading-order-intent-outcome-never-saved-defect.md`; `services/xstockstrat-trading/internal/repository/order_intent_dbtest_test.go`.
+- **Rule it implies**: A fake store must refuse what the database refuses, and every write path needs one real-database test. Before repairing a write that never worked, check what starts to read it.

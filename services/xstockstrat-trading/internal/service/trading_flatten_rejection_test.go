@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"sync"
@@ -78,9 +79,24 @@ func (m *memIntentRepo) ReleasePendingIntent(_ context.Context, id string) (bool
 func (m *memIntentRepo) FinalizeIntent(_ context.Context, id, _ string, state int16, resp []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if resp != nil && !json.Valid(resp) {
+		return errors.New("invalid input syntax for type json (SQLSTATE 22P02)")
+	}
 	m.recs[id].State = state
 	m.recs[id].LatestResponse = resp
+	m.recs[id].UpdatedAt = time.Now()
 	return nil
+}
+
+func (m *memIntentRepo) ReopenFinishedIntent(_ context.Context, seen *repository.OrderIntentRecord, orderID string) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rec := m.recs[seen.IntentID]
+	if rec.State != seen.State || !rec.UpdatedAt.Equal(seen.UpdatedAt) {
+		return false, nil
+	}
+	rec.State, rec.OrderID, rec.UpdatedAt = repository.IntentStatePending, orderID, time.Now()
+	return true, nil
 }
 
 type flattenPortfolio struct {
