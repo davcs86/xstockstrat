@@ -1325,7 +1325,7 @@ grep -n "oauth-approve\|frame-ancestors" services/xstockstrat-ui/CLAUDE.md docs/
 
 ### Step 18 — docs: the two signed-off changes to durable agent rules (C-16)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/acceptance/authelia-sso.feature` — modify (`@AC-32` `:85-90`, `@AC-42` `:92-97`)

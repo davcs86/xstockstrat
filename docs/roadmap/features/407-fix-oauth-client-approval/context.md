@@ -214,3 +214,8 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - `services/xstockstrat-ui/CLAUDE.md` (hooks row, two new rows, `AGENT_PUBLIC_URL` line), `frontend-auth.md` (hooks row, the approval row, public list, `safeRedirect` sentence), `nextjs-frontends.md` (public list). Verification: 0 mentions of the removed page or helper; the new page and header named. TDD: N/A (docs).
 - Files modified: `services/xstockstrat-ui/CLAUDE.md`, `docs/patterns/frontend-auth.md`, `docs/patterns/nextjs-frontends.md`
 - Deviations: none
+
+### Step 18 — docs: the two signed-off changes to durable agent rules (C-16) [done]
+- `@AC-32` and `@AC-42` (feature 345) each gain the allow-list precondition, the allow step and the change comment; outcome lines and tags untouched. Verification: one file changed, 0 outcome or tag lines in the diff, 4 mentions of "allows the application". TDD: N/A (docs).
+- Files modified: `services/xstockstrat-agent/acceptance/authelia-sso.feature`
+- Deviations: none
