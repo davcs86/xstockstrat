@@ -22,14 +22,23 @@ def job(name):
 
 def find(tmp_path, doctl):
     """Runs the find step as GitHub does (bash -e) with `doctl` replaced; returns (exit code, outputs)."""
-    script = "".join(line[10:] + "\n" for line in job("do-app").split("        run: |\n", 1)[1].splitlines())
+    script = "".join(
+        line[10:] + "\n"
+        for line in job("do-app").split("        run: |\n", 1)[1].splitlines()
+    )
     stub = tmp_path / "doctl"
     stub.write_text(f"#!/bin/sh\n{doctl}\n")
     stub.chmod(0o755)
     out = tmp_path / "out"
     out.touch()
-    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "GITHUB_OUTPUT": str(out)}
-    result = subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True, check=False)
+    env = {
+        **os.environ,
+        "PATH": f"{tmp_path}:{os.environ['PATH']}",
+        "GITHUB_OUTPUT": str(out),
+    }
+    result = subprocess.run(
+        ["bash", "-e", "-c", script], env=env, capture_output=True, check=False
+    )
     return result.returncode, out.read_text()
 
 
@@ -37,7 +46,10 @@ def find(tmp_path, doctl):
     ("doctl", "expected"),
     [
         ("printf 'other\\nxstockstrat-staging\\n'", (0, "exists=true\n")),
-        ("printf 'xstockstrat-staging-old\\nxstockstrat-production\\n'", (0, "exists=false\n")),
+        (
+            "printf 'xstockstrat-staging-old\\nxstockstrat-production\\n'",
+            (0, "exists=false\n"),
+        ),
         ("true", (0, "exists=false\n")),
         ("echo 'unable to authenticate' >&2; exit 1", (1, "")),
     ],
@@ -48,5 +60,8 @@ def test_the_app_is_found_by_its_exact_name(tmp_path, doctl, expected):
 
 
 def test_only_the_digitalocean_deploy_waits_for_the_app():
-    assert "    needs: [prepare, build-images, do-app]\n    if: needs.do-app.outputs.exists == 'true'\n" in job("deploy")
+    assert (
+        "    needs: [prepare, build-images, do-app]\n    if: needs.do-app.outputs.exists == 'true'\n"
+        in job("deploy")
+    )
     assert "do-app" not in job("deploy-homelab")
