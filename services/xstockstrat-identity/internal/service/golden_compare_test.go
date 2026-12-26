@@ -38,6 +38,13 @@ type transcript struct {
 	Env        goldenEnv        `json:"env"`
 	Steps      []*goldenStep    `json:"steps"`
 	Counters   map[string]int64 `json:"counters"`
+	Go         *counterOverride `json:"go,omitempty"`
+}
+
+// counterOverride names the recorded counters that stay zero in Go.
+type counterOverride struct {
+	Letter string   `json:"letter"`
+	Absent []string `json:"absent"`
 }
 
 type goldenEnv struct {
@@ -73,10 +80,17 @@ type override struct {
 
 // overridable says what each FR-12 letter may change. The other letters cannot show in a transcript.
 var overridable = map[string]*regexp.Regexp{
-	"b": regexp.MustCompile(`^(message|logs\.\d+\.fields\.error)$`),
-	"p": regexp.MustCompile(`^(code|message|response|logs)$`),
-	"q": regexp.MustCompile(`^response\.`),
+	"b":   regexp.MustCompile(`^(message|logs\.\d+\.fields\.error)$`),
+	"p":   regexp.MustCompile(`^(code|message|response|logs)$`),
+	"q":   regexp.MustCompile(`^response\.`),
+	"402": regexp.MustCompile(`^(audits|logs|logs\.\d+\.fields\.error)$`),
 }
+
+const (
+	auditFailure = "ledger audit append failed (best-effort)"
+	// The Node service left a required map out of every audit event, so its own encoder refused it.
+	unencodable = "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object"
+)
 
 // Lists the service returns in no particular order.
 var unordered = map[string]string{"ListAuthorizedApps": "apps", "ListAdminUserIds": "user_ids"}
@@ -114,7 +128,22 @@ func parseTranscript(raw []byte) (*transcript, error) {
 	if len(tr.Steps) == 0 || tr.Counters == nil {
 		return nil, errors.New("a transcript needs steps and counters")
 	}
-	return &tr, nil
+	_, err := tr.wantCounters()
+	return &tr, err
+}
+
+func (tr *transcript) wantCounters() (map[string]int64, error) {
+	want := maps.Clone(tr.Counters)
+	if tr.Go == nil {
+		return want, nil
+	}
+	for _, name := range tr.Go.Absent {
+		if tr.Go.Letter != "402" || !strings.HasPrefix(name, "identity.audit.failures{") || want[name] == 0 {
+			return nil, fmt.Errorf("letter (%s) does not cover counter %s", tr.Go.Letter, name)
+		}
+		delete(want, name)
+	}
+	return want, nil
 }
 
 func (s *goldenStep) validate() error {
@@ -122,9 +151,6 @@ func (s *goldenStep) validate() error {
 	case "call":
 		if s.Logs == nil || s.Audits == nil || s.Node == nil {
 			return errors.New("a call declares its result, logs and audits, empty or not")
-		}
-		if len(*s.Audits) > 0 {
-			return errors.New("an audit event in the ledger: the service sends none")
 		}
 	case "config":
 		if s.Logs == nil {
@@ -157,6 +183,9 @@ func (s *goldenStep) observed() map[string]any {
 	maps.Copy(tree, s.Node)
 	if s.Logs != nil {
 		tree["logs"] = *s.Logs
+	}
+	if s.Audits != nil {
+		tree["audits"] = *s.Audits
 	}
 	return clone(tree)
 }
@@ -193,11 +222,40 @@ func (s *goldenStep) wantGo() (map[string]any, error) {
 		if reflect.DeepEqual(old, s.Go.Set[path]) {
 			return nil, fmt.Errorf("the override of %s equals the recording", path)
 		}
+		if s.Go.Letter == "402" {
+			if err := s.auditOverride(path, old); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		if strings.HasPrefix(path, "logs.") && statusPrefix(old) != statusPrefix(s.Go.Set[path]) {
 			return nil, fmt.Errorf("%s: only the details after the status may differ", path)
 		}
 	}
 	return want, nil
+}
+
+// auditOverride keeps letter (402) to the audit events the Node service failed to encode.
+func (s *goldenStep) auditOverride(path string, old any) error {
+	rest := []any{}
+	for _, l := range s.observed()["logs"].([]any) {
+		line := l.(map[string]any)
+		fields, _ := line["fields"].(map[string]any)
+		if line["msg"] != auditFailure || fields["error"] != unencodable {
+			rest = append(rest, l)
+		}
+	}
+	switch {
+	case len(rest) == len(*s.Logs):
+		return errors.New("letter (402) needs a recorded encoder failure")
+	case path == "logs" && !reflect.DeepEqual(s.Go.Set[path], any(rest)):
+		return errors.New("letter (402) removes the encoder failure from the logs and nothing else")
+	case path == "audits" && len(old.([]any)) > 0:
+		return errors.New("letter (402) adds the event that was not sent, it changes none")
+	case strings.HasPrefix(path, "logs.") && old != unencodable:
+		return fmt.Errorf("letter (402) does not cover the error %q", old)
+	}
+	return nil
 }
 
 // statusPrefix is the "14 UNAVAILABLE" of an audit failure.
@@ -476,13 +534,15 @@ type target struct {
 	rows      func(sql string) string // a JSON array
 	configure func(values map[string]any)
 	logs      func() []testdata.LogLine
-	settle    func(logs int) // returns once that many have arrived in all, or never will
+	audits    func() []testdata.Append
+	settle    func(logs, audits int) // returns once that many have arrived in all, or never will
 }
 
 type player struct {
 	target
-	syms *symbols
-	logs int
+	syms   *symbols
+	logs   int
+	audits int
 }
 
 func toTree(message proto.Message) (tree any, err error) {
@@ -494,7 +554,7 @@ func toTree(message proto.Message) (tree any, err error) {
 }
 
 // play runs one step and returns its normalized observation.
-// want says how many logs to wait for.
+// want says how many logs and audits to wait for.
 func (p *player) play(s *goldenStep, want map[string]any) (map[string]any, error) {
 	p.syms.anchor = 0
 	result := map[string]any{}
@@ -518,14 +578,35 @@ func (p *player) play(s *goldenStep, want map[string]any) (map[string]any, error
 		}
 	}
 	wantLogs, _ := want["logs"].([]any)
-	p.settle(p.logs + len(wantLogs))
-	logs := []any{}
+	wantAudits, _ := want["audits"].([]any)
+	p.settle(p.logs+len(wantLogs), p.audits+len(wantAudits))
+	logs, audits := []any{}, []any{}
 	all := p.target.logs()
 	for _, l := range all[min(p.logs, len(all)):] {
 		logs = append(logs, map[string]any{"level": l.Level, "msg": l.Msg, "fields": l.Fields})
 	}
 	p.logs = len(all)
+	appended := p.target.audits()
+	for _, a := range appended[p.audits:] {
+		request, err := toTree(a.Request)
+		if err != nil {
+			return nil, err
+		}
+		headers := map[string]any{}
+		for name, values := range a.Headers {
+			if strings.HasPrefix(name, "x-") {
+				headers[name] = values
+			}
+		}
+		audits = append(audits, map[string]any{"request": request, "headers": headers})
+	}
+	p.audits = len(appended)
 	result["logs"] = logs
+	if s.Kind == "call" {
+		result["audits"] = audits
+	} else if len(audits) > 0 {
+		return nil, errors.New("an audit event arrived outside a call")
+	}
 	tree, err := p.syms.normalize("", clone(result))
 	if err != nil {
 		return nil, err

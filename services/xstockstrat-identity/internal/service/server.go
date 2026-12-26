@@ -20,6 +20,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	identityv1 "github.com/xstockstrat/contracts/gen/go/identity/v1"
+	"github.com/xstockstrat/identity/internal/audit"
 	"github.com/xstockstrat/identity/internal/caller"
 	"github.com/xstockstrat/identity/internal/config"
 	"github.com/xstockstrat/identity/internal/credential"
@@ -67,13 +68,14 @@ type Server struct {
 	identityv1.UnimplementedIdentityServiceServer
 	store Store
 	cfg   *config.Watcher
+	audit audit.Appender
 	now   func() time.Time
 
 	secretMissing sync.Once
 }
 
-func New(store Store, cfg *config.Watcher, now func() time.Time) *Server {
-	return &Server{store: store, cfg: cfg, now: now}
+func New(store Store, cfg *config.Watcher, appender audit.Appender, now func() time.Time) *Server {
+	return &Server{store: store, cfg: cfg, audit: appender, now: now}
 }
 
 var (
@@ -99,7 +101,7 @@ func NewGRPCServer(creds credentials.TransportCredentials, identity identityv1.I
 }
 
 // Detach lets a handler finish when its caller hangs up or its deadline passes: a password reset
-// must not stop between the new hash, the session revocation and the audit record.
+// must not stop between the new hash, the session revocation and the audit event.
 func Detach(ctx context.Context, req any, _ *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 	return handler(context.WithoutCancel(ctx), req)
 }

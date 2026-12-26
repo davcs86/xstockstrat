@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -96,7 +97,7 @@ func TestAdminGate_PrecedesValidation(t *testing.T) {
 					t.Errorf("scope %q: %v, want %v", scope, err, want)
 				}
 			}
-			wantEqual(t, "metrics", h.totals(), map[string]int64{})
+			h.waitForAppends(0)
 		})
 	}
 }
@@ -112,8 +113,8 @@ func TestAdminUsers(t *testing.T) {
 	cases := []rpcCase{
 		{name: "create without email", call: createUser("", "p"), code: 3, message: "email and password required"},
 		{name: "create without password", call: createUser(ada.Email, ""), code: 3, message: "email and password required"},
-		{name: "create with no known role", rows: map[string]any{"InsertUser": adminRow("trader")}, call: createUser(ada.Email, "p", unknown), calls: []string{insert("[trader]")}, reply: &identityv1.CreateUserResponse{User: view(trader)}, audited: "identity.user.created"},
-		{name: "create keeps the known roles in order", rows: map[string]any{"InsertUser": adminRow("trader", "admin")}, call: createUser(ada.Email, "p", trader, unknown, admin), calls: []string{insert("[trader admin]")}, reply: &identityv1.CreateUserResponse{User: view(trader, admin)}, audited: "identity.user.created"},
+		{name: "create with no known role", rows: map[string]any{"InsertUser": adminRow("trader")}, call: createUser(ada.Email, "p", unknown), calls: []string{insert("[trader]")}, reply: &identityv1.CreateUserResponse{User: view(trader)}, events: []string{"identity.user.created"}},
+		{name: "create keeps the known roles in order", rows: map[string]any{"InsertUser": adminRow("trader", "admin")}, call: createUser(ada.Email, "p", trader, unknown, admin), calls: []string{insert("[trader admin]")}, reply: &identityv1.CreateUserResponse{User: view(trader, admin)}, events: []string{"identity.user.created"}},
 		{name: "create a duplicate is not logged", errs: map[string]error{"InsertUser": duplicate}, call: createUser(ada.Email, "p"), code: 6, message: "user already exists", calls: []string{insert("[trader]")}},
 		{name: "create fails", errs: map[string]error{"InsertUser": errBoom}, call: createUser(ada.Email, "p"), code: 13, message: "boom", calls: []string{insert("[trader]")}, logs: failedLog("createUser", "boom")},
 
@@ -129,20 +130,20 @@ func TestAdminUsers(t *testing.T) {
 		{name: "password without password", call: updatePassword(ada.ID, ""), code: 3, message: "user_id and new_password required"},
 		{name: "password of nobody", call: updatePassword(ada.ID, "p"), code: 5, message: notFound, calls: []string{hashUpdate}},
 		{name: "password fails", errs: map[string]error{"UpdatePasswordHash": errBoom}, call: updatePassword(ada.ID, "p"), code: 13, message: "boom", calls: []string{hashUpdate}, logs: failedLog("updatePassword", "boom")},
-		{name: "password changed", rows: map[string]any{"UpdatePasswordHash": ada.Email}, call: updatePassword(ada.ID, "p"), calls: []string{hashUpdate, revoke}, reply: &identityv1.UpdatePasswordResponse{}, audited: "identity.user.password_updated"},
+		{name: "password changed", rows: map[string]any{"UpdatePasswordHash": ada.Email}, call: updatePassword(ada.ID, "p"), calls: []string{hashUpdate, revoke}, reply: &identityv1.UpdatePasswordResponse{}, events: []string{"identity.user.password_updated"}},
 		{name: "password changed but sessions not revoked: no audit", rows: map[string]any{"UpdatePasswordHash": ada.Email}, errs: map[string]error{"RevokeRefreshTokens": errBoom}, call: updatePassword(ada.ID, "p"), code: 13, message: "boom", calls: []string{hashUpdate, revoke}, logs: failedLog("updatePassword", "boom")},
 
 		{name: "roles without id", call: setRoles("", admin), code: 3, message: "user_id required"},
-		{name: "roles: none known stores an empty list", rows: map[string]any{"SetUserRoles": adminRow()}, call: setRoles(ada.ID, unknown), calls: []string{noAdmin}, reply: &identityv1.SetUserRolesResponse{User: view()}, audited: "identity.user.roles_updated"},
-		{name: "roles with admin skips the guard", rows: map[string]any{"SetUserRoles": adminRow("admin")}, call: setRoles(ada.ID, admin), calls: []string{"SetUserRoles(" + ada.ID + ", [admin], true)"}, reply: &identityv1.SetUserRolesResponse{User: view(admin)}, audited: "identity.user.roles_updated"},
+		{name: "roles: none known stores an empty list", rows: map[string]any{"SetUserRoles": adminRow()}, call: setRoles(ada.ID, unknown), calls: []string{noAdmin}, reply: &identityv1.SetUserRolesResponse{User: view()}, events: []string{"identity.user.roles_updated"}},
+		{name: "roles with admin skips the guard", rows: map[string]any{"SetUserRoles": adminRow("admin")}, call: setRoles(ada.ID, admin), calls: []string{"SetUserRoles(" + ada.ID + ", [admin], true)"}, reply: &identityv1.SetUserRolesResponse{User: view(admin)}, events: []string{"identity.user.roles_updated"}},
 		{name: "roles of the last admin", rows: map[string]any{"UserExists": true}, call: setRoles(ada.ID), code: 9, message: lastAdmin, calls: []string{noAdmin, exists}},
 		{name: "roles of nobody", call: setRoles(ada.ID), code: 5, message: notFound, calls: []string{noAdmin, exists}},
 		{name: "roles fail", errs: map[string]error{"SetUserRoles": errBoom}, call: setRoles(ada.ID), code: 13, message: "boom", calls: []string{noAdmin}, logs: failedLog("setUserRoles", "boom")},
 		{name: "roles: the lookup fails", errs: map[string]error{"UserExists": errBoom}, call: setRoles(ada.ID), code: 13, message: "boom", calls: []string{noAdmin, exists}, logs: failedLog("setUserRoles", "boom")},
 
 		{name: "active without id", call: setActive("", true), code: 3, message: "user_id required"},
-		{name: "activate keeps the sessions", rows: map[string]any{"SetUserActive": adminRow("trader")}, call: setActive(ada.ID, true), calls: []string{"SetUserActive(" + ada.ID + ", true)"}, reply: &identityv1.SetUserActiveResponse{User: view(trader)}, audited: "identity.user.activated"},
-		{name: "deactivate revokes them", rows: map[string]any{"SetUserActive": adminRow("trader")}, call: setActive(ada.ID, false), calls: []string{deactivate, revoke}, reply: &identityv1.SetUserActiveResponse{User: view(trader)}, audited: "identity.user.deactivated"},
+		{name: "activate keeps the sessions", rows: map[string]any{"SetUserActive": adminRow("trader")}, call: setActive(ada.ID, true), calls: []string{"SetUserActive(" + ada.ID + ", true)"}, reply: &identityv1.SetUserActiveResponse{User: view(trader)}, events: []string{"identity.user.activated"}},
+		{name: "deactivate revokes them", rows: map[string]any{"SetUserActive": adminRow("trader")}, call: setActive(ada.ID, false), calls: []string{deactivate, revoke}, reply: &identityv1.SetUserActiveResponse{User: view(trader)}, events: []string{"identity.user.deactivated"}},
 		{name: "deactivate the last admin", rows: map[string]any{"UserExists": true}, call: setActive(ada.ID, false), code: 9, message: lastAdmin, calls: []string{deactivate, exists}},
 		{name: "deactivate nobody", call: setActive(ada.ID, false), code: 5, message: notFound, calls: []string{deactivate, exists}},
 		{name: "deactivate fails", errs: map[string]error{"SetUserActive": errBoom}, call: setActive(ada.ID, false), code: 13, message: "boom", calls: []string{deactivate}, logs: failedLog("setUserActive", "boom")},
@@ -175,7 +176,65 @@ func TestPasswords_AreStoredAsBcryptOnly(t *testing.T) {
 	}
 }
 
-// D-15: the hash, the revocation and the audit record all happen although the caller is gone.
+// AC-17: the request each event sends, and that it is sent before the admin gets the reply.
+func TestAudit_AdminEvents(t *testing.T) {
+	rows := map[string]any{
+		"InsertUser": adminRow("trader"), "UpdatePasswordHash": ada.Email, "SetUserRoles": adminRow(), "SetUserActive": adminRow("trader"),
+		"UpdateUserMetadata": &repository.MetadataRow{UserID: ada.ID, Email: ada.Email},
+	}
+	target := map[string]any{"acting_admin_user_id": "a-1", "target_user_id": ada.ID}
+	plus := func(key string, value any) map[string]any {
+		return map[string]any{"acting_admin_user_id": "a-1", "target_user_id": ada.ID, key: value}
+	}
+	for _, tc := range []struct {
+		event   string
+		call    rpc
+		payload map[string]any
+	}{
+		{"identity.user.created", createUser(ada.Email, "p"), target},
+		{"identity.user.password_updated", updatePassword(ada.ID, "p"), target},
+		{"identity.user.roles_updated", setRoles(ada.ID, identityv1.Role_ROLE_TRADER, identityv1.Role_ROLE_UNSPECIFIED), plus("roles", []any{"trader"})},
+		{"identity.user.activated", setActive(ada.ID, true), plus("active", true)},
+		{"identity.user.deactivated", setActive(ada.ID, false), plus("active", false)},
+		{"identity.user.metadata_updated", func(ctx context.Context, c identityv1.IdentityServiceClient) (proto.Message, error) {
+			return c.AdminUpdateUserMetadata(ctx, &identityv1.AdminUpdateUserMetadataRequest{UserId: ada.ID, Metadata: object(t, map[string]any{"k": "private"}), Phone: ptr("555")})
+		}, map[string]any{"acting_admin_user_id": "a-1", "target_user_id": ada.ID, "updated_fields": []any{"phone", "metadata"}}},
+	} {
+		t.Run(tc.event, func(t *testing.T) {
+			h := newHarness(t, &fakeStore{rows: rows}, nil)
+			var answered atomic.Bool
+			h.ledger.Answer(func(context.Context) error {
+				time.Sleep(30 * time.Millisecond)
+				answered.Store(true)
+				return nil
+			})
+			if _, err := tc.call(asAdmin(), h.as(peerUI)); err != nil {
+				t.Fatal(err)
+			}
+			if !answered.Load() {
+				t.Error("the reply did not wait for the ledger")
+			}
+			got := h.waitForAppends(1)[0]
+			wantEqual(t, "payload", got.Request.Payload.AsMap(), tc.payload)
+			got.Request.Payload = nil
+			wantProto(t, got.Request, auditRequest(tc.event, ada.ID, "t-9"))
+			for header, want := range map[string]string{"x-user-id": "a-1", "x-access-scope": "4", "x-trace-id": "t-9"} {
+				wantEqual(t, header, got.Headers.Get(header), []string{want})
+			}
+		})
+	}
+}
+
+func TestAudit_FailureChangesOnlyTheCounter(t *testing.T) {
+	h := newHarness(t, &fakeStore{rows: map[string]any{"SetUserActive": adminRow("trader")}}, nil)
+	h.ledger.Stop()
+	if _, err := setActive(ada.ID, true)(asAdmin(), h.as(peerUI)); err != nil {
+		t.Fatalf("an unreachable ledger failed the RPC: %v", err)
+	}
+	wantEqual(t, "metrics", h.totals(), map[string]int64{"identity.audit.failures{event_type=identity.user.activated}": 1})
+}
+
+// D-15: the hash, the revocation and the audit event all happen although the caller is gone.
 func TestDetach_ACancelledCallerDoesNotStopTheHandler(t *testing.T) {
 	ctx, cancel := context.WithCancel(asAdmin())
 	defer cancel()
@@ -185,7 +244,7 @@ func TestDetach_ACancelledCallerDoesNotStopTheHandler(t *testing.T) {
 	_, err := updatePassword(ada.ID, "p")(ctx, h.as(peerUI))
 	wantStatus(t, err, int(codes.Canceled), "context canceled")
 	close(refused)
-	h.waitForAudit("identity.user.password_updated")
+	h.waitForAppends(1)
 	if !slices.Contains(store.calls, "RevokeRefreshTokens("+ada.ID+")") || store.ended != nil {
 		t.Errorf("calls = %v, the statement context ended: %v", store.calls, store.ended)
 	}

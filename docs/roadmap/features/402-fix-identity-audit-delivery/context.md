@@ -1,0 +1,23 @@
+# Context: fix-identity-audit-delivery
+
+**Feature**: `docs/roadmap/features/402-fix-identity-audit-delivery/feature.md`
+**Product Spec**: `docs/roadmap/features/402-fix-identity-audit-delivery/product-spec.md`
+
+---
+
+## Session 2026-12-26 — triage and fix
+
+- **Order**: the owner asked for the fix after the Go ports are live, each in its own pull request into `main-dev`.
+- **Track**: C. The report is SEV-2, but production is not covered: merging to `main` stays the owner's decision.
+- **Owner's decisions**, verbatim: "yes, fix those three bugs after config is verified" (delivery on, user id only, no
+  e-mail) and "yes, add the time limit to the audit calls, add a log as well in case that ledger is stuck".
+- **C-16 CHANGE sign-off**: the second one approves the change of `@AC-24 @feature-294`, which said the call has no deadline.
+- **Phases skipped**: no recon or implementation spec, although the rubric says `quick` for SEV-2. The client is the one
+  feature 394 built and tested; it comes back by reverting `996a7412` in the service's code, without the e-mail address.
+- **Choice**: 3 seconds, a constant. The owner said "a few seconds"; trading's 10 seconds is for work no person waits for.
+- **A timed-out event may still be stored**: the ledger can finish the write after identity stopped waiting. The log line says
+  "did not answer", not "failed".
+- **RED**: with delivery restored and no limit, `TestAppend_GivesUpOnALedgerThatNeverAnswers` still waited after 5 seconds.
+  **GREEN**: every package with `-tags dbtest -race` on PostgreSQL.
+- **Golden transcripts**: the recordings are unchanged. The `go` overrides of feature 394's withdrawn letter (u) return under
+  the letter `402`, without `target_email`.

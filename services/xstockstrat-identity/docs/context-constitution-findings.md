@@ -17,8 +17,6 @@ findings log.
 | **`RefreshOAuthToken` mints `aud: ""` when `resource` is absent** (found 2026-11-04) — [`refresh-oauth-empty-audience`](../../../docs/reports/2026-12-25-identity-refresh-oauth-empty-audience-defect.md) | A client that omits `resource` on refresh gets a token the agent edge rejects. | `internal/service/oauth.go#RefreshOAuthToken` vs `#ExchangeAuthCode` |
 | **`UpdatePassword` leaves the new password in place, unaudited, when the session revocation fails** (found 2026-12-25) — [`update-password-revoke-failure-unaudited`](../../../docs/reports/2026-12-25-identity-update-password-revoke-failure-unaudited-defect.md) | The admin sees INTERNAL, the password has changed, old sessions stay valid and no event records it. | `internal/service/admin.go#UpdatePassword` |
 | **`LinkExternalIdentity` compares the owner as raw text** (found 2026-12-25) — [`link-owner-raw-text-comparison`](../../../docs/reports/2026-12-25-identity-link-owner-raw-text-comparison-defect.md) | An upper-case UUID of the account that owns the link is answered `account already linked`. | `internal/repository/links.go#InsertLink` |
-| **No admin or SSO-link audit event reaches the ledger** (found 2026-12-25; preserved by feature 394; owner decision) — [`audit-events-never-delivered`](../../../docs/reports/2026-12-25-identity-audit-events-never-delivered-defect.md) | Admin user changes have no audit trail; `identity.audit.failures` counts every successful one. `@AC-8 @feature-043` is not met. | `internal/audit/audit.go#Append` |
-| **Once audit events are sent, a ledger that never answers will hold admin replies and their handlers** (found 2026-12-25; latent) — [`audit-stalled-ledger-parks-handlers`](../../../docs/reports/2026-12-25-identity-audit-stalled-ledger-parks-handlers-defect.md) | None while nothing is sent. | `internal/service/server.go#Detach`; `@AC-24 @feature-294` |
 
 ## Open questions (unresolved *why* — needs a maintainer)
 
@@ -29,6 +27,7 @@ findings log.
 
 ## Resolved
 
+- **Resolved 2026-12-26 (feature 402)** — **admin and link audit events never reached the ledger**, and a stuck ledger would have held admin replies once they did. The Node.js client left the `metadata` map out of `AppendEventRequest`, so its encoder refused every event, and the Go port kept that. The Go client now sends them, with a 3-second limit and no e-mail address. [`audit-events-never-delivered`](../../../docs/reports/2026-12-25-identity-audit-events-never-delivered-defect.md), [`audit-stalled-ledger-parks-handlers`](../../../docs/reports/2026-12-25-identity-audit-stalled-ledger-parks-handlers-defect.md)
 - **Resolved 2026-12-25 (feature 394)** — `adminGate`'s INTERNAL "missing metadata" question is moot: grpc-go always gives the handler metadata.
 
 ## Resolved (2026-09-16 security audit)
