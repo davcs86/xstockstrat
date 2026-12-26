@@ -1,4 +1,4 @@
-"""deploy-dev.yml deploys to DigitalOcean only when the staging app exists, and fails when it cannot tell."""
+"""deploy.yml deploys to DigitalOcean only when the app exists, and fails when it cannot tell."""
 
 import os
 import subprocess
@@ -6,7 +6,7 @@ import subprocess
 import pytest
 from conftest import SCRIPTS_DIR
 
-WORKFLOW = SCRIPTS_DIR.parent / ".github" / "workflows" / "deploy-dev.yml"
+WORKFLOW = SCRIPTS_DIR.parent / ".github" / "workflows" / "deploy.yml"
 TEXT = WORKFLOW.read_text()
 
 
@@ -24,7 +24,7 @@ def find(tmp_path, doctl):
     """Runs the find step as GitHub does (bash -e) with `doctl` replaced; returns (exit code, outputs)."""
     script = "".join(
         line[10:] + "\n"
-        for line in job("do-app").split("        run: |\n", 1)[1].splitlines()
+        for line in job("app").split("        run: |\n", 1)[1].splitlines()
     )
     stub = tmp_path / "doctl"
     stub.write_text(f"#!/bin/sh\n{doctl}\n")
@@ -35,6 +35,7 @@ def find(tmp_path, doctl):
         **os.environ,
         "PATH": f"{tmp_path}:{os.environ['PATH']}",
         "GITHUB_OUTPUT": str(out),
+        "APP_NAME": "xstockstrat-staging",
     }
     result = subprocess.run(
         ["bash", "-e", "-c", script], env=env, capture_output=True, check=False
@@ -59,9 +60,9 @@ def test_the_app_is_found_by_its_exact_name(tmp_path, doctl, expected):
     assert find(tmp_path, doctl) == expected
 
 
-def test_only_the_digitalocean_deploy_waits_for_the_app():
-    assert (
-        "    needs: [prepare, build-images, do-app]\n    if: needs.do-app.outputs.exists == 'true'\n"
-        in job("deploy")
+def test_without_the_app_validate_is_skipped_and_deploy_with_it():
+    assert "    needs: app\n    if: needs.app.outputs.exists == 'true'\n" in job(
+        "validate"
     )
-    assert "do-app" not in job("deploy-homelab")
+    assert "    needs: validate\n" in job("deploy")
+    assert "\n    if:" not in job("deploy")
