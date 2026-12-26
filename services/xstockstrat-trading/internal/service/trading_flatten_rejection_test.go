@@ -92,8 +92,7 @@ func (m *memIntentRepo) ReopenFinishedIntent(_ context.Context, seen *repository
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rec := m.recs[seen.IntentID]
-	finished := rec.State == repository.IntentStateCompleted || rec.State == repository.IntentStateRejected
-	if !finished || !rec.UpdatedAt.Equal(seen.UpdatedAt) {
+	if rec.State != seen.State || !rec.UpdatedAt.Equal(seen.UpdatedAt) {
 		return false, nil
 	}
 	rec.State, rec.OrderID, rec.UpdatedAt = repository.IntentStatePending, orderID, time.Now()
