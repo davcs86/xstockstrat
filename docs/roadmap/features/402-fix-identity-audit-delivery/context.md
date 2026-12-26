@@ -29,4 +29,6 @@
 ## Session 2026-12-26 — staging verification
 
 - Merged as `0409e37f` (#1742); homelab staging deploy finished 08:39Z. Identity starts and answers without errors.
-- **Not proven yet**: that an event reaches the ledger on staging. No admin change has been made there since the deploy.
+- **Proven**: with the owner's approval, an admin saved their own display name again, unchanged, at 08:54:21Z. Trace
+  `52847d3903bc87d403e7c959c03abc27` shows identity calling the ledger's `AppendEvent` (6 ms), and the ledger's count of
+  successful appends rose by one. The stored payload was not read back. The time limit was not exercised on staging.
