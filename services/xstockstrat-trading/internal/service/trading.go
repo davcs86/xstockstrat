@@ -872,6 +872,8 @@ func (s *TradingService) submitOrder(
 		if isUncertainBrokerOutcome(err) {
 			// Uncertain outcome: leave order.Status pre-call and the intent PENDING for reclaim —
 			// don't mark REJECTED, which conflates "definitely rejected" with "unknown".
+			// The current order, not the copy from before the call: a cancel may have linked it meanwhile.
+			order = s.updateOrder(order, func(*tradingv1.Order) {})
 			s.persistOrderBestEffort(ctx, order, "broker_timeout")
 			go s.emitLedgerEvent(context.WithoutCancel(ctx), "order.broker_call_uncertain", orderID, order.UserId, map[string]interface{}{
 				"order_id": orderID, "intent_id": intentID, "error": err.Error(),
@@ -901,6 +903,10 @@ func (s *TradingService) submitOrder(
 	telemetry.RecordOrderSubmit(ctx, brokerTypeLabel(accountEntry.brokerType), submitOutcome(nil, alpacaStatusToProto(brokerOrder.Status)))
 
 	order = s.updateOrder(order, func(o *tradingv1.Order) {
+		// Already linked by a cancel, which read newer broker state than this answer.
+		if o.BrokerOrderId != "" {
+			return
+		}
 		o.BrokerOrderId = brokerOrder.BrokerOrderID
 		// Keep NEW if the broker's submit status is transient/unrecognized (UNSPECIFIED) rather than
 		// clobbering it; the fill poller reconciles to the real status.
@@ -930,9 +936,9 @@ func (s *TradingService) submitOrder(
 	}
 
 	if err := s.repo.UpsertOrder(context.WithoutCancel(ctx), order); err != nil {
+		// The intent stays open: only an unknown outcome makes reconciliation save the broker order id again.
 		slog.WarnContext(ctx, "db upsert after broker submit failed", "order_id", orderID, "error", err)
-	}
-	if ownsIntent {
+	} else if ownsIntent {
 		if marshaled, mErr := protojson.Marshal(order); mErr == nil {
 			if fErr := s.orderIntentRepo.FinalizeIntent(context.WithoutCancel(ctx), intentID, orderID, repository.IntentStateCompleted, marshaled); fErr != nil {
 				slog.WarnContext(ctx, "finalize order intent (completed) failed", "intent_id", intentID, "error", fErr)
@@ -1502,6 +1508,12 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 		}
 	}
 
+	// Must stay above the intent insert: a cancel refused here can be sent again.
+	order, err := s.linkBeforeCancel(ctx, order)
+	if err != nil {
+		return nil, err
+	}
+
 	// Dedup insert: server-derived intent ID (a content-identical cancel on the same order collapses).
 	intentID, requestHashHex, err := deriveReplaceCancelIntentID(req)
 	if err != nil {
@@ -1621,6 +1633,62 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 	s.broadcastOrder(order)
 
 	return &tradingv1.CancelOrderResponse{Success: true, Order: order}, nil
+}
+
+// linkBrokerOrder gives a working order whose broker answer was lost its broker order id. Status and fills
+// are left to the fill poller, or a fill would be recorded twice.
+func (s *TradingService) linkBrokerOrder(ctx context.Context, order *tradingv1.Order, brokerOrderID string) (_ *tradingv1.Order, linked bool) {
+	order = s.updateOrder(order, func(o *tradingv1.Order) {
+		if o.BrokerOrderId != "" || o.Status != tradingv1.OrderStatus_ORDER_STATUS_NEW {
+			return
+		}
+		linked = true
+		o.BrokerOrderId = brokerOrderID
+		o.IntentState = tradingv1.IntentState_INTENT_STATE_COMPLETED
+		o.UpdatedAt = timestamppb.New(time.Now())
+	})
+	if linked {
+		slog.InfoContext(ctx, "order linked to its broker order", "order_id", order.OrderId, "broker_order_id", brokerOrderID)
+		s.broadcastOrder(order)
+	}
+	return order, linked
+}
+
+// linkBeforeCancel asks the broker for an order whose placement answer was lost, so that the cancel reaches
+// it. An error means the order may be at the broker: it must not be marked canceled here.
+func (s *TradingService) linkBeforeCancel(ctx context.Context, order *tradingv1.Order) (*tradingv1.Order, error) {
+	if order.BrokerOrderId != "" || order.ClientOrderId == "" || order.Status != tradingv1.OrderStatus_ORDER_STATUS_NEW {
+		return order, nil
+	}
+	entry, err := s.resolveOrderAccount(order)
+	if err != nil {
+		return order, nil // the account is gone: only the local cancel is left
+	}
+	finder, ok := entry.client.(broker.ClientOrderFinder)
+	if !ok {
+		return order, nil
+	}
+	// Must be read before the broker: "not found" proves nothing about a placement still under way then.
+	placement, err := s.orderIntentRepo.GetIntentByID(ctx, order.ClientOrderId)
+	if err != nil {
+		return nil, grpcstatus.Errorf(codes.Internal, "load placement intent of order %s: %v", order.OrderId, err)
+	}
+	readCtx, cancelRead := s.alpacaCallContext(ctx, entry)
+	defer cancelRead()
+	brokerOrder, err := finder.GetOrderByClientOrderID(readCtx, broker.DeriveBrokerClientOrderID(order.ClientOrderId))
+	switch {
+	case err == nil:
+		order, _ = s.linkBrokerOrder(ctx, order, brokerOrder.BrokerOrderID)
+		return order, nil
+	case !errors.Is(err, broker.ErrOrderNotFound):
+		slog.WarnContext(ctx, "cancel: unlinked order could not be read at the broker", "order_id", order.OrderId, "error", err)
+		return nil, grpcstatus.Errorf(codes.Unavailable,
+			"order %s was not canceled: the broker's answer to it was lost and it could not be read there (%v); cancel again", order.OrderId, err)
+	case placement != nil && placement.State == repository.IntentStatePending:
+		return nil, grpcstatus.Errorf(codes.FailedPrecondition,
+			"order %s was not canceled: it is still being sent to the broker; cancel again in a minute", order.OrderId)
+	}
+	return order, nil
 }
 
 // reconcileNotCancelable resolves a broker "not cancelable" answer from the broker's own order
@@ -2700,6 +2768,17 @@ func (s *TradingService) recordReconciliationCandidate(key string, graceTicks in
 	return false
 }
 
+// clearMismatchCandidates drops an account's order and position candidates, not its unreachable run.
+func (s *TradingService) clearMismatchCandidates(accountID string) {
+	s.reconcileCandidatesMu.Lock()
+	defer s.reconcileCandidatesMu.Unlock()
+	for key := range s.reconcileCandidates {
+		if strings.HasPrefix(key, accountID+":order:") || strings.HasPrefix(key, accountID+":pos:") {
+			delete(s.reconcileCandidates, key)
+		}
+	}
+}
+
 // clearReconciliationCandidate drops a candidate no longer observed this tick — the mismatch
 // resolved on its own (self-heal: no ledger event, no halt).
 func (s *TradingService) clearReconciliationCandidate(key string) {
@@ -2960,6 +3039,12 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks, unreacha
 			}
 			continue
 		}
+		// Must run before the comparison, or the account halts over its own order. A newly linked order's
+		// fill, position and bracket legs are known only after the next fill poll, so nothing is compared.
+		if s.resolveUnknownIntents(ctx, accountID, entry, brokerOrders) {
+			s.clearMismatchCandidates(accountID)
+			continue
+		}
 		// clean stays true only while every read and lookup of this tick succeeded and no mismatch
 		// was seen, one still inside its grace window included; only a clean tick lifts a block.
 		clean := true
@@ -3117,9 +3202,6 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks, unreacha
 			}
 		}
 
-		// Resolve UNKNOWN order intents against this tick's already-fetched ListOrders result
-		// (brokerOrders) — no second broker round-trip.
-		s.resolveUnknownIntents(ctx, accountID, entry, brokerOrders)
 		if clean {
 			s.liftUnreachable(ctx, accountID, entry)
 		}
@@ -3132,7 +3214,8 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks, unreacha
 // truth: first a ledger order_intent.late_response_conflict event (no emit site exists yet, so it
 // never matches today); else an Alpaca-only ListOrders scan by the derived client-order-id nonce
 // (IBKR never carries that tag); else no write — a genuinely inconclusive intent is never guessed.
-func (s *TradingService) resolveUnknownIntents(ctx context.Context, accountID string, entry brokerPoolEntry, brokerOrders []broker.BrokerOrder) {
+// linked reports whether an order newly got its broker order id.
+func (s *TradingService) resolveUnknownIntents(ctx context.Context, accountID string, entry brokerPoolEntry, brokerOrders []broker.BrokerOrder) (linked bool) {
 	if s.orderIntentRepo == nil {
 		return
 	}
@@ -3144,6 +3227,9 @@ func (s *TradingService) resolveUnknownIntents(ctx context.Context, accountID st
 	if len(unknownIntents) == 0 {
 		return
 	}
+	// One bound for all ledger reads: a stuck ledger must not hold up the comparison that follows.
+	ledgerCtx, cancelLedger := context.WithTimeout(ctx, ledgerEmitTimeout)
+	defer cancelLedger()
 
 	byClientOrderID := make(map[string]broker.BrokerOrder, len(brokerOrders))
 	for _, bo := range brokerOrders {
@@ -3155,7 +3241,7 @@ func (s *TradingService) resolveUnknownIntents(ctx context.Context, accountID st
 
 	for _, intent := range unknownIntents {
 		// 2a. First check: a late-broker-response conflict event, if 101 ever emits one.
-		events, qerr := s.ledger.QueryEvents(ctx, &ledgerv1.QueryEventsRequest{
+		events, qerr := s.ledger.QueryEvents(ledgerCtx, &ledgerv1.QueryEventsRequest{
 			StreamKey: fmt.Sprintf("order:%s", intent.OrderID),
 			EventType: "order_intent.late_response_conflict",
 		})
@@ -3194,6 +3280,20 @@ func (s *TradingService) resolveUnknownIntents(ctx context.Context, accountID st
 		if !found {
 			continue // 2c: genuinely inconclusive this tick — retried next tick, no guess
 		}
+		// The link is saved before the intent leaves UNKNOWN: nothing looks for the order after that.
+		order, oerr := s.trackedOrder(ctx, intent.OrderID)
+		if oerr != nil {
+			slog.WarnContext(ctx, "resolveUnknownIntents: load order failed", "order_id", intent.OrderID, "error", oerr)
+			continue
+		}
+		order, newLink := s.linkBrokerOrder(ctx, order, bo.BrokerOrderID)
+		linked = linked || newLink
+		if order.BrokerOrderId == bo.BrokerOrderID {
+			if uerr := s.repo.UpsertOrder(ctx, order); uerr != nil {
+				slog.WarnContext(ctx, "resolveUnknownIntents: save order failed", "order_id", order.OrderId, "error", uerr)
+				continue
+			}
+		}
 		status := alpacaStatusToProto(bo.Status)
 		var newState int16
 		switch status {
@@ -3215,6 +3315,7 @@ func (s *TradingService) resolveUnknownIntents(ctx context.Context, accountID st
 			})
 		}
 	}
+	return linked
 }
 
 // StartPositionSyncPoller polls all registered broker accounts for positions and emits ledger

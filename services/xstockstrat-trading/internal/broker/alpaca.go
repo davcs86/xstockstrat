@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -463,10 +464,18 @@ func (c *Client) ReplaceOrder(ctx context.Context, brokerOrderID string, req Ord
 
 // GetOrder fetches a broker order's current state via GET /v2/orders/{order_id}.
 func (c *Client) GetOrder(ctx context.Context, brokerOrderID string) (*BrokerOrder, error) {
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		fmt.Sprintf("%s/v2/orders/%s", c.baseURL(), brokerOrderID),
-		nil,
-	)
+	return c.readOrder(ctx, "/v2/orders/"+brokerOrderID)
+}
+
+var _ ClientOrderFinder = (*Client)(nil)
+
+// GetOrderByClientOrderID fetches an order via GET /v2/orders:by_client_order_id.
+func (c *Client) GetOrderByClientOrderID(ctx context.Context, clientOrderID string) (*BrokerOrder, error) {
+	return c.readOrder(ctx, "/v2/orders:by_client_order_id?client_order_id="+url.QueryEscape(clientOrderID))
+}
+
+func (c *Client) readOrder(ctx context.Context, path string) (*BrokerOrder, error) {
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL()+path, nil)
 	if err != nil {
 		return nil, fmt.Errorf("create request: %w", err)
 	}

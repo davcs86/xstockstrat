@@ -992,6 +992,9 @@ func TestReconcileTick_UnknownIntent_ResolvedViaAlpacaListOrdersFallback(t *test
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{}, intents,
 	)
 
+	svc.repo = repository.NewTradingRepoWithDB(execOnlyDB{})
+	svc.orders["order-2"] = &tradingv1.Order{OrderId: "order-2", AccountId: "acct-1", BrokerOrderId: "bo-2"}
+
 	svc.reconcileTick(context.Background(), 0, 10)
 
 	if len(intents.resolveUnknownCalls) != 1 || intents.resolveUnknownCalls[0] != repository.IntentStateCompleted {
