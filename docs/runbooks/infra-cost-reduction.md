@@ -56,8 +56,8 @@ concurrency group so they can't race):
 Same shape for the DO staging app (`xstockstrat-staging`, `.do/app.dev.yaml`, GitHub environment `staging`,
 `DEV_*` secret fallbacks), under the `staging-lifecycle` concurrency group:
 **Staging — bring up** (`staging-up.yml`, input `image_tag`, default `latest-dev`) and **Staging — tear down**
-(`staging-down.yml`, type `destroy-staging`). They do not replace "Deploy dev": its `deploy.yml` requires
-exactly one `xstockstrat-staging` app, so run bring-up before a `main-dev` push if staging is down.
+(`staging-down.yml`, type `destroy-staging`). They do not replace "Deploy dev", which
+updates the app on each `main-dev` push and skips that job while no `xstockstrat-staging` app exists.
 
 Both bring-up workflows refuse an `xstockstrat-ui` image whose `io.xstockstrat.ui-theme` label differs
 from the target environment (feature 307): pass a tag built by "Deploy prod" to prod-up and one built
