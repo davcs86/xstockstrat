@@ -1959,3 +1959,10 @@ today's `main-dev`; see below.
 - Feature promoted and committed: f2021d3f2f2c17f9f60966067d5adf9bc11ff652
 - Status updated: `code-completed` → `launched`
 - Launched date: 2026-12-26
+
+## Session 2026-12-26 — paper gate, market closed (second pass, features 403-406 on staging)
+- Owner's clicks, read back from the staging database (read-only) and the trading log. Order `6710e88c`: canceled 18:58:30 UTC. New order `761c4b27` (GTC limit buy, 1 AAPL at 100, paper): accepted by Alpaca 18:58:46, edit to 101 refused 18:59:02 ("cannot replace order in accepted status"), canceled 18:59:16.
+- Every attempt ended at once with its answer saved: placement and cancels COMPLETED, the edit REJECTED. The refused edit left the limit at 100. One `order.canceled` event per order, no trading alert, no WARN or ERROR line, no account halted.
+- Not shown by this pass: the same refused edit sent twice on one order (it was sent once per order), and the late-fill read itself, which writes no log line when the broker reports a normal end.
+- The owner promoted `main-dev` to `main` (PR 1749) at 18:54 UTC, before the open-market half of the gate. No production host exists: the homelab production job was skipped. `LIVE_TRADING_ENABLED` is set on neither environment, so live trading stays off.
+- **Next**: the open-market half of the gate on Monday 2026-12-28, then the owner's explicit yes for live.
