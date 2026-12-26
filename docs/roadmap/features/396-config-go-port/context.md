@@ -373,6 +373,9 @@ so `trading-reconciliation-poller` can no longer write `platform/trading_state`.
   2. `git rm -r` `services/xstockstrat-config/src` and `services/xstockstrat-trading/internal/testdata/caller_ids.go`.
   3. Keep `tradingAccountModeKeysMigration.test.ts` under `migration-checks/` and import `./migrationSql.ts` (with the suffix).
   4. `git add -A`, then `git apply --index --3way docs/roadmap/features/396-config-go-port/feature-390.patch`.
+- Regenerated 2026-12-26 on the merge with the Go ingest and notify (two docs had moved under it); replayed from a clean #1737 head, it applies
+  without a conflict. `services/xstockstrat-trading/docs/context-constitution.md` (TRADING-10) also conflicts there, because of feature 395: keep
+  #1737's text with the path `services/xstockstrat-notify/internal/hub/hub.go#matches`.
 - When #1737 merges first, this branch merges `main-dev` with the same steps (`--ours` for the five docs).
 - What the port cannot take over by itself: the three changed Node test files and `src/grpc/authz.ts` (replaced by the rows above), and the
   `src/` paths in feature 390's own spec and context, which are that feature's record. Migrations 066 and 067 need nothing.
@@ -404,9 +407,11 @@ Accountability:
 For the staging deploy of the merge commit. Rollback is reverting the PR.
 
 - [ ] All twelve containers healthy; none restarted after the config container came up.
-- [ ] `GetConfig` version of every namespace and environment equal before and after (allowing for writes in between).
-- [ ] Every service logged a new snapshot after the config container started.
-- [ ] `GetSecret served` for `marketdata`, `ingest`, `notify` and `ui`; no new `GetSecret denied`.
+- [ ] `GetConfig` version of every namespace and environment equal before and after (allowing for writes in between; capture on Node before the merge).
+- [ ] Every service's config client reconnected after the restart, listed one by one: trading, portfolio, marketdata, ledger, identity, ingest,
+      notify (Go), indicators, analysis, agent (Python). The UI holds no stream. A service without its snapshot: revert first, diagnose after.
+- [ ] No service restart and no boot timeout in the 15 minutes after the rollout.
+- [ ] `GetSecret` status codes recorded; `GetSecret served` for `marketdata`, `ingest`, `notify` and `ui`; no new `GetSecret denied`.
 - [ ] `config.listener_up` = 1.
 - [ ] One staging write arrives as a DELTA.
 - [ ] Idle memory of the container recorded, before and after.
@@ -429,6 +434,17 @@ $ go test ./internal/service/ -run TestLive_ -count=1 -v -timeout 400s
 - Without the endpoint the three tests skip (3 SKIP); lint 0.
 - Files modified: `services/xstockstrat-config/internal/service/live_test.go`
 - Deviations: none
+
+### Merge of main-dev at ffb46720 (Go ingest #1738, Go notify #1727), 2026-12-26
+
+- Variant B: #1737 is still open, so its change stays in `feature-390.patch`.
+- With config also in Go there is no Node backend service. Removed or retired here, because config was the last one that needed it: the `dbTls.ts`
+  copy hash test (the UI holds the only copy), the c8 `coverage flag guard` step of `node-test`, `.claude/skills/sdd-qa/reference/lang-node.md`,
+  the Node importers of `pnpm-lock.yaml`. Seven Node-only scenarios of `platform.feature` (175 @AC-2/@AC-3, 252 @AC-3..@AC-6, 324 @AC-1)
+  are marked superseded and not rewritten (C-16 CHANGE, approved by session under the operator's autonomy grant).
+- Left for a cleanup of their own: `docs/patterns/docker-build.md` § Node.js Backend Pattern (template without a user), the AsyncLocalStorage
+  section of `docs/patterns/header-propagation.md`, the grpc-js half of the TypeScript stubs, `scripts/bootstrap.py` `NODE_SERVICES` (three removed
+  services; reported in `docs/reports/2026-12-25-bootstrap-script-fails-on-pinned-node-and-removed-services-defect.md`).
 
 ## Open Threads
 
