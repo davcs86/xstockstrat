@@ -189,7 +189,7 @@
                 },
               ]}
               format={usd}
-              source="The ledger's closed positions, read again every minute."
+              source="The ledger’s closed positions, read again every minute."
               empty="One closed position is no curve yet; its figures are above."
             />
           </div>

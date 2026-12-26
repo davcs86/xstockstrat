@@ -63,7 +63,7 @@
       {@render toggle(
         'force-toggle',
         'Force re-emit',
-        "Clear today's idempotency rows and re-emit.",
+        'Clear today’s idempotency rows and re-emit.',
         force,
         (on) => (force = on),
       )}

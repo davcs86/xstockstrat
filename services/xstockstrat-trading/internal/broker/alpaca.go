@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -306,22 +307,22 @@ func (c *Client) SubmitOrder(ctx context.Context, req OrderRequest) (*BrokerOrde
 
 	resp, err := c.do(httpReq)
 	if err != nil {
-		return nil, fmt.Errorf("submit order: %w", err)
+		return nil, mutationErr(fmt.Errorf("submit order: %w", err))
 	}
 	defer resp.Body.Close() //nolint:errcheck
 
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
+		return nil, uncertain(fmt.Errorf("read response: %w", err))
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("alpaca broker error (status %d): %s", resp.StatusCode, string(respBody))
+		return nil, mutationStatusErr(resp.StatusCode, fmt.Errorf("alpaca broker error (status %d): %s", resp.StatusCode, string(respBody)))
 	}
 
 	var alpacaResp AlpacaOrder
 	if err := json.Unmarshal(respBody, &alpacaResp); err != nil {
-		return nil, fmt.Errorf("decode order response: %w", err)
+		return nil, uncertain(fmt.Errorf("decode order response: %w", err))
 	}
 	// A market order may already carry filled_qty/filled_avg_price on the submit response;
 	// parse them so an order filled on submit isn't left at 0 (the fill poller skips FILLED orders).
@@ -440,22 +441,22 @@ func (c *Client) ReplaceOrder(ctx context.Context, brokerOrderID string, req Ord
 
 	resp, err := c.do(httpReq)
 	if err != nil {
-		return nil, fmt.Errorf("replace order: %w", err)
+		return nil, mutationErr(fmt.Errorf("replace order: %w", err))
 	}
 	defer resp.Body.Close() //nolint:errcheck
 
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
+		return nil, uncertain(fmt.Errorf("read response: %w", err))
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("alpaca replace error (status %d): %s", resp.StatusCode, string(respBody))
+		return nil, mutationStatusErr(resp.StatusCode, fmt.Errorf("alpaca replace error (status %d): %s", resp.StatusCode, string(respBody)))
 	}
 
 	var alpacaResp AlpacaOrder
 	if err := json.Unmarshal(respBody, &alpacaResp); err != nil {
-		return nil, fmt.Errorf("decode replace response: %w", err)
+		return nil, uncertain(fmt.Errorf("decode replace response: %w", err))
 	}
 	out := alpacaResp.normalized()
 	return &out, nil
@@ -463,10 +464,18 @@ func (c *Client) ReplaceOrder(ctx context.Context, brokerOrderID string, req Ord
 
 // GetOrder fetches a broker order's current state via GET /v2/orders/{order_id}.
 func (c *Client) GetOrder(ctx context.Context, brokerOrderID string) (*BrokerOrder, error) {
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		fmt.Sprintf("%s/v2/orders/%s", c.baseURL(), brokerOrderID),
-		nil,
-	)
+	return c.readOrder(ctx, "/v2/orders/"+brokerOrderID)
+}
+
+var _ ClientOrderFinder = (*Client)(nil)
+
+// GetOrderByClientOrderID fetches an order via GET /v2/orders:by_client_order_id.
+func (c *Client) GetOrderByClientOrderID(ctx context.Context, clientOrderID string) (*BrokerOrder, error) {
+	return c.readOrder(ctx, "/v2/orders:by_client_order_id?client_order_id="+url.QueryEscape(clientOrderID))
+}
+
+func (c *Client) readOrder(ctx context.Context, path string) (*BrokerOrder, error) {
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL()+path, nil)
 	if err != nil {
 		return nil, fmt.Errorf("create request: %w", err)
 	}

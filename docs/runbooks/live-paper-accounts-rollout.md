@@ -69,7 +69,8 @@ values are changed in the config UI (`/config-ui`).
    - Edit a paper order at Alpaca's own site, then press Cancel twice in xstockstrat. Expected: the
      first press links the order to the changed one and asks you to cancel again; the second cancels
      it.
-   - Run the edit once with the US market open and once with it closed.
+   - Run the edit with the US market open. With it closed, expect the edit to be refused with
+     "cannot replace order in accepted status", the order unchanged and the account not halted.
    - Let one standalone paper stop order fill. Expected: xstockstrat sends no further order and the
      account does not halt.
 6. Then turn live trading on (next section). The owner registers the live account with the market
@@ -131,11 +132,12 @@ A failed deploy puts the previous release back, with that release's switch value
   again after each resume: place and edit in xstockstrat.
 - An unfilled auto-sized market or limit order, and any partly filled order, cannot be edited at
   Alpaca: cancel it and place a new order.
+- An order placed while the US market is closed cannot be edited until Alpaca starts working it: cancel
+  it and place a new order.
 - An edit sent within seconds of a partial fill may record a wrong filled quantity: compare with
   Alpaca.
 - After an edit that ended in an error, check the order at Alpaca; press Cancel only if you want it
   gone: the first press cancels it, or links it to the changed order and asks you to cancel again.
-- Changing an order back to values it had before may not reach the broker: check it there.
 - If the account halts because a rejected edit's original order filled, or the keys were wrong at
   registration: cancel every working order of the account in xstockstrat, remove the account,
   register it again, then place the stops again.

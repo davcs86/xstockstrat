@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/grpc/codes"
 	grpcstatus "google.golang.org/grpc/status"
-	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/encoding/protojson"
 
 	commonv1 "github.com/xstockstrat/contracts/gen/go/common/v1"
 	ledgerv1 "github.com/xstockstrat/contracts/gen/go/ledger/v1"
@@ -96,7 +96,7 @@ func TestReplaceOrder_AdoptsNewBrokerID_F390_AC142(t *testing.T) {
 	}
 	rec, _ := h.intents.GetIntentByID(context.Background(), intentID)
 	var stored tradingv1.Order
-	if err := proto.Unmarshal(rec.LatestResponse, &stored); err != nil || stored.BrokerOrderId != "b-2" {
+	if err := protojson.Unmarshal(rec.LatestResponse, &stored); err != nil || stored.BrokerOrderId != "b-2" {
 		t.Fatalf("stored result of the edit: broker order id = %q, err = %v; want b-2", stored.BrokerOrderId, err)
 	}
 	if replay, err := h.svc.ReplaceOrder(ctx, req); err != nil || replay.BrokerOrderId != "b-2" || len(sentFor) != 1 {

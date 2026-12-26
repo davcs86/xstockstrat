@@ -170,7 +170,7 @@ func TestLiveTradingOff_BackgroundWorkSkipsLiveAccounts_AC52_AC107_AC108(t *test
 	}
 	t.Cleanup(mock.Close)
 	svc.repo = repository.NewTradingRepoWithDB(mock)
-	mock.ExpectQuery(`(?s)FROM trading\.orders.*status IN \('new', 'partially_filled'\)`).WillReturnRows(
+	mock.ExpectQuery(`(?s)FROM trading\.orders.*status IN \('new', 'partially_filled'\)`).WithArgs(pgxmock.AnyArg()).WillReturnRows(
 		pgxmock.NewRows(testdata.OrderRowColumns).AddRow(testdata.NewOrderRow("order-stored", time.Now().Truncate(time.Second), 2)...))
 	if err := svc.LoadInflightOrders(context.Background()); err != nil {
 		t.Fatalf("LoadInflightOrders: %v", err)

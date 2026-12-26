@@ -70,8 +70,8 @@ Some guard rails run **locally** (git hooks / Claude subagent), deliberately **n
 
 | Branch | Trigger | Target |
 |---|---|---|
-| `main-dev` | push | DigitalOcean App Platform **dev** (app `xstockstrat-staging`, resolved by name / `.do/app.dev.yaml`; secrets from `secrets/staging.enc.yaml`) |
-| `main` | push | DigitalOcean App Platform **prod** (app `xstockstrat-production`, resolved by name / `.do/app.yaml`; secrets from `secrets/production.enc.yaml`; `production` reviewer gate) |
+| `main-dev` | push | DigitalOcean App Platform **dev** (app `xstockstrat-staging`, resolved by name / `.do/app.dev.yaml`; secrets from `secrets/staging.enc.yaml`); skipped when no app has that name |
+| `main` | push | DigitalOcean App Platform **prod** (app `xstockstrat-production`, resolved by name / `.do/app.yaml`; secrets from `secrets/production.enc.yaml`; `production` reviewer gate); skipped when no app has that name |
 | `main-dev` | push | Homelab **staging** VM (`deploy-homelab.yml`, GitHub environment `staging`) |
 | `main` | push | Homelab **production** VM (`deploy-homelab.yml`, GitHub environment `production`, required reviewers, deployment branches `main` only) |
 

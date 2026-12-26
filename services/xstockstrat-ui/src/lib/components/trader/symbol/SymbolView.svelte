@@ -183,7 +183,7 @@
       ? [
           { id: 'position-stats', label: 'Position' },
           { id: 'risk-exit', label: 'Risk & exit' },
-          ...(owningStrategy ? [{ id: 'why-held', label: "Why it's held" }] : []),
+          ...(owningStrategy ? [{ id: 'why-held', label: 'Why it’s held' }] : []),
         ]
       : []),
     { id: 'orders', label: 'Orders & fills' },

@@ -108,7 +108,7 @@
     </h3>
     {#if thread.length === 0}
       <p class="text-(length:--font-size-meta) text-muted-foreground">
-        No notes yet. Jot a thought below — it's saved to your append-only thread.
+        No notes yet. Jot a thought below — it’s saved to your append-only thread.
       </p>
     {:else}
       <ul class="flex flex-col gap-1.5">

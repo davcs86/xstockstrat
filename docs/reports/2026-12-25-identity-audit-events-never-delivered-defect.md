@@ -45,6 +45,10 @@ left it out. In the Go service the missing delivery is deliberate, pending the d
    types: `identity.user.created`, `password_updated`, `roles_updated`, `activated` and `deactivated`. Events are
    immutable, so an address written there cannot be removed; `target_user_id` identifies the account without it.
 
+**Decided by the owner, 2026-12-26**: delivery on; `target_user_id` only, no `target_email` in any payload. The audit
+call gets a time limit of a few seconds, and a ledger that does not answer in time is logged as such, apart from other
+append failures. This replaces "still has no deadline" in `@AC-24 @feature-294`.
+
 What the Node.js service built for each event, for whoever implements it: `source_service` `xstockstrat-identity`,
 `stream_key` `user:<target>`, `correlation_id` the trace id, `idempotency_key` `<type>:<target>:<trace id>` (empty
 without a trace id), the headers `x-user-id`, `x-access-scope` and `x-trace-id` when not empty.

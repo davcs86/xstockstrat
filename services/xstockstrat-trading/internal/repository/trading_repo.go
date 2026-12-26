@@ -315,8 +315,12 @@ func (r *TradingRepo) ListOrders(
 	return orders, rows.Err()
 }
 
+// CanceledOrderWindow is how long a canceled order is read for late fills; it spans a long weekend.
+const CanceledOrderWindow = 4 * 24 * time.Hour
+
 // ListSubmittedOrders returns orders that are in-flight at the broker
-// (status NEW or PARTIALLY_FILLED with a broker_order_id set).
+// (status NEW or PARTIALLY_FILLED with a broker_order_id set), and those canceled within
+// CanceledOrderWindow, which may have filled before the cancel took effect.
 func (r *TradingRepo) ListSubmittedOrders(ctx context.Context) ([]*tradingv1.Order, error) {
 	rows, err := r.db.Query(ctx, `
 		SELECT order_id, client_order_id, broker_order_id, symbol, side, order_type,
@@ -325,11 +329,11 @@ func (r *TradingRepo) ListSubmittedOrders(ctx context.Context) ([]*tradingv1.Ord
 		       account_id, broker_type, filled_at, fees, li.state
 		FROM trading.orders
 		`+intentLateralJoinOn("trading.orders")+`
-		WHERE status IN ('new', 'partially_filled')
+		WHERE (status IN ('new', 'partially_filled') OR (status = 'canceled' AND updated_at > $1))
 		  AND broker_order_id IS NOT NULL
 		  AND broker_order_id != ''
 		ORDER BY created_at DESC
-	`)
+	`, time.Now().Add(-CanceledOrderWindow))
 	if err != nil {
 		return nil, err
 	}

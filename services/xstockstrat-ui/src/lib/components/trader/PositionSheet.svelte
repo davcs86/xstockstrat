@@ -126,7 +126,7 @@
           </dd>
           <dt class="text-muted-foreground">Market value</dt>
           <dd class="text-right">{unpriced ? DASH : fmtUsd(position.marketValue)}</dd>
-          <dt class="text-muted-foreground">Today's P/L</dt>
+          <dt class="text-muted-foreground">Today’s P/L</dt>
           <dd class="text-right {pnlClass(position.dayPnl)}">
             {unpriced
               ? DASH

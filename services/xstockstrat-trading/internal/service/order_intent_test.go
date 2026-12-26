@@ -109,10 +109,10 @@ func TestClassifyIntentLookup(t *testing.T) {
 			wantAction: intentActionReturnStored,
 		},
 		{
-			name:       "rejected returns stored",
+			name:       "rejected is sent again",
 			existing:   &repository.OrderIntentRecord{RequestHash: "aaa", State: repository.IntentStateRejected, UpdatedAt: now},
 			reqHash:    "aaa",
-			wantAction: intentActionReturnStored,
+			wantAction: intentActionRetryRejected,
 		},
 		{
 			name:       "unknown rejects",

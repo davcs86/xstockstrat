@@ -609,3 +609,10 @@ cgroup: max_usage_in_bytes=58884096 failcnt=0 oom_kill 0; VmHWM 73548 kB; stream
 - **Missed difference, added as FR-10 (x)**: DEBUG records reach Grafana Cloud. The parity work
   compared RPC results and stdout, never exported log volume. Defect filed for all Go services:
   `docs/reports/2026-12-25-go-otlp-log-bridge-exports-debug-defect.md`.
+
+## Session 2026-12-26 (CI: feature status automation)
+
+- Promotion PR #1749 merged to main
+- Feature promoted and committed: f2021d3f2f2c17f9f60966067d5adf9bc11ff652
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-26

@@ -144,7 +144,7 @@
       {/if}
       {#if data.apps.length === 0}
         <EmptyState
-          title="You haven't authorized any apps yet"
+          title="You haven’t authorized any apps yet"
           description="Use “Connect a new app” to connect one."
         />
       {:else}

@@ -143,6 +143,7 @@ type ibkrOrderReply struct {
 	OrderStatus string   `json:"order_status"`
 	ID          string   `json:"id"`
 	Message     []string `json:"message"`
+	Error       string   `json:"error"`
 }
 
 // resolveIBKROrderReplies decodes an order-POST reply, auto-confirming each precautionary prompt via
@@ -152,13 +153,21 @@ func (c *IBKRClient) resolveIBKROrderReplies(ctx context.Context, op string, bod
 	for round := 0; ; round++ {
 		var replies []ibkrOrderReply
 		if err := json.Unmarshal(body, &replies); err != nil || len(replies) == 0 {
-			return nil, fmt.Errorf("ibkr %s: parse response: %w", op, err)
+			var refusal ibkrOrderReply
+			if json.Unmarshal(body, &refusal) == nil && refusal.Error != "" {
+				return nil, fmt.Errorf("ibkr %s: refused: %s", op, refusal.Error)
+			}
+			return nil, uncertain(fmt.Errorf("ibkr %s: unreadable reply: %s", op, body))
 		}
 		prompt := replies[0]
 		if prompt.OrderID != "" || prompt.ID == "" {
 			for _, r := range replies {
 				if r.OrderID == "" {
-					return nil, fmt.Errorf("ibkr %s: reply has no order_id: %s", op, body)
+					err := fmt.Errorf("ibkr %s: reply has no order_id: %s", op, body)
+					if len(replies) == 1 && r.Error != "" {
+						return nil, err
+					}
+					return nil, uncertain(err)
 				}
 			}
 			return replies, nil
@@ -190,7 +199,7 @@ func (c *IBKRClient) confirmReply(ctx context.Context, promptID string) ([]byte,
 		return nil, fmt.Errorf("confirm reply: http: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
-		return nil, fmt.Errorf("confirm reply: status %d: %s", resp.StatusCode, body)
+		return nil, mutationStatusErr(resp.StatusCode, fmt.Errorf("confirm reply: status %d: %s", resp.StatusCode, body))
 	}
 	return body, nil
 }
@@ -289,7 +298,7 @@ func (c *IBKRClient) SubmitOrder(ctx context.Context, req OrderRequest) (*Broker
 		return nil, fmt.Errorf("ibkr SubmitOrder: http: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
-		return nil, fmt.Errorf("ibkr SubmitOrder: status %d: %s", resp.StatusCode, respBody)
+		return nil, mutationStatusErr(resp.StatusCode, fmt.Errorf("ibkr SubmitOrder: status %d: %s", resp.StatusCode, respBody))
 	}
 
 	replies, err := c.resolveIBKROrderReplies(ctx, "SubmitOrder", respBody)
@@ -401,7 +410,7 @@ func (c *IBKRClient) ReplaceOrder(ctx context.Context, brokerOrderID string, req
 		return nil, fmt.Errorf("ibkr ReplaceOrder: http: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
-		return nil, fmt.Errorf("ibkr ReplaceOrder: status %d: %s", resp.StatusCode, respBody)
+		return nil, mutationStatusErr(resp.StatusCode, fmt.Errorf("ibkr ReplaceOrder: status %d: %s", resp.StatusCode, respBody))
 	}
 
 	replies, err := c.resolveIBKROrderReplies(ctx, "ReplaceOrder", respBody)

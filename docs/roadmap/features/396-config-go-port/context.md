@@ -446,6 +446,11 @@ $ go test ./internal/service/ -run TestLive_ -count=1 -v -timeout 400s
 - Two conflicts, both sides kept: the config and notify checks in `deploy/homelab/render-assert.jq` and their mutations in
   `scripts/tests/test_homelab_release_env.py`. None of the three features changes the config service.
 
+### Merge of main-dev at 8890c5ab (features 403-406, promotion #1749), 2026-12-26
+
+- One conflict, `docs/roadmap/ledger/fails.md`: both entries kept. #1752's edit of `tradingAccountModeKeysMigration.test.ts` landed in
+  `migration-checks/`. The promotion took the Node config service to `main`; this port was not part of it.
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).

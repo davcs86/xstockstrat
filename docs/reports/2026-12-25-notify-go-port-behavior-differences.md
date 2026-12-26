@@ -63,6 +63,7 @@ the Go runtime works; no committed test exercises it).
 | (u) | **A request written to a kept-alive connection the peer had already closed** may be re-sent once on a fresh connection instead of counting a failed attempt. | Webhook and commsgun requests carry an `Idempotency-Key`, so a receiver can drop the repeat. | spec |
 | (v) | **A push response cut off in the middle of its body** ends that send as `error`, and the next subscription is sent. | In Node.js the send never settled and the rest of that dispatch hung. | test `TestPushTruncatedAnswerFails`, `TestTruncatedAnswerDoesNotStopTheNextSend` |
 | (w) | **Verdict on some non-ASCII host names** in the callback-URL rule and the allowlist. | About 800 of 6.7 million generated spellings differ from Node.js 24, in both directions, because of the Unicode bidi tables. All ASCII spellings, `xn--` forms included, agree, so the set of reachable hosts is the same; write such a host in its `xn--` form. | code `N/internal/urlrule/rule.go` |
+| (x) | **A stream closed by its client is counted** in `rpc_server_duration_milliseconds` as `StreamAlerts`, code 1. | Node.js recorded no `StreamAlerts` series. The RPC error-rate alert and the RPC dashboards leave out streaming methods, so nothing fires. | staging, 2026-12-26 |
 
 Session choices, not consequences of the runtime: (n) and (o).
 

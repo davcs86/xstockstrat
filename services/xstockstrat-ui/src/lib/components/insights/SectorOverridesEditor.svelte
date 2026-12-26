@@ -42,7 +42,7 @@
   <div>
     <p class="text-(length:--font-size-secondary) font-semibold">Per-sector parameter overrides</p>
     <p class="text-(length:--font-size-meta) text-muted-foreground">
-      Optional. Override a component parameter by the symbol's sector; unclassified symbols use the
+      Optional. Override a component parameter by the symbol’s sector; unclassified symbols use the
       default.
     </p>
   </div>

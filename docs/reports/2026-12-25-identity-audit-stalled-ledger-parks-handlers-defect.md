@@ -28,6 +28,9 @@ A bound on how long a best-effort audit can delay an admin's reply. This needs a
 durable business rule says the audit call has no deadline (`@AC-24 @feature-294`,
 `services/xstockstrat-identity/acceptance/signal-map-instrumentation.feature`).
 
+**Decided by the owner, 2026-12-26**: add a time limit and a log line for a stuck ledger, in the same change that turns
+delivery on; see `2026-12-25-identity-audit-events-never-delivered-defect.md`.
+
 ## Reproduction
 
 1. Build identity from commit `0635aa7` (pull request #1736) and point `LEDGER_ENDPOINT` at an mTLS gRPC server

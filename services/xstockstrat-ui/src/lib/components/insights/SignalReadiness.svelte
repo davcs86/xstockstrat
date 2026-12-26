@@ -80,8 +80,8 @@
     {:else if readiness?.formulaUnreadable}
       <Alert.Root data-testid="readiness-formula-unreadable">
         <Alert.Description>
-          A formula in this strategy isn't readable by your account (missing, private to another
-          user, or its author record needs repair), so readiness can't be shown here.
+          A formula in this strategy isn’t readable by your account (missing, private to another
+          user, or its author record needs repair), so readiness can’t be shown here.
         </Alert.Description>
       </Alert.Root>
     {:else if evalFailed && noConditions}

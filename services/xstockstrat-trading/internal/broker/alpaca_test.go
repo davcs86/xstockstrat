@@ -1336,3 +1336,26 @@ func TestAlpacaReads_TypeCredentialAndRateLimitStatuses_F390(t *testing.T) {
 		}
 	}
 }
+
+// @AC-5, @AC-6, @AC-7 @feature-404: an order is read by its client order id, and only a 404 means absent.
+func TestGetOrderByClientOrderID_F404(t *testing.T) {
+	var gotURL string
+	status, body := http.StatusOK, `{"id":"b-1","client_order_id":"xss-c-1","status":"new"}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotURL = r.URL.String()
+		writeJSON(w, status, body)
+	}))
+	defer srv.Close()
+	c := broker.NewClient(broker.ClientConfig{APIKey: "k", APISecret: "s", PaperURL: srv.URL, Paper: true})
+
+	bo, err := c.GetOrderByClientOrderID(context.Background(), "xss-c-1")
+	if err != nil || bo.BrokerOrderID != "b-1" || gotURL != "/v2/orders:by_client_order_id?client_order_id=xss-c-1" {
+		t.Fatalf("order = %+v, err = %v, url = %s", bo, err, gotURL)
+	}
+	for code, absent := range map[int]bool{404: true, 422: false, 503: false} {
+		status, body = code, `{}`
+		if _, err := c.GetOrderByClientOrderID(context.Background(), "xss-c-1"); err == nil || errors.Is(err, broker.ErrOrderNotFound) != absent {
+			t.Errorf("status %d: err = %v, want absent = %v", code, err, absent)
+		}
+	}
+}
