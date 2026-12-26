@@ -105,7 +105,7 @@ await config_watcher.wait_for_snapshot(timeout_seconds=90)
 log.info("config snapshot received")
 ```
 
-Reference implementations: `services/xstockstrat-indicators/app/config/watcher.py`, `services/xstockstrat-ingest/app/config/watcher.py`, `services/xstockstrat-analysis/app/config/watcher.py`.
+Reference implementations: `services/xstockstrat-indicators/app/config/watcher.py`, `services/xstockstrat-analysis/app/config/watcher.py`.
 
 ---
 
@@ -137,7 +137,8 @@ await configWatcher.waitForSnapshot(90_000);
 log.info('Config snapshot received');
 ```
 
-Reference implementations: `services/xstockstrat-ledger/src/services/configWatcher.ts`, `services/xstockstrat-identity/src/services/configWatcher.ts`, `services/xstockstrat-notify/src/services/configWatcher.ts`.
+No Node service holds a live watcher since feature 395 (config serves the stream itself); the last one was
+`services/xstockstrat-notify/src/services/configWatcher.ts` at commit `1ca6918`.
 
 ---
 

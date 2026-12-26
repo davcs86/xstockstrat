@@ -1,0 +1,116 @@
+{
+ "provenance": {
+  "base_sha": "0db7a79182ab9b90c5a58cde52fd59fe27877f00",
+  "node_image": "node@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
+  "note": "requests as the Node service wrote them to the socket; never edit by hand"
+ },
+ "requests": {
+  "slack": [
+   {
+    "line": "POST /services/T0/B0/x?y=1 HTTP/1.1",
+    "headers": {
+     "host": "localhost:{{port}}",
+     "connection": "keep-alive",
+     "content-type": "application/json",
+     "accept": "*/*",
+     "accept-language": "*",
+     "sec-fetch-mode": "cors",
+     "user-agent": "node",
+     "accept-encoding": "br, gzip, deflate",
+     "content-length": "134"
+    },
+    "body": "{\"text\":\"[ALERT_SEVERITY_WARNING] Tä<&>\\r\\nx (AAPL)\\nB \\\"q\\\"  😀\\nconviction: 0.9\\nsource: analysis · 2026-12-25T06:55:07.084Z\"}"
+   }
+  ],
+  "sendgrid": [
+   {
+    "line": "POST /v3/mail/send HTTP/1.1",
+    "headers": {
+     "host": "localhost:{{port}}",
+     "connection": "keep-alive",
+     "authorization": "Bearer sendgrid-key",
+     "content-type": "application/json",
+     "accept": "*/*",
+     "accept-language": "*",
+     "sec-fetch-mode": "cors",
+     "user-agent": "node",
+     "accept-encoding": "br, gzip, deflate",
+     "content-length": "335"
+    },
+    "body": "{\"personalizations\":[{\"to\":[{\"email\":\"to@example.com\"}]}],\"from\":{\"email\":\"from@example.com\"},\"subject\":\"[ALERT_SEVERITY_WARNING] Tä<&> x\",\"content\":[{\"type\":\"text/plain\",\"value\":\"Symbol: AAPL\\nSource: analysis\\nSeverity: ALERT_SEVERITY_WARNING\\nConviction: 0.9\\nTimestamp: 2026-12-25T06:55:07.084Z\\n\\nTä<&>\\r\\nx\\nB \\\"q\\\"  😀\"}]}"
+   }
+  ],
+  "commsgun": [
+   {
+    "line": "POST /v1/enqueue HTTP/1.1",
+    "headers": {
+     "host": "localhost:{{port}}",
+     "connection": "keep-alive",
+     "content-type": "application/json",
+     "x-commsgun-app": "xstockstrat-staging",
+     "authorization": "Bearer commsgun-key",
+     "idempotency-key": "alert:0f8fad5b-d9cb-469f-a165-70867728950e",
+     "accept": "*/*",
+     "accept-language": "*",
+     "sec-fetch-mode": "cors",
+     "user-agent": "node",
+     "accept-encoding": "br, gzip, deflate",
+     "content-length": "249"
+    },
+    "body": "{\"channel\":\"email\",\"to\":[\"to@example.com\"],\"subject\":\"[ALERT_SEVERITY_WARNING] Tä<&> x\",\"text\":\"Symbol: AAPL\\nSource: analysis\\nSeverity: ALERT_SEVERITY_WARNING\\nConviction: 0.9\\nTimestamp: 2026-12-25T06:55:07.084Z\\n\\nTä<&>\\r\\nx\\nB \\\"q\\\"  😀\"}"
+   },
+   {
+    "line": "POST /v1/enqueue HTTP/1.1",
+    "headers": {
+     "host": "localhost:{{port}}",
+     "connection": "keep-alive",
+     "content-type": "application/json",
+     "x-commsgun-app": "xstockstrat-staging",
+     "authorization": "Bearer commsgun-key",
+     "idempotency-key": "alert:0f8fad5b-d9cb-469f-a165-70867728950e",
+     "accept": "*/*",
+     "accept-language": "*",
+     "sec-fetch-mode": "cors",
+     "user-agent": "node",
+     "accept-encoding": "br, gzip, deflate",
+     "content-length": "249"
+    },
+    "body": "{\"channel\":\"email\",\"to\":[\"to@example.com\"],\"subject\":\"[ALERT_SEVERITY_WARNING] Tä<&> x\",\"text\":\"Symbol: AAPL\\nSource: analysis\\nSeverity: ALERT_SEVERITY_WARNING\\nConviction: 0.9\\nTimestamp: 2026-12-25T06:55:07.084Z\\n\\nTä<&>\\r\\nx\\nB \\\"q\\\"  😀\"}"
+   }
+  ],
+  "webhook": [
+   {
+    "line": "POST /hook%20%C3%A9?q=1 HTTP/1.1",
+    "headers": {
+     "host": "localhost:{{port}}",
+     "connection": "keep-alive",
+     "content-type": "application/json",
+     "idempotency-key": "backfill:j1:done",
+     "accept": "*/*",
+     "accept-language": "*",
+     "sec-fetch-mode": "cors",
+     "user-agent": "node",
+     "accept-encoding": "br, gzip, deflate",
+     "content-length": "190"
+    },
+    "body": "{\"event_name\":\"backfill.done\",\"payload\":{\"source_service\":\"xstockstrat-ingest\",\"environment\":\"staging\",\"occurred_at\":\"2026-12-25T06:55:07.148Z\",\"data\":{\"9\":2,\"10\":1,\"b\":\"<&> \",\"a\":1e+21}}}"
+   }
+  ],
+  "push": [
+   {
+    "line": "POST /push/abc?x=1 HTTP/1.1",
+    "headers": {
+     "ttl": "3600",
+     "content-length": "257",
+     "content-type": "application/octet-stream",
+     "content-encoding": "aes128gcm",
+     "authorization": "vapid t={{jwt}}, k={{key}}",
+     "urgency": "normal",
+     "host": "localhost:{{port}}",
+     "connection": "keep-alive"
+    },
+    "body_length": 257
+   }
+  ]
+ }
+}

@@ -20,12 +20,13 @@ Feature: signal-map-instrumentation (identity)
     And every response is still code 16 "invalid or expired token"
 
   @AC-24 @FR-7 @feature-294
-  Scenario: A failed audit append is counted and timed without adding a deadline
+  # Changed by @feature-402 (owner, 2026-12-26): the call had no deadline before.
+  Scenario: A failed audit append is counted and timed
     Given the ledger AppendEvent fails for event type "identity.user.created"
     When the audit is appended
     Then "identity.audit.failures" with event_type "identity.user.created" increases by 1
     And "identity.audit.append.duration" records 1 sample
-    And the AppendEvent call still has no deadline
+    And the AppendEvent call has a deadline of 3 seconds
 
   @AC-52 @FR-7 @feature-294
   Scenario: Identity counts code-exchange and refresh rejections by bounded reason

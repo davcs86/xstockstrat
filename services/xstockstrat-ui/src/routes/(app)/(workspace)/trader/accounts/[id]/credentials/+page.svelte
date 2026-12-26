@@ -19,13 +19,16 @@
   import { brokerLabel } from '@/lib/brokers';
   import { useAccountState } from '@/lib/client/accountState.svelte';
   import { recordForm } from '@/lib/client/recordForm.svelte';
+  import AccountNotice from '@/lib/components/trader/AccountNotice.svelte';
   import CredentialFields from '@/lib/components/trader/CredentialFields.svelte';
+  import { accountMode } from '@/lib/tradingMode';
 
   // Replaces an account's stored keys. Nothing stored is ever shown: every field starts empty.
   let { data } = $props();
   const BACK = '/trader/accounts';
   const accounts = useAccountState();
-  const account = $derived(accounts.accounts.find((a) => a.id === data.accountId));
+  const account = $derived(accounts.accountOf(data.accountId));
+  const blocked = $derived(accountMode(account) === 'live' ? accounts.liveBlockedReason : null);
 
   let creds = $state<CredentialState>({ ...EMPTY_CREDENTIALS });
   let errors = $state<Partial<Record<keyof CredentialState, string>>>({});
@@ -33,7 +36,7 @@
   const form = recordForm(() => ({
     validate: () => {
       errors = account ? credentialErrors(account.brokerType, creds) : {};
-      return !!account && Object.keys(errors).length === 0;
+      return !!account && !blocked && Object.keys(errors).length === 0;
     },
     back: BACK,
     invalidate: [],
@@ -55,7 +58,9 @@
       back={{ href: BACK, label: 'Broker Accounts' }}
     />
   {/snippet}
-  {#if !account && accounts.accounts.length > 0}
+  {#if !account && accounts.status === 'failed'}
+    <AccountNotice what="the account" />
+  {:else if !account && accounts.status === 'ready'}
     <Alert.Root variant="destructive">
       <Alert.Description>Account not found</Alert.Description>
     </Alert.Root>
@@ -76,8 +81,17 @@
         {/if}
       </p>
       <CredentialFields brokerType={account.brokerType} bind:creds {errors} />
+      {#if blocked}<p class="text-(length:--font-size-secondary) text-muted-foreground">
+          {blocked}
+        </p>{/if}
       <FormActions>
-        <Button type="submit" size="lg" class="flex-1" disabled={!form.ready} aria-busy={form.busy}>
+        <Button
+          type="submit"
+          size="lg"
+          class="flex-1"
+          disabled={!form.ready || !!blocked}
+          aria-busy={form.busy}
+        >
           Save keys
         </Button>
         <FormCancel href={BACK} />

@@ -22,12 +22,13 @@ Feature: xstockstrat-trading — a replace with a disallowed time-in-force is re
     Then the replace is sent to the broker and succeeds
     And the refused request can be sent again and is refused as an invalid argument, not as pending or unknown
 
+  # Changed by feature 403: the stored result is returned only while the order has not changed since.
   @AC-3 @FR-2 @feature-349
   Scenario: An allowed replace still claims exactly one intent
     Given a NEW order on an IBKR account
     When its owner replaces it with time-in-force "DAY"
     Then exactly one replace intent is recorded for the order and it is completed
-    And an identical replace returns the stored result without a second broker call
+    And an identical replace, while the order has not changed since, returns the stored result without a second broker call
 
   @AC-4 @FR-1 @regression @feature-349
   Scenario: A disallowed time-in-force is refused even when an intent for the same request exists

@@ -318,7 +318,7 @@ func TestListSubmittedOrders_ExercisesIntentLateralJoin(t *testing.T) {
 	rows := pgxmock.NewRows(testdata.OrderRowColumns).AddRow(testdata.NewOrderRow("order-3", updatedAt, 2)...)
 
 	mock.ExpectQuery(`(?s)filled_at, fees, li\.state.*LEFT JOIN LATERAL.*intent_updated_at.*status IN \('new', 'partially_filled'\)`).
-		WillReturnRows(rows)
+		WithArgs(pgxmock.AnyArg()).WillReturnRows(rows)
 
 	orders, err := repo.ListSubmittedOrders(context.Background())
 	if err != nil {
@@ -390,7 +390,8 @@ func TestUpsertOrder_RequiresApprovalFromStatus_F321_AC3(t *testing.T) {
 		`filled_qty\s+= EXCLUDED\.filled_qty,\s+filled_avg_price\s+= EXCLUDED\.filled_avg_price,\s+` +
 		`updated_at\s+= EXCLUDED\.updated_at,\s+account_id\s+= EXCLUDED\.account_id,\s+` +
 		`broker_type\s+= EXCLUDED\.broker_type,\s+filled_at\s+= EXCLUDED\.filled_at,\s+` +
-		`fees\s+= EXCLUDED\.fees\s*$`
+		`fees\s+= EXCLUDED\.fees,\s+qty\s+= EXCLUDED\.qty,\s+limit_price\s+= EXCLUDED\.limit_price,\s+` +
+		`stop_price\s+= EXCLUDED\.stop_price,\s+time_in_force\s+= EXCLUDED\.time_in_force\s*$`
 	cases := []struct {
 		status tradingv1.OrderStatus
 		want   bool
@@ -452,7 +453,7 @@ func TestScanOrder_FeesNullVsZero(t *testing.T) {
 		AddRow(withFees...)
 
 	mock.ExpectQuery(`(?s)filled_at, fees, li\.state.*FROM trading\.orders`).
-		WillReturnRows(rows)
+		WithArgs(pgxmock.AnyArg()).WillReturnRows(rows)
 
 	orders, err := repo.ListSubmittedOrders(context.Background())
 	if err != nil {

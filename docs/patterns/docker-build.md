@@ -8,10 +8,10 @@ of `docker-compose.yml` but provide hermetic CI/local environments.
 
 | Pattern | Language | Services | Use Case |
 |---|---|---|---|
-| [Node.js Backend](#nodejs-backend-pattern) | Node.js | ledger, identity, notify, config | gRPC services with `pnpm deploy` |
+| [Node.js Backend](#nodejs-backend-pattern) | Node.js | config | gRPC services with `pnpm deploy` |
 | [SvelteKit Frontend](#sveltekit-frontend-pattern) | SvelteKit | ui | The web app: `adapter-node` build + `pnpm deploy --prod` |
-| [Python](#python-pattern) | Python | indicators, ingest, analysis, agent | gRPC services with `uv` |
-| [Go](#go-pattern) | Go | trading, portfolio, marketdata | gRPC services with distroless |
+| [Python](#python-pattern) | Python | indicators, analysis, agent | gRPC services with `uv` |
+| [Go](#go-pattern) | Go | trading, portfolio, marketdata, ledger, identity, notify, ingest | gRPC services with distroless |
 | [Codegen](#codegen-container) | Multi-lang | `Dockerfile.codegen` | Proto stub generation (buf + all language plugins) |
 | [E2E Tests](#e2e-test-container) | Node.js | `Dockerfile.e2e` | Playwright E2E suite with baked Chromium |
 
@@ -19,7 +19,7 @@ of `docker-compose.yml` but provide hermetic CI/local environments.
 
 ## Node.js Backend Pattern
 
-**Services:** xstockstrat-ledger, xstockstrat-identity, xstockstrat-notify, xstockstrat-config
+**Services:** xstockstrat-notify, xstockstrat-config
 
 **Characteristics:**
 - Multi-stage: `base` → `builder` → `runner`
@@ -146,7 +146,7 @@ CMD ["node", "build"]
 
 ## Python Pattern
 
-**Services:** xstockstrat-indicators, xstockstrat-ingest, xstockstrat-analysis, xstockstrat-agent
+**Services:** xstockstrat-indicators, xstockstrat-analysis, xstockstrat-agent
 
 **Characteristics:**
 - Single-stage Dockerfile (no builder needed — Python doesn't require separate build phase)
@@ -199,7 +199,7 @@ Production image:            ~300 MB
 
 ## Go Pattern
 
-**Services:** xstockstrat-trading, xstockstrat-portfolio, xstockstrat-marketdata
+**Services:** xstockstrat-trading, xstockstrat-portfolio, xstockstrat-marketdata, xstockstrat-ledger, xstockstrat-notify, xstockstrat-ingest
 
 **Characteristics:**
 - Multi-stage: `builder` (golang:1.27-alpine) → `final` (gcr.io/distroless/static-debian12)
@@ -415,7 +415,7 @@ Each service's CLAUDE.md should include a "Docker Build Pattern" section referen
 ```
 
 Examples:
-- **ledger** (Node.js): "Backend pattern — see `docs/patterns/docker-build.md` for the base stage, proto stub timing, and `pnpm deploy` approach."
+- **config** (Node.js): "Backend pattern — see `docs/patterns/docker-build.md` for the base stage, proto stub timing, and `pnpm deploy` approach."
 - **ui** (SvelteKit): "Frontend pattern — see `docs/patterns/docker-build.md` for the base + deps + builder + runner stages, `--filter` usage, and the `adapter-node` build with `pnpm deploy --prod`."
 - **indicators** (Python): "Python pattern — see `docs/patterns/docker-build.md` for single-stage `uv` builds and proto namespace package setup."
 - **trading** (Go): "Go pattern — see `docs/patterns/docker-build.md` for multi-stage builder, static binary compilation, and distroless final images."
@@ -502,7 +502,7 @@ When `WAIT_FOR` is unset or empty, it skips probing and starts immediately. This
 ```yaml
     healthcheck:
       <<: *hc-defaults
-      test: ["CMD", "nc", "-z", "localhost", "50057"]
+      test: ["CMD", "nc", "-z", "localhost", "50058"]
 ```
 
 **Python / Debian slim** — bash `/dev/tcp` (no `nc` in base image):
@@ -512,7 +512,7 @@ When `WAIT_FOR` is unset or empty, it skips probing and starts immediately. This
       test: ["CMD", "bash", "-c", "echo > /dev/tcp/localhost/50054"]
 ```
 
-**Go / distroless** — no shell, so the binary probes itself: `service healthcheck` calls `grpc.health.v1/Check` on `127.0.0.1:$GRPC_PORT`, presenting its own mTLS leaf and pinning its own SAN. The health service is registered only once config, DB and broker init have finished, so SERVING means ready. `deploy/homelab/compose.yml` uses it (the gate's `up --wait` rollback needs every service health-checked); local `docker-compose.yml` does not yet, and relies on upstream `service_healthy` deps instead:
+**Go / distroless** — no shell, so the binary probes itself: `service healthcheck` calls `grpc.health.v1/Check` on `127.0.0.1:$GRPC_PORT`, presenting its own mTLS leaf and pinning its own SAN. The health service is registered only once config, DB and broker init have finished, so SERVING means ready. `deploy/homelab/compose.yml` uses it (the gate's `up --wait` rollback needs every service health-checked); local `docker-compose.yml` uses it for the ledger only — trading, portfolio and marketdata have no local healthcheck and rely on upstream `service_healthy` deps instead:
 ```yaml
     healthcheck:
       test: ["CMD", "/app/service", "healthcheck"]
@@ -532,11 +532,11 @@ x-hc-defaults: &hc-defaults
 | Service | Has healthcheck | Upstream deps use `service_healthy` |
 |---|---|---|
 | `xstockstrat-config` | ✅ (Node.js, port 50060) | timescaledb |
-| `xstockstrat-ledger` | ✅ (Node.js, port 50057) | config |
-| `xstockstrat-identity` | ✅ (Node.js, port 50058) | config, ledger |
-| `xstockstrat-notify` | ✅ (Node.js, port 50059) | config, ledger |
+| `xstockstrat-ledger` | ✅ (Go, `/app/service healthcheck`, port 50057) | config |
+| `xstockstrat-identity` | ✅ (Go, `/app/service healthcheck`, port 50058) | config, ledger |
+| `xstockstrat-notify` | ✅ (Go, `/app/service healthcheck`, port 50059) | config, ledger |
 | `xstockstrat-indicators` | ✅ (Python, port 50054) | config, ledger |
-| `xstockstrat-ingest` | ✅ (Python, port 50055) | config, ledger, identity |
+| `xstockstrat-ingest` | ✅ (Go, `/app/service healthcheck`, port 50055) | config, ledger, identity |
 | `xstockstrat-analysis` | ✅ (Python, port 50056) | config, ledger, indicators |
 | `xstockstrat-agent` | ✅ (Python, port 9000) | config, identity, ingest, notify, analysis |
 | `xstockstrat-marketdata` | ❌ locally (✅ `/app/service healthcheck` in `deploy/homelab/compose.yml`) | config, ledger, notify via `service_healthy` |
@@ -551,7 +551,7 @@ x-hc-defaults: &hc-defaults
 |---|---|
 | `xstockstrat-config:50060` | Every service opens a `WatchConfig` gRPC stream before its own server starts. Connection-refused here aborts startup. |
 | `xstockstrat-ledger:50057` | Most services write a startup lifecycle event (`service.started`) early in `main()`. |
-| `xstockstrat-identity:50058` | Services that validate inbound tokens at init (e.g. ingest webhook auth wiring). |
+| `xstockstrat-identity:50058` | Services that validate inbound tokens at init. |
 | `xstockstrat-indicators:50054` | analysis calls `ComputeIndicator` immediately when a backtest is triggered, making indicators a hard dependency of analysis's serving path — but since analysis doesn't call it in `main()` init, this is borderline. It's included to avoid cascading restarts during fresh-stack startup. |
 
 | Operational dep (do NOT probe) | Why |

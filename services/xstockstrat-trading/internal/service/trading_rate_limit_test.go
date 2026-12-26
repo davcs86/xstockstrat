@@ -22,6 +22,7 @@ import (
 	"github.com/xstockstrat/trading/internal/config"
 	"github.com/xstockstrat/trading/internal/repository"
 	"github.com/xstockstrat/trading/internal/telemetry"
+	"github.com/xstockstrat/trading/internal/testdata"
 )
 
 const adaptiveRateLimitKey = "broker.adaptive_rate_limit_enabled"
@@ -190,7 +191,7 @@ func newRateLimitHarness(t *testing.T, timeoutMs float64, orders map[string]*tra
 		RateLimitBudget: h.svc.alpacaRateLimitBudget,
 	})
 	h.svc.brokers = map[string]brokerPoolEntry{
-		"acct-1": {client: h.client, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "user-1"},
+		"acct-1": {client: h.client, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "user-1", isPaper: true},
 	}
 	return h
 }
@@ -561,12 +562,15 @@ func TestCancelOrder_RateLimitedLeavesOrderUnchanged_F347_AC29(t *testing.T) {
 	waitForLedgerEvents(t, h.ledger, 1)
 }
 
-// @AC-30: a rate-limited cancel whose intent was already reclaimed reports the intent as unknown.
+// @AC-30: a rate-limited cancel whose intent was already reclaimed reports the intent as unknown; an
+// identical cancel is sent again (@AC-5 @feature-405).
 func TestCancelOrder_RateLimitedAfterReclaimIsUnknown_F347_AC30(t *testing.T) {
 	calls := 0
 	var h *rlFakeHarness
 	fb := &fakeBroker{cancelOrderFn: func(context.Context, string) error {
-		calls++
+		if calls++; calls > 1 {
+			return nil
+		}
 		h.intents.mu.Lock()
 		for _, r := range h.intents.recs {
 			r.State = repository.IntentStateUnknown // as the sweeper does while the cancel is at the broker
@@ -578,19 +582,17 @@ func TestCancelOrder_RateLimitedAfterReclaimIsUnknown_F347_AC30(t *testing.T) {
 	req := &tradingv1.CancelOrderRequest{OrderId: "ord-1"}
 
 	_, err := h.svc.CancelOrder(ctxAsUser("user-1"), req)
-	rlWantUnavailable(t, err, "could not be released; verify with the broker before retrying")
+	rlWantUnavailable(t, err, "cancel on order ord-1 was refused by the broker rate limit and its cancel intent could not be released; verify with the broker before retrying")
 	order := h.svc.orders["ord-1"]
 	if order.Status != tradingv1.OrderStatus_ORDER_STATUS_NEW || order.IntentState != tradingv1.IntentState_INTENT_STATE_UNKNOWN {
 		t.Fatalf("order = %v / %v, want still NEW with intent state UNKNOWN", order.Status, order.IntentState)
 	}
 
-	_, err = h.svc.CancelOrder(ctxAsUser("user-1"), req)
-	if grpcstatus.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "outcome is unknown") {
-		t.Fatalf("identical cancel: error = %v, want FailedPrecondition containing \"outcome is unknown\"", err)
+	resp, err := h.svc.CancelOrder(ctxAsUser("user-1"), req)
+	if err != nil || !resp.Success || calls != 2 {
+		t.Fatalf("identical cancel = %+v, err = %v, broker cancels = %d; want success on a second broker cancel", resp, err, calls)
 	}
-	if calls != 1 {
-		t.Fatalf("broker cancels = %d, want no second broker call", calls)
-	}
+	waitForLedgerEvents(t, h.ledger, 1)
 }
 
 type rlReplaceBroker struct {
@@ -625,4 +627,31 @@ func TestReplaceOrder_RateLimitedLeavesOrderUnchanged_F347_AC31(t *testing.T) {
 	if err != nil || fb.calls != 2 || order.Qty != 7 {
 		t.Fatalf("identical retry: order = %+v, err = %v, broker replaces = %d; want a second broker replace and qty 7", order, err, fb.calls)
 	}
+}
+
+// @AC-103 — an IBKR cancel refused by a rate-limited handshake leaves the order alone; the retry cancels it.
+func TestCancelOrder_IBKRRateLimitedHandshakeCanBeRetried_AC103(t *testing.T) {
+	ah := &testdata.IBKRAuthHandler{Next: ibkrTradingOK()}
+	_, _, c, _ := ibkrAuthService(t, ah, &config.Watcher{}, nil)
+	ibkrRateLimitedHandshake(t, 1)
+	h := newRLFakeHarness(c)
+	h.svc.brokers["acct-1"] = brokerPoolEntry{client: c, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR), userID: "user-1", isPaper: true}
+	h.svc.orders["ord-1"].BrokerType = commonv1.BrokerType_BROKER_TYPE_IBKR
+	req := &tradingv1.CancelOrderRequest{OrderId: "ord-1"}
+	const cancelPath = "/iserver/account/U123/order/b-1"
+
+	_, err := h.svc.CancelOrder(ctxAsUser("user-1"), req)
+	rlWantUnavailable(t, err, "refused by the broker rate limit; the order is unchanged")
+	if got := h.svc.orders["ord-1"].Status; got != tradingv1.OrderStatus_ORDER_STATUS_NEW || ah.Count(http.MethodDelete, cancelPath) != 0 {
+		t.Fatalf("after the refused cancel: status = %v, broker cancels = %d; want NEW and 0", got, ah.Count(http.MethodDelete, cancelPath))
+	}
+
+	resp, err := h.svc.CancelOrder(ctxAsUser("user-1"), req)
+	if err != nil || !resp.Success || ah.Count(http.MethodDelete, cancelPath) != 1 {
+		t.Fatalf("retry: resp = %+v, err = %v, broker cancels = %d; want success and 1", resp, err, ah.Count(http.MethodDelete, cancelPath))
+	}
+	if got := h.svc.orders["ord-1"].Status; got != tradingv1.OrderStatus_ORDER_STATUS_CANCELED {
+		t.Fatalf("status after the retry = %v, want CANCELED", got)
+	}
+	waitForLedgerEvents(t, h.ledger, 1)
 }

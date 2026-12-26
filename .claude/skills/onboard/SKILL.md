@@ -79,7 +79,7 @@ Summarise what `bootstrap.py` will do:
 - Re-run `check-prereqs.py` (confirms Docker is running)
 - If proto stubs are absent in `packages/proto/gen/`, run `localenv-setup.py` automatically to generate them inside a Docker container (takes a few minutes on first run)
 - If `pnpm` is installed: install Node.js deps for the Node.js services and the SvelteKit UI (enables local test/lint)
-- If `python3` is installed: install Python deps for all 3 Python services (enables local test/lint)
+- If `python3` is installed: install Python deps for the `indicators` and `analysis` services (enables local test/lint)
 
 Language dep installs are conditional — bootstrap succeeds without them. TimescaleDB and DB migrations run automatically in Phase 4 via `docker compose`.
 
@@ -147,24 +147,27 @@ For each toolchain that is **present**, show the user the exact commands to run 
 cd services/xstockstrat-trading    && GOWORK=off go test -race ./...
 cd services/xstockstrat-portfolio  && GOWORK=off go test -race ./...
 cd services/xstockstrat-marketdata && GOWORK=off go test -race ./...
+cd services/xstockstrat-ledger     && GOWORK=off go test -race ./...
+cd services/xstockstrat-ingest     && GOWORK=off go test -race ./...
+cd services/xstockstrat-notify     && GOWORK=off go test -race ./...
 
 cd services/xstockstrat-trading    && golangci-lint run
 cd services/xstockstrat-portfolio  && golangci-lint run
 cd services/xstockstrat-marketdata && golangci-lint run
+cd services/xstockstrat-ledger     && golangci-lint run
+cd services/xstockstrat-ingest     && golangci-lint run
+cd services/xstockstrat-notify     && golangci-lint run
 ```
 
 **Python** (if `python3` is present):
 ```bash
 cd services/xstockstrat-indicators && pytest --cov && ruff check . && ruff format --check .
-cd services/xstockstrat-ingest     && pytest --cov && ruff check . && ruff format --check .
 cd services/xstockstrat-analysis   && pytest --cov && ruff check . && ruff format --check .
 ```
 
 **Node.js** (if `pnpm` is present):
 ```bash
-cd services/xstockstrat-ledger   && pnpm run lint && pnpm run test:coverage
-cd services/xstockstrat-identity && pnpm run lint && pnpm run test:coverage
-cd services/xstockstrat-notify   && pnpm run lint && pnpm run test:coverage
+cd services/xstockstrat-config   && pnpm run lint && pnpm run test:coverage
 cd services/xstockstrat-config   && pnpm run lint && pnpm run test:coverage
 ```
 

@@ -218,6 +218,74 @@ func TestListPositions_FirstPageBindsEmptyCursorArray(t *testing.T) {
 	}
 }
 
+// Feature 390 @AC-42: every read that selects a stored trading_mode returns it; an empty stored mode
+// stays UNSPECIFIED, never paper.
+func TestStoredTradingModeIsReturned(t *testing.T) {
+	newRepo := func(t *testing.T) (*PortfolioRepo, pgxmock.PgxPoolIface) {
+		t.Helper()
+		mock, err := pgxmock.NewPool()
+		if err != nil {
+			t.Fatalf("pgxmock.NewPool: %v", err)
+		}
+		t.Cleanup(mock.Close)
+		return &PortfolioRepo{db: mock}, mock
+	}
+	const live, paper = "TRADING_MODE_LIVE", "TRADING_MODE_PAPER"
+	wantLive, wantPaper, wantNone := commonv1.TradingMode_TRADING_MODE_LIVE, commonv1.TradingMode_TRADING_MODE_PAPER,
+		commonv1.TradingMode_TRADING_MODE_UNSPECIFIED
+
+	t.Run("position scan", func(t *testing.T) {
+		repo, mock := newRepo(t)
+		rows := positionRow(positionRow(positionRow(mock.NewRows(positionRowCols), "AAPL", live, "a"), "AAPL", paper, "b"), "MSFT", "", "c")
+		mock.ExpectQuery(`FROM portfolio.positions`).WithArgs("u1", emptyStringSlice{}, 11).WillReturnRows(rows)
+		got, _, err := repo.ListPositions(context.Background(), "u1", wantNone, 10, "", "", "", portfoliov1.PositionSide_POSITION_SIDE_UNSPECIFIED)
+		if err != nil || len(got) != 3 {
+			t.Fatalf("ListPositions: %d positions, err %v", len(got), err)
+		}
+		if got[0].TradingMode != wantLive || got[1].TradingMode != wantPaper || got[2].TradingMode != wantNone {
+			t.Fatalf("modes = %v %v %v, want LIVE PAPER UNSPECIFIED", got[0].TradingMode, got[1].TradingMode, got[2].TradingMode)
+		}
+	})
+	t.Run("one account balance", func(t *testing.T) {
+		repo, mock := newRepo(t)
+		mock.ExpectQuery(`SELECT cash, buying_power, equity, last_equity, trading_mode\s+FROM portfolio.account_balances`).WithArgs("a").
+			WillReturnRows(mock.NewRows([]string{"cash", "buying_power", "equity", "last_equity", "trading_mode"}).AddRow(1.0, 2.0, 3.0, 4.0, live))
+		bal, err := repo.GetAccountBalance(context.Background(), "a")
+		if err != nil || bal == nil || bal.TradingMode != wantLive || bal.Equity != 3 {
+			t.Fatalf("GetAccountBalance = %+v, err %v, want equity 3 and LIVE", bal, err)
+		}
+	})
+	t.Run("a user's balances", func(t *testing.T) {
+		repo, mock := newRepo(t)
+		mock.ExpectQuery(`SELECT account_id, cash, buying_power, equity, last_equity, trading_mode\s+FROM portfolio.account_balances`).WithArgs("u1").
+			WillReturnRows(mock.NewRows([]string{"account_id", "cash", "buying_power", "equity", "last_equity", "trading_mode"}).
+				AddRow("a", 1.0, 2.0, 3.0, 4.0, live).AddRow("b", 1.0, 2.0, 3.0, 4.0, paper))
+		got, err := repo.ListAccountBalancesByUser(context.Background(), "u1")
+		if err != nil || len(got) != 2 || got[0].Balance.TradingMode != wantLive || got[1].Balance.TradingMode != wantPaper {
+			t.Fatalf("ListAccountBalancesByUser = %+v, err %v, want a LIVE and b PAPER", got, err)
+		}
+	})
+	t.Run("a user's offline accounts", func(t *testing.T) {
+		repo, mock := newRepo(t)
+		mock.ExpectQuery(`SELECT account_id, trading_mode FROM portfolio.offline_account_realized WHERE user_id=\$1`).WithArgs("u1").
+			WillReturnRows(mock.NewRows([]string{"account_id", "trading_mode"}).AddRow("off-a", live).AddRow("off-b", paper))
+		got, err := repo.ListOfflineAccountIdsByUser(context.Background(), "u1")
+		want := []OfflineAccount{{AccountID: "off-a", TradingMode: wantLive}, {AccountID: "off-b", TradingMode: wantPaper}}
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("ListOfflineAccountIdsByUser = %+v, err %v, want %+v", got, err, want)
+		}
+	})
+	t.Run("drawdown rows carry the mode asked for", func(t *testing.T) {
+		repo, mock := newRepo(t)
+		mock.ExpectQuery(`FROM portfolio.account_balances`).WithArgs("u1", live).
+			WillReturnRows(mock.NewRows([]string{"account_id", "equity", "peak_equity"}).AddRow("a", 85.0, 100.0))
+		got, err := repo.GetAccountDrawdowns(context.Background(), "u1", live)
+		if err != nil || len(got) != 1 || got[0].TradingMode != wantLive {
+			t.Fatalf("GetAccountDrawdowns = %+v, err %v, want one LIVE row", got, err)
+		}
+	})
+}
+
 func TestListPositions_CursorPageBindsDecodedTuple(t *testing.T) {
 	mock, err := pgxmock.NewPool()
 	if err != nil {
@@ -301,7 +369,7 @@ func TestPositionCursorCodec(t *testing.T) {
 // mockable db handle, since NewPortfolioRepoWithDB leaves pool nil.
 func TestGetSnapshot_UsesMockableDB(t *testing.T) {
 	at := time.Date(2026, 11, 20, 15, 0, 0, 0, time.UTC)
-	snapCols := []string{"portfolio_id", "snapshot_time", "equity", "cash", "day_pnl", "open_positions"}
+	snapCols := []string{"portfolio_id", "snapshot_time", "equity", "cash", "day_pnl", "open_positions", "trading_mode"}
 
 	t.Run("row returned", func(t *testing.T) {
 		mock, err := pgxmock.NewPool()
@@ -313,7 +381,7 @@ func TestGetSnapshot_UsesMockableDB(t *testing.T) {
 
 		mock.ExpectQuery(`FROM portfolio.snapshots`).
 			WithArgs("pf-1", at).
-			WillReturnRows(mock.NewRows(snapCols).AddRow("pf-1", at, 1250.5, 300.25, 12.75, int32(4)))
+			WillReturnRows(mock.NewRows(snapCols).AddRow("pf-1", at, 1250.5, 300.25, 12.75, int32(4), "TRADING_MODE_LIVE"))
 
 		snap, err := repo.GetSnapshot(context.Background(), "pf-1", at)
 		if err != nil {
@@ -322,6 +390,9 @@ func TestGetSnapshot_UsesMockableDB(t *testing.T) {
 		if snap.PortfolioId != "pf-1" || snap.Equity != 1250.5 || snap.Cash != 300.25 ||
 			snap.DayPnl != 12.75 || snap.OpenPositions != 4 {
 			t.Fatalf("unexpected snapshot: %+v", snap)
+		}
+		if snap.TradingMode != commonv1.TradingMode_TRADING_MODE_LIVE {
+			t.Fatalf("TradingMode = %v, want the row's stored mode TRADING_MODE_LIVE", snap.TradingMode)
 		}
 		if err := mock.ExpectationsWereMet(); err != nil {
 			t.Fatalf("pgxmock expectations unmet: %v", err)

@@ -3,6 +3,9 @@ package broker
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net"
+	"net/http"
 	"time"
 )
 
@@ -19,9 +22,31 @@ func callTimeout(fn func() time.Duration) time.Duration {
 // deterministically unusable credentials; may come from any broker call, not only ValidateCredentials.
 var ErrInvalidCredentials = errors.New("broker rejected credentials")
 
-// ErrOutcomeUncertain marks a write whose resend failed after the broker may already have processed it;
-// callers must treat it like a timeout, never as a definitive rejection.
+// ErrOutcomeUncertain marks a write that failed after the broker may already have processed it (a dropped
+// connection, a 5xx, an unreadable answer); callers must treat it like a timeout, never as a rejection.
 var ErrOutcomeUncertain = errors.New("broker outcome uncertain: request may have been processed")
+
+func uncertain(err error) error {
+	return fmt.Errorf("%w: %w", err, ErrOutcomeUncertain)
+}
+
+// mutationErr classes a failed order write. A rate limit, or a connection that never opened, proves
+// nothing was sent: it must stay definite, or the protective flatten stops retrying.
+func mutationErr(err error) error {
+	var op *net.OpError
+	if errors.Is(err, ErrRateLimited) || (errors.As(err, &op) && op.Op == "dial") {
+		return err
+	}
+	return uncertain(err)
+}
+
+// mutationStatusErr classes a non-success answer to an order write: only a 5xx leaves the outcome open.
+func mutationStatusErr(status int, err error) error {
+	if status >= http.StatusInternalServerError {
+		return uncertain(err)
+	}
+	return err
+}
 
 // ErrOrderNotCancelable is returned by CancelOrder when the broker refuses because the order is
 // already terminal there; the order's real outcome (possibly FILLED) must be re-read via GetOrder.
@@ -49,6 +74,13 @@ type BrokerOrder struct {
 	// ClientOrderID is the broker's echo of the client-supplied order nonce.
 	// Populated for Alpaca; always empty for IBKR.
 	ClientOrderID string
+	// Set by Alpaca's replace, single read and list only; zero from IBKR and from SubmitOrder.
+	// ReplacedBy is the id of the order that took this one's place after an edit.
+	CreatedAt  time.Time
+	ReplacedBy string
+	Qty        float64
+	LimitPrice float64
+	StopPrice  float64
 }
 
 // BrokerPosition is a normalized position snapshot from a broker. A zero valuation field
@@ -97,6 +129,12 @@ type Broker interface {
 	// ValidateCredentials returns nil when the stored API secrets authenticate,
 	// ErrInvalidCredentials when the broker rejects them, a wrapped error for transient failures.
 	ValidateCredentials(ctx context.Context) error
+}
+
+// ClientOrderFinder reads an order by the client order id it was submitted with. Optional: IBKR has no
+// such read. ErrOrderNotFound means the broker does not have the order.
+type ClientOrderFinder interface {
+	GetOrderByClientOrderID(ctx context.Context, clientOrderID string) (*BrokerOrder, error)
 }
 
 // OrderRequest is the normalized order placement request.

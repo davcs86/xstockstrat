@@ -25,7 +25,7 @@
       "path": "services/xstockstrat-indicators"
     },
     {
-      "name": "xstockstrat-ingest (Python)",
+      "name": "xstockstrat-ingest (Go)",
       "path": "services/xstockstrat-ingest"
     },
     {
@@ -33,15 +33,15 @@
       "path": "services/xstockstrat-analysis"
     },
     {
-      "name": "xstockstrat-ledger (Node.js)",
+      "name": "xstockstrat-ledger (Go)",
       "path": "services/xstockstrat-ledger"
     },
     {
-      "name": "xstockstrat-identity (Node.js)",
+      "name": "xstockstrat-identity (Go)",
       "path": "services/xstockstrat-identity"
     },
     {
-      "name": "xstockstrat-notify (Node.js)",
+      "name": "xstockstrat-notify (Go)",
       "path": "services/xstockstrat-notify"
     },
     {
@@ -116,7 +116,6 @@
     },
     "eslint.workingDirectories": [
       { "directory": "services/xstockstrat-ledger", "changeProcessCWD": true },
-      { "directory": "services/xstockstrat-identity", "changeProcessCWD": true },
       { "directory": "services/xstockstrat-notify", "changeProcessCWD": true },
       { "directory": "services/xstockstrat-config", "changeProcessCWD": true },
       { "directory": "services/xstockstrat-trader", "changeProcessCWD": true },

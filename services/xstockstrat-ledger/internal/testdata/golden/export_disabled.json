@@ -1,0 +1,52 @@
+{
+  "provenance": {
+    "base_sha": "baf38f93e0a3741029220e79fe1f50c6b1d0dd61",
+    "config": {
+      "export.enabled": false,
+      "export.max_window_days": 365,
+      "stream.resolve_timeout_ms": 2000
+    },
+    "node_version": "v22.24.0",
+    "postgres_image": "timescale/timescaledb:latest-pg16 (PostgreSQL 16.16, timescaledb 2.32.3) with the repository's migrations applied; the database also held other test rows, which no step can read (every read is run-namespaced)",
+    "recorded_on": "2026-12-25",
+    "recorder": "Session tooling, not committed (feature 393 debate R-8): a grpc-go 1.83.2 client over mTLS that played each step's request and stored the normalized result as node.",
+    "rules": {
+      "go": "A step's go override holds an FR-10 letter (product-spec.md) and the list of fields it changes; every other field compares to node.",
+      "repeat": "A string over 256 characters is stored as {\"$repeat\": [unit, count]}.",
+      "results": "code and message are the gRPC status the client saw; response and stream are protojson with proto field names and unpopulated fields emitted.",
+      "run_token": "{{run}} starts every stream_key, event_type, user_id, x-user-id and idempotency_key; each run of a transcript replaces it with a fresh prefix (g + 12 hex digits) before sending and puts it back in every result.",
+      "streams": "A StreamEvents step reads expect_count messages and cancels; the while_open appends are sent after the replayed rows (expect_count minus their number) have arrived. An ExportEvents step is read to its end.",
+      "symbols": "An append with \"bind\": N binds $id.N, $seq.N and $rec.N to its response's event_id, sequence and recorded_at. Requests refer to them; in a result an event's sequence, recorded_at and (when equal) occurred_at are written as the symbols of its event_id, and next_page_token as the $seq it equals. Sequences never appear as literals."
+    },
+    "service_command": "pnpm run build && node dist/index.js (APPLICATION_ENV=staging, DB_POOL_MAX=1), its config snapshot served by a stand-in ConfigService holding export.enabled = false",
+    "source": "Recorded from the Node.js xstockstrat-ledger at base_sha. The node results are a recording: never edit them by hand."
+  },
+  "steps": [
+    {
+      "id": "export-while-disabled",
+      "rpc": "ExportEvents",
+      "request": {
+        "end": "2026-06-02T00:00:00Z",
+        "start": "2026-06-01T00:00:00Z"
+      },
+      "metadata": {
+        "x-user-id": "{{run}}alice"
+      },
+      "deadline_ms": 2000,
+      "node": {
+        "code": 4,
+        "message": "context deadline exceeded",
+        "stream": []
+      },
+      "go": {
+        "letter": "a",
+        "fields": [
+          "code",
+          "message"
+        ],
+        "code": 9,
+        "message": "ledger export is disabled"
+      }
+    }
+  ]
+}

@@ -1,7 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
   import { Alert, AlertDialog, Button, Card, Page, PageHeader } from '@hom3lab/tenant-kit-ui';
-  import { BrokerType, TradingMode } from '@xstockstrat/proto/common/v1/common_pb';
   import {
     IntentState,
     OrderStatus,
@@ -10,19 +9,25 @@
   } from '@xstockstrat/proto/trading/v1/trading_pb';
   import { APP_NAME } from '@/lib/app';
   import { tradingClient } from '@/lib/browserClients/tradingClient';
+  import { useAccountState } from '@/lib/client/accountState.svelte';
   import { useInvalidatingMutation } from '@/lib/client/useInvalidatingMutation';
   import { useOrder } from '@/lib/client/useOrders';
   import Breadcrumb from '@/lib/components/Breadcrumb.svelte';
   import OrderSideBadge from '@/lib/components/OrderSideBadge.svelte';
   import OrderStatusBadge from '@/lib/components/OrderStatusBadge.svelte';
+  import TradingModeBadge from '@/lib/components/TradingModeBadge.svelte';
   import { errMessage } from '@/lib/errMessage';
   import { fmtUsd } from '@/lib/money';
   import { TIF_LABEL, TYPE_LABEL, formatUsd } from '@/lib/orderShared';
+  import { orderIsOffline, orderMode } from '@/lib/tradingMode';
 
   // One order: its ticket, what is left of it, and what can still be done with it.
   const orderId = $derived(page.params.id ?? '');
   const query = useOrder(() => orderId);
   const order = $derived(query.data);
+  const accounts = useAccountState();
+  const account = $derived(order && accounts.accountOf(order.accountId));
+  const mode = $derived(order ? orderMode(order.tradingMode) : null);
 
   // Its failure is told on this page, so the shell's fallback toast stays quiet.
   const cancel = useInvalidatingMutation<{ orderId: string }, CancelOrderResponse>(
@@ -39,7 +44,8 @@
       order.intentState !== IntentState.UNKNOWN,
   );
   // An offline order's fill is set by hand, and may be set again at any time.
-  const offline = $derived(order?.brokerType === BrokerType.OFFLINE);
+  const offline = $derived(!!order && orderIsOffline(order, account));
+  const fillBlocked = $derived(offline && mode !== 'paper' ? accounts.switchBlockedReason : null);
   const qty = $derived(Number(order?.qty ?? 0));
   const filled = $derived(Number(order?.filledQty ?? 0));
   const notional = $derived(qty * Number(order?.limitPrice || order?.filledAvgPrice || 0));
@@ -69,7 +75,9 @@
   />
   <PageHeader title="Order">
     {#snippet actions()}
-      {#if order && offline}
+      {#if order && fillBlocked}
+        <Button variant="outline" disabled>Confirm fill</Button>
+      {:else if order && offline}
         <Button
           variant="outline"
           href="/trader/orders/{order.orderId}/confirm"
@@ -90,6 +98,9 @@
     {/snippet}
   </PageHeader>
 
+  {#if fillBlocked}<p class="text-(length:--font-size-secondary) text-muted-foreground">
+      {fillBlocked}
+    </p>{/if}
   {#if query.isLoading}
     <p class="text-muted-foreground">Loading order…</p>
   {:else if query.isError}
@@ -109,6 +120,7 @@
         <span class="font-mono text-(length:--font-size-lead) font-semibold">{order.symbol}</span>
         <OrderSideBadge side={order.side} />
         <OrderStatusBadge status={order.status} intentState={order.intentState} />
+        <TradingModeBadge {mode} sayUnknown />
       </p>
       <p class="font-mono text-(length:--font-size-meta) wrap-anywhere text-muted-foreground">
         {order.orderId}
@@ -121,13 +133,12 @@
           <dl class="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
             {@render field('Order type', TYPE_LABEL[OrderType[order.orderType]] ?? '—')}
             {@render field('Time in force', TIF_LABEL[order.timeInForce] ?? '—')}
-            {@render field('Mode', order.tradingMode === TradingMode.LIVE ? 'LIVE' : 'PAPER')}
             {@render field('Quantity', String(order.qty))}
             {@render field('Filled', String(order.filledQty))}
             {@render field('Avg fill price', formatUsd(order.filledAvgPrice))}
             {@render field('Limit price', formatUsd(order.limitPrice))}
             {@render field('Stop price', formatUsd(order.stopPrice))}
-            {@render field('Account', order.accountId || '—', true)}
+            {@render field('Account', account?.displayName ?? (order.accountId || '—'), !account)}
             {@render field('Strategy', origin, true)}
             {@render field('Broker order id', order.brokerOrderId || '—', true)}
           </dl>

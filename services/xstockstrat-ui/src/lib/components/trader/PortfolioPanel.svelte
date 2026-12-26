@@ -7,17 +7,16 @@
   import { usePortfolios } from '@/lib/client/usePortfolio';
   import Stat from '@/lib/components/Stat.svelte';
   import { fmtPct, fmtSignedUsd, fmtUsd, pnlClass } from '@/lib/money';
-  import { PNL_UNAVAILABLE_LABEL, sumPortfolioTotals } from '@/lib/portfolioTotals';
+  import { PNL_UNAVAILABLE_LABEL, groupByMode, sumPortfolioTotals } from '@/lib/portfolioTotals';
 
-  // The dashboard's portfolio: the selected account's card, or every account's when none is selected.
+  // The dashboard's portfolio: the selected account's card, or one total per mode and every account's card.
   // Each card it draws is one block of the page's grid.
   const state = useAccountState();
-  const selectedId = $derived(state.selectedAccountId);
+  const selectedId = $derived(state.selectedMode ? state.selectedAccountId : null);
   const query = usePortfolios(() => selectedId);
   const portfolios = $derived(query.data?.portfolios ?? []);
   const accountOf = (accountId: string) => state.accounts.find((a) => a.id === accountId);
   const isOffline = (accountId: string) => accountOf(accountId)?.brokerType === BrokerType.OFFLINE;
-  const totals = $derived(sumPortfolioTotals(portfolios, isOffline));
 
   const grossNet = (gross: number, fees: number | undefined) =>
     `${fmtSignedUsd(gross)} (net ${fmtSignedUsd(gross - Number(fees ?? 0))})`;
@@ -140,36 +139,40 @@
     <Card.Content class="text-muted-foreground">No portfolios available</Card.Content>
   </Card.Root>
 {:else}
-  <Card.Root>
-    {@render header('All accounts', null)}
-    <Card.Content class="flex flex-col gap-2">
-      <Stat
-        label="Day P&L"
-        value={totals.incomplete ? PNL_UNAVAILABLE_LABEL : fmtSignedUsd(totals.dayPnl)}
-        valueClass={totals.incomplete ? 'text-muted-foreground' : pnlClass(totals.dayPnl)}
-      />
-      <Stat
-        label="Total P&L"
-        value={totals.incomplete ? PNL_UNAVAILABLE_LABEL : fmtSignedUsd(totals.totalPnl)}
-        valueClass={totals.incomplete ? 'text-muted-foreground' : pnlClass(totals.totalPnl)}
-      />
-      {#if portfolios.some((p) => isOffline(p.accountId))}
+  {#each groupByMode(portfolios) as group (group.mode)}
+    {@const totals = sumPortfolioTotals(group.portfolios, isOffline)}
+    <Card.Root data-testid="portfolio-group-{group.mode}">
+      {@render header(group.label, null)}
+      <Card.Content class="flex flex-col gap-2">
+        <Stat label="Equity" value={fmtUsd(totals.equity)} />
         <Stat
-          label="Realized (since snapshot)"
-          value={fmtSignedUsd(totals.realizedSince)}
-          valueClass={pnlClass(totals.realizedSince)}
+          label="Day P&L"
+          value={totals.incomplete ? PNL_UNAVAILABLE_LABEL : fmtSignedUsd(totals.dayPnl)}
+          valueClass={totals.incomplete ? 'text-muted-foreground' : pnlClass(totals.dayPnl)}
         />
         <Stat
-          label="Realized (lifetime)"
-          value={fmtSignedUsd(totals.realizedLifetime)}
-          valueClass={pnlClass(totals.realizedLifetime)}
+          label="Total P&L"
+          value={totals.incomplete ? PNL_UNAVAILABLE_LABEL : fmtSignedUsd(totals.totalPnl)}
+          valueClass={totals.incomplete ? 'text-muted-foreground' : pnlClass(totals.totalPnl)}
         />
-        <p class="text-(length:--font-size-secondary) text-muted-foreground">
-          Offline accounts only
-        </p>
-      {/if}
-    </Card.Content>
-  </Card.Root>
+        {#if group.portfolios.some((p) => isOffline(p.accountId))}
+          <Stat
+            label="Realized (since snapshot)"
+            value={fmtSignedUsd(totals.realizedSince)}
+            valueClass={pnlClass(totals.realizedSince)}
+          />
+          <Stat
+            label="Realized (lifetime)"
+            value={fmtSignedUsd(totals.realizedLifetime)}
+            valueClass={pnlClass(totals.realizedLifetime)}
+          />
+          <p class="text-(length:--font-size-secondary) text-muted-foreground">
+            Offline accounts only
+          </p>
+        {/if}
+      </Card.Content>
+    </Card.Root>
+  {/each}
   {#each portfolios as portfolio (portfolio.portfolioId || portfolio.accountId)}
     <Card.Root>
       {@render header(

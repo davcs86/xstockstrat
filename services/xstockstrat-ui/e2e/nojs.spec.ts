@@ -47,7 +47,7 @@ test.describe('without JavaScript', () => {
     await page.getByLabel('Password').fill(REFUSED_PASSWORD);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
-    await expect(page.getByRole('alert')).toHaveText('Incorrect username or password');
+    await expect(page.getByRole('alert')).toHaveText('Incorrect email or password');
     await expect(page.getByLabel('Email')).toHaveValue(TEST_USER_EMAIL);
   });
 

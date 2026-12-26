@@ -7,6 +7,8 @@ import { connectSaveFailure, isNoAnswer } from './saveFailure';
 export type RecordFormOptions<T> = {
   /** Returns false to refuse the submit: the page shows its own field messages. */
   validate?: () => boolean;
+  /** Asks the person after `validate`; false sends nothing and leaves the form as it is. */
+  confirm?: () => Promise<boolean>;
   /** The write, over the segment's Connect route. */
   save: () => Promise<T>;
   /** The keys of the list under the form, read again after a save and after a write that got no answer. */
@@ -36,6 +38,8 @@ export function recordForm<T>(read: () => RecordFormOptions<T>): {
   const embed = isEmbed();
   let busy = $state(false);
   let ready = $state(false);
+  // Set before anything is awaited: `busy` stays false while `confirm` is only asking.
+  let taken = false;
   onMount(() => {
     ready = true;
   });
@@ -45,12 +49,16 @@ export function recordForm<T>(read: () => RecordFormOptions<T>): {
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    if (taken) return;
     const options = read();
-    if (busy || options.validate?.() === false) return;
-    busy = true;
-    const online = navigator.onLine;
     const here = stillAt(event.currentTarget as HTMLFormElement);
+    let online = true;
+    taken = true;
     try {
+      if (options.validate?.() === false) return;
+      if (options.confirm && !(await options.confirm())) return;
+      online = navigator.onLine;
+      busy = true;
       const result = await options.save();
       void readAgain(options.invalidate);
       const target = options.then?.(result);
@@ -64,9 +72,10 @@ export function recordForm<T>(read: () => RecordFormOptions<T>): {
       const failure = connectSaveFailure(error, online, options.once);
       if (isNoAnswer(failure)) void readAgain(options.invalidate);
       if (await here()) failedSave(failure);
-      else toast.failure(typeof failure === 'string' ? `Couldn't save. ${failure}` : failure);
+      else toast.failure(typeof failure === 'string' ? `Couldn’t save. ${failure}` : failure);
     } finally {
       busy = false;
+      taken = false;
     }
   }
 

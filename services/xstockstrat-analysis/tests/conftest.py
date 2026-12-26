@@ -155,6 +155,18 @@ def aio_rpc_error(code, details=""):
 OWNER_HEADERS = [("x-user-id", "u-1"), ("x-access-scope", "1"), ("x-trace-id", "t-1")]
 OTHER_HEADERS = [("x-user-id", "u-2"), ("x-access-scope", "1"), ("x-trace-id", "t-2")]
 
+# The trading mode as analysis stores it: the enum name taken from the event payload.
+PAPER_MODE = "TRADING_MODE_PAPER"
+LIVE_MODE = "TRADING_MODE_LIVE"
+# trading_mode values GetAttribution / QueryPnLPatterns refuse: UNSPECIFIED and an unknown number.
+REFUSED_MODES = (0, 99)
+
+
+def rows_of_mode(rows, trading_mode):
+    """``rows`` a mode-filtered fake repository returns: a row with no ``trading_mode`` key
+    belongs to every mode."""
+    return [r for r in rows if r.get("trading_mode", trading_mode) == trading_mode]
+
 
 class RecordingStub:
     """A fake gRPC stub: every attribute is an AsyncMock recording ``(method, request, metadata)``

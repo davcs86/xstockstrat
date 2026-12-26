@@ -186,8 +186,8 @@ class TradingServiceServicer(object):
         raise NotImplementedError('Method not implemented!')
 
     def GetTradingEnvironment(self, request, context):
-        """GetTradingEnvironment reports the deployment-fixed trading mode. Users cannot
-        switch between paper and live — the environment owns this decision.
+        """GetTradingEnvironment reports whether this deployment may trade live accounts
+        (live_trading_enabled). Paper or live is a property of each broker account, not of the deployment.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

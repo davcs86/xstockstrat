@@ -7,7 +7,7 @@ All runtime configuration is served by **xstockstrat-config** via `WatchConfig` 
 1. **No hardcoded config values** in service source code. All env-specific values must be registered in the config service.
 2. **Config key naming**: `<service-short-name>.<category>.<key>` — e.g., `indicators.sandbox.timeout_ms`
 3. **All services subscribe to xstockstrat-config at startup** before accepting traffic, passing `environment` (and, where a per-user value is needed, an optional `user_id`) in the WatchConfig request. The `trading_mode` field is deprecated (feature 147) and ignored by the server.
-4. **Config values are scoped** by two dimensions (feature 147): `environment` (`production`/`staging`) × `global`/per-user (`user_id`, NULL = global). A per-user value overrides the global value on both `GetConfig` and `WatchConfig`. Paper/live is **derived** from environment (production = live, staging = paper) — the former `trading_mode` (`paper`/`live`/`all`) axis was removed. The deprecated `ENVIRONMENT_DEV` maps to the `staging` scope. **Write authorization is scope-aware (PR #994):** a **global** write requires the ADMIN bit (or an authorized internal caller); a **per-user** write is **self-service** — only the owner (propagated `x-user-id` == target `user_id`) may write their own row, and an admin earns **no** override for another user's per-user row (admins reach globals + their own rows only). Secrets may be **per-user** too (feature 224 — an operator override of feature 147, which allowed global secrets only): an owner writes their own `is_secret` row under the same self-service gate.
+4. **Config values are scoped** by two dimensions (feature 147): `environment` (`production`/`staging`) × `global`/per-user (`user_id`, NULL = global). A per-user value overrides the global value on both `GetConfig` and `WatchConfig`. Paper/live is **not** a config scope — the former `trading_mode` (`paper`/`live`/`all`) axis was removed, and the mode is a property of each broker account (chosen at registration, never changed); a deployment trades live only when the boot variable `LIVE_TRADING_ENABLED` is exactly `true`. The deprecated `ENVIRONMENT_DEV` maps to the `staging` scope. **Write authorization is scope-aware (PR #994):** a **global** write requires the ADMIN bit (or an authorized internal caller); a **per-user** write is **self-service** — only the owner (propagated `x-user-id` == target `user_id`) may write their own row, and an admin earns **no** override for another user's per-user row (admins reach globals + their own rows only). Secrets may be **per-user** too (feature 224 — an operator override of feature 147, which allowed global secrets only): an owner writes their own `is_secret` row under the same self-service gate.
 5. **Config changes flow**: agent or webhook caller → config webhook handler → config service → WatchConfig stream → all subscribers.
 6. **Secrets ARE stored in config now, encrypted at rest (feature 147 — reversing feature 076's
    ban, with explicit operator sign-off recorded in the feature's `context.md`).** Feature 076
@@ -130,14 +130,14 @@ edge, `GetSecret` allow-list, `is_secret` row-authoritative on write).
 `SetConfigRequest.author` is deprecated and ignored (feature 241). `xstockstrat-config` sets an audit
 row's `changed_by` from the request's propagated identity: a human write is credited to its
 `x-user-id`; an automated write is credited to the `callerID` of the `INTERNAL_CALLER_ALLOWLIST`
-grant that authorized it (`services/xstockstrat-config/src/grpc/authz.ts`) and also carries
-`caller_identity IS NOT NULL` — the column that tells "an operator clicked Save" apart from "an
-automated process wrote this" (fails.md 2026-07-01). A write with neither is rejected
-`INVALID_ARGUMENT`.
+grant that authorized it (`services/xstockstrat-config/src/grpc/authz.ts`; the list is empty, so no
+automated write is authorized today) and also carries `caller_identity IS NOT NULL` — the column
+that tells "an operator clicked Save" apart from "an automated process wrote this" (fails.md
+2026-07-01). A write with neither is rejected `INVALID_ARGUMENT`.
 
 | `changed_by` / sentinel | Service | Writer |
 |---|---|---|
-| `trading-reconciliation-poller` | `xstockstrat-trading` → `xstockstrat-config` | The broker-state-reconciliation poller's rare systemic escalation of `platform.trading_state` (feature 102); `changed_by` = `caller_identity`. Audit rows written before feature 241 keep the old free-text `system:reconciliation-poller`, so the `/config-ui` audit "By" column shows both spellings |
+| `trading-reconciliation-poller` | none (audit history only) | No writer: the poller's escalation of `platform.trading_state` and its grant are removed (feature 390), and `INTERNAL_CALLER_ALLOWLIST` is empty. Existing audit rows keep this `changed_by` (`caller_identity` set); rows from before feature 241 keep the free-text `system:reconciliation-poller`, so the `/config-ui` audit "By" column shows both spellings |
 | `system` | `xstockstrat-indicators` | Not a config write: the `Formula.author` ownership sentinel on the seeded fundamentals-scoring formula, set from the module's `AUTHOR` constant (`app/formulas/fundamentals_value_quality.py`), never from a request body |
 | `system:config-migration-<NNN>` | `xstockstrat-config` (SQL migration) | A config migration's raw-SQL data write sets `updated_by` to this sentinel and `caller_identity` to NULL (not a SetConfig write); first used by 031 (feature 243) |
 | `system:config-migration-feature-<slug>` | `xstockstrat-config` (SQL migration) | A number-free actor sentinel for a config migration whose content must not carry its number, so a merge-time renumber renames files only; first used by feature 305 |
@@ -151,6 +151,26 @@ automated process wrote this" (fails.md 2026-07-01). A write with neither is rej
 Append-only log — one entry per feature that registered new keys. Newest first. Don't edit past entries; superseding a key's behavior gets a new entry, not a rewrite of the old one.
 
 Stored keys are namespace-relative from migration `044` (feature 296): the key names in the entries below are the stored (relative) key under the entry's namespace unless an entry says otherwise; older entries that print the prefixed spelling describe the reader's string at the time.
+
+### feature 390 — live-paper-any-environment (`xstockstrat-config` / `xstockstrat-trading`)
+
+Two `trading` keys are **retired** and one is **seeded**. Paper or live is a property of each broker
+account, so `broker.paper` has no reader: config migration `066_trading_account_mode_keys` deletes its
+rows (every environment and `user_id`). A failed broker read blocks only its own account, so
+`reconciliation.systemic_threshold_pct` has no reader: `067_trading_reconciliation_unreachable_ticks`
+deletes its rows and seeds `reconciliation.unreachable_ticks` at its code default (staging +
+production, global, int `10`, relative key), with the number-free actor sentinel
+`system:config-migration-feature-390`. This entry supersedes the `broker.paper` part of the
+feature-321 entry, the `systemic_threshold_pct` row and the platform-wide escalation of the
+feature-102 entry, and the feature-147 entry's statement that the environment decides paper or live;
+those entries stay unedited. The live-trading switch `LIVE_TRADING_ENABLED` is a boot environment
+variable, never a config key. Approval: owner + config team.
+
+| Namespace | Key | Type | Default | Reader | Notes |
+|---|---|---|---|---|---|
+| `trading` | `reconciliation.unreachable_ticks` | int | `10` | `internal/service/trading.go:reconcileOnce` | Consecutive reconciliation ticks with a failed broker read before new and replaced orders on that account are refused. Read live; the effective value is at least `1 + reconciliation.grace_ticks`. |
+| `trading` | `broker.paper` | — | retired | none | Deleted by `066`. |
+| `trading` | `reconciliation.systemic_threshold_pct` | — | retired | none | Deleted by `067`. |
 
 ### feature 386 — indicators-warm-sandbox-pool (`xstockstrat-config` / `xstockstrat-indicators`)
 
@@ -243,7 +263,7 @@ rows still carrying it and the seed value (the secret row only while its ciphert
 
 | Namespace | Key | Type | Default | Reader | Live mechanism |
 |---|---|---|---|---|---|
-| `identity` | `auth.mode` | string | `local` | identity `src/authMode.ts` `readAuthMode`; UI `src/lib/oidcConfig.ts` `loadAuthMode`; agent `app/sso_mode.py` `current_auth_mode` | identity and agent: `WatchConfig` (identity re-parses on every update); UI: `GetConfig` per request. Not `local`/`both`/`oidc` → `local` + WARN `auth_mode_invalid` once per value |
+| `identity` | `auth.mode` | string | `local` | identity `internal/config/config.go` `AuthMode`; UI `src/lib/oidcConfig.ts` `loadAuthMode`; agent `app/sso_mode.py` `current_auth_mode` | identity and agent: `WatchConfig` (identity re-parses on every update); UI: `GetConfig` per request. Not `local`/`both`/`oidc` → `local` + WARN `auth_mode_invalid` once per value |
 | `ui` | `oidc.issuer` | string | `""` | UI `loadOidcConfig` | `GetConfig` per request |
 | `ui` | `oidc.client_id` | string | `""` | UI `loadOidcConfig` | `GetConfig` per request |
 | `ui` | `oidc.client_secret` | secret (`is_secret`, NULL ciphertext) | unset (`found=false`) | UI `loadOidcClientSecret` (`GetSecret`, `x-internal-caller: ui`) | `GetSecret` per request |
@@ -399,7 +419,7 @@ config team.
 
 | Namespace | Key | Type | Default | Reader | Notes |
 |---|---|---|---|---|---|
-| `ingest` | `backfill.self_serve_max_range_days` | int | `730` | `app/config/watcher.py:backfill_self_serve_max_range_days` | `≤ 0` → `730`. Read on every non-admin `TriggerBackfill`. |
+| `ingest` | `backfill.self_serve_max_range_days` | int | `730` | `internal/config/config.go#SelfServeMaxRangeDays` | `≤ 0` → `730`. Read on every non-admin `TriggerBackfill`. |
 
 ### feature 341 — fix-indicator-pane-warmup (`xstockstrat-ui` / `xstockstrat-config`)
 
@@ -434,15 +454,15 @@ remains. Approval: owner + config team; Security for the secret row and the gran
 
 | Namespace | Key | Type | Default | Reader | Notes |
 |---|---|---|---|---|---|
-| `notify` | `fanout.email_provider` | string | `auto` | `src/fanout/emailProvider.ts:emailMode` | `auto` \| `commsgun` \| `sendgrid`; any other value reads as `auto`. Read at dispatch and on every worker tick. |
-| `notify` | `commsgun.enqueue_url` | string | `''` | `src/fanout/emailProvider.ts:commsgunSettings` | Full HTTPS URL. Empty = commsgun not addressable. |
-| `notify` | `commsgun.app_id` | string | `''` | `src/fanout/emailProvider.ts:commsgunSettings` | Seeded `xstockstrat` (production) / `xstockstrat-staging` (staging). Read per attempt. |
-| `notify` | `commsgun.to_email` | string | `''` | `src/fanout/emailProvider.ts:commsgunSettings` | Recipient; a queued row keeps the one it was queued with. |
-| `notify` | `commsgun.app_key` | string (secret) | — | `src/services/commsgunSecret.ts:resolveCommsgunAppKey` | Resolved through `GetSecret` at boot and when the snapshot `version` changes; never read from the snapshot. Unset = not ready. |
-| `notify` | `commsgun.max_attempts` | int | `8` | `src/fanout/commsgunWorker.ts:CommsgunWorker` | `≤ 0` → `8`. Read per attempt. |
-| `notify` | `commsgun.backoff_base_seconds` | int | `30` | `src/fanout/commsgunWorker.ts:CommsgunWorker` | `≤ 0` → `30`. Wait after failed attempt *n* is `min(max(base·2^(n−1), Retry-After), max)`. |
-| `notify` | `commsgun.backoff_max_seconds` | int | `3600` | `src/fanout/commsgunWorker.ts:CommsgunWorker` | `≤ 0` → `3600`. Also caps `Retry-After`. |
-| `notify` | `commsgun.request_timeout_seconds` | int | `10` | `src/fanout/commsgunClient.ts:CommsgunClient` | `≤ 0` → `10`; clamped to `[1,60]`. |
+| `notify` | `fanout.email_provider` | string | `auto` | `internal/email/provider.go:ReadMode` | `auto` \| `commsgun` \| `sendgrid`; any other value reads as `auto`. Read at dispatch and on every worker tick. |
+| `notify` | `commsgun.enqueue_url` | string | `''` | `internal/email/provider.go:ReadSettings` | Full HTTPS URL. Empty = commsgun not addressable. |
+| `notify` | `commsgun.app_id` | string | `''` | `internal/email/provider.go:ReadSettings` | Seeded `xstockstrat` (production) / `xstockstrat-staging` (staging). Read per attempt. |
+| `notify` | `commsgun.to_email` | string | `''` | `internal/email/provider.go:ReadSettings` | Recipient; a queued row keeps the one it was queued with. |
+| `notify` | `commsgun.app_key` | string (secret) | — | `internal/config/config.go:ResolveSecret` | Resolved through `GetSecret` at boot and when the snapshot `version` changes; never read from the snapshot. Unset = not ready. |
+| `notify` | `commsgun.max_attempts` | int | `8` | `internal/delivery/commsgun_worker.go:CommsgunWorker` | `≤ 0` → `8`. Read per attempt. |
+| `notify` | `commsgun.backoff_base_seconds` | int | `30` | `internal/delivery/commsgun_worker.go:CommsgunWorker` | `≤ 0` → `30`. Wait after failed attempt *n* is `min(max(base·2^(n−1), Retry-After), max)`. |
+| `notify` | `commsgun.backoff_max_seconds` | int | `3600` | `internal/delivery/commsgun_worker.go:CommsgunWorker` | `≤ 0` → `3600`. Also caps `Retry-After`. |
+| `notify` | `commsgun.request_timeout_seconds` | int | `10` | `internal/delivery/commsgun_client.go:Commsgun` | `≤ 0` → `10`; clamped to `[1,60]`. |
 
 ### feature 334 — webhook-fanout-callback (`xstockstrat-notify` / `xstockstrat-ingest` / `xstockstrat-config`)
 
@@ -454,12 +474,12 @@ are reader-side only. No `scripts/config-wiring.json` baseline entry. Approval: 
 
 | Namespace | Key | Type | Default | Reader | Notes |
 |---|---|---|---|---|---|
-| `notify` | `webhook.allowed_origins` | string | `''` | `src/fanout/webhookUrlRule.ts:checkCallbackUrlAgainstConfig` | Comma-separated `host[:port]`, optional `https://` prefix, missing port = 443, exact match only; empty rejects every callback URL. Read on every `FanoutWebhook` and before every delivery attempt. |
-| `notify` | `webhook.max_attempts` | int | `8` | `src/fanout/webhookWorker.ts:WebhookWorker` | `≤ 0` → `8`. Read per attempt. |
-| `notify` | `webhook.backoff_base_seconds` | int | `30` | `src/fanout/webhookWorker.ts:WebhookWorker` | `≤ 0` → `30`. Wait after failed attempt *n* is `min(base·2^(n−1), max)`. |
-| `notify` | `webhook.backoff_max_seconds` | int | `3600` | `src/fanout/webhookWorker.ts:WebhookWorker` | `≤ 0` → `3600`. |
-| `notify` | `webhook.request_timeout_seconds` | int | `10` | `src/fanout/webhookWorker.ts:WebhookWorker` | `≤ 0` → `10`; clamped to `[1,60]`. |
-| `ingest` | `backfill.webhook_sweep_interval_seconds` | int | `60` | `app/config/watcher.py:backfill_webhook_sweep_interval_seconds` | `≤ 0` → `60`. Re-read every cycle of the hand-off loop. |
+| `notify` | `webhook.allowed_origins` | string | `''` | `internal/urlrule/config.go:CheckConfigured` | Comma-separated `host[:port]`, optional `https://` prefix, missing port = 443, exact match only; empty rejects every callback URL. Read on every `FanoutWebhook` and before every delivery attempt. |
+| `notify` | `webhook.max_attempts` | int | `8` | `internal/delivery/webhook.go:WebhookWorker` | `≤ 0` → `8`. Read per attempt. |
+| `notify` | `webhook.backoff_base_seconds` | int | `30` | `internal/delivery/webhook.go:WebhookWorker` | `≤ 0` → `30`. Wait after failed attempt *n* is `min(base·2^(n−1), max)`. |
+| `notify` | `webhook.backoff_max_seconds` | int | `3600` | `internal/delivery/webhook.go:WebhookWorker` | `≤ 0` → `3600`. |
+| `notify` | `webhook.request_timeout_seconds` | int | `10` | `internal/delivery/webhook.go:WebhookWorker` | `≤ 0` → `10`; clamped to `[1,60]`. |
+| `ingest` | `backfill.webhook_sweep_interval_seconds` | int | `60` | `internal/config/config.go#WebhookSweepInterval` | `≤ 0` → `60`. Re-read every cycle of the hand-off loop. |
 
 ### feature 305 — config-dead-rows-prune (`xstockstrat-config`)
 

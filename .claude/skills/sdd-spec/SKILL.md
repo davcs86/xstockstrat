@@ -125,7 +125,7 @@ If you prefer to search inline for a single-service feature, the checklist is th
 Before writing any step instruction, verify you have evidence (grep, Read, or a discovery
 digest) for every reference:
 
-- ✗ "add a handler function" → ✓ "add `def ingest_signal(self, stream)` to `services/xstockstrat-ingest/app/handlers/servicer.py` after `query_signals` at L88, matching its signature pattern"
+- ✗ "add a handler function" → ✓ "add `def ExplainFormula(self, request, context)` to `services/xstockstrat-indicators/app/handlers/servicer.py` after `GetFormula`, matching its signature pattern"
 - ✗ "create a migration" → ✓ "create `services/xstockstrat-ingest/migrations/002_add_signals_table.up.sql` — confirmed last file is `001_newsletter_signals.up.sql`"
 - ✗ "update the config handler" → ✓ "add key `ingest.signals.polygon.enabled` following the SetConfig call pattern at `services/xstockstrat-config/src/handlers/config.ts:L34`"
 - If a file or function is not found: write "**Not found** — this must be created from scratch; no existing pattern available in the codebase"

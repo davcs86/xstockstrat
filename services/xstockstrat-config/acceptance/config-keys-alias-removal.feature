@@ -1,10 +1,10 @@
 # Promoted from docs/roadmap/features/306-config-keys-alias-removal/acceptance.feature at integration
 # (Constitution C-16). Source-feature provenance is carried on every scenario's `@feature-306` tag.
-# Durable business rules xstockstrat-config guarantees after the alias removal: one stored spelling is served, SetConfig touches exactly the stored row, and the internal-caller grant matches the exact relative key.
+# Durable business rules xstockstrat-config guarantees after the alias removal: one stored spelling is served, SetConfig touches exactly the stored row, and no internal caller holds a write grant.
 # Not promoted (one-time): 306 @AC-6 (three named-row deletion), @AC-7 (earliest-start evidence). The agent and platform-gate rules are in their own suites.
 
 Feature: xstockstrat-config - one stored spelling, no compatibility alias
-  What xstockstrat-config guarantees: snapshots and reads carry only the stored key, a write updates exactly its row and a prefixed key is rejected, and the internal-caller poller grant matches only the relative key.
+  What xstockstrat-config guarantees: snapshots and reads carry only the stored key, a write updates exactly its row and a prefixed key is rejected, and the former internal-caller poller holds no write grant.
 
   @AC-1 @FR-1 @feature-306
   Scenario: Snapshots carry only the stored spelling
@@ -24,10 +24,10 @@ Feature: xstockstrat-config - one stored spelling, no compatibility alias
     And SetConfig for namespace "analysis", key "analysis.backtest.max_range_days" is rejected with INVALID_ARGUMENT
     And no row "analysis" / "analysis.backtest.max_range_days" exists afterwards
 
-  @AC-3 @FR-3 @feature-306
+  @AC-3 @FR-3 @feature-306 @feature-390
   Scenario: The poller exception is gone
     Given the trading reconciliation poller sends SetConfig namespace "platform", key "platform.trading_state", value "REDUCE_ONLY"
     When the config server handles it
     Then it returns INVALID_ARGUMENT
-    And the same poller sending key "trading_state" with value "REDUCE_ONLY" succeeds and the row "platform" / "trading_state" holds "REDUCE_ONLY"
-    And the poller still cannot write "ACTIVE"
+    And the same poller sending key "trading_state" with value "REDUCE_ONLY" is denied with PERMISSION_DENIED and the row "platform" / "trading_state", which held "ACTIVE", still holds "ACTIVE"
+    And the poller still cannot write "ACTIVE": with the row holding "HALTED" the call is denied with PERMISSION_DENIED and no row is written

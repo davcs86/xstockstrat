@@ -59,9 +59,101 @@ async def test_register_dispatches_to_client():
             display_name="My Alpaca",
             broker_type="alpaca",
             credentials_json='{"api_key":"AK"}',
+            mode="paper",
         )
     assert out["account"]["id"] == "acct-7"
-    mock.assert_awaited_once_with("u-2", "My Alpaca", "alpaca", '{"api_key":"AK"}')
+    mock.assert_awaited_once_with("u-2", "My Alpaca", "alpaca", '{"api_key":"AK"}', "paper")
+
+
+_REGISTER = {
+    "operation": "register",
+    "display_name": "Agent account",
+    "broker_type": "alpaca",
+    "credentials_json": '{"api_key":"AK"}',
+}
+_MODE_ERROR = re.escape("requires mode: 'paper' or 'live'")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["paper", "live", " Live "])
+async def test_ac13_register_forwards_the_mode(mode):
+    """@AC-13: the mode the caller names reaches the client, last."""
+    mock = AsyncMock(return_value={"account": {"id": "acct-7"}})
+    with patch.object(client, "register_broker_account", mock):
+        await _tool_fn(_make_server(), "manage_account")(ctx=_ctx(TRADER), mode=mode, **_REGISTER)
+    assert mock.await_args.args[-1] == mode
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["", "  ", "demo"])
+async def test_ac23_register_without_a_valid_mode_makes_no_call(mode):
+    """@AC-23: a missing or unknown mode is a tool error naming the two values; no RPC."""
+    mock = AsyncMock()
+    with patch.object(client, "register_broker_account", mock):
+        with pytest.raises(ToolError, match="register " + _MODE_ERROR):
+            await _tool_fn(_make_server(), "manage_account")(
+                ctx=_ctx(TRADER), mode=mode, **_REGISTER
+            )
+    mock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("wrong", "error"),
+    [
+        ({"broker_type": "offline"}, "manage_offline_account"),
+        ({"broker_type": ""}, re.escape("broker_type ('alpaca' or 'ibkr')")),
+        ({"credentials_json": ""}, "register requires display_name"),
+    ],
+)
+async def test_ac23_existing_register_errors_win_over_a_missing_mode(wrong, error):
+    """@AC-23, @AC-2/@AC-3 (feature 164): with no mode either, the older error text still stands."""
+    with patch.object(client, "register_broker_account", AsyncMock()) as mock:
+        with pytest.raises(ToolError, match=error):
+            await _tool_fn(_make_server(), "manage_account")(
+                ctx=_ctx(TRADER), **(_REGISTER | wrong)
+            )
+    mock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_other_operations_ignore_the_mode():
+    mock = AsyncMock(return_value={"deregistered": True, "account_id": "acct-7"})
+    with patch.object(client, "deregister_broker_account", mock):
+        await _tool_fn(_make_server(), "manage_account")(
+            ctx=_ctx(TRADER), operation="deregister", account_id="acct-7", mode="demo"
+        )
+    mock.assert_awaited_once_with("u-2", "acct-7")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["paper", "live"])
+async def test_ac33_create_account_forwards_the_mode(mode):
+    """@AC-33: an offline account is created in the mode the caller names."""
+    mock = AsyncMock(return_value={"account": {"id": "off-1"}})
+    with patch.object(client, "register_offline_account", mock):
+        await _tool_fn(_make_server(), "manage_offline_account")(
+            _ctx(TRADER), operation="create_account", display_name="Agent offline", mode=mode
+        )
+    mock.assert_awaited_once_with("u-2", "Agent offline", mode)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("args", "error"),
+    [
+        ({"display_name": "Agent offline"}, "create_account " + _MODE_ERROR),
+        ({"display_name": "Agent offline", "mode": "demo"}, "create_account " + _MODE_ERROR),
+        ({"display_name": ""}, "create_account requires a display_name"),
+    ],
+)
+async def test_ac33_create_account_without_a_valid_mode_makes_no_call(args, error):
+    with patch.object(client, "register_offline_account", AsyncMock()) as mock:
+        with pytest.raises(ToolError, match=error):
+            await _tool_fn(_make_server(), "manage_offline_account")(
+                _ctx(TRADER), operation="create_account", **args
+            )
+    mock.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -265,7 +357,11 @@ async def test_list_accounts_returns_broker_and_offline():
 async def test_record_order_default_nonce_is_a_bare_uuid():
     """trading keys the order intent by client_order_id (a UUID column): the default must be one."""
     mock = AsyncMock(return_value={"order": {}})
-    with patch.object(client, "record_offline_order", mock):
+    accounts = {"accounts": [{"id": "off-1", "broker_type": "BROKER_TYPE_OFFLINE"}]}
+    with (
+        patch.object(client, "record_offline_order", mock),
+        patch.object(client, "list_broker_accounts", AsyncMock(return_value=accounts)),
+    ):
         await _tool_fn(_make_server(), "manage_offline_account")(
             _ctx(TRADER),
             operation="record_order",
@@ -281,7 +377,10 @@ async def test_record_order_default_nonce_is_a_bare_uuid():
 @pytest.mark.asyncio
 async def test_record_order_rejects_non_uuid_nonce_before_any_rpc():
     mock = AsyncMock()
-    with patch.object(client, "record_offline_order", mock):
+    with (
+        patch.object(client, "record_offline_order", mock),
+        patch.object(client, "list_broker_accounts", mock),
+    ):
         with pytest.raises(ToolError, match="client_order_id must be a UUID"):
             await _tool_fn(_make_server(), "manage_offline_account")(
                 _ctx(TRADER),

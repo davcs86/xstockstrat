@@ -152,7 +152,7 @@ transaction-mode connection pool (PgBouncer) instead of the direct cluster port:
 
 | Route | Port | Services |
 |---|---|---|
-| **Pooled** (PgBouncer transaction mode) | `:25061`, pool `staging` / `production` (one per database) | trading, portfolio, marketdata (Go) · indicators, ingest, analysis (Python) |
+| **Pooled** (PgBouncer transaction mode) | `:25061`, pool `staging` / `production` (one per database) | trading, portfolio, marketdata, ingest (Go) · indicators, analysis (Python) |
 | **Direct** | `:25060` | config, ledger, identity, notify, ui · the `db-migrator` job |
 
 Transaction pooling returns a backend connection to the pool after each transaction, so many idle
@@ -161,18 +161,18 @@ client-pool connections multiplex onto a handful of backends — removing the de
 **Why the split (do not pool these):**
 
 - **`LISTEN`/`NOTIFY` is incompatible with transaction pooling.** `config` runs `LISTEN
-  config_changed` and `ledger` holds a dedicated `EventNotifier` listener — both need a
+  config_changed` and `ledger` holds a dedicated listener connection (`internal/notifier`) — both need a
   session-pinned connection, so they stay **direct**.
 - **golang-migrate needs session-level advisory locks + DDL**, so the `db-migrator` job stays
   **direct**.
 
 **Driver requirements — gated behind the `DB_PGBOUNCER` env var** (set only on the pooled services;
-the direct path is unchanged, so production and the Node services are untouched):
+the direct path is unchanged, so production and the direct services are untouched):
 
 | Driver | Requirement when `DB_PGBOUNCER=true` | Where |
 |---|---|---|
-| pgx (Go) | `cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec` — unnamed statements, safe per-transaction | `services/xstockstrat-{trading,portfolio,marketdata}/internal/repository/pool.go` |
-| asyncpg (Python) | `statement_cache_size=0` | `services/xstockstrat-{indicators,ingest,analysis}/app/main.py` |
+| pgx (Go) | `cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec` — unnamed statements, safe per-transaction | `services/xstockstrat-{trading,portfolio,marketdata,ingest}/internal/repository/pool.go` |
+| asyncpg (Python) | `statement_cache_size=0` | `services/xstockstrat-{indicators,analysis}/app/main.py` |
 | node-postgres (Node) | none (no server-side prepared statements by default) | — |
 
 **`DB_POOL_MAX` is not set on the pooled services.** Behind a transaction pool it bounds only the
@@ -196,10 +196,12 @@ only after re-checking the ~22-slot cluster budget.
 
 ## Node DB TLS (fail-closed)
 
-The five direct Node `pg.Pool` callers (config, ledger, identity, notify, and the ui config-ui audit
+The two direct Node `pg.Pool` callers (config and the ui config-ui audit
 route) build their pool from `resolveDbConnection(DATABASE_URL, DATABASE_CA_CERT)` in `dbTls.ts`
-(`services/xstockstrat-{ledger,config,identity,notify}/src/dbTls.ts`,
-`services/xstockstrat-ui/src/lib/server/dbTls.ts`, byte-identical; feature 266). Rules, in order:
+(`services/xstockstrat-config/src/dbTls.ts`,
+`services/xstockstrat-ui/src/lib/server/dbTls.ts`, byte-identical; feature 266). The Go ledger, identity
+and notify apply the same rules in their byte-identical `internal/dbtls` (`PoolConfig`/`ConnConfig`, the only
+constructors of their database configs; features 393, 394 and 395). Rules, in order:
 
 1. `DATABASE_URL` unset or unparseable → refuse.
 2. `sslmode` given more than once → refuse.
@@ -207,7 +209,8 @@ route) build their pool from `resolveDbConnection(DATABASE_URL, DATABASE_CA_CERT
 4. `sslmode=disable` exactly → plaintext (local compose only). This carve-out is DB-only and never
    relaxes gRPC mTLS.
 5. Otherwise `DATABASE_CA_CERT` is required (refuse when absent); `sslmode` is stripped from the URL
-   and the pool gets `ssl: { rejectUnauthorized: true, ca }`.
+   and the pool gets `ssl: { rejectUnauthorized: true, ca }` (Go: `sslmode` is forced to
+   `verify-full` with the CA as `RootCAs` on the config and every fallback host).
 
 A refusal makes the four backend services exit at boot naming the variable; the ui audit route logs
 it and returns a generic 500. The six PgBouncer-pooled Go/Python services and the `db-migrator` job

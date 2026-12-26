@@ -14,7 +14,6 @@ volumes:
 #               Override per-service as needed — service-level keys take precedence.
 x-common-env: &common-env
   APPLICATION_ENV: development
-  TRADING_MODE: paper
   OTEL_ENABLED: ${OTEL_ENABLED:-false}
   # Feature 210: inter-service mutual TLS. Shared platform CA (public) rides common-env;
   # each service's own leaf+key (MTLS_CERT/MTLS_KEY) are per-service below. Fail-closed: a service
@@ -158,7 +157,6 @@ services:
       MTLS_KEY: ${LEDGER_MTLS_KEY:-}
       GRPC_PORT: "50057"
       CONFIG_ENDPOINT: xstockstrat-config:50060
-      WAIT_FOR: "xstockstrat-config:50060"
       SERVICE_NAME: ledger
       # 1 query-pool connection + 1 dedicated LISTEN/NOTIFY connection = 2 total
       # (streaming no longer borrows from the pool). See root CLAUDE.md budget.
@@ -168,7 +166,7 @@ services:
       - "50057:50057"
     healthcheck:
       <<: *hc-defaults
-      test: ["CMD", "nc", "-z", "localhost", "50057"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       timescaledb:
         condition: service_healthy
@@ -193,7 +191,6 @@ services:
       GRPC_PORT: "50058"
       CONFIG_ENDPOINT: xstockstrat-config:50060
       LEDGER_ENDPOINT: xstockstrat-ledger:50057
-      WAIT_FOR: "xstockstrat-config:50060 xstockstrat-ledger:50057"
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET is required - copy .env.example to .env (run: openssl rand -hex 32)}"
       SERVICE_NAME: identity
       DB_POOL_MAX: "2"
@@ -202,7 +199,7 @@ services:
       - "50058:50058"
     healthcheck:
       <<: *hc-defaults
-      test: ["CMD", "nc", "-z", "localhost", "50058"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       timescaledb:
         condition: service_healthy
@@ -230,7 +227,6 @@ services:
       CONFIG_ENDPOINT: xstockstrat-config:50060
       LEDGER_ENDPOINT: xstockstrat-ledger:50057
       IDENTITY_ENDPOINT: xstockstrat-identity:50058
-      WAIT_FOR: "xstockstrat-config:50060 xstockstrat-ledger:50057"
       SERVICE_NAME: notify
       DB_POOL_MAX: "1"
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
@@ -246,7 +242,7 @@ services:
       - "50059:50059"
     healthcheck:
       <<: *hc-defaults
-      test: ["CMD", "nc", "-z", "localhost", "50059"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       timescaledb:
         condition: service_healthy
@@ -349,7 +345,6 @@ services:
       LEDGER_ENDPOINT: xstockstrat-ledger:50057
       IDENTITY_ENDPOINT: xstockstrat-identity:50058
       NOTIFY_ENDPOINT: xstockstrat-notify:50059
-      WAIT_FOR: "xstockstrat-config:50060 xstockstrat-ledger:50057 xstockstrat-identity:50058"
       SERVICE_NAME: ingest
       DB_POOL_MAX: "2"
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
@@ -357,7 +352,7 @@ services:
       - "50055:50055"
     healthcheck:
       <<: *hc-defaults
-      test: ["CMD", "bash", "-c", "echo > /dev/tcp/localhost/50055"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       xstockstrat-config:
         condition: service_healthy

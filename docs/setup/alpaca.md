@@ -12,16 +12,16 @@ Two xstockstrat services integrate directly with Alpaca:
 |---|---|---|---|
 | `xstockstrat-marketdata` | Go, port 50053/8053 | Data API — REST + WebSocket | Historical bars, real-time quotes, streaming |
 | `xstockstrat-trading` | Go, port 50051/8051 | Broker API — REST | Order placement, account info |
-| `xstockstrat-ingest` | Python, port 50055/8055 | Data API — REST (read) | Context lookups during backfill |
+| `xstockstrat-ingest` | Go, port 50055 | Data API — REST (read) | Context lookups during backfill |
 
 **Alpaca endpoints:**
 
 | Mode | Broker / Order API | Data API |
 |---|---|---|
-| Paper (dev) | `https://paper-api.alpaca.markets` | `https://data.alpaca.markets` |
-| Live (prod) | `https://api.alpaca.markets` | `https://data.alpaca.markets` |
+| Paper | `https://paper-api.alpaca.markets` | `https://data.alpaca.markets` |
+| Live | `https://api.alpaca.markets` | `https://data.alpaca.markets` |
 
-The Data API URL is the **same for both paper and live** — only the broker URL changes.
+The Data API URL is the **same for both paper and live** — only the broker URL changes. `xstockstrat-trading` takes the broker URL from the mode of the broker account an order is routed to, never from the environment.
 
 ---
 
@@ -38,7 +38,7 @@ The Data API URL is the **same for both paper and live** — only the broker URL
 
 ## Step 2 — Generate Paper Trading API Keys
 
-Paper trading credentials are used in the dev environment and local dev setup. They are completely separate from live trading and carry no financial risk.
+Paper trading credentials belong to a broker account registered as Paper (Step 5), in any environment. They are completely separate from live trading and carry no financial risk.
 
 1. In the Alpaca dashboard, ensure you are on the **Paper Trading** environment (toggle at the top-right of the dashboard, or navigate to `app.alpaca.markets/paper-trading`)
 2. Click **API Keys** in the left sidebar (or **Your API Keys** widget on the dashboard)
@@ -58,7 +58,7 @@ ALPACA_API_SECRET=<Secret Key> # example: abcd1234efgh5678ijkl9012mnop3456qrst78
 
 ## Step 3 — Generate Live Trading API Keys
 
-Live trading requires a funded account and identity verification. Only configure these in the production environment.
+Live trading requires a funded account and identity verification. Register these keys only as a Live broker account (Step 6), on a deployment where live trading is turned on.
 
 1. Complete identity verification in the Alpaca dashboard (**Account → Identity Verification**)
 2. Fund your account (**Account → Banking → Deposit**)
@@ -72,7 +72,7 @@ ALPACA_API_KEY=<Live Key ID>
 ALPACA_API_SECRET=<Live Secret Key>
 ```
 
-> **Critical:** Live API keys have real money access. Store them in your password manager and treat them like banking credentials. Never commit them to git. Never log them. Set them only as encrypted environment variables in DO App Platform.
+> **Critical:** Live API keys have real money access. Store them in your password manager and treat them like banking credentials. Never commit them to git. Never log them. Enter them only when you register a Live broker account (Step 6); `xstockstrat-trading` stores them encrypted.
 
 ---
 
@@ -103,59 +103,34 @@ marketdata.backfill.rate_limit_rps    = 200
 
 ## Step 5 — Local Dev Configuration
 
-Add credentials to your local `.env` file (copy from `.env.example` if not done):
+No Alpaca key and no paper/live setting goes into `.env` or `docker-compose.yml`. With the stack running, enter the keys in the platform.
 
-```bash
-# Paper trading (dev)
-ALPACA_API_KEY=<your-paper-key-id>
-ALPACA_API_SECRET=<your-paper-secret-key>
-ALPACA_PAPER=true
-ALPACA_BASE_URL=https://paper-api.alpaca.markets
-ALPACA_DATA_URL=https://data.alpaca.markets
+**Broker keys (`xstockstrat-trading`)** — one broker account per key pair:
 
-# Broker URL variants (used by xstockstrat-trading)
-ALPACA_PAPER_URL=https://paper-api.alpaca.markets
-ALPACA_LIVE_URL=https://api.alpaca.markets
-```
+1. Open the trader UI at `http://localhost:3000/trader/accounts` and click **Add account**.
+2. Enter a display name, choose **Alpaca**, choose the account mode **Paper** (nothing is preselected) and enter the Key ID and Secret Key from Step 2.
+3. Click **Add Account**.
 
-Docker Compose automatically injects these into the three Alpaca-consuming services:
-- `xstockstrat-marketdata`
-- `xstockstrat-trading`
-- `xstockstrat-ingest`
+The mode is stored with the account (`RegisterBrokerAccountRequest.trading_mode`, required) and never changes. To change it, remove the account and register it again.
 
-Verify injection:
+An agent caller registers the same account with the `manage_account` tool (`operation: register`, `broker_type: alpaca`, `mode: paper`, `credentials_json: {"api_key":…,"api_secret":…}`) — see `docs/runbooks/mcp-tools.md`.
 
-```bash
-docker compose exec xstockstrat-marketdata env | grep ALPACA
-docker compose exec xstockstrat-trading env | grep ALPACA
-```
+`docker-compose.yml` does not set `LIVE_TRADING_ENABLED`, so live trading is off in the local stack: the trading service refuses a Live registration with `live trading is not enabled on this deployment`.
+
+**Market-data keys (`xstockstrat-marketdata`)** are the encrypted config secrets `marketdata.alpaca.api_key` and `marketdata.alpaca.api_secret`. Set them in the config UI (`http://localhost:3000/config-ui`); marketdata resolves them through `GetSecret`.
 
 ---
 
-## Step 6 — Production Configuration (DO App Platform)
+## Step 6 — Live Trading Configuration
 
-Set the live credentials as encrypted environment variables on the three Alpaca-consuming services. **Never set these as plain-text environment variables.**
+A deployment trades live only when the boot variable `LIVE_TRADING_ENABLED` is exactly `true` for `xstockstrat-trading`. The environment name (`APPLICATION_ENV`) does not decide it, and no service reads an Alpaca key from an environment variable.
 
-Via the DO console:
-1. **Apps → xstockstrat-prod → xstockstrat-trading → Settings → Environment Variables**
-2. Add encrypted variables:
-   - `ALPACA_API_KEY` = `<live-key-id>` (encrypted)
-   - `ALPACA_API_SECRET` = `<live-secret-key>` (encrypted)
+1. Turn live trading on for the deployment: follow `docs/runbooks/live-paper-accounts-rollout.md` § Turning live trading on. `LIVE_TRADING_ENABLED` is a GitHub *environment* variable (never a repository-level one); `scripts/homelab-release-env.py` writes it into the release `.env`.
+2. Register the live key pair from Step 3 as a broker account with the account mode **Live** — in the trader UI (`/trader/accounts` → **Add account**) or with `manage_account` (`mode: live`). This needs the trader or admin role; see the same runbook § Registering a live account.
 
-Repeat for `xstockstrat-marketdata` and `xstockstrat-ingest`.
-
-Non-secret values are already set in `.do/app.yaml`:
-
-```yaml
-- key: ALPACA_PAPER
-  value: "false"
-- key: ALPACA_BASE_URL
-  value: https://api.alpaca.markets
-```
-
-For `xstockstrat-trading`, the broker URL selection is controlled by `ALPACA_PAPER`:
-- `ALPACA_PAPER=true` → service uses `ALPACA_PAPER_URL`
-- `ALPACA_PAPER=false` → service uses `ALPACA_LIVE_URL`
+For `xstockstrat-trading`, the broker URL follows the account's mode:
+- Paper account → `https://paper-api.alpaca.markets`
+- Live account → `https://api.alpaca.markets`
 
 ---
 
@@ -170,7 +145,7 @@ The config service (`xstockstrat-config`) governs Alpaca behavior at runtime wit
 | `marketdata.backfill.batch_size` | int | `1000` | Number of bars per Alpaca API request during historical backfill |
 | `marketdata.backfill.rate_limit_rps` | int | `200` | Max Alpaca API requests per second during backfill (Alpaca limit: 200 rps) |
 
-> These keys are scoped by `environment` and `trading_mode`. Set `trading_mode=paper` for dev keys and `trading_mode=live` for prod keys.
+> These keys are scoped by `environment` (`staging`/`production`) and, optionally, per user. Config has no paper/live scope: one value serves paper and live accounts alike.
 
 ---
 
@@ -264,22 +239,22 @@ curl -X POST http://localhost:8053/webhooks/backfill \
 
 ## Step 10 — Paper vs Live Mode Switching
 
-The system enforces paper/live separation at multiple levels:
+Paper or live is a property of each broker account, chosen at registration and never changed. One deployment can hold paper and live accounts side by side:
 
 | Level | Paper | Live |
 |---|---|---|
-| `ALPACA_PAPER` env var | `true` | `false` |
-| `ALPACA_BASE_URL` | `https://paper-api.alpaca.markets` | `https://api.alpaca.markets` |
-| `TRADING_MODE` env var | `paper` | `live` |
-| DO app spec file | `.do/app.dev.yaml` | `.do/app.yaml` |
-| Git branch | `main-dev` | `main` |
+| Account mode chosen at registration | Paper | Live |
+| Alpaca broker URL (follows the account) | `https://paper-api.alpaca.markets` | `https://api.alpaca.markets` |
+| `LIVE_TRADING_ENABLED` boot variable (`xstockstrat-trading`) | not needed | must be exactly `true` |
+| Trading scope (trader or admin role) to register, update keys, place or change orders | not required | required |
+| Positions, P&L and analytics | summed with paper only | summed with live only |
 
-**Never mix paper and live credentials in the same deployment.** The dev app uses paper credentials; the prod app uses live credentials.
+**Register each key pair under the mode it was generated for.** Paper keys work only against the paper URL and live keys only against the live URL.
 
-To switch a running local dev stack from paper to live (rare, for testing):
+There is no switch that turns a paper account into a live one. To trade live:
 
-1. Update `.env`: set `ALPACA_PAPER=false`, `ALPACA_BASE_URL=https://api.alpaca.markets`, and set live API keys
-2. Restart affected services: `docker compose restart xstockstrat-marketdata xstockstrat-trading`
+1. Turn live trading on for the deployment and register a live account (Step 6)
+2. Operating rules for live accounts (order edits, halts and blocks, turning live off) → `docs/runbooks/live-paper-accounts-rollout.md`
 
 ---
 
