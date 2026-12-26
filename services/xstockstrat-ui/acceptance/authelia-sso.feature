@@ -30,8 +30,8 @@ Feature: authelia-sso (ui)
 
     Examples:
       | mode | message                                                                                                                        |
-      | both | Your single sign-on account isn't linked to an xstockstrat account. Sign in with your password and choose Link SSO, or ask an admin. |
-      | oidc | Your single sign-on account isn't linked to an xstockstrat account. Ask an admin.                                              |
+      | both | Your single sign-on account isn’t linked to an xstockstrat account. Sign in with your password and choose Link SSO, or ask an admin. |
+      | oidc | Your single sign-on account isn’t linked to an xstockstrat account. Ask an admin.                                              |
 
   @AC-4 @FR-16 @feature-345
   Scenario: A subject already linked to another user cannot be linked again
@@ -47,7 +47,7 @@ Feature: authelia-sso (ui)
     Given subject "a1b2" is linked to user_id "11111111-1111-4111-8111-111111111111" in staging only
     And production identity/auth.mode is "oidc"
     When the issuer completes a login for subject "a1b2" at the production UI callback
-    Then the production login page shows the "isn't linked" message and no session cookie is set
+    Then the production login page shows the "isn’t linked" message and no session cookie is set
     And production identity.external_identities is unchanged
 
   @AC-7 @FR-3 @feature-345
@@ -140,7 +140,7 @@ Feature: authelia-sso (ui)
   Scenario: A person outside the app's group sees a no-access message
     Given the issuer answers the staging authorization request with error "access_denied"
     When the browser arrives at the staging SSO callback
-    Then the login page shows "You don't have access to xstockstrat. Ask an admin." and no session cookie is set
+    Then the login page shows "You don’t have access to xstockstrat. Ask an admin." and no session cookie is set
 
   @AC-52 @FR-15 @feature-345
   Scenario: Logout ends the issuer session when the issuer supports it
@@ -303,7 +303,7 @@ Feature: authelia-sso (ui)
 
     Examples:
       | error          | message                                                                        |
-      | access_denied  | Your single sign-on account doesn't have access to xstockstrat. Ask an admin. |
+      | access_denied  | Your single sign-on account doesn’t have access to xstockstrat. Ask an admin. |
       | server_error   | Sign-in failed. Try again.                                                     |
 
   @AC-77 @FR-14 @FR-16 @feature-345
