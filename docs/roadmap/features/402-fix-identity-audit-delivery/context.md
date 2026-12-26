@@ -39,3 +39,9 @@
 - Feature promoted and committed: f2021d3f2f2c17f9f60966067d5adf9bc11ff652
 - Status updated: `code-completed` → `launched`
 - Launched date: 2026-12-26
+
+## Session 2026-12-26 — timed-out appends could log the wrong message
+
+- `TestAppend_GivesUpOnALedgerThatNeverAnswers` failed 20 of 800 runs. gRPC can return DEADLINE_EXCEEDED before `callCtx.Err()`
+  is set, so a timeout was logged as "ledger audit append failed". The failure was still logged and counted.
+- **Fix**: `Append` compares the clock with the call's deadline. **GREEN**: 0 failures in 1,600 runs of the same binary setup.
