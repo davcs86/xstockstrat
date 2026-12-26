@@ -221,10 +221,11 @@ order-intent staleness threshold; `rateLimitBudget` in `internal/service/order_i
   never spread.
 - **Mutations run detached from caller cancellation** (`POST`/`PATCH`/`DELETE`): once a submit, replace or
   cancel may have been sent it runs to an answer or a timeout. `ErrRateLimited` is a *definite* outcome
-  (the broker did not process the request); an attempt that times out stays *uncertain*.
+  (the broker did not process the request); an attempt that times out, loses its connection, or gets a
+  5xx or an unreadable answer stays *uncertain* (`ErrOutcomeUncertain`), never `REJECTED`.
 - Outcomes:
   - (a) A rate-limited **submit** is `REJECTED` with `order.broker_rejected` and an error carrying "rate
-    limited"; a caller reusing the same `client_order_id` replays that stored `REJECTED`.
+    limited"; the same `client_order_id` sent again reaches Alpaca again (feature 403).
   - (b) A caller whose own deadline is shorter than a retry wait plus one attempt gets that `REJECTED`.
   - (c) A rate-limited **cancel or replace** returns `Unavailable`, leaves the order unchanged and releases
     its intent row (`ReleasePendingIntent`, TRADING-8), so an identical retry really retries. If the row

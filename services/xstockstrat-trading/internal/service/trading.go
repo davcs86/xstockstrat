@@ -22,6 +22,7 @@ import (
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/metadata"
 	grpcstatus "google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -770,11 +771,17 @@ func (s *TradingService) submitOrder(
 				return nil, grpcstatus.Errorf(codes.FailedPrecondition,
 					"client_order_id %q was already used with different order content", intentID)
 			case intentActionReturnStored:
-				var stored tradingv1.Order
-				if err := proto.Unmarshal(existing.LatestResponse, &stored); err != nil {
-					return nil, grpcstatus.Errorf(codes.Internal, "unmarshal stored intent response: %v", err)
+				return s.storedOrder(ctx, existing)
+			case intentActionRetryRejected:
+				// IBKR never returns the client order id, so a resend of a wrongly classed refusal could
+				// not be told from a second order.
+				if commonv1.BrokerType(accountEntry.brokerType) == commonv1.BrokerType_BROKER_TYPE_IBKR {
+					return nil, grpcstatus.Errorf(codes.FailedPrecondition,
+						"the broker refused order %q; check the account at the broker, then place it as a new order", intentID)
 				}
-				return &stored, nil
+				if err := s.reopenIntent(ctx, existing, orderID); err != nil {
+					return nil, err
+				}
 			case intentActionRejectUnknown:
 				return nil, grpcstatus.Errorf(codes.FailedPrecondition,
 					"order intent %q outcome is unknown; verify with the broker before retrying", intentID)
@@ -882,7 +889,7 @@ func (s *TradingService) submitOrder(
 		})
 		s.persistOrderBestEffort(ctx, order, "broker_reject")
 		if ownsIntent {
-			if marshaled, mErr := proto.Marshal(order); mErr == nil {
+			if marshaled, mErr := protojson.Marshal(order); mErr == nil {
 				if fErr := s.orderIntentRepo.FinalizeIntent(context.WithoutCancel(ctx), intentID, orderID, repository.IntentStateRejected, marshaled); fErr != nil {
 					slog.WarnContext(ctx, "finalize order intent (rejected) failed", "intent_id", intentID, "error", fErr)
 				}
@@ -926,7 +933,7 @@ func (s *TradingService) submitOrder(
 		slog.WarnContext(ctx, "db upsert after broker submit failed", "order_id", orderID, "error", err)
 	}
 	if ownsIntent {
-		if marshaled, mErr := proto.Marshal(order); mErr == nil {
+		if marshaled, mErr := protojson.Marshal(order); mErr == nil {
 			if fErr := s.orderIntentRepo.FinalizeIntent(context.WithoutCancel(ctx), intentID, orderID, repository.IntentStateCompleted, marshaled); fErr != nil {
 				slog.WarnContext(ctx, "finalize order intent (completed) failed", "intent_id", intentID, "error", fErr)
 			}
@@ -977,11 +984,7 @@ func (s *TradingService) recordOfflineOrder(ctx context.Context, req *tradingv1.
 			return nil, grpcstatus.Errorf(codes.FailedPrecondition,
 				"client_order_id %q was already used with different order content", intentID)
 		case intentActionReturnStored:
-			var stored tradingv1.Order
-			if err := proto.Unmarshal(existing.LatestResponse, &stored); err != nil {
-				return nil, grpcstatus.Errorf(codes.Internal, "unmarshal stored intent response: %v", err)
-			}
-			return &stored, nil
+			return s.storedOrder(ctx, existing)
 		default:
 			// An offline record finalizes its intent synchronously below, so a PENDING/UNKNOWN
 			// here means a concurrent in-flight record of the same nonce — reject as duplicate.
@@ -1018,7 +1021,7 @@ func (s *TradingService) recordOfflineOrder(ctx context.Context, req *tradingv1.
 	if err := s.repo.UpsertOrder(ctx, order); err != nil {
 		return nil, grpcstatus.Errorf(codes.Internal, "persist offline order: %v", err)
 	}
-	if marshaled, mErr := proto.Marshal(order); mErr == nil {
+	if marshaled, mErr := protojson.Marshal(order); mErr == nil {
 		if fErr := s.orderIntentRepo.FinalizeIntent(ctx, intentID, orderID, repository.IntentStateCompleted, marshaled); fErr != nil {
 			slog.WarnContext(ctx, "finalize offline order intent failed", "intent_id", intentID, "error", fErr)
 		}
@@ -1522,11 +1525,11 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 			return nil, grpcstatus.Errorf(codes.FailedPrecondition,
 				"cancel on order %s was already attempted with different content", req.OrderId)
 		case intentActionReturnStored:
-			var stored tradingv1.Order
-			if err := proto.Unmarshal(existing.LatestResponse, &stored); err != nil {
-				return nil, grpcstatus.Errorf(codes.Internal, "unmarshal stored intent response: %v", err)
+			stored, err := s.storedOrder(ctx, existing)
+			if err != nil {
+				return nil, err
 			}
-			return &tradingv1.CancelOrderResponse{Success: stored.Status == tradingv1.OrderStatus_ORDER_STATUS_CANCELED, Order: &stored}, nil
+			return &tradingv1.CancelOrderResponse{Success: stored.Status == tradingv1.OrderStatus_ORDER_STATUS_CANCELED, Order: stored}, nil
 		case intentActionRejectUnknown:
 			return nil, grpcstatus.Errorf(codes.FailedPrecondition,
 				"cancel intent for order %s outcome is unknown; verify with the broker before retrying", req.OrderId)
@@ -1737,7 +1740,7 @@ func (s *TradingService) releaseMutationIntent(ctx context.Context, order *tradi
 }
 
 func (s *TradingService) finalizeCancelIntent(ctx context.Context, intentID string, order *tradingv1.Order, state int16) {
-	marshaled, err := proto.Marshal(order)
+	marshaled, err := protojson.Marshal(order)
 	if err != nil {
 		return
 	}
@@ -1863,12 +1866,23 @@ func (s *TradingService) ReplaceOrder(ctx context.Context, req *tradingv1.Replac
 		case intentActionRejectHashMismatch:
 			return nil, grpcstatus.Errorf(codes.FailedPrecondition,
 				"replace on order %s was already attempted with different content", req.OrderId)
-		case intentActionReturnStored:
-			var stored tradingv1.Order
-			if err := proto.Unmarshal(existing.LatestResponse, &stored); err != nil {
-				return nil, grpcstatus.Errorf(codes.Internal, "unmarshal stored intent response: %v", err)
+		case intentActionReturnStored, intentActionRetryRejected:
+			// Must be read after the intent row: an identical edit that just finished has updated the order.
+			if order, err = s.trackedOrder(ctx, req.OrderId); err != nil {
+				return nil, err
 			}
-			return &stored, nil
+			if action == intentActionReturnStored && len(existing.LatestResponse) > 0 {
+				stored, err := s.storedOrder(ctx, existing)
+				if err != nil {
+					return nil, err
+				}
+				if editStillStands(stored, order) {
+					return stored, nil
+				}
+			}
+			if err := s.reopenIntent(ctx, existing, req.OrderId); err != nil {
+				return nil, err
+			}
 		case intentActionRejectUnknown:
 			return nil, grpcstatus.Errorf(codes.FailedPrecondition,
 				"replace intent for order %s outcome is unknown; verify with the broker before retrying", req.OrderId)
@@ -1889,7 +1903,8 @@ func (s *TradingService) ReplaceOrder(ctx context.Context, req *tradingv1.Replac
 			return nil, s.refuseRateLimitedMutation(ctx, "replace", order, intentID, prevIntent, replaceErr)
 		}
 		if !isUncertainBrokerOutcome(replaceErr) && ownsIntent {
-			if marshaled, mErr := proto.Marshal(order); mErr == nil {
+			order = s.updateOrder(order, func(o *tradingv1.Order) { o.IntentState = tradingv1.IntentState_INTENT_STATE_REJECTED })
+			if marshaled, mErr := protojson.Marshal(order); mErr == nil {
 				if fErr := s.orderIntentRepo.FinalizeIntent(context.WithoutCancel(ctx), intentID, req.OrderId, repository.IntentStateRejected, marshaled); fErr != nil {
 					slog.WarnContext(ctx, "finalize replace intent (rejected) failed", "intent_id", intentID, "error", fErr)
 				}
@@ -1923,7 +1938,7 @@ func (s *TradingService) ReplaceOrder(ctx context.Context, req *tradingv1.Replac
 
 	s.persistOrderBestEffort(ctx, order, "replace_final")
 	if ownsIntent {
-		if marshaled, mErr := proto.Marshal(order); mErr == nil {
+		if marshaled, mErr := protojson.Marshal(order); mErr == nil {
 			if fErr := s.orderIntentRepo.FinalizeIntent(context.WithoutCancel(ctx), intentID, req.OrderId, repository.IntentStateCompleted, marshaled); fErr != nil {
 				slog.WarnContext(ctx, "finalize replace intent (completed) failed", "intent_id", intentID, "error", fErr)
 			}
@@ -3158,8 +3173,7 @@ func (s *TradingService) resolveUnknownIntents(ctx context.Context, accountID st
 			default:
 				continue // an unrecognized outcome literal is not a basis for a guess
 			}
-			responseJSON, _ := json.Marshal(payload)
-			resolved, rerr := s.orderIntentRepo.ResolveUnknownIntent(ctx, intent.IntentID, newState, responseJSON)
+			resolved, rerr := s.orderIntentRepo.ResolveUnknownIntent(ctx, intent.IntentID, newState, nil)
 			if rerr != nil {
 				slog.WarnContext(ctx, "resolveUnknownIntents: ResolveUnknownIntent failed", "intent_id", intent.IntentID, "error", rerr)
 				continue
