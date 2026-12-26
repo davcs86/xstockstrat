@@ -159,3 +159,8 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Fix Scope settled, `## Consumer Surface(s)` added, the config line reworded. TDD: N/A (docs).
 - Files modified: `product-spec.md`
 - Deviations: none
+
+### Step 2 — test: shared `txn` vectors and CI path filters [done]
+- Vector file written with the agent's own `_sign_txn`; both CI path filters list it. Verification: `vectors ok`, 2 filter hits. TDD: N/A (data).
+- Files modified: `scripts/testdata/oauth-txn-vectors.json`, `.github/workflows/ci.yml`
+- Deviations: none

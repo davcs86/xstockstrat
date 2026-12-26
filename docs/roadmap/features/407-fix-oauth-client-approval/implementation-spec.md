@@ -185,7 +185,7 @@ grep -c "to confirm in design\|Update after investigation" docs/roadmap/features
 
 ### Step 2 — test: shared `txn` vectors and CI path filters
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `scripts/testdata`, `.github/workflows`
 **Files**:
 - `scripts/testdata/oauth-txn-vectors.json` — create
