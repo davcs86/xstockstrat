@@ -19,7 +19,6 @@ import sys
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 NODE_SERVICES = (
-    "xstockstrat-notify",
     "xstockstrat-config",
     "xstockstrat-trader",
     "xstockstrat-insights",
@@ -27,7 +26,6 @@ NODE_SERVICES = (
 )
 PYTHON_SERVICES = (
     "xstockstrat-indicators",
-    "xstockstrat-ingest",
     "xstockstrat-analysis",
 )
 

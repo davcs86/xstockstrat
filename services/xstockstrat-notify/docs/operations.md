@@ -18,6 +18,9 @@ On-demand operator procedures for the notify service (moved verbatim from `CLAUD
 - One instance: the worker's claim on a row is an in-memory map. The drain and standing-incident
   latches are in memory too, so a restart can repeat one drain alert or one first standing alert.
 - Held rows have no age limit, and terminal rows are never purged.
-- First homelab deploy: from inside the notify container, check that the enqueue host resolves and that
-  one enqueue is accepted (the name is a tailnet split-horizon record; the certificate is the edge's
-  wildcard).
+- First homelab deploy: check that the enqueue host resolves on the notify container's network and that one
+  enqueue is accepted (the name is a tailnet split-horizon record; the certificate is the edge's wildcard).
+  The notify image is distroless and has no shell or `curl`, so either run the check from a throwaway
+  container on the same network (`docker run --rm --network container:<notify container> curlimages/curl
+  -sS -o /dev/null -w '%{http_code}\n' <enqueue URL>`; any HTTP status proves name, route and
+  certificate), or emit one alert and read the row's `state` and `last_error` in `notify.email_outbox`.

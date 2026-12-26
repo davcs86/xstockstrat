@@ -9,7 +9,7 @@ findings log.
 
 | What the docs say | What the code does | Evidence | Suggested action |
 |---|---|---|---|
-| `CLAUDE.md` § Stream Key Conventions omits `user:{owner}` (found 2026-11-04) | The key is produced by `app/admin_audit.py` in analysis, ingest and indicators (root PLAT-15); the `account:`, `copilot:` and `config:` rows are present | `services/xstockstrat-analysis/app/admin_audit.py` (`stream_key=f"user:{stream_owner}"`) | Add the row |
+| `CLAUDE.md` § Stream Key Conventions omits `user:{owner}` (found 2026-11-04) | The key is produced by `app/admin_audit.py` in analysis and indicators and by ingest's `internal/service/audit.go` (root PLAT-15); the `account:`, `copilot:` and `config:` rows are present | `services/xstockstrat-analysis/app/admin_audit.py` (`stream_key=f"user:{stream_owner}"`) | Add the row |
 | `CLAUDE.md` § Database says `pg_notify('ledger_stream_{stream_key}', …)` (found 2026-11-04; compression/retention half resolved 2026-11-10, see Resolved) | The trigger sanitizes the channel with `regexp_replace(NEW.stream_key, '[^a-zA-Z0-9]', '_', 'g')` (code uses the `ledger_stream_all` channel) | `migrations/001_ledger_events_hypertable.up.sql#notify_event_inserted` (~L69, ~L82) | Fix the line **Narrowed 2026-12-02:** the trigger fires BOTH a per-key channel (sanitized, `[^a-zA-Z0-9]` → `_`) and `ledger_stream_all` (`migrations/001_ledger_events_hypertable.up.sql#notify_event_inserted`); only `ledger_stream_all` is consumed. § Database names only the per-key channel, unsanitized, and omits the one channel anything listens on. |
 
 ## Latent bugs (looks broken, not merely non-obvious)

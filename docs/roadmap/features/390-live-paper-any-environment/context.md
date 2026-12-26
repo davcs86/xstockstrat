@@ -1938,3 +1938,7 @@ today's `main-dev`; see below.
 ## Session 2026-12-25 — third main-dev merge
 - CI of PR 1737 was green (50 jobs) when feature 394 (identity in Go) landed on `main-dev`; merged again. Four text conflicts (findings log, `fails.md`, `platform.feature`, config constitution): each row was changed by one side only, both kept. The new identity reads no mode.
 - The stale comment "paper/live derives from environment" is now in five Go `config.go` files (393 and 394 copied it to ledger and identity). Not changed here; reported to the owner.
+
+## Session 2026-12-26 — merge resumed, fourth main-dev merge
+- 2026-12-25: the integration PR was held because the homelab deploy could not join the tailnet (headscale on the edge host answered 502). The `staging` GitHub environment now accepts deployments from `main-dev` only (operator note commands run as written and read back).
+- 2026-12-26: the owner said to continue the merge and that the outage is fixed. Features 395 (notify) and 397 (ingest) had landed, both in Go; merged again. Four documents conflicted in table rows; two rows were edited by both sides and were merged word by word.

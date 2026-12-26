@@ -1,0 +1,288 @@
+{
+ "provenance": {
+  "implementation": "the Python service, app.main.serve() in its own process",
+  "base_sha": "a2fca281b9c083353390630a66cce4bd0af0aa11",
+  "python": "3.13",
+  "recorded": "2026-12-25"
+ },
+ "seed": [
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'news', 'S', 'derived', 'x', TRUE, 1, NULL, NULL, '2024-01-01Z'::timestamptz + interval '32 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-9', 'news', 'S', 'derived', 'x', TRUE, 1, NULL, NULL, '2024-01-01Z'::timestamptz + interval '33 minutes')",
+  "INSERT INTO ingest.newsletter_signals (id, user_id, source, symbol, direction, conviction, valid_from, ingested_at) VALUES (901, 'u-9', 'news', 'AAPL', 'buy', 0.5, '2024-01-02Z', '2024-01-02Z')",
+  "INSERT INTO ingest.signal_dedup_claims (user_id, source, symbol, direction, conviction, valid_until, signal_id, claimed_at) VALUES ('u-9','news','AAPL','buy',0.5,NULL,901,now())"
+ ],
+ "peers": [
+  {
+   "method": "AppendEvent",
+   "match": "audit.admin_read",
+   "code": "UNAVAILABLE",
+   "message": "ledger is down"
+  }
+ ],
+ "steps": [
+  {
+   "id": "other_owners_claim_is_ignored",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "news",
+     "symbol": "AAPL",
+     "direction": "buy",
+     "conviction": 0.5,
+     "valid_from": "2024-01-02T00:00:00Z"
+    }
+   },
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "1",
+       "x-trace-id": "t-7",
+       "x-user-id": "u-7"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.signal.ingested",
+       "payload": {
+        "direction": "buy",
+        "signal_id": 1,
+        "source": "news",
+        "symbol": "AAPL",
+        "user_id": "u-7"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "signal:news:AAPL",
+       "user_id": "u-7"
+      }
+     }
+    ],
+    "code": "OK",
+    "response": {
+     "signal_id": "1"
+    },
+    "rows": [
+     {
+      "conviction": 0.500,
+      "direction": "buy",
+      "id": 1,
+      "ingested_at": "{{now}}",
+      "source": "news",
+      "symbol": "AAPL",
+      "table": "newsletter_signals",
+      "tags": [],
+      "user_id": "u-7",
+      "valid_from": "2024-01-02T00:00:00+00:00"
+     },
+     {
+      "claimed_at": "{{now}}",
+      "conviction": 0.500,
+      "direction": "buy",
+      "signal_id": 1,
+      "source": "news",
+      "symbol": "AAPL",
+      "table": "signal_dedup_claims",
+      "user_id": "u-7"
+     },
+     {
+      "active": true,
+      "created_at": "2024-01-01T00:32:00+00:00",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 1,
+      "slug": "news",
+      "source_type": "derived",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "own_claim_is_found",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "signal": {
+     "source": "news",
+     "symbol": "AAPL",
+     "direction": "buy",
+     "conviction": 0.5,
+     "valid_from": "2024-01-02T00:00:00Z"
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "deduplicated": true,
+     "signal_id": "1"
+    },
+    "rows": [
+     {
+      "active": true,
+      "created_at": "2024-01-01T00:32:00+00:00",
+      "display_name": "S",
+      "extraction_instructions": "",
+      "extractor_module": "x",
+      "health": "unspecified",
+      "last_seen_at": "{{now}}",
+      "reliability_weight": 1,
+      "signals_fed": 1,
+      "slug": "news",
+      "source_type": "derived",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "query_audit_down",
+   "rpc": "QuerySignals",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "owner_user_id": "u-9"
+   },
+   "unordered": true,
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "audit.admin_read",
+       "payload": {
+        "admin_id": "u-1",
+        "object_ids": [
+         "901"
+        ],
+        "object_kind": "signal"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "user:u-1",
+       "user_id": "u-1"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "audit.admin_read",
+       "payload": {
+        "admin_id": "u-1",
+        "object_ids": [
+         "901"
+        ],
+        "object_kind": "signal"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "user:u-9",
+       "user_id": "u-9"
+      }
+     }
+    ],
+    "code": "UNAVAILABLE",
+    "message": "audit.admin_read append failed: <AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"ledger is down\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_message:\"ledger is down\", grpc_status:14}\"\n>"
+   },
+   "go": [
+    {
+     "letter": "b",
+     "path": "message",
+     "value": "audit.admin_read append failed: rpc error: code = Unavailable desc = ledger is down"
+    }
+   ]
+  },
+  {
+   "id": "list_audit_down",
+   "rpc": "ListSignalSources",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "owner_user_id": "u-9"
+   },
+   "unordered": true,
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "audit.admin_read",
+       "payload": {
+        "admin_id": "u-1",
+        "object_ids": [
+         "news"
+        ],
+        "object_kind": "signal_source"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "user:u-1",
+       "user_id": "u-1"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "audit.admin_read",
+       "payload": {
+        "admin_id": "u-1",
+        "object_ids": [
+         "news"
+        ],
+        "object_kind": "signal_source"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "user:u-9",
+       "user_id": "u-9"
+      }
+     }
+    ],
+    "code": "UNAVAILABLE",
+    "message": "audit.admin_read append failed: <AioRpcError of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"ledger is down\"\n\tdebug_error_string = \"UNKNOWN:Error received from peer  {grpc_status:14, grpc_message:\"ledger is down\"}\"\n>"
+   },
+   "go": [
+    {
+     "letter": "b",
+     "path": "message",
+     "value": "audit.admin_read append failed: rpc error: code = Unavailable desc = ledger is down"
+    }
+   ]
+  }
+ ]
+}
