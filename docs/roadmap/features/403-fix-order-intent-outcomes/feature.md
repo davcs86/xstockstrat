@@ -6,6 +6,8 @@
 **Severity**: SEV-2
 **Created**: 2026-12-26
 **Last Updated**: 2026-12-26
+**Committed to main**: f2021d3f2f2c17f9f60966067d5adf9bc11ff652
+**Launched date**: 2026-12-26
 
 ---
 
@@ -16,6 +18,7 @@
 | 2026-12-26 | `bug-reported` → `draft` | /sdd-triage | Two defect reports, one fix (owner's decision) |
 | 2026-12-26 | `draft` → `code-completed` | /sdd-execute | Design reviewed in one round; fix and tests written |
 
+| 2026-12-26 | `code-completed` → `launched` | CI workflow | Promoted via PR #1749; committed f2021d3f2f2c17f9f60966067d5adf9bc11ff652 |
 ---
 
 ## Artifacts

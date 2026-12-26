@@ -1952,3 +1952,10 @@ today's `main-dev`; see below.
 - Paper gate, market closed (Saturday 2026-12-26, owner placing the orders): `trading_state` ACTIVE 08:32 UTC; GTC limit buy of 1 AAPL at 100 accepted at Alpaca, recorded as paper. The edit was refused by Alpaca: HTTP 422, code 42210000, "cannot replace order in accepted status". The order kept its values and broker id, and the account did not halt. So an order placed while the market is closed cannot be edited until Alpaca starts working it: the operator note's gate step and its order-edit limits must say so.
 - Found, older than this feature (3caae1ac, feature 101): `FinalizeIntent` writes `proto.Marshal` bytes into the JSONB columns `first_response`/`latest_response`, so every finalize of a place, edit or cancel fails with SQLSTATE 22P02. The sweeper then marks the intent UNKNOWN; reconciliation later completes a placement by its client order id, an edit or cancel stays UNKNOWN, and the same edit sent again is refused ("outcome is unknown"). Repairing only the write would expose `docs/reports/2026-12-24-trading-repeated-edit-answered-from-stored-result-defect.md`: a refused edit sent again would answer success without reaching the broker. The two need one fix.
 - Fixed by feature 403 (`fix-order-intent-outcomes`), on the owner's decision to fix both together. `@AC-109` loses the row "changing an order back to values it had before may not reach the broker", which is no longer true; the operator note now says that an order placed while the market is closed cannot be edited yet.
+
+## Session 2026-12-26 (CI: feature status automation)
+
+- Promotion PR #1749 merged to main
+- Feature promoted and committed: f2021d3f2f2c17f9f60966067d5adf9bc11ff652
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-26

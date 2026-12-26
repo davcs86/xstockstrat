@@ -3,6 +3,8 @@
 **Development Branch**: `feature/live-paper-any-environment`
 **Created**: 2026-12-24
 **Last Updated**: 2026-12-25
+**Committed to main**: f2021d3f2f2c17f9f60966067d5adf9bc11ff652
+**Launched date**: 2026-12-26
 
 ---
 
@@ -21,6 +23,7 @@
 | 2026-12-24 | `in-progress` (unchanged) | /sdd-spec, /sdd-review | Steps 44–48 (UI port) written and reviewed (advisory); every finding resolved in the step text |
 | 2026-12-25 | `in-progress` → `code-completed` | /sdd-execute | Steps 44–48 done (UI port in 3 unit PRs); `check-config-wiring.mjs --final` exit 0 |
 
+| 2026-12-26 | `code-completed` → `launched` | CI workflow | Promoted via PR #1749; committed f2021d3f2f2c17f9f60966067d5adf9bc11ff652 |
 ---
 
 ## Artifacts

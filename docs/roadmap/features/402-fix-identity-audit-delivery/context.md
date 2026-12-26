@@ -32,3 +32,10 @@
 - **Proven**: with the owner's approval, an admin saved their own display name again, unchanged, at 08:54:21Z. Trace
   `52847d3903bc87d403e7c959c03abc27` shows identity calling the ledger's `AppendEvent` (6 ms), and the ledger's count of
   successful appends rose by one. The stored payload was not read back. The time limit was not exercised on staging.
+
+## Session 2026-12-26 (CI: feature status automation)
+
+- Promotion PR #1749 merged to main
+- Feature promoted and committed: f2021d3f2f2c17f9f60966067d5adf9bc11ff652
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-26

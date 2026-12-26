@@ -320,3 +320,10 @@ The step 25 scenario and harness, run against the Node service of `main-dev` `4c
 - `ListAlerts` 4, `GetAlert` 1, `MarkAlertRead` 1, all code 0. `StreamAlerts` ends with code 1 when the client disconnects.
 - Not exercised by real traffic: webhooks, email, untargeted push (no `IDENTITY_ENDPOINT` on homelab, defect report open).
 - A 23rd difference was found after the merge: letter (x), DEV entry in `implementation-spec.md`.
+
+## Session 2026-12-26 (CI: feature status automation)
+
+- Promotion PR #1749 merged to main
+- Feature promoted and committed: f2021d3f2f2c17f9f60966067d5adf9bc11ff652
+- Status updated: `code-completed` → `launched`
+- Launched date: 2026-12-26
