@@ -3,6 +3,35 @@
 All production promotions from `main-dev` to `main` are recorded here.
 Each entry corresponds to one `main-dev → main` PR merge.
 
+## 2026-12-26
+
+### Features
+- live-paper-any-environment: Reverses the feature-147/321 rule that paper/live is derived from the deployment environment.
+- ledger-go-port: Reimplement `xstockstrat-ledger` in Go, in place, with behavior identical to the Node.js service, to cut its resident memory (measured idle ~75 MiB → ~30 MiB class) and its homelab `mem_limit`.
+- identity-go-port: Reimplement `xstockstrat-identity` in Go, in place, with behavior identical to the Node.js service (same gRPC contract, port, schema, config keys, JWT/bcrypt/token formats), to cut its resident memory (measured idle ~78 MiB → ~30 MiB class) and its homelab `mem_limit`.
+- notify-go-port: Reimplement `xstockstrat-notify` in Go, in place, with behavior identical to the Node.js service, to cut its resident memory (measured idle ~77 MiB) and its homelab `mem_limit`.
+- ingest-go-port: Reimplement `xstockstrat-ingest` in Go, in place, with behavior identical to the Python service apart from a closed lettered list of runtime-level differences, to cut its resident memory (measured idle 68 MiB, homelab cap 192m) to the Go sibling class.
+- fix-go-otlp-debug-logs: The Go services exported DEBUG log records to Grafana Cloud although stdout drops them.
+- fix-homelab-notify-identity: `deploy/homelab/compose.yml` gave notify no `IDENTITY_ENDPOINT`, so no alert without a target user was sent as Web Push on homelab.
+- fix-ingest-running-chunk: After a restart, ingest resumed only PENDING and FAILED chunks: the chunk in flight was never fetched and the job still ended COMPLETED.
+- fix-identity-audit-delivery: identity never delivered an audit event: the Node.js encoder refused each one, and the Go port kept that on purpose.
+- fix-order-intent-outcomes: The outcome of an order, edit or cancel is saved, and a request that the broker refused, or an edit the order has moved on from, reaches the broker when it is sent again.
+- fix-link-recovered-order: An order Alpaca accepted, but whose answer was lost, is linked to Alpaca's order: its fills are tracked, a cancel reaches Alpaca, and the account does not halt over its own order.
+- fix-uncertain-cancel-status: A cancel the broker did not confirm no longer shows the order as canceled: the order keeps its real status and the cancel can be sent again.
+- fix-fill-during-cancel: A canceled order is still read at the broker until the broker reports how it ended, so shares that filled before the cancel took effect are recorded and the account does not halt.
+
+### Proto Changes
+- analysis/v1/analysis.proto
+- common/v1/common.proto
+- config/v1/config.proto
+- portfolio/v1/portfolio.proto
+- trading/v1/trading.proto
+
+### Summary
+20 commits, 2 feature merges since last promotion.
+
+---
+
 ## 2026-12-25
 
 ### Features
