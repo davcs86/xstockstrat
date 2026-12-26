@@ -1,7 +1,7 @@
 # Promoted from docs/roadmap/features/394-identity-go-port/acceptance.feature (C-16). Scenarios verbatim.
 # Not promoted here: @AC-5, @AC-10, @AC-15, @AC-23 (already guaranteed by features 319, 265, 242/345 and 294); @AC-3, @AC-21, @AC-22
 # (one-time checks against the Node service and its removal); @AC-11 and @AC-17 (they describe open defects:
-# the empty audience, the undelivered audit events); @AC-20 is in platform.feature.
+# the empty audience, the undelivered audit events, which feature 402 has fixed); @AC-20 is in platform.feature.
 # In @AC-6 the Node and Python verification of a Go hash was a one-time run; the committed tests pin the hash format and stored Node hashes.
 Feature: identity-go-port (identity)
 

@@ -50,7 +50,7 @@ on `RefreshOAuthToken` revokes the presented token and inserts a new one). TTLs 
 | `internal/service` | The 26 RPCs, gates, server options | SQL and row types stay in `repository`; reply code and text are contracts (IDENTITY-3) |
 | `internal/repository` | Pool and every SQL statement, the two claim-and-insert transactions | Takes its config from `internal/dbtls` only |
 | `internal/token`, `internal/credential` | JWT mint/verify; bcrypt, SHA-256, PKCE, id generators | Byte-compatible with tokens and rows written before the Go port (IDENTITY-19) |
-| `internal/caller`, `internal/wire`, `internal/audit` | Header and peer-certificate reads; proto conversions; the audit failure record | |
+| `internal/caller`, `internal/wire`, `internal/audit` | Header and peer-certificate reads; proto conversions; the ledger client | |
 | `internal/dbtls` | Every database connection config (fail-closed TLS) | Byte-identical to the ledger's (IDENTITY-18) |
 | `internal/config`, `internal/mtls`, `internal/telemetry` | `watchcore.go`, `mtls.go`, `shutdown.go`, `logbridge.go`, `hostlabel.go` are byte-identical to xstockstrat-portfolio's | Edit every Go service's copy or none |
 
@@ -59,7 +59,7 @@ on `RefreshOAuthToken` revokes the presented token and inserts a new one). TTLs 
 | Dependency | Type | Reason |
 |---|---|---|
 | xstockstrat-config | gRPC WatchConfig | Live config (token TTLs; the JWT secret is env-only, IDENTITY-1) |
-| xstockstrat-ledger | none yet | Audit events of admin mutations and SSO links are **not delivered** (open owner decision): `internal/audit/audit.go` logs and counts each as failed, see [the report](../../docs/reports/2026-12-25-identity-audit-events-never-delivered-defect.md) |
+| xstockstrat-ledger | gRPC `AppendEvent` (`LEDGER_ENDPOINT`) | Best-effort audit of admin user-management mutations and SSO links, 3 s limit (`internal/audit/audit.go`, IDENTITY-7) |
 | PostgreSQL | DB (schema: `identity`) | Users, sessions, OAuth clients + auth codes |
 
 ## Database / Migrations
@@ -122,7 +122,7 @@ IDENTITY_DB_TEST_URL='postgres://xstockstrat:devpassword@localhost:5432/xstockst
 ```text
 GRPC_PORT=50058
 CONFIG_ENDPOINT=xstockstrat-config:50060
-LEDGER_ENDPOINT=xstockstrat-ledger:50057   # set by the deploy files, not read: no audit event is sent
+LEDGER_ENDPOINT=xstockstrat-ledger:50057
 DB_POOL_MAX=2                          # anything but a plain positive integer → 2
 JWT_SECRET=<secret>                    # .env — generate: openssl rand -hex 32
 APPLICATION_ENV=development            # .env.local

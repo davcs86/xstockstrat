@@ -19,6 +19,7 @@ import (
 type Config struct {
 	GRPCPort       string
 	ConfigEndpoint string
+	LedgerEndpoint string
 	DatabaseURL    string
 	DatabaseCACert string
 	ApplicationEnv string
@@ -28,6 +29,7 @@ func LoadFromEnv() *Config {
 	return &Config{
 		GRPCPort:       getEnv("GRPC_PORT", "50058"),
 		ConfigEndpoint: getEnv("CONFIG_ENDPOINT", "xstockstrat-config:50060"),
+		LedgerEndpoint: getEnv("LEDGER_ENDPOINT", "xstockstrat-ledger:50057"),
 		DatabaseURL:    getEnv("DATABASE_URL", ""),
 		DatabaseCACert: getEnv("DATABASE_CA_CERT", ""),
 		ApplicationEnv: getEnv("APPLICATION_ENV", "development"),

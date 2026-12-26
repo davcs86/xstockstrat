@@ -9,7 +9,6 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 
 	identityv1 "github.com/xstockstrat/contracts/gen/go/identity/v1"
-	"github.com/xstockstrat/identity/internal/audit"
 	"github.com/xstockstrat/identity/internal/caller"
 	"github.com/xstockstrat/identity/internal/repository"
 	"github.com/xstockstrat/identity/internal/wire"
@@ -47,8 +46,23 @@ type metadataUpdate struct {
 	metadata           *structpb.Struct
 }
 
+// fields names the present ones as the audit event has always named them.
+func (u metadataUpdate) fields() []any {
+	var names []any
+	if u.phone != nil {
+		names = append(names, "phone")
+	}
+	if u.displayName != nil {
+		names = append(names, "displayName")
+	}
+	if u.metadata != nil {
+		names = append(names, "metadata")
+	}
+	return names
+}
+
 func (s *Server) writeMetadata(ctx context.Context, rpc, userID string, update metadataUpdate) (*identityv1.UpdateUserMetadataResponse, error) {
-	if update == (metadataUpdate{}) {
+	if len(update.fields()) == 0 {
 		return nil, invalidArgument("at least one field required")
 	}
 	var metadataJSON *string
@@ -102,6 +116,6 @@ func (s *Server) AdminUpdateUserMetadata(ctx context.Context, req *identityv1.Ad
 		return nil, err
 	}
 	// The names of the changed fields, never their values.
-	audit.Append(ctx, "identity.user.metadata_updated")
+	s.auditAdmin(ctx, "identity.user.metadata_updated", req.UserId, map[string]any{"updated_fields": update.fields()})
 	return resp, nil
 }

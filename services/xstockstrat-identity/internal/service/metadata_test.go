@@ -95,7 +95,7 @@ func TestAdminMetadata(t *testing.T) {
 		{name: "update fails", ctx: asAdmin(), errs: map[string]error{"UpdateUserMetadata": errBoom}, call: update(&identityv1.AdminUpdateUserMetadataRequest{UserId: "u-1", Phone: ptr("1")}), code: 13, message: "boom", calls: []string{"UpdateUserMetadata(u-1, &1, nil, nil)"}, logs: failedLog("adminUpdateUserMetadata", "boom")},
 		{
 			name: "update", ctx: asAdmin(), rows: map[string]any{"UpdateUserMetadata": stored}, call: update(&identityv1.AdminUpdateUserMetadataRequest{UserId: "u-1", DisplayName: ptr("Ada")}),
-			calls: []string{"UpdateUserMetadata(u-1, nil, &Ada, nil)"}, reply: &identityv1.UpdateUserMetadataResponse{UserMetadata: reply}, audited: "identity.user.metadata_updated",
+			calls: []string{"UpdateUserMetadata(u-1, nil, &Ada, nil)"}, reply: &identityv1.UpdateUserMetadataResponse{UserMetadata: reply}, events: []string{"identity.user.metadata_updated"},
 		},
 	})
 }
