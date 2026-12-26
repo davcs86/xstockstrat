@@ -139,7 +139,7 @@ Signal sources and signals are **private to their owner** (`user_id`, from the `
   replaces the former in-memory `self._jobs` dict. Persists status, progress (`bars_processed` /
   `bars_total`), `failed_symbols`, and timestamps so jobs survive a restart. On startup the service
   reconciles every job left `RUNNING`/`QUEUED` by a previous process to `FAILED` ("interrupted by
-  restart"), then `Engine.Resume` re-drives each job that still has `PENDING`/`FAILED` chunks,
+  restart"), then `Engine.Resume` re-drives each job that still has a chunk that is not `COMPLETED`,
   skipping a job whose persisted status is `CANCELED` (feature 261). A job canceled while `QUEUED`
   never starts: it is not flipped to `RUNNING` once a backfill slot frees. Chunk-plan progress is tracked by the `chunks_total` /
   `chunks_completed` columns.

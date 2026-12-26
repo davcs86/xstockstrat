@@ -20,7 +20,8 @@ import (
 )
 
 // The "python" results under goldenDir are recordings of the Python service at provenance.base_sha:
-// never edit one by hand. A Go difference is a "go" override with its FR-10 letter, or a defect.
+// never edit one by hand. A Go difference is a "go" override with its FR-10 letter, or
+// with the number of the bug fix that made it, or a defect.
 const goldenDir = "../../internal/testdata/golden/"
 
 // scenario is a database seed, the peers' scripted replies and the steps, each with its recorded result.
@@ -239,6 +240,10 @@ func (s *goldenStep) allowed(o override, recorded any) error {
 	case "i":
 		if field != "message" && field != "last_error" || !strings.Contains(text, "direction must be one of") {
 			return errors.New("it covers only the direction message")
+		}
+	case "401":
+		if o.Path != "calls" && o.Path != "rows" && field != "bars_processed" && field != "chunks_completed" {
+			return errors.New("it covers only the work a resumed job does")
 		}
 	default:
 		return errors.New("the letter changes nothing a transcript shows")

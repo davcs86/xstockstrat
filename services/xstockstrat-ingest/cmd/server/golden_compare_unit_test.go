@@ -85,7 +85,7 @@ func TestDifferencesFindEveryChange(t *testing.T) {
 
 func TestOverridesAreLimitedToTheirLetter(t *testing.T) {
 	recorded := map[string]any{"code": "UNKNOWN", "message": "Unexpected <class 'X'>: x", "rows": []any{map[string]any{
-		"error": "verify failed: <AioRpcError of RPC>", "status": json.Number("3"), "last_error": "direction must be one of {'sell'}"}}}
+		"error": "verify failed: <AioRpcError of RPC>", "status": json.Number("3"), "bars_processed": json.Number("6"), "last_error": "direction must be one of {'sell'}"}}}
 	for name, tc := range map[string]struct {
 		override
 		refusal string
@@ -97,6 +97,8 @@ func TestOverridesAreLimitedToTheirLetter(t *testing.T) {
 		"b on a value":           {override{"b", "rows.0.status", json.Number("4")}, "not exception text"},
 		"c on a code":            {override{"c", "code", "INTERNAL"}, "only the message"},
 		"i on another text":      {override{"i", "message", "x"}, "only the direction message"},
+		"401":                    {override{"401", "rows.0.bars_processed", json.Number("12")}, ""},
+		"401 on a status":        {override{"401", "rows.0.status", json.Number("4")}, "only the work"},
 		"an invisible letter":    {override{"a", "message", "x"}, "changes nothing"},
 		"no such field":          {override{"b", "rows.1.error", "x"}, "no such field"},
 		"no change":              {override{"c", "message", "Unexpected <class 'X'>: x"}, "equals the recording"},

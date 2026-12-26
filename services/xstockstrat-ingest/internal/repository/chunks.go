@@ -27,13 +27,14 @@ func (s *Store) InsertChunks(ctx context.Context, jobID string, chunks []backfil
 	return nil
 }
 
-// IncompleteChunks returns the job's pending and failed chunks by range start.
+// IncompleteChunks returns the job's chunks that are not completed, by range start. One still marked
+// running was being fetched when a previous process stopped.
 func (s *Store) IncompleteChunks(ctx context.Context, jobID string) ([]backfill.Chunk, error) {
 	return all(ctx, s.pool, func(row pgx.CollectableRow) (c backfill.Chunk, err error) {
 		err = row.Scan(&c.ID, &c.Symbols, &c.Start, &c.End)
 		return c, err
 	}, `SELECT chunk_id::text, symbols, range_start, range_end FROM ingest.backfill_chunks
-		WHERE job_id = $1::uuid AND status IN ($2, $3) ORDER BY range_start`, jobID, chunkPending, chunkFailed)
+		WHERE job_id = $1::uuid AND status <> $2 ORDER BY range_start`, jobID, chunkCompleted)
 }
 
 func (s *Store) MarkChunkRunning(ctx context.Context, chunkID string) error {
@@ -56,8 +57,7 @@ func (s *Store) MarkChunkFailed(ctx context.Context, chunkID, reason string) err
 
 // JobsWithIncompleteChunks names every job, finished ones included, that still has work to resume.
 func (s *Store) JobsWithIncompleteChunks(ctx context.Context) ([]string, error) {
-	return all(ctx, s.pool, pgx.RowTo[string], `SELECT DISTINCT job_id::text FROM ingest.backfill_chunks WHERE status IN ($1, $2)`,
-		chunkPending, chunkFailed)
+	return all(ctx, s.pool, pgx.RowTo[string], `SELECT DISTINCT job_id::text FROM ingest.backfill_chunks WHERE status <> $1`, chunkCompleted)
 }
 
 // JobSymbols returns the distinct symbols of the job's chunks, in the database's collation order.
