@@ -117,6 +117,7 @@ services:
       MTLS_KEY: ${NOTIFY_MTLS_KEY:?NOTIFY_MTLS_KEY is required}
       GRPC_PORT: "50059"
       CONFIG_ENDPOINT: xstockstrat-config:50060
+      IDENTITY_ENDPOINT: xstockstrat-identity:50058
       SERVICE_NAME: notify
       GOMEMLIMIT: 128MiB
       DB_POOL_MAX: "1"

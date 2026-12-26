@@ -1,0 +1,16 @@
+# Context: fix-homelab-notify-identity
+
+**Feature**: `docs/roadmap/features/400-fix-homelab-notify-identity/feature.md`
+**Product Spec**: `docs/roadmap/features/400-fix-homelab-notify-identity/product-spec.md`
+
+---
+
+## Session 2026-12-26 — triage and fix
+
+- **Order**: the owner asked for the fix after the Go ports are live, each in its own pull request into `main-dev`.
+- **Track**: C. The report is SEV-2, but production is not covered: merging to `main` stays the owner's decision.
+- **Phases skipped**: no recon, design debate or implementation spec, although the rubric says `quick` for SEV-2. The
+  change is one environment line that three other deploy files already carry, plus its assertion.
+- **RED**: the two new mutations of `test_homelab_release_env.py` pass the old check (`[]`). **GREEN**: 157 passed.
+- **Effect to expect**: from this deploy on, WARNING and higher alerts without a target user are pushed to the devices of
+  every admin with a subscription (`push.min_severity` 2 on staging).
