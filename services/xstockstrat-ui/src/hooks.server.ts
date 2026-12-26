@@ -42,6 +42,10 @@ const page: Handle = async ({ event, resolve }) => {
   });
   if (response.headers.get('content-type')?.startsWith('text/html')) {
     response.headers.set('cache-control', 'private, no-store');
+    // Sign-in reaches the approval page by client navigation, so every /auth/ document carries this.
+    if (event.url.pathname.startsWith('/auth/')) {
+      response.headers.set('content-security-policy', "frame-ancestors 'none'");
+    }
   }
   return response;
 };

@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { type Page } from '@playwright/test';
 import { SignJWT } from 'jose';
 import { TEST_USER_ID, TEST_USER_EMAIL } from '../fixtures/users';
@@ -110,4 +111,41 @@ export async function addAuthCookie(page: Page): Promise<void> {
 /** Authenticated with the `admin` role (admin-scope gates). */
 export async function addAdminCookie(page: Page): Promise<void> {
   await addCookieWithRoles(page, ['admin']);
+}
+
+export type OauthTxnFields = {
+  client_id: string;
+  redirect_uri: string;
+  code_challenge: string;
+  resource: string;
+  state: string;
+  client_name: string;
+  exp: number;
+  bind: string;
+};
+
+/**
+ * An authorization request as the agent signs it, for the approval page's tests (feature 407). The wire
+ * format is pinned by scripts/testdata/oauth-txn-vectors.json; this helper only makes page inputs.
+ */
+export function signOauthTxn(
+  overrides: Partial<OauthTxnFields> = {},
+  secret: string = TEST_JWT_SECRET,
+): string {
+  const data: OauthTxnFields = {
+    client_id: 'oauthc_example',
+    redirect_uri: 'https://app.example/cb',
+    code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+    resource: 'https://xstockstrat.example.test/agent',
+    state: 's-1',
+    client_name: 'Example App',
+    exp: Math.floor(Date.now() / 1000) + 600,
+    bind: 'b'.repeat(64),
+    ...overrides,
+  };
+  const payload = Buffer.from(JSON.stringify(data))
+    .toString('base64')
+    .replaceAll('+', '-')
+    .replaceAll('/', '_');
+  return `${payload}.${createHmac('sha256', secret).update(payload).digest('hex')}`;
 }

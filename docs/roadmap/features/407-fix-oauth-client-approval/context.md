@@ -184,3 +184,8 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - `oauthApproval.ts` (`readOauthTxn`, `agentApproveUrl`) and the `/auth/oauth-approve?` prefix in `safeRedirect`. AC-5 red: the helper test file failed to import and the new accept case failed → green: 60 passed in the three files; U-CHECK: lint clean, typecheck 0 errors, 1300 passed / 2 skipped, statements 94.4 %. The sealed SSO cookie for a 2048-character `txn` stays under 4,096 bytes.
 - Files modified: `services/xstockstrat-ui/src/lib/server/oauthApproval.ts` (new), `oauthApproval.test.ts` (new), `safeRedirect.ts`, `safeRedirect.test.ts`, `ssoTxn.test.ts`
 - Deviations: none. Tooling note: Node v22.24.0 here (the pin is 24); the unit suite and typecheck run on it, CI runs 24.
+
+### Steps 11+12 — the approval page `/auth/oauth-approve` and the frame header [done]
+- Session-gated page (load only) with two plain forms posting to the agent; HTML under `/auth/` carries `frame-ancestors 'none'`. AC-1/2/3/5 red: the load test could not import the route (no tests ran) → green: 10 passed; U-CHECK: lint clean, typecheck 0 errors, 1310 passed / 2 skipped, statements 94.4 %; Playwright `e2e/oauth-approve.spec.ts` 12 passed (chromium); project `no-js` 15 passed.
+- Files modified: `src/routes/auth/oauth-approve/+page.server.ts`, `+page.svelte`, `page.server.test.ts` (new), `src/hooks.server.ts`, `e2e/oauth-approve.spec.ts` (new), `e2e/nojs.spec.ts`, `e2e/helpers/auth.ts`, `e2e/fixtures/INVENTORY.md`
+- Deviations: see Deviation Log D-3 (Playwright command form; the tampered-request case uses another signing key).

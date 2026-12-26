@@ -844,7 +844,7 @@ grep -n "helpers/auth\|testdata/oauth-txn-vectors" services/xstockstrat-ui/src/l
 
 ### Step 11 — service: the approval page `/auth/oauth-approve` and the frame header
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/routes/auth/oauth-approve/+page.server.ts` — create
@@ -927,7 +927,7 @@ grep -n "@html\|use:enhance" services/xstockstrat-ui/src/routes/auth/oauth-appro
 
 ### Step 12 — test: the approval page (vitest, Playwright, without JavaScript)
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/routes/auth/oauth-approve/page.server.test.ts` — create
@@ -1437,3 +1437,10 @@ _Populated by /sdd-execute as implementation proceeds._
 - **Done instead**: both sides are encoded to bytes first, so a signed `bind` that is not ASCII text is answered as
   row 4 (`browser_mismatch`) instead of raising (the spec's S-10 intent: the handler stays total).
 - **Disposition**: within the step's scope; no new behaviour for values the agent signs.
+
+### D-3 — Steps 11+12: Playwright commands and one test input
+- **Spec said**: `pnpm test:e2e -- e2e/oauth-approve.spec.ts`; "a tampered `txn`" for the invalid case.
+- **Done instead**: `pnpm exec playwright test e2e/oauth-approve.spec.ts --project=chromium --trace off` (the same
+  runner without pnpm's forwarded `--`); the Playwright invalid case signs the request with another key, and the
+  vitest load test covers both a changed signature and another key.
+- **Disposition**: equivalent verification; no behaviour difference. Run on Node v22.24.0 (the pin is 24); CI runs 24.
