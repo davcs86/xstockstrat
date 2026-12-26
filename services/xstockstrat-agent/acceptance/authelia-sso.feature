@@ -82,17 +82,21 @@ Feature: authelia-sso (agent)
     Then the agent returns HTTP 403 with the text/plain body "not linked" and no backend RPC is sent
     And no row in identity.users or identity.external_identities is written
 
+  # Changed by feature 407 (C-16, operator sign-off 2026-12-26): registration needs an allow-list entry and the person allows the application.
   @AC-32 @FR-2 @FR-14 @feature-345
   Scenario: Both mode keeps the built-in OAuth server for MCP
     Given staging identity/auth.mode is "both"
-    When Claude registers at "/agent/oauth/register", completes "/agent/oauth/authorize" and exchanges the code at "/agent/oauth/token"
+    And agent/oauth.allowed_redirect_uris holds the redirect URI Claude registers with
+    When Claude registers at "/agent/oauth/register", starts "/agent/oauth/authorize", the signed-in person allows the application on "/auth/oauth-approve" and Claude exchanges the code at "/agent/oauth/token"
     Then the identity-minted access token is accepted on the MCP endpoint
     And an issuer JWT access token for linked subject "a1b2" is rejected with HTTP 401
 
+  # Changed by feature 407 (C-16, operator sign-off 2026-12-26): registration needs an allow-list entry and the person allows the application.
   @AC-42 @FR-14 @feature-345
   Scenario: Local-mode MCP keeps the built-in OAuth server
     Given the DigitalOcean dev app's identity/auth.mode is "local"
-    When Claude registers at "/agent/oauth/register", completes "/agent/oauth/authorize" and exchanges the code at "/agent/oauth/token"
+    And agent/oauth.allowed_redirect_uris holds the redirect URI Claude registers with
+    When Claude registers at "/agent/oauth/register", starts "/agent/oauth/authorize", the signed-in person allows the application on "/auth/oauth-approve" and Claude exchanges the code at "/agent/oauth/token"
     Then the identity-minted access token is accepted on the MCP endpoint and list_strategies returns a result
     And "/accounts/authorized-apps" lists that grant with a revoke button
 

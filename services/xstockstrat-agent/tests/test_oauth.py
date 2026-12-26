@@ -5,6 +5,8 @@ Exercises the discovery metadata, the removed-transport 404s, the surviving Stre
 against build_http_app(). All identity gRPC calls are mocked at the app.client / app.auth boundary.
 """
 
+import hashlib
+import hmac
 import logging
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -16,6 +18,7 @@ from starlette.testclient import TestClient
 from app import client, oauth_server
 from app.config import watcher
 from app.config.watcher import get_watcher
+from tests.conftest import EXAMPLE_OAUTH_CLIENT, start_authorization
 from tests.test_config_watcher import install_watcher
 from tests.test_tool_metrics import all_attribute_values, counter_values
 
@@ -138,7 +141,12 @@ def test_streamable_root_accepts_valid_credential_reaching_transport():
 # ── DCR /oauth/register (AC-B3 surface) ─────────────────────────────────────
 
 
+def _allow(uris: str) -> None:
+    get_watcher("agent")._snapshot.values["oauth.allowed_redirect_uris"].string_val = uris
+
+
 def test_register_returns_client_id():
+    _allow("https://a/cb")
     with patch.object(
         client,
         "register_oauth_client",
@@ -153,10 +161,52 @@ def test_register_returns_client_id():
     assert r.json()["client_id"] == "oauthc_x"
 
 
+def test_ac7_register_refused_while_no_redirect_uri_is_allowed():
+    """@AC-7: with an empty allow-list no application registers."""
+    register = AsyncMock()
+    with patch.object(client, "register_oauth_client", register):
+        with TestClient(_app()) as tc:
+            r = tc.post(
+                "/oauth/register",
+                json={"redirect_uris": ["https://app.example/cb"], "client_name": "Example App"},
+            )
+    assert r.status_code == 400
+    assert r.json()["error"] == "invalid_redirect_uri"
+    register.assert_not_awaited()
+
+
+def test_register_refuses_a_uri_missing_from_the_list():
+    _allow("https://a/cb, https://b/cb")
+    register = AsyncMock(return_value={"client_id": "oauthc_b", "redirect_uris": ["https://b/cb"]})
+    with patch.object(client, "register_oauth_client", register):
+        with TestClient(_app()) as tc:
+            refused = tc.post(
+                "/oauth/register", json={"redirect_uris": ["https://a/cb", "https://c/cb"]}
+            )
+            assert refused.status_code == 400
+            assert refused.json()["error_description"] == "redirect_uri not in allowlist"
+            register.assert_not_awaited()
+            listed = tc.post("/oauth/register", json={"redirect_uris": ["https://b/cb"]})
+    assert listed.status_code == 201
+
+
 def test_register_rejects_non_https():
     with TestClient(_app()) as tc:
         r = tc.post("/oauth/register", json={"redirect_uris": ["http://a/cb"]})
     assert r.status_code == 400
+    assert r.json()["error_description"] == "redirect_uri not in allowlist"
+
+
+def test_register_503_checks_come_before_the_list_check():
+    """@AC-3 (319), @AC-4 (247): an unreadable policy answers 503 before the list is consulted."""
+    register = AsyncMock()
+    with (
+        patch.object(oauth_server, "read_config_value", MagicMock(side_effect=RuntimeError("x"))),
+        patch.object(client, "register_oauth_client", register),
+    ):
+        with TestClient(_app()) as tc:
+            r = tc.post("/oauth/register", json={"redirect_uris": ["https://not-listed/cb"]})
+    _assert_refused_503(r, register)
 
 
 def test_register_disabled_returns_403():
@@ -396,6 +446,151 @@ def test_callback_with_mismatched_hmac_counts_bad_sig(metric_reader):
     payload, sig = _sign_txn({"client_id": "c-1", "state": "s-1"}).rsplit(".", 1)
     forged = ("0" if sig[0] != "0" else "1") + sig[1:]
     with TestClient(_app()) as tc:
-        r = tc.get("/oauth/callback", params={"txn": f"{payload}.{forged}", "state": "s-1"})
+        r = tc.get("/oauth/callback", params={"txn": f"{payload}.{forged}"})
     assert r.status_code == 400
     assert counter_values(metric_reader, "oauth.txn.rejected") == {(("reason", "bad_sig"),): 1}
+
+
+# ── feature 407: the authorization request (lifetime, browser binding), the callback ──
+
+_TXN_MEMBERS = [
+    "client_id",
+    "redirect_uri",
+    "code_challenge",
+    "resource",
+    "state",
+    "client_name",
+    "exp",
+    "bind",
+]
+
+
+def _set_cookie(response) -> str:
+    return response.headers.get("set-cookie", "")
+
+
+def test_authorize_redirects_to_the_approval_page_with_a_bound_request(monkeypatch):
+    """D-3, D-6, D-7: the signed request carries the name, an expiry and the browser binding."""
+    monkeypatch.setattr(oauth_server, "_now", lambda: 1_000)
+    with TestClient(_app()) as tc:
+        started = start_authorization(tc)
+        cookies = dict(tc.cookies)
+    location = started.response.headers["location"]
+    assert started.response.status_code == 302
+    assert location.startswith(f"{oauth_server.UI_BASE_URL}/auth/oauth-approve?txn=")
+    assert "agent_cb" not in location and "state=" not in location
+    assert list(started.data) == _TXN_MEMBERS
+    assert started.data["exp"] == 1_000 + oauth_server.TXN_TTL_S
+    assert started.data["client_name"] == "Example App"
+    name = "oauth_txn_" + started.data["bind"][:16]
+    assert hashlib.sha256(cookies[name].encode()).hexdigest() == started.data["bind"]
+
+
+@pytest.mark.parametrize(
+    ("public_url", "path", "secure"),
+    [
+        (None, "/oauth/approve", False),
+        ("https://app.example.test/agent", "/agent/oauth/approve", True),
+        ("https://app.example.test/agent/", "/agent/oauth/approve", True),
+    ],
+)
+def test_authorize_binding_cookie_attributes(monkeypatch, public_url, path, secure):
+    """D-6: HttpOnly, SameSite=Strict, the request's lifetime, and the public approve path."""
+    if public_url:
+        monkeypatch.setattr(oauth_server, "AGENT_PUBLIC_URL", public_url)
+    with TestClient(_app()) as tc:
+        attrs = [
+            a.strip().lower() for a in _set_cookie(start_authorization(tc).response).split(";")
+        ]
+    assert "httponly" in attrs
+    assert "samesite=strict" in attrs
+    assert "max-age=600" in attrs
+    assert f"path={path}" in attrs
+    assert ("secure" in attrs) is secure
+
+
+@pytest.mark.parametrize(
+    ("raw", "shown"),
+    [
+        ("Exa\x00mple\u202e App", "Example App"),
+        ("n" * 100, "n" * 80),
+        ("  Example App  ", "Example App"),
+        ("", "oauthc_example"),
+        ("\x00\x1f", "oauthc_example"),
+    ],
+)
+def test_authorize_clamps_the_application_name(raw, shown):
+    """D-3: printable characters only, 80 at most, the client id when nothing is left."""
+    with TestClient(_app()) as tc:
+        started = start_authorization(tc, client={**EXAMPLE_OAUTH_CLIENT, "client_name": raw})
+    assert started.data["client_name"] == shown
+
+
+def test_authorize_refuses_a_request_that_is_too_long():
+    """D-14: a signed request over 2048 characters is refused and sets no cookie."""
+    with TestClient(_app()) as tc:
+        base = len(start_authorization(tc, state="").txn)
+        fits = []
+        for extra in range(1, 4):
+            state = "s" * ((oauth_server.TXN_MAX_LEN - 3 - base) * 3 // 4 + extra - 3)
+            started = start_authorization(tc, state=state)
+            if started.txn and len(started.txn) == oauth_server.TXN_MAX_LEN - 3:
+                fits.append(state)
+        assert fits, "no state length gives a 2045-character txn"
+        longest = max(fits, key=len)
+        ok = start_authorization(tc, state=longest)
+        over = start_authorization(tc, state=longest + "s")
+    assert ok.response.status_code == 302 and _set_cookie(ok.response)
+    assert over.response.status_code == 400
+    assert over.response.json()["error"] == "invalid_request"
+    assert not _set_cookie(over.response)
+
+
+def test_ac1_callback_issues_nothing_and_leads_to_the_approval_page():
+    """@AC-1: a GET on the callback with a session issues no code and shows the choice."""
+    validate, issue = AsyncMock(), AsyncMock()
+    with (
+        patch.object(client, "validate_token", validate),
+        patch.object(client, "issue_auth_code", issue),
+    ):
+        with TestClient(_app()) as tc:
+            started = start_authorization(tc)
+            tc.cookies.set("access_token", "a-session")
+            r = tc.get("/oauth/callback", params={"txn": started.txn}, follow_redirects=False)
+    assert r.status_code == 302
+    assert r.headers["location"] == started.response.headers["location"]
+    validate.assert_not_awaited()
+    issue.assert_not_awaited()
+    assert not _set_cookie(r)
+
+
+def test_callback_with_an_expired_request_still_leads_to_the_page(monkeypatch, metric_reader):
+    """D-20: expiry is counted on the POST only; the page shows the expired state."""
+    with TestClient(_app()) as tc:
+        started = start_authorization(tc)
+        monkeypatch.setattr(oauth_server, "_now", lambda: started.data["exp"] + 1)
+        r = tc.get("/oauth/callback", params={"txn": started.txn}, follow_redirects=False)
+    assert r.status_code == 302
+    assert counter_values(metric_reader, "oauth.txn.rejected") == {}
+
+
+def test_callback_with_a_bad_request_answers_400(metric_reader):
+    """D-12: no dot and non-ASCII count as malformed; an undecodable payload as decode."""
+    from app.oauth_server import _txn_key
+
+    undecodable = "@@@"
+    signed = (
+        f"{undecodable}.{hmac.new(_txn_key(), undecodable.encode(), hashlib.sha256).hexdigest()}"
+    )
+    with TestClient(_app()) as tc:
+        answers = [
+            tc.get("/oauth/callback", params={"txn": t}, follow_redirects=False)
+            for t in ("nodot", "žluť.abc", signed)
+        ]
+        missing = tc.get("/oauth/callback", follow_redirects=False)
+    assert [a.status_code for a in answers] == [400, 400, 400]
+    assert missing.status_code == 400
+    assert counter_values(metric_reader, "oauth.txn.rejected") == {
+        (("reason", "malformed"),): 3,
+        (("reason", "decode"),): 1,
+    }

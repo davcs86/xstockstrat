@@ -127,7 +127,7 @@
             "is_secret": false,
             "namespace": "agent",
             "value_type": "string",
-            "description": "Comma-separated exact redirect URIs; empty = require `https://` at registration only",
+            "description": "Comma-separated exact redirect URIs that may register; empty = registration is refused",
             "environment": "production",
             "default_value": "",
             "consuming_service": "xstockstrat-agent"
@@ -139,7 +139,7 @@
             "is_secret": false,
             "namespace": "agent",
             "value_type": "string",
-            "description": "Comma-separated exact redirect URIs; empty = require `https://` at registration only",
+            "description": "Comma-separated exact redirect URIs that may register; empty = registration is refused",
             "environment": "staging",
             "default_value": "",
             "consuming_service": "xstockstrat-agent"
@@ -5689,5 +5689,5 @@
             "consuming_service": "xstockstrat-ui"
         }
     ],
-    "inputs_sha256": "d90da43bf971f7f51fe24d5eac8acc224f279edf01ee051bbe321d3cfbcbadf0"
+    "inputs_sha256": "f32f5a729b40f9e4ba7c3b1df82327ee229c761bcf7a3e88bd2ae668e50e7b5a"
 }

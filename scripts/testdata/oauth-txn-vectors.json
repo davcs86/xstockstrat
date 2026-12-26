@@ -1,0 +1,38 @@
+{
+  "key": "oauth-txn-vectors-key-not-a-secret",
+  "now": 1798329600,
+  "binding_value": "oauth-txn-vectors-binding",
+  "approve_path": "/oauth/approve",
+  "page_path": "/auth/oauth-approve",
+  "txn_param": "txn",
+  "decision_field": "decision",
+  "allow": "allow",
+  "deny": "deny",
+  "max_txn_length": 2048,
+  "cases": [
+    {
+      "name": "valid",
+      "txn": "eyJjbGllbnRfaWQiOiJvYXV0aGNfZXhhbXBsZSIsInJlZGlyZWN0X3VyaSI6Imh0dHBzOi8vYXBwLmV4YW1wbGUvY2IiLCJjb2RlX2NoYWxsZW5nZSI6IkU5TWVsaG9hMk93dkZyRU1USmd1Q0hhb2VLMXQ4VVJXYnVHSlNzdHctY00iLCJyZXNvdXJjZSI6Imh0dHBzOi8veHN0b2Nrc3RyYXQuZXhhbXBsZS50ZXN0L2FnZW50Iiwic3RhdGUiOiJzLTEiLCJjbGllbnRfbmFtZSI6IkV4YW1wbGUgQXBwIiwiZXhwIjoxNzk4MzMwMjAwLCJiaW5kIjoiYjlhNjgyMmI5YTdlNjdhOTYyY2VlNTkwZDJmNTczMDgxZmU4ZjA5YTEwNjE1MDdhYzU2MmVmMzU3ZWFhNTY3NCJ9.16ae70f5305e021d18701cc80f55de365ea25ebd1cd1d1d33b5cc82f02af8523",
+      "expected": "ok",
+      "client_name": "Example App",
+      "redirect_host": "app.example"
+    },
+    {
+      "name": "bad_signature",
+      "txn": "eyJjbGllbnRfaWQiOiJvYXV0aGNfZXhhbXBsZSIsInJlZGlyZWN0X3VyaSI6Imh0dHBzOi8vYXBwLmV4YW1wbGUvY2IiLCJjb2RlX2NoYWxsZW5nZSI6IkU5TWVsaG9hMk93dkZyRU1USmd1Q0hhb2VLMXQ4VVJXYnVHSlNzdHctY00iLCJyZXNvdXJjZSI6Imh0dHBzOi8veHN0b2Nrc3RyYXQuZXhhbXBsZS50ZXN0L2FnZW50Iiwic3RhdGUiOiJzLTEiLCJjbGllbnRfbmFtZSI6IkV4YW1wbGUgQXBwIiwiZXhwIjoxNzk4MzMwMjAwLCJiaW5kIjoiYjlhNjgyMmI5YTdlNjdhOTYyY2VlNTkwZDJmNTczMDgxZmU4ZjA5YTEwNjE1MDdhYzU2MmVmMzU3ZWFhNTY3NCJ9.06ae70f5305e021d18701cc80f55de365ea25ebd1cd1d1d33b5cc82f02af8523",
+      "expected": "invalid"
+    },
+    {
+      "name": "expired",
+      "txn": "eyJjbGllbnRfaWQiOiJvYXV0aGNfZXhhbXBsZSIsInJlZGlyZWN0X3VyaSI6Imh0dHBzOi8vYXBwLmV4YW1wbGUvY2IiLCJjb2RlX2NoYWxsZW5nZSI6IkU5TWVsaG9hMk93dkZyRU1USmd1Q0hhb2VLMXQ4VVJXYnVHSlNzdHctY00iLCJyZXNvdXJjZSI6Imh0dHBzOi8veHN0b2Nrc3RyYXQuZXhhbXBsZS50ZXN0L2FnZW50Iiwic3RhdGUiOiJzLTEiLCJjbGllbnRfbmFtZSI6IkV4YW1wbGUgQXBwIiwiZXhwIjoxNzk4MzI5NjAwLCJiaW5kIjoiYjlhNjgyMmI5YTdlNjdhOTYyY2VlNTkwZDJmNTczMDgxZmU4ZjA5YTEwNjE1MDdhYzU2MmVmMzU3ZWFhNTY3NCJ9.235fe7fdf8cdc17c9393200627e373a5cef7cee1e14550a3d026ef64082cde4b",
+      "expected": "expired"
+    },
+    {
+      "name": "non_ascii_name",
+      "txn": "eyJjbGllbnRfaWQiOiJvYXV0aGNfZXhhbXBsZSIsInJlZGlyZWN0X3VyaSI6Imh0dHBzOi8vYXBwLmV4YW1wbGUvY2IiLCJjb2RlX2NoYWxsZW5nZSI6IkU5TWVsaG9hMk93dkZyRU1USmd1Q0hhb2VLMXQ4VVJXYnVHSlNzdHctY00iLCJyZXNvdXJjZSI6Imh0dHBzOi8veHN0b2Nrc3RyYXQuZXhhbXBsZS50ZXN0L2FnZW50Iiwic3RhdGUiOiJzLTEiLCJjbGllbnRfbmFtZSI6Ilx1MDE3ZGx1XHUwMTY1b3VcdTAxMGRrXHUwMGZkIEFwcCIsImV4cCI6MTc5ODMzMDIwMCwiYmluZCI6ImI5YTY4MjJiOWE3ZTY3YTk2MmNlZTU5MGQyZjU3MzA4MWZlOGYwOWExMDYxNTA3YWM1NjJlZjM1N2VhYTU2NzQifQ==.1ff441a68ab9318b2cfc87817f3375eea917434f207ae3a0761d84a3a594537d",
+      "expected": "ok",
+      "client_name": "Žluťoučký App",
+      "redirect_host": "app.example"
+    }
+  ]
+}

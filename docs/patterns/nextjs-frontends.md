@@ -38,7 +38,7 @@ The first version of the shell shipped with `href="http://localhost:3000"` etc. 
 
 There is no route matcher: `src/lib/server/sessionHandle.ts` sees **every** request, the bare `/` included, and lets through only what its lists name.
 
-- `PUBLIC_PREFIXES` — matched by prefix against the path without its leading `/`: built assets (`_app/`), the icons, `sw.js`, `manifest.webmanifest`, the sign-in pages (`auth/login`, `auth/oauth-login`, `login`) and what they call (`api/auth/login`, `api/auth/refresh`), `.well-known`, `api/oauth`.
+- `PUBLIC_PREFIXES` — matched by prefix against the path without its leading `/`: built assets (`_app/`), the icons, `sw.js`, `manifest.webmanifest`, the sign-in pages (`auth/login`, `login`) and what they call (`api/auth/login`, `api/auth/refresh`), `.well-known`, `api/oauth`.
 - `PUBLIC_HEALTH_PATHS` — **exact** paths only (feature 271): a prefix match would exempt lookalikes.
 - `SSO_PUBLIC_PATHS`, `COOKIE_GATED_PATHS` — the SSO start/callback and the two sign-out paths (see `frontend-auth.md`).
 

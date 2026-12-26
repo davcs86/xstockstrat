@@ -1565,7 +1565,7 @@ async def register_oauth_client(redirect_uris: list[str], client_name: str) -> d
 
 
 async def get_oauth_client(client_id: str) -> dict[str, Any]:
-    """Fetch a registered OAuth client (for exact-redirect validation at /oauth/authorize)."""
+    """Fetch a registered OAuth client (redirect validation and the name shown for approval)."""
     from gen.identity.v1 import identity_pb2, identity_pb2_grpc  # noqa: PLC0415
 
     async with mtls.secure_channel(IDENTITY_ENDPOINT, "xstockstrat-identity") as channel:
@@ -1575,7 +1575,11 @@ async def get_oauth_client(client_id: str) -> dict[str, Any]:
             metadata=_metadata(),
             timeout=_RPC_TIMEOUT_S,
         )
-    return {"client_id": resp.client_id, "redirect_uris": list(resp.redirect_uris)}
+    return {
+        "client_id": resp.client_id,
+        "redirect_uris": list(resp.redirect_uris),
+        "client_name": resp.client_name,
+    }
 
 
 async def issue_auth_code(
@@ -1603,8 +1607,8 @@ async def issue_auth_code(
 async def validate_token(token: str) -> dict[str, Any]:
     """Validate a session/access JWT via identity ValidateToken; returns the claims dict.
 
-    Used by /oauth/callback to derive a trustworthy user_id from the same-origin session
-    cookie (never from a query param).
+    Used by POST /oauth/approve to derive a trustworthy user_id from the session cookie (never
+    from a form field). `aud` is "" both when the claim is absent and when it is empty.
     """
     from gen.identity.v1 import identity_pb2, identity_pb2_grpc  # noqa: PLC0415
 

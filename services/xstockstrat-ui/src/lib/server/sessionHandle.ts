@@ -31,7 +31,6 @@ const PUBLIC_PREFIXES = [
   'api/auth/login',
   'api/auth/refresh',
   'auth/login',
-  'auth/oauth-login',
   'login',
   '.well-known',
   'api/oauth',

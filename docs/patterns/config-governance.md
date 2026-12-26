@@ -1278,4 +1278,4 @@ Establishes the `marketdata.<source>.enabled` convention (a source is off until 
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `agent.oauth.registration_enabled` | bool | `true` | Allow RFC 7591 Dynamic Client Registration at `/oauth/register` |
-| `agent.oauth.allowed_redirect_uris` | string | `""` | Comma-separated exact redirect URIs; empty = require `https://` at registration only (no allow-any) |
+| `agent.oauth.allowed_redirect_uris` | string | `""` | Comma-separated exact redirect URIs that may register; empty = registration is refused |
