@@ -85,3 +85,42 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Allow-list value for Claude.ai confirmed on dev — rollout step 1.
 - O-18, O-20, deactivated-user window, `aud` reliance on identity, Starlette version, local compose, migration
   number — accepted and documented; see design.md.
+
+## Session 2026-12-26T20:14Z — sdd-spec
+
+- Tree: `feature/fix-oauth-client-approval@e894238 ≡ origin/feature/fix-oauth-client-approval (merged origin/main-dev@8890c5a)`.
+  The preflight merged `origin/main-dev` (six CI and docs files, none in the affected services) and pushed the merge.
+- Generated implementation-spec.md with 19 steps. Status → implementation-ready.
+- Discovery was done inline (recon.md present; no subagent digests): only what recon did not cover was read.
+- Key codebase findings:
+  - Agent tests run in this container (`uv sync --extra dev --frozen`; baseline `tests/test_oauth.py` +
+    `tests/test_sso_routes.py` 42 passed). `A/tests/test_oauth.py:141-153` expects 201 with an empty allow-list,
+    so the registration change and its test land together (Steps 3+4).
+  - A signed `txn` is always `4k + 65` characters long, so the design's boundary pair 2045 / 2049 is the pair
+    around the 2048 cap (Step 6).
+  - Node reads the agent's `txn` as it is (padded urlsafe base64, `\uXXXX` escapes): checked with a `txn` signed
+    by `_sign_txn` (Step 9).
+  - Removing `/auth/oauth-login` also touches `U/src/lib/server/sessionHandle.test.ts:116`, which the design's
+    change list did not name (Step 13).
+  - `ssoTxn.ts` is at `U/src/lib/server/ssoTxn.ts` (recon wrote `src/lib/ssoTxn.ts`).
+  - Stored wiring set: no running Docker daemon and no `migrate` here, so Step 14 uses the CI-artifact procedure
+    of feature 390. Config migration `068` is free on every fetched `origin/*` ref.
+  - UI: `node_modules` is absent in this checkout; no UI command was run at spec time.
+- Spec-level choices S-1..S-10 are listed in implementation-spec.md (names, vector file shape, on-screen text,
+  three agent units, no config test step, Step 19 by a person). Two depart from the design's wording and are
+  recorded here (ledger fails 2026-08-05):
+  - The design's test table is realised as three agent units and a new file `tests/test_oauth_approve.py`;
+    no test it lists is dropped.
+  - The vector file gains `binding_value` (its SHA-256 is every case's `bind`), so the agent suite can post a
+    vector through `POST /oauth/approve`. D-17's four cases and literals are unchanged.
+
+### Open Threads (sdd-spec)
+
+- [ ] `acceptance.feature` has no `@FR-N` tags and `product-spec.md` has no `FR-N` list (C-15 asks for both;
+  sibling bug features 404–406 carry them). Not changed here — for `/sdd-review fix-oauth-client-approval impl-spec`
+  or the owner to settle.
+- [ ] Step 19 needs the owner: which deployment (homelab `staging` from this branch by `deploy-homelab.yml`
+  dispatch, or after the integration PR and before `/promote`) and who runs the browser checks.
+- [ ] Step 14: re-derive the migration number when the step is written and before the integration merge (PR #1726).
+- [ ] On-screen sentences of the approval page (S-4) are the planner's wording; the owner may reword them before
+  Step 11.

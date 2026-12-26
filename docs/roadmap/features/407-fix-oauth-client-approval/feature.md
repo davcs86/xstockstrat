@@ -15,6 +15,7 @@
 |---|---|---|---|
 | 2026-12-26 | `bug-reported` → `draft` | /sdd-triage | Product spec pre-populated from the code review finding |
 | 2026-12-26 | `draft` → `design-approved` | /sdd-design | Design debated (3 rounds, full) and approved; recon.md + debate.md + design.md written |
+| 2026-12-26 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 19 steps |
 
 ---
 
@@ -25,7 +26,7 @@
 - [Recon](recon.md) — grounded codebase dossier
 - [Debate Register](debate.md) — decisions, rejected alternatives, objections
 - [Design](design.md) — approved architecture
-- [Implementation Spec](implementation-spec.md) — _not yet generated — run `/sdd-spec fix-oauth-client-approval`_
+- [Implementation Spec](implementation-spec.md)
 - [Context Log](context.md) — session history, decisions, deviations
 
 ---
@@ -36,6 +37,20 @@ In `auth.mode` `local` and `both`, the agent's built-in OAuth authorization serv
 person's MCP tools without that person approving the application. The fix adds an approval step, ties an
 authorization request to the browser that started it, gives it a lifetime, and closes the registration defaults.
 
+## Reviewers
+
+_(Snapshot finalized by /sdd-spec from docs/runbooks/reviewer-registry.md — re-run /sdd-spec if the
+registry changes.)_
+
+| Role | Review Focus |
+|---|---|
+| Service owner — `xstockstrat-agent` | OAuth 2.1 edge-auth correctness and statelessness (no in-memory store — `instance_count > 1` must stay safe); MCP tool contract unchanged; `docs/runbooks/mcp-tools.md` parity |
+| Service owner — `xstockstrat-ui` | No secret values rendered in UI; Connect-RPC call safety; the approval page renders only what a verified `txn` holds |
+| Service owner — `xstockstrat-config` | Config key naming (`<service>.<category>.<key>`), environment (`production`/`staging`) scoping — description-only migration |
+| DBA | Migration NNN numbering (no gaps, no conflicts), up+down pair present, run-order compliance with `scripts/db-migrate.sh` |
+| Security | JWT claims minimal, auth scope: the session rule on `POST /oauth/approve`, the browser binding, the origin check |
+| Platform Lead | CI job matrix (path filters for the shared vector file); inter-service dependency graph unchanged |
+
 ## Next Action
 
-`/sdd-spec fix-oauth-client-approval` — generate implementation spec from the approved design
+`/sdd-review fix-oauth-client-approval impl-spec` — validate implementation spec, then `/sdd-execute fix-oauth-client-approval`
