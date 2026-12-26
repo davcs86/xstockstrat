@@ -227,3 +227,8 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Not yet done, pending the owner's confirmation (P-04; durable suites change only with sign-off): promotion of
   `@AC-1..@AC-7` into the durable business-rule suites (C-16).
 - PR #1754 (triage docs → `main-dev`) is superseded by #1756, which carries the same files.
+
+### Step 14 — migration: description of `agent` / `oauth.allowed_redirect_uris` [done]
+- Second commit: `scripts/config-wiring-stored.json` taken byte for byte from the `config-wiring-stored` artifact of PR #1756's CI run (two description fields and `inputs_sha256` changed; the fresh dry-run file is identical, so not committed). Verification: 2 rows carry the new text; `config-wiring.test.mjs` passes; `--final` no longer reports `STALE-STORED`; `--doc-check` exit 0.
+- Files modified: `scripts/config-wiring-stored.json`
+- Deviations: D-4 (ordering).

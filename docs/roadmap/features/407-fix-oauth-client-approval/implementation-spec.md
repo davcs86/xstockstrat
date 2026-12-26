@@ -1077,7 +1077,7 @@ grep -rln "oauth-login" services/xstockstrat-ui/src --include=*.test.ts   # sess
 
 ### Step 14 — migration: description of `agent` / `oauth.allowed_redirect_uris`
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-config`
 **Files**:
 - `services/xstockstrat-config/migrations/068_agent_redirect_allowlist_description.up.sql` — create
