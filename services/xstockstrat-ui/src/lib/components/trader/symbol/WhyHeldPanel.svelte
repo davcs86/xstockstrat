@@ -8,7 +8,7 @@
 </script>
 
 <div class="flex flex-col gap-2">
-  <Card.Title level={3}>Why it's held</Card.Title>
+  <Card.Title level={3}>Why it’s held</Card.Title>
   <p class="text-(length:--font-size-secondary) text-muted-foreground">
     Held under <span class="font-mono wrap-anywhere">{owningStrategy}</span>{position.factor
       ? ` in the ${position.factor} factor bucket`

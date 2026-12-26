@@ -184,18 +184,18 @@ func (r *PortfolioRepo) InsertSnapshot(ctx context.Context, portfolioID, userID 
 // GetSnapshot returns the snapshot closest to atTime for a portfolio.
 func (r *PortfolioRepo) GetSnapshot(ctx context.Context, portfolioID string, atTime time.Time) (*portfoliov1.PortfolioSnapshot, error) {
 	const q = `
-		SELECT portfolio_id, snapshot_time, equity, cash, day_pnl, open_positions
+		SELECT portfolio_id, snapshot_time, equity, cash, day_pnl, open_positions, trading_mode
 		FROM portfolio.snapshots
 		WHERE portfolio_id=$1 AND snapshot_time <= $2
 		ORDER BY snapshot_time DESC LIMIT 1`
 	row := r.db.QueryRow(ctx, q, portfolioID, atTime)
 	var (
-		pid                  string
+		pid, modeStr         string
 		snapTime             time.Time
 		equity, cash, dayPnL float64
 		openPos              int32
 	)
-	if err := row.Scan(&pid, &snapTime, &equity, &cash, &dayPnL, &openPos); err != nil {
+	if err := row.Scan(&pid, &snapTime, &equity, &cash, &dayPnL, &openPos, &modeStr); err != nil {
 		return nil, fmt.Errorf("get snapshot: %w", err)
 	}
 	return &portfoliov1.PortfolioSnapshot{
@@ -205,6 +205,7 @@ func (r *PortfolioRepo) GetSnapshot(ctx context.Context, portfolioID string, atT
 		Cash:          cash,
 		DayPnl:        dayPnL,
 		OpenPositions: openPos,
+		TradingMode:   storedTradingMode(modeStr),
 	}, nil
 }
 
@@ -225,6 +226,11 @@ var ErrInvalidPageToken = errors.New("invalid page token")
 
 type pgxRow interface {
 	Scan(dest ...any) error
+}
+
+// storedTradingMode reads a stored trading_mode column; an empty or unknown value is UNSPECIFIED.
+func storedTradingMode(s string) commonv1.TradingMode {
+	return commonv1.TradingMode(commonv1.TradingMode_value[s])
 }
 
 func scanPositionRow(row pgxRow) (*portfoliov1.Position, error) {
@@ -257,6 +263,7 @@ func scanPositionRowWithMode(row pgxRow) (*portfoliov1.Position, string, error) 
 		AvgEntryPrice:     avgEntry,
 		CostBasis:         costBasis,
 		OpenedAt:          timestamppb.New(openedAt),
+		TradingMode:       storedTradingMode(modeStr),
 		AccountId:         accountID,
 		CurrentPrice:      currentPrice,
 		MarketValue:       marketValue,
@@ -366,6 +373,7 @@ type AccountBalance struct {
 	BuyingPower float64
 	Equity      float64
 	LastEquity  float64
+	TradingMode commonv1.TradingMode
 }
 
 // UpsertAccountBalance inserts or updates the latest balance snapshot for an account.
@@ -384,9 +392,10 @@ func (r *PortfolioRepo) UpsertAccountBalance(ctx context.Context, accountID, use
 // AccountDrawdown is one account's current equity against its persisted high-water-mark, used by
 // the per-account drawdown risk check (feature 172).
 type AccountDrawdown struct {
-	AccountID  string
-	Equity     float64
-	PeakEquity float64
+	AccountID   string
+	Equity      float64
+	PeakEquity  float64
+	TradingMode commonv1.TradingMode
 }
 
 // GetAccountDrawdowns returns current-vs-peak equity for every account a user holds in the given
@@ -404,7 +413,7 @@ func (r *PortfolioRepo) GetAccountDrawdowns(ctx context.Context, userID, trading
 
 	var result []AccountDrawdown
 	for rows.Next() {
-		var d AccountDrawdown
+		d := AccountDrawdown{TradingMode: storedTradingMode(tradingMode)}
 		if err := rows.Scan(&d.AccountID, &d.Equity, &d.PeakEquity); err != nil {
 			return nil, fmt.Errorf("scan account drawdown: %w", err)
 		}
@@ -420,17 +429,21 @@ func (r *PortfolioRepo) GetAccountDrawdowns(ctx context.Context, userID, trading
 // (nil, nil) when no balance has been synced yet.
 func (r *PortfolioRepo) GetAccountBalance(ctx context.Context, accountID string) (*AccountBalance, error) {
 	const q = `
-		SELECT cash, buying_power, equity, last_equity
+		SELECT cash, buying_power, equity, last_equity, trading_mode
 		FROM portfolio.account_balances
 		WHERE account_id=$1`
-	var b AccountBalance
-	err := r.db.QueryRow(ctx, q, accountID).Scan(&b.Cash, &b.BuyingPower, &b.Equity, &b.LastEquity)
+	var (
+		b       AccountBalance
+		modeStr string
+	)
+	err := r.db.QueryRow(ctx, q, accountID).Scan(&b.Cash, &b.BuyingPower, &b.Equity, &b.LastEquity, &modeStr)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("get account balance: %w", err)
 	}
+	b.TradingMode = storedTradingMode(modeStr)
 	return &b, nil
 }
 
@@ -530,7 +543,7 @@ type UserAccountBalance struct {
 // ordered by account_id (backs the "all accounts" portfolio view).
 func (r *PortfolioRepo) ListAccountBalancesByUser(ctx context.Context, userID string) ([]UserAccountBalance, error) {
 	const q = `
-		SELECT account_id, cash, buying_power, equity, last_equity
+		SELECT account_id, cash, buying_power, equity, last_equity, trading_mode
 		FROM portfolio.account_balances
 		WHERE user_id=$1
 		ORDER BY account_id ASC`
@@ -542,34 +555,44 @@ func (r *PortfolioRepo) ListAccountBalancesByUser(ctx context.Context, userID st
 
 	var result []UserAccountBalance
 	for rows.Next() {
-		var ab UserAccountBalance
-		if err := rows.Scan(&ab.AccountID, &ab.Balance.Cash, &ab.Balance.BuyingPower, &ab.Balance.Equity, &ab.Balance.LastEquity); err != nil {
+		var (
+			ab      UserAccountBalance
+			modeStr string
+		)
+		if err := rows.Scan(&ab.AccountID, &ab.Balance.Cash, &ab.Balance.BuyingPower, &ab.Balance.Equity, &ab.Balance.LastEquity, &modeStr); err != nil {
 			return nil, fmt.Errorf("scan account balance: %w", err)
 		}
+		ab.Balance.TradingMode = storedTradingMode(modeStr)
 		result = append(result, ab)
 	}
 	return result, rows.Err()
 }
 
-// ListOfflineAccountIdsByUser returns a user's offline account IDs — those with an
-// offline_account_realized row, the offline-exclusive marker (broker accounts never get one).
-func (r *PortfolioRepo) ListOfflineAccountIdsByUser(ctx context.Context, userID string) ([]string, error) {
-	const q = `SELECT account_id FROM portfolio.offline_account_realized WHERE user_id=$1 ORDER BY account_id ASC`
+// OfflineAccount is one offline account of a user with its stored mode.
+type OfflineAccount struct {
+	AccountID   string
+	TradingMode commonv1.TradingMode
+}
+
+// ListOfflineAccountIdsByUser returns a user's offline accounts, each with its stored mode — those with
+// an offline_account_realized row, the offline-exclusive marker (broker accounts never get one).
+func (r *PortfolioRepo) ListOfflineAccountIdsByUser(ctx context.Context, userID string) ([]OfflineAccount, error) {
+	const q = `SELECT account_id, trading_mode FROM portfolio.offline_account_realized WHERE user_id=$1 ORDER BY account_id ASC`
 	rows, err := r.db.Query(ctx, q, userID)
 	if err != nil {
-		return nil, fmt.Errorf("list offline account ids by user: %w", err)
+		return nil, fmt.Errorf("list offline accounts by user: %w", err)
 	}
 	defer rows.Close()
 
-	var ids []string
+	var out []OfflineAccount
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("scan offline account id: %w", err)
+		var id, modeStr string
+		if err := rows.Scan(&id, &modeStr); err != nil {
+			return nil, fmt.Errorf("scan offline account: %w", err)
 		}
-		ids = append(ids, id)
+		out = append(out, OfflineAccount{AccountID: id, TradingMode: storedTradingMode(modeStr)})
 	}
-	return ids, rows.Err()
+	return out, rows.Err()
 }
 
 // ListPositionsByAccount returns all positions for a given account, optionally filtered by tradingMode.

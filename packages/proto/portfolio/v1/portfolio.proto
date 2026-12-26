@@ -68,6 +68,9 @@ message Portfolio {
   // Offline accounts only: true when this account's offline P&L state could not be read. day_pnl,
   // day_pnl_pct and total_pnl are then zero and realized/fee fields unset — not a real $0.
   bool offline_state_unavailable = 17;
+  // trading_mode is the stored mode of the rows this portfolio sums; UNSPECIFIED when the server
+  // cannot state one.
+  xstockstrat.common.v1.TradingMode trading_mode = 18;
 }
 
 message Position {
@@ -179,7 +182,8 @@ message PnLResponse {
   xstockstrat.common.v1.TimeRange range = 5;
 }
 
-// If trading_mode is UNSPECIFIED, returns positions for all modes.
+// A read with trading_mode UNSPECIFIED is answered only when the rows it sums have one mode;
+// otherwise it is rejected with InvalidArgument. Paper and live are never summed.
 message GetPortfolioRequest {
   string user_id = 1 [deprecated = true]; // DEPRECATED: caller identity resolved from the x-user-id header; body value ignored.
   xstockstrat.common.v1.TradingMode trading_mode = 2;
@@ -208,7 +212,8 @@ message ListPositionsResponse {
 message GetPnLRequest {
   string user_id = 1 [deprecated = true]; // DEPRECATED: caller identity resolved from the x-user-id header; body value ignored.
   xstockstrat.common.v1.TimeRange range = 2;
-  // Filter by trading mode; UNSPECIFIED returns combined P&L.
+  // Filter by trading mode. UNSPECIFIED is answered only when the rows it sums have one mode;
+  // otherwise InvalidArgument. Paper and live are never summed.
   xstockstrat.common.v1.TradingMode trading_mode = 3;
   optional string account_id = 4;
 }

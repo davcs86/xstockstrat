@@ -36,3 +36,19 @@ export const PNL_PATTERNS_AAPL = {
     },
   ],
 };
+
+/**
+ * Feature 390 (AC-97, screen half): the same factor per mode — live +100.00, paper -300.00, one
+ * sample each. The mock backend answers a LIVE request with `.live`; PAPER gets PNL_PATTERNS_AAPL.
+ */
+const RSI_14 = {
+  factorName: 'rsi_14',
+  factorType: 1, // FACTOR_TYPE_INDICATOR
+  valueRangeLow: 25,
+  valueRangeHigh: 35,
+  sampleCount: 1,
+};
+export const PNL_PATTERNS_RSI_14 = {
+  live: { positiveFactors: [{ ...RSI_14, avgPnlImpact: 100 }], negativeFactors: [] },
+  paper: { positiveFactors: [], negativeFactors: [{ ...RSI_14, avgPnlImpact: -300 }] },
+};

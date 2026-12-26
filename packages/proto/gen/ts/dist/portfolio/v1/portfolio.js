@@ -348,6 +348,7 @@ function createBasePortfolio() {
         feesSinceSnapshot: undefined,
         feesLifetime: undefined,
         offlineStateUnavailable: false,
+        tradingMode: common_1.TradingMode.TRADING_MODE_UNSPECIFIED,
     };
 }
 exports.Portfolio = {
@@ -402,6 +403,9 @@ exports.Portfolio = {
         }
         if (message.offlineStateUnavailable !== false) {
             writer.uint32(136).bool(message.offlineStateUnavailable);
+        }
+        if (message.tradingMode !== common_1.TradingMode.TRADING_MODE_UNSPECIFIED) {
+            writer.uint32(144).int32((0, common_1.tradingModeToNumber)(message.tradingMode));
         }
         return writer;
     },
@@ -531,6 +535,13 @@ exports.Portfolio = {
                     message.offlineStateUnavailable = reader.bool();
                     continue;
                 }
+                case 18: {
+                    if (tag !== 144) {
+                        break;
+                    }
+                    message.tradingMode = (0, common_1.tradingModeFromJSON)(reader.int32());
+                    continue;
+                }
             }
             if ((tag & 7) === 4 || tag === 0) {
                 break;
@@ -616,6 +627,11 @@ exports.Portfolio = {
                 : isSet(object.offline_state_unavailable)
                     ? globalThis.Boolean(object.offline_state_unavailable)
                     : false,
+            tradingMode: isSet(object.tradingMode)
+                ? (0, common_1.tradingModeFromJSON)(object.tradingMode)
+                : isSet(object.trading_mode)
+                    ? (0, common_1.tradingModeFromJSON)(object.trading_mode)
+                    : common_1.TradingMode.TRADING_MODE_UNSPECIFIED,
         };
     },
     toJSON(message) {
@@ -671,6 +687,9 @@ exports.Portfolio = {
         if (message.offlineStateUnavailable !== false) {
             obj.offlineStateUnavailable = message.offlineStateUnavailable;
         }
+        if (message.tradingMode !== common_1.TradingMode.TRADING_MODE_UNSPECIFIED) {
+            obj.tradingMode = (0, common_1.tradingModeToJSON)(message.tradingMode);
+        }
         return obj;
     },
     create(base) {
@@ -695,6 +714,7 @@ exports.Portfolio = {
         message.feesSinceSnapshot = object.feesSinceSnapshot ?? undefined;
         message.feesLifetime = object.feesLifetime ?? undefined;
         message.offlineStateUnavailable = object.offlineStateUnavailable ?? false;
+        message.tradingMode = object.tradingMode ?? common_1.TradingMode.TRADING_MODE_UNSPECIFIED;
         return message;
     },
 };

@@ -12,10 +12,12 @@
   } from '@hom3lab/tenant-kit-ui';
   import { APP_NAME } from '@/lib/app';
   import { tradingClient } from '@/lib/browserClients/tradingClient';
+  import { useAccountState } from '@/lib/client/accountState.svelte';
   import { recordForm } from '@/lib/client/recordForm.svelte';
   import { useOrder } from '@/lib/client/useOrders';
   import Skeleton from '@/lib/components/Skeleton.svelte';
   import { parseDecimal } from '@/lib/orderShared';
+  import { orderMode } from '@/lib/tradingMode';
 
   // Records, on an offline account's order, the fill a broker would report. The service sets the status
   // from the filled quantity, and refuses a broker account.
@@ -23,6 +25,10 @@
   const back = $derived(`/trader/orders/${data.orderId}`);
   const query = useOrder(() => data.orderId);
   const order = $derived(query.data);
+  const accounts = useAccountState();
+  const blocked = $derived(
+    order && orderMode(order.tradingMode) !== 'paper' ? accounts.switchBlockedReason : null,
+  );
 
   let filledQty = $state('');
   let filledAvgPrice = $state('');
@@ -36,7 +42,7 @@
         filledAvgPrice:
           parseDecimal(filledAvgPrice) >= 0 ? undefined : 'Enter the average fill price',
       };
-      return !Object.values(errors).some(Boolean);
+      return !blocked && !Object.values(errors).some(Boolean);
     },
     back: '/trader/orders',
     invalidate: [['orders'], ['order', data.orderId], ['portfolios'], ['positions']],
@@ -100,8 +106,17 @@
           <Input {...control} name="filledAt" type="datetime-local" bind:value={filledAt} />
         {/snippet}
       </Field>
+      {#if blocked}<p class="text-(length:--font-size-secondary) text-muted-foreground">
+          {blocked}
+        </p>{/if}
       <FormActions>
-        <Button type="submit" size="lg" class="flex-1" disabled={!form.ready} aria-busy={form.busy}>
+        <Button
+          type="submit"
+          size="lg"
+          class="flex-1"
+          disabled={!form.ready || !!blocked}
+          aria-busy={form.busy}
+        >
           Confirm fill
         </Button>
         <FormCancel href={back} />

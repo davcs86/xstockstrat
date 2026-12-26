@@ -1,0 +1,265 @@
+{
+ "provenance": {
+  "implementation": "the Python service, app.main.serve() in its own process",
+  "base_sha": "a2fca281b9c083353390630a66cce4bd0af0aa11",
+  "python": "3.13",
+  "recorded": "2026-12-25"
+ },
+ "steps": [
+  {
+   "id": "csv",
+   "rpc": "NormalizeRawData",
+   "request": {
+    "format": "csv",
+    "raw_data": "YSxiCjEsIngKeSIKCjIsMwo="
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "rows_normalized": "2"
+    }
+   }
+  },
+  {
+   "id": "csv_empty",
+   "rpc": "NormalizeRawData",
+   "request": {
+    "format": "csv",
+    "raw_data": ""
+   },
+   "python": {
+    "code": "OK",
+    "response": {}
+   }
+  },
+  {
+   "id": "json",
+   "rpc": "NormalizeRawData",
+   "request": {
+    "format": "json",
+    "raw_data": "WzEsMiwzXQ=="
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "rows_normalized": "3"
+    }
+   }
+  },
+  {
+   "id": "json_object",
+   "rpc": "NormalizeRawData",
+   "request": {
+    "format": "alpaca_v2",
+    "raw_data": "eyJhIjpbMSwyXX0="
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "rows_normalized": "1"
+    }
+   }
+  },
+  {
+   "id": "json_nan",
+   "rpc": "NormalizeRawData",
+   "request": {
+    "format": "json",
+    "raw_data": "W05hTl0="
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "rows_normalized": "1"
+    }
+   }
+  },
+  {
+   "id": "json_bad",
+   "rpc": "NormalizeRawData",
+   "request": {
+    "format": "json",
+    "raw_data": "ew=="
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "errors": [
+      "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+     ]
+    }
+   },
+   "go": [
+    {
+     "letter": "b",
+     "path": "response.errors.0",
+     "value": "invalid JSON: expected a property name at byte 1"
+    }
+   ]
+  },
+  {
+   "id": "csv_not_utf8",
+   "rpc": "NormalizeRawData",
+   "request": {
+    "format": "csv",
+    "raw_data": "//4="
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "errors": [
+      "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte"
+     ]
+    }
+   },
+   "go": [
+    {
+     "letter": "b",
+     "path": "response.errors.0",
+     "value": "invalid UTF-8"
+    }
+   ]
+  },
+  {
+   "id": "format",
+   "rpc": "NormalizeRawData",
+   "request": {
+    "format": "xml",
+    "raw_data": "eA=="
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "errors": [
+      "Unknown format: xml"
+     ]
+    }
+   }
+  },
+  {
+   "id": "no_user_IngestSignal",
+   "rpc": "IngestSignal",
+   "request": {},
+   "python": {
+    "code": "UNAUTHENTICATED",
+    "message": "x-user-id required"
+   }
+  },
+  {
+   "id": "no_user_QuerySignals",
+   "rpc": "QuerySignals",
+   "request": {},
+   "python": {
+    "code": "UNAUTHENTICATED",
+    "message": "x-user-id required"
+   }
+  },
+  {
+   "id": "no_user_ListSignalSources",
+   "rpc": "ListSignalSources",
+   "request": {},
+   "python": {
+    "code": "UNAUTHENTICATED",
+    "message": "x-user-id required"
+   }
+  },
+  {
+   "id": "no_user_ManageSignalSource",
+   "rpc": "ManageSignalSource",
+   "request": {},
+   "python": {
+    "code": "UNAUTHENTICATED",
+    "message": "x-user-id required"
+   }
+  },
+  {
+   "id": "no_user_ListTemplates",
+   "rpc": "ListTemplates",
+   "request": {},
+   "python": {
+    "code": "UNAUTHENTICATED",
+    "message": "x-user-id required"
+   }
+  },
+  {
+   "id": "no_user_ManageTemplate",
+   "rpc": "ManageTemplate",
+   "request": {},
+   "python": {
+    "code": "UNAUTHENTICATED",
+    "message": "x-user-id required"
+   }
+  },
+  {
+   "id": "no_user_InstantiateTemplate",
+   "rpc": "InstantiateTemplate",
+   "request": {},
+   "python": {
+    "code": "UNAUTHENTICATED",
+    "message": "x-user-id required"
+   }
+  },
+  {
+   "id": "system_without_grant",
+   "rpc": "QuerySignals",
+   "headers": {
+    "x-user-id": "system"
+   },
+   "request": {},
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "x-user-id 'system' is not granted QuerySignals"
+   }
+  },
+  {
+   "id": "system_wrong_grant",
+   "rpc": "IngestSignal",
+   "headers": {
+    "x-user-id": "system",
+    "x-internal-caller": "analysis-system-read"
+   },
+   "request": {},
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "x-user-id 'system' is not granted IngestSignal"
+   }
+  },
+  {
+   "id": "system_read_grant_writes",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "system",
+    "x-internal-caller": "analysis-system-read"
+   },
+   "request": {},
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "x-user-id 'system' is not granted ManageSignalSource"
+   }
+  },
+  {
+   "id": "system_templates",
+   "rpc": "ListTemplates",
+   "headers": {
+    "x-user-id": "system",
+    "x-internal-caller": "analysis-fundsignal"
+   },
+   "request": {},
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "x-user-id 'system' is not granted ListTemplates"
+   }
+  },
+  {
+   "id": "status_needs_no_user",
+   "rpc": "GetBackfillStatus",
+   "request": {
+    "job_id": "00000000-0000-4000-8000-00000000000a"
+   },
+   "python": {
+    "code": "NOT_FOUND",
+    "message": "job 00000000-0000-4000-8000-00000000000a not found"
+   }
+  }
+ ]
+}

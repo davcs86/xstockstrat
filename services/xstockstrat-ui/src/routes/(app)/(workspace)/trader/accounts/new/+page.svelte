@@ -8,8 +8,9 @@
     Input,
     NativeSelect,
     PageHeader,
+    RadioGroup,
   } from '@hom3lab/tenant-kit-ui';
-  import { BrokerType } from '@xstockstrat/proto/common/v1/common_pb';
+  import { BrokerType, TradingMode } from '@xstockstrat/proto/common/v1/common_pb';
   import {
     EMPTY_CREDENTIALS,
     buildCredentialsJson,
@@ -23,7 +24,7 @@
   import { recordForm } from '@/lib/client/recordForm.svelte';
   import CredentialFields from '@/lib/components/trader/CredentialFields.svelte';
 
-  // Registers a broker account. The broker checks the keys on save; paper or live is the deployment's.
+  // Registers a broker account. The broker checks the keys on save; paper or live is chosen once, here.
   const BACK = '/trader/accounts';
   const BROKERS = [BrokerType.ALPACA, BrokerType.IBKR, BrokerType.OFFLINE];
   const accounts = useAccountState();
@@ -31,15 +32,21 @@
   let displayName = $state('');
   let broker = $state(String(BrokerType.ALPACA));
   let creds = $state<CredentialState>({ ...EMPTY_CREDENTIALS });
+  // Nothing is preselected: the choice cannot be changed later.
+  let mode = $state('');
   let nameError = $state<string>();
+  let modeError = $state<string>();
   let errors = $state<Partial<Record<keyof CredentialState, string>>>({});
   const brokerType = $derived(Number(broker) as BrokerType);
 
   const form = recordForm(() => ({
     validate: () => {
       nameError = displayName.trim() ? undefined : 'Display name is required';
+      modeError = !mode
+        ? 'Choose paper or live'
+        : (mode === 'live' && accounts.liveBlockedReason) || undefined;
       errors = credentialErrors(brokerType, creds);
-      return !nameError && Object.keys(errors).length === 0;
+      return !nameError && !modeError && Object.keys(errors).length === 0;
     },
     back: BACK,
     invalidate: [],
@@ -47,6 +54,7 @@
       const { account } = await tradingClient.registerBrokerAccount({
         displayName,
         brokerType,
+        tradingMode: mode === 'live' ? TradingMode.LIVE : TradingMode.PAPER,
         credentialsJson: buildCredentialsJson(brokerType, creds),
       });
       await accounts.refreshAccounts();
@@ -87,6 +95,16 @@
         </NativeSelect>
       {/snippet}
     </Field>
+    <RadioGroup.Root
+      legend="Trading mode"
+      name="tradingMode"
+      hint={accounts.liveBlockedReason ?? undefined}
+      error={modeError}
+      bind:value={mode}
+    >
+      <RadioGroup.Item value="paper">Paper</RadioGroup.Item>
+      <RadioGroup.Item value="live" disabled={!!accounts.liveBlockedReason}>Live</RadioGroup.Item>
+    </RadioGroup.Root>
     <CredentialFields {brokerType} bind:creds {errors} />
     <FormActions>
       <Button type="submit" size="lg" class="flex-1" disabled={!form.ready} aria-busy={form.busy}>

@@ -6,9 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/google/uuid"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/metadata"
 
 	commonv1 "github.com/xstockstrat/contracts/gen/go/common/v1"
 	configv1 "github.com/xstockstrat/contracts/gen/go/config/v1"
@@ -28,6 +26,7 @@ type Config struct {
 	RequireApprovalAbove        float64 // order qty threshold requiring manual approval
 	BrokerAccountsEncryptionKey string  // hex-encoded 32-byte key; required when broker_accounts table is in use
 	ApplicationEnv              string  // "development" | "production"
+	LiveTradingEnabled          bool    // boot-only: live accounts may trade on this deployment
 }
 
 func LoadFromEnv() *Config {
@@ -43,6 +42,7 @@ func LoadFromEnv() *Config {
 		RequireApprovalAbove:        0, // loaded from config service at runtime
 		BrokerAccountsEncryptionKey: os.Getenv("BROKER_ACCOUNTS_ENCRYPTION_KEY"),
 		ApplicationEnv:              getEnv("APPLICATION_ENV", "development"),
+		LiveTradingEnabled:          os.Getenv("LIVE_TRADING_ENABLED") == "true",
 	}
 }
 
@@ -117,15 +117,4 @@ func MustSnapshotWatcher(ns string, values map[string]*configv1.ConfigValue) *Wa
 		Values:     values,
 	})
 	return w
-}
-
-// SetConfig forwards to xstockstrat-config's SetConfig RPC, attaching the x-internal-caller authz
-// header (callerID) and a fresh per-call x-trace-id for audit correlation.
-func (w *Watcher) SetConfig(ctx context.Context, callerID string, req *configv1.SetConfigRequest) (*configv1.SetConfigResponse, error) {
-	md := metadata.Pairs(
-		"x-internal-caller", callerID,
-		"x-trace-id", uuid.NewString(),
-	)
-	outCtx := metadata.NewOutgoingContext(ctx, md)
-	return w.client.SetConfig(outCtx, req)
 }

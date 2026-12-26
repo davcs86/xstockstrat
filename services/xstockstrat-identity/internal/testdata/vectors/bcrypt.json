@@ -1,0 +1,272 @@
+{
+ "provenance": {
+  "base_sha": "0db7a791",
+  "node_version": "v22.24.0",
+  "packages": {
+   "bcrypt": "5.1.1",
+   "python-bcrypt": "5.0.0"
+  },
+  "generated_on": "2026-12-25",
+  "how": "bcrypt.hash(password, 10) and bcrypt.compare; python hashes from bcrypt.hashpw(gensalt(rounds=10))"
+ },
+ "cases": [
+  {
+   "name": "node ascii",
+   "password_b64": "Y29ycmVjdCBob3JzZQ==",
+   "hash": "$2b$10$JbSKt/PXJvk.hArsI3A.QeHNUp6HiBSCfrlMtHoJLGgkrvGi.2Eau",
+   "expect": true
+  },
+  {
+   "name": "node unicode",
+   "password_b64": "cMOkc3N3b3Jk",
+   "hash": "$2b$10$NrfoDMQijEgiQ6ZdX93T.OH.0sSMQEicGuMQceCGioqcMlUssNI62",
+   "expect": true
+  },
+  {
+   "name": "node empty",
+   "password_b64": "",
+   "hash": "$2b$10$WSG7QTfwoL9wWsA7qgcN8.pZkvz64ZuEqaTVwfqt6U32U5U15aMv.",
+   "expect": true
+  },
+  {
+   "name": "node b71",
+   "password_b64": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=",
+   "hash": "$2b$10$MBsn6U76ZEUPkjXFtJ6pEuN7j8CXJ2m.X7C/i.sGX.rMiduS9eeI.",
+   "expect": true
+  },
+  {
+   "name": "node b72",
+   "password_b64": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh",
+   "hash": "$2b$10$eNaj5sETle9Z.9rFqupSeOal53OgxPu0OTH1tCSX1CxAIZx4FiL8S",
+   "expect": true
+  },
+  {
+   "name": "node b73",
+   "password_b64": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYQ==",
+   "hash": "$2b$10$/hwN4dK35hobCwEAzfiWuubHOOK/T/NO7qcV2U4kMeUWl5KZg/pUu",
+   "expect": true
+  },
+  {
+   "name": "node b80",
+   "password_b64": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=",
+   "hash": "$2b$10$wxuWBAYwHfF5b69jkZYAHewLqXgEbcr2nE5zkRGz.Hs7pkoBt.Ys6",
+   "expect": true
+  },
+  {
+   "name": "node nul",
+   "password_b64": "YWIAY2Q=",
+   "hash": "$2b$10$kv/2Hnhvb/r5ZuDG6JTHFuasmyIrnf1lCJcoxCK2.H2.KQpAIpHqG",
+   "expect": true
+  },
+  {
+   "name": "node multibyte at the boundary",
+   "password_b64": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWHDqQ==",
+   "hash": "$2b$10$DjPoVtl1RZP2DB7qkoqp4OPuzZc4TXRdKykd2bo8HajvE2DEsaZqC",
+   "expect": true
+  },
+  {
+   "name": "wrong password",
+   "password_b64": "eA==",
+   "hash": "$2b$10$JbSKt/PXJvk.hArsI3A.QeHNUp6HiBSCfrlMtHoJLGgkrvGi.2Eau",
+   "expect": false
+  },
+  {
+   "name": "80-byte hash, first 72 bytes",
+   "password_b64": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh",
+   "hash": "$2b$10$wxuWBAYwHfF5b69jkZYAHewLqXgEbcr2nE5zkRGz.Hs7pkoBt.Ys6",
+   "expect": true
+  },
+  {
+   "name": "80-byte hash, first 71 bytes",
+   "password_b64": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=",
+   "hash": "$2b$10$wxuWBAYwHfF5b69jkZYAHewLqXgEbcr2nE5zkRGz.Hs7pkoBt.Ys6",
+   "expect": false
+  },
+  {
+   "name": "80-byte hash, 100 bytes",
+   "password_b64": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYQ==",
+   "hash": "$2b$10$wxuWBAYwHfF5b69jkZYAHewLqXgEbcr2nE5zkRGz.Hs7pkoBt.Ys6",
+   "expect": true
+  },
+  {
+   "name": "72-byte hash, 80 bytes",
+   "password_b64": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=",
+   "hash": "$2b$10$eNaj5sETle9Z.9rFqupSeOal53OgxPu0OTH1tCSX1CxAIZx4FiL8S",
+   "expect": true
+  },
+  {
+   "name": "71-byte hash, 72 bytes",
+   "password_b64": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh",
+   "hash": "$2b$10$MBsn6U76ZEUPkjXFtJ6pEuN7j8CXJ2m.X7C/i.sGX.rMiduS9eeI.",
+   "expect": false
+  },
+  {
+   "name": "nul hash, prefix only",
+   "password_b64": "YWI=",
+   "hash": "$2b$10$kv/2Hnhvb/r5ZuDG6JTHFuasmyIrnf1lCJcoxCK2.H2.KQpAIpHqG",
+   "expect": false
+  },
+  {
+   "name": "nul hash, other tail",
+   "password_b64": "YWIAeHg=",
+   "hash": "$2b$10$kv/2Hnhvb/r5ZuDG6JTHFuasmyIrnf1lCJcoxCK2.H2.KQpAIpHqG",
+   "expect": false
+  },
+  {
+   "name": "boundary hash, longer tail",
+   "password_b64": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWHDqVhZWg==",
+   "hash": "$2b$10$DjPoVtl1RZP2DB7qkoqp4OPuzZc4TXRdKykd2bo8HajvE2DEsaZqC",
+   "expect": true
+  },
+  {
+   "name": "boundary hash, half the character",
+   "password_b64": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=",
+   "hash": "$2b$10$DjPoVtl1RZP2DB7qkoqp4OPuzZc4TXRdKykd2bo8HajvE2DEsaZqC",
+   "expect": false
+  },
+  {
+   "name": "empty password, other hash",
+   "password_b64": "",
+   "hash": "$2b$10$JbSKt/PXJvk.hArsI3A.QeHNUp6HiBSCfrlMtHoJLGgkrvGi.2Eau",
+   "expect": false
+  },
+  {
+   "name": "hash seed",
+   "password_b64": "YWRtaW4=",
+   "hash": "$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm",
+   "expect": true
+  },
+  {
+   "name": "hash 2a",
+   "password_b64": "YWRtaW4=",
+   "hash": "$2a$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm",
+   "expect": true
+  },
+  {
+   "name": "hash 2y",
+   "password_b64": "YWRtaW4=",
+   "hash": "$2y$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm",
+   "expect": false
+  },
+  {
+   "name": "hash 2x",
+   "password_b64": "YWRtaW4=",
+   "hash": "$2x$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm",
+   "expect": false
+  },
+  {
+   "name": "hash 2c",
+   "password_b64": "YWRtaW4=",
+   "hash": "$2c$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm",
+   "expect": false
+  },
+  {
+   "name": "hash no minor",
+   "password_b64": "YWRtaW4=",
+   "hash": "$2$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm",
+   "expect": false
+  },
+  {
+   "name": "hash 1b",
+   "password_b64": "YWRtaW4=",
+   "hash": "$1b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm",
+   "expect": false
+  },
+  {
+   "name": "hash truncated",
+   "password_b64": "YWRtaW4=",
+   "hash": "$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWW",
+   "expect": false
+  },
+  {
+   "name": "hash over-long",
+   "password_b64": "YWRtaW4=",
+   "hash": "$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWmX",
+   "expect": false
+  },
+  {
+   "name": "hash cost 04",
+   "password_b64": "YWRtaW4=",
+   "hash": "$2b$04$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm",
+   "expect": false
+  },
+  {
+   "name": "hash cost 99",
+   "password_b64": "YWRtaW4=",
+   "hash": "$2b$99$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm",
+   "expect": false
+  },
+  {
+   "name": "hash cost 03",
+   "password_b64": "YWRtaW4=",
+   "hash": "$2b$03$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm",
+   "expect": false
+  },
+  {
+   "name": "hash cost text",
+   "password_b64": "YWRtaW4=",
+   "hash": "$2b$xx$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm",
+   "expect": false
+  },
+  {
+   "name": "hash bad salt character",
+   "password_b64": "YWRtaW4=",
+   "hash": "$2b$10$q!w/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm",
+   "expect": false
+  },
+  {
+   "name": "hash empty",
+   "password_b64": "YWRtaW4=",
+   "hash": "",
+   "expect": false
+  },
+  {
+   "name": "hash garbage",
+   "password_b64": "YWRtaW4=",
+   "hash": "notahashnotahashnotahashnotahashnotahashnotahashnotahashnotahash",
+   "expect": false
+  },
+  {
+   "name": "hash short",
+   "password_b64": "YWRtaW4=",
+   "hash": "$2b$10$short",
+   "expect": false
+  },
+  {
+   "name": "hash 60 spaces",
+   "password_b64": "YWRtaW4=",
+   "hash": "                                                            ",
+   "expect": false
+  },
+  {
+   "name": "2a hash, 80 bytes against 72",
+   "password_b64": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=",
+   "hash": "$2a$10$eNaj5sETle9Z.9rFqupSeOal53OgxPu0OTH1tCSX1CxAIZx4FiL8S",
+   "expect": true
+  },
+  {
+   "name": "python ascii",
+   "password_b64": "Y29ycmVjdCBob3JzZQ==",
+   "hash": "$2b$10$IwsRJ6iQygPlAND4zBIMiugDgGYEypbxJsnPilGu/UNC9Xjd9Bj0m",
+   "expect": true
+  },
+  {
+   "name": "python unicode",
+   "password_b64": "cMOkc3N3b3Jk",
+   "hash": "$2b$10$Chp4djFPQ9JsVMDNN.CSxeeAx/HlakOLDlCf1grf8GO.HPSS8nPwe",
+   "expect": true
+  },
+  {
+   "name": "python b72",
+   "password_b64": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh",
+   "hash": "$2b$10$U.vNLF6NHsnhk2.JLx5PEeX/OOBE8J3Gx3YWe7aLDRVvzwQpV01ZS",
+   "expect": true
+  },
+  {
+   "name": "python seventy-one",
+   "password_b64": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=",
+   "hash": "$2b$10$7xRjVQvPSdyqluBortbXUO6aTe.gUfWgvsQzsJLM7vKEoReTXPV3C",
+   "expect": true
+  }
+ ]
+}

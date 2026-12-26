@@ -11,8 +11,8 @@ import "common/v1/common.proto";
 // ConfigService — live configuration via server-streaming WatchConfig.
 // All services call WatchConfig at startup and stream config updates.
 // Config values are scoped by environment (production/staging) and global/per-user (user_id),
-// feature 147. paper/live is derived from environment; the trading_mode fields below are
-// deprecated and ignored by the server. Secrets are stored encrypted at rest, redacted at every
+// feature 147. paper/live is a property of the broker account (feature 390); the trading_mode fields
+// below are deprecated and ignored by the server. Secrets are stored encrypted at rest, redacted at every
 // broadcast/read edge, and resolved only via GetSecret by allow-listed internal callers.
 service ConfigService {
   // Subscribe to config updates for a given namespace/service.
@@ -40,7 +40,7 @@ message WatchConfigRequest {
   string client_id = 2;   // service instance identifier
   string version = 3;     // last known version (for delta updates)
   xstockstrat.common.v1.Environment environment = 4;    // production or staging; defaults to staging
-  xstockstrat.common.v1.TradingMode trading_mode = 5 [deprecated = true];   // deprecated (feature 147): ignored by the server; paper/live derives from environment
+  xstockstrat.common.v1.TradingMode trading_mode = 5 [deprecated = true];   // deprecated (feature 147): ignored by the server; paper/live is a property of the broker account (feature 390)
   // Optional per-user scope. When set, the server overlays this user's per-user values on top of
   // the global (user-unset) values for the resolved (namespace, environment). Empty = global.
   string user_id = 6;

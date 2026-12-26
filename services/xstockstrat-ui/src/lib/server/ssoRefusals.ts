@@ -1,4 +1,4 @@
-// Must equal identity's EXTERNAL_IDENTITY_REFUSALS and the vector file's `refusals` (D-123).
+// Must equal identity's refusals (internal/service/external.go) and the vector file's `refusals` (D-123).
 export const SSO_REFUSALS = {
   resolve: ['not linked', 'account inactive', 'sso disabled'],
   link: [

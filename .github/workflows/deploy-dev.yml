@@ -41,9 +41,33 @@ jobs:
       ui_theme: staging
       build_migrator: ${{ vars.HOMELAB_STAGING_ENABLED == 'true' }}
 
+  do-app:
+    name: Look for the DigitalOcean staging app
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      exists: ${{ steps.find.outputs.exists }}
+    steps:
+      - uses: digitalocean/action-doctl@3cb3953159719656269e044e0e24ca16dd2a690f  # v2.5.2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+
+      - name: Find the staging app
+        id: find
+        # The list is read before it is searched: a failed lookup must fail the run, not pass for a missing app.
+        run: |
+          apps=$(doctl apps list --format Spec.Name --no-header)
+          if grep -qx "xstockstrat-staging" <<<"$apps"; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::no DigitalOcean app named xstockstrat-staging; its deploy is skipped"
+          fi
+
   deploy:
     name: Deploy to dev
-    needs: [prepare, build-images]
+    needs: [prepare, build-images, do-app]
+    if: needs.do-app.outputs.exists == 'true'
     uses: ./.github/workflows/deploy.yml
     secrets: inherit
     with:

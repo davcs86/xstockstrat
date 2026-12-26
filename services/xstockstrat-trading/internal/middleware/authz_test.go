@@ -56,3 +56,17 @@ func TestRequireAdminScope_NonNumericDenied(t *testing.T) {
 		t.Fatalf("expected PermissionDenied, got %v", err)
 	}
 }
+
+func TestRequireTradingScope(t *testing.T) {
+	for _, scope := range []string{"8", "12"} {
+		if err := RequireTradingScope(ctxWithScope(scope)); err != nil {
+			t.Errorf("scope %q: expected nil, got %v", scope, err)
+		}
+	}
+	for _, scope := range []string{"0", "4", "", "abc"} {
+		err := RequireTradingScope(ctxWithScope(scope))
+		if s, ok := grpcstatus.FromError(err); !ok || s.Code() != codes.PermissionDenied || s.Message() != "trading scope required for a live account" {
+			t.Errorf("scope %q: got %v, want PermissionDenied \"trading scope required for a live account\"", scope, err)
+		}
+	}
+}

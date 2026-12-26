@@ -105,7 +105,7 @@ test.describe('Symbol section nav', () => {
     await expect(tabs.getByRole('tab')).toHaveText([
       'Position',
       'Risk & exit',
-      "Why it's held",
+      'Why it’s held',
       'Orders & fills',
     ]);
     await expect(tabs.getByRole('tab', { name: 'Position' })).toHaveAttribute(

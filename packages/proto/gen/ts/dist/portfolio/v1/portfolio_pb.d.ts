@@ -93,6 +93,13 @@ export type Portfolio = Message<"xstockstrat.portfolio.v1.Portfolio"> & {
      * @generated from field: bool offline_state_unavailable = 17;
      */
     offlineStateUnavailable: boolean;
+    /**
+     * trading_mode is the stored mode of the rows this portfolio sums; UNSPECIFIED when the server
+     * cannot state one.
+     *
+     * @generated from field: xstockstrat.common.v1.TradingMode trading_mode = 18;
+     */
+    tradingMode: TradingMode;
 };
 /**
  * Describes the message xstockstrat.portfolio.v1.Portfolio.
@@ -323,7 +330,8 @@ export type PnLResponse = Message<"xstockstrat.portfolio.v1.PnLResponse"> & {
  */
 export declare const PnLResponseSchema: GenMessage<PnLResponse>;
 /**
- * If trading_mode is UNSPECIFIED, returns positions for all modes.
+ * A read with trading_mode UNSPECIFIED is answered only when the rows it sums have one mode;
+ * otherwise it is rejected with InvalidArgument. Paper and live are never summed.
  *
  * @generated from message xstockstrat.portfolio.v1.GetPortfolioRequest
  */
@@ -457,7 +465,8 @@ export type GetPnLRequest = Message<"xstockstrat.portfolio.v1.GetPnLRequest"> & 
      */
     range?: TimeRange | undefined;
     /**
-     * Filter by trading mode; UNSPECIFIED returns combined P&L.
+     * Filter by trading mode. UNSPECIFIED is answered only when the rows it sums have one mode;
+     * otherwise InvalidArgument. Paper and live are never summed.
      *
      * @generated from field: xstockstrat.common.v1.TradingMode trading_mode = 3;
      */

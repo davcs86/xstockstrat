@@ -13,7 +13,7 @@
   const accounts = useAccountState();
   const opportunities = useOpportunities(() => ({ symbol }));
   const portfolio = usePortfolio(() => ({
-    mode: accounts.environmentMode,
+    mode: accounts.selectedMode,
     selectedAccountId: accounts.selectedAccountId,
   }));
   const rows = $derived(

@@ -1,0 +1,2 @@
+{"generated_with":"node v24.24.0","cases":[{"recipient":"me@example.com","subject":"S","text":"T","body":"{\"channel\":\"email\",\"to\":[\"me@example.com\"],\"subject\":\"S\",\"text\":\"T\"}"},
+{"recipient":"a\"b@x","subject":"<&> ","text":"é💩\n\t\u0001","body":"{\"channel\":\"email\",\"to\":[\"a\\\"b@x\"],\"subject\":\"<&> \",\"text\":\"é💩\\n\\t\\u0001\"}"}]}

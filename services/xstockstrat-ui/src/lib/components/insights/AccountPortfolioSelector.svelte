@@ -3,9 +3,11 @@
   import { brokerLabel } from '@/lib/brokers';
   import { useAccountPortfolios } from '@/lib/client/useAccountPortfolios';
   import Stat from '@/lib/components/Stat.svelte';
-  import { PNL_UNAVAILABLE_LABEL } from '@/lib/portfolioTotals';
+  import { PNL_UNAVAILABLE_LABEL, groupByMode, sumPortfolioTotals } from '@/lib/portfolioTotals';
+  import { accountMode } from '@/lib/tradingMode';
 
-  // The insights home's account choice and its portfolio figures; no account means every account, summed.
+  // The insights home's account choice and its portfolio figures; no account means every account,
+  // summed per trading mode.
   let { accountId, onAccountChange }: { accountId: string; onAccountChange: (id: string) => void } =
     $props();
 
@@ -18,16 +20,14 @@
   const selectedAccount = $derived(
     accountId ? accounts.find((a) => a.id === accountId) : undefined,
   );
-  // An offline account whose state is unavailable has no P&L to add.
-  const all = $derived({
-    equity: portfolios.reduce((sum, p) => sum + Number(p.equity ?? 0), 0),
-    dayPnl: portfolios.reduce(
-      (sum, p) => sum + (p.offlineStateUnavailable ? 0 : Number(p.dayPnl ?? 0)),
-      0,
-    ),
-    incomplete: portfolios.some((p) => p.offlineStateUnavailable),
-    positions: portfolios.reduce((sum, p) => sum + (p.positions?.length ?? 0), 0),
-  });
+  const groups = $derived(
+    groupByMode(portfolios).map((group) => ({
+      ...group,
+      // Realized P&L and fees, the only figures that need to know an offline account, are not shown here.
+      totals: sumPortfolioTotals(group.portfolios, () => false),
+      positions: group.portfolios.reduce((sum, p) => sum + (p.positions?.length ?? 0), 0),
+    })),
+  );
 
   const usd = (value: number) => `$${value.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
   const signed = (value: number) => `${value >= 0 ? '+' : ''}$${value.toFixed(2)}`;
@@ -54,7 +54,10 @@
       <option value="">All Accounts</option>
       {#each accounts.filter((a) => a.isActive) as account (account.id)}
         <option value={account.id}>
-          {account.displayName} · {brokerLabel(account.brokerType)}
+          {account.displayName} · {brokerLabel(account.brokerType)} · {accountMode(account) ===
+          'live'
+            ? 'Live'
+            : 'Paper'}
         </option>
       {/each}
     </NativeSelect>
@@ -81,17 +84,20 @@
         </p>
       {/if}
     {:else}
-      <Stat label="Total Equity" value={usd(all.equity)} />
-      <Stat
-        label="Day P&L"
-        value={all.incomplete ? PNL_UNAVAILABLE_LABEL : signed(all.dayPnl)}
-        valueClass={pnlClass(all.incomplete, all.dayPnl)}
-      />
-      {#if all.positions > 0}
-        <p class="text-(length:--font-size-meta) text-muted-foreground">
-          {plural(all.positions)} across all accounts
-        </p>
-      {/if}
+      {#each groups as { mode, label, totals, positions } (mode)}
+        <section class="flex flex-col gap-2" data-testid="portfolio-group-{mode}">
+          <h3 class="font-semibold">{label}</h3>
+          <Stat label="Equity" value={usd(totals.equity)} />
+          <Stat
+            label="Day P&L"
+            value={totals.incomplete ? PNL_UNAVAILABLE_LABEL : signed(totals.dayPnl)}
+            valueClass={pnlClass(totals.incomplete, totals.dayPnl)}
+          />
+          {#if positions > 0}
+            <p class="text-(length:--font-size-meta) text-muted-foreground">{plural(positions)}</p>
+          {/if}
+        </section>
+      {/each}
     {/if}
   </Card.Content>
 </Card.Root>

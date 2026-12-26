@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -70,6 +72,18 @@ func sleepContext(ctx context.Context, d time.Duration) error {
 	case <-timer.C:
 		return nil
 	}
+}
+
+// readStatusErr types the two refusals of a reconciliation read that are not an outage: rejected
+// credentials and a rate limit. Every other status stays an untyped error.
+func readStatusErr(status int, msg string) error {
+	switch status {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return fmt.Errorf("%s: %w", msg, ErrInvalidCredentials)
+	case http.StatusTooManyRequests:
+		return fmt.Errorf("%s: %w", msg, ErrRateLimited)
+	}
+	return errors.New(msg)
 }
 
 func (c *Client) timeout() time.Duration {
@@ -213,6 +227,7 @@ type AlpacaOrder struct {
 	StopPrice      string `json:"stop_price"`
 	CreatedAt      string `json:"created_at"`
 	UpdatedAt      string `json:"updated_at"`
+	ReplacedBy     string `json:"replaced_by"`
 	// Legs carries a bracket order's child (stop-loss/take-profit) order IDs on the
 	// entry order's own submit response.
 	Legs []struct {
@@ -292,22 +307,22 @@ func (c *Client) SubmitOrder(ctx context.Context, req OrderRequest) (*BrokerOrde
 
 	resp, err := c.do(httpReq)
 	if err != nil {
-		return nil, fmt.Errorf("submit order: %w", err)
+		return nil, mutationErr(fmt.Errorf("submit order: %w", err))
 	}
 	defer resp.Body.Close() //nolint:errcheck
 
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
+		return nil, uncertain(fmt.Errorf("read response: %w", err))
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("alpaca broker error (status %d): %s", resp.StatusCode, string(respBody))
+		return nil, mutationStatusErr(resp.StatusCode, fmt.Errorf("alpaca broker error (status %d): %s", resp.StatusCode, string(respBody)))
 	}
 
 	var alpacaResp AlpacaOrder
 	if err := json.Unmarshal(respBody, &alpacaResp); err != nil {
-		return nil, fmt.Errorf("decode order response: %w", err)
+		return nil, uncertain(fmt.Errorf("decode order response: %w", err))
 	}
 	// A market order may already carry filled_qty/filled_avg_price on the submit response;
 	// parse them so an order filled on submit isn't left at 0 (the fill poller skips FILLED orders).
@@ -359,6 +374,30 @@ func (c *Client) CancelOrder(ctx context.Context, brokerOrderID string) error {
 	return nil
 }
 
+// normalized is the BrokerOrder of a replace, a single read and a list row. The leg ids are needed
+// by the fill poller for a bracket entry that fills after its submit; a bad created_at stays zero.
+func (o AlpacaOrder) normalized() BrokerOrder {
+	num := func(s string) float64 {
+		v, _ := strconv.ParseFloat(s, 64)
+		return v
+	}
+	out := BrokerOrder{
+		BrokerOrderID: o.ID, ClientOrderID: o.ClientOrderID, Status: o.Status, ReplacedBy: o.ReplacedBy,
+		FilledQty: num(o.FilledQty), FilledAvgPrice: num(o.FilledAvgPrice),
+		Qty: num(o.Qty), LimitPrice: num(o.LimitPrice), StopPrice: num(o.StopPrice),
+	}
+	out.CreatedAt, _ = time.Parse(time.RFC3339, o.CreatedAt)
+	for _, leg := range o.Legs {
+		switch leg.Type {
+		case "stop":
+			out.StopLegOrderID = leg.ID
+		case "limit":
+			out.TakeProfitLegOrderID = leg.ID
+		}
+	}
+	return out
+}
+
 // ReplaceOrder modifies a working order via PATCH /v2/orders/{order_id}. Only changed fields
 // are sent; a zero Qty/LimitPrice/StopPrice or empty TimeInForce is omitted (left unchanged).
 func (c *Client) ReplaceOrder(ctx context.Context, brokerOrderID string, req OrderRequest) (*BrokerOrder, error) {
@@ -402,32 +441,41 @@ func (c *Client) ReplaceOrder(ctx context.Context, brokerOrderID string, req Ord
 
 	resp, err := c.do(httpReq)
 	if err != nil {
-		return nil, fmt.Errorf("replace order: %w", err)
+		return nil, mutationErr(fmt.Errorf("replace order: %w", err))
 	}
 	defer resp.Body.Close() //nolint:errcheck
 
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
+		return nil, uncertain(fmt.Errorf("read response: %w", err))
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("alpaca replace error (status %d): %s", resp.StatusCode, string(respBody))
+		return nil, mutationStatusErr(resp.StatusCode, fmt.Errorf("alpaca replace error (status %d): %s", resp.StatusCode, string(respBody)))
 	}
 
 	var alpacaResp AlpacaOrder
 	if err := json.Unmarshal(respBody, &alpacaResp); err != nil {
-		return nil, fmt.Errorf("decode replace response: %w", err)
+		return nil, uncertain(fmt.Errorf("decode replace response: %w", err))
 	}
-	return &BrokerOrder{BrokerOrderID: alpacaResp.ID, Status: alpacaResp.Status}, nil
+	out := alpacaResp.normalized()
+	return &out, nil
 }
 
 // GetOrder fetches a broker order's current state via GET /v2/orders/{order_id}.
 func (c *Client) GetOrder(ctx context.Context, brokerOrderID string) (*BrokerOrder, error) {
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		fmt.Sprintf("%s/v2/orders/%s", c.baseURL(), brokerOrderID),
-		nil,
-	)
+	return c.readOrder(ctx, "/v2/orders/"+brokerOrderID)
+}
+
+var _ ClientOrderFinder = (*Client)(nil)
+
+// GetOrderByClientOrderID fetches an order via GET /v2/orders:by_client_order_id.
+func (c *Client) GetOrderByClientOrderID(ctx context.Context, clientOrderID string) (*BrokerOrder, error) {
+	return c.readOrder(ctx, "/v2/orders:by_client_order_id?client_order_id="+url.QueryEscape(clientOrderID))
+}
+
+func (c *Client) readOrder(ctx context.Context, path string) (*BrokerOrder, error) {
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL()+path, nil)
 	if err != nil {
 		return nil, fmt.Errorf("create request: %w", err)
 	}
@@ -455,26 +503,8 @@ func (c *Client) GetOrder(ctx context.Context, brokerOrderID string) (*BrokerOrd
 	if err := json.Unmarshal(respBody, &alpacaResp); err != nil {
 		return nil, fmt.Errorf("decode order response: %w", err)
 	}
-	var filledAvgPrice float64
-	if alpacaResp.FilledAvgPrice != "" {
-		filledAvgPrice, _ = strconv.ParseFloat(alpacaResp.FilledAvgPrice, 64)
-	}
-	var filledQty float64
-	if alpacaResp.FilledQty != "" {
-		filledQty, _ = strconv.ParseFloat(alpacaResp.FilledQty, 64)
-	}
-	out := &BrokerOrder{BrokerOrderID: alpacaResp.ID, Status: alpacaResp.Status, FilledQty: filledQty, FilledAvgPrice: filledAvgPrice}
-	// A bracket entry's status response also nests its child leg IDs under "legs" — needed so the
-	// fill poller can record them for an entry that fills asynchronously (not on SubmitOrder).
-	for _, leg := range alpacaResp.Legs {
-		switch leg.Type {
-		case "stop":
-			out.StopLegOrderID = leg.ID
-		case "limit":
-			out.TakeProfitLegOrderID = leg.ID
-		}
-	}
-	return out, nil
+	out := alpacaResp.normalized()
+	return &out, nil
 }
 
 // ListOrdersLimit is the Alpaca bulk-list ceiling; a list holding this many rows may be truncated.
@@ -501,7 +531,7 @@ func (c *Client) ListOrders(ctx context.Context) ([]BrokerOrder, error) {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("alpaca list orders error (status %d): %s", resp.StatusCode, string(respBody))
+		return nil, readStatusErr(resp.StatusCode, fmt.Sprintf("alpaca list orders error (status %d): %s", resp.StatusCode, string(respBody)))
 	}
 
 	var alpacaOrders []AlpacaOrder
@@ -510,18 +540,7 @@ func (c *Client) ListOrders(ctx context.Context) ([]BrokerOrder, error) {
 	}
 	orders := make([]BrokerOrder, 0, len(alpacaOrders))
 	for _, o := range alpacaOrders {
-		var filledAvgPrice float64
-		if o.FilledAvgPrice != "" {
-			filledAvgPrice, _ = strconv.ParseFloat(o.FilledAvgPrice, 64)
-		}
-		var filledQty float64
-		if o.FilledQty != "" {
-			filledQty, _ = strconv.ParseFloat(o.FilledQty, 64)
-		}
-		orders = append(orders, BrokerOrder{
-			BrokerOrderID: o.ID, ClientOrderID: o.ClientOrderID, Status: o.Status,
-			FilledQty: filledQty, FilledAvgPrice: filledAvgPrice,
-		})
+		orders = append(orders, o.normalized())
 	}
 	return orders, nil
 }
@@ -540,7 +559,7 @@ func (c *Client) GetPositions(ctx context.Context) ([]BrokerPosition, error) {
 	defer resp.Body.Close() //nolint:errcheck
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("alpaca GetPositions: status %d: %s", resp.StatusCode, body)
+		return nil, readStatusErr(resp.StatusCode, fmt.Sprintf("alpaca GetPositions: status %d: %s", resp.StatusCode, body))
 	}
 	// Alpaca returns these monetary fields as decimal strings (parsed below). current_price/
 	// market_value/unrealized_pl(pc) are mark-to-market; intraday_pl(pc) is today's P&L.

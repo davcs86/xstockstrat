@@ -161,7 +161,7 @@
 
       <Field
         label="Reliability Weight"
-        hint="Ranking multiplier in [0, 1] (default 1.0). Higher weights rank this source's signals higher; 0 effectively ignores the source."
+        hint="Ranking multiplier in [0, 1] (default 1.0). Higher weights rank this source’s signals higher; 0 effectively ignores the source."
         error={errors.reliabilityWeight}
       >
         {#snippet children(control)}

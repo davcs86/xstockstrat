@@ -9660,7 +9660,14 @@ exports.PnLPatternFactor = {
     },
 };
 function createBaseQueryPnLPatternsRequest() {
-    return { symbol: "", strategyId: "", fromTs: undefined, toTs: undefined, limit: 0 };
+    return {
+        symbol: "",
+        strategyId: "",
+        fromTs: undefined,
+        toTs: undefined,
+        limit: 0,
+        tradingMode: common_1.TradingMode.TRADING_MODE_UNSPECIFIED,
+    };
 }
 exports.QueryPnLPatternsRequest = {
     encode(message, writer = new wire_1.BinaryWriter()) {
@@ -9678,6 +9685,9 @@ exports.QueryPnLPatternsRequest = {
         }
         if (message.limit !== 0) {
             writer.uint32(40).int32(message.limit);
+        }
+        if (message.tradingMode !== common_1.TradingMode.TRADING_MODE_UNSPECIFIED) {
+            writer.uint32(48).int32((0, common_1.tradingModeToNumber)(message.tradingMode));
         }
         return writer;
     },
@@ -9723,6 +9733,13 @@ exports.QueryPnLPatternsRequest = {
                     message.limit = reader.int32();
                     continue;
                 }
+                case 6: {
+                    if (tag !== 48) {
+                        break;
+                    }
+                    message.tradingMode = (0, common_1.tradingModeFromJSON)(reader.int32());
+                    continue;
+                }
             }
             if ((tag & 7) === 4 || tag === 0) {
                 break;
@@ -9750,6 +9767,11 @@ exports.QueryPnLPatternsRequest = {
                     ? fromJsonTimestamp(object.to_ts)
                     : undefined,
             limit: isSet(object.limit) ? globalThis.Number(object.limit) : 0,
+            tradingMode: isSet(object.tradingMode)
+                ? (0, common_1.tradingModeFromJSON)(object.tradingMode)
+                : isSet(object.trading_mode)
+                    ? (0, common_1.tradingModeFromJSON)(object.trading_mode)
+                    : common_1.TradingMode.TRADING_MODE_UNSPECIFIED,
         };
     },
     toJSON(message) {
@@ -9769,6 +9791,9 @@ exports.QueryPnLPatternsRequest = {
         if (message.limit !== 0) {
             obj.limit = Math.round(message.limit);
         }
+        if (message.tradingMode !== common_1.TradingMode.TRADING_MODE_UNSPECIFIED) {
+            obj.tradingMode = (0, common_1.tradingModeToJSON)(message.tradingMode);
+        }
         return obj;
     },
     create(base) {
@@ -9781,6 +9806,7 @@ exports.QueryPnLPatternsRequest = {
         message.fromTs = object.fromTs ?? undefined;
         message.toTs = object.toTs ?? undefined;
         message.limit = object.limit ?? 0;
+        message.tradingMode = object.tradingMode ?? common_1.TradingMode.TRADING_MODE_UNSPECIFIED;
         return message;
     },
 };
@@ -9861,7 +9887,7 @@ exports.QueryPnLPatternsResponse = {
     },
 };
 function createBaseGetAttributionRequest() {
-    return { start: undefined, end: undefined, sourceId: "" };
+    return { start: undefined, end: undefined, sourceId: "", tradingMode: common_1.TradingMode.TRADING_MODE_UNSPECIFIED };
 }
 exports.GetAttributionRequest = {
     encode(message, writer = new wire_1.BinaryWriter()) {
@@ -9873,6 +9899,9 @@ exports.GetAttributionRequest = {
         }
         if (message.sourceId !== "") {
             writer.uint32(26).string(message.sourceId);
+        }
+        if (message.tradingMode !== common_1.TradingMode.TRADING_MODE_UNSPECIFIED) {
+            writer.uint32(32).int32((0, common_1.tradingModeToNumber)(message.tradingMode));
         }
         return writer;
     },
@@ -9904,6 +9933,13 @@ exports.GetAttributionRequest = {
                     message.sourceId = reader.string();
                     continue;
                 }
+                case 4: {
+                    if (tag !== 32) {
+                        break;
+                    }
+                    message.tradingMode = (0, common_1.tradingModeFromJSON)(reader.int32());
+                    continue;
+                }
             }
             if ((tag & 7) === 4 || tag === 0) {
                 break;
@@ -9921,6 +9957,11 @@ exports.GetAttributionRequest = {
                 : isSet(object.source_id)
                     ? globalThis.String(object.source_id)
                     : "",
+            tradingMode: isSet(object.tradingMode)
+                ? (0, common_1.tradingModeFromJSON)(object.tradingMode)
+                : isSet(object.trading_mode)
+                    ? (0, common_1.tradingModeFromJSON)(object.trading_mode)
+                    : common_1.TradingMode.TRADING_MODE_UNSPECIFIED,
         };
     },
     toJSON(message) {
@@ -9934,6 +9975,9 @@ exports.GetAttributionRequest = {
         if (message.sourceId !== "") {
             obj.sourceId = message.sourceId;
         }
+        if (message.tradingMode !== common_1.TradingMode.TRADING_MODE_UNSPECIFIED) {
+            obj.tradingMode = (0, common_1.tradingModeToJSON)(message.tradingMode);
+        }
         return obj;
     },
     create(base) {
@@ -9944,6 +9988,7 @@ exports.GetAttributionRequest = {
         message.start = object.start ?? undefined;
         message.end = object.end ?? undefined;
         message.sourceId = object.sourceId ?? "";
+        message.tradingMode = object.tradingMode ?? common_1.TradingMode.TRADING_MODE_UNSPECIFIED;
         return message;
     },
 };

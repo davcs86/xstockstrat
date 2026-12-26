@@ -3,6 +3,7 @@ package broker_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -418,5 +419,71 @@ func TestIBKRListOrders_ClientOrderIDAlwaysEmpty(t *testing.T) {
 		if o.ClientOrderID != "" {
 			t.Errorf("expected ClientOrderID to always be empty for IBKR (never sent on submit), got %q", o.ClientOrderID)
 		}
+	}
+}
+
+// Feature 390 (D-19, D-34): a 429 is ErrRateLimited at the handshake (for every call, nothing was
+// sent) and on the two reconciliation reads; on the contract search or the order POST it stays an
+// ordinary rejection.
+func TestIBKR_RateLimitTyping_F390(t *testing.T) {
+	answering := func(limitedSuffix string) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case limitedSuffix != "" && strings.HasSuffix(r.URL.Path, limitedSuffix):
+				writeJSON(w, http.StatusTooManyRequests, `{}`)
+			case strings.HasSuffix(r.URL.Path, "/iserver/secdef/search"):
+				writeJSON(w, http.StatusOK, `[{"conid":265598}]`)
+			case strings.HasSuffix(r.URL.Path, "/iserver/account/orders"):
+				writeJSON(w, http.StatusOK, `{"orders":[]}`)
+			default:
+				writeJSON(w, http.StatusOK, `[]`)
+			}
+		})
+	}
+	listOrders := func(c *broker.IBKRClient) error { _, err := c.ListOrders(context.Background()); return err }
+	getPositions := func(c *broker.IBKRClient) error { _, err := c.GetPositions(context.Background()); return err }
+	submit := func(c *broker.IBKRClient) error {
+		_, err := c.SubmitOrder(context.Background(), broker.OrderRequest{Symbol: "AAPL", Side: "sell", OrderType: "market", Qty: 10, TimeInForce: "day", ClientOrderID: "xss-coid-390"})
+		return err
+	}
+	cancel := func(c *broker.IBKRClient) error { return c.CancelOrder(context.Background(), "b-1") }
+	cases := []struct {
+		name          string
+		handshake429  string
+		limitedSuffix string
+		call          func(*broker.IBKRClient) error
+		want          bool
+	}{
+		{"ListOrders 429", "", "/iserver/account/orders", listOrders, true},
+		{"GetPositions 429", "", "/positions/0", getPositions, true},
+		{"token 429 on ListOrders", testdata.IBKRLSTPath, "", listOrders, true},
+		{"token 429 on GetPositions", testdata.IBKRLSTPath, "", getPositions, true},
+		{"token 429 on SubmitOrder", testdata.IBKRLSTPath, "", submit, true},
+		{"token 429 on CancelOrder", testdata.IBKRLSTPath, "", cancel, true},
+		{"session init 429 on SubmitOrder", testdata.IBKRInitPath, "", submit, true},
+		{"contract search 429 stays a rejection", "", "/iserver/secdef/search", submit, false},
+		{"order POST 429 stays a rejection", "", "/iserver/account/U123/orders", submit, false},
+		{"order DELETE 429 stays a rejection", "", "/order/b-1", cancel, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c, h := lenientIBKRClient(t, answering(tc.limitedSuffix), nil)
+			if tc.handshake429 != "" {
+				h.SetOverride(tc.handshake429, testdata.IBKRAuthOverride{Status: http.StatusTooManyRequests})
+			}
+			err := tc.call(c)
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if got := errors.Is(err, broker.ErrRateLimited); got != tc.want {
+				t.Fatalf("errors.Is(err, ErrRateLimited) = %v, want %v (err: %v)", got, tc.want, err)
+			}
+			if errors.Is(err, broker.ErrInvalidCredentials) || errors.Is(err, broker.ErrOutcomeUncertain) || errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("err = %v reads as a credential rejection, an uncertain outcome or a timeout", err)
+			}
+			if tc.handshake429 != "" && h.Count(http.MethodPost, "/iserver/account/U123/orders")+h.Count(http.MethodDelete, "/order/b-1") != 0 {
+				t.Fatal("a request was sent without a session")
+			}
+		})
 	}
 }

@@ -2445,6 +2445,16 @@ _OFFLINE_ORDER_TYPE = {"market": 1, "limit": 2, "stop": 3, "stop_limit": 4, "tra
 # deliberately absent (use manage_offline_account); a `.get()` miss raises ValueError pre-RPC.
 _BROKER_TYPE = {"alpaca": 1, "ibkr": 2}
 
+# common.v1.TradingMode — the mode an account is registered in ('paper' / 'live').
+_TRADING_MODE = {"paper": 1, "live": 2}
+
+
+def _trading_mode(mode: str) -> int:
+    value = _TRADING_MODE.get(mode.strip().lower())
+    if value is None:
+        raise ClientArgumentError(f"unsupported mode '{mode}' (expected 'paper' or 'live')")
+    return value
+
 
 def _order_to_dict(order: Any) -> dict[str, Any]:
     """Shape a trading.v1.Order proto into a compact JSON-safe dict for tool output."""
@@ -2458,21 +2468,22 @@ def _account_to_dict(account: Any) -> dict[str, Any]:
     credentials (api_key/api_secret/credentials_json).
     """
     projected = MessageToDict(account, preserving_proto_field_name=True)
-    # proto3 scalar bools are omitted by MessageToDict at their false zero — pin is_paper/is_active/
-    # halted explicitly so their presence is uniform across every account (AGENT-7).
-    for _bool_field in ("is_paper", "is_active", "halted"):
+    # proto3 scalar bools are omitted by MessageToDict at their false zero — pin them explicitly so
+    # their presence is uniform across every account (AGENT-7).
+    for _bool_field in ("is_paper", "is_active", "halted", "broker_unreachable"):
         projected[_bool_field] = getattr(account, _bool_field)
     return projected
 
 
-async def register_offline_account(user_id: str, display_name: str) -> dict[str, Any]:
+async def register_offline_account(user_id: str, display_name: str, mode: str) -> dict[str, Any]:
     """Register a new OFFLINE broker account (no credentials) via RegisterBrokerAccount.
 
-    broker_type is BROKER_TYPE_OFFLINE (3); credentials_json is empty. Ownership is set server-side
-    from the forwarded x-user-id.
+    broker_type is BROKER_TYPE_OFFLINE (3); credentials_json is empty; mode is 'paper' or 'live'.
+    Ownership is set server-side from the forwarded x-user-id.
     """
     from gen.trading.v1 import trading_pb2, trading_pb2_grpc  # noqa: PLC0415
 
+    trading_mode = _trading_mode(mode)
     async with mtls.secure_channel(TRADING_ENDPOINT, "xstockstrat-trading") as channel:
         stub = trading_pb2_grpc.TradingServiceStub(channel)
         resp = await stub.RegisterBrokerAccount(
@@ -2480,6 +2491,7 @@ async def register_offline_account(user_id: str, display_name: str) -> dict[str,
                 display_name=display_name,
                 broker_type=3,  # common.v1.BROKER_TYPE_OFFLINE
                 credentials_json="",
+                trading_mode=trading_mode,
             ),
             metadata=_metadata(("x-user-id", user_id)),
             timeout=_RPC_TIMEOUT_S,
@@ -2683,13 +2695,13 @@ async def list_positions(
 
 
 async def register_broker_account(
-    user_id: str, display_name: str, broker_type: str, credentials_json: str
+    user_id: str, display_name: str, broker_type: str, credentials_json: str, mode: str
 ) -> dict[str, Any]:
     """Register a new broker account (Alpaca/IBKR) via RegisterBrokerAccount.
 
     broker_type is 'alpaca' or 'ibkr'; credentials_json is the broker-specific credential blob,
-    passed through verbatim. Ownership is set server-side from the forwarded x-user-id. The returned
-    account never contains the submitted credentials.
+    passed through verbatim; mode is 'paper' or 'live'. Ownership is set server-side from the
+    forwarded x-user-id. The returned account never contains the submitted credentials.
     """
     from gen.trading.v1 import trading_pb2, trading_pb2_grpc  # noqa: PLC0415
 
@@ -2698,6 +2710,7 @@ async def register_broker_account(
         raise ClientArgumentError(
             f"unsupported broker_type '{broker_type}' (expected 'alpaca' or 'ibkr')"
         )
+    trading_mode = _trading_mode(mode)
 
     async with mtls.secure_channel(TRADING_ENDPOINT, "xstockstrat-trading") as channel:
         stub = trading_pb2_grpc.TradingServiceStub(channel)
@@ -2706,6 +2719,7 @@ async def register_broker_account(
                 display_name=display_name,
                 broker_type=bt,
                 credentials_json=credentials_json,
+                trading_mode=trading_mode,
             ),
             metadata=_metadata(("x-user-id", user_id)),
             timeout=_RPC_TIMEOUT_S,

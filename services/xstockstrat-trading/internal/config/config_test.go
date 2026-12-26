@@ -2,21 +2,19 @@ package config
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/metadata"
 
 	commonv1 "github.com/xstockstrat/contracts/gen/go/common/v1"
 	configv1 "github.com/xstockstrat/contracts/gen/go/config/v1"
-	"github.com/xstockstrat/trading/internal/testdata"
 )
 
 // strVal / fltVal build a full-dotted-keyed ConfigValue the way the config server streams it.
@@ -567,56 +565,6 @@ func (f *fakeConfigServiceClient) GetSecret(ctx context.Context, in *configv1.Ge
 
 var _ configv1.ConfigServiceClient = (*fakeConfigServiceClient)(nil)
 
-func TestWatcher_SetConfig_AttachesMetadata(t *testing.T) {
-	var capturedCallerID, capturedTraceID string
-	var traceIDPresent bool
-	fake := &fakeConfigServiceClient{
-		setConfigFn: func(ctx context.Context, in *configv1.SetConfigRequest, opts ...grpc.CallOption) (*configv1.SetConfigResponse, error) {
-			md, ok := metadata.FromOutgoingContext(ctx)
-			if !ok {
-				t.Fatal("expected outgoing metadata on the context")
-			}
-			if vals := md.Get("x-internal-caller"); len(vals) > 0 {
-				capturedCallerID = vals[0]
-			}
-			if vals := md.Get("x-trace-id"); len(vals) > 0 {
-				capturedTraceID = vals[0]
-				traceIDPresent = true
-			}
-			return &configv1.SetConfigResponse{}, nil
-		},
-	}
-	w := &Watcher{client: fake}
-
-	_, err := w.SetConfig(context.Background(), testdata.ReconciliationPollerCallerID, &configv1.SetConfigRequest{
-		Namespace: "platform", Key: "trading_state",
-	})
-	if err != nil {
-		t.Fatalf("SetConfig failed: %v", err)
-	}
-	if capturedCallerID != testdata.ReconciliationPollerCallerID {
-		t.Errorf("x-internal-caller = %q, want %q", capturedCallerID, testdata.ReconciliationPollerCallerID)
-	}
-	if !traceIDPresent || capturedTraceID == "" {
-		t.Error("expected a non-empty x-trace-id on the outgoing context")
-	}
-}
-
-func TestWatcher_SetConfig_ReturnsUnderlyingError(t *testing.T) {
-	wantErr := errors.New("boom")
-	fake := &fakeConfigServiceClient{
-		setConfigFn: func(ctx context.Context, in *configv1.SetConfigRequest, opts ...grpc.CallOption) (*configv1.SetConfigResponse, error) {
-			return nil, wantErr
-		},
-	}
-	w := &Watcher{client: fake}
-
-	_, err := w.SetConfig(context.Background(), testdata.ReconciliationPollerCallerID, &configv1.SetConfigRequest{})
-	if !errors.Is(err, wantErr) {
-		t.Errorf("SetConfig error = %v, want %v (unwrapped passthrough)", err, wantErr)
-	}
-}
-
 // TestResolveEnvironment guards the WatchConfig scope-omission fix: NewWatcher must resolve this
 // deployment's own APPLICATION_ENV into the proto scope it subscribes with, not the zero value.
 func TestResolveEnvironment(t *testing.T) {
@@ -659,5 +607,18 @@ func TestMustSnapshotWatcher_RejectsNamespacePrefixedKey_AC17(t *testing.T) {
 				t.Errorf("GetInt(any.key) = %d, want 7", got)
 			}
 		})
+	}
+}
+
+func TestLoadFromEnv_LiveTradingEnabled(t *testing.T) {
+	t.Setenv("LIVE_TRADING_ENABLED", "true") // registers the restore; the next line then unsets it
+	if err := os.Unsetenv("LIVE_TRADING_ENABLED"); err != nil || LoadFromEnv().LiveTradingEnabled {
+		t.Errorf("LIVE_TRADING_ENABLED unset (%v): live trading is on, want off", err)
+	}
+	for value, want := range map[string]bool{"true": true, "": false, "false": false, "TRUE": false, "1": false, "yes": false} {
+		t.Setenv("LIVE_TRADING_ENABLED", value)
+		if got := LoadFromEnv().LiveTradingEnabled; got != want {
+			t.Errorf("LIVE_TRADING_ENABLED=%q: live trading enabled = %v, want %v", value, got, want)
+		}
 	}
 }

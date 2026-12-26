@@ -86,7 +86,7 @@ describe('sign-in action (feature 391 @AC-21)', () => {
     const out = await run('/auth/login', VALID);
     expect(out.result?.status).toBe(401);
     expect(out.result?.data).toEqual({
-      message: 'Incorrect username or password',
+      message: 'Incorrect email or password',
       username: VALID.username,
     });
     expect(out.set).toEqual([]);
@@ -137,7 +137,7 @@ describe('sign-in page load', () => {
   it('words a known error code for the mode, and ignores an unknown one', async () => {
     loadAuthMode.mockResolvedValue('oidc');
     expect(await at('/auth/login?error=not_linked')).toMatchObject({
-      message: "Your single sign-on account isn't linked to an xstockstrat account. Ask an admin.",
+      message: 'Your single sign-on account isn’t linked to an xstockstrat account. Ask an admin.',
     });
     expect(((await at('/auth/login?error=nope')) as { message?: string }).message).toBeUndefined();
   });

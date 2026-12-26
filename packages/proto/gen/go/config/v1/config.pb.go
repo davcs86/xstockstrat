@@ -138,7 +138,7 @@ type WatchConfigRequest struct {
 	Version     string                 `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`                                                 // last known version (for delta updates)
 	Environment v1.Environment         `protobuf:"varint,4,opt,name=environment,proto3,enum=xstockstrat.common.v1.Environment" json:"environment,omitempty"` // production or staging; defaults to staging
 	// Deprecated: Marked as deprecated in config/v1/config.proto.
-	TradingMode v1.TradingMode `protobuf:"varint,5,opt,name=trading_mode,json=tradingMode,proto3,enum=xstockstrat.common.v1.TradingMode" json:"trading_mode,omitempty"` // deprecated (feature 147): ignored by the server; paper/live derives from environment
+	TradingMode v1.TradingMode `protobuf:"varint,5,opt,name=trading_mode,json=tradingMode,proto3,enum=xstockstrat.common.v1.TradingMode" json:"trading_mode,omitempty"` // deprecated (feature 147): ignored by the server; paper/live is a property of the broker account (feature 390)
 	// Optional per-user scope. When set, the server overlays this user's per-user values on top of
 	// the global (user-unset) values for the resolved (namespace, environment). Empty = global.
 	UserId        string `protobuf:"bytes,6,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`

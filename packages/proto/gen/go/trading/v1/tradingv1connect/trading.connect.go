@@ -99,8 +99,8 @@ type TradingServiceClient interface {
 	// UpdateBrokerAccountCredentials replaces the stored API secrets for an existing
 	// account, re-validates them against the broker, and refreshes credential_status.
 	UpdateBrokerAccountCredentials(context.Context, *connect.Request[v1.UpdateBrokerAccountCredentialsRequest]) (*connect.Response[v1.UpdateBrokerAccountCredentialsResponse], error)
-	// GetTradingEnvironment reports the deployment-fixed trading mode. Users cannot
-	// switch between paper and live — the environment owns this decision.
+	// GetTradingEnvironment reports whether this deployment may trade live accounts
+	// (live_trading_enabled). Paper or live is a property of each broker account, not of the deployment.
 	GetTradingEnvironment(context.Context, *connect.Request[v1.GetTradingEnvironmentRequest]) (*connect.Response[v1.GetTradingEnvironmentResponse], error)
 	// SnapshotOfflinePositions records brokerage-statement period-end holdings as an
 	// effective-dated opening baseline for an OFFLINE account (feature 163). Rejected
@@ -322,8 +322,8 @@ type TradingServiceHandler interface {
 	// UpdateBrokerAccountCredentials replaces the stored API secrets for an existing
 	// account, re-validates them against the broker, and refreshes credential_status.
 	UpdateBrokerAccountCredentials(context.Context, *connect.Request[v1.UpdateBrokerAccountCredentialsRequest]) (*connect.Response[v1.UpdateBrokerAccountCredentialsResponse], error)
-	// GetTradingEnvironment reports the deployment-fixed trading mode. Users cannot
-	// switch between paper and live — the environment owns this decision.
+	// GetTradingEnvironment reports whether this deployment may trade live accounts
+	// (live_trading_enabled). Paper or live is a property of each broker account, not of the deployment.
 	GetTradingEnvironment(context.Context, *connect.Request[v1.GetTradingEnvironmentRequest]) (*connect.Response[v1.GetTradingEnvironmentResponse], error)
 	// SnapshotOfflinePositions records brokerage-statement period-end holdings as an
 	// effective-dated opening baseline for an OFFLINE account (feature 163). Rejected

@@ -1,0 +1,10 @@
+{"generated_with":"node v24.24.0","cases":[{"config":{},"mode":"auto","url":"","app_id":"","to":"","base_set":false},
+{"config":{"fanout.email_provider":"commsgun"},"mode":"commsgun","url":"","app_id":"","to":"","base_set":false},
+{"config":{"fanout.email_provider":"sendgrid"},"mode":"sendgrid","url":"","app_id":"","to":"","base_set":false},
+{"config":{"fanout.email_provider":"SendGrid"},"mode":"auto","url":"","app_id":"","to":"","base_set":false},
+{"config":{"fanout.email_provider":" auto"},"mode":"auto","url":"","app_id":"","to":"","base_set":false},
+{"config":{"commsgun.enqueue_url":" https://hub.example/enqueue ","commsgun.app_id":" app ","commsgun.to_email":"﻿me@example.com"},"mode":"auto","url":"https://hub.example/enqueue","app_id":"app","to":"me@example.com","base_set":true},
+{"config":{"commsgun.enqueue_url":"http://hub.example/","commsgun.app_id":"a","commsgun.to_email":"b"},"mode":"auto","url":"","app_id":"a","to":"b","base_set":false},
+{"config":{"commsgun.enqueue_url":"https://u@hub.example/","commsgun.app_id":"a","commsgun.to_email":"b"},"mode":"auto","url":"","app_id":"a","to":"b","base_set":false},
+{"config":{"commsgun.enqueue_url":"https://HUB.example:443/x","commsgun.app_id":"a","commsgun.to_email":"b"},"mode":"auto","url":"https://HUB.example:443/x","app_id":"a","to":"b","base_set":true},
+{"config":{"commsgun.enqueue_url":"https://hub.example/","commsgun.app_id":" ","commsgun.to_email":"b"},"mode":"auto","url":"https://hub.example/","app_id":"","to":"b","base_set":false}]}

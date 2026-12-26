@@ -23,8 +23,9 @@ def resolve_scope(environment: str) -> str:
 
     Scope resolution: explicit parameter → this agent deployment's APPLICATION_ENV → its default.
     Never the proto zero-value: environment is a deployment property, so a production agent must
-    not read/write a staging row when the caller omits it. Feature 147 removed the trading_mode
-    axis (paper/live is derived from environment) and renamed dev→staging.
+    not read/write a staging row when the caller omits it. Config has no trading_mode axis
+    (feature 147); paper/live is a property of each broker account (feature 390), not of the
+    environment.
     """
     env = environment or os.environ.get("APPLICATION_ENV", "development")
     return "production" if env == "production" else "staging"

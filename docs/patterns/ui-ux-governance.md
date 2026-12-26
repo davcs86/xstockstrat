@@ -98,7 +98,8 @@ Every signed-in page renders inside the **same shell**. The nav model is the sin
 - **`NAV` in `src/lib/nav.ts`** is the one navigation model: the side nav, the phone's tabs (the entries
   marked `primary`) and More all read it, through `navFor(isAdmin)`.
 - **The kit's `AppShell` is the shared chrome**, rendered once by `src/routes/(app)/+layout.svelte`. Its
-  `header` snippet holds the account selector and the paper/live badge on `/trader` pages; its `actions`
+  `header` snippet holds the account selector and the **selected account's** mode badge (Paper or Live) on
+  `/trader` pages, nothing while no account's mode is known, and no badge for the deployment; its `actions`
   snippet holds the alert bell and the copilot toggle on every page; Sign out is the shell's own entry.
   Admin-only entries carry `permission: ADMIN` and are hidden for everyone else — presentation only: the
   BFF checks the admin scope on every call.

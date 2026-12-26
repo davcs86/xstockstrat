@@ -23,7 +23,7 @@ import { IngestService, SignalSourceOperation } from '@xstockstrat/proto/ingest/
 import { IndicatorsService } from '@xstockstrat/proto/indicators/v1/indicators_pb';
 import { LedgerService } from '@xstockstrat/proto/ledger/v1/ledger_pb';
 import { MarketDataService } from '@xstockstrat/proto/marketdata/v1/marketdata_pb';
-import { Environment, Timeframe } from '@xstockstrat/proto/common/v1/common_pb';
+import { Environment, Timeframe, TradingMode } from '@xstockstrat/proto/common/v1/common_pb';
 import { NotifyService, type Alert } from '@xstockstrat/proto/notify/v1/notify_pb';
 import {
   ALERT_STREAM_ALL,
@@ -103,6 +103,8 @@ import {
   LEDGER_EXPORT_EVENTS,
   EXPORT_DISABLED_SENTINEL,
   CLOSED_POSITION_ROWS,
+  closedPositionPage,
+  closedPositionPayload,
   OWNER_SCOPE_ORDER_FILLED_EVENTS,
   LINEAGE_FILL_EVENTS,
   lineageOtherUserFills,
@@ -119,8 +121,8 @@ import {
   INDICATOR_COMPONENTS_PALETTE_13,
   INDICATOR_SERIES_AAPL,
 } from './fixtures/indicatorSeries';
-import { PNL_PATTERNS_AAPL } from './fixtures/pnlPatterns';
-import { SOURCE_ATTRIBUTION } from './fixtures/attribution';
+import { PNL_PATTERNS_AAPL, PNL_PATTERNS_RSI_14 } from './fixtures/pnlPatterns';
+import { NEWSLETTER_A_ATTRIBUTION, SOURCE_ATTRIBUTION } from './fixtures/attribution';
 import { BackfillStatus } from '@xstockstrat/proto/ingest/v1/ingest_pb';
 
 function ledgerEventMsg(r: LedgerExportFixtureRow) {
@@ -258,6 +260,14 @@ const revokedApps = new Set<string>();
 
 function callerIsAdmin(ctx: { requestHeader: Headers }): boolean {
   return (Number(ctx.requestHeader.get(HEADER_ACCESS_SCOPE) ?? '0') & ADMIN_SCOPE) !== 0;
+}
+
+/** Whether a mode-scoped analysis read asks for LIVE; a request with no mode is refused, as the server does. */
+function requireLive(mode: TradingMode): boolean {
+  if (mode !== TradingMode.PAPER && mode !== TradingMode.LIVE) {
+    throw new ConnectError('trading_mode is required', Code.InvalidArgument);
+  }
+  return mode === TradingMode.LIVE;
 }
 
 // Template RPCs (feature 224), shared shape across indicators/analysis/ingest: an unknown template id
@@ -496,7 +506,7 @@ export async function startMockBackend(): Promise<void> {
           const resp = {
             orderId: 'mock-order-001',
             status: 3,
-            tradingMode: 1,
+            tradingMode: req.tradingMode,
             qty: 5,
             stopPrice: 148.25,
             // Concrete TIF (DAY) — after the TimeInForce enum change an omitted field defaults to
@@ -564,7 +574,7 @@ export async function startMockBackend(): Promise<void> {
           return { account: BROKER_ACCOUNT_ALPACA };
         },
         async getTradingEnvironment() {
-          return { tradingMode: 1, applicationEnv: 'development' };
+          return { applicationEnv: 'development', liveTradingEnabled: false };
         },
         // Feature 179 — succeed UNCONDITIONALLY: a PermissionDenied must originate ONLY from the
         // BFF forwardAdmin gate (Step 3), never the backend, so the non-admin e2e isolates that gate.
@@ -634,8 +644,9 @@ export async function startMockBackend(): Promise<void> {
           // real Timestamp (message-init) and payload is a plain Struct object (the producer's
           // snake_case keys), so closedTradesFromEvents can map realized_pnl/cost_basis/opened_at.
           if (req.eventType === 'portfolio.position.closed') {
+            const { rows, nextPageToken } = closedPositionPage(CLOSED_POSITION_ROWS, req.page);
             return {
-              events: CLOSED_POSITION_ROWS.map((r) => ({
+              events: rows.map((r) => ({
                 eventId: `evt-closed-${r.sequence}`,
                 eventType: 'portfolio.position.closed',
                 sourceService: 'xstockstrat-portfolio',
@@ -643,13 +654,9 @@ export async function startMockBackend(): Promise<void> {
                 sequence: BigInt(r.sequence),
                 userId: 'test-user-001',
                 occurredAt: timestampFromDate(new Date(r.occurredAtIso)),
-                payload: {
-                  realized_pnl: r.realizedPnl,
-                  ...(r.costBasis !== undefined ? { cost_basis: r.costBasis } : {}),
-                  ...(r.openedAtIso !== undefined ? { opened_at: r.openedAtIso } : {}),
-                },
+                payload: closedPositionPayload(r),
               })),
-              page: { nextPageToken: '' },
+              page: { nextPageToken },
             };
           }
           if (req.eventType === 'copilot.message' || req.streamKey?.startsWith('copilot:')) {
@@ -1550,12 +1557,12 @@ export async function startMockBackend(): Promise<void> {
           return { times: req.times, components: [] };
         },
         // feature 042 — ranked P&L-attribution factors for the P&L Patterns view.
-        async queryPnLPatterns() {
-          return PNL_PATTERNS_AAPL;
+        async queryPnLPatterns(req) {
+          return requireLive(req.tradingMode) ? PNL_PATTERNS_RSI_14.live : PNL_PATTERNS_AAPL;
         },
         // feature 029 — per-source signal attribution for the Attribution view.
-        async getAttribution() {
-          return SOURCE_ATTRIBUTION;
+        async getAttribution(req) {
+          return requireLive(req.tradingMode) ? NEWSLETTER_A_ATTRIBUTION.live : SOURCE_ATTRIBUTION;
         },
         async listTemplates() {
           return { templates: [STRATEGY_TEMPLATE_MEANREV] };

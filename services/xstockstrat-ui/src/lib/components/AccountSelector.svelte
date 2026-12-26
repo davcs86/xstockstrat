@@ -4,27 +4,32 @@
   import { CredentialStatus } from '@xstockstrat/proto/trading/v1/trading_pb';
   import { brokerLabel } from '@/lib/brokers';
   import { useAccountState } from '@/lib/client/accountState.svelte';
+  import { accountMode } from '@/lib/tradingMode';
+  import BrokerUnreachableBadge from './BrokerUnreachableBadge.svelte';
   import CredentialStatusBadge from './CredentialStatusBadge.svelte';
 
-  // The header's account choice on /trader pages. The mode is shown once, beside it: it is the deployment's.
+  // The header's account choice on /trader pages. An option holds text only, so its mode and state are words;
+  // the shell draws the selected account's one mode badge beside this.
   const state = useAccountState();
   const active = $derived(state.accounts.filter((a) => a.isActive));
   const selected = $derived(active.find((a) => a.id === state.selectedAccountId));
-  // Bad keys or a halt on any account marks the way to the accounts page.
+  // Bad keys, a halt or an unreachable broker on any account marks the way to the accounts page.
   const hasIssue = $derived(
     active.some(
       (a) =>
         a.credentialStatus === CredentialStatus.INVALID ||
         a.credentialStatus === CredentialStatus.UNKNOWN ||
-        a.halted === true,
+        a.halted === true ||
+        a.brokerUnreachable,
     ),
   );
+  const modeWord = (a: (typeof active)[number]) => (accountMode(a) === 'live' ? 'Live' : 'Paper');
   const note = (a: (typeof active)[number]) =>
-    a.credentialStatus === CredentialStatus.INVALID
+    (a.credentialStatus === CredentialStatus.INVALID
       ? ' · keys invalid'
       : a.halted === true
         ? ' · halted'
-        : '';
+        : '') + (a.brokerUnreachable ? ' · Broker unreachable' : '');
 </script>
 
 <div class="flex min-w-0 items-center gap-2">
@@ -37,11 +42,14 @@
     <option value="" disabled>Select account</option>
     {#each active as account (account.id)}
       <option value={account.id}>
-        {account.displayName} · {brokerLabel(account.brokerType)}{note(account)}
+        {account.displayName} · {brokerLabel(account.brokerType)} · {modeWord(account)}{note(
+          account,
+        )}
       </option>
     {/each}
   </NativeSelect>
   {#if selected}<CredentialStatusBadge status={selected.credentialStatus} />{/if}
+  {#if selected?.brokerUnreachable}<BrokerUnreachableBadge />{/if}
   <!-- On a phone the accounts page is in More; the row keeps its room. -->
   <Button
     href="/trader/accounts"

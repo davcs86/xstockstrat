@@ -1,0 +1,1420 @@
+{
+ "provenance": {
+  "base_sha": "0db7a79182ab9b90c5a58cde52fd59fe27877f00",
+  "recorded": "2026-12-25",
+  "rules": [
+   "dist/index.js ran with NODE_ENV=production and OTEL_ENABLED=true against a fresh database, a scripted config source and a fake ledger, all over mTLS",
+   "symbols, relative times and token structure are defined in internal/service/golden_compare_test.go",
+   "log lines of config:watcher and of boot are left out; histograms count by samples",
+   "a (u) override is what the same Node build sent once the map its request omits was filled in; only the error of an unreachable ledger is worded by grpc-go"
+  ],
+  "versions": {
+   "@grpc/grpc-js": "1.14.7",
+   "bcrypt": "5.1.1",
+   "jsonwebtoken": "9.0.3",
+   "node": "v22.24.0",
+   "pg": "8.20.0",
+   "postgres": "16.16"
+  }
+ },
+ "env": {},
+ "steps": [
+  {
+   "id": "seed ada@example.com",
+   "kind": "exec",
+   "sql": "INSERT INTO identity.users (user_id,email,password_hash,roles,is_active,created_at) VALUES ('00000000-0000-4000-8000-000000000001','ada@example.com','$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm','{trader}',true,'2026-01-01T00:00:00Z')"
+  },
+  {
+   "id": "seed bob@example.com",
+   "kind": "exec",
+   "sql": "INSERT INTO identity.users (user_id,email,password_hash,roles,is_active,created_at) VALUES ('00000000-0000-4000-8000-000000000002','bob@example.com','$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm','{trader}',true,'2026-01-02T00:00:00Z')"
+  },
+  {
+   "id": "seed inactive@example.com",
+   "kind": "exec",
+   "sql": "INSERT INTO identity.users (user_id,email,password_hash,roles,is_active,created_at) VALUES ('00000000-0000-4000-8000-000000000003','inactive@example.com','$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm','{trader}',false,'2026-01-03T00:00:00Z')"
+  },
+  {
+   "id": "seed gone@example.com",
+   "kind": "exec",
+   "sql": "INSERT INTO identity.users (user_id,email,password_hash,roles,is_active,created_at) VALUES ('00000000-0000-4000-8000-000000000004','gone@example.com','$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm','{admin,auditor}',true,'2026-01-04T00:00:00Z')"
+  },
+  {
+   "id": "peer xstockstrat-agent: session",
+   "kind": "call",
+   "rpc": "IssueSessionForUser",
+   "peer": "xstockstrat-agent",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 7,
+    "message": "peer not authorized for IssueSessionForUser",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "peer xstockstrat-agent: link",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-agent",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "sub-1",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 7,
+    "message": "peer not authorized for LinkExternalIdentity",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "peer xstockstrat-agent: links",
+   "kind": "call",
+   "rpc": "GetExternalIdentityLinks",
+   "peer": "xstockstrat-agent",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 7,
+    "message": "peer not authorized for GetExternalIdentityLinks",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "peer xstockstrat-notify: resolve",
+   "kind": "call",
+   "rpc": "ResolveExternalIdentity",
+   "peer": "xstockstrat-notify",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "issuer": "https://auth.example",
+    "subject": "sub-1"
+   },
+   "node": {
+    "code": 7,
+    "message": "peer not authorized for ResolveExternalIdentity",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "peer xstockstrat-notify: session",
+   "kind": "call",
+   "rpc": "IssueSessionForUser",
+   "peer": "xstockstrat-notify",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 7,
+    "message": "peer not authorized for IssueSessionForUser",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "peer xstockstrat-notify: link",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-notify",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "sub-1",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 7,
+    "message": "peer not authorized for LinkExternalIdentity",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "peer xstockstrat-notify: links",
+   "kind": "call",
+   "rpc": "GetExternalIdentityLinks",
+   "peer": "xstockstrat-notify",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 7,
+    "message": "peer not authorized for GetExternalIdentityLinks",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "peer xstockstrat-trading: resolve",
+   "kind": "call",
+   "rpc": "ResolveExternalIdentity",
+   "peer": "xstockstrat-trading",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "issuer": "https://auth.example",
+    "subject": "sub-1"
+   },
+   "node": {
+    "code": 7,
+    "message": "peer not authorized for ResolveExternalIdentity",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "peer xstockstrat-trading: session",
+   "kind": "call",
+   "rpc": "IssueSessionForUser",
+   "peer": "xstockstrat-trading",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 7,
+    "message": "peer not authorized for IssueSessionForUser",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "peer xstockstrat-trading: link",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-trading",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "sub-1",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 7,
+    "message": "peer not authorized for LinkExternalIdentity",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "peer xstockstrat-trading: links",
+   "kind": "call",
+   "rpc": "GetExternalIdentityLinks",
+   "peer": "xstockstrat-trading",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 7,
+    "message": "peer not authorized for GetExternalIdentityLinks",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "peer xstockstrat-ui: admins",
+   "kind": "call",
+   "rpc": "ListAdminUserIds",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "peer not authorized for ListAdminUserIds",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "peer xstockstrat-agent: admins",
+   "kind": "call",
+   "rpc": "ListAdminUserIds",
+   "peer": "xstockstrat-agent",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "peer not authorized for ListAdminUserIds",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "peer xstockstrat-notify2: admins",
+   "kind": "call",
+   "rpc": "ListAdminUserIds",
+   "peer": "xstockstrat-notify2",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {},
+   "node": {
+    "code": 7,
+    "message": "peer not authorized for ListAdminUserIds",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "mode absent: resolve",
+   "kind": "call",
+   "rpc": "ResolveExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "subject": "sub-1"
+   },
+   "node": {
+    "code": 9,
+    "message": "sso disabled",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "mode absent: session",
+   "kind": "call",
+   "rpc": "IssueSessionForUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 9,
+    "message": "sso disabled",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "mode absent: link",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "sub-1",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 9,
+    "message": "link disabled",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "mode absent: links",
+   "kind": "call",
+   "rpc": "GetExternalIdentityLinks",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {}
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "mode absent: validation comes first",
+   "kind": "call",
+   "rpc": "ResolveExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "subject": ""
+   },
+   "node": {
+    "code": 3,
+    "message": "issuer and subject required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "link: validation comes first",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 3,
+    "message": "userId, issuer, subject and password required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "both",
+   "kind": "config",
+   "values": {
+    "auth.mode": "both"
+   },
+   "logs": []
+  },
+  {
+   "id": "both: password login",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.1"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.1"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "admins",
+   "kind": "call",
+   "rpc": "ListAdminUserIds",
+   "peer": "xstockstrat-notify",
+   "request": {},
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user_ids": [
+      "00000000-0000-4000-8000-000000000004",
+      "$uuid.1"
+     ]
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "not linked",
+   "kind": "call",
+   "rpc": "ResolveExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "subject": "sub-1"
+   },
+   "node": {
+    "code": 9,
+    "message": "not linked",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "link without user",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "s",
+    "user_id": ""
+   },
+   "node": {
+    "code": 3,
+    "message": "userId, issuer, subject and password required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "link without subject",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 3,
+    "message": "userId, issuer, subject and password required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "link without issuer",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "",
+    "password": "admin",
+    "subject": "s",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 3,
+    "message": "userId, issuer, subject and password required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "link without password",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "",
+    "subject": "s",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 3,
+    "message": "userId, issuer, subject and password required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "link: unknown user",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "sub-1",
+    "user_id": "00000000-0000-4000-8000-000000000009"
+   },
+   "node": {
+    "code": 9,
+    "message": "invalid credentials",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "link: wrong password",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "no",
+    "subject": "sub-1",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 9,
+    "message": "invalid credentials",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "link: inactive",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "sub-1",
+    "user_id": "00000000-0000-4000-8000-000000000003"
+   },
+   "node": {
+    "code": 9,
+    "message": "account inactive",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "link: malformed user",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "sub-1",
+    "user_id": "zzz"
+   },
+   "node": {
+    "code": 13,
+    "message": "link failed",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid input syntax for type uuid: \"zzz\""
+     },
+     "level": "ERROR",
+     "msg": "linkExternalIdentity failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "link",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-trace-id": "t-1",
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "sub-1",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {}
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.external.linked"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": [],
+   "go": {
+    "letter": "402",
+    "set": {
+     "audits": [
+      {
+       "headers": {
+        "x-trace-id": [
+         "t-1"
+        ],
+        "x-user-id": [
+         "00000000-0000-4000-8000-000000000001"
+        ]
+       },
+       "request": {
+        "correlation_id": "t-1",
+        "event_type": "identity.external.linked",
+        "payload": {
+         "issuer": "https://auth.example",
+         "outcome": "linked",
+         "user_id": "00000000-0000-4000-8000-000000000001"
+        },
+        "source_service": "xstockstrat-identity",
+        "stream_key": "user:00000000-0000-4000-8000-000000000001"
+       }
+      }
+     ],
+     "logs": []
+    }
+   }
+  },
+  {
+   "id": "resolve",
+   "kind": "call",
+   "rpc": "ResolveExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "subject": "sub-1"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "is_active": true,
+     "roles": [
+      "ROLE_TRADER"
+     ],
+     "user_id": "00000000-0000-4000-8000-000000000001"
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "resolve for the agent",
+   "kind": "call",
+   "rpc": "ResolveExternalIdentity",
+   "peer": "xstockstrat-agent",
+   "request": {
+    "issuer": "https://auth.example",
+    "subject": "sub-1"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "is_active": true,
+     "roles": [
+      "ROLE_TRADER"
+     ],
+     "user_id": "00000000-0000-4000-8000-000000000001"
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "link again",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "sub-1",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 9,
+    "message": "already linked to this issuer",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "another subject of the issuer",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "sub-2",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 9,
+    "message": "already linked to this issuer",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "a subject of another account",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "sub-1",
+    "user_id": "00000000-0000-4000-8000-000000000002"
+   },
+   "node": {
+    "code": 9,
+    "message": "account already linked",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "another issuer, no trace",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://a.example",
+    "password": "admin",
+    "subject": "sub-1",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {}
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.external.linked"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": [],
+   "go": {
+    "letter": "402",
+    "set": {
+     "audits": [
+      {
+       "headers": {},
+       "request": {
+        "event_type": "identity.external.linked",
+        "payload": {
+         "issuer": "https://a.example",
+         "outcome": "linked",
+         "user_id": "00000000-0000-4000-8000-000000000001"
+        },
+        "source_service": "xstockstrat-identity",
+        "stream_key": "user:00000000-0000-4000-8000-000000000001"
+       }
+      }
+     ],
+     "logs": []
+    }
+   }
+  },
+  {
+   "id": "links",
+   "kind": "call",
+   "rpc": "GetExternalIdentityLinks",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "issuers": [
+      "https://a.example",
+      "https://auth.example"
+     ]
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "links of nobody",
+   "kind": "call",
+   "rpc": "GetExternalIdentityLinks",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000009"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {}
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "links without user",
+   "kind": "call",
+   "rpc": "GetExternalIdentityLinks",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": ""
+   },
+   "node": {
+    "code": 3,
+    "message": "userId required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "links malformed",
+   "kind": "call",
+   "rpc": "GetExternalIdentityLinks",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "zzz"
+   },
+   "node": {
+    "code": 13,
+    "message": "link lookup failed",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid input syntax for type uuid: \"zzz\""
+     },
+     "level": "ERROR",
+     "msg": "getExternalIdentityLinks failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "a user with letters in its id",
+   "kind": "exec",
+   "sql": "INSERT INTO identity.users (user_id,email,password_hash,roles) VALUES ('aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee','abc@example.com','$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm','{trader}')"
+  },
+  {
+   "id": "link letters",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://b.example",
+    "password": "admin",
+    "subject": "sub-7",
+    "user_id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {}
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.external.linked"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": [],
+   "go": {
+    "letter": "402",
+    "set": {
+     "audits": [
+      {
+       "headers": {},
+       "request": {
+        "event_type": "identity.external.linked",
+        "payload": {
+         "issuer": "https://b.example",
+         "outcome": "linked",
+         "user_id": "$uuid.2"
+        },
+        "source_service": "xstockstrat-identity",
+        "stream_key": "user:$uuid.2"
+       }
+      }
+     ],
+     "logs": []
+    }
+   }
+  },
+  {
+   "id": "session: id in upper case",
+   "kind": "call",
+   "rpc": "IssueSessionForUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"$uuid.2\",\"email\":\"abc@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.2"
+     },
+     "claims": {
+      "email": "abc@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "$uuid.2"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.2"
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "own link with the id in upper case",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://b.example",
+    "password": "admin",
+    "subject": "sub-7",
+    "user_id": "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE"
+   },
+   "node": {
+    "code": 9,
+    "message": "account already linked",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "session",
+   "kind": "call",
+   "rpc": "IssueSessionForUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.3"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.3"
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "session: nobody",
+   "kind": "call",
+   "rpc": "IssueSessionForUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000009"
+   },
+   "node": {
+    "code": 5,
+    "message": "user not found",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "session: inactive",
+   "kind": "call",
+   "rpc": "IssueSessionForUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000003"
+   },
+   "node": {
+    "code": 9,
+    "message": "account inactive",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "session: no user",
+   "kind": "call",
+   "rpc": "IssueSessionForUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": ""
+   },
+   "node": {
+    "code": 3,
+    "message": "userId required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "session: malformed",
+   "kind": "call",
+   "rpc": "IssueSessionForUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "zzz"
+   },
+   "node": {
+    "code": 13,
+    "message": "session issue failed",
+    "response": null
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "invalid input syntax for type uuid: \"zzz\""
+     },
+     "level": "ERROR",
+     "msg": "issueSessionForUser failed"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "deactivate ada",
+   "kind": "exec",
+   "sql": "UPDATE identity.users SET is_active=false WHERE user_id='00000000-0000-4000-8000-000000000001'"
+  },
+  {
+   "id": "resolve an inactive account",
+   "kind": "call",
+   "rpc": "ResolveExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "subject": "sub-1"
+   },
+   "node": {
+    "code": 9,
+    "message": "account inactive",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "activate ada",
+   "kind": "exec",
+   "sql": "UPDATE identity.users SET is_active=true WHERE user_id='00000000-0000-4000-8000-000000000001'"
+  },
+  {
+   "id": "oidc",
+   "kind": "config",
+   "values": {
+    "auth.mode": "oidc"
+   },
+   "logs": []
+  },
+  {
+   "id": "oidc: password login",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "admin"
+   },
+   "node": {
+    "code": 7,
+    "message": "password login disabled",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "oidc: validation comes first",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "",
+    "password": "admin"
+   },
+   "node": {
+    "code": 3,
+    "message": "email and password required",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "oidc: resolve",
+   "kind": "call",
+   "rpc": "ResolveExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "subject": "sub-1"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "is_active": true,
+     "roles": [
+      "ROLE_TRADER"
+     ],
+     "user_id": "00000000-0000-4000-8000-000000000001"
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "oidc: session",
+   "kind": "call",
+   "rpc": "IssueSessionForUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.4"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.4"
+    }
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "oidc: link",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "sub-3",
+    "user_id": "00000000-0000-4000-8000-000000000002"
+   },
+   "node": {
+    "code": 9,
+    "message": "link disabled",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "links at the end",
+   "kind": "rows",
+   "sql": "SELECT issuer, subject, user_id FROM identity.external_identities WHERE user_id::text LIKE '0000%' ORDER BY issuer, subject",
+   "node": {
+    "rows": [
+     {
+      "issuer": "https://a.example",
+      "subject": "sub-1",
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     {
+      "issuer": "https://auth.example",
+      "subject": "sub-1",
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    ]
+   }
+  },
+  {
+   "id": "local",
+   "kind": "config",
+   "values": {
+    "auth.mode": "local"
+   },
+   "logs": []
+  },
+  {
+   "id": "local: resolve",
+   "kind": "call",
+   "rpc": "ResolveExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "subject": "sub-1"
+   },
+   "node": {
+    "code": 9,
+    "message": "sso disabled",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "local: session",
+   "kind": "call",
+   "rpc": "IssueSessionForUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 9,
+    "message": "sso disabled",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  },
+  {
+   "id": "local: link",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "admin",
+    "subject": "sub-3",
+    "user_id": "00000000-0000-4000-8000-000000000002"
+   },
+   "node": {
+    "code": 9,
+    "message": "link disabled",
+    "response": null
+   },
+   "logs": [],
+   "audits": []
+  }
+ ],
+ "counters": {
+  "identity.audit.append.duration": 3,
+  "identity.audit.failures{event_type=identity.external.linked}": 3,
+  "identity.link.failures{reason=already_linked_issuer}": 2,
+  "identity.link.failures{reason=already_linked}": 2,
+  "identity.link.failures{reason=inactive}": 1,
+  "identity.link.failures{reason=internal}": 1,
+  "identity.link.failures{reason=invalid_credentials}": 2,
+  "identity.link.failures{reason=link_disabled}": 3,
+  "identity.login.failures{reason=missing_fields}": 1,
+  "identity.login.failures{reason=password_login_disabled}": 1
+ },
+ "go": {
+  "letter": "402",
+  "absent": [
+   "identity.audit.failures{event_type=identity.external.linked}"
+  ]
+ }
+}

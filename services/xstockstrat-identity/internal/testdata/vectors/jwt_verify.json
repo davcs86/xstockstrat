@@ -1,0 +1,2473 @@
+{
+ "provenance": {
+  "base_sha": "0db7a791",
+  "node_version": "v22.24.0",
+  "packages": {
+   "jsonwebtoken": "9.0.3"
+  },
+  "generated_on": "2026-12-25",
+  "how": "jsonwebtoken.verify(token, secret, {algorithms:['HS256'][, ignoreExpiration]}) at a fixed Date.now; claims is JSON.stringify of a decoded object, {} for any other payload"
+ },
+ "cases": [
+  {
+   "name": "valid",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "valid minted",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "valid audience",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJhdWQiOiJodHRwczovL21jcC5leGFtcGxlIiwiaWF0IjoxNzk4MDAwMDAwLCJleHAiOjE3OTgwMDA5MDB9.ym3gP6p3O2lt34aST6z-TzjWFYDU_OS93FReqGrnHIQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"aud\":\"https://mcp.example\",\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "now == exp-1",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000899,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "now == exp",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000900,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "TokenExpiredError",
+   "claims": ""
+  },
+  {
+   "name": "expired",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798005000,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "TokenExpiredError",
+   "claims": ""
+  },
+  {
+   "name": "expired, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798005000,
+   "ignore_expiry": true,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "wrong secret",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "other",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "wrong secret, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "other",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "expired and wrong secret",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "other",
+   "now": 1798005000,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "nbf future",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjoxNzk4MDAwMTAwfQ.abPkOAFS1cPCISf0JH3Mkekyuii6Zk6RA69xKc296ww",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "NotBeforeError",
+   "claims": ""
+  },
+  {
+   "name": "nbf future, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjoxNzk4MDAwMTAwfQ.abPkOAFS1cPCISf0JH3Mkekyuii6Zk6RA69xKc296ww",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": false,
+   "class": "NotBeforeError",
+   "claims": ""
+  },
+  {
+   "name": "nbf exactly now",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjoxNzk4MDAwMDAxfQ.OFXLBhjaQU0Ohs3gE8VSfXu66-_3FIcUgKix0H9OFVI",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900,\"nbf\":1798000001}"
+  },
+  {
+   "name": "nbf exactly now, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjoxNzk4MDAwMDAxfQ.OFXLBhjaQU0Ohs3gE8VSfXu66-_3FIcUgKix0H9OFVI",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900,\"nbf\":1798000001}"
+  },
+  {
+   "name": "nbf past",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjoxfQ.zOw7fRwH6bfDkWjJxk3POX_HZ5e5D5K9U8mqasBF9ts",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900,\"nbf\":1}"
+  },
+  {
+   "name": "nbf past, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjoxfQ.zOw7fRwH6bfDkWjJxk3POX_HZ5e5D5K9U8mqasBF9ts",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900,\"nbf\":1}"
+  },
+  {
+   "name": "nbf fraction",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjoxNzk4MDAwMDAxLjV9.EFQblb1uR2Do7hBJXEyg0OewTBu1qp4Yfg0ArJMEh2U",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "NotBeforeError",
+   "claims": ""
+  },
+  {
+   "name": "nbf fraction, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjoxNzk4MDAwMDAxLjV9.EFQblb1uR2Do7hBJXEyg0OewTBu1qp4Yfg0ArJMEh2U",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": false,
+   "class": "NotBeforeError",
+   "claims": ""
+  },
+  {
+   "name": "nbf string",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjoieCJ9.4KUMlnk1P10qdyCWYbTXr0xwYR1m6vtPdDYuf-Imtos",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "nbf string, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjoieCJ9.4KUMlnk1P10qdyCWYbTXr0xwYR1m6vtPdDYuf-Imtos",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "nbf null",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjpudWxsfQ.iE6eHHlOAA_4bBQl52li51q1eM-e6xPmdhZt3j7rgvM",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "nbf null, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjpudWxsfQ.iE6eHHlOAA_4bBQl52li51q1eM-e6xPmdhZt3j7rgvM",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "nbf true",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjp0cnVlfQ.C8Y9n6l99sklwHj8riQSN4Ywb2VhnqrgSuB2skMEOD8",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "nbf true, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjp0cnVlfQ.C8Y9n6l99sklwHj8riQSN4Ywb2VhnqrgSuB2skMEOD8",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "nbf object",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjp7fX0.mW7frHM5U0cie0-CxTlTYtOUjTa2hJ9Esx40FxAkxGU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "nbf object, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjp7fX0.mW7frHM5U0cie0-CxTlTYtOUjTa2hJ9Esx40FxAkxGU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "nbf array",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjpbXX0.AVyYihzSMuwlHPUsL4jCAX-mAIiuyD8SLP3p0xDzd4w",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "nbf array, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMCwibmJmIjpbXX0.AVyYihzSMuwlHPUsL4jCAX-mAIiuyD8SLP3p0xDzd4w",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "exp string",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6IjE3OTgwMDA5MDAifQ.56hZupBf7AFtnUxjmg3oKS7nnKYauMHQpJO2Hq6Qjfg",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "exp string, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6IjE3OTgwMDA5MDAifQ.56hZupBf7AFtnUxjmg3oKS7nnKYauMHQpJO2Hq6Qjfg",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":\"1798000900\"}"
+  },
+  {
+   "name": "exp null",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6bnVsbH0.TPpGejis1NBf-zH4T_-4-taEnMp7JUDu91pmKYg2bKQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "exp null, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6bnVsbH0.TPpGejis1NBf-zH4T_-4-taEnMp7JUDu91pmKYg2bKQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":null}"
+  },
+  {
+   "name": "exp true",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6dHJ1ZX0.MfWeiStR4YSAFzTthjvYT0fGZ2NWyURUBOurClyKpNQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "exp true, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6dHJ1ZX0.MfWeiStR4YSAFzTthjvYT0fGZ2NWyURUBOurClyKpNQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":true}"
+  },
+  {
+   "name": "exp zero",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MH0.cHvUsfdm_WLS-kDhBWrOC7RbTfN2dJN5GW0GWc_AOaA",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "TokenExpiredError",
+   "claims": ""
+  },
+  {
+   "name": "exp zero, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MH0.cHvUsfdm_WLS-kDhBWrOC7RbTfN2dJN5GW0GWc_AOaA",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":0}"
+  },
+  {
+   "name": "exp negative",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6LTF9.3XcKT-49yBB2vkaKxd2hLx0g1gOyiKXsKFBX_-Z2WhU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "TokenExpiredError",
+   "claims": ""
+  },
+  {
+   "name": "exp negative, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6LTF9.3XcKT-49yBB2vkaKxd2hLx0g1gOyiKXsKFBX_-Z2WhU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":-1}"
+  },
+  {
+   "name": "exp fraction past",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDAwMC41fQ.GG9bKqf_k5PjL_unYIKkyeE-oiLdoGlbF3azzVaGfP0",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "TokenExpiredError",
+   "claims": ""
+  },
+  {
+   "name": "exp fraction past, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDAwMC41fQ.GG9bKqf_k5PjL_unYIKkyeE-oiLdoGlbF3azzVaGfP0",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000000.5}"
+  },
+  {
+   "name": "exp fraction future",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDAwMS41fQ.I0tgWznZVjK7CxM-nw-spLIJ15aCYkLTMJCe9N-WNYw",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000001.5}"
+  },
+  {
+   "name": "exp fraction future, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDAwMS41fQ.I0tgWznZVjK7CxM-nw-spLIJ15aCYkLTMJCe9N-WNYw",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000001.5}"
+  },
+  {
+   "name": "exp object",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6e319.sNyKyrKu3Ccjb6mSjYhT0XWC4RTgQrmKE8DItNIIrM4",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "exp object, expiry ignored",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6e319.sNyKyrKu3Ccjb6mSjYhT0XWC4RTgQrmKE8DItNIIrM4",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": true,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":{}}"
+  },
+  {
+   "name": "no exp",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDB9.ZRiNYrfZf9B-kknR_PdZhgSlncAKmhgX306XeNLips0",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000}"
+  },
+  {
+   "name": "exp 1e999",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZXhwIjoxZTk5OX0.glPe2U4YuKlX04hWXiYsIkZqO16PVXwYpdcQfoLRSMw",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"exp\":null}"
+  },
+  {
+   "name": "nbf 1e999",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwibmJmIjoxZTk5OX0.RLogCEw58XFyYegPomH1QqnLaFA-8qJbyXCFmrBYv0I",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "NotBeforeError",
+   "claims": ""
+  },
+  {
+   "name": "nbf -1e999",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwibmJmIjotMWU5OTl9.Nge2plcNI3toSq5ZlDWmmBhUkZ2ZDNuuAayJP0GdRlg",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"nbf\":null}"
+  },
+  {
+   "name": "nbf future and expired",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5Nzk5OTk5NSwibmJmIjoxNzk4MDAwMTAwfQ.kdxfugBKiR3qd-phuap_2nFGTsuLUeOu7ievx5Z4OdQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "NotBeforeError",
+   "claims": ""
+  },
+  {
+   "name": "iat future",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDEwMDAsImV4cCI6MTc5ODAwMDkwMH0.wqEQjls3H0-wiMr34F8bucV6haErKb19RSd2c6Yt2es",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798001000,\"exp\":1798000900}"
+  },
+  {
+   "name": "iat string",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOiJ4IiwiZXhwIjoxNzk4MDAwOTAwfQ.68y1CfuN08qlL8YqMkPkWmBtB0gCs8Spp3mLdCrs8ng",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":\"x\",\"exp\":1798000900}"
+  },
+  {
+   "name": "alg none",
+   "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.6TtwLdKcKRiALedzw_yC1mn599TubPP5tTYxliXRNZY",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg none, empty signature",
+   "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg HS384",
+   "token": "eyJhbGciOiJIUzM4NCIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.SCZqVBb_em2DU0kHssqpyFcF-OuCq1lIfjMTI2hJKk0",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg HS384, empty signature",
+   "token": "eyJhbGciOiJIUzM4NCIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg HS512",
+   "token": "eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.TlhY-jWNjhtrGKOlvD8XhG6hlrQXbOZiOz_eoPZccP8",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg HS512, empty signature",
+   "token": "eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg hs256",
+   "token": "eyJhbGciOiJoczI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.-m661vgWLDGlVTJCqx5FSBewFD10fjVGrO6DKmHc2W8",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg hs256, empty signature",
+   "token": "eyJhbGciOiJoczI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg RS256",
+   "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.r06Y_a0mRCoBuGKGmHlz-zSmRp7SWExT__hHSvZpL68",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg RS256, empty signature",
+   "token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg ES256",
+   "token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.jc_hmCKdVhaDk-goUpD3m9Enk4YtVSag_POFryJRKlE",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg ES256, empty signature",
+   "token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg empty",
+   "token": "eyJhbGciOiIiLCJ0eXAiOiJKV1QifQ.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.6VcX2Bu4S_UZEZs5QuQbTGCtLhawux3-oCOeKEudGxI",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg empty, empty signature",
+   "token": "eyJhbGciOiIiLCJ0eXAiOiJKV1QifQ.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg HS512 signed with HS512",
+   "token": "eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.-oxwZh0ZOBFo9oFDCQOjCbiFa4j7U62KCrGh3K0yL3F1U7Vmc4aSowVI3hafkQbs3SY0VpN25UnQi-ywQ7djJg",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg missing",
+   "token": "eyJ0eXAiOiJKV1QifQ.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.V8skbHylSj1K_bTd4GOm3jE3EbyQPytI5M2Yg_ep7SI",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg null",
+   "token": "eyJhbGciOm51bGwsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.5opZWVK5kXiruELG27GVgiRofnWD8Ptux_JYBPsgDko",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg array",
+   "token": "eyJhbGciOlsiSFMyNTYiXSwidHlwIjoiSldUIn0.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.uIU2Ozo-rnsopIq01ezx2Zol1ry-zsHdJ-9Xi7Xho2M",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "alg duplicate, last wins",
+   "token": "eyJhbGciOiJub25lIiwiYWxnIjoiSFMyNTYiLCJ0eXAiOiJKV1QifQ.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.wZ-8XIiYfb_35qBIVhKQrWspVe5HBZhihPbcDtB6pTM",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "alg key case",
+   "token": "eyJBTEciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.IYywJjk-K2NXMoNqPpEwPIngRYvkOYtuQxYp0FkId78",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.IFQH3xqx73jgDA42Ex22fHLik9WtOjIcXFI_PUPYEYM",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "typ at+jwt",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6ImF0K2p3dCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.QGPVnMSTgR48tGhcMoLXcCwHIiikD5UL63C1bBOhuAw",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "typ lower",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imp3dCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.-WBmHZzp5LbQfafkTt0ZJf5taT0qJaW0CDX5U713YME",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "typ key case",
+   "token": "eyJhbGciOiJIUzI1NiIsIlRZUCI6IkpXVCJ9.aGVsbG8.Y6EccA2OEhcIZWfgNC6Q94Zz7naQ5bcsQUn78DEkdeg",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "kid and crit",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImsiLCJjcml0IjpbIngiXX0.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.QgnNFdAGA0uVw4PWTYnl6O25DEPUxhuEK_YOHxr2S8g",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "header not json",
+   "token": "bm9wZQ.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.g1CDw5UP0D-ub4ZXK8Xt2jKCKDmg1rRwhN6WEqdJLPs",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "header array",
+   "token": "WyJIUzI1NiJd.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.M0s7ivzjVObbsnaK4XZVi3F2l6QmKsmbA2y4uDMFwEQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "header null",
+   "token": "bnVsbA.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.B5Qxgk4nX8LL1wBT2dR-hNSl_JCQaQbPZ-9Qz3RmDRg",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "header number",
+   "token": "NQ.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.MkN7PL1iiScB27CutDSsZpyHoNW0faTa5Jplhpexud8",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "header zero",
+   "token": "MA.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.We-EXy50y6thpXKFWHVOY-4GFZYXFUQ9Zpd1T12YmPg",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "header string",
+   "token": "IkhTMjU2Ig.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.MWJCj5Mgp1sIsMOcmAbuRsLD-2SFI1drPQ-lFXpg67Y",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "header false",
+   "token": "ZmFsc2U.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.b-r83_SDIy-i3IDU_zJ6ALkNR49aHMji4G1851KUX2k",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "header true",
+   "token": "dHJ1ZQ.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.FAavcdwkPTt_n08qhJ42wRjTwE3XrLzkV7_0XOwZ3Mg",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "header empty_object",
+   "token": "e30.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.AMwGv1wQ9IWo0xDpcjy4s4YodCtJ0R1XB0HJeiMuurA",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "header trailing garbage",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9eA.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.9H_Nr2_DGn7nIQqiKowWJxWR54qBP-b1_ZQkhkzrxWI",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "header surrounding space",
+   "token": "IHsiYWxnIjoiSFMyNTYiLCJ0eXAiOiJKV1QifSA.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.BZs0vE9VQirqEyMK57Mdiiw0Cj4GDxbx7oavtWTSs0w",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "header latin1",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsIngiOiLDqSJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.TLicfgsQd9bugSCck51D5jUg1XVyvk5ykupC1_OX7Sw",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "header bom",
+   "token": "77u_eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.-dA4iqcp1Q739jottzrvjuHwwpSG04Gw4tGI577gcxk",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload not json, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.aGVsbG8.7Y_UW6yM41P99q3QGOFYf1X2IDM4i09tUJgSAU9kuzE",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload not json, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.aGVsbG8.89MChF4Ixcam8YgtU9awKuKTm64dqCDkqIQX1MKR0bs",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload not json, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.aGVsbG8.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload not json, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.aGVsbG8.Lv9ftpuo8-ya-bClzGZhJyp8S5Sg2YOWfCTGaoJiy-w",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload not json, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.aGVsbG8.rC8qgE8eUa4P5pY5fHY3UjlZxaqgjOtMUdi0WlnQgfY",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload not json, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.aGVsbG8.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload truncated, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjo.TpGKdPTPPwK-Jhv1dE-YdxD8kCax0bs1s9VG1poufEc",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload truncated, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjo.UovBELhYJtzXN4FernxXJzFuHRo3d8Sl2AjlINgd1ts",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload truncated, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjo.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload truncated, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyX2lkIjo.N_VATU1Db062m-vYhS2y7GBM0lefnaU6eSfu-bBCgLs",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload truncated, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyX2lkIjo.jSZJNNo47u5yqRVa1y5O-y62R7mMo72bE5Gi-Dnb9uM",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload truncated, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyX2lkIjo.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload null, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.bnVsbA.Z6DQi1fWie6usQjja2JILVSO_p-G5TZ6p8OMbYbkcMg",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "TypeError",
+   "claims": ""
+  },
+  {
+   "name": "payload null, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.bnVsbA.zVBARAoDYu4kmNWPUF-XhyvsAGs31FC8rmPrFMYDNVo",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload null, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.bnVsbA.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload null, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.bnVsbA.vghbvywX8C-t2XtcaMbsS6uSq14ul-ww0WdAI2Dd1X0",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload null, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.bnVsbA.M9NKWx0JNk624PmcDpeneVvzRxtD2LC7XMBNlb-DpNg",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload null, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.bnVsbA.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload number, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.NQ.mTzVZRebT_Oqe1a-3ss1cT8A_mePxHebXZctJqdPSC8",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload number, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.NQ.CSZKorzN-6iVN_b7-17W_HGS2AG0-zw_fY-i8JELlfM",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload number, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.NQ.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload number, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.NQ.bgoiCz1QQflZ1C-N7a7_biE2jfg7e-riIvq04F-MWmQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload number, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.NQ.G8bO9VVQl6OFA1G3_k1Oy2NdR0TbM-3ev8QNNDT-W7I",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload number, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.NQ.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload string, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.ImhlbGxvIg.4g3flzvK4UychnMu6gMINXFsSFi97BViUKY0cx2OjEE",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload string, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.ImhlbGxvIg.cNbiwqr8X-ePCSjTe0AUNCnFAJnrLy6xJeBwS9Q_jco",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload string, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.ImhlbGxvIg.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload string, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.ImhlbGxvIg.8h2I--JYXpbqquz4znU1hXxY3PZtRu0BxK_QoDCXueo",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload string, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.ImhlbGxvIg.Q0g9ylFHSb1hQhpNqO0Iht0xdA4qN-je8Ca9pwXHNcE",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload string, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.ImhlbGxvIg.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload string null, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.Im51bGwi.crs6-sYAS0amJ5LxoPaqPyI9VAczL_Co8zVk4NTDi8o",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload string null, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.Im51bGwi.FzEDNrDSfQwWujrcJdw2hQzZtsLtVYRLb8G81SUicIY",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload string null, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.Im51bGwi.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload string null, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.Im51bGwi.94HuGBx4MCRSEv07dJuiqAvbVkrLGUPiD27hQsQiuc8",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload string null, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.Im51bGwi.d0ZBY4CL594d3-w37c_Ppgn9FBFe46zCMMuA-rBFFe0",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload string null, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.Im51bGwi.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload array, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.WzEsMl0.uwiSZya4DU3NKRE1ylZ6e4rZhiPG88u5cZ1L_i7Qq7M",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload array, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.WzEsMl0.BWkmKDmzUqdQpp73q42idXkLpH3uW2H2M37wMO_F3dU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload array, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.WzEsMl0.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload array, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.WzEsMl0.tcjjpdV-SA2NDYja4hdWNY8GenieRJbmogyZAE0rKYA",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload array, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.WzEsMl0.ncQXhkts1B26hLdP4wPD8Iekj1_iVIMxjNrQX5kkeIw",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload array, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.WzEsMl0.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload true, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dHJ1ZQ.0CmOsYHSDAhESqnffZNJezh2DZtVqpNCDB4MaJAmbMo",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload true, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dHJ1ZQ.ams7HrbFd8nfiVO2F0ImZXU6M360uJZjIG2YwINjmTU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload true, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dHJ1ZQ.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload true, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.dHJ1ZQ.H09TvaiOvn16A1TaONZzBueTHS-IMkVQ_TIjvpa_LSQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload true, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.dHJ1ZQ.EsmNRKdNYzjqqqQoZHRGGmfbI1ad_XISbrhzAZIx_WI",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload true, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.dHJ1ZQ.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload false, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.ZmFsc2U.7UpeVQEMegiQqWnbn4JitXXviBB1CTWhrkwGb9UTdGs",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload false, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.ZmFsc2U.lQc9WTjufpmp0ADoi7l4CkoVce7jFAnaqJUn5WkOPdk",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload false, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.ZmFsc2U.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload false, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.ZmFsc2U.fcp4Gx8B5LqydUBet6pXry94kEa8VpseQuvKfrrTRDo",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload false, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.ZmFsc2U._HRCJmnnFitBLPVnajg41CAteBygzTRKPjf17zuHVD0",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload false, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.ZmFsc2U.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload json object in a string, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.IntcInVzZXJfaWRcIjpcIjBiMGU3ZThhLTZkMWYtNGMzOS05ZDNlLTBkNmYwZjVmM2ExMVwiLFwiZW1haWxcIjpcImFkYUBleGFtcGxlLmNvbVwiLFwicm9sZXNcIjpbXCJ0cmFkZXJcIl0sXCJpc3N1ZWRfYXRcIjoxNzk4MDAwMDAwLFwiZXhwaXJlc19hdFwiOjE3OTgwMDA5MDAsXCJpYXRcIjoxNzk4MDAwMDAwLFwiZXhwXCI6MTc5ODAwMDkwMH0i.aoWpJZw6qvn6uGsDRcU7b1FSa2VmCUfXPOrWktrcjRI",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "payload json object in a string, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.IntcInVzZXJfaWRcIjpcIjBiMGU3ZThhLTZkMWYtNGMzOS05ZDNlLTBkNmYwZjVmM2ExMVwiLFwiZW1haWxcIjpcImFkYUBleGFtcGxlLmNvbVwiLFwicm9sZXNcIjpbXCJ0cmFkZXJcIl0sXCJpc3N1ZWRfYXRcIjoxNzk4MDAwMDAwLFwiZXhwaXJlc19hdFwiOjE3OTgwMDA5MDAsXCJpYXRcIjoxNzk4MDAwMDAwLFwiZXhwXCI6MTc5ODAwMDkwMH0i.Tph9JBMwG1wTVCX5SnPFhJkcoJP-Nm_INczMNKnihSk",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload json object in a string, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.IntcInVzZXJfaWRcIjpcIjBiMGU3ZThhLTZkMWYtNGMzOS05ZDNlLTBkNmYwZjVmM2ExMVwiLFwiZW1haWxcIjpcImFkYUBleGFtcGxlLmNvbVwiLFwicm9sZXNcIjpbXCJ0cmFkZXJcIl0sXCJpc3N1ZWRfYXRcIjoxNzk4MDAwMDAwLFwiZXhwaXJlc19hdFwiOjE3OTgwMDA5MDAsXCJpYXRcIjoxNzk4MDAwMDAwLFwiZXhwXCI6MTc5ODAwMDkwMH0i.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload json object in a string, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.IntcInVzZXJfaWRcIjpcIjBiMGU3ZThhLTZkMWYtNGMzOS05ZDNlLTBkNmYwZjVmM2ExMVwiLFwiZW1haWxcIjpcImFkYUBleGFtcGxlLmNvbVwiLFwicm9sZXNcIjpbXCJ0cmFkZXJcIl0sXCJpc3N1ZWRfYXRcIjoxNzk4MDAwMDAwLFwiZXhwaXJlc19hdFwiOjE3OTgwMDA5MDAsXCJpYXRcIjoxNzk4MDAwMDAwLFwiZXhwXCI6MTc5ODAwMDkwMH0i.AyaWxcjaUG6eTyiG0c3IQwn1wAALKoXEvdGxjqyypGI",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload json object in a string, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.IntcInVzZXJfaWRcIjpcIjBiMGU3ZThhLTZkMWYtNGMzOS05ZDNlLTBkNmYwZjVmM2ExMVwiLFwiZW1haWxcIjpcImFkYUBleGFtcGxlLmNvbVwiLFwicm9sZXNcIjpbXCJ0cmFkZXJcIl0sXCJpc3N1ZWRfYXRcIjoxNzk4MDAwMDAwLFwiZXhwaXJlc19hdFwiOjE3OTgwMDA5MDAsXCJpYXRcIjoxNzk4MDAwMDAwLFwiZXhwXCI6MTc5ODAwMDkwMH0i.yK9XUqeILLPoiTndAULxXPpiyGT2umdGTtO7CKSwjh4",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload json object in a string, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.IntcInVzZXJfaWRcIjpcIjBiMGU3ZThhLTZkMWYtNGMzOS05ZDNlLTBkNmYwZjVmM2ExMVwiLFwiZW1haWxcIjpcImFkYUBleGFtcGxlLmNvbVwiLFwicm9sZXNcIjpbXCJ0cmFkZXJcIl0sXCJpc3N1ZWRfYXRcIjoxNzk4MDAwMDAwLFwiZXhwaXJlc19hdFwiOjE3OTgwMDA5MDAsXCJpYXRcIjoxNzk4MDAwMDAwLFwiZXhwXCI6MTc5ODAwMDkwMH0i.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload json array in a string, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.IlsxXSI.eLhYZvB3CYkLCH0iLv-xOCDfLRdYS0tGZmtAGAH2ja4",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload json array in a string, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.IlsxXSI.4DOe29R_9Crbo2mMX6AunLIxMblYZobWA9X-89HKLKM",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload json array in a string, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.IlsxXSI.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload json array in a string, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.IlsxXSI.ZC7CPZjOPy26bDFQ50z50pPr7f90WokGQmg6NhmRAwk",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload json array in a string, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.IlsxXSI.jADXQz6ABjd_cgaNl1o0mfZff9HZJJP-C3NW5auDWHw",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload json array in a string, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.IlsxXSI.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload empty object, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.a3dF2R3ifd0X0Y_Iv8hcFtrlKKKtUglus3fkutYMK2c",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload empty object, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.s_cjV8TiFb6HbW6jt2G-7KkR1RF0yAHOM2gcVNZ3X8c",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload empty object, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload empty object, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.e30.fpPceGmMIPdwty_WcJl3KnIEt8_BXa8xMrS0zWCpPrQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload empty object, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.e30.hOkA_Cj4wEgVQ9wP8f6ILYQLlixvq3__vXWMwXAnDyc",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload empty object, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.e30.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload trailing comma, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhIjoxLH0.kewWQPWQ1YifHNj4gpcH_zNrSlfZ9IuyAb-QY70mTNk",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload trailing comma, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhIjoxLH0.xFuwxEvjt18Urez2o6kh0YegH4N_yj64eYwwJMukWsU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload trailing comma, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhIjoxLH0.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload trailing comma, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eyJhIjoxLH0.P2ijE8x1S8R-dO2ImJ_JuTXfmaYxOHH0tsOMZRDo38s",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload trailing comma, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eyJhIjoxLH0.DgEx319hcr81u4SAzP-xudFDCpLx5eemEgam8vFxXFA",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload trailing comma, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eyJhIjoxLH0.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload single quotes, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eydhJzoxfQ.5-2-gEtgnIAYGMY9zeP_MB0oMaf4OcrCh29LgKErhGQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload single quotes, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eydhJzoxfQ.kdgJWmpsBMl679cCmNeisZva-82lbnR5St65lJ3GAMM",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload single quotes, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eydhJzoxfQ.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload single quotes, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eydhJzoxfQ.eyURXmSWdwVyA0321AIoiUCfeQpK6UjhdTXEVu8-izk",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload single quotes, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eydhJzoxfQ.UkXu4gUd57qJH3nXfoBV21sXap0xxs5vNJ7uoEBZrE4",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload single quotes, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eydhJzoxfQ.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload control char, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhIjoiASJ9.FpKtOZE_1awRw8ZUdyEUVn533hil_m40dmr5nw7mhVw",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload control char, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhIjoiASJ9.DRGu99hPfpNFbuc0-9VObhdCUGyey2HjpxPxIXHNdgg",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload control char, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhIjoiASJ9.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload control char, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eyJhIjoiASJ9.8YhZvOmF0vUYOPOwnL9Pu-t2bNr3yfvSy0JgWBkALgM",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload control char, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eyJhIjoiASJ9.RdAwpatAZu_EKmLSWlvBQVBFPvNZuAmrrHn-Bdt2YMU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload control char, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eyJhIjoiASJ9.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload leading zero, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhIjowMX0.pLnNHcYN1OG3Sg81_-JBW0fiZbUq9Nlayoy_jB_SZ-M",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload leading zero, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhIjowMX0.8wD7KMegxjeQ92PlgVGLM7kIpobWO2cHGJD-tk8MzJo",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload leading zero, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhIjowMX0.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload leading zero, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eyJhIjowMX0.mLmynQHKBui8fMjw5j2Gt1UVLsmKFPsEEq3l30pbQ4g",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload leading zero, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eyJhIjowMX0.0jyyOiNf2QjRQkk2f0Be65dUzt-W5jarogj33TdqZ0w",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload leading zero, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eyJhIjowMX0.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload bom, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.77u_eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.RNuvd1AObWN1PDe5x8oQ-NFCzK7MRWglN-sjagRl0ek",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload bom, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.77u_eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.a8W1KJ61x7fOMK_ojsY5R4-kry-wtRJ1jBHes6mhExc",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload bom, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.77u_eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload bom, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.77u_eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.fv4gVDd14wLw_4D45PPukd_7KK3YciNIPwjomTymAK0",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload bom, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.77u_eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.pg8Q03gsUahecUvhw23D1_PU_YMOuYPWHBduUb0fayA",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload bom, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.77u_eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload space, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.IAoJeyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0g.xeCda1bgv2WDL2SylVxpYS2qrFWBHmsl5CZYo8Eqpb8",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "payload space, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.IAoJeyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0g.fcSGvJNxu9CJhM68pzf4W8esr9Vz4TGFZ2rV0Ft1Rvo",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload space, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.IAoJeyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0g.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload space, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.IAoJeyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0g.UwLVTFD3cGRjck-g5WAX3bmri9uKPPcyynfyw-_tDcY",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "payload space, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.IAoJeyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0g.nI3nHQO1mi9lh9gskAAGoUG63BTNihLotwhGNKQt51U",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload space, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.IAoJeyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0g.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload nbsp, typ JWT",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.wqB7InVzZXJfaWQiOiIwYjBlN2U4YS02ZDFmLTRjMzktOWQzZS0wZDZmMGY1ZjNhMTEiLCJlbWFpbCI6ImFkYUBleGFtcGxlLmNvbSIsInJvbGVzIjpbInRyYWRlciJdLCJpc3N1ZWRfYXQiOjE3OTgwMDAwMDAsImV4cGlyZXNfYXQiOjE3OTgwMDA5MDAsImlhdCI6MTc5ODAwMDAwMCwiZXhwIjoxNzk4MDAwOTAwfQ._LTKQ0IPsKtqUN5bqgGupiQQfnfzWCGw2zOb37H1STM",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload nbsp, typ JWT, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.wqB7InVzZXJfaWQiOiIwYjBlN2U4YS02ZDFmLTRjMzktOWQzZS0wZDZmMGY1ZjNhMTEiLCJlbWFpbCI6ImFkYUBleGFtcGxlLmNvbSIsInJvbGVzIjpbInRyYWRlciJdLCJpc3N1ZWRfYXQiOjE3OTgwMDAwMDAsImV4cGlyZXNfYXQiOjE3OTgwMDA5MDAsImlhdCI6MTc5ODAwMDAwMCwiZXhwIjoxNzk4MDAwOTAwfQ.6gSx9PI1wsmrNMukMQ_iMOup3_O8mUDWuEPKkwIWYuU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload nbsp, typ JWT, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.wqB7InVzZXJfaWQiOiIwYjBlN2U4YS02ZDFmLTRjMzktOWQzZS0wZDZmMGY1ZjNhMTEiLCJlbWFpbCI6ImFkYUBleGFtcGxlLmNvbSIsInJvbGVzIjpbInRyYWRlciJdLCJpc3N1ZWRfYXQiOjE3OTgwMDAwMDAsImV4cGlyZXNfYXQiOjE3OTgwMDA5MDAsImlhdCI6MTc5ODAwMDAwMCwiZXhwIjoxNzk4MDAwOTAwfQ.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload nbsp, no typ",
+   "token": "eyJhbGciOiJIUzI1NiJ9.wqB7InVzZXJfaWQiOiIwYjBlN2U4YS02ZDFmLTRjMzktOWQzZS0wZDZmMGY1ZjNhMTEiLCJlbWFpbCI6ImFkYUBleGFtcGxlLmNvbSIsInJvbGVzIjpbInRyYWRlciJdLCJpc3N1ZWRfYXQiOjE3OTgwMDAwMDAsImV4cGlyZXNfYXQiOjE3OTgwMDA5MDAsImlhdCI6MTc5ODAwMDAwMCwiZXhwIjoxNzk4MDAwOTAwfQ.O0Shwf1ki1aekvDuwxRBuzPQaVw46mHZNzsIR8PF6A4",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{}"
+  },
+  {
+   "name": "payload nbsp, no typ, bad signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.wqB7InVzZXJfaWQiOiIwYjBlN2U4YS02ZDFmLTRjMzktOWQzZS0wZDZmMGY1ZjNhMTEiLCJlbWFpbCI6ImFkYUBleGFtcGxlLmNvbSIsInJvbGVzIjpbInRyYWRlciJdLCJpc3N1ZWRfYXQiOjE3OTgwMDAwMDAsImV4cGlyZXNfYXQiOjE3OTgwMDA5MDAsImlhdCI6MTc5ODAwMDAwMCwiZXhwIjoxNzk4MDAwOTAwfQ.FaDdEgO6XBjUmZ7Dhgds8Gx5Neh0UCc0EXXEINw-BKs",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload nbsp, no typ, empty signature",
+   "token": "eyJhbGciOiJIUzI1NiJ9.wqB7InVzZXJfaWQiOiIwYjBlN2U4YS02ZDFmLTRjMzktOWQzZS0wZDZmMGY1ZjNhMTEiLCJlbWFpbCI6ImFkYUBleGFtcGxlLmNvbSIsInJvbGVzIjpbInRyYWRlciJdLCJpc3N1ZWRfYXQiOjE3OTgwMDAwMDAsImV4cGlyZXNfYXQiOjE3OTgwMDA5MDAsImlhdCI6MTc5ODAwMDAwMCwiZXhwIjoxNzk4MDAwOTAwfQ.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "payload not json, alg none",
+   "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.aGVsbG8.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "payload null, alg none",
+   "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.bnVsbA.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "duplicate claims, last wins",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoieCIsInVzZXJfaWQiOiIwYjBlN2U4YS02ZDFmLTRjMzktOWQzZS0wZDZmMGY1ZjNhMTEiLCJleHAiOjE3OTgwMDA5MDB9.l0KyWNyVmL0TJKpUVsFUltbUHHrva9spqJVuMj-Otwc",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"exp\":1798000900}"
+  },
+  {
+   "name": "__proto__ claim",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJfX3Byb3RvX18iOnsidXNlcl9pZCI6IngifSwiZXhwIjoxNzk4MDAwOTAwfQ.T-9tfUu7Hp8Z2vBxqB5U0lR1DqQiYTqjB3D_7XjmlmU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"__proto__\":{\"user_id\":\"x\"},\"exp\":1798000900}"
+  },
+  {
+   "name": "claim key case",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJVU0VSX0lEIjoieCIsIkVYUCI6MSwiZXhwIjoxNzk4MDAwOTAwfQ.ojYsKGbtqV8bFKYnO0EXI3EGyhAc8wB8ZmBUhcG_-iY",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"USER_ID\":\"x\",\"EXP\":1,\"exp\":1798000900}"
+  },
+  {
+   "name": "lone surrogate",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJcdWQ4MDAiLCJleHAiOjE3OTgwMDA5MDB9.1wRbwrHK0Rk00BfwrjP7Ne3pHQyb_nA4RWZVO_HNy-w",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"\\ud800\",\"exp\":1798000900}"
+  },
+  {
+   "name": "escaped nul",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhXHUwMDAwYiIsImV4cCI6MTc5ODAwMDkwMH0.-p4_5V_rucMGRM3kREmCEpdR1-Xkc1n6NFdgPhkDaIQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"a\\u0000b\",\"exp\":1798000900}"
+  },
+  {
+   "name": "invalid utf-8 in a string",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoi_yIsImV4cCI6MTc5ODAwMDkwMH0.GbkJU6gHHhbeM0egjXxnpX7xxS2M-DBo3cP2RjoeQP4",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"�\",\"exp\":1798000900}"
+  },
+  {
+   "name": "two segments",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "four segments",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU.x",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "one segment",
+   "token": "abc",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "empty header",
+   "token": ".eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "empty payload",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "dots only",
+   "token": "..",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "empty signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "space signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0. ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "leading space",
+   "token": " eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "trailing space",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "trailing newline",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU\n",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "padded signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU=",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "std-alphabet signature",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7V+/",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "space inside",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9. eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "non-canonical last signature character",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEV",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "dangling header char",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9A.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.db-3TzwSHfwTJw_zrvvWMOnj5w9rD3IIYFrW1TbMDWk",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "dangling payload char",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0gA.j0uJZpoWYh7M2QkVsFKowWrUH4E3ztHGUrusoFbhAkw",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": true,
+   "class": "",
+   "claims": "{\"user_id\":\"0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":1798000000,\"expires_at\":1798000900,\"iat\":1798000000,\"exp\":1798000900}"
+  },
+  {
+   "name": "mutated first party, segment 0, position 0",
+   "token": "AyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "mutated first party, segment 0, position 18",
+   "token": "eyJhbGciOiJIUzI1NiAsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "mutated first party, segment 0, position 35",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJA.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "mutated first party, segment 1, position 0",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.AyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "mutated first party, segment 1, position 117",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cAFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "mutated first party, segment 1, position 234",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMHA.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "mutated first party, segment 2, position 0",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.An9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "mutated first party, segment 2, position 21",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBAAU6uCopn5FGFWZfuD7VEU",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "mutated first party, segment 2, position 42",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEA",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "mutated audience, segment 0, position 0",
+   "token": "AyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJhdWQiOiJodHRwczovL21jcC5leGFtcGxlIiwiaWF0IjoxNzk4MDAwMDAwLCJleHAiOjE3OTgwMDA5MDB9.ym3gP6p3O2lt34aST6z-TzjWFYDU_OS93FReqGrnHIQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "mutated audience, segment 0, position 18",
+   "token": "eyJhbGciOiJIUzI1NiAsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJhdWQiOiJodHRwczovL21jcC5leGFtcGxlIiwiaWF0IjoxNzk4MDAwMDAwLCJleHAiOjE3OTgwMDA5MDB9.ym3gP6p3O2lt34aST6z-TzjWFYDU_OS93FReqGrnHIQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "mutated audience, segment 0, position 35",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJA.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJhdWQiOiJodHRwczovL21jcC5leGFtcGxlIiwiaWF0IjoxNzk4MDAwMDAwLCJleHAiOjE3OTgwMDA5MDB9.ym3gP6p3O2lt34aST6z-TzjWFYDU_OS93FReqGrnHIQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "mutated audience, segment 1, position 0",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.AyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJhdWQiOiJodHRwczovL21jcC5leGFtcGxlIiwiaWF0IjoxNzk4MDAwMDAwLCJleHAiOjE3OTgwMDA5MDB9.ym3gP6p3O2lt34aST6z-TzjWFYDU_OS93FReqGrnHIQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "mutated audience, segment 1, position 136",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkA2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJhdWQiOiJodHRwczovL21jcC5leGFtcGxlIiwiaWF0IjoxNzk4MDAwMDAwLCJleHAiOjE3OTgwMDA5MDB9.ym3gP6p3O2lt34aST6z-TzjWFYDU_OS93FReqGrnHIQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "mutated audience, segment 1, position 271",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJhdWQiOiJodHRwczovL21jcC5leGFtcGxlIiwiaWF0IjoxNzk4MDAwMDAwLCJleHAiOjE3OTgwMDA5MDBA.ym3gP6p3O2lt34aST6z-TzjWFYDU_OS93FReqGrnHIQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "SyntaxError",
+   "claims": ""
+  },
+  {
+   "name": "mutated audience, segment 2, position 0",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJhdWQiOiJodHRwczovL21jcC5leGFtcGxlIiwiaWF0IjoxNzk4MDAwMDAwLCJleHAiOjE3OTgwMDA5MDB9.Am3gP6p3O2lt34aST6z-TzjWFYDU_OS93FReqGrnHIQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "mutated audience, segment 2, position 21",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJhdWQiOiJodHRwczovL21jcC5leGFtcGxlIiwiaWF0IjoxNzk4MDAwMDAwLCJleHAiOjE3OTgwMDA5MDB9.ym3gP6p3O2lt34aST6z-TAjWFYDU_OS93FReqGrnHIQ",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  },
+  {
+   "name": "mutated audience, segment 2, position 42",
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJhdWQiOiJodHRwczovL21jcC5leGFtcGxlIiwiaWF0IjoxNzk4MDAwMDAwLCJleHAiOjE3OTgwMDA5MDB9.ym3gP6p3O2lt34aST6z-TzjWFYDU_OS93FReqGrnHIA",
+   "secret": "s3cret-vector-key",
+   "now": 1798000001,
+   "ignore_expiry": false,
+   "ok": false,
+   "class": "JsonWebTokenError",
+   "claims": ""
+  }
+ ]
+}

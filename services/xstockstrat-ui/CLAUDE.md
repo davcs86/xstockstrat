@@ -73,6 +73,14 @@ components; the rules are in the kit repository under `ui/design-system/` (`AGEN
   `+page.ts` `load` (in a sheet `page.params` is the list's).
 - **A write that tells its own failure** sets `meta: { errorHandled: true }`; any other failure is toasted by
   the shell, so none is silent (constitution UI-9).
+- **Paper or live** comes from `useAccountState()` (`lib/client/accountState.svelte.ts`), never from the
+  deployment: `selectedMode` is the selected account's, `null` while it is not known, and no order or
+  position read is sent then (`AccountNotice` stands in its place). `resultsMode` is the insights pages'
+  one Paper/Live choice. Figures of two modes are never summed (`groupByMode`).
+- **A control that touches live money** is off while `switchBlockedReason` (the deployment's
+  `LIVE_TRADING_ENABLED`) or `liveBlockedReason` (that, then the role; `/api/auth/me` reports `canTrade`)
+  gives a sentence, and shows that sentence. A cue only: the trading service checks both itself. A live order
+  or edit asks first, through `recordForm`'s `confirm` and `LiveConfirm`.
 - **Streams** use `reconnectingStream` (backoff, terminal error).
 - **Account pages** call the REST handler from `load` and from the action with `restCall`
   (`lib/server/restCall.ts`); the form uses `use:enhance={savedAs('…')}` inside a `FormFrame`, and the

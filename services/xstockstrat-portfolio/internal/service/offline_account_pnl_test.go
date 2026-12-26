@@ -69,20 +69,22 @@ type balSpec struct {
 	equity, lastEquity float64
 }
 
+// expectBalanceList registers the caller's balance rows, each stored as paper.
 func expectBalanceList(mock pgxmock.PgxPoolIface, userID string, bals ...balSpec) {
-	rows := mock.NewRows([]string{"account_id", "cash", "buying_power", "equity", "last_equity"})
+	rows := mock.NewRows(testdata.BalanceListCols)
 	for _, b := range bals {
-		rows.AddRow(b.id, 0.0, 0.0, b.equity, b.lastEquity)
+		rows.AddRow(b.id, 0.0, 0.0, b.equity, b.lastEquity, paper)
 	}
 	mock.ExpectQuery(`FROM portfolio.account_balances`).WithArgs(userID).WillReturnRows(rows)
 }
 
+// expectOfflineIDList registers the caller's offline accounts, each stored as paper.
 func expectOfflineIDList(mock pgxmock.PgxPoolIface, userID string, ids ...string) {
-	rows := mock.NewRows([]string{"account_id"})
+	rows := mock.NewRows(testdata.OfflineAccountCols)
 	for _, id := range ids {
-		rows.AddRow(id)
+		rows.AddRow(id, paper)
 	}
-	mock.ExpectQuery(`SELECT account_id FROM portfolio.offline_account_realized`).WithArgs(userID).WillReturnRows(rows)
+	mock.ExpectQuery(testdata.OfflineAccountsSQL).WithArgs(userID).WillReturnRows(rows)
 }
 
 func (sc acctScenario) expectStates(mock pgxmock.PgxPoolIface) {
@@ -90,6 +92,15 @@ func (sc acctScenario) expectStates(mock pgxmock.PgxPoolIface) {
 	if sc.statesErr != nil {
 		q.WillReturnError(sc.statesErr)
 	}
+}
+
+// expectOfflineList registers the offline-account listing: the scenario's account when it has a stored row.
+func (sc acctScenario) expectOfflineList(mock pgxmock.PgxPoolIface) {
+	if sc.state == nil {
+		expectOfflineIDList(mock, "u1")
+		return
+	}
+	expectOfflineIDList(mock, "u1", offAcct)
 }
 
 func (sc acctScenario) states() map[string]repository.OfflineState {
@@ -112,6 +123,7 @@ func getPortfolioAcc(t *testing.T, sc acctScenario) *portfoliov1.Portfolio {
 	svc, mock := acctSvc(t, sc.stub(), 0)
 	mock.ExpectQuery(`FROM portfolio.positions`).WithArgs(anyArgs(4)...).WillReturnRows(sc.rows(mock, offAcct))
 	expectBalanceList(mock, "u1")
+	sc.expectOfflineList(mock)
 	sc.expectStates(mock)
 	pf, err := svc.GetPortfolio(ctxWithUser(t, "u1"), &portfoliov1.GetPortfolioRequest{AccountId: proto.String(offAcct)})
 	if err != nil {
@@ -126,7 +138,7 @@ func listPortfoliosAcc(t *testing.T, sc acctScenario) *portfoliov1.Portfolio {
 	svc, mock := acctSvc(t, sc.stub(), 0)
 	expectBalanceList(mock, "u1")
 	expectOfflineIDList(mock, "u1", offAcct)
-	mock.ExpectQuery(`FROM portfolio.account_balances`).WithArgs(offAcct).WillReturnRows(mock.NewRows([]string{"cash", "buying_power", "equity", "last_equity"}))
+	mock.ExpectQuery(`FROM portfolio.account_balances`).WithArgs(offAcct).WillReturnRows(mock.NewRows(testdata.BalanceCols))
 	mock.ExpectQuery(`FROM portfolio.positions`).WithArgs(offAcct).WillReturnRows(sc.rows(mock, offAcct))
 	sc.expectStates(mock)
 	resp, err := svc.ListPortfolios(ctxWithUser(t, "u1"), &portfoliov1.ListPortfoliosRequest{AccountId: proto.String(offAcct)})
@@ -202,6 +214,7 @@ func TestAccountPnL_AC51_BarsErrorZeroPct(t *testing.T) {
 	svc.marketdata.(*stubMarketData).barsErr = errors.New("bars down")
 	mock.ExpectQuery(`FROM portfolio.positions`).WithArgs(anyArgs(4)...).WillReturnRows(sc.rows(mock, offAcct))
 	expectBalanceList(mock, "u1")
+	sc.expectOfflineList(mock)
 	expectStates(mock, "u1", sc.states())
 	pf, err := svc.GetPortfolio(ctxWithUser(t, "u1"), &portfoliov1.GetPortfolioRequest{AccountId: proto.String(offAcct)})
 	if err != nil {
@@ -484,10 +497,10 @@ func TestAC29_OfflineReadParity(t *testing.T) {
 	for i := 0; i < 4; i++ {
 		expectBalanceList(mock, "u1")
 	}
-	for i := 0; i < 3; i++ {
+	for i := 0; i < 4; i++ {
 		expectOfflineIDList(mock, "u1", offAcct)
 	}
-	mock.ExpectQuery(`FROM portfolio.account_balances`).WithArgs(offAcct).WillReturnRows(mock.NewRows([]string{"cash", "buying_power", "equity", "last_equity"}))
+	mock.ExpectQuery(`FROM portfolio.account_balances`).WithArgs(offAcct).WillReturnRows(mock.NewRows(testdata.BalanceCols))
 	for i := 0; i < 6; i++ {
 		expectStates(mock, "u1", sc.states())
 	}
@@ -532,8 +545,8 @@ func TestGetPortfolio_AC39_BrokerOfflineAndAggregate(t *testing.T) {
 	mock.ExpectQuery(`FROM portfolio.positions`).WithArgs(anyArgs(3)...).WillReturnRows(brokerRow(sc.rows(mock, offAcct)))
 	for i := 0; i < 3; i++ {
 		expectBalanceList(mock, "u1", alp)
+		expectOfflineIDList(mock, "u1", offAcct)
 	}
-	expectOfflineIDList(mock, "u1", offAcct)
 	for i := 0; i < 2; i++ {
 		expectStates(mock, "u1", sc.states())
 	}
@@ -571,6 +584,7 @@ func TestGetPortfolio_AC52_NoRowsRevealsNothing(t *testing.T) {
 			svc, mock := acctSvc(t, &stubMarketData{}, 0)
 			mock.ExpectQuery(`FROM portfolio.positions`).WithArgs("u-1", account, []string{}, 501).WillReturnRows(mock.NewRows(positionCols))
 			expectBalanceList(mock, "u-1")
+			expectOfflineIDList(mock, "u-1")
 			mock.ExpectQuery(`FROM portfolio\.offline_account_realized WHERE user_id=\$1 AND account_id = ANY`).
 				WithArgs("u-1", []string{account}).WillReturnRows(mock.NewRows(stateCols))
 			pf, err := svc.GetPortfolio(ctxWithUser(t, "u-1"), &portfoliov1.GetPortfolioRequest{AccountId: proto.String(account)})

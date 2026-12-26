@@ -321,6 +321,7 @@ func TestRegisterBrokerAccount_Offline(t *testing.T) {
 		DisplayName:     "Manual book",
 		BrokerType:      commonv1.BrokerType_BROKER_TYPE_OFFLINE,
 		CredentialsJson: "", // offline accounts have no credentials
+		TradingMode:     commonv1.TradingMode_TRADING_MODE_PAPER,
 	}, "user-1")
 	if err != nil {
 		t.Fatalf("register offline account: %v", err)
@@ -364,7 +365,7 @@ func TestRegisterBrokerAccount_Offline(t *testing.T) {
 // TestUpdateBrokerAccountCredentials_RejectsOffline: offline accounts have no credentials to update.
 func TestUpdateBrokerAccountCredentials_RejectsOffline(t *testing.T) {
 	repo := &offlineAccountRepo{getRec: &repository.BrokerAccountRecord{
-		ID: "off-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE),
+		ID: "off-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), IsPaper: true, IsActive: true,
 	}}
 	svc := &TradingService{cfgW: &config.Watcher{}, platformCfgW: &config.Watcher{}, encKey: "", accountRepo: repo}
 
@@ -380,8 +381,8 @@ func TestUpdateBrokerAccountCredentials_RejectsOffline(t *testing.T) {
 func TestResolveAccount_SkipsOfflineInSoleFallback(t *testing.T) {
 	// one offline + one broker → fallback picks the broker
 	s := &TradingService{brokers: map[string]brokerPoolEntry{
-		"off-1": {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: "u1"},
-		"brk-1": {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "u1"},
+		"off-1": {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: "u1", isPaper: true},
+		"brk-1": {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "u1", isPaper: true},
 	}}
 	id, _, err := s.resolveAccount("")
 	if err != nil || id != "brk-1" {
@@ -390,7 +391,7 @@ func TestResolveAccount_SkipsOfflineInSoleFallback(t *testing.T) {
 
 	// only an offline account registered → no broker account error
 	sOff := &TradingService{brokers: map[string]brokerPoolEntry{
-		"off-1": {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: "u1"},
+		"off-1": {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: "u1", isPaper: true},
 	}}
 	if _, _, err := sOff.resolveAccount(""); grpcstatus.Code(err) != codes.FailedPrecondition {
 		t.Errorf("fallback with only an offline account: got code %v, want FailedPrecondition", grpcstatus.Code(err))
@@ -409,8 +410,8 @@ func TestCheckCredentialHealth_SkipsOffline(t *testing.T) {
 	svc := &TradingService{
 		accountRepo: &offlineAccountRepo{},
 		brokers: map[string]brokerPoolEntry{
-			"off-1": {client: nil, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: "u1"},
-			"brk-1": {client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "u1"},
+			"off-1": {client: nil, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: "u1", isPaper: true},
+			"brk-1": {client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "u1", isPaper: true},
 		},
 		credStatus: map[string]int32{},
 	}
@@ -436,7 +437,7 @@ func TestSyncPositions_SkipsOffline(t *testing.T) {
 		cfgW:             &config.Watcher{},
 		platformCfgW:     &config.Watcher{},
 		ledger:           &recordingLedger{},
-		brokers:          map[string]brokerPoolEntry{"off-1": {client: nil, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: "u1"}},
+		brokers:          map[string]brokerPoolEntry{"off-1": {client: nil, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: "u1", isPaper: true}},
 		credStatus:       map[string]int32{},
 		credSkipLoggedAt: map[string]time.Time{},
 	}
@@ -460,7 +461,7 @@ func TestDeregisterBrokerAccount_Offline_EmitsDeregistered(t *testing.T) {
 		accountRepo:   repo,
 		ledger:        ledger,
 		baselineStore: baseline,
-		brokers:       map[string]brokerPoolEntry{"off-1": {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: "user-1"}},
+		brokers:       map[string]brokerPoolEntry{"off-1": {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: "user-1", isPaper: true}},
 		credStatus:    map[string]int32{"off-1": 0},
 	}
 
@@ -596,7 +597,7 @@ func TestPlaceOrder_RoutesAuthoritativeOfflineToRecord(t *testing.T) {
 		// Pool entry diverges from the persisted record: tagged ALPACA with a broker client. Pre-fix this
 		// routes to the broker path; post-fix guard B's authoritative read overrides it to offline.
 		brokers: map[string]brokerPoolEntry{
-			"acct-1": {client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "user-1"},
+			"acct-1": {client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "user-1", isPaper: true},
 		},
 		orders: map[string]*tradingv1.Order{},
 		halted: map[string]bool{},
@@ -660,12 +661,12 @@ func newSnapshotTestService(baseline *fakeBaselineStore, ledger *recordingLedger
 		cfgW:         &config.Watcher{},
 		platformCfgW: &config.Watcher{},
 		accountRepo: &offlineAccountRepo{getRec: &repository.BrokerAccountRecord{
-			ID: "acc-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE),
+			ID: "acc-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), IsPaper: true,
 		}},
 		baselineStore: baseline,
 		ledger:        ledger,
 		brokers: map[string]brokerPoolEntry{
-			"acc-1": {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: "user-1"},
+			"acc-1": {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: "user-1", isPaper: true},
 		},
 		confirmLocks: make(map[string]*sync.Mutex),
 		credStatus:   make(map[string]int32),
@@ -1153,7 +1154,7 @@ func TestSnapshotOfflinePositions_AC9_BrokerAccountRejected(t *testing.T) {
 		cfgW:         &config.Watcher{},
 		platformCfgW: &config.Watcher{},
 		accountRepo: &offlineAccountRepo{getRec: &repository.BrokerAccountRecord{
-			ID: "broker-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA),
+			ID: "broker-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), IsPaper: true,
 		}},
 		baselineStore: baseline,
 		ledger:        ledger,
@@ -1482,11 +1483,14 @@ func TestSnapshotOfflinePositions_NoBaselineFallback(t *testing.T) {
 		cfgW:         &config.Watcher{},
 		platformCfgW: &config.Watcher{},
 		accountRepo: &offlineAccountRepo{getRec: &repository.BrokerAccountRecord{
-			ID: "acc-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE),
+			ID: "acc-1", UserID: "user-1", BrokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), IsPaper: true,
 		}},
 		baselineStore: baseline,
 		ledger:        ledger,
 		confirmLocks:  make(map[string]*sync.Mutex),
+		brokers: map[string]brokerPoolEntry{
+			"acc-1": {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_OFFLINE), userID: "user-1", isPaper: true},
+		},
 	}
 
 	// Trigger via recomputeAndEmitOfflinePositions directly (no snapshot, just orders).

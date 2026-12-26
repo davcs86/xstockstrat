@@ -1,0 +1,145 @@
+{
+ "provenance": {
+  "base_sha": "0db7a791",
+  "node_version": "v22.24.0",
+  "packages": {
+   "jsonwebtoken": "9.0.3"
+  },
+  "generated_on": "2026-12-25",
+  "how": "jsonwebtoken.sign with the claims of mintAccessToken at a fixed Date.now"
+ },
+ "cases": [
+  {
+   "name": "first party",
+   "secret": "s3cret-vector-key",
+   "user_id": "0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11",
+   "email": "ada@example.com",
+   "roles": [
+    "trader"
+   ],
+   "now": 1798000000,
+   "ttl": 900,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.cn9yAGy98n18N2W4EiVTBDAU6uCopn5FGFWZfuD7VEU"
+  },
+  {
+   "name": "audience",
+   "secret": "s3cret-vector-key",
+   "user_id": "0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11",
+   "email": "ada@example.com",
+   "roles": [
+    "trader"
+   ],
+   "aud": "https://mcp.example",
+   "now": 1798000000,
+   "ttl": 900,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJhdWQiOiJodHRwczovL21jcC5leGFtcGxlIiwiaWF0IjoxNzk4MDAwMDAwLCJleHAiOjE3OTgwMDA5MDB9.ym3gP6p3O2lt34aST6z-TzjWFYDU_OS93FReqGrnHIQ"
+  },
+  {
+   "name": "empty audience",
+   "secret": "s3cret-vector-key",
+   "user_id": "0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11",
+   "email": "ada@example.com",
+   "roles": [
+    "trader"
+   ],
+   "aud": "",
+   "now": 1798000000,
+   "ttl": 900,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJhdWQiOiIiLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.7L6DlvXm5YCwFxVU_6EmjChjbDMLOlSNIHjblnaNmNw"
+  },
+  {
+   "name": "empty roles",
+   "secret": "s3cret-vector-key",
+   "user_id": "0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11",
+   "email": "ada@example.com",
+   "roles": [],
+   "now": 1798000000,
+   "ttl": 900,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6W10sImlzc3VlZF9hdCI6MTc5ODAwMDAwMCwiZXhwaXJlc19hdCI6MTc5ODAwMDkwMCwiaWF0IjoxNzk4MDAwMDAwLCJleHAiOjE3OTgwMDA5MDB9.qaF7veR40gJVqx2-IfUsIOkG3GPwA4hVMp3FfXA7hic"
+  },
+  {
+   "name": "null roles",
+   "secret": "s3cret-vector-key",
+   "user_id": "0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11",
+   "email": "ada@example.com",
+   "roles": null,
+   "now": 1798000000,
+   "ttl": 900,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6W10sImlzc3VlZF9hdCI6MTc5ODAwMDAwMCwiZXhwaXJlc19hdCI6MTc5ODAwMDkwMCwiaWF0IjoxNzk4MDAwMDAwLCJleHAiOjE3OTgwMDA5MDB9.qaF7veR40gJVqx2-IfUsIOkG3GPwA4hVMp3FfXA7hic"
+  },
+  {
+   "name": "three roles",
+   "secret": "s3cret-vector-key",
+   "user_id": "0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11",
+   "email": "ada@example.com",
+   "roles": [
+    "admin",
+    "trader",
+    "viewer"
+   ],
+   "now": 1798000000,
+   "ttl": 900,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJhZG1pbiIsInRyYWRlciIsInZpZXdlciJdLCJpc3N1ZWRfYXQiOjE3OTgwMDAwMDAsImV4cGlyZXNfYXQiOjE3OTgwMDA5MDAsImlhdCI6MTc5ODAwMDAwMCwiZXhwIjoxNzk4MDAwOTAwfQ.YQHUxTr6lsRWFvrx071QXwTuJ-xOSh1MnAK7wjGQDQU"
+  },
+  {
+   "name": "escaping",
+   "secret": "s3cret-vector-key",
+   "user_id": "0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11",
+   "email": "a<b>&\"\\/  é😀\u0001\b\f\n\r\t@x",
+   "roles": [
+    "trader"
+   ],
+   "now": 1798000000,
+   "ttl": 900,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhPGI-JlwiXFwv4oCo4oCpw6nwn5iAXHUwMDAxf1xiXGZcblxyXHRAeCIsInJvbGVzIjpbInRyYWRlciJdLCJpc3N1ZWRfYXQiOjE3OTgwMDAwMDAsImV4cGlyZXNfYXQiOjE3OTgwMDA5MDAsImlhdCI6MTc5ODAwMDAwMCwiZXhwIjoxNzk4MDAwOTAwfQ.16SG_NorvPJlZLZYN2ex29qnNauZAG90NpnNV0g6t5Q"
+  },
+  {
+   "name": "ttl zero",
+   "secret": "s3cret-vector-key",
+   "user_id": "0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11",
+   "email": "ada@example.com",
+   "roles": [
+    "trader"
+   ],
+   "now": 1798000000,
+   "ttl": 0,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwMDAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDAwMH0.eOfJh97PKD4GEXAQlc_qeOSwa4FXU-hlTBTtk9LH4mg"
+  },
+  {
+   "name": "ttl negative",
+   "secret": "s3cret-vector-key",
+   "user_id": "0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11",
+   "email": "ada@example.com",
+   "roles": [
+    "trader"
+   ],
+   "now": 1798000000,
+   "ttl": -5,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk3OTk5OTk1LCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5Nzk5OTk5NX0.H6IOdyYSttaXp7OD7-Bz5_p6f961Dm-BhAJ6TnEqeUM"
+  },
+  {
+   "name": "long ttl",
+   "secret": "s3cret-vector-key",
+   "user_id": "0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11",
+   "email": "ada@example.com",
+   "roles": [
+    "trader"
+   ],
+   "now": 1798000000,
+   "ttl": 2592000,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxODAwNTkyMDAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTgwMDU5MjAwMH0.F4kByuePrCpAoud9BBlJmWGRVWISN9dkZcrr_WrNl-M"
+  },
+  {
+   "name": "unicode secret",
+   "secret": "sécret-🔑",
+   "user_id": "0b0e7e8a-6d1f-4c39-9d3e-0d6f0f5f3a11",
+   "email": "ada@example.com",
+   "roles": [
+    "trader"
+   ],
+   "now": 1798000000,
+   "ttl": 900,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiMGIwZTdlOGEtNmQxZi00YzM5LTlkM2UtMGQ2ZjBmNWYzYTExIiwiZW1haWwiOiJhZGFAZXhhbXBsZS5jb20iLCJyb2xlcyI6WyJ0cmFkZXIiXSwiaXNzdWVkX2F0IjoxNzk4MDAwMDAwLCJleHBpcmVzX2F0IjoxNzk4MDAwOTAwLCJpYXQiOjE3OTgwMDAwMDAsImV4cCI6MTc5ODAwMDkwMH0.YoI3R1xckiRExWVObO9A8jOOtJSiAMyZ7ZaxHLfcNU8"
+  }
+ ]
+}

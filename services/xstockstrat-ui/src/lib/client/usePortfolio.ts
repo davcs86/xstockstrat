@@ -2,9 +2,10 @@ import { createQuery } from '@tanstack/svelte-query';
 import { PositionSide } from '@xstockstrat/proto/portfolio/v1/portfolio_pb';
 import { portfolioClient } from '@/lib/browserClients/portfolioClient';
 import { isNotFoundError } from '@/lib/scoreDisplay';
-import { toPbTradingMode, type EnvironmentMode } from '@/lib/tradingMode';
+import { toPbTradingMode, type AccountMode } from '@/lib/tradingMode';
 
-type AccountScope = { mode: EnvironmentMode | null; selectedAccountId: string | null };
+/** Nothing is asked while the mode is unknown: an answer could mix paper and live money. */
+type AccountScope = { mode: AccountMode | null; selectedAccountId: string | null };
 
 export function usePortfolio(args: () => AccountScope) {
   return createQuery(() => {
@@ -16,6 +17,7 @@ export function usePortfolio(args: () => AccountScope) {
           tradingMode: toPbTradingMode(mode),
           ...(selectedAccountId ? { accountId: selectedAccountId } : {}),
         }),
+      enabled: mode !== null,
       refetchInterval: 10_000,
     };
   });
@@ -54,6 +56,7 @@ export function usePositions(args: () => AccountScope & { filters?: PositionFilt
           side,
           page: { pageSize, pageToken },
         }),
+      enabled: mode !== null,
       refetchInterval: 10_000,
     };
   });
@@ -70,7 +73,7 @@ export function usePosition(args: () => AccountScope & { symbol: string }) {
     const { symbol, mode, selectedAccountId } = args();
     return {
       queryKey: ['position', mode, selectedAccountId, symbol],
-      enabled: !!symbol,
+      enabled: !!symbol && mode !== null,
       queryFn: () =>
         portfolioClient.getPosition({
           tradingMode: toPbTradingMode(mode),

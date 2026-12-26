@@ -88,7 +88,7 @@ func (h *PortfolioHandler) GetPortfolio(ctx context.Context, req *connect.Reques
 	}
 	p, err := h.svc.GetPortfolio(ctx, req.Msg)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, connect.NewError(classifyGetPortfolioError(err), err)
 	}
 	return connect.NewResponse(p), nil
 }
@@ -429,9 +429,22 @@ func classifyListPositionsError(err error) connect.Code {
 	return connect.CodeInternal
 }
 
+// isModeScopeError reports the two mode refusals of a portfolio read, which are the caller's to fix.
+func isModeScopeError(err error) bool {
+	return errors.Is(err, service.ErrTradingModeRequired) || errors.Is(err, service.ErrModeContradictsAccount)
+}
+
+// classifyGetPortfolioError maps GetPortfolio errors: InvalidArgument for a mode refusal, else Internal.
+func classifyGetPortfolioError(err error) connect.Code {
+	if isModeScopeError(err) {
+		return connect.CodeInvalidArgument
+	}
+	return connect.CodeInternal
+}
+
 // classifyGetPnLError maps GetPnL errors; the caller's ctx wins so its own deadline or cancel is not
-// misreported as a dependency gap. Then Unavailable for ErrQuotesUnavailable/ErrLedgerUnavailable
-// (retryable), FailedPrecondition for ErrFillUnattributable, else Internal.
+// misreported as a dependency gap. Then InvalidArgument for a mode refusal, Unavailable for
+// ErrQuotesUnavailable/ErrLedgerUnavailable (retryable), FailedPrecondition for ErrFillUnattributable, else Internal.
 func classifyGetPnLError(ctx context.Context, err error) connect.Code {
 	switch ctx.Err() {
 	case context.DeadlineExceeded:
@@ -440,6 +453,8 @@ func classifyGetPnLError(ctx context.Context, err error) connect.Code {
 		return connect.CodeCanceled
 	}
 	switch {
+	case isModeScopeError(err):
+		return connect.CodeInvalidArgument
 	case errors.Is(err, service.ErrQuotesUnavailable), errors.Is(err, service.ErrLedgerUnavailable):
 		return connect.CodeUnavailable
 	case errors.Is(err, service.ErrFillUnattributable):

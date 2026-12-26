@@ -1,6 +1,6 @@
 import type { ledgerClient } from '@/lib/browserClients/ledgerClient';
 import type { tradingClient } from '@/lib/browserClients/tradingClient';
-import type { EnvironmentMode } from '@/lib/tradingMode';
+import type { AccountMode } from '@/lib/tradingMode';
 import { toPbTradingMode } from '@/lib/tradingMode';
 
 export const LINEAGE_MAX_ORDERS = 50;
@@ -15,7 +15,7 @@ type LineageEvent = Awaited<ReturnType<typeof ledgerClient.queryEvents>>['events
 // Fills are read per order from the caller-pinned ListOrders set, never from a platform-wide ledger page.
 export async function fetchPositionLineage(
   deps: LineageDeps,
-  args: { symbol: string; accountId: string | null; mode: EnvironmentMode | null },
+  args: { symbol: string; accountId: string | null; mode: AccountMode | null },
 ): Promise<{ events: LineageEvent[]; truncated: boolean }> {
   const resp = await deps.listOrders({
     symbol: args.symbol,

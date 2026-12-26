@@ -474,7 +474,7 @@
           {#if pendingFundamentals.length > 0}
             <Alert.Root data-testid="fundamentals-pending-banner">
               <Alert.Description>
-                Fundamentals data isn't available right now for
+                Fundamentals data isn’t available right now for
                 {pendingFundamentals.length === results.length
                   ? 'any symbol'
                   : `${pendingFundamentals.length} of ${results.length} symbols`}
@@ -549,7 +549,7 @@
                       <Badge
                         class="tone-warning"
                         data-testid="fundamentals-pending"
-                        title="The fundamentals data source is currently unavailable — this candidate will be re-scored on a later scan once it's back."
+                        title="The fundamentals data source is currently unavailable — this candidate will be re-scored on a later scan once it’s back."
                       >
                         Fundamentals pending
                       </Badge>

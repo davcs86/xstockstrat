@@ -1371,8 +1371,8 @@ Read a namespace's current config values from `xstockstrat-config`. **Read-only.
 
 The **environment is always this agent deployment's own** (`production`/`staging`, from
 `APPLICATION_ENV`) — it is a deployment property, not a caller choice, so there is no `environment`
-parameter and the tool cannot read another environment's rows (PR #994). `trading_mode` is gone
-(feature 147 — paper/live is derived from environment).
+parameter and the tool cannot read another environment's rows (PR #994). Config has no `trading_mode`
+(feature 147); paper/live is a property of each broker account, not of the environment (feature 390).
 
 Returns `{namespace, version, environment, user_id, values}`, each value being
 `{value, value_type, is_secret}`; keys are returned as stored (namespace-relative). `user_id` is the scope actually read — for a bound non-admin
@@ -1680,9 +1680,14 @@ An offline account has no broker: orders are recorded by hand and their fills co
 | `positions_json` | string | `snapshot_positions` | JSON array of baseline positions: `[{"symbol":"AAPL","qty":100,"avg_cost_per_share":150.00}, …]` |
 | `as_of` | string | no | ISO-8601 statement date for `snapshot_positions` (defaults to now) |
 | `client_snapshot_id` | string | no | Idempotency nonce for `snapshot_positions` (auto-generated when omitted) |
+| `mode` | string | `create_account` | `paper` \| `live` — the account's mode, fixed at creation (case-insensitive). Other operations ignore it |
 
-- **create_account** → `{"account": …}` (broker_type `OFFLINE`, no credentials).
-- **record_order** → `{"order": …}` — a `NEW` order, `filled_qty` 0, no broker submit.
+- **create_account** → `{"account": …}` (broker_type `OFFLINE`, no credentials). `mode` is required;
+  a live account needs a session with the trading scope.
+- **record_order** → `{"order": …}` — a `NEW` order, `filled_qty` 0, no broker submit. The tool first
+  reads the caller's account list and refuses unless `account_id` is one of the caller's **offline**
+  accounts: a broker account id, an id that is not in the list, or a failed lookup is a tool error
+  and no order is sent.
 - **confirm_order** → `{"order": …}` — status is **server-derived** (`NEW`/`PARTIALLY_FILLED`/`FILLED`),
   never echoed; re-confirming replaces the fill (idempotent recompute from all confirmed orders).
   The offline-only guard is enforced server-side from the persisted order — a broker account is
@@ -1706,7 +1711,9 @@ An offline account has no broker: orders are recorded by hand and their fills co
 Returns the shapes above. This is the platform capability behind a monthly statement-reconciliation
 task: correct drift by recording/confirming orders or snapshotting a brokerage statement baseline.
 
-**Errors:** `unknown operation '<op>'`; missing required args per operation; `account or order not
+**Errors:** `unknown operation '<op>'`; missing required args per operation; `create_account
+requires mode: 'paper' or 'live'`; `record_order works on offline accounts only` (a broker account,
+or one that cannot be confirmed offline); `account or order not
 found`; `permission denied` (non-owner); `FAILED_PRECONDITION` (confirm on a broker account, or a
 `snapshot_positions` that changes the `as_of` of a snapshot that is not the latest); `INVALID_ARGUMENT`
 (negative `fees`); `ToolError` → no verified caller claims.
@@ -1729,11 +1736,15 @@ credential field. Offline accounts are **not** created here — use `manage_offl
 | `account_id` | string | update/deregister/resume | The broker account to act on |
 | `display_name` | string | `register` | Name for the new account |
 | `broker_type` | string | `register` | `alpaca` \| `ibkr` (offline is rejected) |
+| `mode` | string | `register` | `paper` \| `live` — the account's mode, fixed at registration (case-insensitive). Other operations ignore it |
 | `credentials_json` | string | register/update | Broker-specific credential blob (Alpaca `{"api_key":…,"api_secret":…}`; IBKR `{"consumer_key":…,"access_token":…,"access_token_secret":…,"ibkr_account_id":…,"signature_key":…,"encryption_key":…,"dh_prime":…}`, the last three as PEM strings) |
 | `reason` | string | no | Operator-supplied context for why the halt is being cleared (resume only; default `""`) |
 
 - **register** → `{"account": …}` with `credential_status`; the submitted credentials are never
-  returned.
+  returned. `mode` is required. Registering a **live** account, and rotating a live account's
+  credentials, need a session with the trading scope (`x-access-scope` bit `0x08`) and live trading
+  enabled on the deployment; the backend's refusal (`PERMISSION_DENIED: trading scope required for a
+  live account`, or `FAILED_PRECONDITION`) is returned as the tool error.
 - **update_credentials** → `{"account": …}` for the rotated account. The backend rejects an offline
   account (`FAILED_PRECONDITION`) and invalid JSON (`INVALID_ARGUMENT`).
 - **deregister** → `{"deregistered": true, "account_id": …}`. Works for broker **and** offline
@@ -1746,7 +1757,8 @@ credential field. Offline accounts are **not** created here — use `manage_offl
   gating, `resume` acts on **any** account (the admin is un-halting on behalf of the platform).
 
 **Errors:** `unknown operation '<op>'` (expected `register/update_credentials/deregister/resume`);
-missing required args per operation; `ToolError` (resume without admin scope); offline steer on
+missing required args per operation; `register requires mode: 'paper' or 'live'` (checked after
+the broker-type and missing-field errors); `ToolError` (resume without admin scope); offline steer on
 `register` (`broker_type=offline`); unsupported `broker_type`; `broker account not found`;
 `permission denied` (non-owner); `FAILED_PRECONDITION` (update_credentials on an offline account);
 `INVALID_ARGUMENT` (malformed `credentials_json`); `ToolError` → no verified caller claims.
@@ -1761,7 +1773,10 @@ its `broker_type` (`BROKER_TYPE_ALPACA` / `BROKER_TYPE_IBKR` / `BROKER_TYPE_OFFL
 resolved server-side from the verified `x-user-id`. Credentials are not part of a `BrokerAccount` and
 are never returned.
 
-Returns `{"accounts": [...]}` — the caller's accounts; empty list when the caller owns none.
+Returns `{"accounts": [...]}` — the caller's accounts; empty list when the caller owns none. Each
+account reports `is_paper` (its mode, fixed at registration) and `broker_unreachable` — `true` while
+new and edited orders on the account are blocked because its broker could not be read; the block
+clears by itself once the broker answers.
 
 **Errors:** `permission denied`; `ToolError` → no verified caller claims.
 

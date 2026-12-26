@@ -43,7 +43,7 @@ def test_a_missing_copy_fails_and_the_rest_are_still_compared(tmp_path, capsys):
 
 
 def test_groups_are_independent(tmp_path):
-    populate(tmp_path, {p: b"node flavour\n" for p in wc.COPIES["node"]})
+    populate(tmp_path, {p: b"dbtls flavour\n" for p in wc.COPIES["go-dbtls"]})
     assert wc.problems(str(tmp_path)) == []
 
 

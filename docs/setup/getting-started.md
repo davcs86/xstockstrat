@@ -96,7 +96,7 @@ This script:
 2. Verifies Docker is installed and the daemon is running (exits on failure)
 3. Generates proto stubs inside Docker via `localenv-setup.py` — skipped if stubs already exist
 4. **If pnpm is installed:** installs Node.js dependencies for the Node.js services and the SvelteKit UI
-5. **If python3 is installed:** installs Python dependencies for all 3 Python services
+5. **If python3 is installed:** installs Python dependencies for the `indicators` and `analysis` services
 
 Steps 4 and 5 are optional — services run fine via Docker without them. Install the language toolchains and re-run `bootstrap.py` any time you want to enable local test and lint runs.
 
@@ -141,7 +141,7 @@ docker compose logs xstockstrat-config --tail=50
 
 Requires the language toolchains from the Prerequisites table. If `bootstrap.py` skipped the dep installs because the tools were absent at that time, install them and re-run `bootstrap.py` before proceeding.
 
-#### Go (trading, portfolio, marketdata)
+#### Go (trading, portfolio, marketdata, ledger, identity, notify, ingest)
 
 CI always uses `GOWORK=off` — match this locally:
 
@@ -149,26 +149,30 @@ CI always uses `GOWORK=off` — match this locally:
 cd services/xstockstrat-trading    && GOWORK=off go test -race ./...
 cd services/xstockstrat-portfolio  && GOWORK=off go test -race ./...
 cd services/xstockstrat-marketdata && GOWORK=off go test -race ./...
+cd services/xstockstrat-ledger     && GOWORK=off go test -race ./...
+cd services/xstockstrat-identity   && GOWORK=off go test -race ./...
+cd services/xstockstrat-ingest     && GOWORK=off go test -race ./...
+cd services/xstockstrat-notify     && GOWORK=off go test -race ./...
 
 cd services/xstockstrat-trading    && golangci-lint run
 cd services/xstockstrat-portfolio  && golangci-lint run
 cd services/xstockstrat-marketdata && golangci-lint run
+cd services/xstockstrat-ledger     && golangci-lint run
+cd services/xstockstrat-identity   && golangci-lint run
+cd services/xstockstrat-ingest     && golangci-lint run
+cd services/xstockstrat-notify     && golangci-lint run
 ```
 
-#### Python (indicators, ingest, analysis)
+#### Python (indicators, analysis)
 
 ```bash
 cd services/xstockstrat-indicators && pytest --cov && ruff check . && ruff format --check .
-cd services/xstockstrat-ingest     && pytest --cov && ruff check . && ruff format --check .
 cd services/xstockstrat-analysis   && pytest --cov && ruff check . && ruff format --check .
 ```
 
-#### Node.js (ledger, identity, notify, config)
+#### Node.js (config)
 
 ```bash
-cd services/xstockstrat-ledger   && pnpm run lint && pnpm run test:coverage
-cd services/xstockstrat-identity && pnpm run lint && pnpm run test:coverage
-cd services/xstockstrat-notify   && pnpm run lint && pnpm run test:coverage
 cd services/xstockstrat-config   && pnpm run lint && pnpm run test:coverage
 ```
 
@@ -255,9 +259,9 @@ Start order in migrations: `config → ledger → identity → marketdata → tr
 
 | Language | Services | Why |
 |---|---|---|
-| Go 1.27 | trading, portfolio, marketdata | High-throughput order execution and data ingestion |
-| Python 3.13 | indicators, ingest, analysis | Formula sandboxing, numeric libraries (pandas, numpy) |
-| Node.js 24 | ledger, identity, notify, config | Event-driven I/O, streaming, JWT handling |
+| Go 1.27 | trading, portfolio, marketdata, ledger, identity, notify, ingest | High-throughput order execution and data ingestion; small-footprint event store, auth service and alert delivery |
+| Python 3.13 | indicators, analysis | Formula sandboxing, numeric libraries (pandas, numpy) |
+| Node.js 24 | config | Event-driven I/O, streaming |
 | SvelteKit 3 (Svelte 5) | ui | The web frontend and its BFF (Node.js 24 runtime) |
 
 ### SDD Development Workflow

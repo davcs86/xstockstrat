@@ -1,0 +1,12 @@
+{"generated_with":"node v24.24.0","cases":[{"raw":"http://a.example/x","display":"a.example:443"},
+{"raw":"https://a.example","display":"a.example:443"},
+{"raw":"https://A.example:443/p","display":"a.example:443"},
+{"raw":"https://a.example:8443/?q","display":"a.example:8443"},
+{"raw":"http://a.example:80/","display":"a.example:443"},
+{"raw":"ftp://a.example/","display":"a.example:443"},
+{"raw":"mailto:x@y","display":":443"},
+{"raw":"not a url","display":"unparseable origin"},
+{"raw":"","display":"unparseable origin"},
+{"raw":"https://u:p@a.example./x","display":"a.example.:443"},
+{"raw":"foo://b:1/","display":"b:1"},
+{"raw":"https://[::1]/","display":"[::1]:443"}]}

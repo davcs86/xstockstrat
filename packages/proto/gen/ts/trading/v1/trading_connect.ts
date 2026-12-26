@@ -125,8 +125,8 @@ export const TradingService = {
       kind: MethodKind.Unary,
     },
     /**
-     * GetTradingEnvironment reports the deployment-fixed trading mode. Users cannot
-     * switch between paper and live — the environment owns this decision.
+     * GetTradingEnvironment reports whether this deployment may trade live accounts
+     * (live_trading_enabled). Paper or live is a property of each broker account, not of the deployment.
      *
      * @generated from rpc xstockstrat.trading.v1.TradingService.GetTradingEnvironment
      */

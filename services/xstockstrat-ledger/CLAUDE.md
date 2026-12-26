@@ -1,16 +1,18 @@
 # xstockstrat-ledger — CLAUDE.md
 
 <!-- context-forge:constitution-pointer:start -->
-> **Constitution:** non-obvious local invariants (dedup lookup reuses the txn connection at pool=1, `StreamEvents` subscribe→replay→flush→live ordering, resume-from-sequence, global_sequence default) live in [`docs/context-constitution.md`](docs/context-constitution.md); defects (`exportEvents` backpressure/cancel, unguarded `toSeq`) in [`docs/context-constitution-findings.md`](docs/context-constitution-findings.md). Inherits the root [`PLAT-*` constitution](../../docs/context-constitution.md).
+> **Constitution:** non-obvious local invariants (dedup lookup reuses the held connection at pool=1, `StreamEvents` subscribe→replay→live ordering and its endings, resume-from-sequence, global_sequence default, `dbtls` as the only DB-config constructor, statements detached from caller cancellation, the keepalive policy) live in [`docs/context-constitution.md`](docs/context-constitution.md); defects (unbounded subscriber queue, no resync on the listener's first connect, `stream_key` over 49 characters) in [`docs/context-constitution-findings.md`](docs/context-constitution-findings.md). Inherits the root [`PLAT-*` constitution](../../docs/context-constitution.md).
 <!-- context-forge:constitution-pointer:end -->
 
 ## Role
 
-Node.js gRPC service implementing an **append-only event store**. Every service in the platform writes domain events here. Events are **immutable** — no UPDATE or DELETE is permitted at the database level (enforced via PostgreSQL **triggers**, `deny_mutation`; rules aren't supported on hypertables). Supports live streaming via pg LISTEN/NOTIFY.
+Go gRPC service implementing an **append-only event store**. Every service in the platform writes domain events here. Events are **immutable** — no UPDATE or DELETE is permitted at the database level (enforced via PostgreSQL **triggers**, `deny_mutation`; rules aren't supported on hypertables). Supports live streaming via PostgreSQL LISTEN/NOTIFY.
 
 ## Docker Build Pattern
 
-Backend pattern — see `docs/patterns/docker-build.md` for the base stage, proto stub timing, and `pnpm deploy` approach.
+Go pattern — see `docs/patterns/docker-build.md` for multi-stage builder, static binary compilation (`CGO_ENABLED=0`), and distroless final images.
+
+The image has no shell, so the compose healthcheck is the exec form `["CMD", "/app/service", "healthcheck"]` (gRPC health over mTLS on `127.0.0.1:$GRPC_PORT`) in both `docker-compose.yml` and `deploy/homelab/compose.yml`, and the service takes no `WAIT_FOR` (root PLAT-N2).
 
 ## Ports
 
@@ -18,9 +20,24 @@ Backend pattern — see `docs/patterns/docker-build.md` for the base stage, prot
 |---|---|---|
 | gRPC | `50057` | Internal service-to-service (protobuf) |
 
-This service is **gRPC-only** (`src/index.ts` runs a single `@grpc/grpc-js` server exposing
-`AppendEvent`, `QueryEvents`, `GetEvent`, `StreamEvents`, and the server-streaming `ExportEvents`). All callers connect over gRPC
-`50057`.
+This service is **gRPC-only** (`cmd/server/main.go` runs a single `grpc-go` server exposing
+`AppendEvent`, `QueryEvents`, `GetEvent`, `StreamEvents`, the server-streaming `ExportEvents` and
+`grpc.health.v1.Health`; no reflection). All callers connect over gRPC `50057`.
+
+## Layout
+
+| Package | Holds | Constraint |
+|---|---|---|
+| `cmd/server` | Boot order, server options, the `healthcheck` subcommand | The port is bound only after the config snapshot, the database check and the listener start |
+| `internal/service` | The five RPCs | Only maps repository/notifier results to statuses and messages |
+| `internal/notifier` | Listener loop, fan-out, `Stream` (the per-stream state machine) | No pgx import; counted by the coverage gate |
+| `internal/repository` | Query pool, append/query/get/replay, export, the pgx listener connection | Takes its configs from `internal/dbtls` only |
+| `internal/event` | Pure row, timestamp, page-token and JSON conversions | Counted by the coverage gate |
+| `internal/dbtls` | Every database connection config (fail-closed TLS) | LEDGER-10 |
+| `internal/config`, `internal/mtls`, `internal/telemetry` | `watchcore.go`, `mtls.go`, `shutdown.go`, `logbridge.go`, `hostlabel.go` are byte-identical to xstockstrat-portfolio's | Edit every Go service's copy or none (`scripts/check-watcher-copies.py` guards `watchcore.go`) |
+
+The `go-lint` coverage gate (40%) does not count `cmd`, `repository`, `telemetry` or `service`: logic
+that must be covered belongs in `notifier`, `event`, `dbtls` or `config`.
 
 ## Critical Invariants
 
@@ -33,18 +50,20 @@ This service is **gRPC-only** (`src/index.ts` runs a single `@grpc/grpc-js` serv
 ## Live Streaming Architecture (connection budget)
 
 `StreamEvents` does **not** hold a pooled DB connection for the stream's lifetime. Instead a
-single dedicated LISTEN connection — `EventNotifier` (`src/services/eventNotifier.ts`), created
-outside the query pool — tails the `ledger_stream_all` channel (the DB trigger emits every insert
-there in addition to the per-`stream_key` channel) and fans each event out to in-process
-subscribers, filtered per-subscriber by `stream_key`/`event_type`. Each `StreamEvents` handler
-subscribes to the notifier first, then replays history in bounded pool batches (`REPLAY_BATCH_SIZE`, up to a
-`max(sequence)` bound captured after subscribe, releasing the connection between batches), then flushes the
-buffered live rows synchronously and goes live.
+single dedicated LISTEN connection — owned by the listener goroutine of `internal/notifier`
+(`Notifier`) and opened outside the query pool by `repository.DialListener` — tails the
+`ledger_stream_all` channel (the DB trigger emits every insert there in addition to the
+per-`stream_key` channel) and fans each row out to in-process subscribers, filtered per subscriber by
+`stream_key`/`event_type`. Each stream (`notifier.Stream`, on its handler goroutine) subscribes to
+the notifier first, then replays history in bounded pool batches (`event.ReplayBatchSize`, up to a
+`MAX(sequence)` bound captured after subscribing, the connection released before any send), then
+drains its queue, skipping every sequence it already delivered.
 
 Never hold a pooled connection for a stream's lifetime: query pool = 1 + 1 dedicated LISTEN connection (the old
-per-stream design froze every `AppendEvent`; consumers: LEDGER-3). Subscriptions are released on
-`cancelled`/`close`/`error` (leak-proof), and on listener reconnect the handler ends the call so
-the client reconnects and replays the gap.
+per-stream design froze every `AppendEvent`; consumers: LEDGER-3). A stream unsubscribes when its
+handler returns, whatever the cause. On a listener reconnect the stream ends with OK; when a trimmed
+row cannot be read it ends with INTERNAL (row not found) or UNAVAILABLE. In every case the client
+reconnects and replays from its last sequence (ending rules: LEDGER-12).
 
 ## Dependencies
 
@@ -55,13 +74,15 @@ the client reconnects and replays the gap.
 
 ## Config Keys Consumed
 
-Namespace: `ledger`
+Namespace: `ledger`. Every key is read per use from `config.Watcher`, never cached (root PLAT-6).
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `export.enabled` | bool | `true` | Master on/off switch for `ExportEvents` (feature 021). When `false`, the RPC rejects with `FAILED_PRECONDITION` (BFF → HTTP 403). Read via `getBool` — seeded `value_type` `bool` (never `string`). |
-| `export.max_window_days` | int | `365` | Maximum `ExportEvents` window span in days (feature 021). A wider start..end is rejected with `INVALID_ARGUMENT` (BFF → HTTP 400). Read via `getInt` — seeded `value_type` `int`. |
-| `stream.resolve_timeout_ms` | int | `2000` | Bound on the LISTEN-connection trimmed-row resolve (statement_timeout; 2× client backstop). ≤0/non-finite → 2000. Applied per session via SET-on-change. Seeded `value_type` `int` (config migration 033). |
+| `export.enabled` | bool | `true` | Master on/off switch for `ExportEvents` (feature 021). When `false`, the RPC rejects with `FAILED_PRECONDITION` (BFF → HTTP 403). Read via `GetBool` in `internal/service/streams.go` — seeded `value_type` `bool` (never `string`). |
+| `export.max_window_days` | int | `365` | Maximum `ExportEvents` window span in days (feature 021). A wider start..end is rejected with `INVALID_ARGUMENT` (BFF → HTTP 400). Read via `GetInt` in `internal/service/streams.go` — seeded `value_type` `int`. |
+| `stream.resolve_timeout_ms` | int | `2000` | Bound on the LISTEN-connection trimmed-row resolve (statement_timeout; 2× client backstop). ≤0 → 2000. Read via `Watcher.StreamResolveTimeoutMs` (`internal/config/config.go`) and applied per session via SET-on-change. Seeded `value_type` `int` (config migration 033). |
+
+A new config read needs its receiver registered in `scripts/config-wiring.json` (`check-config-wiring.mjs --final` fails with `unattributed` otherwise).
 
 ## Idempotent Append
 
@@ -80,6 +101,9 @@ insert happen in one transaction, so a key is only recorded if its event was sto
 
 ## Stream Key Conventions
 
+A `stream_key` longer than 49 characters cannot be appended: the insert trigger's per-key NOTIFY
+channel exceeds PostgreSQL's 63-character limit (open defect, `docs/context-constitution-findings.md`).
+
 | Pattern | Used By |
 |---|---|
 | `{order_id}` (bare; `order.*`) / `order:{order_id}` (`order_intent.*`) | xstockstrat-trading |
@@ -94,8 +118,33 @@ insert happen in one transaction, so a key is only recorded if its event was sto
 
 ## Observability (feature 294-signal-map-instrumentation)
 
-- No `loop tick ok`: `EventNotifier` is a reconnect loop, not a tick loop.
+- No `loop tick ok`: the notifier's listener is a reconnect loop, not a tick loop.
 - Instruments (no labels): `ledger.notify.listener_up` (1 when connected, 0 from the start of a reconnect) and `ledger.notify.listener_reconnects`. Reconnect failures log at the 1st and every 10th consecutive attempt (N=10).
+- Logs are `slog` JSON on stdout (`time`, `level`, `msg`), bridged to OTLP when `OTEL_ENABLED=true`.
+
+## Testing
+
+```bash
+cd services/xstockstrat-ledger
+GOWORK=off go test ./... -race -count=1                      # unit suites, no database
+GOWORK=off golangci-lint run --modules-download-mode=mod
+
+# Real-PostgreSQL suites (//go:build dbtest) — need a migrated TimescaleDB
+LEDGER_DB_TEST_URL='postgres://xstockstrat:devpassword@localhost:5432/xstockstrat?sslmode=disable' \
+  GOWORK=off go test -tags dbtest -race -count=1 -p 1 ./internal/repository/... ./internal/service/...
+```
+
+- **`-p 1` is required** for the dbtest run: the packages share one database and its database-wide
+  NOTIFY channel. For the same reason no test calls `t.Parallel()`, and a test terminates only its own
+  listener's backend.
+- With `LEDGER_DB_TEST_URL` unset the dbtest suites **skip**; under `CI=true` they fail instead. A run
+  that skipped is not evidence — check the output for `SKIP`.
+- **Golden transcripts** (`internal/testdata/golden/*.json`, replayed by `TestGoldenReplay_*` in the
+  dbtest run) hold what the Node.js ledger answered at the commit named in their `provenance`. The
+  `node` results are a recording that can no longer be re-made: never edit them. A failing replay means
+  the service's caller-visible behavior changed — fix the code, or, for a deliberate change, add a `go`
+  override naming the fields it changes and the letter of a listed difference
+  (`docs/reports/2026-12-25-ledger-go-port-behavior-differences.md`).
 
 ## Environment Variables
 
@@ -105,6 +154,7 @@ insert happen in one transaction, so a key is only recorded if its event was sto
 GRPC_PORT=50057
 CONFIG_ENDPOINT=xstockstrat-config:50060
 DATABASE_CA_CERT=<PEM>                 # required unless sslmode=disable — docs/patterns/database.md
-DB_POOL_MAX=1                          # query pool size; live streaming uses a separate dedicated LISTEN connection (1 + 1 = 2 total, see Live Streaming Architecture)
+DB_POOL_MAX=1                          # query pool size (anything but a plain positive integer → 1); live streaming uses a separate dedicated LISTEN connection (1 + 1 = 2 total, see Live Streaming Architecture)
 APPLICATION_ENV=development         # development | production
+GOMEMLIMIT=96MiB                       # homelab only (deploy/homelab/compose.yml, paired with mem_limit: 128m; both asserted by render-assert.jq)
 ```

@@ -174,7 +174,8 @@ export type PlaceOrderRequest = Message<"xstockstrat.trading.v1.PlaceOrderReques
      */
     requiresApproval: boolean;
     /**
-     * If UNSPECIFIED, the service uses trading.broker.paper config key to determine mode.
+     * The order's mode is the routed account's. A value that contradicts the account is rejected with
+     * InvalidArgument. A live broker account requires TRADING_MODE_LIVE; paper and offline orders may omit it.
      *
      * @generated from field: xstockstrat.common.v1.TradingMode trading_mode = 12;
      */
@@ -471,7 +472,7 @@ export type BrokerAccount = Message<"xstockstrat.trading.v1.BrokerAccount"> & {
      */
     brokerType: BrokerType;
     /**
-     * is_paper is derived from the deployment environment, not chosen per account.
+     * is_paper is chosen at registration and never changes.
      *
      * @generated from field: bool is_paper = 4;
      */
@@ -517,6 +518,13 @@ export type BrokerAccount = Message<"xstockstrat.trading.v1.BrokerAccount"> & {
      * @generated from field: xstockstrat.trading.v1.HaltSource halt_source = 12;
      */
     haltSource: HaltSource;
+    /**
+     * broker_unreachable is true while the account is blocked because its broker did not answer; the
+     * block clears by itself when the broker answers again. Never true together with halted.
+     *
+     * @generated from field: bool broker_unreachable = 13;
+     */
+    brokerUnreachable: boolean;
 };
 /**
  * Describes the message xstockstrat.trading.v1.BrokerAccount.
@@ -536,9 +544,8 @@ export type RegisterBrokerAccountRequest = Message<"xstockstrat.trading.v1.Regis
      */
     brokerType: BrokerType;
     /**
-     * Deprecated: paper/live is owned by the deployment environment: the trading.broker.paper
-     * config key, seeded per environment, with APPLICATION_ENV as the fallback when the row is
-     * absent. The server derives is_paper from it and ignores this field.
+     * Deprecated and ignored by the server. It cannot carry the mode: an omitted bool reads as false,
+     * which would mean live. Use trading_mode (field 5).
      *
      * @generated from field: bool is_paper = 3 [deprecated = true];
      * @deprecated
@@ -554,6 +561,12 @@ export type RegisterBrokerAccountRequest = Message<"xstockstrat.trading.v1.Regis
      * @generated from field: string credentials_json = 4;
      */
     credentialsJson: string;
+    /**
+     * trading_mode is required: PAPER or LIVE. UNSPECIFIED is rejected with InvalidArgument.
+     *
+     * @generated from field: xstockstrat.common.v1.TradingMode trading_mode = 5;
+     */
+    tradingMode: TradingMode;
 };
 /**
  * Describes the message xstockstrat.trading.v1.RegisterBrokerAccountRequest.
@@ -623,9 +636,10 @@ export declare const GetTradingEnvironmentRequestSchema: GenMessage<GetTradingEn
  */
 export type GetTradingEnvironmentResponse = Message<"xstockstrat.trading.v1.GetTradingEnvironmentResponse"> & {
     /**
-     * trading_mode is the mode every order in this deployment routes to.
+     * Deprecated: always TRADING_MODE_UNSPECIFIED; the mode belongs to the account.
      *
-     * @generated from field: xstockstrat.common.v1.TradingMode trading_mode = 1;
+     * @generated from field: xstockstrat.common.v1.TradingMode trading_mode = 1 [deprecated = true];
+     * @deprecated
      */
     tradingMode: TradingMode;
     /**
@@ -634,6 +648,12 @@ export type GetTradingEnvironmentResponse = Message<"xstockstrat.trading.v1.GetT
      * @generated from field: string application_env = 2;
      */
     applicationEnv: string;
+    /**
+     * live_trading_enabled is true when this deployment may send orders for live broker accounts.
+     *
+     * @generated from field: bool live_trading_enabled = 3;
+     */
+    liveTradingEnabled: boolean;
 };
 /**
  * Describes the message xstockstrat.trading.v1.GetTradingEnvironmentResponse.
@@ -1178,8 +1198,8 @@ export declare const TradingService: GenService<{
         output: typeof UpdateBrokerAccountCredentialsResponseSchema;
     };
     /**
-     * GetTradingEnvironment reports the deployment-fixed trading mode. Users cannot
-     * switch between paper and live — the environment owns this decision.
+     * GetTradingEnvironment reports whether this deployment may trade live accounts
+     * (live_trading_enabled). Paper or live is a property of each broker account, not of the deployment.
      *
      * @generated from rpc xstockstrat.trading.v1.TradingService.GetTradingEnvironment
      */

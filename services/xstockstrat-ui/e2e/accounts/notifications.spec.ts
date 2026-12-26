@@ -145,7 +145,7 @@ test.describe('push notifications page', () => {
     });
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByText('Enabled on this device.')).toBeVisible();
-    await expect(page.getByText("You'll receive alerts on this device.")).toBeVisible();
+    await expect(page.getByText('You’ll receive alerts on this device.')).toBeVisible();
   });
 
   async function thumbAndTrackCentres(page: Page) {

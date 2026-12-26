@@ -1,0 +1,1213 @@
+{
+ "provenance": {
+  "implementation": "the Python service, app.main.serve() in its own process",
+  "base_sha": "a2fca281b9c083353390630a66cce4bd0af0aa11",
+  "python": "3.13",
+  "recorded": "2026-12-25"
+ },
+ "seed": [
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-9', 'theirs', 'S', 'derived', 'x', TRUE, 1, NULL, NULL, '2024-01-01Z'::timestamptz + interval '21 minutes')",
+  "INSERT INTO ingest.signal_sources (user_id, slug, display_name, source_type, extractor_module, active, reliability_weight, credentials_ref, config_json, created_at) VALUES ('u-7', 'broken', 'S', 'derived', 'x', TRUE, 1, NULL, '{}', '2024-01-01Z'::timestamptz + interval '22 minutes')",
+  "UPDATE ingest.signal_sources SET last_error = 'boom', last_seen_at = '2024-01-02Z', signals_fed = 3 WHERE slug = 'broken'"
+ ],
+ "steps": [
+  {
+   "id": "register",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REGISTER",
+    "source": {
+     "slug": "mail",
+     "display_name": "Mail",
+     "source_type": "mediated_simple_email",
+     "extractor_module": "ignored",
+     "config_json": {
+      "sender_patterns": [
+       "a@x.example"
+      ],
+      "subject_patterns": [
+       "*"
+      ],
+      "n": 1.5,
+      "deep": {
+       "b": [
+        1,
+        true,
+        null
+       ]
+      }
+     },
+     "extraction_instructions": "  Read it.\r\nThen send.  "
+    },
+    "credentials_ref": ""
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "source": {
+      "active": true,
+      "config_json": {
+       "deep": {
+        "b": [
+         1,
+         true,
+         null
+        ]
+       },
+       "n": 1.5,
+       "sender_patterns": [
+        "a@x.example"
+       ],
+       "subject_patterns": [
+        "*"
+       ]
+      },
+      "display_name": "Mail",
+      "extraction_instructions": "  Read it.\r\nThen send.  ",
+      "extractor_module": "app.extractors.noop",
+      "reliability_weight": 1,
+      "slug": "mail",
+      "source_type": "mediated_simple_email",
+      "user_id": "u-7"
+     }
+    },
+    "rows": [
+     {
+      "active": true,
+      "config_json": "{\"n\": 1.5, \"deep\": {\"b\": [1.0, true, null]}, \"sender_patterns\": [\"a@x.example\"], \"subject_patterns\": [\"*\"]}",
+      "created_at": "{{now}}",
+      "display_name": "Mail",
+      "extraction_instructions": "  Read it.\r\nThen send.  ",
+      "extractor_module": "app.extractors.noop",
+      "health": "unspecified",
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "mail",
+      "source_type": "mediated_simple_email",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "register_mcp",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REGISTER",
+    "source": {
+     "slug": "mcp",
+     "display_name": "M",
+     "source_type": "mcp_client",
+     "extractor_module": "m",
+     "reliability_weight": 0.5,
+     "config_json": {
+      "mcp_endpoint": "https://m.example/x",
+      "mcp_tool": "scan"
+     }
+    },
+    "credentials_ref": "ingest.mcp_credential.k9"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "source": {
+      "active": true,
+      "config_json": {
+       "mcp_endpoint": "https://m.example/x",
+       "mcp_tool": "scan"
+      },
+      "display_name": "M",
+      "extractor_module": "m",
+      "has_credentials": true,
+      "reliability_weight": 0.5,
+      "slug": "mcp",
+      "source_type": "mcp_client",
+      "user_id": "u-7"
+     }
+    },
+    "rows": [
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"scan\", \"mcp_endpoint\": \"https://m.example/x\"}",
+      "created_at": "{{now}}",
+      "credentials_ref": "ingest.mcp_credential.k9",
+      "display_name": "M",
+      "extraction_instructions": "",
+      "extractor_module": "m",
+      "health": "unspecified",
+      "reliability_weight": 0.5,
+      "signals_fed": 0,
+      "slug": "mcp",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "register_same_slug_as_other_user",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REGISTER",
+    "source": {
+     "slug": "theirs",
+     "source_type": "derived"
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "source": {
+      "active": true,
+      "config_json": {},
+      "reliability_weight": 1,
+      "slug": "theirs",
+      "source_type": "derived",
+      "user_id": "u-7"
+     }
+    },
+    "rows": [
+     {
+      "active": true,
+      "created_at": "{{now}}",
+      "display_name": "",
+      "extraction_instructions": "",
+      "extractor_module": "",
+      "health": "unspecified",
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "theirs",
+      "source_type": "derived",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "register_again",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REGISTER",
+    "source": {
+     "slug": "mail",
+     "display_name": "Mail",
+     "source_type": "mediated_simple_email",
+     "extractor_module": "ignored",
+     "config_json": {
+      "sender_patterns": [
+       "a@x.example"
+      ],
+      "subject_patterns": [
+       "*"
+      ],
+      "n": 1.5,
+      "deep": {
+       "b": [
+        1,
+        true,
+        null
+       ]
+      }
+     },
+     "extraction_instructions": "  Read it.\r\nThen send.  "
+    }
+   },
+   "python": {
+    "code": "ALREADY_EXISTS",
+    "message": "source 'mail' already exists"
+   }
+  },
+  {
+   "id": "register_reserved",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REGISTER",
+    "source": {
+     "slug": "fundamentals",
+     "source_type": "derived"
+    }
+   },
+   "python": {
+    "code": "ALREADY_EXISTS",
+    "message": "source 'fundamentals' already exists"
+   }
+  },
+  {
+   "id": "system_registers_held_slug",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "system",
+    "x-internal-caller": "analysis-fundsignal"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REGISTER",
+    "source": {
+     "slug": "mail",
+     "source_type": "derived"
+    }
+   },
+   "python": {
+    "code": "FAILED_PRECONDITION",
+    "message": "slug 'mail' is already held by a user"
+   }
+  },
+  {
+   "id": "system_registers",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "system",
+    "x-internal-caller": "analysis-fundsignal"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REGISTER",
+    "source": {
+     "slug": "platform",
+     "source_type": "derived",
+     "reliability_weight": 0
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "source": {
+      "active": true,
+      "config_json": {},
+      "reliability_weight": 0,
+      "slug": "platform",
+      "source_type": "derived",
+      "user_id": "system"
+     }
+    },
+    "rows": [
+     {
+      "active": true,
+      "created_at": "{{now}}",
+      "display_name": "",
+      "extraction_instructions": "",
+      "extractor_module": "",
+      "health": "unspecified",
+      "reliability_weight": 0,
+      "signals_fed": 0,
+      "slug": "platform",
+      "source_type": "derived",
+      "table": "signal_sources",
+      "user_id": "system"
+     }
+    ]
+   }
+  },
+  {
+   "id": "bad_type",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REGISTER",
+    "source": {
+     "slug": "x",
+     "source_type": "rss"
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "unsupported source_type 'rss'"
+   }
+  },
+  {
+   "id": "bad_config",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REGISTER",
+    "source": {
+     "slug": "x",
+     "source_type": "simple_website",
+     "config_json": {}
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "simple_website requires non-empty url in config_json"
+   }
+  },
+  {
+   "id": "no_credentials",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REGISTER",
+    "source": {
+     "slug": "x",
+     "source_type": "mcp_client",
+     "config_json": {
+      "mcp_endpoint": "https://m.example/x",
+      "mcp_tool": "scan"
+     }
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "mcp_client source requires credentials_ref"
+   }
+  },
+  {
+   "id": "no_instructions",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REGISTER",
+    "source": {
+     "slug": "x",
+     "display_name": "Mail",
+     "source_type": "mediated_simple_email",
+     "extractor_module": "ignored",
+     "config_json": {
+      "sender_patterns": [
+       "a@x.example"
+      ],
+      "subject_patterns": [
+       "*"
+      ],
+      "n": 1.5,
+      "deep": {
+       "b": [
+        1,
+        true,
+        null
+       ]
+      }
+     },
+     "extraction_instructions": " "
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "mediated_simple_email source requires non-empty extraction_instructions"
+   }
+  },
+  {
+   "id": "instructions_not_allowed",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REGISTER",
+    "source": {
+     "slug": "x",
+     "source_type": "derived",
+     "extraction_instructions": "x"
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "extraction_instructions is only allowed on mediated_* sources, not derived"
+   }
+  },
+  {
+   "id": "bad_weight",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REGISTER",
+    "source": {
+     "slug": "x",
+     "source_type": "derived",
+     "reliability_weight": 1.5
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "reliability_weight must be between 0.0 and 1.0"
+   }
+  },
+  {
+   "id": "unknown_operation",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "source": {
+     "slug": "mail"
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "unknown operation: must be register, update, reactivate, or deactivate"
+   }
+  },
+  {
+   "id": "legacy_operation",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation": "deactivate",
+    "source": {
+     "slug": "mail"
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "source": {
+      "config_json": {
+       "deep": {
+        "b": [
+         1,
+         true,
+         null
+        ]
+       },
+       "n": 1.5,
+       "sender_patterns": [
+        "a@x.example"
+       ],
+       "subject_patterns": [
+        "*"
+       ]
+      },
+      "display_name": "Mail",
+      "extraction_instructions": "  Read it.\r\nThen send.  ",
+      "extractor_module": "app.extractors.noop",
+      "reliability_weight": 1,
+      "slug": "mail",
+      "source_type": "mediated_simple_email",
+      "user_id": "u-7"
+     }
+    },
+    "rows": [
+     {
+      "active": false,
+      "config_json": "{\"n\": 1.5, \"deep\": {\"b\": [1.0, true, null]}, \"sender_patterns\": [\"a@x.example\"], \"subject_patterns\": [\"*\"]}",
+      "created_at": "{{now}}",
+      "display_name": "Mail",
+      "extraction_instructions": "  Read it.\r\nThen send.  ",
+      "extractor_module": "app.extractors.noop",
+      "health": "unspecified",
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "mail",
+      "source_type": "mediated_simple_email",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "reactivate",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REACTIVATE",
+    "source": {
+     "slug": "mail"
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "source": {
+      "active": true,
+      "config_json": {
+       "deep": {
+        "b": [
+         1,
+         true,
+         null
+        ]
+       },
+       "n": 1.5,
+       "sender_patterns": [
+        "a@x.example"
+       ],
+       "subject_patterns": [
+        "*"
+       ]
+      },
+      "display_name": "Mail",
+      "extraction_instructions": "  Read it.\r\nThen send.  ",
+      "extractor_module": "app.extractors.noop",
+      "reliability_weight": 1,
+      "slug": "mail",
+      "source_type": "mediated_simple_email",
+      "user_id": "u-7"
+     }
+    },
+    "rows": [
+     {
+      "active": true,
+      "config_json": "{\"n\": 1.5, \"deep\": {\"b\": [1.0, true, null]}, \"sender_patterns\": [\"a@x.example\"], \"subject_patterns\": [\"*\"]}",
+      "created_at": "{{now}}",
+      "display_name": "Mail",
+      "extraction_instructions": "  Read it.\r\nThen send.  ",
+      "extractor_module": "app.extractors.noop",
+      "health": "unspecified",
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "mail",
+      "source_type": "mediated_simple_email",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "update_masked",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_UPDATE",
+    "source": {
+     "slug": "mcp",
+     "display_name": "New",
+     "source_type": "ignored",
+     "reliability_weight": 0.9
+    },
+    "update_mask": "displayName,reliabilityWeight"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "source": {
+      "active": true,
+      "config_json": {
+       "mcp_endpoint": "https://m.example/x",
+       "mcp_tool": "scan"
+      },
+      "display_name": "New",
+      "extractor_module": "m",
+      "has_credentials": true,
+      "reliability_weight": 0.9,
+      "slug": "mcp",
+      "source_type": "mcp_client",
+      "user_id": "u-7"
+     }
+    },
+    "rows": [
+     {
+      "active": true,
+      "config_json": "{\"mcp_tool\": \"scan\", \"mcp_endpoint\": \"https://m.example/x\"}",
+      "created_at": "{{now}}",
+      "credentials_ref": "ingest.mcp_credential.k9",
+      "display_name": "New",
+      "extraction_instructions": "",
+      "extractor_module": "m",
+      "health": "unspecified",
+      "reliability_weight": 0.9,
+      "signals_fed": 0,
+      "slug": "mcp",
+      "source_type": "mcp_client",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "update_clears_credentials",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_UPDATE",
+    "source": {
+     "slug": "mcp"
+    },
+    "update_mask": "credentialsRef"
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "mcp_client source requires credentials_ref"
+   }
+  },
+  {
+   "id": "update_all",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_UPDATE",
+    "source": {
+     "slug": "mail",
+     "display_name": "Plain",
+     "source_type": "derived",
+     "extractor_module": "own"
+    }
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "source": {
+      "active": true,
+      "config_json": {},
+      "display_name": "Plain",
+      "extractor_module": "own",
+      "reliability_weight": 1,
+      "slug": "mail",
+      "source_type": "derived",
+      "user_id": "u-7"
+     }
+    },
+    "rows": [
+     {
+      "active": true,
+      "created_at": "{{now}}",
+      "display_name": "Plain",
+      "extraction_instructions": "",
+      "extractor_module": "own",
+      "health": "unspecified",
+      "reliability_weight": 1,
+      "signals_fed": 0,
+      "slug": "mail",
+      "source_type": "derived",
+      "table": "signal_sources",
+      "user_id": "u-7"
+     }
+    ]
+   }
+  },
+  {
+   "id": "update_active",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_UPDATE",
+    "source": {
+     "slug": "mail"
+    },
+    "update_mask": "active,slug"
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "cannot update column-authoritative field(s) ['active', 'slug'] via update_mask; use reactivate/deactivate for `active`"
+   }
+  },
+  {
+   "id": "update_unknown_path",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_UPDATE",
+    "source": {
+     "slug": "mail"
+    },
+    "update_mask": "zzz,abc"
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "unknown update_mask path(s): ['abc', 'zzz']"
+   }
+  },
+  {
+   "id": "update_system",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_UPDATE",
+    "source": {
+     "slug": "fundamentals"
+    }
+   },
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "system source 'fundamentals' is read-only"
+   }
+  },
+  {
+   "id": "update_missing",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_UPDATE",
+    "source": {
+     "slug": "gone"
+    }
+   },
+   "python": {
+    "code": "NOT_FOUND",
+    "message": "source 'gone' not found"
+   }
+  },
+  {
+   "id": "deactivate_foreign",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_DEACTIVATE",
+    "source": {
+     "slug": "nobody"
+    }
+   },
+   "python": {
+    "code": "NOT_FOUND",
+    "message": "source 'nobody' not found"
+   }
+  },
+  {
+   "id": "reactivate_system",
+   "rpc": "ManageSignalSource",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "operation_enum": "SIGNAL_SOURCE_OPERATION_REACTIVATE",
+    "source": {
+     "slug": "fundamentals"
+    }
+   },
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "system source 'fundamentals' is read-only"
+   }
+  },
+  {
+   "id": "list",
+   "rpc": "ListSignalSources",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {},
+   "python": {
+    "code": "OK",
+    "response": {
+     "sources": [
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "S",
+       "extractor_module": "x",
+       "health": "SOURCE_HEALTH_STATUS_DOWN",
+       "last_error": "boom",
+       "last_seen_at": "2024-01-02T00:00:00Z",
+       "reliability_weight": 1,
+       "signals_fed": "3",
+       "slug": "broken",
+       "source_type": "derived",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "Fundamentals Signal Producer",
+       "extractor_module": "app.extractors.noop",
+       "reliability_weight": 1,
+       "slug": "fundamentals",
+       "source_type": "derived",
+       "user_id": "system"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "Plain",
+       "extractor_module": "own",
+       "reliability_weight": 1,
+       "slug": "mail",
+       "source_type": "derived",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "https://m.example/x",
+        "mcp_tool": "scan"
+       },
+       "display_name": "New",
+       "extractor_module": "m",
+       "has_credentials": true,
+       "reliability_weight": 0.9,
+       "slug": "mcp",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "reliability_weight": 1,
+       "slug": "theirs",
+       "source_type": "derived",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "reliability_weight": 0,
+       "slug": "platform",
+       "source_type": "derived",
+       "user_id": "system"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "list_all",
+   "rpc": "ListSignalSources",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "include_inactive": true
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "sources": [
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "S",
+       "extractor_module": "x",
+       "health": "SOURCE_HEALTH_STATUS_DOWN",
+       "last_error": "boom",
+       "last_seen_at": "2024-01-02T00:00:00Z",
+       "reliability_weight": 1,
+       "signals_fed": "3",
+       "slug": "broken",
+       "source_type": "derived",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "Fundamentals Signal Producer",
+       "extractor_module": "app.extractors.noop",
+       "reliability_weight": 1,
+       "slug": "fundamentals",
+       "source_type": "derived",
+       "user_id": "system"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "Plain",
+       "extractor_module": "own",
+       "reliability_weight": 1,
+       "slug": "mail",
+       "source_type": "derived",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "https://m.example/x",
+        "mcp_tool": "scan"
+       },
+       "display_name": "New",
+       "extractor_module": "m",
+       "has_credentials": true,
+       "reliability_weight": 0.9,
+       "slug": "mcp",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "reliability_weight": 1,
+       "slug": "theirs",
+       "source_type": "derived",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "reliability_weight": 0,
+       "slug": "platform",
+       "source_type": "derived",
+       "user_id": "system"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "list_foreign_not_admin",
+   "rpc": "ListSignalSources",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "owner_user_id": "u-9"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "sources": [
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "S",
+       "extractor_module": "x",
+       "health": "SOURCE_HEALTH_STATUS_DOWN",
+       "last_error": "boom",
+       "last_seen_at": "2024-01-02T00:00:00Z",
+       "reliability_weight": 1,
+       "signals_fed": "3",
+       "slug": "broken",
+       "source_type": "derived",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "Fundamentals Signal Producer",
+       "extractor_module": "app.extractors.noop",
+       "reliability_weight": 1,
+       "slug": "fundamentals",
+       "source_type": "derived",
+       "user_id": "system"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "Plain",
+       "extractor_module": "own",
+       "reliability_weight": 1,
+       "slug": "mail",
+       "source_type": "derived",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {
+        "mcp_endpoint": "https://m.example/x",
+        "mcp_tool": "scan"
+       },
+       "display_name": "New",
+       "extractor_module": "m",
+       "has_credentials": true,
+       "reliability_weight": 0.9,
+       "slug": "mcp",
+       "source_type": "mcp_client",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "reliability_weight": 1,
+       "slug": "theirs",
+       "source_type": "derived",
+       "user_id": "u-7"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "reliability_weight": 0,
+       "slug": "platform",
+       "source_type": "derived",
+       "user_id": "system"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "list_foreign",
+   "rpc": "ListSignalSources",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "owner_user_id": "u-9"
+   },
+   "unordered": true,
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "audit.admin_read",
+       "payload": {
+        "admin_id": "u-1",
+        "object_ids": [
+         "theirs"
+        ],
+        "object_kind": "signal_source"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "user:u-1",
+       "user_id": "u-1"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "audit.admin_read",
+       "payload": {
+        "admin_id": "u-1",
+        "object_ids": [
+         "theirs"
+        ],
+        "object_kind": "signal_source"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "user:u-9",
+       "user_id": "u-9"
+      }
+     }
+    ],
+    "code": "OK",
+    "response": {
+     "sources": [
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "S",
+       "extractor_module": "x",
+       "reliability_weight": 1,
+       "slug": "theirs",
+       "source_type": "derived",
+       "user_id": "u-9"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "list_system",
+   "rpc": "ListSignalSources",
+   "headers": {
+    "x-user-id": "system",
+    "x-internal-caller": "analysis-system-read"
+   },
+   "request": {},
+   "python": {
+    "code": "OK",
+    "response": {
+     "sources": [
+      {
+       "active": true,
+       "config_json": {},
+       "display_name": "Fundamentals Signal Producer",
+       "extractor_module": "app.extractors.noop",
+       "reliability_weight": 1,
+       "slug": "fundamentals",
+       "source_type": "derived",
+       "user_id": "system"
+      },
+      {
+       "active": true,
+       "config_json": {},
+       "reliability_weight": 0,
+       "slug": "platform",
+       "source_type": "derived",
+       "user_id": "system"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -22,7 +22,7 @@
   // One cache per browser session, made here: a module's would be shared between people on the server.
   const queryClient = createQueryClient();
   // Above the shell: a sheet's page renders in the shell's DrawerHost, outside any segment layout.
-  const accounts = provideAccountState();
+  const accounts = provideAccountState(queryClient);
   const entries = $derived(navFor(data.isAdmin));
   const trader = $derived(
     page.url.pathname === '/trader' || page.url.pathname.startsWith('/trader/'),
@@ -48,7 +48,7 @@
     {#snippet header()}
       {#if trader}
         <AccountSelector />
-        <TradingModeBadge mode={accounts.environmentMode} />
+        <TradingModeBadge mode={accounts.selectedMode} />
       {:else}
         <a
           href={HOME_HREF}

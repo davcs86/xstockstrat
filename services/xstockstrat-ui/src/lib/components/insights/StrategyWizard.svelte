@@ -207,7 +207,7 @@
               <Input
                 {...control}
                 autocomplete="off"
-                placeholder="Defaults to the template's strategy ID"
+                placeholder="Defaults to the template’s strategy ID"
                 value={templateStrategyId}
                 oninput={(event) => (templateStrategyId = event.currentTarget.value.trim())}
               />

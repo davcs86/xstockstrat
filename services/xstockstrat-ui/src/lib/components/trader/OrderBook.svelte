@@ -6,12 +6,13 @@
   import DataTable, { type Column } from '@/lib/components/DataTable.svelte';
   import OrderSideBadge from '@/lib/components/OrderSideBadge.svelte';
   import OrderStatusBadge from '@/lib/components/OrderStatusBadge.svelte';
+  import AccountNotice from './AccountNotice.svelte';
   import { formatUsd } from '@/lib/orderShared';
 
   // The dashboard's short list of the selected account's orders; each symbol leads to its order.
   const state = useAccountState();
   const orders = useOrders(() => ({
-    mode: state.environmentMode,
+    mode: state.selectedMode,
     selectedAccountId: state.selectedAccountId,
   }));
 
@@ -33,7 +34,9 @@
 <Card.Root class="col-span-full">
   <Card.Header><Card.Title level={2}>Orders</Card.Title></Card.Header>
   <Card.Content data-testid="order-book-table">
-    {#if orders.isError}
+    {#if !state.selectedMode}
+      <AccountNotice what="orders" />
+    {:else if orders.isError}
       <Alert.Root variant="destructive">
         <Alert.Description>Failed to load orders</Alert.Description>
       </Alert.Root>
@@ -45,7 +48,7 @@
         {columns}
         rows={orders.data.orders}
         key={(o) => o.orderId}
-        empty={`No ${state.environmentMode ? `${state.environmentMode} ` : ''}orders`}
+        empty="No {state.selectedMode} orders"
       >
         {#snippet cell(order, column)}
           {#if column.key === 'symbol'}

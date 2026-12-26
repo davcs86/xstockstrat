@@ -1,38 +1,14 @@
-FROM node:24-alpine AS base
-RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
-# Configure npm to retry failed requests and use longer timeouts
-RUN npm config set fetch-timeout 120000 && \
-    npm config set fetch-retry-mintimeout 20000 && \
-    npm config set fetch-retry-maxtimeout 120000 && \
-    npm config set fetch-retries 5
-
-FROM base AS builder
-WORKDIR /workspace
-
-# Copy workspace root manifests and proto stubs (dep layer caching)
-COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
-COPY packages/proto/gen/ts/ ./packages/proto/gen/ts/
-COPY services/xstockstrat-notify/package.json ./services/xstockstrat-notify/
-# Install all workspace deps
-RUN pnpm install --frozen-lockfile
-
-# Compile proto stubs
-RUN pnpm --filter @xstockstrat/proto run build
-
-# Build service
-COPY services/xstockstrat-notify/ ./services/xstockstrat-notify/
-RUN pnpm --filter xstockstrat-notify run build
-
-# Create self-contained deployment bundle (resolves workspace symlinks)
-RUN pnpm deploy --filter xstockstrat-notify --prod /deploy
-
-FROM node:24-alpine AS runner
+FROM golang:1.27-alpine AS builder
 WORKDIR /app
-ENV NODE_ENV=production
-COPY --from=builder /deploy ./
-COPY scripts/wait-for-deps.sh /usr/local/bin/wait-for-deps.sh
-COPY scripts/docker-entrypoint.sh /docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/wait-for-deps.sh /docker-entrypoint.sh
+COPY packages/proto/ ../../packages/proto/
+COPY services/xstockstrat-notify/go.mod services/xstockstrat-notify/go.sum ./
+RUN go mod download
+COPY services/xstockstrat-notify/ .
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o service ./cmd/server
+
+# hadolint ignore=DL3007
+FROM gcr.io/distroless/static-debian12:latest
+WORKDIR /app
+COPY --from=builder /app/service .
 EXPOSE 50059
-ENTRYPOINT ["/docker-entrypoint.sh"]
-CMD ["node", "dist/index.js"]
+ENTRYPOINT ["/app/service"]

@@ -302,7 +302,7 @@ export declare const TradingModeSchema: GenEnum<TradingMode>;
 /**
  * Environment distinguishes deployment environments; used by xstockstrat-config to scope config
  * values. The platform's two environments are STAGING and PRODUCTION (feature 147). paper/live
- * trading mode is DERIVED from the environment (production=live, staging=paper), not a separate
+ * trading mode is a property of the broker account (feature 390), not of the environment and not a
  * config dimension. ENVIRONMENT_DEV is deprecated in favor of ENVIRONMENT_STAGING but retained for
  * wire compatibility; the config server treats DEV and STAGING as the same 'staging' scope.
  *

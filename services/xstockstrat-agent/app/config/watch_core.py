@@ -1,6 +1,6 @@
 """
 Config watcher core shared by the Python services (feature 295).
-Byte-identical in xstockstrat-{indicators,ingest,analysis}/app/config; edit all three together
+Byte-identical in xstockstrat-{indicators,analysis,agent}/app/config; edit all three together
 (scripts/check-watcher-copies.py fails CI on drift).
 """
 

@@ -5,6 +5,7 @@ import { toast } from '../helpers/toast';
 import {
   BROKER_ACCOUNT_ALPACA,
   BROKER_ACCOUNT_IBKR,
+  BROKER_ACCOUNT_LIVE,
   BROKER_ACCOUNT_NEW,
   IBKR_TEST_CREDENTIALS_INPUT,
 } from '../fixtures';
@@ -35,8 +36,8 @@ async function captureRpc(page: Page, method: string, response: object) {
 
 async function openAddAccount(page: Page): Promise<Locator> {
   await page.goto('/trader/accounts');
-  // The mode is read by the browser: once it shows, the link opens a sheet, not a page.
-  await expect(page.getByText('new accounts are registered in this mode')).toBeVisible();
+  // The list is read by the browser: once it shows, the link opens a sheet, not a page.
+  await expect(page.getByRole('list', { name: 'Registered accounts' })).toBeVisible();
   await page.getByRole('link', { name: 'Add account' }).click();
   const sheet = page.getByRole('dialog', { name: 'Add account' });
   await expect(sheet).toBeVisible();
@@ -69,10 +70,42 @@ test.describe('Account selector', () => {
     ).toHaveValue(BROKER_ACCOUNT_ALPACA.id);
   });
 
+  test('@AC-12 @AC-62 each account carries its own mode, in the selector and in the list', async ({
+    page,
+  }) => {
+    await routeAccounts(page, [BROKER_ACCOUNT_ALPACA, BROKER_ACCOUNT_LIVE]);
+    await page.goto('/trader/accounts');
+    const header = page.locator('[data-slot="app-shell-header"]');
+    const selector = header.getByRole('combobox', { name: 'Account' });
+    await expect(selector.getByRole('option')).toHaveText([
+      'Select account',
+      /Alpaca Paper · Alpaca · Paper$/,
+      /Alpaca live · Alpaca · Live$/,
+    ]);
+    const badge = header.getByText(/^(Paper|Live)$/);
+    await expect(badge).toHaveText('Paper');
+    await selector.selectOption(BROKER_ACCOUNT_LIVE.id);
+    await expect(badge).toHaveText('Live');
+
+    const row = (id: string) => page.getByTestId(`account-row-${id}`);
+    await expect(row(BROKER_ACCOUNT_ALPACA.id).getByText('Paper', { exact: true })).toBeVisible();
+    await expect(row(BROKER_ACCOUNT_LIVE.id).getByText('Live', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Environment mode/)).toHaveCount(0);
+  });
+
+  test('at 390 px the header still shows the selected account’s mode', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await routeAccounts(page, [BROKER_ACCOUNT_LIVE]);
+    await page.goto('/trader');
+    await expect(
+      page.locator('[data-slot="app-shell-header"]').getByText('Live', { exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+  });
+
   test('the ticket’s button is disabled while no account is selected', async ({ page }) => {
     await routeAccounts(page, []);
     await page.goto('/trader');
-    await expect(page.getByTestId('order-book-table').getByRole('table')).toBeVisible();
+    await expect(page.getByText('Select an account in the header to load orders.')).toBeVisible();
     await page.getByRole('link', { name: 'Place order' }).click();
     const sheet = page.getByRole('dialog', { name: 'Place order' });
     await expect(sheet.getByText('Select an account above to place an order.')).toBeVisible();
@@ -94,7 +127,6 @@ test.describe('Account selector', () => {
     await page.getByRole('link', { name: 'Manage accounts' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Broker Accounts' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Add account' })).toBeVisible();
-    await expect(page.getByText('new accounts are registered in this mode')).toBeVisible();
   });
 });
 
@@ -168,6 +200,7 @@ test.describe('Broker accounts', () => {
       sheet.getByText('Credentials are validated against the broker on save.'),
     ).toBeVisible();
     await sheet.getByLabel('Display name').fill('Test Account');
+    await sheet.getByRole('radio', { name: 'Paper' }).check();
     await sheet.getByLabel('API Key').fill('test-key-123');
     await sheet.getByLabel('API Secret').fill('test-secret-456');
     await sheet.getByRole('button', { name: 'Add Account' }).click();
@@ -179,12 +212,13 @@ test.describe('Broker accounts', () => {
     expect(bodies[0]).toMatchObject({
       displayName: 'Test Account',
       brokerType: 'BROKER_TYPE_ALPACA',
+      tradingMode: 'TRADING_MODE_PAPER',
     });
     expect(JSON.parse(String(bodies[0].credentialsJson))).toEqual({
       api_key: 'test-key-123',
       api_secret: 'test-secret-456',
     });
-    // No paper flag is sent: the server derives it from the deployment.
+    // The deprecated flag is never sent: the mode says it.
     expect(bodies[0]).not.toHaveProperty('isPaper');
     await expect(page.getByTestId(`account-row-${BROKER_ACCOUNT_NEW.id}`)).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Account' })).toHaveValue(
@@ -198,6 +232,7 @@ test.describe('Broker accounts', () => {
     const sheet = await openAddAccount(page);
     await sheet.getByRole('button', { name: 'Add Account' }).click();
     await expect(sheet.getByText('Display name is required')).toBeVisible();
+    await expect(sheet.getByText('Choose paper or live')).toBeVisible();
     await expect(sheet.getByText('This field is required')).toHaveCount(2);
     expect(bodies).toHaveLength(0);
   });
@@ -213,10 +248,11 @@ test.describe('Broker accounts', () => {
     );
     const sheet = await openAddAccount(page);
     await sheet.getByLabel('Display name').fill('Test Account');
+    await sheet.getByRole('radio', { name: 'Paper' }).check();
     await sheet.getByLabel('API Key').fill('test-key-123');
     await sheet.getByLabel('API Secret').fill('test-secret-456');
     await sheet.getByRole('button', { name: 'Add Account' }).click();
-    await expect(sheet.getByRole('alert')).toContainText("Couldn't save. broker rejected the keys");
+    await expect(sheet.getByRole('alert')).toContainText('Couldn’t save. broker rejected the keys');
     await expect(sheet.getByLabel('Display name')).toHaveValue('Test Account');
   });
 
@@ -291,8 +327,9 @@ test.describe('Broker accounts', () => {
     await routeAccounts(page, [BROKER_ACCOUNT_ALPACA]);
     const bodies = await captureRpc(page, 'RegisterBrokerAccount', { account: BROKER_ACCOUNT_NEW });
     const sheet = await openAddAccount(page);
-    await sheet.getByLabel('Display name').fill('IBKR Live');
+    await sheet.getByLabel('Display name').fill('IBKR Test');
     await sheet.getByLabel('Broker').selectOption({ label: 'IBKR' });
+    await sheet.getByRole('radio', { name: 'Paper' }).check();
     return { sheet, bodies };
   }
 
@@ -360,6 +397,7 @@ test.describe('Broker accounts', () => {
     await expect(sheet.getByLabel('Display name')).toBeVisible();
     await expect(sheet.locator('input[type="password"], textarea')).toHaveCount(0);
     await sheet.getByLabel('Display name').fill('Paper notebook');
+    await sheet.getByRole('radio', { name: 'Paper' }).check();
     await sheet.getByRole('button', { name: 'Add Account' }).click();
     await expect(sheet).toBeHidden();
     expect(bodies[0]).toMatchObject({ brokerType: 'BROKER_TYPE_OFFLINE' });
@@ -387,6 +425,7 @@ test.describe('@AC-32 a broker key is never put in an address', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Add account' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add Account' })).toBeEnabled();
     await page.getByLabel('Display name').fill('Test Account');
+    await page.getByRole('radio', { name: 'Paper' }).check();
     await page.getByLabel('API Secret').fill('test-secret-456');
     await page.getByLabel('API Key').fill(SECRET);
     await page.getByLabel('API Key').press('Enter');

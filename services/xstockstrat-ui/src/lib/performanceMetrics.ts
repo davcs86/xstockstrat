@@ -7,6 +7,7 @@ import type { JsonObject } from '@bufbuild/protobuf';
 import type { LedgerEvent } from '@xstockstrat/proto/ledger/v1/ledger_pb';
 import type { ConfigValue } from '@xstockstrat/proto/config/v1/config_pb';
 import { timestampToMillis } from './protoTime';
+import type { AccountMode } from './tradingMode';
 
 const MS_PER_DAY = 86_400_000;
 const TRADING_DAYS_PER_YEAR = 252;
@@ -49,16 +50,47 @@ export interface SummaryStats {
   avgHoldTimeDays: number | null;
 }
 
+const EVENTS_PAGE_SIZE = 500;
+const MAX_EVENT_PAGES = 100;
+
+type QueryEvents = (
+  request: { eventType: string; page: { pageSize: number; pageToken: string } },
+  options: { signal: AbortSignal },
+) => Promise<{ events: LedgerEvent[]; page?: { nextPageToken: string } }>;
+
+/** Every closed position of the caller, all pages: it throws rather than return a part, which would read as a total. */
+export async function fetchClosedPositionEvents(
+  queryEvents: QueryEvents,
+  signal: AbortSignal,
+): Promise<LedgerEvent[]> {
+  const events: LedgerEvent[] = [];
+  let pageToken = '';
+  for (let n = 0; n < MAX_EVENT_PAGES; n++) {
+    const res = await queryEvents(
+      {
+        eventType: 'portfolio.position.closed',
+        page: { pageSize: EVENTS_PAGE_SIZE, pageToken },
+      },
+      { signal },
+    );
+    events.push(...res.events);
+    pageToken = res.page?.nextPageToken ?? '';
+    if (!pageToken) return events;
+  }
+  throw new Error(`closed positions did not end after ${MAX_EVENT_PAGES} pages`);
+}
+
 /**
- * Map `portfolio.position.closed` events → normalized ClosedTrade[], sorted ascending by close time.
- * Reads `realized_pnl` / optional `cost_basis` / optional `opened_at` from the payload.
+ * Map `portfolio.position.closed` events of one mode → normalized ClosedTrade[], sorted ascending by close
+ * time. A payload that does not say LIVE is paper, as the portfolio service has it.
  */
-export function closedTradesFromEvents(events: LedgerEvent[]): ClosedTrade[] {
+export function closedTradesFromEvents(events: LedgerEvent[], mode: AccountMode): ClosedTrade[] {
   const trades: ClosedTrade[] = [];
   for (const e of events) {
     const occurredAtMs = timestampToMillis(e.occurredAt);
     if (occurredAtMs === undefined) continue;
     const p = (e.payload ?? {}) as JsonObject;
+    if ((p.trading_mode === 'TRADING_MODE_LIVE' ? 'live' : 'paper') !== mode) continue;
     const trade: ClosedTrade = {
       occurredAtMs,
       realizedPnl: Number(p.realized_pnl ?? 0),

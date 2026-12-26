@@ -1,0 +1,346 @@
+{
+ "provenance": {
+  "implementation": "the Python service, app.main.serve() in its own process",
+  "base_sha": "a2fca281b9c083353390630a66cce4bd0af0aa11",
+  "python": "3.13",
+  "recorded": "2026-12-25"
+ },
+ "config": {
+  "backfill.max_concurrent_chunks": {
+   "int_val": "1"
+  }
+ },
+ "seed": [
+  "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, range_start, range_end, status, data_kind, created_at) VALUES ('00000000-0000-4000-8000-00000000000a', ARRAY['NOCHUNK'], '1d', '2024-01-01Z', '2024-03-01Z', 2, 'BARS', '2024-05-01Z'::timestamptz + interval '10 minutes')",
+  "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, range_start, range_end, status, data_kind, created_at) VALUES ('00000000-0000-4000-8000-00000000000b', ARRAY['QUEUED'], '1d', '2024-01-01Z', '2024-03-01Z', 1, 'BARS', '2024-05-01Z'::timestamptz + interval '11 minutes')",
+  "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, range_start, range_end, status, data_kind, created_at, bars_processed, chunks_total, chunks_completed, symbol_results) VALUES ('00000000-0000-4000-8000-00000000000c', ARRAY['MIX'], '1d', '2024-01-01Z', '2024-03-01Z', 2, 'BARS', '2024-05-01Z'::timestamptz + interval '12 minutes', 9, 2, 1, '{\"00000000-0000-4000-8000-0000000000c1\": {\"OLD\": {\"outcome\": 2, \"reason\": \"r1\"}}, \"gaps_only\": {\"OLD\": {\"outcome\": 4, \"reason\": \"missing sessions 2024-01-02..2024-01-05\"}}}')",
+  "INSERT INTO ingest.backfill_chunks (chunk_id, job_id, symbols, range_start, range_end, status) VALUES ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-00000000000c', ARRAY['DONE'], '2024-01-01Z', '2024-02-01Z', 3)",
+  "INSERT INTO ingest.backfill_chunks (chunk_id, job_id, symbols, range_start, range_end, status) VALUES ('00000000-0000-4000-8000-0000000000c2', '00000000-0000-4000-8000-00000000000c', ARRAY['PEND'], '2024-02-01Z', '2024-03-01Z', 1)",
+  "INSERT INTO ingest.backfill_chunks (chunk_id, job_id, symbols, range_start, range_end, status) VALUES ('00000000-0000-4000-8000-0000000000c3', '00000000-0000-4000-8000-00000000000c', ARRAY['FAILED'], '2024-02-01Z', '2024-03-01Z', 4)",
+  "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, range_start, range_end, status, data_kind, created_at) VALUES ('00000000-0000-4000-8000-00000000000d', ARRAY['CANCELED'], '1d', '2024-01-01Z', '2024-03-01Z', 6, 'BARS', '2024-05-01Z'::timestamptz + interval '13 minutes')",
+  "INSERT INTO ingest.backfill_chunks (chunk_id, job_id, symbols, range_start, range_end, status) VALUES ('00000000-0000-4000-8000-0000000000c4', '00000000-0000-4000-8000-00000000000d', ARRAY['CANCELED'], '2024-01-01Z', '2024-02-01Z', 1)",
+  "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, range_start, range_end, status, data_kind, created_at, completed_at) VALUES ('00000000-0000-4000-8000-00000000000e', ARRAY['DONE'], '1d', '2024-01-01Z', '2024-03-01Z', 3, 'BARS', '2024-05-01Z'::timestamptz + interval '14 minutes', '2024-05-02Z')",
+  "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, range_start, range_end, status, data_kind, created_at, symbol_results) VALUES ('00000000-0000-4000-8000-000000000000', ARRAY['MERGE'], '1d', '2024-01-01Z', '2024-03-01Z', 5, 'BARS', '2024-05-01Z'::timestamptz + interval '0 minutes', '{\"c1\": {\"AAPL\": {\"outcome\": 1, \"reason\": \"r1\"}}, \"gaps_only\": {\"AAPL\": {\"outcome\": 4, \"reason\": \"missing sessions 2024-01-02..2024-01-05\"}}}')"
+ ],
+ "peers": [
+  {
+   "method": "BackfillBars",
+   "reply": {
+    "bars_written": "6"
+   }
+  }
+ ],
+ "steps": [
+  {
+   "id": "resumed",
+   "do": "idle",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-trace-id": "{{id:1}}"
+      },
+      "method": "BackfillBars",
+      "request": {
+       "range": {
+        "end": "2024-03-01T00:00:00Z",
+        "start": "2024-02-01T00:00:00Z"
+       },
+       "symbols": [
+        "PEND"
+       ],
+       "timeframe": "1d",
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:1}}"
+      },
+      "method": "BackfillBars",
+      "request": {
+       "range": {
+        "end": "2024-03-01T00:00:00Z",
+        "start": "2024-02-01T00:00:00Z"
+       },
+       "symbols": [
+        "FAILED"
+       ],
+       "timeframe": "1d",
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:1}}"
+      },
+      "method": "GetDataCoverage",
+      "request": {
+       "range": {
+        "end": "2024-03-01T00:00:00Z",
+        "start": "2024-01-01T00:00:00Z"
+       },
+       "symbol": "DONE",
+       "timeframe": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:1}}"
+      },
+      "method": "GetDataCoverage",
+      "request": {
+       "range": {
+        "end": "2024-03-01T00:00:00Z",
+        "start": "2024-01-01T00:00:00Z"
+       },
+       "symbol": "FAILED",
+       "timeframe": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:1}}"
+      },
+      "method": "GetDataCoverage",
+      "request": {
+       "range": {
+        "end": "2024-03-01T00:00:00Z",
+        "start": "2024-01-01T00:00:00Z"
+       },
+       "symbol": "PEND",
+       "timeframe": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:1}}"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.completed",
+       "payload": {
+        "bars_written": 12,
+        "failed_symbols": [],
+        "incomplete_symbols": [],
+        "job_id": "00000000-0000-4000-8000-00000000000c"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:00000000-0000-4000-8000-00000000000c"
+      }
+     }
+    ],
+    "rows": [
+     {
+      "attempt_count": 1,
+      "bars_written": 6,
+      "chunk_id": "00000000-0000-4000-8000-0000000000c3",
+      "completed_at": "{{now}}",
+      "data_kind": "BARS",
+      "job_id": "00000000-0000-4000-8000-00000000000c",
+      "range_end": "2024-03-01T00:00:00+00:00",
+      "range_start": "2024-02-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbols": [
+       "FAILED"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "attempt_count": 1,
+      "bars_written": 6,
+      "chunk_id": "00000000-0000-4000-8000-0000000000c2",
+      "completed_at": "{{now}}",
+      "data_kind": "BARS",
+      "job_id": "00000000-0000-4000-8000-00000000000c",
+      "range_end": "2024-03-01T00:00:00+00:00",
+      "range_start": "2024-02-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbols": [
+       "PEND"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "bars_processed": 0,
+      "bars_total": 0,
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "{{now}}",
+      "created_at": "2024-05-01T00:10:00+00:00",
+      "data_kind": "BARS",
+      "error": "interrupted by restart",
+      "failed_symbols": [],
+      "job_id": "00000000-0000-4000-8000-00000000000a",
+      "range_end": "2024-03-01T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "status": 4,
+      "symbols": [
+       "NOCHUNK"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d"
+     },
+     {
+      "bars_processed": 0,
+      "bars_total": 0,
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "{{now}}",
+      "created_at": "2024-05-01T00:11:00+00:00",
+      "data_kind": "BARS",
+      "error": "interrupted by restart",
+      "failed_symbols": [],
+      "job_id": "00000000-0000-4000-8000-00000000000b",
+      "range_end": "2024-03-01T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "status": 4,
+      "symbols": [
+       "QUEUED"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d"
+     },
+     {
+      "bars_processed": 12,
+      "bars_total": 0,
+      "chunks_completed": 2,
+      "chunks_total": 2,
+      "completed_at": "{{now}}",
+      "created_at": "2024-05-01T00:12:00+00:00",
+      "data_kind": "BARS",
+      "error": "interrupted by restart",
+      "failed_symbols": [],
+      "job_id": "00000000-0000-4000-8000-00000000000c",
+      "range_end": "2024-03-01T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "status": 3,
+      "symbol_results": {
+       "00000000-0000-4000-8000-0000000000c1": {
+        "OLD": {
+         "outcome": 2,
+         "reason": "r1"
+        }
+       },
+       "00000000-0000-4000-8000-0000000000c2": {},
+       "00000000-0000-4000-8000-0000000000c3": {},
+       "gaps_only": {}
+      },
+      "symbols": [
+       "MIX"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d"
+     }
+    ]
+   }
+  },
+  {
+   "id": "status_0",
+   "rpc": "GetBackfillStatus",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "job_id": "00000000-0000-4000-8000-00000000000a"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "completed_at": "{{now}}",
+     "data_kind": "BACKFILL_DATA_KIND_BARS",
+     "error": "interrupted by restart",
+     "job_id": "00000000-0000-4000-8000-00000000000a",
+     "range": {
+      "end": "2024-03-01T00:00:00Z",
+      "start": "2024-01-01T00:00:00Z"
+     },
+     "status": "BACKFILL_STATUS_FAILED",
+     "symbols": [
+      "NOCHUNK"
+     ],
+     "timeframe_enum": "TIMEFRAME_1DAY"
+    }
+   }
+  },
+  {
+   "id": "status_2",
+   "rpc": "GetBackfillStatus",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "job_id": "00000000-0000-4000-8000-00000000000c"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "bars_processed": "12",
+     "chunks_completed": 2,
+     "chunks_total": 2,
+     "completed_at": "{{now}}",
+     "data_kind": "BACKFILL_DATA_KIND_BARS",
+     "error": "interrupted by restart",
+     "job_id": "00000000-0000-4000-8000-00000000000c",
+     "range": {
+      "end": "2024-03-01T00:00:00Z",
+      "start": "2024-01-01T00:00:00Z"
+     },
+     "status": "BACKFILL_STATUS_COMPLETED",
+     "symbol_results": [
+      {
+       "outcome": "BACKFILL_SYMBOL_OUTCOME_SKIPPED",
+       "reason": "r1",
+       "symbol": "OLD"
+      }
+     ],
+     "symbols": [
+      "MIX"
+     ],
+     "timeframe_enum": "TIMEFRAME_1DAY"
+    }
+   }
+  },
+  {
+   "id": "status_6",
+   "rpc": "GetBackfillStatus",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "job_id": "00000000-0000-4000-8000-000000000000"
+   },
+   "python": {
+    "code": "OK",
+    "response": {
+     "data_kind": "BACKFILL_DATA_KIND_BARS",
+     "job_id": "00000000-0000-4000-8000-000000000000",
+     "range": {
+      "end": "2024-03-01T00:00:00Z",
+      "start": "2024-01-01T00:00:00Z"
+     },
+     "status": "BACKFILL_STATUS_PARTIAL",
+     "symbol_results": [
+      {
+       "outcome": "BACKFILL_SYMBOL_OUTCOME_INCOMPLETE",
+       "reason": "missing sessions 2024-01-02..2024-01-05",
+       "symbol": "AAPL"
+      }
+     ],
+     "symbols": [
+      "MERGE"
+     ],
+     "timeframe_enum": "TIMEFRAME_1DAY"
+    }
+   }
+  }
+ ]
+}

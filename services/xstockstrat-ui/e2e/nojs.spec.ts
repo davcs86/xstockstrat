@@ -47,7 +47,7 @@ test.describe('without JavaScript', () => {
     await page.getByLabel('Password').fill(REFUSED_PASSWORD);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
-    await expect(page.getByRole('alert')).toHaveText('Incorrect username or password');
+    await expect(page.getByRole('alert')).toHaveText('Incorrect email or password');
     await expect(page.getByLabel('Email')).toHaveValue(TEST_USER_EMAIL);
   });
 
@@ -129,7 +129,7 @@ test.describe('without JavaScript', () => {
 
     await question.getByRole('button', { name: 'Disconnect', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Claude.ai (E2E) disconnected');
-    await expect(page.getByText("haven't authorized any apps")).toBeVisible();
+    await expect(page.getByText('haven’t authorized any apps')).toBeVisible();
     await expect(apps).toHaveCount(0);
   });
 

@@ -1,0 +1,339 @@
+{
+ "provenance": {
+  "implementation": "the Python service, app.main.serve() in its own process",
+  "base_sha": "a2fca281b9c083353390630a66cce4bd0af0aa11",
+  "python": "3.13",
+  "recorded": "2026-12-25"
+ },
+ "config": {
+  "backfill.max_concurrent_chunks": {
+   "int_val": "3"
+  },
+  "backfill.chunk_window_days": {
+   "int_val": "10"
+  }
+ },
+ "peers": [
+  {
+   "method": "BackfillBars",
+   "reply": {
+    "bars_written": "6"
+   }
+  }
+ ],
+ "steps": [
+  {
+   "id": "trigger",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "symbols": [
+     "A",
+     "B"
+    ],
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-02-20T00:00:00Z"
+    }
+   },
+   "async": true,
+   "python": {
+    "code": "OK",
+    "response": {
+     "job_id": "{{id:1}}",
+     "status": "BACKFILL_STATUS_QUEUED"
+    }
+   }
+  },
+  {
+   "id": "run",
+   "do": "idle",
+   "unordered": true,
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.completed",
+       "payload": {
+        "bars_written": 30,
+        "failed_symbols": [],
+        "incomplete_symbols": [],
+        "job_id": "{{id:1}}"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:1}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.queued",
+       "payload": {
+        "data_kind": "BARS",
+        "job_id": "{{id:1}}",
+        "symbols": [
+         "A",
+         "B"
+        ],
+        "timeframe": "1d"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:1}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.running",
+       "payload": {
+        "job_id": "{{id:1}}",
+        "symbols": [
+         "A",
+         "B"
+        ]
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:1}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillBars",
+      "request": {
+       "range": {
+        "end": "2024-01-11T00:00:00Z",
+        "start": "2024-01-01T00:00:00Z"
+       },
+       "symbols": [
+        "A",
+        "B"
+       ],
+       "timeframe": "1d",
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillBars",
+      "request": {
+       "range": {
+        "end": "2024-01-21T00:00:00Z",
+        "start": "2024-01-11T00:00:00Z"
+       },
+       "symbols": [
+        "A",
+        "B"
+       ],
+       "timeframe": "1d",
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillBars",
+      "request": {
+       "range": {
+        "end": "2024-01-31T00:00:00Z",
+        "start": "2024-01-21T00:00:00Z"
+       },
+       "symbols": [
+        "A",
+        "B"
+       ],
+       "timeframe": "1d",
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillBars",
+      "request": {
+       "range": {
+        "end": "2024-02-10T00:00:00Z",
+        "start": "2024-01-31T00:00:00Z"
+       },
+       "symbols": [
+        "A",
+        "B"
+       ],
+       "timeframe": "1d",
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillBars",
+      "request": {
+       "range": {
+        "end": "2024-02-20T00:00:00Z",
+        "start": "2024-02-10T00:00:00Z"
+       },
+       "symbols": [
+        "A",
+        "B"
+       ],
+       "timeframe": "1d",
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     }
+    ],
+    "rows": [
+     {
+      "attempt_count": 1,
+      "bars_written": 6,
+      "chunk_id": "{{id:2}}",
+      "completed_at": "{{now}}",
+      "data_kind": "BARS",
+      "job_id": "{{id:1}}",
+      "range_end": "2024-01-11T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbols": [
+       "A",
+       "B"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "attempt_count": 1,
+      "bars_written": 6,
+      "chunk_id": "{{id:3}}",
+      "completed_at": "{{now}}",
+      "data_kind": "BARS",
+      "job_id": "{{id:1}}",
+      "range_end": "2024-01-21T00:00:00+00:00",
+      "range_start": "2024-01-11T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbols": [
+       "A",
+       "B"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "attempt_count": 1,
+      "bars_written": 6,
+      "chunk_id": "{{id:4}}",
+      "completed_at": "{{now}}",
+      "data_kind": "BARS",
+      "job_id": "{{id:1}}",
+      "range_end": "2024-01-31T00:00:00+00:00",
+      "range_start": "2024-01-21T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbols": [
+       "A",
+       "B"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "attempt_count": 1,
+      "bars_written": 6,
+      "chunk_id": "{{id:5}}",
+      "completed_at": "{{now}}",
+      "data_kind": "BARS",
+      "job_id": "{{id:1}}",
+      "range_end": "2024-02-10T00:00:00+00:00",
+      "range_start": "2024-01-31T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbols": [
+       "A",
+       "B"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "attempt_count": 1,
+      "bars_written": 6,
+      "chunk_id": "{{id:6}}",
+      "completed_at": "{{now}}",
+      "data_kind": "BARS",
+      "job_id": "{{id:1}}",
+      "range_end": "2024-02-20T00:00:00+00:00",
+      "range_start": "2024-02-10T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbols": [
+       "A",
+       "B"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "bars_processed": 30,
+      "bars_total": 72,
+      "chunks_completed": 5,
+      "chunks_total": 5,
+      "completed_at": "{{now}}",
+      "created_at": "{{now}}",
+      "data_kind": "BARS",
+      "error": "",
+      "failed_symbols": [],
+      "job_id": "{{id:1}}",
+      "range_end": "2024-02-20T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbol_results": {
+       "{{id:2}}": {},
+       "{{id:3}}": {},
+       "{{id:4}}": {},
+       "{{id:5}}": {},
+       "{{id:6}}": {}
+      },
+      "symbols": [
+       "A",
+       "B"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d"
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -18,14 +18,17 @@
   import { brokerLabel } from '@/lib/brokers';
   import { useAccountState } from '@/lib/client/accountState.svelte';
   import { useIsAdmin } from '@/lib/client/useLiveStrategies';
+  import BrokerUnreachableBadge from '@/lib/components/BrokerUnreachableBadge.svelte';
   import CredentialStatusBadge from '@/lib/components/CredentialStatusBadge.svelte';
   import EnumBadge from '@/lib/components/EnumBadge.svelte';
   import FilterToolbar from '@/lib/components/FilterToolbar.svelte';
   import HaltBadge from '@/lib/components/HaltBadge.svelte';
   import RowMenu, { type RowAction } from '@/lib/components/RowMenu.svelte';
   import TradingModeBadge from '@/lib/components/TradingModeBadge.svelte';
+  import AccountNotice from '@/lib/components/trader/AccountNotice.svelte';
   import { errMessage } from '@/lib/errMessage';
   import { HALT_SOURCE } from '@/lib/opportunityShared';
+  import { accountMode } from '@/lib/tradingMode';
 
   // The person's broker accounts: register one, replace its keys, resume a halted one (admins), deregister.
   const ALL = 'all';
@@ -69,7 +72,7 @@
     mutationFn: async (accountId: string) => {
       // The answer carries the account whole: the halt clears before the list is read again.
       const { account } = await tradingClient.resumeAccount({ accountId });
-      if (account) accounts.applyAccountUpdate(account);
+      if (account) await accounts.applyAccountUpdate(account);
       await accounts.refreshAccounts();
     },
     meta: { errorHandled: true },
@@ -77,23 +80,36 @@
   const remove = createMutation(() => ({
     mutationFn: async (accountId: string) => {
       await tradingClient.deregisterBrokerAccount({ accountId });
-      await accounts.refreshAccounts();
+      const left = await accounts.refreshAccounts();
+      // A list read that failed still names the removed account.
       if (accounts.selectedAccountId === accountId) {
-        accounts.selectedAccountId =
-          accounts.accounts.find((a) => a.isActive && a.id !== accountId)?.id ?? null;
+        accounts.selectedAccountId = left.find((a) => a.isActive && a.id !== accountId)?.id ?? null;
       }
     },
     meta: { errorHandled: true },
   }));
   const failure = $derived(resume.error ?? remove.error);
 
+  const canResume = (account: BrokerAccount) => admin.data && account.halted;
+  const hasKeys = (account: BrokerAccount) => account.brokerType !== BrokerType.OFFLINE;
+  /** Why a live account's own actions are off: keys need the trade role too, a resume only the switch. */
+  const blockedReason = (account: BrokerAccount): string | null =>
+    accountMode(account) !== 'live' || !account.isActive
+      ? null
+      : hasKeys(account)
+        ? accounts.liveBlockedReason
+        : canResume(account)
+          ? accounts.switchBlockedReason
+          : null;
+
   const actionsFor = (account: BrokerAccount): RowAction[] => [
     // An offline account has no keys.
-    ...(account.brokerType === BrokerType.OFFLINE
+    ...(!hasKeys(account)
       ? []
       : [
           {
             label: 'Edit keys',
+            disabled: accountMode(account) === 'live' && !!accounts.liveBlockedReason,
             onSelect: (from: HTMLElement | null) =>
               void openDrawer(
                 `/trader/accounts/${encodeURIComponent(account.id)}/credentials`,
@@ -102,11 +118,13 @@
               ),
           },
         ]),
-    ...(admin.data && account.halted
+    ...(canResume(account)
       ? [
           {
             label: 'Resume',
-            disabled: resume.isPending,
+            disabled:
+              resume.isPending ||
+              (accountMode(account) === 'live' && !!accounts.switchBlockedReason),
             onSelect: () => resume.mutate(account.id),
             confirm: {
               title: 'Resume account',
@@ -138,15 +156,6 @@
       </Button>
     {/snippet}
   </PageHeader>
-  {#if accounts.environmentMode}
-    <p
-      class="flex flex-wrap items-center gap-2 text-(length:--font-size-secondary) text-muted-foreground"
-    >
-      Environment mode:
-      <TradingModeBadge mode={accounts.environmentMode} />
-      — new accounts are registered in this mode.
-    </p>
-  {/if}
   {#if failure}
     <Alert.Root variant="destructive">
       <Alert.Description>{errMessage(failure)}</Alert.Description>
@@ -199,7 +208,9 @@
     ]}
     onClear={filtering ? clearFilters : undefined}
   />
-  {#if accounts.accounts.length === 0}
+  {#if accounts.status !== 'ready'}
+    <AccountNotice what="accounts" />
+  {:else if accounts.accounts.length === 0}
     <EmptyState title="No accounts registered." />
   {:else if filtered.length === 0}
     <p class="text-muted-foreground">No accounts match the current filters.</p>
@@ -209,14 +220,17 @@
         <RowList.Row title={account.displayName} data-testid="account-row-{account.id}">
           {#snippet detail()}
             <Badge>{brokerLabel(account.brokerType)}</Badge>
+            <TradingModeBadge mode={accountMode(account)} />
             {#if !account.isActive}<Badge>Disabled</Badge>{/if}
             <CredentialStatusBadge status={account.credentialStatus} />
+            {#if account.brokerUnreachable}<BrokerUnreachableBadge />{/if}
             {#if account.halted}
               <HaltBadge reason={account.haltReason} />
               {#if account.haltReason}<span>{account.haltReason}</span>{/if}
               <EnumBadge render={HALT_SOURCE[account.haltSource]} />
             {/if}
             <span class="font-mono wrap-anywhere">{account.id}</span>
+            {#if blockedReason(account)}<span>{blockedReason(account)}</span>{/if}
           {/snippet}
           {#if account.isActive}
             <RowMenu label="Actions for {account.displayName}" actions={actionsFor(account)} />

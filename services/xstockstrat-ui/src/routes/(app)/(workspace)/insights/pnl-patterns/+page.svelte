@@ -2,12 +2,18 @@
   import { Alert, Badge, Card, Field, Input, Page, PageHeader } from '@hom3lab/tenant-kit-ui';
   import { FactorType, type PnLPatternFactor } from '@xstockstrat/proto/analysis/v1/analysis_pb';
   import { APP_NAME } from '@/lib/app';
+  import { useAccountState } from '@/lib/client/accountState.svelte';
   import { usePnLPatterns } from '@/lib/client/usePnLPatterns';
+  import TradingModeToggle from '@/lib/components/insights/TradingModeToggle.svelte';
 
   // The ranked factors (indicator value ranges and signals) that go with a symbol's realized gains and
   // losses, as the service resolved them.
+  const accounts = useAccountState();
   let symbol = $state('AAPL');
-  const patterns = usePnLPatterns(() => symbol);
+  const patterns = usePnLPatterns(
+    () => symbol,
+    () => accounts.resultsMode,
+  );
   const sides = $derived([
     {
       title: 'Top positive-contributing factors',
@@ -58,6 +64,7 @@
     title="P&L Patterns"
     description="Which indicator value-ranges and signals correlate with positive vs negative realized P&L for a symbol."
   />
+  <TradingModeToggle />
   <Field label="Symbol" class="max-w-xs">
     {#snippet children(control)}
       <Input
@@ -82,7 +89,11 @@
       <Card.Root>
         <Card.Header><Card.Title level={2}>{side.title}</Card.Title></Card.Header>
         <Card.Content data-testid={side.testId}>
-          {#if patterns.isLoading}
+          {#if !accounts.resultsMode}
+            <p class="text-(length:--font-size-secondary) text-muted-foreground">
+              The factors appear here once a mode is chosen.
+            </p>
+          {:else if patterns.isLoading}
             <p class="text-(length:--font-size-secondary) text-muted-foreground">Loading…</p>
           {:else if side.factors.length === 0}
             <p class="text-(length:--font-size-secondary) text-muted-foreground">{side.empty}</p>

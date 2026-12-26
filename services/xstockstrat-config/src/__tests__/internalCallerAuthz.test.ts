@@ -25,7 +25,7 @@ function callWith(callerID: string, subjectaltname?: string) {
 const TRADING_SAN = 'DNS:xstockstrat-trading';
 
 describe('hasInternalCallerAuthority', () => {
-  it('authorizes the allow-listed caller for an allowed target value (REDUCE_ONLY)', () => {
+  it('denies the former poller identity writing REDUCE_ONLY', () => {
     assert.equal(
       hasInternalCallerAuthority(
         callWith('trading-reconciliation-poller', TRADING_SAN),
@@ -33,11 +33,11 @@ describe('hasInternalCallerAuthority', () => {
         'trading_state',
         'REDUCE_ONLY',
       ),
-      true,
+      false,
     );
   });
 
-  it('authorizes the same caller for a second allowed target value (HALTED)', () => {
+  it('denies the former poller identity writing HALTED', () => {
     assert.equal(
       hasInternalCallerAuthority(
         callWith('trading-reconciliation-poller', TRADING_SAN),
@@ -45,7 +45,7 @@ describe('hasInternalCallerAuthority', () => {
         'trading_state',
         'HALTED',
       ),
-      true,
+      false,
     );
   });
 
@@ -89,7 +89,7 @@ describe('hasInternalCallerAuthority', () => {
     assert.equal(hasInternalCallerAuthority({}, 'platform', 'trading_state', 'HALTED'), false);
   });
 
-  it('@AC-25 authorizes the bare `trading_state` key (exact match)', () => {
+  it('@AC-25 denies the bare `trading_state` key: no grant is left to match it', () => {
     assert.equal(
       hasInternalCallerAuthority(
         callWith('trading-reconciliation-poller', TRADING_SAN),
@@ -97,7 +97,7 @@ describe('hasInternalCallerAuthority', () => {
         'trading_state',
         'REDUCE_ONLY',
       ),
-      true,
+      false,
     );
   });
 
@@ -142,7 +142,7 @@ describe('hasInternalCallerAuthority', () => {
     );
   });
 
-  it('authorizes when xstockstrat-trading appears anywhere in a comma-separated SAN list', () => {
+  it('denies when xstockstrat-trading appears in a comma-separated SAN list', () => {
     assert.equal(
       hasInternalCallerAuthority(
         callWith('trading-reconciliation-poller', 'DNS:localhost, IP Address:127.0.0.1, DNS:xstockstrat-trading'),
@@ -150,7 +150,7 @@ describe('hasInternalCallerAuthority', () => {
         'trading_state',
         'HALTED',
       ),
-      true,
+      false,
     );
   });
 });

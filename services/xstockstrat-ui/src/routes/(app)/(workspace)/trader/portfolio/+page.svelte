@@ -8,9 +8,10 @@
   import { usePortfolios, usePositions } from '@/lib/client/usePortfolio';
   import DataTable, { type Column } from '@/lib/components/DataTable.svelte';
   import StatTile from '@/lib/components/StatTile.svelte';
+  import AccountNotice from '@/lib/components/trader/AccountNotice.svelte';
   import { errMessage } from '@/lib/errMessage';
   import { fmtPct, fmtSignedUsd, fmtUsd, pnlClass } from '@/lib/money';
-  import { PNL_UNAVAILABLE_LABEL, sumPortfolioTotals } from '@/lib/portfolioTotals';
+  import { PNL_UNAVAILABLE_LABEL, groupByMode, sumPortfolioTotals } from '@/lib/portfolioTotals';
 
   // A read-only mirror of what the brokers report: every account's balances, and the selected account's
   // positions. The brokers own the ledger and the P&L; nothing here writes to it.
@@ -19,7 +20,7 @@
   const portfoliosQuery = usePortfolios(() => null);
   const portfolios = $derived(portfoliosQuery.data?.portfolios ?? []);
   const positionsQuery = usePositions(() => ({
-    mode: accounts.environmentMode,
+    mode: accounts.selectedMode,
     selectedAccountId: accounts.selectedAccountId,
   }));
   const positions = $derived(positionsQuery.data?.positions ?? []);
@@ -27,8 +28,6 @@
   const accountOf = (accountId: string) => accounts.accounts.find((a) => a.id === accountId);
   const accountName = (accountId: string) => accountOf(accountId)?.displayName ?? accountId;
   const isOffline = (accountId: string) => accountOf(accountId)?.brokerType === BrokerType.OFFLINE;
-  const combined = $derived(sumPortfolioTotals(portfolios, isOffline));
-  const cashPct = $derived(combined.equity ? combined.cash / combined.equity : 0);
   const tone = (n: number) => (n >= 0 ? 'gain' : 'loss');
 
   const byNumber =
@@ -129,33 +128,37 @@
     </Alert.Root>
   {:else if portfolios.length > 0}
     <Page.Grid>
-      <Card.Root class="col-span-full">
-        <Card.Content class="grid grid-cols-2 md:grid-cols-5">
-          <StatTile
-            label="Combined equity"
-            value={fmtUsd(combined.equity)}
-            sub="{portfolios.length} account{portfolios.length === 1 ? '' : 's'}"
-          />
-          <StatTile
-            label="Cash"
-            value={fmtUsd(combined.cash)}
-            sub="{(cashPct * 100).toFixed(0)}% of equity"
-          />
-          <StatTile label="Buying power" value={fmtUsd(combined.buyingPower)} />
-          <StatTile
-            label="Day P&L"
-            value={combined.incomplete ? PNL_UNAVAILABLE_LABEL : fmtSignedUsd(combined.dayPnl)}
-            tone={combined.incomplete ? undefined : tone(combined.dayPnl)}
-            sub="blended"
-          />
-          <StatTile
-            label="Total P&L"
-            value={combined.incomplete ? PNL_UNAVAILABLE_LABEL : fmtSignedUsd(combined.totalPnl)}
-            tone={combined.incomplete ? undefined : tone(combined.totalPnl)}
-            sub="open + realized"
-          />
-        </Card.Content>
-      </Card.Root>
+      {#each groupByMode(portfolios) as group (group.mode)}
+        {@const totals = sumPortfolioTotals(group.portfolios, isOffline)}
+        {@const cashPct = totals.equity ? totals.cash / totals.equity : 0}
+        <Card.Root class="col-span-full" data-testid="portfolio-group-{group.mode}">
+          <Card.Header><Card.Title level={2}>{group.label}</Card.Title></Card.Header>
+          <Card.Content class="grid grid-cols-2 md:grid-cols-5">
+            <StatTile
+              label="Equity"
+              value={fmtUsd(totals.equity)}
+              sub="{group.portfolios.length} account{group.portfolios.length === 1 ? '' : 's'}"
+            />
+            <StatTile
+              label="Cash"
+              value={fmtUsd(totals.cash)}
+              sub="{(cashPct * 100).toFixed(0)}% of equity"
+            />
+            <StatTile label="Buying power" value={fmtUsd(totals.buyingPower)} />
+            <StatTile
+              label="Day P&L"
+              value={totals.incomplete ? PNL_UNAVAILABLE_LABEL : fmtSignedUsd(totals.dayPnl)}
+              tone={totals.incomplete ? undefined : tone(totals.dayPnl)}
+            />
+            <StatTile
+              label="Total P&L"
+              value={totals.incomplete ? PNL_UNAVAILABLE_LABEL : fmtSignedUsd(totals.totalPnl)}
+              tone={totals.incomplete ? undefined : tone(totals.totalPnl)}
+              sub="open + realized"
+            />
+          </Card.Content>
+        </Card.Root>
+      {/each}
 
       {#each portfolios as portfolio (portfolio.portfolioId || portfolio.accountId)}
         {@const account = accountOf(portfolio.accountId)}
@@ -208,7 +211,9 @@
           <Card.Title level={2}>Positions · reported by broker</Card.Title>
         </Card.Header>
         <Card.Content>
-          {#if positions.length === 0}
+          {#if !accounts.selectedMode}
+            <AccountNotice what="positions" />
+          {:else if positions.length === 0}
             <p class="text-muted-foreground">No open positions in the selected account.</p>
           {:else}
             <DataTable

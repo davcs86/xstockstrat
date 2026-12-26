@@ -87,7 +87,7 @@ and a maintainer with database access):
    - MCP: `db-cluster-update-psql-config` with `{ "max_locks_per_transaction": 1024 }`.
 3. **Downtime warning:** the cluster is **single-node** and hosts **both** `xstockstrat-staging` and
    `xstockstrat-production` databases. Applying a server-parameter change triggers a **brief rolling
-   restart** of the DB. Directly-connected Node services (ledger, identity, config, notify) drop and
+   restart** of the DB. The directly-connected backend services (ledger, identity, config, notify) drop and
    reconnect their DB connections; expect a short burst of `Connection refused` / `UNAVAILABLE` in
    dependent services (e.g. analysis's pnl-consumer/live-loop `StreamEvents` to ledger) that
    **self-heals** within ~30s. Schedule outside a live-trading window if that matters.

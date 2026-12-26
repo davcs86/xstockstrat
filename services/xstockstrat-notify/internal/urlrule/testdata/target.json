@@ -1,0 +1,13 @@
+{"generated_with":"node v24.24.0","cases":[{"raw":"https://h.example","host":"h.example","target":"/"},
+{"raw":"https://h.example/","host":"h.example","target":"/"},
+{"raw":"https://h.example/?","host":"h.example","target":"/?"},
+{"raw":"https://h.example/a?","host":"h.example","target":"/a?"},
+{"raw":"https://h.example/a?#x","host":"h.example","target":"/a?"},
+{"raw":"https://h.example/a?b=c d","host":"h.example","target":"/a?b=c%20d"},
+{"raw":"https://h.example/a%zz|^{}`\"<>","host":"h.example","target":"/a%zz|%5E%7B%7D%60%22%3C%3E"},
+{"raw":"https://h.example/a?'\"<>|^`{}","host":"h.example","target":"/a?%27%22%3C%3E|^`{}"},
+{"raw":"https://h.example//x//y","host":"h.example","target":"//x//y"},
+{"raw":"https://h.example//x|y?q","host":"h.example","target":"//x|y?q"},
+{"raw":"https://h.example/./a/../b","host":"h.example","target":"/b"},
+{"raw":"https://h.example/ü?ü=💩","host":"h.example","target":"/%C3%BC?%C3%BC=%F0%9F%92%A9"},
+{"raw":"https://h.example/a#f?g","host":"h.example","target":"/a"}]}

@@ -15,21 +15,25 @@ fixes use `docs/runbooks/bug-triage.md` instead.
 
 | Environment | Branch  | Trading mode | Alpaca endpoint              |
 |-------------|---------|--------------|------------------------------|
-| Local (docker-compose) | any | paper | paper-api.alpaca.markets |
-| Dev (DigitalOcean)     | `main-dev` | **paper** | paper-api.alpaca.markets |
-| Production (DigitalOcean) | `main`  | **live**  | api.alpaca.markets       |
+| Local (docker-compose) | any | per broker account; live trading off (`LIVE_TRADING_ENABLED` not set) | by account mode |
+| Dev (DigitalOcean)     | `main-dev` | per broker account; live only with `LIVE_TRADING_ENABLED=true` | by account mode |
+| Production (DigitalOcean) | `main`  | per broker account; live only with `LIVE_TRADING_ENABLED=true` | by account mode |
 
-`TRADING_MODE`, `ALPACA_PAPER`, and `ALPACA_BASE_URL` are set at the app-spec level
-(`.do/app.dev.yaml` / `.do/app.yaml`) and cannot be overridden by config service values.
-Dev servers will never execute live trades. Production servers will never paper trade.
+Paper or live is a property of each broker account, chosen when the account is registered
+(`RegisterBrokerAccountRequest.trading_mode`, required) and never changed; neither the branch nor
+`APPLICATION_ENV` decides it. The Alpaca broker endpoint follows the account's mode
+(paper-api.alpaca.markets for a paper account, api.alpaca.markets for a live one). A deployment
+trades live only when the boot variable `LIVE_TRADING_ENABLED` is exactly `true` for
+`xstockstrat-trading`; it cannot be set or overridden by config service values. Turning it on or
+off → `docs/runbooks/live-paper-accounts-rollout.md`.
 
 ---
 
 ## Branch Model
 
 ```
-main          ← production deployments (live trading)
-  └─ main-dev ← dev deployments (paper trading); base for all feature work
+main          ← production deployments
+  └─ main-dev ← dev deployments; base for all feature work
        └─ feature/<slug>           ← integration branch (PR target for step PRs)
             ├─ feature/<slug>/step-1   ← per-step sub-branch (sdd-execute)
             ├─ feature/<slug>/step-2
@@ -153,8 +157,8 @@ Start the full stack:
 docker compose up
 ```
 
-All services run with `TRADING_MODE=paper` and `ALPACA_PAPER=true` (hardcoded in
-`docker-compose.yml`). The config UI is available at `http://localhost:3002`.
+`docker-compose.yml` does not set `LIVE_TRADING_ENABLED`, so live trading is off locally:
+register paper broker accounts. The config UI is available at `http://localhost:3002`.
 
 If your change involves `.proto` files:
 
@@ -195,7 +199,7 @@ Required for merge:
 - `CI / Proto lint and breaking check` green (enforced by branch protection)
 - At least 1 service owner approval (2 for breaking proto changes — see `docs/runbooks/approval-flow.md`)
 
-### 4. Merge to `main-dev` → deploys to dev (paper trading)
+### 4. Merge to `main-dev` → deploys to dev
 
 On merge, the **Deploy dev** workflow (`.github/workflows/deploy-dev.yml`) fires:
 
@@ -203,13 +207,13 @@ On merge, the **Deploy dev** workflow (`.github/workflows/deploy-dev.yml`) fires
 push to main-dev
   → doctl apps update <xstockstrat-staging app, resolved by name> --spec <rendered .do/app.dev.yaml>
     → DigitalOcean redeploys all affected services
-      TRADING_MODE=paper, ALPACA_PAPER=true, ALPACA_BASE_URL=https://paper-api.alpaca.markets
+      APPLICATION_ENV=staging
 ```
 
 Verify the deployment:
 - Check DigitalOcean App Platform dashboard for deploy status.
 - Smoke-test on the dev endpoints (ports 80XX for gRPC/Connect-RPC, 300X for UIs).
-- Monitor paper trades through the xstockstrat-ui trader segment at the dev app URL.
+- Monitor trades through the xstockstrat-ui trader segment at the dev app URL.
 - Review ledger events and config state via the xstockstrat-ui config-ui segment.
 
 Config changes needed for the feature (new keys, updated defaults):
@@ -226,11 +230,11 @@ gh pr create --base main --head main-dev --title "<feature summary>"
 Required for merge:
 - `CI / Proto lint and breaking check` green (enforced by branch protection)
 - At least 1 reviewer approval (enforced by branch protection)
-- Confirmation that the feature has been validated on dev (paper trading) environment
+- Confirmation that the feature has been validated on the dev environment
 - For config key additions: key registered and documented per `docs/runbooks/config-rollout.md`
 - For proto changes: migration note in `docs/runbooks/config-rollout.md` if needed
 
-### 6. Merge to `main` → deploys to production (live trading)
+### 6. Merge to `main` → deploys to production
 
 On merge, the **Deploy prod** workflow (`.github/workflows/deploy-prod.yml`) fires:
 
@@ -238,7 +242,7 @@ On merge, the **Deploy prod** workflow (`.github/workflows/deploy-prod.yml`) fir
 push to main
   → doctl apps update <xstockstrat-production app, resolved by name> --spec <rendered .do/app.yaml>
     → DigitalOcean redeploys all affected services
-      TRADING_MODE=live, ALPACA_PAPER=false, ALPACA_BASE_URL=https://api.alpaca.markets
+      APPLICATION_ENV=production
 ```
 
 Monitor after deploy:
@@ -331,7 +335,6 @@ Breaking changes additionally require:
 
 | Variable | Dev value | Prod value | Set in |
 |---|---|---|---|
-| `TRADING_MODE` | `paper` | `live` | app spec (all services) |
-| `ALPACA_PAPER` | `true` | `false` | app spec (trading, marketdata, ingest) |
-| `ALPACA_BASE_URL` | `https://paper-api.alpaca.markets` | `https://api.alpaca.markets` | app spec (trading, marketdata, ingest) |
+| `LIVE_TRADING_ENABLED` | `true` or `false` (unset = `false`) | `true` or `false` (unset = `false`) | GitHub environment variable, written into the release `.env` by `scripts/homelab-release-env.py`; read by `xstockstrat-trading` only |
+| `ALPACA_BASE_URL` | `https://paper-api.alpaca.markets` (code default) | `https://paper-api.alpaca.markets` (code default) | `docker-compose.yml` (marketdata only: Alpaca asset list, not order routing) |
 | `GO_ENV` / `PYTHON_ENV` / `NODE_ENV` | `development` | _(implicit production)_ | app spec (per language) |

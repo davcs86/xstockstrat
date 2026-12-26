@@ -83,18 +83,7 @@ interface InternalCallerGrant {
   peerSan?: string;
 }
 
-const INTERNAL_CALLER_ALLOWLIST: ReadonlyArray<InternalCallerGrant> = [
-  {
-    callerID: 'trading-reconciliation-poller',
-    namespace: 'platform',
-    // Exact key match; keep in step with SetConfig's trading_state enum guard.
-    key: 'trading_state',
-    allowedTargetValues: ['REDUCE_ONLY', 'HALTED'], // never 'ACTIVE' — escalation only
-    // Must equal the leaf DNS SAN minted by scripts/gen-dev-certs.sh (DNS:${svc}); any other
-    // SAN form silently denies the poller's escalation.
-    peerSan: 'xstockstrat-trading',
-  },
-];
+const INTERNAL_CALLER_ALLOWLIST: ReadonlyArray<InternalCallerGrant> = [];
 
 /** The namespace-relative spelling of a config key: strips a leading `${namespace}.`. */
 export function canonical(namespace: string, key: string): string {

@@ -22,7 +22,7 @@ export type OidcConfig = {
   valid: boolean;
 };
 
-// Same rules as identity's parseAuthMode (src/authMode.ts): exact match only, anything else → local.
+// Same rules as identity's AuthMode (internal/config/config.go): exact match only, anything else → local.
 export function parseAuthMode(raw: string | undefined): { mode: AuthMode; invalid: boolean } {
   if (raw === undefined) return { mode: 'local', invalid: false };
   const mode = AUTH_MODES.find((m) => m === raw);

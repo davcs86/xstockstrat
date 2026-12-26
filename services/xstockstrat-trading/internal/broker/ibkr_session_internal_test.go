@@ -145,7 +145,14 @@ func TestEnsureSession_FailureClassification(t *testing.T) {
 		setup       func(t *testing.T, h *testdata.IBKRAuthHandler)
 		mod         func(*IBKRConfig)
 		wantInvalid bool
+		wantLimited bool
 	}{
+		{name: "lst_429", wantLimited: true, setup: func(_ *testing.T, h *testdata.IBKRAuthHandler) {
+			h.SetOverride(testdata.IBKRLSTPath, testdata.IBKRAuthOverride{Status: http.StatusTooManyRequests})
+		}},
+		{name: "init_429", wantLimited: true, setup: func(_ *testing.T, h *testdata.IBKRAuthHandler) {
+			h.SetOverride(testdata.IBKRInitPath, testdata.IBKRAuthOverride{Status: http.StatusTooManyRequests})
+		}},
 		{name: "lst_401", wantInvalid: true, setup: func(_ *testing.T, h *testdata.IBKRAuthHandler) {
 			h.SetOverride(testdata.IBKRLSTPath, testdata.IBKRAuthOverride{Status: http.StatusUnauthorized})
 		}},
@@ -195,6 +202,9 @@ func TestEnsureSession_FailureClassification(t *testing.T) {
 			}
 			if got := errors.Is(err, ErrInvalidCredentials); got != tc.wantInvalid {
 				t.Fatalf("errors.Is(err, ErrInvalidCredentials) = %v, want %v (err: %v)", got, tc.wantInvalid, err)
+			}
+			if got := errors.Is(err, ErrRateLimited); got != tc.wantLimited {
+				t.Fatalf("errors.Is(err, ErrRateLimited) = %v, want %v (err: %v)", got, tc.wantLimited, err)
 			}
 			if n := h.Count(http.MethodGet, "/portfolio/accounts"); n != 0 {
 				t.Fatalf("GET /portfolio/accounts sent %d times after a failed handshake", n)

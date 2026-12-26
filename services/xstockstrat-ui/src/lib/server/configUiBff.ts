@@ -45,7 +45,7 @@ router.service(ConfigService, {
     // is unreachable by any real consumer. Reject it server-side so a direct RPC can't bypass the UI gate.
     if (!isNativeConfigEnvironment(environment)) {
       throw new ConnectError(
-        `This deployment's native environment is ${getNativeConfigEnv()}; ` +
+        `This deployment’s native environment is ${getNativeConfigEnv()}; ` +
           'SetConfig requests scoped to a different environment are rejected.',
         Code.FailedPrecondition,
       );

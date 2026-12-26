@@ -9,6 +9,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
+	grpcstatus "google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
 	tradingv1 "github.com/xstockstrat/contracts/gen/go/trading/v1"
@@ -65,6 +68,7 @@ type intentAction int
 const (
 	intentActionProceedNew intentAction = iota
 	intentActionReturnStored
+	intentActionRetryRejected
 	intentActionRejectHashMismatch
 	intentActionRejectUnknown
 	intentActionRejectPending
@@ -77,14 +81,65 @@ func classifyIntentLookup(existing *repository.OrderIntentRecord, requestHashHex
 		return intentActionRejectHashMismatch, false
 	}
 	switch existing.State {
-	case repository.IntentStateCompleted, repository.IntentStateRejected:
+	case repository.IntentStateCompleted:
 		return intentActionReturnStored, false
+	case repository.IntentStateRejected:
+		return intentActionRetryRejected, false
 	case repository.IntentStateUnknown:
 		return intentActionRejectUnknown, false
 	default: // IntentStatePending
 		isStale = now.Sub(existing.UpdatedAt) >= staleThreshold
 		return intentActionRejectPending, isStale
 	}
+}
+
+// trackedOrder returns the order as it is now. It never returns nil without an error.
+func (s *TradingService) trackedOrder(ctx context.Context, orderID string) (*tradingv1.Order, error) {
+	s.mu.Lock()
+	order, ok := s.orders[orderID]
+	s.mu.Unlock()
+	if ok {
+		return order, nil
+	}
+	order, err := s.repo.GetOrder(ctx, orderID)
+	if err != nil || order == nil {
+		return nil, grpcstatus.Errorf(codes.Internal, "load order %s: %v", orderID, err)
+	}
+	return order, nil
+}
+
+// storedOrder answers a repeated request from its finished intent; an intent completed by
+// reconciliation has no saved response, so the current order stands in.
+func (s *TradingService) storedOrder(ctx context.Context, rec *repository.OrderIntentRecord) (*tradingv1.Order, error) {
+	if len(rec.LatestResponse) == 0 {
+		return s.trackedOrder(ctx, rec.OrderID)
+	}
+	var stored tradingv1.Order
+	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(rec.LatestResponse, &stored); err != nil {
+		return nil, grpcstatus.Errorf(codes.Internal, "unmarshal stored intent response: %v", err)
+	}
+	return &stored, nil
+}
+
+// editStillStands reports whether current is what the completed edit left behind. A state other than
+// COMPLETED means a later edit was refused or its outcome was lost, so the broker may hold other values.
+func editStillStands(stored, current *tradingv1.Order) bool {
+	return current.IntentState == tradingv1.IntentState_INTENT_STATE_COMPLETED &&
+		stored.BrokerOrderId == current.BrokerOrderId && stored.Qty == current.Qty &&
+		stored.LimitPrice == current.LimitPrice && stored.StopPrice == current.StopPrice &&
+		stored.TimeInForce == current.TimeInForce
+}
+
+// reopenIntent claims a finished intent for one more broker call; only one of several callers gets it.
+func (s *TradingService) reopenIntent(ctx context.Context, seen *repository.OrderIntentRecord, orderID string) error {
+	reopened, err := s.orderIntentRepo.ReopenFinishedIntent(ctx, seen, orderID)
+	if err != nil {
+		return grpcstatus.Errorf(codes.Internal, "reopen order intent: %v", err)
+	}
+	if !reopened {
+		return grpcstatus.Errorf(codes.FailedPrecondition, "order intent %q is still pending", seen.IntentID)
+	}
+	return nil
 }
 
 // computeStaleThreshold applies the floor-clamped multiplier formula (pure, unit-testable).

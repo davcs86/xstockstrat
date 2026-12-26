@@ -1,0 +1,479 @@
+{
+ "provenance": {
+  "base_sha": "0db7a79182ab9b90c5a58cde52fd59fe27877f00",
+  "recorded": "2026-12-25",
+  "rules": [
+   "dist/index.js ran with NODE_ENV=production and OTEL_ENABLED=true against a fresh database, a scripted config source and a fake ledger, all over mTLS",
+   "symbols, relative times and token structure are defined in internal/service/golden_compare_test.go",
+   "log lines of config:watcher and of boot are left out; histograms count by samples",
+   "a (u) override is what the same Node build sent once the map its request omits was filled in; only the error of an unreachable ledger is worded by grpc-go"
+  ],
+  "versions": {
+   "@grpc/grpc-js": "1.14.7",
+   "bcrypt": "5.1.1",
+   "jsonwebtoken": "9.0.3",
+   "node": "v22.24.0",
+   "pg": "8.20.0",
+   "postgres": "16.16"
+  }
+ },
+ "env": {
+  "no_ledger": true,
+  "config": {
+   "auth.mode": "both"
+  }
+ },
+ "steps": [
+  {
+   "id": "seed ada@example.com",
+   "kind": "exec",
+   "sql": "INSERT INTO identity.users (user_id,email,password_hash,roles,is_active,created_at) VALUES ('00000000-0000-4000-8000-000000000001','ada@example.com','$2b$10$qLw/k7U.sIgBzT67i/VsJOi.TZqxmIgJWAAV3YW4aR4DAm.IExWWm','{trader}',true,'2026-01-01T00:00:00Z')"
+  },
+  {
+   "id": "create",
+   "kind": "call",
+   "rpc": "CreateUser",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "email": "new@example.com",
+    "password": "p"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "$time",
+      "email": "new@example.com",
+      "is_active": true,
+      "roles": [
+       "ROLE_TRADER"
+      ],
+      "user_id": "$uuid.1"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.created"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": [],
+   "go": {
+    "letter": "402",
+    "set": {
+     "logs.0.fields.error": "14 UNAVAILABLE: connection error: desc = \"transport: Error while dialing: closed\""
+    }
+   }
+  },
+  {
+   "id": "login new",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "new@example.com",
+    "password": "p"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"$uuid.1\",\"email\":\"new@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.1"
+     },
+     "claims": {
+      "email": "new@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "$uuid.1"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.1"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "$uuid.1"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "password",
+   "kind": "call",
+   "rpc": "UpdatePassword",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "new_password": "p",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {}
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.password_updated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": [],
+   "go": {
+    "letter": "402",
+    "set": {
+     "logs.0.fields.error": "14 UNAVAILABLE: connection error: desc = \"transport: Error while dialing: closed\""
+    }
+   }
+  },
+  {
+   "id": "login",
+   "kind": "call",
+   "rpc": "AuthenticateUser",
+   "peer": "xstockstrat-ui",
+   "request": {
+    "email": "ada@example.com",
+    "password": "p"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "access_token": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "payload": "{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"ada@example.com\",\"roles\":[\"trader\"],\"issued_at\":$iat,\"expires_at\":$iat+900,\"iat\":$iat,\"exp\":$iat+900}",
+      "token": "$access.2"
+     },
+     "claims": {
+      "email": "ada@example.com",
+      "expires_at": "$iat+900",
+      "issued_at": "$iat",
+      "roles": [
+       "trader"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     },
+     "expires_at": "$iat+900",
+     "refresh_token": "$refresh.2"
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "userId": "00000000-0000-4000-8000-000000000001"
+     },
+     "level": "INFO",
+     "msg": "User authenticated"
+    }
+   ],
+   "audits": []
+  },
+  {
+   "id": "roles",
+   "kind": "call",
+   "rpc": "SetUserRoles",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "roles": [
+     "ROLE_ADMIN"
+    ],
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "email": "ada@example.com",
+      "is_active": true,
+      "roles": [
+       "ROLE_ADMIN"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.roles_updated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": [],
+   "go": {
+    "letter": "402",
+    "set": {
+     "logs.0.fields.error": "14 UNAVAILABLE: connection error: desc = \"transport: Error while dialing: closed\""
+    }
+   }
+  },
+  {
+   "id": "deactivate",
+   "kind": "call",
+   "rpc": "SetUserActive",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "email": "ada@example.com",
+      "roles": [
+       "ROLE_ADMIN"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.deactivated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": [],
+   "go": {
+    "letter": "402",
+    "set": {
+     "logs.0.fields.error": "14 UNAVAILABLE: connection error: desc = \"transport: Error while dialing: closed\""
+    }
+   }
+  },
+  {
+   "id": "activate",
+   "kind": "call",
+   "rpc": "SetUserActive",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "active": true,
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user": {
+      "created_at": "2026-01-01T00:00:00Z",
+      "email": "ada@example.com",
+      "is_active": true,
+      "roles": [
+       "ROLE_ADMIN"
+      ],
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.activated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": [],
+   "go": {
+    "letter": "402",
+    "set": {
+     "logs.0.fields.error": "14 UNAVAILABLE: connection error: desc = \"transport: Error while dialing: closed\""
+    }
+   }
+  },
+  {
+   "id": "metadata",
+   "kind": "call",
+   "rpc": "AdminUpdateUserMetadata",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-access-scope": "4",
+    "x-trace-id": "trace-1",
+    "x-user-id": "admin-1"
+   },
+   "request": {
+    "phone": "1",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {
+     "user_metadata": {
+      "email": "ada@example.com",
+      "metadata": {},
+      "metadata_updated_at": "$time",
+      "phone": "1",
+      "user_id": "00000000-0000-4000-8000-000000000001"
+     }
+    }
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.user.metadata_updated"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": [],
+   "go": {
+    "letter": "402",
+    "set": {
+     "logs.0.fields.error": "14 UNAVAILABLE: connection error: desc = \"transport: Error while dialing: closed\""
+    }
+   }
+  },
+  {
+   "id": "link",
+   "kind": "call",
+   "rpc": "LinkExternalIdentity",
+   "peer": "xstockstrat-ui",
+   "metadata": {
+    "x-user-id": "00000000-0000-4000-8000-000000000001"
+   },
+   "request": {
+    "issuer": "https://auth.example",
+    "password": "p",
+    "subject": "s",
+    "user_id": "00000000-0000-4000-8000-000000000001"
+   },
+   "node": {
+    "code": 0,
+    "message": "",
+    "response": {}
+   },
+   "logs": [
+    {
+     "fields": {
+      "error": "13 INTERNAL: Request message serialization failure: Cannot convert undefined or null to object",
+      "eventType": "identity.external.linked"
+     },
+     "level": "ERROR",
+     "msg": "ledger audit append failed (best-effort)"
+    }
+   ],
+   "audits": [],
+   "go": {
+    "letter": "402",
+    "set": {
+     "logs.0.fields.error": "14 UNAVAILABLE: connection error: desc = \"transport: Error while dialing: closed\""
+    }
+   }
+  },
+  {
+   "id": "users",
+   "kind": "rows",
+   "sql": "SELECT email, password_hash, roles, is_active, phone, display_name, metadata, metadata_updated_at IS NOT NULL AS updated FROM identity.users ORDER BY email",
+   "node": {
+    "rows": [
+     {
+      "display_name": null,
+      "email": "ada@example.com",
+      "is_active": true,
+      "metadata": {},
+      "password_hash": "$bcrypt.1",
+      "phone": "1",
+      "roles": [
+       "admin"
+      ],
+      "updated": true
+     },
+     {
+      "display_name": null,
+      "email": "admin@localhost",
+      "is_active": true,
+      "metadata": {},
+      "password_hash": "$bcrypt.2",
+      "phone": null,
+      "roles": [
+       "admin",
+       "trader"
+      ],
+      "updated": false
+     },
+     {
+      "display_name": null,
+      "email": "new@example.com",
+      "is_active": true,
+      "metadata": {},
+      "password_hash": "$bcrypt.3",
+      "phone": null,
+      "roles": [
+       "trader"
+      ],
+      "updated": false
+     }
+    ]
+   }
+  }
+ ],
+ "counters": {
+  "identity.audit.append.duration": 7,
+  "identity.audit.failures{event_type=identity.external.linked}": 1,
+  "identity.audit.failures{event_type=identity.user.activated}": 1,
+  "identity.audit.failures{event_type=identity.user.created}": 1,
+  "identity.audit.failures{event_type=identity.user.deactivated}": 1,
+  "identity.audit.failures{event_type=identity.user.metadata_updated}": 1,
+  "identity.audit.failures{event_type=identity.user.password_updated}": 1,
+  "identity.audit.failures{event_type=identity.user.roles_updated}": 1
+ }
+}

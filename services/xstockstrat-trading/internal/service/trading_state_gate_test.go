@@ -213,7 +213,7 @@ func TestPlaceOrder_GatesOnPlatformWatcher_AliasOff(t *testing.T) {
 		cfg:          &config.Config{},
 		cfgW:         config.MustSnapshotWatcher("trading", map[string]*configv1.ConfigValue{"trading_state": {Value: &configv1.ConfigValue_StringVal{StringVal: "ACTIVE"}}}),
 		platformCfgW: config.MustSnapshotWatcher("platform", map[string]*configv1.ConfigValue{"trading_state": {Value: &configv1.ConfigValue_StringVal{StringVal: "REDUCE_ONLY"}}}),
-		brokers:      map[string]brokerPoolEntry{"acct-1": {userID: "u1", brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA)}},
+		brokers:      map[string]brokerPoolEntry{"acct-1": {userID: "u1", brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), isPaper: true}},
 		portfolio:    fake,
 	}
 	_, err := s.PlaceOrder(ctxAsUser("u1"), &tradingv1.PlaceOrderRequest{

@@ -129,3 +129,36 @@ func TestToGRPCError(t *testing.T) {
 		}
 	}
 }
+
+// Feature 390 @AC-105 @AC-114: both mode refusals are InvalidArgument on GetPortfolio and GetPnL, at the
+// Connect and the gRPC edge; an unrelated error stays Internal.
+func TestClassifyModeScopeErrors(t *testing.T) {
+	ctx := context.Background()
+	for _, c := range []struct {
+		name string
+		err  error
+		want connect.Code
+	}{
+		{"mode required", fmt.Errorf("GetPortfolio: %w", service.ErrTradingModeRequired), connect.CodeInvalidArgument},
+		{"mode contradicts account", fmt.Errorf("GetPortfolio: account a: %w", service.ErrModeContradictsAccount), connect.CodeInvalidArgument},
+		{"unrelated", errors.New("db connection reset"), connect.CodeInternal},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			wantGRPC := codes.Internal
+			if c.want == connect.CodeInvalidArgument {
+				wantGRPC = codes.InvalidArgument
+			}
+			for rpc, got := range map[string]connect.Code{
+				"GetPortfolio": classifyGetPortfolioError(c.err),
+				"GetPnL":       classifyGetPnLError(ctx, c.err),
+			} {
+				if got != c.want {
+					t.Errorf("%s: got %v, want %v", rpc, got, c.want)
+				}
+				if code := status.Code(toGRPCError(connect.NewError(got, c.err))); code != wantGRPC {
+					t.Errorf("%s over gRPC: got %v, want %v", rpc, code, wantGRPC)
+				}
+			}
+		})
+	}
+}

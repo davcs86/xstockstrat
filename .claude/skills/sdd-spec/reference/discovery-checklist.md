@@ -62,12 +62,12 @@ j. `grep -rn "addAuthCookie\|addAdminCookie\|addCookieWithRoles" services/xstock
 
 Run this extra survey when any of these is true: `xstockstrat-trading` or
 `xstockstrat-portfolio` is in Affected Services, or the product spec mentions IBKR, Alpaca,
-broker, order type, order status, fill, or `TRADING_MODE`. Record every match in the
+broker, order type, order status, fill, an account's paper/live mode, or `LIVE_TRADING_ENABLED`. Record every match in the
 relevant step's `**Codebase Evidence**`:
 
 ```bash
-# Where paper/live gating is implemented today:
-grep -rn "TRADING_MODE\|TradingMode\|trading_mode\|PAPER\|LIVE" services/<name>/
+# Where the account's paper/live mode and the live-trading switch are read today:
+grep -rn "TRADING_MODE\|TradingMode\|trading_mode\|PAPER\|LIVE\|is_paper\|IsPaper\|isPaper\|LiveTradingEnabled" services/<name>/
 # How broker dispatch is currently handled:
 grep -rn "BrokerType\|broker_type\|ALPACA\|IBKR\|AlpacaClient\|IBKRClient\|BrokerInterface" services/<name>/
 # Which OrderType values are currently processed:

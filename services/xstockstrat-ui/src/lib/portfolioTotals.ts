@@ -1,4 +1,6 @@
-// Combined-view totals over a user's account portfolios (Book page + PortfolioPanel, DRY).
+// Totals over a user's account portfolios (Book page + PortfolioPanel, DRY).
+import type { TradingMode } from '@xstockstrat/proto/common/v1/common_pb';
+import { orderMode, type AccountMode } from './tradingMode';
 
 export interface PortfolioFigures {
   accountId: string;
@@ -12,6 +14,7 @@ export interface PortfolioFigures {
   feesSinceSnapshot?: number;
   feesLifetime?: number;
   offlineStateUnavailable?: boolean;
+  tradingMode?: TradingMode;
 }
 
 /** Shown in place of a Day/Total P&L figure the backend zeroed because offline state was unreadable. */
@@ -29,6 +32,26 @@ export interface PortfolioTotals {
   feesLifetime: number;
   /** True when any summed account is degraded: its Day/Total/realized/fees are left out of the sums. */
   incomplete: boolean;
+}
+
+export interface ModeGroup<T> {
+  mode: AccountMode | 'unknown';
+  label: string;
+  portfolios: T[];
+}
+
+/** One group per stored mode, live first, empty ones left out: real and paper money are never summed together. */
+export function groupByMode<T extends PortfolioFigures>(portfolios: readonly T[]): ModeGroup<T>[] {
+  const groups: ModeGroup<T>[] = [
+    { mode: 'live', label: 'Live', portfolios: [] },
+    { mode: 'paper', label: 'Paper', portfolios: [] },
+    { mode: 'unknown', label: 'Mode unknown', portfolios: [] },
+  ];
+  for (const p of portfolios) {
+    const mode = (p.tradingMode === undefined ? null : orderMode(p.tradingMode)) ?? 'unknown';
+    groups.find((group) => group.mode === mode)!.portfolios.push(p);
+  }
+  return groups.filter((group) => group.portfolios.length > 0);
 }
 
 /** Sums every account's balances and Day/Total P&L; realized and fees exist on offline accounts only. */

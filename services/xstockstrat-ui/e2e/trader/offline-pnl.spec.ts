@@ -4,9 +4,11 @@ import { addAuthCookie } from '../helpers/auth';
 import {
   BROKER_ACCOUNT_ALPACA,
   BROKER_ACCOUNT_OFFLINE,
+  BROKER_ACCOUNT_OFFLINE_LIVE,
   PORTFOLIO_ALPACA_AC30,
   PORTFOLIO_OFFLINE_DEGRADED,
   PORTFOLIO_OFFLINE_FULL_PNL,
+  PORTFOLIO_OFFLINE_LIVE,
   POSITION_MSFT,
   POSITION_OFFLINE_AAPL,
   POSITION_OFFLINE_AAPL_DEGRADED,
@@ -96,7 +98,7 @@ test.describe('Offline account full P&L (feature 240)', () => {
     await expect(card.getByText('1 open')).toBeVisible();
   });
 
-  test('@AC-30 with no account selected the dashboard sums every account and labels the offline-only rows', async ({
+  test('@AC-30 with no account selected the dashboard sums the accounts of one mode and labels the offline-only rows', async ({
     page,
   }) => {
     // No account is active, so none is selected.
@@ -111,13 +113,43 @@ test.describe('Offline account full P&L (feature 240)', () => {
     });
     await page.goto('/trader');
 
-    const summary = cardOf(page, 'All accounts');
+    const summary = page.getByTestId('portfolio-group-paper');
     await expect(statValue(summary, 'Day P&L')).toHaveText('+$420.00');
     await expect(statValue(summary, 'Total P&L')).toHaveText('+$1,800.00');
     await expect(statValue(summary, 'Realized (since snapshot)')).toHaveText('+$600.00');
     await expect(statValue(summary, 'Realized (lifetime)')).toHaveText('+$900.00');
     await expect(summary.getByText('Offline accounts only')).toBeVisible();
     await expect(cardOf(page, 'Offline Book').getByText('1 position')).toBeVisible();
+  });
+
+  test('@AC-22 paper and live realized P&L are never summed', async ({ page }) => {
+    const accounts = [BROKER_ACCOUNT_OFFLINE_LIVE, BROKER_ACCOUNT_OFFLINE];
+    await routeJson(page, LIST_PORTFOLIOS, {
+      portfolios: [
+        PORTFOLIO_OFFLINE_LIVE,
+        { ...PORTFOLIO_OFFLINE_FULL_PNL, realizedPnl: 250.0, feesSinceSnapshot: 0 },
+      ],
+    });
+    await routeJson(page, LIST_ACCOUNTS, { accounts });
+    await page.goto('/trader');
+    const card = cardOf(page, 'Schwab manual');
+    await expect(statValue(card, 'Realized (since snapshot)')).toContainText('+$100.00');
+    await expect(page.getByText(/350\.00/)).toHaveCount(0);
+
+    // None active, so none is selected: one summary per mode.
+    await routeJson(page, LIST_ACCOUNTS, {
+      accounts: accounts.map((account) => ({ ...account, isActive: false })),
+    });
+    await page.goto('/trader');
+    for (const [mode, realized] of [
+      ['live', '+$100.00'],
+      ['paper', '+$250.00'],
+    ]) {
+      await expect(
+        statValue(page.getByTestId(`portfolio-group-${mode}`), 'Realized (since snapshot)'),
+      ).toContainText(realized);
+    }
+    await expect(page.getByText(/350\.00/)).toHaveCount(0);
   });
 
   test.describe('Exposure list', () => {
@@ -161,7 +193,7 @@ test.describe('Offline state unavailable (feature 256)', () => {
     await expect(card.getByText('+$0.00')).toHaveCount(0);
   });
 
-  test('@AC-3 the combined cards show P&L unavailable; the broker card keeps its Day P&L', async ({
+  test('@AC-3 the mode’s summary cards show P&L unavailable; the broker card keeps its Day P&L', async ({
     page,
   }) => {
     await routeJson(page, LIST_ACCOUNTS, {
@@ -175,14 +207,14 @@ test.describe('Offline state unavailable (feature 256)', () => {
     });
     await page.goto('/trader');
 
-    const summary = cardOf(page, 'All accounts');
+    const summary = page.getByTestId('portfolio-group-paper');
     await expect(statValue(summary, 'Day P&L')).toHaveText(UNAVAILABLE);
     await expect(statValue(summary, 'Total P&L')).toHaveText(UNAVAILABLE);
     await expect(statValue(cardOf(page, 'Alpaca Paper'), 'Day P&L')).toHaveText('+$120.00');
     await expect(statValue(cardOf(page, 'Offline Book'), 'Day P&L')).toHaveText(UNAVAILABLE);
   });
 
-  test('@AC-3 the Portfolio page’s combined figures, account card and positions table show P&L unavailable', async ({
+  test('@AC-3 the Portfolio page’s totals, account card and positions table show P&L unavailable', async ({
     page,
   }) => {
     await routeJson(page, LIST_ACCOUNTS, {
@@ -198,7 +230,7 @@ test.describe('Offline state unavailable (feature 256)', () => {
 
     await expect(cardOf(page, 'Offline Book').getByText(UNAVAILABLE)).toHaveCount(2);
     await expect(cardOf(page, 'Alpaca Paper').first().getByText('+$120.00 (+0.30%)')).toBeVisible();
-    // The combined Day and Total figures, the offline card's Day and Total, and the degraded AAPL row.
+    // The Paper totals’ Day and Total, the offline card's Day and Total, and the degraded AAPL row.
     await expect(page.getByText(UNAVAILABLE)).toHaveCount(5);
     await expect(positionRow(page, 'AAPL').getByText(UNAVAILABLE)).toBeVisible();
     await expect(positionRow(page, 'MSFT')).toBeVisible();

@@ -479,7 +479,7 @@ test.describe('Symbol page: the chart', () => {
     await expect(macd).toHaveAttribute('data-series-count', '3');
     await expect(macd).toHaveAttribute('data-series', 'value,signal,histogram');
     await expect(panels.getByTestId('indicator-panel-error')).toContainText(
-      "Couldn't compute this indicator — formula f-broken failed: sandbox timeout",
+      'Couldn’t compute this indicator — formula f-broken failed: sandbox timeout',
     );
 
     const plot = await chartReady(page);

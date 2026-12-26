@@ -2,12 +2,15 @@
   import { Alert, Button, Card, Field, Input, Page, PageHeader } from '@hom3lab/tenant-kit-ui';
   import type { SourceAttribution } from '@xstockstrat/proto/analysis/v1/analysis_pb';
   import { APP_NAME } from '@/lib/app';
+  import { useAccountState } from '@/lib/client/accountState.svelte';
   import { useSignalAttribution } from '@/lib/client/useSignalAttribution';
   import DataTable, { type Column } from '@/lib/components/DataTable.svelte';
+  import TradingModeToggle from '@/lib/components/insights/TradingModeToggle.svelte';
 
   // Per-source performance over closed positions, net of fees; the service scopes it to the caller.
   const CSV_HEADER = 'source name,trades,win rate,avg return %,total P&L';
 
+  const accounts = useAccountState();
   let startText = $state('');
   let endText = $state('');
   let sourceId = $state('');
@@ -20,6 +23,7 @@
   }
 
   const attribution = useSignalAttribution(() => ({
+    mode: accounts.resultsMode,
     start: dateOf(startText),
     end: dateOf(endText),
     sourceId,
@@ -28,7 +32,7 @@
 
   async function copyCsv() {
     const lines = rows.map((r) =>
-      [r.sourceName, r.tradeCount, r.winRate, r.avgReturn, r.totalPnl].join(','),
+      [r.sourceName, r.tradeCount, r.winRate, r.avgReturn, r.totalPnl.toFixed(2)].join(','),
     );
     try {
       await navigator.clipboard.writeText([CSV_HEADER, ...lines].join('\n'));
@@ -96,6 +100,8 @@
     {/snippet}
   </PageHeader>
 
+  <TradingModeToggle />
+
   <div class="flex flex-wrap items-end gap-3">
     <Field label="From">
       {#snippet children(control)}
@@ -124,7 +130,11 @@
   <Card.Root>
     <Card.Header><Card.Title level={2}>By signal source</Card.Title></Card.Header>
     <Card.Content>
-      {#if attribution.isLoading}
+      {#if !accounts.resultsMode}
+        <p class="text-(length:--font-size-secondary) text-muted-foreground">
+          The results appear here once a mode is chosen.
+        </p>
+      {:else if attribution.isLoading}
         <p class="text-(length:--font-size-secondary) text-muted-foreground">
           Loading attribution…
         </p>

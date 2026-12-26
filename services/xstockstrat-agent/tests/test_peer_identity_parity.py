@@ -4,8 +4,7 @@ from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[3]
 _COPIES = [
-    _REPO / f"services/xstockstrat-{svc}/app/peer_identity.py"
-    for svc in ("ingest", "indicators", "agent")
+    _REPO / f"services/xstockstrat-{svc}/app/peer_identity.py" for svc in ("indicators", "agent")
 ]
 
 

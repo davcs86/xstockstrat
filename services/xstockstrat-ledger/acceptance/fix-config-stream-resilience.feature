@@ -3,19 +3,19 @@
 # Durable business rules xstockstrat-ledger guarantees for idempotent AppendEvent DB failures.
 
 Feature: xstockstrat-ledger - idempotent AppendEvent surfaces DB failures
-  What xstockstrat-ledger guarantees: a pool or in-transaction failure on the idempotent append path returns a gRPC error status, releases its client, and raises no unhandled rejection.
+  What xstockstrat-ledger guarantees: a pool or in-transaction failure on the idempotent append path returns a gRPC error status and releases its connection.
 
+  # Changed by @feature-393: runtime-neutral wording; behavior unchanged (session-approved).
   @AC-5 @FR-3 @regression @feature-258
   Scenario: Idempotent AppendEvent returns an error status when no pool connection can be acquired
-    Given ledger pool.connect rejects with "timeout exceeded when trying to connect"
+    Given the ledger query pool cannot supply a connection
     When AppendEvent is called with stream_key "account:a-1" and idempotency_key "k-1"
-    Then the callback is invoked with a gRPC error status
-    And no unhandled promise rejection is raised
+    Then the call fails with a gRPC error status
 
+  # Changed by @feature-393: runtime-neutral wording; behavior unchanged (session-approved).
   @AC-10 @FR-3 @regression @feature-258
   Scenario: Idempotent AppendEvent returns an error status and releases its client when a query in the transaction fails
-    Given ledger pool.connect succeeds and the INSERT inside the idempotent transaction rejects with "connection terminated"
+    Given the ledger acquires a connection and the INSERT inside the idempotent transaction fails with "connection terminated"
     When AppendEvent is called with stream_key "account:a-1" and idempotency_key "k-2"
-    Then the callback is invoked with a gRPC error status
-    And the acquired pool client is released
-    And no unhandled promise rejection is raised
+    Then the call fails with a gRPC error status
+    And the acquired connection is released

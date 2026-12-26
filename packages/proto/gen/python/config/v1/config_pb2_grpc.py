@@ -29,8 +29,8 @@ class ConfigServiceStub(object):
     """ConfigService — live configuration via server-streaming WatchConfig.
     All services call WatchConfig at startup and stream config updates.
     Config values are scoped by environment (production/staging) and global/per-user (user_id),
-    feature 147. paper/live is derived from environment; the trading_mode fields below are
-    deprecated and ignored by the server. Secrets are stored encrypted at rest, redacted at every
+    feature 147. paper/live is a property of the broker account (feature 390); the trading_mode fields
+    below are deprecated and ignored by the server. Secrets are stored encrypted at rest, redacted at every
     broadcast/read edge, and resolved only via GetSecret by allow-listed internal callers.
     """
 
@@ -71,8 +71,8 @@ class ConfigServiceServicer(object):
     """ConfigService — live configuration via server-streaming WatchConfig.
     All services call WatchConfig at startup and stream config updates.
     Config values are scoped by environment (production/staging) and global/per-user (user_id),
-    feature 147. paper/live is derived from environment; the trading_mode fields below are
-    deprecated and ignored by the server. Secrets are stored encrypted at rest, redacted at every
+    feature 147. paper/live is a property of the broker account (feature 390); the trading_mode fields
+    below are deprecated and ignored by the server. Secrets are stored encrypted at rest, redacted at every
     broadcast/read edge, and resolved only via GetSecret by allow-listed internal callers.
     """
 
@@ -155,8 +155,8 @@ class ConfigService(object):
     """ConfigService — live configuration via server-streaming WatchConfig.
     All services call WatchConfig at startup and stream config updates.
     Config values are scoped by environment (production/staging) and global/per-user (user_id),
-    feature 147. paper/live is derived from environment; the trading_mode fields below are
-    deprecated and ignored by the server. Secrets are stored encrypted at rest, redacted at every
+    feature 147. paper/live is a property of the broker account (feature 390); the trading_mode fields
+    below are deprecated and ignored by the server. Secrets are stored encrypted at rest, redacted at every
     broadcast/read edge, and resolved only via GetSecret by allow-listed internal callers.
     """
 

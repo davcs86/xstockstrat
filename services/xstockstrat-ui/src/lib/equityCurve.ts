@@ -129,5 +129,14 @@ export function buildTradeMarkers(
       });
     }
   }
-  return markers;
+  // The chart numbers its markers by time: the table's row numbers are the same only in this order.
+  return markers.toSorted((a, b) => a.t - b.t);
+}
+
+/** The words of a marker's line on the chart: what was dealt at which price, and what an exit made. */
+export function tradeMarkerLabel(m: TradeMarker): string {
+  const deal = `${m.symbol} (${m.side}): ${m.qty.toFixed(2)} at`;
+  return m.kind === 'entry'
+    ? `Entry — ${deal} $${m.entryPrice.toFixed(2)}`
+    : `Exit — ${deal} $${m.exitPrice.toFixed(2)}, P&L $${m.pnl.toFixed(2)}`;
 }

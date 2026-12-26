@@ -11,11 +11,12 @@ Feature: xstockstrat-portfolio — offline account positions & P&L
   confirmation never double-counts, closes realize P&L into an account-grain row, and a broker
   account's figures are unaffected by the presence of an offline account.
 
-  @AC-7 @FR-6 @feature-157
+  @AC-7 @FR-6 @feature-157 @feature-390
   Scenario: A confirmed offline fill updates positions via the shared absolute-sync path
-    Given an offline account with no open positions
+    Given a deployment with LIVE_TRADING_ENABLED "true"
+    And a live offline account with no open positions
     When an offline BUY order for 10 shares of "AAPL" is confirmed filled at avg price 190.25
-    Then an account.positions.synced event is emitted for that account_id carrying user_id and the environment trading_mode
+    Then an account.positions.synced event is emitted for that account_id carrying user_id and trading_mode "TRADING_MODE_LIVE"
     And no order.filled event is emitted for that account
     And the portfolio ListPositions result shows a 10-share AAPL position with avg_entry_price = 190.25 for that account
     And the same position's market_value and unrealized_pnl match between ListPositions and the ListPortfolios portfolio card

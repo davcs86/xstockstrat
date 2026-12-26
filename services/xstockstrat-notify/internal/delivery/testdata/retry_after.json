@@ -1,0 +1,13 @@
+{"generated_with":"node v24.24.0","cases":[{"value":null,"seconds":null},
+{"value":"","seconds":null},
+{"value":"0","seconds":0},
+{"value":"120","seconds":120},
+{"value":" 120 ","seconds":120},
+{"value":"1.5","seconds":null},
+{"value":"-1","seconds":null},
+{"value":"+5","seconds":null},
+{"value":"999999999","seconds":999999999},
+{"value":"1000000000","seconds":null},
+{"value":"Wed, 21 Oct 2026 07:28:00 GMT","seconds":null},
+{"value":"120, 120","seconds":null},
+{"value":"１２","seconds":null}]}

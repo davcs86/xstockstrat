@@ -122,7 +122,7 @@ test.describe('Config-ui namespace editor admin gate (feature 325)', () => {
     await openPlatformNamespace(page);
 
     const sheet = await editAndSave(page);
-    await expect(sheet.getByRole('alert')).toContainText("Couldn't save. Admin scope required");
+    await expect(sheet.getByRole('alert')).toContainText('Couldn’t save. Admin scope required');
     await expect(sheet.getByLabel('Value')).toHaveValue('HALTED');
   });
 

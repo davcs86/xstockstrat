@@ -176,7 +176,7 @@
     <!-- A compute that keeps failing is an error, neither a wait without end nor an empty queue. -->
     <Alert.Root variant="destructive" data-testid="opportunities-compute-failed-desktop">
       <Alert.Description>
-        Couldn't compute your opportunities. This usually clears on its own — try again shortly.
+        Couldn’t compute your opportunities. This usually clears on its own — try again shortly.
       </Alert.Description>
     </Alert.Root>
   {:else if first?.computing}

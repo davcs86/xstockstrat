@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../helpers/test';
-import { addAuthCookie } from '../helpers/auth';
+import { addAuthCookie, addCookieWithRoles } from '../helpers/auth';
 import { toast } from '../helpers/toast';
-import { BROKER_ACCOUNT_ALPACA } from '../fixtures';
+import { BROKER_ACCOUNT_ALPACA, BROKER_ACCOUNT_LIVE, BROKER_ACCOUNT_OFFLINE } from '../fixtures';
 
 /**
  * The order ticket opened from the dashboard (design 391, owner decision 15): "Place order" on `/trader`
@@ -169,75 +169,119 @@ test.describe('Order ticket from the dashboard', () => {
     expect(nonces[2]).not.toBe(nonces[0]);
   });
 
-  test('the header shows the deployment’s mode, and the ticket repeats it', async ({ page }) => {
+  test('the header shows the selected account’s mode, and the ticket repeats it', async ({
+    page,
+  }) => {
     await expect(
       page.locator('[data-slot="app-shell-header"]').getByText(/^(Paper|Live)$/),
-    ).toBeVisible();
+    ).toHaveText('Paper');
     const sheet = await openTicket(page);
-    await expect(sheet.getByTestId('ticket-account')).toContainText(/Paper|Live/);
+    await expect(sheet.getByTestId('ticket-account')).toContainText('Paper');
+  });
+
+  for (const account of [BROKER_ACCOUNT_ALPACA, BROKER_ACCOUNT_OFFLINE]) {
+    test(`@AC-91 an order on ${account.displayName} is sent at once, with no question`, async ({
+      page,
+    }) => {
+      const sent: Record<string, unknown>[] = [];
+      page.on('request', (request) => {
+        if (request.url().endsWith('/PlaceOrder')) sent.push(request.postDataJSON());
+      });
+      await page.route(LIST_ACCOUNTS, (route) =>
+        route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({ accounts: [account] }),
+        }),
+      );
+      await page.goto('/trader');
+      const sheet = await openTicket(page);
+      await sheet.getByLabel('Symbol').fill('AAPL');
+      await sheet.getByLabel('Quantity').fill('3');
+      await sheet.getByRole('button', { name: /BUY AAPL$/ }).click();
+      await expect(toast(page, 'mock-order-001')).toBeVisible();
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({ accountId: account.id, tradingMode: 'TRADING_MODE_PAPER' });
+    });
+  }
+
+  test('@AC-29 the ticket shows the live account it trades, and the question names it', async ({
+    page,
+  }) => {
+    await addCookieWithRoles(page, ['trader']);
+    await page.route(LIST_ACCOUNTS, (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ accounts: [BROKER_ACCOUNT_LIVE] }),
+      }),
+    );
+    await page.route('**/xstockstrat.trading.v1.TradingService/GetTradingEnvironment', (route) =>
+      route.fulfill({ contentType: 'application/json', body: '{"liveTradingEnabled":true}' }),
+    );
+    await page.goto('/trader');
+    const sheet = await openTicket(page);
+    await expect(
+      sheet.getByTestId('ticket-account').getByText('Live', { exact: true }),
+    ).toBeVisible();
+    await sheet.getByLabel('Symbol').fill('AAPL');
+    await sheet.getByLabel('Quantity').fill('3');
+    await sheet.getByRole('button', { name: 'BUY AAPL' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Place live order?' });
+    await expect(dialog.getByText('Live', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Alpaca live')).toBeVisible();
   });
 });
 
-test.describe('@AC-3 @AC-12 environment unknown', () => {
+test.describe('@AC-3 @AC-12 the selected account’s mode is unknown', () => {
   test.beforeEach(async ({ page }) => {
     await addAuthCookie(page);
     await page.route(LIST_ACCOUNTS, (route) =>
       route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ accounts: [BROKER_ACCOUNT_ALPACA] }),
-      }),
-    );
-    await page.route('**/xstockstrat.trading.v1.TradingService/GetTradingEnvironment', (route) =>
-      route.fulfill({
         status: 503,
         contentType: 'application/json',
-        body: JSON.stringify({ code: 'unavailable', message: 'env down' }),
+        body: JSON.stringify({ code: 'unavailable', message: 'down' }),
       }),
     );
   });
 
-  test('@AC-3 PlaceOrder sends UNSPECIFIED (never PAPER) and no Paper label shows', async ({
-    page,
-  }) => {
-    let sent: { tradingMode?: unknown } | undefined;
-    await page.route(PLACE_ORDER, async (route) => {
-      sent = route.request().postDataJSON() as { tradingMode?: unknown };
-      await route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({ orderId: 'mock-order-env-001', status: 3, qty: 1 }),
-      });
+  test('@AC-3 no order is sent, and the ticket shows no Paper label', async ({ page }) => {
+    let sent = 0;
+    await page.route(PLACE_ORDER, (route) => {
+      sent += 1;
+      return route.abort();
     });
-
-    await page.goto('/trader');
-    const sheet = await openTicket(page);
-    await expect(sheet.getByText(/^paper$/i)).toHaveCount(0);
-    await sheet.getByLabel('Symbol').fill('AAPL');
-    await sheet.getByLabel('Quantity').fill('1');
-    await sheet.getByRole('button', { name: 'BUY AAPL' }).click();
-    await expect(toast(page, /mock-order-env-001/)).toBeVisible();
-
-    // Proto3 JSON leaves the zero enum out, so UNSPECIFIED arrives absent or as its name.
-    expect(
-      sent?.tradingMode === undefined || sent?.tradingMode === 'TRADING_MODE_UNSPECIFIED',
-    ).toBe(true);
+    await page.goto('/trader/orders/new');
+    await expect(page.getByTestId('ticket-account').getByRole('alert')).toContainText(
+      'Failed to load accounts',
+    );
+    await page.getByLabel('Symbol').fill('AAPL');
+    await page.getByLabel('Quantity').fill('1');
+    await page.getByLabel('Quantity').press('Enter');
+    await expect(page.getByRole('button', { name: 'BUY AAPL' })).toBeDisabled();
+    expect(sent).toBe(0);
     await expect(page.getByText(/^paper$/i)).toHaveCount(0);
   });
 
+  // A group heading of the portfolio is its stored mode, so the check is on the account's own places (390 D-69).
   const traderPages = [
     { path: '/trader', heading: 'Trade' },
     { path: '/trader/orders', heading: 'Orders' },
     { path: '/trader/positions', heading: 'Exposure' },
+    { path: '/trader/positions/AAPL', heading: 'AAPL' },
     { path: '/trader/portfolio', heading: 'Portfolio' },
     { path: '/trader/accounts', heading: 'Broker Accounts' },
   ];
   for (const { path, heading } of traderPages) {
-    test(`@AC-12 ${path} shows no Paper label`, async ({ page }) => {
+    test(`@AC-12 ${path} labels no account as Paper`, async ({ page }) => {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-      await expect(page.getByRole('combobox', { name: 'Account' })).toHaveValue(
-        BROKER_ACCOUNT_ALPACA.id,
-      );
-      await expect(page.getByText(/^paper$/i)).toHaveCount(0);
+      await expect(
+        page.getByRole('main').getByRole('alert').getByText('Failed to load accounts').first(),
+      ).toBeVisible();
+      await expect(
+        page.locator('[data-slot="app-shell-header"]').getByText(/^(paper|live)$/i),
+      ).toHaveCount(0);
+      await expect(page.getByTestId('ticket-account').getByText(/^paper$/i)).toHaveCount(0);
+      await expect(page.locator('[data-testid^="account-row-"]')).toHaveCount(0);
     });
   }
 });

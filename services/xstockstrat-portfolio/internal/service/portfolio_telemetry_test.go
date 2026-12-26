@@ -192,9 +192,9 @@ func quoteGetPortfolioSvc(t *testing.T, stub *stubMarketData, timeoutMs int64, r
 	svc, mock, _ := newQuoteSvc(t, stub, timeoutMs)
 	mock.ExpectQuery(`FROM portfolio.positions`).WithArgs(anyArgs(3)...).WillReturnRows(rows(mock))
 	mock.ExpectQuery(`FROM portfolio.account_balances`).WithArgs("u-1").
-		WillReturnRows(mock.NewRows([]string{"account_id", "cash", "buying_power", "equity", "last_equity"}).AddRow("acc-1", 1000.0, 1000.0, 1000.0, 1000.0))
-	mock.ExpectQuery(`SELECT account_id FROM portfolio.offline_account_realized`).WithArgs("u-1").
-		WillReturnRows(mock.NewRows([]string{"account_id"}))
+		WillReturnRows(mock.NewRows(testdata.BalanceListCols).AddRow("acc-1", 1000.0, 1000.0, 1000.0, 1000.0, paper))
+	mock.ExpectQuery(testdata.OfflineAccountsSQL).WithArgs("u-1").
+		WillReturnRows(mock.NewRows(testdata.OfflineAccountCols))
 	return svc, mock
 }
 

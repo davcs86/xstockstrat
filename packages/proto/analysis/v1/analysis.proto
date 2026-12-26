@@ -905,6 +905,8 @@ message QueryPnLPatternsRequest {
   google.protobuf.Timestamp from_ts = 3;
   google.protobuf.Timestamp to_ts = 4;
   int32 limit = 5;
+  // required: PAPER or LIVE; anything else is INVALID_ARGUMENT.
+  xstockstrat.common.v1.TradingMode trading_mode = 6;
 }
 message QueryPnLPatternsResponse {
   repeated PnLPatternFactor positive_factors = 1;
@@ -916,6 +918,8 @@ message GetAttributionRequest {
   google.protobuf.Timestamp start = 1;
   google.protobuf.Timestamp end = 2;
   string source_id = 3;  // optional filter — the signal_sources.slug; empty = all sources (open registry, C-04: string not enum)
+  // required: PAPER or LIVE; anything else is INVALID_ARGUMENT.
+  xstockstrat.common.v1.TradingMode trading_mode = 4;
 }
 // Per-source metrics. trade_count/win_count are DOUBLE (not int32): FR-3's exact-tie case
 // contributes 0.5 to each tied source (AC-5); winner-takes-all contributes 1.0. total_pnl is

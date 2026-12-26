@@ -77,23 +77,21 @@ When the rail flags a duplicate, consolidate into the existing home instead of r
   `export const GET: RequestHandler = ({ request }) => _GET(request)` — are not "fixable" duplication.
 - ESLint literal bans are turned off for the canonical source files (`src/lib/headers.ts`,
   `src/lib/server/auth.ts`) by a `files` block of the flat config.
-- Per-service security copies (feature 266): the five `dbTls.ts` files
-  (`services/xstockstrat-{ledger,config,identity,notify}/src/dbTls.ts`,
-  `services/xstockstrat-ui/src/lib/server/dbTls.ts`) and the four `src/mtls.ts` copies
-  (`services/xstockstrat-{ledger,config,identity,notify}/src/mtls.ts`). They stay per-service
+- Per-service security copies (feature 266): the two `dbTls.ts` files
+  (`services/xstockstrat-config/src/dbTls.ts`,
+  `services/xstockstrat-ui/src/lib/server/dbTls.ts`). They stay per-service
   because each service has its own Docker build context. `dbTls.ts` byte-identity is enforced by the
-  hash check in `services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts`. This exemption names
+  hash check in `services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts`. The three Go `internal/dbtls/dbtls.go` files (ledger, identity, notify)
+  are guarded by group `go-dbtls` of `scripts/check-watcher-copies.py`. This exemption names
   only these files — it is **not** general permission to copy security code.
-- Per-service config watcher cores (feature 295): the three Go `watchcore.go` files
-  (`services/xstockstrat-{trading,portfolio,marketdata}/internal/config/watchcore.go`) and the
+- Per-service config watcher cores (feature 295): the seven Go `watchcore.go` files
+  (`services/xstockstrat-{trading,portfolio,marketdata,ledger,identity,notify,ingest}/internal/config/watchcore.go`) and the
   three Python `watch_core.py` files
-  (`services/xstockstrat-{indicators,ingest,analysis}/app/config/watch_core.py`), and the three
-  Node `configWatcher.ts` files
-  (`services/xstockstrat-{ledger,identity,notify}/src/services/configWatcher.ts`), plus the three
+  (`services/xstockstrat-{indicators,analysis,agent}/app/config/watch_core.py`), plus the two
   Python live concurrency-limit modules
-  (`services/xstockstrat-{indicators,ingest,analysis}/app/config/live_limits.py`, group
+  (`services/xstockstrat-{indicators,analysis}/app/config/live_limits.py`, group
   `py-limits`), all ignored in `.jscpd.json`. They stay per-service because each Go module and
-  each Python and Node service's Docker build context builds on its own; byte-identity within
+  each Python service's Docker build context builds on its own; byte-identity within
   each group is enforced by
   `scripts/check-watcher-copies.py` in the CI `config-wiring` job. The shared watcher
   library is a named follow-up. This exemption names only these files.

@@ -124,7 +124,7 @@ Feature: xstockstrat-trading — Alpaca broker client retries a 429 safely and r
     When "user-1" cancels "ord-1"
     Then the caller receives Unavailable with a message containing "could not be released; verify with the broker before retrying"
     And "ord-1" is still NEW with intent state UNKNOWN
-    And an identical cancel is answered FailedPrecondition containing "outcome is unknown" without a broker call
+    And an identical cancel is sent to the broker again
 
   @AC-31 @FR-8 @feature-347
   Scenario: A rate-limited replace leaves the order unchanged and an identical retry really retries

@@ -32,14 +32,14 @@ Feature: xstockstrat-portfolio — one-sided quotes are valued from the mark, ne
     And exactly one "portfolio.snapshot" event and one subscriber update are emitted
     And marketdata GetLatestQuotes is requested for "LYFT" only
 
-  @AC-3 @FR-5 @regression @feature-231
-  Scenario: Concentration sums a symbol across accounts and alerts on the true weights
+  @AC-3 @FR-5 @regression @feature-231 @feature-390
+  Scenario: Concentration sums a symbol across the accounts of one mode and alerts on the true weights
     Given portfolio.risk.concentration_limit_pct is 0.20
-    And offline account "acc-1" holds 10 "LYFT" whose mark is 16.98
-    And offline account "acc-2" holds 10 "LYFT" whose mark is 16.98
-    And a broker-synced account holds 2 "MSFT" with market_value 1067.30
-    When the risk check runs
-    Then the emitted concentration alerts are exactly "concentration limit breach: LYFT at 24.1%" and "concentration limit breach: MSFT at 75.9%"
+    And paper offline account "acc-1" holds 10 "LYFT" whose mark is 16.98
+    And paper offline account "acc-2" holds 10 "LYFT" whose mark is 16.98
+    And paper broker-synced account "brk-1" holds 2 "MSFT" with market_value 1067.30
+    When the risk check runs for paper
+    Then the emitted concentration alerts are exactly "concentration limit breach: LYFT at 24.1% of paper holdings (accounts: acc-1, acc-2)" and "concentration limit breach: MSFT at 75.9% of paper holdings (accounts: brk-1)"
 
   # Changed by feature 240 (C-16, operator decision D-1, 2026-10-20): ListPositions of an OFFLINE
   # position falls back to the daily close within portfolio.marketdata.last_close_lookback_days (21);
@@ -61,16 +61,16 @@ Feature: xstockstrat-portfolio — one-sided quotes are valued from the mark, ne
     Then no snapshot row is persisted, no "portfolio.snapshot" event is emitted, and no subscriber update is sent
     And a WARN "portfolio snapshot skipped: positions unpriced" names "ELWT"
 
-  @AC-9 @FR-5 @feature-231
+  @AC-9 @FR-5 @feature-231 @feature-390
   Scenario: Any unpriced position skips concentration but drawdown still alerts
     Given an offline account holds 10 "LYFT" whose mark is 16.98
     And the same account holds 100 "ELWT" with no mark and no two-sided quote
-    And broker-synced account "brk-1" has account balance peak equity 1000.00 and current equity 800.00
+    And paper broker-synced account "brk-1" has account balance peak equity 1000.00 and current equity 800.00
     And portfolio.risk.concentration_limit_pct is 0.20 and portfolio.risk.max_drawdown_pct is 0.10
     When the risk check runs
     Then no concentration alert is emitted
     And a WARN "concentration check skipped: positions unpriced" names "ELWT"
-    And the only alert is "drawdown limit breach: account brk-1 at 20.0% (peak 1000.00, current 800.00)"
+    And the only alert is "drawdown limit breach: account brk-1 (paper) at 20.0% (peak 1000.00, current 800.00)"
 
   @AC-13 @FR-3 @feature-231
   Scenario: Every portfolio read path values the one-sided position identically

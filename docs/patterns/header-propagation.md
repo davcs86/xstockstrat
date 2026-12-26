@@ -24,8 +24,8 @@ re-authenticate — at most they perform a **role check** on the propagated `x-a
   admin role at the agent entry (`client.validate_admin`) before forwarding `x-access-scope`.
 - **Internal services role-check only.** Admin-gated RPCs check the ADMIN bit on the propagated scope:
   `int(x-access-scope) & 0x04`. They abort `PERMISSION_DENIED` ("admin scope required") rather than
-  calling identity to re-validate a credential. Reference helpers: `_has_admin_scope` in
-  `xstockstrat-analysis`, `xstockstrat-ingest`, and `xstockstrat-indicators` servicers (feature 049
+  calling identity to re-validate a credential. Reference helpers: `_has_admin_scope` in the
+  `xstockstrat-analysis` and `xstockstrat-indicators` servicers, `authz.IsAdmin` in `xstockstrat-ingest` (feature 049
   unified these onto the single model), and `hasAdminAccessScope` in `xstockstrat-config`'s
   `src/grpc/authz.ts` — the **Node** reference implementation, added by feature 074 to gate
   `SetConfig`. A Node service needing the scope should import `authz.ts`'s shape rather than
@@ -122,15 +122,11 @@ async def _background_task(self, arg, propagation_meta=()):
 Backend Node.js services are **gRPC-only** (`@grpc/grpc-js`). Use `AsyncLocalStorage` to carry
 the three headers from the inbound gRPC call's metadata to any outbound gRPC clients.
 
-Two Node leaves make outbound per-request gRPC calls, and both use **explicit inbound-metadata
-threading** instead of the store: the handler passes `call.metadata` down, and the client copies the
-trio into a fresh `grpc.Metadata` through an inline `PROPAGATED_HEADERS` const. This is an accepted
-Node form beside the AsyncLocalStorage template below:
-
-- identity → ledger admin-audit writes: `services/xstockstrat-identity/src/grpc/ledgerAudit.ts`
-  (`PROPAGATED_HEADERS` `:14`, copy loop `:40-44`);
-- notify → identity `ListAdminUserIds`: `services/xstockstrat-notify/src/services/adminDirectory.ts`
-  (`PROPAGATED_HEADERS` `:11`, copy loop `:42-46`; feature 242).
+No Node leaf makes an outbound per-request gRPC call. Two Go services make one each and copy the trio by hand
+there instead of carrying an interceptor: notify → identity `ListAdminUserIds`
+(`services/xstockstrat-notify/internal/push/admins.go`, `propagatedHeaders`; feature 242) and identity → ledger
+`AppendEvent` for admin audit events (`services/xstockstrat-identity/internal/audit/audit.go`, `append`; non-empty
+headers only; feature 402).
 
 No Node leaf runs the AsyncLocalStorage store, so it has no live reference (the former per-leaf
 `src/middleware/propagation.ts` copies were unused and removed in feature 175).
@@ -181,5 +177,5 @@ propagation path. Recent additions:
 - **`xstockstrat-notify` → `xstockstrat-identity`** (feature 242): an untargeted alert's Web Push
   resolves its audience with `ListAdminUserIds` (`IDENTITY_ENDPOINT`). notify forwards the emitting
   producer's trio, but the RPC is **header-blind**: identity authorizes it by the exact mTLS peer SAN
-  `xstockstrat-notify` alone (`services/xstockstrat-identity/src/grpc/adminDirectory.ts`), so a
+  `xstockstrat-notify` alone (`services/xstockstrat-identity/internal/service/external.go`), so a
   forwarded `x-access-scope` confers nothing. The edge is non-cyclic (identity never calls notify).

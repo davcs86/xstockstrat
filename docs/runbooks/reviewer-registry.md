@@ -10,7 +10,7 @@ list — this drives AI review focus, not notifications.
 
 | Service | Review Focus |
 |---|---|
-| `xstockstrat-trading` | Order execution correctness, broker API safety, fill detection, paper-only dev invariant, position limit enforcement |
+| `xstockstrat-trading` | Order execution correctness, broker API safety, fill detection, paper/live mode from the broker account, live gated by `LIVE_TRADING_ENABLED` and the trading scope, position limit enforcement |
 | `xstockstrat-portfolio` | P&L calculation accuracy, position snapshot consistency, concurrent write safety |
 | `xstockstrat-marketdata` | OHLCV ingestion integrity, TimescaleDB hypertable partitioning, Alpaca feed idempotency |
 | `xstockstrat-indicators` | Formula sandboxing, numeric precision, timeout enforcement (`indicators.sandbox.timeout_ms`), no side-effects from formula execution |

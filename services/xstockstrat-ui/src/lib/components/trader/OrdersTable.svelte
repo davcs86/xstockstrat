@@ -2,6 +2,7 @@
   import { Alert, openDrawer } from '@hom3lab/tenant-kit-ui';
   import { OrderType, type Order } from '@xstockstrat/proto/trading/v1/trading_pb';
   import { BASE_PATH_INSIGHTS } from '@/lib/basepath';
+  import { useAccountState } from '@/lib/client/accountState.svelte';
   import { useCancelOrder } from '@/lib/client/useCancelOrder';
   import { useOrderUpdates } from '@/lib/client/useOrderUpdates.svelte';
   import DataTable, { type Column } from '@/lib/components/DataTable.svelte';
@@ -11,6 +12,7 @@
   import Skeleton from '@/lib/components/Skeleton.svelte';
   import { pickFresherOrder } from '@/lib/orderFreshness';
   import { TERMINAL_STATUSES, TYPE_LABEL, formatUsd, placedLabel } from '@/lib/orderShared';
+  import { orderIsOffline, orderMode } from '@/lib/tradingMode';
 
   let {
     orders,
@@ -23,6 +25,14 @@
   const live = useOrderUpdates();
   const cancel = useCancelOrder();
   const merged = $derived(orders.map((o) => pickFresherOrder(live.updates[o.orderId], o)));
+
+  // The broker refuses or accepts a cancel itself; an offline record has no broker, so the switch decides here.
+  const accounts = useAccountState();
+  const cancelBlocked = (o: Order) =>
+    !!accounts.switchBlockedReason &&
+    !TERMINAL_STATUSES.has(o.status) &&
+    orderMode(o.tradingMode) !== 'paper' &&
+    orderIsOffline(o, accounts.accountOf(o.accountId));
 
   const typeLabel = (o: Order) => {
     const name = OrderType[o.orderType] ?? 'UNKNOWN';
@@ -76,6 +86,11 @@
 {:else if isLoading}
   <Skeleton class="h-40 w-full" />
 {:else}
+  {#if merged.some(cancelBlocked)}
+    <p class="text-(length:--font-size-secondary) text-muted-foreground">
+      {accounts.switchBlockedReason}
+    </p>
+  {/if}
   <DataTable
     label="Orders"
     {columns}
@@ -130,7 +145,7 @@
             {
               label: 'Cancel',
               destructive: true,
-              disabled: terminal,
+              disabled: terminal || cancelBlocked(order),
               onSelect: () => cancel.mutate({ orderId: order.orderId }),
               confirm: {
                 title: 'Cancel order',

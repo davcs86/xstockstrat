@@ -119,7 +119,7 @@ func TestLegPoll_AC4_TakeProfitFilledEmitsOrderFilled(t *testing.T) {
 				{BrokerOrderID: "leg-tp-1", Status: tc.status, FilledQty: 10, FilledAvgPrice: 110, Fees: 0.25},
 			})}
 			ledger := &legLedger{}
-			svc := newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: tc.brokerType, userID: legUser}}, repo, ledger)
+			svc := newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: tc.brokerType, userID: legUser, isPaper: true}}, repo, ledger)
 
 			svc.pollFills(context.Background())
 			svc.pollFills(context.Background())
@@ -171,7 +171,7 @@ func TestLegPoll_FilledOnFirstObservationAfterActivation(t *testing.T) {
 		{BrokerOrderID: "leg-tp", Status: "filled", FilledQty: 10, FilledAvgPrice: 110},
 	})}
 	ledger := &legLedger{}
-	svc := newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType}}, repo, ledger)
+	svc := newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType, isPaper: true}}, repo, ledger)
 
 	for range 3 {
 		svc.pollFills(context.Background())
@@ -193,7 +193,7 @@ func TestLegPoll_AC5_PartialThenFilled(t *testing.T) {
 	fb := &fakeBroker{listOrdersFn: listing(partial, partial,
 		[]broker.BrokerOrder{{BrokerOrderID: "leg-tp-1", Status: "filled", FilledQty: 10, FilledAvgPrice: 110}})}
 	ledger := &legLedger{}
-	svc := newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType}}, repo, ledger)
+	svc := newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType, isPaper: true}}, repo, ledger)
 
 	svc.pollFills(context.Background())
 	if row := mustLegRow(t, repo, legAcct, "leg-tp-1"); row.Status != repository.LegStatusOpen || row.FilledQty != 4 {
@@ -238,7 +238,7 @@ func TestLegPoll_KeyDistinguishesAccounts(t *testing.T) {
 	})}
 	ledger := &legLedger{}
 	svc := newLegPollSvc(map[string]brokerPoolEntry{
-		"acct-A": {client: fbA, brokerType: alpacaType}, "acct-B": {client: fbB, brokerType: alpacaType},
+		"acct-A": {client: fbA, brokerType: alpacaType, isPaper: true}, "acct-B": {client: fbB, brokerType: alpacaType, isPaper: true},
 	}, repo, ledger)
 
 	svc.pollFills(context.Background())
@@ -269,7 +269,7 @@ func TestLegPoll_EmitFailureHoldsCursorAndStopsTick(t *testing.T) {
 		{BrokerOrderID: "leg-b", Status: "filled", FilledQty: 5, FilledAvgPrice: 95},
 	})}
 	ledger := &legLedger{failAt: map[int]bool{0: true}}
-	svc := newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType}}, repo, ledger)
+	svc := newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType, isPaper: true}}, repo, ledger)
 
 	svc.pollFills(context.Background())
 
@@ -307,7 +307,7 @@ func TestLegPoll_TerminalWithPartialFill(t *testing.T) {
 		trackLeg(repo, legAcct, "leg-1", false)
 		fb := &fakeBroker{listOrdersFn: listing([]broker.BrokerOrder{{BrokerOrderID: "leg-1", Status: "canceled", FilledQty: 3, FilledAvgPrice: 108}})}
 		ledger := &legLedger{}
-		newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType}}, repo, ledger).pollFills(context.Background())
+		newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType, isPaper: true}}, repo, ledger).pollFills(context.Background())
 
 		_, events := ledger.snapshot()
 		if len(events) != 1 || events[0].EventType != "order.partially_filled" || payloadOf(events[0])["filled_qty"] != 3.0 {
@@ -322,7 +322,7 @@ func TestLegPoll_TerminalWithPartialFill(t *testing.T) {
 		trackLeg(repo, legAcct, "leg-1", false)
 		fb := &fakeBroker{listOrdersFn: listing([]broker.BrokerOrder{{BrokerOrderID: "leg-1", Status: "canceled", FilledQty: 3, FilledAvgPrice: 108}})}
 		ledger := &legLedger{failAt: map[int]bool{0: true}}
-		newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType}}, repo, ledger).pollFills(context.Background())
+		newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType, isPaper: true}}, repo, ledger).pollFills(context.Background())
 
 		if row := mustLegRow(t, repo, legAcct, "leg-1"); row.Status != repository.LegStatusOpen || row.FilledQty != 0 {
 			t.Errorf("leg row = %+v, want OPEN with cursor 0", row)
@@ -333,7 +333,7 @@ func TestLegPoll_TerminalWithPartialFill(t *testing.T) {
 		trackLeg(repo, legAcct, "leg-1", false)
 		fb := &fakeBroker{listOrdersFn: listing([]broker.BrokerOrder{{BrokerOrderID: "leg-1", Status: "expired"}})}
 		ledger := &legLedger{}
-		newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType}}, repo, ledger).pollFills(context.Background())
+		newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType, isPaper: true}}, repo, ledger).pollFills(context.Background())
 
 		if attempts, _ := ledger.snapshot(); len(attempts) != 0 {
 			t.Errorf("ledger attempts = %d, want 0", len(attempts))
@@ -352,7 +352,7 @@ func TestLegPoll_HeldAndUnrecognisedStayOpen(t *testing.T) {
 			trackLeg(repo, legAcct, "leg-1", false)
 			fb := &fakeBroker{listOrdersFn: listing([]broker.BrokerOrder{{BrokerOrderID: "leg-1", Status: status, FilledQty: 2}})}
 			ledger := &legLedger{}
-			newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType}}, repo, ledger).pollFills(context.Background())
+			newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType, isPaper: true}}, repo, ledger).pollFills(context.Background())
 
 			if attempts, _ := ledger.snapshot(); len(attempts) != 0 {
 				t.Errorf("ledger attempts = %d, want 0", len(attempts))
@@ -376,7 +376,7 @@ func TestLegPoll_GetOrderFallback(t *testing.T) {
 			},
 		}
 		ledger := &legLedger{}
-		newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType}}, repo, ledger).pollFills(context.Background())
+		newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType, isPaper: true}}, repo, ledger).pollFills(context.Background())
 
 		if _, gets := fb.calls(); fmt.Sprint(gets) != "[leg-1]" {
 			t.Errorf("GetOrder calls = %v, want [leg-1]", gets)
@@ -397,7 +397,7 @@ func TestLegPoll_GetOrderFallback(t *testing.T) {
 				return &broker.BrokerOrder{BrokerOrderID: id, Status: "new"}, nil
 			},
 		}
-		newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType}}, repo, &legLedger{}).pollFills(context.Background())
+		newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType, isPaper: true}}, repo, &legLedger{}).pollFills(context.Background())
 
 		if _, gets := fb.calls(); fmt.Sprint(gets) != "[activated-1 activated-2 activated-3 activated-4 activated-5]" {
 			t.Errorf("GetOrder calls = %v, want the five activated legs in order and not the adopted one", gets)
@@ -425,7 +425,7 @@ func TestLegPoll_NotFound(t *testing.T) {
 				return &broker.BrokerOrder{BrokerOrderID: id, Status: "new"}, nil
 			},
 		}
-		svc := newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: brokerType}}, repo, &legLedger{})
+		svc := newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: brokerType, isPaper: true}}, repo, &legLedger{})
 		for range results {
 			svc.pollFills(context.Background())
 		}
@@ -478,7 +478,7 @@ func TestLegPoll_ListOrdersErrorSkipsAccount(t *testing.T) {
 			trackLeg(repo, legAcct, "leg-1", false)
 			fb := &fakeBroker{listOrdersFn: func(context.Context) ([]broker.BrokerOrder, error) { return nil, err }}
 			ledger := &legLedger{}
-			newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType}}, repo, ledger).pollFills(context.Background())
+			newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType, isPaper: true}}, repo, ledger).pollFills(context.Background())
 
 			if lists, gets := fb.calls(); lists != 1 || len(gets) != 0 {
 				t.Errorf("ListOrders = %d, GetOrder = %v; want 1 and none", lists, gets)
@@ -504,7 +504,7 @@ func TestLegPoll_ListOrdersErrorSkipsAccount(t *testing.T) {
 
 func TestLegPoll_ListTrackedLegsErrorEndsTick(t *testing.T) {
 	logs := captureLogs(t)
-	svc := newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: &fakeBroker{}, brokerType: alpacaType}}, nil, &legLedger{})
+	svc := newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: &fakeBroker{}, brokerType: alpacaType, isPaper: true}}, nil, &legLedger{})
 	svc.bracketRepo = failingTrackedLegs{&fakeBracketRepo{}}
 
 	svc.pollFills(context.Background()) // fakeBroker.ListOrders panics if reached
@@ -525,7 +525,7 @@ func TestLegPoll_AccountWithoutBrokerSkipped(t *testing.T) {
 	repo := &fakeBracketRepo{}
 	trackLeg(repo, "acct-gone", "leg-1", false)
 	fb := &fakeBroker{} // panics if listed
-	newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType}}, repo, &legLedger{}).pollFills(context.Background())
+	newLegPollSvc(map[string]brokerPoolEntry{legAcct: {client: fb, brokerType: alpacaType, isPaper: true}}, repo, &legLedger{}).pollFills(context.Background())
 
 	if lists, _ := fb.calls(); lists != 0 {
 		t.Errorf("ListOrders calls = %d, want 0", lists)
@@ -549,7 +549,7 @@ func TestLegPoll_AC6_TickRecordUnchangedByLegs(t *testing.T) {
 		}
 		svc := &TradingService{
 			now: func() time.Time { return now }, cfgW: &config.Watcher{}, bracketRepo: repo, ledger: &legLedger{},
-			brokers: map[string]brokerPoolEntry{"acc-6": {client: fb, brokerType: alpacaType}},
+			brokers: map[string]brokerPoolEntry{"acc-6": {client: fb, brokerType: alpacaType, isPaper: true}},
 			orders: map[string]*tradingv1.Order{"ord-6": {
 				OrderId: "ord-6", AccountId: "acc-6", BrokerOrderId: "bo-6", Status: tradingv1.OrderStatus_ORDER_STATUS_NEW,
 			}},

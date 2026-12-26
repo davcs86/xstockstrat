@@ -5,7 +5,7 @@ import type {
   OrderType as PbOrderType,
 } from '@xstockstrat/proto/trading/v1/trading_pb';
 import { tradingClient } from '@/lib/browserClients/tradingClient';
-import { toPbTradingMode, type EnvironmentMode } from '@/lib/tradingMode';
+import { toPbTradingMode, type AccountMode } from '@/lib/tradingMode';
 
 type ListOrdersInput = Parameters<typeof tradingClient.listOrders>[0];
 
@@ -23,7 +23,7 @@ export interface OrderFilters {
 
 export function useOrders(
   args: () => {
-    mode: EnvironmentMode | null;
+    mode: AccountMode | null;
     selectedAccountId: string | null;
     filters?: OrderFilters;
   },
@@ -43,6 +43,7 @@ export function useOrders(
           ...(filters?.status !== undefined ? { status: filters.status } : {}),
           ...(filters?.range ? { range: filters.range } : {}),
         }),
+      enabled: mode !== null,
       refetchInterval: 5_000,
     };
   });

@@ -1,0 +1,438 @@
+file	case	disposition	go_test
+adminDirectory.test.ts	imports the directory under test	not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails its package	-
+adminDirectory.test.ts	@AC-8 freshness: every settled lookup re-asks identity (no result cache)	ported	TestAdminsAreAskedForEveryTime
+adminDirectory.test.ts	single-flight: concurrent callers share one in-flight lookup	ported	TestConcurrentLookupsShareOneCall
+adminDirectory.test.ts	applies a fixed deadline and never waitForReady	ported	TestLookupDeadline
+adminDirectory.test.ts	relays only the header trio from inbound metadata	ported	TestLookupForwardsOnlyTheCallerHeaders
+adminDirectory.test.ts	@AC-11 failure: an identity error rejects and clears the in-flight slot	ported	TestAdminsAreAskedForEveryTime
+adminDirectory.test.ts	tolerates get-less or absent inbound metadata	ported	TestLookupForwardsOnlyTheCallerHeaders
+adminDirectory.test.ts	@AC-11 missing endpoint: lookups reject with IDENTITY_ENDPOINT unset	ported	TestMissingEndpoint
+commsgunClient.test.ts	imports the module under test	not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails its package	-
+commsgunClient.test.ts	@AC-4 is the four-key email body in a fixed order, without a sender	ported	TestCommsgunBodyMatchesNode
+commsgunClient.test.ts	@AC-4 a 202 is delivered, from one POST with the app, bearer and idempotency headers	ported	TestCommsgunRequest
+commsgunClient.test.ts	@AC-7 two sends of one row carry equal idempotency keys and byte-identical bodies	ported	TestEmailRequest
+commsgunClient.test.ts	@AC-8 a 200 duplicate is delivered and its body is cancelled, never read	ported	TestTheAnswerBodyIsNotAwaited
+commsgunClient.test.ts	@AC-9 a 429 is a retry carrying Retry-After; a 503 without it carries null	ported	TestCommsgunRetryAfterOnRetriesOnly
+commsgunClient.test.ts	permanent statuses keep their own class, and fetch runs once	ported	TestCommsgunStatusClassesMatchNode
+commsgunClient.test.ts	an opaque redirect is permanent / 3xx, and any other odd status is permanent / other	ported	TestCommsgunStatusClassesMatchNode
+commsgunClient.test.ts	@AC-20 a hanging reply is a timeout retry after request_timeout_seconds	ported	TestCommsgunFailures
+commsgunClient.test.ts	the timeout key is clamped: 0 and a negative read as 10 s, 86400 as 60 s	ported	TestCommsgunFailures
+commsgunClient.test.ts	@AC-21 a network error is a retry classed by its code only	ported	TestCommsgunFailures
+commsgunClient.test.ts	an abort by the caller ends the request as a timeout-class retry without throwing	ported	TestOutboxStop/the_row_stays_pending_whatever_the_answer_was
+commsgunClient.test.ts	2xx is delivered; 408, 429 and 5xx retry; everything else is permanent	ported	TestCommsgunStatusClassesMatchNode
+commsgunClient.test.ts	@AC-4 (346) a 408 is retried as its own class, like the webhook worker	ported	TestCommsgunStatusClassesMatchNode
+commsgunClient.test.ts	accepts a non-negative integer of seconds only	ported	TestRetryAfterMatchesNode
+commsgunSecret.test.ts	imports the module under test	not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails its package	-
+commsgunSecret.test.ts	asks for notify / commsgun.app_key at global scope as the internal caller notify, with a deadline	ported	TestResolveSecret
+commsgunSecret.test.ts	@AC-24 APPLICATION_ENV=production resolves the ENVIRONMENT_PRODUCTION key only	ported	TestResolveSecret
+commsgunSecret.test.ts	@AC-24 APPLICATION_ENV=staging resolves the ENVIRONMENT_STAGING key only	ported	TestResolveEnvironment
+commsgunSecret.test.ts	@AC-24 APPLICATION_ENV=development resolves the ENVIRONMENT_STAGING key only	ported	TestResolveEnvironment
+commsgunSecret.test.ts	@AC-24 APPLICATION_ENV=undefined resolves the ENVIRONMENT_STAGING key only	ported	TestResolveEnvironment
+commsgunSecret.test.ts	is unknown before the first resolve	ported	TestSecretFirstResolve
+commsgunSecret.test.ts	found=true is key; found=false is absent; an empty value is absent	ported	TestSecretFirstResolve
+commsgunSecret.test.ts	@AC-33 a failed boot resolve stays unknown, and the next update retries and recovers	ported	TestSecretFailures
+commsgunSecret.test.ts	@AC-34 two consecutive PERMISSION_DENIED failures are counted and named	ported	TestSecretFailures
+commsgunSecret.test.ts	a failure without a gRPC code is classed UNKNOWN, and start() never rejects	ported	TestSecretFailures
+commsgunSecret.test.ts	a failed refresh keeps the last resolved key	ported	TestSecretFailures
+commsgunSecret.test.ts	@AC-41 re-resolves only when the config version changes	ported	TestSecretFollowsTheVersion
+commsgunSecret.test.ts	@AC-15 an update at a new version replaces the key	ported	TestSecretFollowsTheVersion
+commsgunSecret.test.ts	an update during a pending resolve causes exactly one follow-up, whose answer is final	ported	TestSecretUpdateDuringAResolve
+commsgunSecret.test.ts	stop() removes the listener	ported	TestSecretFollowsTheVersion
+commsgunSecret.test.ts	no log line carries a key value, on success, rotation or failure	ported	TestSecretFirstResolve
+commsgunWorker.test.ts	imports the modules under test	not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails its package	-
+commsgunWorker.test.ts	@AC-4 inserts one row per alert, insert-if-absent, with the rendered content	ported	TestEmailOutbox
+commsgunWorker.test.ts	rejects when the insert fails, so the caller can decide	ported	TestEnqueue
+commsgunWorker.test.ts	@AC-4 @AC-8 a delivered answer ends the row delivered, blanks its content and counts sent	ported	TestOutboxWorkerOnTheRealTable
+commsgunWorker.test.ts	@AC-6 a new worker over a pool that already holds a pending row delivers it	ported	TestOutboxWorkerOnTheRealTable
+commsgunWorker.test.ts	@AC-7 a retry then a delivery are two sends of the same alert id and body	ported	TestEmailRequest
+commsgunWorker.test.ts	a 5xx is retried, counted as http_error, and keeps the row pending	ported	TestEmailOutcomes/5xx
+commsgunWorker.test.ts	@AC-20 a timeout is retried, counted as timeout, and keeps the row pending	ported	TestEmailTimeout
+commsgunWorker.test.ts	@AC-21 a network error is retried, counted as error, and keeps the row pending	ported	TestEmailOutcomes/reset
+commsgunWorker.test.ts	@AC-9 @AC-37 Retry-After raises the wait and backoff_max_seconds caps it	ported	TestEmailOutcomes/Retry-After_is_capped
+commsgunWorker.test.ts	@AC-15 @AC-24 each attempt uses the current key and the configured app id	ported	TestEmailRequest
+commsgunWorker.test.ts	@AC-3 an unrecognised stored mode with the base and a key attempts and delivers	ported	TestEmailOutcomes/an_unknown_mode_is_auto
+commsgunWorker.test.ts	@AC-38 in commsgun mode, when the key is absent, the attempt is a retry classed no_app_key with its own outcome	ported	TestEmailOutcomes/pinned,_no_key
+commsgunWorker.test.ts	@AC-38 in commsgun mode, when GetSecret has never succeeded, the attempt is a retry classed secret_unresolved with its own outcome	ported	TestEmailOutcomes/pinned,_key_unresolved
+commsgunWorker.test.ts	@AC-38 in commsgun mode, when the app id is empty, the attempt is a retry classed no_endpoint with its own outcome	ported	TestEmailOutcomes/pinned,_no_app_id
+commsgunWorker.test.ts	@AC-38 in commsgun mode, when the enqueue URL is empty, the attempt is a retry classed no_endpoint with its own outcome	ported	TestEmailOutcomes/pinned,_no_URL
+commsgunWorker.test.ts	@AC-38 in commsgun mode, when the enqueue URL is http, not https (346 @AC-1), the attempt is a retry classed no_endpoint with its own outcome	ported	TestEmailOutcomes/pinned,_http_URL
+commsgunWorker.test.ts	@AC-25 a missing key uses up the attempts and ends the row undelivered without SendGrid	ported	TestEmailOutcomes/pinned,_no_key,_last_attempt
+commsgunWorker.test.ts	@AC-10 @AC-32 auto: a permanent status ends the row, alerts, then falls back to SendGrid once	ported	TestEmailOutcomes/permanent,_auto
+commsgunWorker.test.ts	@AC-11 the last allowed attempt ends the row, an earlier one retries	ported	TestEmailOutcomes/last_attempt
+commsgunWorker.test.ts	@AC-12 commsgun mode has no fallback and the terminal statement blanks the content	ported	TestEmailOutcomes/permanent,_pinned
+commsgunWorker.test.ts	@AC-13 an undelivered row is logged, counted as dead and raises one commsgun alert	ported	TestUndeliveredAndReroutedLogLines
+commsgunWorker.test.ts	@AC-22 auto with SendGrid not enabled ends without fallback, and still alerts	ported	TestEmailOutcomes/permanent,_SendGrid_off
+commsgunWorker.test.ts	a failing alert leaves the row unstamped, still falls back once, and nothing escapes	ported	TestEmailFailuresAreContained/alert
+commsgunWorker.test.ts	a SendGrid fallback that is not accepted leaves no fallback_sent_at stamp	ported	TestEmailFailuresAreContained/SendGrid_refuses
+commsgunWorker.test.ts	has no side effect when the terminal statement changed no row	ported	TestEmailFailuresAreContained/row_already_ended
+commsgunWorker.test.ts	@AC-33 auto with the base set and an unresolved key neither selects nor sends, then delivers	ported	TestHoldThenDeliver
+commsgunWorker.test.ts	@AC-39 warns once, without either id, and sends as the new app to the queued recipient	ported	TestAppIDChangeWarnsOnce
+commsgunWorker.test.ts	does not warn when the app id is unchanged or was never remembered	ported	TestAppIDChangeWarnsOnce
+commsgunWorker.test.ts	@AC-36 stop aborts an in-flight POST: no UPDATE, no metric, the attempt is not counted	ported	TestOutboxStop/the_row_stays_pending_whatever_the_answer_was
+commsgunWorker.test.ts	stop waits for a terminal step that is already past its UPDATE	ported	TestOutboxStop/during_Alert
+commsgunWorker.test.ts	a stopped worker does not tick	ported	TestOutboxStop/a_stopped_worker_neither_ticks_nor_claims
+commsgunWorker.test.ts	@AC-18 no log line, alert text or statement parameter carries content, the key or the URL	ported	TestEmailOutcomes
+commsgunWorker.test.ts	uses single statements only: no checked-out client, no transaction	ported	TestOutboxWorkerOnTheRealTable
+commsgunWorker.test.ts	keeps at most 4 requests in flight and selects only into the free slots	ported	TestOutboxClaims
+commsgunWorker.test.ts	runs one tick at a time	ported	TestOneTickAtATime
+commsgunWorker.test.ts	a failing statement inside an attempt is contained and recorded as an internal retry	ported	TestEmailFailuresAreContained/delivered
+commsgunWorker.test.ts	a stored 0 or negative reads as the default for each of the three keys	ported	TestEmailOutcomes/max_attempts_0
+commsgunWorker.test.ts	reads every key live through the real ConfigWatcher snapshot	ported	TestDatabase_SeededConfigKeysAreRead
+commsgunWorker.test.ts	@AC-27 a deliberate switch to sendgrid reroutes pending rows through SendGrid without an alert	ported	TestEmailOutcomes/switched_to_sendgrid
+commsgunWorker.test.ts	@AC-28 a deliberate switch with SendGrid not enabled drops the rows and alerts once	ported	TestDrainAlertsOncePerDrain
+commsgunWorker.test.ts	@AC-29 lost configuration in auto drains through SendGrid and alerts once per drain	ported	TestOutboxWorkerOnTheRealTable
+commsgunWorker.test.ts	@AC-42 without the base an unresolved key does not hold the queue, and the stalled-key incident stays silent	ported	TestEmailOutcomes/lost_configuration,_key_unresolved
+commsgunWorker.test.ts	a row reaching its terminal step while the mode is sendgrid is rerouted, not ended undelivered	ported	TestLastAttemptAfterTheSwitchToSendGrid
+commsgunWorker.test.ts	a reroute that changed no row has no side effect	ported	TestEmailFailuresAreContained/rerouted_row_already_ended
+commsgunWorker.test.ts	@AC-30 a reroute interrupted before its send is alerted as unconfirmed, never re-sent	ported	TestEmailOutbox
+commsgunWorker.test.ts	@AC-31 an undelivered row whose escalation was lost is re-raised and stamped, without a send	ported	TestEmailOutbox
+commsgunWorker.test.ts	excludes rows in flight from the sweep select	ported	TestOutboxClaims
+commsgunWorker.test.ts	the sweep select is the needs-alert predicate, word for word	ported	TestEmailOutbox
+commsgunWorker.test.ts	a failing alert stamps nothing and sets no latch, so the next sweep alerts again	ported	TestDrainAlertsOncePerDrain
+commsgunWorker.test.ts	one worker: a second batch in the same drain is silent; leaving and re-entering the route alerts again	ported	TestDrainAlertsOncePerDrain
+commsgunWorker.test.ts	the drain alert reports the rows still pending	ported	TestCommsgunAlertsMatchNode
+commsgunWorker.test.ts	@AC-26 pinned to commsgun without the base: one alert, none within 24 h, one more after 24 h	ported	TestStandingIncidents/pinned
+commsgunWorker.test.ts	"@AC-1 (346) the ""not https counts as empty"" note appears only when the enqueue URL is the missing key"	ported	TestCommsgunAlertsMatchNode
+commsgunWorker.test.ts	@AC-34 auto, the key is absent: 1 stalled-key alert	ported	TestCommsgunAlertsMatchNode
+commsgunWorker.test.ts	@AC-34 auto, one UNAVAILABLE failure: 0 stalled-key alert	ported	TestCommsgunAlertsMatchNode
+commsgunWorker.test.ts	@AC-34 auto, two PERMISSION_DENIED failures: 1 stalled-key alert	ported	TestCommsgunAlertsMatchNode
+commsgunWorker.test.ts	@AC-34 auto, two failures but no base: 0 stalled-key alert	ported	TestCommsgunAlertsMatchNode
+commsgunWorker.test.ts	@AC-34 auto, an absent key but no base: 0 stalled-key alert	ported	TestCommsgunAlertsMatchNode
+commsgunWorker.test.ts	@AC-3 (346) pinned to commsgun with the base, the key is absent: 1 stalled-key alert	ported	TestCommsgunAlertsMatchNode
+commsgunWorker.test.ts	@AC-3 (346) pinned to commsgun with the base, two PERMISSION_DENIED failures: 1 stalled-key alert	ported	TestCommsgunAlertsMatchNode
+commsgunWorker.test.ts	@AC-3 (346) pinned to commsgun with the base, one UNAVAILABLE failure: 0 stalled-key alert	ported	TestCommsgunAlertsMatchNode
+commsgunWorker.test.ts	@AC-35 the stalled-key alert repeats once after 24 hours and ends when the key resolves	ported	TestStandingIncidents/stalled_key
+commsgunWorker.test.ts	a failed incident alert sets no timer: the next tick raises it again	ported	TestStandingIncidents/stalled_key
+commsgunWorker.test.ts	auto with an absent key and pending rows raises both the drain alert and the stalled-key alert	ported	TestCommsgunAlertsMatchNode
+configWatcher.test.ts	@AC-27: a key stored as int 7 reads as 7 through getFloat, with no WARN	ported	TestWatcher_IntWidensToFloatWithoutWarn
+configWatcher.test.ts	a type mismatch returns the default and WARNs once (rate-limited) naming the FQN	ported	TestWatcher_WarnsOnceForAnUnusableKey
+configWatcher.test.ts	a key absent from a received snapshot returns the default and WARNs naming the FQN	ported	TestWatcher_WarnsOnceForAnUnusableKey
+configWatcher.test.ts	dials with client keepalive and the xstockstrat-config target override	ported	TestNewWatcher_DialsWithKeepaliveAndPinsTheConfigServerName
+configWatcher.test.ts	subscribes to its namespace with trading_mode left at UNSPECIFIED	ported	TestWatcher_SubscribesToNotifyNamespaceWithGoNotifyClientID
+dbTls.test.ts	sslmode=require with a CA verifies against it and strips ssl params	ported	TestResolve_TLSModesVerifyAgainstTheCA
+dbTls.test.ts	AC-6: missing sslmode with a CA verifies against it and strips ssl params	ported	TestResolve_TLSModesVerifyAgainstTheCA
+dbTls.test.ts	sslmode=verify-full with a CA verifies against it and strips ssl params	ported	TestResolve_TLSModesVerifyAgainstTheCA
+dbTls.test.ts	AC-6: missing sslmode requires a CA	ported	TestResolve_Errors
+dbTls.test.ts	sslmode=require with an empty CA throws	ported	TestResolve_Errors
+dbTls.test.ts	sslmode=disabled is not treated as disable	ported	TestResolve_TLSModesVerifyAgainstTheCA/sslmode=disabled
+dbTls.test.ts	URL parameter ssl is refused	ported	TestResolve_Errors
+dbTls.test.ts	URL parameter sslrootcert is refused	ported	TestResolve_Errors
+dbTls.test.ts	URL parameter uselibpqcompat is refused	ported	TestResolve_Errors
+dbTls.test.ts	repeated sslmode is refused	ported	TestResolve_Errors
+dbTls.test.ts	sslmode=disable does not exempt an ssl parameter	ported	TestResolve_Errors
+dbTls.test.ts	AC-3/AC-8: sslmode=disable connects without a CA	ported	TestResolve_DisableConnectsWithoutACA
+dbTls.test.ts	"invalid DATABASE_URL """" throws without echoing it"	ported	TestResolve_Errors
+dbTls.test.ts	"invalid DATABASE_URL ""not a url secretpw"" throws without echoing it"	ported	TestResolve_Errors
+dbTlsBoot.test.ts	AC-1: sslmode=require without a CA exits before ConfigWatcher	ported	TestBoot_DatabaseTLSRuleComesFirst
+dbTlsBoot.test.ts	AC-2: wrong CA rejects the handshake with a verification error	ported	TestConnect_OnlyTheConfiguredCAIsTrusted TestBoot_UntrustedDatabaseCertificateIsNamed
+dbTlsBoot.test.ts	AC-2 positive control: the right CA completes the handshake	ported	TestConnect_OnlyTheConfiguredCAIsTrusted
+deliveryChannelsLog.test.ts	AC-49: Slack set, SendGrid unset, VAPID configured -> one INFO line naming channels only	ported	TestDescribeChannels
+deliveryChannelsLog.test.ts	AC-49: src/index.ts writes the delivery channels line exactly once, after the dispatchers	not-applicable:reads the text of src/index.ts; that the running process writes the line is asserted by TestBoot_ServesWithTelemetryUnreachable	-
+deliveryChannelsLog.test.ts	AC-17 (338): mode auto, base set, key key -> commsgun is enabled	ported	TestDescribeChannels
+deliveryChannelsLog.test.ts	AC-17 (338): mode auto, base set, key unknown -> commsgun is disabled	ported	TestDescribeChannels
+deliveryChannelsLog.test.ts	AC-17 (338): mode commsgun, base set, key absent -> commsgun is enabled	ported	TestDescribeChannels
+deliveryChannelsLog.test.ts	338: src/index.ts wires the commsgun worker in boot and shutdown order	not-applicable:reads the text of src/index.ts; the boot and shutdown order is asserted on the running process by TestBoot_MalformedVAPIDKeyExitsBeforeTheBind and TestShutdown_FinishesATerminalRow	-
+emailProvider.test.ts	imports the predicates	not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails its package	-
+emailProvider.test.ts	@AC-3 an unrecognised, empty or absent value is auto	ported	TestSettingsMatchNode
+emailProvider.test.ts	commsgun and sendgrid map to themselves	ported	TestSettingsMatchNode
+emailProvider.test.ts	returns the three values trimmed, with the base set	ported	TestSettingsMatchNode
+emailProvider.test.ts	@AC-19 the base is not set when any one of the three is empty, whitespace or absent	ported	TestSettingsMatchNode
+emailProvider.test.ts	@AC-1 (346) a URL that is not https counts as unset: empty url, base not set	ported	TestSettingsMatchNode
+emailProvider.test.ts	@AC-6 (346) the webhook URL rule applies: userinfo, a trailing-dot host, a control character or an over-long URL reads as unset	ported	TestSettingsMatchNode
+emailProvider.test.ts	@AC-19 matches the readiness table for all 18 combinations	ported	TestRoutingTablesMatchNode
+emailProvider.test.ts	@AC-42 matches the route table for all 18 combinations	ported	TestRoutingTablesMatchNode
+emailProvider.test.ts	@AC-3 an unrecognised stored mode gives the auto routes	ported	TestRoutingTablesMatchNode
+fanout.test.ts	imports FanoutDispatcher	not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails its package	-
+fanout.test.ts	AC-7: below the severity floor → no fanout	ported	TestGates/INFO_is_below_the_default_floor
+fanout.test.ts	AC-8: conviction below the floor → no fanout	ported	TestGates/conviction_below_the_threshold
+fanout.test.ts	AC-9: no conviction key → severity alone gates (fans out, no fail-closed)	ported	TestGates/WARNING_passes
+fanout.test.ts	AC-2 notify: a stored fanout.min_severity=3 (default 2) drops a WARNING alert	ported	TestGates/a_stored_floor_of_3_drops_WARNING
+fanout.test.ts	AC-3: no credentials set → nothing fans out (even CRITICAL)	ported	TestNothingConfigured
+fanout.test.ts	AC-2: SendGrid email carries every required field	ported	TestSendGridRequest
+fanout.test.ts	SendGrid stays disabled when the API key is set but to-address is empty	ported	TestSendGridEnabled
+fanout.test.ts	AC-5: same alert twice within the window → exactly one POST	ported	TestDedup
+fanout.test.ts	AC-6: a channel HTTP 500 does not throw out of dispatch	ported	TestChannelFailures/HTTP_500
+fanout.test.ts	a fetch that throws is swallowed (never rejects dispatch)	ported	TestChannelFailures/refused
+fanout.test.ts	AC-31: a gated INFO alert counts fanout/gated_severity, no slack sample, no category or source label	ported	TestRecordDeliveryCarriesOnlyChannelAndOutcome
+fanout.test.ts	@AC-1 sendgrid mode sends one SendGrid email and never queues, even with commsgun configured	ported	TestEmailRouting/sendgrid_mode_ignores_a_ready_commsgun
+fanout.test.ts	@AC-2 @AC-19 @AC-33 auto behaves as sendgrid when the enqueue URL is empty	ported	TestEmailRouting/auto_without_the_base
+fanout.test.ts	@AC-2 @AC-19 @AC-33 auto behaves as sendgrid when the app id is empty	ported	TestEmailRouting/auto_without_the_base
+fanout.test.ts	@AC-2 @AC-19 @AC-33 auto behaves as sendgrid when the recipient is empty	ported	TestEmailRouting/auto_without_the_base
+fanout.test.ts	@AC-2 @AC-19 @AC-33 auto behaves as sendgrid when the app key is absent	ported	TestEmailRouting/auto_without_a_key
+fanout.test.ts	@AC-2 @AC-19 @AC-33 auto behaves as sendgrid when GetSecret has never succeeded	ported	TestEmailRouting/auto_with_an_unknown_key
+fanout.test.ts	@AC-3 @AC-4 mode auto with commsgun ready queues the rendered email and sends nothing itself	ported	TestEmailRouting/auto_when_ready
+fanout.test.ts	@AC-3 @AC-4 mode mailgun with commsgun ready queues the rendered email and sends nothing itself	ported	TestEmailRouting/an_unknown_mode_is_auto
+fanout.test.ts	@AC-3 @AC-4 mode undefined with commsgun ready queues the rendered email and sends nothing itself	ported	TestEmailRouting/auto_when_ready
+fanout.test.ts	@AC-25 commsgun mode queues on the base alone, without a key	ported	TestEmailRouting/commsgun_mode_needs_no_key_to_queue
+fanout.test.ts	@AC-26 commsgun mode without the base queues nothing, sends nothing, and counts unconfigured	ported	TestEmailRouting/commsgun_mode_without_the_base
+fanout.test.ts	@AC-23 a commsgun-category alert is never emailed in mode sendgrid, and Slack still gets it	ported	TestEmailRouting/a_commsgun_alert_is_never_emailed,_pinned_to_sendgrid
+fanout.test.ts	@AC-23 a commsgun-category alert is never emailed in mode auto, and Slack still gets it	ported	TestEmailRouting/a_commsgun_alert_is_never_emailed
+fanout.test.ts	@AC-23 a commsgun-category alert is never emailed in mode commsgun, and Slack still gets it	ported	TestEmailRouting/a_commsgun_alert_is_never_emailed,_pinned_to_commsgun
+fanout.test.ts	@AC-40 a failed enqueue in auto is counted, logged once, and sent through SendGrid once	ported	TestEmailRouting/a_failed_enqueue_in_auto_falls_back
+fanout.test.ts	@AC-40 a failed enqueue in commsgun mode is counted and logged once, with no SendGrid email	ported	TestEmailRouting/a_failed_enqueue_when_pinned_does_not
+fanout.test.ts	dedup precedes the insert: the same alert twice is queued once (020 @AC-5)	ported	TestDedup
+fanout.test.ts	@AC-18 no log line carries the recipient, the title, the key or the URL	ported	TestEmailRouting
+mtls.test.ts	@AC-4: fails closed when MTLS_* env is absent	ported	TestFailClosedWhenEnvAbsent
+mtls.test.ts	@AC-2 + @AC-5: mutual handshake succeeds and the trio propagates	ported	TestMutualHandshakeAndPropagation
+mtls.test.ts	@AC-1: a plaintext client is refused	ported	TestPlaintextClientRefused
+mtls.test.ts	negative matrix (wrong-CA): a foreign-CA client cert is rejected	ported	TestWrongCARejected
+mtls.test.ts	negative matrix (wrong-SAN): a valid-CA cert pinned to the wrong name is rejected	ported	TestWrongSANRejected
+mtls.test.ts	AdminDirectory relays the header trio to identity over mTLS	ported	TestLookupOverMTLS
+notifyServiceImpl.test.ts	imports the implementation under test	not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails its package	-
+notifyServiceImpl.test.ts	maps row to alert proto shape	ported	TestDatabase_EmittedRows
+notifyServiceImpl.test.ts	uses empty string for null correlation_id and target_user_id	ported	TestDatabase_EmittedRows
+notifyServiceImpl.test.ts	binds severity as the numeric enum value, not the string enum	ported	TestDatabase_EmittedRows
+notifyServiceImpl.test.ts	calls back with error code 13 on DB failure	ported	TestStatementFailures
+notifyServiceImpl.test.ts	accepts an unauthenticated internal caller (no scope/secret metadata) and persists the alert	ported	TestEmitStoresAndAnswers
+notifyServiceImpl.test.ts	rejects empty title with INVALID_ARGUMENT (code 3)	ported	TestEmitValidation
+notifyServiceImpl.test.ts	rejects empty body with INVALID_ARGUMENT (code 3)	ported	TestEmitValidation
+notifyServiceImpl.test.ts	rejects whitespace-only title with INVALID_ARGUMENT (code 3)	ported	TestEmitValidation
+notifyServiceImpl.test.ts	rejects whitespace-only body with INVALID_ARGUMENT (code 3)	ported	TestEmitValidation
+notifyServiceImpl.test.ts	accepts a non-empty title and body (reaches the DB)	ported	TestEmitStoresAndAnswers
+notifyServiceImpl.test.ts	AC-1: dispatches the alert to fanout AND still delivers to the in-process subscriber	ported	TestEmitStoresAndAnswers
+notifyServiceImpl.test.ts	AC-4: a hanging fanout never delays the callback or drops the primary delivery	ported	TestSideChannelsNeverHoldTheAnswer
+notifyServiceImpl.test.ts	AC-3: no credentials → success + subscriber delivery + no outbound fetch; gate read live	ported	TestNothingConfigured
+notifyServiceImpl.test.ts	AC-5: two byte-identical alerts → exactly one outbound Slack POST (end-to-end dedup)	ported	TestDedup
+notifyServiceImpl.test.ts	AC-6: a channel HTTP 500 does not turn EmitAlert into an RPC error	ported	TestChannelFailures/HTTP_500
+notifyServiceImpl.test.ts	flat-Struct conviction: context.conviction gates (0.82 fans out, 0.55 does not)	ported	TestGates/conviction_below_the_threshold
+notifyServiceImpl.test.ts	@AC-5: an enqueue that never settles neither delays the callback nor the subscriber	ported	TestSideChannelsNeverHoldTheAnswer
+notifyServiceImpl.test.ts	@AC-13: an in-process commsgun-category alert is persisted and streamed, and never emailed	ported	TestInternalAlert
+notifyServiceImpl.test.ts	upserts by endpoint using the x-user-id header as owner, with the full ON CONFLICT SET list	ported	TestDatabase_RepeatedRequests
+notifyServiceImpl.test.ts	rejects with code 3 when the x-user-id header is absent (no DB write)	ported	TestOwnerComesFromTheHeaderOnly
+notifyServiceImpl.test.ts	rejects with code 3 when endpoint/keys are missing	ported	TestSubscriptions
+notifyServiceImpl.test.ts	deletes by endpoint only — no user_id bind param	ported	TestSubscriptions
+notifyServiceImpl.test.ts	reports deleted=false when no row matched	ported	TestDatabase_RepeatedRequests
+notifyServiceImpl.test.ts	a hanging Web Push never delays the callback or drops the primary delivery	ported	TestSideChannelsNeverHoldTheAnswer
+notifyServiceImpl.test.ts	@AC-1: an untargeted EmitAlert returns an alert_id, streams, and hands push the inbound metadata	ported	TestSideChannelContext
+notifyServiceImpl.test.ts	allows broadcast alert (no targetUserId)	ported	TestMatching
+notifyServiceImpl.test.ts	allows alert targeting specific user when sub matches	ported	TestMatching
+notifyServiceImpl.test.ts	blocks alert targeting different user	ported	TestMatching
+notifyServiceImpl.test.ts	filters by category when categories array is set	ported	TestMatching
+notifyServiceImpl.test.ts	allows matching category	ported	TestMatching
+notifyServiceImpl.test.ts	filters by severity when severities array is set	ported	TestMatching
+notifyServiceImpl.test.ts	filters acknowledged when includeAcknowledged=false	not-applicable:a stream carries only alerts just emitted, which are never acknowledged, so include_acknowledged can hide none; the field has no effect in either service	-
+notifyServiceImpl.test.ts	allows acknowledged when includeAcknowledged=true	not-applicable:a stream carries only alerts just emitted, which are never acknowledged, so include_acknowledged can hide none; the field has no effect in either service	-
+notifyServiceImpl.test.ts	@AC-1 a subscriber with an empty userId never matches a targeted alert (fail closed)	ported	TestMatching
+notifyServiceImpl.test.ts	@AC-1: a subscriber filtered to WARNING and CRITICAL receives a CRITICAL alert and not an INFO alert	ported	TestStreamFilters
+notifyServiceImpl.test.ts	registers subscriber and deregisters on cancelled	ported	TestStreamEndsWithItsClient
+notifyServiceImpl.test.ts	@AC-1 delivers only the header caller's targeted alerts plus untargeted ones, whatever the body userId	ported	TestStreamFilters
+notifyServiceImpl.test.ts	@AC-2 a stream without an x-user-id header is rejected with code 3 and never registered	ported	TestOwnerComesFromTheHeaderOnly
+notifyServiceImpl.test.ts	AC-32: a throwing write evicts that subscriber, counts write_error, gauge reads 2, others still receive	ported	TestStreamEndings/write_error
+notifyServiceImpl.test.ts	@AC-2: a subscriber with 1024 queued alerts is evicted on the next matching alert	ported	TestSlowSubscriberIsEvictedAfterItsBacklog
+notifyServiceImpl.test.ts	a subscriber whose write returns false but whose queue stays empty is never evicted	ported	TestSlowSubscriberIsEvictedAfterItsBacklog
+notifyServiceImpl.test.ts	@AC-5: a throwing teardown never fails EmitAlert	not-applicable:an eviction ends the subscriber by closing its queue, with no teardown call that could fail; TestStalledClientIsEvicted asserts that every emit still answers	-
+notifyServiceImpl.test.ts	a repeated stream error on one subscriber counts stream_error once	not-applicable:a Go server stream has no error event, so stream_error has no producer (design D-3); a stream ends once, asserted by TestConcurrentLifecycles	-
+notifyServiceImpl.test.ts	@AC-2: a paused http2 client is evicted at 1024 queued alerts and gets grpc-status 8 after it resumes	changed:t	TestStalledClientIsEvicted
+notifyServiceImpl.test.ts	@AC-2 a stream without an x-user-id header gets grpc-status 3 on the wire	ported	TestOwnerComesFromTheHeaderOnly
+notifyServiceImpl.test.ts	the queueMicrotask-deferred fanout dispatch keeps the emitting span active	ported	TestSideChannelContext
+notifyServiceImpl.test.ts	produces a Date createdAt that ts-proto encodes without throwing	not-applicable:pins the Date type that ts-proto encodes; the stored millisecond time is compared by TestGolden_Replay	-
+notifyServiceImpl.test.ts	AC-1 inserts a read mark for the x-user-id caller (targeted alert)	ported	TestAlertsAsOneUserSeesThem
+notifyServiceImpl.test.ts	AC-3 is idempotent — ON CONFLICT DO NOTHING preserves the original read_at	ported	TestMarkReadKeepsTheFirstTimeAndTruncatesOnRead
+notifyServiceImpl.test.ts	rejects with code 3 when the x-user-id header is missing (no DB write)	ported	TestOwnerComesFromTheHeaderOnly
+notifyServiceImpl.test.ts	returns an empty response for an empty alertIds array (no SQL)	ported	TestMarkNothingRead
+notifyServiceImpl.test.ts	AC-1 rowToAlert returns read=true and readAt for a read alert	ported	TestAlertsAsOneUserSeesThem
+notifyServiceImpl.test.ts	AC-2 rowToAlert returns read=false and readAt undefined for an unread alert	ported	TestAlertsAsOneUserSeesThem
+notifyServiceImpl.test.ts	AC-5 read and acknowledged are independent	ported	TestAlertsAsOneUserSeesThem
+notifyServiceImpl.test.ts	AC-4 passes the unread_only filter to the SQL WHERE clause	ported	TestListAlertsRequest
+notifyServiceImpl.test.ts	returns unread_count from the count query	ported	TestListAlertsRequest
+notifyServiceImpl.test.ts	defaults limit to 50 when 0 (proto3 zero-default)	ported	TestListAlertsRequest
+notifyServiceImpl.test.ts	AC-3 rejects with code 3 when the x-user-id header is missing (no query)	ported	TestOwnerComesFromTheHeaderOnly
+notifyServiceImpl.test.ts	AC-3 ignores the body userId: both queries bind the header owner (fake pool, proven at parameter level)	ported	TestOwnerComesFromTheHeaderOnly
+notifyServiceImpl.test.ts	AC-3 has no unscoped branch: both predicates scope to the owner and keep untargeted alerts (fake pool, proven at predicate level)	ported	TestAlertsAsOneUserSeesThem
+notifyServiceImpl.test.ts	@AC-9 returns a targeted alert with source, correlation id, context and read state	ported	TestDatabase_ReadSide
+notifyServiceImpl.test.ts	@AC-3 returns a broadcast alert with an empty targetUserId	ported	TestDatabase_ReadSide
+notifyServiceImpl.test.ts	@AC-2 another user's alert is code 5, through the caller-scoped predicate	ported	TestAlertsAsOneUserSeesThem
+notifyServiceImpl.test.ts	a malformed id is the same code 5 and message as a missing alert, with no query	ported	TestUnknownAlerts
+notifyServiceImpl.test.ts	a missing x-user-id header is code 3 with no query; the body userId is ignored	ported	TestOwnerComesFromTheHeaderOnly
+notifyServiceImpl.test.ts	@AC-1 returns the caller's read state from the per-user join	ported	TestAlertsAsOneUserSeesThem
+notifyServiceImpl.test.ts	@AC-1 context survives an Alert encode/decode round-trip	ported	TestDatabase_ReadSide
+notifyServiceImpl.test.ts	ListAlerts is unchanged: rowToAlert does not map context	ported	TestListAlertsRequest
+notifyServiceImpl.test.ts	@AC-3 an alert not visible to the caller is code 5 through the caller-scoped predicate	ported	TestAlertsAsOneUserSeesThem
+notifyServiceImpl.test.ts	@AC-4 records the header caller, not the body userId, for a targeted and a broadcast alert	ported	TestDatabase_ReadSide
+notifyServiceImpl.test.ts	@AC-5 a missing x-user-id header is code 3 with no query	ported	TestOwnerComesFromTheHeaderOnly
+notifyServiceImpl.test.ts	@AC-6 a nonexistent alert_id is code 5 after an UPDATE that changed no row	ported	TestUnknownAlerts
+notifyServiceImpl.test.ts	@AC-6 a malformed alert_id is code 5 with no query	ported	TestUnknownAlerts
+notifyServiceImpl.test.ts	a result with no rowCount fails closed as code 5	not-applicable:pins a missing rowCount of the pg driver; a pgx command tag always carries the count	-
+notifyServiceImpl.test.ts	a DB error is code 13	ported	TestStatementFailures
+notifyServiceImpl.test.ts	exists on NotifyServiceImpl.prototype (the server binds handlers by name through an untyped cast)	not-applicable:the Node server binds handlers by name through an untyped cast; in Go a missing method does not compile	-
+notifyServiceImpl.test.ts	@AC-27: a caller with no auth context is refused with code 7 and nothing is queried	ported	TestWebhookCaller
+notifyServiceImpl.test.ts	@AC-27: a peer whose SAN is xstockstrat-agent is refused with code 7 and nothing is queried	ported	TestWebhookCaller
+notifyServiceImpl.test.ts	@AC-27: an x-internal-caller header does not stand in for the peer SAN	ported	TestWebhookCaller
+notifyServiceImpl.test.ts	@AC-27: a SAN that merely contains the allow-listed name is refused	ported	TestWebhookCaller
+notifyServiceImpl.test.ts	@AC-5: a disallowed URL is rejected with code 3 before any query, and the URL is not echoed	ported	TestWebhookValidationOrder
+notifyServiceImpl.test.ts	@AC-3 @AC-4: with an empty allowlist every URL is rejected with code 3 and nothing is queried	ported	TestAllowlistIsReadPerCall
+notifyServiceImpl.test.ts	@AC-6: a valid request stores one pending row with a conflict-safe insert and succeeds	ported	TestWebhookIsStoredAsReceived
+notifyServiceImpl.test.ts	@AC-7: the same request twice succeeds twice, both through the conflict-safe insert	ported	TestDatabase_RepeatedRequests
+notifyServiceImpl.test.ts	@AC-23: an upper-case scheme and host match the allowlist	ported	TestWebhookIsStoredAsReceived
+notifyServiceImpl.test.ts	@AC-24: a failing insert answers code 13 exactly once and acknowledges nothing	ported	TestWebhookInsertFailure
+notifyServiceImpl.test.ts	@AC-28: validate_only with no event_name or idempotency_key succeeds and queries nothing	ported	TestWebhookValidationOrder
+notifyServiceImpl.test.ts	@AC-28: validate_only still applies the URL rule and the caller gate	ported	TestWebhookValidationOrder
+notifyServiceImpl.test.ts	field validation: empty or over-long event_name / idempotency_key and an oversized payload → code 3, no query	ported	TestWebhookValidationOrder
+notifyServiceImpl.test.ts	field validation: 256-character names and a payload of exactly 64 KiB are accepted	ported	TestWebhookValidationOrder
+sendgridSender.test.ts	imports the modules under test	not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails its package	-
+sendgridSender.test.ts	renders the subject and every field line (020 @AC-2)	ported	TestRenderMatchesNode
+sendgridSender.test.ts	prints (n/a) for a missing symbol and a missing conviction	ported	TestRenderMatchesNode
+sendgridSender.test.ts	@AC-2 (346) the subject has no CR/LF and is capped at 998 runes; the text keeps the title	ported	TestRenderMatchesNode
+sendgridSender.test.ts	a text that fits is left untouched	ported	TestRenderMatchesNode
+sendgridSender.test.ts	an over-long text of ASCII is cut so the whole request is at most 256 KiB, ending with the marker	ported	TestRenderMatchesNode
+sendgridSender.test.ts	an over-long text of newlines (two bytes each once escaped) is cut so the whole request is at most 256 KiB, ending with the marker	ported	TestRenderMatchesNode
+sendgridSender.test.ts	an over-long text of control characters (six bytes each once escaped) is cut so the whole request is at most 256 KiB, ending with the marker	ported	TestRenderMatchesNode
+sendgridSender.test.ts	an over-long text of four-byte code points is cut so the whole request is at most 256 KiB, ending with the marker	ported	TestRenderMatchesNode
+sendgridSender.test.ts	@AC-1 a 202 is one mail-send request with today's shape, and counts as sent	ported	TestSendGridRequest
+sendgridSender.test.ts	a 500 returns false, counts http_error and logs one WARN without content	ported	TestChannelFailures/HTTP_500
+sendgridSender.test.ts	a hang is aborted after the fixed timeout, returns false and counts timeout	ported	TestChannelFailures/never_answers
+sendgridSender.test.ts	a network error returns false, counts error and logs one WARN with the alert id and channel	ported	TestChannelFailures/refused
+sendgridSender.test.ts	@AC-22 without SENDGRID_API_KEY the sender is not enabled and has no credential	ported	TestSendGridEnabled
+sendgridSender.test.ts	is not enabled while either address key is empty, and hasCredential ignores the addresses	ported	TestSendGridEnabled
+sendgridSender.test.ts	sees a later change of an address key without a new instance	ported	TestSendGridEnabled
+telemetry.export.test.ts	exports a span over OTLP/HTTP to <endpoint>/v1/traces with the Authorization header	ported	TestInitExportsOverOTLPHTTP
+telemetry.export.test.ts	logs a rejected export	ported	TestInitLogsExportFailure
+telemetry.export.test.ts	exports a recorded counter to /otlp/v1/metrics with auth and the resource trio	ported	TestExportedMetricsCarryResource
+telemetry.export.test.ts	bridges a winston record to /otlp/v1/logs, and exporter failures stay off it	changed:a	TestInitLogsExportFailure
+telemetry.export.test.ts	a WARN logged inside an active span is exported with WARN severity and the span trace id	ported	TestLogRecordCarriesTraceContext
+telemetry.export.test.ts	the stdout line is unchanged by the OTLP log transport	ported	TestStdoutLineUnchangedByLogBridge
+telemetry.export.test.ts	AC-1: startup log names SDK default when OTEL_EXPORTER_OTLP_ENDPOINT is unset	not-applicable:the Go telemetry core writes no startup line naming the OTLP endpoint (FR-10(a), the form of the Go siblings)	-
+telemetry.export.test.ts	AC-1: startup log names SDK default when OTEL_EXPORTER_OTLP_ENDPOINT is empty	not-applicable:the Go telemetry core writes no startup line naming the OTLP endpoint (FR-10(a), the form of the Go siblings)	-
+telemetry.export.test.ts	shutdownTelemetry flushes traces, metrics and logs before resolving (Authorization=Basic dGVzdDprZXk=)	ported	TestInitExportsMetricsAndLogsOverOTLPHTTP
+telemetry.export.test.ts	shutdownTelemetry flushes traces, metrics and logs before resolving (Authorization=Basic%20dGVzdDprZXk%3D)	ported	TestInitExportsMetricsAndLogsOverOTLPHTTP
+telemetry.export.test.ts	a real gRPC NOT_FOUND records rpc.server.duration with status 5 and the shared buckets	ported	TestServerDurationRecordsStatusCode
+telemetry.hostProvider.test.ts	a labelling failure exports the original batch and warns once	ported	TestHostLabelFailureExportsOriginalBatchAndWarnsOnce
+telemetry.hostProvider.test.ts	overwrites an existing host.provider key and leaves the input untouched	ported	TestHostLabelOverwritesAnExistingKey
+telemetry.hostProvider.test.ts	forwards selectors bound to the inner exporter, flush and shutdown	ported	TestHostLabelForwardsTheExporterContract
+telemetry.hostProvider.test.ts	omits selectors the inner exporter does not define	not-applicable:a Go metric exporter must implement Temporality and Aggregation, so an exporter without selectors cannot exist	-
+telemetry.test.ts	built Resource stamps host.provider and the <provider>-<service> instance id	ported	TestNewResourceOmitsTradingMode
+telemetry.test.ts	built Resource omits trading_mode, keeps the trio	ported	TestNewResourceOmitsTradingMode
+telemetry.test.ts	histogram is created on first onEnd, so a pre-provider span records nothing and a later one does	not-applicable:RpcDurationProcessor, which creates its histogram on the first ended span, has no Go subject; otelgrpc records rpc.server.duration	-
+telemetry.test.ts	rpc status vector: ok	not-applicable:derives a status code from span data inside the Node span processor; otelgrpc records the status of the RPC itself, asserted by TestServerDurationRecordsStatusCode	-
+telemetry.test.ts	rpc status vector: abort NOT_FOUND	not-applicable:derives a status code from span data inside the Node span processor; otelgrpc records the status of the RPC itself, asserted by TestServerDurationRecordsStatusCode	-
+telemetry.test.ts	rpc status vector: unhandled ValueError	not-applicable:derives a status code from span data inside the Node span processor; otelgrpc records the status of the RPC itself, asserted by TestServerDurationRecordsStatusCode	-
+telemetry.test.ts	rpc status vector: deadline-expired cancel	not-applicable:derives a status code from span data inside the Node span processor; otelgrpc records the status of the RPC itself, asserted by TestServerDurationRecordsStatusCode	-
+telemetry.test.ts	rpc status vector: client cancel	not-applicable:derives a status code from span data inside the Node span processor; otelgrpc records the status of the RPC itself, asserted by TestServerDurationRecordsStatusCode	-
+telemetry.test.ts	rpc status vector: node error without code	not-applicable:derives a status code from span data inside the Node span processor; otelgrpc records the status of the RPC itself, asserted by TestServerDurationRecordsStatusCode	-
+telemetry.test.ts	rpc status vector: node string code	not-applicable:derives a status code from span data inside the Node span processor; otelgrpc records the status of the RPC itself, asserted by TestServerDurationRecordsStatusCode	-
+telemetry.test.ts	rpc status vector: ERROR status only	not-applicable:derives a status code from span data inside the Node span processor; otelgrpc records the status of the RPC itself, asserted by TestServerDurationRecordsStatusCode	-
+telemetry.test.ts	grpcStatusCode: out-of-range and non-integer attributes fall back	not-applicable:derives a status code from span data inside the Node span processor; otelgrpc records the status of the RPC itself, asserted by TestServerDurationRecordsStatusCode	-
+telemetry.test.ts	non-SERVER and non-grpc spans are ignored	not-applicable:the span filter belongs to the Node span processor; in Go only the server stats handler records rpc.server.duration	-
+telemetry.test.ts	disabled with HOST_PROVIDER=homelab: no OTLP pipeline, startup path unchanged (AC-5)	ported	TestDisabledInstallsNothing
+telemetryAllowlist.test.ts	AC-42: with OTEL_ENABLED unset no exporter starts and every record call is a no-op	ported	TestDisabledInstallsNothing
+telemetryAllowlist.test.ts	AC-42: a failing OTel init is caught and the service keeps starting	ported	TestBoot_FailedTelemetryInitGoesOn
+telemetryAllowlist.test.ts	AC-41: every collected label key is a module KEY_ constant and none is an identifier	ported	TestRecordDeliveryCarriesOnlyChannelAndOutcome
+telemetryAllowlist.test.ts	AC-41: rpc.server.duration keeps its name and attribute keys	ported	TestExportedRPCServerDurationCarriesHostProvider
+telemetryInstruments.test.ts	AC-42: with OTEL_ENABLED unset and the no-op provider every accessor call is a silent no-op	ported	TestAccessorsAreNoOpWhenDisabled
+telemetryInstruments.test.ts	accessors bind to a provider installed after import, then rebind to a second provider	ported	TestAccessorsRebindWhenProviderChanges
+telemetryInstruments.test.ts	a throwing meter, instrument or observe callback never escapes the accessors	ported	TestAccessorsDropAnInstrumentWhoseMeterErrors
+telemetryInstruments.test.ts	an active span survives queueMicrotask	not-applicable:asserts that Node's AsyncLocalStorage carries the span across queueMicrotask; Go passes it in context.Context, asserted by TestSideChannelContext	-
+webPush.test.ts	imports the dispatcher under test	not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails its package	-
+webPush.test.ts	AC-6: no VAPID env → channel disabled, no send, no throw	ported	TestBootRules
+webPush.test.ts	AC-6/Decision 3: keys present but malformed subject → disabled (no per-send throw)	ported	TestBootRules
+webPush.test.ts	AC-4 / @AC-2: pushes to exactly the target user's subscriptions, carrying title/body	ported	TestRequestAtTheReceiver
+webPush.test.ts	@AC-5: an untargeted alert is pushed only to admin-role users' subscriptions	ported	TestAudience
+webPush.test.ts	@AC-1: an untargeted alert is not pushed to any non-admin user's devices	ported	TestAudience
+webPush.test.ts	@AC-1: an empty admin list sends nothing and queries no subscriptions	ported	TestAudience
+webPush.test.ts	@AC-8: the admin audience is re-resolved per untargeted alert (a demoted admin stops)	ported	TestAudience
+webPush.test.ts	@AC-11: admin lookup failure (code 14) resolves, sends nothing, logs one ERROR	ported	TestLookupFailure
+webPush.test.ts	@AC-11: admin lookup failure (code 13) resolves, sends nothing, logs one ERROR	ported	TestLookupFailure
+webPush.test.ts	@AC-11: the lookup-failure ERROR is rate-limited to once per 60s window	ported	TestLookupFailure
+webPush.test.ts	AC-6/AC-7 @feature-165: VAPID absent or severity below the gate → no admin lookup	ported	TestSeverityGateIsReadLive
+webPush.test.ts	passes the inbound metadata through to the admin lookup	ported	TestSideChannelContext
+webPush.test.ts	AC-7: min_severity gate suppresses INFO, allows WARNING	ported	TestSeverityGateIsReadLive
+webPush.test.ts	AC-8: a 410 Gone endpoint is pruned and does not throw	ported	TestSendOutcomes/gone
+webPush.test.ts	feature 274: the prune log line names the subscription id, never the push endpoint URL	ported	TestSendOutcomes/gone
+webPush.test.ts	AC-5: a non-Gone send error is caught (no throw, no prune)	ported	TestSendOutcomes/server_error
+webPush.test.ts	sent: an accepted subscription counts push/sent	ported	TestSendOutcomes/accepted
+webPush.test.ts	pruned: a 410 subscription is removed and counts push/pruned	ported	TestSendOutcomes/gone
+webPush.test.ts	disabled: no VAPID counts push/disabled and sends nothing	ported	TestBootRules
+webPush.test.ts	no_audience: no matching subscription counts push/no_audience and sends nothing	ported	TestAudience
+webPush.test.ts	sends a deliberate 1h message TTL and a real socket timeout, not the old 10s TTL	ported	TestRequestAtTheReceiver
+webhookUrlRule.test.ts	imports the rule	not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails its package	-
+webhookUrlRule.test.ts	accepts the allowlisted origin and returns the re-serialized href and the origin	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	AC-23: upper-case scheme and host are accepted; origin and href are lower-case	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	accepts when the entry is one of several	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	rejects http://webhooks.ts.example.net:8443/hooks	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	rejects https://webhooks.ts.example.net/hooks	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	rejects https://webhooks.ts.example.net:9443/hooks	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	rejects https://user@webhooks.ts.example.net:8443/hooks	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	rejects https://evil.example.org:8443/hooks	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	rejects https://webhooks.ts.example.net.evil.org:8443/h	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	rejects https://webhooks.ts.example.net:8443@evil.org/h	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	rejects ftp://webhooks.ts.example.net:8443/hooks	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	rejects not-a-url	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	rejects an otherwise valid URL	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	suffix: the allowlisted host followed by another domain	ported	TestCheckExamples
+webhookUrlRule.test.ts	prefix: another label glued in front of the allowlisted host	ported	TestCheckExamples
+webhookUrlRule.test.ts	substring: a parent domain of the allowlisted host, and a host that contains it	ported	TestCheckExamples
+webhookUrlRule.test.ts	port: a longer or shorter port that shares digits with the allowlisted one	ported	TestCheckExamples
+webhookUrlRule.test.ts	the allowlisted origin inside the path, query or fragment does not count	ported	TestCheckExamples
+webhookUrlRule.test.ts	an entry without a port means 443	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	an entry with an explicit 443 matches a URL with or without the port	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	an entry without a port does not allow another port	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	IDN: a Unicode host and its punycode form are the same origin	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	IDN: a look-alike host does not match the ASCII entry	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	rejects a trailing-dot host even when the dotless host is allowlisted	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	IPv6 literal: rejected unless that exact literal and port are allowlisted	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	IPv4 forms never match a hostname entry	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	backslash: the host the parser lands on decides, never another one	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	rejects userinfo, including a password-only one	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	rejects leading, trailing and embedded ASCII whitespace	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	rejects control characters	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	accepts 2048 characters and rejects 2049	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	rejects the empty string	ported	TestCheckMatchesNode
+webhookUrlRule.test.ts	a rejection reason never contains the URL	ported	TestWebhookURLNeverLeaks
+webhookUrlRule.test.ts	canonicalizes entries to hostname:port with 443 as the default	ported	TestParseAllowedOriginsMatchesNode
+webhookUrlRule.test.ts	an empty value has no origins and no malformed entries	ported	TestParseAllowedOriginsMatchesNode
+webhookUrlRule.test.ts	strips an optional leading https://	ported	TestParseAllowedOriginsMatchesNode
+webhookUrlRule.test.ts	an empty entry (trailing or doubled comma) never matches and is counted	ported	TestParseAllowedOriginsMatchesNode
+webhookUrlRule.test.ts	malformed entries never match and are counted	ported	TestParseAllowedOriginsMatchesNode
+webhookUrlRule.test.ts	a malformed entry does not disable the valid ones next to it	ported	TestParseAllowedOriginsMatchesNode
+webhookUrlRule.test.ts	a trailing slash on an entry is not a path	ported	TestParseAllowedOriginsMatchesNode
+webhookUrlRule.test.ts	a wildcard-looking or path-carrying entry does not widen the match	ported	TestParseAllowedOriginsMatchesNode
+webhookUrlRule.test.ts	reads webhook.allowed_origins live on every call, with an empty default	ported	TestCheckConfiguredReadsLiveAndLimitsTheWarning
+webhookUrlRule.test.ts	a malformed entry in the stored value still rejects and never throws	ported	TestCheckConfiguredReadsLiveAndLimitsTheWarning
+webhookWorker.test.ts	imports the modules under test	not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails its package	-
+webhookWorker.test.ts	@AC-8: a 201 marks the row delivered and the request matches the wire format exactly	ported	TestWebhookRequestIsTheOwnersWireFormat
+webhookWorker.test.ts	@AC-8: the environment is production only when APPLICATION_ENV is production	ported	TestEnvironmentName
+webhookWorker.test.ts	@AC-8: a user_id nested in the stored payload is the publisher's data, the envelope adds none	ported	TestWebhookRequestIsTheOwnersWireFormat
+webhookWorker.test.ts	posts to the re-serialized href of the parsed URL, not the stored string	ported	TestWebhookRequestIsTheOwnersWireFormat
+webhookWorker.test.ts	200 with a duplicate body and 201 are both delivered, and the response body is cancelled, never read	ported	TestTheAnswerBodyIsNotAwaited
+webhookWorker.test.ts	@AC-9: a 408 leaves the row pending with one more attempt and a later next attempt	ported	TestWebhookOutcomes/408
+webhookWorker.test.ts	@AC-9: a 429 leaves the row pending with one more attempt and a later next attempt	ported	TestWebhookOutcomes/429
+webhookWorker.test.ts	@AC-9: a 500 leaves the row pending with one more attempt and a later next attempt	ported	TestWebhookOutcomes/500
+webhookWorker.test.ts	@AC-9: a 503 leaves the row pending with one more attempt and a later next attempt	ported	TestWebhookOutcomes/599
+webhookWorker.test.ts	@AC-9: a refused connection leaves the row pending with one more attempt	ported	TestWebhookOutcomes/refused
+webhookWorker.test.ts	@AC-9: a timeout aborts the request and leaves the row pending with one more attempt	ported	TestWebhookTimeout
+webhookWorker.test.ts	@AC-10: a 400 marks the row dead at once and raises one WARNING alert	ported	TestWebhookOutcomes/400
+webhookWorker.test.ts	@AC-10: a 404 marks the row dead at once and raises one WARNING alert	ported	TestWebhookOutcomes/404
+webhookWorker.test.ts	@AC-10: a 413 marks the row dead at once and raises one WARNING alert	ported	TestWebhookOutcomes/413
+webhookWorker.test.ts	@AC-10: a 422 marks the row dead at once and raises one WARNING alert	ported	TestWebhookOutcomes/422
+webhookWorker.test.ts	@AC-11: the attempt that reaches webhook.max_attempts marks the row dead and alerts once	ported	TestWebhookOutcomes/last_attempt
+webhookWorker.test.ts	@AC-11: one attempt short of webhook.max_attempts still retries	ported	TestWebhookOutcomes/one_attempt_left
+webhookWorker.test.ts	@AC-12: backoffDelaySeconds doubles from the base and is capped at the maximum	ported	TestBackoffMatchesNode
+webhookWorker.test.ts	@AC-12: the retry statement carries 30, 60, 120, 120 seconds for attempts 1 to 4 (base 30, max 120)	ported	TestWebhookOutcomes/stored_backoff
+webhookWorker.test.ts	@AC-13: a hanging target does not delay another row; it then times out and stays pending	ported	TestWebhookClaims
+webhookWorker.test.ts	@AC-14: a freshly constructed worker delivers a row that was already pending	ported	TestWebhookWorkerOnTheRealTable
+webhookWorker.test.ts	@AC-15: a row whose origin left the allowlist is marked dead with no request, and alerts	ported	TestWebhookOutcomes/origin_no_longer_allowed
+webhookWorker.test.ts	@AC-15: the allowlist is read on every attempt, not once	ported	TestWebhookConfigIsReadPerAttempt
+webhookWorker.test.ts	@AC-16: a 302 is not followed — redirect is manual, fetch runs once, the row is dead	ported	TestWebhookOutcomes/302
+webhookWorker.test.ts	@AC-16: an opaque redirect (status 0) and every other 3xx are dead without a second request	ported	TestWebhookOutcomes/301
+webhookWorker.test.ts	two dead rows raise alerts with different bodies	ported	TestWebhookAlertTextsMatchNode
+webhookWorker.test.ts	no alert, metric or log when the dead statement changed no row	ported	TestWebhookFailuresAreContained/row_already_ended
+webhookWorker.test.ts	the dead metric and the ERROR log are recorded before the alert, and survive a failing alert	ported	TestDeadWebhookIsLoggedBeforeItsAlert
+webhookWorker.test.ts	uses single pool.query statements only — no pool.connect, no transaction	ported	TestWebhookWorkerOnTheRealTable
+webhookWorker.test.ts	at most 4 attempts are in flight, and a full worker does not query	ported	TestWebhookClaims
+webhookWorker.test.ts	runs one tick at a time	ported	TestOneTickAtATime
+webhookWorker.test.ts	a failing due-select is contained by the tick and the next tick runs	ported	TestWebhookFailuresAreContained/due_select
+webhookWorker.test.ts	a rejecting pool.query inside an attempt raises no unhandledRejection	ported	TestWebhookFailuresAreContained/delivered
+webhookWorker.test.ts	an unexpected throw inside an attempt records a retry best-effort	ported	TestWebhookFailuresAreContained/delivered_panics
+webhookWorker.test.ts	stop() aborts an in-flight request and records no outcome for its row	ported	TestWebhookStop
+webhookWorker.test.ts	start() ticks on a timer and stop() clears it; nothing is logged per tick	ported	TestStartTicksEveryFiveSecondsUntilStop
+webhookWorker.test.ts	the URL appears in no last_error, alert or log call, on every outcome	ported	TestWebhookURLNeverLeaks
+webhookWorker.test.ts	webhook.max_attempts ≤ 0 reads as the default 8	ported	TestWebhookOutcomes/max_attempts_0
+webhookWorker.test.ts	webhook.backoff_base_seconds ≤ 0 reads as the default 30	ported	TestWebhookOutcomes/backoff_base_0
+webhookWorker.test.ts	webhook.backoff_max_seconds ≤ 0 reads as the default 3600	ported	TestWebhookOutcomes/backoff_max_-1
+webhookWorker.test.ts	webhook.request_timeout_seconds: default 10 s, and ≤ 0 reads as the default	ported	TestWebhookTimeout
+webhookWorker.test.ts	webhook.request_timeout_seconds is clamped to 1–60 s	ported	TestWebhookTimeout
+webhookWorker.test.ts	reads the keys live through the real ConfigWatcher snapshot, and a later snapshot takes effect	ported	TestWebhookConfigIsReadPerAttempt
+webhookWorker.test.ts	emitInternalAlert persists one WARNING alert, broadcasts it and queues both side channels without metadata	ported	TestInternalAlert
+webhookWorker.test.ts	a failing alert insert is logged at ERROR and does not escape the worker	ported	TestWebhookFailuresAreContained/alert
+webhookWorker.test.ts	starts the worker after the server starts and stops it before the pool ends	not-applicable:reads the text of src/index.ts; the order is asserted on the running process by TestShutdown_LeavesQueuedWorkIntact and TestShutdown_FinishesATerminalRow	-
+webhookWorker.test.ts	constructs the worker on the shared pool and the config watcher	not-applicable:reads the text of src/index.ts; the wired worker runs in TestShutdown_LeavesQueuedWorkIntact	-

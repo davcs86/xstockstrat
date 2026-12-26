@@ -2,17 +2,17 @@ import { createQuery } from '@tanstack/svelte-query';
 import { ledgerClient } from '@/lib/browserClients/ledgerClient';
 import { tradingClient } from '@/lib/browserClients/tradingClient';
 import { fetchPositionLineage } from '@/lib/positionLineage';
-import type { EnvironmentMode } from '@/lib/tradingMode';
+import type { AccountMode } from '@/lib/tradingMode';
 
 // Lineage is read per order from the caller's own ListOrders set; never a platform-wide ledger page.
 export function usePositionLineage(
-  args: () => { symbol: string | null; accountId: string | null; mode: EnvironmentMode | null },
+  args: () => { symbol: string | null; accountId: string | null; mode: AccountMode | null },
 ) {
   return createQuery(() => {
     const { symbol, accountId, mode } = args();
     return {
       queryKey: ['position-lineage', symbol, accountId, mode],
-      enabled: !!symbol,
+      enabled: !!symbol && mode !== null,
       staleTime: 60_000,
       queryFn: () =>
         fetchPositionLineage(

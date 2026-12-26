@@ -121,7 +121,7 @@ test.describe('config-ui Users section (feature 043)', () => {
     const sheet = page.getByRole('dialog', { name: 'Edit roles — root@example.com' });
     await sheet.getByRole('checkbox', { name: 'Admin' }).uncheck();
     await sheet.getByRole('button', { name: 'Save' }).click();
-    await expect(sheet.getByRole('alert')).toContainText("Couldn't save. cannot remove last admin");
+    await expect(sheet.getByRole('alert')).toContainText('Couldn’t save. cannot remove last admin');
     await expect(sheet.getByRole('checkbox', { name: 'Admin' })).not.toBeChecked();
     await expect(page).toHaveURL(`/config-ui/users/${LAST_ADMIN_USER_ID}/roles`);
   });

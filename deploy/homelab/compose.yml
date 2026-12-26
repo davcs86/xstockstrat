@@ -3,7 +3,6 @@
 
 x-common-env: &common-env
   APPLICATION_ENV: ${APPLICATION_ENV:?APPLICATION_ENV is required}
-  TRADING_MODE: ${TRADING_MODE:?TRADING_MODE is required}
   OTEL_ENABLED: "true"
   HOST_PROVIDER: homelab
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:?OTEL_EXPORTER_OTLP_ENDPOINT is required}
@@ -68,20 +67,19 @@ services:
   xstockstrat-ledger:
     <<: *svc
     image: ${IMAGE_LEDGER:?IMAGE_LEDGER is required}
-    mem_limit: 160m
+    mem_limit: 128m
     environment:
       <<: [*common-env, *db-direct, *db-ca]
       MTLS_CERT: ${LEDGER_MTLS_CERT:?LEDGER_MTLS_CERT is required}
       MTLS_KEY: ${LEDGER_MTLS_KEY:?LEDGER_MTLS_KEY is required}
       GRPC_PORT: "50057"
       CONFIG_ENDPOINT: xstockstrat-config:50060
-      WAIT_FOR: "xstockstrat-config:50060"
       SERVICE_NAME: ledger
-      NODE_OPTIONS: --max-old-space-size=96
+      GOMEMLIMIT: 96MiB
       DB_POOL_MAX: "1"
     healthcheck:
       <<: *hc
-      test: ["CMD", "nc", "-z", "127.0.0.1", "50057"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       xstockstrat-config:
         condition: service_healthy
@@ -89,7 +87,7 @@ services:
   xstockstrat-identity:
     <<: *svc
     image: ${IMAGE_IDENTITY:?IMAGE_IDENTITY is required}
-    mem_limit: 160m
+    mem_limit: 96m
     environment:
       <<: [*common-env, *db-direct, *db-ca]
       MTLS_CERT: ${IDENTITY_MTLS_CERT:?IDENTITY_MTLS_CERT is required}
@@ -97,14 +95,13 @@ services:
       GRPC_PORT: "50058"
       CONFIG_ENDPOINT: xstockstrat-config:50060
       LEDGER_ENDPOINT: xstockstrat-ledger:50057
-      WAIT_FOR: "xstockstrat-config:50060 xstockstrat-ledger:50057"
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       SERVICE_NAME: identity
-      NODE_OPTIONS: --max-old-space-size=96
+      GOMEMLIMIT: 72MiB
       DB_POOL_MAX: "2"
     healthcheck:
       <<: *hc
-      test: ["CMD", "nc", "-z", "127.0.0.1", "50058"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       xstockstrat-ledger:
         condition: service_healthy
@@ -119,9 +116,9 @@ services:
       MTLS_KEY: ${NOTIFY_MTLS_KEY:?NOTIFY_MTLS_KEY is required}
       GRPC_PORT: "50059"
       CONFIG_ENDPOINT: xstockstrat-config:50060
-      WAIT_FOR: "xstockstrat-config:50060 xstockstrat-ledger:50057"
+      IDENTITY_ENDPOINT: xstockstrat-identity:50058
       SERVICE_NAME: notify
-      NODE_OPTIONS: --max-old-space-size=96
+      GOMEMLIMIT: 128MiB
       DB_POOL_MAX: "1"
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
       SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
@@ -130,7 +127,7 @@ services:
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
     healthcheck:
       <<: *hc
-      test: ["CMD", "nc", "-z", "127.0.0.1", "50059"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       xstockstrat-ledger:
         condition: service_healthy
@@ -203,7 +200,7 @@ services:
   xstockstrat-ingest:
     <<: *svc
     image: ${IMAGE_INGEST:?IMAGE_INGEST is required}
-    mem_limit: 192m
+    mem_limit: 96m
     environment:
       <<: [*common-env, *db-pooled]
       MTLS_CERT: ${INGEST_MTLS_CERT:?INGEST_MTLS_CERT is required}
@@ -213,12 +210,11 @@ services:
       LEDGER_ENDPOINT: xstockstrat-ledger:50057
       NOTIFY_ENDPOINT: xstockstrat-notify:50059
       MARKETDATA_ENDPOINT: xstockstrat-marketdata:50053
-      WAIT_FOR: "xstockstrat-config:50060 xstockstrat-ledger:50057 xstockstrat-identity:50058"
       SERVICE_NAME: ingest
-      MALLOC_ARENA_MAX: "2"
+      GOMEMLIMIT: 72MiB
     healthcheck:
       <<: *hc
-      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/50055"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       xstockstrat-identity:
         condition: service_healthy
@@ -241,6 +237,7 @@ services:
       INDICATORS_ENDPOINT: xstockstrat-indicators:50054
       MARKETDATA_ENDPOINT: xstockstrat-marketdata:50053
       BROKER_ACCOUNTS_ENCRYPTION_KEY: ${BROKER_ACCOUNTS_ENCRYPTION_KEY:?BROKER_ACCOUNTS_ENCRYPTION_KEY is required}
+      LIVE_TRADING_ENABLED: ${LIVE_TRADING_ENABLED:?LIVE_TRADING_ENABLED is required}
       SERVICE_NAME: trading
       GOMEMLIMIT: 72MiB
     healthcheck:

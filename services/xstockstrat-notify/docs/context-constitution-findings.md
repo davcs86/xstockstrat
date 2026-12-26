@@ -1,9 +1,11 @@
 # xstockstrat-notify — Constitution Findings
 
 Defects and drift surfaced by `/context-constitution` on 2026-07-24; refreshed 2026-09-02 (branch
-`claude/loaded-plugins-list-d120nl` @ `82a0549`); re-verified 2026-10-14 (branch `ccr-fe84109f-0lwin8` @ `09ec8d9`); refreshed 2026-10-19 (branch `ccr-c386317f-6vt6t6` @ `a914f69` — all open rows re-verified still open; numeric-only severity test re-anchored; line hints re-stamped); refreshed 2026-11-04 (branch `ccr-d09db3b6-ao7ybn` @ `9892b61` — untargeted-push report marked resolved, bare-line cites in the TTL Resolved entry re-grounded, `TRADING_MODE` row widened, +3 open questions; no new latent bugs found in the feature-242/266 paths); refreshed 2026-11-10 (branch `main-dev` @ `3b0fa6ab` — 3 dead config keys and the banner's fictional-ledger-dep half resolved; +1 doc-lie (banner "config-as-startup-gate-only")); last refreshed 2026-12-02 (`ccr-0ad176f2-oqusnc` @ `4d1acf3`). For triage/fixing, not
+`claude/loaded-plugins-list-d120nl` @ `82a0549`); re-verified 2026-10-14 (branch `ccr-fe84109f-0lwin8` @ `09ec8d9`); refreshed 2026-10-19 (branch `ccr-c386317f-6vt6t6` @ `a914f69` — all open rows re-verified still open; numeric-only severity test re-anchored; line hints re-stamped); refreshed 2026-11-04 (branch `ccr-d09db3b6-ao7ybn` @ `9892b61` — untargeted-push report marked resolved, bare-line cites in the TTL Resolved entry re-grounded, `TRADING_MODE` row widened, +3 open questions; no new latent bugs found in the feature-242/266 paths); refreshed 2026-11-10 (branch `main-dev` @ `3b0fa6ab` — 3 dead config keys and the banner's fictional-ledger-dep half resolved; +1 doc-lie (banner "config-as-startup-gate-only")); refreshed 2026-12-02 (`ccr-0ad176f2-oqusnc` @ `4d1acf3`); open rows re-cited to the Go service 2026-12-25 (feature 395). For triage/fixing, not
 governance. Repeated defects (dead `middleware/propagation.ts`, Node-20 drift) live in the root
 findings log.
+
+Defects the Go port found and kept are filed as `docs/reports/2026-12-25-notify-*-defect.md`.
 
 ## Documentation that lies (docs claim behavior the code lacks)
 
@@ -13,16 +15,15 @@ _None open in this section_ — open doc-lie rows are in the additions section b
 
 | What the docs say | What the code does | Evidence | Suggested action |
 |---|---|---|---|
-| `CLAUDE.md` constitution banner names "config-as-startup-gate-only" as a local invariant (new 2026-11-10) | Config is read live per dispatch: `FanoutDispatcher` reads the five `fanout.*` keys and `WebPushDispatcher` reads `push.min_severity` on every `EmitAlert` (NOTIFY-3); `CLAUDE.md` § Config Keys Consumed itself says "Read live per dispatch" | `services/xstockstrat-notify/CLAUDE.md` banner (~L4) vs `src/fanout/fanout.ts#dispatch` (~L62), `src/fanout/webPush.ts#dispatch` (~L101) | Reword the banner to "fanout/push config read live per dispatch" on the next constitution-pointer refresh |
-| `src/index.ts` pool comment: "notify's DB use is light (alert history)" (found 2026-12-02) | the same single connection also serves the webhook queue and the email outbox (NOTIFY-10, NOTIFY-13) | `src/index.ts` | — |
+| _None open_ | | | |
 
 ## Latent bugs (looks broken, not merely non-obvious)
 
 | Issue | Impact | Evidence |
 |---|---|---|
-| ⚠ **exposure, accepted** (found 2026-11-15, feature 344, D-13 in its pruned debate; see 344 context.md) — `StreamAlerts` sends an alert's `context`, including a backfill-failure alert's raw `error` text (`str(e)` from ingest), to every connected subscriber of a broadcast (untargeted) alert | Every connected user sees the raw exception text of broadcast backfill failures; the alert body is plain-language since feature 344 but `context["error"]` is not | `src/grpc/notifyServiceImpl.ts#emitAlert` (`context: req.context` ~L114, `sub.call.write(alert)` ~L122-125); `#matchesSubscriber` (an empty `targetUserId` matches every subscriber, ~L386-388) **Narrowed 2026-12-02:** re-anchored: `context: req.context` and `sub.call.write(alert)` now live in `src/grpc/notifyServiceImpl.ts#persistAndBroadcast` (not `#emitAlert`). |
-| ⚠ **exposure, accepted** (found 2026-11-15, feature 344, O-1 ruling (a) in its pruned debate; see 344 context.md) — since `GetAlert`, that raw `context["error"]` text is readable on demand by every authenticated user for broadcast alerts, for as long as the row exists | Accepted by the operator on 2026-11-15: no sanitising and no redaction (options not chosen: sanitise at ingest; drop `error` in the UI BFF for non-admins) | `src/grpc/notifyServiceImpl.ts#getAlert` (`context: row.context ?? {}` ~L289; visibility `target_user_id = $1 OR target_user_id IS NULL` ~L281) **Narrowed 2026-12-02:** re-anchored: `context: req.context` and `sub.call.write(alert)` now live in `src/grpc/notifyServiceImpl.ts#persistAndBroadcast` (not `#emitAlert`). |
-| `markAlertRead` has no visibility check (found 2026-11-15, feature 344, R-3 in its pruned design; see 344 context.md): it inserts a read row for any existing alert id, including one targeted at another user; left as is by feature 344 (unlike `GetAlert`, which answers code 5 for a not-visible id) | A caller can write read rows for alerts it cannot see. The response is `{}` whether or not the id exists, so no alert content leaks through it |  `src/grpc/notifyServiceImpl.ts#markAlertRead` (`JOIN notify.alerts a ON a.alert_id = u.alert_id` with no `target_user_id` predicate, ~L213-219) **Narrowed 2026-12-02:** it also still falls back to `call.request.userId`, but `notify.proto#MarkAlertReadRequest` has no `user_id` field — the fallback can never fire over the wire (dead fallback for direct gRPC test callers). |
+| ⚠ **exposure, accepted** (found 2026-11-15, feature 344, D-13 in its pruned debate; see 344 context.md) — `StreamAlerts` sends an alert's `context`, including a backfill-failure alert's raw `error` text (`str(e)` from ingest), to every connected subscriber of a broadcast (untargeted) alert | Every connected user sees the raw exception text of broadcast backfill failures; the alert body is plain-language since feature 344 but `context["error"]` is not | `internal/service/notify.go#emit`; `internal/hub/hub.go#matches` (an empty `target_user_id` matches every subscriber) |
+| ⚠ **exposure, accepted** (found 2026-11-15, feature 344, O-1 ruling (a) in its pruned debate; see 344 context.md) — since `GetAlert`, that raw `context["error"]` text is readable on demand by every authenticated user for broadcast alerts, for as long as the row exists | Accepted by the operator on 2026-11-15: no sanitising and no redaction (options not chosen: sanitise at ingest; drop `error` in the UI BFF for non-admins) | `internal/service/notify.go#GetAlert`; `internal/repository/alerts.go#GetAlert` (`target_user_id = $1 OR target_user_id IS NULL`) |
+| `MarkAlertRead` has no visibility check (found 2026-11-15, feature 344, R-3 in its pruned design; see 344 context.md): it inserts a read row for any existing alert id, including one targeted at another user; left as is by feature 344 (unlike `GetAlert`, which answers code 5 for a not-visible id) | A caller can write read rows for alerts it cannot see. The response is `{}` whether or not the id exists, so no alert content leaks through it | `internal/repository/alerts.go#MarkRead` (the join on `notify.alerts` has no `target_user_id` predicate); kept by the Go port (feature 395), which dropped only the body `userId` fallback that could never fire over the wire |
 
 ## Dead / orphaned code
 
@@ -30,16 +31,18 @@ _None open._
 
 ## Open questions (unresolved *why* — needs a maintainer)
 
-- `ListAlerts.unreadCount` ignores both `limit` and `unreadOnly` (counts all targeted-or-broadcast unread alerts for the user) — intended? `src/grpc/notifyServiceImpl.ts#listAlerts` — status: **open**
-- `unregisterPushSubscription` takes no `x-user-id` at all, not even a presence check (consistent with NOTIFY-6) — intended? — status: **open**
-- The acknowledged-flag filter in `matchesSubscriber` looks unreachable on the live stream, since every emitted alert has `acknowledged: false` — status: **open**
-- `adminDirectory.ts#createAdminDirectory` is single-flight: a joiner gets the first caller's headers, and a failed shared lookup skips the push for every joined alert. Acceptable given that identity is header-blind and trace correlation is the only loss? (NOTIFY-8) — status: **open** (found 2026-11-04)
-- `webPush.ts#dispatch` sends to each subscription sequentially with `await` (10 s timeout each) — is serial delivery intended, given N slow endpoints delay later devices? — status: **open** (found 2026-11-04)
-- `listAlerts` shows alerts with `target_user_id IS NULL` in every user's history while Web Push now goes to admins only — is the in-app-broadcast versus admin-only-push split intentional (CLAUDE.md says the in-app broadcast still reaches everyone)? — status: **open** (found 2026-11-04)
-- `fanoutWebhook` dedupes on `idempotency_key` alone: a repeat carrying a different `callback_url` or payload is a silent OK no-op (same shape as ledger's idempotent-append payload question). Intended? `src/grpc/notifyServiceImpl.ts#fanoutWebhook` `ON CONFLICT (idempotency_key) DO NOTHING` (~L344) — status: **open** (found 2026-11-13, refresh)
-- NOTIFY-18 requires a re-spike on any grpc-js bump, but `package.json` pins `"@grpc/grpc-js": "^1.14.7"` — a lockfile refresh can move it silently; is an exact pin wanted? (found 2026-12-02) — status: **open**
+- `ListAlerts.unreadCount` ignores both `limit` and `unreadOnly` (counts all targeted-or-broadcast unread alerts for the user) — intended? `internal/repository/alerts.go#ListAlerts` — status: **open**
+- `UnregisterPushSubscription` takes no `x-user-id` at all, not even a presence check (consistent with NOTIFY-6) — intended? — status: **open**
+- `internal/push/admins.go#List` is single-flight: a joiner gets the first caller's headers, and a failed shared lookup skips the push for every joined alert. Acceptable given that identity is header-blind and trace correlation is the only loss? (NOTIFY-8) — status: **open** (found 2026-11-04)
+- `internal/push/dispatcher.go#Dispatch` sends to each subscription in turn (10 s inactivity limit each) — is serial delivery intended, given N slow endpoints delay later devices? — status: **open** (found 2026-11-04)
+- `ListAlerts` shows alerts with `target_user_id IS NULL` in every user's history while Web Push now goes to admins only — is the in-app-broadcast versus admin-only-push split intentional (CLAUDE.md says the in-app broadcast still reaches everyone)? — status: **open** (found 2026-11-04)
+- `FanoutWebhook` dedupes on `idempotency_key` alone: a repeat carrying a different `callback_url` or payload is a silent OK no-op (same shape as ledger's idempotent-append payload question). Intended? `internal/repository/webhooks.go#EnqueueWebhook` `ON CONFLICT (idempotency_key) DO NOTHING` — status: **open** (found 2026-11-13, refresh)
 
 ## Resolved
+
+Entries dated before 2026-12-25 cite the Node.js sources, which feature 395 (`notify-go-port`) deleted; read them with `git show 1ca6918:services/xstockstrat-notify/<path>`.
+
+- **RESOLVED 2026-12-25 — by the Go port (feature 395):** the grpc-js pin question and the unreachable acknowledged-flag filter (the filter is gone; `include_acknowledged` has no effect, as before) left with the Node.js sources; the CLAUDE.md banner names live config reads.
 
 - **RESOLVED 2026-11-27 — Fan-out ignores `call.write()` backpressure (open question), by feature `316-fix-notify-stream-contract`.** A subscriber with 1024 queued alerts (`MAX_QUEUED_ALERTS`, checked before the write in `src/grpc/notifyServiceImpl.ts#persistAndBroadcast`) is removed from the map and evicted with status 8 (`RESOURCE_EXHAUSTED`), counted as `notify.stream.evictions{reason=backpressure}`. Covered by the `@AC-2` tests in `src/__tests__/notifyServiceImpl.test.ts`, including "StreamAlerts backpressure over real grpc-js"; the grpc-js status-path invariant is NOTIFY-18 in the constitution.
 

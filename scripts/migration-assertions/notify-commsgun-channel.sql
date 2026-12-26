@@ -4,7 +4,7 @@ BEGIN;
 
 CREATE TEMP TABLE co_rc (step text PRIMARY KEY, n int NOT NULL) ON COMMIT DROP;
 
--- services/xstockstrat-notify/src/fanout/commsgunWorker.ts (enqueue, due-select, delivered, retry)
+-- services/xstockstrat-notify/internal/repository/outbox.go (enqueue, due-select, delivered, retry)
 PREPARE co_enqueue AS
       INSERT INTO notify.email_outbox (alert_id, recipient, subject, text_body)
        VALUES ($1, $2, $3, $4)
@@ -30,7 +30,7 @@ PREPARE co_retry AS
               last_error = $3, updated_at = NOW()
         WHERE outbox_id = $1 AND state = 'pending';
 
--- commsgunWorker.ts (terminal step, reroute, stamps)
+-- internal/repository/outbox.go (terminal step, reroute, stamps)
 PREPARE co_undelivered AS
       UPDATE notify.email_outbox
           SET state = 'undelivered', fallback = $2, attempts = attempts + $3, last_error = $4,
@@ -51,7 +51,7 @@ PREPARE co_stamp_fallback_sent AS
         UPDATE notify.email_outbox SET fallback_sent_at = NOW(), updated_at = NOW()
           WHERE outbox_id = $1 AND fallback = 'sendgrid' AND fallback_sent_at IS NULL;
 
--- commsgunWorker.ts (alert sweep, bulk stamp, pending count)
+-- internal/repository/outbox.go (alert sweep, bulk stamp, pending count)
 PREPARE co_sweep AS
       SELECT outbox_id, alert_id, state, fallback, reroute_reason, attempts, last_error, fallback_sent_at
          FROM notify.email_outbox

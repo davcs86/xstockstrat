@@ -2,9 +2,17 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../helpers/test';
 import { addAuthCookie } from '../helpers/auth';
 import {
+  BROKER_ACCOUNT_ALPACA,
+  BROKER_ACCOUNT_LIVE,
+  BROKER_ACCOUNT_LIVE_INACTIVE,
+} from '../fixtures';
+import {
+  CLOSED_POSITION_LIVE_ROW,
+  CLOSED_POSITION_PAPER_MANY,
   CLOSED_POSITION_ROWS,
   CLOSED_POSITION_POLL_ROW,
   closedPositionEventWire,
+  closedPositionPage,
   type ClosedPositionRow,
 } from '../fixtures/ledgerEvents';
 
@@ -12,16 +20,24 @@ import {
  * feature 031 — /insights/performance strategy-performance dashboard e2e.
  *
  * The default mock backend (e2e/mock-backend.ts) already serves the CLOSED_POSITION_ROWS fixture on
- * LedgerService.QueryEvents(event_type='portfolio.position.closed'), the ui.performance.* config on
- * ConfigService.GetConfig(namespace='ui'), and paper on TradingService.GetTradingEnvironment — so
- * most scenarios just navigate. AC-6 (60s poll) and AC-10 (live) override at the browser boundary
- * via page.route, reusing the SAME centralized fixture (C-12) — no inline domain literals here.
+ * LedgerService.QueryEvents(event_type='portfolio.position.closed') and the ui.performance.* config on
+ * ConfigService.GetConfig(namespace='ui'), and its accounts are all paper — so most scenarios just
+ * navigate. AC-6 (60s poll) and the one-mode-at-a-time cases (feature 390) override at the browser
+ * boundary via page.route, reusing the SAME centralized fixture (C-12) — no inline domain literals here.
  *
- * Covers: AC-1, AC-4 (placeholder), AC-6, AC-7 (the kit chart's zoom), AC-8, AC-9, AC-10.
+ * Covers: AC-1, AC-4 (placeholder), AC-6, AC-7 (the kit chart's zoom), AC-8; feature 390 @AC-47, 95, 96.
  */
 
 const QUERY_EVENTS = '**/xstockstrat.ledger.v1.LedgerService/QueryEvents';
-const GET_TRADING_ENV = '**/xstockstrat.trading.v1.TradingService/GetTradingEnvironment';
+const ACCOUNTS = '**/xstockstrat.trading.v1.TradingService/ListBrokerAccounts';
+const routeAccounts = (page: Page, accounts: object[]) =>
+  page.route(ACCOUNTS, (route) =>
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify({ accounts }) }),
+  );
+
+/** One choice of the page's Paper / Live control. */
+const mode = (page: Page, name: 'Paper' | 'Live') =>
+  page.getByRole('group', { name: 'Trading mode' }).getByRole('radio', { name, exact: true });
 
 function eventsBody(rows: ClosedPositionRow[]): string {
   return JSON.stringify({ events: rows.map(closedPositionEventWire), page: { nextPageToken: '' } });
@@ -49,28 +65,117 @@ test.describe('performance dashboard', () => {
     await expect(summary(page).getByText('$850', { exact: true })).toBeVisible();
   });
 
-  test('AC-9: shows the "Paper Trading" label in a paper (staging) deployment', async ({
-    page,
-  }) => {
-    // Mock default GetTradingEnvironment → paper.
+  test('@AC-47 opens on Paper for a person with no active live account', async ({ page }) => {
+    await routeAccounts(page, [BROKER_ACCOUNT_ALPACA, BROKER_ACCOUNT_LIVE_INACTIVE]);
     await gotoPerformance(page);
-    await expect(page.getByTestId('paper-trading-label')).toBeVisible();
+    await expect(mode(page, 'Paper')).toBeChecked();
+    await expect(mode(page, 'Live')).not.toBeChecked();
+    await expect(summary(page).getByText('$850', { exact: true })).toBeVisible();
+    // A second press never leaves the page with no mode.
+    await mode(page, 'Paper').click();
+    await expect(mode(page, 'Paper')).toBeChecked();
   });
 
-  test('AC-10: hides the "Paper Trading" label in a live (production) deployment', async ({
+  test('@AC-47 the first live account, registered in this visit, opens it on Live; a choice made by hand is kept', async ({
     page,
   }) => {
-    await page.route(GET_TRADING_ENV, (route) =>
-      route.fulfill({
-        status: 200,
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await addAuthCookie(page);
+    await routeAccounts(page, [BROKER_ACCOUNT_ALPACA]);
+    await page.goto('/trader/accounts/new');
+    await expect(page.getByRole('combobox', { name: 'Account' })).toHaveValue(
+      BROKER_ACCOUNT_ALPACA.id,
+    );
+    await page.getByLabel('Display name').fill('Second');
+    await page.getByRole('radio', { name: 'Paper', exact: true }).check();
+    await page.getByLabel('API Key').fill('test-key');
+    await page.getByLabel('API Secret').fill('test-secret');
+    // The list read after the save has the live account.
+    await routeAccounts(page, [BROKER_ACCOUNT_ALPACA, BROKER_ACCOUNT_LIVE]);
+    await page.getByRole('button', { name: 'Add Account' }).click();
+    await expect(page).toHaveURL('/trader/accounts');
+    const nav = page.getByRole('navigation', { name: 'Primary' }).first();
+    await nav.getByRole('link', { name: 'Performance', exact: true }).click();
+    await expect(mode(page, 'Live')).toBeChecked();
+
+    await mode(page, 'Paper').click();
+    await nav.getByRole('link', { name: 'Attribution', exact: true }).click();
+    await expect(page.getByTestId('attribution-page')).toBeVisible();
+    await expect(mode(page, 'Paper')).toBeChecked();
+  });
+
+  test('@AC-96 shows one mode at a time, over every page of the ledger', async ({ page }) => {
+    await routeAccounts(page, [BROKER_ACCOUNT_LIVE, BROKER_ACCOUNT_ALPACA]);
+    const tokens: string[] = [];
+    await page.route(QUERY_EVENTS, (route) => {
+      const request = route.request().postDataJSON();
+      tokens.push(request.page.pageToken ?? '');
+      const { rows, nextPageToken } = closedPositionPage(
+        [CLOSED_POSITION_LIVE_ROW, ...CLOSED_POSITION_PAPER_MANY],
+        request.page,
+      );
+      return route.fulfill({
         contentType: 'application/json',
-        body: JSON.stringify({ tradingMode: 'TRADING_MODE_LIVE', applicationEnv: 'production' }),
+        body: JSON.stringify({
+          events: rows.map(closedPositionEventWire),
+          page: { nextPageToken },
+        }),
+      });
+    });
+    await gotoPerformance(page);
+    const figure = (label: string) => summary(page).locator('> *').filter({ hasText: label });
+    await expect(mode(page, 'Live')).toBeChecked();
+    await expect(figure('Total P&L')).toContainText('$100');
+    await expect(figure('Total trades')).toHaveText(/^\s*Total trades\s*1\s*$/);
+    expect(tokens.length).toBeGreaterThan(1);
+
+    await mode(page, 'Paper').click();
+    await expect(figure('Total P&L')).toContainText('$250');
+    await expect(figure('Total trades')).toContainText('501');
+    await expect(page.getByText('$350')).toHaveCount(0);
+  });
+
+  test('@AC-96 shows no figure when the pages of the ledger never end', async ({ page }) => {
+    await page.route(QUERY_EVENTS, (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          events: [closedPositionEventWire(CLOSED_POSITION_ROWS[0])],
+          page: { nextPageToken: 'again' },
+        }),
       }),
     );
     await gotoPerformance(page);
-    await expect(page.getByTestId('equity-curve-chart')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('paper-trading-label')).toHaveCount(0);
+    await expect(page.getByText('Performance data is unavailable right now.')).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(summary(page)).toHaveCount(0);
   });
+
+  for (const list of ['loading', 'failed'] as const) {
+    test(`@AC-95 with the accounts ${list} no mode is chosen and nothing is read until one is`, async ({
+      page,
+    }) => {
+      const reads: unknown[] = [];
+      page.on('request', (request) => {
+        if (request.url().endsWith('/QueryEvents')) reads.push(request.postDataJSON());
+      });
+      await page.route(ACCOUNTS, (route) =>
+        list === 'failed' ? route.fulfill({ status: 500 }) : new Promise<void>(() => {}),
+      );
+      await addAuthCookie(page);
+      const asked = page.waitForRequest(ACCOUNTS);
+      await page.goto('/insights/performance');
+      await asked;
+      await expect(page.getByText('Choose Paper or Live')).toBeVisible();
+      await expect(mode(page, 'Paper')).not.toBeChecked();
+      await expect(mode(page, 'Live')).not.toBeChecked();
+      expect(reads).toEqual([]);
+      await mode(page, 'Paper').click();
+      await expect(summary(page).getByText('$850', { exact: true })).toBeVisible();
+      await expect(page.getByText('Choose Paper or Live')).toHaveCount(0);
+    });
+  }
 
   test('AC-8: the date-range picker recomputes every metric over the selected window', async ({
     page,

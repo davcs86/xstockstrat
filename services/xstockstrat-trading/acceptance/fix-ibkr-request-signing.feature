@@ -100,14 +100,13 @@ Feature: fix-ibkr-request-signing (bug fix)
     Then the test IBKR server receives no order POST
     And the order is REJECTED, not left PENDING as an uncertain submission
 
-  @AC-9 @FR-4 @feature-249 @regression
-  Scenario Outline: A credential-rejected IBKR broker call is not counted as systemic
+  @AC-9 @FR-4 @feature-249 @regression @feature-390
+  Scenario Outline: A credential-rejected IBKR broker call is not counted as a broker outage
     Given an IBKR account and an Alpaca account, both not halted
     And the IBKR client returns ErrInvalidCredentials from <call>
     When reconcileTick runs
     Then the IBKR account is skipped for that tick with a WARN log
-    And the systemic failure count does not include the IBKR account
-    And no account is escalated to REDUCE_ONLY
+    And after 3 such ticks with reconciliation.unreachable_ticks 1 the IBKR account is not blocked as broker unreachable and is not halted
 
     Examples:
       | call         |

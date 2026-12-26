@@ -73,7 +73,7 @@ func TestActivateBracket_AlpacaWritesBothLegRows(t *testing.T) {
 			repo := &fakeBracketRepo{}
 			svc := newTestBracketService(repo, &fakeNotifyClient{})
 			order := newLegTestOrder("ord-legs-alpaca", tc.entry, commonv1.BrokerType_BROKER_TYPE_ALPACA)
-			entry := brokerPoolEntry{client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA)}
+			entry := brokerPoolEntry{client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), isPaper: true}
 			brokerOrder := &broker.BrokerOrder{StopLegOrderID: "leg-stop-1", TakeProfitLegOrderID: "leg-tp-1"}
 
 			svc.maybeSubmitBracket(context.Background(), order, entry, brokerOrder, 145.0, 148.0, true)
@@ -93,7 +93,7 @@ func TestActivateBracket_IBKRWritesLegRows(t *testing.T) {
 			repo := &fakeBracketRepo{}
 			svc := newTestBracketService(repo, &fakeNotifyClient{})
 			order := newLegTestOrder("ord-legs-ibkr", tc.entry, commonv1.BrokerType_BROKER_TYPE_IBKR)
-			entry := brokerPoolEntry{client: ibkrLegsBroker("s1", "t1"), brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR)}
+			entry := brokerPoolEntry{client: ibkrLegsBroker("s1", "t1"), brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR), isPaper: true}
 
 			svc.maybeSubmitBracket(context.Background(), order, entry, &broker.BrokerOrder{}, 145.0, 148.0, true)
 
@@ -110,7 +110,7 @@ func TestActivateBracket_IBKRWithoutTakeProfitWritesOneRow(t *testing.T) {
 	repo := &fakeBracketRepo{}
 	svc := newTestBracketService(repo, &fakeNotifyClient{})
 	order := newLegTestOrder("ord-legs-stop-only", tradingv1.OrderSide_ORDER_SIDE_BUY, commonv1.BrokerType_BROKER_TYPE_IBKR)
-	entry := brokerPoolEntry{client: ibkrLegsBroker("s1", ""), brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR)}
+	entry := brokerPoolEntry{client: ibkrLegsBroker("s1", ""), brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR), isPaper: true}
 
 	svc.maybeSubmitBracket(context.Background(), order, entry, &broker.BrokerOrder{}, 145.0, 148.0, true)
 
@@ -134,7 +134,7 @@ func TestActivateBracket_ResizeAddsNewLegRowsAndKeepsOld(t *testing.T) {
 		}
 		return &broker.BracketLegsResponse{StopLegOrderID: "s2", TakeProfitLegOrderID: "t2"}, nil
 	}}
-	entry := brokerPoolEntry{client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR)}
+	entry := brokerPoolEntry{client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR), isPaper: true}
 
 	order.FilledQty = 4
 	svc.maybeSubmitBracket(context.Background(), order, entry, &broker.BrokerOrder{}, 145.0, 148.0, true)
@@ -167,7 +167,7 @@ func TestActivateBracket_FailureAlertsAtAlpacaSite(t *testing.T) {
 	notify := &fakeNotifyClient{}
 	svc := newTestBracketService(repo, notify)
 	order := newLegTestOrder("ord-act-fail-alpaca", tradingv1.OrderSide_ORDER_SIDE_BUY, commonv1.BrokerType_BROKER_TYPE_ALPACA)
-	entry := brokerPoolEntry{client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA)}
+	entry := brokerPoolEntry{client: &fakeBroker{}, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), isPaper: true}
 
 	svc.maybeSubmitBracket(context.Background(), order, entry, &broker.BrokerOrder{StopLegOrderID: "leg-stop-1"}, 145.0, 148.0, true)
 
@@ -179,7 +179,7 @@ func TestActivateBracket_FailureAlertsAtIBKRCreateSite(t *testing.T) {
 	notify := &fakeNotifyClient{}
 	svc := newTestBracketService(repo, notify)
 	order := newLegTestOrder("ord-act-fail-ibkr", tradingv1.OrderSide_ORDER_SIDE_BUY, commonv1.BrokerType_BROKER_TYPE_IBKR)
-	entry := brokerPoolEntry{client: ibkrLegsBroker("s1", "t1"), brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR)}
+	entry := brokerPoolEntry{client: ibkrLegsBroker("s1", "t1"), brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR), isPaper: true}
 
 	svc.maybeSubmitBracket(context.Background(), order, entry, &broker.BrokerOrder{}, 145.0, 148.0, true)
 
@@ -195,7 +195,7 @@ func TestActivateBracket_FailureAlertsAtResizeSiteAndStillEmits(t *testing.T) {
 	svc := newTestBracketService(repo, notify)
 	svc.ledger = ledger
 	order := newLegTestOrder("ord-act-fail-resize", tradingv1.OrderSide_ORDER_SIDE_BUY, commonv1.BrokerType_BROKER_TYPE_IBKR)
-	entry := brokerPoolEntry{client: ibkrLegsBroker("s1", "t1"), brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR)}
+	entry := brokerPoolEntry{client: ibkrLegsBroker("s1", "t1"), brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR), isPaper: true}
 
 	order.FilledQty = 4
 	svc.maybeSubmitBracket(context.Background(), order, entry, &broker.BrokerOrder{}, 145.0, 148.0, true)
