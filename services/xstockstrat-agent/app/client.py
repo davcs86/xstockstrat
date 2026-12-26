@@ -1607,8 +1607,8 @@ async def issue_auth_code(
 async def validate_token(token: str) -> dict[str, Any]:
     """Validate a session/access JWT via identity ValidateToken; returns the claims dict.
 
-    Used by /oauth/callback to derive a trustworthy user_id from the same-origin session
-    cookie (never from a query param).
+    Used by POST /oauth/approve to derive a trustworthy user_id from the session cookie (never
+    from a form field). `aud` is "" both when the claim is absent and when it is empty.
     """
     from gen.identity.v1 import identity_pb2, identity_pb2_grpc  # noqa: PLC0415
 

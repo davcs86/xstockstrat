@@ -112,6 +112,14 @@ def start_authorization(tc, *, state="s-1", client=EXAMPLE_OAUTH_CLIENT, **param
     return SimpleNamespace(response=response, txn=txn, data=decode_txn(txn) if txn else None)
 
 
+def session_token(**claims) -> str:
+    """A first-party session JWT as identity mints it: no ``aud`` unless a case passes one."""
+    import jwt  # noqa: PLC0415
+
+    payload = {"user_id": "u-1", "exp": 4_102_444_800, **claims}
+    return jwt.encode(payload, "session-token-test-key-0123456789abcdef", algorithm="HS256")
+
+
 def tools_ast_nodes(node_type):
     """Yield (innermost enclosing function name, node) for every ``node_type`` in app/tools.py.
 

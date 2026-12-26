@@ -529,7 +529,7 @@ grep -n "def .*fixture\|from .conftest\|conftest" services/xstockstrat-agent/tes
 
 ### Step 7 — service: `POST /oauth/approve`, the only place a code is issued
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/app/oauth_server.py` — modify (`approve`, helpers, `_OUTAGE_CODES`)
@@ -624,7 +624,7 @@ grep -c "await stub\." services/xstockstrat-agent/app/client.py              # 7
 
 ### Step 8 — test: the approval `POST`, the vectors and the whole flow
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/tests/test_oauth_approve.py` — create
@@ -1423,3 +1423,17 @@ promotion to `main` and is handled as a deviation (`/sdd-execute` deviation prot
 ## Deviation Log
 
 _Populated by /sdd-execute as implementation proceeds._
+
+### D-1 — Step 8: how the `both` mode is set in the whole-flow test
+- **Spec said**: install `both` "as at `conftest.py:445-450`" (the `install` closure of the `oidc_mode` fixture).
+- **Done instead**: the test sets `auth.mode` on the conftest snapshot in place
+  (`get_watcher("identity")._snapshot.values["auth.mode"].string_val = mode`), the mechanism
+  `tests/test_oauth.py` already uses for the registration policy.
+- **Why**: the closure is local to that fixture; reusing it would need a new shared helper for one consumer.
+- **Disposition**: equivalent mechanism, same assertion; no behaviour difference.
+
+### D-2 — Step 7: binding comparison on bytes
+- **Spec said**: compare the cookie's SHA-256 hex with `bind` using `hmac.compare_digest`.
+- **Done instead**: both sides are encoded to bytes first, so a signed `bind` that is not ASCII text is answered as
+  row 4 (`browser_mismatch`) instead of raising (the spec's S-10 intent: the handler stays total).
+- **Disposition**: within the step's scope; no new behaviour for values the agent signs.

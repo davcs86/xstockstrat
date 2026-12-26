@@ -174,3 +174,8 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - `authorize` signs `client_name`, `exp` and `bind`, caps the signed length at 2048, sets the binding cookie and redirects to the approval page; `callback` verifies the `txn` and redirects, reading no session. AC-1 red: 13 failed, 29 passed (incl. `test_ac1_callback_issues_nothing_and_leads_to_the_approval_page`) → green: 42 passed; full suite 1090 passed, coverage 91.10 % (≥ 40).
 - Files modified: `services/xstockstrat-agent/app/client.py`, `app/oauth_server.py`, `app/tool_metrics.py`, `tests/conftest.py`, `tests/test_oauth.py`
 - Deviations: none. Note: `conftest.py` also gained `decode_txn`, used by `start_authorization` (same step file).
+
+### Steps 7+8 — `POST /oauth/approve`, the only place a code is issued [done]
+- New route (wrapped in `_legacy_only`) applies the design's rows in order: integrity → origin → expiry → binding → decision → deny → session → code. AC-2..AC-6 red: 51 failed, 20 passed (no route) → green: 113 passed in the four OAuth files; full suite 1145 passed, coverage 91.30 % (≥ 40). Stub-call count unchanged (72).
+- Files modified: `services/xstockstrat-agent/app/oauth_server.py`, `app/main.py`, `app/client.py`, `tests/conftest.py`, `tests/test_sso_routes.py`; created `tests/test_oauth_approve.py`, `tests/test_oauth_txn_vectors.py`
+- Deviations: see Deviation Log D-1 (mode set on the snapshot in place, not through the `install` closure).

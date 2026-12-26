@@ -12,6 +12,8 @@ Endpoints:
   GET  /oauth/authorize  — start the authorization-code + PKCE flow: sign the request, bind it
                            to this browser and send the browser to the UI's approval page
   GET  /oauth/callback   — sends a signed request to the approval page; issues nothing
+  POST /oauth/approve    — the person's allow or deny, posted by the UI's approval page; the only
+                           place an authorization code is issued
   POST /oauth/token      — authorization_code + refresh_token grants
 """
 
@@ -26,6 +28,7 @@ import time
 from urllib.parse import quote, urlsplit
 
 import grpc
+import jwt
 from starlette.responses import JSONResponse, RedirectResponse
 
 from app import client, tool_metrics
@@ -44,6 +47,8 @@ JWT_SECRET = os.environ.get("JWT_SECRET", "")
 # which carries the txn through an SSO sign-in, inside one cookie.
 TXN_TTL_S = 600
 TXN_MAX_LEN = 2048
+
+_OUTAGE_CODES = (grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED)
 
 
 def _now() -> int:
@@ -239,11 +244,123 @@ async def callback(request):
     return RedirectResponse(_approval_page_url(txn), status_code=302)
 
 
+def _ui_origin() -> str:
+    parts = urlsplit(UI_BASE_URL)
+    return f"{parts.scheme}://{parts.netloc}"
+
+
+def _client_redirect(redirect_uri: str, **params: str) -> str:
+    """The application's redirect URI with ``params`` appended; an empty value is left out."""
+    pairs = "&".join(f"{k}={quote(v, safe='')}" for k, v in params.items() if v)
+    return f"{redirect_uri}{'&' if '?' in redirect_uri else '?'}{pairs}"
+
+
+def _is_session_token(token: str) -> bool:
+    """Only for a token identity has just validated: the signature is not checked here."""
+    try:
+        payload = jwt.decode(token, options={"verify_signature": False})
+    except (jwt.InvalidTokenError, ValueError, TypeError):
+        return False
+    return "aud" not in payload
+
+
+def _identity_failure(step: str, e: Exception) -> JSONResponse:
+    """503 for an identity outage, else 500. Logs the code name or exception class only."""
+    code = e.code() if isinstance(e, grpc.aio.AioRpcError) else None
+    if code in _OUTAGE_CODES:
+        return JSONResponse({"error": "server_error"}, 503)
+    reason = code.name if isinstance(code, grpc.StatusCode) else type(e).__name__
+    log.error("oauth approve: %s failed: %s", step, reason)
+    return JSONResponse({"error": "server_error"}, 500)
+
+
+async def approve(request):
+    """POST /oauth/approve — the person's decision on a signed authorization request.
+
+    A code is issued only for an unexpired request, posted from the UI's origin, in the browser
+    that started it, with decision=allow and a UI session. Nothing before the session check
+    calls identity.
+    """
+    form = await request.form()
+    txn = form.get("txn")
+    data = _verify_txn(txn)
+    if data is None:
+        return JSONResponse({"error": "invalid_request"}, 400)
+    page = RedirectResponse(_approval_page_url(txn), status_code=303)
+
+    if request.headers.get("origin") != _ui_origin():
+        tool_metrics.record_oauth_txn_rejected("bad_origin")
+        return JSONResponse({"error": "access_denied"}, 403)
+
+    exp = data.get("exp")
+    if type(exp) is not int or _now() >= exp:
+        tool_metrics.record_oauth_txn_rejected("expired")
+        return page
+
+    bind = data.get("bind")
+    held = request.cookies.get(_cookie_name(bind)) if isinstance(bind, str) else None
+    held_hash = hashlib.sha256(held.encode()).hexdigest() if held else ""
+    if not held or not hmac.compare_digest(held_hash.encode(), bind.encode()):
+        tool_metrics.record_oauth_txn_rejected("browser_mismatch")
+        return JSONResponse({"error": "access_denied"}, 403)
+
+    decision = form.get("decision")
+    if decision not in ("allow", "deny"):
+        return JSONResponse({"error": "invalid_request"}, 400)
+
+    redirect_uri = data.get("redirect_uri", "")
+    state = data.get("state", "")
+
+    def decided(**params: str) -> RedirectResponse:
+        response = RedirectResponse(_client_redirect(redirect_uri, **params), status_code=303)
+        response.set_cookie(
+            _cookie_name(bind),
+            "",
+            max_age=0,
+            path=_cookie_path(),
+            secure=AGENT_PUBLIC_URL.startswith("https://"),
+            httponly=True,
+            samesite="strict",
+        )
+        return response
+
+    if decision == "deny":
+        return decided(error="access_denied", state=state)
+
+    access_token = request.cookies.get("access_token")
+    if not access_token:
+        return page
+    try:
+        claims = await client.validate_token(access_token)
+    except grpc.aio.AioRpcError as e:
+        if e.code() == grpc.StatusCode.UNAUTHENTICATED:
+            return page
+        return _identity_failure("validate_token", e)
+    except Exception as e:
+        return _identity_failure("validate_token", e)
+    user_id = claims.get("user_id")
+    # A token issued to an application carries `aud`; only a UI session may approve.
+    if not user_id or not _is_session_token(access_token):
+        return page
+
+    try:
+        code = await client.issue_auth_code(
+            user_id,
+            data.get("client_id", ""),
+            redirect_uri,
+            data.get("code_challenge", ""),
+            data.get("resource", ""),
+        )
+    except Exception as e:
+        return _identity_failure("issue_auth_code", e)
+    return decided(code=code, state=state)
+
+
 def _record_grant_failure(grant_type: str, e: Exception) -> None:
     """Logs the gRPC code name or exception class only, never the code, token or state."""
     if isinstance(e, grpc.aio.AioRpcError):
         code = e.code()
-        retryable = code in (grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED)
+        retryable = code in _OUTAGE_CODES
         outcome = "upstream_error" if retryable else "invalid_grant"
         reason = code.name if isinstance(code, grpc.StatusCode) else "UNKNOWN"
     else:
