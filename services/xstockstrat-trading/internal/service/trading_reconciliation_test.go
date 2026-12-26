@@ -907,6 +907,9 @@ func (f *fakeReconciliationOrderIntentRepo) ReclaimOrphanIntent(ctx context.Cont
 func (f *fakeReconciliationOrderIntentRepo) FinalizeIntent(ctx context.Context, intentID, orderID string, state int16, response []byte) error {
 	panic("fakeReconciliationOrderIntentRepo.FinalizeIntent not implemented")
 }
+func (f *fakeReconciliationOrderIntentRepo) ReopenFinishedIntent(ctx context.Context, seen *repository.OrderIntentRecord, orderID string) (bool, error) {
+	panic("fakeReconciliationOrderIntentRepo.ReopenFinishedIntent not implemented")
+}
 func (f *fakeReconciliationOrderIntentRepo) SweepStalePending(ctx context.Context, staleBefore time.Time, limit int) ([]*repository.OrderIntentRecord, error) {
 	panic("fakeReconciliationOrderIntentRepo.SweepStalePending not implemented")
 }

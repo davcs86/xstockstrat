@@ -42,6 +42,9 @@ type OrderIntentRepository interface {
 	// reclaimed=false means already reclaimed or no longer stale — a safe no-op, not an error.
 	ReclaimOrphanIntent(ctx context.Context, intentID string, staleBefore time.Time) (reclaimed bool, rec *OrderIntentRecord, err error)
 	FinalizeIntent(ctx context.Context, intentID, orderID string, state int16, response []byte) error
+	// ReopenFinishedIntent moves a COMPLETED/REJECTED intent back to PENDING for one more broker call,
+	// guarded on the row being exactly the one seen. reopened=false means another caller changed it first.
+	ReopenFinishedIntent(ctx context.Context, seen *OrderIntentRecord, orderID string) (reopened bool, err error)
 	// SweepStalePending returns up to limit PENDING intents older than staleBefore.
 	SweepStalePending(ctx context.Context, staleBefore time.Time, limit int) ([]*OrderIntentRecord, error)
 	// ListUnknownForAccount returns every UNKNOWN-state intent for one broker account.
@@ -134,8 +137,17 @@ SET state = $1, order_id = $2,
 WHERE intent_id = $4 AND state = $5
 RETURNING intent_id`
 
+// jsonbArg binds a response as text: under QueryExecModeExec (PgBouncer) a []byte is sent as bytea,
+// which a JSONB column refuses.
+func jsonbArg(response []byte) any {
+	if response == nil {
+		return nil
+	}
+	return string(response)
+}
+
 func (r *pgOrderIntentRepo) FinalizeIntent(ctx context.Context, intentID, orderID string, state int16, response []byte) error {
-	row := r.pool.QueryRow(ctx, finalizeIntentSQL, state, orderID, response, intentID, IntentStatePending)
+	row := r.pool.QueryRow(ctx, finalizeIntentSQL, state, orderID, jsonbArg(response), intentID, IntentStatePending)
 	var discard string
 	err := row.Scan(&discard)
 	if err != nil {
@@ -147,6 +159,21 @@ func (r *pgOrderIntentRepo) FinalizeIntent(ctx context.Context, intentID, orderI
 		return err
 	}
 	return nil
+}
+
+const reopenFinishedIntentSQL = `
+UPDATE trading.order_intents SET state = $1, order_id = $2, updated_at = now()
+WHERE intent_id = $3 AND state IN ($4, $5) AND updated_at = $6
+RETURNING intent_id`
+
+func (r *pgOrderIntentRepo) ReopenFinishedIntent(ctx context.Context, seen *OrderIntentRecord, orderID string) (bool, error) {
+	var discard string
+	err := r.pool.QueryRow(ctx, reopenFinishedIntentSQL, IntentStatePending, orderID, seen.IntentID,
+		IntentStateCompleted, IntentStateRejected, seen.UpdatedAt).Scan(&discard)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // releasePendingIntentSQL is the only DELETE on trading.order_intents; the state guard is the same CAS
@@ -222,7 +249,7 @@ WHERE intent_id = $3 AND state = $4
 RETURNING intent_id`
 
 func (r *pgOrderIntentRepo) ResolveUnknownIntent(ctx context.Context, intentID string, newState int16, response []byte) (bool, error) {
-	row := r.pool.QueryRow(ctx, resolveUnknownIntentSQL, newState, response, intentID, IntentStateUnknown)
+	row := r.pool.QueryRow(ctx, resolveUnknownIntentSQL, newState, jsonbArg(response), intentID, IntentStateUnknown)
 	var discard string
 	err := row.Scan(&discard)
 	if err != nil {

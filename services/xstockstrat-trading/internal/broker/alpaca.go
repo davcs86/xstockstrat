@@ -306,22 +306,22 @@ func (c *Client) SubmitOrder(ctx context.Context, req OrderRequest) (*BrokerOrde
 
 	resp, err := c.do(httpReq)
 	if err != nil {
-		return nil, fmt.Errorf("submit order: %w", err)
+		return nil, mutationErr(fmt.Errorf("submit order: %w", err))
 	}
 	defer resp.Body.Close() //nolint:errcheck
 
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
+		return nil, uncertain(fmt.Errorf("read response: %w", err))
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("alpaca broker error (status %d): %s", resp.StatusCode, string(respBody))
+		return nil, mutationStatusErr(resp.StatusCode, fmt.Errorf("alpaca broker error (status %d): %s", resp.StatusCode, string(respBody)))
 	}
 
 	var alpacaResp AlpacaOrder
 	if err := json.Unmarshal(respBody, &alpacaResp); err != nil {
-		return nil, fmt.Errorf("decode order response: %w", err)
+		return nil, uncertain(fmt.Errorf("decode order response: %w", err))
 	}
 	// A market order may already carry filled_qty/filled_avg_price on the submit response;
 	// parse them so an order filled on submit isn't left at 0 (the fill poller skips FILLED orders).
@@ -440,22 +440,22 @@ func (c *Client) ReplaceOrder(ctx context.Context, brokerOrderID string, req Ord
 
 	resp, err := c.do(httpReq)
 	if err != nil {
-		return nil, fmt.Errorf("replace order: %w", err)
+		return nil, mutationErr(fmt.Errorf("replace order: %w", err))
 	}
 	defer resp.Body.Close() //nolint:errcheck
 
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
+		return nil, uncertain(fmt.Errorf("read response: %w", err))
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("alpaca replace error (status %d): %s", resp.StatusCode, string(respBody))
+		return nil, mutationStatusErr(resp.StatusCode, fmt.Errorf("alpaca replace error (status %d): %s", resp.StatusCode, string(respBody)))
 	}
 
 	var alpacaResp AlpacaOrder
 	if err := json.Unmarshal(respBody, &alpacaResp); err != nil {
-		return nil, fmt.Errorf("decode replace response: %w", err)
+		return nil, uncertain(fmt.Errorf("decode replace response: %w", err))
 	}
 	out := alpacaResp.normalized()
 	return &out, nil
