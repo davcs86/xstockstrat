@@ -1,8 +1,10 @@
 // C-12: session-secret signing comes from e2e/helpers/auth.ts; txn values are scenario one-offs.
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { signTestJwt, TEST_JWT_SECRET } from '../../../e2e/helpers/auth';
-import { Reply } from './http';
+import { Reply, setCookieHeader } from './http';
 import {
   clearAllTxnCookies,
   clearSsoLink,
@@ -83,6 +85,21 @@ describe('the transaction cookie', () => {
     const jws = await signTestJwt(['admin']);
     expect(await openSsoTxn(jws)).toBeNull();
     expect(await openSsoLink(jws)).toBeNull();
+  });
+
+  test('a return address carrying the longest OAuth txn still fits one cookie (D-14)', async () => {
+    const vectors: { page_path: string; max_txn_length: number } = JSON.parse(
+      readFileSync(
+        fileURLToPath(
+          new URL('../../../../../scripts/testdata/oauth-txn-vectors.json', import.meta.url),
+        ),
+        'utf8',
+      ),
+    );
+    const redirect = `${vectors.page_path}?txn=${'A'.repeat(vectors.max_txn_length)}`;
+    const sealed = await sealSsoTxn({ ...LOGIN, redirect });
+    const header = setCookieHeader(txnCookieName(LOGIN.state), sealed, TXN_COOKIE_OPTS);
+    expect(header.length).toBeLessThan(4096);
   });
 
   test('the cookie name derives from sha256(state)', () => {

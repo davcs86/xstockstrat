@@ -725,7 +725,7 @@ grep -c '"/oauth/approve"' services/xstockstrat-agent/tests/test_sso_routes.py  
 
 ### Step 9 — service: UI helpers that read a `txn` and build the approve URL
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/server/oauthApproval.ts` — create
@@ -788,7 +788,7 @@ grep -rn "oauthApproval" services/xstockstrat-ui/src --include=*.svelte   # none
 
 ### Step 10 — test: UI helpers against the shared vectors
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-ui`
 **Files**:
 - `services/xstockstrat-ui/src/lib/server/oauthApproval.test.ts` — create
