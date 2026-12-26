@@ -78,7 +78,7 @@
           panes={[{ series }]}
           markers={lines}
           format={read}
-          source="This run's per-bar diagnostics."
+          source="This run’s per-bar diagnostics."
         />
       </div>
       {#if markers.length > 0}

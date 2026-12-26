@@ -50,7 +50,7 @@
             },
           ]}
           format={money}
-          source="This run's shared-pool equity."
+          source="This run’s shared-pool equity."
         />
       </div>
     {/if}

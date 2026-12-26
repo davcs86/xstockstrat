@@ -215,7 +215,7 @@
                 </p>
               {/if}
               <p class="text-(length:--font-size-meta) text-muted-foreground">
-                Ranking multiplier in [0, 1] (default 1.0). Higher = this source's signals rank
+                Ranking multiplier in [0, 1] (default 1.0). Higher = this source’s signals rank
                 higher; 0 ignores the source.
               </p>
             </div>

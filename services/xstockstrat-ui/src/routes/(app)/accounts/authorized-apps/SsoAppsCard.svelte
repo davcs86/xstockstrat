@@ -47,7 +47,7 @@
     <ConnectorUrlField {agentUrl} />
     {#if rows.length > 0}
       <p class="text-(length:--font-size-secondary) text-muted-foreground">
-        Paste the client ID for your app into the connector's OAuth settings.
+        Paste the client ID for your app into the connector’s OAuth settings.
       </p>
       <dl class="flex flex-col gap-1 text-(length:--font-size-secondary)">
         {#each rows as row (row.key)}

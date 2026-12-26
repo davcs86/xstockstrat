@@ -102,9 +102,9 @@
     Checking notification support…
   </p>
 {:else if support === 'unsupported'}
-  <p class="font-(--control-weight)">Notifications aren't supported here</p>
+  <p class="font-(--control-weight)">Notifications aren’t supported here</p>
   <p class="text-(length:--font-size-secondary) text-muted-foreground">
-    This browser doesn't support push notifications. On iOS, add xstockstrat to your Home Screen
+    This browser doesn’t support push notifications. On iOS, add xstockstrat to your Home Screen
     first, then open it to enable them.
   </p>
 {:else if support === 'blocked'}
@@ -137,7 +137,7 @@
     </div>
     {#if enabled}
       <Alert.Root>
-        <Alert.Description>You'll receive alerts on this device.</Alert.Description>
+        <Alert.Description>You’ll receive alerts on this device.</Alert.Description>
       </Alert.Root>
     {/if}
     {#if error}

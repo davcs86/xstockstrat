@@ -92,7 +92,7 @@ describe('agent authorization step (feature 391 design §4.2)', () => {
     expect(out.redirect).toBeUndefined();
     expect(out.result?.status).toBe(401);
     expect(out.result?.data).toEqual({
-      message: 'Incorrect username or password',
+      message: 'Incorrect email or password',
       username: VALID.username,
     });
     expect(out.set).toEqual([]);
