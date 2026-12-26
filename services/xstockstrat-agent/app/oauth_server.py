@@ -7,7 +7,8 @@ authorization state is carried in an HMAC-signed `txn` blob in URLs (no in-memor
 agent is multi-instance-safe (FR-B13).
 
 Endpoints:
-  POST /oauth/register   — RFC 7591 Dynamic Client Registration (public client, no secret)
+  POST /oauth/register   — RFC 7591 Dynamic Client Registration (public client, no secret;
+                           every redirect URI must be on the allow-list)
   GET  /oauth/authorize  — start the authorization-code + PKCE flow; delegate login to the UI
   GET  /oauth/callback   — post-login callback; derive user from the session cookie, mint code
   POST /oauth/token      — authorization_code + refresh_token grants
@@ -118,20 +119,11 @@ async def register(request):
             return JSONResponse(
                 {"error": "invalid_redirect_uri", "error_description": "invalid redirect_uri"}, 400
             )
-        if allowlist:
-            if uri not in allowlist:
-                return JSONResponse(
-                    {
-                        "error": "invalid_redirect_uri",
-                        "error_description": "redirect_uri not in allowlist",
-                    },
-                    400,
-                )
-        elif not uri.startswith("https://"):
+        if uri not in allowlist:
             return JSONResponse(
                 {
                     "error": "invalid_redirect_uri",
-                    "error_description": "redirect_uris must be https",
+                    "error_description": "redirect_uri not in allowlist",
                 },
                 400,
             )

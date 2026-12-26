@@ -263,7 +263,7 @@ grep -c "scripts/testdata/oauth-txn-vectors.json" .github/workflows/ci.yml   # 2
 
 ### Step 3 — service: registration refuses a redirect URI that is not on the allow-list
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/app/oauth_server.py` — modify (`register`)
@@ -313,7 +313,7 @@ grep -c "redirect_uris must be https" services/xstockstrat-agent/app/oauth_serve
 
 ### Step 4 — test: registration and the allow-list
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/tests/test_oauth.py` — modify

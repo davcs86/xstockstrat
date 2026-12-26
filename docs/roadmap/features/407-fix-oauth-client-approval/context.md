@@ -164,3 +164,8 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - Vector file written with the agent's own `_sign_txn`; both CI path filters list it. Verification: `vectors ok`, 2 filter hits. TDD: N/A (data).
 - Files modified: `scripts/testdata/oauth-txn-vectors.json`, `.github/workflows/ci.yml`
 - Deviations: none
+
+### Steps 3+4 — registration refuses a redirect URI that is not on the allow-list [done]
+- `register` checks every URI against the list only; an empty list refuses all. AC-7 red: `test_ac7_register_refused_while_no_redirect_uri_is_allowed` and `test_register_rejects_non_https` failed (2 failed, 9 passed) → green: 11 passed; full suite 1077 passed, coverage 90.19 % (≥ 40).
+- Files modified: `services/xstockstrat-agent/app/oauth_server.py`, `services/xstockstrat-agent/tests/test_oauth.py`
+- Deviations: none

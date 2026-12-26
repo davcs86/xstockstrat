@@ -138,7 +138,12 @@ def test_streamable_root_accepts_valid_credential_reaching_transport():
 # ── DCR /oauth/register (AC-B3 surface) ─────────────────────────────────────
 
 
+def _allow(uris: str) -> None:
+    get_watcher("agent")._snapshot.values["oauth.allowed_redirect_uris"].string_val = uris
+
+
 def test_register_returns_client_id():
+    _allow("https://a/cb")
     with patch.object(
         client,
         "register_oauth_client",
@@ -153,10 +158,52 @@ def test_register_returns_client_id():
     assert r.json()["client_id"] == "oauthc_x"
 
 
+def test_ac7_register_refused_while_no_redirect_uri_is_allowed():
+    """@AC-7: with an empty allow-list no application registers."""
+    register = AsyncMock()
+    with patch.object(client, "register_oauth_client", register):
+        with TestClient(_app()) as tc:
+            r = tc.post(
+                "/oauth/register",
+                json={"redirect_uris": ["https://app.example/cb"], "client_name": "Example App"},
+            )
+    assert r.status_code == 400
+    assert r.json()["error"] == "invalid_redirect_uri"
+    register.assert_not_awaited()
+
+
+def test_register_refuses_a_uri_missing_from_the_list():
+    _allow("https://a/cb, https://b/cb")
+    register = AsyncMock(return_value={"client_id": "oauthc_b", "redirect_uris": ["https://b/cb"]})
+    with patch.object(client, "register_oauth_client", register):
+        with TestClient(_app()) as tc:
+            refused = tc.post(
+                "/oauth/register", json={"redirect_uris": ["https://a/cb", "https://c/cb"]}
+            )
+            assert refused.status_code == 400
+            assert refused.json()["error_description"] == "redirect_uri not in allowlist"
+            register.assert_not_awaited()
+            listed = tc.post("/oauth/register", json={"redirect_uris": ["https://b/cb"]})
+    assert listed.status_code == 201
+
+
 def test_register_rejects_non_https():
     with TestClient(_app()) as tc:
         r = tc.post("/oauth/register", json={"redirect_uris": ["http://a/cb"]})
     assert r.status_code == 400
+    assert r.json()["error_description"] == "redirect_uri not in allowlist"
+
+
+def test_register_503_checks_come_before_the_list_check():
+    """@AC-3 (319), @AC-4 (247): an unreadable policy answers 503 before the list is consulted."""
+    register = AsyncMock()
+    with (
+        patch.object(oauth_server, "read_config_value", MagicMock(side_effect=RuntimeError("x"))),
+        patch.object(client, "register_oauth_client", register),
+    ):
+        with TestClient(_app()) as tc:
+            r = tc.post("/oauth/register", json={"redirect_uris": ["https://not-listed/cb"]})
+    _assert_refused_503(r, register)
 
 
 def test_register_disabled_returns_403():
