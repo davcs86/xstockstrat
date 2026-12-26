@@ -1,7 +1,7 @@
 # Feature: fix-homelab-notify-identity
 
 **Type**: bug
-**Development Branch**: `claude/friendly-newton-lgk1l3`
+**Development Branch**: `claude/fix-homelab-notify-identity`
 **GitHub Issue**: none (Issues disabled); defect report `docs/reports/2026-12-25-notify-homelab-identity-endpoint-missing-defect.md`
 **Severity**: SEV-2
 **Created**: 2026-12-26
@@ -33,4 +33,4 @@ homelab. The variable is set and the render check refuses a release without it.
 
 ## Next Action
 
-Merge once `xstockstrat-config` runs on Go on staging, then check that notify starts without the `IDENTITY_ENDPOINT unset` line.
+Merge, then check that notify starts without the `IDENTITY_ENDPOINT unset` line.

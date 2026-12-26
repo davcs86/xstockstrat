@@ -7,7 +7,8 @@
 
 ## Session 2026-12-26 — triage and fix
 
-- **Order**: the owner asked for the fix after the Go ports are live, each in its own pull request into `main-dev`.
+- **Order**: each fix has its own pull request into `main-dev`. The owner first wanted them after the config port, then
+  on 2026-12-26: "merge them when green".
 - **Track**: C. The report is SEV-2, but production is not covered: merging to `main` stays the owner's decision.
 - **Phases skipped**: no recon, design debate or implementation spec, although the rubric says `quick` for SEV-2. The
   change is one environment line that three other deploy files already carry, plus its assertion.
