@@ -295,15 +295,15 @@ def test_fr3_worst_cases_fit_under_57s():
     assert auth + 4 * client._RPC_TIMEOUT_S + client._CONFIG_READ_TIMEOUT_S <= 57
     assert auth + 2 * client._RPC_TIMEOUT_S <= 57
     assert auth + client._RPC_TIMEOUT_S + tools._EXTRACT_CALL_BUDGET_DEFAULT_S <= 57
-    config_impl = (
+    registry = (
         Path(__file__).resolve().parents[3]
-        / "services/xstockstrat-config/src/grpc/configServiceImpl.ts"
+        / "services/xstockstrat-config/internal/rules/registry.go"
     ).read_text(encoding="utf-8")
     row = re.search(
-        r"'agent\.extract\.call_budget_seconds':\s*\{\s*minValue:\s*[\d.]+,\s*maxValue:\s*([\d.]+)",
-        config_impl,
+        r'"agent\.extract\.call_budget_seconds":\s*\{Min:\s*[\d.]+,\s*Max:\s*([\d.]+)\}',
+        registry,
     )
-    assert row, "agent.extract.call_budget_seconds bounds row not found in configServiceImpl.ts"
+    assert row, "agent.extract.call_budget_seconds bounds row not found in registry.go"
     assert auth + client._RPC_TIMEOUT_S + float(row.group(1)) <= 57
 
 

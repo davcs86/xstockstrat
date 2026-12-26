@@ -133,7 +133,7 @@ services:
     ports:
       - "50060:50060"
     healthcheck:
-      test: ["CMD", "nc", "-z", "localhost", "50060"]
+      test: ["CMD", "/app/service", "healthcheck"]
       interval: 5s
       timeout: 3s
       start_period: 15s

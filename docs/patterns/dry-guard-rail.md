@@ -77,12 +77,10 @@ When the rail flags a duplicate, consolidate into the existing home instead of r
   `export const GET: RequestHandler = ({ request }) => _GET(request)` — are not "fixable" duplication.
 - ESLint literal bans are turned off for the canonical source files (`src/lib/headers.ts`,
   `src/lib/server/auth.ts`) by a `files` block of the flat config.
-- Per-service security copies (feature 266): the two `dbTls.ts` files
-  (`services/xstockstrat-config/src/dbTls.ts`,
-  `services/xstockstrat-ui/src/lib/server/dbTls.ts`). They stay per-service
-  because each service has its own Docker build context. `dbTls.ts` byte-identity is enforced by the
-  hash check in `services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts`. The three Go `internal/dbtls/dbtls.go` files (ledger, identity, notify)
-  are guarded by group `go-dbtls` of `scripts/check-watcher-copies.py`. This exemption names
+- Per-service security copies (feature 266): the four Go `internal/dbtls/dbtls.go` files (ledger, identity,
+  notify, config). They stay per-service
+  because each Go module has its own Docker build context, and are guarded by group `go-dbtls` of
+  `scripts/check-watcher-copies.py`. This exemption names
   only these files — it is **not** general permission to copy security code.
 - Per-service config watcher cores (feature 295): the seven Go `watchcore.go` files
   (`services/xstockstrat-{trading,portfolio,marketdata,ledger,identity,notify,ingest}/internal/config/watchcore.go`) and the

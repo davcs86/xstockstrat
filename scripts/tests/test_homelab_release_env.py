@@ -780,6 +780,9 @@ MUTATIONS = [
     ("mem-limit:xstockstrat-notify", f'{NTF}.mem_limit = "67108864"'),
     ("mem-limit:xstockstrat-notify", f'{NTF}.environment.GOMEMLIMIT = "64MiB"'),
     ("mem-limit:xstockstrat-notify", f"del({NTF}.environment.GOMEMLIMIT)"),
+    ("mem-limit:xstockstrat-config", f'{CFG}.mem_limit = "134217728"'),
+    ("mem-limit:xstockstrat-config", f'{CFG}.environment.GOMEMLIMIT = "96MiB"'),
+    ("mem-limit:xstockstrat-config", f"del({CFG}.environment.GOMEMLIMIT)"),
     ("notify-identity", f"del({NTF}.environment.IDENTITY_ENDPOINT)"),
     (
         "notify-identity",

@@ -5329,3 +5329,8 @@ reusing.
 - **Pattern**: A runtime change lowered idle memory but not the container limit. The limit follows the worst case, which here is data the service must hold (alerts queued for stalled subscribers, large outbound bodies), not the runtime. The pass line fixed beforehand selected the old limit, and it was kept.
 - **Evidence**: feature 395 `context.md` (step 25 table), `design.md` § Memory measurement, `deploy/homelab/render-assert.jq`.
 - **Rule it implies**: Estimate the bounded queues and body sizes first; they, not the language, decide whether a port can lower `mem_limit`.
+
+### 2026-12-25 — config-go-port — design
+- **Pattern**: Before debating a language port, the old service was **run and probed at its edges** (unparseable and out-of-range values, padded and duplicated headers, malformed bytes, a failing stream) with clients in both runtimes. The probes found wire behavior no reading of the source shows — a deprecated enum sent as `-1`, one bad `int` row failing the whole response, header fields dropped by the HTTP/2 layer, a stream ended without a status — and each became a settled decision or a lettered difference instead of an execution-time surprise.
+- **Evidence**: `docs/roadmap/features/396-config-go-port/recon.md` (§ Node runtime facts 1–11), `debate.md` (D-4, D-5, D-8, D-12).
+- **Rule it implies**: For a rewrite, measure the old implementation's wire behavior at its input edges during recon, with a client written in the *new* runtime as well as the old one; treat source reading as a hypothesis until a probe confirms it.

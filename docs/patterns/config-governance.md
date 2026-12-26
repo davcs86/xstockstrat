@@ -107,7 +107,7 @@ resolvable only via the `GetSecret` RPC (Rule 6 above). The wiring path is now:
    admin-gated `SetConfig`), which encrypts it under `CONFIG_SECRETS_ENCRYPTION_KEY`. Never commit
    the plaintext.
 3. **Grant the consuming service read access** by adding an `x-internal-caller` allow-list entry to
-   `SECRET_CALLER_ALLOWLIST` in `services/xstockstrat-config/src/grpc/authz.ts` (caller → the
+   `secretGrants` in `services/xstockstrat-config/internal/authz/authz.go` (caller → the
    specific secret keys it may decrypt).
 4. **Resolve it in the consuming service** at startup via `GetSecret` (sending
    `x-internal-caller: <service>`), not from an env var.
@@ -129,15 +129,15 @@ edge, `GetSecret` allow-list, `is_secret` row-authoritative on write).
 
 `SetConfigRequest.author` is deprecated and ignored (feature 241). `xstockstrat-config` sets an audit
 row's `changed_by` from the request's propagated identity: a human write is credited to its
-`x-user-id`; an automated write is credited to the `callerID` of the `INTERNAL_CALLER_ALLOWLIST`
-grant that authorized it (`services/xstockstrat-config/src/grpc/authz.ts`; the list is empty, so no
+`x-user-id`; an automated write is credited to the `callerID` of the `internalWriteGrants`
+grant that authorized it (`services/xstockstrat-config/internal/authz/authz.go`; the list is empty, so no
 automated write is authorized today) and also carries `caller_identity IS NOT NULL` — the column
 that tells "an operator clicked Save" apart from "an automated process wrote this" (fails.md
 2026-07-01). A write with neither is rejected `INVALID_ARGUMENT`.
 
 | `changed_by` / sentinel | Service | Writer |
 |---|---|---|
-| `trading-reconciliation-poller` | none (audit history only) | No writer: the poller's escalation of `platform.trading_state` and its grant are removed (feature 390), and `INTERNAL_CALLER_ALLOWLIST` is empty. Existing audit rows keep this `changed_by` (`caller_identity` set); rows from before feature 241 keep the free-text `system:reconciliation-poller`, so the `/config-ui` audit "By" column shows both spellings |
+| `trading-reconciliation-poller` | none (audit history only) | No writer: the poller's escalation of `platform.trading_state` and its grant are removed (feature 390), and `internalWriteGrants` is empty. Existing audit rows keep this `changed_by` (`caller_identity` set); rows from before feature 241 keep the free-text `system:reconciliation-poller`, so the `/config-ui` audit "By" column shows both spellings |
 | `system` | `xstockstrat-indicators` | Not a config write: the `Formula.author` ownership sentinel on the seeded fundamentals-scoring formula, set from the module's `AUTHOR` constant (`app/formulas/fundamentals_value_quality.py`), never from a request body |
 | `system:config-migration-<NNN>` | `xstockstrat-config` (SQL migration) | A config migration's raw-SQL data write sets `updated_by` to this sentinel and `caller_identity` to NULL (not a SetConfig write); first used by 031 (feature 243) |
 | `system:config-migration-feature-<slug>` | `xstockstrat-config` (SQL migration) | A number-free actor sentinel for a config migration whose content must not carry its number, so a merge-time renumber renames files only; first used by feature 305 |
@@ -179,7 +179,7 @@ production, global, bool `false`, relative key, insert-if-absent) by config migr
 `065_indicators_sandbox_warm_pool_key`, with the number-free actor sentinel
 `system:config-migration-feature-indicators-warm-sandbox-pool`; the down deletes only a global row that
 still carries that sentinel and still holds `false`. It is a bool, so there is no
-`SCALAR_BOUNDS_REGISTRY` entry, and no `scripts/config-wiring.json` edit (`watcher.py:self` is already
+`ScalarBounds` entry, and no `scripts/config-wiring.json` edit (`watcher.py:self` is already
 mapped). Rollout gate: enable on staging first, then compare the 24 h before/after p50 of
 `queue_wait + duration`; the operator reviews before production if p50 does not halve at a warm share of
 at least 50 %. Approval: owner + config team.
@@ -195,7 +195,7 @@ RPCs. Both keys are **seeded** at their code default (staging + production, glob
 config migration `analysis_evaluation_keys`, with the number-free actor sentinel
 `system:config-migration-feature-strategy-eval-projection`; the down deletes only a global row that still
 carries that sentinel and still holds its seeded value, so a value an operator has changed survives a
-rollback. Neither key is numeric, so there is no `SCALAR_BOUNDS_REGISTRY` entry. The existing
+rollback. Neither key is numeric, so there is no `ScalarBounds` entry. The existing
 `registry.receivers` entries for `job_graph.py` and `servicer.py` attribute the reads; no `findings` entry.
 Approval: owner + config team.
 
@@ -210,8 +210,8 @@ The two tunables of the daily data stage on the analysis job graph. Both keys ar
 default (staging + production, global, insert-if-absent) by config migration `analysis_data_stage_keys`,
 with the number-free actor sentinel `system:config-migration-feature-symbol-data-stage`; the down deletes
 only a global row that still carries that sentinel and still holds its seeded value, so a value an operator
-has changed survives a rollback. The int key has a full-dotted `SCALAR_BOUNDS_REGISTRY` entry in
-`xstockstrat-config` (`configServiceImpl.ts`), is read via `int_positive` and is then clamped to the same
+has changed survives a rollback. The int key has a full-dotted `ScalarBounds` entry in
+`xstockstrat-config` (`internal/rules/registry.go`), is read via `int_positive` and is then clamped to the same
 bounds on read, with one WARN per distinct clamped value. The existing `registry.receivers` entries for
 `job_graph.py` attribute the reads; no `findings` entry.
 
@@ -236,8 +236,8 @@ its code default (staging + production, global, insert-if-absent) by config migr
 `analysis_pipeline_keys`, with the number-free actor sentinel
 `system:config-migration-feature-pipeline-job-graph`; the down deletes only a global row that still carries
 that sentinel and still holds its seeded value, so a value an operator has changed survives a rollback. The
-five int keys have full-dotted `SCALAR_BOUNDS_REGISTRY` entries in `xstockstrat-config`
-(`configServiceImpl.ts`), are read via `int_positive` and are then clamped to the same bounds on read, with
+five int keys have full-dotted `ScalarBounds` entries in `xstockstrat-config`
+(`internal/rules/registry.go`), are read via `int_positive` and are then clamped to the same bounds on read, with
 one WARN per distinct clamped value. Every key is read fresh at each use. Two `registry.receivers` entries
 (`job_graph.py:int_positive`, `job_graph.py:self._cfg`) attribute the reads; no `findings` entry.
 Approval: owner + config team.
@@ -257,7 +257,7 @@ OIDC single sign-on for the web UI and the MCP agent, switched per deployment by
 migration `*_authelia_sso_keys` seeds 18 global rows (staging + production; insert-if-absent, no notify because each
 seed equals the code default), actor sentinel `system:config-migration-feature-authelia-sso`; the down deletes only
 rows still carrying it and the seed value (the secret row only while its ciphertext is NULL). `auth.mode` is written by
-`manage-users.py set-auth-mode` (sentinel `operator:manage-users`, above). New `SECRET_CALLER_ALLOWLIST` grant: `ui` →
+`manage-users.py set-auth-mode` (sentinel `operator:manage-users`, above). New `secretGrants` grant: `ui` →
 `ui` / `oidc.client_secret`, peer SAN `xstockstrat-ui`. Every read is global (no `user_id`). Lifecycle →
 `docs/runbooks/authelia-sso-cutover.md`. Approval: owner + config team; DBA + config owner for the migration.
 
@@ -282,7 +282,7 @@ ordering at the write edge. Approval: owner + config team; DBA + config owner fo
   `ON CONFLICT DO NOTHING`) by the config migration `*_mcp_deadline_budget`.
 - **Ceiling change**: `agent` / `opportunities.read_timeout_seconds` is SetConfig-bounded `[30,44]` (ceiling
   lowered from 55), so auth 10 + policy read 3 + value ≤ 57 s. The feature-227 row below carries the new bounds.
-- **`CROSS_KEY_ORDERING`** (`configServiceImpl.ts`) — two rows, strict `>` (prevents inversion only, no margin):
+- **`crossKeyRules`** (`internal/rules/crosskey.go`) — two rows, strict `>` (prevents inversion only, no margin):
   - `portfolio.marketdata.quote_timeout_ms` > max(`marketdata.quotes.batch_timeout_ms`, `marketdata.quotes.mark_timeout_ms`);
   - `analysis.opportunity.live_enrich_timeout_ms` > `marketdata.price.batch_timeout_ms`.
 
@@ -307,8 +307,8 @@ ordering at the write edge. Approval: owner + config team; DBA + config owner fo
 
 The window of marketdata's `GetBars` miss back-off: after an implicit first-page miss whose live fetch came
 back empty (no error, ctx live), that `(symbol,timeframe)` is not live-fetched again for this many ms, and
-later empty refetches log at Debug instead of WARN. The key has a full-dotted `SCALAR_BOUNDS_REGISTRY` entry
-in `xstockstrat-config` (`configServiceImpl.ts`) and is **seeded** `1800000` (staging + production, global,
+later empty refetches log at Debug instead of WARN. The key has a full-dotted `ScalarBounds` entry
+in `xstockstrat-config` (`internal/rules/registry.go`) and is **seeded** `1800000` (staging + production, global,
 stored as `int`, insert-if-absent) by config migration `marketdata_bars_miss_backoff`, with the number-free
 actor sentinel `system:config-migration-feature-fix-marketdata-miss-path-noise`; the down deletes only a
 global row that still carries that sentinel and still holds `1800000`, so a value an operator has changed
@@ -344,8 +344,8 @@ The cycle bound of the live-only opportunity rotation: each compute evaluates th
 cursor, and a full rotation should finish within this many days. When it cannot at the configured chunk
 limit, the chunk limit wins and the shortfall is logged. Fresh live-only rows are stamped
 `valid_until = computed_at + this many days` (no 168h cap), and a carried live-only row aged `>=` this many
-days is dropped. The key has a full-dotted `SCALAR_BOUNDS_REGISTRY` entry in `xstockstrat-config`
-(`configServiceImpl.ts`) and is **seeded** `3` (staging + production, global, stored as `int`,
+days is dropped. The key has a full-dotted `ScalarBounds` entry in `xstockstrat-config`
+(`internal/rules/registry.go`) and is **seeded** `3` (staging + production, global, stored as `int`,
 insert-if-absent) by config migration `analysis_live_only_cycle_max_days`, with the number-free actor
 sentinel `system:config-migration-feature-opportunity-live-only-rotation`; the down deletes only a global
 row that still carries that sentinel and still holds `3`, so a value an operator has changed survives a
@@ -376,8 +376,8 @@ config owner.
 
 The confirmation window of marketdata's delisted-symbol detection: the number of trading days a watchlist
 symbol must stay unservable in every successful asset-set load before it is flagged delisted (the first
-unservable day counts as day 1). The key has a full-dotted `SCALAR_BOUNDS_REGISTRY` entry in
-`xstockstrat-config` (`configServiceImpl.ts`) and is **seeded** `5` (staging + production, global, stored as
+unservable day counts as day 1). The key has a full-dotted `ScalarBounds` entry in
+`xstockstrat-config` (`internal/rules/registry.go`) and is **seeded** `5` (staging + production, global, stored as
 `int`, insert-if-absent) by config migration `marketdata_delisting_confirmation_days`, with the number-free
 actor sentinel `system:config-migration-feature-delisted-symbol-handling`; the down deletes only a global row
 that still carries that sentinel and still holds `5`, so a value an operator has changed survives a rollback.
@@ -397,7 +397,7 @@ sentinel `system:config-migration-feature-alpaca-adaptive-rate-limit`; the down 
 that still carries that sentinel and still holds `true`, so a switch an operator has turned off survives a
 rollback. The same migration rewords the description of `marketdata` / `backfill.rate_limit_rps` (now a
 ceiling over the adaptive rate), guarded on the exact old text so an operator-edited description is left
-alone; the down swaps it back under the mirror guard. No `SCALAR_BOUNDS_REGISTRY` entry (both are bool). No
+alone; the down swaps it back under the mirror guard. No `ScalarBounds` entry (both are bool). No
 `scripts/config-wiring.json` baseline entry remains (the two temporary `read-unseeded` entries were removed
 with the seed). The pacing constants are fixed invariants in code, not keys (each service's `CLAUDE.md`).
 Approval: owner + config team.
@@ -412,7 +412,7 @@ Approval: owner + config team.
 Caps the range a non-admin may request through ingest's self-serve `TriggerBackfill` envelope. The key is
 **seeded** (staging + production, global, non-secret, insert-if-absent) by config migration
 `051_ingest_backfill_self_serve_keys`; its down deletes only the global rows the migration wrote that still
-hold the seeded value. No `SCALAR_BOUNDS_REGISTRY` entries were added — the bound below is reader-side only.
+hold the seeded value. No `ScalarBounds` entries were added — the bound below is reader-side only.
 No `scripts/config-wiring.json` baseline entry. `backfill.max_concurrent_jobs` keeps its default and seed of
 3; the homelab alone sets 8 through `SetConfig` (see `docs/runbooks/config-rollout.md`). Approval: owner +
 config team.
@@ -428,7 +428,7 @@ latest 200). The key is **seeded** (staging + production, global, non-secret, in
 by config migration `050_ui_chart_history_bars`, with the number-free actor sentinel
 `system:config-migration-feature-fix-indicator-pane-warmup`; the down deletes only a global row that still
 carries that sentinel and still holds `200`, so a row an admin has set survives a rollback. Write bound
-`SCALAR_BOUNDS_REGISTRY['ui.chart.indicator_history_bars']` = [200, 1000]. Read one-shot (no
+`ScalarBounds["ui.chart.indicator_history_bars"]` = [200, 1000]. Read one-shot (no
 `WatchConfig`) through `/trader/api` (`traderConfigClient.getConfig({ namespace: 'ui' })`, `traderBff.ts`
 forward). Per deployment: `200` on DigitalOcean (staging and production share one database); `1000` on the
 homelab `staging` row only, set by `set_config` after the gate in `docs/runbooks/ohlcv-lock-budget-tuning.md`
@@ -448,7 +448,7 @@ as a **value-less secret row** (`is_secret`, NULL ciphertext) so config-ui lists
 per environment. The down deletes only global rows the migration wrote that still hold the seeded value, and
 the secret row only while its ciphertext is still NULL — a key that has been set is never deleted.
 `commsgun.app_id` is seeded per environment, not at its code default (one subscriber app per environment).
-`GetSecret` grant: caller `notify`, exact key, peer SAN `xstockstrat-notify`. No `SCALAR_BOUNDS_REGISTRY`
+`GetSecret` grant: caller `notify`, exact key, peer SAN `xstockstrat-notify`. No `ScalarBounds`
 entries were added — the bounds below are reader-side only. No `scripts/config-wiring.json` baseline entry
 remains. Approval: owner + config team; Security for the secret row and the grant.
 
@@ -469,7 +469,7 @@ remains. Approval: owner + config team; Security for the secret row and the gran
 Bounds notify's outbound webhook delivery (allowed origins, attempts, backoff, request timeout) and paces
 ingest's hand-off of finished backfill jobs. All six keys are **seeded** (staging + production, global,
 non-secret, insert-if-absent) by config migration `048_webhook_fanout_callback_keys`; its down deletes only the
-global rows the migration wrote that still hold the seeded value. No `SCALAR_BOUNDS_REGISTRY` entries were added — the bounds below
+global rows the migration wrote that still hold the seeded value. No `ScalarBounds` entries were added — the bounds below
 are reader-side only. No `scripts/config-wiring.json` baseline entry. Approval: owner + config team.
 
 | Namespace | Key | Type | Default | Reader | Notes |
@@ -506,8 +506,8 @@ closed and the gate has no `form-mismatch` kind. Approval: owner + config team.
 ### feature 282 — filter-otc-symbols (`xstockstrat-marketdata` / `xstockstrat-portfolio` / `xstockstrat-config`)
 
 Paces marketdata's Alpaca `us_equity` asset-set refresh and bounds portfolio's `GetSymbolServability`
-check on the three watchlist insert paths. Both keys have full-dotted `SCALAR_BOUNDS_REGISTRY` entries in
-`xstockstrat-config` (`configServiceImpl.ts`) and are **seeded** (staging + production, global, stored as `int`,
+check on the three watchlist insert paths. Both keys have full-dotted `ScalarBounds` entries in
+`xstockstrat-config` (`internal/rules/registry.go`) and are **seeded** (staging + production, global, stored as `int`,
 insert-if-absent) by config migrations `038_marketdata_asset_refresh_interval` (`6`) and
 `039_portfolio_servability_timeout` (`2000`); each down deletes only the global rows (per-user overrides survive
 rollback). No `scripts/config-wiring.json` baseline entry. Approval: owner + config team.
@@ -524,8 +524,8 @@ SetConfig-bounded `[1,1000]`, so a within-cap request never exceeds marketdata's
 ### feature 291 — fix-marketdata-dead-symbol-ingest (`xstockstrat-marketdata` / `xstockstrat-config`)
 
 Bounds the bar ingester's dead-symbol hold (a warm symbol with no bars across informative cycles is left out of
-the vendor request except one probe per period). Full-dotted `SCALAR_BOUNDS_REGISTRY` entry in `xstockstrat-config`
-(`configServiceImpl.ts`). **Seeded** (staging + production, global, stored as `int` `21600000`) by config migration
+the vendor request except one probe per period). Full-dotted `ScalarBounds` entry in `xstockstrat-config`
+(`internal/rules/registry.go`). **Seeded** (staging + production, global, stored as `int` `21600000`) by config migration
 `042_marketdata_bar_ingest_backoff`, `ON CONFLICT … DO NOTHING`; its down deletes the key in every environment and
 `user_id` scope. No `scripts/config-wiring.json` entry: the seed and the reader use the identical full-dotted key, so
 `check-config-wiring.mjs` reports no finding (a baseline entry would itself fail as `STALE`).
@@ -537,7 +537,7 @@ the vendor request except one probe per period). Full-dotted `SCALAR_BOUNDS_REGI
 ### feature 293 — fix-analysis-live-loop-budget-seed (`xstockstrat-config` / `xstockstrat-analysis`)
 
 Registers the two live-loop keys the analysis `LiveEvaluationLoop` already read unseeded. Full-dotted
-`SCALAR_BOUNDS_REGISTRY` entries in `xstockstrat-config` (`configServiceImpl.ts`). **Seeded** (staging + production,
+`ScalarBounds` entries in `xstockstrat-config` (`internal/rules/registry.go`). **Seeded** (staging + production,
 global, stored as `int`) by feature 295's heal migration `041`; config migration `043_analysis_live_loop_keys` is an
 idempotent guard seed (`ON CONFLICT … DO NOTHING`) that also backfills blank metadata. Its down deletes only global rows
 `043` itself inserted that still hold the seeded value, so `041`'s rows survive. The code defaults `50`/`60` stay in the readers.
@@ -549,8 +549,8 @@ idempotent guard seed (`ON CONFLICT … DO NOTHING`) that also backfills blank m
 
 ### feature 281 — signal-watchlist-expiry-pruning (`xstockstrat-portfolio` / `xstockstrat-config`)
 
-Paces the portfolio signal-entry expiry prune loop. Full-dotted `SCALAR_BOUNDS_REGISTRY` entry in
-`xstockstrat-config` (`configServiceImpl.ts`). **Seeded** (staging + production, global, stored as `int` `300`) by
+Paces the portfolio signal-entry expiry prune loop. Full-dotted `ScalarBounds` entry in
+`xstockstrat-config` (`internal/rules/registry.go`). **Seeded** (staging + production, global, stored as `int` `300`) by
 config migration `037_portfolio_signal_prune_interval`; its down deletes only the global rows (per-user overrides
 survive rollback).
 
@@ -563,7 +563,7 @@ survive rollback).
 Bounds the IBKR live-session-token (LST) lifecycle that now signs every IBKR call. All three keys follow feature
 102's "no config-service seed migration" pattern: **unseeded** (consumed-with-default), read live per handshake via
 `s.cfgW.GetInt` with the default supplied in Go code (`ibkrTiming`); `≤ 0` reads as the default. No
-`SCALAR_BOUNDS_REGISTRY` entry. Not tied to the broker's `IBKRRequestTimeout` (the per-request HTTP timeout).
+`ScalarBounds` entry. Not tied to the broker's `IBKRRequestTimeout` (the per-request HTTP timeout).
 
 | Key | Type | Default | Description |
 |---|---|---|---|
@@ -588,8 +588,8 @@ fan-out. **Seeded** (staging + production) by config migration `033_ledger_strea
 
 ### feature 240 — offline-account-full-pnl (xstockstrat-portfolio / xstockstrat-config)
 
-Bounds the last-close search window behind offline marks and Day P&L. Full-dotted `SCALAR_BOUNDS_REGISTRY` entry in
-`xstockstrat-config` (`configServiceImpl.ts`). **Seeded** by `041_heal_config_keys_to_reader_catalog` (feature 295, which retired the 227 waiver); `≤ 0` reads as the default and the key must be
+Bounds the last-close search window behind offline marks and Day P&L. Full-dotted `ScalarBounds` entry in
+`xstockstrat-config` (`internal/rules/registry.go`). **Seeded** by `041_heal_config_keys_to_reader_catalog` (feature 295, which retired the 227 waiver); `≤ 0` reads as the default and the key must be
 stored as `int`.
 
 | Key | Type | Default | Bounds | Notes |
@@ -599,8 +599,8 @@ stored as `int`.
 ### feature 231 — fix-after-hours-positions-priced (xstockstrat-marketdata / xstockstrat-config)
 
 Bounds the stored-close lookup that backs the new `Quote.mark_price` (one-sided after-hours quotes are marked at the
-newest stored `1d` close, never averaged with 0). Both keys are full-dotted `SCALAR_BOUNDS_REGISTRY` entries in
-`xstockstrat-config` (`configServiceImpl.ts`). **Seeded** by `041_heal_config_keys_to_reader_catalog` (feature 295, which retired the 227 waiver); `≤ 0` reads as the default and the keys must be
+newest stored `1d` close, never averaged with 0). Both keys are full-dotted `ScalarBounds` entries in
+`xstockstrat-config` (`internal/rules/registry.go`). **Seeded** by `041_heal_config_keys_to_reader_catalog` (feature 295, which retired the 227 waiver); `≤ 0` reads as the default and the keys must be
 stored as `int`. Timeout relationship:
 `portfolio.marketdata.quote_timeout_ms` (4000) > max(`marketdata.quotes.batch_timeout_ms`, `mark_timeout_ms`) + the warm read.
 
@@ -613,7 +613,7 @@ stored as `int`. Timeout relationship:
 
 Bounds the Book → Portfolio read path: a portfolio deadline on the marketdata quote fetch, a recency window on the
 cached quote reads, a detached cold-fetch budget, and an app-level quote retention loop. Each key is a full-dotted
-`SCALAR_BOUNDS_REGISTRY` entry in `xstockstrat-config` (`configServiceImpl.ts`), enforced at `SetConfig` even on
+`ScalarBounds` entry in `xstockstrat-config` (`internal/rules/registry.go`), enforced at `SetConfig` even on
 `create_key=true`. **Seeded** by `041_heal_config_keys_to_reader_catalog` (feature 295, which retired the 227 waiver); `≤ 0`
 reads as the default and the keys must be stored as `int`. `marketdata.retention.quotes_days` was previously
 documented-only (no reader) and is now implemented. Timeout relationship: `portfolio.marketdata.quote_timeout_ms`
@@ -629,8 +629,8 @@ documented-only (no reader) and is now implemented. Timeout relationship: `portf
 ### feature 227 — fix-opportunities-read-hangs (xstockstrat-analysis / xstockstrat-marketdata / xstockstrat-agent / xstockstrat-config)
 
 Adds **4** non-secret timeout keys that nest the `ListOpportunities` read path's deadlines (each hop's
-bound fits inside its caller's). Each is a full-dotted `SCALAR_BOUNDS_REGISTRY` entry in
-`xstockstrat-config` (`configServiceImpl.ts`), enforced at `SetConfig` even on `create_key=true`.
+bound fits inside its caller's). Each is a full-dotted `ScalarBounds` entry in
+`xstockstrat-config` (`internal/rules/registry.go`), enforced at `SetConfig` even on `create_key=true`.
 Shipped unseeded under a design waiver that feature 295 retired: all four are **seeded** by
 `041_heal_config_keys_to_reader_catalog`. A `≤ 0` (or non-finite) value reads
 as the default; the three `int` keys must be stored as `int` (another `value_type` reads as the default).
@@ -727,7 +727,7 @@ no DB row for these keys). Registers all **15** `analysis.opportunity.*` keys vi
 `028_analysis_opportunity_keys`** (global rows, both environments) so config-ui shows them and an admin
 can tune them without a raw `SetConfig(create_key)`. Every key is seeded at its **current code default**,
 so applying 028 is a **no-runtime-behavior change**. **10** numeric footgun keys additionally gain
-write-side `SCALAR_BOUNDS_REGISTRY` bounds (`configServiceImpl.ts`, feature 184), resolved via the
+write-side `ScalarBounds` bounds (`internal/rules/registry.go`, feature 184), resolved via the
 feature-182 two-operand lookup (the seeded `key` column is full-dotted). **5** cadence/TTL/snooze keys
 are seeded **unbounded** (no documented failure mode; under-bounding is the cheap-to-reverse direction).
 Bounds reject only out-of-range future `SetConfig` writes — no read path is affected. Per-key lower bound
@@ -766,7 +766,7 @@ seed `description`).
 and an admin can enable the materializer without a raw `SetConfig(create_key)`. All four are seeded at
 their **current code default** (`enabled=false`), so applying 027 is a **no-runtime-behavior change** —
 enabling stays a later operator config-ui toggle. The three int tuning keys additionally gain
-**write-side `SCALAR_BOUNDS_REGISTRY` bounds** (`configServiceImpl.ts`, feature 182) resolved via a
+**write-side `ScalarBounds` bounds** (`internal/rules/registry.go`, feature 182) resolved via a
 two-operand lookup (the seeded `key` column is full-dotted). Bounds reject only out-of-range future
 `SetConfig` writes — no read path is affected. **Visibility caveat:** a raw migration `INSERT` fires no
 `pg_notify`, so the keys appear in config-ui only after a config-service reload (restart/deploy, or the
@@ -782,7 +782,7 @@ next analysis-namespace `SetConfig`).
 ### feature 180 — watchlist-readiness-precompute (`xstockstrat-analysis`)
 
 Registers four `analysis.readiness_materializer.*` keys for the background readiness materializer
-loop — all **no-seed** (the `analysis.*` no-seed pattern) and **no `SCALAR_BOUNDS_REGISTRY` entry**
+loop — all **no-seed** (the `analysis.*` no-seed pattern) and **no `ScalarBounds` entry**
 (unlike feature 177's `stale_after_seconds`). The daily cadence anchor is the **dedicated**
 `refresh_hour_utc`, decoupled from `analysis.opportunity.refresh_hour_utc` (operator decision D-2) so
 the two daily loops tune independently. Jitter/retry reuse the existing `analysis.opportunity.*`
@@ -798,8 +798,8 @@ operational knobs (bounded, non-cadence — not the daily anchor). No config mig
 ### feature 177 — readiness-caching-poll-discipline (`xstockstrat-analysis` / `xstockstrat-config`)
 
 Registers three `analysis` keys, all read once/per-pass with a legitimate `0` honoured. Two are **no-seed** (the `analysis.opportunity.*`
-pattern); the readiness key adds a **`SCALAR_BOUNDS_REGISTRY` code entry** in `xstockstrat-config`
-(`configServiceImpl.ts`, the feature-161 precedent) enforcing `[0, 86399]` at `SetConfig` — no seed
+pattern); the readiness key adds a **`ScalarBounds` code entry** in `xstockstrat-config`
+(`internal/rules/registry.go`, the feature-161 precedent) enforcing `[0, 86399]` at `SetConfig` — no seed
 migration (the bound is enforced regardless of a seed row; a config-ui-discoverability seed migration
 is a noted follow-up, next free config NNN `027`).
 
@@ -856,13 +856,13 @@ would sit **below** the already-applied `025` and golang-migrate (`migrate up` a
 `key` column): `ingest.mcp_client.poll_interval_seconds` (int, default `300`) and
 `ingest.mcp_client.request_timeout_seconds` (int, default `30`) — the server-side MCP query loop's
 cadence and per-call timeout, both clamped to ≥1 at read (a loop-side clamp cannot busy-loop on a
-settable 0; the `SCALAR_BOUNDS_REGISTRY` hardening was declined in favor of the clamp). Declared in
+settable 0; the `ScalarBounds` hardening was declined in favor of the clamp). Declared in
 `services/xstockstrat-ingest/CLAUDE.md` § Config Keys Consumed. **NNN pre-assigned `025`** per
 `merge-order.md`; must merge **after** `022`/`023`/`024` (golang-migrate numeric-order apply).
 **Also introduces a dynamic secret key family** `ingest.mcp_credential.<slug>` (`is_secret=true`, one
 per registered `mcp_client` source) — **not seeded**; written at registration via
 `SetConfig(is_secret=true, create_key=true)` and resolvable only by ingest via `GetSecret` under the
-new `SECRET_CALLER_ALLOWLIST` `keyPrefixes: ['mcp_credential.']` grant (`authz.ts`) + reclaimed by
+new `secretGrants` `mcp_credential.` prefix grant (`internal/authz/authz.go`) + reclaimed by
 the orphan sweep (runbook). Superseded by
 feature 224 (below): the key is now an opaque per-user `ingest.mcp_credential.<uuid>`.
 
@@ -897,7 +897,7 @@ code default until an operator `SetConfig`s it, and is env-overridable per F-07.
 **Registers** `analysis.scoring.signal_decay_half_life_hours` (float, default `24.0`, migration 019)
 — the decay half-life feature 022 read with a hardcoded default but never registered. It carries
 **server-enforced scalar bounds `[0, 8760]`** (0 disables decay): the config service's
-`SCALAR_BOUNDS_REGISTRY` (`configServiceImpl.ts`) rejects an out-of-range/NaN `SetConfig` write
+`ScalarBounds` (`internal/rules/registry.go`) rejects an out-of-range/NaN `SetConfig` write
 `INVALID_ARGUMENT` (parsed via the all-oneof-shape `extractValueData`, so the agent's `float_val`
 write is guarded — not a config-ui-only check), and `ListKeys` emits a `ValidationRule` of the new
 `config.v1.ValueType.VALUE_TYPE_FLOAT_SCALAR` (proto enum value 2, additive/non-breaking) so config-ui

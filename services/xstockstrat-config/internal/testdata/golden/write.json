@@ -1,0 +1,5671 @@
+{
+  "provenance": {
+    "base_sha": "439861723c4c705e94eb8a526f2006d9bcf614f8",
+    "node_version": "v22.24.0",
+    "postgres": "PostgreSQL 16.16, timescaledb 2.32.3 (timescale/timescaledb:latest-pg16) with the repository's migrations applied",
+    "recorded_on": "2026-12-25",
+    "recorder": "Session tooling, not committed (feature 396 debate D-14, D-23): golden_dbtest_test.go's player pointed at the Node process over mTLS. A probe subscriber gave the phase of Node's 10 s re-send; every stream scenario ran between two re-sends.",
+    "rules": {
+      "go": "A step's go override holds an FR-13 letter (product-spec.md) and the JSON pointers it changes; everything else compares to node.",
+      "results": "code and message are the gRPC status the client saw; responses and messages are protojson with proto field names and unpopulated fields emitted.",
+      "run_token": "{{run}} starts every namespace and user the run owns; each run replaces it with a fresh prefix before sending and puts it back in every result.",
+      "symbols": "$millis is SetConfig's version, $now a time the run produced, $version.N the Nth distinct snapshot version of a step marked symbolic or reduced by only_keys. Other versions compare literally."
+    },
+    "service_command": "pnpm run build && node dist/index.js (APPLICATION_ENV=staging, the test master key of internal/testdata)",
+    "source": "Recorded from the Node.js xstockstrat-config at base_sha. The node results are a recording: never edit them by hand."
+  },
+  "teardown": [
+    {
+      "namespace": "portfolio",
+      "key": "marketdata.quote_timeout_ms",
+      "environment": "staging"
+    },
+    {
+      "namespace": "marketdata",
+      "key": "quotes.batch_timeout_ms",
+      "environment": "staging"
+    },
+    {
+      "namespace": "marketdata",
+      "key": "quotes.mark_timeout_ms",
+      "environment": "staging"
+    },
+    {
+      "namespace": "analysis",
+      "key": "engine.eval_interval_seconds",
+      "environment": "staging"
+    },
+    {
+      "namespace": "platform",
+      "key": "trading_state",
+      "environment": "staging"
+    }
+  ],
+  "steps": [
+    {
+      "id": "the fixed rows",
+      "kind": "sql",
+      "rows": [
+        {
+          "namespace": "portfolio",
+          "key": "marketdata.quote_timeout_ms",
+          "environment": "staging",
+          "value_type": "float",
+          "value_data": "4000",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "marketdata",
+          "key": "quotes.batch_timeout_ms",
+          "environment": "staging",
+          "value_type": "float",
+          "value_data": "2000",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "marketdata",
+          "key": "quotes.mark_timeout_ms",
+          "environment": "staging",
+          "value_type": "float",
+          "value_data": "1500",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "analysis",
+          "key": "engine.eval_interval_seconds",
+          "environment": "staging",
+          "value_type": "float",
+          "value_data": "60",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "platform",
+          "key": "trading_state",
+          "environment": "staging",
+          "value_type": "string",
+          "value_data": "ACTIVE",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        }
+      ]
+    },
+    {
+      "id": "order 1: prefixed key",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "analysis.engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "float_val": 5
+        }
+      },
+      "node": {
+        "code": 3,
+        "message": "config key must be namespace-relative: send \"engine.eval_interval_seconds\" with namespace \"analysis\" (got \"analysis.engine.eval_interval_seconds\")",
+        "response": null
+      }
+    },
+    {
+      "id": "order 2: scope",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "float_val": 5
+        }
+      },
+      "node": {
+        "code": 7,
+        "message": "admin scope required",
+        "response": null
+      }
+    },
+    {
+      "id": "order 3: author",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "float_val": 5
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "propagated identity required: send x-user-id or an authorized x-internal-caller",
+        "response": null
+      }
+    },
+    {
+      "id": "order 4: bounds",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "marketdata.quote_timeout_ms",
+        "namespace": "portfolio",
+        "value": {
+          "float_val": 5
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "portfolio.marketdata.quote_timeout_ms must be a number in [500, 8000] (got: 5)",
+        "response": null
+      }
+    },
+    {
+      "id": "order 5: cross-key",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "marketdata.quote_timeout_ms",
+        "namespace": "portfolio",
+        "value": {
+          "float_val": 1500
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "portfolio.marketdata.quote_timeout_ms (1500) must be greater than marketdata.quotes.batch_timeout_ms (stored: 2000) and marketdata.quotes.mark_timeout_ms (stored: 1500) — cross-key deadline ordering. Remedy: raise portfolio.marketdata.quote_timeout_ms above 2000",
+        "response": null
+      }
+    },
+    {
+      "id": "order 6: existence",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "missing",
+        "namespace": "{{run}}-w",
+        "value": {
+          "float_val": 5
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 5,
+        "message": "config key not registered: {{run}}-w.missing (env=staging, user=global); pass create_key=true to register it",
+        "response": null
+      }
+    },
+    {
+      "id": "order: trading_state author",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "trading_state",
+        "namespace": "platform",
+        "value": {
+          "string_val": "BAD"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "propagated identity required: send x-user-id or an authorized x-internal-caller",
+        "response": null
+      }
+    },
+    {
+      "id": "order: trading_state",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "trading_state",
+        "namespace": "platform",
+        "value": {
+          "string_val": "BAD"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "platform.trading_state must be one of ACTIVE, REDUCE_ONLY, HALTED (got: \"BAD\")",
+        "response": null
+      }
+    },
+    {
+      "id": "int_val at 2^53 comes first",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "analysis.x",
+        "namespace": "analysis",
+        "value": {
+          "int_val": "9007199254740992"
+        }
+      },
+      "node": {
+        "code": 13,
+        "message": "Error deserializing request",
+        "response": null
+      }
+    },
+    {
+      "id": "int_val at 2^53",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "big",
+        "namespace": "{{run}}-w",
+        "value": {
+          "int_val": "9007199254740992"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 13,
+        "message": "Error deserializing request",
+        "response": null
+      }
+    },
+    {
+      "id": "int_val at -2^53",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "big",
+        "namespace": "{{run}}-w",
+        "value": {
+          "int_val": "-9007199254740992"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 13,
+        "message": "Error deserializing request",
+        "response": null
+      }
+    },
+    {
+      "id": "int_val at 2^53-1",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "big",
+        "namespace": "{{run}}-w",
+        "value": {
+          "int_val": "9007199254740991"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "int_val at 2^53-1, read",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "big": {
+              "default_value": "",
+              "description": "",
+              "int_val": "9007199254740991",
+              "is_secret": false
+            }
+          },
+          "version": "2043bb4fc660c8e4"
+        }
+      }
+    },
+    {
+      "id": "no scope",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "k",
+        "namespace": "{{run}}-w",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "node": {
+        "code": 7,
+        "message": "admin scope required",
+        "response": null
+      }
+    },
+    {
+      "id": "an identity is not a scope",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "k",
+        "namespace": "{{run}}-w",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "metadata": [
+        [
+          "x-user-id",
+          "{{run}}-u7"
+        ]
+      ],
+      "node": {
+        "code": 7,
+        "message": "admin scope required",
+        "response": null
+      }
+    },
+    {
+      "id": "an unlisted internal caller",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "k",
+        "namespace": "{{run}}-w",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "metadata": [
+        [
+          "x-internal-caller",
+          "nobody"
+        ]
+      ],
+      "node": {
+        "code": 7,
+        "message": "admin scope required",
+        "response": null
+      }
+    },
+    {
+      "id": "the poller writes another key",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "k",
+        "namespace": "{{run}}-w",
+        "value": {
+          "string_val": "HALTED"
+        }
+      },
+      "metadata": [
+        [
+          "x-internal-caller",
+          "trading-reconciliation-poller"
+        ]
+      ],
+      "sans": [
+        "xstockstrat-trading"
+      ],
+      "node": {
+        "code": 7,
+        "message": "admin scope required",
+        "response": null
+      }
+    },
+    {
+      "id": "the poller releases",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "trading_state",
+        "namespace": "platform",
+        "value": {
+          "string_val": "ACTIVE"
+        }
+      },
+      "metadata": [
+        [
+          "x-internal-caller",
+          "trading-reconciliation-poller"
+        ]
+      ],
+      "sans": [
+        "xstockstrat-trading"
+      ],
+      "node": {
+        "code": 7,
+        "message": "admin scope required",
+        "response": null
+      }
+    },
+    {
+      "id": "the poller from another peer",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "trading_state",
+        "namespace": "platform",
+        "value": {
+          "string_val": "HALTED"
+        }
+      },
+      "metadata": [
+        [
+          "x-internal-caller",
+          "trading-reconciliation-poller"
+        ]
+      ],
+      "sans": [
+        "xstockstrat-notify"
+      ],
+      "node": {
+        "code": 7,
+        "message": "admin scope required",
+        "response": null
+      }
+    },
+    {
+      "id": "the poller without a SAN",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "trading_state",
+        "namespace": "platform",
+        "value": {
+          "string_val": "HALTED"
+        }
+      },
+      "metadata": [
+        [
+          "x-internal-caller",
+          "trading-reconciliation-poller"
+        ]
+      ],
+      "node": {
+        "code": 7,
+        "message": "admin scope required",
+        "response": null
+      }
+    },
+    {
+      "id": "the poller sends a number",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "trading_state",
+        "namespace": "platform",
+        "value": {
+          "int_val": "5"
+        }
+      },
+      "metadata": [
+        [
+          "x-internal-caller",
+          "trading-reconciliation-poller"
+        ]
+      ],
+      "sans": [
+        "xstockstrat-trading"
+      ],
+      "node": {
+        "code": 7,
+        "message": "admin scope required",
+        "response": null
+      }
+    },
+    {
+      "id": "the poller halts",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "trading_state",
+        "namespace": "platform",
+        "reason": "drift",
+        "value": {
+          "string_val": "HALTED"
+        }
+      },
+      "metadata": [
+        [
+          "x-internal-caller",
+          "trading-reconciliation-poller"
+        ]
+      ],
+      "sans": [
+        "xstockstrat-trading"
+      ],
+      "node": {
+        "code": 7,
+        "message": "admin scope required",
+        "response": null
+      }
+    },
+    {
+      "id": "not halted",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "platform"
+      },
+      "only_keys": [
+        "trading_state"
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "platform",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "trading_state": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "ACTIVE"
+            }
+          },
+          "version": "$version.1"
+        }
+      }
+    },
+    {
+      "id": "an admin halts",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "trading_state",
+        "namespace": "platform",
+        "value": {
+          "string_val": "HALTED"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "halted",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "platform"
+      },
+      "only_keys": [
+        "trading_state"
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "platform",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "trading_state": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "HALTED"
+            }
+          },
+          "version": "$version.2"
+        }
+      }
+    },
+    {
+      "id": "trading_state empty",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "trading_state",
+        "namespace": "platform",
+        "value": {
+          "string_val": ""
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "platform.trading_state must be one of ACTIVE, REDUCE_ONLY, HALTED (got: \"\")",
+        "response": null
+      }
+    },
+    {
+      "id": "trading_state escapes",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "trading_state",
+        "namespace": "platform",
+        "value": {
+          "string_val": "a\"b\\\n <é😀\u0001"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "platform.trading_state must be one of ACTIVE, REDUCE_ONLY, HALTED (got: \"a\\\"b\\\\\\n <é😀\\u0001\")",
+        "response": null
+      }
+    },
+    {
+      "id": "trading_state number",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "trading_state",
+        "namespace": "platform",
+        "value": {
+          "int_val": "5"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "platform.trading_state must be one of ACTIVE, REDUCE_ONLY, HALTED (got: \"\")",
+        "response": null
+      }
+    },
+    {
+      "id": "trading_state without a value",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "trading_state",
+        "namespace": "platform"
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "platform.trading_state must be one of ACTIVE, REDUCE_ONLY, HALTED (got: \"\")",
+        "response": null
+      }
+    },
+    {
+      "id": "trading_state in another namespace",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "trading_state",
+        "namespace": "{{run}}-w",
+        "value": {
+          "string_val": "zzz"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "bounds: string \"\"",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "string_val": ""
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "analysis.engine.eval_interval_seconds must be a number in [30, 600] (got: )",
+        "response": null
+      }
+    },
+    {
+      "id": "bounds: string \" 45 \"",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "string_val": " 45 "
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "bounds: string \"0x2D\"",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "string_val": "0x2D"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "bounds: string \"4_5\"",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "string_val": "4_5"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "analysis.engine.eval_interval_seconds must be a number in [30, 600] (got: 4_5)",
+        "response": null
+      }
+    },
+    {
+      "id": "bounds: string \"45abc\"",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "string_val": "45abc"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "analysis.engine.eval_interval_seconds must be a number in [30, 600] (got: 45abc)",
+        "response": null
+      }
+    },
+    {
+      "id": "bounds: string \"Infinity\"",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "string_val": "Infinity"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "analysis.engine.eval_interval_seconds must be a number in [30, 600] (got: Infinity)",
+        "response": null
+      }
+    },
+    {
+      "id": "bounds: string \"29.999\"",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "string_val": "29.999"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "analysis.engine.eval_interval_seconds must be a number in [30, 600] (got: 29.999)",
+        "response": null
+      }
+    },
+    {
+      "id": "bounds: string \"600.0001\"",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "string_val": "600.0001"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "analysis.engine.eval_interval_seconds must be a number in [30, 600] (got: 600.0001)",
+        "response": null
+      }
+    },
+    {
+      "id": "bounds: string \"true\"",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "string_val": "true"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "analysis.engine.eval_interval_seconds must be a number in [30, 600] (got: true)",
+        "response": null
+      }
+    },
+    {
+      "id": "bounds: 1e21",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "float_val": 1E+21
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "analysis.engine.eval_interval_seconds must be a number in [30, 600] (got: 1e+21)",
+        "response": null
+      }
+    },
+    {
+      "id": "bounds: NaN",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "float_val": "NaN"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "analysis.engine.eval_interval_seconds must be a number in [30, 600] (got: NaN)",
+        "response": null
+      }
+    },
+    {
+      "id": "bounds: int",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "int_val": "700"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "analysis.engine.eval_interval_seconds must be a number in [30, 600] (got: 700)",
+        "response": null
+      }
+    },
+    {
+      "id": "bounds: bool",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "bool_val": true
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "analysis.engine.eval_interval_seconds must be a number in [30, 600] (got: true)",
+        "response": null
+      }
+    },
+    {
+      "id": "bounds: json",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "json_val": {
+            "a": 1
+          }
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "analysis.engine.eval_interval_seconds must be a number in [30, 600] (got: {\"a\":1})",
+        "response": null
+      }
+    },
+    {
+      "id": "bounds: no value",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis"
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "analysis.engine.eval_interval_seconds must be a number in [30, 600] (got: )",
+        "response": null
+      }
+    },
+    {
+      "id": "bounds: no member",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {}
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "analysis.engine.eval_interval_seconds must be a number in [30, 600] (got: )",
+        "response": null
+      }
+    },
+    {
+      "id": "bounds: accepted",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "engine.eval_interval_seconds",
+        "namespace": "analysis",
+        "value": {
+          "float_val": 45.5
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "bounds: accepted, read",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "analysis"
+      },
+      "only_keys": [
+        "engine.eval_interval_seconds"
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "analysis",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "engine.eval_interval_seconds": {
+              "default_value": "",
+              "description": "",
+              "float_val": 45.5,
+              "is_secret": false
+            }
+          },
+          "version": "$version.3"
+        }
+      }
+    },
+    {
+      "id": "cross-key: batch above quote",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "quotes.batch_timeout_ms",
+        "namespace": "marketdata",
+        "value": {
+          "float_val": 4500
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "marketdata.quotes.batch_timeout_ms (4500) must be less than portfolio.marketdata.quote_timeout_ms (stored: 4000) — cross-key deadline ordering. Remedy: raise portfolio.marketdata.quote_timeout_ms above 4500 first",
+        "response": null
+      }
+    },
+    {
+      "id": "cross-key: equal",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "quotes.batch_timeout_ms",
+        "namespace": "marketdata",
+        "value": {
+          "float_val": 4000
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "marketdata.quotes.batch_timeout_ms (4000) must be less than portfolio.marketdata.quote_timeout_ms (stored: 4000) — cross-key deadline ordering. Remedy: raise portfolio.marketdata.quote_timeout_ms above 4000 first",
+        "response": null
+      }
+    },
+    {
+      "id": "cross-key: both violate",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "marketdata.quote_timeout_ms",
+        "namespace": "portfolio",
+        "value": {
+          "float_val": 1000
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "portfolio.marketdata.quote_timeout_ms (1000) must be greater than marketdata.quotes.batch_timeout_ms (stored: 2000) and marketdata.quotes.mark_timeout_ms (stored: 1500) — cross-key deadline ordering. Remedy: raise portfolio.marketdata.quote_timeout_ms above 2000",
+        "response": null
+      }
+    },
+    {
+      "id": "cross-key: accepted",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "marketdata.quote_timeout_ms",
+        "namespace": "portfolio",
+        "value": {
+          "float_val": 3000
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "cross-key: accepted, read",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "portfolio"
+      },
+      "only_keys": [
+        "marketdata.quote_timeout_ms"
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "portfolio",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "marketdata.quote_timeout_ms": {
+              "default_value": "",
+              "description": "",
+              "float_val": 3000,
+              "is_secret": false
+            }
+          },
+          "version": "$version.4"
+        }
+      }
+    },
+    {
+      "id": "a prefixed key",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "{{run}}-w.k",
+        "namespace": "{{run}}-w",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "config key must be namespace-relative: send \"k\" with namespace \"{{run}}-w\" (got \"{{run}}-w.k\")",
+        "response": null
+      }
+    },
+    {
+      "id": "a prefixed key with an empty namespace",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": ".x",
+        "namespace": "",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "new row for relation \"config_values\" violates check constraint \"config_values_key_relative_check\"",
+        "response": null
+      }
+    },
+    {
+      "id": "unknown key",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "missing",
+        "namespace": "{{run}}-w",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 5,
+        "message": "config key not registered: {{run}}-w.missing (env=staging, user=global); pass create_key=true to register it",
+        "response": null
+      }
+    },
+    {
+      "id": "unknown production key",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "environment": "ENVIRONMENT_PRODUCTION",
+        "key": "missing",
+        "namespace": "{{run}}-w",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 5,
+        "message": "config key not registered: {{run}}-w.missing (env=production, user=global); pass create_key=true to register it",
+        "response": null
+      }
+    },
+    {
+      "id": "unknown per-user key",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "missing",
+        "namespace": "{{run}}-w",
+        "user_id": "{{run}}-u7",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "metadata": [
+        [
+          "x-user-id",
+          "{{run}}-u7"
+        ]
+      ],
+      "node": {
+        "code": 5,
+        "message": "config key not registered: {{run}}-w.missing (env=staging, user={{run}}-u7); pass create_key=true to register it",
+        "response": null
+      }
+    },
+    {
+      "id": "per-user without identity",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "k",
+        "namespace": "{{run}}-w",
+        "user_id": "{{run}}-u7",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "node": {
+        "code": 7,
+        "message": "per-user config is self-service: you may only write your own user_id",
+        "response": null
+      }
+    },
+    {
+      "id": "per-user for another user",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "k",
+        "namespace": "{{run}}-w",
+        "user_id": "{{run}}-u8",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "metadata": [
+        [
+          "x-user-id",
+          "{{run}}-u7"
+        ]
+      ],
+      "node": {
+        "code": 7,
+        "message": "per-user config is self-service: you may only write your own user_id",
+        "response": null
+      }
+    },
+    {
+      "id": "per-user for another user, admin",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "k",
+        "namespace": "{{run}}-w",
+        "user_id": "{{run}}-u8",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 7,
+        "message": "per-user config is self-service: you may only write your own user_id",
+        "response": null
+      }
+    },
+    {
+      "id": "per-user from the poller",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "trading_state",
+        "namespace": "platform",
+        "user_id": "{{run}}-u7",
+        "value": {
+          "string_val": "HALTED"
+        }
+      },
+      "metadata": [
+        [
+          "x-internal-caller",
+          "trading-reconciliation-poller"
+        ]
+      ],
+      "sans": [
+        "xstockstrat-trading"
+      ],
+      "node": {
+        "code": 7,
+        "message": "per-user config is self-service: you may only write your own user_id",
+        "response": null
+      }
+    },
+    {
+      "id": "create string",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "string",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "string_val": "text"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create string.empty",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "string.empty",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "string_val": ""
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create int",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "int",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "int_val": "7"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create int.zero",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "int.zero",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "int_val": "0"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create int.negative",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "int.negative",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "int_val": "-3"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create float",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "float",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "float_val": 0.1
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create float.whole",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "float.whole",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "float_val": 5
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create float.zero",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "float.zero",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "float_val": 0
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create float.exp",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "float.exp",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "float_val": 1E+21
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create float.small",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "float.small",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "float_val": 1E-7
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create float.nan",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "float.nan",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "float_val": "NaN"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create float.inf",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "float.inf",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "float_val": "-Infinity"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create bool",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "bool",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "bool_val": true
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create bool.false",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "bool.false",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "bool_val": false
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create json",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "json",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "json_val": {
+            "a": [
+              1,
+              null,
+              {
+                "b": "<é>"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create json.empty",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "json.empty",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "json_val": {}
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create none",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "none",
+        "namespace": "{{run}}-w2",
+        "value": {}
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create without a value",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "absent",
+        "namespace": "{{run}}-w2"
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create an empty key",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "create ignores description",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "author": "someone",
+        "create_key": true,
+        "key": "described",
+        "namespace": "{{run}}-w2",
+        "reason": "why",
+        "value": {
+          "default_value": "e",
+          "description": "d",
+          "string_val": "x"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "created",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "absent": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "bool": {
+              "bool_val": true,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "bool.false": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "described": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "float": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0.1,
+              "is_secret": false
+            },
+            "float.exp": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E+21,
+              "is_secret": false
+            },
+            "float.inf": {
+              "default_value": "",
+              "description": "",
+              "float_val": "-Infinity",
+              "is_secret": false
+            },
+            "float.nan": {
+              "default_value": "",
+              "description": "",
+              "float_val": "NaN",
+              "is_secret": false
+            },
+            "float.small": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E-7,
+              "is_secret": false
+            },
+            "float.whole": {
+              "default_value": "",
+              "description": "",
+              "float_val": 5,
+              "is_secret": false
+            },
+            "float.zero": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0,
+              "is_secret": false
+            },
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "7",
+              "is_secret": false
+            },
+            "int.negative": {
+              "default_value": "",
+              "description": "",
+              "int_val": "-3",
+              "is_secret": false
+            },
+            "int.zero": {
+              "default_value": "",
+              "description": "",
+              "int_val": "0",
+              "is_secret": false
+            },
+            "json": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"a\":[1,null,{\"b\":\"<é>\"}]}"
+            },
+            "json.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{}"
+            },
+            "none": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "string": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "text"
+            },
+            "string.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            }
+          },
+          "version": "71e9d2642957c1ed"
+        }
+      }
+    },
+    {
+      "id": "created, listed",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "namespace": "{{run}}-w2"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "keys": [
+            {
+              "consuming_service": "",
+              "current_value": "x",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "absent",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "true",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "bool",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "false",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "bool.false",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "x",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "described",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "0.1",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "float",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "1e+21",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "float.exp",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "-Infinity",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "float.inf",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "NaN",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "float.nan",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "1e-7",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "float.small",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "5",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "float.whole",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "0",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "float.zero",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "7",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "int",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "-3",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "int.negative",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "0",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "int.zero",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "{\"a\":[1,null,{\"b\":\"<é>\"}]}",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "json",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "{}",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "json.empty",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "none",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "text",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "string",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "string.empty",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "update string with {\"float_val\": 5}",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "string",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "float_val": 5
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "update string with {\"float_val\": 5}, read",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "absent": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "bool": {
+              "bool_val": true,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "bool.false": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "described": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "float": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0.1,
+              "is_secret": false
+            },
+            "float.exp": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E+21,
+              "is_secret": false
+            },
+            "float.inf": {
+              "default_value": "",
+              "description": "",
+              "float_val": "-Infinity",
+              "is_secret": false
+            },
+            "float.nan": {
+              "default_value": "",
+              "description": "",
+              "float_val": "NaN",
+              "is_secret": false
+            },
+            "float.small": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E-7,
+              "is_secret": false
+            },
+            "float.whole": {
+              "default_value": "",
+              "description": "",
+              "float_val": 5,
+              "is_secret": false
+            },
+            "float.zero": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0,
+              "is_secret": false
+            },
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "7",
+              "is_secret": false
+            },
+            "int.negative": {
+              "default_value": "",
+              "description": "",
+              "int_val": "-3",
+              "is_secret": false
+            },
+            "int.zero": {
+              "default_value": "",
+              "description": "",
+              "int_val": "0",
+              "is_secret": false
+            },
+            "json": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"a\":[1,null,{\"b\":\"<é>\"}]}"
+            },
+            "json.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{}"
+            },
+            "none": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "string": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "5"
+            },
+            "string.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            }
+          },
+          "version": "5012e49295236530"
+        }
+      }
+    },
+    {
+      "id": "update string with {\"bool_val\": true}",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "string",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "bool_val": true
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "update string with {\"bool_val\": true}, read",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "absent": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "bool": {
+              "bool_val": true,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "bool.false": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "described": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "float": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0.1,
+              "is_secret": false
+            },
+            "float.exp": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E+21,
+              "is_secret": false
+            },
+            "float.inf": {
+              "default_value": "",
+              "description": "",
+              "float_val": "-Infinity",
+              "is_secret": false
+            },
+            "float.nan": {
+              "default_value": "",
+              "description": "",
+              "float_val": "NaN",
+              "is_secret": false
+            },
+            "float.small": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E-7,
+              "is_secret": false
+            },
+            "float.whole": {
+              "default_value": "",
+              "description": "",
+              "float_val": 5,
+              "is_secret": false
+            },
+            "float.zero": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0,
+              "is_secret": false
+            },
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "7",
+              "is_secret": false
+            },
+            "int.negative": {
+              "default_value": "",
+              "description": "",
+              "int_val": "-3",
+              "is_secret": false
+            },
+            "int.zero": {
+              "default_value": "",
+              "description": "",
+              "int_val": "0",
+              "is_secret": false
+            },
+            "json": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"a\":[1,null,{\"b\":\"<é>\"}]}"
+            },
+            "json.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{}"
+            },
+            "none": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "string": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "true"
+            },
+            "string.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            }
+          },
+          "version": "55e130c03f0d66df"
+        }
+      }
+    },
+    {
+      "id": "update string with {\"json_val\": {\"z\": 1}}",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "string",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "json_val": {
+            "z": 1
+          }
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "update string with {\"json_val\": {\"z\": 1}}, read",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "absent": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "bool": {
+              "bool_val": true,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "bool.false": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "described": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "float": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0.1,
+              "is_secret": false
+            },
+            "float.exp": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E+21,
+              "is_secret": false
+            },
+            "float.inf": {
+              "default_value": "",
+              "description": "",
+              "float_val": "-Infinity",
+              "is_secret": false
+            },
+            "float.nan": {
+              "default_value": "",
+              "description": "",
+              "float_val": "NaN",
+              "is_secret": false
+            },
+            "float.small": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E-7,
+              "is_secret": false
+            },
+            "float.whole": {
+              "default_value": "",
+              "description": "",
+              "float_val": 5,
+              "is_secret": false
+            },
+            "float.zero": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0,
+              "is_secret": false
+            },
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "7",
+              "is_secret": false
+            },
+            "int.negative": {
+              "default_value": "",
+              "description": "",
+              "int_val": "-3",
+              "is_secret": false
+            },
+            "int.zero": {
+              "default_value": "",
+              "description": "",
+              "int_val": "0",
+              "is_secret": false
+            },
+            "json": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"a\":[1,null,{\"b\":\"<é>\"}]}"
+            },
+            "json.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{}"
+            },
+            "none": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "string": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"z\":1}"
+            },
+            "string.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            }
+          },
+          "version": "9aa27b1cd4a00fc5"
+        }
+      }
+    },
+    {
+      "id": "update int with {\"float_val\": 9.5}",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "int",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "float_val": 9.5
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "update int with {\"float_val\": 9.5}, read",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "absent": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "bool": {
+              "bool_val": true,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "bool.false": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "described": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "float": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0.1,
+              "is_secret": false
+            },
+            "float.exp": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E+21,
+              "is_secret": false
+            },
+            "float.inf": {
+              "default_value": "",
+              "description": "",
+              "float_val": "-Infinity",
+              "is_secret": false
+            },
+            "float.nan": {
+              "default_value": "",
+              "description": "",
+              "float_val": "NaN",
+              "is_secret": false
+            },
+            "float.small": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E-7,
+              "is_secret": false
+            },
+            "float.whole": {
+              "default_value": "",
+              "description": "",
+              "float_val": 5,
+              "is_secret": false
+            },
+            "float.zero": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0,
+              "is_secret": false
+            },
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "9",
+              "is_secret": false
+            },
+            "int.negative": {
+              "default_value": "",
+              "description": "",
+              "int_val": "-3",
+              "is_secret": false
+            },
+            "int.zero": {
+              "default_value": "",
+              "description": "",
+              "int_val": "0",
+              "is_secret": false
+            },
+            "json": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"a\":[1,null,{\"b\":\"<é>\"}]}"
+            },
+            "json.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{}"
+            },
+            "none": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "string": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"z\":1}"
+            },
+            "string.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            }
+          },
+          "version": "7720f145e55e4721"
+        }
+      }
+    },
+    {
+      "id": "update int with {\"string_val\": \"12abc\"}",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "int",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "string_val": "12abc"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "update int with {\"string_val\": \"12abc\"}, read",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "absent": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "bool": {
+              "bool_val": true,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "bool.false": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "described": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "float": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0.1,
+              "is_secret": false
+            },
+            "float.exp": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E+21,
+              "is_secret": false
+            },
+            "float.inf": {
+              "default_value": "",
+              "description": "",
+              "float_val": "-Infinity",
+              "is_secret": false
+            },
+            "float.nan": {
+              "default_value": "",
+              "description": "",
+              "float_val": "NaN",
+              "is_secret": false
+            },
+            "float.small": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E-7,
+              "is_secret": false
+            },
+            "float.whole": {
+              "default_value": "",
+              "description": "",
+              "float_val": 5,
+              "is_secret": false
+            },
+            "float.zero": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0,
+              "is_secret": false
+            },
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "12",
+              "is_secret": false
+            },
+            "int.negative": {
+              "default_value": "",
+              "description": "",
+              "int_val": "-3",
+              "is_secret": false
+            },
+            "int.zero": {
+              "default_value": "",
+              "description": "",
+              "int_val": "0",
+              "is_secret": false
+            },
+            "json": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"a\":[1,null,{\"b\":\"<é>\"}]}"
+            },
+            "json.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{}"
+            },
+            "none": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "string": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"z\":1}"
+            },
+            "string.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            }
+          },
+          "version": "a881ab792c924910"
+        }
+      }
+    },
+    {
+      "id": "update float with {\"int_val\": \"3\"}",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "float",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "int_val": "3"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "update float with {\"int_val\": \"3\"}, read",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "absent": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "bool": {
+              "bool_val": true,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "bool.false": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "described": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "float": {
+              "default_value": "",
+              "description": "",
+              "float_val": 3,
+              "is_secret": false
+            },
+            "float.exp": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E+21,
+              "is_secret": false
+            },
+            "float.inf": {
+              "default_value": "",
+              "description": "",
+              "float_val": "-Infinity",
+              "is_secret": false
+            },
+            "float.nan": {
+              "default_value": "",
+              "description": "",
+              "float_val": "NaN",
+              "is_secret": false
+            },
+            "float.small": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E-7,
+              "is_secret": false
+            },
+            "float.whole": {
+              "default_value": "",
+              "description": "",
+              "float_val": 5,
+              "is_secret": false
+            },
+            "float.zero": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0,
+              "is_secret": false
+            },
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "12",
+              "is_secret": false
+            },
+            "int.negative": {
+              "default_value": "",
+              "description": "",
+              "int_val": "-3",
+              "is_secret": false
+            },
+            "int.zero": {
+              "default_value": "",
+              "description": "",
+              "int_val": "0",
+              "is_secret": false
+            },
+            "json": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"a\":[1,null,{\"b\":\"<é>\"}]}"
+            },
+            "json.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{}"
+            },
+            "none": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "string": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"z\":1}"
+            },
+            "string.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            }
+          },
+          "version": "fefab0ba7f4f12a0"
+        }
+      }
+    },
+    {
+      "id": "update bool with {\"string_val\": \"yes\"}",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "bool",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "string_val": "yes"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "update bool with {\"string_val\": \"yes\"}, read",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "absent": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "bool": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "bool.false": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "described": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "float": {
+              "default_value": "",
+              "description": "",
+              "float_val": 3,
+              "is_secret": false
+            },
+            "float.exp": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E+21,
+              "is_secret": false
+            },
+            "float.inf": {
+              "default_value": "",
+              "description": "",
+              "float_val": "-Infinity",
+              "is_secret": false
+            },
+            "float.nan": {
+              "default_value": "",
+              "description": "",
+              "float_val": "NaN",
+              "is_secret": false
+            },
+            "float.small": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E-7,
+              "is_secret": false
+            },
+            "float.whole": {
+              "default_value": "",
+              "description": "",
+              "float_val": 5,
+              "is_secret": false
+            },
+            "float.zero": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0,
+              "is_secret": false
+            },
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "12",
+              "is_secret": false
+            },
+            "int.negative": {
+              "default_value": "",
+              "description": "",
+              "int_val": "-3",
+              "is_secret": false
+            },
+            "int.zero": {
+              "default_value": "",
+              "description": "",
+              "int_val": "0",
+              "is_secret": false
+            },
+            "json": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"a\":[1,null,{\"b\":\"<é>\"}]}"
+            },
+            "json.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{}"
+            },
+            "none": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "string": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"z\":1}"
+            },
+            "string.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            }
+          },
+          "version": "724fb28f4b5bb7f0"
+        }
+      }
+    },
+    {
+      "id": "update json with {\"string_val\": \"not json\"}",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "json",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "string_val": "not json"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "update json with {\"string_val\": \"not json\"}, read",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "absent": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "bool": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "bool.false": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "described": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "float": {
+              "default_value": "",
+              "description": "",
+              "float_val": 3,
+              "is_secret": false
+            },
+            "float.exp": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E+21,
+              "is_secret": false
+            },
+            "float.inf": {
+              "default_value": "",
+              "description": "",
+              "float_val": "-Infinity",
+              "is_secret": false
+            },
+            "float.nan": {
+              "default_value": "",
+              "description": "",
+              "float_val": "NaN",
+              "is_secret": false
+            },
+            "float.small": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E-7,
+              "is_secret": false
+            },
+            "float.whole": {
+              "default_value": "",
+              "description": "",
+              "float_val": 5,
+              "is_secret": false
+            },
+            "float.zero": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0,
+              "is_secret": false
+            },
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "12",
+              "is_secret": false
+            },
+            "int.negative": {
+              "default_value": "",
+              "description": "",
+              "int_val": "-3",
+              "is_secret": false
+            },
+            "int.zero": {
+              "default_value": "",
+              "description": "",
+              "int_val": "0",
+              "is_secret": false
+            },
+            "json": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "not json"
+            },
+            "json.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{}"
+            },
+            "none": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "string": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"z\":1}"
+            },
+            "string.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            }
+          },
+          "version": "6d2777963e421606"
+        }
+      }
+    },
+    {
+      "id": "update string.empty with {}",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "string.empty",
+        "namespace": "{{run}}-w2",
+        "value": {}
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "update string.empty with {}, read",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "absent": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "bool": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "bool.false": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "described": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "float": {
+              "default_value": "",
+              "description": "",
+              "float_val": 3,
+              "is_secret": false
+            },
+            "float.exp": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E+21,
+              "is_secret": false
+            },
+            "float.inf": {
+              "default_value": "",
+              "description": "",
+              "float_val": "-Infinity",
+              "is_secret": false
+            },
+            "float.nan": {
+              "default_value": "",
+              "description": "",
+              "float_val": "NaN",
+              "is_secret": false
+            },
+            "float.small": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E-7,
+              "is_secret": false
+            },
+            "float.whole": {
+              "default_value": "",
+              "description": "",
+              "float_val": 5,
+              "is_secret": false
+            },
+            "float.zero": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0,
+              "is_secret": false
+            },
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "12",
+              "is_secret": false
+            },
+            "int.negative": {
+              "default_value": "",
+              "description": "",
+              "int_val": "-3",
+              "is_secret": false
+            },
+            "int.zero": {
+              "default_value": "",
+              "description": "",
+              "int_val": "0",
+              "is_secret": false
+            },
+            "json": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "not json"
+            },
+            "json.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{}"
+            },
+            "none": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "string": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"z\":1}"
+            },
+            "string.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            }
+          },
+          "version": "6d2777963e421606"
+        }
+      }
+    },
+    {
+      "id": "a value of the wrong type for int",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "int",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "string_val": "abc"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "the namespace is unreadable now",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2"
+      },
+      "node": {
+        "code": 13,
+        "message": "Error serializing response",
+        "response": null
+      }
+    },
+    {
+      "id": "and repaired",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "int",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "int_val": "1"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "readable again",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "absent": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "bool": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "bool.false": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "described": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "float": {
+              "default_value": "",
+              "description": "",
+              "float_val": 3,
+              "is_secret": false
+            },
+            "float.exp": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E+21,
+              "is_secret": false
+            },
+            "float.inf": {
+              "default_value": "",
+              "description": "",
+              "float_val": "-Infinity",
+              "is_secret": false
+            },
+            "float.nan": {
+              "default_value": "",
+              "description": "",
+              "float_val": "NaN",
+              "is_secret": false
+            },
+            "float.small": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E-7,
+              "is_secret": false
+            },
+            "float.whole": {
+              "default_value": "",
+              "description": "",
+              "float_val": 5,
+              "is_secret": false
+            },
+            "float.zero": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0,
+              "is_secret": false
+            },
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "1",
+              "is_secret": false
+            },
+            "int.negative": {
+              "default_value": "",
+              "description": "",
+              "int_val": "-3",
+              "is_secret": false
+            },
+            "int.zero": {
+              "default_value": "",
+              "description": "",
+              "int_val": "0",
+              "is_secret": false
+            },
+            "json": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "not json"
+            },
+            "json.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{}"
+            },
+            "none": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "string": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"z\":1}"
+            },
+            "string.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            }
+          },
+          "version": "9cad34569480b2f8"
+        }
+      }
+    },
+    {
+      "id": "create an existing key",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "int",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "int_val": "2"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "a production row",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "environment": "ENVIRONMENT_PRODUCTION",
+        "key": "int",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "int_val": "3"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "the production row",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "environment": "ENVIRONMENT_PRODUCTION",
+        "namespace": "{{run}}-w2"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_PRODUCTION",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "3",
+              "is_secret": false
+            }
+          },
+          "version": "d7a3a049d6c4aa6c"
+        }
+      }
+    },
+    {
+      "id": "the staging rows",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "absent": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "bool": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "bool.false": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "described": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "float": {
+              "default_value": "",
+              "description": "",
+              "float_val": 3,
+              "is_secret": false
+            },
+            "float.exp": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E+21,
+              "is_secret": false
+            },
+            "float.inf": {
+              "default_value": "",
+              "description": "",
+              "float_val": "-Infinity",
+              "is_secret": false
+            },
+            "float.nan": {
+              "default_value": "",
+              "description": "",
+              "float_val": "NaN",
+              "is_secret": false
+            },
+            "float.small": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E-7,
+              "is_secret": false
+            },
+            "float.whole": {
+              "default_value": "",
+              "description": "",
+              "float_val": 5,
+              "is_secret": false
+            },
+            "float.zero": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0,
+              "is_secret": false
+            },
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "2",
+              "is_secret": false
+            },
+            "int.negative": {
+              "default_value": "",
+              "description": "",
+              "int_val": "-3",
+              "is_secret": false
+            },
+            "int.zero": {
+              "default_value": "",
+              "description": "",
+              "int_val": "0",
+              "is_secret": false
+            },
+            "json": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "not json"
+            },
+            "json.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{}"
+            },
+            "none": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "string": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"z\":1}"
+            },
+            "string.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            }
+          },
+          "version": "bd24201af46dc304"
+        }
+      }
+    },
+    {
+      "id": "per-user first override",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "int",
+        "namespace": "{{run}}-w2",
+        "user_id": "{{run}}-u7",
+        "value": {
+          "int_val": "70"
+        }
+      },
+      "metadata": [
+        [
+          "x-user-id",
+          "{{run}}-u7"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "per-user second write",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "int",
+        "namespace": "{{run}}-w2",
+        "user_id": "{{run}}-u7",
+        "value": {
+          "int_val": "71"
+        }
+      },
+      "metadata": [
+        [
+          "x-user-id",
+          "{{run}}-u7"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "per-user, created by an admin for itself",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "mine",
+        "namespace": "{{run}}-w2",
+        "user_id": "{{run}}-admin",
+        "value": {
+          "string_val": "m"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "u7 reads its override",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2",
+        "user_id": "{{run}}-u7"
+      },
+      "metadata": [
+        [
+          "x-user-id",
+          "{{run}}-u7"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "absent": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "bool": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "bool.false": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "described": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "float": {
+              "default_value": "",
+              "description": "",
+              "float_val": 3,
+              "is_secret": false
+            },
+            "float.exp": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E+21,
+              "is_secret": false
+            },
+            "float.inf": {
+              "default_value": "",
+              "description": "",
+              "float_val": "-Infinity",
+              "is_secret": false
+            },
+            "float.nan": {
+              "default_value": "",
+              "description": "",
+              "float_val": "NaN",
+              "is_secret": false
+            },
+            "float.small": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E-7,
+              "is_secret": false
+            },
+            "float.whole": {
+              "default_value": "",
+              "description": "",
+              "float_val": 5,
+              "is_secret": false
+            },
+            "float.zero": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0,
+              "is_secret": false
+            },
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "71",
+              "is_secret": false
+            },
+            "int.negative": {
+              "default_value": "",
+              "description": "",
+              "int_val": "-3",
+              "is_secret": false
+            },
+            "int.zero": {
+              "default_value": "",
+              "description": "",
+              "int_val": "0",
+              "is_secret": false
+            },
+            "json": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "not json"
+            },
+            "json.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{}"
+            },
+            "none": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "string": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"z\":1}"
+            },
+            "string.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            }
+          },
+          "version": "e6b531cf4e9f44a9"
+        }
+      }
+    },
+    {
+      "id": "others do not",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2",
+        "user_id": "{{run}}-u8"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "absent": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "bool": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "bool.false": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "described": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "float": {
+              "default_value": "",
+              "description": "",
+              "float_val": 3,
+              "is_secret": false
+            },
+            "float.exp": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E+21,
+              "is_secret": false
+            },
+            "float.inf": {
+              "default_value": "",
+              "description": "",
+              "float_val": "-Infinity",
+              "is_secret": false
+            },
+            "float.nan": {
+              "default_value": "",
+              "description": "",
+              "float_val": "NaN",
+              "is_secret": false
+            },
+            "float.small": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E-7,
+              "is_secret": false
+            },
+            "float.whole": {
+              "default_value": "",
+              "description": "",
+              "float_val": 5,
+              "is_secret": false
+            },
+            "float.zero": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0,
+              "is_secret": false
+            },
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "2",
+              "is_secret": false
+            },
+            "int.negative": {
+              "default_value": "",
+              "description": "",
+              "int_val": "-3",
+              "is_secret": false
+            },
+            "int.zero": {
+              "default_value": "",
+              "description": "",
+              "int_val": "0",
+              "is_secret": false
+            },
+            "json": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "not json"
+            },
+            "json.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{}"
+            },
+            "none": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "string": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"z\":1}"
+            },
+            "string.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            }
+          },
+          "version": "bd24201af46dc304"
+        }
+      }
+    },
+    {
+      "id": "the admin reads its own",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2",
+        "user_id": "{{run}}-admin"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "absent": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "bool": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "bool.false": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "described": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "float": {
+              "default_value": "",
+              "description": "",
+              "float_val": 3,
+              "is_secret": false
+            },
+            "float.exp": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E+21,
+              "is_secret": false
+            },
+            "float.inf": {
+              "default_value": "",
+              "description": "",
+              "float_val": "-Infinity",
+              "is_secret": false
+            },
+            "float.nan": {
+              "default_value": "",
+              "description": "",
+              "float_val": "NaN",
+              "is_secret": false
+            },
+            "float.small": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E-7,
+              "is_secret": false
+            },
+            "float.whole": {
+              "default_value": "",
+              "description": "",
+              "float_val": 5,
+              "is_secret": false
+            },
+            "float.zero": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0,
+              "is_secret": false
+            },
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "2",
+              "is_secret": false
+            },
+            "int.negative": {
+              "default_value": "",
+              "description": "",
+              "int_val": "-3",
+              "is_secret": false
+            },
+            "int.zero": {
+              "default_value": "",
+              "description": "",
+              "int_val": "0",
+              "is_secret": false
+            },
+            "json": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "not json"
+            },
+            "json.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{}"
+            },
+            "mine": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "m"
+            },
+            "none": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "string": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"z\":1}"
+            },
+            "string.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            }
+          },
+          "version": "763516ceda1e96e3"
+        }
+      }
+    },
+    {
+      "id": "a NUL in the key",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "a\u0000b",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 13,
+        "message": "invalid byte sequence for encoding \"UTF8\": 0x00",
+        "response": null
+      }
+    },
+    {
+      "id": "a NUL in the value",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "nul",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "string_val": "a\u0000b"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 13,
+        "message": "invalid byte sequence for encoding \"UTF8\": 0x00",
+        "response": null
+      }
+    },
+    {
+      "id": "a NUL in the reason",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "nul",
+        "namespace": "{{run}}-w2",
+        "reason": "\u0000",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 13,
+        "message": "invalid byte sequence for encoding \"UTF8\": 0x00",
+        "response": null
+      }
+    },
+    {
+      "id": "an unknown environment number",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "environment": 9,
+        "key": "int",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "int_val": "4"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "went to staging",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-w2"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-w2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "absent": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "bool": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "bool.false": {
+              "bool_val": false,
+              "default_value": "",
+              "description": "",
+              "is_secret": false
+            },
+            "described": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            },
+            "float": {
+              "default_value": "",
+              "description": "",
+              "float_val": 3,
+              "is_secret": false
+            },
+            "float.exp": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E+21,
+              "is_secret": false
+            },
+            "float.inf": {
+              "default_value": "",
+              "description": "",
+              "float_val": "-Infinity",
+              "is_secret": false
+            },
+            "float.nan": {
+              "default_value": "",
+              "description": "",
+              "float_val": "NaN",
+              "is_secret": false
+            },
+            "float.small": {
+              "default_value": "",
+              "description": "",
+              "float_val": 1E-7,
+              "is_secret": false
+            },
+            "float.whole": {
+              "default_value": "",
+              "description": "",
+              "float_val": 5,
+              "is_secret": false
+            },
+            "float.zero": {
+              "default_value": "",
+              "description": "",
+              "float_val": 0,
+              "is_secret": false
+            },
+            "int": {
+              "default_value": "",
+              "description": "",
+              "int_val": "4",
+              "is_secret": false
+            },
+            "int.negative": {
+              "default_value": "",
+              "description": "",
+              "int_val": "-3",
+              "is_secret": false
+            },
+            "int.zero": {
+              "default_value": "",
+              "description": "",
+              "int_val": "0",
+              "is_secret": false
+            },
+            "json": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "not json"
+            },
+            "json.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{}"
+            },
+            "none": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            },
+            "string": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"z\":1}"
+            },
+            "string.empty": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": ""
+            }
+          },
+          "version": "0759b164f129de70"
+        }
+      }
+    },
+    {
+      "id": "scope 0x4",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "int",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "int_val": "5"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "0x4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-u7"
+        ]
+      ],
+      "node": {
+        "code": 7,
+        "message": "admin scope required",
+        "response": null
+      }
+    },
+    {
+      "id": "scope 12",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "int",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "int_val": "6"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "12"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-u7"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "scope 8",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "int",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "int_val": "7"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "8"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-u7"
+        ]
+      ],
+      "node": {
+        "code": 7,
+        "message": "admin scope required",
+        "response": null
+      }
+    },
+    {
+      "id": "an identity of spaces",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "int",
+        "namespace": "{{run}}-w2",
+        "value": {
+          "int_val": "8"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "  "
+        ]
+      ],
+      "node": {
+        "code": 3,
+        "message": "propagated identity required: send x-user-id or an authorized x-internal-caller",
+        "response": null
+      }
+    }
+  ]
+}

@@ -14,8 +14,7 @@ You are the QA capability for the xstockstrat monorepo. You are the **only write
 owner — do not load the agent-owned ones:
 
 - **Agent-owned** (`qa-tester` reads these; you never do): `reference/test-design.md`,
-  `reference/lang-go.md`, `reference/lang-python.md`, `reference/lang-node.md`,
-  `reference/lang-frontend.md`. Loading them here would duplicate the agent's context for nothing.
+  `reference/lang-go.md`, `reference/lang-python.md`, `reference/lang-frontend.md`. Loading them here would duplicate the agent's context for nothing.
 - **Skill-owned** (you read these): `reference/fixtures.md` on `audit`/`add`/`update` or whenever a
   write needs a fixture decision; `reference/defect-filing.md` on `defect`.
 
@@ -29,7 +28,7 @@ owner — do not load the agent-owned ones:
 ## BOOT — run every session, before any sub-command
 
 **B1. Resolve target → service(s) → language(s).** Go: trading, portfolio, marketdata, ledger, identity,
-notify, ingest · Python: indicators, analysis, agent · Node: config · SvelteKit: ui.
+notify, ingest, config · Python: indicators, analysis, agent · SvelteKit: ui.
 
 **B2. Print the branch.** If it is `main-dev` or `main`, warn — you write into the working tree and
 never commit, so uncommitted test files would sit on a trunk branch (**F-02** adjacency).

@@ -2300,7 +2300,7 @@ def _config_env(environment: str) -> int:
 
 
 def _effective_config_user_id(user_id: str) -> str:
-    # Mirrors config boundReadUserId (services/xstockstrat-config/src/grpc/authz.ts);
+    # Mirrors config BoundReadUserID (services/xstockstrat-config/internal/authz/authz.go);
     # the two must change together.
     caller = _CALLER.get()
     if caller and caller[0] and not (caller[1] & _ADMIN) and user_id and user_id != caller[0]:

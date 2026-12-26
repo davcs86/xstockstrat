@@ -1,0 +1,488 @@
+ts_file	ts_case	go_package	go_test	disposition
+src/__tests__/aliasRemovalRowsMigration.test.ts	carries a number-free actor	-	-	kept:migration-checks
+src/__tests__/aliasRemovalRowsMigration.test.ts	holds no transaction statement (golang-migrate wraps the file)	-	-	kept:migration-checks
+src/__tests__/aliasRemovalRowsMigration.test.ts	is not a contract-of migration	-	-	kept:migration-checks
+src/__tests__/aliasRemovalRowsMigration.test.ts	matches the sha256 recorded in its operator rehearsal	-	-	kept:migration-checks
+src/__tests__/aliasRemovalRowsMigration.test.ts	names exactly the three target keys between the alias_removal_306 markers	-	-	kept:migration-checks
+src/__tests__/aliasRemovalRowsMigration.test.ts	records rehearsal counts per environment within the one-row-per-key bound	-	-	kept:migration-checks
+src/__tests__/alpacaAdaptiveRateLimitSeedMigration.test.ts	@AC-37 rewords the ceiling description only where it is still the seeded text	-	-	kept:migration-checks
+src/__tests__/alpacaAdaptiveRateLimitSeedMigration.test.ts	@AC-37 seeds each kill switch once per environment as a global bool row at true	-	-	kept:migration-checks
+src/__tests__/alpacaAdaptiveRateLimitSeedMigration.test.ts	the down deletes only untouched seed rows and swaps the description back	-	-	kept:migration-checks
+src/__tests__/alpacaAdaptiveRateLimitSeedMigration.test.ts	the guard text is the description a fresh database really holds	-	-	kept:migration-checks
+src/__tests__/alpacaAdaptiveRateLimitSeedMigration.test.ts	the stored keys are namespace-relative	-	-	kept:migration-checks
+src/__tests__/alpacaAdaptiveRateLimitSeedMigration.test.ts	the up is one insert-if-absent INSERT and one UPDATE of config.config_values	-	-	kept:migration-checks
+src/__tests__/analysisDataStageKeysSeedMigration.test.ts	@AC-21 statement 2 changes only the seeded default and the guarded description, and audits it	-	-	kept:migration-checks
+src/__tests__/analysisDataStageKeysSeedMigration.test.ts	each seeded int lies inside its SetConfig bounds	-	-	kept:migration-checks
+src/__tests__/analysisDataStageKeysSeedMigration.test.ts	seeds each of the two keys once per environment with its type and value	-	-	kept:migration-checks
+src/__tests__/analysisDataStageKeysSeedMigration.test.ts	statement 1 is one insert-if-absent INSERT into config.config_values	-	-	kept:migration-checks
+src/__tests__/analysisDataStageKeysSeedMigration.test.ts	the down restores the default and the description, then deletes exactly the untouched seed rows	-	-	kept:migration-checks
+src/__tests__/analysisDataStageKeysSeedMigration.test.ts	the new description states the edgar defaults and the edgar fail-safe	-	-	kept:migration-checks
+src/__tests__/analysisDataStageKeysSeedMigration.test.ts	the stored keys are namespace-relative	-	-	kept:migration-checks
+src/__tests__/analysisEvaluationKeysSeedMigration.test.ts	seeds each of the two keys once per environment with its type and value	-	-	kept:migration-checks
+src/__tests__/analysisEvaluationKeysSeedMigration.test.ts	the down is one DELETE of exactly the untouched seed rows	-	-	kept:migration-checks
+src/__tests__/analysisEvaluationKeysSeedMigration.test.ts	the read-source description names both values and ListOpportunities	-	-	kept:migration-checks
+src/__tests__/analysisEvaluationKeysSeedMigration.test.ts	the stored keys are namespace-relative	-	-	kept:migration-checks
+src/__tests__/analysisEvaluationKeysSeedMigration.test.ts	the up is one insert-if-absent INSERT into config.config_values	-	-	kept:migration-checks
+src/__tests__/analysisPipelineKeysSeedMigration.test.ts	@AC-14 @feature-295 seeds each of the six keys once per environment with its type and value	-	-	kept:migration-checks
+src/__tests__/analysisPipelineKeysSeedMigration.test.ts	each seeded int lies inside its SetConfig bounds	-	-	kept:migration-checks
+src/__tests__/analysisPipelineKeysSeedMigration.test.ts	the down is one DELETE of exactly the untouched seed rows	-	-	kept:migration-checks
+src/__tests__/analysisPipelineKeysSeedMigration.test.ts	the stored keys are namespace-relative	-	-	kept:migration-checks
+src/__tests__/analysisPipelineKeysSeedMigration.test.ts	the up is one insert-if-absent INSERT into config.config_values	-	-	kept:migration-checks
+src/__tests__/autheliaSsoSeedMigration.test.ts	@AC-1 @feature-296 every stored key is namespace-relative	-	-	kept:migration-checks
+src/__tests__/autheliaSsoSeedMigration.test.ts	@AC-41 seeds auth.mode as local, the code default, in both environments	-	-	kept:migration-checks
+src/__tests__/autheliaSsoSeedMigration.test.ts	every other plain row seeds an empty value equal to its default	-	-	kept:migration-checks
+src/__tests__/autheliaSsoSeedMigration.test.ts	seeds the 9 keys as one global sentinel row per environment (18)	-	-	kept:migration-checks
+src/__tests__/autheliaSsoSeedMigration.test.ts	seeds ui/oidc.client_secret as a value-less secret row per environment	-	-	kept:migration-checks
+src/__tests__/autheliaSsoSeedMigration.test.ts	the down deletes only sentinel rows still at their seed value, never a set secret	-	-	kept:migration-checks
+src/__tests__/autheliaSsoSeedMigration.test.ts	the up is exactly two insert-if-absent INSERTs and sends no notify	-	-	kept:migration-checks
+src/__tests__/barIngestBackoffSeedMigration.test.ts	@AC-11 the down deletes the key in namespace marketdata	-	-	kept:migration-checks
+src/__tests__/barIngestBackoffSeedMigration.test.ts	@AC-11 the up never overwrites an existing runtime value	-	-	kept:migration-checks
+src/__tests__/barIngestBackoffSeedMigration.test.ts	@AC-11 the up seeds the full-dotted int key at 21600000 for staging and production, globally	-	-	kept:migration-checks
+src/__tests__/barsMissBackoffSeedMigration.test.ts	seeds one global int row at 1800000 per environment, nothing else	-	-	kept:migration-checks
+src/__tests__/barsMissBackoffSeedMigration.test.ts	the down is one DELETE of exactly the seeded row, never an operator-changed one	-	-	kept:migration-checks
+src/__tests__/barsMissBackoffSeedMigration.test.ts	the seeded value lies inside the SetConfig bounds	-	-	kept:migration-checks
+src/__tests__/barsMissBackoffSeedMigration.test.ts	the stored key is namespace-relative	-	-	kept:migration-checks
+src/__tests__/barsMissBackoffSeedMigration.test.ts	the up is one insert-if-absent INSERT into config.config_values	-	-	kept:migration-checks
+src/__tests__/brokerPaperSeedMigration.test.ts	seeds one global bool row per environment: staging true, production false	-	-	kept:migration-checks
+src/__tests__/brokerPaperSeedMigration.test.ts	the down is one DELETE of exactly the seeded rows, never an operator-changed one	-	-	kept:migration-checks
+src/__tests__/brokerPaperSeedMigration.test.ts	the stored key is namespace-relative	-	-	kept:migration-checks
+src/__tests__/brokerPaperSeedMigration.test.ts	the up is one insert-if-absent INSERT into config.config_values	-	-	kept:migration-checks
+src/__tests__/changeFeedLiveness.test.ts	@AC-21 a silent LISTEN feed misses its heartbeat deadline, reconnects, and resyncs 15000	github.com/xstockstrat/config/internal/feed	TestASilentListenerIsDropped	ported
+src/__tests__/changeFeedLiveness.test.ts	a feed that echoes its heartbeat is never dropped	github.com/xstockstrat/config/internal/feed	TestAnEchoingListenerIsKept	ported
+src/__tests__/changeFeedLiveness.test.ts	bounds query waits and enables TCP keepalive, keeping the default max of 2	github.com/xstockstrat/config/internal/repository	TestNewPoolSettings	ported
+src/__tests__/configListenerTelemetry.test.ts	@AC-48 a WatchConfig client error counts watch.terminated{client_error}	github.com/xstockstrat/config/internal/feed	TestAFailedReadEndsTheStreamOnce	ported
+src/__tests__/configListenerTelemetry.test.ts	@AC-48 listener_up tracks drop and reconnect, and stays 0 when the client errors mid-reload	github.com/xstockstrat/config/internal/feed	TestALostListenerReconnectsAndResyncsEveryone	ported
+src/__tests__/configServiceImpl.test.ts	@AC-1 a prefixed key is refused INVALID_ARGUMENT before the allow-list decides	github.com/xstockstrat/config/internal/rules	TestAdmitSecretJudgesTheSpellingFirst	ported
+src/__tests__/configServiceImpl.test.ts	@AC-1 reconnects after the LISTEN connection drops and delivers the next change	github.com/xstockstrat/config/internal/feed	TestALostListenerReconnectsAndResyncsEveryone	ported
+src/__tests__/configServiceImpl.test.ts	@AC-11 SetConfig returns code 13 when the value write fails after the gate passes	github.com/xstockstrat/config/internal/service	TestSetConfigDatabaseFailures/upsert_Internal	ported
+src/__tests__/configServiceImpl.test.ts	@AC-2 a failed notification reload is logged, not an unhandled rejection	github.com/xstockstrat/config/internal/feed	TestAFailedReloadIsLoggedAndTheNextOneRuns	ported
+src/__tests__/configServiceImpl.test.ts	@AC-25 a marketdata call without the marketdata peer SAN logs peer_san_mismatch	github.com/xstockstrat/config/internal/service	TestGetSecret/other_peer	ported
+src/__tests__/configServiceImpl.test.ts	@AC-25 an ingest call for a marketdata key logs key_not_granted	github.com/xstockstrat/config/internal/service	TestGetSecret/key_outside_the_grant	ported
+src/__tests__/configServiceImpl.test.ts	@AC-26 an authorized read logs one GetSecret served line with found=true and no value	github.com/xstockstrat/config/internal/service	TestGetSecret/granted	ported
+src/__tests__/configServiceImpl.test.ts	@AC-3 GetConfig returns code 13 when the per-user overlay query fails	github.com/xstockstrat/config/internal/service	TestReadFailures	ported
+src/__tests__/configServiceImpl.test.ts	@AC-4 SetConfig returns code 13 when the existence-gate query fails, with no write	github.com/xstockstrat/config/internal/service	TestSetConfigDatabaseFailures/exact_Internal	ported
+src/__tests__/configServiceImpl.test.ts	@AC-48 a WatchConfig client error logs a WARN with the message and no config value	github.com/xstockstrat/config/internal/feed	TestAFailedReadEndsTheStreamOnce	ported
+src/__tests__/configServiceImpl.test.ts	@AC-6 a failed initial snapshot ends the stream with INTERNAL and gets no later write	github.com/xstockstrat/config/internal/service	TestAFailedWatchEndsWithAStatus	changed:a
+src/__tests__/configServiceImpl.test.ts	@AC-7 a change broadcast while the snapshot is in flight reaches the new subscriber	github.com/xstockstrat/config/internal/feed	TestAChangeDuringTheSnapshotReadIsCaughtUpOnce	ported
+src/__tests__/configServiceImpl.test.ts	@AC-8 a failed broadcast ends the subscriber with INTERNAL and logs the error	github.com/xstockstrat/config/internal/service	TestAFailedWatchEndsWithAStatus	changed:a
+src/__tests__/configServiceImpl.test.ts	@AC-9 resyncs a change committed while the listener was down, with no NOTIFY	github.com/xstockstrat/config/internal/feed	TestAChangeMadeWhileNobodyListenedIsResynced	ported
+src/__tests__/configServiceImpl.test.ts	a notification during a reconnect reloadAll is applied after it, in chain order	github.com/xstockstrat/config/internal/feed	TestNotificationsAroundAResync	ported
+src/__tests__/configServiceImpl.test.ts	an authorized read of an unset secret logs GetSecret served with found=false	github.com/xstockstrat/config/internal/service	TestGetSecret/unset	ported
+src/__tests__/configServiceImpl.test.ts	cancel during catch-up: no write, no destroy and no termination log	github.com/xstockstrat/config/internal/feed	TestLeavingDuringTheSnapshotReadIsSilent	ported
+src/__tests__/configServiceImpl.test.ts	ends a subscriber once: two failures give one destroy and one error log	github.com/xstockstrat/config/internal/feed	TestAFailedBroadcastEndsOnlyThatSubscriber	ported
+src/__tests__/configServiceImpl.test.ts	ignores a malformed notification payload	github.com/xstockstrat/config/internal/feed	TestDecodeNotification	ported
+src/__tests__/configServiceImpl.test.ts	imports the implementation under test	-	-	not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails the package
+src/__tests__/configServiceImpl.test.ts	keeps INVALID_ARGUMENT for an out-of-bounds value, before any query	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/order:_bounds	ported
+src/__tests__/configServiceImpl.test.ts	keeps NOT_FOUND for an unregistered key without create_key	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/exists:_production_text	ported
+src/__tests__/configServiceImpl.test.ts	keeps PERMISSION_DENIED for a global write without admin scope, before any query	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_user_only	ported
+src/__tests__/configServiceImpl.test.ts	logs the propagated x-trace-id when a subscriber is terminated	github.com/xstockstrat/config/internal/feed	TestAFailedReadEndsTheStreamOnce	ported
+src/__tests__/configServiceImpl.test.ts	omits validation for non-registered keys	github.com/xstockstrat/config/internal/service	TestListKeys	ported
+src/__tests__/configServiceImpl.test.ts	populates FLOAT_SCALAR validation for the decay key (feature 161)	github.com/xstockstrat/config/internal/rules	TestKeyMeta	ported
+src/__tests__/configServiceImpl.test.ts	reconnect pool.connect() rejects twice, then succeeds, and the backoff resets	github.com/xstockstrat/config/internal/feed	TestBackoffDoublesToItsCapAndResetsAfterAResync/no_connection	ported
+src/__tests__/configServiceImpl.test.ts	reconnect reloadAll rejects once: the new client is released and the retry re-broadcasts	github.com/xstockstrat/config/internal/feed	TestBackoffDoublesToItsCapAndResetsAfterAResync/the_reload_fails	ported
+src/__tests__/configServiceImpl.test.ts	runs LISTEN before the boot reloadAll SELECT	github.com/xstockstrat/config/internal/feed	TestBootListensBeforeItLoads	ported
+src/__tests__/configValueRoundtrip.test.ts	GetConfig reports is_secret=true for a secret row	github.com/xstockstrat/config/internal/service	TestSecretsAreRedactedOnEveryRead	ported
+src/__tests__/configValueRoundtrip.test.ts	classifies and stores a bool	github.com/xstockstrat/config/internal/value	TestStoredTextAndType	ported
+src/__tests__/configValueRoundtrip.test.ts	classifies and stores a float	github.com/xstockstrat/config/internal/value	TestStoredTextAndType	ported
+src/__tests__/configValueRoundtrip.test.ts	classifies and stores an int	github.com/xstockstrat/config/internal/value	TestStoredTextAndType	ported
+src/__tests__/configValueRoundtrip.test.ts	stores a string as a bare scalar, not a JSON blob	github.com/xstockstrat/config/internal/value	TestStoredTextAndType	ported
+src/__tests__/configValueRoundtrip.test.ts	stores what buildConfigValue can read back (bool)	github.com/xstockstrat/config/internal/value	TestStoredTextAndType	ported
+src/__tests__/contentVersion.test.ts	306 @AC-1 a marker NOTIFY triggers no reload and no broadcast	github.com/xstockstrat/config/internal/feed	TestASilentListenerIsDropped	ported
+src/__tests__/contentVersion.test.ts	@AC-26 a no-op reload or re-send keeps the version; one change adds exactly one	github.com/xstockstrat/config/internal/feed	TestTheLastPayloadIsSentAgainEveryTick	ported
+src/__tests__/contentVersion.test.ts	a NOTIFY or backstop broadcast with an unchanged version is skipped; a reconnect resync is not	github.com/xstockstrat/config/internal/feed	TestAnUnchangedNamespaceIsNotSentAgain	ported
+src/__tests__/crypto.test.ts	loadMasterKey fails closed on a missing key	github.com/xstockstrat/config/internal/secret	TestLoadKeyFollowsNode	ported
+src/__tests__/crypto.test.ts	loadMasterKey fails closed on a wrong-length key	github.com/xstockstrat/config/internal/secret	TestLoadKeyFollowsNode	ported
+src/__tests__/crypto.test.ts	never stores the plaintext in the ciphertext bytes (AC-1)	github.com/xstockstrat/config/internal/service	TestSetConfigStoresASecretOnlyEncrypted	ported
+src/__tests__/crypto.test.ts	produces a distinct ciphertext each call (random nonce)	github.com/xstockstrat/config/internal/secret	TestRoundTripUsesAFreshNonce	ported
+src/__tests__/crypto.test.ts	rejects a ciphertext decrypted with a different key	github.com/xstockstrat/config/internal/secret	TestDecryptRejectsWhatItCannotAuthenticate	ported
+src/__tests__/crypto.test.ts	rejects a one-byte-tampered ciphertext (GCM auth)	github.com/xstockstrat/config/internal/secret	TestDecryptRejectsWhatItCannotAuthenticate	ported
+src/__tests__/crypto.test.ts	rejects a too-short blob	github.com/xstockstrat/config/internal/secret	TestDecryptRejectsWhatItCannotAuthenticate	ported
+src/__tests__/crypto.test.ts	round-trips a plaintext through encrypt/decrypt	github.com/xstockstrat/config/internal/secret	TestRoundTripUsesAFreshNonce	ported
+src/__tests__/dbTls.test.ts	AC-3/AC-8: sslmode=disable connects without a CA	github.com/xstockstrat/config/internal/dbtls	TestResolve_DisableConnectsWithoutACA/AC-3/AC-8_no_CA	ported
+src/__tests__/dbTls.test.ts	AC-6: missing sslmode requires a CA	github.com/xstockstrat/config/internal/dbtls	TestResolve_Errors/AC-6_missing_sslmode_requires_a_CA	ported
+src/__tests__/dbTls.test.ts	AC-6: missing sslmode with a CA verifies against it and strips ssl params	github.com/xstockstrat/config/internal/dbtls	TestResolve_TLSModesVerifyAgainstTheCA	ported
+src/__tests__/dbTls.test.ts	URL parameter ssl is refused	github.com/xstockstrat/config/internal/dbtls	TestResolve_Errors/ssl	ported
+src/__tests__/dbTls.test.ts	URL parameter sslrootcert is refused	github.com/xstockstrat/config/internal/dbtls	TestResolve_Errors/sslrootcert	ported
+src/__tests__/dbTls.test.ts	URL parameter uselibpqcompat is refused	github.com/xstockstrat/config/internal/dbtls	TestResolve_Errors/uselibpqcompat	ported
+src/__tests__/dbTls.test.ts	invalid DATABASE_URL "" throws without echoing it	github.com/xstockstrat/config/internal/dbtls	TestResolve_Errors/unset	ported
+src/__tests__/dbTls.test.ts	invalid DATABASE_URL "not a url secretpw" throws without echoing it	github.com/xstockstrat/config/internal/dbtls	TestResolve_Errors/not_a_URL	ported
+src/__tests__/dbTls.test.ts	repeated sslmode is refused	github.com/xstockstrat/config/internal/dbtls	TestResolve_Errors/repeated_sslmode	ported
+src/__tests__/dbTls.test.ts	sslmode=disable does not exempt an ssl parameter	github.com/xstockstrat/config/internal/dbtls	TestResolve_Errors/disable_does_not_exempt_an_ssl_parameter	ported
+src/__tests__/dbTls.test.ts	sslmode=disabled is not treated as disable	github.com/xstockstrat/config/internal/dbtls	TestResolve_Errors/sslmode=disabled_is_not_disable	ported
+src/__tests__/dbTls.test.ts	sslmode=require with a CA verifies against it and strips ssl params	github.com/xstockstrat/config/internal/dbtls	TestResolve_TLSModesVerifyAgainstTheCA	ported
+src/__tests__/dbTls.test.ts	sslmode=require with an empty CA throws	github.com/xstockstrat/config/internal/dbtls	TestResolve_Errors/AC-11_sslmode=require_with_an_empty_CA	ported
+src/__tests__/dbTls.test.ts	sslmode=verify-full with a CA verifies against it and strips ssl params	github.com/xstockstrat/config/internal/dbtls	TestResolve_TLSModesVerifyAgainstTheCA	ported
+src/__tests__/dbTlsBoot.test.ts	AC-1: sslmode=require without a CA exits naming DATABASE_CA_CERT	github.com/xstockstrat/config/cmd/server	TestRun_RefusesToBootBeforeAnyConnection/TLS_without_a_CA	ported
+src/__tests__/dbTlsBoot.test.ts	AC-2 positive control: the right CA completes the handshake	github.com/xstockstrat/config/cmd/server	TestDatabaseServerCertMustChainToDatabaseCACert/the_configured_CA_completes_the_handshake	ported
+src/__tests__/dbTlsBoot.test.ts	AC-2: wrong CA exits with a verification error	github.com/xstockstrat/config/cmd/server	TestDatabaseServerCertMustChainToDatabaseCACert/another_CA_is_rejected	ported
+src/__tests__/dbTlsBoot.test.ts	AC-3: first packet is a StartupMessage, not an SSLRequest	github.com/xstockstrat/config/cmd/server	TestRun_ADatabaseThatDoesNotAnswerIsFatal	ported
+src/__tests__/deadRowsMigration.test.ts	carries a number-free actor	-	-	kept:migration-checks
+src/__tests__/deadRowsMigration.test.ts	holds no transaction statement (golang-migrate wraps the file)	-	-	kept:migration-checks
+src/__tests__/deadRowsMigration.test.ts	is not a contract-of migration	-	-	kept:migration-checks
+src/__tests__/deadRowsMigration.test.ts	matches the sha256 recorded in its operator rehearsal	-	-	kept:migration-checks
+src/__tests__/delistingConfirmationSeedMigration.test.ts	seeds one global int row at 5 per environment, nothing else	-	-	kept:migration-checks
+src/__tests__/delistingConfirmationSeedMigration.test.ts	the down is one DELETE of exactly the seeded row, never an operator-changed one	-	-	kept:migration-checks
+src/__tests__/delistingConfirmationSeedMigration.test.ts	the seeded value lies inside the SetConfig bounds	-	-	kept:migration-checks
+src/__tests__/delistingConfirmationSeedMigration.test.ts	the stored key is namespace-relative	-	-	kept:migration-checks
+src/__tests__/delistingConfirmationSeedMigration.test.ts	the up is one insert-if-absent INSERT into config.config_values	-	-	kept:migration-checks
+src/__tests__/dormantAlias.test.ts	@AC-1 a bool key keeps its stored false and no prefixed twin	github.com/xstockstrat/config/internal/service	TestKeysAreServedAsStored	ported
+src/__tests__/dormantAlias.test.ts	@AC-1 a relative stored key is not doubled into its prefixed spelling	github.com/xstockstrat/config/internal/service	TestKeysAreServedAsStored	ported
+src/__tests__/dormantAlias.test.ts	@AC-1 with the marker (no-row) the snapshot keys equal the stored keys exactly	github.com/xstockstrat/config/internal/service	TestKeysAreServedAsStored	ported
+src/__tests__/dormantAlias.test.ts	@AC-1 with the marker (no-table) the snapshot keys equal the stored keys exactly	github.com/xstockstrat/config/internal/service	TestKeysAreServedAsStored	ported
+src/__tests__/dormantAlias.test.ts	@AC-1 with the marker (row) the snapshot keys equal the stored keys exactly	github.com/xstockstrat/config/internal/service	TestKeysAreServedAsStored	ported
+src/__tests__/dormantAlias.test.ts	exactly one migration writes the relative_keys_v1 marker row, and it is the contract of 040	-	-	kept:migration-checks
+src/__tests__/indicatorsWarmPoolSeedMigration.test.ts	seeds the switch off once per environment with a description	-	-	kept:migration-checks
+src/__tests__/indicatorsWarmPoolSeedMigration.test.ts	the down is one DELETE of exactly the untouched seed rows	-	-	kept:migration-checks
+src/__tests__/indicatorsWarmPoolSeedMigration.test.ts	the stored key is namespace-relative	-	-	kept:migration-checks
+src/__tests__/indicatorsWarmPoolSeedMigration.test.ts	the up is one insert-if-absent INSERT into config.config_values	-	-	kept:migration-checks
+src/__tests__/internalCallerAuthz.test.ts	306 @AC-3 denies the prefixed `platform.trading_state` spelling (exact key equality)	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+src/__tests__/internalCallerAuthz.test.ts	@AC-1 (319) denies the poller when the peer SAN is xstockstrat-notify	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+src/__tests__/internalCallerAuthz.test.ts	@AC-25 denies the bare `trading_state` key: no grant is left to match it	github.com/xstockstrat/config/internal/authz	TestNoInternalCallerMayWrite	ported
+src/__tests__/internalCallerAuthz.test.ts	denies the former poller identity writing REDUCE_ONLY	github.com/xstockstrat/config/internal/authz	TestNoInternalCallerMayWrite	ported
+src/__tests__/internalCallerAuthz.test.ts	denies the former poller identity writing HALTED	github.com/xstockstrat/config/internal/authz	TestNoInternalCallerMayWrite	ported
+src/__tests__/internalCallerAuthz.test.ts	denies when xstockstrat-trading appears in a comma-separated SAN list	github.com/xstockstrat/config/internal/authz	TestNoInternalCallerMayWrite	ported
+src/__tests__/internalCallerAuthz.test.ts	denies an unlisted caller id even for an otherwise-allowed value	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+src/__tests__/internalCallerAuthz.test.ts	denies the same caller writing ACTIVE — direction restriction (Open Risk #4)	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+src/__tests__/internalCallerAuthz.test.ts	fails closed on absent metadata	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+src/__tests__/internalCallerAuthz.test.ts	fails closed when the call has no getAuthContext at all	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+src/__tests__/internalCallerAuthz.test.ts	fails closed when the peer presents no SAN	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+src/__tests__/internalCallerAuthz.test.ts	scopes the allow-list to (namespace, key), not just callerID	github.com/xstockstrat/config/internal/authz	TestInternalWriteGranted	ported
+src/__tests__/internalCallerSetConfig.test.ts	306 @AC-3 a prefixed poller key is INVALID_ARGUMENT and writes nothing	github.com/xstockstrat/config/internal/rules	TestAPrefixedKeyIsRefusedForEveryCaller	ported
+src/__tests__/internalCallerSetConfig.test.ts	@AC-1 (319) denies the poller header from any peer, the trading leaf included, and writes nothing	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
+src/__tests__/internalCallerSetConfig.test.ts	@AC-2 390 @AC-51 denies the former poller writing REDUCE_ONLY without admin scope, and writes nothing	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
+src/__tests__/internalCallerSetConfig.test.ts	denies the same caller writing HALTED, and writes nothing	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
+src/__tests__/internalCallerSetConfig.test.ts	an admin write carrying a forged x-internal-caller is attributed to the admin, caller_identity unset	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_admin_sends_the_poller_header	ported
+src/__tests__/internalCallerSetConfig.test.ts	an ordinary admin write to a different key leaves caller_identity unset	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/exists:_create	ported
+src/__tests__/internalCallerSetConfig.test.ts	rejects a call with neither admin scope nor an internal-caller header (pre-existing behavior unaffected)	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_none	ported
+src/__tests__/internalCallerSetConfig.test.ts	rejects an unlisted internal-caller id, and writes nothing	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_unlisted_internal_caller	ported
+src/__tests__/internalCallerSetConfig.test.ts	rejects the same caller writing ACTIVE — direction restriction — and writes nothing	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_poller_ACTIVE	ported
+src/__tests__/internalCallerSetConfig.test.ts	an admin still writes trading_state, attributed to the admin	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
+src/__tests__/listKeysCurrentValue.test.ts	SELECTs value_data alongside default_value	github.com/xstockstrat/config/internal/service	TestListKeys	ported
+src/__tests__/listKeysCurrentValue.test.ts	currentValue reflects value_data even when it has diverged from defaultValue	github.com/xstockstrat/config/internal/service	TestListKeys	ported
+src/__tests__/listKeysDedup.test.ts	de-dups per key via DISTINCT ON (key)	github.com/xstockstrat/config/internal/repository	TestDB_KeysListsOneRowPerKey	ported
+src/__tests__/listKeysDedup.test.ts	overlays the per-user row over the global row (user_id IS NULL OR user_id = $3), user wins	github.com/xstockstrat/config/internal/repository	TestDB_KeysListsOneRowPerKey	ported
+src/__tests__/listKeysDedup.test.ts	resolves only global rows when no user_id is given	github.com/xstockstrat/config/internal/repository	TestDB_KeysListsOneRowPerKey	ported
+src/__tests__/listKeysUpdatedAt.test.ts	AC-13: global scope returns the global row updatedAt	github.com/xstockstrat/config/internal/service	TestGoldenReplay	ported
+src/__tests__/listKeysUpdatedAt.test.ts	AC-6: user scope returns the per-user row updatedAt	github.com/xstockstrat/config/internal/service	TestGoldenReplay	ported
+src/__tests__/listKeysUpdatedAt.test.ts	AC-7: a secret row stays redacted but still carries updatedAt	github.com/xstockstrat/config/internal/service	TestListKeys	ported
+src/__tests__/listKeysUpdatedAt.test.ts	leaves updatedAt unset when the row has no updated_at	-	-	not-applicable:config_values.updated_at is TIMESTAMPTZ NOT NULL (migration 001), so a row without it cannot be read
+src/__tests__/listKeysUpdatedAt.test.ts	selects updated_at inside the DISTINCT ON resolved SELECT	github.com/xstockstrat/config/internal/repository	TestDB_KeysListsOneRowPerKey	ported
+src/__tests__/listKeysWire.test.ts	encodes environment as a real enum value, not UNRECOGNIZED	github.com/xstockstrat/config/internal/service	TestEnvironments	ported
+src/__tests__/listKeysWire.test.ts	no longer surfaces the removed analysis.signals.source_weights key (AC-8)	-	-	not-applicable:asserts the absence of a key its own fixture does not contain and of the FLOAT_MAP validation; the Go registry holds only scalar bounds (TestTablesMatchNode)
+src/__tests__/listKeysWire.test.ts	populates FLOAT_SCALAR validation for the registered decay key (AC-6)	github.com/xstockstrat/config/internal/service	TestListKeys	ported
+src/__tests__/listKeysWire.test.ts	preserves defaultValue and consumingService	github.com/xstockstrat/config/internal/service	TestListKeys	ported
+src/__tests__/listKeysWire.test.ts	reports currentValue from value_data, distinct from the defaultValue seed metadata	github.com/xstockstrat/config/internal/service	TestListKeys	ported
+src/__tests__/listKeysWire.test.ts	reports isSecret truthfully — the guard /config-ui depends on	github.com/xstockstrat/config/internal/service	TestListKeys	ported
+src/__tests__/liveEnrichTtlReseedMigration.test.ts	@AC-1 carries no ; outside the single statement terminator	-	-	kept:migration-checks
+src/__tests__/liveEnrichTtlReseedMigration.test.ts	@AC-1 down reverts only the sentinel rows at 20 and the 330 description	-	-	kept:migration-checks
+src/__tests__/liveEnrichTtlReseedMigration.test.ts	@AC-1 fires the four-field config_changed notify, forced by the final SELECT	-	-	kept:migration-checks
+src/__tests__/liveEnrichTtlReseedMigration.test.ts	@AC-1 is one guarded UPDATE CTE per direction with no insert, delete or default_value write	-	-	kept:migration-checks
+src/__tests__/liveEnrichTtlReseedMigration.test.ts	@AC-1 moves only the seeded 10 to a TTL above the 15s UI poll	-	-	kept:migration-checks
+src/__tests__/liveEnrichTtlReseedMigration.test.ts	@AC-1 rewrites the description only where it is still the verbatim 028 text	-	-	kept:migration-checks
+src/__tests__/liveEnrichTtlReseedMigration.test.ts	@AC-1 stamps the actor columns on the value branch only	-	-	kept:migration-checks
+src/__tests__/liveEnrichTtlReseedMigration.test.ts	@AC-1 targets the namespace-relative global staging/production rows only	-	-	kept:migration-checks
+src/__tests__/liveOnlyCycleMaxDaysSeedMigration.test.ts	seeds one global int row at 3 per environment, nothing else	-	-	kept:migration-checks
+src/__tests__/liveOnlyCycleMaxDaysSeedMigration.test.ts	the down is one DELETE of exactly the seeded row, never an operator-changed one	-	-	kept:migration-checks
+src/__tests__/liveOnlyCycleMaxDaysSeedMigration.test.ts	the seeded value lies inside the SetConfig bounds	-	-	kept:migration-checks
+src/__tests__/liveOnlyCycleMaxDaysSeedMigration.test.ts	the stored key is namespace-relative	-	-	kept:migration-checks
+src/__tests__/liveOnlyCycleMaxDaysSeedMigration.test.ts	the up is one insert-if-absent INSERT into config.config_values	-	-	kept:migration-checks
+src/__tests__/mcpCredentialSweep.test.ts	audits as the sweep actor (D-4)	-	-	kept:migration-checks
+src/__tests__/mcpCredentialSweep.test.ts	defaults grace_hours to 24 in its psql header	-	-	kept:migration-checks
+src/__tests__/mcpCredentialSweep.test.ts	holds no transaction statement	-	-	kept:migration-checks
+src/__tests__/mcpCredentialSweep.test.ts	is a single statement per file (O-21)	-	-	kept:migration-checks
+src/__tests__/mcpCredentialSweep.test.ts	keeps the predicate block byte-identical in sweep and preview (D-6)	-	-	kept:migration-checks
+src/__tests__/mcpCredentialSweep.test.ts	matches only unreferenced, aged, per-user ingest mcp_credential secrets of the same owner	-	-	kept:migration-checks
+src/__tests__/mcpCredentialSweep.test.ts	never names ciphertext, snapshots, latches or the 296 report table (D-3, O-23)	-	-	kept:migration-checks
+src/__tests__/mcpCredentialSweep.test.ts	notifies once per namespace, environment and user with all CONFIG-4 fields (D-7)	-	-	kept:migration-checks
+src/__tests__/mcpCredentialSweep.test.ts	references nt in the final SELECT	-	-	kept:migration-checks
+src/__tests__/mcpDeadlineBudgetMigration.test.ts	@AC-1 seeds the global staging + production extract budget at 35	-	-	kept:migration-checks
+src/__tests__/mcpDeadlineBudgetMigration.test.ts	@AC-2 changes no other key: no inverted-pair heal, no delete	-	-	kept:migration-checks
+src/__tests__/mcpDeadlineBudgetMigration.test.ts	@AC-2 clamps only global, non-secret, numeric read timeouts above 44 to 44	-	-	kept:migration-checks
+src/__tests__/mcpDeadlineBudgetMigration.test.ts	@AC-2 notifies the distinct seed and heal (namespace, environment) pairs, forced by the final SELECT	-	-	kept:migration-checks
+src/__tests__/mcpDeadlineBudgetMigration.test.ts	carries no migration number in its SQL	-	-	kept:migration-checks
+src/__tests__/mcpDeadlineBudgetMigration.test.ts	down deletes only the sentinel seed rows, never reverses the clamp, and notifies	-	-	kept:migration-checks
+src/__tests__/mcpDeadlineBudgetMigration.test.ts	is one statement per direction	-	-	kept:migration-checks
+src/__tests__/mcpDeadlineBudgetMigration.test.ts	pins the assertion file PREPARE copy to the up clamp	-	-	kept:migration-checks
+src/__tests__/mtls.test.ts	@AC-1: a plaintext client is refused	github.com/xstockstrat/config/internal/mtls	TestPlaintextClientRefused	ported
+src/__tests__/mtls.test.ts	@AC-2 + @AC-5: mutual handshake succeeds and the trio propagates	github.com/xstockstrat/config/internal/mtls	TestMutualHandshakeAndPropagation	ported
+src/__tests__/mtls.test.ts	@AC-4: fails closed when MTLS_* env is absent	github.com/xstockstrat/config/internal/mtls	TestFailClosedWhenEnvAbsent	ported
+src/__tests__/mtls.test.ts	negative matrix (wrong-CA): a foreign-CA client cert is rejected	github.com/xstockstrat/config/internal/mtls	TestWrongCARejected	ported
+src/__tests__/mtls.test.ts	negative matrix (wrong-SAN): a valid-CA cert pinned to the wrong name is rejected	github.com/xstockstrat/config/internal/mtls	TestWrongSANRejected	ported
+src/__tests__/notifyCommsgunSeedMigration.test.ts	@AC-16 seeds commsgun.app_key as a value-less secret row per environment	-	-	kept:migration-checks
+src/__tests__/notifyCommsgunSeedMigration.test.ts	@AC-16 seeds fanout.email_provider as auto and one global row per plain key and environment	-	-	kept:migration-checks
+src/__tests__/notifyCommsgunSeedMigration.test.ts	@AC-24 seeds commsgun.app_id per environment	-	-	kept:migration-checks
+src/__tests__/notifyCommsgunSeedMigration.test.ts	the down is one DELETE of the rows the up wrote, and never a secret that has been set	-	-	kept:migration-checks
+src/__tests__/notifyCommsgunSeedMigration.test.ts	the up is exactly two INSERTs into config.config_values, both insert-if-absent	-	-	kept:migration-checks
+src/__tests__/peerSanSpike.test.ts	a different client leaf carries its own SAN, not the ingest one	github.com/xstockstrat/config/internal/service	TestGetSecret/other_peer	ported
+src/__tests__/peerSanSpike.test.ts	exposes exactly the presented client DNS SAN	github.com/xstockstrat/config/internal/authz	TestSANsComeFromTheVerifiedPeerLeaf	ported
+src/__tests__/perUserSecrets.test.ts	AC-35: an owner per-user secret write is accepted and stored as ciphertext + [redacted]	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/secret:_exact_beats_global	ported
+src/__tests__/perUserSecrets.test.ts	GetSecret never falls back across scopes (empty user_id or another user → found:false)	github.com/xstockstrat/config/internal/service	TestGetSecret/never_another_user's_row	ported
+src/__tests__/perUserSecrets.test.ts	GetSecret resolves each owner's secret with exact scope	github.com/xstockstrat/config/internal/service	TestGetSecret/per-user,_exact_owner	ported
+src/__tests__/perUserSecrets.test.ts	a non-owner writing another user's per-user secret is PERMISSION_DENIED	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_per-user_other	ported
+src/__tests__/perUserSecrets.test.ts	ingest GetSecret without the xstockstrat-ingest peer SAN is PERMISSION_DENIED	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/perUserSecrets.test.ts	marketdata GetSecret requires the xstockstrat-marketdata peer SAN (254: AC-3/AC-4/AC-6)	github.com/xstockstrat/config/internal/service	TestGetSecret/other_peer	ported
+src/__tests__/perUserSecrets.test.ts	per-user secrets stay [redacted] on GetConfig/ListKeys/WatchConfig for alice, bob, and an admin	github.com/xstockstrat/config/internal/service	TestSecretsAreRedactedOnEveryRead	ported
+src/__tests__/readUserBinding.test.ts	AC-4: a non-admin GetConfig for a foreign id returns the caller own overlay	github.com/xstockstrat/config/internal/service	TestReadsAreBoundToTheCaller	ported
+src/__tests__/readUserBinding.test.ts	AC-5: a non-admin ListKeys for a foreign id binds to the caller	github.com/xstockstrat/config/internal/service	TestReadsAreBoundToTheCaller	ported
+src/__tests__/readUserBinding.test.ts	AC-6: a non-admin asking for its own id reads its own overlay	github.com/xstockstrat/config/internal/service	TestReadsAreBoundToTheCaller	ported
+src/__tests__/readUserBinding.test.ts	AC-8: an admin keeps the body id on both RPCs	github.com/xstockstrat/config/internal/service	TestReadsAreBoundToTheCaller	ported
+src/__tests__/readUserBinding.test.ts	a header-less caller keeps the body id on both RPCs	github.com/xstockstrat/config/internal/service	TestReadsAreBoundToTheCaller	ported
+src/__tests__/readUserBinding.test.ts	a per-user secret under a bound overlay comes back redacted	github.com/xstockstrat/config/internal/service	TestSecretsAreRedactedOnEveryRead	ported
+src/__tests__/readUserBinding.test.ts	an empty body id stays global: no overlay query, ListKeys binds ""	github.com/xstockstrat/config/internal/service	TestReadsAreBoundToTheCaller	ported
+src/__tests__/readUserBinding.test.ts	binds a non-admin caller asking for a foreign id to its own id	github.com/xstockstrat/config/internal/authz	TestBoundReadUserID	ported
+src/__tests__/readUserBinding.test.ts	keeps an empty body id global, even for a non-admin caller	github.com/xstockstrat/config/internal/authz	TestBoundReadUserID	ported
+src/__tests__/readUserBinding.test.ts	keeps the body id for a header-less caller	github.com/xstockstrat/config/internal/authz	TestBoundReadUserID	ported
+src/__tests__/readUserBinding.test.ts	keeps the body id for an admin caller	github.com/xstockstrat/config/internal/authz	TestBoundReadUserID	ported
+src/__tests__/readUserBinding.test.ts	keeps the caller own id	github.com/xstockstrat/config/internal/authz	TestBoundReadUserID	ported
+src/__tests__/readUserBinding.test.ts	regression pin: a header-carrying non-admin internal caller is bound, not refused	github.com/xstockstrat/config/internal/service	TestReadsAreBoundToTheCaller	ported
+src/__tests__/readUserBinding.test.ts	treats an unparseable scope as non-admin (fails closed)	github.com/xstockstrat/config/internal/authz	TestBoundReadUserID	ported
+src/__tests__/relativeKeysMigration.test.ts	carries exactly one contract-of header, naming 040	-	-	kept:migration-checks
+src/__tests__/relativeKeysMigration.test.ts	holds no transaction statement (golang-migrate wraps the file)	-	-	kept:migration-checks
+src/__tests__/relativeKeysMigration.test.ts	matches the sha256 recorded in its operator sign-off	-	-	kept:migration-checks
+src/__tests__/retiredPortfolioSnapshotInterval.test.ts	@AC-5 portfolio.snapshot.interval_minutes is retired by the config migration set	-	-	kept:migration-checks
+src/__tests__/scopeResolution.test.ts	ListKeys honors an explicit per-user scope	github.com/xstockstrat/config/internal/service	TestReadsAreBoundToTheCaller	ported
+src/__tests__/scopeResolution.test.ts	ListKeys honors production instead of collapsing to staging	github.com/xstockstrat/config/internal/service	TestEnvironments	ported
+src/__tests__/scopeResolution.test.ts	ListKeys maps the deprecated ENVIRONMENT_DEV to staging	github.com/xstockstrat/config/internal/service	TestEnvironments	ported
+src/__tests__/scopeResolution.test.ts	SetConfig writes the production row it was told to write	github.com/xstockstrat/config/internal/service	TestSetConfigWritesTheEnvironmentItIsTold	ported
+src/__tests__/scopeResolution.test.ts	an unspecified environment defaults to staging	github.com/xstockstrat/config/internal/service	TestEnvironments	ported
+src/__tests__/secretCallerAuthz.test.ts	@AC-14 authorizes notify for notify / commsgun.app_key over its own SAN	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretCallerAuthz.test.ts	@AC-14 denies a caller without a grant the notify key	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretCallerAuthz.test.ts	@AC-35 authorizes ui for ui / oidc.client_secret over its own SAN	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretCallerAuthz.test.ts	accepts the ingest SAN anywhere in a comma-separated subjectaltname list	github.com/xstockstrat/config/internal/authz	TestSANsComeFromTheVerifiedPeerLeaf	ported
+src/__tests__/secretCallerAuthz.test.ts	agrees with the gate when the call exposes no getAuthContext	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretCallerAuthz.test.ts	authorizes ingest for a mcp_credential.<slug> key via the keyPrefixes grant (AC-3)	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretCallerAuthz.test.ts	denies a different caller the ingest secret prefix (cross-caller denied)	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretCallerAuthz.test.ts	denies another callerID, another ui key and a missing header	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretCallerAuthz.test.ts	denies ingest a non-prefixed ingest key (cannot read arbitrary ingest keys as secrets)	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretCallerAuthz.test.ts	denies ingest when the call exposes no getAuthContext at all (fail closed)	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretCallerAuthz.test.ts	denies ingest when the peer SAN is another service, a near-miss, or absent	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretCallerAuthz.test.ts	denies notify any other notify key (the grant is the exact key)	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretCallerAuthz.test.ts	denies notify when the peer SAN is another service, a near-miss, or absent	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretCallerAuthz.test.ts	denies the agent SAN, a near-miss SAN and an absent SAN	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretCallerAuthz.test.ts	fails closed when no x-internal-caller header is present	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretCallerAuthz.test.ts	preserves the marketdata exact-keys grant (feature 147 regression)	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretCallerAuthz.test.ts	returns a reason exactly when the gate denies, across every grant combination	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretsAndScope.test.ts	@AC-14 (338): GetConfig, ListKeys and WatchConfig return the notify app key redacted	github.com/xstockstrat/config/internal/service	TestSecretsAreRedactedOnEveryRead	ported
+src/__tests__/secretsAndScope.test.ts	@AC-14 (338): a caller without a grant is refused the notify key, no plaintext	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretsAndScope.test.ts	@AC-14 (338): notify resolves its commsgun app key over its own mTLS peer	github.com/xstockstrat/config/internal/service	TestGetSecret/notify	ported
+src/__tests__/secretsAndScope.test.ts	@AC-14 (338): the notify caller id over another service peer is refused	github.com/xstockstrat/config/internal/authz	TestSecretDenialReason	ported
+src/__tests__/secretsAndScope.test.ts	@AC-35 the UI peer reads ui/oidc.client_secret; the agent peer with the same header is denied	github.com/xstockstrat/config/internal/service	TestGetSecret/agent_sends_ui's_header	ported
+src/__tests__/secretsAndScope.test.ts	AC-1/AC-1b: a write to a secret key stores ciphertext + the redaction sentinel, not plaintext	github.com/xstockstrat/config/internal/service	TestSetConfigStoresASecretOnlyEncrypted	ported
+src/__tests__/secretsAndScope.test.ts	AC-11: GetConfig overlays a per-user value over the global value	github.com/xstockstrat/config/internal/service	TestReadsAreBoundToTheCaller	ported
+src/__tests__/secretsAndScope.test.ts	AC-13/AC-14: WatchConfig overlay reaches a per-user subscriber and keeps secrets redacted	github.com/xstockstrat/config/internal/service	TestSecretsAreRedactedOnEveryRead	ported
+src/__tests__/secretsAndScope.test.ts	AC-16: a NULL-ciphertext (unset) secret returns found=false, not an error	github.com/xstockstrat/config/internal/service	TestGetSecret/unset	ported
+src/__tests__/secretsAndScope.test.ts	AC-16: a ciphertext that cannot be decrypted is an INTERNAL error, never a partial value	github.com/xstockstrat/config/internal/service	TestGetSecret/corrupt	ported
+src/__tests__/secretsAndScope.test.ts	AC-2: GetConfig redacts a secret value	github.com/xstockstrat/config/internal/service	TestSecretsAreRedactedOnEveryRead	ported
+src/__tests__/secretsAndScope.test.ts	AC-3 (254): marketdata secret is denied to an mTLS peer whose SAN is xstockstrat-ingest	github.com/xstockstrat/config/internal/service	TestGetSecret/other_peer	ported
+src/__tests__/secretsAndScope.test.ts	AC-3: ListKeys redacts a secret currentValue	github.com/xstockstrat/config/internal/service	TestSecretsAreRedactedOnEveryRead	ported
+src/__tests__/secretsAndScope.test.ts	AC-4: an allow-listed caller resolves the decrypted plaintext	github.com/xstockstrat/config/internal/service	TestGetSecret/granted	ported
+src/__tests__/secretsAndScope.test.ts	AC-5: a caller not on the allow-list is denied, no plaintext	github.com/xstockstrat/config/internal/service	TestGetSecret/unknown_caller	ported
+src/__tests__/secretsAndScope.test.ts	AC-5: an allow-listed caller cannot resolve a key outside its grant	github.com/xstockstrat/config/internal/service	TestGetSecret/key_outside_the_grant	ported
+src/__tests__/servabilitySeedMigrations.test.ts	marketdata.assets.refresh_interval_hours: both rows target marketdata/KEY as an int consumed by xstockstrat-marketdata	-	-	kept:migration-checks
+src/__tests__/servabilitySeedMigrations.test.ts	marketdata.assets.refresh_interval_hours: down is only the DELETE of the global rows of the key	-	-	kept:migration-checks
+src/__tests__/servabilitySeedMigrations.test.ts	marketdata.assets.refresh_interval_hours: seeds exactly the production and staging environments	-	-	kept:migration-checks
+src/__tests__/servabilitySeedMigrations.test.ts	marketdata.assets.refresh_interval_hours: seeds value_data = default_value = 6, an integer inside [1, 24]	-	-	kept:migration-checks
+src/__tests__/servabilitySeedMigrations.test.ts	marketdata.assets.refresh_interval_hours: up is exactly one statement matching the two-row global INSERT … ON CONFLICT DO NOTHING	-	-	kept:migration-checks
+src/__tests__/servabilitySeedMigrations.test.ts	portfolio.marketdata.servability_timeout_ms: both rows target portfolio/KEY as an int consumed by xstockstrat-portfolio	-	-	kept:migration-checks
+src/__tests__/servabilitySeedMigrations.test.ts	portfolio.marketdata.servability_timeout_ms: down is only the DELETE of the global rows of the key	-	-	kept:migration-checks
+src/__tests__/servabilitySeedMigrations.test.ts	portfolio.marketdata.servability_timeout_ms: seeds exactly the production and staging environments	-	-	kept:migration-checks
+src/__tests__/servabilitySeedMigrations.test.ts	portfolio.marketdata.servability_timeout_ms: seeds value_data = default_value = 2000, an integer inside [500, 4000]	-	-	kept:migration-checks
+src/__tests__/servabilitySeedMigrations.test.ts	portfolio.marketdata.servability_timeout_ms: up is exactly one statement matching the two-row global INSERT … ON CONFLICT DO NOTHING	-	-	kept:migration-checks
+src/__tests__/setConfigAuthz.test.ts	@AC-1 attributes a first per-user INSERT to the propagated x-user-id	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/exists:_per-user_first_override	ported
+src/__tests__/setConfigAuthz.test.ts	@AC-1 attributes a global update to the propagated x-user-id, not the body author	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/exists:_create	ported
+src/__tests__/setConfigAuthz.test.ts	@AC-3 refuses a write with no propagated identity (admin scope + ungranted internal caller) despite a body author	github.com/xstockstrat/config/internal/rules	TestAnUngrantedCallerHeaderIsNoAuthor	ported
+src/__tests__/setConfigAuthz.test.ts	@AC-3 refuses a write with no propagated identity (admin scope only) despite a body author	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/order:_author	ported
+src/__tests__/setConfigAuthz.test.ts	@AC-54 an internal caller denied a global write logs ERROR with internalCaller and only the target state	github.com/xstockstrat/config/internal/rules	TestDecisionsMatchNode/scope:_poller_ACTIVE	ported
+src/__tests__/setConfigAuthz.test.ts	a denied global write with no internal caller stays WARN with no internalCaller	github.com/xstockstrat/config/internal/service	TestSetConfigLogsItsRefusals	ported
+src/__tests__/setConfigAuthz.test.ts	accepts a scope that merely contains the admin bit (bitmask, not equality)	github.com/xstockstrat/config/internal/authz	TestAdmin	ported
+src/__tests__/setConfigAuthz.test.ts	accepts the exact admin bit	github.com/xstockstrat/config/internal/authz	TestAdmin	ported
+src/__tests__/setConfigAuthz.test.ts	allows a FIRST per-user override of a registered GLOBAL key without create_key	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/exists:_per-user_first_override	ported
+src/__tests__/setConfigAuthz.test.ts	allows a NON-admin owner to write their OWN per-user row	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/secret:_exact_beats_global	ported
+src/__tests__/setConfigAuthz.test.ts	allows a normal update of a registered key without create_key (gate does not over-block)	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/secret:_exact_row	ported
+src/__tests__/setConfigAuthz.test.ts	allows an admin caller and performs the write	github.com/xstockstrat/config/internal/service	TestWatchConfig	ported
+src/__tests__/setConfigAuthz.test.ts	creates a genuinely-unregistered per-user key when create_key=true	github.com/xstockstrat/config/internal/service	TestGoldenReplay	ported
+src/__tests__/setConfigAuthz.test.ts	creates an unregistered key when create_key=true (proves the field is wired over the wire)	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/exists:_create	ported
+src/__tests__/setConfigAuthz.test.ts	denies a call carrying no metadata at all, and writes nothing	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_none	ported
+src/__tests__/setConfigAuthz.test.ts	denies a non-admin scope, and writes nothing	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_user_only	ported
+src/__tests__/setConfigAuthz.test.ts	denies a per-user write carrying no propagated x-user-id, and writes nothing	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_per-user_no_identity	ported
+src/__tests__/setConfigAuthz.test.ts	denies a per-user write to ANOTHER user's row — even for a full admin — and writes nothing	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/scope:_per-user_other	ported
+src/__tests__/setConfigAuthz.test.ts	denies a scope without the admin bit	github.com/xstockstrat/config/internal/authz	TestAdmin	ported
+src/__tests__/setConfigAuthz.test.ts	fails closed on an absent header, absent metadata, and garbage	github.com/xstockstrat/config/internal/authz	TestAdmin	ported
+src/__tests__/setConfigAuthz.test.ts	imports the implementation under test	-	-	not-applicable:asserts that the TypeScript module imports; a Go test file that does not compile fails the package
+src/__tests__/setConfigAuthz.test.ts	reads the propagated caller id, defaulting to empty	github.com/xstockstrat/config/internal/authz	TestHeaderRule	ported
+src/__tests__/setConfigAuthz.test.ts	refuses a per-user write to a key absent at BOTH the exact and global scope (NOT_FOUND)	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/exists:_per-user_unknown	ported
+src/__tests__/setConfigAuthz.test.ts	refuses a write to an unregistered key with NOT_FOUND, and writes nothing	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/exists:_production_text	ported
+src/__tests__/setConfigScalarBounds.test.ts	@AC-2: auth + policy read + the largest accepted read timeout stays <= 57s	github.com/xstockstrat/config/internal/rules	TestAgentReadBudget	ported
+src/__tests__/setConfigScalarBounds.test.ts	@AC-3: rejects a batch timeout that inverts the stored portfolio quote deadline	github.com/xstockstrat/config/internal/rules	TestDecisionsMatchNode/cross:_batch_above_stored_quote	ported
+src/__tests__/setConfigScalarBounds.test.ts	a retired opportunity key has no bounds entry: an out-of-range write is not rejected (feature 305) — AC-10	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts a bounded key whose lower edge is a legitimate 0 — AC-8	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts a valid mid-range value 720	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts agent/extract.call_budget_seconds at its bounds [5, 35]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts agent/opportunities.read_timeout_seconds at its bounds [30, 44]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts an in-bounds opportunity write without create_key — AC-5	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts analysis/engine.eval_interval_seconds at its bounds [30, 600]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts analysis/engine.max_strategies_per_cycle at its bounds [1, 1000]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts analysis/opportunity.live_enrich_timeout_ms at its bounds [500, 4000]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts analysis/opportunity.read_db_budget_ms at its bounds [1000, 20000]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts analysis/pipeline.data_stage_delay_minutes at its bounds [5, 360]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts analysis/pipeline.lease_seconds at its bounds [45, 600]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts analysis/pipeline.max_attempts at its bounds [2, 20]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts analysis/pipeline.poll_interval_ms at its bounds [200, 5000]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts analysis/pipeline.retention_days at its bounds [1, 90]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts analysis/pipeline.worker_concurrency at its bounds [1, 16]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts in-bounds readiness_materializer tuning writes without create_key — AC-7, AC-5	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts in-range live-loop budget writes without create_key — AC-5	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts in-range live-loop interval writes without create_key — AC-11	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts marketdata/assets.delisting_confirmation_trading_days at its bounds [1, 30]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts marketdata/assets.refresh_interval_hours at its bounds [1, 24]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts marketdata/bars.miss_backoff_ms at its bounds [0, 21600000]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts marketdata/price.batch_timeout_ms at its bounds [500, 2500]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts marketdata/quotes.batch_timeout_ms at its bounds [500, 5000]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts marketdata/quotes.latest_lookback_hours at its bounds [24, 720]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts marketdata/quotes.mark_close_max_age_hours at its bounds [120, 720]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts marketdata/quotes.mark_timeout_ms at its bounds [100, 2500]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts marketdata/retention.quotes_days at its bounds [31, 3650]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts marketdata/stream.bar_ingest_backoff_ms at its bounds [0, 86400000]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts ordered writes in both directions (@AC-8 @feature-229 stays valid)	github.com/xstockstrat/config/internal/rules	TestOrderedWritesPassInBothDirections	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts portfolio/marketdata.last_close_lookback_days at its bounds [5, 60]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts portfolio/marketdata.quote_timeout_ms at its bounds [500, 8000]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts portfolio/marketdata.servability_timeout_ms at its bounds [500, 4000]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts portfolio/watchlist.max_symbols_per_list at its bounds [1, 1000]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts portfolio/watchlist.signal_prune_interval_seconds at its bounds [60, 86400]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts readiness.stale_after_seconds = 0 (always stale) and = 86399 (max)	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts the min boundary 0 (disable decay) without create_key — AC-7	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	accepts the write when the sibling is absent or unparseable	github.com/xstockstrat/config/internal/rules	TestDecisionsMatchNode/cross:_absent	ported
+src/__tests__/setConfigScalarBounds.test.ts	bounds the float agent timeout key when written as an intVal too	github.com/xstockstrat/config/internal/rules	TestDecisionsMatchNode/bounds:_int_700	ported
+src/__tests__/setConfigScalarBounds.test.ts	bounds the indicator history depth to [200, 1000] — AC-1, AC-3	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	compares the quote deadline against max(batch, mark): mark is the violating sibling	github.com/xstockstrat/config/internal/rules	TestDecisionsMatchNode/cross:_mark_violates	ported
+src/__tests__/setConfigScalarBounds.test.ts	does not affect writes to a different, unbounded key	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/exists:_create	ported
+src/__tests__/setConfigScalarBounds.test.ts	enforces enrich > price batch in both directions	github.com/xstockstrat/config/internal/rules	TestDecisionsMatchNode/cross:_enrich	ported
+src/__tests__/setConfigScalarBounds.test.ts	issues zero queries for an out-of-bounds or non-admin global write to a member key	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/order:_bounds	ported
+src/__tests__/setConfigScalarBounds.test.ts	leaves the unbounded enabled key unaffected — bounds are write-edge only — AC-9	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/exists:_create	ported
+src/__tests__/setConfigScalarBounds.test.ts	offers no lower-first remedy when both lesser siblings violate	github.com/xstockstrat/config/internal/rules	TestDecisionsMatchNode/cross:_both_violate	ported
+src/__tests__/setConfigScalarBounds.test.ts	refuses every former prefixed form of a bounded key before the bounds lookup (feature 296)	github.com/xstockstrat/config/internal/rules	TestAPrefixedKeyIsRefusedForEveryCaller	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects a negative value -1 and writes nothing — AC-12	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects a non-numeric value and writes nothing — AC-12	github.com/xstockstrat/config/internal/rules	TestDecisionsMatchNode/bounds:_string_"45abc"	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects a quote deadline below the stored batch timeout (reverse direction)	github.com/xstockstrat/config/internal/rules	TestDecisionsMatchNode/order:_cross-key	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects agent/extract.call_budget_seconds just outside [5, 35] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects agent/opportunities.read_timeout_seconds just outside [30, 44] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects an above-max value 9000 with INVALID_ARGUMENT and writes nothing — AC-11	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects analysis/engine.eval_interval_seconds just outside [30, 600] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects analysis/engine.max_strategies_per_cycle just outside [1, 1000] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects analysis/opportunity.live_enrich_timeout_ms just outside [500, 4000] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects analysis/opportunity.read_db_budget_ms just outside [1000, 20000] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects analysis/pipeline.data_stage_delay_minutes just outside [5, 360] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects analysis/pipeline.lease_seconds just outside [45, 600] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects analysis/pipeline.max_attempts just outside [2, 20] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects analysis/pipeline.poll_interval_ms just outside [200, 5000] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects analysis/pipeline.retention_days just outside [1, 90] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects analysis/pipeline.worker_concurrency just outside [1, 16] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects marketdata/assets.delisting_confirmation_trading_days just outside [1, 30] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects marketdata/assets.refresh_interval_hours just outside [1, 24] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects marketdata/bars.miss_backoff_ms just outside [0, 21600000] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects marketdata/price.batch_timeout_ms just outside [500, 2500] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects marketdata/quotes.batch_timeout_ms just outside [500, 5000] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects marketdata/quotes.latest_lookback_hours just outside [24, 720] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects marketdata/quotes.mark_close_max_age_hours just outside [120, 720] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects marketdata/quotes.mark_timeout_ms just outside [100, 2500] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects marketdata/retention.quotes_days just outside [31, 3650] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects marketdata/stream.bar_ingest_backoff_ms just outside [0, 86400000] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects out-of-bounds opportunity tuning writes with INVALID_ARGUMENT, nothing written — AC-4	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects out-of-bounds readiness_materializer writes with INVALID_ARGUMENT, nothing written — AC-8	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects out-of-range live-loop budget writes with INVALID_ARGUMENT, nothing written — AC-6	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects out-of-range live-loop interval writes with INVALID_ARGUMENT, nothing written — AC-11	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects portfolio.watchlist.signal_prune_interval_seconds = 0 with INVALID_ARGUMENT and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects portfolio/marketdata.last_close_lookback_days just outside [5, 60] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects portfolio/marketdata.quote_timeout_ms just outside [500, 8000] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects portfolio/marketdata.servability_timeout_ms just outside [500, 4000] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects portfolio/watchlist.max_symbols_per_list just outside [1, 1000] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects portfolio/watchlist.signal_prune_interval_seconds just outside [60, 86400] and writes nothing	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	rejects readiness.stale_after_seconds = 86400 (crosses the daily-bar boundary)	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigScalarBounds.test.ts	returns INTERNAL and writes nothing when the sibling read fails	github.com/xstockstrat/config/internal/service	TestSetConfigDatabaseFailures/siblings_Internal	ported
+src/__tests__/setConfigScalarBounds.test.ts	skips the ordering gate for a per-user write: no sibling read, not rejected	github.com/xstockstrat/config/internal/rules	TestDecisionsMatchNode/cross:_per-user_skips	ported
+src/__tests__/setConfigScalarBounds.test.ts	strict >: quote = 2500 over stored batch 2500 is rejected, remedy leads with raise and offers lowering batch	github.com/xstockstrat/config/internal/rules	TestDecisionsMatchNode/cross:_equal	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-1 a prefixed key is refused before any authz or DB call	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/order:_prefixed	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-1 a relative write updates the stored relative row, globally and per-user	github.com/xstockstrat/config/internal/service	TestGoldenReplay	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-1 create_key with a prefixed key is refused	github.com/xstockstrat/config/internal/rules	TestAPrefixedKeyIsRefusedForEveryCaller	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-1 the poller exception does not cover a per-user target	github.com/xstockstrat/config/internal/rules	TestAPrefixedKeyIsRefusedForEveryCaller	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-1 the poller exception does not cover another namespace	github.com/xstockstrat/config/internal/rules	TestAPrefixedKeyIsRefusedForEveryCaller	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-1 the poller exception does not cover create_key	github.com/xstockstrat/config/internal/rules	TestAPrefixedKeyIsRefusedForEveryCaller	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-2 a double-prefixed key is refused and writes no row	github.com/xstockstrat/config/internal/rules	TestAPrefixedKeyIsRefusedForEveryCaller	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-2 a relative SetConfig updates exactly the stored row and writes no prefixed twin	github.com/xstockstrat/config/internal/service	TestGoldenReplay	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-25 an admin write of opportunity.max_universe_size = 0 hits the [1, 1000] bound	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-25 no internal-caller grant is left for the relative trading_state spelling	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-3 a prefixed poller key is INVALID_ARGUMENT, writes nothing and logs no rewrite	github.com/xstockstrat/config/internal/rules	TestAPrefixedKeyIsRefusedForEveryCaller	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-3 the former poller sending the relative key is denied, for REDUCE_ONLY and for ACTIVE	github.com/xstockstrat/config/internal/service	TestDB_OnlyAnAdminWritesTheTradingState	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-31 bounds analysis/compute.max_worker_threads to [1, 16]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-31 bounds indicators/sandbox.startup_grace_ms to [1000, 10000]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-31 bounds indicators/sandbox.timeout_ms to [100, 33000]	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-31 indicators.sandbox.timeout_ms = 40000 is rejected by the [100, 33000] bound	github.com/xstockstrat/config/internal/rules	TestEveryKeyIsBoundedInclusively	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-35 an upsert failing with pg code 08006 returns gRPC 13	github.com/xstockstrat/config/internal/service	TestSetConfigDatabaseFailures/upsert_Internal	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-35 an upsert failing with pg code 23505 returns gRPC 3	github.com/xstockstrat/config/internal/service	TestSetConfigDatabaseFailures/upsert_InvalidArgument	ported
+src/__tests__/setConfigSpelling.test.ts	@AC-35 an upsert failing with pg code 23514 returns gRPC 3	github.com/xstockstrat/config/internal/service	TestSetConfigDatabaseFailures/upsert_InvalidArgument	ported
+src/__tests__/signalPruneIntervalSeedMigration.test.ts	portfolio.watchlist.signal_prune_interval_seconds: both rows target portfolio/KEY as an int consumed by xstockstrat-portfolio	-	-	kept:migration-checks
+src/__tests__/signalPruneIntervalSeedMigration.test.ts	portfolio.watchlist.signal_prune_interval_seconds: down is only the DELETE of the global rows of the key	-	-	kept:migration-checks
+src/__tests__/signalPruneIntervalSeedMigration.test.ts	portfolio.watchlist.signal_prune_interval_seconds: seeds exactly the production and staging environments	-	-	kept:migration-checks
+src/__tests__/signalPruneIntervalSeedMigration.test.ts	portfolio.watchlist.signal_prune_interval_seconds: seeds value_data = default_value = 300, an integer inside [60, 86400]	-	-	kept:migration-checks
+src/__tests__/signalPruneIntervalSeedMigration.test.ts	portfolio.watchlist.signal_prune_interval_seconds: up is exactly one statement matching the two-row global INSERT … ON CONFLICT DO NOTHING	-	-	kept:migration-checks
+src/__tests__/telemetry.export.test.ts	AC-1: startup log names SDK default when OTEL_EXPORTER_OTLP_ENDPOINT is empty	github.com/xstockstrat/config/internal/telemetry	TestStartupLineNamesTheExportEndpoint	ported
+src/__tests__/telemetry.export.test.ts	AC-1: startup log names SDK default when OTEL_EXPORTER_OTLP_ENDPOINT is unset	github.com/xstockstrat/config/internal/telemetry	TestStartupLineNamesTheExportEndpoint	ported
+src/__tests__/telemetry.export.test.ts	GetSecret plaintext never reaches /v1/logs	github.com/xstockstrat/config/internal/service	TestGetSecret	ported
+src/__tests__/telemetry.export.test.ts	a WARN logged inside an active span is exported with WARN severity and the span trace id	github.com/xstockstrat/config/internal/telemetry	TestLogRecordCarriesTraceContext	ported
+src/__tests__/telemetry.export.test.ts	a real gRPC NOT_FOUND records rpc.server.duration with status 5 and the shared buckets	github.com/xstockstrat/config/internal/telemetry	TestServerDurationRecordsStatusCode	ported
+src/__tests__/telemetry.export.test.ts	bridges a winston record to /otlp/v1/logs, and exporter failures stay off it	github.com/xstockstrat/config/internal/telemetry	TestInitLogsExportFailure/bridge,_400_response	changed:b
+src/__tests__/telemetry.export.test.ts	config.listener_up and config.watch.terminated datapoints carry host.provider	github.com/xstockstrat/config/internal/telemetry	TestExportedSignalsCarryHostProvider	ported
+src/__tests__/telemetry.export.test.ts	exports a recorded counter to /otlp/v1/metrics with auth and the resource trio	github.com/xstockstrat/config/internal/telemetry	TestExportedMetricsCarryResource	ported
+src/__tests__/telemetry.export.test.ts	exports a span over OTLP/HTTP to <endpoint>/v1/traces with the Authorization header	github.com/xstockstrat/config/internal/telemetry	TestInitExportsOverOTLPHTTP	ported
+src/__tests__/telemetry.export.test.ts	logs a rejected export	github.com/xstockstrat/config/internal/telemetry	TestInitLogsExportFailure	ported
+src/__tests__/telemetry.export.test.ts	non-lowercase HOST_PROVIDER exports unknown; init and shutdown stay clean (AC-13 SERVING proxy)	github.com/xstockstrat/config/internal/telemetry	TestNewResourceOmitsTradingMode	ported
+src/__tests__/telemetry.export.test.ts	shutdownTelemetry flushes traces, metrics and logs before resolving (Authorization=Basic dGVzdDprZXk=)	github.com/xstockstrat/config/internal/telemetry	TestInitExportsMetricsAndLogsOverOTLPHTTP	ported
+src/__tests__/telemetry.export.test.ts	shutdownTelemetry flushes traces, metrics and logs before resolving (Authorization=Basic%20dGVzdDprZXk%3D)	github.com/xstockstrat/config/internal/telemetry	TestInitExportsMetricsAndLogsOverOTLPHTTP	ported
+src/__tests__/telemetry.export.test.ts	the stdout line is unchanged by the OTLP log transport	github.com/xstockstrat/config/internal/telemetry	TestStdoutLineUnchangedByLogBridge	ported
+src/__tests__/telemetry.hostProvider.test.ts	a labelling failure exports the original batch and warns once	github.com/xstockstrat/config/internal/telemetry	TestHostLabelFailureExportsOriginalBatchAndWarnsOnce	ported
+src/__tests__/telemetry.hostProvider.test.ts	forwards selectors bound to the inner exporter, flush and shutdown	github.com/xstockstrat/config/internal/telemetry	TestHostLabelForwardsTheExporterContract	ported
+src/__tests__/telemetry.hostProvider.test.ts	omits selectors the inner exporter does not define	-	-	not-applicable:a Go metric exporter must implement Temporality and Aggregation, so an inner exporter without selectors cannot exist
+src/__tests__/telemetry.hostProvider.test.ts	overwrites an existing host.provider key and leaves the input untouched	github.com/xstockstrat/config/internal/telemetry	TestHostLabelOverwritesAnExistingKey	ported
+src/__tests__/telemetry.test.ts	built Resource omits trading_mode, keeps the trio	github.com/xstockstrat/config/internal/telemetry	TestNewResourceOmitsTradingMode	ported
+src/__tests__/telemetry.test.ts	built Resource stamps host.provider and the <provider>-<service> instance id	github.com/xstockstrat/config/internal/telemetry	TestNewResourceOmitsTradingMode	ported
+src/__tests__/telemetry.test.ts	disabled: 10 gRPC reads export nothing and leave the no-op meter provider	github.com/xstockstrat/config/internal/telemetry	TestDisabledInstallsNothing	ported
+src/__tests__/telemetry.test.ts	disabled: telemetry never starts and the logger gains no OTLP transport	github.com/xstockstrat/config/internal/telemetry	TestDisabledInstallsNothing	ported
+src/__tests__/telemetry.test.ts	grpcStatusCode: out-of-range and non-integer attributes fall back	-	-	not-applicable:grpcStatusCode is a helper of the Node span processor; no Go code reads a status code from span attributes
+src/__tests__/telemetry.test.ts	histogram is created on first onEnd, so a pre-provider span records nothing and a later one does	-	-	not-applicable:RpcDurationProcessor, which derives rpc.server.duration from ended spans and creates its histogram lazily, has no Go subject; the otelgrpc stats handler records the histogram
+src/__tests__/telemetry.test.ts	non-SERVER and non-grpc spans are ignored	-	-	not-applicable:the span-kind and rpc.system filter belongs to the Node span processor; in Go only the server stats handler records rpc.server.duration
+src/__tests__/telemetry.test.ts	rpc status vector: ERROR status only	-	-	not-applicable:the status derivation from span data belongs to Node's RpcDurationProcessor; otelgrpc records the real RPC status, asserted by TestServerDurationRecordsStatusCode
+src/__tests__/telemetry.test.ts	rpc status vector: abort NOT_FOUND	-	-	not-applicable:the status derivation from span data belongs to Node's RpcDurationProcessor; otelgrpc records the real RPC status, asserted by TestServerDurationRecordsStatusCode
+src/__tests__/telemetry.test.ts	rpc status vector: client cancel	-	-	not-applicable:the status derivation from span data belongs to Node's RpcDurationProcessor; otelgrpc records the real RPC status, asserted by TestServerDurationRecordsStatusCode
+src/__tests__/telemetry.test.ts	rpc status vector: deadline-expired cancel	-	-	not-applicable:the status derivation from span data belongs to Node's RpcDurationProcessor; otelgrpc records the real RPC status, asserted by TestServerDurationRecordsStatusCode
+src/__tests__/telemetry.test.ts	rpc status vector: node error without code	-	-	not-applicable:the status derivation from span data belongs to Node's RpcDurationProcessor; otelgrpc records the real RPC status, asserted by TestServerDurationRecordsStatusCode
+src/__tests__/telemetry.test.ts	rpc status vector: node string code	-	-	not-applicable:the status derivation from span data belongs to Node's RpcDurationProcessor; otelgrpc records the real RPC status, asserted by TestServerDurationRecordsStatusCode
+src/__tests__/telemetry.test.ts	rpc status vector: ok	-	-	not-applicable:the status derivation from span data belongs to Node's RpcDurationProcessor; otelgrpc records the real RPC status, asserted by TestServerDurationRecordsStatusCode
+src/__tests__/telemetry.test.ts	rpc status vector: unhandled ValueError	-	-	not-applicable:the status derivation from span data belongs to Node's RpcDurationProcessor; otelgrpc records the real RPC status, asserted by TestServerDurationRecordsStatusCode
+src/__tests__/telemetryAllowlist.test.ts	AC-41: every collected label key is a module KEY_ constant and none is an identifier	github.com/xstockstrat/config/internal/telemetry	TestInstrumentAttributeKeysAreAllowListed	ported
+src/__tests__/telemetryAllowlist.test.ts	AC-41: rpc.server.duration keeps its name and attribute keys	github.com/xstockstrat/config/internal/telemetry	TestExportedRPCServerDurationCarriesHostProvider	ported
+src/__tests__/telemetryAllowlist.test.ts	AC-42: a failing OTel init is caught and the service keeps starting	github.com/xstockstrat/config/cmd/server	TestRun_FailedTelemetryInitDoesNotStopBoot	ported
+src/__tests__/telemetryAllowlist.test.ts	AC-42: with OTEL_ENABLED unset no exporter starts and every record call is a no-op	github.com/xstockstrat/config/internal/telemetry	TestDisabledInstallsNothing	ported
+src/__tests__/telemetryInstruments.test.ts	AC-42: with OTEL_ENABLED unset and the no-op provider every accessor call is a silent no-op	github.com/xstockstrat/config/internal/telemetry	TestAccessorsAreNoOpWhenDisabled	ported
+src/__tests__/telemetryInstruments.test.ts	a throwing meter, instrument or observe callback never escapes the accessors	-	-	not-applicable:a Go instrument cannot throw: Add, Record and an observe callback report no error, and a meter reports one only at construction, where the accessor drops the instrument (TestAccessorsDropAnInstrumentWhoseMeterErrors)
+src/__tests__/telemetryInstruments.test.ts	accessors bind to a provider installed after import, then rebind to a second provider	github.com/xstockstrat/config/internal/telemetry	TestAccessorsRebindWhenProviderChanges	ported
+src/__tests__/telemetryInstruments.test.ts	an active span survives queueMicrotask	-	-	not-applicable:asserts that Node's AsyncLocalStorage context manager carries the active span across queueMicrotask; Go passes the span explicitly in context.Context
+src/__tests__/tradingAccountModeKeysMigration.test.ts	the down deletes only the untouched seed rows and restores the retired key at 0.5	-	-	kept:migration-checks
+src/__tests__/tradingAccountModeKeysMigration.test.ts	the down re-inserts the two 059 rows if absent: staging true, production false	-	-	kept:migration-checks
+src/__tests__/tradingAccountModeKeysMigration.test.ts	the up is one DELETE of broker.paper in the trading namespace, every environment and user	-	-	kept:migration-checks
+src/__tests__/tradingAccountModeKeysMigration.test.ts	the up retires systemic_threshold_pct everywhere and seeds unreachable_ticks = 10 if absent	-	-	kept:migration-checks
+src/__tests__/tradingStateValidation.test.ts	accepts ACTIVE	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/trading_state:_ACTIVE	ported
+src/__tests__/tradingStateValidation.test.ts	accepts HALTED	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/trading_state:_HALTED	ported
+src/__tests__/tradingStateValidation.test.ts	accepts REDUCE_ONLY	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/trading_state:_REDUCE_ONLY	ported
+src/__tests__/tradingStateValidation.test.ts	does not affect writes to a different key	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/trading_state:_other_namespace	ported
+src/__tests__/tradingStateValidation.test.ts	rejects an empty string and writes nothing	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/trading_state:_empty	ported
+src/__tests__/tradingStateValidation.test.ts	rejects an invalid literal with INVALID_ARGUMENT and writes nothing	github.com/xstockstrat/config/internal/service	TestSetConfigDecisionsOverTheWire/order:_trading_state	ported
+src/__tests__/uiChartHistoryBarsSeedMigration.test.ts	@AC-1 @AC-3 seeds one global int row at 200 per environment, nothing else	-	-	kept:migration-checks
+src/__tests__/uiChartHistoryBarsSeedMigration.test.ts	the description names the default, the ceiling and the lock-budget runbook	-	-	kept:migration-checks
+src/__tests__/uiChartHistoryBarsSeedMigration.test.ts	the down is one DELETE of exactly the seeded row, never an operator-changed one	-	-	kept:migration-checks
+src/__tests__/uiChartHistoryBarsSeedMigration.test.ts	the stored key is namespace-relative	-	-	kept:migration-checks
+src/__tests__/uiChartHistoryBarsSeedMigration.test.ts	the up is one insert-if-absent INSERT into config.config_values	-	-	kept:migration-checks
+src/__tests__/watchConfigWireZero.test.ts	a stored 0, 0.0 and "" survive serialization on SNAPSHOT and DELTA	github.com/xstockstrat/config/internal/value	TestStoredZeroesSurviveTheWire	ported
+src/__tests__/zeroTrapDescriptionMigration.test.ts	down is the exact inverse of up for every key	-	-	kept:migration-checks
+src/__tests__/zeroTrapDescriptionMigration.test.ts	has four statements per direction, one per key	-	-	kept:migration-checks
+src/__tests__/zeroTrapDescriptionMigration.test.ts	matches each up WHERE description verbatim against the 027/028 source text	-	-	kept:migration-checks
+src/__tests__/zeroTrapDescriptionMigration.test.ts	touches nothing but the description column	-	-	kept:migration-checks

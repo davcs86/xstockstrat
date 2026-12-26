@@ -45,7 +45,7 @@
       "path": "services/xstockstrat-notify"
     },
     {
-      "name": "xstockstrat-config (Node.js)",
+      "name": "xstockstrat-config (Go)",
       "path": "services/xstockstrat-config"
     },
     {
@@ -117,7 +117,6 @@
     "eslint.workingDirectories": [
       { "directory": "services/xstockstrat-ledger", "changeProcessCWD": true },
       { "directory": "services/xstockstrat-notify", "changeProcessCWD": true },
-      { "directory": "services/xstockstrat-config", "changeProcessCWD": true },
       { "directory": "services/xstockstrat-trader", "changeProcessCWD": true },
       { "directory": "services/xstockstrat-insights", "changeProcessCWD": true },
       { "directory": "services/xstockstrat-config-ui", "changeProcessCWD": true }

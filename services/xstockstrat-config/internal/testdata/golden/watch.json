@@ -1,0 +1,1849 @@
+{
+  "provenance": {
+    "base_sha": "0db7a79182ab9b90c5a58cde52fd59fe27877f00",
+    "node_version": "v22.24.0",
+    "postgres": "PostgreSQL 16.16, timescaledb 2.32.3 (timescale/timescaledb:latest-pg16) with the repository's migrations applied",
+    "recorded_on": "2026-12-25",
+    "recorder": "Session tooling, not committed (feature 396 debate D-14, D-23): golden_dbtest_test.go's player pointed at the Node process over mTLS. A probe subscriber gave the phase of Node's 10 s re-send; every stream scenario ran between two re-sends.",
+    "rules": {
+      "go": "A step's go override holds an FR-13 letter (product-spec.md) and the JSON pointers it changes; everything else compares to node.",
+      "results": "code and message are the gRPC status the client saw; responses and messages are protojson with proto field names and unpopulated fields emitted.",
+      "run_token": "{{run}} starts every namespace and user the run owns; each run replaces it with a fresh prefix before sending and puts it back in every result.",
+      "symbols": "$millis is SetConfig's version, $now a time the run produced, $version.N the Nth distinct snapshot version of a step marked symbolic or reduced by only_keys. Other versions compare literally."
+    },
+    "service_command": "pnpm run build && node dist/index.js (APPLICATION_ENV=staging, the test master key of internal/testdata)",
+    "source": "Recorded from the Node.js xstockstrat-config at base_sha. The node results are a recording: never edit them by hand."
+  },
+  "steps": [
+    {
+      "id": "rows",
+      "kind": "sql",
+      "rows": [
+        {
+          "namespace": "{{run}}-h",
+          "key": "limits.max",
+          "environment": "staging",
+          "value_type": "int",
+          "value_data": "5",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-h",
+          "key": "ui.theme",
+          "environment": "staging",
+          "value_type": "string",
+          "value_data": "light",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-h",
+          "key": "2",
+          "environment": "staging",
+          "value_type": "bool",
+          "value_data": "true",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-h",
+          "key": "1",
+          "environment": "staging",
+          "value_type": "float",
+          "value_data": "0.5",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-h",
+          "key": "ui.theme",
+          "environment": "staging",
+          "user_id": "{{run}}-u7",
+          "value_type": "string",
+          "value_data": "dark",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-h",
+          "key": "own",
+          "environment": "staging",
+          "user_id": "{{run}}-u7",
+          "value_type": "string",
+          "value_data": "o",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-h",
+          "key": "ui.theme",
+          "environment": "staging",
+          "user_id": "{{run}}-u8",
+          "value_type": "string",
+          "value_data": "blue",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-h",
+          "key": "secret",
+          "environment": "staging",
+          "value_type": "string",
+          "value_data": "leak",
+          "is_secret": true,
+          "value_encrypted": "ef/IMY8QCzw3iLzbEwYLstb8WbHaQ1d+GdvuSpVusgePUp82Xg==",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        }
+      ]
+    },
+    {
+      "id": "open g",
+      "kind": "open",
+      "rpc": "WatchConfig",
+      "request": {
+        "client_id": "golden",
+        "namespace": "{{run}}-h"
+      },
+      "any_order": true,
+      "stream": "g",
+      "deadline_ms": 9000
+    },
+    {
+      "id": "open u",
+      "kind": "open",
+      "rpc": "WatchConfig",
+      "request": {
+        "client_id": "golden",
+        "namespace": "{{run}}-h",
+        "user_id": "{{run}}-u7"
+      },
+      "any_order": true,
+      "stream": "u",
+      "deadline_ms": 9000
+    },
+    {
+      "id": "global SNAPSHOT",
+      "kind": "await",
+      "stream": "g",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "1",
+              "2",
+              "limits.max",
+              "secret",
+              "ui.theme"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-h",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+            "updated_at": null,
+            "values": {
+              "1": {
+                "default_value": "",
+                "description": "",
+                "float_val": 0.5,
+                "is_secret": false
+              },
+              "2": {
+                "bool_val": true,
+                "default_value": "",
+                "description": "",
+                "is_secret": false
+              },
+              "limits.max": {
+                "default_value": "",
+                "description": "",
+                "int_val": "5",
+                "is_secret": false
+              },
+              "secret": {
+                "default_value": "",
+                "description": "",
+                "is_secret": true,
+                "string_val": "[redacted]"
+              },
+              "ui.theme": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "light"
+              }
+            },
+            "version": "e20421a524659116"
+          }
+        ]
+      }
+    },
+    {
+      "id": "u7 SNAPSHOT",
+      "kind": "await",
+      "stream": "u",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "1",
+              "2",
+              "limits.max",
+              "own",
+              "secret",
+              "ui.theme"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-h",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+            "updated_at": null,
+            "values": {
+              "1": {
+                "default_value": "",
+                "description": "",
+                "float_val": 0.5,
+                "is_secret": false
+              },
+              "2": {
+                "bool_val": true,
+                "default_value": "",
+                "description": "",
+                "is_secret": false
+              },
+              "limits.max": {
+                "default_value": "",
+                "description": "",
+                "int_val": "5",
+                "is_secret": false
+              },
+              "own": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "o"
+              },
+              "secret": {
+                "default_value": "",
+                "description": "",
+                "is_secret": true,
+                "string_val": "[redacted]"
+              },
+              "ui.theme": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "dark"
+              }
+            },
+            "version": "a20acb385239b15d"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a global write",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "limits.max",
+        "namespace": "{{run}}-h",
+        "value": {
+          "int_val": "7"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "global DELTA",
+      "kind": "await",
+      "stream": "g",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "1",
+              "2",
+              "limits.max",
+              "secret",
+              "ui.theme"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-h",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_DELTA",
+            "updated_at": null,
+            "values": {
+              "1": {
+                "default_value": "",
+                "description": "",
+                "float_val": 0.5,
+                "is_secret": false
+              },
+              "2": {
+                "bool_val": true,
+                "default_value": "",
+                "description": "",
+                "is_secret": false
+              },
+              "limits.max": {
+                "default_value": "",
+                "description": "",
+                "int_val": "7",
+                "is_secret": false
+              },
+              "secret": {
+                "default_value": "",
+                "description": "",
+                "is_secret": true,
+                "string_val": "[redacted]"
+              },
+              "ui.theme": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "light"
+              }
+            },
+            "version": "02fb2d59fa65e4f5"
+          }
+        ]
+      }
+    },
+    {
+      "id": "u7 DELTA",
+      "kind": "await",
+      "stream": "u",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "1",
+              "2",
+              "limits.max",
+              "own",
+              "secret",
+              "ui.theme"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-h",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_DELTA",
+            "updated_at": null,
+            "values": {
+              "1": {
+                "default_value": "",
+                "description": "",
+                "float_val": 0.5,
+                "is_secret": false
+              },
+              "2": {
+                "bool_val": true,
+                "default_value": "",
+                "description": "",
+                "is_secret": false
+              },
+              "limits.max": {
+                "default_value": "",
+                "description": "",
+                "int_val": "7",
+                "is_secret": false
+              },
+              "own": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "o"
+              },
+              "secret": {
+                "default_value": "",
+                "description": "",
+                "is_secret": true,
+                "string_val": "[redacted]"
+              },
+              "ui.theme": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "dark"
+              }
+            },
+            "version": "5ecb9be93b99566f"
+          }
+        ]
+      }
+    },
+    {
+      "id": "the same value again",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "limits.max",
+        "namespace": "{{run}}-h",
+        "value": {
+          "int_val": "7"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "nothing after an unchanged write",
+      "kind": "quiet",
+      "ms": 1000
+    },
+    {
+      "id": "a write to an overridden key",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "ui.theme",
+        "namespace": "{{run}}-h",
+        "value": {
+          "string_val": "grey"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "global DELTA of the theme",
+      "kind": "await",
+      "stream": "g",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "1",
+              "2",
+              "limits.max",
+              "secret",
+              "ui.theme"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-h",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_DELTA",
+            "updated_at": null,
+            "values": {
+              "1": {
+                "default_value": "",
+                "description": "",
+                "float_val": 0.5,
+                "is_secret": false
+              },
+              "2": {
+                "bool_val": true,
+                "default_value": "",
+                "description": "",
+                "is_secret": false
+              },
+              "limits.max": {
+                "default_value": "",
+                "description": "",
+                "int_val": "7",
+                "is_secret": false
+              },
+              "secret": {
+                "default_value": "",
+                "description": "",
+                "is_secret": true,
+                "string_val": "[redacted]"
+              },
+              "ui.theme": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "grey"
+              }
+            },
+            "version": "64e67038eb50f723"
+          }
+        ]
+      }
+    },
+    {
+      "id": "u7 keeps its override",
+      "kind": "quiet",
+      "ms": 1000
+    },
+    {
+      "id": "u7 changes its override",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "ui.theme",
+        "namespace": "{{run}}-h",
+        "user_id": "{{run}}-u7",
+        "value": {
+          "string_val": "black"
+        }
+      },
+      "metadata": [
+        [
+          "x-user-id",
+          "{{run}}-u7"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "u7 DELTA of its own write",
+      "kind": "await",
+      "stream": "u",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "1",
+              "2",
+              "limits.max",
+              "own",
+              "secret",
+              "ui.theme"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-h",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_DELTA",
+            "updated_at": null,
+            "values": {
+              "1": {
+                "default_value": "",
+                "description": "",
+                "float_val": 0.5,
+                "is_secret": false
+              },
+              "2": {
+                "bool_val": true,
+                "default_value": "",
+                "description": "",
+                "is_secret": false
+              },
+              "limits.max": {
+                "default_value": "",
+                "description": "",
+                "int_val": "7",
+                "is_secret": false
+              },
+              "own": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "o"
+              },
+              "secret": {
+                "default_value": "",
+                "description": "",
+                "is_secret": true,
+                "string_val": "[redacted]"
+              },
+              "ui.theme": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "black"
+              }
+            },
+            "version": "401cd1f853d741ef"
+          }
+        ]
+      }
+    },
+    {
+      "id": "the global stream does not see it",
+      "kind": "quiet",
+      "ms": 1000
+    },
+    {
+      "id": "a new key",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "0",
+        "namespace": "{{run}}-h",
+        "value": {
+          "string_val": "first"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "global DELTA of a new key",
+      "kind": "await",
+      "stream": "g",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "0",
+              "1",
+              "2",
+              "limits.max",
+              "secret",
+              "ui.theme"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-h",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_DELTA",
+            "updated_at": null,
+            "values": {
+              "0": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "first"
+              },
+              "1": {
+                "default_value": "",
+                "description": "",
+                "float_val": 0.5,
+                "is_secret": false
+              },
+              "2": {
+                "bool_val": true,
+                "default_value": "",
+                "description": "",
+                "is_secret": false
+              },
+              "limits.max": {
+                "default_value": "",
+                "description": "",
+                "int_val": "7",
+                "is_secret": false
+              },
+              "secret": {
+                "default_value": "",
+                "description": "",
+                "is_secret": true,
+                "string_val": "[redacted]"
+              },
+              "ui.theme": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "grey"
+              }
+            },
+            "version": "5a0b32a904b7abb5"
+          }
+        ]
+      }
+    },
+    {
+      "id": "u7 DELTA of a new key",
+      "kind": "await",
+      "stream": "u",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "0",
+              "1",
+              "2",
+              "limits.max",
+              "own",
+              "secret",
+              "ui.theme"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-h",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_DELTA",
+            "updated_at": null,
+            "values": {
+              "0": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "first"
+              },
+              "1": {
+                "default_value": "",
+                "description": "",
+                "float_val": 0.5,
+                "is_secret": false
+              },
+              "2": {
+                "bool_val": true,
+                "default_value": "",
+                "description": "",
+                "is_secret": false
+              },
+              "limits.max": {
+                "default_value": "",
+                "description": "",
+                "int_val": "7",
+                "is_secret": false
+              },
+              "own": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "o"
+              },
+              "secret": {
+                "default_value": "",
+                "description": "",
+                "is_secret": true,
+                "string_val": "[redacted]"
+              },
+              "ui.theme": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "black"
+              }
+            },
+            "version": "372a5d410b30a0fc"
+          }
+        ]
+      }
+    },
+    {
+      "id": "another namespace",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "x",
+        "namespace": "{{run}}-h2",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "another environment",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "environment": "ENVIRONMENT_PRODUCTION",
+        "key": "x",
+        "namespace": "{{run}}-h",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "neither arrives",
+      "kind": "quiet",
+      "ms": 1000
+    },
+    {
+      "id": "close g",
+      "kind": "close",
+      "stream": "g"
+    },
+    {
+      "id": "close u",
+      "kind": "close",
+      "stream": "u"
+    },
+    {
+      "id": "an unannounced change",
+      "kind": "sql",
+      "rows": [
+        {
+          "namespace": "{{run}}-h",
+          "key": "limits.max",
+          "environment": "staging",
+          "value_type": "int",
+          "value_data": "8",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        }
+      ],
+      "notify": []
+    },
+    {
+      "id": "open g2",
+      "kind": "open",
+      "rpc": "WatchConfig",
+      "request": {
+        "client_id": "golden",
+        "namespace": "{{run}}-h"
+      },
+      "any_order": true,
+      "stream": "g2",
+      "deadline_ms": 9000
+    },
+    {
+      "id": "the SNAPSHOT is the cached one",
+      "kind": "await",
+      "stream": "g2",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "0",
+              "1",
+              "2",
+              "limits.max",
+              "secret",
+              "ui.theme"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-h",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+            "updated_at": null,
+            "values": {
+              "0": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "first"
+              },
+              "1": {
+                "default_value": "",
+                "description": "",
+                "float_val": 0.5,
+                "is_secret": false
+              },
+              "2": {
+                "bool_val": true,
+                "default_value": "",
+                "description": "",
+                "is_secret": false
+              },
+              "limits.max": {
+                "default_value": "",
+                "description": "",
+                "int_val": "7",
+                "is_secret": false
+              },
+              "secret": {
+                "default_value": "",
+                "description": "",
+                "is_secret": true,
+                "string_val": "[redacted]"
+              },
+              "ui.theme": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "grey"
+              }
+            },
+            "version": "5a0b32a904b7abb5"
+          }
+        ]
+      }
+    },
+    {
+      "id": "junk notifications",
+      "kind": "sql",
+      "notify": [
+        "not json",
+        "{\"key\":\"x\"}",
+        "{\"marker\":\"relative_keys_v1\"}",
+        "",
+        "null",
+        "5",
+        "[]",
+        "{\"namespace\":5}",
+        "{\"namespace\":\"\"}"
+      ]
+    },
+    {
+      "id": "junk is ignored",
+      "kind": "quiet",
+      "ms": 1000
+    },
+    {
+      "id": "no environment means staging",
+      "kind": "sql",
+      "notify": [
+        "{\"namespace\":\"{{run}}-h\"}"
+      ]
+    },
+    {
+      "id": "the change arrives now",
+      "kind": "await",
+      "stream": "g2",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "0",
+              "1",
+              "2",
+              "limits.max",
+              "secret",
+              "ui.theme"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-h",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_DELTA",
+            "updated_at": null,
+            "values": {
+              "0": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "first"
+              },
+              "1": {
+                "default_value": "",
+                "description": "",
+                "float_val": 0.5,
+                "is_secret": false
+              },
+              "2": {
+                "bool_val": true,
+                "default_value": "",
+                "description": "",
+                "is_secret": false
+              },
+              "limits.max": {
+                "default_value": "",
+                "description": "",
+                "int_val": "8",
+                "is_secret": false
+              },
+              "secret": {
+                "default_value": "",
+                "description": "",
+                "is_secret": true,
+                "string_val": "[redacted]"
+              },
+              "ui.theme": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "grey"
+              }
+            },
+            "version": "38b8a108459467c2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "one change announced three times",
+      "kind": "sql",
+      "rows": [
+        {
+          "namespace": "{{run}}-h",
+          "key": "limits.max",
+          "environment": "staging",
+          "value_type": "int",
+          "value_data": "9",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        }
+      ],
+      "notify": [
+        "{\"namespace\":\"{{run}}-h\",\"environment\":\"staging\"}",
+        "{\"namespace\":\"{{run}}-h\",\"environment\":\"staging\"}",
+        "{\"namespace\":\"{{run}}-h\",\"environment\":\"staging\"}"
+      ]
+    },
+    {
+      "id": "one DELTA",
+      "kind": "await",
+      "stream": "g2",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "0",
+              "1",
+              "2",
+              "limits.max",
+              "secret",
+              "ui.theme"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-h",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_DELTA",
+            "updated_at": null,
+            "values": {
+              "0": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "first"
+              },
+              "1": {
+                "default_value": "",
+                "description": "",
+                "float_val": 0.5,
+                "is_secret": false
+              },
+              "2": {
+                "bool_val": true,
+                "default_value": "",
+                "description": "",
+                "is_secret": false
+              },
+              "limits.max": {
+                "default_value": "",
+                "description": "",
+                "int_val": "9",
+                "is_secret": false
+              },
+              "secret": {
+                "default_value": "",
+                "description": "",
+                "is_secret": true,
+                "string_val": "[redacted]"
+              },
+              "ui.theme": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "grey"
+              }
+            },
+            "version": "a597cbb768204e70"
+          }
+        ]
+      }
+    },
+    {
+      "id": "and only one",
+      "kind": "quiet",
+      "ms": 1000
+    },
+    {
+      "id": "close g2",
+      "kind": "close",
+      "stream": "g2"
+    },
+    {
+      "id": "open empty",
+      "kind": "open",
+      "rpc": "WatchConfig",
+      "request": {
+        "client_id": "golden",
+        "namespace": "{{run}}-k"
+      },
+      "symbolic": true,
+      "any_order": true,
+      "stream": "empty",
+      "deadline_ms": 9000
+    },
+    {
+      "id": "an empty SNAPSHOT",
+      "kind": "await",
+      "stream": "empty",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-k",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+            "updated_at": null,
+            "values": {},
+            "version": "$version.1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "the first key",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "a",
+        "namespace": "{{run}}-k",
+        "value": {
+          "string_val": "1"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "the first DELTA",
+      "kind": "await",
+      "stream": "empty",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "a"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-k",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_DELTA",
+            "updated_at": null,
+            "values": {
+              "a": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "1"
+              }
+            },
+            "version": "$version.2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a new secret",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "token",
+        "namespace": "{{run}}-k",
+        "value": {
+          "is_secret": true,
+          "string_val": "hidden-1"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "a redacted DELTA",
+      "kind": "await",
+      "stream": "empty",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "a",
+              "token"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-k",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_DELTA",
+            "updated_at": null,
+            "values": {
+              "a": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "1"
+              },
+              "token": {
+                "default_value": "",
+                "description": "",
+                "is_secret": true,
+                "string_val": "[redacted]"
+              }
+            },
+            "version": "$version.3"
+          }
+        ]
+      }
+    },
+    {
+      "id": "the secret rotates",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "token",
+        "namespace": "{{run}}-k",
+        "value": {
+          "string_val": "hidden-2"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "a DELTA whose version alone changed",
+      "kind": "await",
+      "stream": "empty",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "a",
+              "token"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-k",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_DELTA",
+            "updated_at": null,
+            "values": {
+              "a": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "1"
+              },
+              "token": {
+                "default_value": "",
+                "description": "",
+                "is_secret": true,
+                "string_val": "[redacted]"
+              }
+            },
+            "version": "$version.4"
+          }
+        ]
+      }
+    },
+    {
+      "id": "nothing more",
+      "kind": "quiet",
+      "ms": 1000
+    },
+    {
+      "id": "close empty",
+      "kind": "close",
+      "stream": "empty"
+    },
+    {
+      "id": "one key of each kind",
+      "kind": "sql",
+      "rows": [
+        {
+          "namespace": "{{run}}-o",
+          "key": "theme",
+          "environment": "staging",
+          "value_type": "string",
+          "value_data": "light",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-o",
+          "key": "2",
+          "environment": "staging",
+          "value_type": "int",
+          "value_data": "2",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-o",
+          "key": "1",
+          "environment": "staging",
+          "value_type": "int",
+          "value_data": "1",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-o",
+          "key": "own",
+          "environment": "staging",
+          "user_id": "{{run}}-u7",
+          "value_type": "string",
+          "value_data": "o",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-o",
+          "key": "0",
+          "environment": "staging",
+          "user_id": "{{run}}-u7",
+          "value_type": "string",
+          "value_data": "z",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        }
+      ]
+    },
+    {
+      "id": "open order",
+      "kind": "open",
+      "rpc": "WatchConfig",
+      "request": {
+        "client_id": "golden",
+        "namespace": "{{run}}-o",
+        "user_id": "{{run}}-u7"
+      },
+      "stream": "order",
+      "deadline_ms": 9000
+    },
+    {
+      "id": "integer-like keys, global keys, own keys",
+      "kind": "await",
+      "stream": "order",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "0",
+              "1",
+              "2",
+              "theme",
+              "own"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-o",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+            "updated_at": null,
+            "values": {
+              "0": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "z"
+              },
+              "1": {
+                "default_value": "",
+                "description": "",
+                "int_val": "1",
+                "is_secret": false
+              },
+              "2": {
+                "default_value": "",
+                "description": "",
+                "int_val": "2",
+                "is_secret": false
+              },
+              "own": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "o"
+              },
+              "theme": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "light"
+              }
+            },
+            "version": "9e65ee99ddd9bd44"
+          }
+        ]
+      }
+    },
+    {
+      "id": "the theme changes",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "key": "theme",
+        "namespace": "{{run}}-o",
+        "value": {
+          "string_val": "dark"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "the same order",
+      "kind": "await",
+      "stream": "order",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "0",
+              "1",
+              "2",
+              "theme",
+              "own"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-o",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_DELTA",
+            "updated_at": null,
+            "values": {
+              "0": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "z"
+              },
+              "1": {
+                "default_value": "",
+                "description": "",
+                "int_val": "1",
+                "is_secret": false
+              },
+              "2": {
+                "default_value": "",
+                "description": "",
+                "int_val": "2",
+                "is_secret": false
+              },
+              "own": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "o"
+              },
+              "theme": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "dark"
+              }
+            },
+            "version": "0ee9dfb20203ccc9"
+          }
+        ]
+      }
+    },
+    {
+      "id": "close order",
+      "kind": "close",
+      "stream": "order"
+    },
+    {
+      "id": "open prod",
+      "kind": "open",
+      "rpc": "WatchConfig",
+      "request": {
+        "client_id": "golden",
+        "environment": "ENVIRONMENT_PRODUCTION",
+        "namespace": "{{run}}-h"
+      },
+      "any_order": true,
+      "stream": "prod",
+      "deadline_ms": 9000
+    },
+    {
+      "id": "a production SNAPSHOT",
+      "kind": "await",
+      "stream": "prod",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "x"
+            ],
+            "environment": "ENVIRONMENT_PRODUCTION",
+            "namespace": "{{run}}-h",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+            "updated_at": null,
+            "values": {
+              "x": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "x"
+              }
+            },
+            "version": "45fc8d7eb98ca067"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a production write",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "environment": "ENVIRONMENT_PRODUCTION",
+        "key": "x",
+        "namespace": "{{run}}-h",
+        "value": {
+          "string_val": "y"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "a production DELTA",
+      "kind": "await",
+      "stream": "prod",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "x"
+            ],
+            "environment": "ENVIRONMENT_PRODUCTION",
+            "namespace": "{{run}}-h",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_DELTA",
+            "updated_at": null,
+            "values": {
+              "x": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "y"
+              }
+            },
+            "version": "0d76d46c1d4529f4"
+          }
+        ]
+      }
+    },
+    {
+      "id": "close prod",
+      "kind": "close",
+      "stream": "prod"
+    },
+    {
+      "id": "a readable namespace",
+      "kind": "sql",
+      "rows": [
+        {
+          "namespace": "{{run}}-z",
+          "key": "n",
+          "environment": "staging",
+          "value_type": "int",
+          "value_data": "1",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        }
+      ]
+    },
+    {
+      "id": "open bad",
+      "kind": "open",
+      "rpc": "WatchConfig",
+      "request": {
+        "client_id": "golden",
+        "namespace": "{{run}}-z"
+      },
+      "any_order": true,
+      "stream": "bad",
+      "deadline_ms": 6000
+    },
+    {
+      "id": "it is readable",
+      "kind": "await",
+      "stream": "bad",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "n"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-z",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+            "updated_at": null,
+            "values": {
+              "n": {
+                "default_value": "",
+                "description": "",
+                "int_val": "1",
+                "is_secret": false
+              }
+            },
+            "version": "15a5156b41eaf5df"
+          }
+        ]
+      }
+    },
+    {
+      "id": "the row turns unreadable",
+      "kind": "sql",
+      "rows": [
+        {
+          "namespace": "{{run}}-z",
+          "key": "n",
+          "environment": "staging",
+          "value_type": "int",
+          "value_data": "abc",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        }
+      ]
+    },
+    {
+      "id": "the stream ends",
+      "kind": "await",
+      "stream": "bad",
+      "ending": true,
+      "node": {
+        "code": 13,
+        "message": "Error serializing response",
+        "messages": []
+      }
+    },
+    {
+      "id": "open bad2",
+      "kind": "open",
+      "rpc": "WatchConfig",
+      "request": {
+        "client_id": "golden",
+        "namespace": "{{run}}-z"
+      },
+      "any_order": true,
+      "stream": "bad2",
+      "deadline_ms": 3000
+    },
+    {
+      "id": "an unreadable SNAPSHOT",
+      "kind": "await",
+      "stream": "bad2",
+      "ending": true,
+      "node": {
+        "code": 13,
+        "message": "Error serializing response",
+        "messages": []
+      }
+    },
+    {
+      "id": "repaired",
+      "kind": "sql",
+      "rows": [
+        {
+          "namespace": "{{run}}-z",
+          "key": "n",
+          "environment": "staging",
+          "value_type": "int",
+          "value_data": "2",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        }
+      ]
+    },
+    {
+      "id": "open good",
+      "kind": "open",
+      "rpc": "WatchConfig",
+      "request": {
+        "client_id": "golden",
+        "namespace": "{{run}}-z"
+      },
+      "any_order": true,
+      "stream": "good",
+      "deadline_ms": 9000
+    },
+    {
+      "id": "a SNAPSHOT again",
+      "kind": "await",
+      "stream": "good",
+      "n": 1,
+      "node": {
+        "messages": [
+          {
+            "changed_keys": [
+              "n"
+            ],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-z",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+            "updated_at": null,
+            "values": {
+              "n": {
+                "default_value": "",
+                "description": "",
+                "int_val": "2",
+                "is_secret": false
+              }
+            },
+            "version": "913f0b209b200178"
+          }
+        ]
+      }
+    },
+    {
+      "id": "close good",
+      "kind": "close",
+      "stream": "good"
+    }
+  ]
+}

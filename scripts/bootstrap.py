@@ -19,7 +19,6 @@ import sys
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 NODE_SERVICES = (
-    "xstockstrat-config",
     "xstockstrat-trader",
     "xstockstrat-insights",
     "xstockstrat-config-ui",

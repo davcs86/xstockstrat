@@ -1,6 +1,5 @@
 // Platform check housed in the UI suite: reads repo-root .do specs (DB CA binding, the UI's agent
-// endpoint) and the two Node DB services' src/ trees, so a drift in any of them fails this vitest run.
-import { createHash } from 'node:crypto';
+// endpoint) and the UI's src/ tree, so a drift in either fails this vitest run.
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -15,19 +14,9 @@ const DB_SERVICES = [
   'xstockstrat-config',
   'xstockstrat-ui',
 ];
-const GO_DB_SERVICES = ['xstockstrat-ledger', 'xstockstrat-identity', 'xstockstrat-notify'];
-const NODE_DB_SERVICES = DB_SERVICES.filter((svc) => !GO_DB_SERVICES.includes(svc));
 const CA_BINDING = '${xstockstrat.CA_CERT}';
 
-const DBTLS_COPIES = [
-  'services/xstockstrat-config/src/dbTls.ts',
-  'services/xstockstrat-ui/src/lib/server/dbTls.ts',
-];
-
-const ENTRY_FILES = [
-  'services/xstockstrat-config/src/index.ts',
-  'services/xstockstrat-ui/src/routes/config-ui/api/audit/+server.ts',
-];
+const ENTRY_FILES = ['services/xstockstrat-ui/src/routes/config-ui/api/audit/+server.ts'];
 
 const RESOLVE_CALL = 'resolveDbConnection(process.env.DATABASE_URL, process.env.DATABASE_CA_CERT)';
 const SSL_ASSIGN = /\bssl:\s*([^,}\s]+)/g;
@@ -86,7 +75,7 @@ function sslCaptures(source: string): string[] {
   return [...source.matchAll(SSL_ASSIGN)].map((m) => m[1]);
 }
 
-const SCANNED = NODE_DB_SERVICES.flatMap((svc) => sourceFiles(`services/${svc}/src`)).filter(
+const SCANNED = sourceFiles('services/xstockstrat-ui/src').filter(
   (rel) => !rel.endsWith('/dbTls.ts'),
 );
 const read = (rel: string): string => readFileSync(ROOT + rel, 'utf8');
@@ -147,15 +136,6 @@ describe('DO specs: the UI AGENT_ENDPOINT targets the agent internal gRPC port (
     expect(ui).toBeDefined();
     mutate(agent!, ui!);
     expect(agentEndpointDrift(clone)).not.toBeNull();
-  });
-});
-
-describe('C-18: dbTls.ts copies stay byte-identical', () => {
-  it('the three copies hash to one SHA-256', () => {
-    const hashes = new Set(
-      DBTLS_COPIES.map((rel) => createHash('sha256').update(read(rel)).digest('hex')),
-    );
-    expect(hashes.size).toBe(1);
   });
 });
 

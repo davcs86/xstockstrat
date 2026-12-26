@@ -103,7 +103,6 @@ skills:
       - .claude/skills/sdd-qa/reference/test-design.md
       - .claude/skills/sdd-qa/reference/lang-go.md
       - .claude/skills/sdd-qa/reference/lang-python.md
-      - .claude/skills/sdd-qa/reference/lang-node.md
       - .claude/skills/sdd-qa/reference/lang-frontend.md
       # skill-owned
       - .claude/skills/sdd-qa/reference/fixtures.md

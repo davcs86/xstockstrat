@@ -2,8 +2,8 @@
 
 A Python port of ``rolesToAccessScope`` in services/xstockstrat-ui/src/lib/auth.ts. It is a port
 rather than an import because that helper is TypeScript in another service; the bit values are the
-platform contract, mirrored server-side in services/xstockstrat-config/src/grpc/authz.ts
-(``ADMIN_SCOPE = 0x04``) and in the Python servicers' ``_has_admin_scope``.
+platform contract, mirrored server-side in services/xstockstrat-config/internal/authz/authz.go
+(``adminScope = 0x04``) and in the Python servicers' ``_has_admin_scope``.
 
 A real admin session's full scope is ``15`` (READ|WRITE|ADMIN|TRADING). Feature 092 removed the
 legacy hardcoded ``x-access-scope=7`` tuple (``client._admin_metadata()``): every management write
