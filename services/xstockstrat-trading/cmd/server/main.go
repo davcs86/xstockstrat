@@ -54,6 +54,7 @@ func main() {
 	}
 
 	cfg := config.LoadFromEnv()
+	slog.Info("live trading switch resolved", "live_trading_enabled", cfg.LiveTradingEnabled)
 
 	if cfg.BrokerAccountsEncryptionKey == "" {
 		slog.Error("BROKER_ACCOUNTS_ENCRYPTION_KEY is required")

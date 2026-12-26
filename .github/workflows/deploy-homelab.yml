@@ -46,6 +46,12 @@ jobs:
         run: |
           case "$E" in staging|production) ;; *) echo "::error::environment must be staging or production"; exit 1;; esac
 
+      - name: LIVE_TRADING_ENABLED must be set on an environment only
+        env:
+          REPO_LEVEL: ${{ vars.LIVE_TRADING_ENABLED }}
+        run: |
+          [ -z "$REPO_LEVEL" ] || { echo "::error::LIVE_TRADING_ENABLED is set as a repository or organization variable; set it on the staging or production environment only"; exit 1; }
+
   deploy:
     needs: validate
     runs-on: ubuntu-24.04
@@ -62,6 +68,7 @@ jobs:
       P: ${{ inputs.environment == 'production' && 'PROD' || 'DEV' }}
       DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
       LOGIN_SERVER: ${{ vars.TAILNET_LOGIN_SERVER }}
+      LIVE_TRADING_ENABLED: ${{ vars.LIVE_TRADING_ENABLED }}
     defaults:
       run:
         shell: bash
@@ -83,6 +90,7 @@ jobs:
             [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::production deploys run only from main (this run: $GITHUB_REF)"; exit 1; }
             git merge-base --is-ancestor "$src" origin/main || { echo "::error::$tag is not on main"; exit 1; }
           fi
+          python3 scripts/check-live-trading-gate.py "$src" || { echo "::error::$tag cannot be deployed: its trading service does not honour LIVE_TRADING_ENABLED"; exit 1; }
           { echo "IMAGE_TAG=$tag"; echo "SRC_SHA=$src"; } >>"$GITHUB_ENV"
 
       - name: The UI image's theme label must match the target environment

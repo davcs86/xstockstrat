@@ -73,6 +73,7 @@ jobs:
               - '.hadolint.yaml'
             scripts:
               - 'scripts/**'
+              - 'services/xstockstrat-trading/internal/config/config.go'
               - 'services/*/migrations/*_seed_*'
               - 'services/xstockstrat-config/migrations/*.up.sql'
               - '.claude/hooks/**'
@@ -92,6 +93,12 @@ jobs:
               - 'docs/runbooks/bug-triage.md'
               - '.claude/skills/sdd-triage/reference/backmerge.md'
               - '.claude/skills/promote/SKILL.md'
+              - 'CLAUDE.md'
+              - 'docs/**'
+              - 'services/*/CLAUDE.md'
+              - 'services/*/docs/**'
+              - 'services/*/acceptance/**'
+              - 'packages/proto/*/v1/*.proto'
             migrations:
               - 'services/*/migrations/**'
               - 'scripts/db-migrate.sh'
@@ -111,6 +118,8 @@ jobs:
               - 'scripts/gen-dev-certs.sh'
               - 'scripts/mtls-provision.sh'
               - '.github/workflows/deploy-homelab.yml'
+              - 'services/xstockstrat-trading/internal/config/config.go'
+              - 'docker-compose.yml'
             sops:
               - 'scripts/sops_secrets.py'
               - 'scripts/do-render-app-spec.py'

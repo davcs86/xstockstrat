@@ -20,11 +20,11 @@ Feature: fix-ui-trader-feedback (bug fix)
     Then the disconnected indicator is no longer shown
     And order "o-1" shows status FILLED without a page reload
 
-  @AC-3 @FR-3 @regression @feature-270
-  Scenario: An order placed while the environment is unknown is not tagged PAPER
-    Given GetTradingEnvironment fails so the environment mode is unknown
-    When the trader chooses "Place order" on "/trader" and submits a buy 1 "AAPL" market order
-    Then the PlaceOrder request carries tradingMode TRADING_MODE_UNSPECIFIED
+  @AC-3 @FR-3 @regression @feature-270 @feature-390
+  Scenario: No order is sent, and none is tagged PAPER, while the selected account's mode is unknown
+    Given ListBrokerAccounts fails so the mode of the selected account is unknown
+    When the trader opens "Place order" on "/trader" and enters a buy 1 "AAPL" market order in the sheet
+    Then the submit button is disabled and 0 PlaceOrder requests are sent
     And the page does not label the account or order entry as Paper
 
   @AC-4 @FR-4 @regression @feature-270
@@ -81,11 +81,11 @@ Feature: fix-ui-trader-feedback (bug fix)
     When the user clicks the export events button on "/trader/portfolio"
     Then an error message is shown and no unhandled promise rejection occurs
 
-  @AC-12 @FR-3 @regression @feature-270
-  Scenario Outline: No trader page labels the account as Paper while the environment is unknown
-    Given GetTradingEnvironment fails so the environment mode is unknown
+  @AC-12 @FR-3 @regression @feature-270 @feature-390
+  Scenario Outline: No trader page labels the account as Paper while the selected account's mode is unknown
+    Given ListBrokerAccounts fails so the mode of the selected account is unknown
     When the trader opens "<page>"
-    Then the page does not label the account or order entry as Paper, nor does the order ticket where "Place order" opens one
+    Then the page shows no account mode badge and does not label the account or order entry as Paper
 
     Examples:
       | page                   |

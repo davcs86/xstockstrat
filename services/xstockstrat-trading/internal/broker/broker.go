@@ -49,6 +49,13 @@ type BrokerOrder struct {
 	// ClientOrderID is the broker's echo of the client-supplied order nonce.
 	// Populated for Alpaca; always empty for IBKR.
 	ClientOrderID string
+	// Set by Alpaca's replace, single read and list only; zero from IBKR and from SubmitOrder.
+	// ReplacedBy is the id of the order that took this one's place after an edit.
+	CreatedAt  time.Time
+	ReplacedBy string
+	Qty        float64
+	LimitPrice float64
+	StopPrice  float64
 }
 
 // BrokerPosition is a normalized position snapshot from a broker. A zero valuation field

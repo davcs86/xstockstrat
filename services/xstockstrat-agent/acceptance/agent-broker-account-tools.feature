@@ -5,11 +5,11 @@ Feature: agent-broker-account-tools
   Covers the manage_account (register/update_credentials/deregister) and list_accounts
   MCP tools — ownership gating, credential redaction, and error handling.
 
-  @AC-1 @FR-1 @feature-164
-  Scenario: Register an Alpaca broker account
+  @AC-1 @FR-1 @feature-164 @feature-390
+  Scenario: Register an Alpaca broker account with an explicit mode
     Given an authenticated caller with user_id "user-42"
-    When they call manage_account with operation "register", display_name "My Alpaca", broker_type "alpaca", and credentials_json "{\"api_key\":\"AK123\",\"api_secret\":\"SEC456\"}"
-    Then the trading backend receives a RegisterBrokerAccount call with broker_type BROKER_TYPE_ALPACA, credentials_json "{\"api_key\":\"AK123\",\"api_secret\":\"SEC456\"}", and x-user-id "user-42"
+    When they call manage_account with operation "register", display_name "My Alpaca", broker_type "alpaca", mode "paper", and credentials_json "{\"api_key\":\"AK123\",\"api_secret\":\"SEC456\"}"
+    Then the trading backend receives a RegisterBrokerAccount call with broker_type BROKER_TYPE_ALPACA, trading_mode TRADING_MODE_PAPER, credentials_json "{\"api_key\":\"AK123\",\"api_secret\":\"SEC456\"}", and x-user-id "user-42"
     And the tool returns {"account": {...}} whose account has an "id", display_name "My Alpaca", and a "credential_status" field
     And the returned payload does not contain "api_key", "api_secret", or "credentials_json"
 

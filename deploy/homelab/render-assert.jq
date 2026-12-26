@@ -1,7 +1,7 @@
 # Input: `docker compose config --format json`; output: failed-check labels ([] passes).
 # Values are projected away first, so no secret can reach the output or a jq error.
-def want: {production: {appenv: "production", mode: "live", db: "xstockstrat-production", user: "xstockstrat_production"},
-           staging: {appenv: "staging", mode: "paper", db: "xstockstrat-staging", user: "xstockstrat_staging"}} | .[$target];
+def want: {production: {appenv: "production", db: "xstockstrat-production", user: "xstockstrat_production"},
+           staging: {appenv: "staging", db: "xstockstrat-staging", user: "xstockstrat_staging"}} | .[$target];
 def pooled: ["xstockstrat-marketdata","xstockstrat-portfolio","xstockstrat-indicators",
   "xstockstrat-ingest","xstockstrat-trading","xstockstrat-analysis"];
 def direct: ["db-migrator","xstockstrat-config","xstockstrat-ledger","xstockstrat-identity",
@@ -20,8 +20,9 @@ def project: (if type == "object" and (.services | type) == "object" then .servi
   ports: [(.ports // [])[] | (.published | tostring)],
   mem: (.mem_limit | tostring),
   swap: (.memswap_limit | tostring),
-  env: ((.environment // {}) | {APPLICATION_ENV, TRADING_MODE, OTEL_ENABLED, HOST_PROVIDER, HOSTNAME, DB_PGBOUNCER, AGENT_ENDPOINT, IDENTITY_ENDPOINT, GRPC_PORT, GOMEMLIMIT, pool: .DB_POOL_MAX,
+  env: ((.environment // {}) | {APPLICATION_ENV, LIVE_TRADING_ENABLED, OTEL_ENABLED, HOST_PROVIDER, HOSTNAME, DB_PGBOUNCER, AGENT_ENDPOINT, IDENTITY_ENDPOINT, GRPC_PORT, GOMEMLIMIT, pool: .DB_POOL_MAX,
         otlp: ((.OTEL_EXPORTER_OTLP_ENDPOINT | type == "string" and length > 0) and (.OTEL_EXPORTER_OTLP_HEADERS | authz)),
+        legacy_mode: has("TRADING_MODE"),  # reported below: no service carries it
         db: (.DATABASE_URL | dsn), mtls: ((.MTLS_CERT | pem) and (.MTLS_KEY | pem)), dbca: (.DATABASE_CA_CERT | pem)})
 });
 project as $s | want as $w | ($s | keys - ["db-migrator"]) as $apps | [
@@ -37,10 +38,14 @@ project as $s | want as $w | ($s | keys - ["db-migrator"]) as $apps | [
     (if $k != "db-migrator" and (.hc | not) then "healthcheck:\($k)" else empty end)),
   ($apps[] as $k | ($s[$k].env // {}) |
     (if .APPLICATION_ENV != $w.appenv then "application-env:\($k)" else empty end),
-    (if .TRADING_MODE != $w.mode then "trading-mode:\($k)" else empty end),
     (if .OTEL_ENABLED != "true" or .otlp != true then "otel:\($k)" else empty end),
     (if .HOST_PROVIDER != "homelab" then "host-provider:\($k)" else empty end),
     (if .mtls != true then "mtls:\($k)" else empty end)),
+  # The live switch reaches trading only, as exactly "true" or "false"; no service carries TRADING_MODE.
+  ($s | to_entries[] | .key as $k | (.value.env // {}) |
+    (if (if $k == "xstockstrat-trading" then (.LIVE_TRADING_ENABLED | IN("true", "false") | not) else .LIVE_TRADING_ENABLED != null end)
+     then "live-trading:\($k)" else empty end),
+    (if .legacy_mode then "legacy-trading-mode:\($k)" else empty end)),
   (pooled[] as $k | ($s[$k].env // {}) | if .db != {user: $w.user, tail: "\($host):6432/\($w.db)?sslmode=require"} or .DB_PGBOUNCER != "true" then "pooled:\($k)" else empty end),
   (direct[] as $k | ($s[$k].env // {}) | if .db != {user: $w.user, tail: "\($host):5432/\($w.db)?sslmode=require"} or .DB_PGBOUNCER != null then "direct:\($k)" else empty end),
   (direct[] | select(. != "db-migrator") as $k | if ($s[$k].env.dbca // false) != true then "db-ca:\($k)" else empty end),

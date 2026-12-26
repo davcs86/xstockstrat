@@ -8,11 +8,18 @@
  *
  * Registered in e2e/fixtures/INVENTORY.md — update it when this file changes.
  */
-import { BROKER_ACCOUNT_ALPACA, BROKER_ACCOUNT_IBKR, BROKER_ACCOUNT_OFFLINE } from './accounts';
+import {
+  BROKER_ACCOUNT_ALPACA,
+  BROKER_ACCOUNT_IBKR,
+  BROKER_ACCOUNT_LIVE,
+  BROKER_ACCOUNT_OFFLINE,
+  BROKER_ACCOUNT_OFFLINE_LIVE,
+} from './accounts';
 
 export const PORTFOLIO_ALPACA = {
   portfolioId: 'port-001',
   accountId: BROKER_ACCOUNT_ALPACA.id,
+  tradingMode: 1, // PAPER
   equity: 50000.0,
   cash: 20000.0,
   buyingPower: 40000.0,
@@ -25,6 +32,7 @@ export const PORTFOLIO_ALPACA = {
 export const PORTFOLIO_IBKR = {
   portfolioId: 'port-002',
   accountId: BROKER_ACCOUNT_IBKR.id,
+  tradingMode: 1, // PAPER
   equity: 30000.0,
   cash: 10000.0,
   dayPnl: -50.0,
@@ -41,6 +49,7 @@ export const PORTFOLIO_IBKR = {
 export const PORTFOLIO_OFFLINE = {
   portfolioId: 'port-offline-001',
   accountId: BROKER_ACCOUNT_OFFLINE.id,
+  tradingMode: 1, // PAPER
   equity: 0.0,
   cash: 0.0,
   dayPnl: 0.0,
@@ -59,6 +68,7 @@ export const PORTFOLIO_OFFLINE = {
 export const PORTFOLIO_OFFLINE_FULL_PNL = {
   portfolioId: 'port-offline-002',
   accountId: BROKER_ACCOUNT_OFFLINE.id,
+  tradingMode: 1, // PAPER
   equity: 16300.0,
   cash: 0.0,
   dayPnl: 300.0,
@@ -79,6 +89,7 @@ export const PORTFOLIO_OFFLINE_FULL_PNL = {
 export const PORTFOLIO_OFFLINE_DEGRADED = {
   portfolioId: PORTFOLIO_OFFLINE_FULL_PNL.portfolioId,
   accountId: PORTFOLIO_OFFLINE_FULL_PNL.accountId,
+  tradingMode: PORTFOLIO_OFFLINE_FULL_PNL.tradingMode,
   equity: PORTFOLIO_OFFLINE_FULL_PNL.equity,
   cash: 0.0,
   dayPnl: 0.0,
@@ -93,6 +104,51 @@ export const PORTFOLIO_ALPACA_AC30 = {
   ...PORTFOLIO_ALPACA,
   dayPnl: 120.0,
   totalPnl: 500.0,
+};
+
+/**
+ * Feature 390 (AC-22, AC-35, AC-111): one portfolio per mode, with figures no sum of two could show.
+ * `page.route` bodies only, so enums are Connect-JSON names; none is in PORTFOLIOS.
+ */
+export const PORTFOLIO_LIVE = {
+  portfolioId: 'port-live-001',
+  accountId: BROKER_ACCOUNT_LIVE.id,
+  tradingMode: 'TRADING_MODE_LIVE',
+  equity: 1000.0,
+  cash: 400.0,
+  dayPnl: 10.0,
+  totalPnl: 50.0,
+  positions: [],
+};
+
+export const PORTFOLIO_PAPER_LARGE = {
+  ...PORTFOLIO_LIVE,
+  portfolioId: 'port-paper-large',
+  accountId: BROKER_ACCOUNT_ALPACA.id,
+  tradingMode: 'TRADING_MODE_PAPER',
+  equity: 100000.0,
+  cash: 60000.0,
+  dayPnl: 300.0,
+  totalPnl: 2500.0,
+};
+
+/** States no mode, as an answer of an older service would. */
+export const PORTFOLIO_MODE_UNKNOWN = {
+  portfolioId: 'port-unknown',
+  accountId: 'acct-unknown',
+  equity: 7.0,
+  cash: 0.0,
+  dayPnl: 0.0,
+  totalPnl: 0.0,
+  positions: [],
+};
+
+export const PORTFOLIO_OFFLINE_LIVE = {
+  ...PORTFOLIO_OFFLINE,
+  portfolioId: 'port-offline-live',
+  accountId: BROKER_ACCOUNT_OFFLINE_LIVE.id,
+  tradingMode: 'TRADING_MODE_LIVE',
+  realizedPnl: 100.0,
 };
 
 /** One portfolio per broker account in BROKER_ACCOUNTS. */
