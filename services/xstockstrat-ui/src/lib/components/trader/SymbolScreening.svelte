@@ -79,7 +79,7 @@
   <Card.Header>
     <Card.Title level={2}>Screening</Card.Title>
     <Card.Description>
-      {symbol} isn't on a watchlist — test it against ad hoc criteria.
+      {symbol} isn’t on a watchlist — test it against ad hoc criteria.
     </Card.Description>
   </Card.Header>
   <Card.Content class="flex flex-col gap-3">

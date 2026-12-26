@@ -70,13 +70,13 @@ test.describe('Accounts — My Authorized Apps', () => {
     await expect(question(page)).toContainText('It will lose access until you re-authorize it.');
     await question(page).getByRole('button', { name: 'Disconnect', exact: true }).click();
 
-    await expect(page.getByText("haven't authorized any apps")).toBeVisible();
+    await expect(page.getByText('haven’t authorized any apps')).toBeVisible();
     await expect(apps(page)).toHaveCount(0);
     await expect(toast(page, `${APP} disconnected`)).toBeVisible();
 
     // The revoke is stored: a new load shows no app.
     await page.reload();
-    await expect(page.getByText("haven't authorized any apps")).toBeVisible();
+    await expect(page.getByText('haven’t authorized any apps')).toBeVisible();
   });
 
   test('Connect section shows the agent URL, a copy control and the agent status', async ({
@@ -136,7 +136,7 @@ test.describe('Disconnect confirm flow (feature 350)', () => {
     await chooseDisconnect(page);
     await question(page).getByRole('button', { name: 'Disconnect', exact: true }).click();
 
-    await expect(page.getByText("haven't authorized any apps")).toBeVisible();
+    await expect(page.getByText('haven’t authorized any apps')).toBeVisible();
     await expectRowMenuSettled(page);
     const main = page.getByRole('main');
     await expect(main).toBeFocused();

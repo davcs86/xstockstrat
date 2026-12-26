@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { SymbolDiagnostics, TradeRecord } from '@xstockstrat/proto/analysis/v1/analysis_pb';
-import { buildEquitySeries, buildTradeMarkers, hasEquityData } from './equityCurve';
+import {
+  buildEquitySeries,
+  buildTradeMarkers,
+  hasEquityData,
+  tradeMarkerLabel,
+} from './equityCurve';
 
 const DAY = 86_400;
 
@@ -77,6 +82,15 @@ describe('hasEquityData', () => {
   });
 });
 
+describe('tradeMarkerLabel', () => {
+  it('says what was dealt at which price, and what an exit made', () => {
+    const { series } = buildEquitySeries([diag('AAPL', [bar(DAY, 100), bar(2 * DAY, 101)])]);
+    const [entry, exit] = buildTradeMarkers([trade('AAPL', DAY, 2 * DAY)], series);
+    expect(tradeMarkerLabel(entry)).toBe('Entry — AAPL (long): 10.00 at $100.00');
+    expect(tradeMarkerLabel(exit)).toBe('Exit — AAPL (long): 10.00 at $110.00, P&L $100.00');
+  });
+});
+
 describe('buildTradeMarkers', () => {
   const d = diag('AAPL', [
     bar(DAY, 100_000),
@@ -115,6 +129,20 @@ describe('buildTradeMarkers', () => {
     const { series } = buildEquitySeries([d]);
     const markers = buildTradeMarkers([trade('AAPL', 20 * DAY, 40 * DAY)], series);
     expect(markers).toHaveLength(0);
+  });
+
+  it('lists the markers in order of time, as the chart numbers them, whichever trade they are of', () => {
+    const { series } = buildEquitySeries([d]);
+    const markers = buildTradeMarkers(
+      [trade('AAPL', 2 * DAY, 4 * DAY), trade('AAPL', DAY, 3 * DAY)],
+      series,
+    );
+    expect(markers.map((m) => [m.t / (DAY * 1000), m.kind])).toEqual([
+      [1, 'entry'],
+      [2, 'entry'],
+      [3, 'exit'],
+      [4, 'exit'],
+    ]);
   });
 
   it('drops markers for symbols with no series', () => {

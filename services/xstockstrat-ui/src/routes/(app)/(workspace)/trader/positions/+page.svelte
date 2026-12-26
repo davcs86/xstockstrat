@@ -161,10 +161,10 @@
       value: (p) => (unpriced(p) ? DASH : fmtUsd(p.marketValue)),
       sort: byNumber((p) => p.marketValue),
     },
-    { key: 'dayPnlUsd', header: "Today's P/L ($)", numeric: true, sort: byNumber((p) => p.dayPnl) },
+    { key: 'dayPnlUsd', header: 'Today’s P/L ($)', numeric: true, sort: byNumber((p) => p.dayPnl) },
     {
       key: 'dayPnlPct',
-      header: "Today's P/L (%)",
+      header: 'Today’s P/L (%)',
       numeric: true,
       sort: byNumber((p) => p.dayPnlPct),
     },

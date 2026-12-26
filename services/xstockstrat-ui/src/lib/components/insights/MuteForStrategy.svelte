@@ -31,7 +31,7 @@
   <Card.Header>
     <Card.Title level={2}>Mute {symbol} for a strategy</Card.Title>
     <Card.Description>
-      Adds {symbol} to the strategy's entry-only deny list — a held position still exits.
+      Adds {symbol} to the strategy’s entry-only deny list — a held position still exits.
     </Card.Description>
   </Card.Header>
   <Card.Content class="flex flex-wrap items-center gap-2">

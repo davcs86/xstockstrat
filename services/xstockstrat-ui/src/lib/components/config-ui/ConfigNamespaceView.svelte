@@ -98,7 +98,7 @@
               </a>
             {:else}
               <Badge
-                title="This deployment's native environment is {nativeEnv}; SetConfig requests scoped to a different environment are rejected."
+                title="This deployment’s native environment is {nativeEnv}; SetConfig requests scoped to a different environment are rejected."
               >
                 {choice}
               </Badge>
@@ -152,7 +152,7 @@
         {#if !isNativeEnv}
           <Alert.Root>
             <Alert.Description>
-              This deployment's native environment is <span class="font-mono">{nativeEnv}</span>.
+              This deployment’s native environment is <span class="font-mono">{nativeEnv}</span>.
               Viewing <span class="font-mono">{env}</span> config is read-only here — edits are rejected
               by the backend.
             </Alert.Description>
@@ -163,7 +163,7 @@
             <Alert.Description>
               Editing <span class="font-semibold">your own</span> per-user overrides for
               <span class="font-mono">{env}</span>. Per-user config is self-service — you can only
-              edit your own account's overrides, never another user's. These layer over the global
+              edit your own account’s overrides, never another user’s. These layer over the global
               value; switch to the <span class="font-semibold">global</span> scope to change the shared
               value.
             </Alert.Description>

@@ -50,7 +50,7 @@
           {#if component.error}
             <li data-testid="indicator-panel-error">
               <span class={EYEBROW}>{component.refName}</span>
-              <p class={MUTED}>Couldn't compute this indicator — {component.error}</p>
+              <p class={MUTED}>Couldn’t compute this indicator — {component.error}</p>
             </li>
           {:else if indicators.insufficient.has(component.refName)}
             <li data-testid="indicator-panel-insufficient">

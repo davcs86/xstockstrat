@@ -63,7 +63,7 @@
 <Page.Root>
   <PageHeader
     title="Signal Sources (admin)"
-    description="Read-only view of one user's signal sources. Every read of another user's sources is audited. Users manage their own sources under Engine → Signal sources."
+    description="Read-only view of one user’s signal sources. Every read of another user’s sources is audited. Users manage their own sources under Engine → Signal sources."
   />
   {#if admin.query.isPending}
     <p class="text-(length:--font-size-secondary) text-muted-foreground">Loading…</p>

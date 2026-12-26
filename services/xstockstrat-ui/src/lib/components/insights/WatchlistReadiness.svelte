@@ -339,7 +339,7 @@
 
     {#if readiness.error}
       <Alert.Root variant="destructive">
-        <Alert.Description>Couldn't load readiness for this page.</Alert.Description>
+        <Alert.Description>Couldn’t load readiness for this page.</Alert.Description>
       </Alert.Root>
     {/if}
   </div>

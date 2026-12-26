@@ -97,7 +97,7 @@ export const BUILTIN_INDICATORS: BuiltinIndicator[] = [
   {
     name: 'ATR',
     description:
-      "ATR (close-to-close approximation): rolling mean of |close change| over period; not Wilder's true range",
+      'ATR (close-to-close approximation): rolling mean of |close change| over period; not Wilder’s true range',
     params: [{ key: 'period', label: 'Period', default: 14 }],
   },
   {

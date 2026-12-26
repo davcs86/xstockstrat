@@ -40,7 +40,7 @@
   {/snippet}
   <form method="POST" novalidate class="flex flex-col gap-3.5" onsubmit={form.submit}>
     <p class="text-(length:--font-size-secondary) text-muted-foreground">
-      Name it now — add symbols and bind strategies after it's created.
+      Name it now — add symbols and bind strategies after it’s created.
     </p>
     <Field label="Watchlist name" {error}>
       {#snippet children(control)}

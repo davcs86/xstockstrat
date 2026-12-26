@@ -141,7 +141,7 @@
         {run.isPending ? 'Running…' : 'Run backtest'}
       </Button>
       <span class="text-(length:--font-size-meta) text-muted-foreground">
-        {symbol} · 2024 · $100k — history covers this strategy's runs only.
+        {symbol} · 2024 · $100k — history covers this strategy’s runs only.
       </span>
     </div>
     {#if run.error}

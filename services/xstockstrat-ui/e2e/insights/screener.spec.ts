@@ -96,7 +96,7 @@ test.describe('Screener', () => {
     await expect(page.getByTestId('fundamentals-pending')).toBeVisible();
     await expect(page.getByTestId('insufficient-data')).toHaveCount(0);
     await expect(page.getByTestId('fundamentals-pending-banner')).toContainText(
-      "isn't available right now for any symbol",
+      'isn’t available right now for any symbol',
     );
   });
 

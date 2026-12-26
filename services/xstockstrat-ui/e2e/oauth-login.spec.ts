@@ -103,7 +103,7 @@ test.describe('OAuth login — Authorize', () => {
     await page.getByRole('button', { name: 'Authorize' }).click();
     expect((await answer).status()).toBe(401);
 
-    await expect(page.getByRole('alert')).toHaveText('Incorrect username or password');
+    await expect(page.getByRole('alert')).toHaveText('Incorrect email or password');
     await expect(page.getByLabel('Email')).toHaveValue(TEST_USER_EMAIL);
     await expect(page.getByLabel('Password')).toHaveValue('');
     await expect(page.getByRole('button', { name: 'Authorize' })).toBeVisible();

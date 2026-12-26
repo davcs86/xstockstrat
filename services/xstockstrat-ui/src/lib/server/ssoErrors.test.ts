@@ -92,16 +92,16 @@ test('every message is verbatim', () => {
     failed: 'Sign-in failed. Try again.',
     not_configured: 'SSO not configured',
     not_linked: {
-      both: "Your single sign-on account isn't linked to an xstockstrat account. Sign in with your password and choose Link SSO, or ask an admin.",
-      oidc: "Your single sign-on account isn't linked to an xstockstrat account. Ask an admin.",
+      both: 'Your single sign-on account isn’t linked to an xstockstrat account. Sign in with your password and choose Link SSO, or ask an admin.',
+      oidc: 'Your single sign-on account isn’t linked to an xstockstrat account. Ask an admin.',
     },
     inactive: 'This account is disabled. Ask an admin.',
-    no_access: "You don't have access to xstockstrat. Ask an admin.",
+    no_access: 'You don’t have access to xstockstrat. Ask an admin.',
   });
   expect(LINK_ERROR_MESSAGES).toEqual({
     failed: 'Sign-in failed. Try again.',
     not_configured: 'SSO not configured',
-    no_access: "Your single sign-on account doesn't have access to xstockstrat. Ask an admin.",
+    no_access: 'Your single sign-on account doesn’t have access to xstockstrat. Ask an admin.',
     invalid_credentials: 'Incorrect password.',
     inactive: 'This account is disabled. Ask an admin.',
     already_linked_other: 'This sign-in is already linked to another account. Ask an admin.',

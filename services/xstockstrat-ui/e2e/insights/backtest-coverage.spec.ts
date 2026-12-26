@@ -249,6 +249,17 @@ test.describe('Backtest data coverage', () => {
     await expect(first).toContainText('$185.50');
     await expect(first).toContainText('$192.30');
     await expect(first).toContainText('$680.00');
+    // The curve marks each trade with a numbered line: the table's numbers are the chart's own.
+    const chart = page.getByTestId('equity-curve-chart');
+    await chart.getByText('Chart data', { exact: true }).click();
+    const marked = chart.getByRole('list', { name: 'Markers' }).getByRole('listitem');
+    await expect(marked).toHaveCount(4);
+    for (let i = 0; i < 4; i++) {
+      const row = markers.nth(i);
+      await expect(row.getByRole('cell').first()).toHaveText(String(i + 1));
+      const trade = (await row.getByRole('rowheader').innerText()).trim();
+      await expect(marked.nth(i)).toContainText(trade);
+    }
     // The persisted per-bar diagnostics render through the same component (AC-5).
     await expect(page.getByTestId('diagnostics-table')).toBeVisible();
   });
