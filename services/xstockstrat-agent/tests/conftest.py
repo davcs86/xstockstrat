@@ -73,6 +73,45 @@ def _rpc_error(code, details=""):
     return AioRpcError(code, Metadata(), Metadata(), details=details)
 
 
+# The acceptance Background's application (feature 407, C-13: shared by the OAuth test files).
+EXAMPLE_OAUTH_CLIENT = {
+    "client_id": "oauthc_example",
+    "redirect_uris": ["https://app.example/cb"],
+    "client_name": "Example App",
+}
+
+
+def decode_txn(txn: str) -> dict:
+    """The payload of a signed txn, without checking its signature."""
+    import base64  # noqa: PLC0415
+    import json  # noqa: PLC0415
+
+    return json.loads(base64.urlsafe_b64decode(txn.rsplit(".", 1)[0]))
+
+
+def start_authorization(tc, *, state="s-1", client=EXAMPLE_OAUTH_CLIENT, **params):
+    """GET /oauth/authorize for ``client`` on ``tc`` (which keeps the cookie); returns the txn."""
+    from unittest.mock import AsyncMock, patch  # noqa: PLC0415
+    from urllib.parse import parse_qs, urlsplit  # noqa: PLC0415
+
+    from app import client as agent_client  # noqa: PLC0415
+
+    query = {
+        "response_type": "code",
+        "code_challenge_method": "S256",
+        "client_id": client["client_id"],
+        "redirect_uri": client["redirect_uris"][0],
+        "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+        "state": state,
+        "resource": "https://xstockstrat.example.test/agent",
+        **params,
+    }
+    with patch.object(agent_client, "get_oauth_client", AsyncMock(return_value=client)):
+        response = tc.get("/oauth/authorize", params=query, follow_redirects=False)
+    txn = parse_qs(urlsplit(response.headers.get("location", "")).query).get("txn", [None])[0]
+    return SimpleNamespace(response=response, txn=txn, data=decode_txn(txn) if txn else None)
+
+
 def tools_ast_nodes(node_type):
     """Yield (innermost enclosing function name, node) for every ``node_type`` in app/tools.py.
 

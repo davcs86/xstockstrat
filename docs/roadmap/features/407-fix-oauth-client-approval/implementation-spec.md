@@ -364,7 +364,7 @@ grep -n "def .*fixture\|from .conftest\|conftest" services/xstockstrat-agent/tes
 
 ### Step 5 — service: the authorization request carries a name, a lifetime and a browser binding; the callback issues nothing
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/app/client.py` — modify (`get_oauth_client`)
@@ -454,7 +454,7 @@ grep -n "issue_auth_code\|validate_token" services/xstockstrat-agent/app/oauth_s
 
 ### Step 6 — test: authorize, the binding cookie and the callback
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/tests/conftest.py` — modify

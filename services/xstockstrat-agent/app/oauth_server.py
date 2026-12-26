@@ -9,8 +9,9 @@ agent is multi-instance-safe (FR-B13).
 Endpoints:
   POST /oauth/register   — RFC 7591 Dynamic Client Registration (public client, no secret;
                            every redirect URI must be on the allow-list)
-  GET  /oauth/authorize  — start the authorization-code + PKCE flow; delegate login to the UI
-  GET  /oauth/callback   — post-login callback; derive user from the session cookie, mint code
+  GET  /oauth/authorize  — start the authorization-code + PKCE flow: sign the request, bind it
+                           to this browser and send the browser to the UI's approval page
+  GET  /oauth/callback   — sends a signed request to the approval page; issues nothing
   POST /oauth/token      — authorization_code + refresh_token grants
 """
 
@@ -20,7 +21,9 @@ import hmac
 import json
 import logging
 import os
-from urllib.parse import quote
+import secrets
+import time
+from urllib.parse import quote, urlsplit
 
 import grpc
 from starlette.responses import JSONResponse, RedirectResponse
@@ -36,6 +39,15 @@ AGENT_PUBLIC_URL = os.environ.get("AGENT_PUBLIC_URL", "http://localhost:9000")
 # JWT_SECRET must be a shared platform key: a txn signed by one agent instance is verified on
 # another instance's callback, so a per-instance key would break the stateless flow.
 JWT_SECRET = os.environ.get("JWT_SECRET", "")
+
+# Protocol bounds, not operator settings. TXN_MAX_LEN keeps the UI's sealed return address,
+# which carries the txn through an SSO sign-in, inside one cookie.
+TXN_TTL_S = 600
+TXN_MAX_LEN = 2048
+
+
+def _now() -> int:
+    return int(time.time())
 
 
 def _txn_key() -> bytes:
@@ -57,13 +69,12 @@ def _sign_txn(data: dict) -> str:
     return f"{payload}.{sig}"
 
 
-def _verify_txn(txn: str) -> dict | None:
+def _verify_txn(txn: object) -> dict | None:
     """Verify a `txn` blob's HMAC and return the decoded dict, or None if invalid."""
-    try:
-        payload, sig = txn.rsplit(".", 1)
-    except ValueError:
+    if not isinstance(txn, str) or not txn.isascii() or "." not in txn:
         tool_metrics.record_oauth_txn_rejected("malformed")
         return None
+    payload, sig = txn.rsplit(".", 1)
     expected = hmac.new(_txn_key(), payload.encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(sig, expected):
         tool_metrics.record_oauth_txn_rejected("bad_sig")
@@ -73,6 +84,25 @@ def _verify_txn(txn: str) -> dict | None:
     except Exception:
         tool_metrics.record_oauth_txn_rejected("decode")
         return None
+
+
+def _display_name(raw: str, client_id: str) -> str:
+    """The application's name as shown for approval: printable, 80 at most, never empty."""
+    name = "".join(ch for ch in raw if ch.isprintable())[:80].strip()
+    return name or client_id
+
+
+def _approval_page_url(txn: str) -> str:
+    return f"{UI_BASE_URL}/auth/oauth-approve?txn={quote(txn, safe='')}"
+
+
+def _cookie_path() -> str:
+    # The public path: the ingress strips AGENT_PUBLIC_URL's prefix before the app sees a request.
+    return urlsplit(AGENT_PUBLIC_URL.rstrip("/")).path + "/oauth/approve"
+
+
+def _cookie_name(bind: str) -> str:
+    return "oauth_txn_" + bind[:16]
 
 
 async def register(request):
@@ -140,12 +170,12 @@ async def register(request):
 
 
 async def authorize(request):
-    """GET /oauth/authorize — validate the request, then delegate login to the UI.
+    """GET /oauth/authorize — validate the request, then hand it to the UI's approval page.
 
     Enforces response_type=code, PKCE S256, a registered client, and an exact redirect-URI
-    match (no wildcard). On success, 302-redirects to the unified UI login page carrying the
-    agent callback URL, state, and an HMAC-signed `txn` blob so the agent stays stateless.
-    Validation failures return 400 (never redirect to an unvalidated redirect_uri).
+    match (no wildcard). On success it signs the request (with the application's name, an expiry
+    and the hash of a value held in a cookie of this browser) and 302-redirects to the approval
+    page. Validation failures return 400 (never redirect to an unvalidated redirect_uri).
     """
     p = request.query_params
     if p.get("response_type") != "code":
@@ -170,6 +200,8 @@ async def authorize(request):
             {"error": "invalid_request", "error_description": "redirect_uri mismatch"}, 400
         )
 
+    value = secrets.token_urlsafe(32)
+    bind = hashlib.sha256(value.encode()).hexdigest()
     txn = _sign_txn(
         {
             "client_id": client_id,
@@ -177,64 +209,34 @@ async def authorize(request):
             "code_challenge": code_challenge,
             "resource": resource,
             "state": state,
+            "client_name": _display_name(oauth_client.get("client_name", ""), client_id),
+            "exp": _now() + TXN_TTL_S,
+            "bind": bind,
         }
     )
-    agent_cb = f"{AGENT_PUBLIC_URL}/oauth/callback"
-    login_url = (
-        f"{UI_BASE_URL}/auth/oauth-login"
-        f"?agent_cb={quote(agent_cb, safe='')}"
-        f"&txn={quote(txn, safe='')}"
-        f"&state={quote(state, safe='')}"
+    if len(txn) > TXN_MAX_LEN:
+        return JSONResponse(
+            {"error": "invalid_request", "error_description": "request too long"}, 400
+        )
+    response = RedirectResponse(_approval_page_url(txn), status_code=302)
+    response.set_cookie(
+        _cookie_name(bind),
+        value,
+        max_age=TXN_TTL_S,
+        path=_cookie_path(),
+        secure=AGENT_PUBLIC_URL.startswith("https://"),
+        httponly=True,
+        samesite="strict",
     )
-    return RedirectResponse(login_url, status_code=302)
+    return response
 
 
 async def callback(request):
-    """GET /oauth/callback — derive the user from the same-origin session cookie (never a query
-    param), then mint an authorization code and redirect back to the client.
-    """
-    txn = request.query_params.get("txn", "")
-    state = request.query_params.get("state", "")
-    data = _verify_txn(txn)
-    if data is None or data.get("state") != state:
-        if data is not None:
-            tool_metrics.record_oauth_txn_rejected("state_mismatch")
+    """GET /oauth/callback — send a signed request to the approval page. Issues nothing."""
+    txn = request.query_params.get("txn")
+    if _verify_txn(txn) is None:
         return JSONResponse({"error": "invalid_request", "error_description": "bad txn"}, 400)
-
-    # Authentication rides along as the same-origin httpOnly access_token cookie (the agent never
-    # trusts a query-param user id). If absent, send the browser back to the UI to log in.
-    access_token = request.cookies.get("access_token")
-    login_url = (
-        f"{UI_BASE_URL}/auth/oauth-login"
-        f"?agent_cb={quote(AGENT_PUBLIC_URL + '/oauth/callback', safe='')}"
-        f"&txn={quote(txn, safe='')}"
-        f"&state={quote(state, safe='')}"
-    )
-    if not access_token:
-        return RedirectResponse(login_url, status_code=302)
-    try:
-        claims = await client.validate_token(access_token)
-    except Exception:
-        return RedirectResponse(login_url, status_code=302)
-    user_id = claims.get("user_id")
-    if not user_id:
-        return RedirectResponse(login_url, status_code=302)
-
-    try:
-        code = await client.issue_auth_code(
-            user_id,
-            data["client_id"],
-            data["redirect_uri"],
-            data["code_challenge"],
-            data.get("resource", ""),
-        )
-    except Exception as e:
-        log.error("issue_auth_code failed: %s", e)
-        return JSONResponse({"error": "server_error"}, 500)
-
-    sep = "&" if "?" in data["redirect_uri"] else "?"
-    target = f"{data['redirect_uri']}{sep}code={quote(code, safe='')}&state={quote(state, safe='')}"
-    return RedirectResponse(target, status_code=302)
+    return RedirectResponse(_approval_page_url(txn), status_code=302)
 
 
 def _record_grant_failure(grant_type: str, e: Exception) -> None:

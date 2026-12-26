@@ -169,3 +169,8 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - `register` checks every URI against the list only; an empty list refuses all. AC-7 red: `test_ac7_register_refused_while_no_redirect_uri_is_allowed` and `test_register_rejects_non_https` failed (2 failed, 9 passed) → green: 11 passed; full suite 1077 passed, coverage 90.19 % (≥ 40).
 - Files modified: `services/xstockstrat-agent/app/oauth_server.py`, `services/xstockstrat-agent/tests/test_oauth.py`
 - Deviations: none
+
+### Steps 5+6 — the authorization request carries a name, a lifetime and a browser binding; the callback issues nothing [done]
+- `authorize` signs `client_name`, `exp` and `bind`, caps the signed length at 2048, sets the binding cookie and redirects to the approval page; `callback` verifies the `txn` and redirects, reading no session. AC-1 red: 13 failed, 29 passed (incl. `test_ac1_callback_issues_nothing_and_leads_to_the_approval_page`) → green: 42 passed; full suite 1090 passed, coverage 91.10 % (≥ 40).
+- Files modified: `services/xstockstrat-agent/app/client.py`, `app/oauth_server.py`, `app/tool_metrics.py`, `tests/conftest.py`, `tests/test_oauth.py`
+- Deviations: none. Note: `conftest.py` also gained `decode_txn`, used by `start_authorization` (same step file).
