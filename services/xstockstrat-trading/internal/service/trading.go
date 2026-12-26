@@ -244,6 +244,8 @@ type TradingService struct {
 	// In-memory order store for active fan-out and fill polling.
 	// Orders are also written to DB on every state change.
 	orders map[string]*tradingv1.Order
+	// followed (guarded by mu) holds canceled orders whose end the broker has not reported yet, by order id.
+	followed map[string]*followedCancel
 	// Fan-out channels for StreamOrderUpdates
 	mu   sync.Mutex
 	subs map[string]orderSubscriber
@@ -433,20 +435,26 @@ func (s *TradingService) LoadBrokerPool(ctx context.Context) error {
 
 // LoadInflightOrders repopulates s.orders with NEW/PARTIALLY_FILLED orders still in-flight at the
 // broker so the fill poller resumes tracking after a restart. Best-effort (a DB read failure is logged).
+// Recently canceled orders are only followed: in s.orders the bracket watchdog would sell their position.
 func (s *TradingService) LoadInflightOrders(ctx context.Context) error {
 	orders, err := s.repo.ListSubmittedOrders(ctx)
 	if err != nil {
 		return fmt.Errorf("LoadInflightOrders: list submitted orders: %w", err)
 	}
-	s.mu.Lock()
+	canceled := 0
 	for _, o := range orders {
+		if o.Status == tradingv1.OrderStatus_ORDER_STATUS_CANCELED {
+			s.followCancel(o, o.UpdatedAt.AsTime())
+			canceled++
+			continue
+		}
+		s.mu.Lock()
 		if _, exists := s.orders[o.OrderId]; !exists {
 			s.orders[o.OrderId] = o
 		}
+		s.mu.Unlock()
 	}
-	n := len(orders)
-	s.mu.Unlock()
-	slog.InfoContext(ctx, "loaded in-flight orders for fill polling", "count", n)
+	slog.InfoContext(ctx, "loaded in-flight orders for fill polling", "count", len(orders)-canceled, "canceled", canceled)
 	return nil
 }
 
@@ -532,17 +540,58 @@ func (s *TradingService) UnsubscribeOrderUpdates(id string) {
 
 // updateOrder publishes mutate applied to a clone of order's latest s.orders snapshot and returns
 // it. Values in s.orders are immutable once stored — never write through a pointer read from it.
+// An order that is only followed stays out of s.orders (see LoadInflightOrders).
 func (s *TradingService) updateOrder(order *tradingv1.Order, mutate func(o *tradingv1.Order)) *tradingv1.Order {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	base, ok := s.orders[order.OrderId]
+	f := s.followed[order.OrderId]
 	if !ok {
 		base = order
+		if f != nil {
+			base = f.order
+		}
 	}
 	next := proto.Clone(base).(*tradingv1.Order)
 	mutate(next)
-	s.orders[next.OrderId] = next
+	if !ok && f != nil {
+		f.order = next
+	} else {
+		s.orders[next.OrderId] = next
+	}
 	return next
+}
+
+const (
+	// followedPollCap bounds the reads of canceled orders per account per tick.
+	followedPollCap = 5
+	// cancelTakesEffectWithin is how long a canceled order may still read as working without an alert.
+	cancelTakesEffectWithin = time.Minute
+	// ibkrFollowLimit is short because IBKR stops listing a canceled order without telling how it ended.
+	ibkrFollowLimit = 10 * time.Minute
+)
+
+// followedCancel is a canceled order the fill poller still reads: a confirmed cancel means only that
+// the broker received it, so shares can fill until the broker reports the order's end.
+type followedCancel struct {
+	order                     *tradingv1.Order
+	since                     time.Time
+	fillAlerted, workingAlert bool
+}
+
+func (s *TradingService) followCancel(order *tradingv1.Order, since time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.followed == nil {
+		s.followed = map[string]*followedCancel{}
+	}
+	s.followed[order.OrderId] = &followedCancel{order: order, since: since}
+}
+
+func (s *TradingService) unfollowCancel(orderID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.followed, orderID)
 }
 
 // broadcastOrder fans out an order update only to subscribers whose owner filter equals the
@@ -1563,10 +1612,10 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 	order = s.updateOrder(order, func(o *tradingv1.Order) { o.IntentState = tradingv1.IntentState_INTENT_STATE_PENDING })
 
 	// Only a cancel the broker confirmed, an order it reports canceled or does not have, or an account
-	// that is gone may reach the CANCELED write below: a canceled order is no longer watched.
+	// that is gone may reach the CANCELED write below: only a confirmed cancel is followed to its end.
 	finalIntentState := repository.IntentStateCompleted
 	var resolvedEntry brokerPoolEntry
-	var haveEntry bool
+	var haveEntry, confirmed bool
 	if order.BrokerOrderId != "" {
 		entry, resolveErr := s.resolveOrderAccount(order)
 		if resolveErr != nil {
@@ -1581,16 +1630,21 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 				if resp, done, rErr := s.reconcileFailedCancel(ctx, order, entry, intentID, prevIntent, err); done {
 					return resp, rErr
 				}
+			} else {
+				confirmed = true
 			}
 		}
 	}
 
 	// The CANCELED write and the intent finalize come before the leg cancels, so one intent covers
 	// exactly one broker mutation and never ages past the staleness threshold behind a slow leg.
-	alreadyCanceled := false
+	alreadyCanceled, alreadyFilled := false, false
 	order = s.updateOrder(order, func(o *tradingv1.Order) {
 		alreadyCanceled = o.Status == tradingv1.OrderStatus_ORDER_STATUS_CANCELED
-		o.Status = tradingv1.OrderStatus_ORDER_STATUS_CANCELED
+		// The fill poller may have recorded the complete fill while the cancel was on its way.
+		if alreadyFilled = o.Status == tradingv1.OrderStatus_ORDER_STATUS_FILLED; !alreadyFilled {
+			o.Status = tradingv1.OrderStatus_ORDER_STATUS_CANCELED
+		}
 		o.UpdatedAt = timestamppb.New(time.Now())
 		if finalIntentState == repository.IntentStateUnknown {
 			o.IntentState = tradingv1.IntentState_INTENT_STATE_UNKNOWN
@@ -1601,6 +1655,10 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 
 	s.persistOrderBestEffort(ctx, order, "cancel_final")
 	s.finalizeCancelIntent(ctx, intentID, order, finalIntentState)
+	if alreadyFilled {
+		s.broadcastOrder(order)
+		return &tradingv1.CancelOrderResponse{Success: false, Order: order}, nil // its legs protect the position
+	}
 
 	// Bracket-leg cancellation on close: best-effort — log failures, never block the close.
 	// Cancelling an already-filled leg is a broker no-op.
@@ -1631,6 +1689,10 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 		}
 	}
 
+	// Must come after the leg cancels: a bracket opened for a late fill must not be canceled above.
+	if confirmed {
+		s.followCancel(order, s.clock())
+	}
 	if !alreadyCanceled {
 		go s.emitLedgerEvent(context.WithoutCancel(ctx), "order.canceled", req.OrderId, order.UserId, map[string]interface{}{
 			"order_id": req.OrderId, "user_id": middleware.FromContext(ctx).UserID,
@@ -1745,10 +1807,7 @@ func (s *TradingService) reconcileFailedCancel(ctx context.Context, order *tradi
 		return nil, true, grpcstatus.Errorf(codes.Unavailable,
 			"order %s: the broker did not confirm the cancel (%v) and the order could not be read; it may still work, cancel again", order.OrderId, cause)
 	}
-	// IBKR's words are capitalised, and its "Cancelled" has a double l.
-	if brokerOrder.Status = strings.ToLower(brokerOrder.Status); brokerOrder.Status == "cancelled" {
-		brokerOrder.Status = "canceled"
-	}
+	brokerOrder.Status = brokerStatusWord(brokerOrder.Status)
 	if alpacaStatusToProto(brokerOrder.Status) == tradingv1.OrderStatus_ORDER_STATUS_CANCELED {
 		s.recordFillBeforeEnd(ctx, order, entry, brokerOrder) // the caller writes CANCELED
 		return nil, false, nil
@@ -2313,7 +2372,87 @@ func (s *TradingService) pollFills(ctx context.Context) {
 		s.applyBrokerOrderStatus(ctx, order, entry, brokerOrder)
 	}
 	s.logTick(ctx, telemetry.LoopFillPoller, start, len(candidates), polled, failed)
+	s.pollFollowedCancels(ctx, brokerMap)
 	s.pollBracketLegFills(ctx, brokerMap)
+}
+
+// pollFollowedCancels reads the followed orders after the open ones. An order whose account is not in
+// brokerMap is skipped without a log line and stays followed.
+func (s *TradingService) pollFollowedCancels(ctx context.Context, brokerMap map[string]brokerPoolEntry) {
+	now := s.clock()
+	perAccount := map[string]int{}
+	var due []*followedCancel
+	s.mu.Lock()
+	for id, f := range s.followed {
+		entry, ok := brokerMap[f.order.AccountId]
+		if !ok {
+			continue
+		}
+		limit := repository.CanceledOrderWindow
+		if commonv1.BrokerType(entry.brokerType) == commonv1.BrokerType_BROKER_TYPE_IBKR {
+			limit = ibkrFollowLimit
+		}
+		if now.Sub(f.since) > limit {
+			delete(s.followed, id)
+			slog.WarnContext(ctx, "fill poll: the broker never reported how a canceled order ended", "order_id", id, "account_id", f.order.AccountId)
+			continue
+		}
+		if perAccount[f.order.AccountId] < followedPollCap {
+			perAccount[f.order.AccountId]++
+			due = append(due, f)
+		}
+	}
+	s.mu.Unlock()
+	for _, f := range due {
+		s.pollFollowedCancel(ctx, f, brokerMap)
+	}
+}
+
+func (s *TradingService) pollFollowedCancel(ctx context.Context, f *followedCancel, brokerMap map[string]brokerPoolEntry) {
+	s.mu.Lock()
+	order := f.order
+	if cur, ok := s.orders[order.OrderId]; ok {
+		order = cur
+	}
+	s.mu.Unlock()
+	entry := brokerMap[order.AccountId]
+	pollCtx, cancelPoll := context.WithTimeout(ctx, brokerCallTimeout(s.cfgW))
+	brokerOrder, err := entry.client.GetOrder(pollCtx, order.BrokerOrderId)
+	cancelPoll()
+	if errors.Is(err, broker.ErrOrderNotFound) {
+		s.unfollowCancel(order.OrderId)
+		return
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "fill poll: broker GetOrder failed for a canceled order", "order_id", order.OrderId, "error", err)
+		return
+	}
+	brokerOrder.Status = brokerStatusWord(brokerOrder.Status)
+	filledBefore := order.FilledQty
+	if brokerOrder.Status == "canceled" || finishedBrokerStatus(brokerOrder.Status) {
+		order = s.applyBrokerOrderStatus(ctx, order, entry, brokerOrder)
+		s.unfollowCancel(order.OrderId)
+	} else {
+		order = s.recordFillBeforeEnd(ctx, order, entry, brokerOrder)
+		s.alertStillWorking(ctx, f, order, brokerOrder.Status)
+	}
+	// Its bracket was canceled with the order, so nothing else reports a filled entry without a stop.
+	entryOrder := order.OrderType == tradingv1.OrderType_ORDER_TYPE_MARKET || order.OrderType == tradingv1.OrderType_ORDER_TYPE_LIMIT
+	if order.FilledQty > filledBefore && order.StopPrice > 0 && entryOrder && !f.fillAlerted {
+		f.fillAlerted = true
+		go s.emitCancelAlert(context.WithoutCancel(ctx), order, "Check the stop",
+			fmt.Sprintf("%g shares filled while the order was being canceled. They may have no stop order at the broker (intended stop %.4f).", order.FilledQty, order.StopPrice))
+	}
+}
+
+func (s *TradingService) alertStillWorking(ctx context.Context, f *followedCancel, order *tradingv1.Order, brokerStatus string) {
+	working := alpacaStatusToProto(brokerStatus) == tradingv1.OrderStatus_ORDER_STATUS_NEW || brokerStatus == "partially_filled"
+	if !working || f.workingAlert || s.clock().Sub(f.since) <= cancelTakesEffectWithin {
+		return
+	}
+	f.workingAlert = true
+	go s.emitCancelAlert(context.WithoutCancel(ctx), order, "Canceled order still works",
+		fmt.Sprintf("The broker confirmed the cancel but still reports the order as %q. Cancel it at the broker's own site.", brokerStatus))
 }
 
 // fallbackLookups resolves, outside every lock, whether each unpooled account of a 1-entry pool has a
@@ -2652,13 +2791,16 @@ func (s *TradingService) applyBrokerOrderStatus(ctx context.Context, order *trad
 	order = s.updateOrder(order, func(o *tradingv1.Order) {
 		// Must be judged on the current order, not the caller's copy: a cancel and the fill poller may read
 		// the same fill, and an older answer must not revive a finished order. A larger fill always counts.
+		ended := unfilledEnd(o.Status) && newStatus != tradingv1.OrderStatus_ORDER_STATUS_FILLED
 		older := !unfilledEnd(newStatus) && newStatus != tradingv1.OrderStatus_ORDER_STATUS_FILLED &&
-			(unfilledEnd(o.Status) || o.Status == tradingv1.OrderStatus_ORDER_STATUS_FILLED || brokerOrder.FilledQty < o.FilledQty)
-		if brokerOrder.FilledQty <= o.FilledQty && (newStatus == o.Status || older) {
+			(o.Status == tradingv1.OrderStatus_ORDER_STATUS_FILLED || brokerOrder.FilledQty < o.FilledQty)
+		if brokerOrder.FilledQty <= o.FilledQty && (newStatus == o.Status || ended || older) {
 			return
 		}
 		changed = true
-		o.Status = newStatus
+		if !ended {
+			o.Status = newStatus
+		}
 		o.UpdatedAt = timestamppb.New(time.Now())
 		o.FilledAvgPrice = brokerOrder.FilledAvgPrice
 		o.FilledQty = brokerOrder.FilledQty
@@ -2773,6 +2915,14 @@ func (s *TradingService) recordFillBeforeEnd(ctx context.Context, order *trading
 func unfilledEnd(st tradingv1.OrderStatus) bool {
 	return st == tradingv1.OrderStatus_ORDER_STATUS_CANCELED || st == tradingv1.OrderStatus_ORDER_STATUS_EXPIRED ||
 		st == tradingv1.OrderStatus_ORDER_STATUS_REJECTED
+}
+
+// brokerStatusWord maps IBKR's words to Alpaca's: they are capitalised, and "Cancelled" has a double l.
+func brokerStatusWord(raw string) string {
+	if raw = strings.ToLower(raw); raw == "cancelled" {
+		return "canceled"
+	}
+	return raw
 }
 
 func finishedBrokerStatus(raw string) bool {
@@ -4689,6 +4839,21 @@ func bracketUpdatedPayload(order *tradingv1.Order, stopLegID, takeProfitLegID st
 	}
 }
 
+func (s *TradingService) emitCancelAlert(ctx context.Context, order *tradingv1.Order, title, body string) {
+	_, err := s.notify.EmitAlert(ctx, &notifyv1.EmitAlertRequest{
+		Severity:      notifyv1.AlertSeverity_ALERT_SEVERITY_CRITICAL,
+		Category:      "order",
+		Title:         fmt.Sprintf("%s: %s %s x%g", title, order.Side.String(), order.Symbol, order.Qty),
+		Body:          fmt.Sprintf("Order %s on %s: %s", order.OrderId, s.accountLabel(order.AccountId), body),
+		SourceService: "xstockstrat-trading",
+		TargetUserId:  order.UserId,
+	})
+	s.recordAlertEmit(ctx, alertKindCancel, err)
+	if err != nil {
+		slog.WarnContext(ctx, "emit cancel alert failed", "order_id", order.OrderId, "error", err)
+	}
+}
+
 // emitBracketFailureAlert pages the operator on any bracket-submission failure — the position
 // filled but is unprotected. Body always includes the order ID (notify rejects an empty body).
 func (s *TradingService) emitBracketFailureAlert(ctx context.Context, order *tradingv1.Order, reason string) {
@@ -5102,6 +5267,7 @@ const (
 	alertKindHalt           alertKind = "halt"
 	alertKindAccount        alertKind = "account"
 	alertKindBracket        alertKind = "bracket"
+	alertKindCancel         alertKind = "cancel"
 	alertKindApproval       alertKind = "approval"
 	alertKindTrade          alertKind = "trade"
 	alertKindConnectivity   alertKind = "connectivity"

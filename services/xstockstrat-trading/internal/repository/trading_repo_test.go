@@ -318,7 +318,7 @@ func TestListSubmittedOrders_ExercisesIntentLateralJoin(t *testing.T) {
 	rows := pgxmock.NewRows(testdata.OrderRowColumns).AddRow(testdata.NewOrderRow("order-3", updatedAt, 2)...)
 
 	mock.ExpectQuery(`(?s)filled_at, fees, li\.state.*LEFT JOIN LATERAL.*intent_updated_at.*status IN \('new', 'partially_filled'\)`).
-		WillReturnRows(rows)
+		WithArgs(pgxmock.AnyArg()).WillReturnRows(rows)
 
 	orders, err := repo.ListSubmittedOrders(context.Background())
 	if err != nil {
@@ -453,7 +453,7 @@ func TestScanOrder_FeesNullVsZero(t *testing.T) {
 		AddRow(withFees...)
 
 	mock.ExpectQuery(`(?s)filled_at, fees, li\.state.*FROM trading\.orders`).
-		WillReturnRows(rows)
+		WithArgs(pgxmock.AnyArg()).WillReturnRows(rows)
 
 	orders, err := repo.ListSubmittedOrders(context.Background())
 	if err != nil {

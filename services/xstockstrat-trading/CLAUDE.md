@@ -189,6 +189,12 @@ status is stored, `success=false`; any other status → the same release and `Un
 cancelable" the intent becomes `UNKNOWN`. An `UNKNOWN` cancel can be sent again, unlike a placement or an
 edit. On a registered account without a pool entry the cancel is refused before any intent row.
 
+**A canceled order is read until the broker reports its end** (feature 406). After a confirmed cancel, and at
+start-up for orders canceled in the last 4 days, `pollFollowedCancels` records shares filled before the cancel
+took effect. The order keeps `CANCELED` unless it filled completely. These orders are in `followed`, never
+loaded into `s.orders`: the bracket watchdog flattens the position of an order it finds there. Late shares of
+an auto-sized entry, and an order still working after a minute, raise a CRITICAL alert.
+
 ### Per-broker replaceable-field matrix
 
 | Field (proto) | Alpaca — `PATCH /v2/orders/{id}` | IBKR — modify `POST /iserver/account/{acct}/order/{id}` |
