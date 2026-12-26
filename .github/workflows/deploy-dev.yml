@@ -44,6 +44,8 @@ jobs:
   deploy:
     name: Deploy to dev
     needs: [prepare, build-images]
+    # Set DO_STAGING_ENABLED=false before "Staging — tear down": deploy.yml fails without the app.
+    if: vars.DO_STAGING_ENABLED != 'false'
     uses: ./.github/workflows/deploy.yml
     secrets: inherit
     with:
