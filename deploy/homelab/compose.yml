@@ -3,7 +3,6 @@
 
 x-common-env: &common-env
   APPLICATION_ENV: ${APPLICATION_ENV:?APPLICATION_ENV is required}
-  TRADING_MODE: ${TRADING_MODE:?TRADING_MODE is required}
   OTEL_ENABLED: "true"
   HOST_PROVIDER: homelab
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:?OTEL_EXPORTER_OTLP_ENDPOINT is required}
@@ -117,6 +116,7 @@ services:
       MTLS_KEY: ${NOTIFY_MTLS_KEY:?NOTIFY_MTLS_KEY is required}
       GRPC_PORT: "50059"
       CONFIG_ENDPOINT: xstockstrat-config:50060
+      IDENTITY_ENDPOINT: xstockstrat-identity:50058
       SERVICE_NAME: notify
       GOMEMLIMIT: 128MiB
       DB_POOL_MAX: "1"
@@ -237,6 +237,7 @@ services:
       INDICATORS_ENDPOINT: xstockstrat-indicators:50054
       MARKETDATA_ENDPOINT: xstockstrat-marketdata:50053
       BROKER_ACCOUNTS_ENCRYPTION_KEY: ${BROKER_ACCOUNTS_ENCRYPTION_KEY:?BROKER_ACCOUNTS_ENCRYPTION_KEY is required}
+      LIVE_TRADING_ENABLED: ${LIVE_TRADING_ENABLED:?LIVE_TRADING_ENABLED is required}
       SERVICE_NAME: trading
       GOMEMLIMIT: 72MiB
     healthcheck:

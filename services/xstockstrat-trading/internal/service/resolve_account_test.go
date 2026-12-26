@@ -12,7 +12,7 @@ import (
 func TestResolveAccount_SingleRegisteredAccount_ReturnsResolvedID(t *testing.T) {
 	s := &TradingService{
 		brokers: map[string]brokerPoolEntry{
-			"acct-1": {brokerType: 1, userID: "u1"},
+			"acct-1": {brokerType: 1, userID: "u1", isPaper: true},
 		},
 	}
 	id, entry, err := s.resolveAccount("")
@@ -30,8 +30,8 @@ func TestResolveAccount_SingleRegisteredAccount_ReturnsResolvedID(t *testing.T) 
 func TestResolveAccount_ExplicitAccountID_ReturnsSameID(t *testing.T) {
 	s := &TradingService{
 		brokers: map[string]brokerPoolEntry{
-			"acct-1": {brokerType: 1, userID: "u1"},
-			"acct-2": {brokerType: 2, userID: "u2"},
+			"acct-1": {brokerType: 1, userID: "u1", isPaper: true},
+			"acct-2": {brokerType: 2, userID: "u2", isPaper: true},
 		},
 	}
 	id, entry, err := s.resolveAccount("acct-2")
@@ -57,8 +57,8 @@ func TestResolveAccount_NoAccountsRegistered_FailsPrecondition(t *testing.T) {
 func TestResolveAccount_MultipleAccounts_RequiresExplicitID(t *testing.T) {
 	s := &TradingService{
 		brokers: map[string]brokerPoolEntry{
-			"acct-1": {brokerType: 1},
-			"acct-2": {brokerType: 2},
+			"acct-1": {brokerType: 1, isPaper: true},
+			"acct-2": {brokerType: 2, isPaper: true},
 		},
 	}
 	_, _, err := s.resolveAccount("")

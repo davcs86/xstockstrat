@@ -221,12 +221,12 @@ describe('form-tolerant SetConfig — spelling, canonical grants/bounds, error m
     assert.ok(!out.some((l) => /canonicalis/i.test(l)), 'no rewrite line is written');
   });
 
-  it('@AC-3 the poller sending the relative key succeeds, and still cannot write ACTIVE', async () => {
+  it('@AC-3 the former poller sending the relative key is denied, for REDUCE_ONLY and for ACTIVE', async () => {
     store = [row('platform', 'trading_state', 'ACTIVE')];
-    const ok = await setConfig('platform', 'trading_state', { stringVal: 'REDUCE_ONLY' }, POLLER);
-    assert.equal(ok.err, null);
-    assert.equal(inserts()[0].params[1], 'trading_state');
-    assert.equal(find('platform', 'trading_state')[0]?.value_data, 'REDUCE_ONLY');
+    const restrict = await setConfig('platform', 'trading_state', { stringVal: 'REDUCE_ONLY' }, POLLER);
+    assert.equal(restrict.err?.code, grpc.status.PERMISSION_DENIED);
+    assert.equal(inserts().length, 0);
+    assert.equal(find('platform', 'trading_state')[0]?.value_data, 'ACTIVE');
     store = [row('platform', 'trading_state', 'HALTED')];
     queries = [];
     const denied = await setConfig('platform', 'trading_state', { stringVal: 'ACTIVE' }, POLLER);
@@ -255,7 +255,7 @@ describe('form-tolerant SetConfig — spelling, canonical grants/bounds, error m
     });
   }
 
-  it('@AC-25 the internal-caller grant matches the relative trading_state spelling', async () => {
+  it('@AC-25 no internal-caller grant is left for the relative trading_state spelling', async () => {
     store = [row('platform', 'trading_state', 'ACTIVE')];
     const { err } = await setConfig(
       'platform',
@@ -265,8 +265,8 @@ describe('form-tolerant SetConfig — spelling, canonical grants/bounds, error m
         'x-internal-caller': 'trading-reconciliation-poller',
       },
     );
-    assert.equal(err, null, 'the grant must match on the canonical key');
-    assert.equal(find('platform', 'trading_state')[0]?.value_data, 'REDUCE_ONLY');
+    assert.equal(err?.code, grpc.status.PERMISSION_DENIED);
+    assert.equal(find('platform', 'trading_state')[0]?.value_data, 'ACTIVE');
   });
 
   it('@AC-25 an admin write of opportunity.max_universe_size = 0 hits the [1, 1000] bound', async () => {

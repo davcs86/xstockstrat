@@ -83,9 +83,13 @@ The homelab jobs run beside the DO deploy from the same `docker-build.yml` image
 `HOMELAB_STAGING_ENABLED` is `true`, production while `HOMELAB_PRODUCTION_ENABLED` is `true` (each switch also builds
 `xstockstrat-db-migrator`; with both switches off, run the manual `homelab-images.yml` on a ref, then dispatch
 `deploy-homelab.yml` with the `image_tag` it prints). The job checks out the images' own commit (a manual run of an older tag deploys that commit's
-compose file and scripts) and refuses production from any ref but `main`. Each tag is resolved to a digest;
-`scripts/homelab-release-env.py` builds the `.env` (it owns the database names, `APPLICATION_ENV` and `TRADING_MODE`, the
-digests and the per-deploy mTLS leaves; staging renders `APPLICATION_ENV=staging`), and `scripts/homelab-render-check.sh`
+compose file and scripts) and refuses production from any ref but `main`. It also refuses an image commit whose trading
+service does not read `LIVE_TRADING_ENABLED` (`scripts/check-live-trading-gate.py`), and the `validate` job fails when
+`LIVE_TRADING_ENABLED` is set as a repository or organization variable instead of on the GitHub environment. Each tag is
+resolved to a digest;
+`scripts/homelab-release-env.py` builds the `.env` (it owns the database names, `APPLICATION_ENV` and `LIVE_TRADING_ENABLED`, the
+digests and the per-deploy mTLS leaves; staging renders `APPLICATION_ENV=staging`; `LIVE_TRADING_ENABLED` is `true` or
+`false`, `false` when the environment variable is unset), and `scripts/homelab-render-check.sh`
 verifies it without printing a value. `deploy/homelab/compose.yml` fixes `OTEL_ENABLED: "true"` and `HOST_PROVIDER: homelab`
 as literals and requires the two OTLP keys, which come from SOPS. The
 release (`deploy/homelab/compose.yml` + `.env`) goes over the tailnet to homelab-edge's forced-command gate, and the VM

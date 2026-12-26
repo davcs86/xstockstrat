@@ -17,7 +17,6 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 
 	commonv1 "github.com/xstockstrat/contracts/gen/go/common/v1"
-	configv1 "github.com/xstockstrat/contracts/gen/go/config/v1"
 	ledgerv1 "github.com/xstockstrat/contracts/gen/go/ledger/v1"
 	notifyv1 "github.com/xstockstrat/contracts/gen/go/notify/v1"
 	portfoliov1 "github.com/xstockstrat/contracts/gen/go/portfolio/v1"
@@ -26,7 +25,6 @@ import (
 	"github.com/xstockstrat/trading/internal/config"
 	"github.com/xstockstrat/trading/internal/repository"
 	"github.com/xstockstrat/trading/internal/telemetry"
-	"github.com/xstockstrat/trading/internal/testdata"
 )
 
 // TestRecordToProtoAccount_MapsHaltFields proves recordToProtoAccount (feature 030) now also
@@ -41,7 +39,7 @@ func TestRecordToProtoAccount_MapsHaltFields(t *testing.T) {
 		HaltedAt:   &haltedAt,
 	}
 
-	acct := recordToProtoAccount(rec)
+	acct := recordToProtoAccount(rec, false)
 
 	if !acct.Halted {
 		t.Error("expected Halted = true")
@@ -66,7 +64,7 @@ func TestRecordToProtoAccount_UnhaltedLeavesHaltSourceUnspecified(t *testing.T) 
 		HaltSource: 0,
 	}
 
-	acct := recordToProtoAccount(rec)
+	acct := recordToProtoAccount(rec, false)
 
 	if acct.Halted {
 		t.Error("expected Halted = false")
@@ -287,22 +285,17 @@ func TestReconcileTick_UnknownBrokerOrder_DetectedRegardlessOfFillState(t *testi
 				listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 					return []broker.BrokerOrder{{BrokerOrderID: "bo-unknown", Status: status, FilledQty: 5}}, nil
 				},
+				isPaper: true,
 			}
 			ledger := &recordingLedgerClient{}
 			svc := newTestReconciliationService(
-				map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1"}},
+				map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1", isPaper: true}},
 				&fakeReconciliationPortfolioClient{}, ledger, &fakeNotifyClient{}, noopAccountRepo{},
 			)
 
 			// graceTicks=0 → 1+0=1 observation is enough to become a real finding immediately.
-			systemicCount, total := svc.reconcileTick(context.Background(), 0, 1.1)
+			svc.reconcileTick(context.Background(), 0, 10)
 
-			if total != 1 {
-				t.Errorf("totalAccounts = %d, want 1", total)
-			}
-			if systemicCount != 0 {
-				t.Errorf("systemicCount = %d, want 0 (this is an ordinary finding, not an error)", systemicCount)
-			}
 			found := false
 			for _, e := range ledger.eventTypes() {
 				if e == "reconciliation.mismatch_found" {
@@ -333,11 +326,12 @@ func TestReconcileTick_TerminalPlatformOrder_AbsentFromMemory_NotFlaggedUnknown(
 		listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 			return []broker.BrokerOrder{{BrokerOrderID: "bo-platform-terminal", Status: "filled", FilledQty: 10}}, nil
 		},
+		isPaper: true,
 	}
 	ledger := &recordingLedgerClient{}
 	notify := &fakeNotifyClient{}
 	svc := newTestReconciliationService(
-		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1"}},
+		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, ledger, notify, noopAccountRepo{},
 	)
 	// The platform has this order on record in trading.orders — it is simply absent from the
@@ -346,7 +340,7 @@ func TestReconcileTick_TerminalPlatformOrder_AbsentFromMemory_NotFlaggedUnknown(
 
 	// graceTicks=0 → any real finding would fire immediately; run several ticks to prove it never does.
 	for i := 0; i < 3; i++ {
-		svc.reconcileTick(context.Background(), 0, 1.1)
+		svc.reconcileTick(context.Background(), 0, 10)
 	}
 
 	if svc.isAccountHalted("acct-1") {
@@ -373,16 +367,17 @@ func TestReconcileTick_UnknownOrderLookupError_SkipsClassification(t *testing.T)
 		listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 			return []broker.BrokerOrder{{BrokerOrderID: "bo-unknown", Status: "filled", FilledQty: 5}}, nil
 		},
+		isPaper: true,
 	}
 	ledger := &recordingLedgerClient{}
 	notify := &fakeNotifyClient{}
 	svc := newTestReconciliationService(
-		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1"}},
+		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, ledger, notify, noopAccountRepo{},
 	)
 	svc.reconcileOrderLookup = &fakeBrokerOrderLookup{err: errors.New("db unavailable")}
 
-	svc.reconcileTick(context.Background(), 0, 1.1)
+	svc.reconcileTick(context.Background(), 0, 10)
 
 	if svc.isAccountHalted("acct-1") {
 		t.Fatal("a DB lookup error must not halt the account (fail-safe skip)")
@@ -408,17 +403,18 @@ func TestReconcileTick_UnknownBrokerOrder_AlreadyHaltedAccount_DoesNotRefire(t *
 			// in-memory state never learns about.
 			return []broker.BrokerOrder{{BrokerOrderID: "bo-perpetually-unknown", Status: "filled", FilledQty: 5}}, nil
 		},
+		isPaper: true,
 	}
 	ledger := &recordingLedgerClient{}
 	notify := &fakeNotifyClient{}
 	svc := newTestReconciliationService(
-		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1"}},
+		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, ledger, notify, noopAccountRepo{},
 	)
 
 	// graceTicks=0 → every tick's first observation is immediately a real finding.
 	for i := 0; i < 3; i++ {
-		svc.reconcileTick(context.Background(), 0, 1.1)
+		svc.reconcileTick(context.Background(), 0, 10)
 	}
 
 	if !svc.isAccountHalted("acct-1") {
@@ -456,14 +452,15 @@ func TestReconcileTick_HaltedAccount_SkipsListOrdersWithinCooldown(t *testing.T)
 			listOrdersCalls++
 			return []broker.BrokerOrder{{BrokerOrderID: "bo-unknown", Status: "filled", FilledQty: 5}}, nil
 		},
+		isPaper: true,
 	}
 	svc := newTestReconciliationService(
-		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1"}},
+		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
 	)
 
-	svc.reconcileTick(context.Background(), 0, 1.1) // halts the account
-	svc.reconcileTick(context.Background(), 0, 1.1) // run immediately after — still in cooldown
+	svc.reconcileTick(context.Background(), 0, 10) // halts the account
+	svc.reconcileTick(context.Background(), 0, 10) // run immediately after — still in cooldown
 
 	if !svc.isAccountHalted("acct-1") {
 		t.Fatal("expected the account to be halted after the first tick")
@@ -483,13 +480,14 @@ func TestReconcileTick_HaltedAccount_PollsAgainAfterCooldownElapses(t *testing.T
 			listOrdersCalls++
 			return []broker.BrokerOrder{{BrokerOrderID: "bo-unknown", Status: "filled", FilledQty: 5}}, nil
 		},
+		isPaper: true,
 	}
 	svc := newTestReconciliationService(
-		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1"}},
+		map[string]brokerPoolEntry{"acct-1": {client: fb, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
 	)
 
-	svc.reconcileTick(context.Background(), 0, 1.1) // halts the account, 1st poll
+	svc.reconcileTick(context.Background(), 0, 10) // halts the account, 1st poll
 	if listOrdersCalls != 1 {
 		t.Fatalf("ListOrders called %d times after the halting tick, want 1", listOrdersCalls)
 	}
@@ -500,7 +498,7 @@ func TestReconcileTick_HaltedAccount_PollsAgainAfterCooldownElapses(t *testing.T
 	svc.haltedLastPolled["acct-1"] = time.Now().Add(-6 * time.Minute)
 	svc.haltedMu.Unlock()
 
-	svc.reconcileTick(context.Background(), 0, 1.1)
+	svc.reconcileTick(context.Background(), 0, 10)
 
 	if listOrdersCalls != 2 {
 		t.Errorf("ListOrders called %d times after the cooldown elapsed, want 2 (poller must resume)", listOrdersCalls)
@@ -545,9 +543,9 @@ func TestHaltedAndAdoptionThrottles_Independent(t *testing.T) {
 			fb := &fakeReconciliationBroker{listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 				listOrdersCalls++
 				return []broker.BrokerOrder{}, nil
-			}}
+			}, isPaper: true}
 			svc := newTestReconciliationService(
-				map[string]brokerPoolEntry{adoptAcct: {client: fb, brokerType: ibkrType, userID: legUser}},
+				map[string]brokerPoolEntry{adoptAcct: {client: fb, brokerType: ibkrType, userID: legUser, isPaper: true}},
 				&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
 			)
 			repo := &fakeBracketRepo{}
@@ -558,7 +556,7 @@ func TestHaltedAndAdoptionThrottles_Independent(t *testing.T) {
 			svc.now = clk.now
 
 			adopt := func() { svc.pollFills(context.Background()) }
-			reconcile := func() { svc.reconcileTick(context.Background(), 0, 1.1) }
+			reconcile := func() { svc.reconcileTick(context.Background(), 0, 10) }
 			first, second := adopt, reconcile
 			if order == "reconcile first" {
 				first, second = reconcile, adopt
@@ -579,7 +577,8 @@ func TestReconcileTick_PartialFillWithinGraceWindow_NoFindingNoHalt(t *testing.T
 			listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 				return []broker.BrokerOrder{{BrokerOrderID: "bo-1", Status: "partially_filled", FilledQty: 5}}, nil
 			},
-		}, userID: "u-1"}},
+			isPaper: true,
+		}, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
 	)
 	svc.orders["order-1"] = &tradingv1.Order{
@@ -591,7 +590,7 @@ func TestReconcileTick_PartialFillWithinGraceWindow_NoFindingNoHalt(t *testing.T
 	notify := svc.notify.(*fakeNotifyClient)
 
 	// graceTicks=1 → needs 2 observations; this is the first, so it must not fire yet.
-	svc.reconcileTick(context.Background(), 1, 1.1)
+	svc.reconcileTick(context.Background(), 1, 10)
 
 	if len(ledger.eventTypes()) != 0 {
 		t.Errorf("expected zero ledger emits within the grace window, got %v", ledger.eventTypes())
@@ -611,7 +610,8 @@ func TestReconcileTick_QuantityDiscrepancy_PastGraceWindow_HaltsAndEmits(t *test
 			listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 				return []broker.BrokerOrder{{BrokerOrderID: "bo-1", Status: "partially_filled", FilledQty: 5}}, nil
 			},
-		}, userID: "u-1"}},
+			isPaper: true,
+		}, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, notify, noopAccountRepo{},
 	)
 	svc.orders["order-1"] = &tradingv1.Order{
@@ -620,8 +620,8 @@ func TestReconcileTick_QuantityDiscrepancy_PastGraceWindow_HaltsAndEmits(t *test
 	}
 
 	// 1 + graceTicks(1) = 2 consecutive observations of the same disagreement.
-	svc.reconcileTick(context.Background(), 1, 1.1)
-	svc.reconcileTick(context.Background(), 1, 1.1)
+	svc.reconcileTick(context.Background(), 1, 10)
+	svc.reconcileTick(context.Background(), 1, 10)
 
 	ledger := svc.ledger.(*recordingLedgerClient)
 	foundMismatch := false
@@ -671,7 +671,8 @@ func TestReconcileTick_MissingBrokerOrder_HaltsAndEmits(t *testing.T) {
 			listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 				return nil, nil // broker reports no orders at all
 			},
-		}, userID: "u-1"}},
+			isPaper: true,
+		}, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, notify, noopAccountRepo{},
 	)
 	svc.orders["order-1"] = &tradingv1.Order{
@@ -679,7 +680,7 @@ func TestReconcileTick_MissingBrokerOrder_HaltsAndEmits(t *testing.T) {
 		Status: tradingv1.OrderStatus_ORDER_STATUS_NEW, Qty: 10, FilledQty: 0,
 	}
 
-	svc.reconcileTick(context.Background(), 0, 1.1)
+	svc.reconcileTick(context.Background(), 0, 10)
 
 	ledger := svc.ledger.(*recordingLedgerClient)
 	found := false
@@ -709,7 +710,8 @@ func TestReconcileTick_EmptyOwner_WarnsAndAlertsUntargeted(t *testing.T) {
 			listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 				return nil, nil
 			},
-		}, userID: ""}},
+			isPaper: true,
+		}, userID: "", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, ledger, notify, noopAccountRepo{},
 	)
 	svc.orders["order-1"] = &tradingv1.Order{
@@ -717,7 +719,7 @@ func TestReconcileTick_EmptyOwner_WarnsAndAlertsUntargeted(t *testing.T) {
 		Status: tradingv1.OrderStatus_ORDER_STATUS_NEW, Qty: 10, FilledQty: 0,
 	}
 
-	svc.reconcileTick(context.Background(), 0, 1.1)
+	svc.reconcileTick(context.Background(), 0, 10)
 
 	if !svc.isAccountHalted("acct-1") {
 		t.Error("expected the account to be halted despite the empty owner")
@@ -758,7 +760,8 @@ func TestReconcileTick_PositionQuantityDiscrepancy_CaughtViaPositionSide(t *test
 			getPositionsFn: func(ctx context.Context) ([]broker.BrokerPosition, error) {
 				return []broker.BrokerPosition{{Symbol: "AAPL", Quantity: 10}}, nil
 			},
-		}, userID: "u-1"}},
+			isPaper: true,
+		}, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{
 			listPositionsFn: func(ctx context.Context, req *portfoliov1.ListPositionsRequest, opts ...grpc.CallOption) (*portfoliov1.ListPositionsResponse, error) {
 				// Platform believes the position is flat (0) — the FILLED order that opened
@@ -769,7 +772,7 @@ func TestReconcileTick_PositionQuantityDiscrepancy_CaughtViaPositionSide(t *test
 		&recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
 	)
 
-	svc.reconcileTick(context.Background(), 0, 1.1)
+	svc.reconcileTick(context.Background(), 0, 10)
 
 	ledger := svc.ledger.(*recordingLedgerClient)
 	found := false
@@ -802,7 +805,8 @@ func TestReconcileTick_PositionQuantityDiscrepancy_ExplainedByPlatformOrders_NoH
 			getPositionsFn: func(ctx context.Context) ([]broker.BrokerPosition, error) {
 				return []broker.BrokerPosition{{Symbol: "AMAT", Quantity: 10}}, nil
 			},
-		}, userID: "u-1"}},
+			isPaper: true,
+		}, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{
 			listPositionsFn: func(ctx context.Context, req *portfoliov1.ListPositionsRequest, opts ...grpc.CallOption) (*portfoliov1.ListPositionsResponse, error) {
 				// Projection lagging/zeroed — reports flat while the broker holds 10.
@@ -816,7 +820,7 @@ func TestReconcileTick_PositionQuantityDiscrepancy_ExplainedByPlatformOrders_NoH
 
 	// graceTicks=0 → any genuine finding would fire immediately; run several ticks to prove it never does.
 	for i := 0; i < 3; i++ {
-		svc.reconcileTick(context.Background(), 0, 1.1)
+		svc.reconcileTick(context.Background(), 0, 10)
 	}
 
 	if svc.isAccountHalted("acct-1") {
@@ -840,13 +844,14 @@ func TestReconcileTick_PositionNetLookupError_SkipsHalt(t *testing.T) {
 			getPositionsFn: func(ctx context.Context) ([]broker.BrokerPosition, error) {
 				return []broker.BrokerPosition{{Symbol: "AMAT", Quantity: 10}}, nil
 			},
-		}, userID: "u-1"}},
+			isPaper: true,
+		}, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, // portfolio reports flat (0) for AMAT
 		&recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
 	)
 	svc.reconcilePositionLookup = &fakePositionQtyLookup{err: errors.New("db unavailable")}
 
-	svc.reconcileTick(context.Background(), 0, 1.1)
+	svc.reconcileTick(context.Background(), 0, 10)
 
 	if svc.isAccountHalted("acct-1") {
 		t.Fatal("a net-filled-qty lookup error must not halt the account (fail-safe skip)")
@@ -859,131 +864,22 @@ func TestReconcileTick_PositionNetLookupError_SkipsHalt(t *testing.T) {
 	}
 }
 
-// NOTE: TestReconcileTick_UnprotectedAccount_NoHalt_CountsTowardSystemic (implementation-spec.md
-// Step 18 Instruction 6) is deliberately not written — reconcileTick's own doc comment explains
-// why: every Broker client is constructed scoped to one account's own credentials, so a
-// ListOrders/GetPositions call can only ever return records for that same account. There is no
-// code path by which this poller could observe "a broker position/order under an account ID
-// absent from s.brokers" — the bucket the spec names is architecturally unreachable given this
-// feature's broker-client design, not a gap left untested.
-
-func TestReconcileTick_ListOrdersError_SkipsAccount_CountsTowardSystemic(t *testing.T) {
+func TestReconcileTick_ListOrdersError_SkipsAccount(t *testing.T) {
 	svc := newTestReconciliationService(
 		map[string]brokerPoolEntry{"acct-1": {client: &fakeReconciliationBroker{
 			listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 				return nil, context.DeadlineExceeded
 			},
-		}, userID: "u-1"}},
+			isPaper: true,
+		}, userID: "u-1", isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
 	)
 
-	systemicCount, total := svc.reconcileTick(context.Background(), 0, 1.1)
+	svc.reconcileTick(context.Background(), 0, 10)
 
-	if total != 1 {
-		t.Errorf("totalAccounts = %d, want 1", total)
-	}
-	if systemicCount != 1 {
-		t.Errorf("systemicCount = %d, want 1", systemicCount)
-	}
 	ledger := svc.ledger.(*recordingLedgerClient)
 	if len(ledger.events) != 0 {
 		t.Errorf("expected no ledger events for a ListOrders error, got %v", ledger.eventTypes())
-	}
-}
-
-// ── Steps 19-20: systemic escalation via platform.trading_state ───────────────────────────
-
-// fakeConfigSetter implements configSetConfigForwarder, recording every call — the seam
-// escalateSystemic calls through instead of cfgW.SetConfig directly (see TradingService's
-// configSetter field doc comment for why: config.Watcher has no exported way to construct one
-// around a fake gRPC client from outside package config).
-type fakeConfigSetter struct {
-	mu        sync.Mutex
-	calls     []*configv1.SetConfigRequest
-	callerIDs []string
-}
-
-func (f *fakeConfigSetter) SetConfig(ctx context.Context, callerID string, req *configv1.SetConfigRequest) (*configv1.SetConfigResponse, error) {
-	f.mu.Lock()
-	f.calls = append(f.calls, req)
-	f.callerIDs = append(f.callerIDs, callerID)
-	f.mu.Unlock()
-	return &configv1.SetConfigResponse{}, nil
-}
-
-func TestReconcileTick_SystemicThresholdCrossed_EscalatesToReduceOnly(t *testing.T) {
-	// Two accounts, both erroring on ListOrders — 2/2 = 1.0, at/above the 0.5 threshold.
-	notify := &fakeNotifyClient{}
-	failingBroker := &fakeReconciliationBroker{
-		listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
-			return nil, context.DeadlineExceeded
-		},
-	}
-	svc := newTestReconciliationService(
-		map[string]brokerPoolEntry{
-			"acct-1": {client: failingBroker, userID: "u-1"},
-			"acct-2": {client: failingBroker, userID: "u-2"},
-		},
-		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, notify, noopAccountRepo{},
-	)
-	setter := &fakeConfigSetter{}
-	svc.configSetter = setter
-
-	svc.reconcileTick(context.Background(), 0, 0.5)
-
-	var systemic []*notifyv1.EmitAlertRequest
-	notify.mu.Lock()
-	for _, c := range notify.calls {
-		if strings.HasPrefix(c.Title, "Systemic broker-reconciliation failure") {
-			systemic = append(systemic, c)
-		}
-	}
-	notify.mu.Unlock()
-	if len(systemic) != 1 {
-		t.Fatalf("systemic alerts = %d, want 1", len(systemic))
-	}
-	if systemic[0].TargetUserId != "" {
-		t.Errorf("systemic alert TargetUserId = %q, want untargeted", systemic[0].TargetUserId)
-	}
-
-	if len(setter.calls) != 1 {
-		t.Fatalf("expected exactly 1 SetConfig call, got %d", len(setter.calls))
-	}
-	req := setter.calls[0]
-	// escalateSystemic writes the namespace-relative key (feature 296 stores keys without the prefix).
-	if req.Namespace != "platform" || req.Key != "trading_state" {
-		t.Errorf("SetConfig target = namespace=%s key=%s, want namespace=platform key=trading_state", req.Namespace, req.Key)
-	}
-	if req.Value.GetStringVal() != "REDUCE_ONLY" {
-		t.Errorf("SetConfig value = %q, want REDUCE_ONLY", req.Value.GetStringVal())
-	}
-	if setter.callerIDs[0] != testdata.ReconciliationPollerCallerID {
-		t.Errorf("SetConfig callerID = %q, want %q", setter.callerIDs[0], testdata.ReconciliationPollerCallerID)
-	}
-	fd := req.ProtoReflect().Descriptor().Fields().ByName("author")
-	if req.ProtoReflect().Has(fd) {
-		t.Errorf("SetConfig must not send the deprecated author field")
-	}
-}
-
-func TestReconcileTick_BelowThreshold_NoEscalation(t *testing.T) {
-	// One account with an ordinary per-account finding (0 errors) — below any systemic
-	// threshold; proves the ordinary/systemic split, not "every finding escalates".
-	svc := newTestReconciliationService(
-		map[string]brokerPoolEntry{"acct-1": {client: &fakeReconciliationBroker{
-			listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
-				return []broker.BrokerOrder{{BrokerOrderID: "bo-unknown", Status: "new"}}, nil
-			},
-		}, userID: "u-1"}},
-		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{},
-	)
-	setter := &fakeConfigSetter{}
-	svc.configSetter = setter
-
-	svc.reconcileTick(context.Background(), 0, 0.5)
-
-	if len(setter.calls) != 0 {
-		t.Errorf("expected zero SetConfig calls for a below-threshold (ordinary-only) tick, got %d", len(setter.calls))
 	}
 }
 
@@ -1054,11 +950,11 @@ func TestReconcileTick_UnknownIntent_ResolvedViaLateResponseConflictEvent(t *tes
 		},
 	}
 	svc := newTestReconciliationServiceWithIntents(
-		map[string]brokerPoolEntry{"acct-1": {client: &fakeReconciliationBroker{}, userID: "u-1", brokerType: 1}},
+		map[string]brokerPoolEntry{"acct-1": {client: &fakeReconciliationBroker{isPaper: true}, userID: "u-1", brokerType: 1, isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, ledger, &fakeNotifyClient{}, noopAccountRepo{}, intents,
 	)
 
-	svc.reconcileTick(context.Background(), 0, 1.1)
+	svc.reconcileTick(context.Background(), 0, 10)
 
 	if len(intents.resolveUnknownCalls) != 1 || intents.resolveUnknownCalls[0] != repository.IntentStateCompleted {
 		t.Fatalf("expected exactly 1 ResolveUnknownIntent(Completed) call, got %v", intents.resolveUnknownCalls)
@@ -1088,11 +984,12 @@ func TestReconcileTick_UnknownIntent_ResolvedViaAlpacaListOrdersFallback(t *test
 					BrokerOrderID: "bo-2", ClientOrderID: broker.DeriveBrokerClientOrderID(intentID), Status: "filled",
 				}}, nil
 			},
-		}, userID: "u-1", brokerType: 1}}, // 1 = BROKER_TYPE_ALPACA
+			isPaper: true,
+		}, userID: "u-1", brokerType: 1, isPaper: true}}, // 1 = BROKER_TYPE_ALPACA
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{}, intents,
 	)
 
-	svc.reconcileTick(context.Background(), 0, 1.1)
+	svc.reconcileTick(context.Background(), 0, 10)
 
 	if len(intents.resolveUnknownCalls) != 1 || intents.resolveUnknownCalls[0] != repository.IntentStateCompleted {
 		t.Fatalf("expected exactly 1 ResolveUnknownIntent(Completed) call via the Alpaca fallback, got %v", intents.resolveUnknownCalls)
@@ -1113,11 +1010,12 @@ func TestReconcileTick_UnknownIntent_IBKR_NeverUsesFallback(t *testing.T) {
 				// even if one happened to match, IBKR must never resolve via this path.
 				return []broker.BrokerOrder{{BrokerOrderID: "bo-3", ClientOrderID: "", Status: "filled"}}, nil
 			},
-		}, userID: "u-1", brokerType: 2}}, // 2 = BROKER_TYPE_IBKR
+			isPaper: true,
+		}, userID: "u-1", brokerType: 2, isPaper: true}}, // 2 = BROKER_TYPE_IBKR
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{}, intents,
 	)
 
-	svc.reconcileTick(context.Background(), 0, 1.1)
+	svc.reconcileTick(context.Background(), 0, 10)
 
 	if len(intents.resolveUnknownCalls) != 0 {
 		t.Errorf("expected zero ResolveUnknownIntent calls for an IBKR account, got %v", intents.resolveUnknownCalls)
@@ -1135,11 +1033,12 @@ func TestReconcileTick_UnknownIntent_GenuinelyInconclusive_NoWrite(t *testing.T)
 			listOrdersFn: func(ctx context.Context) ([]broker.BrokerOrder, error) {
 				return nil, nil // no ledger event, no matching ListOrders entry
 			},
-		}, userID: "u-1", brokerType: 1}},
+			isPaper: true,
+		}, userID: "u-1", brokerType: 1, isPaper: true}},
 		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, &fakeNotifyClient{}, noopAccountRepo{}, intents,
 	)
 
-	svc.reconcileTick(context.Background(), 0, 1.1)
+	svc.reconcileTick(context.Background(), 0, 10)
 
 	if len(intents.resolveUnknownCalls) != 0 {
 		t.Errorf("expected zero writes for a genuinely inconclusive intent, got %v", intents.resolveUnknownCalls)
@@ -1251,7 +1150,7 @@ func newReconcile358Service(p *reconcile358Pager) (*TradingService, *recordingLe
 				return reconcile358BrokerPositions(), nil
 			},
 			isPaper: true,
-		}, userID: reconcile358Owner}},
+		}, userID: reconcile358Owner, isPaper: true}},
 		&fakeReconciliationPortfolioClient{listPositionsFn: p.listPositions},
 		ledger, &fakeNotifyClient{}, noopAccountRepo{},
 	)
@@ -1345,7 +1244,7 @@ func TestReconcileTick_358_AC1_DrainsAllPages_NoFindingNoHalt(t *testing.T) {
 	svc.reconcileCandidates["acc-1:pos:SYM501"] = 1
 
 	for tick := 1; tick <= 2; tick++ {
-		svc.reconcileTick(context.Background(), 1, 1.1)
+		svc.reconcileTick(context.Background(), 1, 10)
 		log := p.takeLog()
 		assert358Tokens(t, tick, log, "", "p2")
 		assert358Identity(t, tick, log)
@@ -1371,7 +1270,7 @@ func TestReconcileTick_358_PositiveControl_Page2MismatchHalts(t *testing.T) {
 	svc, ledger := newReconcile358Service(p)
 
 	for tick := 1; tick <= 2; tick++ {
-		svc.reconcileTick(context.Background(), 1, 1.1)
+		svc.reconcileTick(context.Background(), 1, 10)
 		log := p.takeLog()
 		assert358Tokens(t, tick, log, "", "p2")
 		assert358Identity(t, tick, log)
@@ -1400,7 +1299,7 @@ func TestReconcileTick_358_AC2_Page2RPCError_SkipsAccountForTick(t *testing.T) {
 	svc, ledger := newReconcile358Service(p)
 
 	for tick := 1; tick <= 2; tick++ {
-		svc.reconcileTick(context.Background(), 1, 1.1)
+		svc.reconcileTick(context.Background(), 1, 10)
 		assert358HasToken(t, tick, p.takeLog(), "p2")
 		assert358Skipped(t, tick, svc, ledger)
 	}
@@ -1419,7 +1318,7 @@ func TestReconcileTick_358_AC2_Page2Deadline_SkipsAccountForTick(t *testing.T) {
 	svc.cfgW = snapshotInts(map[string]int64{"broker.timeout_ms": 50})
 
 	for tick := 1; tick <= 2; tick++ {
-		svc.reconcileTick(context.Background(), 1, 1.1)
+		svc.reconcileTick(context.Background(), 1, 10)
 		log := p.takeLog()
 		assert358HasToken(t, tick, log, "p2")
 		assert358Skipped(t, tick, svc, ledger)
@@ -1440,7 +1339,7 @@ func TestReconcileTick_358_AC3_IgnoredToken_SkipsAccountForTick(t *testing.T) {
 	svc, ledger := newReconcile358Service(p)
 
 	for tick := 1; tick <= 2; tick++ {
-		svc.reconcileTick(context.Background(), 1, 1.1)
+		svc.reconcileTick(context.Background(), 1, 10)
 		assert358Tokens(t, tick, p.takeLog(), "", "p2")
 		assert358Skipped(t, tick, svc, ledger)
 	}
@@ -1553,6 +1452,379 @@ func TestReconcilePositionSkipCause_358(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := reconcilePositionSkipCause(tc.err); got != tc.want {
 				t.Errorf("reconcilePositionSkipCause(%v) = %q, want %q", tc.err, got, tc.want)
+			}
+		})
+	}
+}
+
+// Feature 390 @AC-100: the halt and mismatch alerts name the account and its mode.
+func TestReconciliationAlerts_NameTheAccountAndMode_AC100(t *testing.T) {
+	notify := &fakeNotifyClient{}
+	svc := newTestReconciliationService(
+		map[string]brokerPoolEntry{"acct-1": {
+			client: &fakeReconciliationBroker{isPaper: false}, userID: "u-1", isPaper: false, displayName: "Alpaca live",
+		}},
+		&fakeReconciliationPortfolioClient{}, &recordingLedgerClient{}, notify, noopAccountRepo{},
+	)
+	svc.emitReconciliationFinding(context.Background(), "acct-1", "u-1", mismatchClassQuantityDiscrepancy, "order-1", 10, 4)
+
+	notify.mu.Lock()
+	defer notify.mu.Unlock()
+	if len(notify.calls) != 2 {
+		t.Fatalf("EmitAlert called %d times, want 2 (halt, mismatch)", len(notify.calls))
+	}
+	halt, mismatch := notify.calls[0], notify.calls[1]
+	reason := mismatchClassQuantityDiscrepancy + ": order-1"
+	if halt.Title != "Account halted: Alpaca live (live)" || halt.Body != "Account Alpaca live (live) was automatically halted: "+reason {
+		t.Errorf("halt alert = {Title:%q Body:%q}", halt.Title, halt.Body)
+	}
+	wantBody := "Account Alpaca live (live): " + mismatchClassQuantityDiscrepancy + " (order-1) — expected 10.0000, broker reported 4.0000"
+	if mismatch.Title != "Broker state mismatch: "+mismatchClassQuantityDiscrepancy || mismatch.Body != wantBody {
+		t.Errorf("mismatch alert = {Title:%q Body:%q}, want body %q", mismatch.Title, mismatch.Body, wantBody)
+	}
+	for _, a := range notify.calls {
+		if a.Severity != notifyv1.AlertSeverity_ALERT_SEVERITY_CRITICAL || a.TargetUserId != "u-1" {
+			t.Errorf("alert %q = {Severity:%v TargetUserId:%q}, want CRITICAL to u-1", a.Title, a.Severity, a.TargetUserId)
+		}
+	}
+}
+
+// ── Feature 390 FR-18: the replaced half of an edit in the unknown-order step ────────────────
+
+// editReconBroker lists a fixed set of broker orders and answers single reads from the same set.
+type editReconBroker struct {
+	*fakeReconciliationBroker
+	orders []broker.BrokerOrder
+}
+
+func (b editReconBroker) GetOrder(_ context.Context, id string) (*broker.BrokerOrder, error) {
+	for i := range b.orders {
+		if b.orders[i].BrokerOrderID == id {
+			return &b.orders[i], nil
+		}
+	}
+	return nil, errors.New("order not found")
+}
+
+// editReconSvc tracks "ord-1" under trackedAs on acct-1, whose broker lists listed.
+func editReconSvc(trackedAs string, qty float64, listed ...broker.BrokerOrder) (*TradingService, *recordingLedgerClient, *fakeNotifyClient) {
+	fb := editReconBroker{orders: listed, fakeReconciliationBroker: &fakeReconciliationBroker{
+		listOrdersFn: func(context.Context) ([]broker.BrokerOrder, error) { return listed, nil }, isPaper: true,
+	}}
+	ledger, notify := &recordingLedgerClient{}, &fakeNotifyClient{}
+	svc := newTestReconciliationService(
+		map[string]brokerPoolEntry{"acct-1": {client: fb, brokerType: int32(alpacaBT), userID: "u-1", isPaper: true, displayName: "Alpaca paper"}},
+		&fakeReconciliationPortfolioClient{}, ledger, notify, noopAccountRepo{},
+	)
+	svc.repo, svc.bracketRepo = repository.NewTradingRepoWithDB(execOnlyDB{}), &fakeBracketRepo{}
+	svc.orders["ord-1"] = &tradingv1.Order{
+		OrderId: "ord-1", UserId: "u-1", AccountId: "acct-1", BrokerOrderId: trackedAs, Symbol: "AAPL",
+		Status: tradingv1.OrderStatus_ORDER_STATUS_NEW, OrderType: tradingv1.OrderType_ORDER_TYPE_LIMIT, Qty: qty, LimitPrice: 100,
+	}
+	return svc, ledger, notify
+}
+
+func mismatchOrderIDs(l *recordingLedgerClient) []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var ids []string
+	for _, e := range l.events {
+		if e.EventType == "reconciliation.mismatch_found" {
+			ids = append(ids, e.Payload.GetFields()["order_id"].GetStringValue())
+		}
+	}
+	return ids
+}
+
+// @AC-143: the order an edit replaced does not halt the account.
+func TestReconcileTick_ReplacedHalfOfAnEditIsIgnored_F390_AC143(t *testing.T) {
+	for _, status := range []string{"replaced", "pending_replace"} {
+		t.Run(status, func(t *testing.T) {
+			svc, ledger, notify := editReconSvc("b-2", 7,
+				broker.BrokerOrder{BrokerOrderID: "b-1", Status: status}, broker.BrokerOrder{BrokerOrderID: "b-2", Status: "new"})
+			// "b-1" was seen unmatched on the tick before the edit's answer was stored.
+			svc.reconcileCandidates["acct-1:order:b-1"] = 1
+
+			for range 3 {
+				svc.reconcileTick(context.Background(), 1, 10)
+			}
+
+			if svc.isAccountHalted("acct-1") || len(mismatchOrderIDs(ledger)) != 0 {
+				t.Fatalf("halted = %v, mismatches = %v; want no halt and no reconciliation.mismatch_found", svc.isAccountHalted("acct-1"), mismatchOrderIDs(ledger))
+			}
+			notify.mu.Lock()
+			alerts := len(notify.calls)
+			notify.mu.Unlock()
+			if _, counted := svc.reconcileCandidates["acct-1:order:b-1"]; counted || alerts != 0 {
+				t.Fatalf("b-1 still counted = %v, alerts = %d; want its count cleared and no alert", counted, alerts)
+			}
+		})
+	}
+}
+
+// wantHaltedForUnknown asserts the account halted on exactly one unknown broker order and paged its owner.
+func wantHaltedForUnknown(t *testing.T, svc *TradingService, ledger *recordingLedgerClient, notify *fakeNotifyClient, brokerOrderID string) {
+	t.Helper()
+	if !svc.isAccountHalted("acct-1") || svc.haltReason("acct-1") != "unknown_broker_order: "+brokerOrderID {
+		t.Fatalf("halted = %v, reason = %q; want a halt for unknown_broker_order: %s", svc.isAccountHalted("acct-1"), svc.haltReason("acct-1"), brokerOrderID)
+	}
+	if ids := mismatchOrderIDs(ledger); len(ids) != 1 || ids[0] != brokerOrderID {
+		t.Fatalf("reconciliation.mismatch_found order ids = %v, want [%s]", ids, brokerOrderID)
+	}
+	alert := alertByCategory(t, notify, "halt")
+	if alert.Severity != notifyv1.AlertSeverity_ALERT_SEVERITY_CRITICAL || alert.TargetUserId != "u-1" {
+		t.Fatalf("halt alert = %+v, want CRITICAL to u-1", alert)
+	}
+}
+
+// @AC-147: an order edited at the broker's own site still halts through its unknown replacement.
+func TestReconcileTick_EditAtTheBrokerStillHalts_F390_AC147(t *testing.T) {
+	svc, ledger, notify := editReconSvc("b-1", 10,
+		broker.BrokerOrder{BrokerOrderID: "b-1", Status: "replaced", ReplacedBy: "b-9"}, broker.BrokerOrder{BrokerOrderID: "b-9", Status: "new"})
+
+	svc.reconcileTick(context.Background(), 1, 10)
+	if svc.isAccountHalted("acct-1") {
+		t.Fatal("halted after one observation, want the grace tick first")
+	}
+	svc.reconcileTick(context.Background(), 1, 10)
+
+	wantHaltedForUnknown(t, svc, ledger, notify, "b-9")
+}
+
+// @AC-157: a rejected replacement whose original filled is not handled automatically — the account halts.
+func TestReconcileTick_RejectedReplacementOfAFilledOriginalHalts_F390_AC157(t *testing.T) {
+	svc, ledger, notify := editReconSvc("b-2", 7,
+		broker.BrokerOrder{BrokerOrderID: "b-1", Status: "filled", Qty: 10, FilledQty: 10},
+		broker.BrokerOrder{BrokerOrderID: "b-2", Status: "rejected", ReplacedBy: ""})
+
+	svc.pollFills(context.Background())
+	if got := orderSnapshot(svc, "ord-1").Status; got != tradingv1.OrderStatus_ORDER_STATUS_REJECTED {
+		t.Fatalf("ord-1 status after the fill poll = %v, want REJECTED", got)
+	}
+	for range 2 {
+		svc.reconcileTick(context.Background(), 1, 10)
+	}
+
+	wantHaltedForUnknown(t, svc, ledger, notify, "b-1")
+}
+
+// historyHarness is acct-1, registered at a scenario time, whose broker lists `listed` and whose
+// platform side knows none of those orders.
+type historyHarness struct {
+	svc    *TradingService
+	ledger *recordingLedgerClient
+	notify *fakeNotifyClient
+	listed []broker.BrokerOrder
+}
+
+func scenarioTime(t *testing.T, rfc3339 string) time.Time {
+	t.Helper()
+	at, err := time.Parse(time.RFC3339, rfc3339)
+	if err != nil {
+		t.Fatalf("scenario time %q: %v", rfc3339, err)
+	}
+	return at
+}
+
+func historySvc(t *testing.T, bt commonv1.BrokerType, registeredAt string, listed ...broker.BrokerOrder) *historyHarness {
+	t.Helper()
+	h := &historyHarness{ledger: &recordingLedgerClient{}, notify: &fakeNotifyClient{}, listed: listed}
+	fb := &fakeReconciliationBroker{isPaper: true, listOrdersFn: func(context.Context) ([]broker.BrokerOrder, error) { return h.listed, nil }}
+	repo := haltStoringRepo{&modeAccountRepo{recs: map[string]*repository.BrokerAccountRecord{"acct-1": {
+		ID: "acct-1", UserID: "u-1", BrokerType: int32(bt), IsPaper: true, IsActive: true,
+	}}}}
+	h.svc = newTestReconciliationService(map[string]brokerPoolEntry{"acct-1": {
+		client: fb, brokerType: int32(bt), userID: "u-1", isPaper: true, displayName: "Paper", registeredAt: scenarioTime(t, registeredAt),
+	}}, &fakeReconciliationPortfolioClient{}, h.ledger, h.notify, repo)
+	return h
+}
+
+func (h *historyHarness) run(ticks int) {
+	for range ticks {
+		h.svc.reconcileTick(context.Background(), 1, 10)
+	}
+}
+
+func (h *historyHarness) wantActive(t *testing.T) {
+	t.Helper()
+	if h.svc.isAccountHalted("acct-1") || len(eventsOfType(h.ledger, "reconciliation.mismatch_found")) != 0 {
+		t.Fatalf("halted = %v (%q), want the account active with no reconciliation.mismatch_found", h.svc.isAccountHalted("acct-1"), h.svc.haltReason("acct-1"))
+	}
+}
+
+// @AC-149: a finished order from before the registration is ignored.
+func TestReconcileTick_FinishedOrderFromBeforeTheRegistrationIsIgnored_F390_AC149(t *testing.T) {
+	for _, status := range []string{"filled", "canceled", "expired", "replaced", "rejected"} {
+		t.Run(status, func(t *testing.T) {
+			h := historySvc(t, alpacaBT, "2026-12-24T15:00:00Z",
+				broker.BrokerOrder{BrokerOrderID: "old-1", Status: status, CreatedAt: scenarioTime(t, "2026-12-20T15:00:00Z")})
+
+			h.run(3)
+
+			h.wantActive(t)
+		})
+	}
+}
+
+// @AC-150: an order from before the registration that is not finished halts; once it is canceled at
+// the broker and the account is resumed, the account stays active.
+func TestReconcileTick_UnfinishedOrderFromBeforeTheRegistrationHalts_F390_AC150(t *testing.T) {
+	for _, status := range []string{"new", "partially_filled", "held", "done_for_day", "suspended"} {
+		t.Run(status, func(t *testing.T) {
+			h := historySvc(t, alpacaBT, "2026-12-24T15:00:00Z",
+				broker.BrokerOrder{BrokerOrderID: "old-2", Status: status, CreatedAt: scenarioTime(t, "2026-12-20T15:00:00Z")})
+
+			h.run(2)
+			wantHaltedForUnknown(t, h.svc, h.ledger, h.notify, "old-2")
+
+			h.listed = []broker.BrokerOrder{{BrokerOrderID: "old-2", Status: "canceled", CreatedAt: scenarioTime(t, "2026-12-20T15:00:00Z")}}
+			if _, err := h.svc.ResumeAccountSvc(adminCtx(), "acct-1", "canceled at the broker", "admin-1"); err != nil {
+				t.Fatalf("ResumeAccountSvc: %v", err)
+			}
+			h.run(3)
+
+			if h.svc.isAccountHalted("acct-1") {
+				t.Fatalf("halted again (%q) after the order was canceled and the account resumed", h.svc.haltReason("acct-1"))
+			}
+		})
+	}
+}
+
+// @AC-151: a finished order created at or after the registration halts — no clock margin.
+func TestReconcileTick_FinishedOrderFromTheRegistrationOnHalts_F390_AC151(t *testing.T) {
+	for _, created := range []string{"2026-12-24T15:00:00Z", "2026-12-24T15:00:01Z"} {
+		t.Run(created, func(t *testing.T) {
+			h := historySvc(t, alpacaBT, "2026-12-24T15:00:00Z",
+				broker.BrokerOrder{BrokerOrderID: "new-1", Status: "filled", CreatedAt: scenarioTime(t, created)})
+
+			h.run(2)
+
+			wantHaltedForUnknown(t, h.svc, h.ledger, h.notify, "new-1")
+		})
+	}
+}
+
+// @AC-152: an order whose creation time is missing or unparsable still halts. Read through the Alpaca
+// adapter; the dated row proves the same wire is ignored once the time parses.
+func TestReconcileTick_OrderWithoutAUsableCreationTimeHalts_F390_AC152(t *testing.T) {
+	cases := []struct {
+		createdAt string
+		wantHalt  bool
+	}{
+		{"", true},
+		{"not-a-date", true},
+		{"2026-12-20T15:00:00Z", false},
+	}
+	for _, tc := range cases {
+		t.Run("created_at="+tc.createdAt, func(t *testing.T) {
+			wire := &syncWire{}
+			wire.on("/v2/orders", fixedAnswer(200, fmt.Sprintf(`[{"id":"old-3","status":"filled","created_at":%q}]`, tc.createdAt)))
+			wire.on(alpacaPositionsPath, fixedAnswer(200, `[]`))
+			swapDefaultTransport(t, wire)
+			h := historySvc(t, alpacaBT, "2026-12-24T15:00:00Z")
+			client, err := h.svc.instantiateBrokerLocked(&repository.BrokerAccountRecord{BrokerType: int32(alpacaBT), IsPaper: true}, []byte(alpacaCredsJSON))
+			if err != nil {
+				t.Fatalf("build the Alpaca client: %v", err)
+			}
+			entry := h.svc.brokers["acct-1"]
+			entry.client = client
+			h.svc.brokers["acct-1"] = entry
+
+			h.run(2)
+
+			if !tc.wantHalt {
+				h.wantActive(t)
+				return
+			}
+			wantHaltedForUnknown(t, h.svc, h.ledger, h.notify, "old-3")
+		})
+	}
+}
+
+// @AC-153: IBKR lists carry no creation time, so its unknown finished order halts as before.
+func TestReconcileTick_IBKRUnknownOrderStillHalts_F390_AC153(t *testing.T) {
+	h := historySvc(t, ibkrBT, "2026-12-24T15:00:00Z", broker.BrokerOrder{BrokerOrderID: "555", Status: "filled"})
+
+	h.run(2)
+
+	wantHaltedForUnknown(t, h.svc, h.ledger, h.notify, "555")
+}
+
+// @AC-156: acct-1 is the second registration of a broker account; the order its first registration
+// placed is finished and older, so it is ignored.
+func TestReconcileTick_ReRegisteredAccountIgnoresItsEarlierFinishedOrders_F390_AC156(t *testing.T) {
+	h := historySvc(t, alpacaBT, "2026-12-24T15:00:00Z", broker.BrokerOrder{
+		BrokerOrderID: "first-reg-1", ClientOrderID: "ord-of-the-first-registration", Status: "filled",
+		Qty: 10, FilledQty: 10, CreatedAt: scenarioTime(t, "2026-12-23T15:00:00Z"),
+	})
+
+	h.run(3)
+
+	h.wantActive(t)
+}
+
+// countingQtyLookup knows no fills and counts how often the position check asks.
+type countingQtyLookup struct{ calls int }
+
+func (c *countingQtyLookup) NetFilledQtyBySymbol(context.Context, string, []string) (map[string]float64, error) {
+	c.calls++
+	return map[string]float64{}, nil
+}
+
+// @AC-158: a fractional position taken over at registration matches a projection stored with 8
+// decimals; a projection of 0 still halts (@AC-2 @feature-206).
+func TestReconcileTick_FractionalPositionWithinTolerance_F390_AC158(t *testing.T) {
+	cases := []struct {
+		name      string
+		projected []*portfoliov1.Position
+		wantHalt  bool
+	}{
+		{"projection rounded to 8 decimals", []*portfoliov1.Position{{Symbol: "AAPL", Qty: 0.12345679}}, false},
+		{"projection of 0", nil, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := historySvc(t, alpacaBT, "2026-12-24T15:00:00Z")
+			h.svc.brokers["acct-1"].client.(*fakeReconciliationBroker).getPositionsFn = func(context.Context) ([]broker.BrokerPosition, error) {
+				return []broker.BrokerPosition{{Symbol: "AAPL", Quantity: 0.123456789}}, nil
+			}
+			h.svc.portfolio = &syncPortfolio{held: tc.projected}
+			lookups := &countingQtyLookup{}
+			h.svc.reconcilePositionLookup = lookups
+
+			h.run(3)
+
+			if !tc.wantHalt {
+				h.wantActive(t)
+				if lookups.calls != 0 {
+					t.Fatalf("order lookups = %d, want none for a projection that matches", lookups.calls)
+				}
+				return
+			}
+			if want := mismatchClassQuantityDiscrepancy + ": AAPL"; h.svc.haltReason("acct-1") != want {
+				t.Fatalf("halt reason = %q, want %q", h.svc.haltReason("acct-1"), want)
+			}
+		})
+	}
+}
+
+// The history filter needs both times: without one of them a finished order still halts.
+func TestIgnorableUnmatchedOrder_NeedsBothTimes_F390(t *testing.T) {
+	registered := scenarioTime(t, "2026-12-24T15:00:00Z")
+	cases := []struct {
+		name         string
+		createdAt    time.Time
+		registeredAt time.Time
+		want         bool
+	}{
+		{"both set, order older", scenarioTime(t, "2026-12-20T15:00:00Z"), registered, true},
+		{"no creation time", time.Time{}, registered, false},
+		{"no registration time, order dated before year 1", scenarioTime(t, "0000-06-01T00:00:00Z"), time.Time{}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ignorableUnmatchedOrder(broker.BrokerOrder{Status: "filled", CreatedAt: tc.createdAt}, tc.registeredAt); got != tc.want {
+				t.Fatalf("ignorable = %v, want %v", got, tc.want)
 			}
 		})
 	}

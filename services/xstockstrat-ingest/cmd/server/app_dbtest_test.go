@@ -188,6 +188,30 @@ func TestBootReconcilesThenResumes(t *testing.T) {
 	}
 }
 
+// @AC-1 and @AC-2 of feature 401: a chunk that was being fetched when the process stopped is fetched again.
+func TestBootFetchesTheChunkLeftRunning(t *testing.T) {
+	db := testdata.ResetDatabase(t)
+	insertJob(t, db, jobA, "ONLY", running, nil)
+	insertChunk(t, db, "00000000-0000-4000-8000-0000000000c1", jobA, "ONLY", running)
+	insertJob(t, db, jobB, "THREE", running, nil)
+	insertChunk(t, db, "00000000-0000-4000-8000-0000000000c2", jobB, "DONE", completed)
+	insertChunk(t, db, "00000000-0000-4000-8000-0000000000c3", jobB, "INFLIGHT", running)
+	insertChunk(t, db, "00000000-0000-4000-8000-0000000000c4", jobB, "PEND", queued)
+	p := newPlatform(t)
+	boot(t)
+	eventually(t, "both resumed jobs", func() bool {
+		return jobStatus(t, db, jobA) == completed && jobStatus(t, db, jobB) == completed
+	})
+	fetched := p.Matching("bars")
+	slices.Sort(fetched)
+	testdata.Same(t, fetched, []string{
+		"bars [INFLIGHT] 2024-01-01..2024-02-01", "bars [ONLY] 2024-01-01..2024-02-01", "bars [PEND] 2024-01-01..2024-02-01",
+	})
+	if n := testdata.Value[int64](t, db, `SELECT count(*) FROM ingest.backfill_chunks WHERE status <> $1`, completed); n != 0 {
+		t.Errorf("%d chunks are unfinished under COMPLETED jobs", n)
+	}
+}
+
 // A resumed job is still FAILED until Resume has run: a hand-off cycle before that would announce it as failed.
 func TestHandoffLoopStartsAfterResume(t *testing.T) {
 	db := testdata.ResetDatabase(t)

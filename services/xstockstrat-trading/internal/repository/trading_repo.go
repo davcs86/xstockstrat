@@ -83,7 +83,11 @@ func (r *TradingRepo) UpsertOrder(ctx context.Context, o *tradingv1.Order) error
 			account_id        = EXCLUDED.account_id,
 			broker_type       = EXCLUDED.broker_type,
 			filled_at         = EXCLUDED.filled_at,
-			fees              = EXCLUDED.fees
+			fees              = EXCLUDED.fees,
+			qty               = EXCLUDED.qty,
+			limit_price       = EXCLUDED.limit_price,
+			stop_price        = EXCLUDED.stop_price,
+			time_in_force     = EXCLUDED.time_in_force
 	`,
 		o.OrderId, o.ClientOrderId, o.BrokerOrderId,
 		o.Symbol, sideStr(o.Side), typeStr(o.OrderType),

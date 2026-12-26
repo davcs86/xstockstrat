@@ -281,6 +281,9 @@ func TestChunkLifecycle(t *testing.T) {
 		ok(t, s.MarkChunkRunning(ctx, chunks[0].ID))
 		ok(t, s.MarkChunkCompleted(ctx, chunks[0].ID, 42))
 		ok(t, s.MarkChunkRunning(ctx, chunks[1].ID))
+		if got := must(s.IncompleteChunks(ctx, job1))(t); len(got) != 2 || got[0].ID != chunks[1].ID {
+			t.Errorf("incomplete chunks = %+v, want the running and the pending one", got)
+		}
 		ok(t, s.MarkChunkFailed(ctx, chunks[1].ID, "why"))
 		if got := testdata.Value[string](t, db, `SELECT string_agg(format('%s/%s/%s/%s', status, bars_written, attempt_count, coalesce(error, '-')), ' ' ORDER BY range_start) FROM ingest.backfill_chunks`); got != "3/42/1/- 4/0/1/why 1/0/0/-" {
 			t.Errorf("chunk rows = %s", got)
@@ -290,6 +293,11 @@ func TestChunkLifecycle(t *testing.T) {
 		}
 		if got := must(s.JobsWithIncompleteChunks(ctx))(t); !slices.Equal(got, []string{job1}) {
 			t.Errorf("jobs to resume = %v", got)
+		}
+		ok(t, s.MarkChunkCompleted(ctx, chunks[1].ID, 1))
+		ok(t, s.MarkChunkRunning(ctx, chunks[2].ID))
+		if got := must(s.JobsWithIncompleteChunks(ctx))(t); !slices.Equal(got, []string{job1}) {
+			t.Errorf("jobs to resume = %v, want the one whose only unfinished chunk is running", got)
 		}
 		if got := must(s.JobSymbols(ctx, job1))(t); !slices.Equal(got, []string{"AAPL", "MSFT", "TSLA"}) {
 			t.Errorf("job symbols = %v", got)

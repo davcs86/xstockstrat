@@ -5,7 +5,8 @@
   "rules": [
    "dist/index.js ran with NODE_ENV=production and OTEL_ENABLED=true against a fresh database, a scripted config source and a fake ledger, all over mTLS",
    "symbols, relative times and token structure are defined in internal/service/golden_compare_test.go",
-   "log lines of config:watcher and of boot are left out; histograms count by samples"
+   "log lines of config:watcher and of boot are left out; histograms count by samples",
+   "a (u) override is what the same Node build sent once the map its request omits was filled in; only the error of an unreachable ledger is worded by grpc-go"
   ],
   "versions": {
    "@grpc/grpc-js": "1.14.7",
@@ -703,7 +704,36 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": []
+   "audits": [],
+   "go": {
+    "letter": "402",
+    "set": {
+     "audits": [
+      {
+       "headers": {
+        "x-trace-id": [
+         "t-1"
+        ],
+        "x-user-id": [
+         "00000000-0000-4000-8000-000000000001"
+        ]
+       },
+       "request": {
+        "correlation_id": "t-1",
+        "event_type": "identity.external.linked",
+        "payload": {
+         "issuer": "https://auth.example",
+         "outcome": "linked",
+         "user_id": "00000000-0000-4000-8000-000000000001"
+        },
+        "source_service": "xstockstrat-identity",
+        "stream_key": "user:00000000-0000-4000-8000-000000000001"
+       }
+      }
+     ],
+     "logs": []
+    }
+   }
   },
   {
    "id": "resolve",
@@ -834,7 +864,28 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": []
+   "audits": [],
+   "go": {
+    "letter": "402",
+    "set": {
+     "audits": [
+      {
+       "headers": {},
+       "request": {
+        "event_type": "identity.external.linked",
+        "payload": {
+         "issuer": "https://a.example",
+         "outcome": "linked",
+         "user_id": "00000000-0000-4000-8000-000000000001"
+        },
+        "source_service": "xstockstrat-identity",
+        "stream_key": "user:00000000-0000-4000-8000-000000000001"
+       }
+      }
+     ],
+     "logs": []
+    }
+   }
   },
   {
    "id": "links",
@@ -944,7 +995,28 @@
      "msg": "ledger audit append failed (best-effort)"
     }
    ],
-   "audits": []
+   "audits": [],
+   "go": {
+    "letter": "402",
+    "set": {
+     "audits": [
+      {
+       "headers": {},
+       "request": {
+        "event_type": "identity.external.linked",
+        "payload": {
+         "issuer": "https://b.example",
+         "outcome": "linked",
+         "user_id": "$uuid.2"
+        },
+        "source_service": "xstockstrat-identity",
+        "stream_key": "user:$uuid.2"
+       }
+      }
+     ],
+     "logs": []
+    }
+   }
   },
   {
    "id": "session: id in upper case",
@@ -1338,5 +1410,11 @@
   "identity.link.failures{reason=link_disabled}": 3,
   "identity.login.failures{reason=missing_fields}": 1,
   "identity.login.failures{reason=password_login_disabled}": 1
+ },
+ "go": {
+  "letter": "402",
+  "absent": [
+   "identity.audit.failures{event_type=identity.external.linked}"
+  ]
  }
 }

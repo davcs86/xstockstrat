@@ -132,6 +132,7 @@ func TestGetPortfolio_357_AC3_AccountScopedDrainsPastFirstPage(t *testing.T) {
 	svc, mock, _ := newQuoteSvc(t, stub, 0)
 	expectTwoPages(mock, "acct-a", true, brokerValued, nil)
 	expectBalanceList(mock, "u1", balSpec{id: "acct-a", equity: 1, lastEquity: 1})
+	expectOfflineIDList(mock, "u1")
 
 	p, err := svc.GetPortfolio(ctxWithUser(t, "u1"), &portfoliov1.GetPortfolioRequest{TradingMode: paperMode, AccountId: proto.String("acct-a")})
 	if err != nil {
@@ -257,7 +258,7 @@ func TestCheckRiskLimits_357_AC1_ConcentrationOn501st(t *testing.T) {
 
 	svc.checkRiskLimits(ctxWithUser(t, "u1"), "u1", paperMode)
 
-	if want := []string{"concentration limit breach: S500 at 30.0%"}; !sameSet(notify.bodies, want) {
+	if want := []string{"concentration limit breach: S500 at 30.0% of paper holdings (accounts: acc-1)"}; !sameSet(notify.bodies, want) {
 		t.Errorf("alerts = %v, want exactly %v", notify.bodies, want)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
@@ -336,7 +337,7 @@ func TestCheckRiskLimits_357_AC5_PageErrorNoConcentrationAlert(t *testing.T) {
 func TestCheckRiskLimits_357_AC6_PageErrorDrawdownStillAlerts(t *testing.T) {
 	notify, rec, reader, mock := riskPageTwoFails(t, [3]any{"brk-1", 800.0, 1000.0})
 
-	want := []string{"drawdown limit breach: account brk-1 at 20.0% (peak 1000.00, current 800.00)"}
+	want := []string{"drawdown limit breach: account brk-1 (paper) at 20.0% (peak 1000.00, current 800.00)"}
 	if !sameSet(notify.bodies, want) {
 		t.Errorf("alerts = %v, want exactly %v", notify.bodies, want)
 	}
