@@ -19,17 +19,18 @@ tested in full. Runs on `main-dev` and `main` are never cancelled. Keep `CI Gate
 | `proto-freshness` | Regenerates stubs, fails on diff with committed stubs | — |
 | `buf-push` | Publishes to BSR on push to `main` (production) | — |
 | `buf-push-dev` | Publishes to BSR as draft on push to `main-dev` | — |
-| `go-lint` (×6) | `golangci-lint` per Go service | — |
-| `go-test` (×6) | `go test -race` + coverage (excludes cmd/handler/repository/telemetry/service packages) | 40% |
+| `go-lint` (×7) | `golangci-lint` per Go service | — |
+| `go-test` (×7) | `go test -race` + coverage (excludes cmd/handler/repository/telemetry/service packages) | 40% |
 | `python-lint` (×3) | `ruff check` + `ruff format --check` + `uv lock --check` (lock/pyproject sync, added 2026-07-27) | — |
 | `shell-freeze` | Every PR and push, no path filter: `scripts/check-shell-freeze.py` fails on a `*.sh` missing from `scripts/shell-allowlist.txt`, on an `r0` entry no Dockerfile `COPY` line names, and (PRs) on a `legacy` entry the base branch does not have. Pattern → `docs/patterns/script-tooling.md` | — |
 | `scripts-python` | `scripts/`: `uv lock --check`, `ruff check` + `ruff format --check` over every Python script, installs postgresql for the `real_pg` tests, and `pytest scripts/tests` (on the `scripts` filter, `ci`). Pattern → `docs/patterns/script-tooling.md` | — |
 | `python-test` (×3) | `pytest --cov` | 40% (indicators: 50%) |
-| `node-lint` (×3) | `pnpm run lint` (the two Node.js services and the SvelteKit UI, whose lint is `prettier --check src e2e && eslint .`) | — |
-| `node-test` (×3) | `pnpm run test:coverage`; a guard step fails the job if a leaf's `test:coverage` stops passing `--check-coverage` to c8. The `xstockstrat-ui` entry first runs `pnpm run typecheck` (`svelte-check`), then its Vitest suite | 40% lines, enforced by `c8 --check-coverage --lines 40` in each leaf's `test:coverage`; the UI's 40% floor is in its `vitest.config.ts` |
+| `node-lint` (×2) | `pnpm run lint` (the Node.js config service and the SvelteKit UI, whose lint is `prettier --check src e2e && eslint .`) | — |
+| `node-test` (×2) | `pnpm run test:coverage`; a guard step fails the job if a leaf's `test:coverage` stops passing `--check-coverage` to c8. The `xstockstrat-ui` entry first runs `pnpm run typecheck` (`svelte-check`), then its Vitest suite | 40% lines, enforced by `c8 --check-coverage --lines 40` in each leaf's `test:coverage`; the UI's 40% floor is in its `vitest.config.ts` |
 | `ledger-db-test` | Applies all migrations to TimescaleDB, runs the ledger's `go test -tags dbtest -p 1` over `internal/repository` and `internal/service` (append and idempotency at pool size 1, pagination, the real NOTIFY trigger and trimmed-row resolve, the golden-transcript replay) | — |
 | `identity-db-test` | Applies all migrations to TimescaleDB, runs identity's `go test -tags dbtest -p 1 ./internal/...` (single-use rotation and code redemption, the last-admin guard, link collisions, the golden-transcript replay) | — |
 | `ingest-db-test` | Applies all migrations to TimescaleDB, runs ingest's `go test -race -tags dbtest -p 1` over `internal/repository` and `cmd/server` (every statement, boot, reconcile, resume and shutdown, the golden-transcript replay); gated into `ci-gate` | — |
+| `notify-db-test` | Runs notify's `go test -tags dbtest ./...` on plain PostgreSQL; each test creates its own database from the service's migrations (repository, workers, shutdown on the running process, the golden-transcript replay) | — |
 | `portfolio-db-test` | Applies all migrations to TimescaleDB, runs portfolio Go real-Postgres tests (build tag `dbtest`): `go test -tags dbtest -race ./internal/repository/...` (signal-expiry add path, prune tick, backfill); gated into `ci-gate` | — |
 | `marketdata-db-test` | Applies all migrations to TimescaleDB, runs marketdata Go real-Postgres tests (build tag `dbtest`): `go test -tags dbtest -race ./internal/repository/...` (historical-fundamentals transactional replace: pinned deletes, plain inserts, rollback, the audit counts); gated into `ci-gate` | — |
 | `trading-db-test` | Applies all migrations to TimescaleDB, runs trading Go real-Postgres tests (build tag `dbtest`): `go test -tags dbtest -race ./internal/repository/...` (bracket-leg activation and its duplicate guard, the adoption candidate query, the `KnownBrokerOrderIDs` and `NetFilledQtyBySymbol` unions, the emit cursor); gated into `ci-gate` | — |
@@ -93,4 +94,4 @@ rolls back on its own if the release is not healthy. Setup and operation → hom
 ## Coverage notes
 
 - Go: excludes `cmd/`, `handler/`, `repository/`, `telemetry/`, `service/` packages from threshold.
-- Node.js leaves (config, notify): tests run compiled (`tsc && c8 … node --test dist/__tests__/*.test.js`), and the c8 table has a non-zero row per impl module. `test:coverage` passes `--check-coverage --lines 40`, so a leaf below 40% lines fails locally and in `node-test`. c8 counts loaded files only, and an empty coverage map still passes, so check for non-zero impl rows when changing the harness.
+- Node.js leaf (config): tests run compiled (`tsc && c8 … node --test dist/__tests__/*.test.js`), and the c8 table has a non-zero row per impl module. `test:coverage` passes `--check-coverage --lines 40`, so a leaf below 40% lines fails locally and in `node-test`. c8 counts loaded files only, and an empty coverage map still passes, so check for non-zero impl rows when changing the harness.

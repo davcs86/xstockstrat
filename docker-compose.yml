@@ -228,7 +228,6 @@ services:
       CONFIG_ENDPOINT: xstockstrat-config:50060
       LEDGER_ENDPOINT: xstockstrat-ledger:50057
       IDENTITY_ENDPOINT: xstockstrat-identity:50058
-      WAIT_FOR: "xstockstrat-config:50060 xstockstrat-ledger:50057"
       SERVICE_NAME: notify
       DB_POOL_MAX: "1"
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
@@ -244,7 +243,7 @@ services:
       - "50059:50059"
     healthcheck:
       <<: *hc-defaults
-      test: ["CMD", "nc", "-z", "localhost", "50059"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       timescaledb:
         condition: service_healthy

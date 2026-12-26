@@ -6,6 +6,7 @@ use (
 	./services/xstockstrat-ingest
 	./services/xstockstrat-ledger
 	./services/xstockstrat-marketdata
+	./services/xstockstrat-notify
 	./services/xstockstrat-portfolio
 	./services/xstockstrat-trading
 )

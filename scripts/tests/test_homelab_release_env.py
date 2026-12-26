@@ -700,6 +700,9 @@ MUTATIONS = [
     ("mem-limit:xstockstrat-ingest", f'{ING}.mem_limit = "67108864"'),
     ("mem-limit:xstockstrat-ingest", f'{ING}.environment.GOMEMLIMIT = "64MiB"'),
     ("mem-limit:xstockstrat-ingest", f"del({ING}.environment.GOMEMLIMIT)"),
+    ("mem-limit:xstockstrat-notify", f'{NTF}.mem_limit = "67108864"'),
+    ("mem-limit:xstockstrat-notify", f'{NTF}.environment.GOMEMLIMIT = "64MiB"'),
+    ("mem-limit:xstockstrat-notify", f"del({NTF}.environment.GOMEMLIMIT)"),
     ("otel:xstockstrat-ui", f'{UI}.environment.OTEL_ENABLED = "false"'),
     (
         "otel:xstockstrat-trading",

@@ -18,6 +18,7 @@ COPIES = {
         "services/xstockstrat-ledger/internal/config/watchcore.go",
         "services/xstockstrat-identity/internal/config/watchcore.go",
         "services/xstockstrat-ingest/internal/config/watchcore.go",
+        "services/xstockstrat-notify/internal/config/watchcore.go",
     ),
     "py": (
         "services/xstockstrat-indicators/app/config/watch_core.py",
@@ -28,10 +29,10 @@ COPIES = {
         "services/xstockstrat-indicators/app/config/live_limits.py",
         "services/xstockstrat-analysis/app/config/live_limits.py",
     ),
-    "node": ("services/xstockstrat-notify/src/services/configWatcher.ts",),
     "go-dbtls": (
         "services/xstockstrat-ledger/internal/dbtls/dbtls.go",
         "services/xstockstrat-identity/internal/dbtls/dbtls.go",
+        "services/xstockstrat-notify/internal/dbtls/dbtls.go",
     ),
     "go-alpacapace": (
         "services/xstockstrat-marketdata/internal/alpacapace/pace.go",

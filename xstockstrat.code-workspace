@@ -41,7 +41,7 @@
       "path": "services/xstockstrat-identity"
     },
     {
-      "name": "xstockstrat-notify (Node.js)",
+      "name": "xstockstrat-notify (Go)",
       "path": "services/xstockstrat-notify"
     },
     {

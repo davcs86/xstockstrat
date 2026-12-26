@@ -149,12 +149,14 @@ cd services/xstockstrat-portfolio  && GOWORK=off go test -race ./...
 cd services/xstockstrat-marketdata && GOWORK=off go test -race ./...
 cd services/xstockstrat-ledger     && GOWORK=off go test -race ./...
 cd services/xstockstrat-ingest     && GOWORK=off go test -race ./...
+cd services/xstockstrat-notify     && GOWORK=off go test -race ./...
 
 cd services/xstockstrat-trading    && golangci-lint run
 cd services/xstockstrat-portfolio  && golangci-lint run
 cd services/xstockstrat-marketdata && golangci-lint run
 cd services/xstockstrat-ledger     && golangci-lint run
 cd services/xstockstrat-ingest     && golangci-lint run
+cd services/xstockstrat-notify     && golangci-lint run
 ```
 
 **Python** (if `python3` is present):
@@ -165,7 +167,7 @@ cd services/xstockstrat-analysis   && pytest --cov && ruff check . && ruff forma
 
 **Node.js** (if `pnpm` is present):
 ```bash
-cd services/xstockstrat-notify   && pnpm run lint && pnpm run test:coverage
+cd services/xstockstrat-config   && pnpm run lint && pnpm run test:coverage
 cd services/xstockstrat-config   && pnpm run lint && pnpm run test:coverage
 ```
 

@@ -117,9 +117,8 @@ services:
       MTLS_KEY: ${NOTIFY_MTLS_KEY:?NOTIFY_MTLS_KEY is required}
       GRPC_PORT: "50059"
       CONFIG_ENDPOINT: xstockstrat-config:50060
-      WAIT_FOR: "xstockstrat-config:50060 xstockstrat-ledger:50057"
       SERVICE_NAME: notify
-      NODE_OPTIONS: --max-old-space-size=96
+      GOMEMLIMIT: 128MiB
       DB_POOL_MAX: "1"
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
       SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
@@ -128,7 +127,7 @@ services:
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
     healthcheck:
       <<: *hc
-      test: ["CMD", "nc", "-z", "127.0.0.1", "50059"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       xstockstrat-ledger:
         condition: service_healthy

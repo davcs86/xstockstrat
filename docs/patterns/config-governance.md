@@ -434,15 +434,15 @@ remains. Approval: owner + config team; Security for the secret row and the gran
 
 | Namespace | Key | Type | Default | Reader | Notes |
 |---|---|---|---|---|---|
-| `notify` | `fanout.email_provider` | string | `auto` | `src/fanout/emailProvider.ts:emailMode` | `auto` \| `commsgun` \| `sendgrid`; any other value reads as `auto`. Read at dispatch and on every worker tick. |
-| `notify` | `commsgun.enqueue_url` | string | `''` | `src/fanout/emailProvider.ts:commsgunSettings` | Full HTTPS URL. Empty = commsgun not addressable. |
-| `notify` | `commsgun.app_id` | string | `''` | `src/fanout/emailProvider.ts:commsgunSettings` | Seeded `xstockstrat` (production) / `xstockstrat-staging` (staging). Read per attempt. |
-| `notify` | `commsgun.to_email` | string | `''` | `src/fanout/emailProvider.ts:commsgunSettings` | Recipient; a queued row keeps the one it was queued with. |
-| `notify` | `commsgun.app_key` | string (secret) | — | `src/services/commsgunSecret.ts:resolveCommsgunAppKey` | Resolved through `GetSecret` at boot and when the snapshot `version` changes; never read from the snapshot. Unset = not ready. |
-| `notify` | `commsgun.max_attempts` | int | `8` | `src/fanout/commsgunWorker.ts:CommsgunWorker` | `≤ 0` → `8`. Read per attempt. |
-| `notify` | `commsgun.backoff_base_seconds` | int | `30` | `src/fanout/commsgunWorker.ts:CommsgunWorker` | `≤ 0` → `30`. Wait after failed attempt *n* is `min(max(base·2^(n−1), Retry-After), max)`. |
-| `notify` | `commsgun.backoff_max_seconds` | int | `3600` | `src/fanout/commsgunWorker.ts:CommsgunWorker` | `≤ 0` → `3600`. Also caps `Retry-After`. |
-| `notify` | `commsgun.request_timeout_seconds` | int | `10` | `src/fanout/commsgunClient.ts:CommsgunClient` | `≤ 0` → `10`; clamped to `[1,60]`. |
+| `notify` | `fanout.email_provider` | string | `auto` | `internal/email/provider.go:ReadMode` | `auto` \| `commsgun` \| `sendgrid`; any other value reads as `auto`. Read at dispatch and on every worker tick. |
+| `notify` | `commsgun.enqueue_url` | string | `''` | `internal/email/provider.go:ReadSettings` | Full HTTPS URL. Empty = commsgun not addressable. |
+| `notify` | `commsgun.app_id` | string | `''` | `internal/email/provider.go:ReadSettings` | Seeded `xstockstrat` (production) / `xstockstrat-staging` (staging). Read per attempt. |
+| `notify` | `commsgun.to_email` | string | `''` | `internal/email/provider.go:ReadSettings` | Recipient; a queued row keeps the one it was queued with. |
+| `notify` | `commsgun.app_key` | string (secret) | — | `internal/config/config.go:ResolveSecret` | Resolved through `GetSecret` at boot and when the snapshot `version` changes; never read from the snapshot. Unset = not ready. |
+| `notify` | `commsgun.max_attempts` | int | `8` | `internal/delivery/commsgun_worker.go:CommsgunWorker` | `≤ 0` → `8`. Read per attempt. |
+| `notify` | `commsgun.backoff_base_seconds` | int | `30` | `internal/delivery/commsgun_worker.go:CommsgunWorker` | `≤ 0` → `30`. Wait after failed attempt *n* is `min(max(base·2^(n−1), Retry-After), max)`. |
+| `notify` | `commsgun.backoff_max_seconds` | int | `3600` | `internal/delivery/commsgun_worker.go:CommsgunWorker` | `≤ 0` → `3600`. Also caps `Retry-After`. |
+| `notify` | `commsgun.request_timeout_seconds` | int | `10` | `internal/delivery/commsgun_client.go:Commsgun` | `≤ 0` → `10`; clamped to `[1,60]`. |
 
 ### feature 334 — webhook-fanout-callback (`xstockstrat-notify` / `xstockstrat-ingest` / `xstockstrat-config`)
 
@@ -454,11 +454,11 @@ are reader-side only. No `scripts/config-wiring.json` baseline entry. Approval: 
 
 | Namespace | Key | Type | Default | Reader | Notes |
 |---|---|---|---|---|---|
-| `notify` | `webhook.allowed_origins` | string | `''` | `src/fanout/webhookUrlRule.ts:checkCallbackUrlAgainstConfig` | Comma-separated `host[:port]`, optional `https://` prefix, missing port = 443, exact match only; empty rejects every callback URL. Read on every `FanoutWebhook` and before every delivery attempt. |
-| `notify` | `webhook.max_attempts` | int | `8` | `src/fanout/webhookWorker.ts:WebhookWorker` | `≤ 0` → `8`. Read per attempt. |
-| `notify` | `webhook.backoff_base_seconds` | int | `30` | `src/fanout/webhookWorker.ts:WebhookWorker` | `≤ 0` → `30`. Wait after failed attempt *n* is `min(base·2^(n−1), max)`. |
-| `notify` | `webhook.backoff_max_seconds` | int | `3600` | `src/fanout/webhookWorker.ts:WebhookWorker` | `≤ 0` → `3600`. |
-| `notify` | `webhook.request_timeout_seconds` | int | `10` | `src/fanout/webhookWorker.ts:WebhookWorker` | `≤ 0` → `10`; clamped to `[1,60]`. |
+| `notify` | `webhook.allowed_origins` | string | `''` | `internal/urlrule/config.go:CheckConfigured` | Comma-separated `host[:port]`, optional `https://` prefix, missing port = 443, exact match only; empty rejects every callback URL. Read on every `FanoutWebhook` and before every delivery attempt. |
+| `notify` | `webhook.max_attempts` | int | `8` | `internal/delivery/webhook.go:WebhookWorker` | `≤ 0` → `8`. Read per attempt. |
+| `notify` | `webhook.backoff_base_seconds` | int | `30` | `internal/delivery/webhook.go:WebhookWorker` | `≤ 0` → `30`. Wait after failed attempt *n* is `min(base·2^(n−1), max)`. |
+| `notify` | `webhook.backoff_max_seconds` | int | `3600` | `internal/delivery/webhook.go:WebhookWorker` | `≤ 0` → `3600`. |
+| `notify` | `webhook.request_timeout_seconds` | int | `10` | `internal/delivery/webhook.go:WebhookWorker` | `≤ 0` → `10`; clamped to `[1,60]`. |
 | `ingest` | `backfill.webhook_sweep_interval_seconds` | int | `60` | `internal/config/config.go#WebhookSweepInterval` | `≤ 0` → `60`. Re-read every cycle of the hand-off loop. |
 
 ### feature 305 — config-dead-rows-prune (`xstockstrat-config`)

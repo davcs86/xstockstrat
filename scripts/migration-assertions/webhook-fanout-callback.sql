@@ -4,14 +4,14 @@ BEGIN;
 
 CREATE TEMP TABLE wf_rc (step text PRIMARY KEY, n int NOT NULL) ON COMMIT DROP;
 
--- services/xstockstrat-notify/src/grpc/notifyServiceImpl.ts#fanoutWebhook
+-- services/xstockstrat-notify/internal/repository/webhooks.go#EnqueueWebhook
 PREPARE wf_accept AS
         INSERT INTO notify.webhook_deliveries
            (idempotency_key, callback_url, event_name, payload, source_service)
          VALUES ($1,$2,$3,$4,$5)
          ON CONFLICT (idempotency_key) DO NOTHING;
 
--- services/xstockstrat-notify/src/fanout/webhookWorker.ts (due-select, delivered, retry, dead)
+-- services/xstockstrat-notify/internal/repository/webhooks.go (due-select, delivered, retry, dead)
 PREPARE wf_due AS
         SELECT delivery_id, idempotency_key, callback_url, event_name, payload, source_service,
                 attempts, created_at

@@ -122,13 +122,9 @@ async def _background_task(self, arg, propagation_meta=()):
 Backend Node.js services are **gRPC-only** (`@grpc/grpc-js`). Use `AsyncLocalStorage` to carry
 the three headers from the inbound gRPC call's metadata to any outbound gRPC clients.
 
-One Node leaf makes an outbound per-request gRPC call, and it uses **explicit inbound-metadata
-threading** instead of the store: the handler passes `call.metadata` down, and the client copies the
-trio into a fresh `grpc.Metadata` through an inline `PROPAGATED_HEADERS` const. This is an accepted
-Node form beside the AsyncLocalStorage template below:
-
-- notify → identity `ListAdminUserIds`: `services/xstockstrat-notify/src/services/adminDirectory.ts`
-  (`PROPAGATED_HEADERS` `:11`, copy loop `:42-46`; feature 242).
+No Node leaf makes an outbound per-request gRPC call. The Go notify makes one, notify → identity
+`ListAdminUserIds`, and copies the trio by hand there (`services/xstockstrat-notify/internal/push/admins.go`,
+`propagatedHeaders`; feature 242) instead of carrying an interceptor.
 
 No Node leaf runs the AsyncLocalStorage store, so it has no live reference (the former per-leaf
 `src/middleware/propagation.ts` copies were unused and removed in feature 175).

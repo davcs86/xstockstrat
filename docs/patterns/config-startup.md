@@ -137,7 +137,8 @@ await configWatcher.waitForSnapshot(90_000);
 log.info('Config snapshot received');
 ```
 
-Reference implementation: `services/xstockstrat-notify/src/services/configWatcher.ts`.
+No Node service holds a live watcher since feature 395 (config serves the stream itself); the last one was
+`services/xstockstrat-notify/src/services/configWatcher.ts` at commit `1ca6918`.
 
 ---
 
