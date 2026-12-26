@@ -58,6 +58,19 @@ func TestOrderIntent_OutcomeIsSaved_F403_AC1(t *testing.T) {
 			if err := repo.FinalizeIntent(ctx, intent.IntentID, order.OrderId, IntentStateUnknown, nil); err != nil {
 				t.Fatalf("finalize without a response: %v", err)
 			}
+			// @AC-5 @feature-405: an unknown outcome can be reopened, by the caller that saw it.
+			unknown, err := repo.GetIntentByID(ctx, intent.IntentID)
+			if err != nil {
+				t.Fatalf("read back: %v", err)
+			}
+			for i, want := range []bool{true, false} {
+				if got, err := repo.ReopenFinishedIntent(ctx, unknown, order.OrderId); err != nil || got != want {
+					t.Fatalf("reopen unknown %d = %v, err = %v; want %v", i+1, got, err, want)
+				}
+			}
+			if err := repo.FinalizeIntent(ctx, intent.IntentID, order.OrderId, IntentStateUnknown, nil); err != nil {
+				t.Fatalf("finalize again: %v", err)
+			}
 			if ok, err := repo.ResolveUnknownIntent(ctx, intent.IntentID, IntentStateCompleted, response); err != nil || !ok {
 				t.Fatalf("resolve: ok = %v, err = %v", ok, err)
 			}

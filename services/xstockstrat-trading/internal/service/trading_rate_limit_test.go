@@ -562,12 +562,15 @@ func TestCancelOrder_RateLimitedLeavesOrderUnchanged_F347_AC29(t *testing.T) {
 	waitForLedgerEvents(t, h.ledger, 1)
 }
 
-// @AC-30: a rate-limited cancel whose intent was already reclaimed reports the intent as unknown.
+// @AC-30: a rate-limited cancel whose intent was already reclaimed reports the intent as unknown; an
+// identical cancel is sent again (@AC-5 @feature-405).
 func TestCancelOrder_RateLimitedAfterReclaimIsUnknown_F347_AC30(t *testing.T) {
 	calls := 0
 	var h *rlFakeHarness
 	fb := &fakeBroker{cancelOrderFn: func(context.Context, string) error {
-		calls++
+		if calls++; calls > 1 {
+			return nil
+		}
 		h.intents.mu.Lock()
 		for _, r := range h.intents.recs {
 			r.State = repository.IntentStateUnknown // as the sweeper does while the cancel is at the broker
@@ -585,13 +588,11 @@ func TestCancelOrder_RateLimitedAfterReclaimIsUnknown_F347_AC30(t *testing.T) {
 		t.Fatalf("order = %v / %v, want still NEW with intent state UNKNOWN", order.Status, order.IntentState)
 	}
 
-	_, err = h.svc.CancelOrder(ctxAsUser("user-1"), req)
-	if grpcstatus.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "outcome is unknown") {
-		t.Fatalf("identical cancel: error = %v, want FailedPrecondition containing \"outcome is unknown\"", err)
+	resp, err := h.svc.CancelOrder(ctxAsUser("user-1"), req)
+	if err != nil || !resp.Success || calls != 2 {
+		t.Fatalf("identical cancel = %+v, err = %v, broker cancels = %d; want success on a second broker cancel", resp, err, calls)
 	}
-	if calls != 1 {
-		t.Fatalf("broker cancels = %d, want no second broker call", calls)
-	}
+	waitForLedgerEvents(t, h.ledger, 1)
 }
 
 type rlReplaceBroker struct {

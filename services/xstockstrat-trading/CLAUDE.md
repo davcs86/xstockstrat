@@ -178,13 +178,16 @@ order, and any `MARKET` or `LIMIT` order that carries a stop price.
 broker's answer as the order's `broker_order_id` — the fill poller and a later cancel must use it. The
 persisted order, the stored replay response and `order.replaced` carry it.
 
-**Cancel links, then asks to cancel again.** When the broker answers a cancel with "not cancelable",
-`reconcileNotCancelable` re-reads the order and sends no second broker mutation: `canceled` → the
-normal cancel path; `replaced` → the order adopts its successor's broker order id (plus a non-zero
+**A failed cancel re-reads the order** (feature 405). An order becomes `CANCELED` only when the broker
+confirmed the cancel, reports it canceled or does not have it, or its account was removed here. After any
+failed cancel except a rate limit, `reconcileFailedCancel` re-reads the order and sends no second broker
+mutation: `canceled` or not found → the normal cancel path; `replaced` → the order adopts its successor's broker order id (plus a non-zero
 quantity and limit, and the stop price only for `STOP`/`STOP_LIMIT`), then the cancel intent is
 released and the answer is `Unavailable` "… cancel again"; `filled`/`expired`/`rejected` → the broker
 status is stored, `success=false`; any other status → the same release and `Unavailable` (a
-`partially_filled` re-read records the fill first).
+`partially_filled` re-read records the fill first); a failed read → the same release, or after "not
+cancelable" the intent becomes `UNKNOWN`. An `UNKNOWN` cancel can be sent again, unlike a placement or an
+edit. On a registered account without a pool entry the cancel is refused before any intent row.
 
 ### Per-broker replaceable-field matrix
 
