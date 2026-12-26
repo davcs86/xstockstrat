@@ -25,3 +25,8 @@
 - **Independent review** found the idempotency key defect (FR-4); fixed before the first merge. No other defect in the goal.
 - **Accepted limits**, recorded in the service's findings: an append in flight at a shutdown can be lost without a log line, and
   an event is filed under the user id as the caller wrote it.
+
+## Session 2026-12-26 — staging verification
+
+- Merged as `0409e37f` (#1742); homelab staging deploy finished 08:39Z. Identity starts and answers without errors.
+- **Not proven yet**: that an event reaches the ledger on staging. No admin change has been made there since the deploy.

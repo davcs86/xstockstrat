@@ -22,6 +22,10 @@ Two ways a user reaches it:
 - Retrying an edit the broker rejected. After the cause is fixed (for example buying power), the
   same edit returns the stored, unchanged order with no error and is not sent again.
 
+Added 2026-12-26: against a real database the stored result is never written
+(`2026-12-26-trading-order-intent-outcome-never-stored-defect.md`), so today the repeated edit is
+refused instead of falsely answered. Fixing that report alone would expose this one; fix both together.
+
 ## Expected
 
 An edit the user makes again after the order has changed since reaches the broker. Only a retry of

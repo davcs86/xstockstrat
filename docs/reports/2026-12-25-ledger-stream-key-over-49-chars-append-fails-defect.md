@@ -4,7 +4,7 @@
 **Severity**: SEV-3
 **Impact type**: append-rejected
 **Environment**: dev (claude/friendly-newton-lgk1l3 @ 8f2a4e9; language-independent — the cause is a migration, so the Node.js service on main-dev @ baf38f9 behaves the same)
-**Affected service(s)**: xstockstrat-ledger, xstockstrat-ui
+**Affected service(s)**: xstockstrat-ledger, xstockstrat-ui, xstockstrat-analysis
 **Config-only fix possible**: no
 
 ## Observed
@@ -38,8 +38,13 @@ Known producer over the limit: the trader BFF's copilot note thread. Its key is
 (`identity.users.user_id` is a `UUID` column), so a copilot note is not stored. The local database holds no row with a `copilot:` key, and no row with a key longer than
 49 characters, out of 218,220.
 
+Second known producer, seen on staging on 2026-12-26 at 08:42:54 UTC: xstockstrat-analysis's
+`analysis.snapshot.captured` / `.degraded`. Its key is `snapshot:{user}:{account}:{symbol}:{mode}`,
+over 60 characters for any event with a UUID user id, so none of those audit events is stored. The
+RPC answered INTERNAL as described above. The snapshot itself is saved.
+
 Most producers emit ledger events best-effort (root PLAT-N1), so for them a key over the limit
-means the event is dropped with a log line, not a failed request. The other patterns listed in the
+means the event is dropped with a log line, not a failed request. The patterns listed in the
 ledger's `CLAUDE.md` are at most 46 characters when their id is a 36-character UUID; a key built
 from free-form parts, such as xstockstrat-ingest's `signal:{source}:{symbol}`, depends on the length
 of those parts.
@@ -98,6 +103,9 @@ ledger's sequence allows).
 
 `services/xstockstrat-ingest/app/handlers/servicer.py:1513`
 >                         stream_key=f"signal:{signal.source}:{signal.symbol}",
+
+`services/xstockstrat-analysis/app/engine/pnl_pattern_consumer.py:410`
+>             f"snapshot:{position_id}",
 
 `services/xstockstrat-identity/migrations/001_identity_tables.up.sql:7`
 >     user_id         UUID            PRIMARY KEY DEFAULT gen_random_uuid(),
