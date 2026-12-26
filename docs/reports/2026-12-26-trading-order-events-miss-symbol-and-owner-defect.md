@@ -35,10 +35,10 @@ Every `order.*` event the consumer reads carries `user_id`, `account_id`, `symbo
 
 ## Evidence
 
-`services/xstockstrat-trading/internal/service/trading.go:1616`
+`services/xstockstrat-trading/internal/service/trading.go:1698`
 > 		"order_id": req.OrderId, "user_id": middleware.FromContext(ctx).UserID,
 
-`services/xstockstrat-trading/internal/service/trading.go:832`
+`services/xstockstrat-trading/internal/service/trading.go:888`
 > 		"status": orderStatus.String(), "trading_mode": mode.String(),
 
 `services/xstockstrat-analysis/app/engine/pnl_pattern_consumer.py:571`
