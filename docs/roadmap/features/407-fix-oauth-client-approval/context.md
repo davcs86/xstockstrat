@@ -204,3 +204,8 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - `oauth.md` (intro, route table, new Approval section with the answer table, five routes), `CLAUDE.md` (one sentence, the key row verbatim from migration 068), AGENT-6 refreshed. Verification: 6 `oauth/approve` mentions, 0 stale phrases, agent suite 1145 passed. TDD: N/A (docs).
 - Files modified: `services/xstockstrat-agent/docs/oauth.md`, `CLAUDE.md`, `docs/context-constitution.md`
 - Deviations: none. The review's carried warning stands: the Approval section names two remaining limits (deactivated-person window; reliance on identity not writing `aud`) — owner's call.
+
+### Step 16 — docs: runbooks, rollout and the config key table [done]
+- `mcp-tools.md`: route row, flow steps 2–4, five routes, the Claude Code refusal text, the key row, and the subsection "Rollout of the approval step (feature 407)"; pointer in `authelia-sso-cutover.md`; `config-governance.md` row verbatim from migration 068. Verification: 0 stale phrases, both `auth_callback` URIs still listed, `--doc-check` exit 0, agent suite 1145 passed. TDD: N/A (docs).
+- Files modified: `docs/runbooks/mcp-tools.md`, `docs/runbooks/authelia-sso-cutover.md`, `docs/patterns/config-governance.md`
+- Deviations: none

@@ -1203,7 +1203,7 @@ grep -c "the four \`/oauth/\*\` routes\|require \`https://\` at registration" se
 
 ### Step 16 — docs: runbooks, rollout and the config key table
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `docs/runbooks`, `docs/patterns`
 **Files**:
 - `docs/runbooks/mcp-tools.md` — modify
