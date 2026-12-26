@@ -414,6 +414,8 @@ The other six are bug reports, to be triaged by `docs/runbooks/bug-triage.md`:
   `platform.feature`, and the five changed titles, stand.
 - **Trade markers:** the table under the equity curve is accepted for the rollout. Follow-up: vertical markers
   (a line at a time, not dots) on the kit's `Chart`, for kit v1.9.0; then the insights page draws them.
+  **Done 2026-12-26** on kit 1.11.1 (the markers came with 1.10.0): entries in `--buy`, exits in `--sell`, as
+  before the rewrite, and the table stays as their key, its "No." the chart's own number.
 - **The pre-existing findings:** raised as bugs (table above).
 
 Assumption of mine, not an answer: the about 40 lines that were stale before this feature (section "Durable
