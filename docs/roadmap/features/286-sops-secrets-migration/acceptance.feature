@@ -109,11 +109,12 @@ Feature: sops-secrets-migration
     Then app "app-new" receives the new deployment, and the step summary shows "app: xstockstrat-production → app-new"
 
   @AC-21 @FR-11
-  Scenario: Deploy fails closed when the app name does not resolve to exactly one app
+  Scenario: Deploy updates an app only when its name resolves to exactly one app
     Given no DigitalOcean app named "xstockstrat-staging" exists
     When deploy-dev.yml deploys staging
-    Then the job fails with "expected exactly 1 app named xstockstrat-staging, found 0"
+    Then the DigitalOcean deploy is skipped with the warning "no DigitalOcean app named xstockstrat-staging"
     And no app is updated
+    But the run fails when the apps cannot be listed, or when two apps have that name
 
   @AC-18 @FR-10 @FR-7
   Scenario: Homelab mints its mTLS leaves from the shared common CA
