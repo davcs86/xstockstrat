@@ -19,7 +19,35 @@ on:
         type: string
 
 jobs:
+  # Without the app, validate is skipped, and deploy with it.
+  app:
+    name: Look for the DigitalOcean app
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      exists: ${{ steps.find.outputs.exists }}
+    steps:
+      - uses: digitalocean/action-doctl@3cb3953159719656269e044e0e24ca16dd2a690f  # v2.5.2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+
+      - name: Find the app
+        id: find
+        env:
+          APP_NAME: xstockstrat-${{ inputs.environment }}
+        # The list is read before it is searched: a failed lookup must fail the run, not pass for a missing app.
+        run: |
+          apps=$(doctl apps list --format Spec.Name --no-header)
+          if grep -qxF "$APP_NAME" <<<"$apps"; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::no DigitalOcean app named $APP_NAME: nothing was deployed to DigitalOcean"
+          fi
+
   validate:
+    needs: app
+    if: needs.app.outputs.exists == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

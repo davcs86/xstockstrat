@@ -245,6 +245,9 @@ push to main
       APPLICATION_ENV=production
 ```
 
+Without an `xstockstrat-production` app the DigitalOcean deploy is skipped and the run is green with a warning:
+nothing reached production unless the homelab production job ran.
+
 Monitor after deploy:
 - Watch ledger events for `order.created`, `order.filled`, and error events.
 - Check xstockstrat-notify for any alert spikes.
