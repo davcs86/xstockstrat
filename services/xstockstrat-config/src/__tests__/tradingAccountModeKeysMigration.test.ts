@@ -52,7 +52,7 @@ const BOTH_ENVIRONMENTS = ['production', 'staging'];
 
 // Captures the environment of one global row of `key` with value and default `value`, written by `actor`.
 function tradingRow(key: string, type: string, value: string, actor: string): RegExp {
-  const lit = (t: string) => t.replace(/\./g, '\\.');
+  const lit = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(
     `\\('trading', '${lit(key)}', '${type}', '${lit(value)}', '(?:[^']|'')+', '${lit(value)}', ` +
       `'xstockstrat-trading', '${actor}', '([a-z]+)', NULL\\)`,
