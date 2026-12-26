@@ -22,7 +22,7 @@ export type LinkErrorCode = (typeof LINK_ERROR_CODES)[number];
 const FAILED = 'Sign-in failed. Try again.';
 const NOT_CONFIGURED = 'SSO not configured';
 const INACTIVE = 'This account is disabled. Ask an admin.';
-const NOT_LINKED = "Your single sign-on account isn't linked to an xstockstrat account.";
+const NOT_LINKED = 'Your single sign-on account isn’t linked to an xstockstrat account.';
 
 export const SSO_ERROR_MESSAGES = {
   failed: FAILED,
@@ -32,13 +32,13 @@ export const SSO_ERROR_MESSAGES = {
     oidc: `${NOT_LINKED} Ask an admin.`,
   },
   inactive: INACTIVE,
-  no_access: "You don't have access to xstockstrat. Ask an admin.",
+  no_access: 'You don’t have access to xstockstrat. Ask an admin.',
 } as const satisfies Record<SsoErrorCode, string | { both: string; oidc: string }>;
 
 export const LINK_ERROR_MESSAGES: Record<LinkErrorCode, string> = {
   failed: FAILED,
   not_configured: NOT_CONFIGURED,
-  no_access: "Your single sign-on account doesn't have access to xstockstrat. Ask an admin.",
+  no_access: 'Your single sign-on account doesn’t have access to xstockstrat. Ask an admin.',
   invalid_credentials: 'Incorrect password.',
   inactive: INACTIVE,
   already_linked_other: 'This sign-in is already linked to another account. Ask an admin.',

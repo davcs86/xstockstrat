@@ -38,7 +38,7 @@
 <Page.Root>
   <PageHeader
     title="Watchlists"
-    description="Ranked by how close each name is to firing a signal — not by price change. Pick a strategy to see each list's readiness."
+    description="Ranked by how close each name is to firing a signal — not by price change. Pick a strategy to see each list’s readiness."
   >
     {#snippet actions()}
       <Button href="/insights/watchlists/new" data-drawer="New watchlist">

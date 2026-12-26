@@ -1,7 +1,19 @@
 <script lang="ts">
-  import { Card, Chart, Collapsible, Table, type ChartSeries } from '@hom3lab/tenant-kit-ui';
+  import {
+    Card,
+    Chart,
+    Collapsible,
+    Table,
+    type ChartMarker,
+    type ChartSeries,
+  } from '@hom3lab/tenant-kit-ui';
   import type { SymbolDiagnostics, TradeRecord } from '@xstockstrat/proto/analysis/v1/analysis_pb';
-  import { buildEquitySeries, buildTradeMarkers, hasEquityData } from '@/lib/equityCurve';
+  import {
+    buildEquitySeries,
+    buildTradeMarkers,
+    hasEquityData,
+    tradeMarkerLabel,
+  } from '@/lib/equityCurve';
   import { SERIES_PALETTE } from '@/lib/seriesPalette';
 
   // A run's equity over time, one line per symbol: dollars for one symbol, % return from each line's first
@@ -25,6 +37,13 @@
       name: s.symbol,
       color: SERIES_PALETTE[i % SERIES_PALETTE.length].token,
       data: s.points.map((p) => ({ time: Math.floor(p.t / 1000), value: p.value })),
+    })),
+  );
+  const lines = $derived<ChartMarker[]>(
+    markers.map((m) => ({
+      time: Math.floor(m.t / 1000),
+      label: tradeMarkerLabel(m),
+      color: m.kind === 'entry' ? '--buy' : '--sell',
     })),
   );
   const summary = $derived.by(() => {
@@ -57,8 +76,9 @@
           label="Equity curve"
           {summary}
           panes={[{ series }]}
+          markers={lines}
           format={read}
-          source="This run's per-bar diagnostics."
+          source="This run’s per-bar diagnostics."
         />
       </div>
       {#if markers.length > 0}
@@ -68,6 +88,7 @@
             <Table.Root label="Trades on the curve">
               <Table.Header>
                 <Table.Row>
+                  <Table.Head>No.</Table.Head>
                   <Table.Head>Trade</Table.Head>
                   <Table.Head>Date</Table.Head>
                   <Table.Head class="text-right">Curve</Table.Head>
@@ -80,6 +101,7 @@
               <Table.Body>
                 {#each markers as marker, i (i)}
                   <Table.Row data-testid="trade-marker" data-kind={marker.kind}>
+                    <Table.Cell class="tabular-nums">{i + 1}</Table.Cell>
                     <Table.Head scope="row">
                       {marker.kind === 'entry' ? 'Entry' : 'Exit'} — {marker.symbol} ({marker.side})
                     </Table.Head>

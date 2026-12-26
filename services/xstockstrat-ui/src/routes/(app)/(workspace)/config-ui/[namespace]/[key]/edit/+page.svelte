@@ -104,7 +104,7 @@
       {#if !isNativeEnv}
         <Alert.Root>
           <Alert.Description>
-            This deployment's native environment is <span class="font-mono">{data.nativeEnv}</span>.
+            This deployment’s native environment is <span class="font-mono">{data.nativeEnv}</span>.
             Viewing <span class="font-mono">{data.env}</span> config is read-only here — edits are rejected
             by the backend.
           </Alert.Description>

@@ -77,7 +77,7 @@
         against the broker on save.
         {#if account.brokerType === BrokerType.IBKR}
           Rotating requires all seven values, including the three key files (signature key,
-          encryption key and DH prime) from IBKR's OAuth self-service portal.
+          encryption key and DH prime) from IBKR’s OAuth self-service portal.
         {/if}
       </p>
       <CredentialFields brokerType={account.brokerType} bind:creds {errors} />

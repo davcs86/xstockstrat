@@ -129,7 +129,7 @@ test.describe('without JavaScript', () => {
 
     await question.getByRole('button', { name: 'Disconnect', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Claude.ai (E2E) disconnected');
-    await expect(page.getByText("haven't authorized any apps")).toBeVisible();
+    await expect(page.getByText('haven’t authorized any apps')).toBeVisible();
     await expect(apps).toHaveCount(0);
   });
 
