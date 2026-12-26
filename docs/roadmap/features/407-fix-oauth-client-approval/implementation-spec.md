@@ -1143,7 +1143,7 @@ CI-only: `migration-rerun`, `migration-order-gate`, `config-wiring-stored`.
 
 ### Step 15 — docs: agent docs
 
-**Status**: `pending`
+**Status**: `done`
 **Service**: `xstockstrat-agent`
 **Files**:
 - `services/xstockstrat-agent/docs/oauth.md` — modify
