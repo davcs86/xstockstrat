@@ -119,7 +119,7 @@ func (e *Engine) Cancel(ctx context.Context, jobID string) error {
 	return e.emit(ctx, "ingest.backfill.canceled", jobID, map[string]any{"canceled": true})
 }
 
-// Resume re-drives every job that still has pending or failed chunks and returns how many there are.
+// Resume re-drives every job that still has a chunk that is not completed and returns how many there are.
 // Resumed jobs do not take a job slot.
 func (e *Engine) Resume(ctx context.Context) (int, error) {
 	ids, err := e.store.JobsWithIncompleteChunks(ctx)

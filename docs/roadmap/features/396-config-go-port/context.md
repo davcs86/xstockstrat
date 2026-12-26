@@ -441,6 +441,11 @@ $ go test ./internal/service/ -run TestLive_ -count=1 -v -timeout 400s
   section of `docs/patterns/header-propagation.md`, the grpc-js half of the TypeScript stubs, `scripts/bootstrap.py` `NODE_SERVICES` (three removed
   services; reported in `docs/reports/2026-12-25-bootstrap-script-fails-on-pinned-node-and-removed-services-defect.md`).
 
+### Merge of main-dev at 9e9d7cb2 (features 400, 401, 402), 2026-12-26
+
+- Two conflicts, both sides kept: the config and notify checks in `deploy/homelab/render-assert.jq` and their mutations in
+  `scripts/tests/test_homelab_release_env.py`. None of the three features changes the config service.
+
 ## Open Threads
 
 - [x] Confirm D-18 on the Node service before coding the feed — confirmed 2026-12-25 (§ D-18 on the Node service).

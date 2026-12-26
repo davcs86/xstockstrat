@@ -16,6 +16,9 @@ already in force, the old sessions keep their refresh tokens, and `identity.user
 The admin sees an error for a change that took effect. Retrying the same reset completes the revocation and
 the audit.
 
+`SetUserActive` with active false has the same shape (added 2026-12-26): the user is deactivated, the failed revocation
+returns INTERNAL, and `identity.user.deactivated` is not sent.
+
 ## Expected
 
 The hash and the revocation commit together or not at all.
