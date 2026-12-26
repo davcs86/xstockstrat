@@ -1,7 +1,7 @@
 # Feature: fix-ingest-running-chunk
 
 **Type**: bug
-**Development Branch**: `claude/friendly-newton-lgk1l3`
+**Development Branch**: `claude/fix-ingest-running-chunk`
 **GitHub Issue**: none (Issues disabled); defect report `docs/reports/2026-12-25-ingest-resume-skips-chunk-left-running-defect.md`
 **Severity**: SEV-2
 **Created**: 2026-12-26
@@ -33,4 +33,4 @@ COMPLETED. Every chunk that is not COMPLETED is now resumed.
 
 ## Next Action
 
-Merge once `xstockstrat-config` runs on Go on staging and no backfill is running, then check the resume log lines of that deploy.
+Merge, then check the resume log lines of that deploy.
