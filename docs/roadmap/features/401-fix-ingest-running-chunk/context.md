@@ -26,3 +26,11 @@
   overrides under the new letter `401`, which covers calls, rows and the two progress counts only.
 - **Independent review**: no defect in the fix. It found that a stop while the plan is being stored still ends COMPLETED with
   missing chunks: `docs/reports/2026-12-26-ingest-partly-stored-plan-completes-defect.md`, not fixed here.
+
+## Session 2026-12-26 — staging verification
+
+- Merged as `9e9d7cb2` (#1743); homelab staging deploy finished 08:47Z.
+- **Proven**: the first start resumed exactly the one expected job, `edc77dce` (2026-12-01), and fetched its 2 chunks.
+- **The job ended PARTIAL with 0 bars**, not because of the fix: its only symbol is `AAPL LYFT TSLA` as one value, which
+  Alpaca refuses (400). It keeps the old error text "interrupted by restart". Every chunk is now COMPLETED, so it is not
+  resumed again.

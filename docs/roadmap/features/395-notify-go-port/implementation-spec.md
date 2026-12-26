@@ -1143,3 +1143,9 @@ LINT and COVERAGE (total ≥ 40%), because missing cases add Go tests here.
 - (l): the bounded wait at shutdown is D-25 and AC-21; it was missing from the list.
 - Also from the review: `JoinMetadata` now validates the joined `x-user-id` text, as grpc-js does; before, `alice` + `bé` read as `alice`.
 - **Disposition**: accepted by the session.
+
+### DEV-7 — FR-10: letter (x) added after the staging rollout
+
+- On Go a `StreamAlerts` stream closed by its client is counted in `rpc_server_duration_milliseconds` with code 1; Node recorded no such
+  series. ledger `StreamEvents` and trading `StreamOrderUpdates` behave the same, and `packages/otel/alerts/alert-rules.yaml` excludes them.
+- **Disposition**: accepted by the session. The list has 23 differences.
