@@ -219,3 +219,11 @@ Append-only. Each session appends a new ## Session entry. Never delete or edit p
 - `@AC-32` and `@AC-42` (feature 345) each gain the allow-list precondition, the allow step and the change comment; outcome lines and tags untouched. Verification: one file changed, 0 outcome or tag lines in the diff, 4 mentions of "allows the application". TDD: N/A (docs).
 - Files modified: `services/xstockstrat-agent/acceptance/authelia-sso.feature`
 - Deviations: none
+
+### Integration PR opened early (2026-12-26)
+- PR #1756 (`feature/fix-oauth-client-approval` → `main-dev`) opened with Steps 14 (stored-set commit) and 19
+  (real-browser verification) still open: Step 14 needs this PR's CI artifact (Deviation Log D-4) and Step 19 runs
+  after the merge (spec S-8). Status stays `in-progress` until both are done.
+- Not yet done, pending the owner's confirmation (P-04; durable suites change only with sign-off): promotion of
+  `@AC-1..@AC-7` into the durable business-rule suites (C-16).
+- PR #1754 (triage docs → `main-dev`) is superseded by #1756, which carries the same files.
