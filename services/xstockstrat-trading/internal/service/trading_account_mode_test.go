@@ -908,7 +908,7 @@ func TestLoadInflightOrders_StoredOrderKeepsItsMode_AC42(t *testing.T) {
 		t.Fatalf("pgxmock.NewPool: %v", err)
 	}
 	t.Cleanup(mock.Close)
-	mock.ExpectQuery(`(?s)FROM trading\.orders.*status IN \('new', 'partially_filled'\)`).WillReturnRows(
+	mock.ExpectQuery(`(?s)FROM trading\.orders.*status IN \('new', 'partially_filled'\)`).WithArgs(pgxmock.AnyArg()).WillReturnRows(
 		pgxmock.NewRows(testdata.OrderRowColumns).AddRow(testdata.NewOrderRow("order-paper", time.Now().Truncate(time.Second), 2)...))
 	svc, _, _ := orderSvc("production", brokerPoolEntry{client: liveBroker{&fakeBroker{}}, brokerType: int32(alpacaBT), isPaper: false})
 	svc.repo = repository.NewTradingRepoWithDB(mock)
