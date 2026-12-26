@@ -85,14 +85,14 @@ When the rail flags a duplicate, consolidate into the existing home instead of r
   hash check in `services/xstockstrat-ui/src/lib/server/dbTlsPlatformGuard.test.ts`. The two Go `internal/dbtls/dbtls.go` files (ledger, identity)
   are guarded by group `go-dbtls` of `scripts/check-watcher-copies.py`. This exemption names
   only these files — it is **not** general permission to copy security code.
-- Per-service config watcher cores (feature 295): the five Go `watchcore.go` files
-  (`services/xstockstrat-{trading,portfolio,marketdata,ledger,identity}/internal/config/watchcore.go`) and the
+- Per-service config watcher cores (feature 295): the six Go `watchcore.go` files
+  (`services/xstockstrat-{trading,portfolio,marketdata,ledger,identity,ingest}/internal/config/watchcore.go`) and the
   three Python `watch_core.py` files
-  (`services/xstockstrat-{indicators,ingest,analysis}/app/config/watch_core.py`), and the one
+  (`services/xstockstrat-{indicators,analysis,agent}/app/config/watch_core.py`), and the one
   remaining Node `configWatcher.ts`
-  (`services/xstockstrat-notify/src/services/configWatcher.ts`), plus the three
+  (`services/xstockstrat-notify/src/services/configWatcher.ts`), plus the two
   Python live concurrency-limit modules
-  (`services/xstockstrat-{indicators,ingest,analysis}/app/config/live_limits.py`, group
+  (`services/xstockstrat-{indicators,analysis}/app/config/live_limits.py`, group
   `py-limits`), all ignored in `.jscpd.json`. They stay per-service because each Go module and
   each Python and Node service's Docker build context builds on its own; byte-identity within
   each group is enforced by

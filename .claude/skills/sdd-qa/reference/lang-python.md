@@ -1,15 +1,14 @@
 # QA reference — Python
 
-Services: `xstockstrat-indicators`, `xstockstrat-ingest`, `xstockstrat-analysis`,
-`xstockstrat-agent`. Load this file only when the target is one of them.
+Services: `xstockstrat-indicators`, `xstockstrat-analysis`, `xstockstrat-agent`. Load this file only when the target is one of them.
 
 ## Layout
 
-pytest, with `tests/test_*.py` mirroring the `app/` tree. All four services set
+pytest, with `tests/test_*.py` mirroring the `app/` tree. All three services set
 `asyncio_mode = "auto"` and `testpaths = ["tests"]` under `[tool.pytest.ini_options]`, so an async
 test needs **no** `@pytest.mark.asyncio` decorator — just `async def test_…`.
 
-`tests/conftest.py` is the existing fixture home in all four services. Under the widened **C-12**
+`tests/conftest.py` is the existing fixture home in all three services. Under the widened **C-12**
 this is already the canonical place for shared domain data; a second consumer of an inline literal
 moves it here rather than to a new inventory file.
 

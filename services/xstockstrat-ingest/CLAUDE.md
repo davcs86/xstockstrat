@@ -1,22 +1,40 @@
 # xstockstrat-ingest — CLAUDE.md
 
 <!-- context-forge:constitution-pointer:start -->
-> **Constitution:** non-obvious local invariants (proto-free repos, allow-listed dynamic SQL, `page_token`-as-int-offset, `QuerySignals` producer semantics) live in [`docs/context-constitution.md`](docs/context-constitution.md); defects (restart re-drives already-finalized chunked backfill jobs) in [`docs/context-constitution-findings.md`](docs/context-constitution-findings.md). Inherits the root [`PLAT-*` constitution](../../docs/context-constitution.md).
+> **Constitution:** non-obvious local invariants (proto-free repository, `page_token`-as-int-offset, `QuerySignals` producer semantics, a stop is not a failure, `pycompat` as a wire contract) live in [`docs/context-constitution.md`](docs/context-constitution.md); defects (restart re-drives already-finalized chunked backfill jobs) in [`docs/context-constitution-findings.md`](docs/context-constitution-findings.md). Inherits the root [`PLAT-*` constitution](../../docs/context-constitution.md).
 <!-- context-forge:constitution-pointer:end -->
 
 ## Role
 
-Python gRPC service that orchestrates historical data backfills, normalises raw data payloads, and **persists newsletter/external signals** to TimescaleDB. Does **not** call Alpaca directly — delegates all market data fetching to xstockstrat-marketdata. Publishes job lifecycle events to xstockstrat-ledger.
+Go gRPC service that orchestrates historical data backfills, normalises raw data payloads, and **persists newsletter/external signals** to TimescaleDB. Does **not** call Alpaca directly — delegates all market data fetching to xstockstrat-marketdata. Publishes job lifecycle events to xstockstrat-ledger.
 
 ## Docker Build Pattern
 
-Python pattern — see `docs/patterns/docker-build.md` for single-stage `uv` builds, `--frozen --no-dev` flags, and proto namespace package setup.
+Go pattern — see `docs/patterns/docker-build.md` for multi-stage builder, static binary compilation (`CGO_ENABLED=0`), and distroless final images.
+
+The image has no shell, so the compose healthcheck is the exec form `["CMD", "/app/service", "healthcheck"]` (gRPC health over mTLS on `127.0.0.1:$GRPC_PORT`) in both `docker-compose.yml` and `deploy/homelab/compose.yml`, and the service takes no `WAIT_FOR` (root PLAT-N2).
+
+## Code layout
+
+| Path | Holds | Note |
+|---|---|---|
+| `cmd/server` | Boot order, shutdown budget, server options, the `healthcheck` subcommand | The port is bound only after the config snapshot and the reconcile pass; jobs are resumed after that |
+| `internal/service` | The 12 RPCs, their validation order and status texts | |
+| `internal/backfill` | Chunk planner, job engine, live limiter, cancel set, `symbol_results` | No SQL, no pgx |
+| `internal/handoff`, `internal/poller` | The two background loops | |
+| `internal/signals`, `internal/sources` | Signal ingest path; source and template rules | |
+| `internal/repository` | Every SQL statement | Proto-free (INGEST-1) |
+| `internal/authz`, `internal/middleware`, `internal/lifecycle` | Owner gate and grants; propagation, error mapping, panic recovery; stop-aware error handling | |
+| `internal/pycompat` | JSON, truthiness and text rules inherited from the Python service | INGEST-16 |
+| `internal/mtls`, `internal/config/watchcore.go`, `internal/telemetry/{shutdown,logbridge,hostlabel,client}.go`, `internal/middleware/propagation.go` | Byte-identical to the other Go services' copies | Edit every copy or none (`scripts/check-watcher-copies.py` guards `watchcore.go`) |
+
+The `go-lint` coverage gate (40%) does not count `cmd`, `handler`, `repository`, `telemetry` or `service`.
 
 ## Authorization
 
 `CancelBackfill` is **admin-gated** — it aborts `PERMISSION_DENIED` ("admin scope required")
-unless the propagated `x-access-scope` carries the ADMIN bit (`0x04`), via the shared
-`IngestServicer._has_admin_scope`.
+unless the propagated `x-access-scope` carries the ADMIN bit (`0x04`), via
+`authz.IsAdmin`.
 
 `TriggerBackfill` (the provider-quota-spending op) is **admin, or the self-serve envelope**
 (feature 343). The admin path is unchanged. A caller without the ADMIN bit is accepted only when
@@ -52,12 +70,12 @@ own `1d`-only gate as non-retryable (no 2s/4s/8s backoff on a request that can n
 ### Ownership (feature 224)
 
 Signal sources and signals are **private to their owner** (`user_id`, from the `x-user-id` header via
-`_resolve_owner`). `signal_sources` is keyed `(user_id, slug)`, so two owners may hold the same slug.
+`authz.Gate`). `signal_sources` is keyed `(user_id, slug)`, so two owners may hold the same slug.
 
 - **Reserved `system` owner.** `user_id='system'` holds the platform's sources (the `derived`
   fundamentals producer). An inbound `x-user-id: system` is honoured only with an `x-internal-caller`
-  grant covering the RPC **and** an mTLS peer SAN of `xstockstrat-analysis` (`_SYSTEM_GRANTS`,
-  `peer_san_matches`), else `PERMISSION_DENIED`: `analysis-fundsignal` → `ManageSignalSource`,
+  grant covering the RPC **and** an mTLS peer SAN of `xstockstrat-analysis` (`authz.systemGrants`,
+  `authz.peerHasSAN`), else `PERMISSION_DENIED`: `analysis-fundsignal` → `ManageSignalSource`,
   `IngestSignal` (the only path that writes `system` rows); `analysis-system-read` → `QuerySignals`,
   `ListSignalSources`.
 - **Reserved slugs (C-10(c)).** A slug already held by `system` is reserved — no literal list. A user
@@ -68,11 +86,11 @@ Signal sources and signals are **private to their owner** (`user_id`, from the `
 - **Reads.** `ListSignalSources` and `QuerySignals` return own + `system` rows. `QuerySignals`
   narrows with `SignalScope` (`UNSPECIFIED` = own + system, `OWN`, `SYSTEM`). An ADMIN may name
   another owner via `owner_user_id` (read-only), which emits `audit.admin_read` to ledger and fails
-  closed `UNAVAILABLE` if the audit append fails (`app/admin_audit.py`).
+  closed `UNAVAILABLE` if the audit append fails (`internal/service/audit.go`).
 - **Dedup is per owner** — claims live in `ingest.signal_dedup_claims`, keyed
   `(user_id, source, symbol, direction)`.
 - **Identity gate.** A call with no `x-user-id` to an owner-scoped RPC (all but the backfill RPCs and
-  `NormalizeRawData`) → `UNAUTHENTICATED` (feature 225 `owner_scoped`), before the body runs.
+  `NormalizeRawData`) → `UNAUTHENTICATED` (`authz.Gate`), before the body runs.
 - **Templates.** `ListTemplates` / `ManageTemplate` (ADMIN only) / `InstantiateTemplate` over
   `ingest.source_templates`; an instance is an independent private copy carrying
   `origin_template_id`/`origin_template_version`.
@@ -85,7 +103,7 @@ Signal sources and signals are **private to their owner** (`user_id`, from the `
 | xstockstrat-marketdata | gRPC write | Trigger Alpaca backfill jobs |
 | xstockstrat-ledger | gRPC write | Publish backfill and signal lifecycle events |
 | xstockstrat-notify | gRPC write | Alert on backfill failures; `FanoutWebhook` to validate a `callback_url` at trigger time and to hand off a finished job's webhook |
-| TimescaleDB | asyncpg pool | Persist newsletter signals to `ingest.newsletter_signals` |
+| TimescaleDB | pgx pool | Persist newsletter signals to `ingest.newsletter_signals` |
 
 ## Database
 
@@ -94,13 +112,13 @@ Signal sources and signals are **private to their owner** (`user_id`, from the `
 - Table `ingest.signal_sources` — source registry; **migration `008_signal_source_health`** (feature
   083) adds `health`/`last_seen_at`/`last_error`/`signals_fed`. `IngestSignal` bumps
   `last_seen_at`+`signals_fed` (best-effort) on a fresh signal, or `last_seen_at` only (via
-  `touch_source_last_seen`) on a dedup hit; `ListSignalSources` derives LIVE/STALE/DOWN health on
-  read from `last_seen_at` freshness (`signal_sources.derive_health_status`).
+  `TouchSource`) on a dedup hit; `ListSignalSources` derives LIVE/STALE/DOWN health on
+  read from `last_seen_at` freshness (`internal/sources`).
 - Table `ingest.signal_dedup_claims` — plain (non-hypertable) side table,
   `PRIMARY KEY (user_id, source, symbol, direction)` (migration `013`, feature 224); `IngestSignal`
   atomically claims a row per submission (`INSERT ... ON CONFLICT ... DO UPDATE ... WHERE claimed_at <
   NOW() - dedup_window_hours OR conviction/valid_until differ ... RETURNING signal_id`) inside its
-  first explicit asyncpg transaction. A claim miss (`WHERE` false) means the submission is a
+  own transaction. A claim miss (`WHERE` false) means the submission is a
   duplicate; the response carries `deduplicated=true` and the existing `signal_id`. Its owner-less
   predecessor `signal_dedup_keys` (migration `009`, feature 111) was dropped by migration `014`.
 - Migration `013_signal_ownership_templates` (feature 224, `-- requires-env: SEED_USER_ID`): adds
@@ -119,16 +137,16 @@ Signal sources and signals are **private to their owner** (`user_id`, from the `
   source rows are not backfilled.
 - Table: `ingest.backfill_jobs` — durable backfill job state (plain table, **not** a hypertable);
   replaces the former in-memory `self._jobs` dict. Persists status, progress (`bars_processed` /
-  `bars_total`), `failed_symbols`, and timestamps so jobs survive a restart. On startup the servicer
+  `bars_total`), `failed_symbols`, and timestamps so jobs survive a restart. On startup the service
   reconciles every job left `RUNNING`/`QUEUED` by a previous process to `FAILED` ("interrupted by
-  restart"), then `resume_incomplete_jobs` re-drives each job that still has `PENDING`/`FAILED` chunks,
+  restart"), then `Engine.Resume` re-drives each job that still has `PENDING`/`FAILED` chunks,
   skipping a job whose persisted status is `CANCELED` (feature 261). A job canceled while `QUEUED`
   never starts: it is not flipped to `RUNNING` once a backfill slot frees. Chunk-plan progress is tracked by the `chunks_total` /
   `chunks_completed` columns.
 - Per-symbol backfill results — migration `018_backfill_symbol_results` (feature 352) adds the nullable
   JSONB column `ingest.backfill_jobs.symbol_results`: the outcome and reason of every symbol that was
   not written, stored keyed by chunk (the chunk id, or `fundamentals`) and merged at read into
-  `BackfillJob.symbol_results` (failed > skipped > empty). It is never part of the webhook payload and
+  `BackfillJob.symbol_results` (failed > incomplete > skipped > empty). It is never part of the webhook payload and
   is absent for a job-level failure. After a restart a job can hold `FAILED` results for symbols of
   earlier chunks that are not in `failed_symbols`.
 - Backfill completion webhook — migration `015_backfill_webhook_callback` adds three nullable columns to
@@ -138,7 +156,7 @@ Signal sources and signals are **private to their owner** (`user_id`, from the `
     `INVALID_ARGUMENT` with notify's reason; notify refusing ingest as a caller → `FAILED_PRECONDITION`;
     notify unreachable or any other failure → `UNAVAILABLE` ("no job was created"). In all three no
     job exists. The URL is stored on the row and is not a field of the `BackfillJob` message.
-  - **Hand-off and once-per-job markers** (`app/engine/webhook_handoff_loop.py`): see INGEST-12.
+  - **Hand-off and once-per-job markers** (`internal/handoff`): see INGEST-12.
 - Table: `ingest.backfill_chunks` — per-chunk progress for resumable/chunked backfills (feature 054);
   FK to `ingest.backfill_jobs(job_id)` (cascade). A job is planned into time/symbol chunks
   (`chunk_window_days` × `chunk_max_bars`); chunks run in parallel (`max_concurrent_chunks`) and on
@@ -196,20 +214,33 @@ errors may print the FQN `ingest.<key>`.
 | `ingest.backfill.running` | Job started |
 | `ingest.backfill.completed` | Job done |
 | `ingest.backfill.failed` | Job error |
+| `ingest.backfill.canceled` | An admin canceled the job |
 | `ingest.signal.ingested` | Newsletter signal persisted; carries the signal owner as `AppendEventRequest.user_id` on both paths. On the `mcp_client` loop path `correlation_id` is one id per source per poll cycle (also sent as `x-trace-id`); on the `IngestSignal` RPC path it is empty |
 | `audit.admin_read` | An ADMIN read another owner's sources/signals (feature 224; 1 event on the admin's stream + 1 per foreign owner) |
 
 ## Running Tests
 
 ```bash
-uv run pytest --cov=app  # with coverage
+GOWORK=off go test -race ./...    # unit tests; no database
 ```
+
+The tests behind the `dbtest` build tag need a migrated TimescaleDB (any local instance: they truncate the
+`ingest` tables) and skip without `INGEST_DB_TEST_URL`. CI runs them in `ingest-db-test`:
+
+```bash
+INGEST_DB_TEST_URL='postgres://xstockstrat:devpassword@localhost:5432/xstockstrat?sslmode=disable' \
+  GOWORK=off go test -race -tags dbtest -p 1 ./internal/repository/... ./cmd/server/...
+```
+
+`TestGoldenTranscripts` replays requests recorded from the Python service (`internal/testdata/golden/`) and
+compares responses, peer calls and rows; the recordings cannot be made again. Which Go test replaced each
+Python test: `docs/roadmap/features/397-ingest-go-port/ported-cases.tsv`.
 
 ## Observability (feature 294-signal-map-instrumentation)
 
 - `loop tick ok` writers: `mcp_client` (300 s; `idle` when there are no mcp_client sources) and `webhook_handoff` (60 s or on a terminal backfill write; `idle` when no job awaits hand-off; no record when a hand-off failed for a reason other than a refused URL). A "bearer not configured" source counts as attempted, not failed.
 - Instruments: `ingest.source.poll{outcome ok|no_bearer|config_error|all_items_failed|error}`, `ingest.source.poll.duration`, `ingest.signal.dropped{stage=extract, reason non_object|bad_symbol_direction|bad_conviction}`, `ingest.signal.outcome{path mcp_poll|rpc, outcome ingested|deduplicated|rejected|error}`, `ingest.backfill.jobs{outcome=failed}`, `template.instantiate{service, outcome}`.
-- Load-bearing logs: WARN `mcp_client loop: source %s bearer not configured` (slug); ERROR `_resume_job failed`; ERROR `webhook hand-off for job %s refused by notify's caller gate`; extractor drop logs carry the slug and the item truncated to 200 characters (`_LOG_ITEM_CHARS`).
+- Load-bearing logs: WARN `mcp_client loop: source %s bearer not configured` (slug); ERROR `_resume_job failed`; ERROR `webhook hand-off for job %s refused by notify's caller gate`; extractor drop logs carry the slug and the item truncated to 200 characters (`logItemChars`).
 
 ## Environment Variables
 

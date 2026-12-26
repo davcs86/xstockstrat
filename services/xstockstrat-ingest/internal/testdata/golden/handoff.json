@@ -1,0 +1,650 @@
+{
+ "provenance": {
+  "implementation": "the Python service, app.main.serve() in its own process",
+  "base_sha": "a2fca281b9c083353390630a66cce4bd0af0aa11",
+  "python": "3.13",
+  "recorded": "2026-12-25"
+ },
+ "seed": [
+  "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, status, data_kind, bars_processed, failed_symbols, error, callback_url, created_at, started_at, completed_at) VALUES ('00000000-0000-4000-8000-00000000000a', ARRAY['AAPL','MSFT'], '1d', 3, 'BARS', 12, ARRAY['MSFT'], 'internal detail', 'https://h.example/a', '2024-05-01Z'::timestamptz + interval '0 hours', '2024-05-01T10:00:00.5Z', '2024-05-01T11:00:00Z'::timestamptz + interval '0 hours')",
+  "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, status, data_kind, bars_processed, failed_symbols, error, callback_url, created_at, started_at, completed_at) VALUES ('00000000-0000-4000-8000-00000000000b', ARRAY['AAPL','MSFT'], '1d', 5, 'BARS', 12, ARRAY['MSFT'], 'internal detail', 'https://h.example/b', '2024-05-01Z'::timestamptz + interval '1 hours', '2024-05-01T10:00:00.5Z', '2024-05-01T11:00:00Z'::timestamptz + interval '1 hours')",
+  "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, status, data_kind, bars_processed, failed_symbols, error, callback_url, created_at, started_at, completed_at) VALUES ('00000000-0000-4000-8000-00000000000c', ARRAY['AAPL','MSFT'], '1d', 4, 'BARS', 12, ARRAY['MSFT'], 'internal detail', 'https://h.example/refused', '2024-05-01Z'::timestamptz + interval '2 hours', '2024-05-01T10:00:00.5Z', '2024-05-01T11:00:00Z'::timestamptz + interval '2 hours')",
+  "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, status, data_kind, bars_processed, failed_symbols, error, callback_url, created_at, started_at, completed_at) VALUES ('00000000-0000-4000-8000-00000000000d', ARRAY['AAPL','MSFT'], '1d', 6, 'BARS', 12, ARRAY['MSFT'], 'internal detail', 'https://h.example/down', '2024-05-01Z'::timestamptz + interval '3 hours', '2024-05-01T10:00:00.5Z', '2024-05-01T11:00:00Z'::timestamptz + interval '3 hours')",
+  "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, status, data_kind, bars_processed, failed_symbols, error, callback_url, created_at, started_at, completed_at) VALUES ('00000000-0000-4000-8000-00000000000e', ARRAY['AAPL','MSFT'], '1d', 3, 'BARS', 12, ARRAY['MSFT'], 'internal detail', 'https://h.example/c', '2024-05-01Z'::timestamptz + interval '4 hours', '2024-05-01T10:00:00.5Z', '2024-05-01T11:00:00Z'::timestamptz + interval '4 hours')",
+  "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, range_start, range_end, status, data_kind, created_at, callback_url) VALUES ('00000000-0000-4000-8000-000000000000', ARRAY['RUNNING'], '1d', '2024-01-01Z', '2024-03-01Z', 3, 'BARS', '2024-05-01Z'::timestamptz + interval '0 minutes', NULL)",
+  "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, status, data_kind, bars_processed, failed_symbols, error, callback_url, created_at, started_at, completed_at) VALUES ('00000000-0000-4000-8000-000000000001', ARRAY['AAPL','MSFT'], '1d', 2, 'BARS', 12, ARRAY['MSFT'], 'internal detail', 'https://h.example/active', '2024-05-01Z'::timestamptz + interval '7 hours', '2024-05-01T10:00:00.5Z', '2024-05-01T11:00:00Z'::timestamptz + interval '7 hours')"
+ ],
+ "peers": [
+  {
+   "method": "FanoutWebhook",
+   "match": "/refused",
+   "code": "INVALID_ARGUMENT",
+   "message": "host not allowed"
+  },
+  {
+   "method": "FanoutWebhook",
+   "match": "/down",
+   "times": 1,
+   "code": "UNAVAILABLE",
+   "message": "down"
+  },
+  {
+   "method": "FanoutWebhook",
+   "match": "/gate",
+   "code": "PERMISSION_DENIED",
+   "message": "caller not allowed"
+  },
+  {
+   "method": "EmitAlert",
+   "match": "00000000-0000-4000-8000-00000000000f",
+   "code": "UNAVAILABLE",
+   "message": "notify is down"
+  }
+ ],
+ "steps": [
+  {
+   "id": "first",
+   "do": "handoff",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-trace-id": "{{id:1}}"
+      },
+      "method": "FanoutWebhook",
+      "request": {
+       "callback_url": "https://h.example/a",
+       "event_name": "ingest.backfill.completed",
+       "idempotency_key": "backfill:00000000-0000-4000-8000-00000000000a:COMPLETED",
+       "payload": {
+        "bars_processed": 12,
+        "completed_at": "2024-05-01T11:00:00+00:00",
+        "data_kind": "BARS",
+        "failed_symbols": [
+         "MSFT"
+        ],
+        "job_id": "00000000-0000-4000-8000-00000000000a",
+        "started_at": "2024-05-01T10:00:00.500000+00:00",
+        "status": "COMPLETED",
+        "symbols": [
+         "AAPL",
+         "MSFT"
+        ]
+       }
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:2}}"
+      },
+      "method": "FanoutWebhook",
+      "request": {
+       "callback_url": "https://h.example/b",
+       "event_name": "ingest.backfill.completed",
+       "idempotency_key": "backfill:00000000-0000-4000-8000-00000000000b:PARTIAL",
+       "payload": {
+        "bars_processed": 12,
+        "completed_at": "2024-05-01T12:00:00+00:00",
+        "data_kind": "BARS",
+        "failed_symbols": [
+         "MSFT"
+        ],
+        "job_id": "00000000-0000-4000-8000-00000000000b",
+        "started_at": "2024-05-01T10:00:00.500000+00:00",
+        "status": "PARTIAL",
+        "symbols": [
+         "AAPL",
+         "MSFT"
+        ]
+       }
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:3}}"
+      },
+      "method": "FanoutWebhook",
+      "request": {
+       "callback_url": "https://h.example/refused",
+       "event_name": "ingest.backfill.failed",
+       "idempotency_key": "backfill:00000000-0000-4000-8000-00000000000c:FAILED",
+       "payload": {
+        "bars_processed": 12,
+        "completed_at": "2024-05-01T13:00:00+00:00",
+        "data_kind": "BARS",
+        "failed_symbols": [
+         "MSFT"
+        ],
+        "job_id": "00000000-0000-4000-8000-00000000000c",
+        "started_at": "2024-05-01T10:00:00.500000+00:00",
+        "status": "FAILED",
+        "symbols": [
+         "AAPL",
+         "MSFT"
+        ]
+       }
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:3}}"
+      },
+      "method": "EmitAlert",
+      "request": {
+       "body": "Backfill job 00000000-0000-4000-8000-00000000000c: no webhook will be sent (host not allowed)",
+       "category": "backfill",
+       "context": {
+        "job_id": "00000000-0000-4000-8000-00000000000c",
+        "reason": "host not allowed"
+       },
+       "severity": "ALERT_SEVERITY_WARNING",
+       "source_service": "xstockstrat-ingest",
+       "tags": [
+        "job_id:00000000-0000-4000-8000-00000000000c"
+       ],
+       "title": "Backfill 00000000-0000-4000-8000-00000000000c webhook callback rejected"
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:4}}"
+      },
+      "method": "FanoutWebhook",
+      "request": {
+       "callback_url": "https://h.example/down",
+       "event_name": "ingest.backfill.canceled",
+       "idempotency_key": "backfill:00000000-0000-4000-8000-00000000000d:CANCELED",
+       "payload": {
+        "bars_processed": 12,
+        "completed_at": "2024-05-01T14:00:00+00:00",
+        "data_kind": "BARS",
+        "failed_symbols": [
+         "MSFT"
+        ],
+        "job_id": "00000000-0000-4000-8000-00000000000d",
+        "started_at": "2024-05-01T10:00:00.500000+00:00",
+        "status": "CANCELED",
+        "symbols": [
+         "AAPL",
+         "MSFT"
+        ]
+       }
+      }
+     }
+    ],
+    "rows": [
+     {
+      "bars_processed": 12,
+      "bars_total": 0,
+      "callback_url": "https://h.example/a",
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "2024-05-01T11:00:00+00:00",
+      "created_at": "2024-05-01T00:00:00+00:00",
+      "data_kind": "BARS",
+      "error": "internal detail",
+      "failed_symbols": [
+       "MSFT"
+      ],
+      "job_id": "00000000-0000-4000-8000-00000000000a",
+      "started_at": "2024-05-01T10:00:00.5+00:00",
+      "status": 3,
+      "symbols": [
+       "AAPL",
+       "MSFT"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d",
+      "webhook_enqueued_at": "{{now}}"
+     },
+     {
+      "bars_processed": 12,
+      "bars_total": 0,
+      "callback_url": "https://h.example/b",
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "2024-05-01T12:00:00+00:00",
+      "created_at": "2024-05-01T01:00:00+00:00",
+      "data_kind": "BARS",
+      "error": "internal detail",
+      "failed_symbols": [
+       "MSFT"
+      ],
+      "job_id": "00000000-0000-4000-8000-00000000000b",
+      "started_at": "2024-05-01T10:00:00.5+00:00",
+      "status": 5,
+      "symbols": [
+       "AAPL",
+       "MSFT"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d",
+      "webhook_enqueued_at": "{{now}}"
+     },
+     {
+      "bars_processed": 12,
+      "bars_total": 0,
+      "callback_url": "https://h.example/refused",
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "2024-05-01T13:00:00+00:00",
+      "created_at": "2024-05-01T02:00:00+00:00",
+      "data_kind": "BARS",
+      "error": "internal detail",
+      "failed_symbols": [
+       "MSFT"
+      ],
+      "job_id": "00000000-0000-4000-8000-00000000000c",
+      "started_at": "2024-05-01T10:00:00.5+00:00",
+      "status": 4,
+      "symbols": [
+       "AAPL",
+       "MSFT"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d",
+      "webhook_rejected_at": "{{now}}"
+     },
+     {
+      "bars_processed": 12,
+      "bars_total": 0,
+      "callback_url": "https://h.example/active",
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "{{now}}",
+      "created_at": "2024-05-01T07:00:00+00:00",
+      "data_kind": "BARS",
+      "error": "interrupted by restart",
+      "failed_symbols": [
+       "MSFT"
+      ],
+      "job_id": "00000000-0000-4000-8000-000000000001",
+      "started_at": "2024-05-01T10:00:00.5+00:00",
+      "status": 4,
+      "symbols": [
+       "AAPL",
+       "MSFT"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d"
+     }
+    ]
+   }
+  },
+  {
+   "id": "second",
+   "do": "handoff",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-trace-id": "{{id:5}}"
+      },
+      "method": "FanoutWebhook",
+      "request": {
+       "callback_url": "https://h.example/down",
+       "event_name": "ingest.backfill.canceled",
+       "idempotency_key": "backfill:00000000-0000-4000-8000-00000000000d:CANCELED",
+       "payload": {
+        "bars_processed": 12,
+        "completed_at": "2024-05-01T14:00:00+00:00",
+        "data_kind": "BARS",
+        "failed_symbols": [
+         "MSFT"
+        ],
+        "job_id": "00000000-0000-4000-8000-00000000000d",
+        "started_at": "2024-05-01T10:00:00.500000+00:00",
+        "status": "CANCELED",
+        "symbols": [
+         "AAPL",
+         "MSFT"
+        ]
+       }
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:6}}"
+      },
+      "method": "FanoutWebhook",
+      "request": {
+       "callback_url": "https://h.example/c",
+       "event_name": "ingest.backfill.completed",
+       "idempotency_key": "backfill:00000000-0000-4000-8000-00000000000e:COMPLETED",
+       "payload": {
+        "bars_processed": 12,
+        "completed_at": "2024-05-01T15:00:00+00:00",
+        "data_kind": "BARS",
+        "failed_symbols": [
+         "MSFT"
+        ],
+        "job_id": "00000000-0000-4000-8000-00000000000e",
+        "started_at": "2024-05-01T10:00:00.500000+00:00",
+        "status": "COMPLETED",
+        "symbols": [
+         "AAPL",
+         "MSFT"
+        ]
+       }
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:7}}"
+      },
+      "method": "FanoutWebhook",
+      "request": {
+       "callback_url": "https://h.example/active",
+       "event_name": "ingest.backfill.failed",
+       "idempotency_key": "backfill:00000000-0000-4000-8000-000000000001:FAILED",
+       "payload": {
+        "bars_processed": 12,
+        "completed_at": "{{now}}",
+        "data_kind": "BARS",
+        "failed_symbols": [
+         "MSFT"
+        ],
+        "job_id": "00000000-0000-4000-8000-000000000001",
+        "started_at": "2024-05-01T10:00:00.500000+00:00",
+        "status": "FAILED",
+        "symbols": [
+         "AAPL",
+         "MSFT"
+        ]
+       }
+      }
+     }
+    ],
+    "rows": [
+     {
+      "bars_processed": 12,
+      "bars_total": 0,
+      "callback_url": "https://h.example/down",
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "2024-05-01T14:00:00+00:00",
+      "created_at": "2024-05-01T03:00:00+00:00",
+      "data_kind": "BARS",
+      "error": "internal detail",
+      "failed_symbols": [
+       "MSFT"
+      ],
+      "job_id": "00000000-0000-4000-8000-00000000000d",
+      "started_at": "2024-05-01T10:00:00.5+00:00",
+      "status": 6,
+      "symbols": [
+       "AAPL",
+       "MSFT"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d",
+      "webhook_enqueued_at": "{{now}}"
+     },
+     {
+      "bars_processed": 12,
+      "bars_total": 0,
+      "callback_url": "https://h.example/c",
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "2024-05-01T15:00:00+00:00",
+      "created_at": "2024-05-01T04:00:00+00:00",
+      "data_kind": "BARS",
+      "error": "internal detail",
+      "failed_symbols": [
+       "MSFT"
+      ],
+      "job_id": "00000000-0000-4000-8000-00000000000e",
+      "started_at": "2024-05-01T10:00:00.5+00:00",
+      "status": 3,
+      "symbols": [
+       "AAPL",
+       "MSFT"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d",
+      "webhook_enqueued_at": "{{now}}"
+     },
+     {
+      "bars_processed": 12,
+      "bars_total": 0,
+      "callback_url": "https://h.example/active",
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "{{now}}",
+      "created_at": "2024-05-01T07:00:00+00:00",
+      "data_kind": "BARS",
+      "error": "interrupted by restart",
+      "failed_symbols": [
+       "MSFT"
+      ],
+      "job_id": "00000000-0000-4000-8000-000000000001",
+      "started_at": "2024-05-01T10:00:00.5+00:00",
+      "status": 4,
+      "symbols": [
+       "AAPL",
+       "MSFT"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d",
+      "webhook_enqueued_at": "{{now}}"
+     }
+    ]
+   }
+  },
+  {
+   "id": "third",
+   "do": "handoff",
+   "python": {}
+  },
+  {
+   "id": "add_refused",
+   "do": "sql",
+   "name": "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, status, data_kind, bars_processed, failed_symbols, error, callback_url, created_at, started_at, completed_at) VALUES ('00000000-0000-4000-8000-00000000000f', ARRAY['AAPL','MSFT'], '1d', 3, 'BARS', 12, ARRAY['MSFT'], 'internal detail', 'https://h.example/refused', '2024-05-01Z'::timestamptz + interval '5 hours', '2024-05-01T10:00:00.5Z', '2024-05-01T11:00:00Z'::timestamptz + interval '5 hours')",
+   "python": {
+    "rows": [
+     {
+      "bars_processed": 12,
+      "bars_total": 0,
+      "callback_url": "https://h.example/refused",
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "2024-05-01T16:00:00+00:00",
+      "created_at": "2024-05-01T05:00:00+00:00",
+      "data_kind": "BARS",
+      "error": "internal detail",
+      "failed_symbols": [
+       "MSFT"
+      ],
+      "job_id": "00000000-0000-4000-8000-00000000000f",
+      "started_at": "2024-05-01T10:00:00.5+00:00",
+      "status": 3,
+      "symbols": [
+       "AAPL",
+       "MSFT"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d"
+     }
+    ]
+   }
+  },
+  {
+   "id": "alert_fails",
+   "do": "handoff",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-trace-id": "{{id:8}}"
+      },
+      "method": "FanoutWebhook",
+      "request": {
+       "callback_url": "https://h.example/refused",
+       "event_name": "ingest.backfill.completed",
+       "idempotency_key": "backfill:00000000-0000-4000-8000-00000000000f:COMPLETED",
+       "payload": {
+        "bars_processed": 12,
+        "completed_at": "2024-05-01T16:00:00+00:00",
+        "data_kind": "BARS",
+        "failed_symbols": [
+         "MSFT"
+        ],
+        "job_id": "00000000-0000-4000-8000-00000000000f",
+        "started_at": "2024-05-01T10:00:00.500000+00:00",
+        "status": "COMPLETED",
+        "symbols": [
+         "AAPL",
+         "MSFT"
+        ]
+       }
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:8}}"
+      },
+      "method": "EmitAlert",
+      "request": {
+       "body": "Backfill job 00000000-0000-4000-8000-00000000000f: no webhook will be sent (host not allowed)",
+       "category": "backfill",
+       "context": {
+        "job_id": "00000000-0000-4000-8000-00000000000f",
+        "reason": "host not allowed"
+       },
+       "severity": "ALERT_SEVERITY_WARNING",
+       "source_service": "xstockstrat-ingest",
+       "tags": [
+        "job_id:00000000-0000-4000-8000-00000000000f"
+       ],
+       "title": "Backfill 00000000-0000-4000-8000-00000000000f webhook callback rejected"
+      }
+     }
+    ],
+    "rows": [
+     {
+      "bars_processed": 12,
+      "bars_total": 0,
+      "callback_url": "https://h.example/refused",
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "2024-05-01T16:00:00+00:00",
+      "created_at": "2024-05-01T05:00:00+00:00",
+      "data_kind": "BARS",
+      "error": "internal detail",
+      "failed_symbols": [
+       "MSFT"
+      ],
+      "job_id": "00000000-0000-4000-8000-00000000000f",
+      "started_at": "2024-05-01T10:00:00.5+00:00",
+      "status": 3,
+      "symbols": [
+       "AAPL",
+       "MSFT"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d",
+      "webhook_rejected_at": "{{now}}"
+     }
+    ]
+   }
+  },
+  {
+   "id": "add_gate",
+   "do": "sql",
+   "name": "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, status, data_kind, bars_processed, failed_symbols, error, callback_url, created_at, started_at, completed_at) VALUES ('00000000-0000-4000-8000-000000000002', ARRAY['AAPL','MSFT'], '1d', 3, 'BARS', 12, ARRAY['MSFT'], 'internal detail', 'https://h.example/gate', '2024-05-01Z'::timestamptz + interval '8 hours', '2024-05-01T10:00:00.5Z', '2024-05-01T11:00:00Z'::timestamptz + interval '8 hours')",
+   "python": {
+    "rows": [
+     {
+      "bars_processed": 12,
+      "bars_total": 0,
+      "callback_url": "https://h.example/gate",
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "2024-05-01T19:00:00+00:00",
+      "created_at": "2024-05-01T08:00:00+00:00",
+      "data_kind": "BARS",
+      "error": "internal detail",
+      "failed_symbols": [
+       "MSFT"
+      ],
+      "job_id": "00000000-0000-4000-8000-000000000002",
+      "started_at": "2024-05-01T10:00:00.5+00:00",
+      "status": 3,
+      "symbols": [
+       "AAPL",
+       "MSFT"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d"
+     }
+    ]
+   }
+  },
+  {
+   "id": "add_behind",
+   "do": "sql",
+   "name": "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, status, data_kind, bars_processed, failed_symbols, error, callback_url, created_at, started_at, completed_at) VALUES ('00000000-0000-4000-8000-000000000003', ARRAY['AAPL','MSFT'], '1d', 3, 'BARS', 12, ARRAY['MSFT'], 'internal detail', 'https://h.example/d', '2024-05-01Z'::timestamptz + interval '9 hours', '2024-05-01T10:00:00.5Z', '2024-05-01T11:00:00Z'::timestamptz + interval '9 hours')",
+   "python": {
+    "rows": [
+     {
+      "bars_processed": 12,
+      "bars_total": 0,
+      "callback_url": "https://h.example/d",
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "2024-05-01T20:00:00+00:00",
+      "created_at": "2024-05-01T09:00:00+00:00",
+      "data_kind": "BARS",
+      "error": "internal detail",
+      "failed_symbols": [
+       "MSFT"
+      ],
+      "job_id": "00000000-0000-4000-8000-000000000003",
+      "started_at": "2024-05-01T10:00:00.5+00:00",
+      "status": 3,
+      "symbols": [
+       "AAPL",
+       "MSFT"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d"
+     }
+    ]
+   }
+  },
+  {
+   "id": "gate",
+   "do": "handoff",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-trace-id": "{{id:9}}"
+      },
+      "method": "FanoutWebhook",
+      "request": {
+       "callback_url": "https://h.example/gate",
+       "event_name": "ingest.backfill.completed",
+       "idempotency_key": "backfill:00000000-0000-4000-8000-000000000002:COMPLETED",
+       "payload": {
+        "bars_processed": 12,
+        "completed_at": "2024-05-01T19:00:00+00:00",
+        "data_kind": "BARS",
+        "failed_symbols": [
+         "MSFT"
+        ],
+        "job_id": "00000000-0000-4000-8000-000000000002",
+        "started_at": "2024-05-01T10:00:00.500000+00:00",
+        "status": "COMPLETED",
+        "symbols": [
+         "AAPL",
+         "MSFT"
+        ]
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -105,7 +105,7 @@ await config_watcher.wait_for_snapshot(timeout_seconds=90)
 log.info("config snapshot received")
 ```
 
-Reference implementations: `services/xstockstrat-indicators/app/config/watcher.py`, `services/xstockstrat-ingest/app/config/watcher.py`, `services/xstockstrat-analysis/app/config/watcher.py`.
+Reference implementations: `services/xstockstrat-indicators/app/config/watcher.py`, `services/xstockstrat-analysis/app/config/watcher.py`.
 
 ---
 

@@ -167,7 +167,7 @@ migrate_service "xstockstrat-portfolio" "portfolio"
 # 7. Notify
 migrate_service "xstockstrat-notify" "notify"
 
-# 8. Ingest (Python service, raw SQL migrations)
+# 8. Ingest
 migrate_service "xstockstrat-ingest" "ingest"
 
 # indicators and analysis have no migrations dir yet

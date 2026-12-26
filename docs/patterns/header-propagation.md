@@ -24,8 +24,8 @@ re-authenticate — at most they perform a **role check** on the propagated `x-a
   admin role at the agent entry (`client.validate_admin`) before forwarding `x-access-scope`.
 - **Internal services role-check only.** Admin-gated RPCs check the ADMIN bit on the propagated scope:
   `int(x-access-scope) & 0x04`. They abort `PERMISSION_DENIED` ("admin scope required") rather than
-  calling identity to re-validate a credential. Reference helpers: `_has_admin_scope` in
-  `xstockstrat-analysis`, `xstockstrat-ingest`, and `xstockstrat-indicators` servicers (feature 049
+  calling identity to re-validate a credential. Reference helpers: `_has_admin_scope` in the
+  `xstockstrat-analysis` and `xstockstrat-indicators` servicers, `authz.IsAdmin` in `xstockstrat-ingest` (feature 049
   unified these onto the single model), and `hasAdminAccessScope` in `xstockstrat-config`'s
   `src/grpc/authz.ts` — the **Node** reference implementation, added by feature 074 to gate
   `SetConfig`. A Node service needing the scope should import `authz.ts`'s shape rather than
