@@ -3,13 +3,14 @@ package service
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	identityv1 "github.com/xstockstrat/contracts/gen/go/identity/v1"
-	"github.com/xstockstrat/identity/internal/audit"
+	"github.com/xstockstrat/identity/internal/caller"
 	"github.com/xstockstrat/identity/internal/credential"
 	"github.com/xstockstrat/identity/internal/repository"
 	"github.com/xstockstrat/identity/internal/wire"
@@ -19,6 +20,14 @@ func userView(row *repository.UserRow) *identityv1.User {
 	return &identityv1.User{
 		UserId: row.UserID, Email: row.Email, Roles: wire.StringsToRoles(row.Roles), IsActive: row.IsActive, CreatedAt: wire.Timestamp(row.CreatedAt),
 	}
+}
+
+// auditAdmin waits for the ledger: an admin's reply arrives after the change has been reported.
+func (s *Server) auditAdmin(ctx context.Context, eventType, targetUserID string, details map[string]any) {
+	md := headers(ctx)
+	payload := map[string]any{"acting_admin_user_id": caller.UserID(md), "target_user_id": targetUserID}
+	maps.Copy(payload, details)
+	s.audit.Append(ctx, eventType, targetUserID, md, payload)
 }
 
 func (s *Server) CreateUser(ctx context.Context, req *identityv1.CreateUserRequest) (*identityv1.CreateUserResponse, error) {
@@ -44,7 +53,7 @@ func (s *Server) CreateUser(ctx context.Context, req *identityv1.CreateUserReque
 		}
 		return nil, mapped
 	}
-	audit.Append(ctx, "identity.user.created")
+	s.auditAdmin(ctx, "identity.user.created", row.UserID, nil)
 	return &identityv1.CreateUserResponse{User: userView(row)}, nil
 }
 
@@ -98,11 +107,11 @@ func (s *Server) UpdatePassword(ctx context.Context, req *identityv1.UpdatePassw
 	if err != nil {
 		return nil, logged(ctx, "updatePassword", err)
 	}
-	// A separate statement: when it fails the new password stays and nothing is audited (open finding).
+	// A separate statement: when it fails the new password stays and no audit event is sent (open finding).
 	if err := s.store.RevokeRefreshTokens(ctx, req.UserId); err != nil {
 		return nil, logged(ctx, "updatePassword", err)
 	}
-	audit.Append(ctx, "identity.user.password_updated")
+	s.auditAdmin(ctx, "identity.user.password_updated", req.UserId, nil)
 	return &identityv1.UpdatePasswordResponse{}, nil
 }
 
@@ -135,7 +144,11 @@ func (s *Server) SetUserRoles(ctx context.Context, req *identityv1.SetUserRolesR
 	if err != nil {
 		return nil, s.guarded(ctx, "setUserRoles", req.UserId, err)
 	}
-	audit.Append(ctx, "identity.user.roles_updated")
+	written := make([]any, len(roles))
+	for i, role := range roles {
+		written[i] = role
+	}
+	s.auditAdmin(ctx, "identity.user.roles_updated", req.UserId, map[string]any{"roles": written})
 	return &identityv1.SetUserRolesResponse{User: userView(row)}, nil
 }
 
@@ -157,6 +170,6 @@ func (s *Server) SetUserActive(ctx context.Context, req *identityv1.SetUserActiv
 			return nil, logged(ctx, "setUserActive", err)
 		}
 	}
-	audit.Append(ctx, eventType)
+	s.auditAdmin(ctx, eventType, req.UserId, map[string]any{"active": req.Active})
 	return &identityv1.SetUserActiveResponse{User: userView(row)}, nil
 }

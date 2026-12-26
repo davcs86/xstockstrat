@@ -38,7 +38,6 @@ func TestGoldenCompare_ParseRefusesAnUnusableTranscript(t *testing.T) {
 		"appears twice":            transcriptOf(callStep, callStep),
 		"unknown kind":             transcriptOf(`{"id":"a","kind":"cal"}`),
 		"ORDER BY":                 transcriptOf(`{"id":"a","kind":"rows","sql":"SELECT 1"}`),
-		"the service sends none":   transcriptOf(strings.Replace(callStep, `"audits":[]`, `"audits":[{}]`, 1)),
 		"a call declares":          transcriptOf(strings.Replace(callStep, `"logs":[],`, "", 1)),
 		"a config update declares": transcriptOf(`{"id":"a","kind":"config"}`),
 		"want a symbol":            transcriptOf(strings.Replace(callStep, "boom", "7d444840-9dc0-41d1-b245-5ffdce74fad2", 1)),
@@ -60,12 +59,15 @@ func TestGoldenCompare_OverrideIsBoundToItsLetter(t *testing.T) {
 		raw, _ := json.Marshal(map[string]any{"level": "ERROR", "msg": msg, "fields": map[string]any{"error": err}})
 		return string(raw)
 	}
-	down := line("ledger audit append failed (best-effort)", "14 UNAVAILABLE: a")
+	other, refused := line("other", "x"), line(auditFailure, unencodable)
+	down := line(auditFailure, "14 UNAVAILABLE: a")
 
 	for name, raw := range map[string][]byte{
-		"b message":     with(`{"letter":"b","set":{"message":"bang"}}`, ""),
-		"b audit error": with(`{"letter":"b","set":{"logs.0.fields.error":"14 UNAVAILABLE: b"}}`, down),
-		"p code":        with(`{"letter":"p","set":{"code":16}}`, ""),
+		"b message":      with(`{"letter":"b","set":{"message":"bang"}}`, ""),
+		"b audit error":  with(`{"letter":"b","set":{"logs.0.fields.error":"14 UNAVAILABLE: b"}}`, down),
+		"p code":         with(`{"letter":"p","set":{"code":16}}`, ""),
+		"402 event sent": with(`{"letter":"402","set":{"audits":[{}],"logs":[`+other+`]}}`, other+","+refused),
+		"402 error":      with(`{"letter":"402","set":{"logs.0.fields.error":"14 UNAVAILABLE: b"}}`, refused),
 	} {
 		if _, err := parseTranscript(raw); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -76,13 +78,44 @@ func TestGoldenCompare_OverrideIsBoundToItsLetter(t *testing.T) {
 		"does not cover": {
 			with(`{"letter":"b","set":{"code":2}}`, ""),
 			with(`{"letter":"q","set":{"message":"bang"}}`, ""),
+			with(`{"letter":"402","set":{"message":"bang"}}`, refused),
+			with(`{"letter":"402","set":{"logs.0.fields.error":"y"}}`, other+","+refused),
 		},
-		"equals the recording": {with(`{"letter":"b","set":{"message":"boom"}}`, "")},
-		"after the status":     {with(`{"letter":"b","set":{"logs.0.fields.error":"4 DEADLINE_EXCEEDED: a"}}`, down)},
-		"in the recording":     {with(`{"letter":"q","set":{"response.user_id":"x"}}`, ""), with(`{"letter":"b","set":{"logs.3.fields.error":"x"}}`, down)},
+		"equals the recording":       {with(`{"letter":"b","set":{"message":"boom"}}`, "")},
+		"after the status":           {with(`{"letter":"b","set":{"logs.0.fields.error":"4 DEADLINE_EXCEEDED: a"}}`, down)},
+		"in the recording":           {with(`{"letter":"q","set":{"response.user_id":"x"}}`, ""), with(`{"letter":"b","set":{"logs.3.fields.error":"x"}}`, down)},
+		"a recorded encoder failure": {with(`{"letter":"402","set":{"audits":[{}]}}`, down)},
+		"and nothing else":           {with(`{"letter":"402","set":{"logs":[]}}`, other+","+refused)},
 	} {
 		for _, raw := range raws {
 			wantRefused(t, raw, reason)
+		}
+	}
+	changed := strings.Replace(string(with(`{"letter":"402","set":{"audits":[{}]}}`, refused)), `"audits":[],`, `"audits":[{"x":1}],`, 1)
+	if changed == string(with(`{"letter":"402","set":{"audits":[{}]}}`, refused)) {
+		changed = strings.Replace(changed, `"audits":[]}`, `"audits":[{"x":1}]}`, 1)
+	}
+	wantRefused(t, []byte(changed), "it changes none")
+}
+
+func TestGoldenCompare_CounterOverrideOnlyDropsAuditFailures(t *testing.T) {
+	const failures = "identity.audit.failures{event_type=x}"
+	tr := &transcript{Counters: map[string]int64{failures: 2, "identity.login.failures{reason=y}": 1}}
+	tr.Go = &counterOverride{Letter: "402", Absent: []string{failures}}
+	got, err := tr.wantCounters()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantEqual(t, "counters", got, map[string]int64{"identity.login.failures{reason=y}": 1})
+	wantEqual(t, "the recording", tr.Counters[failures], int64(2))
+	for _, bad := range []counterOverride{
+		{"b", []string{failures}},
+		{"402", []string{"identity.login.failures{reason=y}"}},
+		{"402", []string{"identity.audit.failures{event_type=z}"}},
+	} {
+		tr.Go = &bad
+		if _, err := tr.wantCounters(); err == nil {
+			t.Errorf("%+v is accepted", bad)
 		}
 	}
 }
@@ -96,7 +129,7 @@ func TestGoldenCompare_WantGoLeavesTheRecordingAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantEqual(t, "want", got, map[string]any{"code": 16.0, "message": "bang", "response": nil, "logs": []any{}})
+	wantEqual(t, "want", got, map[string]any{"code": 16.0, "message": "bang", "response": nil, "logs": []any{}, "audits": []any{}})
 	wantEqual(t, "recorded message", s.Node["message"], any("boom"))
 }
 

@@ -780,6 +780,11 @@ MUTATIONS = [
     ("mem-limit:xstockstrat-notify", f'{NTF}.mem_limit = "67108864"'),
     ("mem-limit:xstockstrat-notify", f'{NTF}.environment.GOMEMLIMIT = "64MiB"'),
     ("mem-limit:xstockstrat-notify", f"del({NTF}.environment.GOMEMLIMIT)"),
+    ("notify-identity", f"del({NTF}.environment.IDENTITY_ENDPOINT)"),
+    (
+        "notify-identity",
+        f'{NTF}.environment.IDENTITY_ENDPOINT = "http://xstockstrat-identity:50058"',
+    ),
     ("otel:xstockstrat-ui", f'{UI}.environment.OTEL_ENABLED = "false"'),
     (
         "otel:xstockstrat-trading",

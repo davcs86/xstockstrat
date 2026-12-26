@@ -20,7 +20,7 @@ def project: (if type == "object" and (.services | type) == "object" then .servi
   ports: [(.ports // [])[] | (.published | tostring)],
   mem: (.mem_limit | tostring),
   swap: (.memswap_limit | tostring),
-  env: ((.environment // {}) | {APPLICATION_ENV, LIVE_TRADING_ENABLED, OTEL_ENABLED, HOST_PROVIDER, HOSTNAME, DB_PGBOUNCER, AGENT_ENDPOINT, GRPC_PORT, GOMEMLIMIT, pool: .DB_POOL_MAX,
+  env: ((.environment // {}) | {APPLICATION_ENV, LIVE_TRADING_ENABLED, OTEL_ENABLED, HOST_PROVIDER, HOSTNAME, DB_PGBOUNCER, AGENT_ENDPOINT, IDENTITY_ENDPOINT, GRPC_PORT, GOMEMLIMIT, pool: .DB_POOL_MAX,
         otlp: ((.OTEL_EXPORTER_OTLP_ENDPOINT | type == "string" and length > 0) and (.OTEL_EXPORTER_OTLP_HEADERS | authz)),
         legacy_mode: has("TRADING_MODE"),  # reported below: no service carries it
         db: (.DATABASE_URL | dsn), mtls: ((.MTLS_CERT | pem) and (.MTLS_KEY | pem)), dbca: (.DATABASE_CA_CERT | pem)})
@@ -62,6 +62,8 @@ project as $s | want as $w | ($s | keys - ["db-migrator"]) as $apps | [
    then "mem-limit:xstockstrat-ingest" else empty end),
   (if ($s["xstockstrat-notify"].mem != "167772160" or $s["xstockstrat-notify"].env.GOMEMLIMIT != "128MiB")
    then "mem-limit:xstockstrat-notify" else empty end),
+  # Without it notify boots healthy but sends no Web Push for an alert that names no user.
+  (if $s["xstockstrat-notify"].env.IDENTITY_ENDPOINT != "xstockstrat-identity:50058" then "notify-identity" else empty end),
   # Every app is capped and the caps total <= 3 GiB (4 GiB VM less ~0.9 GiB of host daemons; no swap).
   ($apps[] | select(($s[.].mem | tonumber? // 0) <= 0) | "mem-limit:\(.)"),
   (if ([$apps[] | $s[.].mem | tonumber? // 0] | add // 0) > 3221225472 then "mem-budget" else empty end),
