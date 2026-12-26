@@ -21,3 +21,10 @@
 - **Report correction**: the report counted only "config snapshot received" (26% of portfolio's lines).
   Counting every DEBUG record, portfolio is at 96%: it also logs "skipping delete on empty broker
   position snapshot".
+
+## Session 2026-12-26 — staging verification
+
+- Merged as `96e4fabe` (#1735); homelab staging deploy finished 2026-12-25 09:35Z.
+- **Result**: 0 DEBUG records from trading, portfolio, marketdata and ledger in the 19 h to
+  2026-12-26 05:24Z (before: about 57,600 a day from the first three). INFO and WARN still arrive.
+- **What is left**: marketdata sends about 1,600 WARN records an hour. Not looked into here.
