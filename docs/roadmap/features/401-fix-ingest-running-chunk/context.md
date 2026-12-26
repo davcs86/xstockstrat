@@ -16,8 +16,12 @@
   lock behavior `TestHandoffLoopStartsAfterResume` relies on, for the same result.
 - **Old jobs are included**: the first start after this change also fetches chunks that earlier restarts left RUNNING, in
   jobs that ended COMPLETED or FAILED. Of the 100 newest jobs on staging one qualifies (0 of 2 chunks, 2026-12-01).
+- **What that first start can show**: such a job goes back to RUNNING, its counters then count the refetched chunks only, and it
+  ends FAILED with an alert if they all fail. Both are the open findings listed under Out of Scope.
 - **Fetching twice is safe**: marketdata upserts bars, and a chunk is marked COMPLETED only after its fetch.
 - **RED**: `TestChunkLifecycle`, `TestBootFetchesTheChunkLeftRunning` and the `cancel_and_restart` transcript fail on the old
   queries. **GREEN**: `internal/repository` and `cmd/server` with `-tags dbtest -race -count=2`, and all other packages.
 - **Golden transcript**: `cancel_and_restart.json` keeps the Python recording; the resumed step and the job list carry `go`
   overrides under the new letter `401`, which covers calls, rows and the two progress counts only.
+- **Independent review**: no defect in the fix. It found that a stop while the plan is being stored still ends COMPLETED with
+  missing chunks: `docs/reports/2026-12-26-ingest-partly-stored-plan-completes-defect.md`, not fixed here.
