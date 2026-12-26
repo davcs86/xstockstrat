@@ -73,9 +73,10 @@ Each is the planner's choice, listed so review can change it. None alters a `D-n
   database.
 - **S-7 Stored wiring set through CI**: this container has no running Docker daemon and no `migrate` binary
   (checked 2026-12-26), so `scripts/config-wiring-stored.json` follows the CI-artifact procedure of feature 390.
-- **S-8 Step 19 needs a person with a browser** and a deployment behind the ingress. The spec names the homelab
-  `staging` environment, deployed from this branch with `deploy-homelab.yml` (`workflow_dispatch`), with the fallback
-  "after the integration PR, before `/promote`". The owner picks which.
+- **S-8 Step 19 needs a person with a browser** and a deployment behind the ingress. It runs on the homelab
+  `staging` environment after the integration PR has merged into `main-dev` (the trunk deploy rolls it out) and
+  before `/promote`, so migration `068` is applied there only once its number is final. The integration PR's
+  description states that Step 19 is still open, and a failed item blocks promotion.
 - **S-9 Step 18 edits the durable agent suite directly**: the change to `@AC-32` / `@AC-42` is signed off
   (`F/context.md`, round-1 gate), and promotion only adds this feature's own scenarios.
 - **S-10 A signed `txn` with a missing or non-string `bind`** is answered as row 4 (`browser_mismatch`); a
@@ -112,7 +113,7 @@ Each is the planner's choice, listed so review can change it. None alters a `D-n
   and again before the integration merge, and use the next free number in both file names.
 - Steps 15–17 require Steps 3–14 (they describe the finished behaviour). Step 16 also carries the rollout order.
 - Step 18 requires Step 8 (the changed scenarios describe the flow those tests prove).
-- Step 19 is last and needs a deployment that runs this branch's agent and UI together (S-8).
+- Step 19 is last and runs after the integration merge into `main-dev`, on the deployment that merge rolls out (S-8).
 - Open risks carried from `F/design.md`, each with its home: real-browser path → Step 19; allow-list value for
   Claude.ai → Step 16 (rollout step 1) and Step 19; O-18 and O-20 → Step 16 (limits); the deactivated-person window,
   the reliance on identity never writing `aud` into a first-party token, and local compose → Step 15 / Step 16 text;
@@ -171,7 +172,8 @@ Baseline at spec time: `uv run pytest tests/test_oauth.py tests/test_sso_routes.
    - `- [x] **UI** — the new page /auth/oauth-approve (outside the three segments, reached by redirect) and the
      on-screen steps of /accounts/authorized-apps.`
    - `- [ ] **Agent** — no MCP tool changes; the agent's OAuth HTTP routes change.`
-3. Change nothing else in the file.
+3. In `## Affected Services`, the `xstockstrat-config` line reads "a migration that updates the key's description".
+4. Change nothing else in the file.
 
 **Verification**:
 ```bash
@@ -339,7 +341,7 @@ grep -c "redirect_uris must be https" services/xstockstrat-agent/app/oauth_serve
 1. Add `test_ac7_register_refused_while_no_redirect_uri_is_allowed` (`@AC-7`): with the default empty snapshot and
    `client.register_oauth_client` patched with an `AsyncMock`, `POST /oauth/register` with
    `{"redirect_uris": ["https://app.example/cb"], "client_name": "Example App"}` answers 400, body `error` ==
-   `"invalid_redirect_uri"`, and the mock is not awaited. This is the RED assertion: today the answer is 201.
+   `"invalid_redirect_uri"`, and the mock is not awaited. This is the RED assertion.
 2. Change `test_register_returns_client_id`: before the request set
    `get_watcher("agent")._snapshot.values["oauth.allowed_redirect_uris"].string_val = "https://a/cb"`; it still
    expects 201.
@@ -355,7 +357,7 @@ grep -c "redirect_uris must be https" services/xstockstrat-agent/app/oauth_serve
 **Verification**:
 ```bash
 grep -n "def .*fixture\|from .conftest\|conftest" services/xstockstrat-agent/tests/test_oauth.py   # C-13: no new inline second copy
-# A-LINT, then A-TEST (coverage >= 40)
+# A-LINT, then A-TEST: uv run pytest --cov=app --cov-fail-under=40
 ```
 
 ---
@@ -503,12 +505,11 @@ grep -n "issue_auth_code\|validate_token" services/xstockstrat-agent/app/oauth_s
      100-character name is cut to 80; surrounding spaces are stripped; `""` and a name of only control characters
      give `client_id`.
    - **length cap**: build one request with an empty `state` to measure, then choose the `state` length so that
-     `len(txn) == 2045` → 302 with a cookie; one character more (`len(txn) == 2049`) → 400 `invalid_request` and
+     `len(txn) == 2045` → 302 with a cookie; one character more on the longest of them (`len(txn) == 2049`) → 400 `invalid_request` and
      no `Set-Cookie` header. (A `txn` length is always `4k + 65`, so 2048 itself cannot occur.)
    - **`@AC-1` the callback issues nothing**: start an authorization, set an `access_token` cookie on the client,
      `GET /oauth/callback?txn=…` with `client.validate_token` and `client.issue_auth_code` patched → 302 to the same
-     approval-page URL; neither mock is awaited; the response sets no cookie. RED today: the code is issued and the
-     answer is a redirect to `https://app.example/cb`.
+     approval-page URL; neither mock is awaited; the response sets no cookie. This is the RED assertion.
    - **callback with an expired signed `txn`**: clock patched past `exp` → still 302 to the page;
      `oauth.txn.rejected` has no `expired` point (expiry is counted on the `POST` only, D-20).
    - **callback with a bad `txn`**: no dot, a non-ASCII value, and a payload that does not decode → 400 each, with
@@ -521,7 +522,7 @@ grep -n "issue_auth_code\|validate_token" services/xstockstrat-agent/app/oauth_s
 **Verification**:
 ```bash
 grep -n "def .*fixture\|from .conftest\|conftest" services/xstockstrat-agent/tests/test_oauth.py   # imports EXAMPLE_OAUTH_CLIENT, start_authorization
-# A-LINT, then A-TEST (coverage >= 40)
+# A-LINT, then A-TEST: uv run pytest --cov=app --cov-fail-under=40
 ```
 
 ---
@@ -572,8 +573,8 @@ grep -n "def .*fixture\|from .conftest\|conftest" services/xstockstrat-agent/tes
    - `_client_redirect(redirect_uri, params)`: appends the given pairs with `&` when the URI already has a `?`,
      else `?`, each value `quote(v, safe="")`; it is the one builder of both application redirects and adds `state`
      only when it is non-empty (D-8, D-14).
-3. `O`: `async def approve(request)`. Read `form = await request.form()`, `txn = form.get("txn")`,
-   `PAGE = _approval_page_url(txn)`. Apply the rows **in this order**; the first that matches answers. Error bodies
+3. `O`: `async def approve(request)`. Read `form = await request.form()`, `txn = form.get("txn")`.
+   Build `PAGE = _approval_page_url(txn)` only after row 1 has passed (`txn` is then ASCII text). Apply the rows **in this order**; the first that matches answers. Error bodies
    are `JSONResponse({"error": <body>}, <status>)`; redirects are `RedirectResponse(<url>, status_code=303)`.
 
    | # | Condition | Status | Body / `Location` | `oauth.txn.rejected` | Cookie cleared |
@@ -717,7 +718,7 @@ grep -c "await stub\." services/xstockstrat-agent/app/client.py              # 7
 ```bash
 grep -n "def .*fixture\|from .conftest\|conftest" services/xstockstrat-agent/tests/test_oauth_approve.py services/xstockstrat-agent/tests/test_oauth_txn_vectors.py
 grep -c '"/oauth/approve"' services/xstockstrat-agent/tests/test_sso_routes.py   # 1
-# A-LINT, then A-TEST (coverage >= 40); confirm the new files' cases ran (pytest -q shows them, none skipped)
+# A-LINT, then A-TEST: uv run pytest --cov=app --cov-fail-under=40; confirm the new files' cases ran (pytest -q shows them, none skipped)
 ```
 
 ---
@@ -917,7 +918,7 @@ grep -n "helpers/auth\|testdata/oauth-txn-vectors" services/xstockstrat-ui/src/l
 ```bash
 # with Step 12 in the tree
 (cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck && pnpm run test:coverage \
-  && pnpm test:e2e -- e2e/oauth-approve.spec.ts && pnpm test:e2e -- --project=no-js)
+  && pnpm test:e2e -- e2e/oauth-approve.spec.ts && pnpm exec playwright test --project=no-js)
 grep -n "oauth-approve" services/xstockstrat-ui/src/lib/server/sessionHandle.ts services/xstockstrat-ui/src/lib/nav.ts   # none
 grep -n "@html\|use:enhance" services/xstockstrat-ui/src/routes/auth/oauth-approve/+page.svelte                            # none
 ```
@@ -1006,7 +1007,7 @@ grep -n "from '../fixtures'\|from './fixtures'\|helpers/auth" services/xstockstr
 grep -c "signOauthTxn" services/xstockstrat-ui/e2e/fixtures/INVENTORY.md   # >= 1
 grep -c "oauth-login" services/xstockstrat-ui/e2e/nojs.spec.ts             # 0
 (cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck && pnpm run test:coverage \
-  && pnpm test:e2e -- e2e/oauth-approve.spec.ts && pnpm test:e2e -- --project=no-js)
+  && pnpm test:e2e -- e2e/oauth-approve.spec.ts && pnpm exec playwright test --project=no-js)
 ```
 
 ---
@@ -1065,9 +1066,11 @@ grep -c "oauth-login" services/xstockstrat-ui/e2e/nojs.spec.ts             # 0
 **Verification**:
 ```bash
 grep -rn "oauth-login\|oauthCallback\|resolveAgentCallback" services/xstockstrat-ui --include=*.ts --include=*.svelte \
-  --exclude-dir=node_modules --exclude-dir=.svelte-kit --exclude-dir=build      # none
+  --exclude=*.test.ts --exclude-dir=node_modules --exclude-dir=.svelte-kit --exclude-dir=build      # none
+# the only remaining mentions are the negative test cases added by Steps 10 and 13:
+grep -rln "oauth-login" services/xstockstrat-ui/src --include=*.test.ts   # sessionHandle.test.ts, safeRedirect.test.ts
 (cd services/xstockstrat-ui && pnpm run lint && pnpm run typecheck && pnpm run test:coverage \
-  && pnpm test:e2e -- e2e/oauth-approve.spec.ts e2e/auth.spec.ts e2e/accounts && pnpm test:e2e -- --project=no-js)
+  && pnpm test:e2e -- e2e/oauth-approve.spec.ts e2e/auth.spec.ts e2e/accounts && pnpm exec playwright test --project=no-js)
 ```
 
 ---
@@ -1116,7 +1119,10 @@ grep -rn "oauth-login\|oauthCallback\|resolveAgentCallback" services/xstockstrat
 3. `…down.sql`: the same statement with the two description texts swapped.
 4. Do not edit `041_*` or any other committed migration (F-01). Do not edit `scripts/config-heal/catalog.tsv`.
 5. `scripts/config-wiring-stored.json`: follow the CI-artifact procedure in Step Dependencies. Never hand-edit.
-6. This migration is applied nowhere before the integration merge.
+6. This migration is applied nowhere before the integration merge (Step 19 runs after it, S-8).
+7. Two commits, one step (F-05): before the first commit every check in Verification above the "after the
+   stored-set commit" line passes; the step is not done, and its status is not flipped, until the second commit's
+   checks pass too.
 
 **Verification**:
 ```bash
@@ -1348,13 +1354,16 @@ grep -n "oauth-approve\|frame-ancestors" services/xstockstrat-ui/CLAUDE.md docs/
    Leave both `Then`/`And` outcome lines and the tags as they are.
 2. `@AC-42`: the same two edits (its `Given` names the DigitalOcean dev app; keep it). Leave its outcome lines and
    tags as they are.
-3. Edit no other scenario in this file or in any other suite. Do not renumber or retag.
+3. Above each of the two scenarios add the comment line
+   `# Changed by feature 407 (C-16, operator sign-off 2026-12-26): registration needs an allow-list entry and the person allows the application.`
+   (the convention of `A/acceptance/fix-agent-getconfig-deadline.feature:17`).
+4. Edit no other scenario in this file or in any other suite. Do not renumber or retag.
 
 **Verification**:
 ```bash
 git diff --stat -- services/xstockstrat-agent/acceptance/   # one file
 git diff -- services/xstockstrat-agent/acceptance/authelia-sso.feature | grep -c "^[-+] .*Then\|^[-+] .*@AC"   # 0: no outcome or tag line changed
-grep -c "allows the application" services/xstockstrat-agent/acceptance/authelia-sso.feature                    # 2
+grep -c "allows the application" services/xstockstrat-agent/acceptance/authelia-sso.feature                    # 4 (two comments, two steps)
 ```
 
 ---
@@ -1372,8 +1381,8 @@ grep -c "allows the application" services/xstockstrat-agent/acceptance/authelia-
   dead port `127.0.0.1:9099`, `U/playwright.config.ts:178`), and local compose gives the UI a container
   hostname as the form target (`docker-compose.yml:517`); the agent shares the UI's origin only behind the ingress
   (`.do/app.yaml:13-23`, `deploy/homelab/compose.yml:304-305,347-349`). `F/design.md` § Open Risks, first item.
-- Deploying a ref to the homelab `staging` environment: `.github/workflows/deploy-homelab.yml:17-27`
-  (`workflow_dispatch`, `environment`, `image_tag`)
+- The homelab `staging` environment is rolled out by the trunk deploy on a push to `main-dev`
+  (`.github/workflows/deploy-homelab.yml`)
 - Mode commands: `docs/runbooks/authelia-sso-cutover.md` (`set-auth-mode`)
 - Rollout order this step follows: Step 16's subsection
 
@@ -1383,7 +1392,7 @@ grep -c "allows the application" services/xstockstrat-agent/acceptance/authelia-
 
 **Instructions**:
 This step needs a person with a browser and operator access; `/sdd-execute` stops here and asks the owner (S-8).
-On a deployment that runs this branch's agent and UI behind the ingress:
+On the homelab `staging` deployment, after the integration PR has merged into `main-dev` and rolled out:
 1. Set the allow-list as in rollout step 1 and record the value used (it settles the open risk "allow-list value
    for Claude.ai").
 2. Mode `local`, signed out: add the connector in Claude.ai, sign in with the password when asked, see the page
@@ -1398,8 +1407,16 @@ On a deployment that runs this branch's agent and UI behind the ingress:
    codes, cookie values or a `txn`.
 
 **Verification**:
-Items 2–6 pass and are recorded in `context.md`. A failed item blocks promotion to `main` and is handled as a
-deviation (`/sdd-execute` deviation protocol), not by editing this step.
+```bash
+APP=<the deployment's APP_URL>
+curl -sI "$APP/auth/login" | grep -i "content-security-policy: frame-ancestors 'none'"          # 1 line
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$APP/agent/oauth/approve"                     # 400 (no txn), not 404
+curl -s -X POST "$APP/agent/oauth/register" -H 'content-type: application/json' \
+  -d '{"redirect_uris":["https://not-listed.example/cb"]}' | grep -c invalid_redirect_uri        # 1
+grep -c "Step 19 evidence" docs/roadmap/features/407-fix-oauth-client-approval/context.md        # 1
+```
+Items 2–6 pass and are recorded in `context.md` under the heading "Step 19 evidence". A failed item blocks
+promotion to `main` and is handled as a deviation (`/sdd-execute` deviation protocol), not by editing this step.
 
 ---
 

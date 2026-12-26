@@ -26,6 +26,13 @@ Expected:
 - An authorization request is honoured only in the browser that started it, and only for a short time.
 - With an empty `oauth.allowed_redirect_uris`, registration is refused.
 
+## Functional Requirements
+
+- **FR-1**: An authorization code is issued only after the signed-in person allows the named application, on a
+  same-origin `POST` that carries their session.
+- **FR-2**: An authorization request is honoured only in the browser that started it, and only for a short time.
+- **FR-3**: With an empty `oauth.allowed_redirect_uris`, registration is refused.
+
 ## Reproduction Steps
 
 Withheld from this repository; they are in the private advisory. The regression scenarios in `acceptance.feature`
