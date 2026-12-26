@@ -5,6 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	grpcstatus "google.golang.org/grpc/status"
+
 	ledgerv1 "github.com/xstockstrat/contracts/gen/go/ledger/v1"
 	tradingv1 "github.com/xstockstrat/contracts/gen/go/trading/v1"
 	"github.com/xstockstrat/trading/internal/broker"
@@ -19,9 +22,10 @@ func TestFillEmit251_AC10_CarriesSideSourceAndFees(t *testing.T) {
 		filledQty float64
 		eventType string
 		qtyKey    string
+		wantCode  codes.Code
 	}{
-		{"filled", "filled", 10, "order.filled", "qty"},
-		{"partially_filled", "partially_filled", 4, "order.partially_filled", "filled_qty"},
+		{"filled", "filled", 10, "order.filled", "qty", codes.OK},
+		{"partially_filled", "partially_filled", 4, "order.partially_filled", "filled_qty", codes.Unavailable},
 	}
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {
@@ -37,8 +41,8 @@ func TestFillEmit251_AC10_CarriesSideSourceAndFees(t *testing.T) {
 			rec := &recordingLedger{}
 			svc.ledger = rec
 
-			if _, err := svc.CancelOrder(ctxAsUser("user-1"), &tradingv1.CancelOrderRequest{OrderId: "ord-1"}); err != nil {
-				t.Fatalf("CancelOrder: %v", err)
+			if _, err := svc.CancelOrder(ctxAsUser("user-1"), &tradingv1.CancelOrderRequest{OrderId: "ord-1"}); grpcstatus.Code(err) != tc.wantCode {
+				t.Fatalf("CancelOrder: %v, want code %v", err, tc.wantCode)
 			}
 			var reqs []*ledgerv1.AppendEventRequest
 			deadline := time.Now().Add(2 * time.Second)

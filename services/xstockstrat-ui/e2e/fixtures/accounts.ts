@@ -85,5 +85,39 @@ export const BROKER_ACCOUNT_HALTED = {
   haltSource: 1, // HALT_SOURCE_BRACKET_PROTECTION
 };
 
+/** A real-money Alpaca account (feature 390). Not in BROKER_ACCOUNTS. */
+export const BROKER_ACCOUNT_LIVE = {
+  ...BROKER_ACCOUNT_ALPACA,
+  id: 'alpaca-live-001',
+  displayName: 'Alpaca live',
+  isPaper: false,
+};
+
+export const BROKER_ACCOUNT_LIVE_HALTED = {
+  ...BROKER_ACCOUNT_HALTED,
+  id: 'halted-live-001',
+  displayName: 'Halted live',
+  isPaper: false,
+};
+
+/** A deregistered live account: still listed, so it may be the selected one. */
+export const BROKER_ACCOUNT_LIVE_INACTIVE = {
+  ...BROKER_ACCOUNT_LIVE,
+  id: 'alpaca-live-old',
+  displayName: 'Old live',
+  isActive: false,
+};
+
+/** An offline account whose records are of real money. */
+export const BROKER_ACCOUNT_OFFLINE_LIVE = {
+  ...BROKER_ACCOUNT_OFFLINE,
+  id: 'offline-live-001',
+  displayName: 'Schwab manual',
+  isPaper: false,
+};
+
+/** Blocked because its broker cannot be reached; not halted, so there is nothing to resume. */
+export const BROKER_ACCOUNT_UNREACHABLE = { ...BROKER_ACCOUNT_ALPACA, brokerUnreachable: true };
+
 /** The default two-account universe (Alpaca + IBKR paper). */
 export const BROKER_ACCOUNTS = [BROKER_ACCOUNT_ALPACA, BROKER_ACCOUNT_IBKR];

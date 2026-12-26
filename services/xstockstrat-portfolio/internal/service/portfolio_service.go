@@ -776,8 +776,8 @@ func observeQuotePass(ctx context.Context, positions []*portfoliov1.Position, qu
 	}
 }
 
-// enrichRisk fills risk/factor fields from the learned resting stop + operator factor map, computed
-// on read off the broker-authoritative CurrentPrice. No DB access.
+// enrichRisk fills the factor field from the operator factor map; no DB access. The stop store stays nil:
+// positions carry a mode, and passing it would turn on a stop lookup keyed without the account.
 func (s *PortfolioService) enrichRisk(ctx context.Context, positions []*portfoliov1.Position) {
 	userID := middleware.FromContext(ctx).UserID
 	var factorMap map[string]string
@@ -785,7 +785,7 @@ func (s *PortfolioService) enrichRisk(ctx context.Context, positions []*portfoli
 		factorMap = s.cfg.FactorMap()
 	}
 	for _, p := range positions {
-		enrichPositionRisk(p, userID, factorMap, s.stops)
+		enrichPositionRisk(p, userID, factorMap, nil)
 	}
 }
 
@@ -877,37 +877,108 @@ func sideOf(qty float64) portfoliov1.PositionSide {
 	}
 }
 
+// ErrTradingModeRequired marks a read that names no mode while the rows it would sum have more than
+// one; the handler maps it to InvalidArgument. Paper and live are never summed.
+var ErrTradingModeRequired = errors.New("trading_mode is required")
+
+// ErrModeContradictsAccount marks a read whose mode is not the stored mode of the account it names;
+// the handler maps it to InvalidArgument.
+var ErrModeContradictsAccount = errors.New("trading_mode contradicts the account's stored mode")
+
+// modeSet is the stored modes of the rows one read sums. UNSPECIFIED (an empty stored mode) is a member
+// like any other, so a row without a mode never joins a paper or a live figure.
+type modeSet map[commonv1.TradingMode]struct{}
+
+func (m modeSet) add(mode commonv1.TradingMode) { m[mode] = struct{}{} }
+
+func (m modeSet) addPositions(positions []*portfoliov1.Position) {
+	for _, p := range positions {
+		m.add(p.TradingMode)
+	}
+}
+
+// single is the one mode of the set; UNSPECIFIED when the set is empty or has more than one.
+func (m modeSet) single() commonv1.TradingMode {
+	if len(m) != 1 {
+		return commonv1.TradingMode_TRADING_MODE_UNSPECIFIED
+	}
+	for mode := range m {
+		return mode
+	}
+	return commonv1.TradingMode_TRADING_MODE_UNSPECIFIED
+}
+
+// requireOne fails a read that names no mode over rows of more than one.
+func (m modeSet) requireOne(rpc string, requested commonv1.TradingMode) error {
+	if requested == commonv1.TradingMode_TRADING_MODE_UNSPECIFIED && len(m) > 1 {
+		return fmt.Errorf("%s: %w", rpc, ErrTradingModeRequired)
+	}
+	return nil
+}
+
 // GetPortfolio aggregates the caller's open positions with live prices and account-level P&L: one account
 // when account_id is set, else every account the caller has (no PermissionDenied; unowned reads empty).
 func (s *PortfolioService) GetPortfolio(ctx context.Context, req *portfoliov1.GetPortfolioRequest) (*portfoliov1.Portfolio, error) {
 	// Caller identity comes from the trusted x-user-id header, never the deprecated request-body user_id.
 	userID := middleware.FromContext(ctx).UserID
-	positions, err := s.listAllPositions(ctx, userID, req.TradingMode, req.GetAccountId())
+	mode, accountID := req.TradingMode, req.GetAccountId()
+	positions, err := s.listAllPositions(ctx, userID, mode, accountID)
 	if err != nil {
 		return nil, err
 	}
+	balanceList, err := s.repo.ListAccountBalancesByUser(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("GetPortfolio: %w", err)
+	}
+	offlineList, err := s.repo.ListOfflineAccountIdsByUser(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("GetPortfolio: %w", err)
+	}
 
+	modes := modeSet{}
+	modes.addPositions(positions)
+	// keep reports whether one of the caller's own account rows is part of this read.
+	keep := func(id string, stored commonv1.TradingMode) (bool, error) {
+		if accountID != "" && id != accountID {
+			return false, nil
+		}
+		if mode != commonv1.TradingMode_TRADING_MODE_UNSPECIFIED && stored != mode {
+			if accountID != "" {
+				return false, fmt.Errorf("GetPortfolio: account %s: %w", accountID, ErrModeContradictsAccount)
+			}
+			return false, nil
+		}
+		modes.add(stored)
+		return true, nil
+	}
 	balances := map[string]*repository.AccountBalance{}
-	if list, err := s.repo.ListAccountBalancesByUser(ctx, userID); err != nil {
-		slog.WarnContext(ctx, "GetPortfolio: list account balances failed", "user_id", userID, "error", err)
-	} else {
-		for _, a := range list {
+	var scope []string
+	for _, a := range balanceList {
+		ok, err := keep(a.AccountID, a.Balance.TradingMode)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			bal := a.Balance
 			balances[a.AccountID] = &bal
+			scope = append(scope, a.AccountID)
 		}
 	}
-	var scope []string
-	if id := req.GetAccountId(); id != "" {
-		scope = []string{id}
+	for _, a := range offlineList {
+		ok, err := keep(a.AccountID, a.TradingMode)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			scope = append(scope, a.AccountID)
+		}
+	}
+	if err := modes.requireOne("GetPortfolio", mode); err != nil {
+		return nil, err
+	}
+	if accountID != "" {
+		scope = []string{accountID}
 	} else {
-		for id := range balances {
-			scope = append(scope, id)
-		}
-		if ids, err := s.repo.ListOfflineAccountIdsByUser(ctx, userID); err != nil {
-			slog.WarnContext(ctx, "GetPortfolio: list offline account ids failed", "user_id", userID, "error", err)
-		} else {
-			scope = append(scope, ids...)
-		}
 		for _, p := range positions {
 			scope = append(scope, p.AccountId)
 		}
@@ -929,14 +1000,15 @@ func (s *PortfolioService) GetPortfolio(ctx context.Context, req *portfoliov1.Ge
 		UserId:      userID,
 		UpdatedAt:   timestamppb.Now(),
 		Positions:   positions,
-		AccountId:   req.GetAccountId(),
+		AccountId:   accountID,
+		TradingMode: modes.single(),
 	}
 	byAccount := map[string][]*portfoliov1.Position{}
 	for _, p := range positions {
 		byAccount[p.AccountId] = append(byAccount[p.AccountId], p)
 	}
-	if len(scope) == 1 && req.GetAccountId() != "" {
-		applyAccountPnL(portfolio, positions, balances[scope[0]], val.state(scope[0]), val.accounts[scope[0]], val.degraded(scope[0]))
+	if accountID != "" {
+		applyAccountPnL(portfolio, positions, balances[accountID], val.state(accountID), val.accounts[accountID], val.degraded(accountID))
 		return portfolio, nil
 	}
 
@@ -1027,8 +1099,14 @@ var ErrLedgerUnavailable = errors.New("ledger unavailable")
 // (the ONE realized-P&L implementation) — no second formula lives here (the feature-056 dual-source fix).
 func (s *PortfolioService) GetPnL(ctx context.Context, req *portfoliov1.GetPnLRequest) (*portfoliov1.PnLResponse, error) {
 	userID := middleware.FromContext(ctx).UserID
-	positions, err := s.listAllPositions(ctx, userID, req.TradingMode, "")
+	accountID := req.GetAccountId()
+	positions, err := s.listAllPositions(ctx, userID, req.TradingMode, accountID)
 	if err != nil {
+		return nil, err
+	}
+	modes := modeSet{}
+	modes.addPositions(positions)
+	if err := modes.requireOne("GetPnL", req.TradingMode); err != nil {
 		return nil, err
 	}
 	// Unrealized is never a silent 0: every position must carry a broker price or a usable quote.
@@ -1046,7 +1124,7 @@ func (s *PortfolioService) GetPnL(ctx context.Context, req *portfoliov1.GetPnLRe
 		unrealized += (p.CurrentPrice - p.AvgEntryPrice) * p.Qty
 	}
 
-	realized, err := s.realizedPnL(ctx, userID, req.TradingMode)
+	realized, err := s.realizedPnL(ctx, userID, req.TradingMode, accountID, modes)
 	if err != nil {
 		return nil, err
 	}
@@ -1075,13 +1153,14 @@ type sequencedFill struct {
 	seq int64
 }
 
-// realizedPnL folds the caller's fills, ordered by ledger sequence, at (mode, account, symbol) grain.
-func (s *PortfolioService) realizedPnL(ctx context.Context, userID string, mode commonv1.TradingMode) (float64, error) {
-	filled, err := s.collectFills(ctx, "order.filled", userID, mode)
+// realizedPnL folds the caller's fills, ordered by ledger sequence, at (mode, account, symbol) grain. modes holds the
+// same read's position modes; with no mode named, a second mode among the kept fills is ErrTradingModeRequired.
+func (s *PortfolioService) realizedPnL(ctx context.Context, userID string, mode commonv1.TradingMode, accountID string, modes modeSet) (float64, error) {
+	filled, err := s.collectFills(ctx, "order.filled", userID, mode, accountID)
 	if err != nil {
 		return 0, err
 	}
-	partials, err := s.collectFills(ctx, "order.partially_filled", userID, mode)
+	partials, err := s.collectFills(ctx, "order.partially_filled", userID, mode, accountID)
 	if err != nil {
 		return 0, err
 	}
@@ -1113,6 +1192,13 @@ func (s *PortfolioService) realizedPnL(ctx context.Context, userID string, mode 
 		f := latest[id]
 		f.Qty = math.Abs(f.FilledQty)
 		kept = append(kept, f)
+	}
+
+	for _, f := range kept {
+		modes.add(storedFillMode(f.Mode))
+	}
+	if err := modes.requireOne("GetPnL", mode); err != nil {
+		return 0, err
 	}
 
 	// Resolve every side before the account rule so an unattributable fill fails the same way regardless of order.
@@ -1165,6 +1251,11 @@ func normalisedMode(m string) string {
 	return "TRADING_MODE_PAPER"
 }
 
+// storedFillMode is a fill's mode as an enum, by the normalisedMode rule (an unstamped fill is paper).
+func storedFillMode(m string) commonv1.TradingMode {
+	return commonv1.TradingMode(commonv1.TradingMode_value[normalisedMode(m)])
+}
+
 // signedQty maps a trading order side to a signed fill quantity; any other side is unattributable.
 func signedQty(side string, qty float64) (float64, bool) {
 	switch side {
@@ -1210,9 +1301,9 @@ func (s *PortfolioService) orderSide(ctx context.Context, orderID string) (strin
 	return "", fmt.Errorf("GetPnL: no side for order %s: %w", orderID, ErrFillUnattributable)
 }
 
-// collectFills walks every ledger page of eventType and returns the caller's mode-matching fills in page order.
-// A repeated event_id, or an empty page that still carries a token, fails closed.
-func (s *PortfolioService) collectFills(ctx context.Context, eventType, userID string, mode commonv1.TradingMode) ([]sequencedFill, error) {
+// collectFills walks every ledger page of eventType and returns the caller's fills matching mode and accountID
+// ("" = any) in page order. A repeated event_id, or an empty page that still carries a token, fails closed.
+func (s *PortfolioService) collectFills(ctx context.Context, eventType, userID string, mode commonv1.TradingMode, accountID string) ([]sequencedFill, error) {
 	var out []sequencedFill
 	seen := make(map[string]bool)
 	var token string
@@ -1249,14 +1340,11 @@ func (s *PortfolioService) collectFills(ctx context.Context, eventType, userID s
 			if fill.UserID != userID {
 				continue
 			}
-			if mode != commonv1.TradingMode_TRADING_MODE_UNSPECIFIED {
-				fillMode := commonv1.TradingMode_TRADING_MODE_PAPER
-				if fill.Mode == "TRADING_MODE_LIVE" {
-					fillMode = commonv1.TradingMode_TRADING_MODE_LIVE
-				}
-				if fillMode != mode {
-					continue
-				}
+			if accountID != "" && fill.AccountId != accountID {
+				continue
+			}
+			if mode != commonv1.TradingMode_TRADING_MODE_UNSPECIFIED && storedFillMode(fill.Mode) != mode {
+				continue
 			}
 			out = append(out, sequencedFill{orderFillPayload: fill, seq: ev.GetSequence()})
 		}
@@ -1389,6 +1477,17 @@ func (s *PortfolioService) broadcastSnapshot(ctx context.Context, userID string,
 
 type drawdownBreach struct{ AccountID, Message string }
 
+// modeLabel is the mode as alert texts print it.
+func modeLabel(mode commonv1.TradingMode) string {
+	switch mode {
+	case commonv1.TradingMode_TRADING_MODE_LIVE:
+		return "live"
+	case commonv1.TradingMode_TRADING_MODE_PAPER:
+		return "paper"
+	}
+	return "unspecified"
+}
+
 // evaluateDrawdowns returns a per-account breach for each account whose peak-to-current
 // drawdown exceeds limit. peak_equity == 0 (no history) is skipped — no divide-by-zero.
 func evaluateDrawdowns(rows []repository.AccountDrawdown, limit float64) []drawdownBreach {
@@ -1400,8 +1499,8 @@ func evaluateDrawdowns(rows []repository.AccountDrawdown, limit float64) []drawd
 		dd := (d.PeakEquity - d.Equity) / d.PeakEquity
 		if dd > limit {
 			breaches = append(breaches, drawdownBreach{AccountID: d.AccountID, Message: fmt.Sprintf(
-				"drawdown limit breach: account %s at %.1f%% (peak %.2f, current %.2f)",
-				d.AccountID, dd*100, d.PeakEquity, d.Equity)})
+				"drawdown limit breach: account %s (%s) at %.1f%% (peak %.2f, current %.2f)",
+				d.AccountID, modeLabel(d.TradingMode), dd*100, d.PeakEquity, d.Equity)})
 		}
 	}
 	return breaches
@@ -1411,8 +1510,13 @@ func (s *PortfolioService) checkRiskLimits(ctx context.Context, userID string, m
 	maxDrawdownPct := s.cfg.GetFloat("risk.max_drawdown_pct", 0.10)
 	concentrationLimitPct := s.cfg.GetFloat("risk.concentration_limit_pct", 0.20)
 
-	var totalValue float64
-	posValues := make(map[string]float64)
+	// Concentration is per mode: a paper holding never dilutes or inflates a live one.
+	type holdings struct {
+		total    float64
+		bySymbol map[string]float64
+		accounts map[string][]string
+	}
+	byMode := map[commonv1.TradingMode]*holdings{}
 	positions, err := s.listAllPositions(ctx, userID, mode, "")
 	if err != nil {
 		slog.WarnContext(ctx, "concentration check skipped: position read failed", "user_id", userID, "error", err)
@@ -1425,19 +1529,31 @@ func (s *PortfolioService) checkRiskLimits(ctx context.Context, userID string, m
 			slog.WarnContext(ctx, "concentration check skipped: positions unpriced", "user_id", userID, "unpriced", unpriced, "quotes_ok", ok)
 		} else {
 			for _, p := range positions {
-				posValues[p.Symbol] += p.MarketValue
-				totalValue += p.MarketValue
+				h := byMode[p.TradingMode]
+				if h == nil {
+					h = &holdings{bySymbol: map[string]float64{}, accounts: map[string][]string{}}
+					byMode[p.TradingMode] = h
+				}
+				h.bySymbol[p.Symbol] += p.MarketValue
+				h.total += p.MarketValue
+				h.accounts[p.Symbol] = append(h.accounts[p.Symbol], p.AccountId)
 			}
 		}
 	}
 
 	// Check concentration limits
-	if totalValue > 0 {
-		for sym, val := range posValues {
-			pct := val / totalValue
+	for posMode, h := range byMode {
+		if h.total <= 0 {
+			continue
+		}
+		for sym, val := range h.bySymbol {
+			pct := val / h.total
 			if pct > concentrationLimitPct {
+				ids := dedupe(h.accounts[sym])
+				sort.Strings(ids)
 				s.emitRiskAlert(ctx, userID, "portfolio.risk.concentration_breach", map[string]interface{}{"symbol": sym},
-					fmt.Sprintf("concentration limit breach: %s at %.1f%%", sym, pct*100))
+					fmt.Sprintf("concentration limit breach: %s at %.1f%% of %s holdings (accounts: %s)",
+						sym, pct*100, modeLabel(posMode), strings.Join(ids, ", ")))
 			}
 		}
 	}
@@ -1944,13 +2060,16 @@ func (s *PortfolioService) processBalanceSync(ctx context.Context, event *ledger
 	}
 }
 
-// buildAccountPortfolio assembles a Portfolio for one account from already-valued positions.
-func buildAccountPortfolio(accountID string, positions []*portfoliov1.Position, bal *repository.AccountBalance, st *repository.OfflineState, acct accountVal, degraded bool) *portfoliov1.Portfolio {
+// buildAccountPortfolio assembles a Portfolio for one account from already-valued positions. modes holds the
+// stored modes of the caller's own rows for the account; the positions' modes are added here.
+func buildAccountPortfolio(accountID string, modes modeSet, positions []*portfoliov1.Position, bal *repository.AccountBalance, st *repository.OfflineState, acct accountVal, degraded bool) *portfoliov1.Portfolio {
+	modes.addPositions(positions)
 	portfolio := &portfoliov1.Portfolio{
 		PortfolioId: accountID,
 		AccountId:   accountID,
 		UpdatedAt:   timestamppb.Now(),
 		Positions:   positions,
+		TradingMode: modes.single(),
 	}
 	applyAccountPnL(portfolio, positions, bal, st, acct, degraded)
 	return portfolio
@@ -2022,7 +2141,7 @@ func (s *PortfolioService) ListPortfolios(ctx context.Context, req *portfoliov1.
 		// Ownership gate: a caller may read only an account they own. The owned universe is the same
 		// balance ∪ offline set the all-accounts branch below trusts — a caller passing another user's
 		// account_id no longer receives that account's equity/positions.
-		owned, err := s.callerOwnsAccount(ctx, userID, accountID)
+		modes, owned, err := s.callerOwnsAccount(ctx, userID, accountID)
 		if err != nil {
 			return nil, err
 		}
@@ -2045,7 +2164,7 @@ func (s *PortfolioService) ListPortfolios(ctx context.Context, req *portfoliov1.
 		markDegradedPositions(positions, val)
 		s.enrichRisk(ctx, positions)
 		return &portfoliov1.ListPortfoliosResponse{
-			Portfolios: []*portfoliov1.Portfolio{buildAccountPortfolio(accountID, positions, bal, val.state(accountID), val.accounts[accountID], val.degraded(accountID))},
+			Portfolios: []*portfoliov1.Portfolio{buildAccountPortfolio(accountID, modes, positions, bal, val.state(accountID), val.accounts[accountID], val.degraded(accountID))},
 		}, nil
 	}
 
@@ -2055,6 +2174,7 @@ func (s *PortfolioService) ListPortfolios(ctx context.Context, req *portfoliov1.
 	}
 	type loaded struct {
 		id        string
+		modes     modeSet
 		bal       *repository.AccountBalance
 		positions []*portfoliov1.Position
 	}
@@ -2067,16 +2187,22 @@ func (s *PortfolioService) ListPortfolios(ctx context.Context, req *portfoliov1.
 			continue
 		}
 		bal := acct.Balance
-		accts = append(accts, loaded{id: acct.AccountID, bal: &bal, positions: positions})
+		accts = append(accts, loaded{id: acct.AccountID, modes: modeSet{bal.TradingMode: {}}, bal: &bal, positions: positions})
 		balanceIDs = append(balanceIDs, acct.AccountID)
 	}
 
 	// Offline accounts have no account_balances row, so append them separately for combined-view parity.
 	// A nil balance yields 0 cash/BP and equity = summed market value; a lookup failure is non-fatal.
 	var offlineAppended []string
-	if offlineIDs, err := s.repo.ListOfflineAccountIdsByUser(ctx, userID); err != nil {
+	if offline, err := s.repo.ListOfflineAccountIdsByUser(ctx, userID); err != nil {
 		slog.WarnContext(ctx, "ListPortfolios: list offline account ids failed", "user_id", userID, "error", err)
 	} else {
+		offlineIDs := make([]string, 0, len(offline))
+		offlineModes := make(map[string]commonv1.TradingMode, len(offline))
+		for _, a := range offline {
+			offlineIDs = append(offlineIDs, a.AccountID)
+			offlineModes[a.AccountID] = a.TradingMode
+		}
 		offlineAppended = offlineIDsToAppend(balanceIDs, offlineIDs)
 		for _, id := range offlineAppended {
 			positions, err := s.repo.ListPositionsByAccount(ctx, id, "")
@@ -2084,7 +2210,7 @@ func (s *PortfolioService) ListPortfolios(ctx context.Context, req *portfoliov1.
 				slog.WarnContext(ctx, "ListPortfolios: build offline account portfolio failed", "account_id", id, "error", err)
 				continue
 			}
-			accts = append(accts, loaded{id: id, positions: positions})
+			accts = append(accts, loaded{id: id, modes: modeSet{offlineModes[id]: {}}, positions: positions})
 		}
 	}
 
@@ -2098,7 +2224,7 @@ func (s *PortfolioService) ListPortfolios(ctx context.Context, req *portfoliov1.
 	portfolios := make([]*portfoliov1.Portfolio, 0, len(accts))
 	for _, a := range accts {
 		s.enrichRisk(ctx, a.positions)
-		portfolios = append(portfolios, buildAccountPortfolio(a.id, a.positions, a.bal, val.state(a.id), val.accounts[a.id], val.degraded(a.id)))
+		portfolios = append(portfolios, buildAccountPortfolio(a.id, a.modes, a.positions, a.bal, val.state(a.id), val.accounts[a.id], val.degraded(a.id)))
 	}
 	return &portfoliov1.ListPortfoliosResponse{Portfolios: portfolios}, nil
 }
@@ -2125,27 +2251,27 @@ func offlineIDsToAppend(balanceAccountIDs, offlineIDs []string) []string {
 // owned-account universe ListPortfolios' all-accounts branch trusts. It is the ownership gate for a
 // caller-supplied account_id (an unsynced own account with no balance row and no positions is treated
 // as not-yet-owned; such an account has no portfolio data to leak and its order sizing fails closed
-// on unavailable equity regardless).
-func (s *PortfolioService) callerOwnsAccount(ctx context.Context, userID, accountID string) (bool, error) {
+// on unavailable equity regardless). The returned set holds the stored mode of the row that proves ownership.
+func (s *PortfolioService) callerOwnsAccount(ctx context.Context, userID, accountID string) (modeSet, bool, error) {
 	balances, err := s.repo.ListAccountBalancesByUser(ctx, userID)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	for _, acct := range balances {
 		if acct.AccountID == accountID {
-			return true, nil
+			return modeSet{acct.Balance.TradingMode: {}}, true, nil
 		}
 	}
-	offlineIDs, err := s.repo.ListOfflineAccountIdsByUser(ctx, userID)
+	offline, err := s.repo.ListOfflineAccountIdsByUser(ctx, userID)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
-	for _, id := range offlineIDs {
-		if id == accountID {
-			return true, nil
+	for _, acct := range offline {
+		if acct.AccountID == accountID {
+			return modeSet{acct.TradingMode: {}}, true, nil
 		}
 	}
-	return false, nil
+	return nil, false, nil
 }
 
 // ─── Watchlists (feature 058) ────────────────────────────────────────────────

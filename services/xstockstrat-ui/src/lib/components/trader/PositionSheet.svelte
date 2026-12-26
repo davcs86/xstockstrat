@@ -12,6 +12,7 @@
   import { POSITION_RISK_FLAG } from '@/lib/opportunityShared';
   import { PNL_UNAVAILABLE_LABEL } from '@/lib/portfolioTotals';
   import { fmtR, openR, sideLabel } from '@/lib/positionRisk';
+  import AccountNotice from './AccountNotice.svelte';
 
   // One position's risk, the broker's figures and its fills, read-only, over the exposure list. The broker
   // owns the P&L: nothing here writes.
@@ -30,7 +31,7 @@
   const lineage = usePositionLineage(() => ({
     symbol: position?.symbol ?? null,
     accountId: position?.accountId ?? accounts.selectedAccountId,
-    mode: accounts.environmentMode,
+    mode: accounts.selectedMode,
   }));
   type Fill = NonNullable<typeof lineage.data>['events'][number];
   const fills = $derived(lineage.data?.events ?? []);
@@ -148,7 +149,9 @@
 
       <section class="flex flex-col gap-2">
         <h3 class="font-semibold">Fill lineage</h3>
-        {#if lineage.isLoading}
+        {#if !accounts.selectedMode}
+          <AccountNotice what="fills" />
+        {:else if lineage.isLoading}
           <p class="text-muted-foreground">Loading fills…</p>
         {:else if fills.length === 0}
           <p class="text-muted-foreground">No order.filled events for this position.</p>

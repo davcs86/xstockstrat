@@ -396,6 +396,11 @@ export interface Portfolio {
    * day_pnl_pct and total_pnl are then zero and realized/fee fields unset — not a real $0.
    */
   offlineStateUnavailable: boolean;
+  /**
+   * trading_mode is the stored mode of the rows this portfolio sums; UNSPECIFIED when the server
+   * cannot state one.
+   */
+  tradingMode: TradingMode;
 }
 
 export interface Position {
@@ -490,7 +495,10 @@ export interface PnLResponse {
   range?: TimeRange | undefined;
 }
 
-/** If trading_mode is UNSPECIFIED, returns positions for all modes. */
+/**
+ * A read with trading_mode UNSPECIFIED is answered only when the rows it sums have one mode;
+ * otherwise it is rejected with InvalidArgument. Paper and live are never summed.
+ */
 export interface GetPortfolioRequest {
   /**
    * DEPRECATED: caller identity resolved from the x-user-id header; body value ignored.
@@ -550,7 +558,10 @@ export interface GetPnLRequest {
   range?:
     | TimeRange
     | undefined;
-  /** Filter by trading mode; UNSPECIFIED returns combined P&L. */
+  /**
+   * Filter by trading mode. UNSPECIFIED is answered only when the rows it sums have one mode;
+   * otherwise InvalidArgument. Paper and live are never summed.
+   */
   tradingMode: TradingMode;
   accountId?: string | undefined;
 }
@@ -816,6 +827,7 @@ function createBasePortfolio(): Portfolio {
     feesSinceSnapshot: undefined,
     feesLifetime: undefined,
     offlineStateUnavailable: false,
+    tradingMode: TradingMode.TRADING_MODE_UNSPECIFIED,
   };
 }
 
@@ -871,6 +883,9 @@ export const Portfolio: MessageFns<Portfolio> = {
     }
     if (message.offlineStateUnavailable !== false) {
       writer.uint32(136).bool(message.offlineStateUnavailable);
+    }
+    if (message.tradingMode !== TradingMode.TRADING_MODE_UNSPECIFIED) {
+      writer.uint32(144).int32(tradingModeToNumber(message.tradingMode));
     }
     return writer;
   },
@@ -1018,6 +1033,14 @@ export const Portfolio: MessageFns<Portfolio> = {
           message.offlineStateUnavailable = reader.bool();
           continue;
         }
+        case 18: {
+          if (tag !== 144) {
+            break;
+          }
+
+          message.tradingMode = tradingModeFromJSON(reader.int32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -1104,6 +1127,11 @@ export const Portfolio: MessageFns<Portfolio> = {
         : isSet(object.offline_state_unavailable)
         ? globalThis.Boolean(object.offline_state_unavailable)
         : false,
+      tradingMode: isSet(object.tradingMode)
+        ? tradingModeFromJSON(object.tradingMode)
+        : isSet(object.trading_mode)
+        ? tradingModeFromJSON(object.trading_mode)
+        : TradingMode.TRADING_MODE_UNSPECIFIED,
     };
   },
 
@@ -1160,6 +1188,9 @@ export const Portfolio: MessageFns<Portfolio> = {
     if (message.offlineStateUnavailable !== false) {
       obj.offlineStateUnavailable = message.offlineStateUnavailable;
     }
+    if (message.tradingMode !== TradingMode.TRADING_MODE_UNSPECIFIED) {
+      obj.tradingMode = tradingModeToJSON(message.tradingMode);
+    }
     return obj;
   },
 
@@ -1185,6 +1216,7 @@ export const Portfolio: MessageFns<Portfolio> = {
     message.feesSinceSnapshot = object.feesSinceSnapshot ?? undefined;
     message.feesLifetime = object.feesLifetime ?? undefined;
     message.offlineStateUnavailable = object.offlineStateUnavailable ?? false;
+    message.tradingMode = object.tradingMode ?? TradingMode.TRADING_MODE_UNSPECIFIED;
     return message;
   },
 };

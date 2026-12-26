@@ -70,7 +70,9 @@ async def test_confirm_offline_order_forwards_user_and_returns_derived_status():
 
 
 @pytest.mark.asyncio
-async def test_register_offline_account_binds_offline_broker_type():
+@pytest.mark.parametrize(("mode", "trading_mode"), [("paper", 1), ("live", 2)])
+async def test_register_offline_account_binds_offline_broker_type(mode, trading_mode):
+    """@AC-33 (feature 390): the request carries the named mode, never the deprecated is_paper."""
     from gen.trading.v1 import trading_pb2  # type: ignore
 
     mock_stub = MagicMock()
@@ -83,14 +85,29 @@ async def test_register_offline_account_binds_offline_broker_type():
     with grpc_patch as mock_grpc:
         mock_grpc.secure_channel.return_value = _channel_cm()
         with stub_patch:
-            out = await client.register_offline_account("user-42", "Manual Book")
+            out = await client.register_offline_account("user-42", "Manual Book", mode)
 
     sent = mock_stub.RegisterBrokerAccount.call_args.args[0]
     assert sent.broker_type == 3  # BROKER_TYPE_OFFLINE
+    assert sent.trading_mode == trading_mode
+    assert [f.name for f, _ in sent.ListFields() if f.name == "is_paper"] == []
     assert sent.credentials_json == ""  # offline accounts carry no credentials
     meta = mock_stub.RegisterBrokerAccount.call_args.kwargs["metadata"]
     assert ("x-user-id", "user-42") in meta
     assert out["account"]["broker_type"] == "BROKER_TYPE_OFFLINE"
+
+
+@pytest.mark.asyncio
+async def test_register_offline_account_rejects_an_unknown_mode_without_rpc():
+    mock_stub = MagicMock()
+    mock_stub.RegisterBrokerAccount = AsyncMock()
+    grpc_patch, stub_patch = _patch_trading_stub(mock_stub)
+    with grpc_patch as mock_grpc:
+        mock_grpc.secure_channel.return_value = _channel_cm()
+        with stub_patch:
+            with pytest.raises(ValueError, match="unsupported mode ''"):
+                await client.register_offline_account("user-42", "Manual Book", "")
+    mock_stub.RegisterBrokerAccount.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -493,3 +510,95 @@ async def test_manage_offline_account_confirm_order_surfaces_error_details(code,
                 )
 
     assert str(excinfo.value) == f"{code}: {details}"
+
+
+# ── feature 390: record_order refuses anything it cannot prove is an offline account ──────────
+
+
+def _record_order_stub(accounts=None, lookup_error=None):
+    """A trading stub whose ListBrokerAccounts returns ``accounts`` (or raises) and whose
+    PlaceOrder answers a NEW order."""
+    from gen.trading.v1 import trading_pb2  # type: ignore
+
+    mock_stub = MagicMock()
+    mock_stub.ListBrokerAccounts = AsyncMock(
+        return_value=trading_pb2.ListBrokerAccountsResponse(accounts=accounts or []),
+        side_effect=lookup_error,
+    )
+    mock_stub.PlaceOrder = AsyncMock(return_value=trading_pb2.Order(order_id="ord-9", status=1))
+    return mock_stub
+
+
+async def _record_order(mock_stub, account_id):
+    from mcp.server.mcpserver import MCPServer
+
+    from app.tools import register_tools
+    from tests.conftest import TRADER, _ctx
+
+    server = MCPServer("test-agent")
+    register_tools(server)
+    fn = server._tool_manager.get_tool("manage_offline_account").fn
+    grpc_patch, stub_patch = _patch_trading_stub(mock_stub)
+    with grpc_patch as mock_grpc:
+        mock_grpc.secure_channel.return_value = _channel_cm()
+        with stub_patch:
+            return await fn(
+                _ctx(TRADER),
+                operation="record_order",
+                account_id=account_id,
+                symbol="AAPL",
+                side="buy",
+                qty=1,
+            )
+
+
+def _owned_accounts():
+    from gen.trading.v1 import trading_pb2  # type: ignore
+
+    return [
+        trading_pb2.BrokerAccount(id="acct-7", broker_type=1),  # a live Alpaca account
+        trading_pb2.BrokerAccount(id="acct-9", broker_type=3, is_paper=True),  # offline
+    ]
+
+
+@pytest.mark.asyncio
+async def test_ac110_record_order_refuses_a_broker_account():
+    """@AC-110: a broker account id is refused and no PlaceOrder is made; the offline account's
+    order is sent exactly once."""
+    mock_stub = _record_order_stub(_owned_accounts())
+
+    with pytest.raises(ToolError) as excinfo:
+        await _record_order(mock_stub, "acct-7")
+    assert "acct-7" in str(excinfo.value) and "offline" in str(excinfo.value)
+    mock_stub.PlaceOrder.assert_not_awaited()
+
+    out = await _record_order(mock_stub, "acct-9")
+    assert out["order"]["order_id"] == "ord-9"
+    assert mock_stub.PlaceOrder.await_count == 1
+    assert mock_stub.PlaceOrder.call_args.args[0].account_id == "acct-9"
+    for call in mock_stub.ListBrokerAccounts.call_args_list:
+        assert ("x-user-id", "u-2") in call.kwargs["metadata"]
+
+
+def _lookup_unavailable():
+    import grpc
+
+    return grpc.aio.AioRpcError(grpc.StatusCode.UNAVAILABLE, None, None, details="trading down")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "stub_args",
+    [
+        {"lookup_error": _lookup_unavailable()},
+        {"accounts": _owned_accounts()},
+        {"accounts": []},
+    ],
+    ids=["the lookup fails", "the id is not in the list", "the list is empty"],
+)
+async def test_ac141_record_order_fails_closed(stub_args):
+    """@AC-141: when the account cannot be proven offline the tool errors and sends no order."""
+    mock_stub = _record_order_stub(**stub_args)
+    with pytest.raises(ToolError, match="acct-x.*no order was recorded"):
+        await _record_order(mock_stub, "acct-x")
+    mock_stub.PlaceOrder.assert_not_awaited()

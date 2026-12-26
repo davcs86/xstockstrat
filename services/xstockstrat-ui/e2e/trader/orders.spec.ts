@@ -1,13 +1,27 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from '../helpers/test';
-import { addAuthCookie } from '../helpers/auth';
+import { addAuthCookie, addCookieWithRoles } from '../helpers/auth';
 import {
   expectFocusOnMarkedTrigger,
   expectRowMenuSettled,
   openMarkedRowMenu,
 } from '../helpers/rowMenu';
 import { toast } from '../helpers/toast';
-import { ORDER_FILLED, ORDER_WORKING } from '../fixtures/orders';
+import {
+  BROKER_ACCOUNT_ALPACA,
+  BROKER_ACCOUNT_LIVE,
+  BROKER_ACCOUNT_OFFLINE,
+  BROKER_ACCOUNT_OFFLINE_LIVE,
+} from '../fixtures/accounts';
+import {
+  ORDER_FILLED,
+  ORDER_LIVE_GONE_ACCOUNT,
+  ORDER_LIVE_WORKING,
+  ORDER_MODE_UNKNOWN,
+  ORDER_OFFLINE_LIVE,
+  ORDER_OFFLINE_PAPER,
+  ORDER_WORKING,
+} from '../fixtures/orders';
 
 const PLACE = '**/trader/api/xstockstrat.trading.v1.TradingService/PlaceOrder';
 const REPLACE = '**/trader/api/xstockstrat.trading.v1.TradingService/ReplaceOrder';
@@ -264,6 +278,7 @@ const STATE_ORDERS = [
   timeInForce: 1,
   accountId: 'alpaca-default',
   brokerType: 1,
+  tradingMode: 1, // PAPER
   ...order,
 }));
 
@@ -302,7 +317,7 @@ test.describe('Trader — Orders, by state', () => {
     await expect(page.getByTestId('order-row-ord-new')).toBeVisible();
   });
 
-  const dialogButton = (page: import('@playwright/test').Page, name: string) =>
+  const dialogButton = (page: Page, name: string) =>
     page.getByRole('alertdialog').getByRole('button', { name, exact: true });
 
   test('Edit and Cancel are enabled for NEW and PARTIALLY_FILLED and disabled for FILLED; PENDING_APPROVAL is shown', async ({
@@ -369,7 +384,7 @@ test.describe('Trader — Orders, by state', () => {
   });
 
   test.describe('Row menu confirm flow (feature 350)', () => {
-    async function expectOtherRowMenuOpensOnOneClick(page: import('@playwright/test').Page) {
+    async function expectOtherRowMenuOpensOnOneClick(page: Page) {
       await page.getByTestId('actions-ord-partial').click();
       await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeVisible();
     }
@@ -423,5 +438,168 @@ test.describe('Trader — Orders, by state', () => {
       await expect(page.locator('[role="menu"]')).toHaveCount(0);
       await expect(page.getByRole('dialog', { name: 'Edit order AAPL' })).toBeVisible();
     });
+  });
+});
+
+test.describe('Edit order, by mode (feature 390)', () => {
+  const TRADING = '**/trader/api/xstockstrat.trading.v1.TradingService/';
+  const ORDERS = [
+    ORDER_WORKING,
+    ORDER_LIVE_WORKING,
+    ORDER_LIVE_GONE_ACCOUNT,
+    ORDER_OFFLINE_LIVE,
+    ORDER_OFFLINE_PAPER,
+    ORDER_MODE_UNKNOWN,
+  ];
+  let replaced: Record<string, unknown>[];
+
+  const setUp = async (page: Page, liveTradingEnabled: boolean) => {
+    const json = (body: unknown) => ({
+      contentType: 'application/json',
+      body: JSON.stringify(body),
+    });
+    await addCookieWithRoles(page, ['trader']);
+    await page.route(`${TRADING}ListBrokerAccounts`, (route) =>
+      route.fulfill(
+        json({
+          accounts: [
+            BROKER_ACCOUNT_ALPACA,
+            BROKER_ACCOUNT_LIVE,
+            BROKER_ACCOUNT_OFFLINE,
+            BROKER_ACCOUNT_OFFLINE_LIVE,
+          ],
+        }),
+      ),
+    );
+    await page.route(`${TRADING}GetTradingEnvironment`, (route) =>
+      route.fulfill(json({ liveTradingEnabled })),
+    );
+    await page.route(`${TRADING}ListOrders`, (route) => route.fulfill(json({ orders: ORDERS })));
+    await page.route(`${TRADING}GetOrder`, (route) => {
+      const { orderId } = route.request().postDataJSON();
+      return route.fulfill(json(ORDERS.find((order) => order.orderId === orderId)));
+    });
+    await page.route(REPLACE, (route) => {
+      replaced.push(route.request().postDataJSON());
+      return route.fulfill(json({ ...ORDER_LIVE_WORKING, qty: 100 }));
+    });
+  };
+
+  const save = (page: Page) => page.getByRole('button', { name: 'Save changes' });
+  const question = (page: Page) => page.getByRole('alertdialog', { name: 'Change live order?' });
+
+  async function openEdit(page: Page, orderId: string) {
+    await page.goto(`/trader/orders/${orderId}/edit`);
+    await expect(save(page)).toBeVisible();
+  }
+
+  test.beforeEach(() => {
+    replaced = [];
+  });
+
+  test('@AC-123 the form names the account and the order’s own mode', async ({ page }) => {
+    await setUp(page, true);
+    for (const [order, account, mode] of [
+      [ORDER_WORKING, 'Alpaca Paper', 'Paper'],
+      [ORDER_LIVE_WORKING, 'Alpaca live', 'Live'],
+      [ORDER_LIVE_GONE_ACCOUNT, 'acct-gone', 'Live'],
+      [ORDER_MODE_UNKNOWN, 'Alpaca live', 'Mode unknown'],
+    ] as const) {
+      await openEdit(page, order.orderId);
+      await expect(page.getByTestId('edit-account').locator('> *')).toHaveText([account, mode]);
+    }
+  });
+
+  test('@AC-124 a live edit asks, from the old value to the new, and is sent once', async ({
+    page,
+  }) => {
+    await setUp(page, true);
+    await openEdit(page, ORDER_LIVE_WORKING.orderId);
+    await page.getByLabel('Quantity').fill('100');
+    await save(page).click();
+    await expect(question(page)).toContainText('Alpaca live');
+    await expect(question(page).getByText('Live', { exact: true })).toBeVisible();
+    await expect(question(page)).toContainText('AAPL');
+    await expect(question(page)).toContainText('10 → 100');
+    expect(replaced).toHaveLength(0);
+
+    await question(page).getByRole('button', { name: 'Cancel' }).click();
+    await expect(question(page)).toBeHidden();
+    await expect(page.getByLabel('Quantity')).toHaveValue('100');
+    expect(replaced).toHaveLength(0);
+
+    await save(page).click();
+    await question(page).getByRole('button', { name: 'Confirm' }).dblclick();
+    await expect(toast(page, 'Order updated')).toBeVisible();
+    expect(replaced).toEqual([
+      expect.objectContaining({ orderId: ORDER_LIVE_WORKING.orderId, qty: 100 }),
+    ]);
+  });
+
+  test('an order that states no mode asks too: it may be live', async ({ page }) => {
+    await setUp(page, true);
+    await openEdit(page, ORDER_MODE_UNKNOWN.orderId);
+    await page.getByLabel('Quantity').fill('12');
+    await save(page).click();
+    await expect(question(page).getByText('Mode unknown')).toBeVisible();
+    expect(replaced).toHaveLength(0);
+  });
+
+  for (const order of [ORDER_WORKING, ORDER_OFFLINE_PAPER, ORDER_OFFLINE_LIVE]) {
+    test(`@AC-125 an edit of ${order.orderId} is sent at once`, async ({ page }) => {
+      await setUp(page, true);
+      await openEdit(page, order.orderId);
+      await page.getByLabel('Quantity').fill('12');
+      await save(page).click();
+      await expect(toast(page, 'Order updated')).toBeVisible();
+      expect(replaced).toEqual([expect.objectContaining({ orderId: order.orderId, qty: 12 })]);
+    });
+  }
+
+  test('@AC-126 a value typed for one order never reaches another', async ({ page }) => {
+    await setUp(page, true);
+    await page.goto('/trader/orders');
+    const edit = async (orderId: string) => {
+      await page.getByTestId(`actions-${orderId}`).click();
+      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+      const sheet = page.getByRole('dialog', { name: /^Edit order/ });
+      await expect(sheet.getByLabel('Quantity')).toBeVisible();
+      return sheet;
+    };
+    const first = await edit(ORDER_WORKING.orderId);
+    await first.getByLabel('Quantity').fill('100');
+    await first.getByRole('button', { name: 'Cancel' }).click();
+    await expect(first).toBeHidden();
+    const second = await edit(ORDER_LIVE_WORKING.orderId);
+    await expect(second.getByTestId('edit-account')).toContainText('Alpaca live');
+    await expect(second.getByLabel('Quantity')).toHaveValue('');
+  });
+
+  test('@AC-127 with live trading off a live order cannot be edited, and the form says why', async ({
+    page,
+  }) => {
+    await setUp(page, false);
+    await openEdit(page, ORDER_LIVE_WORKING.orderId);
+    await expect(save(page)).toBeDisabled();
+    await expect(page.getByText('Live trading is not enabled on this deployment')).toBeVisible();
+    await openEdit(page, ORDER_WORKING.orderId);
+    await expect(save(page)).toBeEnabled();
+  });
+
+  test('going offline while the question is open says the edit was not saved', async ({
+    page,
+    context,
+  }) => {
+    await setUp(page, true);
+    await page.unroute(REPLACE);
+    await openEdit(page, ORDER_LIVE_WORKING.orderId);
+    await page.getByLabel('Quantity').fill('100');
+    await save(page).click();
+    await expect(question(page)).toBeVisible();
+    await context.setOffline(true);
+    await question(page).getByRole('button', { name: 'Confirm' }).click();
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('No connection');
+    await expect(page.getByLabel('Quantity')).toHaveValue('100');
+    await context.setOffline(false);
   });
 });

@@ -29,7 +29,7 @@ func TestPlaceOrder_RejectsCrossAccount(t *testing.T) {
 	s := &TradingService{
 		cfgW:         &config.Watcher{},
 		platformCfgW: &config.Watcher{},
-		brokers:      map[string]brokerPoolEntry{"acct-owner": {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "owner"}},
+		brokers:      map[string]brokerPoolEntry{"acct-owner": {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "owner", isPaper: true}},
 	}
 	_, err := s.PlaceOrder(ctxAsUser("attacker"), &tradingv1.PlaceOrderRequest{
 		Symbol: "AAPL", Side: tradingv1.OrderSide_ORDER_SIDE_BUY, Qty: 1,
@@ -46,7 +46,7 @@ func TestPlaceOrder_RejectsMissingCaller(t *testing.T) {
 	s := &TradingService{
 		cfgW:         &config.Watcher{},
 		platformCfgW: &config.Watcher{},
-		brokers:      map[string]brokerPoolEntry{"acct-owner": {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "owner"}},
+		brokers:      map[string]brokerPoolEntry{"acct-owner": {brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "owner", isPaper: true}},
 	}
 	_, err := s.PlaceOrder(context.Background(), &tradingv1.PlaceOrderRequest{
 		Symbol: "AAPL", Side: tradingv1.OrderSide_ORDER_SIDE_BUY, Qty: 1,

@@ -22,14 +22,14 @@ Feature: fix-config-audit-author-spoof (config)
       | admin-7     | 4     |             | 2      |
       | user-42     | 1     | user-42     | absent |
 
-  @AC-2 @FR-2 @regression @feature-241 @feature-319
-  Scenario: An automated internal-caller write is attributed to its x-internal-caller identity
+  @AC-2 @FR-2 @regression @feature-241 @feature-319 @feature-390
+  Scenario: An x-internal-caller header without a grant is never an identity
     Given a caller with no x-user-id and x-internal-caller "trading-reconciliation-poller" from an mTLS peer with DNS SAN "xstockstrat-trading"
     And the "platform.trading_state" row in environment "staging" with user_id "" holds "ACTIVE"
     When SetConfig writes "platform.trading_state" = "REDUCE_ONLY" in environment "staging" with author "someone-else@example.com"
-    Then the write succeeds
-    And the newest config.config_audit row for "platform.trading_state" has changed_by "trading-reconciliation-poller"
-    And its caller_identity is "trading-reconciliation-poller"
+    Then the write fails with PERMISSION_DENIED and the row still holds "ACTIVE"
+    And no config.config_audit row for "platform.trading_state" has changed_by or caller_identity "trading-reconciliation-poller"
+    And a write of "platform.log_level" = "debug" by x-user-id "admin-7" with x-access-scope "7" and the same x-internal-caller header succeeds with updated_by "admin-7" and a NULL caller_identity
 
   @AC-3 @FR-3 @FR-2 @regression @feature-241
   Scenario Outline: A write with a free-text author but no propagated identity is rejected

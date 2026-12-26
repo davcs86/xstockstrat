@@ -76,7 +76,7 @@ func newAdoptHarness(cfg map[string]float64, accounts ...adoptAccount) *adoptHar
 				return nil, errors.New("unexpected GetOrder")
 			}
 		}
-		brokers[a.id] = brokerPoolEntry{client: a.fb, brokerType: a.brokerType, userID: legUser}
+		brokers[a.id] = brokerPoolEntry{client: a.fb, brokerType: a.brokerType, userID: legUser, isPaper: true}
 	}
 	clk := &adoptClock{t: time.Date(2026, 11, 27, 15, 0, 0, 0, time.UTC)}
 	svc := newLegPollSvc(brokers, repo, ledger)

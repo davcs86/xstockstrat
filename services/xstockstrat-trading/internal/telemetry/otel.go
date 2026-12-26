@@ -328,12 +328,11 @@ const (
 var Loops = []Loop{LoopFillPoller, LoopReconciliation, LoopPositionSync, LoopCredentialHealth, LoopBracketWatchdog, LoopOrderIntentSweeper}
 
 var (
-	flattenOutcome     = NewCounter("trading.flatten.outcome")
-	bracketOutcome     = NewCounter("trading.bracket.outcome")
-	orderSubmit        = NewCounter("trading.order_submit")
-	ledgerEmit         = NewCounter("trading.ledger_emit")
-	alertEmit          = NewCounter("trading.alert_emit")
-	escalationSystemic = NewCounter("trading.escalation.systemic")
+	flattenOutcome = NewCounter("trading.flatten.outcome")
+	bracketOutcome = NewCounter("trading.bracket.outcome")
+	orderSubmit    = NewCounter("trading.order_submit")
+	ledgerEmit     = NewCounter("trading.ledger_emit")
+	alertEmit      = NewCounter("trading.alert_emit")
 
 	reconcilePositionSkip = NewCounter("trading.reconciliation.position_check_skipped")
 )
@@ -371,10 +370,6 @@ func RecordLedgerEmit(ctx context.Context, eventType, outcome string) {
 
 func RecordAlertEmit(ctx context.Context, alertKind, outcome string) {
 	alertEmit.Add(ctx, 1, attribute.String(KeyAlertKind, alertKind), attribute.String(KeyOutcome, outcome))
-}
-
-func RecordEscalationSystemic(ctx context.Context) {
-	escalationSystemic.Add(ctx, 1)
 }
 
 // ReconcileSkipOutcome is a closed outcome set; no per-account attribute is ever recorded (cardinality).

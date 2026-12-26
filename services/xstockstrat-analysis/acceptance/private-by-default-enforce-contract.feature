@@ -19,11 +19,11 @@ Feature: private-by-default-enforce-contract (analysis)
     When the call is served
     Then it fails with status "UNAUTHENTICATED"
 
-  @AC-14 @FR-7 @feature-225
+  @AC-14 @FR-7 @feature-225 @feature-390
   Scenario: QueryPnLPatterns returns only the caller's own pattern samples
-    Given pattern samples for AAPL from positions owned by user "u-1" and from positions owned by user "u-2", each set at least "analysis.patterns.min_sample_count"
+    Given pattern samples for AAPL from paper positions owned by user "u-1" and from paper positions owned by user "u-2", each set at least "analysis.patterns.min_sample_count"
     And factor "sig:newsletter-b" appears only in u-2's samples
-    When user "u-1" calls analysis "QueryPnLPatterns" for symbol "AAPL" with "x-user-id: u-1"
+    When user "u-1" calls analysis "QueryPnLPatterns" for symbol "AAPL" and trading mode "TRADING_MODE_PAPER" with "x-user-id: u-1"
     Then no returned factor is "sig:newsletter-b"
     And every returned factor's sample_count counts only u-1's samples
 

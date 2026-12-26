@@ -80,27 +80,30 @@ describe('internal-caller SetConfig over a real gRPC connection', () => {
     });
   }
 
-  it('@AC-2 accepts an internal-caller write of REDUCE_ONLY, with no admin scope, attributed to the caller', async (t) => {
-    const out: string[] = [];
-    const write = process.stdout.write.bind(process.stdout);
-    t.mock.method(process.stdout, 'write', (chunk: any, ...rest: any[]) => {
-      out.push(String(chunk));
-      return write(chunk, ...rest);
-    });
+  it('@AC-2 390 @AC-51 denies the former poller writing REDUCE_ONLY without admin scope, and writes nothing', async () => {
     queries = [];
     keyExists = true;
     const { err } = await setConfig(md({ 'x-internal-caller': 'trading-reconciliation-poller' }), {
       author: 'someone-else@example.com',
     });
-    assert.equal(err, null, 'internal-caller write must succeed without admin scope');
+    assert.equal(err?.code, grpc.status.PERMISSION_DENIED);
+    assert.equal(queries.length, 0, 'no existence SELECT and no INSERT for the removed grant');
+  });
+
+  it('an admin still writes trading_state, attributed to the admin', async () => {
+    queries = [];
+    keyExists = true;
+    const { err } = await setConfig(md({ [HEADER_ACCESS_SCOPE]: '7', [HEADER_USER_ID]: 'admin-7' }), {
+      value: { stringVal: 'HALTED' },
+    });
+    assert.equal(err, null, 'admin write must succeed');
     const insert = insertQuery();
     assert.ok(insert, 'the INSERT must run');
     // Feature 147 params: [namespace, key, value_type, value_data, value_encrypted, is_secret,
     // updated_by, update_reason, environment, user_id, caller_identity].
-    assert.equal(insert!.params?.[10], 'trading-reconciliation-poller');
-    assert.equal(insert!.params?.[6], 'trading-reconciliation-poller');
     assert.equal(insert!.params?.[1], 'trading_state');
-    assert.ok(!out.some((l) => /canonicalis/i.test(l)), 'no rewrite line is logged');
+    assert.equal(insert!.params?.[6], 'admin-7');
+    assert.equal(insert!.params?.[10], null);
   });
 
   it('306 @AC-3 a prefixed poller key is INVALID_ARGUMENT and writes nothing', async () => {
@@ -113,14 +116,14 @@ describe('internal-caller SetConfig over a real gRPC connection', () => {
     assert.equal(insertQuery(), undefined);
   });
 
-  it('accepts the same caller writing HALTED', async () => {
+  it('denies the same caller writing HALTED, and writes nothing', async () => {
     queries = [];
     keyExists = true;
     const { err } = await setConfig(md({ 'x-internal-caller': 'trading-reconciliation-poller' }), {
       value: { stringVal: 'HALTED' },
     });
-    assert.equal(err, null);
-    assert.ok(insertQuery());
+    assert.equal(err?.code, grpc.status.PERMISSION_DENIED);
+    assert.equal(queries.length, 0);
   });
 
   it('rejects the same caller writing ACTIVE — direction restriction — and writes nothing', async () => {
@@ -174,7 +177,7 @@ describe('internal-caller SetConfig over a real gRPC connection', () => {
     return records;
   }
 
-  it('@AC-1 (319) denies the poller header from a peer without the trading SAN, and writes nothing', async (t) => {
+  it('@AC-1 (319) denies the poller header from any peer, the trading leaf included, and writes nothing', async (t) => {
     const logs = captureLogs(t);
     const poller = md({ [HEADER_INTERNAL_CALLER]: 'trading-reconciliation-poller' });
     queries = [];
@@ -202,12 +205,9 @@ describe('internal-caller SetConfig over a real gRPC connection', () => {
     ]);
 
     queries = [];
-    const allowed = await setConfig(poller, { value: { stringVal: 'HALTED' } }, client);
-    assert.equal(allowed.err, null, 'the same request from the trading leaf succeeds');
-    const insert = insertQuery();
-    assert.ok(insert);
-    assert.equal(insert!.params?.[6], 'trading-reconciliation-poller');
-    assert.equal(insert!.params?.[10], 'trading-reconciliation-poller');
+    const fromTrading = await setConfig(poller, { value: { stringVal: 'HALTED' } }, client);
+    assert.equal(fromTrading.err?.code, grpc.status.PERMISSION_DENIED, 'the trading leaf is denied too');
+    assert.equal(queries.length, 0);
   });
 
   it('an admin write carrying a forged x-internal-caller is attributed to the admin, caller_identity unset', async () => {

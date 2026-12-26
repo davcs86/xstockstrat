@@ -507,6 +507,35 @@ async def _write_source_bearer(ctx: Context, tool: str, slug: str, bearer_token:
     return f"ingest.{secret_key}"
 
 
+def _require_account_mode(mode: str, operation: str) -> None:
+    """A new account's mode is the caller's explicit choice: a missing or unknown one is refused."""
+    if mode.strip().lower() not in client._TRADING_MODE:
+        raise ToolError(f"{operation} requires mode: 'paper' or 'live'")
+
+
+async def _require_offline_account(user_id: str, account_id: str) -> None:
+    """record_order sends PlaceOrder, which a broker account routes to its broker. Fails closed:
+    refuses unless the caller's own account list shows ``account_id`` as OFFLINE."""
+    try:
+        accounts = (await client.list_broker_accounts(user_id))["accounts"]
+    except grpc.aio.AioRpcError as e:
+        raise ToolError(
+            f"record_order could not confirm that account '{account_id}' is offline "
+            f"({_grpc_error_message(e, deadline_s=client._RPC_TIMEOUT_S)}); no order was recorded"
+        ) from e
+    account = next((a for a in accounts if a.get("id") == account_id), None)
+    if account is None:
+        raise ToolError(
+            f"record_order: account '{account_id}' is not one of your accounts, so it cannot be "
+            "confirmed offline; no order was recorded"
+        )
+    if account.get("broker_type") != "BROKER_TYPE_OFFLINE":
+        raise ToolError(
+            f"record_order works on offline accounts only: account '{account_id}' is a broker "
+            "account; no order was recorded"
+        )
+
+
 def register_tools(server: MCPServer) -> None:
     # Register the propagation middleware before the tools so it wraps every tools/call.
     server.middleware.append(CallerPropagationMiddleware())
@@ -2570,6 +2599,7 @@ def register_tools(server: MCPServer) -> None:
         as_of: str = "",
         client_snapshot_id: str = "",
         positions_json: str = "",
+        mode: str = "",
     ) -> dict:
         """Manage a manually-tracked OFFLINE account and its orders (feature 157).
 
@@ -2578,9 +2608,13 @@ def register_tools(server: MCPServer) -> None:
         CALLER's own account (ownership from the verified identity); broker accounts are rejected.
 
         operation:
-          'create_account'  — create a new offline account. Requires display_name. Returns
+          'create_account'  — create a new offline account. Requires display_name and mode
+              ('paper' or 'live' — the account's mode, fixed at creation; other operations ignore
+              mode). A live account needs a session with the trading scope. Returns
               {"account": …}.
-          'record_order'    — record a NEW order (no broker submit). Requires account_id, symbol,
+          'record_order'    — record a NEW order (no broker submit). The account must be one of
+              your OFFLINE accounts: a broker account id, or one that cannot be confirmed offline,
+              is refused and no order is sent. Requires account_id, symbol,
               side ('buy'|'sell'), qty; order_type defaults 'market'. client_order_id is an optional
               idempotency nonce that must be a UUID (auto-generated when omitted). Returns
               {"order": …} (status NEW, filled_qty 0).
@@ -2612,7 +2646,8 @@ def register_tools(server: MCPServer) -> None:
             if operation == "create_account":
                 if not display_name:
                     raise ToolError("create_account requires a display_name")
-                return await client.register_offline_account(user_id, display_name)
+                _require_account_mode(mode, "create_account")
+                return await client.register_offline_account(user_id, display_name, mode)
             if operation == "record_order":
                 if not account_id or not symbol or not side or qty <= 0:
                     raise ToolError("record_order requires account_id, symbol, side, and qty > 0")
@@ -2621,6 +2656,7 @@ def register_tools(server: MCPServer) -> None:
                     uuid.UUID(nonce)
                 except ValueError:
                     raise ToolError(f"client_order_id must be a UUID, got {nonce!r}") from None
+                await _require_offline_account(user_id, account_id)
                 return await client.record_offline_order(
                     user_id, account_id, symbol, side, order_type, qty, nonce
                 )
@@ -2675,6 +2711,7 @@ def register_tools(server: MCPServer) -> None:
         broker_type: str = "",
         credentials_json: str = "",
         reason: str = "",
+        mode: str = "",
     ) -> dict:
         """Manage BROKER accounts (Alpaca / IBKR) — feature 164.
 
@@ -2688,12 +2725,16 @@ def register_tools(server: MCPServer) -> None:
 
         operation:
           'register'          — register a new broker account. Requires display_name, broker_type
-              ('alpaca' or 'ibkr'), and credentials_json (broker-specific blob:
+              ('alpaca' or 'ibkr'), mode ('paper' or 'live' — the account's mode, fixed at
+              registration; other operations ignore mode), and credentials_json (broker-specific
+              blob:
               Alpaca {"api_key":…,"api_secret":…}; IBKR {"consumer_key":…,"access_token":…,
               "access_token_secret":…,"ibkr_account_id":…,"signature_key":…,
               "encryption_key":…,"dh_prime":…}, the last three as PEM strings).
               Returns {"account": …} (with credential_status). Offline accounts are NOT
-              created here — use manage_offline_account.
+              created here — use manage_offline_account. Registering a live account, and
+              rotating a live account's credentials, need a session with the trading scope and
+              live trading enabled on the deployment; otherwise the backend's refusal is returned.
           'update_credentials' — rotate an account's credentials. Requires account_id and
               credentials_json. Returns {"account": …}. The backend rejects offline accounts
               (FAILED_PRECONDITION), invalid JSON (INVALID_ARGUMENT), and an IBKR blob missing
@@ -2718,8 +2759,9 @@ def register_tools(server: MCPServer) -> None:
                         "register requires display_name, broker_type ('alpaca' or 'ibkr'), "
                         "and credentials_json"
                     )
+                _require_account_mode(mode, "register")
                 return await client.register_broker_account(
-                    user_id, display_name, broker_type, credentials_json
+                    user_id, display_name, broker_type, credentials_json, mode
                 )
             if operation == "update_credentials":
                 if not account_id or not credentials_json:
@@ -2763,7 +2805,9 @@ def register_tools(server: MCPServer) -> None:
         Offline accounts (feature 157) appear alongside broker accounts, each distinguishable by its
         broker_type (BROKER_TYPE_ALPACA / BROKER_TYPE_IBKR / BROKER_TYPE_OFFLINE). Ownership is
         resolved server-side from the verified x-user-id. Credentials are not part of an account and
-        are never returned. Returns {"accounts": [...]}.
+        are never returned. Returns {"accounts": [...]}. Each account reports is_paper (its mode,
+        fixed at registration) and broker_unreachable (true while new and edited orders are blocked
+        because its broker could not be read; it clears by itself).
         Correlation: each account's `id` is the join key to positions — it matches `account_id` on
             get_positions rows, and is the value get_positions_by_account_id takes as its
             `account_id` argument. Accounts carry no `symbol` or `strategy_id`. See the

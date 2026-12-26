@@ -115,7 +115,7 @@ func TestPollFills_KnownUnpooledAccountSkipped_AC2(t *testing.T) {
 			logs := captureLogs(t)
 			fb := unexpectedGetOrderBroker()
 			repo := &fallbackLookupRepo{rows: map[string]*repository.BrokerAccountRecord{fbOwnerlessAcct: tc.row}}
-			svc := fallbackSvc(map[string]brokerPoolEntry{fbOwnedAcct: {client: fb, brokerType: tc.soleType, userID: "user-42"}}, repo)
+			svc := fallbackSvc(map[string]brokerPoolEntry{fbOwnedAcct: {client: fb, brokerType: tc.soleType, userID: "user-42", isPaper: true}}, repo)
 			svc.orders["ord-901"] = ownerlessOrder("ord-901", "brk-901")
 
 			svc.pollFills(context.Background())
@@ -149,12 +149,13 @@ func TestPollFills_LegacyAccountAdoptsSoleEntry_AC3(t *testing.T) {
 		return &broker.BrokerOrder{Status: "new"}, nil
 	}}
 	repo := &fallbackLookupRepo{}
-	svc := fallbackSvc(map[string]brokerPoolEntry{fbOwnedAcct: {client: fb, brokerType: alpacaType, userID: "user-42"}}, repo)
+	svc := fallbackSvc(map[string]brokerPoolEntry{fbOwnedAcct: {client: fb, brokerType: alpacaType, userID: "user-42", isPaper: true}}, repo)
 	svc.repo = repository.NewTradingRepoWithDB(&persistedStatusDB{})
 	svc.ledger = &recordingLedgerClient{}
 	svc.notify = &fakeNotifyClient{}
 	svc.orders["ord-902"] = &tradingv1.Order{
 		OrderId: "ord-902", AccountId: fbLegacyAcct, BrokerOrderId: "brk-902", Status: tradingv1.OrderStatus_ORDER_STATUS_NEW,
+		TradingMode: commonv1.TradingMode_TRADING_MODE_PAPER,
 	}
 
 	svc.pollFills(context.Background())
@@ -175,7 +176,7 @@ func TestPollFills_LookupErrorFailsClosed(t *testing.T) {
 	logs := captureLogs(t)
 	fb := unexpectedGetOrderBroker()
 	repo := &fallbackLookupRepo{err: errors.New("db down")}
-	svc := fallbackSvc(map[string]brokerPoolEntry{fbOwnedAcct: {client: fb, brokerType: alpacaType, userID: "user-42"}}, repo)
+	svc := fallbackSvc(map[string]brokerPoolEntry{fbOwnedAcct: {client: fb, brokerType: alpacaType, userID: "user-42", isPaper: true}}, repo)
 	svc.cfgW = floatCfg(map[string]float64{"broker.timeout_ms": 250})
 	svc.orders["ord-901"] = ownerlessOrder("ord-901", "brk-901")
 
@@ -207,7 +208,7 @@ func TestPollFills_DistinctUnpooledIdsLookedUpOnce(t *testing.T) {
 	repo := &fallbackLookupRepo{rows: map[string]*repository.BrokerAccountRecord{
 		fbOwnerlessAcct: {ID: fbOwnerlessAcct, UserID: "", IsActive: false, BrokerType: alpacaType},
 	}}
-	svc := fallbackSvc(map[string]brokerPoolEntry{fbOwnedAcct: {client: fb, brokerType: alpacaType, userID: "user-42"}}, repo)
+	svc := fallbackSvc(map[string]brokerPoolEntry{fbOwnedAcct: {client: fb, brokerType: alpacaType, userID: "user-42", isPaper: true}}, repo)
 	svc.orders["ord-a"] = ownerlessOrder("ord-a", "brk-a")
 	svc.orders["ord-b"] = ownerlessOrder("ord-b", "brk-b")
 
@@ -242,7 +243,7 @@ func TestPollFills_PooledFillHandlingUnchanged_AC5(t *testing.T) {
 			}}
 			repo := &fallbackLookupRepo{}
 			ledger := &recordingLedgerClient{}
-			svc := fallbackSvc(map[string]brokerPoolEntry{fbOwnedAcct: {client: fb, brokerType: alpacaType, userID: "user-42"}}, repo)
+			svc := fallbackSvc(map[string]brokerPoolEntry{fbOwnedAcct: {client: fb, brokerType: alpacaType, userID: "user-42", isPaper: true}}, repo)
 			svc.repo = repository.NewTradingRepoWithDB(&persistedStatusDB{})
 			svc.ledger = ledger
 			svc.notify = &fakeNotifyClient{}
@@ -275,7 +276,7 @@ func TestPollFills_NoLookupOnCommonPath(t *testing.T) {
 		}}
 		repo := &fallbackLookupRepo{}
 		// IBKR: alpacaCallContext reads no config for it, so the nil cfgW isolates the lookup path.
-		svc := fallbackSvc(map[string]brokerPoolEntry{fbOwnedAcct: {client: fb, brokerType: ibkrType, userID: "user-42"}}, repo)
+		svc := fallbackSvc(map[string]brokerPoolEntry{fbOwnedAcct: {client: fb, brokerType: ibkrType, userID: "user-42", isPaper: true}}, repo)
 		svc.cfgW = nil
 		svc.orders["ord-903"] = &tradingv1.Order{
 			OrderId: "ord-903", AccountId: fbOwnedAcct, BrokerOrderId: "brk-903", Status: tradingv1.OrderStatus_ORDER_STATUS_NEW, Qty: 10,
@@ -307,8 +308,8 @@ func TestPollFills_NoLookupOnCommonPath(t *testing.T) {
 		fb1, fb2 := unexpectedGetOrderBroker(), unexpectedGetOrderBroker()
 		repo := &fallbackLookupRepo{}
 		svc := fallbackSvc(map[string]brokerPoolEntry{
-			fbOwnedAcct:    {client: fb1, brokerType: alpacaType, userID: "user-42"},
-			"acct-owned-2": {client: fb2, brokerType: alpacaType, userID: "user-43"},
+			fbOwnedAcct:    {client: fb1, brokerType: alpacaType, userID: "user-42", isPaper: true},
+			"acct-owned-2": {client: fb2, brokerType: alpacaType, userID: "user-43", isPaper: true},
 		}, repo)
 		svc.orders["ord-901"] = ownerlessOrder("ord-901", "brk-901")
 
