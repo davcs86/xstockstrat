@@ -1,7 +1,7 @@
 # Feature: fix-identity-audit-delivery
 
 **Type**: bug
-**Development Branch**: `claude/friendly-newton-lgk1l3`
+**Development Branch**: `claude/fix-identity-audit-delivery`
 **GitHub Issue**: none (Issues disabled); defect report `docs/reports/2026-12-25-identity-audit-events-never-delivered-defect.md`, `docs/reports/2026-12-25-identity-audit-stalled-ledger-parks-handlers-defect.md`
 **Severity**: SEV-2
 **Created**: 2026-12-26
@@ -33,4 +33,4 @@ on, without e-mail addresses, with a 3-second limit and a log line of its own fo
 
 ## Next Action
 
-Merge once `xstockstrat-config` runs on Go on staging, then check the first `identity.user.*` event in the ledger.
+Merge, then check the first `identity.user.*` event in the ledger.
