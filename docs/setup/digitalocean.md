@@ -248,8 +248,8 @@ Keep the **App ID** (`$DO_DEV_APP_ID`) for the manual commands below; retrieve i
 | `TRADING_MODE` | `paper` |
 | `ALPACA_PAPER` | `true` |
 | `ALPACA_BASE_URL` | `https://paper-api.alpaca.markets` |
-| Instance size (Go/Node services) | `basic-xxs` (512 MB — `trading`, `portfolio`, `marketdata`, `ledger`, `identity`, `notify`) |
-| Instance size (Python/UI services) | `basic-xs` (1 GB — `ingest`, `analysis`, `agent`, `ui`); `basic-s` (2 GB) for `indicators` |
+| Instance size (Go services) | `basic-xxs` (512 MB — `trading`, `portfolio`, `marketdata`, `ledger`, `ingest`, `identity`, `notify`) |
+| Instance size (Python/UI services) | `basic-xs` (1 GB — `analysis`, `agent`, `ui`); `basic-s` (2 GB) for `indicators` |
 | xstockstrat-config instance size | `basic-xxs` (512 MB; profile in `docs/runbooks/infra-cost-reduction.md`) |
 | Database | Managed PostgreSQL attached as `xstockstrat` (and its VPC, via `vpc:`) |
 
@@ -433,7 +433,7 @@ The app specs already declare `cluster_name: xstockstrat` and `db_name` for each
 > **Connection pooling (both environments).** Because both environments share one small cluster (~22
 > usable connections), the six stateless-query Go/Python services connect through a **PgBouncer
 > transaction pool** (`:25061`) instead of the direct port, so a rolling deploy no longer exhausts the
-> shared connection limit. The ledger, identity and config (Go), notify (Node), and the `db-migrator` job
+> shared connection limit. The ledger, identity, notify and config (Go), and the `db-migrator` job
 > stay on the direct port (`:25060`) — they use `LISTEN`/`NOTIFY` or migration advisory locks, which
 > transaction pooling does not support. Each database has its own pool (Databases → cluster → Connection Pools;
 > `mode: transaction`): `staging` (wired in `.do/app.dev.yaml`) and `production` (wired in

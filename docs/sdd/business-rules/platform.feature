@@ -168,21 +168,23 @@ Feature: Platform-wide guarantees
     And each service still compiles, lints (golangci-lint), and passes its config-package tests
 
   # Changed by @feature-393 (ledger-go-port), operator-signed 2026-12-25: the ledger is Go.
-  # Changed by @feature-396 (config-go-port), approved by session under the operator's autonomy grant 2026-12-25: config is Go.
+  # Changed by @feature-395 (notify-go-port), operator-signed 2026-12-25: notify is Go.
+  # Superseded by @feature-396 (config-go-port), approved by session under the operator's autonomy grant 2026-12-26: config, the last Node leaf, is Go, so the rule has no subject left; text intentionally not rewritten.
   @AC-2 @FR-2 @regression @item-6 @feature-175
   Scenario: The confirmed-dead propagation middleware is gone from the Node leaf services
-    Given the notify service
+    Given the config service
     When its src tree is inspected and built
     Then src/middleware/propagation.ts no longer exists
-    And the service still builds (tsc) and passes its tests
+    And it still builds (tsc) and passes its tests
     And the identity service's propagation.ts is handled per the recorded design decision (deleted or
       documented as intentionally retained), never silently left in an undecided state
 
   # Changed by @feature-393 (ledger-go-port) and @feature-394 (identity-go-port), operator-signed 2026-12-25: the ledger and identity are Go.
-  # Changed by @feature-396 (config-go-port), approved by session under the operator's autonomy grant 2026-12-25: config is Go.
+  # Changed by @feature-395 (notify-go-port), operator-signed 2026-12-25: notify is Go.
+  # Superseded by @feature-396 (config-go-port), approved by session under the operator's autonomy grant 2026-12-26: config, the last Node leaf, is Go, so the rule has no subject left; text intentionally not rewritten.
   @AC-3 @FR-3 @regression @item-7 @feature-175
   Scenario: The Node leaf type surface matches the Node 24 runtime
-    Given the Node leaf service notify
+    Given the Node leaf service (config)
     When their package.json and lockfiles are inspected
     Then @types/node resolves to a ^24 major
     And each service typechecks (tsc via its build script — not only its test runner) and builds against it
@@ -462,6 +464,7 @@ Feature: Platform-wide guarantees
     Then both "acc-1" orders have fees 0.00 and the "alp-1" order has no fees value
     And "acc-1" lifetime realized P&L is 450.00, fees_since_snapshot is 0.00, and fees_lifetime is 0.00
 
+  # Changed by @feature-397 (ingest-go-port), session-approved 2026-12-25 under the operator's instruction to port ingest: ingest is Go.
   @AC-1 @FR-1 @regression @feature-244
   Scenario Outline: A stored zero is honoured by the Python config getters
     Given the <service> ConfigWatcher snapshot holds "<key>" as a <type> value <stored>
@@ -476,10 +479,11 @@ Feature: Platform-wide guarantees
       | xstockstrat-indicators | indicators.test.zero_int                | int    | 0      | get_int   | 7       |
       | xstockstrat-indicators | indicators.test.zero_float              | float  | 0.0    | get_float | 0.5     |
       | xstockstrat-indicators | indicators.test.zero_string             | string | ""     | get_str   | "x"     |
-      | xstockstrat-ingest     | ingest.test.zero_int                    | int    | 0      | get_int   | 7       |
-      | xstockstrat-ingest     | ingest.test.zero_float                  | float  | 0.0    | get_float | 0.5     |
-      | xstockstrat-ingest     | ingest.test.zero_string                 | string | ""     | get_str   | "x"     |
+      | xstockstrat-ingest     | ingest.test.zero_int                    | int    | 0      | GetInt    | 7       |
+      | xstockstrat-ingest     | ingest.test.zero_float                  | float  | 0.0    | GetFloat  | 0.5     |
+      | xstockstrat-ingest     | ingest.test.zero_string                 | string | ""     | GetString | "x"     |
 
+  # Changed by @feature-397 (ingest-go-port), session-approved 2026-12-25 under the operator's instruction to port ingest: ingest is Go.
   @AC-4 @FR-2 @regression @feature-244
   Scenario Outline: An unset or mismatched value still resolves to the coded default
     Given the <service> ConfigWatcher <state>
@@ -494,9 +498,9 @@ Feature: Platform-wide guarantees
       | xstockstrat-indicators | has received no snapshot                      | get_int   | indicators.test.unset_int                | 7       |
       | xstockstrat-indicators | snapshot holds the key as a string value "5"  | get_float | indicators.test.mismatched_float         | 0.5     |
       | xstockstrat-indicators | snapshot has no entry for the key             | get_str   | indicators.test.unset_string             | "x"     |
-      | xstockstrat-ingest     | snapshot has no entry for the key             | get_str   | ingest.test.unset_string                 | "x"     |
-      | xstockstrat-ingest     | snapshot holds the key as a float value 2.5   | get_int   | ingest.test.mismatched_int               | 7       |
-      | xstockstrat-ingest     | snapshot has no entry for the key             | get_float | ingest.test.unset_float                  | 0.5     |
+      | xstockstrat-ingest     | snapshot has no entry for the key             | GetString | ingest.test.unset_string                 | "x"     |
+      | xstockstrat-ingest     | snapshot holds the key as a float value 2.5   | GetInt    | ingest.test.mismatched_int               | 7       |
+      | xstockstrat-ingest     | snapshot has no entry for the key             | GetFloat  | ingest.test.unset_float                  | 0.5     |
 
   @AC-6 @FR-3 @regression @feature-244
   Scenario Outline: A trap-dependent site keeps the coded default for a stored zero
@@ -555,6 +559,8 @@ Feature: Platform-wide guarantees
   # Promoted from feature 252 (fix-identity-ledger-test-suites): identity and ledger test-suite integrity.
   # Changed by @feature-393 (ledger-go-port), operator-signed 2026-12-25: the Go ledger leaves the Node harness rules; its cases are accounted for in docs/roadmap/features/393-ledger-go-port/ported-cases.tsv.
   # Changed by @feature-394 (identity-go-port), operator-signed 2026-12-25: identity is Go too (docs/roadmap/features/394-identity-go-port/ported-cases.tsv); notify takes its place in @AC-3..@AC-6, so the Node harness rules stay in force.
+  # Changed by @feature-395 (notify-go-port), operator-signed 2026-12-25: notify is Go too (docs/roadmap/features/395-notify-go-port/ported-cases.tsv); config, the last Node service, takes its place in @AC-3..@AC-6.
+  # Superseded by @feature-396 (config-go-port), approved by session under the operator's autonomy grant 2026-12-26: config is Go too (docs/roadmap/features/396-config-go-port/ported-cases.tsv), so @AC-3..@AC-6 have no Node service left; text intentionally not rewritten.
   @AC-3 @FR-3 @regression @feature-252
   Scenario Outline: an unloadable test subject fails the run instead of passing
     Given in services/<service>, the subject import in <test_file> points at the nonexistent module "<missing>"
@@ -564,13 +570,13 @@ Feature: Platform-wide guarantees
 
     Examples:
       | service            | test_file                               | missing                              |
-      | xstockstrat-notify | src/__tests__/notifyServiceImpl.test.ts | ../grpc/notifyServiceImpl.missing.js |
+      | xstockstrat-config | src/__tests__/configServiceImpl.test.ts | ../grpc/configServiceImpl.missing.js |
 
   @AC-4 @FR-4 @regression @feature-252
   Scenario: the coverage gate measures the implementation
     Given each service's c8-wrapped "pnpm run test:coverage" run
-    When "pnpm run test:coverage" runs in services/xstockstrat-notify
-    Then the notify coverage report has a row with non-zero line coverage for notifyServiceImpl and for configWatcher
+    When "pnpm run test:coverage" runs in services/xstockstrat-config
+    Then the config coverage report has a row with non-zero line coverage for configServiceImpl and for authz
     And "c8 check-coverage --lines 40", run in that service right after its run, exits 0 and the report shows a numeric All files % Lines of at least 40
     # Rows are matched by module name, whether c8 reports them under src/ or dist/.
 
@@ -583,7 +589,7 @@ Feature: Platform-wide guarantees
 
     Examples:
       | service            |
-      | xstockstrat-notify |
+      | xstockstrat-config |
 
   @AC-6 @FR-3 @regression @feature-252
   Scenario Outline: a compiled test whose compiled subject is missing fails instead of passing
@@ -595,22 +601,24 @@ Feature: Platform-wide guarantees
 
     Examples:
       | service            | compiled_test                            | compiled_subject               |
-      | xstockstrat-notify | dist/__tests__/notifyServiceImpl.test.js | dist/grpc/notifyServiceImpl.js |
+      | xstockstrat-config | dist/__tests__/configServiceImpl.test.js | dist/grpc/configServiceImpl.js |
 
+  # Changed by @feature-397 (ingest-go-port), session-approved 2026-12-25 under the operator's instruction to port ingest: ingest is Go. Its client stream reports every failure as an error value.
   @AC-5 @FR-3 @regression @feature-259
   Scenario Outline: A config watcher reconnects after a non-gRPC exception
-    Given the <service> ConfigWatcher whose first WatchConfig stream raises RuntimeError "boom"
+    Given the <service> ConfigWatcher whose first WatchConfig stream <failure>
     And whose second WatchConfig stream yields a snapshot with version "v2"
     When the watcher runs
     Then WatchConfig is called a second time after a backoff
     And the watcher's snapshot version is "v2"
 
     Examples:
-      | service    |
-      | analysis   |
-      | indicators |
-      | ingest     |
+      | service    | failure                    |
+      | analysis   | raises RuntimeError "boom" |
+      | indicators | raises RuntimeError "boom" |
+      | ingest     | returns the error "boom"   |
 
+  # Changed by @feature-397 (ingest-go-port): the ingest row is gone. The Go watch loop has no exit: every stream end is logged and retried (@AC-5).
   @AC-8 @FR-3 @regression @feature-259
   Scenario Outline: A config watcher task that ends unexpectedly is retained and its exit is logged
     Given the <service> ConfigWatcher has started its watch task
@@ -621,12 +629,11 @@ Feature: Platform-wide guarantees
       | service    |
       | analysis   |
       | indicators |
-      | ingest     |
 
   # ─── Database TLS fail-closed (feature 266) ───────────────────────────────
   # Node backends and the UI audit route never connect to a TLS database without verifying the certificate. Provenance: @feature-266.
 
-  # Changed by @feature-393 and @feature-394: the ledger and identity are Go; behavior unchanged (wording only, beyond the signed CHANGE list — session-approved).
+  # Changed by @feature-393, @feature-394 and @feature-395: the ledger, identity and notify are Go; behavior unchanged (wording only, beyond the signed CHANGE list — session-approved).
   # Changed by @feature-396: config is Go; behavior unchanged (wording only).
   @AC-1 @FR-1 @feature-266
   Scenario Outline: A Node or direct-database Go backend refuses to boot against a TLS database with no CA configured
@@ -643,7 +650,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-identity  |
       | xstockstrat-notify    |
 
-  # Changed by @feature-393 and @feature-394: the ledger and identity are Go; behavior unchanged (wording only, beyond the signed CHANGE list — session-approved).
+  # Changed by @feature-393, @feature-394 and @feature-395: the ledger, identity and notify are Go; behavior unchanged (wording only, beyond the signed CHANGE list — session-approved).
   # Changed by @feature-396: config is Go; behavior unchanged (wording only).
   @AC-2 @FR-2 @feature-266
   Scenario Outline: A Node or direct-database Go backend verifies the database certificate when a CA is configured
@@ -756,7 +763,7 @@ Feature: Platform-wide guarantees
       | xstockstrat-notify     | notify     |
       | xstockstrat-ui         | ui         |
 
-  # Changed by @feature-394, operator-signed 2026-12-25: identity logs through log/slog; notify carries the winston row.
+  # Changed by @feature-394, operator-signed 2026-12-25: identity logs through log/slog; so does notify (@feature-395), and config carries the winston row.
   @AC-11 @FR-3 @regression @feature-274
   Scenario Outline: Each runtime language bridges its logger to OTLP with trace correlation
     Given <service> runs with OTEL_ENABLED="true"
@@ -769,7 +776,8 @@ Feature: Platform-wide guarantees
       | xstockstrat-trading    | log/slog         |
       | xstockstrat-agent      | Python logging   |
       | xstockstrat-identity   | log/slog         |
-      | xstockstrat-notify     | winston          |
+      | xstockstrat-notify     | log/slog         |
+      | xstockstrat-config     | winston          |
       | xstockstrat-ui         | the server logger |
 
   @AC-14 @FR-6 @regression @feature-274
@@ -1114,7 +1122,8 @@ Feature: Platform-wide guarantees
     Then xstockstrat-trading has DATABASE_URL "postgresql://xstockstrat_staging:pw@db.ts.natanddavehouse.com:6432/xstockstrat-staging?sslmode=require" and DB_PGBOUNCER "true"
     And xstockstrat-config has DATABASE_URL "postgresql://xstockstrat_staging:pw@db.ts.natanddavehouse.com:5432/xstockstrat-staging?sslmode=require" and no DB_PGBOUNCER
 
-  # Extended by @feature-393 and @feature-394: Examples rows ledger and identity.
+  # Extended by @feature-393, @feature-394 and @feature-395: Examples rows ledger, identity and notify.
+  # Extended by @feature-397: Examples row ingest.
   # Extended by @feature-396: Examples row config.
   @AC-6 @FR-5 @feature-279
   Scenario Outline: The Go healthcheck succeeds against its own SERVING health service over mTLS
@@ -1129,9 +1138,12 @@ Feature: Platform-wide guarantees
       | xstockstrat-marketdata |
       | xstockstrat-ledger     |
       | xstockstrat-identity   |
+      | xstockstrat-ingest     |
+      | xstockstrat-notify     |
       | xstockstrat-config     |
 
-  # Extended by @feature-393 and @feature-394: Examples rows ledger and identity.
+  # Extended by @feature-393, @feature-394 and @feature-395: Examples rows ledger, identity and notify.
+  # Extended by @feature-397: Examples row ingest.
   # Extended by @feature-396: Examples row config.
   @AC-7 @FR-5 @feature-279
   Scenario Outline: The Go healthcheck fails while the server reports NOT_SERVING
@@ -1146,6 +1158,8 @@ Feature: Platform-wide guarantees
       | xstockstrat-marketdata |
       | xstockstrat-ledger     |
       | xstockstrat-identity   |
+      | xstockstrat-ingest     |
+      | xstockstrat-notify     |
       | xstockstrat-config     |
 
   @AC-8 @FR-6 @feature-279
@@ -1209,7 +1223,8 @@ Feature: Platform-wide guarantees
     When the homelab deploy runs, whether it succeeds or fails
     Then the runner registers as "gha-xstockstrat-<run id>-<attempt>" and the "Leave the tailnet" step logs it out
 
-  # Extended by @feature-393 and @feature-394: Examples rows ledger and identity.
+  # Extended by @feature-393, @feature-394 and @feature-395: Examples rows ledger, identity and notify.
+  # Extended by @feature-397: Examples row ingest.
   # Extended by @feature-396: Examples row config.
   @AC-21 @FR-5 @feature-279
   Scenario Outline: The Go healthcheck fails when nothing listens on the service port
@@ -1224,6 +1239,8 @@ Feature: Platform-wide guarantees
       | xstockstrat-marketdata | 50053 |
       | xstockstrat-ledger     | 50057 |
       | xstockstrat-identity   | 50058 |
+      | xstockstrat-ingest     | 50055 |
+      | xstockstrat-notify     | 50059 |
       | xstockstrat-config     | 50060 |
 
   # Covered by scripts/tests/test_homelab_release_env.py.
@@ -1424,6 +1441,7 @@ Feature: Platform-wide guarantees
     And exactly 1 "loop tick ok" record with loop "order_fill" is written for the batch, not 4
     And the rpc.server.* drop views in serverMetricViews are unchanged
 
+  # Extended by @feature-397: Examples row ingest.
   @AC-10 @FR-10 @regression @feature-295
   Scenario Outline: A silently stalled client stream is detected and recovered
     Given the <service> watcher with a liveness deadline of 30 seconds
@@ -1438,6 +1456,7 @@ Feature: Platform-wide guarantees
       | indicators |
       | trading    |
       | ledger     |
+      | ingest     |
       | agent      |
 
   @AC-11 @FR-10 @regression @feature-295
@@ -2141,6 +2160,8 @@ Feature: Platform-wide guarantees
     Then the line names key "engine.fundamentals_blend_strategy_id" under namespace "analysis"
     And the string "analysis.engine.fundamentals_blend_strategy_id" no longer appears in the file
 
+  # Changed by @feature-397 (ingest-go-port), session-approved 2026-12-25 under the operator's instruction to port ingest: ingest is Go.
+  # Extended by @feature-395: Examples row notify.
   @AC-17 @FR-2 @feature-304
   Scenario Outline: A canonical config double rejects a key spelled with a namespace prefix
     Given the <lang> canonical config double <double> for namespace "<ns>"
@@ -2162,10 +2183,11 @@ Feature: Platform-wide guarantees
       | Go     | marketdata fakeIntGetter                            | marketdata | read    | marketdata.any.key   |
       | Go     | portfolio config.MustSnapshotWatcher                | portfolio  | build   | portfolio.any.key    |
       | Go     | portfolio fakeConfig                                | portfolio  | read    | portfolio.any.key    |
+      | Go     | notify config.MustSnapshotWatcher                   | notify     | build   | notify.any.key       |
       | Python | analysis snapshot_watcher(namespace="analysis")     | analysis   | build   | analysis.any.key     |
       | Python | analysis snapshot_watcher(namespace="marketdata")   | marketdata | build   | marketdata.any.key   |
       | Python | indicators snapshot_watcher                         | indicators | build   | indicators.any.key   |
-      | Python | ingest snapshot_watcher                             | ingest     | build   | ingest.any.key       |
+      | Go     | ingest config.MustSnapshotWatcher                   | ingest     | build   | ingest.any.key       |
       | Python | agent install_watcher                               | agent      | build   | agent.any.key        |
       | Python | agent install_watcher                               | indicators | build   | indicators.any.key   |
 
@@ -2518,6 +2540,8 @@ Feature: Platform-wide guarantees
     When it exports one counter increment and its resource
     Then the datapoint has host.provider="unknown" and the resource has host.provider="unknown"
 
+  # Changed by @feature-393, operator-signed 2026-12-25: the ledger uses the Go telemetry seam; so do identity (@feature-394) and notify (@feature-395).
+  # Changed by @feature-397 (ingest-go-port), session-approved 2026-12-25 under the operator's instruction to port ingest: ingest is Go.
   # Changed by @feature-393, operator-signed 2026-12-25: the ledger uses the Go telemetry seam; so does identity (@feature-394).
   # Changed by @feature-396 (config-go-port), approved by session under the operator's autonomy grant 2026-12-25: config uses the Go telemetry seam.
   @AC-5 @FR-3 @feature-337
@@ -2533,11 +2557,11 @@ Feature: Platform-wide guarantees
       | xstockstrat-marketdata | the stamp function panics from its 2nd call |
       | xstockstrat-ledger     | the stamp function panics from its 2nd call |
       | xstockstrat-identity   | the stamp function panics from its 2nd call |
-      | xstockstrat-notify     | the scopeMetrics getter throws              |
+      | xstockstrat-notify     | the stamp function panics from its 2nd call |
       | xstockstrat-config     | the stamp function panics from its 2nd call |
       | xstockstrat-ui         | the scopeMetrics getter throws              |
       | xstockstrat-analysis   | _labelled raises                            |
-      | xstockstrat-ingest     | _labelled raises                            |
+      | xstockstrat-ingest     | the stamp function panics from its 2nd call |
       | xstockstrat-indicators | _labelled raises                            |
       | xstockstrat-agent      | _labelled raises                            |
 
@@ -2553,6 +2577,8 @@ Feature: Platform-wide guarantees
     When scripts/check-otel-produced-signals.py runs
     Then it exits 0, and exits 1 with a "337-AC-9 P6" row when host_provider="homelab" or deployment_environment="staging" is removed from that selector, when a second label-tagged block is added, or when target_info is added, and with an "AC-17 P4" row when the stream exclusion is removed
 
+  # Changed by @feature-393, operator-signed 2026-12-25: the ledger uses the Go telemetry seam; so do identity (@feature-394) and notify (@feature-395).
+  # Changed by @feature-397 (ingest-go-port), session-approved 2026-12-25 under the operator's instruction to port ingest: ingest is Go.
   # Changed by @feature-393, operator-signed 2026-12-25: the ledger uses the Go telemetry seam; so does identity (@feature-394).
   # Changed by @feature-396 (config-go-port), approved by session under the operator's autonomy grant 2026-12-25: config uses the Go telemetry seam.
   @AC-13 @FR-1 @FR-6 @feature-337
@@ -2568,11 +2594,11 @@ Feature: Platform-wide guarantees
       | xstockstrat-marketdata | homelab     |
       | xstockstrat-ledger     | homelab     |
       | xstockstrat-identity   | homelab     |
-      | xstockstrat-notify     | x           |
+      | xstockstrat-notify     | homelab     |
       | xstockstrat-config     | homelab     |
       | xstockstrat-ui         | x           |
       | xstockstrat-analysis   | x           |
-      | xstockstrat-ingest     | x           |
+      | xstockstrat-ingest     | homelab     |
       | xstockstrat-indicators | x           |
       | xstockstrat-agent      | x           |
 
@@ -2587,7 +2613,8 @@ Feature: Platform-wide guarantees
       | xstockstrat-ledger |
       | xstockstrat-ui     |
 
-  # Extended by @feature-393 and @feature-394: Examples rows ledger and identity.
+  # Extended by @feature-393, @feature-394 and @feature-395: Examples rows ledger, identity and notify.
+  # Extended by @feature-397: Examples row ingest.
   # Extended by @feature-396: Examples row config.
   @AC-15 @FR-1 @feature-337
   Scenario Outline: The Go wrapper labels every data type
@@ -2602,8 +2629,11 @@ Feature: Platform-wide guarantees
       | xstockstrat-marketdata |
       | xstockstrat-ledger     |
       | xstockstrat-identity   |
+      | xstockstrat-ingest     |
+      | xstockstrat-notify     |
       | xstockstrat-config     |
 
+  # Changed by @feature-397 (ingest-go-port), session-approved 2026-12-25 under the operator's instruction to port ingest: the ingest row is gone with its Python wrapper.
   @AC-16 @FR-6 @feature-337
   Scenario Outline: The Python wrapper forwards shutdown with a timeout keyword
     Given <service>'s MeterProvider reader uses the wrapped exporter
@@ -2613,7 +2643,6 @@ Feature: Platform-wide guarantees
     Examples:
       | service                |
       | xstockstrat-analysis   |
-      | xstockstrat-ingest     |
       | xstockstrat-indicators |
       | xstockstrat-agent      |
 
@@ -2839,13 +2868,14 @@ Feature: Platform-wide guarantees
 
   # guards: docs/reports/2026-10-19-orphaned-code-defect.md (pruned 2026-12-02; `git show a47de0e9:docs/reports/2026-10-19-orphaned-code-defect.md`)
   # Then amended 2026-11-26 (operator ruling): noop.py and signal_extraction.md are kept, not deleted.
+  # Changed by @feature-397 (ingest-go-port), operator sign-off 2026-12-25 as relayed by the orchestrating session ("yes, noop.py can go, keep going"): supersedes operator ruling O-2 of 323. noop.py left with the Python service; the stored label "app.extractors.noop" stays.
   # Changed by @feature-396 (config-go-port), approved by session under the operator's autonomy grant 2026-12-25: config is Go and has no package.json or lockfile importer.
   @AC-2 @regression @feature-323
   Scenario: Orphaned modules, scripts and dependencies are gone
     Given the orphaned items listed in the report (config configWatcher.ts, the ledger, config, identity and notify node-pg-migrate migrate script and devDependency, notify jsonwebtoken and bcrypt, marketdata AlpacaAsset, ingest example_simple_email.py and noop.py, agent signal_extraction.md)
     When the package.json of each touched leaf that has one and the root pnpm-lock.yaml importers are inspected, and git ls-files is searched for the deleted paths
     Then none of the deleted items exists (config configWatcher.ts and its test, the ledger, config, identity and notify migrate script and node-pg-migrate devDependency, notify jsonwebtoken and bcrypt, marketdata AlpacaAsset, ingest example_simple_email.py and tests/test_extractor.py)
-    And ingest noop.py and agent signal_extraction.md still exist
+    And agent signal_extraction.md still exists
     And every affected service still builds and passes its tests
 
   # guards: docs/reports/2026-11-06-trading-broker-paper-env-derived-default-unseedable-defect.md
@@ -2999,9 +3029,11 @@ Feature: Platform-wide guarantees
 # Feature 324 (fix-ci-enforcement-gaps): CI enforcement gaps — Node-leaf c8 threshold and scripts/ ruff.
 
   # guards: docs/reports/2026-10-28-node-leaf-c8-check-coverage-unenforced-defect.md
+  # Changed by @feature-395 (notify-go-port), operator-signed 2026-12-25: the example moves to a service that is still Node.
+  # Superseded by @feature-396 (config-go-port), approved by session under the operator's autonomy grant 2026-12-26: config, the last Node leaf, is Go, so the rule has no subject left; text intentionally not rewritten.
   @AC-1 @regression @feature-324
   Scenario: A Node leaf below 40% line coverage fails its coverage run
-    Given services/xstockstrat-notify on a tree whose line coverage is below 40%
+    Given services/xstockstrat-config on a tree whose line coverage is below 40%
     When pnpm run test:coverage runs as the CI node-test job does
     Then the command exits non-zero and the node-test job fails
 
@@ -3086,6 +3118,15 @@ Feature: Platform-wide guarantees
     Then xstockstrat-identity has mem_limit "96m" and GOMEMLIMIT "72MiB"
     And the sum of all mem_limit values is at most 3072 MiB
 
+  # ─── ingest Go port (feature 397) ───
+  # Not promoted: @AC-17 and @AC-19 (one-time replay and measurement).
+  @AC-16 @FR-11 @FR-12 @feature-397
+  Scenario: Repository gates and the homelab budget hold
+    When the CI gates run on the change
+    Then check-watcher-copies, config-wiring, otel produced-signals, homelab-render, the agent tests and the UI unit tests pass
+    And deploy/homelab/compose.yml sets the ingest mem_limit to "96m" and GOMEMLIMIT to "72MiB"
+    And render-assert.jq fails when either value is changed
+
   # ─── config Go port (feature 396) ───
   # Not promoted: @AC-23 (one-time replay against the Node service).
   @AC-19 @FR-11 @FR-12 @feature-396
@@ -3107,3 +3148,11 @@ Feature: Platform-wide guarantees
     Given a Go service with OTEL_ENABLED=true and the OTLP log bridge installed
     When it logs one DEBUG and one INFO line through the default logger, a With logger and a WithGroup logger
     Then the OTLP receiver gets 0 DEBUG records and 3 INFO records
+
+  # ─── Notify Go port (feature 395) ───
+  @AC-17 @FR-8 @FR-9 @feature-395
+  Scenario: Repository gates and the homelab budget hold
+    When the CI gates run on the change
+    Then check-watcher-copies, config-wiring, otel produced-signals, homelab-render and the UI unit tests pass
+    And deploy/homelab/compose.yml sets the notify mem_limit to "160m" and GOMEMLIMIT to "128MiB"
+    And render-assert.jq fails when either value is changed

@@ -1,0 +1,714 @@
+{
+ "provenance": {
+  "implementation": "the Python service, app.main.serve() in its own process",
+  "base_sha": "a2fca281b9c083353390630a66cce4bd0af0aa11",
+  "python": "3.13",
+  "recorded": "2026-12-25"
+ },
+ "config": {
+  "backfill.max_concurrent_chunks": {
+   "int_val": "1"
+  },
+  "backfill.max_concurrent_jobs": {
+   "int_val": "1"
+  },
+  "backfill.chunk_window_days": {
+   "int_val": "10"
+  }
+ },
+ "peers": [
+  {
+   "method": "BackfillBars",
+   "match": "FIRST",
+   "hold": "first",
+   "reply": {
+    "bars_written": "5"
+   }
+  },
+  {
+   "method": "BackfillBars",
+   "match": "THIRD",
+   "times": 1,
+   "reply": {
+    "bars_written": "5"
+   }
+  },
+  {
+   "method": "BackfillBars",
+   "match": "THIRD",
+   "times": 1,
+   "hold": "third",
+   "reply": {
+    "bars_written": "5"
+   }
+  },
+  {
+   "method": "BackfillBars",
+   "reply": {
+    "bars_written": "6"
+   }
+  }
+ ],
+ "steps": [
+  {
+   "id": "first",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "symbols": [
+     "FIRST"
+    ],
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-01-09T00:00:00Z"
+    }
+   },
+   "async": true,
+   "python": {
+    "code": "OK",
+    "response": {
+     "job_id": "{{id:1}}",
+     "status": "BACKFILL_STATUS_QUEUED"
+    }
+   }
+  },
+  {
+   "id": "first_fetching",
+   "do": "await",
+   "name": "first",
+   "async": true,
+   "python": {}
+  },
+  {
+   "id": "second",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "symbols": [
+     "SECOND"
+    ],
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-01-09T00:00:00Z"
+    }
+   },
+   "async": true,
+   "python": {
+    "code": "OK",
+    "response": {
+     "job_id": "{{id:2}}",
+     "status": "BACKFILL_STATUS_QUEUED"
+    }
+   }
+  },
+  {
+   "id": "cancel_second",
+   "rpc": "CancelBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "job_id": "{{id:2}}"
+   },
+   "async": true,
+   "python": {
+    "code": "OK",
+    "response": {
+     "completed_at": "{{now}}",
+     "data_kind": "BACKFILL_DATA_KIND_BARS",
+     "job_id": "{{id:2}}",
+     "range": {
+      "end": "2024-01-09T00:00:00Z",
+      "start": "2024-01-01T00:00:00Z"
+     },
+     "status": "BACKFILL_STATUS_CANCELED",
+     "symbols": [
+      "SECOND"
+     ],
+     "timeframe_enum": "TIMEFRAME_1DAY"
+    }
+   }
+  },
+  {
+   "id": "cancel_first",
+   "rpc": "CancelBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "job_id": "{{id:1}}"
+   },
+   "async": true,
+   "python": {
+    "code": "OK",
+    "response": {
+     "bars_total": "6",
+     "chunks_total": 1,
+     "completed_at": "{{now}}",
+     "data_kind": "BACKFILL_DATA_KIND_BARS",
+     "job_id": "{{id:1}}",
+     "range": {
+      "end": "2024-01-09T00:00:00Z",
+      "start": "2024-01-01T00:00:00Z"
+     },
+     "started_at": "{{now}}",
+     "status": "BACKFILL_STATUS_CANCELED",
+     "symbols": [
+      "FIRST"
+     ],
+     "timeframe_enum": "TIMEFRAME_1DAY"
+    }
+   }
+  },
+  {
+   "id": "release_first",
+   "do": "release",
+   "name": "first",
+   "async": true,
+   "python": {}
+  },
+  {
+   "id": "both_ended",
+   "do": "idle",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.queued",
+       "payload": {
+        "data_kind": "BARS",
+        "job_id": "{{id:1}}",
+        "symbols": [
+         "FIRST"
+        ],
+        "timeframe": "1d"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:1}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.running",
+       "payload": {
+        "job_id": "{{id:1}}",
+        "symbols": [
+         "FIRST"
+        ]
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:1}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillBars",
+      "request": {
+       "range": {
+        "end": "2024-01-09T00:00:00Z",
+        "start": "2024-01-01T00:00:00Z"
+       },
+       "symbols": [
+        "FIRST"
+       ],
+       "timeframe": "1d",
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.queued",
+       "payload": {
+        "data_kind": "BARS",
+        "job_id": "{{id:2}}",
+        "symbols": [
+         "SECOND"
+        ],
+        "timeframe": "1d"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:2}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.canceled",
+       "payload": {
+        "canceled": true,
+        "job_id": "{{id:2}}"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:2}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.canceled",
+       "payload": {
+        "canceled": true,
+        "job_id": "{{id:1}}"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:1}}"
+      }
+     }
+    ],
+    "rows": [
+     {
+      "attempt_count": 1,
+      "bars_written": 5,
+      "chunk_id": "{{id:3}}",
+      "completed_at": "{{now}}",
+      "data_kind": "BARS",
+      "job_id": "{{id:1}}",
+      "range_end": "2024-01-09T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbols": [
+       "FIRST"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "bars_processed": 5,
+      "bars_total": 6,
+      "chunks_completed": 1,
+      "chunks_total": 1,
+      "completed_at": "{{now}}",
+      "created_at": "{{now}}",
+      "data_kind": "BARS",
+      "error": "",
+      "failed_symbols": [],
+      "job_id": "{{id:1}}",
+      "range_end": "2024-01-09T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 6,
+      "symbol_results": {
+       "{{id:3}}": {}
+      },
+      "symbols": [
+       "FIRST"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d"
+     },
+     {
+      "bars_processed": 0,
+      "bars_total": 0,
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "{{now}}",
+      "created_at": "{{now}}",
+      "data_kind": "BARS",
+      "error": "",
+      "failed_symbols": [],
+      "job_id": "{{id:2}}",
+      "range_end": "2024-01-09T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "status": 6,
+      "symbols": [
+       "SECOND"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d"
+     }
+    ]
+   }
+  },
+  {
+   "id": "third",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "symbols": [
+     "THIRD"
+    ],
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-01-29T00:00:00Z"
+    }
+   },
+   "async": true,
+   "python": {
+    "code": "OK",
+    "response": {
+     "job_id": "{{id:4}}",
+     "status": "BACKFILL_STATUS_QUEUED"
+    }
+   }
+  },
+  {
+   "id": "third_fetching",
+   "do": "await",
+   "name": "third",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.queued",
+       "payload": {
+        "data_kind": "BARS",
+        "job_id": "{{id:4}}",
+        "symbols": [
+         "THIRD"
+        ],
+        "timeframe": "1d"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:4}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.running",
+       "payload": {
+        "job_id": "{{id:4}}",
+        "symbols": [
+         "THIRD"
+        ]
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:4}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillBars",
+      "request": {
+       "range": {
+        "end": "2024-01-11T00:00:00Z",
+        "start": "2024-01-01T00:00:00Z"
+       },
+       "symbols": [
+        "THIRD"
+       ],
+       "timeframe": "1d",
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "BackfillBars",
+      "request": {
+       "range": {
+        "end": "2024-01-21T00:00:00Z",
+        "start": "2024-01-11T00:00:00Z"
+       },
+       "symbols": [
+        "THIRD"
+       ],
+       "timeframe": "1d",
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     }
+    ],
+    "rows": [
+     {
+      "attempt_count": 1,
+      "bars_written": 5,
+      "chunk_id": "{{id:5}}",
+      "completed_at": "{{now}}",
+      "data_kind": "BARS",
+      "job_id": "{{id:4}}",
+      "range_end": "2024-01-11T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbols": [
+       "THIRD"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "attempt_count": 1,
+      "bars_written": 0,
+      "chunk_id": "{{id:6}}",
+      "data_kind": "BARS",
+      "job_id": "{{id:4}}",
+      "range_end": "2024-01-21T00:00:00+00:00",
+      "range_start": "2024-01-11T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 2,
+      "symbols": [
+       "THIRD"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "attempt_count": 0,
+      "bars_written": 0,
+      "chunk_id": "{{id:7}}",
+      "data_kind": "BARS",
+      "job_id": "{{id:4}}",
+      "range_end": "2024-01-29T00:00:00+00:00",
+      "range_start": "2024-01-21T00:00:00+00:00",
+      "status": 1,
+      "symbols": [
+       "THIRD"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "bars_processed": 5,
+      "bars_total": 20,
+      "chunks_completed": 1,
+      "chunks_total": 3,
+      "created_at": "{{now}}",
+      "data_kind": "BARS",
+      "error": "",
+      "failed_symbols": [],
+      "job_id": "{{id:4}}",
+      "range_end": "2024-01-29T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 2,
+      "symbol_results": {
+       "{{id:5}}": {}
+      },
+      "symbols": [
+       "THIRD"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d"
+     }
+    ]
+   }
+  },
+  {
+   "id": "restart",
+   "do": "restart",
+   "async": true,
+   "python": {}
+  },
+  {
+   "id": "third_resumed",
+   "do": "idle",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-trace-id": "{{id:8}}"
+      },
+      "method": "BackfillBars",
+      "request": {
+       "range": {
+        "end": "2024-01-29T00:00:00Z",
+        "start": "2024-01-21T00:00:00Z"
+       },
+       "symbols": [
+        "THIRD"
+       ],
+       "timeframe": "1d",
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     },
+     {
+      "headers": {
+       "x-trace-id": "{{id:8}}"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.completed",
+       "payload": {
+        "bars_written": 6,
+        "failed_symbols": [],
+        "incomplete_symbols": [],
+        "job_id": "{{id:4}}"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:4}}"
+      }
+     }
+    ],
+    "rows": [
+     {
+      "attempt_count": 1,
+      "bars_written": 6,
+      "chunk_id": "{{id:7}}",
+      "completed_at": "{{now}}",
+      "data_kind": "BARS",
+      "job_id": "{{id:4}}",
+      "range_end": "2024-01-29T00:00:00+00:00",
+      "range_start": "2024-01-21T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbols": [
+       "THIRD"
+      ],
+      "table": "backfill_chunks"
+     },
+     {
+      "bars_processed": 6,
+      "bars_total": 20,
+      "chunks_completed": 1,
+      "chunks_total": 3,
+      "completed_at": "{{now}}",
+      "created_at": "{{now}}",
+      "data_kind": "BARS",
+      "error": "interrupted by restart",
+      "failed_symbols": [],
+      "job_id": "{{id:4}}",
+      "range_end": "2024-01-29T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbol_results": {
+       "{{id:5}}": {},
+       "{{id:7}}": {}
+      },
+      "symbols": [
+       "THIRD"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d"
+     }
+    ]
+   }
+  },
+  {
+   "id": "list",
+   "rpc": "ListBackfillJobs",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {},
+   "python": {
+    "code": "OK",
+    "response": {
+     "jobs": [
+      {
+       "bars_processed": "6",
+       "bars_total": "20",
+       "chunks_completed": 1,
+       "chunks_total": 3,
+       "completed_at": "{{now}}",
+       "data_kind": "BACKFILL_DATA_KIND_BARS",
+       "error": "interrupted by restart",
+       "job_id": "{{id:4}}",
+       "range": {
+        "end": "2024-01-29T00:00:00Z",
+        "start": "2024-01-01T00:00:00Z"
+       },
+       "started_at": "{{now}}",
+       "status": "BACKFILL_STATUS_COMPLETED",
+       "symbols": [
+        "THIRD"
+       ],
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      },
+      {
+       "completed_at": "{{now}}",
+       "data_kind": "BACKFILL_DATA_KIND_BARS",
+       "job_id": "{{id:2}}",
+       "range": {
+        "end": "2024-01-09T00:00:00Z",
+        "start": "2024-01-01T00:00:00Z"
+       },
+       "status": "BACKFILL_STATUS_CANCELED",
+       "symbols": [
+        "SECOND"
+       ],
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      },
+      {
+       "bars_processed": "5",
+       "bars_total": "6",
+       "chunks_completed": 1,
+       "chunks_total": 1,
+       "completed_at": "{{now}}",
+       "data_kind": "BACKFILL_DATA_KIND_BARS",
+       "job_id": "{{id:1}}",
+       "range": {
+        "end": "2024-01-09T00:00:00Z",
+        "start": "2024-01-01T00:00:00Z"
+       },
+       "started_at": "{{now}}",
+       "status": "BACKFILL_STATUS_CANCELED",
+       "symbols": [
+        "FIRST"
+       ],
+       "timeframe_enum": "TIMEFRAME_1DAY"
+      }
+     ],
+     "page": {
+      "total_count": 3
+     }
+    }
+   }
+  }
+ ]
+}

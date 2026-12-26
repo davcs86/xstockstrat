@@ -13,10 +13,10 @@ cluster (`db-s-1vcpu-1gb`, 10 GiB) hosts both the `xstockstrat-production` and
 | Component | Prod (`.do/app.yaml`) | Staging (`.do/app.dev.yaml`) |
 |---|---|---|
 | `xstockstrat-config` | `basic-xxs` (1 vCPU / 512 MB) | `basic-xxs` |
-| Go services (`trading`, `portfolio`, `marketdata`, `ledger`, `identity`) | `basic-xs` (1 vCPU / 1 GB) | `basic-xxs` (512 MB) |
-| Node service (`notify`) | `basic-xs` | `basic-xxs` |
+| Go services (`trading`, `portfolio`, `marketdata`, `ledger`, `identity`, `notify`) | `basic-xs` (1 vCPU / 1 GB) | `basic-xxs` (512 MB) |
+| `xstockstrat-ingest` (Go) | `basic-xxs` | `basic-xxs` |
 | `xstockstrat-indicators` | `basic-s` (1 vCPU / 2 GB) | `apps-d-4vcpu-8gb` (4 dedicated vCPU / 8 GB) |
-| Python services (`ingest`, `analysis`, `agent`) | `basic-xs` | `basic-xs` |
+| Python services (`analysis`, `agent`) | `basic-xs` | `basic-xs` |
 | SvelteKit `ui` | `basic-xs` | `basic-xs` |
 | `db-migrator` (PRE_DEPLOY job) | `basic-xs` | `basic-xs` |
 
@@ -34,7 +34,7 @@ Sizing rules to preserve:
   cannot fix this. Before shrinking, re-check `indicators_sandbox_duration_seconds`.
 - **Don't shrink Python or `ui` below `basic-xs`** without DO Insights metrics —
   they will OOM under load. The 512 MB `basic-xxs` tier is only safe for the Go
-  and Node backends, which idle well under that.
+  backends, which idle well under that.
 - **Don't split the database.** One shared single-node cluster for both
   environments is the floor; separate clusters add cost for no benefit.
 

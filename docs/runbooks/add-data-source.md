@@ -391,32 +391,11 @@ After the proto PR is merged, regenerate stubs:
 cd packages/proto && buf generate
 ```
 
-## Step 3 — Implement the `IngestSignal` RPC (Python)
+## Step 3 — The `IngestSignal` RPC
 
-Add to `services/xstockstrat-ingest/app/handlers/servicer.py`:
-
-```python
-async def IngestSignal(self, request, context):
-    signal = request.signal
-    signal_id = await self.signals_repo.insert(
-        source=signal.source,
-        symbol=signal.symbol.upper(),
-        direction=signal.direction,
-        conviction=signal.conviction or None,
-        valid_from=signal.valid_from.ToDatetime(tzinfo=timezone.utc),
-        valid_until=signal.valid_until.ToDatetime(tzinfo=timezone.utc) if signal.HasField("valid_until") else None,
-        headline=signal.headline,
-        raw_url=signal.raw_url,
-        tags=list(signal.tags),
-    )
-    await self.ledger.emit("ingest.signal.ingested", {
-        "signal_id": signal_id,
-        "source": signal.source,
-        "symbol": signal.symbol,
-        "direction": signal.direction,
-    })
-    return IngestSignalResponse(signal_id=signal_id)
-```
+Already implemented, in Go: `services/xstockstrat-ingest/internal/signals/ingest.go#Ingest` validates the
+signal, stores the row and its dedup claim in one transaction, and appends `ingest.signal.ingested` to the
+ledger. A new newsletter source needs no code here, only a registered signal source.
 
 ## Step 4 — Register Config Keys for Each Newsletter Source
 
@@ -431,31 +410,10 @@ In `xstockstrat-config` (via Config UI at `http://localhost:3002`):
 
 Replace `<source>` with: `unusual_whales`, `marketwatch`, `dividendology`, `pure_power_picks`, `simply_wall_st`.
 
-## Step 5 — Add the Webhook Endpoint
+## Step 5 — Webhook Endpoint (removed)
 
-Add to `services/xstockstrat-ingest/app/http_server.py`:
-
-```python
-@router.post("/webhooks/ingest-signal")
-async def ingest_signal_webhook(body: dict):
-    """
-    The agent or HTTP caller calls this endpoint after parsing a newsletter signal.
-    Expected payload:
-    {
-      "source": "unusual_whales",
-      "symbol": "NVDA",
-      "direction": "buy",
-      "conviction": 0.8,           // optional
-      "valid_from": "2024-11-01T00:00:00Z",
-      "valid_until": "2024-11-10T00:00:00Z",  // optional
-      "headline": "Large call sweep detected on NVDA",
-      "raw_url": "https://unusualwhales.com/...",
-      "tags": ["unusual_options", "large_sweep"]
-    }
-    """
-    # validate and call IngestSignal gRPC
-    ...
-```
+`xstockstrat-ingest` is gRPC-only: its HTTP server and `/webhooks/ingest-signal` no longer exist. Call the
+`IngestSignal` RPC, or the agent's `ingest_signal` MCP tool from outside the platform.
 
 ## Step 6 — Wire Agent/Caller to Each Newsletter Source
 
@@ -498,7 +456,7 @@ with open('signals.csv', 'rb') as f:
 print(f"Rows normalized: {resp.rows_normalized}, errors: {resp.errors}")
 ```
 
-> To support `newsletter_signals_csv`, add this format value to the `format` field enum/documentation in the proto and implement the corresponding normalizer in `servicer.py`.
+> To support `newsletter_signals_csv`, add this format value to the `format` field enum/documentation in the proto and implement the corresponding normalizer in `services/xstockstrat-ingest/internal/service/normalize.go`.
 
 ### Provider-Specific Parsing Notes
 

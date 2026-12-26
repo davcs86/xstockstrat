@@ -100,11 +100,11 @@ to the frontends and the agent.
 | xstockstrat-portfolio | Go | Position tracking, P&L | 50052 | — |
 | xstockstrat-marketdata | Go | Alpaca feed ingestion, OHLCV storage | 50053 | — |
 | xstockstrat-indicators | Python | Formula engine, sandboxed execution | 50054 | — |
-| xstockstrat-ingest | Python | Raw data normalization, event publishing | 50055 | — |
+| xstockstrat-ingest | Go | Raw data normalization, event publishing | 50055 | — |
 | xstockstrat-analysis | Python | Strategy scoring, backtesting | 50056 | — |
 | xstockstrat-ledger | Go | Append-only event store | 50057 | — |
 | xstockstrat-identity | Go | Auth, API keys, JWT | 50058 | — |
-| xstockstrat-notify | Node.js | gRPC streaming alert delivery | 50059 | — |
+| xstockstrat-notify | Go | gRPC streaming alert delivery | 50059 | — |
 | xstockstrat-config | Go | Live config WatchConfig stream | 50060 | — |
 | xstockstrat-ui | SvelteKit | Consolidated UI: trader dashboard, insights analytics, config management | — | 3000 |
 | xstockstrat-agent | Python | MCP server — AI agent tools for signal ingestion, alerting, backtesting | 50061 (internal tool catalog, UI certificate only) | 9000 (Streamable HTTP) |
@@ -117,7 +117,7 @@ to the frontends and the agent.
 |---|---|---|
 | Go | 1.27 | `go.work` workspace file at repo root |
 | Python | 3.13 | Dependencies managed by `uv`; `uv sync --extra dev` to install |
-| Node.js | 24 | All Node services and the SvelteKit UI |
+| Node.js | 24 | The SvelteKit UI and the config migration-SQL checks |
 | pnpm | 9.15.9 | Workspace manager (`pnpm-workspace.yaml`); `npm install -g pnpm@9.15.9` |
 | buf | 1.72.0 | Proto toolchain; installed by `scripts/bootstrap.py` |
 | golang-migrate | latest | DB migrations; installed by `scripts/bootstrap.py` |
@@ -207,7 +207,7 @@ Python `asyncpg.create_pool(max_size=…)`, Node `pg.Pool({ max })`). **When add
 service or raising any *direct* service's pool, re-check this table so the direct total stays safe.**
 
 The six stateless-query Go/Python services route through a per-database PgBouncer transaction pool
-(`:25061`) with `DB_POOL_MAX` left unset; the ledger, identity and config (Go), notify (Node), and the
+(`:25061`) with `DB_POOL_MAX` left unset; the ledger, identity, notify and config (Go), and the
 `db-migrator` job stay direct (`:25060`) because they need `LISTEN`/`NOTIFY` or migration advisory
 locks — theirs is the real backend-slot budget. Full rationale, the direct-vs-pooled split, and the
 `DB_PGBOUNCER` driver requirements → `docs/patterns/database.md` § Connection pooling (PgBouncer).
@@ -218,12 +218,12 @@ locks — theirs is the real backend-slot budget. Full rationale, the direct-vs-
 | xstockstrat-portfolio | Go | pool `:25061` | default 2 | `DB_POOL_MAX` unset |
 | xstockstrat-marketdata | Go | pool `:25061` | default 2 | `DB_POOL_MAX` unset |
 | xstockstrat-indicators | Python | pool `:25061` | default 2 | `DB_POOL_MAX` unset |
-| xstockstrat-ingest | Python | pool `:25061` | default 2 | `DB_POOL_MAX` unset |
+| xstockstrat-ingest | Go | pool `:25061` | default 2 | `DB_POOL_MAX` unset |
 | xstockstrat-analysis | Python | pool `:25061` | service 2 (`DB_POOL_MAX` unset) + pipeline control 2 (fixed, not env-overridable) | client connections to PgBouncer, not backend slots |
 | xstockstrat-ledger | Go | direct `:25060` | 2 | 1 query-pool conn (`pgxpool`, `DB_POOL_MAX=1`) + 1 dedicated LISTEN/NOTIFY `pgx.Conn` (`internal/notifier`). Live `StreamEvents` subscribers share the single listener and never borrow from the query pool, so concurrent streams can't starve `AppendEvent`. |
 | xstockstrat-identity | Go | direct `:25060` | 2 | |
 | xstockstrat-config | Go | direct `:25060` | 2 | 1 of the 2 is the LISTEN connection, held for the process lifetime; `DB_POOL_MAX=1` blocks the boot |
-| xstockstrat-notify | Node | direct `:25060` | 1 | Light DB use (alert history, the webhook delivery queue and the email outbox) |
+| xstockstrat-notify | Go | direct `:25060` | 1 | Light DB use (alert history, the webhook delivery queue and the email outbox) |
 | xstockstrat-ui | SvelteKit | direct `:25060` | 1 | config-ui audit route only |
 | **Direct backend total** | | | **8** | Real cluster connections held by the direct services (per environment) |
 | **Pooled (PgBouncer)** | | | **pool `size` (5)** | The six services above multiplex onto ≤ the pool size, regardless of their client-pool maxes |

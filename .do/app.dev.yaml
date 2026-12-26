@@ -268,8 +268,6 @@ services:
         value: ${xstockstrat-marketdata.PRIVATE_DOMAIN}:50053
       - key: IDENTITY_ENDPOINT
         value: ${xstockstrat-identity.PRIVATE_DOMAIN}:50058
-      - key: WAIT_FOR
-        value: ${xstockstrat-config.PRIVATE_DOMAIN}:50060 ${xstockstrat-ledger.PRIVATE_DOMAIN}:50057 ${xstockstrat-identity.PRIVATE_DOMAIN}:50058
       - key: DATABASE_URL
         scope: RUN_TIME
         # Transaction-pool (PgBouncer :25061/staging) — see docs/patterns/database.md § Connection pooling
@@ -525,8 +523,6 @@ services:
         value: ${xstockstrat-ledger.PRIVATE_DOMAIN}:50057
       - key: IDENTITY_ENDPOINT
         value: ${xstockstrat-identity.PRIVATE_DOMAIN}:50058
-      - key: WAIT_FOR
-        value: ${xstockstrat-config.PRIVATE_DOMAIN}:50060 ${xstockstrat-ledger.PRIVATE_DOMAIN}:50057
       - key: DATABASE_URL
         scope: RUN_TIME
         value: ${xstockstrat.DATABASE_URL}

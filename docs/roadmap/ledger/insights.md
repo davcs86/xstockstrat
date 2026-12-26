@@ -5310,6 +5310,21 @@ reusing.
 - **Evidence**: `docs/roadmap/features/393-ledger-go-port/debate.md` (D-18), `context.md` (Step 13 table, Step 14 in-container run); `deploy/homelab/render-assert.jq` (ledger assertion).
 - **Rule it implies**: Decide a resource limit with a numeric rule written before the run, apply it as written, and assert the chosen value in the deploy oracle.
 
+### 2026-12-25 — ingest-go-port — design
+- **Pattern**: One Go harness both **recorded and replayed** the golden transcripts: it serves scripted peers (marketdata, ledger, notify, config, an MCP server), runs the steps, and dumps answers, peer calls and rows; only the subject differs (the old service in a child process, or the new one). A difference can then only come from the subject, and each accepted one is stored beside the recorded value with the letter of the spec's closed list, checked by a test. It also recorded defects of the old service nobody had looked for (a restart loses the chunk in flight and the job still reports COMPLETED).
+- **Evidence**: `services/xstockstrat-ingest/internal/testdata/golden/cancel_and_restart.json`; `docs/roadmap/features/397-ingest-go-port/implementation-spec.md` (Deviation Log DEV-5); `docs/reports/2026-12-25-ingest-resume-skips-chunk-left-running-defect.md`.
+- **Rule it implies**: For a language port, script the peers once and run both implementations under the same harness; include a restart in the middle of work.
+
+### 2026-12-25 — notify-go-port — testing
+- **Pattern**: Matching the old test cases one by one did not catch a broken durable rule: the case "wrong CA is rejected with a verification error" was marked ported by a package test, while the running service logged `database unavailable` at boot. Re-reading each `@AC-*` scenario against what the built process prints, while editing the suite, found it.
+- **Evidence**: `docs/sdd/business-rules/platform.feature` (`@AC-2 @feature-266`), `services/xstockstrat-notify/cmd/server/main_test.go#TestBoot_UntrustedDatabaseCertificateIsNamed`, feature 395 `context.md`.
+- **Rule it implies**: In a port, check every PRESERVE scenario at the level its `Then` observes (process output, wire, database), not at the level of the nearest unit test.
+
+### 2026-12-25 — notify-go-port — perf
+- **Pattern**: A runtime change lowered idle memory but not the container limit. The limit follows the worst case, which here is data the service must hold (alerts queued for stalled subscribers, large outbound bodies), not the runtime. The pass line fixed beforehand selected the old limit, and it was kept.
+- **Evidence**: feature 395 `context.md` (step 25 table), `design.md` § Memory measurement, `deploy/homelab/render-assert.jq`.
+- **Rule it implies**: Estimate the bounded queues and body sizes first; they, not the language, decide whether a port can lower `mem_limit`.
+
 ### 2026-12-25 — config-go-port — design
 - **Pattern**: Before debating a language port, the old service was **run and probed at its edges** (unparseable and out-of-range values, padded and duplicated headers, malformed bytes, a failing stream) with clients in both runtimes. The probes found wire behavior no reading of the source shows — a deprecated enum sent as `-1`, one bad `int` row failing the whole response, header fields dropped by the HTTP/2 layer, a stream ended without a status — and each became a settled decision or a lettered difference instead of an execution-time surprise.
 - **Evidence**: `docs/roadmap/features/396-config-go-port/recon.md` (§ Node runtime facts 1–11), `debate.md` (D-4, D-5, D-8, D-12).

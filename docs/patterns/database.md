@@ -152,7 +152,7 @@ transaction-mode connection pool (PgBouncer) instead of the direct cluster port:
 
 | Route | Port | Services |
 |---|---|---|
-| **Pooled** (PgBouncer transaction mode) | `:25061`, pool `staging` / `production` (one per database) | trading, portfolio, marketdata (Go) · indicators, ingest, analysis (Python) |
+| **Pooled** (PgBouncer transaction mode) | `:25061`, pool `staging` / `production` (one per database) | trading, portfolio, marketdata, ingest (Go) · indicators, analysis (Python) |
 | **Direct** | `:25060` | config, ledger, identity, notify, ui · the `db-migrator` job |
 
 Transaction pooling returns a backend connection to the pool after each transaction, so many idle
@@ -171,8 +171,8 @@ the direct path is unchanged, so production and the direct services are untouche
 
 | Driver | Requirement when `DB_PGBOUNCER=true` | Where |
 |---|---|---|
-| pgx (Go) | `cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec` — unnamed statements, safe per-transaction | `services/xstockstrat-{trading,portfolio,marketdata}/internal/repository/pool.go` |
-| asyncpg (Python) | `statement_cache_size=0` | `services/xstockstrat-{indicators,ingest,analysis}/app/main.py` |
+| pgx (Go) | `cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec` — unnamed statements, safe per-transaction | `services/xstockstrat-{trading,portfolio,marketdata,ingest}/internal/repository/pool.go` |
+| asyncpg (Python) | `statement_cache_size=0` | `services/xstockstrat-{indicators,analysis}/app/main.py` |
 | node-postgres (Node) | none (no server-side prepared statements by default) | — |
 
 **`DB_POOL_MAX` is not set on the pooled services.** Behind a transaction pool it bounds only the
@@ -196,12 +196,11 @@ only after re-checking the ~22-slot cluster budget.
 
 ## Node DB TLS (fail-closed)
 
-The two direct Node `pg.Pool` callers (notify, and the ui config-ui audit
+The one direct Node `pg.Pool` caller (the ui config-ui audit
 route) build their pool from `resolveDbConnection(DATABASE_URL, DATABASE_CA_CERT)` in `dbTls.ts`
-(`services/xstockstrat-notify/src/dbTls.ts`,
-`services/xstockstrat-ui/src/lib/server/dbTls.ts`, byte-identical; feature 266). The Go ledger, identity and
+(`services/xstockstrat-ui/src/lib/server/dbTls.ts`; feature 266). The Go ledger, identity, notify and
 config apply the same rules in their byte-identical `internal/dbtls` (`PoolConfig`/`ConnConfig`, the only
-constructors of their database configs; features 393, 394 and 396). Rules, in order:
+constructors of their database configs; features 393 to 396). Rules, in order:
 
 1. `DATABASE_URL` unset or unparseable → refuse.
 2. `sslmode` given more than once → refuse.

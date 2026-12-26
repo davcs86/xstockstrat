@@ -68,19 +68,18 @@ signing or re-declare the secret.
 ## Exemptions
 
 - **Backend test data is in scope under C-13, but materializes lazily.** A domain literal in a
-  Go/Python/Node test may stay inline while it has exactly **one** consumer; the **second**
+  Go/Python test may stay inline while it has exactly **one** consumer; the **second**
   consumer moves it to that service's canonical home. No service is required to create a fixture
   module, a catalog, or an `INVENTORY.md` until a second consumer exists. Identity reached that
-  second consumer in feature 371 and now has a home; the other Node services gain one only when a
+  second consumer in feature 371 and now has a home; another service gains one only when a
   domain literal gets its second consumer — the rule exists so the second copy is never written,
   not so three inventories appear.
 
   | Language | Canonical home | Status today |
   |---|---|---|
   | SvelteKit (ui) | `e2e/fixtures/*.ts` + `INVENTORY.md`; auth `e2e/helpers/auth.ts` | Materialized |
-  | Python | `tests/conftest.py` | Exists in all four services |
-  | Go | `internal/testdata/` | Materialized in trading, marketdata, portfolio (feature 231), ledger (feature 393) and identity (feature 394); config keeps package-level `testdata/` and one `dbtest` helper (feature 396) |
-  | Node | `src/__tests__/fixtures/` | On second consumer only (notify) |
+  | Python | `tests/conftest.py` | Exists in all three services |
+  | Go | `internal/testdata/` | Materialized in trading, marketdata, portfolio (feature 231), ledger (feature 393), identity (feature 394) and ingest (feature 397); config keeps package-level `testdata/` and one `dbtest` helper (feature 396) |
 - `scripts/integration-test.sh` posts live smoke data against real services — not mocks,
   not in scope.
 - jscpd already ignores test/fixture files (`.jscpd.json`), so the inventory does not

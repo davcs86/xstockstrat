@@ -4675,6 +4675,11 @@ ambiguity is logged here).
 - **Evidence**: `docs/reports/2026-12-25-identity-audit-events-never-delivered-defect.md`; `docs/roadmap/features/394-identity-go-port/implementation-spec.md` DEV-7, DEV-10 (kept, not fixed, by the port); `services/xstockstrat-identity/acceptance/fix-identity-role-enum.feature`.
 - **Rule it implies**: A best-effort outbound call needs one test through the real client and serializer to a real (in-process) server that asserts what arrived, and its failure counter needs a first-deploy check that it stays flat on success.
 
+### 2026-12-25 — ingest-go-port — assumption
+- **Mistake**: After 15 green steps with replayed transcripts, a mechanical comparison of every log text in the old source with the new one still found wrong lines (a DEBUG line printed the normalized symbol instead of the raw one; two telemetry-setup texts had changed). No test covered them, because the transcripts record RPCs, peer calls and rows, not logs.
+- **Evidence**: `docs/roadmap/features/397-ingest-go-port/context.md` (Step 16); `services/xstockstrat-ingest/internal/signals/ingest.go#duplicate`.
+- **Rule it implies**: When "unchanged" includes log lines, extract the texts from both sources with a script and compare them; do not rely on the behavioral suite.
+
 ### 2026-12-25 — config-go-port — assumption
 - **Mistake**: While accounting for the old test cases of a language port, two cases were marked "not applicable" with the reason copied from the previous port ("the rule lists Node and Python services only"). The rule's Examples table names the service being ported, so a guaranteed startup log line was dropped, and golden transcripts could not show it because they record replies, not logs. The C-16 promotion found it after all steps were done.
 - **Evidence**: `docs/roadmap/features/396-config-go-port/implementation-spec.md` (DEV-11); `docs/sdd/business-rules/platform.feature` (`@AC-1 @feature-329`).

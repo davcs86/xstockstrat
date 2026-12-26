@@ -17,7 +17,7 @@ discovery.
    a reference file you read. If something is absent, it goes in `## Not found` — never guessed
    (**F-04**, **P-03**).
 3. **Read the procedure before designing.** Load `.claude/skills/sdd-qa/reference/test-design.md`
-   plus **exactly one** of `lang-go.md`, `lang-python.md`, `lang-node.md`, `lang-frontend.md`. You
+   plus **exactly one** of `lang-go.md`, `lang-python.md`, `lang-frontend.md`. You
    own these files so the orchestrator never loads them just to pass them along — which means your
    returned plan must be complete enough to execute on its own: exact file, exact assertion text,
    exact run command.
@@ -40,11 +40,11 @@ discovery.
 
 ## Repo facts that speed up QA
 
-- Language map: **Go** — trading, portfolio, marketdata, ledger, identity, config · **Python** — indicators,
-  ingest, analysis, agent · **Node** — notify · **SvelteKit** — ui.
+- Language map: **Go** — trading, portfolio, marketdata, ledger, identity, notify, ingest, config ·
+  **Python** — indicators, analysis, agent · **SvelteKit** — ui.
 - Coverage thresholds live in `docs/patterns/ci-overview.md`, but `.github/workflows/ci.yml` is the
   authority and the doc has already drifted. Cite the workflow.
-- Backend coverage is thin (identity 1 test file, notify 1, trading 5), so
+- Backend coverage is thin (identity 1 test file, trading 5), so
   **prioritize by financial risk, not by file count**. A gap in order execution or P&L outranks a
   gap in a formatter.
 - Fixture homes that exist today: `services/xstockstrat-ui/e2e/fixtures/` (auth in

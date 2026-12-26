@@ -1,0 +1,635 @@
+{
+ "provenance": {
+  "implementation": "the Python service, app.main.serve() in its own process",
+  "base_sha": "a2fca281b9c083353390630a66cce4bd0af0aa11",
+  "python": "3.13",
+  "recorded": "2026-12-25"
+ },
+ "config": {
+  "backfill.max_concurrent_chunks": {
+   "int_val": "1"
+  }
+ },
+ "seed": [
+  "INSERT INTO ingest.backfill_jobs (job_id, symbols, timeframe, range_start, range_end, status, data_kind, created_at) VALUES ('00000000-0000-4000-8000-00000000000a', ARRAY['BUSY'], '1d', '2024-01-01Z', '2024-03-01Z', 2, 'BARS', '2024-05-01Z'::timestamptz + interval '10 minutes')",
+  "INSERT INTO ingest.backfill_chunks (chunk_id, job_id, symbols, range_start, range_end, status) VALUES ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-00000000000a', ARRAY['BUSY'], '2024-01-01Z', '2024-02-01Z', 3)"
+ ],
+ "peers": [
+  {
+   "method": "FanoutWebhook",
+   "match": "/bad",
+   "code": "INVALID_ARGUMENT",
+   "message": "host not allowed"
+  },
+  {
+   "method": "FanoutWebhook",
+   "match": "/gate",
+   "code": "PERMISSION_DENIED",
+   "message": "caller not allowed"
+  },
+  {
+   "method": "FanoutWebhook",
+   "match": "/down",
+   "code": "UNAVAILABLE",
+   "message": "down"
+  }
+ ],
+ "steps": [
+  {
+   "id": "boot",
+   "do": "idle",
+   "python": {
+    "rows": [
+     {
+      "bars_processed": 0,
+      "bars_total": 0,
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "{{now}}",
+      "created_at": "2024-05-01T00:10:00+00:00",
+      "data_kind": "BARS",
+      "error": "interrupted by restart",
+      "failed_symbols": [],
+      "job_id": "00000000-0000-4000-8000-00000000000a",
+      "range_end": "2024-03-01T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "status": 4,
+      "symbols": [
+       "BUSY"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d"
+     }
+    ]
+   }
+  },
+  {
+   "id": "make_busy",
+   "do": "sql",
+   "name": "UPDATE ingest.backfill_jobs SET status = 1 WHERE job_id = '00000000-0000-4000-8000-00000000000a'",
+   "python": {
+    "rows": [
+     {
+      "bars_processed": 0,
+      "bars_total": 0,
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "{{now}}",
+      "created_at": "2024-05-01T00:10:00+00:00",
+      "data_kind": "BARS",
+      "error": "interrupted by restart",
+      "failed_symbols": [],
+      "job_id": "00000000-0000-4000-8000-00000000000a",
+      "range_end": "2024-03-01T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "status": 1,
+      "symbols": [
+       "BUSY"
+      ],
+      "table": "backfill_jobs",
+      "timeframe": "1d"
+     }
+    ]
+   }
+  },
+  {
+   "id": "timeframe",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "symbols": [
+     "A"
+    ],
+    "timeframe_enum": "TIMEFRAME_1HOUR",
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-02-01T00:00:00Z"
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "timeframe '1h' not supported; only '1d' is servable"
+   }
+  },
+  {
+   "id": "timeframe_text",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "symbols": [
+     "A"
+    ],
+    "timeframe": "15m",
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-02-01T00:00:00Z"
+    }
+   },
+   "python": {
+    "code": "INVALID_ARGUMENT",
+    "message": "timeframe '15m' not supported; only '1d' is servable"
+   }
+  },
+  {
+   "id": "url_refused",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "symbols": [
+     "A"
+    ],
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-02-01T00:00:00Z"
+    },
+    "callback_url": "https://h.example/bad"
+   },
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "FanoutWebhook",
+      "request": {
+       "callback_url": "https://h.example/bad",
+       "validate_only": true
+      }
+     }
+    ],
+    "code": "INVALID_ARGUMENT",
+    "message": "host not allowed"
+   }
+  },
+  {
+   "id": "url_gate",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "symbols": [
+     "A"
+    ],
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-02-01T00:00:00Z"
+    },
+    "callback_url": "https://h.example/gate"
+   },
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "FanoutWebhook",
+      "request": {
+       "callback_url": "https://h.example/gate",
+       "validate_only": true
+      }
+     }
+    ],
+    "code": "FAILED_PRECONDITION",
+    "message": "callback_url could not be validated: notify refused ingest as a FanoutWebhook caller (caller-gate misconfiguration); no job was created"
+   }
+  },
+  {
+   "id": "url_down",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "symbols": [
+     "A"
+    ],
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-02-01T00:00:00Z"
+    },
+    "callback_url": "https://h.example/down"
+   },
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "FanoutWebhook",
+      "request": {
+       "callback_url": "https://h.example/down",
+       "validate_only": true
+      }
+     }
+    ],
+    "code": "UNAVAILABLE",
+    "message": "callback_url could not be validated; no job was created"
+   }
+  },
+  {
+   "id": "multi_symbol",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "symbols": [
+     "A",
+     "B"
+    ],
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-02-01T00:00:00Z"
+    },
+    "fill_mode": "FILL_MODE_GAPS_ONLY"
+   },
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "self-serve backfill denied: multi_symbol"
+   }
+  },
+  {
+   "id": "data_kind",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "symbols": [
+     "A"
+    ],
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-02-01T00:00:00Z"
+    },
+    "fill_mode": "FILL_MODE_GAPS_ONLY",
+    "data_kind": "BACKFILL_DATA_KIND_FUNDAMENTALS"
+   },
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "self-serve backfill denied: data_kind"
+   }
+  },
+  {
+   "id": "fill_mode",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "symbols": [
+     "A"
+    ],
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-02-01T00:00:00Z"
+    }
+   },
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "self-serve backfill denied: fill_mode"
+   }
+  },
+  {
+   "id": "overwrite",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "symbols": [
+     "A"
+    ],
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-02-01T00:00:00Z"
+    },
+    "fill_mode": "FILL_MODE_GAPS_ONLY",
+    "overwrite": true
+   },
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "self-serve backfill denied: overwrite"
+   }
+  },
+  {
+   "id": "range_unset",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "symbols": [
+     "A"
+    ],
+    "fill_mode": "FILL_MODE_GAPS_ONLY"
+   },
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "self-serve backfill denied: range_unset"
+   }
+  },
+  {
+   "id": "range_too_long",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "symbols": [
+     "A"
+    ],
+    "range": {
+     "start": "2020-01-01T00:00:00Z",
+     "end": "2024-01-01T00:00:00Z"
+    },
+    "fill_mode": "FILL_MODE_GAPS_ONLY"
+   },
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "self-serve backfill denied: range_too_long (max 730 days)"
+   }
+  },
+  {
+   "id": "callback_url",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "symbols": [
+     "A"
+    ],
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-02-01T00:00:00Z"
+    },
+    "fill_mode": "FILL_MODE_GAPS_ONLY",
+    "callback_url": "https://h.example/ok"
+   },
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "self-serve backfill denied: callback_url"
+   }
+  },
+  {
+   "id": "no_user",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-access-scope": "1"
+   },
+   "request": {
+    "symbols": [
+     "A"
+    ],
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-02-01T00:00:00Z"
+    },
+    "fill_mode": "FILL_MODE_GAPS_ONLY"
+   },
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "self-serve backfill denied: no_user"
+   }
+  },
+  {
+   "id": "already_running",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "symbols": [
+     "BUSY"
+    ],
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-02-01T00:00:00Z"
+    },
+    "fill_mode": "FILL_MODE_GAPS_ONLY"
+   },
+   "python": {
+    "code": "ALREADY_EXISTS",
+    "message": "a backfill for BUSY is already queued or running"
+   }
+  },
+  {
+   "id": "status_unknown",
+   "rpc": "GetBackfillStatus",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "job_id": "00000000-0000-4000-8000-00000000000f"
+   },
+   "python": {
+    "code": "NOT_FOUND",
+    "message": "job 00000000-0000-4000-8000-00000000000f not found"
+   }
+  },
+  {
+   "id": "status_not_a_uuid",
+   "rpc": "GetBackfillStatus",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "job_id": "nope"
+   },
+   "python": {
+    "code": "UNKNOWN",
+    "message": "Unexpected <class 'asyncpg.exceptions.DataError'>: invalid input for query argument $1: 'nope' (invalid UUID 'nope': length must be between 32..36 characters, got 4)"
+   },
+   "go": [
+    {
+     "letter": "c",
+     "path": "message",
+     "value": "invalid UUID \"nope\""
+    }
+   ]
+  },
+  {
+   "id": "cancel_not_admin",
+   "rpc": "CancelBackfill",
+   "headers": {
+    "x-user-id": "u-7",
+    "x-access-scope": "1",
+    "x-trace-id": "t-7"
+   },
+   "request": {
+    "job_id": "00000000-0000-4000-8000-00000000000a"
+   },
+   "python": {
+    "code": "PERMISSION_DENIED",
+    "message": "admin scope required"
+   }
+  },
+  {
+   "id": "cancel_unknown",
+   "rpc": "CancelBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "job_id": "00000000-0000-4000-8000-00000000000f"
+   },
+   "python": {
+    "code": "NOT_FOUND",
+    "message": "job 00000000-0000-4000-8000-00000000000f not found"
+   }
+  },
+  {
+   "id": "no_symbols",
+   "rpc": "TriggerBackfill",
+   "headers": {
+    "x-user-id": "u-1",
+    "x-access-scope": "7",
+    "x-trace-id": "t-1"
+   },
+   "request": {
+    "range": {
+     "start": "2024-01-01T00:00:00Z",
+     "end": "2024-02-01T00:00:00Z"
+    }
+   },
+   "async": true,
+   "python": {
+    "code": "OK",
+    "response": {
+     "job_id": "{{id:1}}",
+     "status": "BACKFILL_STATUS_QUEUED"
+    }
+   }
+  },
+  {
+   "id": "no_symbols_run",
+   "do": "idle",
+   "python": {
+    "calls": [
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.queued",
+       "payload": {
+        "data_kind": "BARS",
+        "job_id": "{{id:1}}",
+        "symbols": [],
+        "timeframe": "1d"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:1}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.running",
+       "payload": {
+        "job_id": "{{id:1}}",
+        "symbols": []
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:1}}"
+      }
+     },
+     {
+      "headers": {
+       "x-access-scope": "7",
+       "x-trace-id": "t-1",
+       "x-user-id": "u-1"
+      },
+      "method": "AppendEvent",
+      "request": {
+       "event_type": "ingest.backfill.completed",
+       "payload": {
+        "bars_written": 0,
+        "chunks_total": 0,
+        "failed_symbols": [],
+        "job_id": "{{id:1}}"
+       },
+       "source_service": "xstockstrat-ingest",
+       "stream_key": "backfill:{{id:1}}"
+      }
+     }
+    ],
+    "rows": [
+     {
+      "bars_processed": 0,
+      "bars_total": 0,
+      "chunks_completed": 0,
+      "chunks_total": 0,
+      "completed_at": "{{now}}",
+      "created_at": "{{now}}",
+      "data_kind": "BARS",
+      "error": "",
+      "failed_symbols": [],
+      "job_id": "{{id:1}}",
+      "range_end": "2024-02-01T00:00:00+00:00",
+      "range_start": "2024-01-01T00:00:00+00:00",
+      "started_at": "{{now}}",
+      "status": 3,
+      "symbols": [],
+      "table": "backfill_jobs",
+      "timeframe": "1d"
+     }
+    ]
+   }
+  }
+ ]
+}
