@@ -171,7 +171,7 @@ func (f *Feed) Resolve(ctx context.Context, namespace, environment, userID strin
 	if err != nil {
 		return nil, err
 	}
-	return base.Overlay(rows), nil
+	return base.Overlay(userID, rows), nil
 }
 
 // tick keeps the streams alive: it drops a silent listener, notices a wedged queue and re-sends every

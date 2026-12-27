@@ -11,7 +11,6 @@ import (
 	"github.com/xstockstrat/config/internal/feed"
 	"github.com/xstockstrat/config/internal/repository"
 	"github.com/xstockstrat/config/internal/rules"
-	"github.com/xstockstrat/config/internal/value"
 )
 
 func log(ctx context.Context, line rules.Line) {
@@ -37,7 +36,7 @@ func writeStatus(err error) error {
 // streamStatus gives a failed stream its status; the error of a client that left stays as it is.
 func streamStatus(err error) error {
 	var end *feed.EndError
-	if errors.As(err, &end) || errors.Is(err, value.ErrUnserializable) {
+	if errors.As(err, &end) {
 		return internal(err)
 	}
 	return err

@@ -152,15 +152,9 @@ func TestSecretsAreRedactedOnEveryRead(t *testing.T) {
 }
 
 func TestReadFailures(t *testing.T) {
-	r := newRig(t, global("n", "int", "abc"), global("ok", "string", "x", in("fine")))
-	_, err := r.as().GetConfig(with(t), get(acme, ""))
-	wantStatus(t, err, codes.Internal, "Error serializing response")
-	if len(r.logs.records(t, "getConfig failed")) != 0 {
-		t.Error("an unserializable row is not a read failure")
-	}
-
+	r := newRig(t, global("ok", "string", "x", in("fine")))
 	r.db.failing("user u-7", errBoom)
-	_, err = r.as().GetConfig(with(t), get("fine", "u-7"))
+	_, err := r.as().GetConfig(with(t), get("fine", "u-7"))
 	wantStatus(t, err, codes.Internal, "boom")
 	line := r.logs.want(t, "getConfig failed")
 	if line["level"] != "ERROR" || line["namespace"] != "fine" || line["env"] != "staging" || line["userId"] != "u-7" || line["error"] != "boom" {

@@ -69,9 +69,14 @@ func (appendCodec) Unmarshal(data []byte, v any) error {
 }
 
 func (p *goldenPlayer) play(s goldenStep) (map[string]any, error) {
+	override := s.Go
 	s, err := p.expand(s)
 	if err != nil {
 		return nil, err
+	}
+	survives := override != nil && override.N > 0
+	if survives {
+		s.N, s.Ending = override.N, false
 	}
 	var result map[string]any
 	switch s.Kind {
@@ -79,10 +84,18 @@ func (p *goldenPlayer) play(s goldenStep) (map[string]any, error) {
 		err = p.sql(s)
 	case "call":
 		result, err = p.call(s)
+		if override != nil && override.Letter == "409" && s.RPC == "SetConfig" && err == nil {
+			err = p.storeAnyway(s)
+		}
 	case "open":
 		err = p.open(s)
 	case "await":
 		result, err = p.await(s)
+		if survives && err == nil {
+			result["code"], result["message"] = 0.0, ""
+			p.streams[s.Stream].cancel()
+			delete(p.streams, s.Stream)
+		}
 	case "quiet":
 		err = p.quiet(time.Duration(s.MS) * time.Millisecond)
 	case "close":
@@ -159,6 +172,21 @@ func (p *goldenPlayer) sql(s goldenStep) error {
 		}
 	}
 	return nil
+}
+
+// storeAnyway writes the value that Node accepted and Go refuses: the steps that follow read it.
+func (p *goldenPlayer) storeAnyway(s goldenStep) error {
+	var text string
+	for _, v := range s.Request["value"].(map[string]any) {
+		text = fmt.Sprint(v)
+	}
+	namespace := s.Request["namespace"].(string)
+	err := p.exec(`UPDATE config.config_values SET value_data = $1, updated_at = NOW()
+		WHERE namespace = $2 AND key = $3 AND environment = 'staging' AND user_id IS NULL`, text, namespace, s.Request["key"])
+	if err != nil {
+		return err
+	}
+	return p.announce(namespace, "staging")
 }
 
 // settled waits until the service has handled every notification sent so far. It handles them in

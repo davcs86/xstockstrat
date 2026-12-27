@@ -251,7 +251,7 @@ func (f *Feed) broadcast(ctx context.Context, skipUnchanged bool, begin func(lat
 		rows, err := f.source.User(ctx, reader.pair.namespace, reader.pair.environment, reader.userID)
 		var ns *value.Namespace
 		if err == nil {
-			ns = base.Overlay(rows)
+			ns = base.Overlay(reader.userID, rows)
 		}
 		resume = func(later *after) {
 			switch {

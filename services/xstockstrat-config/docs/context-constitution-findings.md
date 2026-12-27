@@ -21,7 +21,6 @@ findings log.
 | **Known limitations of the LISTEN recovery (feature 258)** (moved verbatim from `CLAUDE.md` § WatchConfig Flow, 2026-11-13): propagation can lag by up to about 30 s after a long DB outage (the reconnect backoff cap); during recovery the LISTEN client competes with queries for the 2 pool slots, and the wait for a pool slot is unbounded; a namespace whose rows were all deleted during an outage keeps its stale snapshot. | Accepted limits, not directives | `internal/feed/listener.go#listen` (feature 258) |
 | **The `SetConfig` reply `version` is the wall clock in milliseconds while every snapshot `version` is a content hash** (found 2026-12-02) | a client comparing the two never matches | `internal/service/write.go#SetConfig`; `internal/value/namespace.go#hash` |
 | **A listener lost during the first load is never re-acquired** (found 2026-12-25, feature 396) | the service serves with no change feed until a restart; only the 300 s backstop refreshes it | `docs/reports/2026-12-25-config-listener-lost-during-boot-never-reconnects-defect.md` |
-| **One `int` row whose text is not a number fails every read of its namespace** (found 2026-12-25, feature 396) | `WatchConfig`/`GetConfig` answer `INTERNAL` for the namespace, so its services do not boot | `docs/reports/2026-12-25-config-unparseable-int-row-fails-namespace-defect.md` |
 | **The queue of a subscriber that never reads has no bound** (found 2026-12-25, feature 396) | about 29 KB retained per change of the largest namespace | `docs/reports/2026-12-25-config-watch-subscriber-queue-unbounded-defect.md` |
 | **`config.watch.terminated` counts a server failure twice** (found 2026-12-25, feature 396) | the metric overstates failures and client errors | `docs/reports/2026-12-25-config-watch-terminated-double-count-defect.md` |
 | **Snapshots carry `trading_mode = -1`; the proto says always UNSPECIFIED** (found 2026-12-25, feature 396) | no reader in the repository uses it | `docs/reports/2026-12-25-config-snapshot-trading-mode-minus-one-defect.md` |
@@ -34,6 +33,7 @@ _None open._
 
 | Finding | Resolved | How confirmed |
 |---|---|---|
+| One `int` row whose text is not a number failed every read of its namespace (found 2026-12-25, feature 396) | 2026-12-27 (feature 409) | `TestABadIntRowAffectsOnlyItsKey`; `internal/value/namespace.go#assemble` skips and logs the row |
 | `CLAUDE.md` § WatchConfig Flow / § Observability omitted the 10 s tick and the 300 s backstop (found 2026-12-02) | 2026-12-25 (feature 396) | both intervals are in the flow diagram |
 | Root `CLAUDE.md` lists `analysis.scoring.shrinkage_days` / `min_evidence_*` as config keys with no seed | 2026-10-14 | grep of root `CLAUDE.md` for `shrinkage_days` / `min_evidence_symbols` → zero hits; migrations also zero (other docs not re-checked) |
 | Dead `src/middleware/propagation.ts` (+ `.eslintrc.json` exemption) | 2026-10-14 | `src/middleware/*` glob empty; `.eslintrc.json` overrides list only `authz.ts`; feature 175 |

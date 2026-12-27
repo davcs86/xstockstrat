@@ -218,14 +218,25 @@ func (d *Decision) Order(rows []SiblingRow) ([]Line, *Refusal) {
 	return skipped, nil
 }
 
-// Resolve takes the is_secret flag of the stored row at the exact scope and of the global row, nil for
-// no row. The stored flag decides encryption; the request's counts only when the key is new.
-func (d *Decision) Resolve(exact, global *bool) *Refusal {
+// StoredKey is what an existing row fixes for every later write of its key.
+type StoredKey struct {
+	Secret    bool
+	ValueType string
+}
+
+// Resolve takes the stored row at the exact scope and the global row, nil for no row. The stored row
+// decides encryption and which values fit; the request does so only when the key is new.
+func (d *Decision) Resolve(exact, global *StoredKey) *Refusal {
+	stored := exact
+	if stored == nil {
+		stored = global
+	}
 	switch {
-	case exact != nil:
-		d.Secret = *exact
-	case global != nil:
-		d.Secret = *global
+	case stored != nil:
+		d.Secret = stored.Secret
+		if !d.Secret && !value.Fits(stored.ValueType, d.Text) {
+			return invalid(d.fqn() + " is stored as " + stored.ValueType + " and cannot hold the value sent")
+		}
 	case d.createKey:
 		d.Secret = d.requestSecret
 	default:

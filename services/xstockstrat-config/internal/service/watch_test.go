@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -68,15 +70,41 @@ func TestAFailedWatchEndsWithAStatus(t *testing.T) { // AC-24
 	wantStatus(t, err, codes.Internal, "Internal error: boom")
 }
 
-func TestAnUnserializableRowEndsTheWatch(t *testing.T) {
-	r := newRig(t, global("n", "int", "5"))
-	s := watch(t, r.as(), &configv1.WatchConfigRequest{Namespace: acme})
-	s.want(snapshot)
-	if _, err := r.as().SetConfig(asAdmin(t), set("n", text("abc"))); err != nil {
-		t.Fatal(err)
+// Feature 409 AC-1, AC-2: a migration or an UPDATE can still store such a row.
+func TestABadIntRowAffectsOnlyItsKey(t *testing.T) {
+	const skipped = "config row skipped: its value is not an int64"
+	r := newRig(t, global("n", "int", "abc"), global("k", "string", "x"), global("m", "int", "5"))
+	own := global("m", "int", "")
+	own.userID = "u-7"
+	r.db.mu.Lock()
+	r.db.rows = append(r.db.rows, own)
+	r.db.mu.Unlock()
+
+	if line := r.logs.want(t, skipped); line["level"] != "ERROR" || line["namespace"] != acme || line["key"] != "n" || line["env"] != "staging" || line["userId"] != nil {
+		t.Errorf("log = %v", line)
 	}
-	_, err := s.next()
-	wantStatus(t, err, codes.Internal, "Error serializing response")
+	for _, userID := range []string{"", "u-7"} {
+		snap, err := r.as().GetConfig(with(t), get(acme, userID))
+		if err != nil {
+			t.Fatal(err)
+		}
+		first := watch(t, r.as(), &configv1.WatchConfigRequest{Namespace: acme, UserId: userID}).want(snapshot)
+		for _, s := range []*configv1.ConfigSnapshot{snap, first} {
+			if v := s.GetValues(); len(v) != 2 || v["k"].GetStringVal() != "x" || v["m"].GetIntVal() != 5 {
+				t.Errorf("reading %q: %v", userID, s)
+			}
+		}
+		if !slices.Equal(first.GetChangedKeys(), []string{"k", "m"}) {
+			t.Errorf("reading %q: changed_keys %v", userID, first.GetChangedKeys())
+		}
+	}
+	lines := r.logs.records(t, skipped)
+	if last := lines[len(lines)-1]; last["key"] != "m" || last["userId"] != "u-7" {
+		t.Errorf("log of the user's row = %v", last)
+	}
+	if strings.Contains(r.logs.all(), "abc") {
+		t.Error("the value was logged")
+	}
 }
 
 func TestALeavingClientIsOnlyADisconnect(t *testing.T) {

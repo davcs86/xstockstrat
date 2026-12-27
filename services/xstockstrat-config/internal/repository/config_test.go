@@ -88,14 +88,14 @@ func TestSingleRowReads(t *testing.T) {
 	repo, mock := newMock(t)
 	ctx := context.Background()
 	flag := func(rows *pgxmock.Rows) {
-		mock.ExpectQuery(flagSQL).WithArgs("acme", "k", "staging", "").WillReturnRows(rows)
+		mock.ExpectQuery(storedKeySQL).WithArgs("acme", "k", "staging", "").WillReturnRows(rows)
 	}
-	flag(mock.NewRows([]string{"is_secret"}).AddRow(true))
-	if got, err := repo.SecretFlag(ctx, "acme", "k", "staging", ""); err != nil || got == nil || !*got {
+	flag(mock.NewRows([]string{"is_secret", "value_type"}).AddRow(true, "int"))
+	if got, err := repo.StoredKey(ctx, "acme", "k", "staging", ""); err != nil || got == nil || *got != (rules.StoredKey{Secret: true, ValueType: "int"}) {
 		t.Errorf("flag = %v, %v", got, err)
 	}
-	flag(mock.NewRows([]string{"is_secret"}))
-	if got, err := repo.SecretFlag(ctx, "acme", "k", "staging", ""); err != nil || got != nil {
+	flag(mock.NewRows([]string{"is_secret", "value_type"}))
+	if got, err := repo.StoredKey(ctx, "acme", "k", "staging", ""); err != nil || got != nil {
 		t.Errorf("flag without a row = %v, %v", got, err)
 	}
 	blob := func(rows *pgxmock.Rows) {

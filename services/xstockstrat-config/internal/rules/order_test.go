@@ -136,12 +136,18 @@ func decide(d *Decision, n nodeDecision) (refusal *Refusal, calls []string, line
 		}
 	}
 	calls = append(calls, "exact")
-	var global *bool
+	stored := func(secret *bool) *StoredKey {
+		if secret == nil {
+			return nil
+		}
+		return &StoredKey{Secret: *secret, ValueType: "string"}
+	}
+	var global *StoredKey
 	if d.UserID != "" {
 		calls = append(calls, "global")
-		global = n.DB.Global
+		global = stored(n.DB.Global)
 	}
-	if refusal = d.Resolve(n.DB.Exact, global); refusal != nil {
+	if refusal = d.Resolve(stored(n.DB.Exact), global); refusal != nil {
 		return refusal, calls, lines
 	}
 	return nil, append(calls, "upsert", "notify"), lines

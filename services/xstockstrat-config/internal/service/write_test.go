@@ -109,6 +109,35 @@ func set(key string, v *configv1.ConfigValue) *configv1.SetConfigRequest {
 	return &configv1.SetConfigRequest{Namespace: acme, Key: key, Value: v}
 }
 
+// Feature 409 AC-3: the stored type of a key never changes, so a value it cannot hold is refused.
+func TestSetConfigRefusesAValueTheStoredTypeCannotHold(t *testing.T) {
+	r := newRig(t, global("int", "int", "5"), global("float", "float", "1.5"), global("bool", "bool", "true"),
+		global("string", "string", "x"), global("json", "json", "{}"), global("secret", "int", "[redacted]", func(m *memRow) { m.Secret = true }))
+	for key, values := range map[string]struct{ refused, stored []string }{
+		"int":    {[]string{"abc", "", "12abc", "9.5", "1e3", "0x10", "9223372036854775808", "NaN"}, []string{"-7", " 7 ", "7.0", "0"}},
+		"float":  {[]string{"abc", "", "1.5x", "NaN", "Infinity", "1e999"}, []string{"2", "1e3", "-0.5"}},
+		"bool":   {[]string{"yes", "True", "1", ""}, []string{"false", "true"}},
+		"string": {nil, []string{"", "9", "abc"}},
+		"json":   {nil, []string{"not json"}},
+		"secret": {nil, []string{"abc"}},
+	} {
+		for _, v := range values.refused {
+			_, err := r.as().SetConfig(asAdmin(t), set(key, text(v)))
+			wantStatus(t, err, codes.InvalidArgument, "acme."+key+" is stored as "+key+" and cannot hold the value sent")
+		}
+		for _, v := range values.stored {
+			if _, err := r.as().SetConfig(asAdmin(t), set(key, text(v))); err != nil {
+				t.Errorf("%s = %q: %v", key, v, err)
+			}
+		}
+	}
+	// A first per-user write is held to the global row's type.
+	req := set("int", text("abc"))
+	req.UserId = "u-7"
+	_, err := r.as().SetConfig(with(t, "x-user-id", "u-7"), req)
+	wantStatus(t, err, codes.InvalidArgument, "acme.int is stored as int and cannot hold the value sent")
+}
+
 func TestSetConfigAnswersWithTheTimeOfTheWrite(t *testing.T) {
 	r := newRig(t, global("k", "string", "x"))
 	resp, err := r.as().SetConfig(asAdmin(t), set("k", text("y")))

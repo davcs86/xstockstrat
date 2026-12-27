@@ -36,10 +36,10 @@ func (s *Server) SetConfig(ctx context.Context, req *configv1.SetConfigRequest) 
 		}
 	}
 
-	exact, err := s.repo.SecretFlag(ctx, d.Namespace, d.Key, d.Environment, d.UserID)
-	var global *bool
+	exact, err := s.repo.StoredKey(ctx, d.Namespace, d.Key, d.Environment, d.UserID)
+	var global *rules.StoredKey
 	if err == nil && d.UserID != "" {
-		global, err = s.repo.SecretFlag(ctx, d.Namespace, d.Key, d.Environment, "")
+		global, err = s.repo.StoredKey(ctx, d.Namespace, d.Key, d.Environment, "")
 	}
 	if err != nil {
 		return nil, s.readFailed(ctx, "setConfig existence gate failed", d, err)

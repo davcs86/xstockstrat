@@ -305,29 +305,6 @@ func TestLeavingDuringABroadcastReadIsSilent(t *testing.T) {
 	}
 }
 
-func TestAnUnserializableRowEndsTheStreamAfterWhatWasQueued(t *testing.T) {
-	bubble(t, func(t *testing.T) {
-		r := started(t, quiet, limit(5))
-		c := r.watch("")
-		stuck := make(chan struct{})
-		c.mu.Lock()
-		c.stuck = stuck
-		c.mu.Unlock()
-		r.set(limit(6))
-		r.changed()
-		r.set(testdata.Row("limits.max", "int", "abc"))
-		r.changed()
-		c.unstick()
-		synctest.Wait()
-		c.want("S:5 D:6")
-		if ended, err := c.result(); !ended || !errors.Is(err, value.ErrUnserializable) {
-			t.Errorf("Watch returned %v, %v", ended, err)
-		}
-		r.wantLogs("Subscriber disconnected", 1)
-		r.wantLogs("WatchConfig subscriber terminated", 0)
-	})
-}
-
 func TestAStuckReaderDelaysNobodyAndMissesNothing(t *testing.T) {
 	bubble(t, func(t *testing.T) {
 		r := started(t, quiet, limit(0))
@@ -407,10 +384,7 @@ func TestResolve(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			msg, err := ns.Current()
-			if err != nil {
-				t.Fatal(err)
-			}
+			msg := ns.Current()
 			if msg.GetNamespace() != namespace {
 				t.Errorf("namespace %q", msg.GetNamespace())
 			}

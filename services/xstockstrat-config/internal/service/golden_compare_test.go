@@ -84,6 +84,8 @@ type goldenStep struct {
 type goldenGo struct {
 	Letter string         `json:"letter"`
 	Set    map[string]any `json:"set"`
+	// N messages arrive on a stream that Node ended here. The Go result has code 0; the step then closes it.
+	N int `json:"n,omitempty"`
 }
 
 func parseTranscript(data []byte) (*transcript, error) {
@@ -225,13 +227,15 @@ func checkOverride(s goldenStep) error {
 
 // The pointers each letter may change. A letter that is not here has no effect one call can show.
 var letterFields = map[string]*regexp.Regexp{
-	"a": regexp.MustCompile(`^/(code|message)$`),
-	"c": regexp.MustCompile(`^/message$`),
-	"f": regexp.MustCompile(`^/(code|message)$`),
-	"m": regexp.MustCompile(`^/message$`),
-	"n": regexp.MustCompile(`^/response/values/[^/]+/string_val$`),
-	"o": regexp.MustCompile(`^/response/values/[^/]+$`),
-	"q": regexp.MustCompile(`^/response/values/__proto__$`),
+	// Feature 409: a bad int row costs its own key, and SetConfig refuses to store one.
+	"409": regexp.MustCompile(`^/(code|message|response|messages)$`),
+	"a":   regexp.MustCompile(`^/(code|message)$`),
+	"c":   regexp.MustCompile(`^/message$`),
+	"f":   regexp.MustCompile(`^/(code|message)$`),
+	"m":   regexp.MustCompile(`^/message$`),
+	"n":   regexp.MustCompile(`^/response/values/[^/]+/string_val$`),
+	"o":   regexp.MustCompile(`^/response/values/[^/]+$`),
+	"q":   regexp.MustCompile(`^/response/values/__proto__$`),
 }
 
 // expectedGo is the node result with only what the override's letter allows replaced.
@@ -248,6 +252,9 @@ func expectedGo(s goldenStep) (map[string]any, error) {
 	}
 	if s.Go.Letter == "a" && !s.Ending {
 		return nil, errors.New("letter (a) changes the ending of a stream only")
+	}
+	if s.Go.N != 0 && (s.Go.Letter != "409" || !s.Ending) {
+		return nil, errors.New("n replaces the ending of a stream, under letter (409) only")
 	}
 	expected, _ := jsonTree(s.Node).(map[string]any)
 	for _, pointer := range slices.Sorted(maps.Keys(s.Go.Set)) {
@@ -517,6 +524,8 @@ func TestGoldenOverrideRules(t *testing.T) { // AC-23
 		"equal":                         {got: got(same)},
 		"difference without override":   {got: got(value("k", map[string]any{"int_val": "6"})), want: "/response/values/k/int_val: got 6, want 5"},
 		"extra value":                   {got: got(value("x", 1)), want: "/response/values/x"},
+		"409 outside its fields":        {change: []func(*goldenStep){override("409", map[string]any{"/response/values/k/int_val": "6"})}, got: got(same), want: "letter (409) may not change"},
+		"messages without an ending":    {change: []func(*goldenStep){override("409", map[string]any{"/code": 1}), func(s *goldenStep) { s.Go.N = 1 }}, got: got(same), want: "n replaces the ending"},
 		"no letter":                     {change: []func(*goldenStep){override("", map[string]any{"/message": "x"})}, got: got(same), want: "not an FR-13 letter"},
 		"letter outside FR-13":          {change: []func(*goldenStep){override("z", map[string]any{"/message": "x"})}, got: got(same), want: "not an FR-13 letter"},
 		"letter no call can show":       {change: []func(*goldenStep){override("b", map[string]any{"/message": "x"})}, got: got(same), want: "not an FR-13 letter"},

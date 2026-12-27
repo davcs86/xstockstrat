@@ -29,7 +29,7 @@ type Feed interface {
 // Repo is the row side of the service; userID "" is the global scope.
 type Repo interface {
 	Siblings(ctx context.Context, environment string, fqns []string) ([]rules.SiblingRow, error)
-	SecretFlag(ctx context.Context, namespace, key, environment, userID string) (*bool, error)
+	StoredKey(ctx context.Context, namespace, key, environment, userID string) (*rules.StoredKey, error)
 	SecretBlob(ctx context.Context, namespace, key, environment, userID string) ([]byte, error)
 	Upsert(ctx context.Context, d *rules.Decision, blob []byte) error
 	Announce(ctx context.Context, payload string) error
@@ -71,11 +71,7 @@ func (s *Server) GetConfig(ctx context.Context, req *configv1.GetConfigRequest) 
 		slog.ErrorContext(ctx, "getConfig failed", "namespace", namespace, "env", environment, "userId", userID, "error", err.Error())
 		return nil, internal(err)
 	}
-	current, err := ns.Current()
-	if err != nil {
-		return nil, internal(err)
-	}
-	return current, nil
+	return ns.Current(), nil
 }
 
 func (s *Server) ListKeys(ctx context.Context, req *configv1.ListKeysRequest) (*configv1.ListKeysResponse, error) {

@@ -1760,6 +1760,26 @@
         "code": 13,
         "message": "Error serializing response",
         "messages": []
+      },
+      "go": {
+        "letter": "409",
+        "n": 1,
+        "set": {
+          "/code": 0,
+          "/message": "",
+          "/messages": [
+            {
+              "changed_keys": [],
+              "environment": "ENVIRONMENT_STAGING",
+              "namespace": "{{run}}-z",
+              "trading_mode": -1,
+              "update_type": "CONFIG_UPDATE_TYPE_DELTA",
+              "updated_at": null,
+              "values": {},
+              "version": "e3b0c44298fc1c14"
+            }
+          ]
+        }
       }
     },
     {
@@ -1783,6 +1803,26 @@
         "code": 13,
         "message": "Error serializing response",
         "messages": []
+      },
+      "go": {
+        "letter": "409",
+        "n": 1,
+        "set": {
+          "/code": 0,
+          "/message": "",
+          "/messages": [
+            {
+              "changed_keys": [],
+              "environment": "ENVIRONMENT_STAGING",
+              "namespace": "{{run}}-z",
+              "trading_mode": -1,
+              "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+              "updated_at": null,
+              "values": {},
+              "version": "e3b0c44298fc1c14"
+            }
+          ]
+        }
       }
     },
     {

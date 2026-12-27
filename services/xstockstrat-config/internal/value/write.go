@@ -1,6 +1,7 @@
 package value
 
 import (
+	"math"
 	"strconv"
 
 	configv1 "github.com/xstockstrat/contracts/gen/go/config/v1"
@@ -41,6 +42,23 @@ func Text(v *configv1.ConfigValue) string {
 		return jsvalue.StructJSON(member.JsonVal)
 	default:
 		return ""
+	}
+}
+
+// Fits reports whether a row of valueType serves text as the value it spells. A row keeps its type, so a
+// write of anything else would be skipped, cut short or turned into another value by every reader.
+func Fits(valueType, text string) bool {
+	switch valueType {
+	case "int":
+		n := jsvalue.ParseInt(text)
+		return n == jsvalue.Number(text) && isInt64(n)
+	case "float":
+		n := jsvalue.ParseFloat(text)
+		return n == jsvalue.Number(text) && !math.IsInf(n, 0)
+	case "bool":
+		return text == "true" || text == "false"
+	default:
+		return true
 	}
 }
 
