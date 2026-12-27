@@ -28,7 +28,7 @@ func endingError(gap *GapError) error {
 	return gap
 }
 
-// Stream returns nil when the listener reconnected and a *GapError when a trimmed row could not be
+// Stream returns nil when the listener connected anew and a *GapError when a trimmed row could not be
 // read: either way the client replays from its last row. send never runs during a replay read.
 func Stream(ctx context.Context, n *Notifier, r Replayer, f Filter, from int64, send func(event.Row) error) error {
 	// Subscribing must come before the bound is read: a row inserted in between is then queued.

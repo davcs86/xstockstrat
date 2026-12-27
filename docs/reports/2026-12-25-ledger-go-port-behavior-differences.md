@@ -140,7 +140,7 @@ checked in this feature, and no defect report was filed for them. The Go ledger 
 | Report | Status at recording |
 |---|---|
 | `docs/reports/2026-12-25-ledger-stream-subscriber-queue-unbounded-defect.md` — a subscriber that stops reading grows its queue without bound | open |
-| `docs/reports/2026-12-25-ledger-listener-first-connect-no-resync-defect.md` — streams opened before the listener's first connect get no resync | open |
+| `docs/reports/2026-12-25-ledger-listener-first-connect-no-resync-defect.md` — streams opened before the listener's first connect get no resync | open (fixed by feature 411) |
 | `docs/reports/2026-12-25-ledger-stream-key-over-49-chars-append-fails-defect.md` — an append with a `stream_key` over 49 characters fails | open |
 
 All three exist in the Node.js service too; the first two were kept on purpose (a fix would be a

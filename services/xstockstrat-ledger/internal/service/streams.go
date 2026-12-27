@@ -19,7 +19,7 @@ import (
 
 const millisPerDay = 86_400_000
 
-// Every ending but a listener reconnect (OK) must be returned as a status: a stream that ends
+// Every ending but a listener connect (OK) must be returned as a status: a stream that ends
 // without one leaves its client waiting for its own deadline.
 func (s *Server) StreamEvents(req *ledgerv1.StreamEventsRequest, stream grpc.ServerStreamingServer[ledgerv1.LedgerEvent]) error {
 	if s.notifier == nil {
