@@ -43,7 +43,7 @@ var ownerCalls = map[string]func(context.Context, notifyv1.NotifyServiceClient) 
 		return err
 	},
 	"UpsertSubscription": func(ctx context.Context, c notifyv1.NotifyServiceClient) error {
-		_, err := c.RegisterPushSubscription(ctx, &notifyv1.RegisterPushSubscriptionRequest{Endpoint: "e", P256Dh: "p", Auth: "a"})
+		_, err := c.RegisterPushSubscription(ctx, &notifyv1.RegisterPushSubscriptionRequest{Endpoint: deviceURL, P256Dh: "p", Auth: "a"})
 		return err
 	},
 }
@@ -356,6 +356,24 @@ func TestMarkNothingRead(t *testing.T) {
 	}
 }
 
+const (
+	deviceURL       = "https://push.example/send/abc"
+	endpointRefusal = "endpoint is not a push service URL"
+)
+
+// Feature 408 AC-1: the endpoint is a URL notify will POST to, so no other shape is stored.
+func TestRegisterRefusesAnEndpointNoPushServiceIssues(t *testing.T) {
+	store := &fakeStore{}
+	r := newRig(t, store)
+	for _, endpoint := range []string{"https://10.0.0.5:8443/x", "https://10.0.0.5/x", "https://[::1]/x", "https://push.example:8443/x", "http://push.example/x", "not a url"} {
+		_, err := r.client.RegisterPushSubscription(user(t.Context(), "u-7"), &notifyv1.RegisterPushSubscriptionRequest{Endpoint: endpoint, P256Dh: "p", Auth: "a"})
+		wantStatus(t, endpoint, err, codes.InvalidArgument, endpointRefusal)
+	}
+	if store.calls != nil {
+		t.Errorf("statements %v", store.calls)
+	}
+}
+
 func TestSubscriptions(t *testing.T) {
 	store := &fakeStore{}
 	r := newRig(t, store)
@@ -367,7 +385,7 @@ func TestSubscriptions(t *testing.T) {
 	if store.calls != nil {
 		t.Errorf("statements %v", store.calls)
 	}
-	resp, err := r.client.RegisterPushSubscription(ctx, &notifyv1.RegisterPushSubscriptionRequest{Endpoint: "e", P256Dh: "p", Auth: "a", UserAgent: "ua"})
+	resp, err := r.client.RegisterPushSubscription(ctx, &notifyv1.RegisterPushSubscriptionRequest{Endpoint: deviceURL, P256Dh: "p", Auth: "a", UserAgent: "ua"})
 	if err != nil || resp.GetSubscriptionId() != "sub-1" {
 		t.Errorf("%v, %v", resp, err)
 	}
@@ -379,7 +397,7 @@ func TestSubscriptions(t *testing.T) {
 			t.Errorf("%v, %v", resp, err)
 		}
 	}
-	want := []repository.Subscription{{Endpoint: "e", P256dh: "p", Auth: "a"}, {Endpoint: "gone"}, {Endpoint: "gone"}}
+	want := []repository.Subscription{{Endpoint: deviceURL, P256dh: "p", Auth: "a"}, {Endpoint: "gone"}, {Endpoint: "gone"}}
 	if !reflect.DeepEqual(store.devices, want) || !slices.Equal(store.agents, []string{"ua"}) {
 		t.Errorf("%+v %v", store.devices, store.agents)
 	}

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/xstockstrat/notify/internal/testutil"
+	"github.com/xstockstrat/notify/internal/urlrule"
 )
 
 func load[T any](t *testing.T, name string, file *T) {
@@ -224,10 +225,7 @@ func TestSealEdges(t *testing.T) {
 	if m, err := v.Seal(gcm, keys.P256dh, keys.Auth, nil, time.Now()); err != nil || m.Header["Authorization"] != "" {
 		t.Errorf("legacy GCM: %v, %v", m.Header, err)
 	}
-	withPort, err := CheckEndpoint("https://push.example:8443/x")
-	if err != nil {
-		t.Fatal(err)
-	}
+	withPort, _ := urlrule.Parse("https://push.example:8443/x")
 	if got := audience(withPort); got != "https://push.example:8443" {
 		t.Errorf("audience = %q", got)
 	}
@@ -246,20 +244,31 @@ func TestSealEdges(t *testing.T) {
 // AC-20, FR-10(o).
 func TestCheckEndpoint(t *testing.T) {
 	for raw, ok := range map[string]bool{
-		"https://push.example/send/abc":             true,
-		"https://push.example:8443/x?a=b%20c":       true,
+		"https://push.example/send/abc":  true,
+		"https://push.example/x?a=b%20c": true,
+		"https://push.example/" + strings.Repeat("a", 2048-len("https://push.example/")): true,
+		"https://push.example/" + strings.Repeat("a", 2049-len("https://push.example/")): false,
+		"https://push.example:8443/x":               false,
+		"https://push.example:80/x":                 false,
+		"https://push.example./x":                   false,
+		"https://10.0.0.5/x":                        false,
+		"https://10.0.0.5:8443/x":                   false,
+		"https://142.250.1.1/x":                     false,
+		"https://[::1]/x":                           false,
+		"https://[2607:f8b0::1]/x":                  false,
+		"https://[::ffff:a00:5]/x":                  false,
 		"https://fcm.googleapis.com/fcm/send/a:b-c": true,
-		"not a url":                    false,
-		"http://push.example/x":        false,
-		"https://PUSH.example:443/x":   false,
-		"https://push.example:443/x":   false,
-		"https://u:p@push.example/x":   false,
-		"https://push.example/a/../b":  false,
-		"https://push.example/a|b":     false,
-		"https://push.example/a?b='c'": false,
-		"https://push.example":         false,
-		"https://püsh.example/x":       false,
-		"":                             false,
+		"not a url":                                 false,
+		"http://push.example/x":                     false,
+		"https://PUSH.example:443/x":                false,
+		"https://push.example:443/x":                false,
+		"https://u:p@push.example/x":                false,
+		"https://push.example/a/../b":               false,
+		"https://push.example/a|b":                  false,
+		"https://push.example/a?b='c'":              false,
+		"https://push.example":                      false,
+		"https://püsh.example/x":                    false,
+		"":                                          false,
 	} {
 		if _, err := CheckEndpoint(raw); (err == nil) != ok {
 			t.Errorf("CheckEndpoint(%q) = %v, want accepted=%v", raw, err, ok)

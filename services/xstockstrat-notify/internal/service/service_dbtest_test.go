@@ -152,7 +152,7 @@ func TestDatabase_RepeatedRequests(t *testing.T) {
 	r, pool := newDatabaseRig(t)
 	var ids []string
 	for _, owner := range []string{"u-7", "u-8"} {
-		resp, err := r.client.RegisterPushSubscription(user(t.Context(), owner), &notifyv1.RegisterPushSubscriptionRequest{Endpoint: "e", P256Dh: "p", Auth: "a"})
+		resp, err := r.client.RegisterPushSubscription(user(t.Context(), owner), &notifyv1.RegisterPushSubscriptionRequest{Endpoint: deviceURL, P256Dh: "p", Auth: "a"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -162,7 +162,7 @@ func TestDatabase_RepeatedRequests(t *testing.T) {
 		t.Errorf("ids %v, owners %v", ids, owners)
 	}
 	for _, deleted := range []bool{true, false} {
-		resp, err := r.client.UnregisterPushSubscription(t.Context(), &notifyv1.UnregisterPushSubscriptionRequest{Endpoint: "e"})
+		resp, err := r.client.UnregisterPushSubscription(t.Context(), &notifyv1.UnregisterPushSubscriptionRequest{Endpoint: deviceURL})
 		if err != nil || resp.GetDeleted() != deleted {
 			t.Errorf("%v, %v", resp, err)
 		}

@@ -25,6 +25,21 @@ func newTestPush(t *testing.T, ca *testutil.CA, addr string, limit time.Duration
 	return p
 }
 
+// Feature 408 AC-2: the guard sees the address the name resolved to, whatever the URL says.
+func TestPushRefusesANonPublicAddress(t *testing.T) {
+	ca := testutil.NewCA(t)
+	cert := ca.Leaf("localhost")
+	srv := newRawServer(t, &cert, func(int, rawRequest) string { return "HTTP/1.1 201 Created\r\nContent-Length: 0\r\n\r\n" })
+	_, port, _ := net.SplitHostPort(srv.ln.Addr().String())
+	_, err := NewPush(ca.Pool()).Post(t.Context(), mustParse(t, "https://localhost:"+port+"/x"), nil, []byte("cipher"))
+	if got := srv.seen(); err == nil || len(got) != 0 {
+		t.Fatalf("the request was sent: %v, error %v", got, err)
+	}
+	if got := Failure(t.Context(), err); got != "network: address not allowed" {
+		t.Errorf("failure = %q", got)
+	}
+}
+
 // AC-8: only the headers the service sets go out.
 func TestPushSendsNoHeaderOfItsOwn(t *testing.T) {
 	ca := testutil.NewCA(t)

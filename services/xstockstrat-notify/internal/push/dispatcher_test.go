@@ -14,6 +14,7 @@ import (
 	"io"
 	"log/slog"
 	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -408,8 +409,10 @@ type received struct {
 	body         []byte
 }
 
-// pushService is a TLS receiver that hands every request to answer.
-func pushService(t *testing.T, answer http.HandlerFunc) (url string, transport *outbound.Push, requests chan received) {
+const receiver = "https://push.example"
+
+// pushService is the TLS server behind receiver; it hands every request to answer.
+func pushService(t *testing.T, answer http.HandlerFunc) (transport *outbound.Push, requests chan received) {
 	t.Helper()
 	ca := testutil.NewCA(t)
 	requests = make(chan received, 4)
@@ -418,18 +421,20 @@ func pushService(t *testing.T, answer http.HandlerFunc) (url string, transport *
 		requests <- received{r.Method, r.URL.RequestURI(), r.Header, body}
 		answer(w, r)
 	}))
-	srv.TLS = &tls.Config{Certificates: []tls.Certificate{ca.Leaf("127.0.0.1")}}
+	srv.TLS = &tls.Config{Certificates: []tls.Certificate{ca.Leaf("push.example")}}
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	return srv.URL, outbound.NewPush(ca.Pool()), requests
+	return outbound.NewPushVia(func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
+	}, ca.Pool()), requests
 }
 
 // AC-8.
 func TestRequestAtTheReceiver(t *testing.T) {
-	url, transport, requests := pushService(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(201) })
+	transport, requests := pushService(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(201) })
 	browser, keys, metric := testutil.NewBrowser(t), newKeys(t), testutil.CaptureMetrics(t)
 	store := &fakeStore{byUser: map[string][]repository.Subscription{
-		"u-7": {{ID: "s1", Endpoint: url + "/send/abc", P256dh: browser.P256dh, Auth: browser.Auth}},
+		"u-7": {{ID: "s1", Endpoint: receiver + "/send/abc", P256dh: browser.P256dh, Auth: browser.Auth}},
 	}}
 	p, err := NewDispatcher(testutil.Config(nil), store, &fakeAdmins{}, transport, keys)
 	if err != nil {
@@ -452,7 +457,7 @@ func TestRequestAtTheReceiver(t *testing.T) {
 		if got := browser.Decrypt(r.body); got != want {
 			t.Errorf("message %d = %s, want %s", i, got, want)
 		}
-		checkAuthorization(t, r.header.Get("Authorization"), url, keys.Public)
+		checkAuthorization(t, r.header.Get("Authorization"), receiver, keys.Public)
 	}
 	metric.WantDeliveries(map[string]int64{"push/sent": 2})
 }
@@ -495,7 +500,7 @@ func checkAuthorization(t *testing.T, header, audience, publicKey string) {
 
 // AC-20, FR-10(v): the answer to the first device breaks off in the middle of its body.
 func TestTruncatedAnswerDoesNotStopTheNextSend(t *testing.T) {
-	url, transport, requests := pushService(t, func(w http.ResponseWriter, r *http.Request) {
+	transport, requests := pushService(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/one" {
 			w.WriteHeader(201)
 			return
@@ -510,8 +515,8 @@ func TestTruncatedAnswerDoesNotStopTheNextSend(t *testing.T) {
 	})
 	browser, metric := testutil.NewBrowser(t), testutil.CaptureMetrics(t)
 	store := &fakeStore{byUser: map[string][]repository.Subscription{"u-7": {
-		{ID: "s1", Endpoint: url + "/one", P256dh: browser.P256dh, Auth: browser.Auth},
-		{ID: "s2", Endpoint: url + "/two", P256dh: browser.P256dh, Auth: browser.Auth},
+		{ID: "s1", Endpoint: receiver + "/one", P256dh: browser.P256dh, Auth: browser.Auth},
+		{ID: "s2", Endpoint: receiver + "/two", P256dh: browser.P256dh, Auth: browser.Auth},
 	}}}
 	p, err := NewDispatcher(testutil.Config(nil), store, &fakeAdmins{}, transport, newKeys(t))
 	if err != nil {
