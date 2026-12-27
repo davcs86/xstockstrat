@@ -379,7 +379,7 @@ func (o AlpacaOrder) normalized() BrokerOrder {
 		return v
 	}
 	out := BrokerOrder{
-		BrokerOrderID: o.ID, ClientOrderID: o.ClientOrderID, Status: o.Status, ReplacedBy: o.ReplacedBy, Replaces: o.Replaces,
+		BrokerOrderID: o.ID, ClientOrderID: o.ClientOrderID, Symbol: o.Symbol, Side: o.Side, Status: o.Status, ReplacedBy: o.ReplacedBy, Replaces: o.Replaces,
 		FilledQty: num(o.FilledQty), FilledAvgPrice: num(o.FilledAvgPrice),
 		Qty: num(o.Qty), LimitPrice: num(o.LimitPrice), StopPrice: num(o.StopPrice),
 	}

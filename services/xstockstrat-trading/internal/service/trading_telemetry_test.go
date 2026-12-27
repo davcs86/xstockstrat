@@ -218,17 +218,17 @@ func TestCheckBracketProtectionCharacterization(t *testing.T) {
 		}
 	})
 
-	t.Run("an in-flight bracket is not flattened again", func(t *testing.T) {
+	t.Run("an account in flight is not flattened again", func(t *testing.T) {
 		logs := captureLogs(t)
 		repo := &fakeBracketRepo{}
 		rec := expired(repo)
 		svc := newBracketWatchdogService(repo)
-		svc.flattenInFlight[rec.ID] = true
+		svc.flattenInFlight[rec.AccountID] = true
 
 		svc.checkBracketProtection(context.Background())
 
-		if !svc.flattenInFlight[rec.ID] || hasMsg(logs(), "flattenAndHalt: no broker for account") {
-			t.Fatal("an in-flight bracket was flattened a second time")
+		if !svc.flattenInFlight[rec.AccountID] || hasMsg(logs(), "flattenAndHalt: no broker for account") {
+			t.Fatal("a bracket of an account in flight was flattened")
 		}
 	})
 
