@@ -178,3 +178,9 @@
 - Feature promoted and committed: f2021d3f2f2c17f9f60966067d5adf9bc11ff652
 - Status updated: `code-completed` → `launched`
 - Launched date: 2026-12-26
+
+## Session 2026-12-27 — daily batch verified, program closed
+
+- The fundamentals batch of 00:32Z: 337 emitted by analysis, 0 failed; `IngestSignal` 337, all code 0, all `ingested`; the ledger's
+  successful appends rose by 341 in the same five minutes (about 2 is normal). This closes the open write-path item above.
+- AC-17 and AC-19 stay out of the durable suite: one compares with the removed Python service, the other is a one-time memory measurement.
