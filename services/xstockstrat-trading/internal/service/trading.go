@@ -3386,7 +3386,8 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks, unreacha
 		// s.orders is not the platform's full record (terminal orders are evicted from memory yet
 		// stay in trading.orders), so before flagging an unmatched broker order as unknown_broker_order,
 		// DB-ground it via KnownBrokerOrderIDs — memory alone misclassifies historical orders as foreign.
-		var unmatchedBrokerIDs []string
+		var unmatchedBrokerIDs, lookupIDs []string
+		legEntry := map[string]string{}
 		for boID, bo := range brokerByID {
 			if knownBrokerIDs[boID] {
 				continue
@@ -3396,9 +3397,15 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks, unreacha
 				continue
 			}
 			unmatchedBrokerIDs = append(unmatchedBrokerIDs, boID)
+			// An entry's legs are recorded at its first fill; after that, or once a leg is changed at the
+			// broker's own site, a leg without a record must halt.
+			if bo.ParentOrderID != "" && bo.FilledQty == 0 && bo.Replaces == "" && brokerByID[bo.ParentOrderID].FilledQty == 0 {
+				legEntry[boID] = bo.ParentOrderID
+				lookupIDs = append(lookupIDs, bo.ParentOrderID)
+			}
 		}
 		if len(unmatchedBrokerIDs) > 0 {
-			dbKnown, lookupErr := s.reconcileOrderLookup.KnownBrokerOrderIDs(ctx, accountID, unmatchedBrokerIDs)
+			dbKnown, lookupErr := s.reconcileOrderLookup.KnownBrokerOrderIDs(ctx, accountID, append(lookupIDs, unmatchedBrokerIDs...))
 			if lookupErr != nil {
 				// Fail-safe: a transient DB error skips this account's unknown-order check for the
 				// tick (counters untouched) — never a false halt; a real foreign order re-evaluates next tick.
@@ -3408,7 +3415,7 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks, unreacha
 			} else {
 				for _, boID := range unmatchedBrokerIDs {
 					key := accountID + ":order:" + boID
-					if dbKnown[boID] {
+					if entryID := legEntry[boID]; dbKnown[boID] || (entryID != "" && (knownBrokerIDs[entryID] || dbKnown[entryID])) {
 						// Platform-placed, now terminal and evicted from memory — not a mismatch.
 						// Clear any in-flight candidate so a prior tick's observation doesn't linger.
 						s.clearReconciliationCandidate(key)

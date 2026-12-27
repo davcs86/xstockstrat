@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -561,7 +562,7 @@ func TestAlpacaOrder_NormalizedMapping_F390(t *testing.T) {
 		},
 		"list": func(c *broker.Client) (broker.BrokerOrder, error) {
 			os, err := c.ListOrders(context.Background())
-			if err != nil || len(os) != 1 {
+			if err != nil || len(os) != 3 {
 				return broker.BrokerOrder{}, fmt.Errorf("list = %d orders, err %v", len(os), err)
 			}
 			return os[0], nil
@@ -620,10 +621,7 @@ func TestSubmitOrder_BracketAttachesAtomically(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(broker.AlpacaOrder{
 			ID:     "alpaca-order-bracket-1",
 			Status: "new",
-			Legs: []struct {
-				ID   string `json:"id"`
-				Type string `json:"type"`
-			}{
+			Legs: []broker.AlpacaOrder{
 				{ID: "leg-stop-1", Type: "stop"},
 				{ID: "leg-tp-1", Type: "limit"},
 			},
@@ -751,6 +749,9 @@ func TestAlpacaListOrders_QueryParams(t *testing.T) {
 	}
 	if q.Get("status") != "all" {
 		t.Errorf("status = %q, want %q", q.Get("status"), "all")
+	}
+	if q.Get("nested") != "true" {
+		t.Errorf("nested = %q, want %q", q.Get("nested"), "true")
 	}
 	if q.Get("limit") != "500" {
 		t.Errorf("limit = %q, want %q", q.Get("limit"), "500")
@@ -1357,5 +1358,54 @@ func TestGetOrderByClientOrderID_F404(t *testing.T) {
 		if _, err := c.GetOrderByClientOrderID(context.Background(), "xss-c-1"); err == nil || errors.Is(err, broker.ErrOrderNotFound) != absent {
 			t.Errorf("status %d: err = %v, want absent = %v", code, err, absent)
 		}
+	}
+}
+
+// bracketServer answers like Alpaca for one resting bracket entry: its legs are under the entry only when
+// the request asks for nested orders, and independent orders of the list otherwise.
+func bracketServer(t *testing.T) *broker.Client {
+	const (
+		stop  = `{"id":"leg-stop","type":"stop","status":"held","qty":"10","filled_qty":"0","legs":null}`
+		tp    = `{"id":"leg-tp","type":"limit","status":"held","qty":"10","filled_qty":"0","legs":null}`
+		entry = `{"id":"b-1","type":"limit","status":"new","qty":"10","filled_qty":"0","legs":%s}`
+	)
+	srv := makeTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		nested := r.URL.Query().Get("nested") == "true"
+		legs, rows := "null", ","+stop+","+tp
+		if nested {
+			legs, rows = "["+stop+","+tp+"]", ""
+		}
+		body := fmt.Sprintf(entry, legs)
+		if r.URL.Path == "/v2/orders" {
+			body = "[" + body + rows + "]"
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, body)
+	})
+	t.Cleanup(srv.Close)
+	return broker.NewClient(broker.ClientConfig{APIKey: "k", APISecret: "s", PaperURL: srv.URL, Paper: true})
+}
+
+// Feature 414 @AC-4: the single read brings the leg ids of a bracket entry.
+func TestGetOrder_ReturnsTheLegsOfABracketEntry_F414_AC4(t *testing.T) {
+	o, err := bracketServer(t).GetOrder(context.Background(), "b-1")
+	if err != nil || o.StopLegOrderID != "leg-stop" || o.TakeProfitLegOrderID != "leg-tp" {
+		t.Fatalf("order = %+v, err = %v; want legs leg-stop and leg-tp", o, err)
+	}
+}
+
+// Feature 414 @AC-1: the list holds every leg once, as its own row that names its entry.
+func TestListOrders_NamesTheEntryOfEachLeg_F414_AC1(t *testing.T) {
+	orders, err := bracketServer(t).ListOrders(context.Background())
+	if err != nil {
+		t.Fatalf("ListOrders: %v", err)
+	}
+	got := map[string]string{}
+	for _, o := range orders {
+		got[o.BrokerOrderID] = o.Status + " of " + o.ParentOrderID
+	}
+	want := map[string]string{"b-1": "new of ", "leg-stop": "held of b-1", "leg-tp": "held of b-1"}
+	if len(orders) != len(want) || !maps.Equal(got, want) {
+		t.Fatalf("orders = %v (%d rows), want %v", got, len(orders), want)
 	}
 }
