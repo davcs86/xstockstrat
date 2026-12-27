@@ -104,7 +104,8 @@ func TestNotifier_StalledSubscriberDoesNotBlockOthers(t *testing.T) {
 	}
 }
 
-// D-20: Start never fails boot; the first successful connect is not a reconnect.
+// Start never fails boot. A subscriber from before the first successful connect missed what was appended
+// until then, so that connect ends it although it is not counted as a reconnect.
 func TestNotifier_StartDoesNotFailWhenFirstDialFails(t *testing.T) {
 	logs, reader := captureLogs(t), meterReader(t)
 	h := newHarness()
@@ -145,10 +146,18 @@ func TestNotifier_StartDoesNotFailWhenFirstDialFails(t *testing.T) {
 		t.Errorf("connected log = %+v, want one with reconnected=false and the channel", connected)
 	}
 
+	a.waitEnded(t)
+	if a.gap != nil {
+		t.Errorf("ending = %v, want a plain end (no gap)", a.gap)
+	}
+	late := subscribe(h.n, Filter{})
 	c.notify(fullBody(row(1)))
-	a.waitRows(t, 1)
-	if a.ended {
-		t.Error("the first successful connect ended a subscriber: only a reconnect is broadcast")
+	late.waitRows(t, 1)
+	if late.ended {
+		t.Error("a subscriber added after the first connect was ended by it")
+	}
+	if a.poll(); len(a.rows) != 0 {
+		t.Errorf("the ended subscriber received %v", sequences(a.rows))
 	}
 }
 

@@ -1,7 +1,7 @@
 # xstockstrat-ledger — CLAUDE.md
 
 <!-- context-forge:constitution-pointer:start -->
-> **Constitution:** non-obvious local invariants (dedup lookup reuses the held connection at pool=1, `StreamEvents` subscribe→replay→live ordering and its endings, resume-from-sequence, global_sequence default, `dbtls` as the only DB-config constructor, statements detached from caller cancellation, the keepalive policy) live in [`docs/context-constitution.md`](docs/context-constitution.md); defects (unbounded subscriber queue, no resync on the listener's first connect, `stream_key` over 49 characters) in [`docs/context-constitution-findings.md`](docs/context-constitution-findings.md). Inherits the root [`PLAT-*` constitution](../../docs/context-constitution.md).
+> **Constitution:** non-obvious local invariants (dedup lookup reuses the held connection at pool=1, `StreamEvents` subscribe→replay→live ordering and its endings, resume-from-sequence, global_sequence default, `dbtls` as the only DB-config constructor, statements detached from caller cancellation, the keepalive policy) live in [`docs/context-constitution.md`](docs/context-constitution.md); defects (unbounded subscriber queue, `stream_key` over 49 characters) in [`docs/context-constitution-findings.md`](docs/context-constitution-findings.md). Inherits the root [`PLAT-*` constitution](../../docs/context-constitution.md).
 <!-- context-forge:constitution-pointer:end -->
 
 ## Role
@@ -61,9 +61,10 @@ drains its queue, skipping every sequence it already delivered.
 
 Never hold a pooled connection for a stream's lifetime: query pool = 1 + 1 dedicated LISTEN connection (the old
 per-stream design froze every `AppendEvent`; consumers: LEDGER-3). A stream unsubscribes when its
-handler returns, whatever the cause. On a listener reconnect the stream ends with OK; when a trimmed
-row cannot be read it ends with INTERNAL (row not found) or UNAVAILABLE. In every case the client
-reconnects and replays from its last sequence (ending rules: LEDGER-12).
+handler returns, whatever the cause. When the listener connects, for the first time or again, every open
+stream ends with OK; when a trimmed row cannot be read it ends with INTERNAL (row not found) or
+UNAVAILABLE. In every case the client reconnects and replays from its last sequence (ending rules:
+LEDGER-12).
 
 ## Dependencies
 

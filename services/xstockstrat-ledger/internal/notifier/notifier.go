@@ -62,7 +62,7 @@ func (s *Subscription) push(row event.Row) {
 	s.signal()
 }
 
-// end records the subscription's ending, a nil gap for a reconnect. The first ending wins.
+// end records the subscription's ending, a nil gap for a connect. The first ending wins.
 func (s *Subscription) end(gap *GapError) {
 	s.mu.Lock()
 	if !s.ended {
@@ -111,8 +111,8 @@ type Notifier struct {
 	connectedOnce bool
 	failures      int
 
-	// mu covers Subscribe, the match at arrival and the reconnect broadcast: a subscriber is either
-	// told of a reconnect or was added after it.
+	// mu covers Subscribe, the match at arrival and the connect broadcast: a subscriber is either
+	// told of a connect or was added after it.
 	mu    sync.Mutex
 	subs  map[*Subscription]struct{}
 	queue []queued
@@ -208,11 +208,9 @@ func (n *Notifier) connect(ctx context.Context) Conn {
 	slog.InfoContext(ctx, "notify listener connected", "channel", channel, "reconnected", reconnected)
 	n.mu.Lock()
 	n.queue = nil
-	// NOTIFYs sent while disconnected are lost. Only a reconnect is broadcast, never the first connect.
-	if reconnected {
-		for sub := range n.subs {
-			sub.end(nil)
-		}
+	// NOTIFYs sent before this LISTEN are lost, also before the first one: whoever subscribed then must replay.
+	for sub := range n.subs {
+		sub.end(nil)
 	}
 	n.mu.Unlock()
 	return conn
