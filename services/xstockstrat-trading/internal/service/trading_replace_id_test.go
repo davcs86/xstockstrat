@@ -257,3 +257,62 @@ func TestReplaceOrder_EditedValuesAreWritten_F390_AC144(t *testing.T) {
 		t.Fatalf("written broker id, quantity, limit price, time in force = %v, want %v", got, want)
 	}
 }
+
+// Feature 413 @AC-8: a fill of the original that is read while the edit is on its way counts once, for the
+// whole order, whichever of the two is stored first.
+func TestReplaceOrder_FillReadDuringTheEdit_F413_AC8(t *testing.T) {
+	fill := &broker.BrokerOrder{BrokerOrderID: "b-1", Status: "filled", Qty: 10, FilledQty: 10, FilledAvgPrice: 99.5}
+	reads := func(_ context.Context, id string) (*broker.BrokerOrder, error) {
+		if id == "b-2" {
+			return &broker.BrokerOrder{BrokerOrderID: "b-2", Status: "rejected", Replaces: "b-1", Qty: 7}, nil
+		}
+		return fill, nil
+	}
+	edit := func(h *rlFakeHarness) {
+		if _, err := h.svc.ReplaceOrder(ctxAsUser("user-1"), &tradingv1.ReplaceOrderRequest{OrderId: "ord-1", Qty: 7}); err != nil {
+			t.Fatalf("ReplaceOrder: %v", err)
+		}
+	}
+	accepted := &broker.BrokerOrder{BrokerOrderID: "b-2", Status: "pending_new"}
+	want := func(t *testing.T, h *rlFakeHarness, replaced int) {
+		t.Helper()
+		pollTimes(h, 2)
+		if got := storedOrder(h); got.Status != tradingv1.OrderStatus_ORDER_STATUS_FILLED || got.BrokerOrderId != "b-1" || got.Qty != 10 || got.FilledQty != 10 {
+			t.Fatalf("ord-1 = %+v, want FILLED 10 of 10 on b-1", got)
+		}
+		wantEvents(t, h, map[string]int{"order.filled": 1, "order.replaced": replaced, "order.replace_rejected": replaced, "order.rejected": 0})
+		if qty := eventsOfType(h.ledger, "order.filled")[0].Payload.GetFields()["qty"].GetNumberValue(); qty != 10 {
+			t.Fatalf("order.filled qty = %v, want 10", qty)
+		}
+	}
+	t.Run("fill stored first", func(t *testing.T) {
+		var h *rlFakeHarness
+		fb := &fakeBroker{getOrderFn: reads}
+		h = newRLFakeHarness(fb)
+		storedOrder(h).Qty = 10
+		fb.replaceOrderFn = func(context.Context, string, broker.OrderRequest) (*broker.BrokerOrder, error) {
+			pollTimes(h, 1)
+			return accepted, nil
+		}
+		edit(h)
+		want(t, h, 0)
+	})
+	t.Run("edit stored first", func(t *testing.T) {
+		var h *rlFakeHarness
+		edited := false
+		fb := &fakeBroker{
+			replaceOrderFn: func(context.Context, string, broker.OrderRequest) (*broker.BrokerOrder, error) { return accepted, nil },
+			getOrderFn: func(ctx context.Context, id string) (*broker.BrokerOrder, error) {
+				if !edited {
+					edited = true
+					edit(h)
+				}
+				return reads(ctx, id)
+			},
+		}
+		h = newRLFakeHarness(fb)
+		storedOrder(h).Qty = 10
+		pollTimes(h, 1)
+		want(t, h, 1)
+	})
+}

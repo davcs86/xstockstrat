@@ -216,6 +216,51 @@ func TestCancelOrder_LinksToLostEditThenCancels_F390_AC145(t *testing.T) {
 	wantCanceledOnRetry(t, h, fb, []string{"b-1", "b-2"})
 }
 
+// Feature 413 @AC-6: a cancel that finds the replacement rejected acts on the original.
+func TestCancelOrder_RejectedReplacementUsesTheOriginal_F413_AC6(t *testing.T) {
+	editedTo7 := func(original broker.BrokerOrder) (*rlFakeHarness, *fakeBroker) {
+		original.BrokerOrderID, original.Qty = "b-1", 10
+		fb := &fakeBroker{
+			cancelOrderFn: func(_ context.Context, id string) error {
+				if id == "b-2" {
+					return broker.ErrOrderNotCancelable
+				}
+				return nil
+			},
+			getOrderFn: func(_ context.Context, id string) (*broker.BrokerOrder, error) {
+				if id == "b-2" {
+					return &broker.BrokerOrder{BrokerOrderID: "b-2", Status: "rejected", Replaces: "b-1", Qty: 7}, nil
+				}
+				return &original, nil
+			},
+		}
+		h := newRLFakeHarness(fb)
+		h.svc.orders["ord-1"].BrokerOrderId, h.svc.orders["ord-1"].Qty = "b-2", 7
+		return h, fb
+	}
+
+	t.Run("filled", func(t *testing.T) {
+		h, _ := editedTo7(broker.BrokerOrder{Status: "filled", FilledQty: 10, FilledAvgPrice: 99.5})
+		resp, err := cancelOrd1(h)
+		if err != nil || resp.Success || resp.Order.Status != tradingv1.OrderStatus_ORDER_STATUS_FILLED || resp.Order.FilledQty != 10 {
+			t.Fatalf("resp = %+v, err = %v; want Success=false and FILLED 10", resp, err)
+		}
+		wantEvents(t, h, map[string]int{"order.filled": 1, "order.replace_rejected": 1, "order.rejected": 0})
+	})
+	t.Run("still working", func(t *testing.T) {
+		h, fb := editedTo7(broker.BrokerOrder{Status: "new"})
+		_, err := cancelOrd1(h)
+		rlWantUnavailable(t, err, cancelAgain)
+		resp, err := cancelOrd1(h)
+		if err != nil || !resp.Success {
+			t.Fatalf("second cancel = %+v, err = %v; want success", resp, err)
+		}
+		if cancels, _ := brokerCalls(fb); strings.Join(cancels, ",") != "b-2,b-1" {
+			t.Fatalf("cancels were sent for %v, want b-2 then b-1", cancels)
+		}
+	})
+}
+
 // D-58.1: which of the replacement's values the link adopts, and when it adopts nothing.
 func TestCancelOrder_LinkAdoptsReplacementValues_F390_D58(t *testing.T) {
 	type values struct {

@@ -136,6 +136,7 @@ Orders requiring approval (above configured thresholds) are placed in `ORDER_STA
 | `order.partially_filled` | `{order_id}` | Partial fill received; also emitted for a tracked bracket leg, with the broker leg id as `order_id` and stream key (feature 311) |
 | `order.canceled` | `{order_id}` | Order canceled |
 | `order.replaced` | `{order_id}` | Working order modified via `ReplaceOrder` (qty/price/TIF); carries `broker_order_id` (the id after the edit) and `previous_broker_order_id` |
+| `order.replace_rejected` | `{order_id}` | Alpaca rejected the replacement of an order, which follows its original again (feature 413); carries `broker_order_id` (the original), `rejected_broker_order_id`, owner, account, symbol and mode |
 | `order.rejected` | `{order_id}` | Broker rejected order |
 | `order.approval_requested` | `{order_id}` | Approval required |
 | `order.approved` | `approval:{order_id}` | **Documented, not yet implemented** — intended manual-approval grant event; no emit site / Approve RPC exists yet |
@@ -177,6 +178,14 @@ order, and any `MARKET` or `LIMIT` order that carries a stop price.
 **An Alpaca edit returns a new broker order id.** `ReplaceOrder` adopts a non-empty id from the
 broker's answer as the order's `broker_order_id` — the fill poller and a later cancel must use it. The
 persisted order, the stored replay response and `order.replaced` carry it.
+
+**A rejected replacement never took effect** (feature 413). `readBrokerOrder` is the one read of an order's state (fill
+poll, failed cancel, followed cancel). When the broker reports the order `rejected` with a `replaces` id, it reads that
+original: `replaced` or not found → the rejection stands (with the shares the original filled); unreadable or
+`pending_replace` → nothing changes and the next poll tries again; anything else → the order goes back to the original,
+with its quantity and prices, `order.replace_rejected`, and a CRITICAL "Order change rejected" alert to the owner. A changed
+time in force is not reverted here, because `BrokerOrder` carries none. An original that filled before the edit's answer is
+stored stays FILLED on its own broker id, and the end of an original the order no longer follows is not adopted.
 
 **A failed cancel re-reads the order** (feature 405). An order becomes `CANCELED` only when the broker
 confirmed the cancel, reports it canceled or does not have it, or its account was removed here. After any

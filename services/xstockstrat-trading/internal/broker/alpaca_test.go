@@ -541,7 +541,7 @@ func TestReplaceOrder_Alpaca(t *testing.T) {
 // Feature 390 (D-54, D-58.3): replace, single read and list build their BrokerOrder the same way.
 func TestAlpacaOrder_NormalizedMapping_F390(t *testing.T) {
 	const replacedOrder = `{"id":"b-1","client_order_id":"c-1","status":"replaced","qty":"10","filled_qty":"2",` +
-		`"filled_avg_price":"99.5","limit_price":"100","stop_price":"95","created_at":%q,"replaced_by":"b-2",` +
+		`"filled_avg_price":"99.5","limit_price":"100","stop_price":"95","created_at":%q,"replaced_by":"b-2","replaces":"b-0",` +
 		`"legs":[{"id":"leg-stop","type":"stop"},{"id":"leg-tp","type":"limit"}]}`
 	created := time.Date(2026, 12, 23, 14, 30, 0, 500_000_000, time.UTC)
 	calls := map[string]func(c *broker.Client) (broker.BrokerOrder, error){
@@ -593,7 +593,7 @@ func TestAlpacaOrder_NormalizedMapping_F390(t *testing.T) {
 					t.Fatalf("call: %v", err)
 				}
 				want := broker.BrokerOrder{
-					BrokerOrderID: "b-1", ClientOrderID: "c-1", Status: "replaced", ReplacedBy: "b-2",
+					BrokerOrderID: "b-1", ClientOrderID: "c-1", Status: "replaced", ReplacedBy: "b-2", Replaces: "b-0",
 					FilledQty: 2, FilledAvgPrice: 99.5, Qty: 10, LimitPrice: 100, StopPrice: 95,
 					StopLegOrderID: "leg-stop", TakeProfitLegOrderID: "leg-tp", CreatedAt: tc.want,
 				}

@@ -342,7 +342,7 @@ var ledgerEventTypes = map[string]bool{
 	"order.created": true, "order.approval_requested": true, "order.submitted": true,
 	"order.broker_call_uncertain": true, "order.broker_rejected": true, "order.broker_submitted": true,
 	"order.bracket_updated": true, "order.canceled": true, "order.replaced": true, "order.filled": true,
-	"order.partially_filled": true, "order.rejected": true,
+	"order.partially_filled": true, "order.rejected": true, "order.replace_rejected": true,
 	"account.positions.synced": true, "account.positions.baseline_set": true, "account.balance.synced": true,
 	"account.deregistered": true, "account.halt.resumed": true,
 	"reconciliation.mismatch_found": true, "order_intent.resolved_by_reconciliation": true,
