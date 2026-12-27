@@ -408,11 +408,11 @@ Feature: live-paper-any-environment — xstockstrat-trading
       | live offline account | TRADING_MODE_LIVE  |
 
   @AC-128 @FR-16 @feature-390
-  Scenario Outline: After a restart an expired bracket halts the account and sends no order
+  Scenario Outline: After a restart an expired bracket halts the account when the broker cannot be read
     Given LIVE_TRADING_ENABLED "true", the <mode> account "<name>" owned by "u-1" and an expired bracket for entry order "ord-1"
-    And the trading service has restarted, so "ord-1" is not in memory
+    And the trading service has restarted, so "ord-1" is not in memory, and the broker cannot be read
     When the bracket watchdog runs 1 tick
-    Then no call reaches the broker
+    Then no order reaches the broker
     And "<name>" is halted with halt source "HALT_SOURCE_BRACKET_PROTECTION"
     And exactly 1 CRITICAL alert "Account halted: <name> (<mode>)" is sent to "u-1"
     And its body contains "ord-1", "No order was sent", "may be unprotected", "resume the account" and "cancel it there"
@@ -425,39 +425,39 @@ Feature: live-paper-any-environment — xstockstrat-trading
 
   @AC-129 @FR-16 @feature-390
   Scenario: The bracket halts the account once, and a resume lasts
-    Given "Alpaca paper" was halted for the expired bracket of "ord-1" after a restart
+    Given "Alpaca paper" was halted for the expired bracket of "ord-1" after a restart, because the broker could not be read
     When the watchdog runs 5 more ticks, an admin resumes "Alpaca paper" and the watchdog runs 5 more ticks
     Then "Alpaca paper" is not halted and still exactly 1 CRITICAL alert was sent
     And the bracket of "ord-1" is FAILED with a fail reason naming "ord-1" and its stored leg ids are unchanged
 
   @AC-130 @FR-16 @feature-390
   Scenario: An already halted account still reports the bracket
-    Given "Alpaca paper" is already halted for a reconciliation mismatch and has the expired bracket of "ord-1" after a restart
+    Given "Alpaca paper" is already halted for a reconciliation mismatch and has the expired bracket of "ord-1" after a restart, and the broker cannot be read
     When the bracket watchdog runs 5 ticks
     Then exactly 1 CRITICAL alert is sent, "Bracket protection expired: Alpaca paper (paper)", and its body contains "ord-1"
     And the halt reason and halt source of the mismatch are unchanged
 
   @AC-131 @FR-16 @feature-390
   Scenario: Two expired brackets on one account are both reported
-    Given "Alpaca paper" has expired brackets for "ord-1" and "ord-2" after a restart
+    Given "Alpaca paper" has expired brackets for "ord-1" and "ord-2" after a restart, and the broker cannot be read
     When the bracket watchdog runs 5 ticks
     Then "Alpaca paper" is halted, exactly 1 alert has category "halt" and exactly 1 has category "bracket"
     And "ord-1" and "ord-2" are each named by exactly 1 alert
 
   @AC-132 @FR-16 @feature-390
   Scenario: A failed bracket write is retried without an alert storm
-    Given the expired bracket of "ord-1" after a restart and a bracket table that rejects the first 5 writes
+    Given the expired bracket of "ord-1" after a restart, a broker that cannot be read and a bracket table that rejects the first 5 writes
     When the bracket watchdog runs 10 ticks, each finished before the next starts
     Then "Alpaca paper" is halted from tick 1
     And exactly 1 "halt" alert was sent by tick 5, and exactly 1 "halt" and 1 "bracket" alert by tick 10
     And no order reaches the broker and the bracket is FAILED
 
   @AC-133 @FR-11 @FR-16 @feature-390
-  Scenario: Turning live back on halts an account whose bracket expired meanwhile
+  Scenario: Turning live back on looks at a bracket that expired meanwhile
     Given the live account "Alpaca live" with an expired bracket for "ord-1" and LIVE_TRADING_ENABLED unset
     When the bracket watchdog runs 5 ticks
     Then "Alpaca live" is not halted and no alert is sent
-    When the service restarts with LIVE_TRADING_ENABLED "true" and the watchdog runs 1 tick
+    When the service restarts with LIVE_TRADING_ENABLED "true", the broker cannot be read and the watchdog runs 1 tick
     Then no order reaches the broker, "Alpaca live" is halted and exactly 1 CRITICAL alert names "Alpaca live (live)" and "ord-1"
 
   @AC-134 @FR-17 @feature-390

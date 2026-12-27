@@ -11,6 +11,8 @@ import (
 
 	"google.golang.org/grpc"
 
+	"github.com/google/uuid"
+
 	notifyv1 "github.com/xstockstrat/contracts/gen/go/notify/v1"
 	tradingv1 "github.com/xstockstrat/contracts/gen/go/trading/v1"
 	"github.com/xstockstrat/trading/internal/config"
@@ -23,13 +25,25 @@ const (
 )
 
 // restartedWatchdog is the trading service after a restart: its accounts come from the stored rows,
-// each with a real Alpaca client over a wire that answers nothing, and no order is in memory.
+// each with a real Alpaca client over a wire that answers nothing, and the orders are stored but not in memory.
 type restartedWatchdog struct {
 	svc      *TradingService
 	wire     *syncWire
+	table    *orderTable
+	intents  uuidIntentRepo
 	brackets *fakeBracketRepo
 	notify   *fakeNotifyClient
 	accounts haltStoringRepo
+}
+
+// uuidIntentRepo refuses what the UUID column order_intents.intent_id refuses.
+type uuidIntentRepo struct{ *memIntentRepo }
+
+func (r uuidIntentRepo) InsertIntent(ctx context.Context, rec *repository.OrderIntentRecord) (bool, error) {
+	if _, err := uuid.Parse(rec.IntentID); err != nil {
+		return false, err
+	}
+	return r.memIntentRepo.InsertIntent(ctx, rec)
 }
 
 func storedAlpaca(t *testing.T, id, name string, paper bool) *repository.BrokerAccountRecord {
@@ -50,7 +64,7 @@ func (h *restartedWatchdog) restart(t *testing.T, liveTrading bool) {
 	h.svc.cfg, h.svc.encKey = &config.Config{ApplicationEnv: "staging", LiveTradingEnabled: liveTrading}, testEncKeyHex
 	h.svc.bracketRepo, h.svc.flattenInFlight = h.brackets, map[string]bool{}
 	// With these a flatten sent by mistake reaches the wire and is counted, instead of stopping early.
-	h.svc.repo, h.svc.orderIntentRepo = repository.NewTradingRepoWithDB(execOnlyDB{}), &memIntentRepo{recs: map[string]*repository.OrderIntentRecord{}}
+	h.svc.repo, h.svc.orderIntentRepo = repository.NewTradingRepoWithDB(h.table), h.intents
 	if err := h.svc.LoadBrokerPool(context.Background()); err != nil {
 		t.Fatalf("LoadBrokerPool: %v", err)
 	}
@@ -59,7 +73,7 @@ func (h *restartedWatchdog) restart(t *testing.T, liveTrading bool) {
 // afterRestart is a restarted service with a paper and a live Alpaca account, live trading on.
 func afterRestart(t *testing.T, change ...func(*restartedWatchdog)) *restartedWatchdog {
 	t.Helper()
-	h := &restartedWatchdog{wire: &syncWire{}, brackets: &fakeBracketRepo{}, notify: &fakeNotifyClient{}}
+	h := &restartedWatchdog{wire: &syncWire{}, table: &orderTable{}, intents: uuidIntentRepo{&memIntentRepo{recs: map[string]*repository.OrderIntentRecord{}}}, brackets: &fakeBracketRepo{}, notify: &fakeNotifyClient{}}
 	h.accounts = haltStoringRepo{&modeAccountRepo{recs: map[string]*repository.BrokerAccountRecord{
 		"paper-1": storedAlpaca(t, "paper-1", "Alpaca paper", true),
 		"live-1":  storedAlpaca(t, "live-1", "Alpaca live", false),
@@ -72,7 +86,7 @@ func afterRestart(t *testing.T, change ...func(*restartedWatchdog)) *restartedWa
 	return h
 }
 
-// expire stores an expired bracket for an entry order that is not in memory.
+// expire stores an expired bracket and its entry order, filled at the broker and not in memory.
 func (h *restartedWatchdog) expire(t *testing.T, accountID, orderID string) {
 	t.Helper()
 	if err := h.brackets.CreateBracket(context.Background(), &repository.OrderBracketRecord{
@@ -81,12 +95,17 @@ func (h *restartedWatchdog) expire(t *testing.T, accountID, orderID string) {
 	}); err != nil {
 		t.Fatalf("CreateBracket: %v", err)
 	}
+	h.table.put(orderID, map[string]any{
+		"broker_order_id": "b-" + strings.TrimPrefix(orderID, "ord-"), "status": "filled", "filled_qty": 10.0,
+		"account_id": accountID, "broker_type": int32(alpacaBT), "user_id": "u-1",
+	})
 }
 
 // tick runs the watchdog n times, each run finished before the next starts.
 func (h *restartedWatchdog) tick(n int) {
 	for range n {
 		h.svc.checkBracketProtection(context.Background())
+		time.Sleep(time.Minute) // past every retry delay
 		synctest.Wait()
 	}
 }
@@ -118,10 +137,12 @@ func (h *restartedWatchdog) stored(id string) repository.BrokerAccountRecord {
 	return *h.accounts.recs[id]
 }
 
-func (h *restartedWatchdog) wantNoBrokerCall(t *testing.T) {
+func (h *restartedWatchdog) wantNoOrderSent(t *testing.T) {
 	t.Helper()
-	if calls := h.wire.calls(); len(calls) != 0 {
-		t.Fatalf("broker requests = %v, want none", calls)
+	for _, call := range h.wire.calls() {
+		if !strings.HasPrefix(call, "GET ") {
+			t.Fatalf("broker requests = %v, want reads only", h.wire.calls())
+		}
 	}
 }
 
@@ -150,7 +171,7 @@ func TestBracketWatchdog_AfterARestartHaltsAndSendsNoOrder_F390_AC128(t *testing
 
 				h.tick(1)
 
-				h.wantNoBrokerCall(t)
+				h.wantNoOrderSent(t)
 				if got := h.stored(tc.id); !h.svc.isAccountHalted(tc.id) || !got.Halted || got.HaltSource != bracketSourceHalt {
 					t.Fatalf("halted = %v, stored halted = %v with source %d; want halted with source %d",
 						h.svc.isAccountHalted(tc.id), got.Halted, got.HaltSource, bracketSourceHalt)
@@ -195,7 +216,7 @@ func TestBracketWatchdog_HaltsOnceAndAResumeLasts_F390_AC129(t *testing.T) {
 			t.Fatalf("bracket = status %d, reason %q, legs %q/%q; want FAILED naming ord-1 with legs stop-ord-1/tp-ord-1",
 				got.Status, got.FailReason, got.StopLegOrderID, got.TakeProfitLegOrderID)
 		}
-		h.wantNoBrokerCall(t)
+		h.wantNoOrderSent(t)
 	})
 }
 
@@ -227,7 +248,7 @@ func TestBracketWatchdog_AlreadyHaltedAccountStillReportsTheBracket_F390_AC130(t
 		if b := h.bracket(t, "ord-1"); b.Status != bracketStatusFailed {
 			t.Fatalf("bracket status = %d, want FAILED", b.Status)
 		}
-		h.wantNoBrokerCall(t)
+		h.wantNoOrderSent(t)
 	})
 }
 
@@ -255,7 +276,7 @@ func TestBracketWatchdog_TwoExpiredBracketsAreBothReported_F390_AC131(t *testing
 				t.Fatalf("%s is named by %d alerts, want exactly 1", id, named)
 			}
 		}
-		h.wantNoBrokerCall(t)
+		h.wantNoOrderSent(t)
 	})
 }
 
@@ -284,7 +305,7 @@ func TestBracketWatchdog_FailedBracketWriteIsRetriedWithoutAnAlertStorm_F390_AC1
 		if b := h.bracket(t, "ord-1"); b.Status != bracketStatusFailed {
 			t.Fatalf("bracket status = %d, want FAILED", b.Status)
 		}
-		h.wantNoBrokerCall(t)
+		h.wantNoOrderSent(t)
 	})
 }
 
@@ -304,7 +325,7 @@ func TestBracketWatchdog_TurningLiveBackOnHaltsTheAccount_F390_AC133(t *testing.
 		h.restart(t, true)
 		h.tick(1)
 
-		h.wantNoBrokerCall(t)
+		h.wantNoOrderSent(t)
 		sent := h.alerts("")
 		if !h.svc.isAccountHalted("live-1") || len(sent) != 1 {
 			t.Fatalf("live trading on: halted = %v, CRITICAL alerts = %d; want halted and exactly 1", h.svc.isAccountHalted("live-1"), len(sent))

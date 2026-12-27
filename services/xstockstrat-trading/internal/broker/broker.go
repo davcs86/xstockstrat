@@ -77,6 +77,8 @@ type BrokerOrder struct {
 	// Populated for Alpaca; always empty for IBKR.
 	ClientOrderID string
 	// Set by Alpaca's replace, single read and list only; zero from IBKR and from SubmitOrder.
+	// Side is "buy" or "sell".
+	Symbol, Side string
 	// ReplacedBy is the id of the order that took this one's place after an edit; Replaces is the id
 	// of the order this one was meant to replace.
 	CreatedAt  time.Time

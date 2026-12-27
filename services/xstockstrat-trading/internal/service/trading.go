@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"math"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -271,7 +272,11 @@ type TradingService struct {
 	// Never route adoption through haltedLastPolled: haltAccount pre-stamps it (R-40).
 	adoptionLastListed     map[string]time.Time
 	adoptionLastCandidates map[string]map[string]struct{}
-	// flattenInFlight dedups the protection-window watchdog's per-bracket flatten
+	// reloaded holds the ids of orders that a request read from the database into orders.
+	reloaded sync.Map
+	// lostBrackets maps each expired bracket to the next check when its entry order is not in memory.
+	lostBrackets sync.Map
+	// flattenInFlight dedups the protection-window watchdog's per-account flatten
 	// goroutines — a slow flatten must not be re-triggered by the next tick.
 	flattenInFlight   map[string]bool
 	flattenInFlightMu sync.Mutex
@@ -1527,6 +1532,7 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 		if err != nil || order == nil {
 			return nil, fmt.Errorf("order %s not found", req.OrderId)
 		}
+		s.reloaded.Store(order.OrderId, true)
 		s.mu.Lock()
 		s.orders[order.OrderId] = order
 		s.mu.Unlock()
@@ -1986,6 +1992,7 @@ func (s *TradingService) ReplaceOrder(ctx context.Context, req *tradingv1.Replac
 		if err != nil || order == nil {
 			return nil, grpcstatus.Errorf(codes.NotFound, "order %s not found", req.OrderId)
 		}
+		s.reloaded.Store(order.OrderId, true)
 		s.mu.Lock()
 		s.orders[order.OrderId] = order
 		s.mu.Unlock()
@@ -4225,18 +4232,272 @@ func (s *TradingService) haltAccount(ctx context.Context, accountID, ownerUserID
 }
 
 // lostEntryOrderReason is the halt reason, the bracket's fail reason and the bracket alert text for an
-// expired bracket whose entry order is not in memory; %s is the entry order id.
+// expired bracket whose entry order is not in memory: the entry order id, whether an order was sent, and the cause.
 const lostEntryOrderReason = "bracket protection expired for entry order %s, which is not in memory (usually after a restart). " +
-	"No order was sent and the position may be unprotected. Check it at the broker. " +
+	"%s (%v). The position may be unprotected. Check it at the broker. " +
 	"Then ask an admin to resume the account and close or protect the position through xstockstrat. " +
 	"A stop or take-profit still working at the broker can block the closing order or fire after it: " +
 	"cancel it there just before you close the position. " +
 	"In an emergency act at the broker directly, but an order placed there is unknown to xstockstrat and will halt the account again."
 
+// lostEntryState is what the broker proves about an expired bracket whose entry order is not in memory.
+type lostEntryState int
+
+const (
+	lostEntryUnproven lostEntryState = iota
+	lostEntryProtected
+	lostEntryFlat
+	lostEntryClosing // a closing order works at the broker
+	lostEntryUnprotected
+)
+
+// lostEntryRecheck is how long a working closing order is left alone before the broker is asked again.
+const lostEntryRecheck = time.Minute
+
+// lostEntryCloseID must not change between releases: it is how a bracket's closing order is found after a
+// restart, and how the intent table (a UUID column) and the broker refuse a second one.
+func lostEntryCloseID(bracketID string) string {
+	return uuid.NewSHA1(uuid.NameSpaceOID, []byte("bracket-close:"+bracketID)).String()
+}
+
+// protectLostEntry closes what the entry of an expired Alpaca bracket bought when the broker proves that no
+// stop works for it. It halts the account when that cannot be proved or the closing order fails.
+func (s *TradingService) protectLostEntry(ctx context.Context, bracket *repository.OrderBracketRecord, accountEntry brokerPoolEntry) {
+	if next, seen := s.lostBrackets.Load(bracket.ID); seen && time.Now().Before(next.(time.Time)) {
+		return
+	}
+	s.lostBrackets.Store(bracket.ID, time.Time{})
+	sent, outcome := "No order was sent", "order_not_found"
+	var err error
+	for attempt := 0; attempt <= int(s.cfgW.GetFloat("order.max_retries", 3)); attempt++ {
+		if attempt > 0 {
+			time.Sleep(time.Duration(s.cfgW.GetFloat("order.retry_delay_ms", 500)) * time.Millisecond)
+		}
+		var found lostEntry
+		found, err = s.checkLostEntry(ctx, bracket, accountEntry)
+		if found.closed {
+			sent, outcome = "The closing order did not close the position", "halted"
+		}
+		if err == nil && found.state != lostEntryUnprotected {
+			s.settleLostEntry(ctx, bracket, found)
+			return
+		}
+		if err == nil {
+			sent, outcome = "The closing order was refused or not confirmed", "halted"
+			if err = s.closeLostEntry(ctx, bracket, accountEntry, found); err == nil {
+				// The bracket stays expired until the order fills.
+				s.lostBrackets.Store(bracket.ID, time.Now().Add(lostEntryRecheck))
+				slog.WarnContext(ctx, "flattenAndHalt: closing order sent for an entry order not in memory", "account_id", bracket.AccountID, "order_id", bracket.OrderID, "symbol", found.symbol, "qty", found.qty)
+				return
+			}
+		}
+		slog.WarnContext(ctx, "flattenAndHalt: entry order not in memory, attempt failed", "account_id", bracket.AccountID, "order_id", bracket.OrderID, "attempt", attempt, "error", err)
+		// IBKR lists the orders of its session only, so a stop that is not listed may still work.
+		if commonv1.BrokerType(accountEntry.brokerType) != commonv1.BrokerType_BROKER_TYPE_ALPACA {
+			break
+		}
+	}
+	telemetry.RecordFlattenOutcome(ctx, outcome)
+	s.haltForLostEntryOrder(ctx, bracket, accountEntry.userID, sent, err)
+}
+
+// lostEntry is the answer of checkLostEntry. symbol, side and qty describe the closing order to send.
+type lostEntry struct {
+	state                lostEntryState
+	order                *tradingv1.Order
+	stopID, takeProfitID string
+	closed               bool // an earlier closing order reached the broker
+	symbol               string
+	side                 tradingv1.OrderSide
+	qty                  float64
+}
+
+// checkLostEntry must return an error for everything it cannot prove: any other answer ends in an order at
+// market or in a bracket nobody looks at again. The broker's own list and positions are the only proof.
+func (s *TradingService) checkLostEntry(ctx context.Context, bracket *repository.OrderBracketRecord, accountEntry brokerPoolEntry) (lostEntry, error) {
+	var found lostEntry
+	if commonv1.BrokerType(accountEntry.brokerType) != commonv1.BrokerType_BROKER_TYPE_ALPACA {
+		return found, errors.New("this broker cannot prove that no stop works")
+	}
+	dbCtx, cancelDB := context.WithTimeout(ctx, 5*time.Second)
+	defer cancelDB()
+	order, err := s.repo.GetOrder(dbCtx, bracket.OrderID)
+	if err != nil {
+		return found, fmt.Errorf("the stored entry order could not be read: %w", err)
+	}
+	found.order = order
+	listCtx, cancelList := s.alpacaCallContext(ctx, accountEntry)
+	defer cancelList()
+	listed, err := accountEntry.client.ListOrders(listCtx)
+	if err != nil {
+		return found, fmt.Errorf("the orders could not be read at the broker: %w", err)
+	}
+	byID := ordersByID(listed)
+	// The list is newest first and may be cut off: holding the entry, it holds every order sent after it.
+	entry, ok := byID[order.BrokerOrderId]
+	if !ok || entry.Symbol == "" || entry.Side == "" {
+		return found, errors.New("the broker does not list the entry order")
+	}
+	ended := func(status string) bool { return status == "canceled" || finishedBrokerStatus(status) }
+	open := func(status string) bool { return !ended(status) && status != "replaced" }
+
+	closeClientID := broker.DeriveBrokerClientOrderID(lostEntryCloseID(bracket.ID))
+	closings := map[string]bool{}
+	s.lostBrackets.Range(func(id, _ any) bool {
+		closings[broker.DeriveBrokerClientOrderID(lostEntryCloseID(id.(string)))] = true
+		return true
+	})
+	works, otherWorks, soldElsewhere := false, "", false
+	exits, protecting := map[string]float64{}, map[string]bool{} // by the entry of another bracket
+	for _, o := range listed {
+		if o.Symbol != entry.Symbol || o.Side == entry.Side || o.ParentOrderID == entry.BrokerOrderID {
+			continue
+		}
+		ours := closings[o.ClientOrderID]
+		if byID[o.ParentOrderID] != nil {
+			exits[o.ParentOrderID] += o.FilledQty
+			protecting[o.ParentOrderID] = protecting[o.ParentOrderID] || open(o.Status)
+			continue
+		}
+		switch {
+		case o.ClientOrderID == closeClientID && o.Status == "filled":
+			found.closed, found.state = true, lostEntryFlat
+			return found, nil
+		case o.ClientOrderID == closeClientID && !open(o.Status):
+			found.closed = true
+			return found, fmt.Errorf("it ended as %q with %g of %g shares filled", o.Status, o.FilledQty, o.Qty)
+		case open(o.Status) && ours:
+			works = true
+		case open(o.Status):
+			otherWorks = o.BrokerOrderID
+		case o.FilledQty > 0 && !ours && !o.CreatedAt.Before(entry.CreatedAt):
+			soldElsewhere = true
+		}
+	}
+
+	if !ended(entry.Status) || entry.FilledQty <= 0 {
+		return found, fmt.Errorf("the broker reports the entry as %q with %g shares filled", entry.Status, entry.FilledQty)
+	}
+	leg := func(id string) broker.BrokerOrder {
+		if id == "" {
+			return broker.BrokerOrder{Status: "canceled"} // no such leg
+		}
+		if o := byID[id]; o != nil {
+			return *o
+		}
+		return broker.BrokerOrder{Status: "not listed"}
+	}
+	found.stopID, found.takeProfitID = entry.StopLegOrderID, entry.TakeProfitLegOrderID
+	stop, takeProfit := leg(found.stopID), leg(found.takeProfitID)
+	exited := stop.FilledQty + takeProfit.FilledQty
+	// Alpaca activates the legs only once the entry filled completely; from then on "held" is a waiting stop.
+	stopWorks := entry.Status == "filled" && slices.Contains([]string{"new", "accepted", "held", "partially_filled"}, stop.Status)
+	switch {
+	case stopWorks || exited >= entry.FilledQty:
+		found.state = lostEntryProtected
+		return found, nil
+	case !ended(stop.Status) || !ended(takeProfit.Status) || exited > 0:
+		return found, fmt.Errorf("the broker reports the stop as %q and the take-profit as %q, with %g of %g shares closed",
+			stop.Status, takeProfit.Status, exited, entry.FilledQty)
+	case otherWorks != "":
+		return found, fmt.Errorf("another order to close %s works at the broker: %s", entry.Symbol, otherWorks)
+	case works:
+		found.state = lostEntryClosing
+		return found, nil
+	}
+
+	posCtx, cancelPos := s.alpacaCallContext(ctx, accountEntry)
+	defer cancelPos()
+	positions, err := accountEntry.client.GetPositions(posCtx)
+	if err != nil {
+		return found, fmt.Errorf("the positions could not be read at the broker: %w", err)
+	}
+	held := 0.0
+	for _, p := range positions {
+		if p.Symbol == entry.Symbol {
+			held = p.Quantity
+		}
+	}
+	found.side = tradingv1.OrderSide_ORDER_SIDE_SELL
+	if entry.Side == "sell" {
+		held, found.side = -held, tradingv1.OrderSide_ORDER_SIDE_BUY
+	}
+	// Shares that another bracket still protects are not this entry's to close.
+	for id, active := range protecting {
+		if active {
+			held -= byID[id].FilledQty - exits[id]
+		}
+	}
+	switch {
+	case held <= 0 && soldElsewhere:
+		found.state = lostEntryFlat
+	case held <= 0:
+		return found, fmt.Errorf("the broker lists no %s shares left for this entry and no order that closed them", entry.Symbol)
+	case soldElsewhere:
+		return found, fmt.Errorf("another order closed %s shares after the entry, so the shares still held may be others", entry.Symbol)
+	default:
+		found.state, found.symbol, found.qty = lostEntryUnprotected, entry.Symbol, min(entry.FilledQty, held)
+	}
+	return found, nil
+}
+
+// settleLostEntry records an outcome that needs no order. A failed write is repeated on the next tick.
+func (s *TradingService) settleLostEntry(ctx context.Context, bracket *repository.OrderBracketRecord, found lostEntry) {
+	outcome := "flat"
+	var err error
+	switch found.state {
+	case lostEntryClosing:
+		s.lostBrackets.Store(bracket.ID, time.Now().Add(lostEntryRecheck))
+		return
+	case lostEntryProtected:
+		outcome = "protected"
+		if err = s.bracketRepo.ActivateBracket(ctx, bracket.ID, found.stopID, found.takeProfitID, bracketLegParent(found.order)); err == nil {
+			go s.emitLedgerEvent(context.WithoutCancel(ctx), "order.bracket_updated", found.order.OrderId, found.order.UserId,
+				bracketUpdatedPayload(found.order, found.stopID, found.takeProfitID))
+		}
+	case lostEntryFlat:
+		if found.closed {
+			outcome = "flattened"
+		}
+		err = s.bracketRepo.UpdateBracketStatus(ctx, bracket.ID, bracketStatusCanceled, bracket.StopLegOrderID, bracket.TakeProfitLegOrderID, "")
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "flattenAndHalt: update bracket status failed", "order_id", bracket.OrderID, "error", err)
+		return
+	}
+	telemetry.RecordFlattenOutcome(ctx, outcome)
+	slog.InfoContext(ctx, "flattenAndHalt: entry order not in memory settled", "account_id", bracket.AccountID, "order_id", bracket.OrderID, "outcome", outcome)
+}
+
+// closeLostEntry sends the closing order once and tells the owner. A repeat has the same intent id, so
+// neither the intent table nor the broker accepts a second order for the bracket.
+func (s *TradingService) closeLostEntry(ctx context.Context, bracket *repository.OrderBracketRecord, accountEntry brokerPoolEntry, found lostEntry) error {
+	req := &tradingv1.PlaceOrderRequest{
+		Symbol: found.symbol, Side: found.side, OrderType: tradingv1.OrderType_ORDER_TYPE_MARKET,
+		Qty: found.qty, TimeInForce: tradingv1.TimeInForce_TIME_IN_FORCE_DAY, AccountId: bracket.AccountID, ClientOrderId: lostEntryCloseID(bracket.ID),
+		TradingMode: accountEntry.mode(),
+	}
+	digest, err := placeOrderRequestHash(req)
+	if err != nil {
+		return fmt.Errorf("compute request hash: %w", err)
+	}
+	placed, err := s.submitOrder(ctx, req, accountEntry, accountEntry.mode(), bracket.AccountID, uuid.New().String(), false,
+		hex.EncodeToString(digest), false, 0, 0)
+	if err != nil {
+		return err
+	}
+	if placed.Status == tradingv1.OrderStatus_ORDER_STATUS_REJECTED {
+		return fmt.Errorf("order %s was rejected", placed.OrderId)
+	}
+	go s.emitOrderAlert(context.WithoutCancel(ctx), alertKindBracket, placed, "Closing unprotected position",
+		fmt.Sprintf("no stop works for entry order %s, so this market order closes its shares. They stay unprotected until it fills.", bracket.OrderID))
+	return nil
+}
+
 // haltForLostEntryOrder must send no order and make no broker or portfolio call. The bracket alert goes
 // out only after the FAILED write, which takes the row out of the expired scan: one alert, never one per tick.
-func (s *TradingService) haltForLostEntryOrder(ctx context.Context, bracket *repository.OrderBracketRecord, ownerUserID string) {
-	reason := fmt.Sprintf(lostEntryOrderReason, bracket.OrderID)
+func (s *TradingService) haltForLostEntryOrder(ctx context.Context, bracket *repository.OrderBracketRecord, ownerUserID, sent string, cause error) {
+	reason := fmt.Sprintf(lostEntryOrderReason, bracket.OrderID, sent, cause)
 	haltedNow := s.haltAccount(ctx, bracket.AccountID, ownerUserID, reason, int32(tradingv1.HaltSource_HALT_SOURCE_BRACKET_PROTECTION))
 
 	writeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -4287,10 +4548,9 @@ func (s *TradingService) flattenAndHalt(ctx context.Context, bracket *repository
 	s.mu.Lock()
 	order, orderOK := s.orders[bracket.OrderID]
 	s.mu.Unlock()
-	if !orderOK {
-		slog.WarnContext(ctx, "flattenAndHalt: entry order not found", "order_id", bracket.OrderID)
-		telemetry.RecordFlattenOutcome(ctx, "order_not_found")
-		s.haltForLostEntryOrder(ctx, bracket, accountEntry.userID)
+	// An entry that a cancel or edit request loaded again is as lost as one that is not there.
+	if _, reloaded := s.reloaded.Load(bracket.OrderID); reloaded || !orderOK {
+		s.protectLostEntry(ctx, bracket, accountEntry)
 		return
 	}
 
@@ -4402,8 +4662,9 @@ func (s *TradingService) StartBracketProtectionWatchdog(ctx context.Context) {
 	}
 }
 
-// checkBracketProtection scans for expired brackets and flattens each in a detached goroutine, so
-// a slow flatten on one account never blocks the next tick or another account's flatten.
+// checkBracketProtection scans for expired brackets and flattens each account's in a detached goroutine, so
+// a slow flatten on one account never blocks the next tick or another account's flatten. One bracket at a
+// time per account: two at once could each miss the other's closing order and sell the same shares.
 func (s *TradingService) checkBracketProtection(ctx context.Context) {
 	start := s.clock()
 	scanCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -4413,30 +4674,40 @@ func (s *TradingService) checkBracketProtection(ctx context.Context) {
 		slog.WarnContext(ctx, "checkBracketProtection: scan failed", "error", err)
 		return
 	}
+	byAccount := map[string][]*repository.OrderBracketRecord{}
 	for _, bracket := range expired {
+		byAccount[bracket.AccountID] = append(byAccount[bracket.AccountID], bracket)
+	}
+	for accountID, brackets := range byAccount {
 		// A pooled account without a client cannot be flattened: no goroutine, no log, every tick.
 		s.brokersMu.RLock()
-		entry, pooled := s.brokers[bracket.AccountID]
+		entry, pooled := s.brokers[accountID]
 		s.brokersMu.RUnlock()
 		if pooled && !entry.routable() {
 			continue
 		}
 		s.flattenInFlightMu.Lock()
-		if s.flattenInFlight[bracket.ID] {
+		if s.flattenInFlight[accountID] {
 			s.flattenInFlightMu.Unlock()
 			continue
 		}
-		s.flattenInFlight[bracket.ID] = true
+		s.flattenInFlight[accountID] = true
 		s.flattenInFlightMu.Unlock()
 
-		go func(b *repository.OrderBracketRecord) {
+		go func() {
 			defer func() {
 				s.flattenInFlightMu.Lock()
-				delete(s.flattenInFlight, b.ID)
+				delete(s.flattenInFlight, accountID)
 				s.flattenInFlightMu.Unlock()
 			}()
-			s.flattenAndHalt(context.Background(), b)
-		}(bracket)
+			// All first: checkLostEntry knows the other brackets' closing orders by these ids.
+			for _, b := range brackets {
+				s.lostBrackets.LoadOrStore(b.ID, time.Time{})
+			}
+			for _, b := range brackets {
+				s.flattenAndHalt(context.Background(), b)
+			}
+		}()
 	}
 	s.logTick(ctx, telemetry.LoopBracketWatchdog, start, len(expired), len(expired), 0)
 }
