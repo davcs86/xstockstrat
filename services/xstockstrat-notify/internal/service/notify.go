@@ -26,8 +26,11 @@ import (
 	"github.com/xstockstrat/notify/internal/webpush"
 )
 
-// A caller that sends no positive limit gets this many alerts. There is no upper cap.
-const defaultListLimit = 50
+// maxListLimit bounds the rows of one ListAlerts answer, which is held in memory whole.
+const (
+	defaultListLimit = 50
+	maxListLimit     = 200
+)
 
 var alertIDPattern = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
@@ -192,6 +195,7 @@ func (n *Notify) ListAlerts(ctx context.Context, req *notifyv1.ListAlertsRequest
 	if limit <= 0 {
 		limit = defaultListLimit
 	}
+	limit = min(limit, maxListLimit)
 	rows, unread, err := n.store.ListAlerts(ctx, owner, limit, req.GetUnreadOnly())
 	if err != nil {
 		return nil, internal(err)

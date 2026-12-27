@@ -46,6 +46,7 @@ The `go-lint` coverage gate (40%) does not count `cmd`, `repository`, `telemetry
 - Fan-out is synchronous in `EmitAlert` — an alert is queued for every matching subscriber before the RPC returns; each stream's own goroutine sends it
 - Alerts are also persisted to `notify.alerts` for history and replay
 - Per-user read state (`notify.alert_reads`, feature 203): `ListAlerts`, `GetAlert`, `StreamAlerts`, `AcknowledgeAlert` and `MarkAlertRead` are header-only (missing `x-user-id` → code 3).
+- `ListAlerts` returns at most 200 alerts, the newest, whatever `limit` asks for (feature 412). It ignores `page_token` and never sets `next_page_token`, so older alerts are not reachable through it.
 - Alert matching: target equals the `x-user-id` header caller or untargeted, plus `categories[]`/`severities[]`.
 
 ## Authorization — EmitAlert is an internal-service-caller contract (feature 092)

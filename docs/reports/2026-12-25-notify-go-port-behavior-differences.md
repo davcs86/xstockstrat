@@ -73,7 +73,7 @@ All exist in the Node.js service too, and the Go service keeps the behavior.
 
 | Report | Severity |
 |---|---|
-| `2026-12-25-notify-listalerts-limit-uncapped-defect.md` — `ListAlerts` has no upper bound on `limit` | SEV-2 |
+| `2026-12-25-notify-listalerts-limit-uncapped-defect.md` — `ListAlerts` has no upper bound on `limit` (fixed by feature 412) | SEV-2 |
 | `2026-12-25-notify-push-endpoint-unvalidated-defect.md` — a push endpoint is stored and dialed without a check (fixed by feature 408) | SEV-2 |
 | `2026-12-25-notify-homelab-identity-endpoint-missing-defect.md` — homelab gives notify no `IDENTITY_ENDPOINT`, so untargeted push is off there | SEV-2 |
 | `2026-12-25-notify-listalerts-ignores-filter-and-paging-defect.md` — `categories` and `page_token` are ignored | SEV-3 |
