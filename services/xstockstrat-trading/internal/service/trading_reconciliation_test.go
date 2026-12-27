@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"google.golang.org/grpc"
@@ -1500,16 +1501,20 @@ func TestReconciliationAlerts_NameTheAccountAndMode_AC100(t *testing.T) {
 // editReconBroker lists a fixed set of broker orders and answers single reads from the same set.
 type editReconBroker struct {
 	*fakeReconciliationBroker
-	orders []broker.BrokerOrder
+	orders    []broker.BrokerOrder
+	failReads map[string]bool
 }
 
 func (b editReconBroker) GetOrder(_ context.Context, id string) (*broker.BrokerOrder, error) {
+	if b.failReads[id] {
+		return nil, errors.New("broker unavailable")
+	}
 	for i := range b.orders {
 		if b.orders[i].BrokerOrderID == id {
 			return &b.orders[i], nil
 		}
 	}
-	return nil, errors.New("order not found")
+	return nil, broker.ErrOrderNotFound
 }
 
 // editReconSvc tracks "ord-1" under trackedAs on acct-1, whose broker lists listed.
@@ -1597,21 +1602,181 @@ func TestReconcileTick_EditAtTheBrokerStillHalts_F390_AC147(t *testing.T) {
 	wantHaltedForUnknown(t, svc, ledger, notify, "b-9")
 }
 
-// @AC-157: a rejected replacement whose original filled is not handled automatically — the account halts.
-func TestReconcileTick_RejectedReplacementOfAFilledOriginalHalts_F390_AC157(t *testing.T) {
-	svc, ledger, notify := editReconSvc("b-2", 7,
-		broker.BrokerOrder{BrokerOrderID: "b-1", Status: "filled", Qty: 10, FilledQty: 10},
-		broker.BrokerOrder{BrokerOrderID: "b-2", Status: "rejected", ReplacedBy: ""})
+// rejectedEdit is an edit of ord-1 (10 at 100) to 7 at 101 whose replacement "b-2" Alpaca rejected.
+func rejectedEdit(original broker.BrokerOrder) (*TradingService, *recordingLedgerClient, *fakeNotifyClient) {
+	original.BrokerOrderID, original.Qty, original.LimitPrice = "b-1", 10, 100
+	svc, ledger, notify := editReconSvc("b-2", 7, original,
+		broker.BrokerOrder{BrokerOrderID: "b-2", Status: "rejected", Replaces: "b-1", Qty: 7, LimitPrice: 101})
+	svc.orders["ord-1"].LimitPrice = 101
+	return svc, ledger, notify
+}
 
-	svc.pollFills(context.Background())
-	if got := orderSnapshot(svc, "ord-1").Status; got != tradingv1.OrderStatus_ORDER_STATUS_REJECTED {
-		t.Fatalf("ord-1 status after the fill poll = %v, want REJECTED", got)
-	}
-	for range 2 {
+func wantAccountActive(t *testing.T, svc *TradingService, ledger *recordingLedgerClient) {
+	t.Helper()
+	for range 3 {
 		svc.reconcileTick(context.Background(), 1, 10)
 	}
+	if svc.isAccountHalted("acct-1") || len(mismatchOrderIDs(ledger)) != 0 {
+		t.Fatalf("halted = %v (%q), mismatches = %v; want the account active", svc.isAccountHalted("acct-1"), svc.haltReason("acct-1"), mismatchOrderIDs(ledger))
+	}
+}
 
-	wantHaltedForUnknown(t, svc, ledger, notify, "b-1")
+// Feature 413 @AC-1: the original's fill is recorded and the account stays active.
+func TestPollFills_RejectedReplacementRecordsTheOriginalsFill_F413_AC1(t *testing.T) {
+	svc, ledger, _ := rejectedEdit(broker.BrokerOrder{Status: "filled", FilledQty: 10, FilledAvgPrice: 99.5})
+
+	svc.pollFills(context.Background())
+
+	got := orderSnapshot(svc, "ord-1")
+	if got.Status != tradingv1.OrderStatus_ORDER_STATUS_FILLED || got.BrokerOrderId != "b-1" ||
+		got.Qty != 10 || got.LimitPrice != 100 || got.FilledQty != 10 || got.FilledAvgPrice != 99.5 {
+		t.Fatalf("ord-1 = %+v, want FILLED 10 of 10 at 99.5 on b-1 with limit 100", got)
+	}
+	waitForLedgerEvents(t, ledger, 2)
+	filled, undone := eventsOfType(ledger, "order.filled"), eventsOfType(ledger, "order.replace_rejected")
+	if len(filled) != 1 || len(undone) != 1 || len(eventsOfType(ledger, "order.rejected")) != 0 {
+		t.Fatalf("order.filled = %d, order.replace_rejected = %d, events = %v; want one of each and no order.rejected", len(filled), len(undone), ledger.eventTypes())
+	}
+	if f := filled[0].Payload.GetFields(); f["qty"].GetNumberValue() != 10 || f["fill_price"].GetNumberValue() != 99.5 {
+		t.Fatalf("order.filled payload = %v, want 10 at 99.5", f)
+	}
+	for key, want := range map[string]string{"broker_order_id": "b-1", "rejected_broker_order_id": "b-2", "user_id": "u-1", "account_id": "acct-1", "symbol": "AAPL"} {
+		if got := undone[0].Payload.GetFields()[key].GetStringValue(); got != want {
+			t.Errorf("order.replace_rejected %s = %q, want %q", key, got, want)
+		}
+	}
+	wantAccountActive(t, svc, ledger)
+}
+
+// Feature 413 @AC-2: an original that still works is followed again, and its later fill is recorded.
+func TestPollFills_RejectedReplacementGoesBackToAWorkingOriginal_F413_AC2(t *testing.T) {
+	svc, ledger, _ := rejectedEdit(broker.BrokerOrder{Status: "new"})
+
+	svc.pollFills(context.Background())
+
+	got := orderSnapshot(svc, "ord-1")
+	if got.Status != tradingv1.OrderStatus_ORDER_STATUS_NEW || got.BrokerOrderId != "b-1" || got.Qty != 10 || got.LimitPrice != 100 {
+		t.Fatalf("ord-1 = %+v, want NEW on b-1 with quantity 10 and limit 100", got)
+	}
+	wantAccountActive(t, svc, ledger)
+
+	svc.brokersMu.Lock()
+	entry := svc.brokers["acct-1"]
+	fb := entry.client.(editReconBroker)
+	fb.orders = []broker.BrokerOrder{{BrokerOrderID: "b-1", Status: "filled", Qty: 10, FilledQty: 10, FilledAvgPrice: 99.5}, fb.orders[1]}
+	entry.client = fb
+	svc.brokers["acct-1"] = entry
+	svc.brokersMu.Unlock()
+	svc.pollFills(context.Background())
+	if got := orderSnapshot(svc, "ord-1"); got.Status != tradingv1.OrderStatus_ORDER_STATUS_FILLED || got.FilledQty != 10 {
+		t.Fatalf("ord-1 = %+v, want FILLED 10 from b-1", got)
+	}
+}
+
+// Feature 413 @AC-7: the owner is told once which quantity and prices are in force.
+func TestPollFills_UndoneEditAlertsTheOwner_F413_AC7(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		svc, _, notify := rejectedEdit(broker.BrokerOrder{Status: "new"})
+		for range 3 {
+			svc.pollFills(context.Background())
+			synctest.Wait()
+		}
+		got := alertsTitled(notify, "Order change rejected")
+		if len(got) != 1 || got[0].TargetUserId != "u-1" || got[0].Severity != notifyv1.AlertSeverity_ALERT_SEVERITY_CRITICAL {
+			t.Fatalf("alerts = %v, want one CRITICAL alert to u-1", got)
+		}
+		for _, want := range []string{"ord-1", "Alpaca paper", "quantity 10", "limit 100", "time in force"} {
+			if !strings.Contains(got[0].Body, want) {
+				t.Errorf("alert body %q does not contain %q", got[0].Body, want)
+			}
+		}
+	})
+}
+
+// Feature 413 @AC-3: shares the replaced original filled first are recorded before the rejection.
+func TestPollFills_SharesOfAReplacedOriginalAreRecorded_F413_AC3(t *testing.T) {
+	svc, ledger, _ := rejectedEdit(broker.BrokerOrder{Status: "replaced", FilledQty: 4, FilledAvgPrice: 99.5})
+
+	svc.pollFills(context.Background())
+
+	got := orderSnapshot(svc, "ord-1")
+	if got.Status != tradingv1.OrderStatus_ORDER_STATUS_REJECTED || got.FilledQty != 4 || got.FilledAvgPrice != 99.5 {
+		t.Fatalf("ord-1 = %+v, want REJECTED with 4 shares at 99.5", got)
+	}
+	waitForLedgerEvents(t, ledger, 2)
+	if n := len(eventsOfType(ledger, "order.partially_filled")); n != 1 {
+		t.Fatalf("order.partially_filled events = %d, want 1", n)
+	}
+}
+
+// Feature 413 @AC-3: when the original was replaced, the rejection is the order's end.
+func TestPollFills_RejectedReplacementOfAReplacedOriginalStands_F413_AC3(t *testing.T) {
+	for name, original := range map[string]broker.BrokerOrder{
+		"replaced": {BrokerOrderID: "b-1", Status: "replaced"},
+		"not held": {BrokerOrderID: "b-0", Status: "replaced"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc, ledger, _ := editReconSvc("b-2", 7, original, broker.BrokerOrder{BrokerOrderID: "b-2", Status: "rejected", Replaces: "b-1"})
+
+			svc.pollFills(context.Background())
+
+			if got := orderSnapshot(svc, "ord-1"); got.Status != tradingv1.OrderStatus_ORDER_STATUS_REJECTED || got.BrokerOrderId != "b-2" || got.Qty != 7 {
+				t.Fatalf("ord-1 = %+v, want REJECTED on b-2 with quantity 7", got)
+			}
+			wantAccountActive(t, svc, ledger)
+		})
+	}
+}
+
+// Feature 413 @AC-4: an original that cannot be read, or is not settled, leaves the order open, and the next poll settles it.
+func TestPollFills_UnreadableOriginalIsRetried_F413_AC4(t *testing.T) {
+	svc, ledger, _ := rejectedEdit(broker.BrokerOrder{Status: "filled", FilledQty: 10, FilledAvgPrice: 99.5})
+	entry := svc.brokers["acct-1"]
+	full := entry.client.(editReconBroker)
+	outage := full
+	outage.failReads = map[string]bool{"b-1": true}
+	entry.client = outage
+	svc.brokers["acct-1"] = entry
+
+	svc.pollFills(context.Background())
+	if got := orderSnapshot(svc, "ord-1"); got.Status != tradingv1.OrderStatus_ORDER_STATUS_NEW || got.BrokerOrderId != "b-2" {
+		t.Fatalf("ord-1 = %+v, want it unchanged while b-1 cannot be read", got)
+	}
+
+	pending := full
+	pending.orders = []broker.BrokerOrder{{BrokerOrderID: "b-1", Status: "pending_replace"}, full.orders[1]}
+	entry.client = pending
+	svc.brokers["acct-1"] = entry
+	svc.pollFills(context.Background())
+	if got := orderSnapshot(svc, "ord-1"); got.Status != tradingv1.OrderStatus_ORDER_STATUS_NEW || got.BrokerOrderId != "b-2" {
+		t.Fatalf("ord-1 = %+v, want it unchanged while b-1 is pending_replace", got)
+	}
+
+	entry.client = full
+	svc.brokers["acct-1"] = entry
+	svc.pollFills(context.Background())
+	if got := orderSnapshot(svc, "ord-1"); got.Status != tradingv1.OrderStatus_ORDER_STATUS_FILLED || got.FilledQty != 10 {
+		t.Fatalf("ord-1 = %+v, want FILLED 10 once b-1 can be read", got)
+	}
+	wantAccountActive(t, svc, ledger)
+}
+
+// Feature 413 @AC-5: a rejected order that filled shares, or replaces nothing, is still an unknown order.
+func TestIgnorableUnmatchedOrder_RejectedReplacement_F413_AC5(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		bo   broker.BrokerOrder
+		want bool
+	}{
+		{"unfilled replacement", broker.BrokerOrder{Status: "rejected", Replaces: "b-1"}, true},
+		{"replacement with a fill", broker.BrokerOrder{Status: "rejected", Replaces: "b-1", FilledQty: 1}, false},
+		{"not a replacement", broker.BrokerOrder{Status: "rejected"}, false},
+		{"working replacement", broker.BrokerOrder{Status: "new", Replaces: "b-1"}, false},
+	} {
+		if got := ignorableUnmatchedOrder(tc.bo, time.Time{}); got != tc.want {
+			t.Errorf("%s: ignorable = %v, want %v", tc.name, got, tc.want)
+		}
+	}
 }
 
 // historyHarness is acct-1, registered at a scenario time, whose broker lists `listed` and whose

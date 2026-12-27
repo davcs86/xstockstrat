@@ -635,13 +635,13 @@ Feature: live-paper-any-environment — xstockstrat-trading
     When reconciliation runs 3 times
     Then the account is not halted
 
-  @AC-157 @FR-18 @feature-390
-  Scenario: A rejected replacement whose original filled halts the account
+  @AC-157 @FR-18 @feature-390 @feature-413
+  Scenario: A rejected replacement whose original filled records the fill and halts nothing
     Given "ord-1" was edited from quantity 10 to 7 and is tracked as "b-2"
     And Alpaca reports "b-2" as "rejected" and lists "b-1" as "filled" with quantity 10
     When the fill poller runs and reconciliation observes this on 2 consecutive runs
-    Then "ord-1" is REJECTED
-    And the account is halted with an unknown broker order "b-1" and its owner gets a CRITICAL alert
+    Then "ord-1" is FILLED for 10 on "b-1"
+    And the account is not halted
 
   @AC-158 @FR-19 @feature-390
   Scenario: A fractional position held at registration does not halt the account

@@ -1788,7 +1788,7 @@ func (s *TradingService) reconcileFailedCancel(ctx context.Context, order *tradi
 	// Bounded on every broker, IBKR included: a cancel that outlives its intent row races its own repeat.
 	readCtx, cancelRead := context.WithTimeout(ctx, brokerCallTimeout(s.cfgW))
 	defer cancelRead()
-	brokerOrder, err := entry.client.GetOrder(readCtx, order.BrokerOrderId)
+	order, brokerOrder, err := s.readBrokerOrder(readCtx, order, entry)
 	if errors.Is(err, broker.ErrOrderNotFound) {
 		slog.WarnContext(ctx, "cancel: the broker does not have the order", "order_id", order.OrderId, "broker_order_id", order.BrokerOrderId, "error", cause)
 		return nil, false, nil
@@ -1849,30 +1849,83 @@ func (s *TradingService) linkReplacedOrder(ctx context.Context, order *tradingv1
 		slog.WarnContext(ctx, "cancel: replaced order's successor could not be read", "order_id", order.OrderId, "successor_id", successorID, "error", err)
 		return order
 	}
+	order, _ = s.followBrokerOrder(ctx, order, successor, "cancel_link")
+	return order
+}
+
+// followBrokerOrder makes to the broker order that order follows, with its quantity and prices. It reports
+// false and changes nothing when the order was linked to another broker order meanwhile.
+func (s *TradingService) followBrokerOrder(ctx context.Context, order *tradingv1.Order, to *broker.BrokerOrder, path string) (*tradingv1.Order, bool) {
 	readID, linked := order.BrokerOrderId, false
 	order = s.updateOrder(order, func(o *tradingv1.Order) {
 		if o.BrokerOrderId != readID {
 			return
 		}
 		linked = true
-		o.BrokerOrderId = successor.BrokerOrderID
-		if successor.Qty != 0 {
-			o.Qty = successor.Qty
+		o.BrokerOrderId = to.BrokerOrderID
+		if to.Qty != 0 {
+			o.Qty = to.Qty
 		}
-		if successor.LimitPrice != 0 {
-			o.LimitPrice = successor.LimitPrice
+		if to.LimitPrice != 0 {
+			o.LimitPrice = to.LimitPrice
 		}
 		stopType := o.OrderType == tradingv1.OrderType_ORDER_TYPE_STOP || o.OrderType == tradingv1.OrderType_ORDER_TYPE_STOP_LIMIT
-		if stopType && successor.StopPrice != 0 {
-			o.StopPrice = successor.StopPrice
+		if stopType && to.StopPrice != 0 {
+			o.StopPrice = to.StopPrice
 		}
 		o.UpdatedAt = timestamppb.New(time.Now())
 	})
 	if linked {
-		s.persistOrderBestEffort(ctx, order, "cancel_link")
+		s.persistOrderBestEffort(ctx, order, path)
 		s.broadcastOrder(order)
 	}
-	return order
+	return order, linked
+}
+
+// readBrokerOrder reads an order's state at the broker. A rejected replacement never took effect, so the
+// order goes back to its original and the original's state is returned, unless the original is gone too.
+func (s *TradingService) readBrokerOrder(ctx context.Context, order *tradingv1.Order, entry brokerPoolEntry) (*tradingv1.Order, *broker.BrokerOrder, error) {
+	read, err := entry.client.GetOrder(ctx, order.BrokerOrderId)
+	if err != nil || read.Status != "rejected" || read.Replaces == "" {
+		return order, read, err
+	}
+	original, err := entry.client.GetOrder(ctx, read.Replaces)
+	if errors.Is(err, broker.ErrOrderNotFound) {
+		return order, read, nil
+	}
+	if err == nil && original.Status == "replaced" {
+		if original.FilledQty > read.FilledQty {
+			read.FilledQty, read.FilledAvgPrice = original.FilledQty, original.FilledAvgPrice
+		}
+		return order, read, nil
+	}
+	if err != nil {
+		return order, nil, fmt.Errorf("read %s, which the rejected order %s was to replace: %w", read.Replaces, order.BrokerOrderId, err)
+	}
+	if original.Status == "pending_replace" {
+		return order, nil, fmt.Errorf("order %s is still pending_replace after its replacement %s was rejected", read.Replaces, order.BrokerOrderId)
+	}
+	rejectedID := order.BrokerOrderId
+	order, linked := s.followBrokerOrder(ctx, order, original, "replace_rejected")
+	if !linked {
+		return order, nil, fmt.Errorf("order moved from %s to %s while it was read", rejectedID, order.BrokerOrderId)
+	}
+	slog.WarnContext(ctx, "broker rejected the replacement of an order; following the original again", "order_id", order.OrderId,
+		"broker_order_id", order.BrokerOrderId, "rejected_broker_order_id", rejectedID, "broker_status", original.Status)
+	go s.emitLedgerEvent(context.WithoutCancel(ctx), "order.replace_rejected", order.OrderId, order.UserId, map[string]interface{}{
+		"order_id": order.OrderId, "broker_order_id": order.BrokerOrderId, "rejected_broker_order_id": rejectedID,
+		"user_id": order.UserId, "account_id": order.AccountId, "symbol": order.Symbol, "trading_mode": order.TradingMode.String(),
+	})
+	inForce := fmt.Sprintf("quantity %g", order.Qty)
+	if order.LimitPrice != 0 {
+		inForce += fmt.Sprintf(", limit %g", order.LimitPrice)
+	}
+	if order.StopPrice != 0 {
+		inForce += fmt.Sprintf(", stop %g", order.StopPrice)
+	}
+	go s.emitOrderAlert(context.WithoutCancel(ctx), alertKindReplace, order, "Order change rejected",
+		"The broker rejected the change of this order. In force: "+inForce+". A changed time in force did not take effect either.")
+	return order, original, nil
 }
 
 // alpacaCallContext bounds one broker call by broker.timeout_ms on every non-IBKR account. The test is
@@ -2086,8 +2139,16 @@ func (s *TradingService) ReplaceOrder(ctx context.Context, req *tradingv1.Replac
 		return nil, grpcstatus.Errorf(codes.Internal, "broker replace failed: %v", replaceErr)
 	}
 
-	previousBrokerID := order.BrokerOrderId
+	previousBrokerID, filledFirst := order.BrokerOrderId, false
 	order = s.updateOrder(order, func(o *tradingv1.Order) {
+		o.UpdatedAt = timestamppb.New(time.Now())
+		o.IntentState = tradingv1.IntentState_INTENT_STATE_COMPLETED
+		// The fill poller may have recorded the original's full fill meanwhile; that order cannot be changed.
+		filledFirst = o.Status == tradingv1.OrderStatus_ORDER_STATUS_FILLED &&
+			replaced != nil && replaced.BrokerOrderID != "" && replaced.BrokerOrderID != o.BrokerOrderId
+		if filledFirst {
+			return
+		}
 		// Alpaca answers an edit with a new order id; the fill poller and a later cancel must use it.
 		if replaced != nil && replaced.BrokerOrderID != "" {
 			o.BrokerOrderId = replaced.BrokerOrderID
@@ -2104,8 +2165,6 @@ func (s *TradingService) ReplaceOrder(ctx context.Context, req *tradingv1.Replac
 		if req.TimeInForce != nil {
 			o.TimeInForce = *req.TimeInForce
 		}
-		o.UpdatedAt = timestamppb.New(time.Now())
-		o.IntentState = tradingv1.IntentState_INTENT_STATE_COMPLETED
 	})
 
 	s.persistOrderBestEffort(ctx, order, "replace_final")
@@ -2117,6 +2176,9 @@ func (s *TradingService) ReplaceOrder(ctx context.Context, req *tradingv1.Replac
 		}
 	}
 
+	if filledFirst {
+		return order, nil
+	}
 	go s.emitLedgerEvent(context.WithoutCancel(ctx), "order.replaced", req.OrderId, order.UserId, map[string]interface{}{
 		"order_id": req.OrderId, "user_id": middleware.FromContext(ctx).UserID,
 		"broker_order_id": order.BrokerOrderId, "previous_broker_order_id": previousBrokerID,
@@ -2361,7 +2423,7 @@ func (s *TradingService) pollFills(ctx context.Context) {
 
 		polled++
 		pollCtx, cancelPoll := s.alpacaCallContext(ctx, entry)
-		brokerOrder, err := entry.client.GetOrder(pollCtx, order.BrokerOrderId)
+		order, brokerOrder, err := s.readBrokerOrder(pollCtx, order, entry)
 		cancelPoll()
 		if err != nil {
 			slog.WarnContext(ctx, "fill poll: broker GetOrder failed", "order_id", order.OrderId, "error", err)
@@ -2417,7 +2479,7 @@ func (s *TradingService) pollFollowedCancel(ctx context.Context, f *followedCanc
 	s.mu.Unlock()
 	entry := brokerMap[order.AccountId]
 	pollCtx, cancelPoll := context.WithTimeout(ctx, brokerCallTimeout(s.cfgW))
-	brokerOrder, err := entry.client.GetOrder(pollCtx, order.BrokerOrderId)
+	order, brokerOrder, err := s.readBrokerOrder(pollCtx, order, entry)
 	cancelPoll()
 	if errors.Is(err, broker.ErrOrderNotFound) {
 		s.unfollowCancel(order.OrderId)
@@ -2440,7 +2502,7 @@ func (s *TradingService) pollFollowedCancel(ctx context.Context, f *followedCanc
 	entryOrder := order.OrderType == tradingv1.OrderType_ORDER_TYPE_MARKET || order.OrderType == tradingv1.OrderType_ORDER_TYPE_LIMIT
 	if order.FilledQty > filledBefore && order.StopPrice > 0 && entryOrder && !f.fillAlerted {
 		f.fillAlerted = true
-		go s.emitCancelAlert(context.WithoutCancel(ctx), order, "Check the stop",
+		go s.emitOrderAlert(context.WithoutCancel(ctx), alertKindCancel, order, "Check the stop",
 			fmt.Sprintf("%g shares filled while the order was being canceled. They may have no stop order at the broker (intended stop %.4f).", order.FilledQty, order.StopPrice))
 	}
 }
@@ -2451,7 +2513,7 @@ func (s *TradingService) alertStillWorking(ctx context.Context, f *followedCance
 		return
 	}
 	f.workingAlert = true
-	go s.emitCancelAlert(context.WithoutCancel(ctx), order, "Canceled order still works",
+	go s.emitOrderAlert(context.WithoutCancel(ctx), alertKindCancel, order, "Canceled order still works",
 		fmt.Sprintf("The broker confirmed the cancel but still reports the order as %q. Cancel it at the broker's own site.", brokerStatus))
 }
 
@@ -2789,6 +2851,11 @@ func (s *TradingService) applyBrokerOrderStatus(ctx context.Context, order *trad
 
 	changed := false
 	order = s.updateOrder(order, func(o *tradingv1.Order) {
+		// An edit may be stored while the original is read: the original's end is not the order's, and the
+		// next poll reads the broker order that counts.
+		if brokerOrder.BrokerOrderID != "" && brokerOrder.BrokerOrderID != o.BrokerOrderId && isTerminalOrderStatus(newStatus) {
+			return
+		}
 		// Must be judged on the current order, not the caller's copy: a cancel and the fill poller may read
 		// the same fill, and an older answer must not revive a finished order. A larger fill always counts.
 		ended := unfilledEnd(o.Status) && newStatus != tradingv1.OrderStatus_ORDER_STATUS_FILLED
@@ -2929,10 +2996,13 @@ func finishedBrokerStatus(raw string) bool {
 	return raw == "filled" || raw == "expired" || raw == "rejected"
 }
 
-// ignorableUnmatchedOrder reports a listed broker order that is the replaced half of an edit, or one
-// that finished before the account was registered. No clock margin: an equal or missing time halts.
+// ignorableUnmatchedOrder reports a listed broker order that is the replaced half of an edit, a replacement
+// rejected without a fill, or one that finished before the registration (an equal or missing time halts).
 func ignorableUnmatchedOrder(bo broker.BrokerOrder, registeredAt time.Time) bool {
 	if bo.Status == "replaced" || bo.Status == "pending_replace" {
+		return true
+	}
+	if bo.Status == "rejected" && bo.Replaces != "" && bo.FilledQty == 0 {
 		return true
 	}
 	if bo.CreatedAt.IsZero() || registeredAt.IsZero() || !bo.CreatedAt.Before(registeredAt) {
@@ -4839,7 +4909,7 @@ func bracketUpdatedPayload(order *tradingv1.Order, stopLegID, takeProfitLegID st
 	}
 }
 
-func (s *TradingService) emitCancelAlert(ctx context.Context, order *tradingv1.Order, title, body string) {
+func (s *TradingService) emitOrderAlert(ctx context.Context, kind alertKind, order *tradingv1.Order, title, body string) {
 	_, err := s.notify.EmitAlert(ctx, &notifyv1.EmitAlertRequest{
 		Severity:      notifyv1.AlertSeverity_ALERT_SEVERITY_CRITICAL,
 		Category:      "order",
@@ -4848,9 +4918,9 @@ func (s *TradingService) emitCancelAlert(ctx context.Context, order *tradingv1.O
 		SourceService: "xstockstrat-trading",
 		TargetUserId:  order.UserId,
 	})
-	s.recordAlertEmit(ctx, alertKindCancel, err)
+	s.recordAlertEmit(ctx, kind, err)
 	if err != nil {
-		slog.WarnContext(ctx, "emit cancel alert failed", "order_id", order.OrderId, "error", err)
+		slog.WarnContext(ctx, "emit order alert failed", "alert_kind", string(kind), "order_id", order.OrderId, "error", err)
 	}
 }
 
@@ -5268,6 +5338,7 @@ const (
 	alertKindAccount        alertKind = "account"
 	alertKindBracket        alertKind = "bracket"
 	alertKindCancel         alertKind = "cancel"
+	alertKindReplace        alertKind = "replace"
 	alertKindApproval       alertKind = "approval"
 	alertKindTrade          alertKind = "trade"
 	alertKindConnectivity   alertKind = "connectivity"

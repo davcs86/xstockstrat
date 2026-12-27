@@ -327,3 +327,17 @@ func TestFillDuringCancel_NotReadUntilTheLegsAreCanceled_F406_AC7(t *testing.T) 
 		t.Fatalf("reads = %v, want one after the cancel", gets)
 	}
 }
+
+// Feature 413 @AC-9: a canceled order whose replacement was rejected records the original's fill.
+func TestFillDuringCancel_RejectedReplacement_F413_AC9(t *testing.T) {
+	h, fb := afterConfirmedCancel(t, func(h *rlFakeHarness) { storedOrder(h).BrokerOrderId = "b-2" }, brokerRead{})
+	fb.getOrderFn = func(_ context.Context, id string) (*broker.BrokerOrder, error) {
+		if id == "b-2" {
+			return &broker.BrokerOrder{BrokerOrderID: "b-2", Status: "rejected", Replaces: "b-1"}, nil
+		}
+		return &broker.BrokerOrder{BrokerOrderID: "b-1", Status: "filled", FilledQty: 10, FilledAvgPrice: 99.5}, nil
+	}
+	pollTimes(h, 2)
+	wantOrd1(t, h, tradingv1.OrderStatus_ORDER_STATUS_FILLED, 10, 99.5)
+	wantEvents(t, h, map[string]int{"order.filled": 1, "order.replace_rejected": 1, "order.rejected": 0})
+}

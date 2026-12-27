@@ -54,10 +54,11 @@ in-memory map (`s.orders`) doesn't recognize is not immediately foreign: `s.orde
 process's own orders plus `LoadInflightOrders`' NEW/PARTIALLY_FILLED hydrate (recently canceled orders are
 only followed for late fills, outside `s.orders`), so a legitimate order
 the platform placed that has since reached a terminal state (FILLED/CANCELED/EXPIRED/REJECTED) is
-absent from memory yet still persisted in `trading.orders`. Two kinds of unmatched broker order are
+absent from memory yet still persisted in `trading.orders`. Three kinds of unmatched broker order are
 dropped first, with their candidate cleared (`ignorableUnmatchedOrder`): one whose raw status is
 `replaced` or `pending_replace` — the replaced half of an edit; a foreign edit still halts through its
-unknown successor — and one that finished before the account was registered: the order's creation
+unknown successor — one that is `rejected` without a fill and has a `replaces` id (a rejected replacement, feature
+413), and one that finished before the account was registered: the order's creation
 time and the pool entry's `registeredAt` (the account row's `created_at`) are both set, the order was
 created strictly before the registration, and its raw status is `filled`, `canceled`, `expired` or
 `rejected`. There is no clock margin — an equal or missing time halts — and IBKR's order list carries

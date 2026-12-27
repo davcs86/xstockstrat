@@ -228,6 +228,7 @@ type AlpacaOrder struct {
 	CreatedAt      string `json:"created_at"`
 	UpdatedAt      string `json:"updated_at"`
 	ReplacedBy     string `json:"replaced_by"`
+	Replaces       string `json:"replaces"`
 	// Legs carries a bracket order's child (stop-loss/take-profit) order IDs on the
 	// entry order's own submit response.
 	Legs []struct {
@@ -382,7 +383,7 @@ func (o AlpacaOrder) normalized() BrokerOrder {
 		return v
 	}
 	out := BrokerOrder{
-		BrokerOrderID: o.ID, ClientOrderID: o.ClientOrderID, Status: o.Status, ReplacedBy: o.ReplacedBy,
+		BrokerOrderID: o.ID, ClientOrderID: o.ClientOrderID, Status: o.Status, ReplacedBy: o.ReplacedBy, Replaces: o.Replaces,
 		FilledQty: num(o.FilledQty), FilledAvgPrice: num(o.FilledAvgPrice),
 		Qty: num(o.Qty), LimitPrice: num(o.LimitPrice), StopPrice: num(o.StopPrice),
 	}

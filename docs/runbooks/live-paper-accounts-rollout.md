@@ -138,7 +138,9 @@ A failed deploy puts the previous release back, with that release's switch value
   Alpaca.
 - After an edit that ended in an error, check the order at Alpaca; press Cancel only if you want it
   gone: the first press cancels it, or links it to the changed order and asks you to cancel again.
-- If the account halts because a rejected edit's original order filled, or the keys were wrong at
+- "Order change rejected" means that Alpaca refused an edit it had first accepted: the order goes on with the
+  quantity and prices in the alert. Edit it again, or cancel it.
+- If the account was halted by a rejected edit before feature 413, or the keys were wrong at
   registration: cancel every working order of the account in xstockstrat, remove the account,
   register it again, then place the stops again.
 - Do not cancel a filled entry order in xstockstrat.
