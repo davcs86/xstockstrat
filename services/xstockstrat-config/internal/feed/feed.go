@@ -102,6 +102,7 @@ func (f *Feed) Start(ctx context.Context) error {
 	select {
 	case err := <-boot:
 		if err != nil {
+			f.cancel() // ends the reconnect that the failure armed
 			return err
 		}
 	case <-ctx.Done():
