@@ -15,7 +15,8 @@
 - `internal/broker/broker.go`, `internal/broker/alpaca.go`, `internal/telemetry/otel.go`, `internal/service/trading.go` — modify
 - `internal/broker/alpaca_test.go`, `internal/service/trading_reconciliation_test.go`, `internal/service/trading_replace_id_test.go`,
   `internal/service/trading_cancel_not_cancelable_test.go`, `internal/service/trading_fill_during_cancel_test.go` — modify
-- `CLAUDE.md`, `docs/reconciliation.md`, `acceptance/live-paper-any-environment.feature`, `docs/runbooks/live-paper-accounts-rollout.md` — modify
+- `CLAUDE.md`, `docs/reconciliation.md`, `acceptance/live-paper-any-environment.feature`, `docs/runbooks/live-paper-accounts-rollout.md`,
+  `scripts/tests/test_live_paper_docs_wording.py` (pins the runbook sentence that changed) — modify
 
 **Reviewers**: service owner — the states of the original
 **TDD**: `red-green required`
