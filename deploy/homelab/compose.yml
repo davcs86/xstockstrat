@@ -34,7 +34,7 @@ x-hc: &hc
   retries: 6
   start_period: 120s
 
-# mem_limit totals 3 GiB: a 4 GiB VM minus ~0.9 GiB of host daemons, with no swap.
+# mem_limit totals 2.75 GiB; the ceiling is 3 GiB: a 4 GiB VM minus ~0.9 GiB of host daemons, with no swap.
 # Raise one cap only by lowering another; render-assert.jq enforces the total.
 services:
   db-migrator:
