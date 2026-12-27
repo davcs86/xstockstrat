@@ -312,7 +312,7 @@ func TestInternalAlert(t *testing.T) {
 func TestListAlertsRequest(t *testing.T) {
 	store := &fakeStore{rows: []repository.Alert{{ID: "a", Severity: 77, ContextJSON: `{"k":1}`}, {ID: "b"}}}
 	r := newRig(t, store)
-	for _, req := range []*notifyv1.ListAlertsRequest{{}, {Limit: -3, UnreadOnly: true}, {Limit: 100_000}} {
+	for _, req := range []*notifyv1.ListAlertsRequest{{}, {Limit: -3, UnreadOnly: true}, {Limit: 200}, {Limit: 201}, {Limit: math.MaxInt32}} { // feature 412 AC-1, AC-2
 		resp, err := r.client.ListAlerts(user(t.Context(), "u-7"), req)
 		if err != nil {
 			t.Fatal(err)
@@ -322,7 +322,7 @@ func TestListAlertsRequest(t *testing.T) {
 			t.Errorf("%v", resp)
 		}
 	}
-	if !slices.Equal(store.limits, []int64{50, 50, 100_000}) || !slices.Equal(store.unread, []bool{false, true, false}) {
+	if !slices.Equal(store.limits, []int64{50, 50, 200, 200, 200}) || !slices.Equal(store.unread, []bool{false, true, false, false, false}) {
 		t.Errorf("limits %v, unread only %v", store.limits, store.unread)
 	}
 }
