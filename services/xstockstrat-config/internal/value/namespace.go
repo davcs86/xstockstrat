@@ -3,7 +3,7 @@ package value
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
+	"log/slog"
 	"maps"
 	"math"
 	"slices"
@@ -12,9 +12,6 @@ import (
 
 	"github.com/xstockstrat/config/internal/jsvalue"
 )
-
-// ErrUnserializable is a namespace holding an int row whose value has no int64 form.
-var ErrUnserializable = errors.New("Error serializing response") //nolint:staticcheck // the status text clients receive
 
 type kind uint8
 
@@ -44,13 +41,13 @@ type Namespace struct {
 	keys        []string
 	entries     map[string]entry
 	values      map[string]*configv1.ConfigValue
-	invalid     bool
 	version     string
 }
 
-// Build parses rows in the order given, which decides the order of changed_keys.
+// Build parses rows in the order given, which decides the order of changed_keys. Build and Overlay log
+// the rows they skip, so no caller may hold a lock.
 func Build(namespace, environment string, rows []Row) *Namespace {
-	return assemble(namespace, environment, nil, make(map[string]entry, len(rows)), rows)
+	return assemble(namespace, environment, "", nil, make(map[string]entry, len(rows)), rows)
 }
 
 // Empty is a namespace without rows.
@@ -58,20 +55,30 @@ func Empty(namespace, environment string) *Namespace {
 	return Build(namespace, environment, nil)
 }
 
-// Overlay returns n with a user's rows on top; a key n already has keeps its position.
-func (n *Namespace) Overlay(rows []Row) *Namespace {
+// Overlay returns n with userID's rows on top; a key n already has keeps its position.
+func (n *Namespace) Overlay(userID string, rows []Row) *Namespace {
 	if len(rows) == 0 {
 		return n
 	}
-	return assemble(n.name, n.environment, slices.Clone(n.inserted), maps.Clone(n.entries), rows)
+	return assemble(n.name, n.environment, userID, slices.Clone(n.inserted), maps.Clone(n.entries), rows)
 }
 
-func assemble(name, environment string, inserted []string, entries map[string]entry, rows []Row) *Namespace {
+func assemble(name, environment, userID string, inserted []string, entries map[string]entry, rows []Row) *Namespace {
 	for _, row := range rows {
+		e := parse(row)
+		if e.kind == kindInt && !isInt64(e.number) {
+			// One bad row costs its own key only: readers of the others must still boot.
+			attrs := []any{"namespace", name, "key", row.Key, "env", environment}
+			if userID != "" {
+				attrs = append(attrs, "userId", userID)
+			}
+			slog.Error("config row skipped: its value is not an int64", attrs...)
+			continue
+		}
 		if _, known := entries[row.Key]; !known {
 			inserted = append(inserted, row.Key)
 		}
-		entries[row.Key] = parse(row)
+		entries[row.Key] = e
 	}
 	n := &Namespace{
 		name:        name,
@@ -82,9 +89,7 @@ func assemble(name, environment string, inserted []string, entries map[string]en
 		values:      make(map[string]*configv1.ConfigValue, len(entries)),
 	}
 	for key, e := range entries {
-		v, ok := e.proto()
-		n.invalid = n.invalid || !ok
-		n.values[key] = v
+		n.values[key] = e.proto()
 	}
 	n.version = n.hash()
 	return n
@@ -107,14 +112,13 @@ func parse(row Row) entry {
 	}
 }
 
-// proto reports false for an int that no int64 can carry.
-func (e entry) proto() (*configv1.ConfigValue, bool) {
+// isInt64 is false for NaN.
+func isInt64(n float64) bool { return n >= math.MinInt64 && n < -math.MinInt64 }
+
+func (e entry) proto() *configv1.ConfigValue {
 	v := &configv1.ConfigValue{IsSecret: e.secret}
 	switch e.kind {
 	case kindInt:
-		if math.IsNaN(e.number) || e.number < math.MinInt64 || e.number >= -math.MinInt64 {
-			return v, false
-		}
 		v.Value = &configv1.ConfigValue_IntVal{IntVal: int64(e.number)}
 	case kindFloat:
 		v.Value = &configv1.ConfigValue_FloatVal{FloatVal: e.number}
@@ -123,7 +127,7 @@ func (e entry) proto() (*configv1.ConfigValue, bool) {
 	default:
 		v.Value = &configv1.ConfigValue_StringVal{StringVal: e.text}
 	}
-	return v, true
+	return v
 }
 
 // hash must stay byte-equal to what the Node service computed: clients compare versions across a
@@ -171,19 +175,16 @@ func appendBool(dst []byte, b bool) []byte {
 func (n *Namespace) Version() string { return n.version }
 
 // Message is a WatchConfig message: every update carries the full namespace and lists every key.
-func (n *Namespace) Message(updateType configv1.ConfigUpdateType) (*configv1.ConfigSnapshot, error) {
+func (n *Namespace) Message(updateType configv1.ConfigUpdateType) *configv1.ConfigSnapshot {
 	return n.snapshot(updateType, n.keys)
 }
 
 // Current is the GetConfig response, which lists no changed keys.
-func (n *Namespace) Current() (*configv1.ConfigSnapshot, error) {
+func (n *Namespace) Current() *configv1.ConfigSnapshot {
 	return n.snapshot(configv1.ConfigUpdateType_CONFIG_UPDATE_TYPE_SNAPSHOT, nil)
 }
 
-func (n *Namespace) snapshot(updateType configv1.ConfigUpdateType, changed []string) (*configv1.ConfigSnapshot, error) {
-	if n.invalid {
-		return nil, ErrUnserializable
-	}
+func (n *Namespace) snapshot(updateType configv1.ConfigUpdateType, changed []string) *configv1.ConfigSnapshot {
 	return &configv1.ConfigSnapshot{
 		Namespace:   n.name,
 		Version:     n.version,
@@ -192,5 +193,5 @@ func (n *Namespace) snapshot(updateType configv1.ConfigUpdateType, changed []str
 		ChangedKeys: changed,
 		Environment: EnvironmentEnum(n.environment),
 		TradingMode: TradingModeUnset, //nolint:staticcheck // deprecated, still on the wire
-	}, nil
+	}
 }

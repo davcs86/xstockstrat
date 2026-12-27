@@ -26,7 +26,7 @@ const (
 	siblingsSQL = `SELECT namespace, key, value_data FROM config.config_values
 		WHERE environment = $1 AND user_id IS NULL AND namespace || '.' || key = ANY($2::text[])`
 
-	flagSQL = `SELECT is_secret FROM config.config_values
+	storedKeySQL = `SELECT is_secret, value_type FROM config.config_values
 		WHERE namespace = $1 AND key = $2 AND environment = $3 AND COALESCE(user_id,'') = $4`
 
 	// value_type is not updated: a key keeps the type its readers expect.
@@ -127,10 +127,10 @@ func (r *Repo) Siblings(ctx context.Context, environment string, fqns []string) 
 	return collect(ctx, r, pgx.RowToStructByPos[rules.SiblingRow], siblingsSQL, environment, fqns)
 }
 
-// SecretFlag is the is_secret of the row at exactly this scope, userID "" being the global one, or nil
-// without a row.
-func (r *Repo) SecretFlag(ctx context.Context, namespace, key, environment, userID string) (*bool, error) {
-	return first(collect(ctx, r, pgx.RowTo[bool], flagSQL, namespace, key, environment, userID))
+// StoredKey describes the row at exactly this scope, userID "" being the global one, or is nil without a
+// row.
+func (r *Repo) StoredKey(ctx context.Context, namespace, key, environment, userID string) (*rules.StoredKey, error) {
+	return first(collect(ctx, r, pgx.RowToStructByPos[rules.StoredKey], storedKeySQL, namespace, key, environment, userID))
 }
 
 // SecretBlob is the ciphertext at exactly this scope, empty when the secret is unset. It never falls

@@ -87,7 +87,7 @@ func TestDB_ReadsNeverCrossScopes(t *testing.T) {
 	if blob("") != "blob-global" || blob("u-7") != "" {
 		t.Errorf("secret blobs: global %q, u-7 %q; a user must not fall back to the global secret", blob(""), blob("u-7"))
 	}
-	if flag, err := repo.SecretFlag(ctx, ns, "only.own", "staging", ""); err != nil || flag != nil {
+	if flag, err := repo.StoredKey(ctx, ns, "only.own", "staging", ""); err != nil || flag != nil {
 		t.Errorf("a per-user row answered for the global scope: %v, %v", flag, err)
 	}
 }

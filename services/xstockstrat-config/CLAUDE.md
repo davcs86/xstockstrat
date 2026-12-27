@@ -1,7 +1,7 @@
 # xstockstrat-config — CLAUDE.md
 
 <!-- context-forge:constitution-pointer:start -->
-> **Constitution:** non-obvious local invariants (DELTA carries the full namespace + wholesale replace, defaults from call-site not DB `default_value`, enum→scope-string maps, pg_notify env+user_id scope requirement, `feed.mu` released only at I/O, the JavaScript-exact version hash, the listener's pool connection) live in [`docs/context-constitution.md`](docs/context-constitution.md); defects (listener lost during the boot load, unbounded subscriber queue, one unparseable int row fails its namespace, unvalidated notification `environment`, migration `031` overwrite) in [`docs/context-constitution-findings.md`](docs/context-constitution-findings.md). Inherits the root [`PLAT-*` constitution](../../docs/context-constitution.md).
+> **Constitution:** non-obvious local invariants (DELTA carries the full namespace + wholesale replace, defaults from call-site not DB `default_value`, enum→scope-string maps, pg_notify env+user_id scope requirement, `feed.mu` released only at I/O, the JavaScript-exact version hash, the listener's pool connection) live in [`docs/context-constitution.md`](docs/context-constitution.md); defects (listener lost during the boot load, unbounded subscriber queue, unvalidated notification `environment`, migration `031` overwrite) in [`docs/context-constitution-findings.md`](docs/context-constitution-findings.md). Inherits the root [`PLAT-*` constitution](../../docs/context-constitution.md).
 <!-- context-forge:constitution-pointer:end -->
 
 ## Role
@@ -75,6 +75,11 @@ CONFIG_DB_TEST_URL=<migrated database URL> GOWORK=off go test -tags dbtest -race
    never suffices. `caller_identity` on `config.config_values` and `config.config_audit` is set only
    by a write the grant list authorized and is `NULL` otherwise, even if the header was sent; older
    rows keep it (see the Author-sentinel conventions table in `docs/patterns/config-governance.md`).
+
+8. **One bad row never fails its namespace, and a write must fit the stored type (feature 409).** An `int`
+   row without an int64 form is left out of the snapshot with an ERROR log (`internal/value/namespace.go`), so
+   readers use the global value or their default. `SetConfig` answers `INVALID_ARGUMENT` to a value the row's
+   `value_type` cannot hold (`internal/value/write.go#Fits`).
 
 ## Dependencies
 

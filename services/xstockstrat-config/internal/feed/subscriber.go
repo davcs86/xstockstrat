@@ -181,7 +181,7 @@ func (f *Feed) catchUp(ctx context.Context, sub *subscriber, base *value.Namespa
 		rows, err := f.source.User(ctx, sub.pair.namespace, sub.pair.environment, sub.userID)
 		var ns *value.Namespace
 		if err == nil {
-			ns = base.Overlay(rows)
+			ns = base.Overlay(sub.userID, rows)
 		}
 		f.critical(func(later *after) {
 			pending = false
@@ -226,11 +226,7 @@ func (f *Feed) drain(ctx context.Context, sub *subscriber, send Send) error {
 				return ctx.Err()
 			}
 		}
-		msg, err := next.ns.Message(next.updateType)
-		if err == nil {
-			err = send(msg)
-		}
-		if err != nil {
+		if err := send(next.ns.Message(next.updateType)); err != nil {
 			f.disconnect(sub)
 			return err
 		}

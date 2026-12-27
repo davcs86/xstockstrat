@@ -156,7 +156,7 @@ func (m *memDB) Siblings(_ context.Context, environment string, fqns []string) (
 	return out, nil
 }
 
-func (m *memDB) SecretFlag(_ context.Context, namespace, key, environment, userID string) (*bool, error) {
+func (m *memDB) StoredKey(_ context.Context, namespace, key, environment, userID string) (*rules.StoredKey, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	call := "exact"
@@ -167,7 +167,7 @@ func (m *memDB) SecretFlag(_ context.Context, namespace, key, environment, userI
 		return nil, err
 	}
 	if r := m.find(namespace, key, environment, userID); r != nil {
-		return new(r.Secret), nil
+		return &rules.StoredKey{Secret: r.Secret, ValueType: r.ValueType}, nil
 	}
 	return nil, nil
 }

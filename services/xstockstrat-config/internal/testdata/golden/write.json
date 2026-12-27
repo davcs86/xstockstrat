@@ -945,6 +945,14 @@
           "updated_at": "$now",
           "version": "$millis"
         }
+      },
+      "go": {
+        "letter": "409",
+        "set": {
+          "/code": 3,
+          "/message": "analysis.engine.eval_interval_seconds is stored as float and cannot hold the value sent",
+          "/response": null
+        }
       }
     },
     {
@@ -3307,6 +3315,14 @@
           "updated_at": "$now",
           "version": "$millis"
         }
+      },
+      "go": {
+        "letter": "409",
+        "set": {
+          "/code": 3,
+          "/message": "{{run}}-w2.int is stored as int and cannot hold the value sent",
+          "/response": null
+        }
       }
     },
     {
@@ -3479,6 +3495,14 @@
         "response": {
           "updated_at": "$now",
           "version": "$millis"
+        }
+      },
+      "go": {
+        "letter": "409",
+        "set": {
+          "/code": 3,
+          "/message": "{{run}}-w2.int is stored as int and cannot hold the value sent",
+          "/response": null
         }
       }
     },
@@ -3825,6 +3849,14 @@
         "response": {
           "updated_at": "$now",
           "version": "$millis"
+        }
+      },
+      "go": {
+        "letter": "409",
+        "set": {
+          "/code": 3,
+          "/message": "{{run}}-w2.bool is stored as bool and cannot hold the value sent",
+          "/response": null
         }
       }
     },
@@ -4343,6 +4375,14 @@
           "updated_at": "$now",
           "version": "$millis"
         }
+      },
+      "go": {
+        "letter": "409",
+        "set": {
+          "/code": 3,
+          "/message": "{{run}}-w2.int is stored as int and cannot hold the value sent",
+          "/response": null
+        }
       }
     },
     {
@@ -4356,6 +4396,138 @@
         "code": 13,
         "message": "Error serializing response",
         "response": null
+      },
+      "go": {
+        "letter": "409",
+        "set": {
+          "/code": 0,
+          "/message": "",
+          "/response": {
+            "changed_keys": [],
+            "environment": "ENVIRONMENT_STAGING",
+            "namespace": "{{run}}-w2",
+            "trading_mode": -1,
+            "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+            "updated_at": null,
+            "values": {
+              "": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "x"
+              },
+              "absent": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": ""
+              },
+              "bool": {
+                "bool_val": false,
+                "default_value": "",
+                "description": "",
+                "is_secret": false
+              },
+              "bool.false": {
+                "bool_val": false,
+                "default_value": "",
+                "description": "",
+                "is_secret": false
+              },
+              "described": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "x"
+              },
+              "float": {
+                "default_value": "",
+                "description": "",
+                "float_val": 3,
+                "is_secret": false
+              },
+              "float.exp": {
+                "default_value": "",
+                "description": "",
+                "float_val": 1e+21,
+                "is_secret": false
+              },
+              "float.inf": {
+                "default_value": "",
+                "description": "",
+                "float_val": "-Infinity",
+                "is_secret": false
+              },
+              "float.nan": {
+                "default_value": "",
+                "description": "",
+                "float_val": "NaN",
+                "is_secret": false
+              },
+              "float.small": {
+                "default_value": "",
+                "description": "",
+                "float_val": 1e-07,
+                "is_secret": false
+              },
+              "float.whole": {
+                "default_value": "",
+                "description": "",
+                "float_val": 5,
+                "is_secret": false
+              },
+              "float.zero": {
+                "default_value": "",
+                "description": "",
+                "float_val": 0,
+                "is_secret": false
+              },
+              "int.negative": {
+                "default_value": "",
+                "description": "",
+                "int_val": "-3",
+                "is_secret": false
+              },
+              "int.zero": {
+                "default_value": "",
+                "description": "",
+                "int_val": "0",
+                "is_secret": false
+              },
+              "json": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "not json"
+              },
+              "json.empty": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "{}"
+              },
+              "none": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": ""
+              },
+              "string": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": "{\"z\":1}"
+              },
+              "string.empty": {
+                "default_value": "",
+                "description": "",
+                "is_secret": false,
+                "string_val": ""
+              }
+            },
+            "version": "4112380dd3015998"
+          }
+        }
       }
     },
     {
