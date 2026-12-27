@@ -69,7 +69,8 @@ func (c *Client) Append(ctx context.Context, eventType, targetUserID string, md 
 		return
 	}
 	telemetry.RecordAuditFailure(ctx, eventType)
-	if callCtx.Err() != nil {
+	// Not callCtx.Err(): gRPC can report the timeout just before the context does.
+	if deadline, _ := callCtx.Deadline(); !time.Now().Before(deadline) {
 		slog.ErrorContext(ctx, "ledger did not answer the audit append in time (best-effort)", "eventType", eventType, "timeout", c.timeout.String())
 		return
 	}

@@ -401,15 +401,16 @@ Accountability:
 
 For the staging deploy of the merge commit. Rollback is reverting the PR.
 
-- [ ] All twelve containers healthy; none restarted after the config container came up.
-- [ ] `GetConfig` version of every namespace and environment equal before and after (allowing for writes in between; capture on Node before the merge).
-- [ ] Every service's config client reconnected after the restart, listed one by one: trading, portfolio, marketdata, ledger, identity, ingest,
+- [x] No service restarted after config came up at 01:10:08Z on 27 December (read from the logs, not from Docker).
+- [x] `GetConfig` version equal before and after in all 12 namespaces, staging rows only: the staging tools cannot read the production rows.
+- [x] 14 of 14 streams back by 01:10:44Z. Every service's config client reconnected after the restart, listed one by one: trading, portfolio, marketdata, ledger, identity, ingest,
       notify (Go), indicators, analysis, agent (Python). The UI holds no stream. A service without its snapshot: revert first, diagnose after.
-- [ ] No service restart and no boot timeout in the 15 minutes after the rollout.
-- [ ] `GetSecret` status codes recorded; `GetSecret served` for `marketdata`, `ingest`, `notify` and `ui`; no new `GetSecret denied`.
-- [ ] `config.listener_up` = 1.
-- [ ] One staging write arrives as a DELTA.
-- [ ] Idle memory of the container recorded, before and after.
+- [x] No service restart and no boot timeout in the 15 minutes after the rollout.
+- [ ] `GetSecret`: about 24 a minute before and after, all code 0. Served for `marketdata`; `notify` asks for a key that is not set, as on Node.
+      Still open: `ingest` and `ui` made no call in the window.
+- [x] `config.listener_up` = 1.
+- [ ] One staging write arrives as a DELTA: open, no staging value was changed for this check.
+- [ ] Idle memory of the container on staging: open, no memory metric is exported; needs `docker stats` on the VM. Local: 76 MiB on Node, 23 MiB on Go.
 
 ### Step 22 — test: live verification (stack boot, keepalive, connection count, version equality) [done]
 - Service under test: the compose container (Step 19 fallback image; the source is unchanged since) with `application_name=config-live`; `/app/service healthcheck` in it: exit=0.
@@ -466,3 +467,9 @@ $ go test ./internal/service/ -run TestLive_ -count=1 -v -timeout 400s
 - [x] Re-sync with `main-dev` once ledger PR #1718 merges — merged 2026-12-25; `S/src` unchanged since BASE.
 - [x] SPEC-2: `LOG_LEVEL` ignored by the Go service — FR-13 letter (t), approved by session under the operator's
       autonomy grant (2026-12-25; no deployment sets it, no Go service reads it).
+
+## Session 2026-12-27 — staging rollout
+
+- Merged as `f4737fc8` (#1726); homelab staging deploy finished 01:10Z. Results: § Post-merge rollout check.
+- `main` still runs the Node service. The database certificate condition (FR-13 letter (g)) stands before a deployment on
+  DigitalOcean's managed PostgreSQL.
