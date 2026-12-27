@@ -4699,3 +4699,8 @@ ambiguity is logged here).
 - **Mistake**: Order outcomes were written as binary protobuf into a JSONB column from feature 101 on, so every save failed with a WARN and no test noticed: the in-memory store accepted any bytes. The failed save also hid a second defect (a refused request sent again would have answered success).
 - **Evidence**: `docs/reports/2026-12-26-trading-order-intent-outcome-never-saved-defect.md`; `services/xstockstrat-trading/internal/repository/order_intent_dbtest_test.go`.
 - **Rule it implies**: A fake store must refuse what the database refuses, and every write path needs one real-database test. Before repairing a write that never worked, check what starts to read it.
+
+### 2026-12-26 — fix-oauth-client-approval — assumption
+- **Mistake**: The spec named homelab `staging` for a real-browser check of the built-in OAuth flow without reading that deployment's `identity` / `auth.mode`. It runs `oidc`, where those routes answer 404, so the step could not run and was waived.
+- **Evidence**: `docs/roadmap/features/407-fix-oauth-client-approval/implementation-spec.md` Step 19, Deviation Log D-5.
+- **Rule it implies**: Before a spec names a deployment for a manual verification, read the config that gates the feature there (here `auth.mode`) and cite the value.

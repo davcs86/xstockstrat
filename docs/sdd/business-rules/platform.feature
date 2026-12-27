@@ -3195,3 +3195,15 @@ Feature: Platform-wide guarantees
     Then check-watcher-copies, config-wiring, otel produced-signals, homelab-render and the UI unit tests pass
     And deploy/homelab/compose.yml sets the notify mem_limit to "160m" and GOMEMLIMIT to "128MiB"
     And render-assert.jq fails when either value is changed
+
+  # ─── OAuth application approval (feature 407) ───
+  # The other scenarios are in services/xstockstrat-agent/acceptance/fix-oauth-client-approval.feature.
+  # Cross-service: the agent's callback issues no code and the UI shows the choice. It assumes that feature's Background:
+  #   Given "auth.mode" is "local"
+  #   And a registered application "Example App" with redirect URI "https://app.example/cb"
+  @AC-1 @FR-1 @regression @feature-407
+  Scenario: Signing in alone does not issue an authorization code
+    Given I started an authorization request for "Example App" in this browser and I am signed in
+    When my browser makes a GET request to the agent's callback with that request
+    Then no authorization code is issued
+    And I am shown "Example App" and the host "app.example" with a choice to allow or deny

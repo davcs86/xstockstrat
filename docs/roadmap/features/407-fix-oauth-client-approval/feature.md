@@ -17,6 +17,7 @@
 | 2026-12-26 | `draft` → `design-approved` | /sdd-design | Design debated (3 rounds, full) and approved; recon.md + debate.md + design.md written |
 | 2026-12-26 | `design-approved` → `implementation-ready` | /sdd-spec | Implementation spec generated with 19 steps |
 | 2026-12-26 | `implementation-ready` → `in-progress` | /sdd-execute | Step 1 done |
+| 2026-12-26 | `in-progress` → `code-completed` | /sdd-execute | 18 steps done, Step 19 skipped (owner waiver); integration PR #1756 merged |
 
 ---
 
@@ -54,4 +55,4 @@ registry changes.)_
 
 ## Next Action
 
-`/sdd-review fix-oauth-client-approval impl-spec` — validate implementation spec, then `/sdd-execute fix-oauth-client-approval`
+`/promote` — the fix rides the next promotion to `main`. Before a deployment runs `auth.mode` `local` or `both`: set `agent` / `oauth.allowed_redirect_uris` and run the checks of the waived Step 19.
