@@ -4,6 +4,7 @@ use (
 	./packages/proto
 	./services/xstockstrat-identity
 	./services/xstockstrat-ingest
+	./services/xstockstrat-config
 	./services/xstockstrat-ledger
 	./services/xstockstrat-marketdata
 	./services/xstockstrat-notify

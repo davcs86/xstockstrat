@@ -76,16 +76,15 @@ async def test_ac2_hung_analysis_read_fails_fast_with_deadline_error(monkeypatch
 async def test_ac2_worst_case_at_setconfig_ceiling_stays_under_57s(monkeypatch):
     """@AC-2: identity answering just inside its deadline, the policy read just inside its bound
     and a hung analysis read at the SetConfig ceiling together stay within 57 s."""
-    config_impl = (
+    registry = (
         Path(__file__).resolve().parents[3]
-        / "services/xstockstrat-config/src/grpc/configServiceImpl.ts"
+        / "services/xstockstrat-config/internal/rules/registry.go"
     ).read_text(encoding="utf-8")
     row = re.search(
-        r"'agent\.opportunities\.read_timeout_seconds':\s*\{\s*minValue:\s*[\d.]+,"
-        r"\s*maxValue:\s*([\d.]+)",
-        config_impl,
+        r'"agent\.opportunities\.read_timeout_seconds":\s*\{Min:\s*[\d.]+,\s*Max:\s*([\d.]+)\}',
+        registry,
     )
-    assert row, "agent.opportunities.read_timeout_seconds row not found in configServiceImpl.ts"
+    assert row, "agent.opportunities.read_timeout_seconds row not found in registry.go"
     ceiling = float(row.group(1))
 
     class _Clock:

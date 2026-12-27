@@ -56,8 +56,8 @@ Newsletter / Signal feeds                 Market data feeds (REST/stream)
 >    `docs/patterns/config-governance.md` § "Registering a new vendor credential".
 > 2. **Set the real value post-deploy** via the config write path (config-ui / admin `SetConfig`),
 >    which encrypts it. Never commit the plaintext.
-> 3. **Add an allow-list grant** in `services/xstockstrat-config/src/grpc/authz.ts`
->    `SECRET_CALLER_ALLOWLIST` (consuming service → the specific secret keys it may decrypt).
+> 3. **Add an allow-list grant** in `services/xstockstrat-config/internal/authz/authz.go`
+>    `secretGrants` (consuming service → the specific secret keys it may decrypt).
 > 4. **Resolve it in the consuming service** at startup via `GetSecret` (sending
 >    `x-internal-caller: <service>`), e.g. marketdata's `Watcher.ResolveSecret`.
 >
@@ -125,8 +125,8 @@ All source credentials and tuning parameters must live in `xstockstrat-config`, 
 
 The API key is a **secret config row** (feature 147): `is_secret=true`, AES-256-GCM ciphertext in
 `value_encrypted`, redacted at every read edge, resolved by the service at startup via the
-`GetSecret` RPC after adding a `SECRET_CALLER_ALLOWLIST` grant in
-`services/xstockstrat-config/src/grpc/authz.ts` — see § "Wiring a New Vendor Credential Through
+`GetSecret` RPC after adding a `secretGrants` grant in
+`services/xstockstrat-config/internal/authz/authz.go` — see § "Wiring a New Vendor Credential Through
 Deploy" above. The `secret.*` name prefix is retired; secret-ness is the `is_secret` flag alone.
 
 Replace `<source>` with the lowercase provider identifier, e.g. `polygon`, `tiingo`, `yahoo`.

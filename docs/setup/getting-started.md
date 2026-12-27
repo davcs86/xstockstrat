@@ -141,7 +141,7 @@ docker compose logs xstockstrat-config --tail=50
 
 Requires the language toolchains from the Prerequisites table. If `bootstrap.py` skipped the dep installs because the tools were absent at that time, install them and re-run `bootstrap.py` before proceeding.
 
-#### Go (trading, portfolio, marketdata, ledger, identity, notify, ingest)
+#### Go (trading, portfolio, marketdata, ledger, identity, notify, ingest, config)
 
 CI always uses `GOWORK=off` — match this locally:
 
@@ -153,6 +153,7 @@ cd services/xstockstrat-ledger     && GOWORK=off go test -race ./...
 cd services/xstockstrat-identity   && GOWORK=off go test -race ./...
 cd services/xstockstrat-ingest     && GOWORK=off go test -race ./...
 cd services/xstockstrat-notify     && GOWORK=off go test -race ./...
+cd services/xstockstrat-config     && GOWORK=off go test -race ./...
 
 cd services/xstockstrat-trading    && golangci-lint run
 cd services/xstockstrat-portfolio  && golangci-lint run
@@ -161,6 +162,7 @@ cd services/xstockstrat-ledger     && golangci-lint run
 cd services/xstockstrat-identity   && golangci-lint run
 cd services/xstockstrat-ingest     && golangci-lint run
 cd services/xstockstrat-notify     && golangci-lint run
+cd services/xstockstrat-config     && golangci-lint run
 ```
 
 #### Python (indicators, analysis)
@@ -168,12 +170,6 @@ cd services/xstockstrat-notify     && golangci-lint run
 ```bash
 cd services/xstockstrat-indicators && pytest --cov && ruff check . && ruff format --check .
 cd services/xstockstrat-analysis   && pytest --cov && ruff check . && ruff format --check .
-```
-
-#### Node.js (config)
-
-```bash
-cd services/xstockstrat-config   && pnpm run lint && pnpm run test:coverage
 ```
 
 #### SvelteKit frontend — lint + E2E (xstockstrat-ui)
@@ -259,9 +255,8 @@ Start order in migrations: `config → ledger → identity → marketdata → tr
 
 | Language | Services | Why |
 |---|---|---|
-| Go 1.27 | trading, portfolio, marketdata, ledger, identity, notify, ingest | High-throughput order execution and data ingestion; small-footprint event store, auth service and alert delivery |
+| Go 1.27 | trading, portfolio, marketdata, ledger, identity, notify, ingest, config | High-throughput order execution and data ingestion; small-footprint event store, auth service, alert delivery and config hub |
 | Python 3.13 | indicators, analysis | Formula sandboxing, numeric libraries (pandas, numpy) |
-| Node.js 24 | config | Event-driven I/O, streaming |
 | SvelteKit 3 (Svelte 5) | ui | The web frontend and its BFF (Node.js 24 runtime) |
 
 ### SDD Development Workflow

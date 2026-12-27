@@ -178,7 +178,7 @@ for key, value in [
 ### Cross-key deadline order (feature 314)
 
 `SetConfig` refuses (code 3, no write) a global write that would invert either PLAT-13 deadline pair
-(`CROSS_KEY_ORDERING`, strict `>`):
+(`crossKeyRules`, strict `>`):
 
 | Greater key (must stay above) | Lesser key(s) |
 |---|---|

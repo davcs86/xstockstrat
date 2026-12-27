@@ -22,8 +22,9 @@ cluster (`db-s-1vcpu-1gb`, 10 GiB) hosts both the `xstockstrat-production` and
 
 Sizing rules to preserve:
 
-- **`config` fits `basic-xxs`.** Profiled 2026-12-25 (Node service, 512 MB cap, one CPU, telemetry on):
-  120 MiB peak with today's 14 `WatchConfig` streams under load, 180 MiB with 420. Every stream gets a
+- **`config` fits `basic-xxs`.** Profiled 2026-12-25 with telemetry on. The Go service (feature 396) peaks at
+  39 MiB with 24 `WatchConfig` streams and one change a second; the Node service it replaced took 120 MiB with 14
+  streams and 180 MiB with 420 (512 MB cap, one CPU). Every stream gets a
   message each 10 s, so a 60 s idle timeout never applies.
 - **Staging `indicators` keeps one dedicated vCPU per `sandbox.max_concurrent` slot (4).**
   Each `ExecuteFormula` runs in a fresh child that imports numpy/pandas, so sandbox
@@ -33,7 +34,7 @@ Sizing rules to preserve:
   cannot fix this. Before shrinking, re-check `indicators_sandbox_duration_seconds`.
 - **Don't shrink Python or `ui` below `basic-xs`** without DO Insights metrics —
   they will OOM under load. The 512 MB `basic-xxs` tier is only safe for the Go
-  and Node backends, which idle well under that.
+  backends, which idle well under that.
 - **Don't split the database.** One shared single-node cluster for both
   environments is the floor; separate clusters add cost for no benefit.
 

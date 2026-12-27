@@ -56,14 +56,14 @@ A server may also authorize a caller by the **verified peer certificate's DNS SA
 **exact** against `xstockstrat-<svc>`; there is no prefix or wildcard match. SAN-gated grants:
 
 - config `GetSecret` ← `xstockstrat-ingest`, for the `ingest` caller's `mcp_credential.*` keys
-  (`peerSan` in `services/xstockstrat-config/src/grpc/authz.ts`, `SECRET_CALLER_ALLOWLIST`). The
+  (`peerSAN` in `services/xstockstrat-config/internal/authz/authz.go`, `secretGrants`). The
   `x-internal-caller` header is still required as well. Unreferenced `mcp_credential.*` rows are
   reclaimed by the operator orphan sweep (runbook `docs/runbooks/config-rollout.md`), which changes
   no grant.
 - config `GetSecret` ← `xstockstrat-notify`, for the `notify` caller's exact key `commsgun.app_key`
-  (feature 338, the same `SECRET_CALLER_ALLOWLIST`). The `x-internal-caller` header is still required as well.
+  (feature 338, the same `secretGrants`). The `x-internal-caller` header is still required as well.
 - config `GetSecret` ← `xstockstrat-ui`, for the `ui` caller's exact key `oidc.client_secret` (feature 345,
-  the same `SECRET_CALLER_ALLOWLIST`). The `x-internal-caller: ui` header is still required as well.
+  the same `secretGrants`). The `x-internal-caller: ui` header is still required as well.
 - identity `ResolveExternalIdentity` ← `xstockstrat-ui`, `xstockstrat-agent`; `IssueSessionForUser`,
   `LinkExternalIdentity`, `GetExternalIdentityLinks` ← `xstockstrat-ui` only (feature 345,
   `peerSANs` in `services/xstockstrat-identity/internal/service/external.go`). The SAN is the

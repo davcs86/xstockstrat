@@ -62,6 +62,8 @@ project as $s | want as $w | ($s | keys - ["db-migrator"]) as $apps | [
    then "mem-limit:xstockstrat-ingest" else empty end),
   (if ($s["xstockstrat-notify"].mem != "167772160" or $s["xstockstrat-notify"].env.GOMEMLIMIT != "128MiB")
    then "mem-limit:xstockstrat-notify" else empty end),
+  (if ($s["xstockstrat-config"].mem != "100663296" or $s["xstockstrat-config"].env.GOMEMLIMIT != "72MiB")
+   then "mem-limit:xstockstrat-config" else empty end),
   # Without it notify boots healthy but sends no Web Push for an alert that names no user.
   (if $s["xstockstrat-notify"].env.IDENTITY_ENDPOINT != "xstockstrat-identity:50058" then "notify-identity" else empty end),
   # Every app is capped and the caps total <= 3 GiB (4 GiB VM less ~0.9 GiB of host daemons; no swap).

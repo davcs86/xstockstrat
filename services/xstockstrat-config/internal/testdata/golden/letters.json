@@ -1,0 +1,428 @@
+{
+  "provenance": {
+    "base_sha": "0db7a79182ab9b90c5a58cde52fd59fe27877f00",
+    "node_version": "v22.24.0",
+    "postgres": "PostgreSQL 16.16, timescaledb 2.32.3 (timescale/timescaledb:latest-pg16) with the repository's migrations applied",
+    "recorded_on": "2026-12-25",
+    "recorder": "Session tooling, not committed (feature 396 debate D-14, D-23): golden_dbtest_test.go's player pointed at the Node process over mTLS. A probe subscriber gave the phase of Node's 10 s re-send; every stream scenario ran between two re-sends.",
+    "rules": {
+      "go": "A step's go override holds an FR-13 letter (product-spec.md) and the JSON pointers it changes; everything else compares to node.",
+      "results": "code and message are the gRPC status the client saw; responses and messages are protojson with proto field names and unpopulated fields emitted.",
+      "run_token": "{{run}} starts every namespace and user the run owns; each run replaces it with a fresh prefix before sending and puts it back in every result.",
+      "symbols": "$millis is SetConfig's version, $now a time the run produced, $version.N the Nth distinct snapshot version of a step marked symbolic or reduced by only_keys. Other versions compare literally."
+    },
+    "service_command": "pnpm run build && node dist/index.js (APPLICATION_ENV=staging, the test master key of internal/testdata)",
+    "source": "Recorded from the Node.js xstockstrat-config at base_sha. The node results are a recording: never edit them by hand."
+  },
+  "steps": [
+    {
+      "id": "open failed",
+      "kind": "open",
+      "rpc": "WatchConfig",
+      "request": {
+        "client_id": "golden",
+        "namespace": "{{run}}-t",
+        "user_id": "{{run}}\u0000"
+      },
+      "any_order": true,
+      "stream": "failed",
+      "deadline_ms": 2500
+    },
+    {
+      "id": "(a) the first read fails",
+      "kind": "await",
+      "stream": "failed",
+      "ending": true,
+      "node": {
+        "code": 4,
+        "message": "context deadline exceeded",
+        "messages": []
+      },
+      "go": {
+        "letter": "a",
+        "set": {
+          "/code": 13,
+          "/message": "Internal error: invalid byte sequence for encoding \"UTF8\": 0x00"
+        }
+      }
+    },
+    {
+      "id": "(f) invalid UTF-8",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "namespace": "{{run}}-t"
+      },
+      "raw": "1202c328",
+      "node": {
+        "code": 7,
+        "message": "admin scope required",
+        "response": null
+      },
+      "go": {
+        "letter": "f",
+        "set": {
+          "/code": 13,
+          "/message": "grpc: error unmarshalling request: string field contains invalid UTF-8"
+        }
+      }
+    },
+    {
+      "id": "(m) malformed request",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-t"
+      },
+      "raw": "22ff",
+      "node": {
+        "code": 13,
+        "message": "Error deserializing request",
+        "response": null
+      },
+      "go": {
+        "letter": "m",
+        "set": {
+          "/message": "grpc: error unmarshalling request: proto: cannot parse invalid wire-format data"
+        }
+      }
+    },
+    {
+      "id": "(n) order of json_val",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "j",
+        "namespace": "{{run}}-t"
+      },
+      "raw": "1a342a320a080a017a12031a01310a080a016212031a01320a090a02313012031a01330a070a0161120220010a080a013912031a0134",
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "(n) read",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-t"
+      },
+      "symbolic": true,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-t",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "j": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "{\"9\":\"4\",\"10\":\"3\",\"z\":\"1\",\"b\":\"2\",\"a\":true}"
+            }
+          },
+          "version": "$version.1"
+        }
+      },
+      "go": {
+        "letter": "n",
+        "set": {
+          "/response/values/j/string_val": "{\"9\":\"4\",\"10\":\"3\",\"a\":true,\"b\":\"2\",\"z\":\"1\"}"
+        }
+      }
+    },
+    {
+      "id": "(o) two members",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "both",
+        "namespace": "{{run}}-t2"
+      },
+      "raw": "1a080a04746578741005",
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "(o) read",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-t2"
+      },
+      "symbolic": true,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-t2",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "both": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "text"
+            }
+          },
+          "version": "$version.2"
+        }
+      },
+      "go": {
+        "letter": "o",
+        "set": {
+          "/response/values/both": {
+            "default_value": "",
+            "description": "",
+            "int_val": "5",
+            "is_secret": false
+          }
+        }
+      }
+    },
+    {
+      "id": "(o) members in Node order",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "same",
+        "namespace": "{{run}}-t2b"
+      },
+      "raw": "1a0810050a0474657874",
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "(o) read, in Node order",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-t2b"
+      },
+      "symbolic": true,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-t2b",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "same": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "text"
+            }
+          },
+          "version": "$version.3"
+        }
+      }
+    },
+    {
+      "id": "(q) a plain key",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "k",
+        "namespace": "{{run}}-t3",
+        "value": {
+          "string_val": "x"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "(q) __proto__",
+      "kind": "call",
+      "rpc": "SetConfig",
+      "request": {
+        "create_key": true,
+        "key": "__proto__",
+        "namespace": "{{run}}-t3",
+        "value": {
+          "string_val": "p"
+        }
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "updated_at": "$now",
+          "version": "$millis"
+        }
+      }
+    },
+    {
+      "id": "(q) read",
+      "kind": "call",
+      "rpc": "GetConfig",
+      "request": {
+        "namespace": "{{run}}-t3"
+      },
+      "symbolic": true,
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "changed_keys": [],
+          "environment": "ENVIRONMENT_STAGING",
+          "namespace": "{{run}}-t3",
+          "trading_mode": -1,
+          "update_type": "CONFIG_UPDATE_TYPE_SNAPSHOT",
+          "updated_at": null,
+          "values": {
+            "k": {
+              "default_value": "",
+              "description": "",
+              "is_secret": false,
+              "string_val": "x"
+            }
+          },
+          "version": "$version.4"
+        }
+      },
+      "go": {
+        "letter": "q",
+        "set": {
+          "/response/values/__proto__": {
+            "default_value": "",
+            "description": "",
+            "is_secret": false,
+            "string_val": "p"
+          }
+        }
+      }
+    },
+    {
+      "id": "(q) listed",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "namespace": "{{run}}-t3"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "keys": [
+            {
+              "consuming_service": "",
+              "current_value": "p",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "__proto__",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "x",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "k",
+              "trading_mode": -1,
+              "updated_at": "$now",
+              "validation": null
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

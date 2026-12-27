@@ -26,10 +26,8 @@ re-authenticate — at most they perform a **role check** on the propagated `x-a
   `int(x-access-scope) & 0x04`. They abort `PERMISSION_DENIED` ("admin scope required") rather than
   calling identity to re-validate a credential. Reference helpers: `_has_admin_scope` in the
   `xstockstrat-analysis` and `xstockstrat-indicators` servicers, `authz.IsAdmin` in `xstockstrat-ingest` (feature 049
-  unified these onto the single model), and `hasAdminAccessScope` in `xstockstrat-config`'s
-  `src/grpc/authz.ts` — the **Node** reference implementation, added by feature 074 to gate
-  `SetConfig`. A Node service needing the scope should import `authz.ts`'s shape rather than
-  re-deriving it.
+  unified these onto the single model), and `Caller.Admin` in `xstockstrat-config`'s
+  `internal/authz/authz.go`, which gates `SetConfig` (feature 074).
 
 ### Documented exception: indicators formula author-ownership
 

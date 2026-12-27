@@ -8,10 +8,10 @@ of `docker-compose.yml` but provide hermetic CI/local environments.
 
 | Pattern | Language | Services | Use Case |
 |---|---|---|---|
-| [Node.js Backend](#nodejs-backend-pattern) | Node.js | config | gRPC services with `pnpm deploy` |
+| [Node.js Backend](#nodejs-backend-pattern) | Node.js | none since feature 396 | gRPC services with `pnpm deploy --prod` |
 | [SvelteKit Frontend](#sveltekit-frontend-pattern) | SvelteKit | ui | The web app: `adapter-node` build + `pnpm deploy --prod` |
 | [Python](#python-pattern) | Python | indicators, analysis, agent | gRPC services with `uv` |
-| [Go](#go-pattern) | Go | trading, portfolio, marketdata, ledger, identity, notify, ingest | gRPC services with distroless |
+| [Go](#go-pattern) | Go | trading, portfolio, marketdata, ledger, identity, notify, ingest, config | gRPC services with distroless |
 | [Codegen](#codegen-container) | Multi-lang | `Dockerfile.codegen` | Proto stub generation (buf + all language plugins) |
 | [E2E Tests](#e2e-test-container) | Node.js | `Dockerfile.e2e` | Playwright E2E suite with baked Chromium |
 
@@ -19,7 +19,7 @@ of `docker-compose.yml` but provide hermetic CI/local environments.
 
 ## Node.js Backend Pattern
 
-**Services:** xstockstrat-notify, xstockstrat-config
+**Services:** none since feature 396 (config was the last); kept as the template for a new Node.js backend.
 
 **Characteristics:**
 - Multi-stage: `base` → `builder` → `runner`
@@ -199,7 +199,7 @@ Production image:            ~300 MB
 
 ## Go Pattern
 
-**Services:** xstockstrat-trading, xstockstrat-portfolio, xstockstrat-marketdata, xstockstrat-ledger, xstockstrat-notify, xstockstrat-ingest
+**Services:** xstockstrat-trading, xstockstrat-portfolio, xstockstrat-marketdata, xstockstrat-ledger, xstockstrat-notify, xstockstrat-ingest, xstockstrat-config
 
 **Characteristics:**
 - Multi-stage: `builder` (golang:1.27-alpine) → `final` (gcr.io/distroless/static-debian12)
@@ -344,7 +344,7 @@ This is especially important in Docker environments where:
 - npm registry may be temporarily slow or rate-limiting
 - Network proxies may introduce additional delays
 
-All Node.js backend and frontend services in the platform already include this configuration in their base stages.
+The UI's base stage already includes this configuration.
 
 ---
 
@@ -415,7 +415,6 @@ Each service's CLAUDE.md should include a "Docker Build Pattern" section referen
 ```
 
 Examples:
-- **config** (Node.js): "Backend pattern — see `docs/patterns/docker-build.md` for the base stage, proto stub timing, and `pnpm deploy` approach."
 - **ui** (SvelteKit): "Frontend pattern — see `docs/patterns/docker-build.md` for the base + deps + builder + runner stages, `--filter` usage, and the `adapter-node` build with `pnpm deploy --prod`."
 - **indicators** (Python): "Python pattern — see `docs/patterns/docker-build.md` for single-stage `uv` builds and proto namespace package setup."
 - **trading** (Go): "Go pattern — see `docs/patterns/docker-build.md` for multi-stage builder, static binary compilation, and distroless final images."
@@ -531,7 +530,7 @@ x-hc-defaults: &hc-defaults
 
 | Service | Has healthcheck | Upstream deps use `service_healthy` |
 |---|---|---|
-| `xstockstrat-config` | ✅ (Node.js, port 50060) | timescaledb |
+| `xstockstrat-config` | ✅ (Go, `/app/service healthcheck`, port 50060) | timescaledb |
 | `xstockstrat-ledger` | ✅ (Go, `/app/service healthcheck`, port 50057) | config |
 | `xstockstrat-identity` | ✅ (Go, `/app/service healthcheck`, port 50058) | config, ledger |
 | `xstockstrat-notify` | ✅ (Go, `/app/service healthcheck`, port 50059) | config, ledger |
