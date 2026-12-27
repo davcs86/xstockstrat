@@ -80,7 +80,7 @@ def build(images: str, out: str, env) -> None:
         except UnicodeEncodeError:
             raise Refused(f"{name} is not valid UTF-8") from None
 
-    # DB_CA_CERT is homelab-edge's db_tls_ca_crt; the direct Node services verify the Postgres server cert against it.
+    # DB_CA_CERT is homelab-edge's db_tls_ca_crt; the direct-route services verify the Postgres server cert against it.
     pem = subprocess.run(
         ["openssl", "x509", "-noout"],
         input=(env["DB_CA_CERT"] + "\n").encode(),

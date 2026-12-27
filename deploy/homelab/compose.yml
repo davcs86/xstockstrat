@@ -47,19 +47,19 @@ services:
   xstockstrat-config:
     <<: *svc
     image: ${IMAGE_CONFIG:?IMAGE_CONFIG is required}
-    mem_limit: 160m
+    mem_limit: 96m
     environment:
       <<: [*common-env, *db-direct, *db-ca]
       MTLS_CERT: ${CONFIG_MTLS_CERT:?CONFIG_MTLS_CERT is required}
       MTLS_KEY: ${CONFIG_MTLS_KEY:?CONFIG_MTLS_KEY is required}
       GRPC_PORT: "50060"
       SERVICE_NAME: config
-      NODE_OPTIONS: --max-old-space-size=96
+      GOMEMLIMIT: 72MiB
       DB_POOL_MAX: "2"
       CONFIG_SECRETS_ENCRYPTION_KEY: ${CONFIG_SECRETS_ENCRYPTION_KEY:?CONFIG_SECRETS_ENCRYPTION_KEY is required}
     healthcheck:
       <<: *hc
-      test: ["CMD", "nc", "-z", "127.0.0.1", "50060"]
+      test: ["CMD", "/app/service", "healthcheck"]
     depends_on:
       db-migrator:
         condition: service_completed_successfully

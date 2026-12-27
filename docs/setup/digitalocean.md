@@ -248,7 +248,7 @@ Keep the **App ID** (`$DO_DEV_APP_ID`) for the manual commands below; retrieve i
 | `TRADING_MODE` | `paper` |
 | `ALPACA_PAPER` | `true` |
 | `ALPACA_BASE_URL` | `https://paper-api.alpaca.markets` |
-| Instance size (Go/Node services) | `basic-xxs` (512 MB — `trading`, `portfolio`, `marketdata`, `ledger`, `ingest`, `identity`, `notify`) |
+| Instance size (Go services) | `basic-xxs` (512 MB — `trading`, `portfolio`, `marketdata`, `ledger`, `ingest`, `identity`, `notify`) |
 | Instance size (Python/UI services) | `basic-xs` (1 GB — `analysis`, `agent`, `ui`); `basic-s` (2 GB) for `indicators` |
 | xstockstrat-config instance size | `basic-xxs` (512 MB; profile in `docs/runbooks/infra-cost-reduction.md`) |
 | Database | Managed PostgreSQL attached as `xstockstrat` (and its VPC, via `vpc:`) |
@@ -287,7 +287,7 @@ bash scripts/do-db-cluster.sh trust "$CLUSTER_ID" "$DO_PROD_APP_ID"
 | xstockstrat-config instance size | `basic-xxs` (512 MB; profile in `docs/runbooks/infra-cost-reduction.md`) |
 | Database | Managed PostgreSQL (production-tier cluster) |
 
-> **Why `basic-xxs` for xstockstrat-config?** It peaks at 120 MiB under load, and `WatchConfig` sends every subscriber a message each 10 s, so its streams are never idle long enough to hit a 60 s proxy timeout.
+> **Why `basic-xxs` for xstockstrat-config?** It peaks at 39 MiB under load, and `WatchConfig` sends every subscriber a message each 10 s, so its streams are never idle long enough to hit a 60 s proxy timeout.
 
 ---
 
@@ -433,7 +433,7 @@ The app specs already declare `cluster_name: xstockstrat` and `db_name` for each
 > **Connection pooling (both environments).** Because both environments share one small cluster (~22
 > usable connections), the six stateless-query Go/Python services connect through a **PgBouncer
 > transaction pool** (`:25061`) instead of the direct port, so a rolling deploy no longer exhausts the
-> shared connection limit. The ledger, identity and notify (Go), config (Node), and the `db-migrator` job
+> shared connection limit. The ledger, identity, notify and config (Go), and the `db-migrator` job
 > stay on the direct port (`:25060`) — they use `LISTEN`/`NOTIFY` or migration advisory locks, which
 > transaction pooling does not support. Each database has its own pool (Databases → cluster → Connection Pools;
 > `mode: transaction`): `staging` (wired in `.do/app.dev.yaml`) and `production` (wired in
@@ -578,7 +578,7 @@ Check public URLs for each service in: **DO console → App → service componen
 ## Troubleshooting
 
 ### WatchConfig subscribers disconnect immediately
-Instance size is not the cause: `WatchConfig` streams carry a message every 10 s and the service uses about a quarter of `basic-xxs`. Check the `xstockstrat-config` logs for restarts and the subscriber's logs for the stream error.
+Instance size is not the cause: `WatchConfig` streams carry a message every 10 s and the service uses less than a tenth of `basic-xxs`. Check the `xstockstrat-config` logs for restarts and the subscriber's logs for the stream error.
 
 ### `${xstockstrat.DATABASE_URL}` not resolving
 The managed database is not attached to the app. See Step 8 — attach the DB cluster and redeploy.

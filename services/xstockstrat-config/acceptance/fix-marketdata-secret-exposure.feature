@@ -25,4 +25,4 @@ Feature: xstockstrat-config - the marketdata vendor secret grant is bound to the
     When GetSecret is called for namespace "marketdata" key "alpaca.api_key" with header x-internal-caller "marketdata" and no peer SAN
     Then the call fails with PERMISSION_DENIED
     And no plaintext value is returned
-    # Replaces the "no SAN required" assertion at services/xstockstrat-config/src/__tests__/perUserSecrets.test.ts:236.
+    # Bound test: TestSecretDenialReason (services/xstockstrat-config/internal/authz/authz_test.go).

@@ -196,12 +196,11 @@ only after re-checking the ~22-slot cluster budget.
 
 ## Node DB TLS (fail-closed)
 
-The two direct Node `pg.Pool` callers (config and the ui config-ui audit
+The one direct Node `pg.Pool` caller (the ui config-ui audit
 route) build their pool from `resolveDbConnection(DATABASE_URL, DATABASE_CA_CERT)` in `dbTls.ts`
-(`services/xstockstrat-config/src/dbTls.ts`,
-`services/xstockstrat-ui/src/lib/server/dbTls.ts`, byte-identical; feature 266). The Go ledger, identity
-and notify apply the same rules in their byte-identical `internal/dbtls` (`PoolConfig`/`ConnConfig`, the only
-constructors of their database configs; features 393, 394 and 395). Rules, in order:
+(`services/xstockstrat-ui/src/lib/server/dbTls.ts`; feature 266). The Go ledger, identity, notify and
+config apply the same rules in their byte-identical `internal/dbtls` (`PoolConfig`/`ConnConfig`, the only
+constructors of their database configs; features 393 to 396). Rules, in order:
 
 1. `DATABASE_URL` unset or unparseable → refuse.
 2. `sslmode` given more than once → refuse.

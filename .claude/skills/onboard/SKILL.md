@@ -150,6 +150,7 @@ cd services/xstockstrat-marketdata && GOWORK=off go test -race ./...
 cd services/xstockstrat-ledger     && GOWORK=off go test -race ./...
 cd services/xstockstrat-ingest     && GOWORK=off go test -race ./...
 cd services/xstockstrat-notify     && GOWORK=off go test -race ./...
+cd services/xstockstrat-config     && GOWORK=off go test -race ./...
 
 cd services/xstockstrat-trading    && golangci-lint run
 cd services/xstockstrat-portfolio  && golangci-lint run
@@ -157,18 +158,13 @@ cd services/xstockstrat-marketdata && golangci-lint run
 cd services/xstockstrat-ledger     && golangci-lint run
 cd services/xstockstrat-ingest     && golangci-lint run
 cd services/xstockstrat-notify     && golangci-lint run
+cd services/xstockstrat-config     && golangci-lint run
 ```
 
 **Python** (if `python3` is present):
 ```bash
 cd services/xstockstrat-indicators && pytest --cov && ruff check . && ruff format --check .
 cd services/xstockstrat-analysis   && pytest --cov && ruff check . && ruff format --check .
-```
-
-**Node.js** (if `pnpm` is present):
-```bash
-cd services/xstockstrat-config   && pnpm run lint && pnpm run test:coverage
-cd services/xstockstrat-config   && pnpm run lint && pnpm run test:coverage
 ```
 
 **UI lint + E2E** (if `pnpm` is present; the suite builds the app and runs it against an in-process mock backend, so no service needs to be running — stop a running `xstockstrat-ui` container first, Playwright reuses whatever answers on port 3000):

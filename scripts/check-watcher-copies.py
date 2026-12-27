@@ -33,6 +33,7 @@ COPIES = {
         "services/xstockstrat-ledger/internal/dbtls/dbtls.go",
         "services/xstockstrat-identity/internal/dbtls/dbtls.go",
         "services/xstockstrat-notify/internal/dbtls/dbtls.go",
+        "services/xstockstrat-config/internal/dbtls/dbtls.go",
     ),
     "go-alpacapace": (
         "services/xstockstrat-marketdata/internal/alpacapace/pace.go",

@@ -207,7 +207,7 @@ class JobGraphSettings:
     def worker_enabled(self) -> bool:
         return self._cfg.get_bool("pipeline.worker_enabled", default=True)
 
-    # Bounds mirror SCALAR_BOUNDS_REGISTRY: a migration-written row never passed SetConfig.
+    # Bounds mirror config's ScalarBounds: a migration-written row never passed SetConfig.
     def worker_concurrency(self) -> int:
         v = int_positive(self._cfg, "pipeline.worker_concurrency", 4)
         return self._clamped("pipeline.worker_concurrency", v, 1, 16)

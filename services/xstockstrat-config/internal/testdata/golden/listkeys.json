@@ -1,0 +1,1486 @@
+{
+  "provenance": {
+    "base_sha": "0db7a79182ab9b90c5a58cde52fd59fe27877f00",
+    "node_version": "v22.24.0",
+    "postgres": "PostgreSQL 16.16, timescaledb 2.32.3 (timescale/timescaledb:latest-pg16) with the repository's migrations applied",
+    "recorded_on": "2026-12-25",
+    "recorder": "Session tooling, not committed (feature 396 debate D-14, D-23): golden_dbtest_test.go's player pointed at the Node process over mTLS. A probe subscriber gave the phase of Node's 10 s re-send; every stream scenario ran between two re-sends.",
+    "rules": {
+      "go": "A step's go override holds an FR-13 letter (product-spec.md) and the JSON pointers it changes; everything else compares to node.",
+      "results": "code and message are the gRPC status the client saw; responses and messages are protojson with proto field names and unpopulated fields emitted.",
+      "run_token": "{{run}} starts every namespace and user the run owns; each run replaces it with a fresh prefix before sending and puts it back in every result.",
+      "symbols": "$millis is SetConfig's version, $now a time the run produced, $version.N the Nth distinct snapshot version of a step marked symbolic or reduced by only_keys. Other versions compare literally."
+    },
+    "service_command": "pnpm run build && node dist/index.js (APPLICATION_ENV=staging, the test master key of internal/testdata)",
+    "source": "Recorded from the Node.js xstockstrat-config at base_sha. The node results are a recording: never edit them by hand."
+  },
+  "teardown": [
+    {
+      "namespace": "analysis",
+      "key": "engine.eval_interval_seconds",
+      "environment": "staging"
+    },
+    {
+      "namespace": "analysis",
+      "key": "opportunity.signal_rank_weight",
+      "environment": "staging"
+    },
+    {
+      "namespace": "analysis",
+      "key": "scoring.signal_decay_half_life_hours",
+      "environment": "staging"
+    },
+    {
+      "namespace": "marketdata",
+      "key": "stream.bar_ingest_backoff_ms",
+      "environment": "staging"
+    },
+    {
+      "namespace": "platform",
+      "key": "trading_state",
+      "environment": "staging"
+    }
+  ],
+  "steps": [
+    {
+      "id": "rows",
+      "kind": "sql",
+      "rows": [
+        {
+          "namespace": "{{run}}-l",
+          "key": "b",
+          "environment": "staging",
+          "value_type": "string",
+          "value_data": "2",
+          "description": "second",
+          "default_value": "0",
+          "consuming_service": "xstockstrat-ui",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-l",
+          "key": "a",
+          "environment": "staging",
+          "value_type": "int",
+          "value_data": "1",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-l",
+          "key": "B",
+          "environment": "staging",
+          "value_type": "bool",
+          "value_data": "true",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-l",
+          "key": "a.b",
+          "environment": "staging",
+          "value_type": "json",
+          "value_data": "{\"x\": 1}",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-l",
+          "key": "a_b",
+          "environment": "staging",
+          "value_type": "float",
+          "value_data": "1.50",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-l",
+          "key": "é",
+          "environment": "staging",
+          "value_type": "string",
+          "value_data": "é",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-l",
+          "key": "10",
+          "environment": "staging",
+          "value_type": "string",
+          "value_data": "",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-l",
+          "key": "9",
+          "environment": "staging",
+          "value_type": "string",
+          "value_data": "n",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-l",
+          "key": "secret",
+          "environment": "staging",
+          "value_type": "string",
+          "value_data": "leak",
+          "is_secret": true,
+          "value_encrypted": "ef/IMY8QCzw3iLzbEwYLstb8WbHaQ1d+GdvuSpVusgePUp82Xg==",
+          "description": "s",
+          "default_value": "leak-default",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-l",
+          "key": "a",
+          "environment": "staging",
+          "user_id": "{{run}}-u7",
+          "value_type": "string",
+          "value_data": "own",
+          "description": "mine",
+          "updated_at": "2025-05-06T07:08:09.123Z"
+        },
+        {
+          "namespace": "{{run}}-l",
+          "key": "only",
+          "environment": "staging",
+          "user_id": "{{run}}-u7",
+          "value_type": "string",
+          "value_data": "o",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-l",
+          "key": "secret",
+          "environment": "staging",
+          "user_id": "{{run}}-u7",
+          "value_type": "string",
+          "value_data": "leak2",
+          "is_secret": true,
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-l",
+          "key": "a",
+          "environment": "production",
+          "value_type": "int",
+          "value_data": "9",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "{{run}}-l",
+          "key": "micro",
+          "environment": "staging",
+          "value_type": "string",
+          "value_data": "m",
+          "updated_at": "2025-01-02T03:04:05.123987Z"
+        },
+        {
+          "namespace": "{{run}}-l",
+          "key": "epoch",
+          "environment": "staging",
+          "value_type": "string",
+          "value_data": "m",
+          "updated_at": "1969-12-31T23:59:58Z"
+        }
+      ]
+    },
+    {
+      "id": "global",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "namespace": "{{run}}-l"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "keys": [
+            {
+              "consuming_service": "",
+              "current_value": "",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "10",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "n",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "9",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "true",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "B",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "1",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "{\"x\": 1}",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a.b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "1.50",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a_b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "xstockstrat-ui",
+              "current_value": "2",
+              "default_value": "0",
+              "description": "second",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "m",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "epoch",
+              "trading_mode": -1,
+              "updated_at": "1969-12-31T23:59:58Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "m",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "micro",
+              "trading_mode": -1,
+              "updated_at": "2025-01-02T03:04:05.123Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "[redacted]",
+              "default_value": "leak-default",
+              "description": "s",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": true,
+              "key": "secret",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "é",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "é",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "u7",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "namespace": "{{run}}-l",
+        "user_id": "{{run}}-u7"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "keys": [
+            {
+              "consuming_service": "",
+              "current_value": "",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "10",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "n",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "9",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "true",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "B",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "own",
+              "default_value": "",
+              "description": "mine",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a",
+              "trading_mode": -1,
+              "updated_at": "2025-05-06T07:08:09.123Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "{\"x\": 1}",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a.b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "1.50",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a_b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "xstockstrat-ui",
+              "current_value": "2",
+              "default_value": "0",
+              "description": "second",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "m",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "epoch",
+              "trading_mode": -1,
+              "updated_at": "1969-12-31T23:59:58Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "m",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "micro",
+              "trading_mode": -1,
+              "updated_at": "2025-01-02T03:04:05.123Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "o",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "only",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "[redacted]",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": true,
+              "key": "secret",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "é",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "é",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "u8 has no rows",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "namespace": "{{run}}-l",
+        "user_id": "{{run}}-u8"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "keys": [
+            {
+              "consuming_service": "",
+              "current_value": "",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "10",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "n",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "9",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "true",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "B",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "1",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "{\"x\": 1}",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a.b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "1.50",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a_b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "xstockstrat-ui",
+              "current_value": "2",
+              "default_value": "0",
+              "description": "second",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "m",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "epoch",
+              "trading_mode": -1,
+              "updated_at": "1969-12-31T23:59:58Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "m",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "micro",
+              "trading_mode": -1,
+              "updated_at": "2025-01-02T03:04:05.123Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "[redacted]",
+              "default_value": "leak-default",
+              "description": "s",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": true,
+              "key": "secret",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "é",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "é",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "production",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "environment": "ENVIRONMENT_PRODUCTION",
+        "namespace": "{{run}}-l"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "keys": [
+            {
+              "consuming_service": "",
+              "current_value": "9",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_PRODUCTION",
+              "is_secret": false,
+              "key": "a",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "unknown namespace",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "namespace": "{{run}}-none"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "keys": []
+        }
+      }
+    },
+    {
+      "id": "bound to the caller",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "namespace": "{{run}}-l",
+        "user_id": "{{run}}-u7"
+      },
+      "metadata": [
+        [
+          "x-user-id",
+          "{{run}}-u8"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "keys": [
+            {
+              "consuming_service": "",
+              "current_value": "",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "10",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "n",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "9",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "true",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "B",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "1",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "{\"x\": 1}",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a.b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "1.50",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a_b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "xstockstrat-ui",
+              "current_value": "2",
+              "default_value": "0",
+              "description": "second",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "m",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "epoch",
+              "trading_mode": -1,
+              "updated_at": "1969-12-31T23:59:58Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "m",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "micro",
+              "trading_mode": -1,
+              "updated_at": "2025-01-02T03:04:05.123Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "[redacted]",
+              "default_value": "leak-default",
+              "description": "s",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": true,
+              "key": "secret",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "é",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "é",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "an admin is not bound",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "namespace": "{{run}}-l",
+        "user_id": "{{run}}-u7"
+      },
+      "metadata": [
+        [
+          "x-access-scope",
+          "4"
+        ],
+        [
+          "x-user-id",
+          "{{run}}-admin"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "keys": [
+            {
+              "consuming_service": "",
+              "current_value": "",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "10",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "n",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "9",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "true",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "B",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "own",
+              "default_value": "",
+              "description": "mine",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a",
+              "trading_mode": -1,
+              "updated_at": "2025-05-06T07:08:09.123Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "{\"x\": 1}",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a.b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "1.50",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a_b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "xstockstrat-ui",
+              "current_value": "2",
+              "default_value": "0",
+              "description": "second",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "m",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "epoch",
+              "trading_mode": -1,
+              "updated_at": "1969-12-31T23:59:58Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "m",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "micro",
+              "trading_mode": -1,
+              "updated_at": "2025-01-02T03:04:05.123Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "o",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "only",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "[redacted]",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": true,
+              "key": "secret",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "é",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "é",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "own rows",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "namespace": "{{run}}-l",
+        "user_id": "{{run}}-u7"
+      },
+      "metadata": [
+        [
+          "x-user-id",
+          "{{run}}-u7"
+        ]
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "keys": [
+            {
+              "consuming_service": "",
+              "current_value": "",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "10",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "n",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "9",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "true",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "B",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "own",
+              "default_value": "",
+              "description": "mine",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a",
+              "trading_mode": -1,
+              "updated_at": "2025-05-06T07:08:09.123Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "{\"x\": 1}",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a.b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "1.50",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "a_b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "xstockstrat-ui",
+              "current_value": "2",
+              "default_value": "0",
+              "description": "second",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "b",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "m",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "epoch",
+              "trading_mode": -1,
+              "updated_at": "1969-12-31T23:59:58Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "m",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "micro",
+              "trading_mode": -1,
+              "updated_at": "2025-01-02T03:04:05.123Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "o",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "only",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "[redacted]",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": true,
+              "key": "secret",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "é",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "é",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a NUL in the namespace",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "namespace": "{{run}}-l\u0000"
+      },
+      "node": {
+        "code": 13,
+        "message": "invalid byte sequence for encoding \"UTF8\": 0x00",
+        "response": null
+      }
+    },
+    {
+      "id": "a NUL in the user_id",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "namespace": "{{run}}-l",
+        "user_id": "{{run}}\u0000"
+      },
+      "node": {
+        "code": 13,
+        "message": "invalid byte sequence for encoding \"UTF8\": 0x00",
+        "response": null
+      }
+    },
+    {
+      "id": "bounded keys",
+      "kind": "sql",
+      "rows": [
+        {
+          "namespace": "analysis",
+          "key": "engine.eval_interval_seconds",
+          "environment": "staging",
+          "value_type": "float",
+          "value_data": "60",
+          "description": "d",
+          "default_value": "60",
+          "consuming_service": "xstockstrat-analysis",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "analysis",
+          "key": "opportunity.signal_rank_weight",
+          "environment": "staging",
+          "value_type": "float",
+          "value_data": "0.25",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "analysis",
+          "key": "scoring.signal_decay_half_life_hours",
+          "environment": "staging",
+          "value_type": "float",
+          "value_data": "0",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "marketdata",
+          "key": "stream.bar_ingest_backoff_ms",
+          "environment": "staging",
+          "value_type": "int",
+          "value_data": "5",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        },
+        {
+          "namespace": "platform",
+          "key": "trading_state",
+          "environment": "staging",
+          "value_type": "string",
+          "value_data": "ACTIVE",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        }
+      ]
+    },
+    {
+      "id": "bounds",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "namespace": "analysis"
+      },
+      "only_keys": [
+        "engine.eval_interval_seconds",
+        "opportunity.signal_rank_weight",
+        "scoring.signal_decay_half_life_hours"
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "keys": [
+            {
+              "consuming_service": "xstockstrat-analysis",
+              "current_value": "60",
+              "default_value": "60",
+              "description": "d",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "engine.eval_interval_seconds",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": {
+                "max_value": 600,
+                "min_value": 30,
+                "value_type": "VALUE_TYPE_FLOAT_SCALAR"
+              }
+            },
+            {
+              "consuming_service": "",
+              "current_value": "0.25",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "opportunity.signal_rank_weight",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": {
+                "max_value": 1,
+                "min_value": 0,
+                "value_type": "VALUE_TYPE_FLOAT_SCALAR"
+              }
+            },
+            {
+              "consuming_service": "",
+              "current_value": "0",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "scoring.signal_decay_half_life_hours",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": {
+                "max_value": 8760,
+                "min_value": 0,
+                "value_type": "VALUE_TYPE_FLOAT_SCALAR"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "bounds of marketdata",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "namespace": "marketdata"
+      },
+      "only_keys": [
+        "stream.bar_ingest_backoff_ms"
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "keys": [
+            {
+              "consuming_service": "",
+              "current_value": "5",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "stream.bar_ingest_backoff_ms",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": {
+                "max_value": 86400000,
+                "min_value": 0,
+                "value_type": "VALUE_TYPE_FLOAT_SCALAR"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "no bounds",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "namespace": "platform"
+      },
+      "only_keys": [
+        "trading_state"
+      ],
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "keys": [
+            {
+              "consuming_service": "",
+              "current_value": "ACTIVE",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "trading_state",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a bounded name elsewhere",
+      "kind": "sql",
+      "rows": [
+        {
+          "namespace": "{{run}}-m",
+          "key": "engine.eval_interval_seconds",
+          "environment": "staging",
+          "value_type": "float",
+          "value_data": "60",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        }
+      ]
+    },
+    {
+      "id": "no bounds there",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "namespace": "{{run}}-m"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "keys": [
+            {
+              "consuming_service": "",
+              "current_value": "60",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "engine.eval_interval_seconds",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "an unreadable int row",
+      "kind": "sql",
+      "rows": [
+        {
+          "namespace": "{{run}}-m",
+          "key": "bad",
+          "environment": "staging",
+          "value_type": "int",
+          "value_data": "abc",
+          "updated_at": "2025-03-04T05:06:07.089Z"
+        }
+      ]
+    },
+    {
+      "id": "is still listed",
+      "kind": "call",
+      "rpc": "ListKeys",
+      "request": {
+        "namespace": "{{run}}-m"
+      },
+      "node": {
+        "code": 0,
+        "message": "",
+        "response": {
+          "keys": [
+            {
+              "consuming_service": "",
+              "current_value": "abc",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "bad",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            },
+            {
+              "consuming_service": "",
+              "current_value": "60",
+              "default_value": "",
+              "description": "",
+              "environment": "ENVIRONMENT_STAGING",
+              "is_secret": false,
+              "key": "engine.eval_interval_seconds",
+              "trading_mode": -1,
+              "updated_at": "2025-03-04T05:06:07.089Z",
+              "validation": null
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
