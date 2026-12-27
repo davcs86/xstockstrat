@@ -1,1 +1,2 @@
-open
+triaged
+ref: feature:410-fix-config-boot-listener-reconnect

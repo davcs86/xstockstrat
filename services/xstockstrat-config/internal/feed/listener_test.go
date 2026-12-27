@@ -49,35 +49,91 @@ func TestStartFails(t *testing.T) {
 	}
 }
 
-// Measured on Node (design D-18), kept and reported as a defect: the load runs on another connection,
-// so it succeeds, and nothing ever listens again. Only the backstop brings later changes.
-func TestAListenerLostDuringTheBootLoadIsNeverReplaced(t *testing.T) {
-	bubble(t, func(t *testing.T) {
-		r := newRig(t, Options{}, limit(5))
-		release := r.hold("globals")
-		done := make(chan error, 1)
+// The boot load runs on another connection, so it can succeed after its listener is gone.
+func TestAListenerLostDuringTheBootLoadIsReplaced(t *testing.T) { // feature 410 AC-1
+	lose := func(t *testing.T) (r *rig, release func(error), done chan error) {
+		r = newRig(t, quiet, limit(5))
+		release, done = r.hold("globals"), make(chan error, 1)
 		go func() { done <- r.feed.Start(t.Context()) }()
 		synctest.Wait()
 		r.conn(0).lose(errTerminated)
-		release(nil)
-		if err := <-done; err != nil {
-			t.Fatalf("Start returned %v", err)
-		}
-		c := r.watch("")
-		c.want("S:5")
+		return r, release, done
+	}
+	replaced := func(r *rig, c *client, trail string) {
+		r.t.Helper()
+		c.want(trail + " D:5")
 		r.set(limit(6))
-		r.after(295 * time.Second)
-		if r.acquired() != 1 || strings.Contains(c.trail(), "D:6") {
-			t.Errorf("%d connections, client got %s", r.acquired(), c.trail())
-		}
-		r.after(10 * time.Second)
-		if !strings.HasSuffix(c.trail(), "D:6") {
-			t.Errorf("the backstop did not deliver the change: %s", c.trail())
-		}
+		r.changed()
+		c.want(trail + " D:5 D:6")
 		r.wantLogs(lostLine, 1)
-		if m := r.metrics(); m["config.listener_up"] != 0 {
-			t.Errorf("listener_up = %v", m["config.listener_up"])
+		if m := r.metrics(); r.acquired() != 2 || m["config.listener_up"] != 1 || m["config.listener_reconnects"] != 1 {
+			r.t.Errorf("%d connections, metrics %v", r.acquired(), m)
 		}
+	}
+	t.Run("the load ends before the backoff", func(t *testing.T) {
+		bubble(t, func(t *testing.T) {
+			r, release, done := lose(t)
+			release(nil)
+			if err := <-done; err != nil {
+				t.Fatalf("Start returned %v", err)
+			}
+			c := r.watch("")
+			c.want("S:5")
+			r.after(time.Second)
+			replaced(r, c, "S:5")
+		})
+	})
+	t.Run("the load outlasts the backoff", func(t *testing.T) {
+		bubble(t, func(t *testing.T) {
+			r, release, done := lose(t)
+			r.after(5 * time.Second)
+			if r.acquired() != 2 {
+				t.Errorf("%d connections while the boot load runs, want 2", r.acquired())
+			}
+			release(nil)
+			if err := <-done; err != nil {
+				t.Fatalf("Start returned %v", err)
+			}
+			c := r.watch("")
+			c.want("S:5")
+			r.set(limit(6))
+			r.changed()
+			c.want("S:5 D:6")
+			if m := r.metrics(); m["config.listener_up"] != 1 || m["config.listener_reconnects"] != 1 {
+				t.Errorf("metrics = %v", m)
+			}
+		})
+	})
+	t.Run("a retry that fails does not fail the boot", func(t *testing.T) {
+		bubble(t, func(t *testing.T) {
+			r, release, done := lose(t)
+			r.failing("acquire", errBoom)
+			r.after(5 * time.Second) // retries after 1 s and 2 s more
+			if n := r.countEvents("acquire"); n != 3 {
+				t.Errorf("%d attempts, want 3", n)
+			}
+			r.hook("acquire", nil)
+			release(nil)
+			if err := <-done; err != nil {
+				t.Fatalf("Start returned %v", err)
+			}
+			c := r.watch("")
+			r.after(4 * time.Second)
+			replaced(r, c, "S:5")
+		})
+	})
+	t.Run("a load that fails still fails the boot", func(t *testing.T) {
+		bubble(t, func(t *testing.T) {
+			r, release, done := lose(t)
+			release(errBoom)
+			if err := <-done; !errors.Is(err, errBoom) {
+				t.Errorf("Start returned %v", err)
+			}
+			r.after(time.Minute)
+			if r.countEvents("acquire") != 1 {
+				t.Error("a failed boot must not retry in the background")
+			}
+		})
 	})
 }
 

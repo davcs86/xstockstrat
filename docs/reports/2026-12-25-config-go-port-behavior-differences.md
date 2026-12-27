@@ -72,7 +72,7 @@ port.
 
 | Report | Status at recording |
 |---|---|
-| `docs/reports/2026-12-25-config-listener-lost-during-boot-never-reconnects-defect.md` | open |
+| `docs/reports/2026-12-25-config-listener-lost-during-boot-never-reconnects-defect.md` | open (fixed by feature 410) |
 | `docs/reports/2026-12-25-config-unparseable-int-row-fails-namespace-defect.md` | open (fixed by feature 409) |
 | `docs/reports/2026-12-25-config-watch-subscriber-queue-unbounded-defect.md` | open |
 | `docs/reports/2026-12-25-config-watch-terminated-double-count-defect.md` | open |
