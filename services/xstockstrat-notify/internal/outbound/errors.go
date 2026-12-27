@@ -46,6 +46,8 @@ func errorCode(err error) string {
 		invalid  x509.CertificateInvalidError
 	)
 	switch {
+	case errors.Is(err, errNotPublic):
+		return errNotPublic.Error()
 	case errors.Is(err, errConnectTimeout):
 		return "UND_ERR_CONNECT_TIMEOUT"
 	case errors.Is(err, jscompat.ErrHeaderControl):

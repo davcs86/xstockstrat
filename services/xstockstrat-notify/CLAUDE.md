@@ -99,6 +99,8 @@ Namespace: `notify`
 **Web Push (feature 165).** `push.Dispatcher` (`internal/push/dispatcher.go`) is a best-effort fanout channel
 queued after the RPC result; it gates on severity only (`push.min_severity`) + `target_user_id`; untargeted
 alerts go to admins only (NOTIFY-8); endpoint prune/unregister rules: NOTIFY-6; it needs all three VAPID vars.
+An endpoint is caller input (feature 408): `webpush.CheckEndpoint` runs at registration (INVALID_ARGUMENT) and at every send, and
+`outbound.NewPush` refuses to connect to a resolved address that is not public. `NewPushVia` skips that and is for tests only.
 
 **External alert fanout (feature 020).** `delivery.Fanout` (`internal/delivery/fanout.go`): Slack iff `SLACK_WEBHOOK_URL`,
 SendGrid email iff `SENDGRID_API_KEY` + both `fanout.sendgrid_*_email` keys; best-effort, never affects the RPC result

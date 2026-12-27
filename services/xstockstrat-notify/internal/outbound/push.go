@@ -20,9 +20,15 @@ const pushInactivityLimit = 10 * time.Second
 // Push POSTs Web Push messages the way the web-push library did.
 type Push struct{ transport *http.Transport }
 
-// NewPush trusts roots, or the system roots when it is nil.
+// NewPush trusts roots, or the system roots when it is nil. It connects to public addresses only: the
+// endpoint is whatever a browser registered.
 func NewPush(roots *x509.CertPool) *Push {
-	return newPush((&net.Dialer{}).DialContext, roots, pushInactivityLimit)
+	return NewPushVia((&net.Dialer{Control: refuseNonPublic}).DialContext, roots)
+}
+
+// NewPushVia is for tests: a dial of their own reaches a local receiver, which NewPush refuses.
+func NewPushVia(dial func(context.Context, string, string) (net.Conn, error), roots *x509.CertPool) *Push {
+	return newPush(dial, roots, pushInactivityLimit)
 }
 
 func newPush(dial func(context.Context, string, string) (net.Conn, error), roots *x509.CertPool, limit time.Duration) *Push {

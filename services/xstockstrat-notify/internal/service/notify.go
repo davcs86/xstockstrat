@@ -23,6 +23,7 @@ import (
 	"github.com/xstockstrat/notify/internal/repository"
 	"github.com/xstockstrat/notify/internal/telemetry"
 	"github.com/xstockstrat/notify/internal/urlrule"
+	"github.com/xstockstrat/notify/internal/webpush"
 )
 
 // A caller that sends no positive limit gets this many alerts. There is no upper cap.
@@ -232,6 +233,9 @@ func (n *Notify) RegisterPushSubscription(ctx context.Context, req *notifyv1.Reg
 	s := repository.Subscription{Endpoint: req.GetEndpoint(), P256dh: req.GetP256Dh(), Auth: req.GetAuth()}
 	if s.Endpoint == "" || s.P256dh == "" || s.Auth == "" {
 		return nil, status.Error(codes.InvalidArgument, "endpoint, p256dh and auth are required")
+	}
+	if _, err := webpush.CheckEndpoint(s.Endpoint); err != nil {
+		return nil, status.Error(codes.InvalidArgument, "endpoint is not a push service URL")
 	}
 	id, err := n.store.UpsertSubscription(ctx, owner, s, req.GetUserAgent())
 	if err != nil {

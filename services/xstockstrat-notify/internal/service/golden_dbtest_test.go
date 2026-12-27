@@ -5,11 +5,13 @@ package service
 import (
 	"encoding/json"
 	"os"
+	"reflect"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	notifyv1 "github.com/xstockstrat/contracts/gen/go/notify/v1"
+	"github.com/xstockstrat/notify/internal/repository"
 	"github.com/xstockstrat/notify/internal/testutil"
 )
 
@@ -85,6 +87,19 @@ func TestGolden_Replay(t *testing.T) {
 		got, err := p.play(t.Context(), step)
 		if err != nil {
 			t.Fatalf("step %s: %v", step.ID, err)
+		}
+		// Refused since feature 408. The row Node stored goes in directly: later symbols and the dump count it.
+		if step.ID == "sub-not-a-url" {
+			if want := (map[string]any{"code": 3.0, "message": endpointRefusal}); !reflect.DeepEqual(got, want) {
+				t.Errorf("step %s: got %v, want %v", step.ID, got, want)
+			}
+			id, err := repository.New(pool).UpsertSubscription(t.Context(), step.Metadata["x-user-id"], repository.Subscription{
+				Endpoint: step.Request["endpoint"].(string), P256dh: step.Request["p256dh"].(string), Auth: step.Request["auth"].(string),
+			}, step.Request["user_agent"].(string))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got = p.symbols.abstract(map[string]any{"subscription_id": id})
 		}
 		if err := compareResult(step, got); err != nil {
 			t.Error(err)

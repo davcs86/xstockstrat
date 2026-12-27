@@ -206,14 +206,21 @@ func TestWire_MatchesNode(t *testing.T) {
 	w.running.Wait()
 	check("webhook")
 
+	// An endpoint has no port, so this request reaches the server through the dial and names no port.
+	for i := range golden.Requests["push"] {
+		golden.Requests["push"][i].Headers["host"] = "localhost"
+	}
+	toServer := func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, "127.0.0.1:"+port)
+	}
 	browser := testutil.NewBrowser(t)
 	server, err := ecdh.P256().GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	encode := base64.RawURLEncoding.EncodeToString
-	device := oneDevice{repository.Subscription{ID: "s", Endpoint: origin + "/push/abc?x=1", P256dh: browser.P256dh, Auth: browser.Auth}}
-	pusher, err := push.NewDispatcher(cfg, device, nil, outbound.NewPush(ca.Pool()), push.Keys{
+	device := oneDevice{repository.Subscription{ID: "s", Endpoint: "https://localhost/push/abc?x=1", P256dh: browser.P256dh, Auth: browser.Auth}}
+	pusher, err := push.NewDispatcher(cfg, device, nil, outbound.NewPushVia(toServer, ca.Pool()), push.Keys{
 		Subject: "mailto:ops@example.com", Public: encode(server.PublicKey().Bytes()), Private: encode(server.Bytes())})
 	if err != nil {
 		t.Fatal(err)
