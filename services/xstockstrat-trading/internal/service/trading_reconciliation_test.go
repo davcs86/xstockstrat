@@ -1779,6 +1779,58 @@ func TestIgnorableUnmatchedOrder_RejectedReplacement_F413_AC5(t *testing.T) {
 	}
 }
 
+// legOf is a listed leg of the bracket entry parent.
+func legOf(parent, id, status string, filled float64) broker.BrokerOrder {
+	return broker.BrokerOrder{BrokerOrderID: id, ParentOrderID: parent, Status: status, Qty: 10, FilledQty: filled}
+}
+
+// Feature 414 @AC-1, @AC-2: the legs of an xstockstrat entry do not halt its account, whether the entry is
+// still in memory or only stored.
+func TestReconcileTick_LegsOfAKnownEntryAreKnown_F414(t *testing.T) {
+	for name, tc := range map[string]struct {
+		entryStatus, legStatus string
+		stored                 bool
+	}{
+		"entry waits for its fill (AC-1)": {"new", "held", false},
+		"entry is only stored (AC-2)":     {"canceled", "canceled", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc, ledger, _ := editReconSvc("b-1", 10, broker.BrokerOrder{BrokerOrderID: "b-1", Status: tc.entryStatus, Qty: 10},
+				legOf("b-1", "leg-stop", tc.legStatus, 0), legOf("b-1", "leg-tp", tc.legStatus, 0))
+			if tc.stored {
+				delete(svc.orders, "ord-1")
+				svc.reconcileOrderLookup = &fakeBrokerOrderLookup{known: map[string]bool{"b-1": true}}
+			}
+			wantAccountActive(t, svc, ledger)
+		})
+	}
+}
+
+// Feature 414 @AC-3: only the untouched legs of a known entry without a fill are known.
+func TestReconcileTick_OtherLegsStillHalt_F414_AC3(t *testing.T) {
+	entry := broker.BrokerOrder{BrokerOrderID: "b-1", Status: "new", Qty: 10}
+	filledEntry := broker.BrokerOrder{BrokerOrderID: "b-1", Status: "filled", Qty: 10, FilledQty: 10}
+	movedStop := legOf("b-1", "leg-9", "new", 0)
+	movedStop.Replaces = "leg-stop"
+	for name, tc := range map[string]struct {
+		entry, leg broker.BrokerOrder
+	}{
+		"leg of a foreign entry":           {entry, legOf("b-9", "leg-9", "held", 0)},
+		"filled leg":                       {entry, legOf("b-1", "leg-9", "filled", 10)},
+		"leg changed at the broker's site": {entry, movedStop},
+		"leg of a filled entry":            {filledEntry, legOf("b-1", "leg-9", "new", 0)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc, ledger, notify := editReconSvc("b-1", 10, tc.entry, tc.leg)
+			svc.orders["ord-1"].FilledQty = tc.entry.FilledQty
+			for range 2 {
+				svc.reconcileTick(context.Background(), 1, 10)
+			}
+			wantHaltedForUnknown(t, svc, ledger, notify, "leg-9")
+		})
+	}
+}
+
 // historyHarness is acct-1, registered at a scenario time, whose broker lists `listed` and whose
 // platform side knows none of those orders.
 type historyHarness struct {

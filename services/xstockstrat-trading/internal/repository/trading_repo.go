@@ -131,7 +131,7 @@ func (r *TradingRepo) GetOrder(ctx context.Context, orderID string) (*tradingv1.
 
 // KnownBrokerOrderIDs returns the subset of brokerOrderIDs this account has a persisted record of
 // in trading.orders or as a bracket leg in trading.order_brackets or the leg-tracking table, retired
-// legs included (Alpaca lists legs as top-level orders). Empty input returns empty, no query.
+// legs included. Empty input returns empty, no query.
 func (r *TradingRepo) KnownBrokerOrderIDs(ctx context.Context, accountID string, brokerOrderIDs []string) (map[string]bool, error) {
 	known := make(map[string]bool, len(brokerOrderIDs))
 	if len(brokerOrderIDs) == 0 {

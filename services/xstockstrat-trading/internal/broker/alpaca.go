@@ -229,12 +229,8 @@ type AlpacaOrder struct {
 	UpdatedAt      string `json:"updated_at"`
 	ReplacedBy     string `json:"replaced_by"`
 	Replaces       string `json:"replaces"`
-	// Legs carries a bracket order's child (stop-loss/take-profit) order IDs on the
-	// entry order's own submit response.
-	Legs []struct {
-		ID   string `json:"id"`
-		Type string `json:"type"` // "stop", "limit"
-	} `json:"legs"`
+	// Legs are a bracket entry's children, one level deep; the reads carry them only with nested=true.
+	Legs []AlpacaOrder `json:"legs"`
 }
 
 // SubmitOrder places an order via POST /v2/orders.
@@ -465,7 +461,7 @@ func (c *Client) ReplaceOrder(ctx context.Context, brokerOrderID string, req Ord
 
 // GetOrder fetches a broker order's current state via GET /v2/orders/{order_id}.
 func (c *Client) GetOrder(ctx context.Context, brokerOrderID string) (*BrokerOrder, error) {
-	return c.readOrder(ctx, "/v2/orders/"+brokerOrderID)
+	return c.readOrder(ctx, "/v2/orders/"+brokerOrderID+"?nested=true")
 }
 
 var _ ClientOrderFinder = (*Client)(nil)
@@ -508,13 +504,15 @@ func (c *Client) readOrder(ctx context.Context, path string) (*BrokerOrder, erro
 	return &out, nil
 }
 
-// ListOrdersLimit is the Alpaca bulk-list ceiling; a list holding this many rows may be truncated.
+// ListOrdersLimit is the Alpaca bulk-list ceiling; a list holding this many rows may be
+// truncated. Legs count as rows: whether the limit counts them is not documented.
 const ListOrdersLimit = 500
 
 // ListOrders fetches every order Alpaca knows for this account via GET /v2/orders.
-// status=all keeps just-filled/canceled orders visible; limit=500 is the bulk-list ceiling.
+// status=all keeps just-filled/canceled orders visible; limit=500 is the bulk-list ceiling; nested=true
+// tells which entry a leg belongs to, and each leg is returned as its own row.
 func (c *Client) ListOrders(ctx context.Context) ([]BrokerOrder, error) {
-	endpoint := fmt.Sprintf("%s/v2/orders?status=all&limit=%d", c.baseURL(), ListOrdersLimit)
+	endpoint := fmt.Sprintf("%s/v2/orders?status=all&nested=true&limit=%d", c.baseURL(), ListOrdersLimit)
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("create request: %w", err)
@@ -542,6 +540,11 @@ func (c *Client) ListOrders(ctx context.Context) ([]BrokerOrder, error) {
 	orders := make([]BrokerOrder, 0, len(alpacaOrders))
 	for _, o := range alpacaOrders {
 		orders = append(orders, o.normalized())
+		for _, leg := range o.Legs {
+			row := leg.normalized()
+			row.ParentOrderID = o.ID
+			orders = append(orders, row)
+		}
 	}
 	return orders, nil
 }

@@ -71,6 +71,8 @@ type BrokerOrder struct {
 	// (Alpaca only; empty otherwise).
 	StopLegOrderID       string
 	TakeProfitLegOrderID string
+	// ParentOrderID is the bracket entry a listed leg belongs to (Alpaca's list only; empty otherwise).
+	ParentOrderID string
 	// ClientOrderID is the broker's echo of the client-supplied order nonce.
 	// Populated for Alpaca; always empty for IBKR.
 	ClientOrderID string
