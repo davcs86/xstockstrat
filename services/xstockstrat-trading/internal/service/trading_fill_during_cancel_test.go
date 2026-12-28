@@ -158,7 +158,6 @@ func TestFillDuringCancel_SurvivesARestart_F406_AC5(t *testing.T) {
 	}
 	h.svc.repo = stored
 	pollTimes(h, 2)
-	// The bracket watchdog flattens a whole position for an order it finds in memory.
 	if storedOrder(h) != nil {
 		t.Fatal("a canceled order loaded at start-up is among the open orders")
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -38,6 +39,7 @@ type syncWire struct {
 	seen     []string
 	answered map[string]int
 	answers  map[string]func(*http.Request) (int, string)
+	header   http.Header // added to every answer
 }
 
 func (w *syncWire) on(path string, answer func(*http.Request) (int, string)) {
@@ -70,9 +72,11 @@ func (w *syncWire) RoundTrip(r *http.Request) (*http.Response, error) {
 		w.answered = map[string]int{}
 	}
 	w.answered[r.URL.Path]++
+	header := http.Header{"Content-Type": {"application/json"}}
+	maps.Copy(header, w.header)
 	w.mu.Unlock()
 	return &http.Response{
-		StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}},
+		StatusCode: status, Header: header,
 		Body: io.NopCloser(strings.NewReader(body)), Request: r,
 	}, nil
 }

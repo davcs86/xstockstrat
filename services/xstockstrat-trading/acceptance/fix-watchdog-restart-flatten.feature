@@ -59,6 +59,14 @@ Feature: After a restart the bracket watchdog still protects an Alpaca position 
       | the position is missing and no order explains it                    |
       | another order sold "AAPL" after the entry and shares are still held |
 
+  # Added by feature 416.
+  @AC-13 @feature-416
+  Scenario: A rate limit is not a doubt
+    Given Alpaca answers every read of the orders with 429 for 1 minute
+    When the bracket watchdog runs until the limit has ended
+    Then the account is halted and exactly 1 CRITICAL alert says that xstockstrat keeps trying
+    And exactly 1 closing order for 10 "AAPL" reaches the broker after the limit
+
   @AC-6 @feature-415
   Scenario: A short outage does not halt
     Given the first 2 reads of the orders fail

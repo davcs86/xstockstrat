@@ -402,8 +402,8 @@ func TestFlattenAndHalt_PositionLookupOutcomes(t *testing.T) {
 			if len(recs) != 1 || recs[0]["level"] != tc.wantLevel {
 				t.Fatalf("%q records = %v, want exactly one at %s", tc.wantMsg, recs, tc.wantLevel)
 			}
-			if h.svc.isAccountHalted("acct-1") {
-				t.Error("the lookup branch must return without halting")
+			if halted, want := h.svc.isAccountHalted("acct-1"), tc.wantOut == "flat"; halted != want {
+				t.Errorf("halted = %v, want %v: a failed lookup is repeated, no shares on record halts", halted, want)
 			}
 			assertNoAttrContains(t, reader, "ord-1", "acct-1", "AAPL", "user-1")
 		})

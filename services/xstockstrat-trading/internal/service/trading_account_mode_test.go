@@ -682,6 +682,7 @@ func (p *modePortfolio) GetPosition(_ context.Context, req *portfoliov1.GetPosit
 
 // @AC-7 — a live and a paper account hold the same symbol: each flatten reads and trades its own
 // account's mode. The entry orders carry no mode, so only the account can supply it.
+// On Alpaca the portfolio is not asked; TestBracketWatchdog_ClosesTheEntrysSharesAfterARestart_F415_AC1 covers its live site.
 func TestFlattenAndHalt_UsesTheAccountsOwnMode_AC7(t *testing.T) {
 	filled := func(context.Context, broker.OrderRequest) (*broker.BrokerOrder, error) {
 		return &broker.BrokerOrder{BrokerOrderID: "brk-flat", Status: "filled", FilledQty: 10, FilledAvgPrice: 100}, nil
@@ -693,12 +694,12 @@ func TestFlattenAndHalt_UsesTheAccountsOwnMode_AC7(t *testing.T) {
 		bracketRepo: bracket, ledger: &fakeLedgerClient{}, notify: &fakeNotifyClient{}, accountRepo: &fakeAccountRepo{},
 		portfolio: portfolio,
 		brokers: map[string]brokerPoolEntry{
-			"acct-live":  {client: liveBroker{&fakeBroker{submitOrderFn: filled}}, brokerType: int32(alpacaBT), userID: "user-1", isPaper: false},
-			"acct-paper": {client: &fakeBroker{submitOrderFn: filled}, brokerType: int32(alpacaBT), userID: "user-1", isPaper: true},
+			"acct-live":  {client: liveBroker{&fakeBroker{submitOrderFn: filled}}, brokerType: int32(ibkrBT), userID: "user-1", isPaper: false},
+			"acct-paper": {client: &fakeBroker{submitOrderFn: filled}, brokerType: int32(ibkrBT), userID: "user-1", isPaper: true},
 		},
 		orders: map[string]*tradingv1.Order{
-			"ord-live":  {OrderId: "ord-live", UserId: "user-1", AccountId: "acct-live", Symbol: "AAPL"},
-			"ord-paper": {OrderId: "ord-paper", UserId: "user-1", AccountId: "acct-paper", Symbol: "AAPL"},
+			"ord-live":  {OrderId: "ord-live", UserId: "user-1", AccountId: "acct-live", Symbol: "AAPL", FilledQty: 10},
+			"ord-paper": {OrderId: "ord-paper", UserId: "user-1", AccountId: "acct-paper", Symbol: "AAPL", FilledQty: 10},
 		},
 		halted: map[string]bool{}, haltReasons: map[string]string{}, haltedLastPolled: map[string]time.Time{},
 	}

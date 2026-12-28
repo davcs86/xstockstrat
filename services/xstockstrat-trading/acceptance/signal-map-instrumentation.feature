@@ -1,10 +1,11 @@
 # Promoted from docs/roadmap/features/294-signal-map-instrumentation/acceptance.feature (C-16). Verbatim; do not edit by hand.
 # 2026-12-24 (feature 390, operator-signed C-16, davcs86): 294 @AC-45 is a CHANGE: the platform-wide escalation to REDUCE_ONLY and its counter are removed, so an account whose broker reads keep failing is blocked alone and platform.trading_state is not written.
+# 2026-12-28 (feature 416): 294 @AC-1, @AC-2 and @AC-57 are a CHANGE: they now apply to IBKR only, and a flat position halts the account.
 Feature: signal-map-instrumentation (trading)
 
   @AC-1 @FR-1 @feature-294
   Scenario: Trading counts a flatten whose position lookup errored, separately from a flat position
-    Given bracket order "ord-1" on account "acc-1" whose protection window has expired
+    Given bracket order "ord-1" on IBKR account "acc-1" whose protection window has expired
     And the portfolio GetPosition call returns UNAVAILABLE
     When flattenAndHalt runs
     Then "trading.flatten.outcome" with outcome "lookup_error" increases by 1
@@ -14,11 +15,12 @@ Feature: signal-map-instrumentation (trading)
 
   @AC-2 @FR-1 @feature-294
   Scenario: Trading counts a flat position as expected, not as an error
-    Given bracket order "ord-2" whose protection window has expired
+    Given bracket order "ord-2" on an IBKR account whose protection window has expired
     And the portfolio GetPosition call returns Qty 0
     When flattenAndHalt runs
     Then "trading.flatten.outcome" with outcome "flat" increases by 1
     And the "flattenAndHalt: no open position to flatten" log line has level INFO
+    And the account is halted and the alert says "No order was sent"
 
   @AC-3 @FR-1 @feature-294
   Scenario: Trading counts a bracket lookup failure without creating a row
@@ -64,12 +66,13 @@ Feature: signal-map-instrumentation (trading)
 
   @AC-57 @FR-1 @feature-294
   Scenario: Trading counts a NotFound position lookup as flat
-    Given bracket order "ord-57" whose protection window has expired
+    Given bracket order "ord-57" on an IBKR account whose protection window has expired
     And the portfolio GetPosition call returns gRPC NOT_FOUND
     When flattenAndHalt runs
     Then "trading.flatten.outcome" with outcome "flat" increases by 1
     And "trading.flatten.outcome" with outcome "lookup_error" does not change
     And the "flattenAndHalt: no open position to flatten" line has level INFO
+    And the account is halted and the alert says "No order was sent"
 
   @AC-59 @FR-1 @feature-294
   Scenario: Position sync still counts an account whose ledger emit failed

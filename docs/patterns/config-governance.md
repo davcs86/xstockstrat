@@ -1110,9 +1110,8 @@ live via `s.cfgW.GetFloat`/`GetInt` with the default supplied in Go code.
 Automatic stop-loss/take-profit bracket orders on auto-sized entries (feature 023's `ComputePositionSize`
 stop price becomes the bracket stop leg). `bracket_orders_enabled` was seeded `false` in production
 (migration `013`), but config migration `029` (feature 189) set it to `true` to keep the bracket protection
-that production was already running under the pre-heal key resolution. **Brackets are ON in production.** A protection-window watchdog (`StartBracketProtectionWatchdog`) flattens the position and
-halts the account (persisted `broker_accounts.halted`) if a bracket is not confirmed `ACTIVE` within
-`max_unprotected_seconds` of entry fill.
+that production was already running under the pre-heal key resolution. **Brackets are ON in production.** A protection-window watchdog (`StartBracketProtectionWatchdog`) closes the entry's shares if a bracket is not confirmed `ACTIVE` within
+`max_unprotected_seconds` of entry fill, and halts the account (persisted `broker_accounts.halted`) if that fails.
 
 | Key | Type | Default (dev) | Default (production) | Description |
 |---|---|---|---|---|
