@@ -67,7 +67,7 @@ any remaining unmatched broker order, `reconcileTick` calls `reconcileOrderLooku
 scoped to the account's unmatched IDs, matching `trading.orders` **and** the bracket leg ids in
 `trading.order_brackets`) — only an order the platform
 has **no persisted record of at all** is a genuine `unknown_broker_order`. The leg ids are recorded at the entry's
-first fill. Before that, an Alpaca leg counts as known when its entry is known, neither has a fill, and the leg has no
+complete fill (feature 417). Before that, an Alpaca leg counts as known when its entry is known, the leg has no fill and no
 `replaces` id; `ListOrders` asks for nested legs and returns each as its own row with `ParentOrderID` (feature 414).
 A leg changed at the broker's own site still halts. Comparing against memory alone previously misclassified
 every historical terminal order the platform itself placed as foreign, halting the account on a

@@ -144,6 +144,9 @@ A failed deploy puts the previous release back, with that release's switch value
   registration: cancel every working order of the account in xstockstrat, remove the account,
   register it again, then place the stops again.
 - Do not cancel a filled entry order in xstockstrat.
+- A partly filled auto-sized entry at Alpaca has no working stop: Alpaca activates it only at the complete fill. If the
+  entry ends before that, you get the alert "Check the stop". Check at Alpaca that the entry has ended and that no
+  stop works, then place a stop for those shares, or sell them.
 - An order over 500 shares or a limit order over $50,000, also a closing one, waits for an approval
   nobody can give: split it.
 - With no account selected the trader pages show no orders and no positions; they used to show those of

@@ -365,7 +365,7 @@ func (f *fakeNotifyClient) EmitAlert(_ context.Context, req *notifyv1.EmitAlertR
 func newTestBracketOrder(id string, side tradingv1.OrderSide, brokerType commonv1.BrokerType) *tradingv1.Order {
 	return &tradingv1.Order{
 		OrderId: id, Symbol: "AAPL", Side: side, OrderType: tradingv1.OrderType_ORDER_TYPE_MARKET,
-		Qty: 10, FilledQty: 10, FilledAvgPrice: 148.0, StopPrice: 145.0,
+		Status: tradingv1.OrderStatus_ORDER_STATUS_FILLED, Qty: 10, FilledQty: 10, FilledAvgPrice: 148.0, StopPrice: 145.0,
 		AccountId: "acct-1", BrokerType: brokerType, BrokerOrderId: "brk-order-1",
 		ClientOrderId: "coid-1", TradingMode: commonv1.TradingMode_TRADING_MODE_PAPER,
 	}
