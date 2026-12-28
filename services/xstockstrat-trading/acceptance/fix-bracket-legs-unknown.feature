@@ -2,7 +2,7 @@
 Feature: The bracket legs of a waiting entry do not halt its account (trading)
 
   An auto-sized Alpaca entry carries a stop-loss and a take-profit order, its legs. xstockstrat records their ids at the entry's
-  first fill. "ord-1" is an unfilled entry, sent as "b-1".
+  complete fill (feature 417; before that, at the first fill). "ord-1" is an unfilled entry, sent as "b-1".
 
   @AC-1 @feature-414
   Scenario: The entry waits for its fill

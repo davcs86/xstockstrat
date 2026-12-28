@@ -1704,6 +1704,9 @@ func (s *TradingService) CancelOrder(ctx context.Context, req *tradingv1.CancelO
 		s.followCancel(order, s.clock())
 	}
 	if !alreadyCanceled {
+		if haveEntry {
+			s.alertPartFillWithoutStop(ctx, order, resolvedEntry)
+		}
 		go s.emitLedgerEvent(context.WithoutCancel(ctx), "order.canceled", req.OrderId, order.UserId, map[string]interface{}{
 			"order_id": req.OrderId, "user_id": middleware.FromContext(ctx).UserID,
 		})
@@ -2484,6 +2487,8 @@ func (s *TradingService) pollFollowedCancels(ctx context.Context, brokerMap map[
 func (s *TradingService) pollFollowedCancel(ctx context.Context, f *followedCancel, brokerMap map[string]brokerPoolEntry) {
 	s.mu.Lock()
 	order := f.order
+	// The fill at the time of the cancel: the open-order poll may have recorded later shares without an alert.
+	filledBefore := order.FilledQty
 	if cur, ok := s.orders[order.OrderId]; ok {
 		order = cur
 	}
@@ -2501,7 +2506,6 @@ func (s *TradingService) pollFollowedCancel(ctx context.Context, f *followedCanc
 		return
 	}
 	brokerOrder.Status = brokerStatusWord(brokerOrder.Status)
-	filledBefore := order.FilledQty
 	if brokerOrder.Status == "canceled" || finishedBrokerStatus(brokerOrder.Status) {
 		order = s.applyBrokerOrderStatus(ctx, order, entry, brokerOrder)
 		s.unfollowCancel(order.OrderId)
@@ -2509,13 +2513,35 @@ func (s *TradingService) pollFollowedCancel(ctx context.Context, f *followedCanc
 		order = s.recordFillBeforeEnd(ctx, order, entry, brokerOrder)
 		s.alertStillWorking(ctx, f, order, brokerOrder.Status)
 	}
-	// Its bracket was canceled with the order, so nothing else reports a filled entry without a stop.
-	entryOrder := order.OrderType == tradingv1.OrderType_ORDER_TYPE_MARKET || order.OrderType == tradingv1.OrderType_ORDER_TYPE_LIMIT
-	if order.FilledQty > filledBefore && order.StopPrice > 0 && entryOrder && !f.fillAlerted {
+	// Nothing else reports shares that filled after the cancel.
+	if order.FilledQty > filledBefore && autoSizedEntry(order) && !f.fillAlerted {
 		f.fillAlerted = true
 		go s.emitOrderAlert(context.WithoutCancel(ctx), alertKindCancel, order, "Check the stop",
 			fmt.Sprintf("%g shares filled while the order was being canceled. They may have no stop order at the broker (intended stop %.4f).", order.FilledQty, order.StopPrice))
 	}
+}
+
+// filledCompletely must not rely on the status alone: Alpaca's "calculated" is stored as REJECTED.
+func filledCompletely(order *tradingv1.Order) bool {
+	return order.Status == tradingv1.OrderStatus_ORDER_STATUS_FILLED || order.FilledQty >= order.Qty
+}
+
+func autoSizedEntry(order *tradingv1.Order) bool {
+	return order.StopPrice > 0 &&
+		(order.OrderType == tradingv1.OrderType_ORDER_TYPE_MARKET || order.OrderType == tradingv1.OrderType_ORDER_TYPE_LIMIT)
+}
+
+// alertPartFillWithoutStop must be called once, when the order has ended without filling completely. IBKR is
+// left out: its legs are sent for the shares filled so far and stay when the entry ends.
+func (s *TradingService) alertPartFillWithoutStop(ctx context.Context, order *tradingv1.Order, entry brokerPoolEntry) {
+	if order.FilledQty <= 0 || filledCompletely(order) || !autoSizedEntry(order) || !s.cfgW.GetBool("risk.bracket_orders_enabled", true) ||
+		commonv1.BrokerType(entry.brokerType) != commonv1.BrokerType_BROKER_TYPE_ALPACA {
+		return
+	}
+	go s.emitOrderAlert(context.WithoutCancel(ctx), alertKindBracket, order, "Check the stop",
+		fmt.Sprintf("%g of %g shares had filled when the order was canceled or ended. Alpaca activates the stop only after a complete fill, "+
+			"so these shares may have no working stop (intended stop %.4f). Check the open orders at Alpaca before you sell or place a stop.",
+			order.FilledQty, order.Qty, order.StopPrice))
 }
 
 func (s *TradingService) alertStillWorking(ctx context.Context, f *followedCancel, order *tradingv1.Order, brokerStatus string) {
@@ -2897,6 +2923,9 @@ func (s *TradingService) applyBrokerOrderStatus(ctx context.Context, order *trad
 	}
 
 	s.broadcastOrder(order)
+	if unfilledEnd(newStatus) {
+		s.alertPartFillWithoutStop(ctx, order, entry)
+	}
 
 	switch newStatus {
 	case tradingv1.OrderStatus_ORDER_STATUS_FILLED:
@@ -2933,8 +2962,7 @@ func (s *TradingService) applyBrokerOrderStatus(ctx context.Context, order *trad
 			partialPayload["side"] = order.Side.String()
 		}
 		go s.emitLedgerEvent(context.WithoutCancel(ctx), "order.partially_filled", order.OrderId, order.UserId, partialPayload)
-		// First partial fill creates the bracket; a later partial fill on an
-		// already-ACTIVE IBKR bracket resizes it (maybeSubmitBracket's own dispatch).
+		// IBKR only: the first partial fill creates the bracket, a later one resizes it.
 		s.maybeSubmitBracket(context.WithoutCancel(ctx), order, entry, brokerOrder, order.StopPrice, order.FilledAvgPrice,
 			s.cfgW.GetBool("risk.bracket_orders_enabled", true))
 
@@ -3408,9 +3436,9 @@ func (s *TradingService) reconcileTick(ctx context.Context, graceTicks, unreacha
 				continue
 			}
 			unmatchedBrokerIDs = append(unmatchedBrokerIDs, boID)
-			// An entry's legs are recorded at its first fill; after that, or once a leg is changed at the
+			// An entry's legs are recorded at its complete fill; after that, or once a leg is changed at the
 			// broker's own site, a leg without a record must halt.
-			if bo.ParentOrderID != "" && bo.FilledQty == 0 && bo.Replaces == "" && brokerByID[bo.ParentOrderID].FilledQty == 0 {
+			if bo.ParentOrderID != "" && bo.FilledQty == 0 && bo.Replaces == "" && brokerByID[bo.ParentOrderID].Status != "filled" {
 				legEntry[boID] = bo.ParentOrderID
 				lookupIDs = append(lookupIDs, bo.ParentOrderID)
 			}
@@ -5304,6 +5332,12 @@ func (s *TradingService) maybeSubmitBracket(ctx context.Context, order *tradingv
 		if brokerOrder.StopLegOrderID == "" && brokerOrder.TakeProfitLegOrderID == "" {
 			return
 		}
+	}
+
+	// Alpaca activates the legs only once the entry has filled completely: an ACTIVE row before that shows a stop
+	// that does not work.
+	if commonv1.BrokerType(accountEntry.brokerType) == commonv1.BrokerType_BROKER_TYPE_ALPACA && !filledCompletely(order) {
+		return
 	}
 
 	existing, err := s.bracketRepo.GetBracketByOrderID(ctx, order.OrderId)
