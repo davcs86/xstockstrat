@@ -422,7 +422,7 @@ func TestBracketWatchdog_KnowsTheOtherClosingOrderAfterARestart_F415_AC7(t *test
 	lostEntryTest(t, "two brackets", func(t *testing.T, h *lostEntryHarness) {
 		h.expire(t, "paper-1", "ord-2")
 		h.orders, h.held["AAPL"] = append([]*alpacaRow{entryRow("2", 5)}, h.orders...), 15
-		h.accept("AAPL", "sell", "market", "5", broker.DeriveBrokerClientOrderID(lostEntryCloseID(h.bracket(t, "ord-2").ID)))
+		h.accept("AAPL", "sell", "market", "5", broker.DeriveBrokerClientOrderID(expiredEntryCloseID(h.bracket(t, "ord-2").ID)))
 		h.tick(3)
 		h.wantClosing(t, "sell 5")
 		h.wantBracket(t, h.bracket(t, "ord-2").Status, false, 0)

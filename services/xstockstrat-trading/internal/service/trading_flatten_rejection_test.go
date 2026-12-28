@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -107,6 +109,7 @@ func (flattenPortfolio) GetPosition(context.Context, *portfoliov1.GetPositionReq
 	return &portfoliov1.Position{Symbol: "AAPL", Qty: 10}, nil
 }
 
+// flattenHarness runs the flatten of an entry in memory for 10 AAPL on an IBKR account.
 type flattenHarness struct {
 	svc     *TradingService
 	bracket *fakeBracketRepo
@@ -130,9 +133,9 @@ func newFlattenHarness(submit func(call int) (*broker.BrokerOrder, error)) *flat
 		repo: repository.NewTradingRepoWithDB(execOnlyDB{}), orderIntentRepo: &memIntentRepo{recs: map[string]*repository.OrderIntentRecord{}},
 		bracketRepo: h.bracket, ledger: &fakeLedgerClient{}, notify: &fakeNotifyClient{}, accountRepo: &fakeAccountRepo{},
 		portfolio: flattenPortfolio{},
-		brokers:   map[string]brokerPoolEntry{"acct-1": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "user-1", isPaper: true}},
+		brokers:   map[string]brokerPoolEntry{"acct-1": {client: fb, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_IBKR), userID: "user-1", isPaper: true}},
 		orders: map[string]*tradingv1.Order{"ord-1": {
-			OrderId: "ord-1", UserId: "user-1", AccountId: "acct-1", Symbol: "AAPL",
+			OrderId: "ord-1", UserId: "user-1", AccountId: "acct-1", Symbol: "AAPL", FilledQty: 10,
 			TradingMode: commonv1.TradingMode_TRADING_MODE_PAPER,
 		}},
 		halted: map[string]bool{}, haltReasons: map[string]string{}, haltedLastPolled: map[string]time.Time{},
@@ -278,53 +281,47 @@ func (b *haltRecordingBroker) SubmitOrder(ctx context.Context, req broker.OrderR
 	return b.Broker.SubmitOrder(ctx, req)
 }
 
-// Feature 347 @AC-28: a rate-limited emergency flatten halts the account first and keeps retrying.
-func TestFlattenAndHalt_RateLimitedHaltsFirstAndKeepsRetrying_F347_AC28(t *testing.T) {
-	h := newRateLimitHarness(t, 5000, map[string]*tradingv1.Order{"ord-1": {
-		OrderId: "ord-1", UserId: "user-1", AccountId: "acct-1", Symbol: "AAPL",
-		TradingMode: commonv1.TradingMode_TRADING_MODE_PAPER,
-	}}, func(_ int, w http.ResponseWriter, _ *http.Request) {
-		rlExhaustedHeaders(w, 50*time.Second)
-		w.WriteHeader(http.StatusTooManyRequests)
-	})
-	h.svc.portfolio, h.svc.accountRepo = flattenPortfolio{}, &fakeAccountRepo{}
-	rec := &haltRecordingBroker{Broker: h.client, svc: h.svc}
-	h.svc.brokers["acct-1"] = brokerPoolEntry{client: rec, brokerType: int32(commonv1.BrokerType_BROKER_TYPE_ALPACA), userID: "user-1", isPaper: true}
-	bracket := &repository.OrderBracketRecord{AccountID: "acct-1", OrderID: "ord-1", Status: bracketStatusSubmitting}
-	_ = h.bracket.CreateBracket(context.Background(), bracket)
-
-	h.svc.flattenAndHalt(context.Background(), bracket)
-
-	if len(rec.ids) != 4 {
-		t.Fatalf("flatten submits = %d, want 4", len(rec.ids))
-	}
-	if rec.halted[0] || !rec.halted[1] {
-		t.Fatalf("halted at each submit = %v, want the account halted before the second submit", rec.halted)
-	}
-	distinct := map[string]bool{}
-	for _, id := range rec.ids {
-		distinct[id] = true
-	}
-	if len(distinct) != 4 {
-		t.Fatalf("client order ids = %v, want 4 distinct", rec.ids)
-	}
-	rejected := 0
-	h.svc.mu.Lock()
-	for id, o := range h.svc.orders {
-		if id != "ord-1" && o.Status == tradingv1.OrderStatus_ORDER_STATUS_REJECTED {
-			rejected++
+// Feature 347 @AC-28 (changed by feature 416): a rate-limited emergency flatten halts the account first and keeps
+// trying until the position is closed.
+func TestBracketWatchdog_RateLimitedHaltsFirstAndKeepsTrying_F347_AC28(t *testing.T) {
+	lostEntryTest(t, "limited for 50 seconds", func(t *testing.T, h *lostEntryHarness) {
+		h.inMemory()
+		end := time.Now().Add(50 * time.Second)
+		var ids []string
+		h.submit = func(clientID string) (int, string) {
+			ids = append(ids, clientID)
+			if !time.Now().Before(end) {
+				h.wire.header = nil
+				return http.StatusOK, ""
+			}
+			h.wire.header = http.Header{"X-Ratelimit-Limit": {"200"}, "X-Ratelimit-Remaining": {"0"},
+				"X-Ratelimit-Reset": {strconv.FormatInt(end.Unix(), 10)}}
+			return http.StatusTooManyRequests, `{"message":"too many requests"}`
 		}
-	}
-	h.svc.mu.Unlock()
-	if rejected != 4 {
-		t.Fatalf("REJECTED flatten orders = %d, want 4", rejected)
-	}
-	if n := len(h.seen(http.MethodPost, "/v2/orders")); n != 1 {
-		t.Fatalf("POSTs that reached the broker host = %d, want exactly 1", n)
-	}
-	if !h.svc.isAccountHalted("acct-1") {
-		t.Fatal("account not halted after the flatten attempts")
-	}
+		h.svc.checkBracketProtection(context.Background())
+		time.Sleep(time.Millisecond)
+		synctest.Wait()
+		if got := h.wire.requested("/v2/orders"); got != 2 || !h.svc.isAccountHalted("paper-1") {
+			t.Fatalf("requests to /v2/orders = %d, halted = %v; want one read and one order, then the halt", got, h.svc.isAccountHalted("paper-1"))
+		}
+		for time.Now().Before(end.Add(-5 * time.Second)) {
+			time.Sleep(5 * time.Second)
+			h.svc.checkBracketProtection(context.Background())
+		}
+		synctest.Wait()
+		if len(ids) != 1 {
+			t.Fatalf("closing orders sent while limited = %d, want 1", len(ids))
+		}
+		h.tick(2)
+		h.wantClosing(t, "sell 10")
+		if len(ids) != 2 || ids[0] != ids[1] {
+			t.Fatalf("client order ids = %q, want the same id twice", ids)
+		}
+		h.wantBracket(t, bracketStatusCanceling, true, 1)
+		h.finish("filled", 1)
+		h.tick(1)
+		h.wantBracket(t, bracketStatusCanceled, true, 1)
+	})
 }
 
 // ibkrFlattenHarness is the flatten harness with acct-1 on a real IBKR client whose first limited

@@ -272,10 +272,13 @@ type TradingService struct {
 	// Never route adoption through haltedLastPolled: haltAccount pre-stamps it (R-40).
 	adoptionLastListed     map[string]time.Time
 	adoptionLastCandidates map[string]map[string]struct{}
-	// reloaded holds the ids of orders that a request read from the database into orders.
+	// reloaded holds the ids of orders that boot or a request read from the database into orders.
 	reloaded sync.Map
-	// lostBrackets maps each expired bracket to the next check when its entry order is not in memory.
-	lostBrackets sync.Map
+	// closings holds the last closingOrder of each IBKR account and symbol (closingKey); unsavedLegs holds the
+	// placed IBKR legs of a bracket whose row could not be made ACTIVE.
+	closings, unsavedLegs sync.Map
+	// expiredBrackets maps each expired bracket to its next check at Alpaca.
+	expiredBrackets sync.Map
 	// flattenInFlight dedups the protection-window watchdog's per-account flatten
 	// goroutines — a slow flatten must not be re-triggered by the next tick.
 	flattenInFlight   map[string]bool
@@ -440,7 +443,7 @@ func (s *TradingService) LoadBrokerPool(ctx context.Context) error {
 
 // LoadInflightOrders repopulates s.orders with NEW/PARTIALLY_FILLED orders still in-flight at the
 // broker so the fill poller resumes tracking after a restart. Best-effort (a DB read failure is logged).
-// Recently canceled orders are only followed: in s.orders the bracket watchdog would sell their position.
+// Recently canceled orders are only followed.
 func (s *TradingService) LoadInflightOrders(ctx context.Context) error {
 	orders, err := s.repo.ListSubmittedOrders(ctx)
 	if err != nil {
@@ -456,6 +459,7 @@ func (s *TradingService) LoadInflightOrders(ctx context.Context) error {
 		s.mu.Lock()
 		if _, exists := s.orders[o.OrderId]; !exists {
 			s.orders[o.OrderId] = o
+			s.reloaded.Store(o.OrderId, true)
 		}
 		s.mu.Unlock()
 	}
@@ -4231,79 +4235,91 @@ func (s *TradingService) haltAccount(ctx context.Context, accountID, ownerUserID
 	return true
 }
 
-// lostEntryOrderReason is the halt reason, the bracket's fail reason and the bracket alert text for an
-// expired bracket whose entry order is not in memory: the entry order id, whether an order was sent, and the cause.
-const lostEntryOrderReason = "bracket protection expired for entry order %s, which is not in memory (usually after a restart). " +
+// What an expired bracket's halt says about its closing order.
+const (
+	noOrderSent         = "No order was sent"
+	closingNotConfirmed = "The closing order was refused or not confirmed"
+	closingDidNotClose  = "The closing order did not close the position"
+)
+
+// expiredBracketReason is the halt reason, the bracket's fail reason and the bracket alert text for an
+// expired bracket: the entry order id, whether an order was sent, and the cause.
+const expiredBracketReason = "bracket protection expired for entry order %s. " +
 	"%s (%v). The position may be unprotected. Check it at the broker. " +
 	"Then ask an admin to resume the account and close or protect the position through xstockstrat. " +
 	"A stop or take-profit still working at the broker can block the closing order or fire after it: " +
 	"cancel it there just before you close the position. " +
 	"In an emergency act at the broker directly, but an order placed there is unknown to xstockstrat and will halt the account again."
 
-// lostEntryState is what the broker proves about an expired bracket whose entry order is not in memory.
-type lostEntryState int
+// expiredEntryState is what the broker proves about the entry of an expired bracket.
+type expiredEntryState int
 
 const (
-	lostEntryUnproven lostEntryState = iota
-	lostEntryProtected
-	lostEntryFlat
-	lostEntryClosing // a closing order works at the broker
-	lostEntryUnprotected
+	expiredEntryUnproven expiredEntryState = iota
+	expiredEntryProtected
+	expiredEntryFlat
+	expiredEntryClosing // a closing order works at the broker
+	expiredEntryUnprotected
 )
 
-// lostEntryRecheck is how long a working closing order is left alone before the broker is asked again.
-const lostEntryRecheck = time.Minute
+// expiredEntryRecheck is how long a working closing order is left alone before the broker is asked again.
+const expiredEntryRecheck = time.Minute
 
-// lostEntryCloseID must not change between releases: it is how a bracket's closing order is found after a
+// expiredEntryCloseID must not change between releases: it is how a bracket's closing order is found after a
 // restart, and how the intent table (a UUID column) and the broker refuse a second one.
-func lostEntryCloseID(bracketID string) string {
+func expiredEntryCloseID(bracketID string) string {
 	return uuid.NewSHA1(uuid.NameSpaceOID, []byte("bracket-close:"+bracketID)).String()
 }
 
-// protectLostEntry closes what the entry of an expired Alpaca bracket bought when the broker proves that no
+// protectExpiredEntry closes what the entry of an expired Alpaca bracket bought when the broker proves that no
 // stop works for it. It halts the account when that cannot be proved or the closing order fails.
-func (s *TradingService) protectLostEntry(ctx context.Context, bracket *repository.OrderBracketRecord, accountEntry brokerPoolEntry) {
-	if next, seen := s.lostBrackets.Load(bracket.ID); seen && time.Now().Before(next.(time.Time)) {
+func (s *TradingService) protectExpiredEntry(ctx context.Context, bracket *repository.OrderBracketRecord, accountEntry brokerPoolEntry) {
+	if next, seen := s.expiredBrackets.Load(bracket.ID); seen && time.Now().Before(next.(time.Time)) {
 		return
 	}
-	s.lostBrackets.Store(bracket.ID, time.Time{})
-	sent, outcome := "No order was sent", "order_not_found"
+	s.expiredBrackets.Store(bracket.ID, time.Time{})
+	sent, outcome := noOrderSent, "unproven"
 	var err error
 	for attempt := 0; attempt <= int(s.cfgW.GetFloat("order.max_retries", 3)); attempt++ {
 		if attempt > 0 {
 			time.Sleep(time.Duration(s.cfgW.GetFloat("order.retry_delay_ms", 500)) * time.Millisecond)
 		}
-		var found lostEntry
-		found, err = s.checkLostEntry(ctx, bracket, accountEntry)
+		var found expiredEntry
+		found, err = s.checkExpiredEntry(ctx, bracket, accountEntry)
 		if found.closed {
-			sent, outcome = "The closing order did not close the position", "halted"
+			sent, outcome = closingDidNotClose, "halted"
 		}
-		if err == nil && found.state != lostEntryUnprotected {
-			s.settleLostEntry(ctx, bracket, found)
+		if err == nil && found.state != expiredEntryUnprotected {
+			s.settleExpiredEntry(ctx, bracket, found)
 			return
 		}
 		if err == nil {
-			sent, outcome = "The closing order was refused or not confirmed", "halted"
-			if err = s.closeLostEntry(ctx, bracket, accountEntry, found); err == nil {
+			sent, outcome = closingNotConfirmed, "halted"
+			err = s.closeExpiredEntry(ctx, bracket, accountEntry, found)
+			s.haltRateLimitedFlatten(ctx, bracket, accountEntry.userID, err)
+			if err == nil {
 				// The bracket stays expired until the order fills.
-				s.lostBrackets.Store(bracket.ID, time.Now().Add(lostEntryRecheck))
-				slog.WarnContext(ctx, "flattenAndHalt: closing order sent for an entry order not in memory", "account_id", bracket.AccountID, "order_id", bracket.OrderID, "symbol", found.symbol, "qty", found.qty)
+				s.expiredBrackets.Store(bracket.ID, time.Now().Add(expiredEntryRecheck))
+				slog.WarnContext(ctx, "flattenAndHalt: closing order sent", "account_id", bracket.AccountID, "order_id", bracket.OrderID, "symbol", found.symbol, "qty", found.qty)
 				return
 			}
 		}
-		slog.WarnContext(ctx, "flattenAndHalt: entry order not in memory, attempt failed", "account_id", bracket.AccountID, "order_id", bracket.OrderID, "attempt", attempt, "error", err)
+		slog.WarnContext(ctx, "flattenAndHalt: attempt failed", "account_id", bracket.AccountID, "order_id", bracket.OrderID, "attempt", attempt, "error", err)
 		// IBKR lists the orders of its session only, so a stop that is not listed may still work.
 		if commonv1.BrokerType(accountEntry.brokerType) != commonv1.BrokerType_BROKER_TYPE_ALPACA {
 			break
 		}
 	}
 	telemetry.RecordFlattenOutcome(ctx, outcome)
-	s.haltForLostEntryOrder(ctx, bracket, accountEntry.userID, sent, err)
+	if s.haltRateLimitedFlatten(ctx, bracket, accountEntry.userID, err) {
+		return
+	}
+	s.haltForExpiredBracket(ctx, bracket, accountEntry.userID, sent, err)
 }
 
-// lostEntry is the answer of checkLostEntry. symbol, side and qty describe the closing order to send.
-type lostEntry struct {
-	state                lostEntryState
+// expiredEntry is the answer of checkExpiredEntry. symbol, side and qty describe the closing order to send.
+type expiredEntry struct {
+	state                expiredEntryState
 	order                *tradingv1.Order
 	stopID, takeProfitID string
 	closed               bool // an earlier closing order reached the broker
@@ -4312,18 +4328,23 @@ type lostEntry struct {
 	qty                  float64
 }
 
-// checkLostEntry must return an error for everything it cannot prove: any other answer ends in an order at
+// checkExpiredEntry must return an error for everything it cannot prove: any other answer ends in an order at
 // market or in a bracket nobody looks at again. The broker's own list and positions are the only proof.
-func (s *TradingService) checkLostEntry(ctx context.Context, bracket *repository.OrderBracketRecord, accountEntry brokerPoolEntry) (lostEntry, error) {
-	var found lostEntry
+func (s *TradingService) checkExpiredEntry(ctx context.Context, bracket *repository.OrderBracketRecord, accountEntry brokerPoolEntry) (expiredEntry, error) {
+	var found expiredEntry
 	if commonv1.BrokerType(accountEntry.brokerType) != commonv1.BrokerType_BROKER_TYPE_ALPACA {
 		return found, errors.New("this broker cannot prove that no stop works")
 	}
-	dbCtx, cancelDB := context.WithTimeout(ctx, 5*time.Second)
-	defer cancelDB()
-	order, err := s.repo.GetOrder(dbCtx, bracket.OrderID)
-	if err != nil {
-		return found, fmt.Errorf("the stored entry order could not be read: %w", err)
+	s.mu.Lock()
+	order := s.orders[bracket.OrderID]
+	s.mu.Unlock()
+	if order == nil {
+		dbCtx, cancelDB := context.WithTimeout(ctx, 5*time.Second)
+		defer cancelDB()
+		var err error
+		if order, err = s.repo.GetOrder(dbCtx, bracket.OrderID); err != nil {
+			return found, fmt.Errorf("the stored entry order could not be read: %w", err)
+		}
 	}
 	found.order = order
 	listCtx, cancelList := s.alpacaCallContext(ctx, accountEntry)
@@ -4341,10 +4362,10 @@ func (s *TradingService) checkLostEntry(ctx context.Context, bracket *repository
 	ended := func(status string) bool { return status == "canceled" || finishedBrokerStatus(status) }
 	open := func(status string) bool { return !ended(status) && status != "replaced" }
 
-	closeClientID := broker.DeriveBrokerClientOrderID(lostEntryCloseID(bracket.ID))
+	closeClientID := broker.DeriveBrokerClientOrderID(expiredEntryCloseID(bracket.ID))
 	closings := map[string]bool{}
-	s.lostBrackets.Range(func(id, _ any) bool {
-		closings[broker.DeriveBrokerClientOrderID(lostEntryCloseID(id.(string)))] = true
+	s.expiredBrackets.Range(func(id, _ any) bool {
+		closings[broker.DeriveBrokerClientOrderID(expiredEntryCloseID(id.(string)))] = true
 		return true
 	})
 	works, otherWorks, soldElsewhere := false, "", false
@@ -4361,7 +4382,7 @@ func (s *TradingService) checkLostEntry(ctx context.Context, bracket *repository
 		}
 		switch {
 		case o.ClientOrderID == closeClientID && o.Status == "filled":
-			found.closed, found.state = true, lostEntryFlat
+			found.closed, found.state = true, expiredEntryFlat
 			return found, nil
 		case o.ClientOrderID == closeClientID && !open(o.Status):
 			found.closed = true
@@ -4394,7 +4415,7 @@ func (s *TradingService) checkLostEntry(ctx context.Context, bracket *repository
 	stopWorks := entry.Status == "filled" && slices.Contains([]string{"new", "accepted", "held", "partially_filled"}, stop.Status)
 	switch {
 	case stopWorks || exited >= entry.FilledQty:
-		found.state = lostEntryProtected
+		found.state = expiredEntryProtected
 		return found, nil
 	case !ended(stop.Status) || !ended(takeProfit.Status) || exited > 0:
 		return found, fmt.Errorf("the broker reports the stop as %q and the take-profit as %q, with %g of %g shares closed",
@@ -4402,7 +4423,7 @@ func (s *TradingService) checkLostEntry(ctx context.Context, bracket *repository
 	case otherWorks != "":
 		return found, fmt.Errorf("another order to close %s works at the broker: %s", entry.Symbol, otherWorks)
 	case works:
-		found.state = lostEntryClosing
+		found.state = expiredEntryClosing
 		return found, nil
 	}
 
@@ -4430,32 +4451,32 @@ func (s *TradingService) checkLostEntry(ctx context.Context, bracket *repository
 	}
 	switch {
 	case held <= 0 && soldElsewhere:
-		found.state = lostEntryFlat
+		found.state = expiredEntryFlat
 	case held <= 0:
 		return found, fmt.Errorf("the broker lists no %s shares left for this entry and no order that closed them", entry.Symbol)
 	case soldElsewhere:
 		return found, fmt.Errorf("another order closed %s shares after the entry, so the shares still held may be others", entry.Symbol)
 	default:
-		found.state, found.symbol, found.qty = lostEntryUnprotected, entry.Symbol, min(entry.FilledQty, held)
+		found.state, found.symbol, found.qty = expiredEntryUnprotected, entry.Symbol, min(entry.FilledQty, held)
 	}
 	return found, nil
 }
 
-// settleLostEntry records an outcome that needs no order. A failed write is repeated on the next tick.
-func (s *TradingService) settleLostEntry(ctx context.Context, bracket *repository.OrderBracketRecord, found lostEntry) {
+// settleExpiredEntry records an outcome that needs no order. A failed write is repeated on the next tick.
+func (s *TradingService) settleExpiredEntry(ctx context.Context, bracket *repository.OrderBracketRecord, found expiredEntry) {
 	outcome := "flat"
 	var err error
 	switch found.state {
-	case lostEntryClosing:
-		s.lostBrackets.Store(bracket.ID, time.Now().Add(lostEntryRecheck))
+	case expiredEntryClosing:
+		s.expiredBrackets.Store(bracket.ID, time.Now().Add(expiredEntryRecheck))
 		return
-	case lostEntryProtected:
+	case expiredEntryProtected:
 		outcome = "protected"
 		if err = s.bracketRepo.ActivateBracket(ctx, bracket.ID, found.stopID, found.takeProfitID, bracketLegParent(found.order)); err == nil {
 			go s.emitLedgerEvent(context.WithoutCancel(ctx), "order.bracket_updated", found.order.OrderId, found.order.UserId,
 				bracketUpdatedPayload(found.order, found.stopID, found.takeProfitID))
 		}
-	case lostEntryFlat:
+	case expiredEntryFlat:
 		if found.closed {
 			outcome = "flattened"
 		}
@@ -4466,15 +4487,15 @@ func (s *TradingService) settleLostEntry(ctx context.Context, bracket *repositor
 		return
 	}
 	telemetry.RecordFlattenOutcome(ctx, outcome)
-	slog.InfoContext(ctx, "flattenAndHalt: entry order not in memory settled", "account_id", bracket.AccountID, "order_id", bracket.OrderID, "outcome", outcome)
+	slog.InfoContext(ctx, "flattenAndHalt: expired bracket settled", "account_id", bracket.AccountID, "order_id", bracket.OrderID, "outcome", outcome)
 }
 
-// closeLostEntry sends the closing order once and tells the owner. A repeat has the same intent id, so
+// closeExpiredEntry sends the closing order once and tells the owner. A repeat has the same intent id, so
 // neither the intent table nor the broker accepts a second order for the bracket.
-func (s *TradingService) closeLostEntry(ctx context.Context, bracket *repository.OrderBracketRecord, accountEntry brokerPoolEntry, found lostEntry) error {
+func (s *TradingService) closeExpiredEntry(ctx context.Context, bracket *repository.OrderBracketRecord, accountEntry brokerPoolEntry, found expiredEntry) error {
 	req := &tradingv1.PlaceOrderRequest{
 		Symbol: found.symbol, Side: found.side, OrderType: tradingv1.OrderType_ORDER_TYPE_MARKET,
-		Qty: found.qty, TimeInForce: tradingv1.TimeInForce_TIME_IN_FORCE_DAY, AccountId: bracket.AccountID, ClientOrderId: lostEntryCloseID(bracket.ID),
+		Qty: found.qty, TimeInForce: tradingv1.TimeInForce_TIME_IN_FORCE_DAY, AccountId: bracket.AccountID, ClientOrderId: expiredEntryCloseID(bracket.ID),
 		TradingMode: accountEntry.mode(),
 	}
 	digest, err := placeOrderRequestHash(req)
@@ -4489,15 +4510,19 @@ func (s *TradingService) closeLostEntry(ctx context.Context, bracket *repository
 	if placed.Status == tradingv1.OrderStatus_ORDER_STATUS_REJECTED {
 		return fmt.Errorf("order %s was rejected", placed.OrderId)
 	}
-	go s.emitOrderAlert(context.WithoutCancel(ctx), alertKindBracket, placed, "Closing unprotected position",
-		fmt.Sprintf("no stop works for entry order %s, so this market order closes its shares. They stay unprotected until it fills.", bracket.OrderID))
+	go s.emitClosingAlert(context.WithoutCancel(ctx), placed, bracket.OrderID, "")
 	return nil
 }
 
-// haltForLostEntryOrder must send no order and make no broker or portfolio call. The bracket alert goes
+func (s *TradingService) emitClosingAlert(ctx context.Context, closing *tradingv1.Order, entryOrderID, note string) {
+	s.emitOrderAlert(ctx, alertKindBracket, closing, "Closing unprotected position",
+		fmt.Sprintf("the stop of entry order %s was not confirmed in time, so this market order closes its shares. They stay unprotected until it fills.%s", entryOrderID, note))
+}
+
+// haltForExpiredBracket must send no order and make no broker or portfolio call. The bracket alert goes
 // out only after the FAILED write, which takes the row out of the expired scan: one alert, never one per tick.
-func (s *TradingService) haltForLostEntryOrder(ctx context.Context, bracket *repository.OrderBracketRecord, ownerUserID, sent string, cause error) {
-	reason := fmt.Sprintf(lostEntryOrderReason, bracket.OrderID, sent, cause)
+func (s *TradingService) haltForExpiredBracket(ctx context.Context, bracket *repository.OrderBracketRecord, ownerUserID, sent string, cause error) {
+	reason := fmt.Sprintf(expiredBracketReason, bracket.OrderID, sent, cause)
 	haltedNow := s.haltAccount(ctx, bracket.AccountID, ownerUserID, reason, int32(tradingv1.HaltSource_HALT_SOURCE_BRACKET_PROTECTION))
 
 	writeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -4527,8 +4552,54 @@ func (s *TradingService) haltForLostEntryOrder(ctx context.Context, bracket *rep
 	}
 }
 
-// flattenAndHalt closes the bracket's underlying position at market (protection window expired
-// unprotected) and halts the account if that fails after retries. Reuses submitOrder's broker-safety path.
+// haltRateLimitedFlatten halts the account when err is a rate limit and reports whether it is one. The broker did
+// not process the request, so the bracket stays expired and a later attempt or tick may still close the position.
+func (s *TradingService) haltRateLimitedFlatten(ctx context.Context, bracket *repository.OrderBracketRecord, ownerUserID string, err error) bool {
+	if !errors.Is(err, broker.ErrRateLimited) {
+		return false
+	}
+	s.haltAccount(ctx, bracket.AccountID, ownerUserID,
+		fmt.Sprintf("flatten rate limited by the broker after protection window expiry: order %s: %v. "+
+			"The position may be unprotected. xstockstrat keeps trying to close it: do not close it yourself at the same time.", bracket.OrderID, err),
+		int32(tradingv1.HaltSource_HALT_SOURCE_BRACKET_PROTECTION))
+	return true
+}
+
+// closingOrder is the closing order of an expired IBKR bracket. err is set when it was refused or not confirmed.
+type closingOrder struct {
+	bracketID string
+	err       error
+}
+
+// settleKnownIBKRBracket reports whether what this process already did for the symbol decides the bracket, so
+// that no closing order may be sent.
+func (s *TradingService) settleKnownIBKRBracket(ctx context.Context, bracket *repository.OrderBracketRecord, order *tradingv1.Order, ownerUserID string) bool {
+	if v, ok := s.unsavedLegs.Load(bracket.ID); ok {
+		legs := v.(*broker.BracketLegsResponse)
+		s.settleExpiredEntry(ctx, bracket, expiredEntry{state: expiredEntryProtected, order: order,
+			stopID: legs.StopLegOrderID, takeProfitID: legs.TakeProfitLegOrderID})
+		return true
+	}
+	v, ok := s.closings.Load(closingKey(bracket.AccountID, order.Symbol))
+	if !ok {
+		return false
+	}
+	switch sent := v.(closingOrder); {
+	case sent.bracketID != bracket.ID:
+		s.haltForExpiredBracket(ctx, bracket, ownerUserID, noOrderSent,
+			fmt.Errorf("a closing order for another %s bracket was sent, so the shares left are not known", order.Symbol))
+	case sent.err != nil:
+		s.haltForExpiredBracket(ctx, bracket, ownerUserID, closingNotConfirmed, sent.err)
+	default:
+		s.settleExpiredEntry(ctx, bracket, expiredEntry{state: expiredEntryFlat, closed: true})
+	}
+	return true
+}
+
+func closingKey(accountID, symbol string) string { return accountID + "|" + symbol }
+
+// flattenAndHalt closes at market the shares of an expired bracket's entry, and halts the account when that
+// fails after retries. Reuses submitOrder's broker-safety path.
 func (s *TradingService) flattenAndHalt(ctx context.Context, bracket *repository.OrderBracketRecord) {
 	s.brokersMu.RLock()
 	accountEntry, ok := s.brokers[bracket.AccountID]
@@ -4548,9 +4619,13 @@ func (s *TradingService) flattenAndHalt(ctx context.Context, bracket *repository
 	s.mu.Lock()
 	order, orderOK := s.orders[bracket.OrderID]
 	s.mu.Unlock()
-	// An entry that a cancel or edit request loaded again is as lost as one that is not there.
-	if _, reloaded := s.reloaded.Load(bracket.OrderID); reloaded || !orderOK {
-		s.protectLostEntry(ctx, bracket, accountEntry)
+	// IBKR cannot prove what works for an entry from before a restart, also when a request loaded it again.
+	_, reloaded := s.reloaded.Load(bracket.OrderID)
+	if reloaded || !orderOK || commonv1.BrokerType(accountEntry.brokerType) == commonv1.BrokerType_BROKER_TYPE_ALPACA {
+		s.protectExpiredEntry(ctx, bracket, accountEntry)
+		return
+	}
+	if s.settleKnownIBKRBracket(ctx, bracket, order, accountEntry.userID) {
 		return
 	}
 
@@ -4567,26 +4642,24 @@ func (s *TradingService) flattenAndHalt(ctx context.Context, bracket *repository
 		telemetry.RecordFlattenOutcome(ctx, "lookup_error")
 		return
 	}
-	if err != nil || position == nil || position.Qty == 0 {
+	side, held := closingSide(order.Side), position.GetQty()
+	if side == tradingv1.OrderSide_ORDER_SIDE_BUY {
+		held = -held
+	}
+	qty := min(order.FilledQty, held) // the rest of the position is not this entry's
+	if err != nil || qty <= 0 {
 		slog.InfoContext(ctx, "flattenAndHalt: no open position to flatten", "account_id", bracket.AccountID, "symbol", order.Symbol, "error", err)
 		telemetry.RecordFlattenOutcome(ctx, "flat")
+		// A row left expired would sell shares the user buys later.
+		s.haltForExpiredBracket(ctx, bracket, accountEntry.userID, noOrderSent, fmt.Errorf("no %s shares of this entry are on record", order.Symbol))
 		return
-	}
-
-	flattenSide := tradingv1.OrderSide_ORDER_SIDE_SELL
-	if position.Qty < 0 {
-		flattenSide = tradingv1.OrderSide_ORDER_SIDE_BUY
-	}
-	qty := position.Qty
-	if qty < 0 {
-		qty = -qty
 	}
 
 	// Reused across retries after a transient/unknown failure (broker-side dedup contract); re-minted
 	// only after a definitive broker REJECTED, whose stored intent would otherwise replay as success.
 	flattenOrderID := uuid.New().String()
 	flattenReq := &tradingv1.PlaceOrderRequest{
-		Symbol: order.Symbol, Side: flattenSide, OrderType: tradingv1.OrderType_ORDER_TYPE_MARKET,
+		Symbol: order.Symbol, Side: side, OrderType: tradingv1.OrderType_ORDER_TYPE_MARKET,
 		Qty: qty, TimeInForce: tradingv1.TimeInForce_TIME_IN_FORCE_DAY, AccountId: bracket.AccountID, ClientOrderId: uuid.New().String(),
 		TradingMode: accountEntry.mode(),
 	}
@@ -4613,12 +4686,7 @@ func (s *TradingService) flattenAndHalt(ctx context.Context, bracket *repository
 		placed, err := s.submitOrder(ctx, flattenReq, accountEntry, mode, bracket.AccountID, flattenOrderID, false,
 			requestHashHex, false, 0, 0)
 		lastErr = err
-		if errors.Is(err, broker.ErrRateLimited) {
-			// Halt first, keep retrying: a halt does not close the position, a later attempt may.
-			s.haltAccount(context.Background(), bracket.AccountID, accountEntry.userID,
-				fmt.Sprintf("flatten rate limited by the broker after protection window expiry: order %s: %v", bracket.OrderID, err),
-				int32(tradingv1.HaltSource_HALT_SOURCE_BRACKET_PROTECTION))
-		}
+		s.haltRateLimitedFlatten(ctx, bracket, accountEntry.userID, err)
 		var rejected *brokerRejectedError
 		if errors.As(err, &rejected) || (err == nil && placed != nil && placed.Status == tradingv1.OrderStatus_ORDER_STATUS_REJECTED) {
 			if lastErr == nil {
@@ -4628,20 +4696,22 @@ func (s *TradingService) flattenAndHalt(ctx context.Context, bracket *repository
 			flattenOrderID = uuid.New().String()
 		}
 		if lastErr == nil {
-			if uerr := s.bracketRepo.UpdateBracketStatus(ctx, bracket.ID, bracketStatusCanceled, bracket.StopLegOrderID, bracket.TakeProfitLegOrderID, ""); uerr != nil {
-				slog.WarnContext(ctx, "flattenAndHalt: update bracket status failed", "order_id", bracket.OrderID, "error", uerr)
-			}
-			slog.InfoContext(ctx, "flattenAndHalt: position flattened", "account_id", bracket.AccountID, "symbol", order.Symbol, "attempt", attempt)
-			telemetry.RecordFlattenOutcome(ctx, "flattened")
+			s.closings.Store(closingKey(bracket.AccountID, order.Symbol), closingOrder{bracketID: bracket.ID})
+			slog.WarnContext(ctx, "flattenAndHalt: closing order sent", "account_id", bracket.AccountID, "order_id", bracket.OrderID, "symbol", order.Symbol, "qty", qty)
+			go s.emitClosingAlert(context.WithoutCancel(ctx), placed, bracket.OrderID, " xstockstrat does not follow it: check at the broker that it filled.")
+			s.settleExpiredEntry(ctx, bracket, expiredEntry{state: expiredEntryFlat, closed: true})
 			return
 		}
 		slog.WarnContext(ctx, "flattenAndHalt: flatten attempt failed", "account_id", bracket.AccountID, "symbol", order.Symbol, "attempt", attempt, "error", lastErr)
 	}
 
 	telemetry.RecordFlattenOutcome(ctx, "halted")
-	s.haltAccount(context.Background(), bracket.AccountID, accountEntry.userID,
-		fmt.Sprintf("flatten failed after protection window expiry: order %s: %v", bracket.OrderID, lastErr),
-		int32(tradingv1.HaltSource_HALT_SOURCE_BRACKET_PROTECTION))
+	if errors.Is(lastErr, broker.ErrRateLimited) {
+		return
+	}
+	// An unconfirmed order may work at the broker: no later tick may send another one.
+	s.closings.Store(closingKey(bracket.AccountID, order.Symbol), closingOrder{bracketID: bracket.ID, err: lastErr})
+	s.haltForExpiredBracket(ctx, bracket, accountEntry.userID, closingNotConfirmed, lastErr)
 }
 
 // StartBracketProtectionWatchdog scans for brackets past their protection_deadline (non-ACTIVE,
@@ -4700,9 +4770,9 @@ func (s *TradingService) checkBracketProtection(ctx context.Context) {
 				delete(s.flattenInFlight, accountID)
 				s.flattenInFlightMu.Unlock()
 			}()
-			// All first: checkLostEntry knows the other brackets' closing orders by these ids.
+			// All first: checkExpiredEntry knows the other brackets' closing orders by these ids.
 			for _, b := range brackets {
-				s.lostBrackets.LoadOrStore(b.ID, time.Time{})
+				s.expiredBrackets.LoadOrStore(b.ID, time.Time{})
 			}
 			for _, b := range brackets {
 				s.flattenAndHalt(context.Background(), b)
@@ -5300,6 +5370,7 @@ func (s *TradingService) createBracket(ctx context.Context, order *tradingv1.Ord
 			return
 		}
 		if err := s.bracketRepo.ActivateBracket(ctx, rec.ID, resp.StopLegOrderID, resp.TakeProfitLegOrderID, bracketLegParent(order)); err != nil {
+			s.unsavedLegs.Store(rec.ID, resp)
 			slog.WarnContext(ctx, "update bracket status failed", "order_id", order.OrderId, "error", err)
 			go s.emitBracketFailureAlert(context.WithoutCancel(ctx), order, bracketActivationFailure(err))
 		}
@@ -5311,6 +5382,7 @@ func (s *TradingService) createBracket(ctx context.Context, order *tradingv1.Ord
 // resizeBracket is maybeSubmitBracket's IBKR partial-fill-resize path: cancel both legs
 // (best-effort), resubmit at the new cumulative filled qty, and re-arm protection_deadline.
 func (s *TradingService) resizeBracket(ctx context.Context, order *tradingv1.Order, accountEntry brokerPoolEntry, existing *repository.OrderBracketRecord, stopPrice, takeProfitPrice float64, deadline time.Time) {
+	s.unsavedLegs.Delete(existing.ID)
 	if err := s.bracketRepo.UpdateBracketStatus(ctx, existing.ID, bracketStatusCanceling, existing.StopLegOrderID, existing.TakeProfitLegOrderID, ""); err != nil {
 		slog.WarnContext(ctx, "update bracket status (canceling) failed", "order_id", order.OrderId, "error", err)
 	}
@@ -5343,6 +5415,7 @@ func (s *TradingService) resizeBracket(ctx context.Context, order *tradingv1.Ord
 		return
 	}
 	if err := s.bracketRepo.ActivateBracket(ctx, existing.ID, resp.StopLegOrderID, resp.TakeProfitLegOrderID, bracketLegParent(order)); err != nil {
+		s.unsavedLegs.Store(existing.ID, resp)
 		slog.WarnContext(ctx, "update bracket status (active, resize) failed", "order_id", order.OrderId, "error", err)
 		go s.emitBracketFailureAlert(context.WithoutCancel(ctx), order, bracketActivationFailure(err))
 	}

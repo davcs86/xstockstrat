@@ -170,12 +170,15 @@ A failed deploy puts the previous release back, with that release's switch value
 
 ### A bracket that expired without protection
 
-- After a restart, or when live is turned back on, xstockstrat checks every Alpaca bracket that expired
-  without protection: when the broker shows that no stop works, it closes at market what the entry
-  bought, and never more than the broker still holds. It alerts the owner when it sends that order. The
-  shares stay unprotected until the order fills, and no second alert reports an order that waits.
-- When it cannot prove that no stop works, when the closing order fails, and always on IBKR, it halts
-  the account and alerts the owner. The alert says whether an order was sent.
+- On Alpaca, xstockstrat checks every bracket that expired without protection at the broker: when no
+  stop works, it closes at market what the entry bought, and never more than the broker still holds. It
+  alerts the owner when it sends that order. The shares stay unprotected until the order fills, and no
+  second alert reports an order that waits.
+- On IBKR it cannot check for a working stop. It closes at market what the entry bought, and never more
+  than the platform's own position shows. It does not follow that order: check at IBKR that it filled.
+  After a restart it halts the account instead.
+- When it cannot prove that no stop works, or when the closing order fails, it halts the account and
+  alerts the owner. The alert says whether an order was sent. After a rate limit it also keeps trying.
 - After such a halt: check the position at the broker, ask an admin to resume the account, then close
   or protect the position through xstockstrat; the halt can also occur when nothing is held.
 - A stop or take-profit still working at the broker can block the closing order or fire after it, and

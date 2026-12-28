@@ -95,14 +95,15 @@ Feature: xstockstrat-trading — Alpaca broker client retries a 429 safely and r
     And the order is not REJECTED, its order intent stays PENDING and an "order.broker_call_uncertain" event is emitted
 
   @AC-28 @FR-8 @feature-347
-  Scenario: A rate-limited emergency flatten halts the account first and keeps retrying
-    Given account "acct-1" holds 10 shares of "AAPL" whose bracket is past its protection deadline
+  Scenario: A rate-limited emergency flatten halts the account first and keeps trying
+    # Changed by feature 416: one fixed client order id, and later ticks go on trying.
+    Given account "acct-1" holds 10 shares of "AAPL" whose bracket is past its protection deadline, and no stop works
     And "trading.order.max_retries" is 3
     And the broker host answers the first "POST /v2/orders" with 429, "X-RateLimit-Limit: 200", "X-RateLimit-Remaining: 0" and "X-RateLimit-Reset" 50 seconds in the future
-    When the emergency flatten runs for the position
-    Then account "acct-1" is halted before the second flatten submit is made
-    And 4 flatten orders are recorded REJECTED, and the 4 flatten submits carried 4 distinct client order ids
-    And exactly 1 "POST /v2/orders" reaches the broker host
+    When the bracket watchdog runs until the position is closed
+    Then account "acct-1" is halted before the second attempt
+    And exactly 1 "POST /v2/orders" reaches the broker host until the limit ends
+    And after it the closing order is sent again with the same client order id
     And account "acct-1" is still halted afterwards
 
   @AC-29 @FR-8 @feature-347

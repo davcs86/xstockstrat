@@ -412,6 +412,8 @@ func TestBrokerUnreachable_AccountCanStillBeDeRisked_AC77(t *testing.T) {
 				t.Fatalf("broker cancels = %d, status = %v; want 1 and CANCELED", cancels, orderSnapshot(h.svc, "o-1").Status)
 			}
 
+			h.paper.set(nil, broker.BrokerPosition{Symbol: "AAPL", Quantity: 4})
+			h.paper.orders = []broker.BrokerOrder{{BrokerOrderID: "brk-o-1", Symbol: "AAPL", Side: "buy", Status: "canceled", Qty: 10, FilledQty: 4}}
 			bracket := &repository.OrderBracketRecord{AccountID: "paper", OrderID: "o-1", Status: bracketStatusSubmitting}
 			_ = h.svc.bracketRepo.CreateBracket(context.Background(), bracket)
 			h.svc.flattenAndHalt(context.Background(), bracket)

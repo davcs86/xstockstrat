@@ -25,7 +25,7 @@ The operator answers each line before the first target is cut over (design `O-61
 | 2 | **Homelab stop method.** `docker compose stop xstockstrat-portfolio` on the homelab staging VM stops portfolio, and nothing restarts it before the deploy. | |
 | 3 | **Homelab `gate deploy` exit code.** `gate deploy` (`.github/workflows/deploy-homelab.yml`, step "Ship the release and deploy it") exits non-zero when the VM rolls the release back. If it does not, an unattended rollback can bring back the pre-`019` portfolio after the floor is stamped, and the job still looks green (see §4). | |
 | 4 | **Alpaca bracket legs.** Alpaca's order list returns bracket legs as top-level orders in every open state. Leg adoption depends on this. | |
-| 5 | **Trading while portfolio is stopped.** The operator accepts trading's behaviour during the stop: the risk check only warns, reconciliation skips, and `flattenAndHalt` cannot flatten. | |
+| 5 | **Trading while portfolio is stopped.** The operator accepts trading's behaviour during the stop: the risk check only warns, reconciliation skips, and `flattenAndHalt` cannot flatten on IBKR (on Alpaca it reads the positions at the broker). | |
 | 6 | **Freeze is manual.** The merge precondition and the `main-dev` freeze are not enforced by any tool. Only the recorded evidence in §2 shows an overlap. | |
 
 ## 2. Cutover step (D-36, D-43), once per staging target
